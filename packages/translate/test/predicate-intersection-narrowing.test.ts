@@ -2,10 +2,12 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-42: a user type predicate that narrows a discriminated union to an intersection of one of its members with an
  * extra record (`u is Extract<U, { _tag: "Ok" }> & Extra`). The checker types the narrowed value at a merged record, which
@@ -97,7 +99,7 @@ function guardFor(row: { readonly fn: string; readonly arg: unknown }, node: unk
 }
 
 async function extracted(): Promise<TsirModule> {
-  const { program } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
+  const { program } = await recorded(TSCONFIG)
   return program.modules.find((m) => m.path === REL) as TsirModule
 }
 

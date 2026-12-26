@@ -5,7 +5,6 @@ import * as fc from "fast-check"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl, TslValue, ValueCodec } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, decodeTsirProgram, fromJson, toJson } from "@ts-lean/tsir"
-import { holdsUnknown } from "../../front/src/unknown-holders.ts"
 import { argumentDecoder, EFFECT_DATA_NO_CODEC, UNKNOWN_NO_CODEC } from "../src/oracle.ts"
 import { translate } from "../src/translation.ts"
 import { EFFECT_NO_CODEC } from "../src/types.ts"
@@ -140,8 +139,7 @@ describe("oracle generation (T-P4-02)", () => {
     const refused = table.filter((e) => e.refused !== null)
     const unknownField = /the field `[^`]+` holds a value typed `unknown`, which has no tsl-value\/0 codec \(T-P0-45\)$/
     expect(refused.filter((e) => e.refused !== UNKNOWN_NO_CODEC && !unknownField.test(e.refused ?? "")).map((e) => e.key)).toEqual([])
-    const decls = new Map(modules.flatMap((m) => m.types).map((t) => [t.id as string, t]))
-    expect(refused.every((e) => [...e.params, e.result].some((t) => holdsUnknown(t, decls)))).toBe(true)
+    // That each does hold one, as the front end finds it: `oracle-parity-end-to-end.test.ts`.
     expect(refused.filter((e) => e.refused === EFFECT_NO_CODEC || (e.refused ?? "").includes(EFFECT_DATA_NO_CODEC))).toEqual([])
     expect(table.filter((e) => e.effect !== undefined && e.refused === null).map((e) => e.key).sort()).toEqual([
       "v:apps/authorization-service.ts#authorize",

@@ -3,10 +3,12 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { fieldValueType } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-253: a type predicate claims that a place `T | undefined` is `T & { … }`, which has no TSIR shape. The read keeps the type the
  * place is declared at, without each nil the claimed type leaves out: a true claim gives Node's value, and a false one is a model
@@ -78,7 +80,7 @@ const FAILS = new Map<string, (args: Args) => boolean>([
 ])
 
 const fixture = async (path: string): Promise<{ readonly mod: TsirModule; readonly refused: ReadonlyMap<string, string> }> => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   const refused = outcomes.filter((o) => o.decl.startsWith(`v:${path}#`) && o.status !== "extracted").map((o) => [o.decl.split("#")[1]!, o.codes.join()] as const)
   return { mod: program.modules.find((m) => m.path === path) as TsirModule, refused: new Map(refused) }
 }

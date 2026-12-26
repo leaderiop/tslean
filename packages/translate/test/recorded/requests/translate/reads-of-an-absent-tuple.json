@@ -1,0 +1,6 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/reads-of-an-absent-tuple/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/reads-of-an-absent-tuple/tsconfig.lies.json"},
+  {"tsconfig":"packages/translate/test/fixtures/reads-of-an-absent-tuple/tsconfig.refused.json"},
+  {"tsconfig":"packages/translate/test/fixtures/reads-of-an-absent-tuple/tsconfig.unchecked.json"}
+]

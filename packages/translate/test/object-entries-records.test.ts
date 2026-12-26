@@ -4,9 +4,11 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-46: `Object.entries(m)` of a string-keyed plain object (`Record<string, V>`) translates to
  * `TsLean.JsMap.ownEntries` and `Object.fromEntries(xs)` of `[string, V]` pairs to `TsLean.JsMap.fromEntries`
@@ -56,7 +58,7 @@ beforeAll(async () => {
   dirs.push(dir)
   writeFileSync(join(dir, "tsconfig.json"), TSCONFIG)
   writeFileSync(join(dir, "input.ts"), SOURCE)
-  const extracted = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const extracted = await recorded(join(dir, "tsconfig.json"), { root: dir })
   module = extracted.program.modules.find((m) => m.path === "input.ts") as TsirModule
   outcomes = extracted.outcomes
   js = (await import(pathToFileURL(join(dir, "input.ts")).href)) as Record<string, (...a: unknown[]) => unknown>

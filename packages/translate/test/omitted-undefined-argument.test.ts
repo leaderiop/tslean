@@ -3,10 +3,12 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-165, T-P6-199: a call that omits a trailing parameter whose type holds only `undefined` (an optional one, or a
  * required `void`) passes the value `undefined`. Such a parameter is no option (T-P6-155), so it has no `none` to pass,
@@ -49,7 +51,7 @@ function callsIn(node: unknown): readonly { readonly args: unknown[] }[] {
 }
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly unextracted: readonly string[]; readonly exports: Record<string, Fn> }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   const unextracted = outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted").map((o) => o.decl)
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, unextracted, exports: (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn> }
 }

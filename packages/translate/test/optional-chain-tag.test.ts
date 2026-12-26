@@ -2,9 +2,11 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-81: the tag of an optional discriminated union read through `?.` (`u?._tag`, `s?.success` on `U | undefined`)
  * is the option of the union's tag (`Option.map tsTag`), never a projection on the `Option`, so `===`/`!==` with a tag
@@ -50,7 +52,7 @@ function guardFor(row: (typeof ROWS)[number], node: number): string {
 }
 
 async function extracted(): Promise<TsirModule> {
-  const { program } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
+  const { program } = await recorded(TSCONFIG)
   return program.modules.find((m) => m.path === REL) as TsirModule
 }
 

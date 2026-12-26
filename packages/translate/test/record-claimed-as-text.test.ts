@@ -3,11 +3,13 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { fieldValueType } from "@ts-lean/tsir"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-251: a type predicate claims that a record, `{}` or a value of a library is another kind of value (`x is string` of a
  * `{ length: number }`), and the Lean value is still the one stored. A question about its kind has the answer of the value stored, which is
@@ -87,7 +89,7 @@ const REFUSALS = new Map<string, string>([
 ])
 
 const fixture = async (path: string): Promise<TsirModule> => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === path) as TsirModule
 }

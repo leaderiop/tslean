@@ -1,11 +1,12 @@
-import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
 import { builtinRef, builtinRow, selectForm } from "@ts-lean/tsir/builtins"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { FACADE } from "../src/facade.ts"
 import { translate } from "../src/translation.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-26: `Number.isInteger` / `isFinite` / `isNaN` over a plain number are library calls with their own forms
  * (`Number.isInteger`, `Number.isFinite`, `Number.isNaN`) and `FACADE` rows onto the `TsLean.JsNum` predicates
@@ -15,12 +16,11 @@ import { translate } from "../src/translation.ts"
  * (`lean/TsLeanCorpus/Apps/NumberGuardErasure.lean`, `lake build TsLeanCorpus`) and `facade.test.ts`'s name probe;
  * the proofs over them (`proof/TsLeanProofs/NumberGuardErasure.lean`) carry no external hypothesis. */
 
-const REPO = resolve(import.meta.dirname, "../../..")
 const DIR = "packages/translate/test/fixtures/number-predicates-interpreted"
 const REL = `${DIR}/input.ts`
 
 async function fixture(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }

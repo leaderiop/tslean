@@ -3,7 +3,6 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
@@ -11,6 +10,9 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-105: `x?.f(…)` over `x: T | null | undefined`, for a library row or an external `f`. The receiver's carrier is
  * `TsLean.Nilable`; the chain reads its payload (`val?`), so either nil skips the call, its arguments included, and the
@@ -114,7 +116,7 @@ function term(v: unknown, type: TsirType, e: Emitted): string {
 }
 
 async function fixture(): Promise<Emitted> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   return { mod, text: moduleText(mod).join("\n"), names: leanNames(indexProgram([mod]), DEFAULT_LEAN_ROOT) }
@@ -203,7 +205,7 @@ describe("a library call through an optional chain on `T | null | undefined` (T-
   })
 
   it("a chain whose own value is `T | null | undefined` (the member returns `null`) is refused, whatever nil the receiver holds", async () => {
-    const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program } = await recorded(`${DIR}/tsconfig.json`)
     const mod = program.modules.find((m) => m.path === `${DIR}/refused.ts`) as TsirModule
     const refused = (m: TsirModule): unknown[] => {
       const { declarations } = translate([m])

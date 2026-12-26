@@ -4,11 +4,13 @@ import { Effect } from "effect"
 import { beforeAll, describe, expect, it } from "vitest"
 import { fieldValueType } from "@ts-lean/tsir"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-240: an argument of a port operation (`port.op(x)`) lands at the parameter the operation declares. Each function of
  * `input.ts` is run in Node over a port that records what its operations are given, and in the real Lean compiler over a port that
@@ -51,7 +53,7 @@ const str = (v: unknown): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(v
 let modules: readonly TsirModule[]
 let status: ReadonlyMap<string, { readonly status: string; readonly codes: readonly string[] }>
 beforeAll(async () => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   modules = program.modules
   status = new Map(outcomes.map((o) => [o.decl, o]))
 }, 600000)

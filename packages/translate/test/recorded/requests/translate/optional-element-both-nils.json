@@ -1,0 +1,5 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/optional-element-both-nils/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/optional-element-both-nils/tsconfig.refused.json"},
+  {"tsconfig":"packages/translate/test/fixtures/optional-element-both-nils/tsconfig.unchecked.json"}
+]

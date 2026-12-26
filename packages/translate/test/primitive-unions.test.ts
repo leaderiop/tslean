@@ -2,9 +2,11 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-08: unions of primitive members (`string | number`, `string | boolean`, `number | bigint`) are Lean sums with one
  * constructor per `typeof` kind; `typeof` tests, `switch (typeof x)`, strict equality, truthiness and the conversions into
@@ -183,7 +185,7 @@ function guardFor(row: Row, node: unknown): string {
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly codes: ReadonlyMap<string, readonly string[]> }> {
-  const { program, outcomes } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(TSCONFIG)
   const codes = new Map<string, readonly string[]>()
   for (const outcome of outcomes) {
     if (!outcome.decl.startsWith(`v:${REL}#`)) continue

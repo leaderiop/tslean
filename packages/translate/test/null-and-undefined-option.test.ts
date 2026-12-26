@@ -3,11 +3,13 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { leanCodec } from "../src/codec.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-56: a value whose type holds both `null` and `undefined` (`x?: T | null`, `T | null | undefined`) is the TSIR
  * `option` whose `none` is `both`, carried in Lean by `TsLean.Nilable` (`undef`, `null`, `val`). Every probe of the
@@ -113,7 +115,7 @@ function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>): string {
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string }[] }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes }
 }
 
@@ -148,7 +150,7 @@ describe("a value of `T | null | undefined` keeps its two nils apart (T-P6-56)",
   })
 
   it("the forms with no emission over the two nils are refused at translation (TSL-E500), never emitted", async () => {
-    const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program } = await recorded(`${DIR}/tsconfig.json`)
     const mod = program.modules.find((m) => m.path === `${DIR}/refused.ts`) as TsirModule
     const translation = translate([mod])
     const outcome = (f: { readonly id: unknown }) => translation.declarations.get(f.id as string) as { status?: string; code?: string; detail?: string }

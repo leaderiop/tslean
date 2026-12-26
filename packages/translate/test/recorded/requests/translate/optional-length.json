@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/optional-length/calls/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/optional-length/tsconfig.json"}
+]

@@ -1,5 +1,5 @@
 import { UNKNOWN_TYPE } from "@ts-lean/tsir"
-import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { ConversionSite } from "../../src/convert.ts"
 
 /** The rows of the conversion catalogue (T-FLOW-05), read by two tests: `convert.test.ts` holds the translator to them,
@@ -135,3 +135,12 @@ export const IDENTITIES: readonly Row[] = [
   { name: "fn → fn of the same types", from: fn([R("Src")], NUM), to: fn([R("Src")], NUM) },
   { name: "fn: a value of fewer parameters than its calling type, nothing to convert", from: fn([NUM], NUM), to: fn([NUM, NUM, NUM], NUM) },
 ]
+
+/** T-P6-108: two sources for the record member of `StringOrOptions` in `mod`, the module of the `primitive-or-record-union`
+ * fixture: a record that lacks its optional field `size`, and another union with that record. `module` is `mod` with both. */
+export function recordMemberSources(mod: TsirModule): { readonly sources: readonly TsirTypeDecl[]; readonly to: TsirType; readonly module: TsirModule } {
+  const at = (name: string): string => `t:${mod.path}#${name}`
+  const plain = { k: "record", id: at("Plain"), name: "Plain", fields: [{ name: "text", type: STR, optional: false }], exact: false } as unknown as TsirTypeDecl
+  const from = { k: "typeofUnion", id: at("StringOrPlain"), name: "StringOrPlain", members: [STR, ref(at("Plain"))] } as unknown as TsirTypeDecl
+  return { sources: [plain, from], to: ref(at("StringOrOptions")), module: { ...mod, types: [...mod.types, plain, from], functions: [mod.functions[0]!], constants: [] } }
+}

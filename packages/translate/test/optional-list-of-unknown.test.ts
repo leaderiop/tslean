@@ -3,10 +3,12 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { fieldValueType, isUnknownType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-210: a list of `unknown` values, or a record that holds one, that may be `undefined`, `null` or both, read through
  * `?.`. An absent receiver reads as `undefined`, which the carrier `TsLean.Unknown` holds itself, so the read of an `unknown`
@@ -106,7 +108,7 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
 const nilsOf = (type: TsirType): readonly unknown[] => (type.k !== "option" ? [] : type.none === "both" ? [undefined, null] : [type.none === "undef" ? undefined : null])
 
 async function fixture(name: "input" | "unchecked"): Promise<Emitted> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/${name === "input" ? "tsconfig.json" : "tsconfig.unchecked.json"}`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/${name === "input" ? "tsconfig.json" : "tsconfig.unchecked.json"}`)
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === file(name)) as TsirModule
   expect([...translate([mod]).declarations.values()].filter((d) => d.status === "refused")).toEqual([])

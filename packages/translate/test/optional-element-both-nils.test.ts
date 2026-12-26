@@ -2,13 +2,15 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-207: `x?.[i]`, `x?.[k]` and `x?.k` over `x: T | null | undefined`. The receiver's carrier is `TsLean.Nilable`; every
  * link of a chain reads its payload (`val?`), so either nil skips the rest, the index or the key included, and the value is
@@ -133,7 +135,7 @@ function term(v: unknown, type: TsirType, e: Emitted): string {
 const file = (name: string): string => `${DIR}/${name}.ts`
 
 async function fixture(name: "input" | "unchecked"): Promise<Emitted> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/${name === "input" ? "tsconfig.json" : "tsconfig.unchecked.json"}`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/${name === "input" ? "tsconfig.json" : "tsconfig.unchecked.json"}`)
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === file(name)) as TsirModule
   return { mod, text: moduleText(mod).join("\n"), names: leanNames(indexProgram([mod]), DEFAULT_LEAN_ROOT) }
@@ -244,7 +246,7 @@ describe("an element or a property read through an optional chain on `T | null |
   })
 
   it("a read whose own value holds `null` is refused, whatever nil the receiver holds", async () => {
-    const { program } = await extractTypeValid(`${DIR}/tsconfig.refused.json`, { repoRoot: REPO })
+    const { program } = await recorded(`${DIR}/tsconfig.refused.json`)
     const mod = program.modules.find((m) => m.path === file("refused")) as TsirModule
     const { declarations } = translate([mod])
     const refused = (part: string): unknown => expect.objectContaining({ status: "refused", code: "TSL-E500", detail: expect.stringContaining(part) })

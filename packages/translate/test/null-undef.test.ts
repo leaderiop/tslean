@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { leanType } from "../src/types.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P0-37: `null` and `undefined` are different values (ECMA-262 §7.2.14:
  * `null === undefined` is false), and an `option`'s `none` stands for exactly
@@ -145,7 +147,7 @@ const NOT_PROBED = new Set(["lambdaDefault"])
 const BOTH = new Set(["bothUndef", "bothNull", "bothEq", "strBothEq", "boolBothEq", "bothRet", "bothOptParam", "bothLocal", "bothCoalesce", "bothTypeof", "bothDefault", "nullDefault", "callNullDefault", "bothField", "bothArray", "bothInfer", "aliasBoth", "mapGetNull", "idxNull", "chainBoth", "nested"])
 
 const load = async () => {
-  const { program, outcomes } = await extractTypeValid("packages/translate/test/fixtures/null-undef/tsconfig.json", { repoRoot: REPO })
+  const { program, outcomes } = await recorded("packages/translate/test/fixtures/null-undef/tsconfig.json")
   const extracted = program.modules.find((m) => m.path === REL) as TsirModule
   const mod: TsirModule = { ...extracted, functions: extracted.functions.filter((f) => !NOT_PROBED.has(f.name) && !BOTH.has(f.name)) }
   return { mod, outcomes }

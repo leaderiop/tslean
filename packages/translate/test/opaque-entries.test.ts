@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest"
 import { builtinRef, builtinRow, selectForm } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { libraryRegistry } from "../../front/src/registry/index.ts"
 import { externalSignature } from "../src/externals.ts"
 import { facadeNames } from "../src/facade.ts"
 import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { lean } from "./support/lean-probe.ts"
+import { BOOL, INTERPRETED, INTERPRETED_FORM, NUM, PATH, RECORD, RECOVERED, STR, TABLE, UNKNOWN_ONLY, arrayOf } from "./support/opaque-entry-rows.ts"
+import type { Entry } from "./support/opaque-entry-rows.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 
 /** T-BLT-21 (C03.19): the built-ins `libcall-rows.test.ts` pinned as `opaque` stay opaque. T-BLT-07 deleted that file;
@@ -16,73 +17,7 @@ import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
  * translator emits that `extCall` as the signature-keyed opaque external, never a facade name. `Array#prototype.join`
  * is elaborated by real Lean, beside a modelled control of the same member-call shape. */
 
-/** The opaque list of the deleted file, verbatim (`git show 891e1d1e^:packages/translate/test/libcall-rows.test.ts`,
- * "an entry the facade has no faithful row for is opaque"): 13 ids. */
-const RECOVERED = [
-  "lib:es/Array#prototype.join",
-  "lib:es/Number#isFinite",
-  "lib:es/Number#isInteger",
-  "lib:es/Number#isNaN",
-  "lib:es/Object#entries",
-  "lib:es/Object#hasOwn",
-  "lib:es/Object#keys",
-  "lib:es/String#prototype.endsWith",
-  "lib:es/String#prototype.includes",
-  "lib:es/String#prototype.indexOf",
-  "lib:es/String#prototype.slice",
-  "lib:es/String#prototype.startsWith",
-  "lib:es/String#prototype.trim",
-] as const
-
-/** The entries of that list a task modelled ON PURPOSE, each with its one form and the task that did: `Number.isFinite` /
- * `isInteger` / `isNaN` over a number are the `Number.*` forms onto the `TsLean.JsNum` predicates (T-P2-26); a string
- * needle in a string value is the `String.includes` form onto `TsLean.JsString.includes` (T-P0-78), and `trim` of a string
- * value the `String.trim` form onto `TsLean.JsString.trim` (T-P6-99). Every other entry stays opaque. */
-const INTERPRETED = ["lib:es/Number#isFinite", "lib:es/Number#isInteger", "lib:es/Number#isNaN", "lib:es/String#prototype.includes", "lib:es/String#prototype.trim"] as const
-const INTERPRETED_FORM: Readonly<Record<(typeof INTERPRETED)[number], string>> = {
-  "lib:es/Number#isFinite": "Number.isFinite",
-  "lib:es/Number#isInteger": "Number.isInteger",
-  "lib:es/Number#isNaN": "Number.isNaN",
-  "lib:es/String#prototype.includes": "String.includes",
-  "lib:es/String#prototype.trim": "String.trim",
-}
-
-/** The entries T-P0-45 gave a form over an `unknown` value ONLY (`Object.hasOwn` / `keys` of the carrier, onto
- * `TsLean.Unknown`), and the one T-P6-46 gave a form over a string-keyed plain object ONLY (`Object.entries` of a
- * `Record<string, V>`, onto `TsLean.JsMap.ownEntries`): over a record (this table's calls) form selection still finds
- * none, so those calls stay opaque. */
-const UNKNOWN_ONLY: Readonly<Record<string, string>> = { "lib:es/Object#hasOwn": "Object.hasOwn:unknown", "lib:es/Object#keys": "Object.keys:unknown", "lib:es/Object#entries": "Object.entries:record" }
-
-const NUM: TsirType = { k: "num" }
-const STR: TsirType = { k: "str" }
-const BOOL: TsirType = { k: "bool" }
-const PATH = "input.ts"
-const REC: TsirType = { k: "ref", decl: `t:${PATH}#R` } as TsirType
-const arrayOf = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: false }) as TsirType
-const RECORD = { k: "record", id: `t:${PATH}#R`, name: "R", exact: true, fields: [{ name: "n", type: NUM, optional: false }] } as never
 const SPAN = { file: PATH, start: 0, end: 0, line: 1, column: 1 }
-
-/** One formerly pinned entry: its registry id, the `x:` id the lowering gives its opaque external (the SPELLED owner:
- * `Number.isFinite` resolves to `NumberConstructor`, `lower-expr.test.ts`), and a typical call's types. */
-interface Entry {
-  readonly lib: Exclude<(typeof RECOVERED)[number], (typeof INTERPRETED)[number]>
-  readonly ext: string
-  readonly receiver: TsirType | null
-  readonly args: readonly TsirType[]
-  readonly result: TsirType
-}
-
-const TABLE: readonly Entry[] = [
-  { lib: "lib:es/Array#prototype.join", ext: "x:es/Array#prototype.join", receiver: arrayOf(STR), args: [STR], result: STR },
-  { lib: "lib:es/Object#entries", ext: "x:es/ObjectConstructor#entries", receiver: null, args: [REC], result: arrayOf({ k: "tuple", elems: [STR, NUM], readonly: false } as TsirType) },
-  { lib: "lib:es/Object#hasOwn", ext: "x:es/ObjectConstructor#hasOwn", receiver: null, args: [REC, STR], result: BOOL },
-  { lib: "lib:es/Object#keys", ext: "x:es/ObjectConstructor#keys", receiver: null, args: [REC], result: arrayOf(STR) },
-  { lib: "lib:es/String#prototype.endsWith", ext: "x:es/String#prototype.endsWith", receiver: STR, args: [STR], result: BOOL },
-  { lib: "lib:es/String#prototype.indexOf", ext: "x:es/String#prototype.indexOf", receiver: STR, args: [STR], result: NUM },
-  { lib: "lib:es/String#prototype.slice", ext: "x:es/String#prototype.slice", receiver: STR, args: [NUM], result: STR },
-  { lib: "lib:es/String#prototype.startsWith", ext: "x:es/String#prototype.startsWith", receiver: STR, args: [STR], result: BOOL },
-]
-
 const ARG_NAMES = ["a", "b", "c"]
 const v = (name: string, type: TsirType): TsirExpr => ({ k: "var", ref: `l:${name}`, type, span: SPAN }) as unknown as TsirExpr
 
@@ -133,9 +68,8 @@ describe("the formerly pinned opaque built-ins stay opaque (T-BLT-21, C03.19)", 
       expect(builtinRow(extRef).forms.map((f) => f.id)).toEqual(forms)
     })
 
-    it("the lowering's decision: the registry entry is opaque and form selection finds no form", async () => {
-      const registry = await libraryRegistry
-      expect(registry.entries().find((e) => e.id === entry.lib)?.status).toBe(UNKNOWN_ONLY[entry.lib] === undefined ? "opaque" : "modelled")
+    // The registry entry itself is in `opaque-entries-parity-end-to-end.test.ts`.
+    it("the lowering's decision: form selection finds no form", () => {
       const selected = selectForm(builtinRow(builtinRef(entry.ext)!), { receiver: entry.receiver, args: entry.args, result: entry.result }, { resolve: (t) => t })
       expect(selected.k).not.toBe("form")
       if (UNKNOWN_ONLY[entry.lib] === undefined) expect(selected.k).toBe("unmodelled")

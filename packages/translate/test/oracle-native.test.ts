@@ -5,7 +5,6 @@ import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { ValueCodec } from "@ts-lean/tsir"
 import { fromJson, toJson } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import type { OracleEntry } from "../src/oracle.ts"
 import { leanBuild, moduleText } from "./support/lean-probe.ts"
@@ -14,6 +13,9 @@ import type { Outcome } from "./support/oracle-process.ts"
 import { openTsRunner } from "../../drt/src/tsrunner.ts"
 import type { TsOutcome } from "../../drt/src/tsrunner.ts"
 import { DEFAULT_LEAN_ROOT, moduleNamespace } from "../src/lean-names.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P4-02, the native fixture oracle: part 3 of `oracle.test.ts`, a file of its own since T-P6-119. */
 
@@ -28,7 +30,7 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
   let codec: ValueCodec
 
   beforeAll(async () => {
-    const { program } = await extractTypeValid("packages/translate/test/fixtures/oracle/tsconfig.json", { repoRoot: REPO })
+    const { program } = await recorded("packages/translate/test/fixtures/oracle/tsconfig.json")
     const mod = program.modules.find((m) => m.path === FIXTURE)!
     const translation = translate([mod], { root: DEFAULT_LEAN_ROOT })
     table = translation.oracle

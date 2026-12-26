@@ -3,7 +3,6 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { UNKNOWN_TYPE, fieldValueType, isUnknownType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { isMonadic } from "../src/expr.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix, type LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
@@ -11,6 +10,9 @@ import { translate } from "../src/translation.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-216: a tuple that may be `undefined`, `null` or both, read through `?.`: a member at a literal index is the projection of
  * the payload, as a field of a record is, and the length is the arity. An absent tuple reads as `undefined`, which joins the
@@ -134,7 +136,7 @@ function term(v: unknown, type: TsirType, e: Emitted): string {
 const nilsOf = (type: TsirType): readonly unknown[] => (type.k !== "option" ? [] : type.none === "both" ? [undefined, null] : [type.none === "undef" ? undefined : null])
 
 async function fixture(name: "input" | "unchecked"): Promise<Emitted> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/${name === "input" ? "tsconfig.json" : "tsconfig.unchecked.json"}`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/${name === "input" ? "tsconfig.json" : "tsconfig.unchecked.json"}`)
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === file(name)) as TsirModule
   expect([...translate([mod]).declarations.values()].filter((d) => d.status === "refused")).toEqual([])
@@ -211,7 +213,7 @@ describe("a tuple that may be absent read through `?.` (T-P6-216)", () => {
   })
 
   it("a false claim about a member is a model failure, and a constant that makes one is refused", { timeout: 900000 }, async () => {
-    const { program } = await extractTypeValid(`${DIR}/tsconfig.lies.json`, { repoRoot: REPO })
+    const { program } = await recorded(`${DIR}/tsconfig.lies.json`)
     const mod = program.modules.find((m) => m.path === file("lies")) as TsirModule
     const { declarations } = translate([mod])
     const refused = mod.constants.filter((c) => declarations.get(c.id as string)!.status === "refused")
@@ -226,7 +228,7 @@ describe("a tuple that may be absent read through `?.` (T-P6-216)", () => {
   })
 
   it("a member that holds `null`, a computed index and a method are refused, whatever the nils", async () => {
-    const { program } = await extractTypeValid(`${DIR}/tsconfig.refused.json`, { repoRoot: REPO })
+    const { program } = await recorded(`${DIR}/tsconfig.refused.json`)
     const mod = program.modules.find((m) => m.path === file("refused")) as TsirModule
     const { declarations } = translate([mod])
     const refused = (part: string): unknown => expect.objectContaining({ status: "refused", code: "TSL-E500", detail: expect.stringContaining(part) })
