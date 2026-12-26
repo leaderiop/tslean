@@ -136,3 +136,4 @@ export function tup(): number { const t: [number[]] = [[1, 2]]; t.pop(); return 
 - R4: no regenerated artifact is listed, none changes. Tracker diff empty.
 - Deviations: 1 (the write-back rule) accepted, same file and cause; 2 (touches amended on `main` first) as described; 3 (attribution lines) no effect.
 - Baseline-only: yes, no failing test. Flakes: none.
+- `main` moved after the gate (248299073: T-P6-331 and plan commits, only `spec/` and `.plan/`): rebased again, the register row is revision 1.413. No suite reads what changed; the spec scripts, `check-plan`, `--touches-diff`, typecheck and the §9.2 static steps were run again → exit 0 (the steps 3, their pass).
