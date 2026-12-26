@@ -68,7 +68,7 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
     const mod = (await modules()).get(REL)!
     const node = await nodeExports()
     const functions = functionsOf(mod, node)
-    expect([functions.length, functions.filter((f) => f.bool).length, functions.filter((f) => f.fn.startsWith("kept")).length]).toEqual([68, 8, 7])
+    expect([functions.length, functions.filter((f) => f.bool).length, functions.filter((f) => f.fn.startsWith("kept")).length]).toEqual([71, 8, 7])
     const guards: string[] = []
     let failing = 0
     for (const { fn, bool } of functions) {
@@ -85,8 +85,8 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
         expect(run(arg), `${fn}(${JSON.stringify(arg)})`).not.toBe(run(bool ? true : "A"))
       }
     }
-    // 54 functions of a text at 3 other values, less the 19 of `HAS_TAG`, and 7 of a boolean.
-    expect(failing).toBe(150)
+    // 57 functions of a text at 3 other values, less the 19 of `HAS_TAG`, and 7 of a boolean.
+    expect(failing).toBe(159)
     const outcome = await lean(linesOf(mod, guards).join("\n") + "\n", { name: "TextCastToATag" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)

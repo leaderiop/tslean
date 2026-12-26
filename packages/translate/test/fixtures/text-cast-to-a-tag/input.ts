@@ -48,6 +48,7 @@ const okOf = (r: Res): boolean => r.ok
 const asU = (w: W): U => w
 const same = (a: A): A => a
 const taken = (t: "A"): string => tagOf({ _tag: t, v: 1 })
+const claimedCall = (t: string): "A" => t as "A"
 /** The parameter of a method is bivariant: a function of `"A"` is one of `string`, with no cast and no predicate. */
 interface OfText { of(t: string): string }
 interface ToUnion { of(t: string): U }
@@ -121,6 +122,8 @@ export function bivariantUnion(t: string): string { const f: ToUnion["of"] = (k:
 // The spread.
 export function spread(t: string): string { const a: A = { _tag: "A", v: 2 }; const b: A = { ...a, _tag: t as "A" }; return b._tag }
 export function spreadBoth(t: string): string { const a: A = { _tag: "A", v: 2 }; const b: A = { ...a, _tag: t as "A", v: 3 }; return tagOf(b) }
+/** The value given is the result of a call, which Lean binds first. */
+export function spreadCalled(t: string): string { const a: A = { _tag: "A", v: 2 }; const b: A = { ...a, _tag: claimedCall(t) }; return b._tag }
 export function merged(t: string): string { const a: A = { _tag: "A", v: 2 }; const p = { v: 3 }; const b: A = { ...a, ...p, _tag: t as "A" }; return b._tag }
 export function mergedWhen(t: string): string { const a: A = { _tag: "A", v: 1, ...(t !== "" ? { _tag: t as "A" } : {}) }; return a._tag }
 /** The tag is the one of the optional field where it is present, and the one before it elsewhere. */
@@ -139,6 +142,9 @@ export function overwritten(t: string): string { const s: S = { _tag: t, v: 1 };
 function retagged(t: string): MU { let w: MW = { _tag: "A", v: 1, w: 1 }; w._tag = t as "A"; return w }
 export function assigned(t: string): string { return tagOfMU(retagged(t)) }
 export function assignedVariant(t: string): string { let a: MA = { _tag: "A", v: 1 }; if (t !== "") { a.v = 2; a._tag = t as "A" } return a._tag }
+export function assignedCalled(t: string): string { let a: MA = { _tag: "A", v: 1 }; a._tag = claimedCall(t); return a._tag }
+/** A field of the variant that is no tag is assigned as ever. */
+export function assignedField(t: string): string { let a: MA = { _tag: "A", v: 0 }; a.v = t.length; a._tag = t as "A"; return a._tag + (a.v === 1 ? "one" : "other") }
 
 // A boolean.
 export function bool(b: boolean): boolean { const r: Ok = { ok: b as true, v: 1 }; return r.ok }
