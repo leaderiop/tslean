@@ -21,7 +21,7 @@ const SAME_AS_ON = [
   "ifTest", "ifTestOfBox", "conditionalTest", "whileTest", "forTest", "doTest",
   "negation", "negationOfBox", "negationArgument", "negationTest", "doubleNegationTest", "negatedLocal",
   "tupleTest", "optionalElementValue", "nullishTest", "negationOfRecord",
-  "groupNumber", "groupTemplate", "groupKind", "groupTest", "groupNegation", "groupIsUndefined",
+  "groupNumber", "groupTemplate", "groupKind", "groupTest", "groupNegation", "groupIsUndefined", "unknownResult",
 ]
 
 /** A tested `&&` / `||` of an element read: the flag-on checker types the node with the operands' values, the flag-off
@@ -31,7 +31,7 @@ const TESTED_LOGIC = ["andTest", "andTestOfBox", "orTestOfBox", "negatedAndTest"
 const REFUSED: Readonly<Record<string, string>> = {
   numberParameter: "TSL-E246", genericParameter: "TSL-E246", unaryPlus: "TSL-E246", minusTest: "TSL-E246", relationTest: "TSL-E246", relation: "TSL-E246", member: "TSL-E246",
   optionalMember: "TSL-E246", literalTemplate: "TSL-E246", orValue: "TSL-E246", andValue: "TSL-E246", negationLocal: "TSL-E246", negationAnnotated: "TSL-E246", negationUnknown: "TSL-E246",
-  doubleNegationValue: "TSL-E246", negatedAndValue: "TSL-E246", conditionalResult: "TSL-E246", switchValue: "TSL-E246", switchKind: "TSL-E246", switchKindInner: "TSL-E246", unknownResult: "TSL-E246",
+  doubleNegationValue: "TSL-E246", negatedAndValue: "TSL-E246", conditionalResult: "TSL-E246", switchValue: "TSL-E246", switchKind: "TSL-E246", switchKindInner: "TSL-E246",
   numberOfBoolean: "TSL-E214", numberOfNullable: "TSL-E214", stringOf: "TSL-E214", booleanOf: "TSL-E214",
 }
 

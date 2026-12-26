@@ -63,10 +63,11 @@ describe("an `unknown` element narrowed by `Array.isArray` where it is read (T-P
     expect(result.program.diagnostics.filter((d) => d.span.file.endsWith("/refused.ts") && d.span.line === line).map((d) => d.code)).toContain(code)
   })
 
-  it("with `noUncheckedIndexedAccess` off, a tuple member is read and an array element keeps the refusal of every such read", async () => {
+  it("with `noUncheckedIndexedAccess` off, a tuple member and an element are read alike: `unknown` says that the element may be `undefined`", async () => {
     const result = await extract("tsconfig.unchecked.json")
     expect(outcome(result, "/unchecked.ts", "tupleMember")).toBe("extracted")
     expect(listReads(result, "tupleMember")).toEqual([LIST])
-    expect([outcome(result, "/unchecked.ts", "arrayElement"), outcome(result, "/unchecked.ts", "stringElement")]).toEqual(["refused TSL-E246", "refused TSL-E246"])
+    expect([outcome(result, "/unchecked.ts", "arrayElement"), outcome(result, "/unchecked.ts", "stringElement")]).toEqual(["extracted", "extracted"])
+    expect(listReads(result, "arrayElement")).toEqual([LIST])
   })
 })

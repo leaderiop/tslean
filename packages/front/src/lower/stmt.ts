@@ -278,21 +278,20 @@ function lowerDeclarationList(ctx: LowerContext, list: Node, node: Node): Lowere
  * where the checker types it as the element (`held`, T-P6-90) is declared at what it holds, `T | undefined`, as with
  * `noUncheckedIndexedAccess` on, and its uses are judged one by one (`expr.ts` `lowerIdentifier`). Refused `TSL-E246`
  * instead: a name that is assigned again, since the assignment changes what the checker and the tests of the program
- * (`expr.ts` `provenPresent`) say of it; one declared at a type that is neither the element's nor that option
- * (`const x: T | undefined = xs[i]`); and one of an `unknown` element, which has no option (`unknown` admits
- * `undefined`). */
-function bindName(ctx: LowerContext, node: Node, type: TsirType, held: ElementOption | undefined, mutable: boolean, init: TsirExpr | null): Extract<TsirStmt, { k: "let" }> | Diagnostic {
+ * (`expr.ts` `provenPresent`) say of it; and one declared at a type that is neither the element's nor that option
+ * (`const x: T | undefined = xs[i]`). A name declared `unknown` holds the absent value as any other, and the checker reads
+ * it as `unknown` whatever is assigned to it: it is declared at its own type (T-P6-217). */
+function bindName(ctx: LowerContext, node: Node, type: TsirType, absent: ElementOption | undefined, mutable: boolean, init: TsirExpr | null): Extract<TsirStmt, { k: "let" }> | Diagnostic {
   const name = identifierText(node) ?? bug("a bound name without text")
   const id = bindLocal(ctx, node, name)
+  const held = isUnknownType(type) ? undefined : absent
   if (held !== undefined) {
     const declared = JSON.stringify(type)
     const why = assignedAgain(ctx, node, id)
       ? "assigned again"
-      : isUnknownType(held.some)
-        ? "of `unknown` elements"
-        : declared !== JSON.stringify(held.some) && declared !== JSON.stringify(held)
-          ? "declared at a type other than the element's"
-          : undefined
+      : declared !== JSON.stringify(held.some) && declared !== JSON.stringify(held)
+        ? "declared at a type other than the element's"
+        : undefined
     if (why !== undefined) return refuseStmt(ctx, "TSL-E246", node, `a name bound to an index read and ${why}, with \`noUncheckedIndexedAccess\` off: the read may be \`undefined\`, and the uses of the name are not decided from what it holds`)
     bindElementName(ctx, id, held)
   }

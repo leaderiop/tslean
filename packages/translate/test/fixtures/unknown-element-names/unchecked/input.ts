@@ -37,9 +37,9 @@ export function propertyTag(v: unknown, k: string): string { return isObject(v) 
 export function propertyUndef(v: unknown, k: string): boolean { return isObject(v) && v[k] === undefined }
 export function propertyNull(v: unknown, k: string): boolean { return isObject(v) && v[k] === null }
 
-// Refused by the front end (`TSL-E246`): a name, and a read at a type the checker narrowed.
-export function refusedName(xs: unknown[], i: number): boolean { const x = xs[i]; return x === undefined }
-export function refusedPattern(xs: unknown[]): boolean { const [x] = xs; return x === undefined }
-export function refusedNarrowed(xs: unknown[], i: number): string { return xs[i] === undefined ? "undefined" : typeof xs[i] }
+// A name, and a read at a type the checker narrowed (T-P6-217).
+export function name(xs: unknown[], i: number): boolean { const x = xs[i]; return x === undefined }
+export function pattern(xs: unknown[]): boolean { const [x] = xs; return x === undefined }
+export function narrowed(xs: unknown[], i: number): string { return xs[i] === undefined ? "undefined" : typeof xs[i] }
 // Narrowed to a kind (`string`, the option of it with the flag off) and passed at an `unknown` parameter: the carrier (T-P6-198).
 export function narrowedArgument(xs: unknown[]): number { return typeof xs[0] === "string" ? weight(xs[0]) : -1 }

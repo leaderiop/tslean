@@ -1,0 +1,69 @@
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
+import { describe, expect, it } from "vitest"
+import { extractTypeValid } from "../../front/src/extract.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+import { translate } from "../src/translation.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+/** T-P6-217: with `noUncheckedIndexedAccess` off, an element that is not there is `undefined` wherever its place is typed `unknown`,
+ * and an element whose own type admits `undefined` is read as with the flag on. Every function of the fixture is called with an
+ * empty list, with a list of one and with a list of two, and judged against real Lean and Node. */
+
+const DIR = "packages/translate/test/fixtures/unchecked-element-as-unknown"
+
+const str = (s: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
+
+/** A string in Lean, with what the runs of a call that throws are told apart by. */
+const ran = (call: string): string => `(match (${call} : TsLean.JsResult TsLean.TslValue TsLean.JsString).run with | some (.ok s) => s | some (.error _) => ${str("thrown")} | none => ${str("failed")})`
+
+type Arguments = readonly (readonly [lean: string, js: readonly unknown[]])[]
+
+/** The lists each family of functions is called with, by the first letter of its name. */
+const LISTS: Readonly<Record<string, Arguments>> = {
+  u: [
+    ["[]", []],
+    ["[.undef]", [undefined]],
+    ["[.null, .null, .null]", [null, null, null]],
+    [`[.str ${str("a")}, .null, .str ${str("c")}]`, ["a", null, "c"]],
+    ["[.num (.int 1)]", [1]],
+    [`[.arr [.str ${str("b")}]]`, [["b"]]],
+  ],
+  o: [
+    ["[]", []],
+    ["[none]", [undefined]],
+    [`[some ${str("a")}]`, ["a"]],
+  ],
+  s: [
+    ["[]", []],
+    [`[${str("q")}]`, ["q"]],
+    [`[${str("a")}, ${str("b")}]`, ["a", "b"]],
+  ],
+}
+
+const inNode = (f: (xs: readonly unknown[]) => string, xs: readonly unknown[]): string => {
+  try {
+    return f(xs)
+  } catch {
+    return "thrown"
+  }
+}
+
+describe("an element read where the place takes `undefined`, with `noUncheckedIndexedAccess` off (T-P6-217)", () => {
+  it("every function gives Node's value in the real Lean compiler, for a list with the element and one without", { timeout: 900000 }, async () => {
+    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
+    const mod = program.modules.find((m) => m.path === `${DIR}/input.ts`)!
+    expect([...translate([mod]).declarations].filter(([, o]) => o.status === "refused")).toEqual([])
+    const node = (await import(pathToFileURL(join(REPO, DIR, "input.ts")).href)) as Record<string, (xs: readonly unknown[]) => string>
+    const names = Object.keys(node)
+    expect(names.length).toBe(61)
+    // The parameter of the functions named `…Chain` that are exported is a list or `undefined`.
+    const argument = (name: string, list: string): string => (name === "uNameChain" || name === "sDeclaredChain" ? `(some ${list})` : list)
+    const guards = names.flatMap((name) => LISTS[name[0]!]!.map(([list, xs]) => `#guard ${ran(`${name} ${argument(name, list)}`)} == ${str(inNode(node[name]!, xs))}`))
+    expect(guards.length).toBe(17 * 6 + 7 * 3 + 37 * 3)
+    const outcome = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(`${DIR}/input.ts`, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`, { name: "UncheckedElementAsUnknown" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
+  })
+})

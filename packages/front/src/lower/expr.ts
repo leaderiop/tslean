@@ -1041,8 +1041,7 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   // An element of type `unknown` narrowed by `Array.isArray` to `any[]` (T-P6-173): a list of `unknown` values.
   const checked = narrowedUnknownElement(ctx, node) ? UNKNOWN_LIST_TYPE : placeReadType(ctx, node, typeAt(ctx, node), declaredElementType(ctx, arr, index, view.questionDotToken !== undefined))
   const read: TsirExpr = { k: "index", arr, index, type: checked, span: ctxSpan(ctx, node) }
-  // With `noUncheckedIndexedAccess` off, an `unknown` element at an `unknown` place is the carrier, absent or not (T-P6-204).
-  if (flagEvidence(ctx).indexReads || (readsUnknownPlace(ctx, read) && landsAtUnknown(ctx, node))) return read
+  if (flagEvidence(ctx).indexReads) return read
   const type = uncheckedIndexReadType(ctx, node, arr, checked, () => useTakesAbsent(ctx, node))
   return type !== checked && "code" in type ? type : { ...read, type }
 }
@@ -1194,22 +1193,19 @@ export function lowerPatternPropertyRead(ctx: LowerContext, at: Node, obj: TsirE
  * exists yet: a later ADR-EL-001 construct). Two elements are refused whatever the use. A `null` element: no TSIR type is
  * `null | undefined` (`TSL-E103` with the flag on). A `T | null` element: a limit of this lowering, which builds only
  * `T | undefined`; the type of the read exists (an option with `none: "both"`, what the flag on gives), and an option
- * around the element's own would be another type. An `unknown` element read in place stays `unknown`, which holds
- * `undefined` (T-P6-100); bound to a name it keeps the option, and `stmt.ts` `bindName` refuses it. The type is kept as it is when the checker's type already admits
- * `undefined` (an element `T | undefined`, an optional-chain receiver), when the receiver is a tuple (a fixed member is
- * not read through an index signature), and when it is a deferred refusal (the declaration is refused anyway). */
+ * around the element's own would be another type. The type is kept as it is, and is evidence, when it admits `undefined` or
+ * the element is declared to ({@link elementDeclaredAbsent}: `unknown`, `T | undefined`): what the flag adds is in it, so
+ * the checker types and narrows the read alike with the flag on and off (T-P6-100, T-P6-217). It is kept too when the
+ * receiver is a tuple (a fixed member is not read through an index signature), and when it is a deferred refusal (the
+ * declaration is refused anyway). */
 function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, type: TsirType, takesAbsent: () => boolean): TsirType | Diagnostic {
   if ("code" in type) return type
   const decls = declarations(ctx.types)
   const receiver = unaliased(arr.type.k === "option" ? arr.type.some : arr.type, decls)
   if (receiver.k === "tuple") return type
+  if (admitsUndefined(ctx, type) || elementDeclaredAbsent(ctx, node)) return type
   const element = unaliased(type, decls)
-  if ((element.k === "option" && element.none === "undef") || element.k === "undef" || element.k === "void") return type
-  if (element.k !== "option" && element.k !== "null" && takesAbsent()) {
-    // `unknown` admits `undefined` itself: the read is an `unknown` value, absent or not, as with the flag on (T-P6-100).
-    if (isUnknownType(element) && !bindsName(ctx, node)) return type
-    return { k: "option", some: type, none: "undef" }
-  }
+  if (element.k !== "option" && element.k !== "null" && takesAbsent()) return { k: "option", some: type, none: "undef" }
   return refuseExpr(
     ctx,
     "TSL-E246",
@@ -1218,27 +1214,50 @@ function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, ty
   )
 }
 
-/** Is the read at `node` bound to a name: the initializer of a declaration, or an element of an array pattern (located at
- * its name)? */
-function bindsName(ctx: LowerContext, node: Node): boolean {
-  return node.kind === SyntaxKind.Identifier || useOf(ctx, node).parent?.kind === SyntaxKind.VariableDeclaration
+/** Is `undefined` a value of `type`: `unknown`, an option whose absent value is `undefined`, `undefined`, `void`? */
+function admitsUndefined(ctx: LowerContext, type: TsirType): boolean {
+  const resolved = unaliased(type, declarations(ctx.types))
+  return isUnknownType(resolved) || resolved.k === "undef" || resolved.k === "void" || (resolved.k === "option" && resolved.none !== "null")
 }
+
+/** Does the element that `node` (`xs[i]`, `d[k]`, `d.k`) reads, of a list or through an index signature, have a DECLARED type that
+ * admits `undefined`, whatever a test narrowed the read to (T-P6-217)? For a receiver of a union (`string | (string | undefined)[]`)
+ * one of the declared types is enough, since the read has the union of them. Asked of the checker, whose type is the evidence:
+ * the model's own list may say more (a match array holds `string | undefined`, where the library declares `string`). */
+function elementDeclaredAbsent(ctx: LowerContext, node: Node): boolean {
+  if (node.kind !== SyntaxKind.ElementAccessExpression && node.kind !== SyntaxKind.PropertyAccessExpression) return false
+  const receiver = certain(() => ctx.adapter.typeAt((node as unknown as { readonly expression: Node }).expression))
+  const elementsOf = (holder: CheckerType): readonly CheckerType[] => {
+    const item = arrayElementType(ctx, holder)
+    return item !== undefined ? [item] : (certain(() => ctx.adapter.indexInfos(holder)) ?? []).map((info) => info.value)
+  }
+  const elements = receiver === undefined ? [] : unionMembers(ctx.adapter, receiver).flatMap(elementsOf)
+  return elements.some((element) => unionMembers(ctx.adapter, element).some((part) => ABSENT_FACTS.some((fact) => ctx.adapter.typeFacts(part).has(fact))))
+}
+
+/** The checker's facts of a type that `undefined` is a value of. */
+const ABSENT_FACTS: readonly TypeFact[] = ["unknown", "any", "undefined"]
 
 /** The use of an index read takes the absent value `undefined` as JavaScript produces it, so the option-typed read means
  * what JavaScript does. The rule (T-P6-27, T-P6-88): JavaScript defines the use on `undefined` without the element, and
  * no checker type around the read is computed from the (weakened) element. So: the left operand of `??`; an operand of a
  * strict comparison `===`/`!==`; the operand of a non-null assertion `!` (recorded as an assumption, as with the flag on);
  * the operand of `typeof` (typed by the operator alone), except a `typeof` that is the scrutinee of a `switch` without a
- * `default` ({@link isScrutineeWithoutDefault}); an interpolation of a template literal typed `string`; a test of
- * truthiness ({@link isTested}, {@link negationTakesAbsent}); or a position whose contextual type admits `undefined` (a
- * returned value, an argument, an arrow body; not an item of an enclosing literal or conditional), an argument whose
- * parameter is declared `any` or `unknown` included (`Number(value?: any)`). The initializer of a local takes it too:
- * every use of the name is then judged by this same rule (T-P6-90, `stmt.ts` `bindName`).
- * Not the value of an assignment, even when the declared type admits `undefined`: the checker narrows the variable to the
+ * `default` ({@link isScrutineeWithoutDefault}); a thrown value; an interpolation of a template literal typed `string`;
+ * a test of truthiness ({@link isTested}, {@link negationTakesAbsent}); a place typed `unknown` ({@link landsUnread},
+ * T-P6-217); or a position whose contextual type admits `undefined` (a returned value, an argument, an arrow body, the
+ * operand of `as T`; not an item of an enclosing literal or conditional), an argument whose parameter is declared `any`
+ * included (`Number(value?: any)`). The initializer of a local takes it too: every use of the name is then judged by this
+ * same rule (T-P6-90, `stmt.ts` `bindName`).
+ * Not the value of an assignment to a variable declared `T | undefined`: the checker narrows the variable to the
  * value's (weakened) type there, so a later read of it would rest on that type. Parentheses are looked through. */
 function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
+  // `unknown` holds `undefined`.
+  if (landsUnread(ctx, node)) return true
   const { site, parent } = useOf(ctx, node)
   if (parent?.kind === SyntaxKind.NonNullExpression) return true
+  // Any value is thrown, and the checker types nothing by it.
+  if (parent?.kind === SyntaxKind.ThrowStatement) return true
   if (parent?.kind === SyntaxKind.TypeOfExpression) return !isScrutineeWithoutDefault(ctx, parent)
   // A template literal is typed `string`, or a literal type built from the element's (`as const`, a contextual literal
   // union: `x-${ks[i]}` is `"x-a" | "x-b"`), which is then the weakened type.
@@ -1262,8 +1281,8 @@ function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
     if (operator === SyntaxKind.EqualsEqualsEqualsToken || operator === SyntaxKind.ExclamationEqualsEqualsToken) {
       return constantOperand(ctx, sameNode(view.left, site) ? view.right : view.left) !== undefined || mappedKind(typeAt(ctx, node)) !== "lit"
     }
-    // An assignment narrows its target to the type of the value (the weakened element type): a later read of the
-    // target would rest on it, whatever the target's declared type.
+    // An assignment narrows a target declared as a union to the type of the value (the weakened element type): a later
+    // read of the target would rest on it. One declared `unknown` is not narrowed, and was taken above.
     if (operator === SyntaxKind.EqualsToken) return false
   }
   // The initializer of a declaration: the name holds the absent value, and each of its uses is judged. A module constant
@@ -1272,13 +1291,14 @@ function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
     return parent.parent?.parent?.parent?.kind !== SyntaxKind.SourceFile
   }
   // A contextual type is the read's type only where nothing around the read is typed from it: a returned value, an
-  // argument, an arrow function's expression body. Inside an array or object literal, a conditional branch or any
+  // argument, an arrow function's expression body, the operand of `as T`, which is a `T` whatever it holds. Inside an
+  // array or object literal, a conditional branch or any
   // other enclosing expression, the checker types the enclosing expression from the weakened element (`[xs[i]]` is
   // `number[]` even into `(number | undefined)[]`), so an option-typed item would sit in a weakened TSIR type: refused.
-  if (!contextualTypeIsTheRead(parent, site)) return false
+  if (!contextualTypeIsTheRead(parent, site) && !isAssertion(parent)) return false
   // A parameter declared `any` or `unknown` says that it takes `undefined`. A type parameter is not one: the checker
   // instantiates it with the weakened element.
-  if (isArgument(parent, site) && contextTakesAnyValue(ctx, site)) return true
+  if ((isArgument(parent, site) || isAssertion(parent)) && contextTakesAnyValue(ctx, site)) return true
   const contextual = contextualType(ctx, site)
   if (contextual === undefined) return false
   const resolved = unaliased(contextual, declarations(ctx.types))
@@ -1550,6 +1570,11 @@ function contextualTypeIsTheRead(parent: Node | undefined, site: Node): boolean 
   if (isArgument(parent, site)) return true
   if (parent.kind === SyntaxKind.ArrowFunction) return sameNode((parent as unknown as { body: Node }).body, site)
   return false
+}
+
+/** `x as T`, `<T>x`. An `as const` is written on a literal, never on a read. */
+function isAssertion(node: Node | undefined): boolean {
+  return node?.kind === SyntaxKind.AsExpression || node?.kind === SyntaxKind.TypeAssertionExpression
 }
 
 /** `site` is an argument of the call or `new` that is its parent, not the callee. */
@@ -4032,6 +4057,8 @@ function stringKeyedLiteral(ctx: LowerContext, node: Node, fields: readonly Expr
  * at it, which checks the claim, and lands as that kind. */
 function atUnknownPlace(ctx: LowerContext, node: Node, read: Lowered): Lowered {
   if (isDiagnostic(read) || isCarrierKind(read.type)) return read
+  // An element that may be absent, which the checker types as if it were not (T-P6-217): what holds it is typed by the place.
+  if (absentElementType(ctx, node, read) !== undefined) return landsIf(true, read)
   const inPlace = isUnknownType(read.type) || readsUnknownPlace(ctx, read)
   if (inPlace && read.k === "index") CARRIER_READS.add(node)
   if (!(inPlace || read.k === "var") || !landsAtUnknown(ctx, node)) return read
@@ -4089,8 +4116,8 @@ function landsAtUnknown(ctx: LowerContext, node: Node): boolean {
   return contextual !== undefined && ctx.adapter.typeFacts(contextual).has("unknown")
 }
 
-/** Does `parent` take the value of its child `site` as it is: a `return`, an argument, the body of an arrow function, or an
- * expression that holds it, a property or an item of a literal, or a conditional (of whose children only the arms have a
+/** Does `parent` take the value of its child `site` as it is: a `return`, an argument, the body of an arrow function, a
+ * declaration (whose contextual type is its annotation), or an expression that holds it, a property or an item of a literal, or a conditional (of whose children only the arms have a
  * contextual type)? An operand of an operator (`a ?? b`), of `!` or of a cast is read by it. */
 function takesTheValue(parent: Node | undefined, site: Node): boolean {
   switch (parent?.kind) {
@@ -4098,10 +4125,44 @@ function takesTheValue(parent: Node | undefined, site: Node): boolean {
     case SHORTHAND_PROPERTY_ASSIGNMENT:
     case SyntaxKind.ArrayLiteralExpression:
     case SyntaxKind.ConditionalExpression:
+    case SyntaxKind.VariableDeclaration:
       return true
     default:
       return contextualTypeIsTheRead(parent, site)
   }
+}
+
+/** Does the value of `node` land at a place of type `unknown` ({@link landsAtUnknown}, or an assignment to one), with no
+ * expression around it read at the type the checker makes from it (T-P6-217)? Such a place is never narrowed by what is
+ * stored in it, and each literal, conditional and function that holds the value on its way there is lowered at the type of the
+ * place ({@link LANDED}). The checker's own type of the holder is read below a `satisfies` or an `as const`
+ * ({@link demandingSite}), and by what reads the value of an assignment, `(o = { v: xs[0] }).v`. */
+function landsUnread(ctx: LowerContext, node: Node): boolean {
+  const { site, parent } = useOf(ctx, node)
+  const contextual = isAssignment(parent) ? checkerContextualType(ctx, site) : undefined
+  if (!landsAtUnknown(ctx, node) && !(contextual !== undefined && ctx.adapter.typeFacts(contextual).has("unknown"))) return false
+  if (demandingSite(ctx, node) === undefined) return false
+  for (let at = node, holder: Node | undefined = node.parent; holder !== undefined; at = holder, holder = holder.parent) {
+    if (isAssignment(holder)) return isDiscarded(ctx, holder)
+    // The function that returns it, as in `demandingSite`.
+    while (holder !== undefined && at.kind === SyntaxKind.ReturnStatement && holder.kind !== SyntaxKind.ArrowFunction && holder.kind !== SyntaxKind.FunctionExpression) holder = holder.parent
+    if (holder === undefined || (holder.kind !== SyntaxKind.ReturnStatement && !isPartOfValue(holder))) return true
+  }
+  return true
+}
+
+/** Is `node` an assignment `a = b`? A read is lowered of its right operand alone: the left one is written. */
+function isAssignment(node: Node | undefined): node is Node {
+  return node?.kind === SyntaxKind.BinaryExpression && (node as unknown as { readonly operatorToken: { readonly kind: SyntaxKind } }).operatorToken.kind === SyntaxKind.EqualsToken
+}
+
+/** Is the value of the expression `node` read by nothing: a statement of its own, or the initializer or the update of a `for`? */
+function isDiscarded(ctx: LowerContext, node: Node): boolean {
+  const { site, parent } = useOf(ctx, node)
+  if (parent?.kind === SyntaxKind.ExpressionStatement) return true
+  if (parent?.kind !== SyntaxKind.ForStatement) return false
+  const { condition } = parent as unknown as { readonly condition?: Node }
+  return condition === undefined || !sameNode(condition, site)
 }
 
 /** The expressions lowered at the type their position demands, not at the checker's own type of them (T-P6-185): an object
@@ -4211,6 +4272,7 @@ function isPartOfValue(node: Node): boolean {
     case SyntaxKind.ParenthesizedExpression:
     case OBJECT_LITERAL_EXPRESSION:
     case PROPERTY_ASSIGNMENT:
+    case SHORTHAND_PROPERTY_ASSIGNMENT:
     case SPREAD_ASSIGNMENT:
     case SyntaxKind.ArrayLiteralExpression:
     case SyntaxKind.ConditionalExpression:

@@ -28,6 +28,7 @@ export function iso8601(date: string): boolean {
 export function numberOfString(xs: string[], i: number): number { return Number(xs[i]) }
 export function numberOfNumber(xs: number[], i: number): number { return Number(xs[i]) }
 export function numberOfUnit(s: string, i: number): number { return Number((s[i])) }
+export function unknownResult(xs: number[], i: number): unknown { return xs[i] }
 export function numberOfUnion(u: string | string[], i: number): number { return Number(u[i]) }
 export function unknownArgument(xs: number[], i: number): boolean { return isAbsent(xs[i]) }
 function isAbsent(v: unknown): boolean { return v === undefined }
@@ -104,7 +105,6 @@ export function switchValue(xs: string[], i: number): number { switch (xs[i]) { 
 // Without a `default`, the checker decides from the element that the clauses are exhaustive: `k` would be `"b"` after them.
 export function switchKind(xs: number[], i: number): number { let k: "" | "b" = ""; switch (typeof xs[i]) { case "number": k = "b"; break } return k ? 1 : 2 }
 export function switchKindInner(xs: number[], i: number): number { let k: 0 | 1 = 0; switch (typeof (xs[i])) { case "number": k = 1; break } return k || 2 }
-export function unknownResult(xs: number[], i: number): unknown { return xs[i] }
 // Refused by the conversion itself: no form converts it (with the flag on too).
 export function numberOfBoolean(xs: boolean[], i: number): number { return Number(xs[i]) }
 export function stringOf(xs: string[], i: number): string { return String(xs[i]) }

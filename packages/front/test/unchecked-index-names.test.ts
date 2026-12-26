@@ -20,7 +20,7 @@ const SAME_AS_ON = [
   "group", "property", "shared", "annotatedOption", "letName", "letShadowed", "letPattern", "forName", "oneValueConstant", "oneValueUndefined", "alias", "parameterPattern", "callback",
   "inThen", "inElse", "afterReturn", "afterElse", "afterBothReturn", "afterThrow", "afterContinue", "afterBreak", "inSwitch", "conditional", "conditionalElse",
   "rightOfAnd", "rightOfOr", "literalTest", "typeofTest", "typeofUndefined", "orTest", "bothTest", "closure", "called", "present",
-  "afterLongBlock", "templateTest", "numberTest", "trueTest", "falseTest", "provenTest", "honestElement", "honestAlias", "honestTest",
+  "afterLongBlock", "templateTest", "numberTest", "trueTest", "falseTest", "provenTest", "honestElement", "honestAlias", "honestTest", "unknownElement",
 ]
 
 /** Extracted, and different from the flag-on TSIR for the stated reason. */
@@ -42,7 +42,7 @@ const REFUSED: Readonly<Record<string, string>> = {
   nullishTest: "x + 1", typeofOtherName: "x.length", eitherRight: "x.length", reassignedShorthand: "x = xs[0]",
   inElseOfThen: "x.length", afterThenOnly: "x.length", beforeTest: "x.length", leftOfAnd: "x.length", rightOfWrongOr: "x.length", eitherAnd: "x.length", eitherOr: "x.length",
   otherName: "x.length", comparedUnknown: "x.length", differsFromLiteral: "x.length", typeofOther: "x.length", negativeTest: "x + 1", differsFromInfinity: "x + 1", forInitializer: "x.length", doBody: "x.length", heldTest: "x.length",
-  reassigned: "x = xs[i]", reassignedPattern: "a] = xs", reassignedInClosure: "x = xs[0]", unknownElement: "x = xs[i]", wider: "x: number | string", nestedPattern: "[a]",
+  reassigned: "x = xs[i]", reassignedPattern: "a] = xs", reassignedInClosure: "x = xs[0]", wider: "x: number | string", nestedPattern: "[a]",
   nullishOther: "x ??", nullishRead: "xs[i] ??", oneValue: "x) {", oneValueRead: "xs[i])",
   nullRead: "xs[i] ===", nullName: "xs[i];", nullPattern: "x] = xs", nullMapRead: "m.k;", nullAliased: "xs[i];",
   nullableRead: "xs[i] ===", nullableName: "xs[i];",

@@ -157,12 +157,13 @@ export function forInitializer(xs: string[], i: number): number { const x = xs[i
 export function doBody(xs: string[], i: number): number { const x = xs[i]; let n = 0; do { n = n + x.length + 1 } while (x && n < 3); return n }
 export function heldTest(xs: string[], i: number): number { const x = xs[i]; const has = x !== undefined; if (has) return x.length; return -1 }
 export function differsFromInfinity(xs: number[], i: number): number { const x = xs[i]; if (x !== Infinity) return x + 1; return -1 }
+// An `unknown` element says itself that it may be `undefined` (T-P6-217).
+export function unknownElement(xs: unknown[], i: number): boolean { const x = xs[i]; return x === undefined }
 // Refused: the name is assigned again, or declared at another type.
 export function reassigned(xs: number[], i: number): boolean { let x = xs[i]; x = 1; return x === undefined }
 export function reassignedPattern(xs: number[]): boolean { let [a] = xs; a = 1; return a === undefined }
 export function reassignedShorthand(xs: number[], o: { readonly x: number }): boolean { let x = xs[0]; ({ x } = o); return x === undefined }
 export function reassignedInClosure(xs: number[], ys: number[]): boolean { let x = xs[0]; ys.forEach((y) => { x = y }); return x === undefined }
-export function unknownElement(xs: unknown[], i: number): boolean { const x = xs[i]; return x === undefined }
 export function wider(xs: number[], i: number): boolean { const x: number | string = xs[i]; return x === undefined }
 export function nestedPattern(xs: number[][]): boolean { const [[a]] = xs; return a === undefined }
 // Refused: a use around which the checker computes a type from the element.

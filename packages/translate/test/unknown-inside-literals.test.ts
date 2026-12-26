@@ -93,7 +93,7 @@ describe("an `unknown` value inside a literal, a conditional or a function at an
     ], "UnknownInsideLiteralsUnchecked")
   })
 
-  it("with `noUncheckedIndexedAccess` off, an element of another type is no `unknown` value, and refused", async () => {
+  it("with `noUncheckedIndexedAccess` off, an element of another type is refused in a literal the checker types by it", async () => {
     const { refused } = await outcomesOf(`${DIR}/unchecked`, "refused.ts")
     expect(refused.map((o) => [String(o.decl).split("#").pop(), ...o.codes])).toEqual([["other", "TSL-E246"]])
   })

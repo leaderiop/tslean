@@ -3,7 +3,7 @@ id: T-P6-217
 title: "With `noUncheckedIndexedAccess` off, `return xs[0]` from a function that returns `unknown` is refused TSL-E246"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf177-impl-T-P6-217
 claimed_at: 2026-12-26T00:51Z
 size: S

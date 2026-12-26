@@ -12,8 +12,8 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-100: `const x = xs[i]` over `xs: unknown[]`. `undefined` is a value of the `unknown` carrier, so an element that is
  * not there is that value: the name is the carrier, tested and narrowed as a parameter typed `unknown` is, and so is an
- * element read in place and a property of a narrowed object. With `noUncheckedIndexedAccess` off (`unchecked/`) the names are
- * refused (T-P6-90) and the reads in place are the carrier all the same. Every row runs the fixture function in Node (this process
+ * element read in place and a property of a narrowed object. With `noUncheckedIndexedAccess` off (`unchecked/`) the names
+ * and the reads in place are the carrier all the same (T-P6-217). Every row runs the fixture function in Node (this process
  * imports the fixture) and becomes a `#guard` on the emitted Lean, through the real compiler. */
 
 const DIR = "packages/translate/test/fixtures/unknown-element-names"
@@ -52,17 +52,14 @@ const REFUSED = ["refusedName"]
 
 const UNCHECKED_ROWS: readonly Row[] = [
   ...each(["argument", "lambda", "optionalParameter", "readonly", "aliased", "generic"], at),
-  ...each(["isUndef", "notUndef", "isNull", "notNull", "tag", "isString", "typeofUndef", "kind", "array"], at),
-  ...each(["loop", "pastEnd", "undefinedArgument", "narrowedArgument"], LISTS.map((xs) => [xs])),
+  ...each(["isUndef", "notUndef", "isNull", "notNull", "tag", "isString", "typeofUndef", "kind", "array", "name", "narrowed"], at),
+  ...each(["loop", "pastEnd", "undefinedArgument", "narrowedArgument", "pattern"], LISTS.map((xs) => [xs])),
   ...each(["arrow"], [[VALUES, INDEXES]]),
   ...each(["inner"], [0, 1, 2, 3].map((i) => [[[], ["ab"], [undefined]], i])),
   ...each(["includes"], INDEXES.flatMap((i) => [[VALUES.slice(0, 9), i, [undefined, "ab", 3]], [VALUES.slice(0, 9), i, []]])),
   ...each(["property", "propertyTag", "propertyUndef", "propertyNull"], VALUES.map((v) => [{ k: v }, "k"])),
   ...each(["property", "propertyTag", "propertyUndef", "propertyNull"], [["ab", "k"], [null, "k"], [["a"], "0"]]),
 ]
-
-/** The functions the front end refuses with the flag off. */
-const UNCHECKED_FRONT_REFUSED = ["refusedName", "refusedPattern", "refusedNarrowed"]
 
 /** The carrier of a value (`TsLean.Unknown`). */
 function carrier(v: unknown): string {
@@ -101,16 +98,16 @@ interface Emitted {
   readonly text: string
 }
 
-async function fixture(dir = DIR, refused: Readonly<Record<string, string>> = {}): Promise<Emitted> {
+async function fixture(dir = DIR): Promise<Emitted> {
   const rel = `${dir}/input.ts`
   const { program, outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
   const failed = outcomes.flatMap((o) => (o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted" ? [[o.decl.slice(`v:${rel}#`.length), o.codes.join()]] : []))
-  expect(Object.fromEntries(failed)).toEqual(refused)
+  expect(failed).toEqual([])
   const mod = program.modules.find((m) => m.path === rel) as TsirModule
   return { rel, mod, text: moduleText(mod).join("\n") }
 }
 
-const unchecked = (): Promise<Emitted> => fixture(UNCHECKED, Object.fromEntries(UNCHECKED_FRONT_REFUSED.map((name) => [name, "TSL-E246"])))
+const unchecked = (): Promise<Emitted> => fixture(UNCHECKED)
 
 const shown = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => (x === undefined ? "undefined" : typeof x === "number" && !Number.isFinite(x) ? String(x) : x))
 
@@ -201,10 +198,10 @@ describe("a name bound to an element of `unknown[]` (T-P6-100)", () => {
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
   })
-  it("with `noUncheckedIndexedAccess` off, an element read in place agrees with Node on every row", { timeout: 900000 }, async () => {
+  it("with `noUncheckedIndexedAccess` off, an element agrees with Node on every row", { timeout: 900000 }, async () => {
     const e = await unchecked()
     const exports = (await import(pathToFileURL(join(REPO, e.rel)).href)) as Record<string, (...args: readonly unknown[]) => unknown>
-    expect(new Set([...UNCHECKED_ROWS.map((r) => r.fn), ...UNCHECKED_FRONT_REFUSED])).toEqual(new Set(Object.keys(exports)))
+    expect(new Set(UNCHECKED_ROWS.map((r) => r.fn))).toEqual(new Set(Object.keys(exports)))
     // The rows an option of the element got wrong: an element that is `undefined`, and one that is `null`.
     expect([exports["isUndef"]!(VALUES, 8), exports["isUndef"]!(VALUES, 99), exports["isNull"]!(VALUES, 7), exports["isNull"]!(VALUES, 99)]).toEqual([true, true, true, false])
     const guards = UNCHECKED_ROWS.map((row) => guardFor(row, exports[row.fn]!(...row.args), e))
