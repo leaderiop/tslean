@@ -1,4 +1,4 @@
-import { alignFunctionParams, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, memberKindOf, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { alignFunctionParams, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, memberKindOf, programFlows, recordOf, recordsOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -893,13 +893,18 @@ function nonRecordKind(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>)
  * static types relate: records field by field (union variants each), arrays
  * and tuples element-wise, options, Map / Set components, functions
  * (parameters contravariantly, the result covariantly), library type
- * arguments. A walk relates a pair of types once (T-P6-82). */
-export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly path: string; readonly kind: string } | undefined {
-  return nonRecordPart(from, to, decls, new RelatedPairs())
+ * arguments. A walk relates a pair of types once (T-P6-82). A record flowing
+ * into records with no tag is found too where it may hold a key without a value
+ * (`nilKey`); `valued` names the fields of the value itself that are known to
+ * hold one whenever they are there (`valuedFields`). */
+export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, valued: ReadonlySet<string> = NONE_VALUED): { readonly path: string; readonly kind: string } | undefined {
+  return nonRecordPart(from, to, decls, new RelatedPairs(), valued)
 }
 
+const NONE_VALUED: ReadonlySet<string> = new Set()
+
 /** `nonRecordFlow` for one pair of its walk. */
-function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs): { readonly path: string; readonly kind: string } | undefined {
+function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, valued: ReadonlySet<string> = NONE_VALUED): { readonly path: string; readonly kind: string } | undefined {
   if (typeKey(from) === typeKey(to)) return undefined
   const src = unaliased(from, decls)
   const dst = unaliased(to, decls)
@@ -910,7 +915,7 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
   }
   if (dst.k === "option") {
     if (NIL_KINDS.has(src.k)) return undefined
-    return nonRecordPart(src.k === "option" ? src.some : src, dst.some, decls, pairs)
+    return nonRecordPart(src.k === "option" ? src.some : src, dst.some, decls, pairs, valued)
   }
   // An option narrowed away (`r!`, a checked `r !== undefined`): its payload.
   if (src.k === "option") return nonRecordPart(src.some, dst, decls, pairs)
@@ -925,7 +930,7 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     for (const member of sourceUnion?.k === "typeofUnion" ? sourceUnion.members : [src]) {
       const kind = memberKindOf(member, kindOf)
       if (kind !== "record" && targetDecl.members.some((m) => memberKindOf(m, kindOf) === kind && isDateMember(m) === isDateMember(member))) continue
-      const found = nonRecordPart(member, { k: "ref", decl: record.id }, decls, pairs)
+      const found = nonRecordPart(member, { k: "ref", decl: record.id }, decls, pairs, valued)
       if (found !== undefined) return found
     }
     return undefined
@@ -954,7 +959,7 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     }
     if (sourceDecl?.k === "union") {
       for (const variant of sourceDecl.variants) {
-        const found = nonRecordPart({ k: "ref", decl: variant.record }, dst, decls, pairs)
+        const found = nonRecordPart({ k: "ref", decl: variant.record }, dst, decls, pairs, valued)
         if (found !== undefined) return found
       }
       return undefined
@@ -962,6 +967,8 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     if (sourceDecl?.k !== "record") return undefined
     const undeclared = sourceDecl.exact ? undefined : undeclaredField(sourceDecl, targetDecl)
     if (undeclared !== undefined) return { path: undeclared, kind: UNDECLARED_FIELD }
+    const nil = nilKey(sourceDecl, targetDecl, decls, valued)
+    if (nil !== undefined) return { path: nil, kind: NIL_KEY }
     for (const slot of targetDecl.fields) {
       const own = sourceDecl.fields.find((f) => f.name === slot.name)
       const found = own === undefined ? undefined : inner(fieldValueType(own), fieldValueType(slot), slot.name)
@@ -1003,10 +1010,19 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
 /** What a value is at a field a member of its union does not declare (`undeclaredField`). */
 const UNDECLARED_FIELD = "of any type"
 
+/** What a value may be at a field of records with no tag that some member leaves out (`nilKey`). */
+const NIL_KEY = "a key that may hold `undefined` or `null`"
+
+/** Why `NIL_KEY` is refused, after what names the field. */
+const NIL_KEY_REASON =
+  "the key may be there and hold `undefined` or `null`, where the presence test `in` answers `true`: the record of the union has the key only with a value, so it would say that the key is absent: leave the key out instead, `...(v !== undefined ? { f: v } : {})` (records with no tag, spec 007 §6, T-P6-297)"
+
 /** Why a flow `nonRecordFlow` found is refused, `kind` being what the value is there. */
 export const flowReason = (kind: string): string =>
   kind === UNDECLARED_FIELD
     ? "a member of the value's union does not declare the field, so the value there may be of any type (records with no tag, spec 007 §6, T-P6-160)"
+    : kind === NIL_KEY
+    ? NIL_KEY_REASON
     : `the value there is ${kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them)`
 
 /** The first optional field of the open record `source` (records with no tag, T-P6-160) that `target` declares: a member of
@@ -1014,6 +1030,59 @@ export const flowReason = (kind: string): string =>
  * the field's type. Another open record that leaves it optional says no more than `source`. */
 function undeclaredField(source: RecordTypeDecl, target: RecordTypeDecl): string | undefined {
   return source.fields.find((own) => own.optional && target.fields.some((slot) => slot.name === own.name && (target.exact || !slot.optional)))?.name
+}
+
+/** Can the key of `field` be there and hold `undefined` or `null`? An optional field says no more than that it can: the TSIR
+ * has one field for `f?: T` under `exactOptionalPropertyTypes`, which excludes it, and for every other optional field. */
+function mayHoldNil(field: { readonly type: TsirType; readonly optional: boolean }, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
+  const { k } = unaliased(fieldValueType(field), decls)
+  return k === "option" || NIL_KINDS.has(k)
+}
+
+/** The first optional field of the open record `target` (records with no tag, T-P6-160) whose key `source` may hold with
+ * `undefined` or `null` (T-P6-297). Presence is `!== undefined` in the model (`"f" in x`, T-P6-178), so the open record holds a
+ * key only with a value: a flow of `{ a: 0, b: undefined }` would lose `b`. An optional field of a `source` that is open
+ * itself is under the same rule where its value was built. A value from outside the program is the located reliance's. */
+function nilKey(source: RecordTypeDecl, target: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>, valued: ReadonlySet<string>): string | undefined {
+  if (target.exact) return undefined
+  return source.fields.find((own) => (source.exact || !own.optional) && !valued.has(own.name) && mayHoldNil(own, decls) && target.fields.some((slot) => slot.name === own.name && slot.optional))?.name
+}
+
+/** An expression that builds a record: an object literal, an update or a merge. */
+const isRecordBuild = (expr: TsirExpr): expr is Extract<TsirExpr, { readonly k: "object" | "spreadUpdate" | "spreadMerge" }> => expr.k === "object" || expr.k === "spreadUpdate" || expr.k === "spreadMerge"
+
+/** Can the record `expr` is hold the key `name` with `undefined` or `null`? A record built here holds what its fields write and
+ * what its spreads copy where no later field overrides the key; any other value is what its type says. */
+function mayHoldNilKey(expr: TsirExpr, name: string, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
+  if (expr.k === "cond") return mayHoldNilKey(expr.then, name, decls) || mayHoldNilKey(expr.else, name, decls)
+  if (!isRecordBuild(expr)) {
+    return recordsOf(presentPart(expr.type, decls), decls).some((source) => source.fields.some((own) => own.name === name && (source.exact || !own.optional) && mayHoldNil(own, decls)))
+  }
+  const written = expr.k === "spreadMerge" ? writtenFields(expr.sources) : expr.fields
+  if (written.some((field) => field.name === name && mayHoldNil({ type: field.value.type, optional: false }, decls))) return true
+  const sites = expr.k === "object" ? [] : expr.k === "spreadUpdate" ? updateSites(expr) : mergeSites(expr)
+  return sites.some((site) => !site.overriddenAfter.has(name) && mayHoldNilKey(site.value, name, decls))
+}
+
+/** The fields of the record `expr` is that hold a value whenever they are there: the type of one may say that it can be
+ * `undefined`, and the build says which it is (`{ a, ...(b !== undefined ? { b } : {}) }`). */
+function valuedFields(expr: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlySet<string> {
+  const fields = recordsOf(presentPart(expr.type, decls), decls).flatMap((record) => record.fields)
+  return new Set(fields.filter((field) => !mayHoldNilKey(expr, field.name, decls)).map((field) => field.name))
+}
+
+/** `nilKey` of a record built at an open record itself, with no flow into it: the field, and the record. */
+function nilKeyBuilt(expr: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly name: string; readonly record: RecordTypeDecl } | undefined {
+  if (!isRecordBuild(expr)) return undefined
+  const record = recordOf(expr.type, decls)
+  if (record === undefined || record.exact) return undefined
+  const slot = record.fields.find((field) => field.optional && mayHoldNilKey(expr, field.name, decls))
+  return slot === undefined ? undefined : { name: slot.name, record }
+}
+
+/** The fields the sources of a merge write by name, those of a conditional source included. */
+function writtenFields(sources: readonly ObjectSource[]): Extract<ObjectSource, { readonly k: "props" }>["fields"] {
+  return sources.flatMap((source) => (source.k === "props" ? source.fields : source.k === "when" ? [...writtenFields(source.then), ...writtenFields(source.else)] : []))
 }
 
 /** The parts a type is made of: a structural type's components, a declaration's fields, variants or members. */
@@ -1291,7 +1360,7 @@ export function analyzeExactness(
       violations.push({ decl, code: "TSL-E305", message })
     }
     for (const site of sitesOf(decl)) {
-      const found = nonRecordFlow(site.value.type, site.to, decls)
+      const found = nonRecordFlow(site.value.type, site.to, decls, valuedFields(site.value, decls))
       if (found !== undefined) {
         const at = found.path === "" ? "" : ` at \`${found.path}\``
         report(`structural flow of ${describeValue(site.value)} into ${describeType(site.to, decls)}${at}: ${flowReason(found.kind)} and the translation has no conversion to it (spec 007 R-Exact, T-P3-15)`)
@@ -1317,6 +1386,8 @@ export function analyzeExactness(
       expr: (expr) => {
         const open = narrowedOpenRecord(expr, locals, decls)
         if (open !== undefined) report(`${describeValue(expr)} is read as ${describeType(expr.type, decls)}, narrower than the records with no tag it is declared at (${open.name}): the model does not hold which member a value is (spec 007 §6, T-P6-160)`)
+        const nil = nilKeyBuilt(expr, decls)
+        if (nil !== undefined) report(`${describeValue(expr)} builds the records with no tag ${nil.record.name} with \`${nil.name}\`: ${NIL_KEY_REASON}`)
         const present = presenceTested(expr)
         if (present !== undefined) tests.add(present)
         const left = undeclaredRead(expr, decls)
