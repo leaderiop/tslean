@@ -3,7 +3,7 @@ id: T-P6-390
 title: "One shared tool that compares the output of every program before and after a change"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf199-impl-T-P6-390
 claimed_at: 2026-12-26T20:05Z
 size: M
@@ -50,7 +50,7 @@ Agents write this script themselves in most tasks and run about 600 programs twi
 - [x] The second agent on the same commit computes no baseline
 - [x] The result is the same as with `--fresh` on 20 recent commits
 - [x] Processor time for one comparison before and after is in the handoff
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Pitfalls
 - Less processor time never costs truth: no test is removed, weakened or run less often, unless nothing it reads has changed.
@@ -147,3 +147,20 @@ Agents write this script themselves in most tasks and run about 600 programs twi
 - Flakes: none (load 44 to 66)
 - Deviations: none from the touches. A first round of mutants was void: the copies lacked `packages/cli/src/lean`, so every test file failed to load. It was run again with a control and with the name of the failing test required.
 - Open: process 775245, an `output-worker.mjs` of the reviewer's mutant copy `wf199-rev-T-P6-390/m1`, has used a full processor for more than 70 min; its parent and its checkout are gone. It is not mine, so I did not end it.
+
+### 2026-12-26T23:47Z · wf199-rev-T-P6-390 · review → done (approved, merge first per §9.2)
+- Verdict: approved. The four findings of the first review are fixed by general rules and each has tests; the endless walk above a checkout in `/tmp` is fixed and tested. Diff inside the touches, no tracker on the branch.
+- Runs, before the rebase (acbe6489b):
+  - `npx vitest run tests/compare-outputs.test.ts tests/check-plan.test.ts` → exit 0, 336 passed
+  - `node scripts/compare-outputs.mjs` twice → exit 0 both, 0 of 611 changed, 0 run, 4.1 and 4.4 s of processor
+  - one function added to `packages/translate/test/fixtures/regex-match/input.ts` → exit 1, that program only, 8.3 s
+- Runs, rebased onto df76be45d:
+  - `node scripts/compare-outputs.mjs` → exit 0, `0 of 613 programs changed (outcome 0, TSIR 0, Lean 0); 0 new, 0 gone; 1 without an end on both sides; 1 with an error thrown on both sides; df76be45d → worktree; before 613 run, 0 from the store; after 0 run, 613 from the store`, 447 s of processor
+  - with TMPDIR in `/tmp`: `--fresh --filter fixtures/l` → exit 0, 0 of 37 changed; `--filter fixtures/re --base 0a26d767e` from the store and with `--fresh` → exit 1 both, the same one program of 40, no stored result was wrong; no process and no checkout left. The replay of the 20 commits was not repeated.
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-390`, `check-extract-callers` → 0; the static steps of §9.2 rule 3 → exit 3 (their pass)
+  - `npx vitest run` of compare-outputs, check-plan, suite-record, check-extract-callers, vitest-projects, spread-calls, mutation-scope, t-p5-08-adapter-boundary, version, form-migration, sourcemap, adapter-effect → exit 0, 741 passed; the source guards → 271 passed; test-tree-purity and unsound-programs-open-tasks, with the status done → 38 passed
+  - No file of a package changes, so no package suite is due; R4: no regenerated artifact.
+- Mutations (independent, on copies, with a green control): 39 run, 38 killed by a named test, 1 (the end of the walk at `/`) runs without an end, as the handoff says; no survivor. All eleven of finding 4 but three are among them (Set, function and not-finite numbers have been rewritten as branches of `spell`; their rows were read, not mutated again).
+- Known limit, accepted: `spell` tells an array with a hole or a field of its own by the count of its keys, so an array with exactly one hole AND one field of its own is written without the field (`Object.assign([, 2], { index: 0 })` and `{ index: 1 }` both give `[,2]`). No outcome holds an array with a hole or a field. To be closed when the file is next opened.
+- Process 775245 is a mutant of the first review (the watch for a dead parent taken out, killed by "leaves no process behind after SIGKILL"), not a fault of the tool. This run did not start it and left it alone.
+- Baseline-only: no full check was run; deferred to the sentinel (§9.2)
