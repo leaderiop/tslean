@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["input.ts", "refused.ts", "no-union.ts", "effects.ts", "cycle-a.ts", "cycle-b.ts"]
+  "files": ["input.ts", "refused.ts", "no-union.ts", "effects.ts", "cycle-a.ts", "cycle-b.ts", "optional-tag.ts"]
 }

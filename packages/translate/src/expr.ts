@@ -1395,7 +1395,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // Each field the literal does not give is read from the base, and so is the tag of a variant, which its Lean record leaves out.
       const kept = [...fieldNames(expr.type, ctx)].filter((name) => !expr.fields.some((given) => given.name === name))
       for (const name of kept) requireField(expr.base, name, ctx)
-      const base = checkedTags(emitExpr(expr.base, ctx, { lands: false }), heldRecord(expr.base, ctx), expr.type, kept, ctx)
+      const base = checkedTags(emitExpr(expr.base, ctx, { lands: false }), storedRecord(expr.base, ctx), expr.type, kept, ctx)
       const emissions = expr.fields.map((f) => ({ name: f.name, emitted: emitExpr(f.value, ctx) }))
       const checks = givenTags(expr.fields.map((f, i) => ({ ...f, doc: emissions[i]!.emitted.doc })), expr.type, ctx)
       const bindings = [...base.bindings, ...emissions.flatMap((f) => f.emitted.bindings), ...checks]
@@ -2076,10 +2076,12 @@ function assertedType(own: TsirType, landing: TsirType, ctx: DeclarationScope): 
   return ofPresent(own, recordMember(at, present, ctx) ?? at, ctx)
 }
 
-/** `value`, a record stored as `held`, after a check of each tag among `names` that `claimed`, the type it is taken to, says and `held`
- * does not. The field is there ({@link requireField}). `value` itself for a `held` that is the record its type names. */
-function checkedTags(value: Emission, held: TsirType | undefined, claimed: TsirType, names: readonly string[], ctx: DeclarationScope): Emission {
-  if (held === undefined) return value
+/** The record the value of `expr`, which a spread copies, is stored as, whatever a type predicate or a cast claims it is. */
+const storedRecord = (expr: TsirExpr, ctx: DeclarationScope): TsirType => heldRecord(expr, ctx) ?? presentType(expr.type, ctx)
+
+/** `value`, a record stored as `held`, after a check of each tag among `names` that `claimed`, the type of the record it is copied into,
+ * says and `held` does not. The field is there ({@link requireField}). */
+function checkedTags(value: Emission, held: TsirType, claimed: TsirType, names: readonly string[], ctx: DeclarationScope): Emission {
   const tags = [...claimedTags(held, claimed, ctx)].filter(([name]) => names.includes(name))
   return { bindings: [...value.bindings, ...tags.flatMap(([name, tag]) => tagCheck(arg(value.doc), held, name, tag, ctx))], doc: value.doc }
 }
@@ -2195,14 +2197,13 @@ type TagGiver =
  * it, an optional field only where it is present (T-P6-243). A source before one that always gives it is not looked at: its tag is
  * replaced. */
 function mergedTag(items: readonly MergeItem[], name: string, tag: TsirTag, ctx: DeclarationScope): readonly string[] {
-  // A spread record is what it is stored as, whatever a type predicate or a cast claims it is.
   const givers = items.flatMap((item): readonly TagGiver[] => {
     if (item.k === "props") {
       const given = item.fields.get(name)
       return given === undefined ? [] : [{ k: "props", given }]
     }
     if (!fieldNames(item.value.type, ctx).has(name)) return []
-    const held = heldRecord(item.value, ctx) ?? presentType(item.value.type, ctx)
+    const held = storedRecord(item.value, ctx)
     const own = recordOf(held, declsOf(ctx))?.fields.find((f) => f.name === name)
     return [{ k: "spread", term: item.term, held, own }]
   })

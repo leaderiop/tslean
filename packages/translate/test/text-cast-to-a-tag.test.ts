@@ -18,6 +18,7 @@ const REL = `${DIR}/input.ts`
 const REFUSED = `${DIR}/refused.ts`
 const NO_UNION = `${DIR}/no-union.ts`
 const EFFECTS = `${DIR}/effects.ts`
+const OPTIONAL = `${DIR}/optional-tag.ts`
 const CYCLE = [`${DIR}/cycle-a.ts`, `${DIR}/cycle-b.ts`]
 
 type Arg = string | boolean
@@ -171,6 +172,17 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
       return `#guard (match (${fn} (ε := Empty) ${term(arg)}).run with | some (.ok eff) => (match (eff ()).run with ${holds} | _ => false) | _ => false) -- ${fn}(${arg})`
     }))
     const outcome = await lean(linesOf(mod, guards).join("\n") + "\n", { name: "TextCastToATagEffects" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
+  })
+
+  it("is never the tag of a variant made by the spread of a record that has none: Node's value, or a model failure", { timeout: 900000 }, async () => {
+    const mod = (await modules()).get(OPTIONAL)!
+    const node = await nodeExports(OPTIONAL)
+    const run = node["copied"] as (t: string) => string
+    expect([run("A"), run("Q")]).toEqual(["A", "none"])
+    const guards = [valueGuard("copied", "A", "A"), `#guard (match (copied (ε := Empty) ${term("Q")}).run with | some (.ok v) => v == ${term("none")} | some (.error (.model .unsupported)) => true | _ => false)`]
+    const outcome = await lean(linesOf(mod, guards).join("\n") + "\n", { name: "TextCastToATagOptional" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
   })
