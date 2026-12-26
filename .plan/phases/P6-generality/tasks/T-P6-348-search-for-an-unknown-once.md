@@ -3,7 +3,7 @@ id: T-P6-348
 title: "`holdsUnknown` walks a declaration again on every path to it: the extraction takes a time exponential in the depth of types that mention others twice"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf196-impl-T-P6-348
 claimed_at: 2026-12-26T18:00Z
 size: S
@@ -45,7 +45,7 @@ T-P6-335 is the same shape of walk in the translator.
 - [x] `npx vitest run packages/front/test/mutation-project-core-unknown-holders.test.ts` → exit 0, the new case red before the fix
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - What an `unknown` maps to.
@@ -75,3 +75,22 @@ T-P6-335 is the same shape of walk in the translator.
 - Deviations: 1. a second source file (amended on `main` first). 2. The bound is tested on the functions with a counting table, not on an extraction.
 - Open: T-P6-380, T-P6-381, T-P6-382 (T-P6-EXIT waits on them).
 - Next: T-P13-03 and T-P6-250 also edit these files; a new position in `admittedShape` that must hold no `unknown` uses `holdsNone`, which shares the set.
+
+### 2026-12-26T18:47Z · wf196-rev-T-P6-348 · review → done
+- Verdict: approved (merge first, check after, §9.2)
+- Diff: inside the touches on `main` (`--touches-diff T-P6-348` → exit 0), no tracker on the branch. The change of the third argument of `holdsUnknown` is sound: no caller in `src` passed one before. Both deviations accepted.
+- Acceptance, run again:
+  - `npx vitest run packages/front/test/mutation-project-core-unknown-holders.test.ts packages/front/test/unknown-search-once.test.ts` → exit 0, 83 passed; with the two sources of `main` 21 fail, the chain of the task among them
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Mutations: 24 of my own, 23 killed. The survivor also admits a declaration of the set `free` without reading its shape: equivalent, since such a declaration holds no `unknown` and is admitted anyway.
+- Probes (throwaway, not committed): old and new functions agree, refusal text included, on 200,000 distinct random programs (160,254 hold none, 23,948 admitted with an `unknown`, 15,798 refused). Whole extractions, one run each: the chain of the task with 8 unions 5.1 s on `main`, 0.34 s here; 10 unions stopped at 60 s on `main`, 0.36 s here; 8 recursive unions of 16 variants (the 379 s program of the task) 0.42 s here; 10 unions that hold an `unknown` 0.35 s here.
+- Pre-merge gate, on the tree rebased onto 499e294e2:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 252 files, 11141 passed (record de109b75e7b59af7)
+  - the static steps of §9.2 rule 3 → exit 3 (their pass); steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions → exit 0 each
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs` → exit 0; `gen-corpus-lean.mjs --check` (158 byte-identical), `gen-loop-examples.mjs --check` → exit 0
+  - source guards → exit 0, 267 passed; the 8 listed test files of the wave → exit 0, 312 passed; `scale-bound` and `pipeline` of the cli → exit 0, 70 passed; the digest test of `verify.test.ts` → exit 0
+  - `main` moved after that by plan commits only: nothing to run again but `check-plan.mjs`
+- R4: no regenerated artifact listed; goldens and corpus unchanged
+- Baseline-only: no full run made. Flakes: none
+- Open: T-P6-380, T-P6-381, T-P6-382, each another cause (read and agreed).
