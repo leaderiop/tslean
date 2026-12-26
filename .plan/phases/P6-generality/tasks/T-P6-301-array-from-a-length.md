@@ -3,7 +3,7 @@ id: T-P6-301
 title: "`Array.from<number>({ length: n })` is believed to hold numbers: a `typeof` test on its elements folds to true, and Node has `undefined` there"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf193-impl-T-P6-301
 claimed_at: 2026-12-26T11:22Z
 size: S
@@ -86,3 +86,20 @@ The result type of the library declaration is a claim, not a fact: the overload 
 - Deviations: 1. the rules are in a new file, not `catalogue.ts` (held by T-P6-293), so `.plan/mutation-scope.json` and `tests/mutation-scope.test.ts` list it (touches amended once T-P6-212 was done). 2. Five rows of `container-of-a-claimed-record` read an element an object may not have; they now take `undefined` and keep what they test. T-P6-293 changes the test file of that fixture (not the fixture): whoever lands second re-runs it. 3. `lower-panic-sweep.ts` was held by T-P6-212, so the panic fixture has rows for `Object.values`/`entries` only; the `find`, `flat` and `Object.assign` rows were swept once during the work, with no accepted panic, and are not kept, since they reach two queries the list does not name.
 - Open: filed T-P6-304 (`xs.find(isA)?._tag` makes the translator throw; found by a probe, another cause). `Object.assign(…).k` is emitted and Lean rejects it: T-P6-296 has it.
 - Next: review.
+
+### 2026-12-26T14:10Z · wf193-rev-T-P6-301 · review → in-progress (changes requested)
+Two calls that the new rules judge are still accepted with a claim JavaScript does not keep.
+
+- [ ] **F1 (false theorem), `countedDepth`.** The rule reads the type of the ARGUMENT, and the declared result counts the type parameter `D`. The two differ where the depth may be `undefined` or is left out: ECMA-262 then flattens one level, and `D` is what the other values (or the type arguments) say. `function f(xs: number[][][], d?: 2): boolean { return xs.flat(d).every((x) => typeof x === "number") }` is extracted and emitted with the test as `pure true`; `f([[[1]]])` is `false` in Node, and real Lean accepts `(claimed xs d).run ≠ some (.ok false)` (exit 0, axioms propext and Quot.sound), with the proof script of the translate test. The same for `d: 2 | undefined`, `xs.flat(b ? 2 : undefined)`, `d?: 0`, and `xs.flat<number[][][], 2>(undefined)`. General rule: `undefined` and an absent argument are the depth 1, so the resolved `D` must take 1 there (`d?: 1`, `d?: number`, `flat()`, `flat(undefined)` stay accepted). `xs.flat<number[][][], 2>()` has the same cause: the form `flat()` takes it, and the module is emitted and rejected by Lean (`List (List (List JsNum))` where `List (List JsNum)` is expected). It never reaches the judgement of an external: cover it, or file it if the form is out of the touches.
+- [ ] **F2 (a test that is a constant), `argumentsOfReplacer`.** `!admits(STR, search.type, call)` returns "no broken claim", so a search text whose TSIR type is not `str` or a literal is not judged. A union of text literals is an enum: `function r(x: "a" | "b"): boolean { return "a".replace(x, (m: string, at: string) => (typeof at === "string" ? "y" : "n")) === "y" }` is extracted, the callback is emitted as `if true then "y" else "n"`, and `r("a")` is `false` in Node. The same for `replaceAll`, and for the instance `<S extends string>` at `"a" | "b"`. The guard must fail closed: a search the rule does not know to be a text (`carriesElements` already knows an enum is one) has to be refused or judged, never passed. `admits(str, enum)` being false is the same gap elsewhere: `JSON.stringify(x, (k: string, v: string) => v)` with `x: "a" | "b"` is refused, and it is a fact (row `noEnum` pins only the wrong type `number`).
+- [ ] **F3 (survivor).** `return value.plain !== true` in `carriesElements` → `return true` survives the front test, and the handoff does not list it. I found no program that reaches it (an index signature beside `length` is `TSL-E104`, one without is no `ArrayLike`). Add a row that kills it, or say why it is unreachable.
+- [ ] Rows for F1 and F2 (Node's answer beside the refusal, and the kept neighbours above), and the §12 table: "`d` is typed `number`, or a whole number of 0 to 21" does not say what `undefined` does.
+
+What was checked and holds:
+- Diff inside the touches (`--touches-diff`: 19 paths), no tracker edit. Deviations 1, 2, 4 and 5 accepted; 3 accepted, the panic list is held elsewhere.
+- Acceptance: `npx vitest run packages/front/test/claimed-element-types.test.ts packages/translate/test/claimed-element-types.test.ts` exit 0 (65 tests).
+- `typecheck:packages`, `check-front-hygiene`, `check-registries`, `check-links`, `check-ccr`, `check-plan` exit 0.
+- Reviewer mutants of `claimed-results.ts` (front test): 10 applied, 9 killed, survivor F3.
+- About 100 probes: reads that could be folded away before `unread` (`x !== undefined`, `??`, `?.`, a tag), spread over `length`, `globalThis.Array.from`, `Array.from?.`, optional receivers, overloaded, reassigned and parenthesised predicates, `null`/`undefined`/literal/tuple elements, objects with more keys than their type (`TSL-E305`), `Object.assign` of unions (`TSL-E103`, `TSL-E108`), `concat` of a list, `match` with a text and `flatMap<number[]>` (refused by the translator): none is a false claim.
+- Not run: rebase, R4 and the pre-merge gate (§9 step 2.5 is for an approval).
+- Baseline-only: not judged. train: no.
