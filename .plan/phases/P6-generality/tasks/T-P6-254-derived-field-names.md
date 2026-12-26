@@ -3,9 +3,9 @@ id: T-P6-254
 title: "A record field named like a constant Lean derives (`rec`, `casesOn`) is declared twice: Lean rejects the module"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf188-impl-T-P6-254
+claimed_at: 2026-12-26T07:16Z
 size: S
 priority: normal
 depends_on: [T-P6-240, T-P6-242, T-P6-225, T-P6-234]
