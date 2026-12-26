@@ -1,10 +1,10 @@
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import type { TsirModule } from "@ts-lean/tsir"
 import { type Translation, translate } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 
 /** T-P6-295: every module declared its own `inductive` for a union it reads, so a record with a field of a union was
  * another Lean type in each module: a value that an imported function gives, or an imported function that is passed on, did
@@ -13,13 +13,14 @@ import { HEADER, REPO, lean } from "./support/lean-probe.ts"
  * A union now has one declaration in the program (`Shapes.lean`), as a record has. The fixture has a function per position
  * a union can cross modules in; each is run in Node and `#guard`ed in the emitted program. */
 
+const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/unnamed-union-across-modules"
 const path = (name: string): string => `${DIR}/${name}.ts`
 const ORDER = ["shared", "user", "twins"].map(path)
 const ARGS = [0, 1, 2, 30]
 
 async function fixture(): Promise<readonly TsirModule[]> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.status === "refused").map((o) => `${o.decl} ${o.codes.join(",")}`)).toEqual([])
   return program.modules
 }

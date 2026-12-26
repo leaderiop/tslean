@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { buildSourceMap, translate, verifySourceMap } from "../src/index.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 const REPO = resolve(import.meta.dirname, "../../..")
 
 /** T-OUT-12: `DeclarationOutcome.leanLine` is the line of the declaration's `def` whatever precedes it. A module
@@ -10,10 +10,11 @@ const REPO = resolve(import.meta.dirname, "../../..")
  * assembler counts every physical line, so the declarations after it (and the source map built from the outcomes)
  * are exact. */
 
+const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/constant-line-sites"
 
 async function run() {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   const translation = translate(program.modules)
   const mod = program.modules[0]!

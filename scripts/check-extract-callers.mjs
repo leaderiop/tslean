@@ -20,6 +20,10 @@
  * with a computed argument in a file that spells both the name and a front extraction path. Not seen: a `createRequire`
  * handle called as a bare function, and a path built from pieces (no literal to match).
  *
+ * A test that reads a recording (T-P6-363, `packages/translate/test/support/recorded-tsir.ts`) and asks for an ill-typed
+ * program, the option `illTyped`, goes through the same door: `scripts/record-tsir.mjs` opened it for the test. It counts
+ * as an import, so moving a listed test onto its recording keeps its entry, and a new one needs an entry of its own.
+ *
  * A stale allowlist entry (a file that no longer imports the untyped door, or no longer exists) is itself a violation.
  * Exit 1 lists each violation as `file:line: reason`.
  *
@@ -42,6 +46,11 @@ export const ALLOWLIST = Object.freeze([
     file: "scripts/tsl-census.mjs",
     reason:
       "owner decision (2): the census measures how much of a foreign corpus extracts, per module, under its own generated tsconfig (`types: []`); that corpus is intentionally not type-valid. Probe at T-PIPE-07 over the 70 qadi core modules with the type-valid door: 8 of 70 are refused TSL-E001 (TS2304 `Cannot find name 'crypto'` at packages/core/src/EvaluationId.ts:27, reached through the import closure), so a refusal would turn those module rows into project refusals and change `.reports/tsl/census/qadi.json`",
+  },
+  {
+    file: "scripts/record-tsir.mjs",
+    reason:
+      "T-P6-363: the writer of the recorded TSIR opens the untyped door for a request marked `illTyped` alone, after the type-valid door has refused the same project, and fails when it has not; the test file that asks is held to this list like an importer",
   },
   {
     file: "scripts/check-determinism.mjs",
@@ -192,7 +201,10 @@ export function violationsIn(file, text) {
       if (!found.some((f) => f.line === line)) found.push({ line, spec: "a computed path next to a front extraction path" })
     }
   }
-  return found.sort((a, b) => a.line - b.line).map(({ line, spec }) => `${file}:${line}: ${reason(spec)}`)
+  // a recording of a program TypeScript rejects: the untyped door, opened by scripts/record-tsir.mjs for this file
+  const illTyped = /["'`][^"'`\n]*\/recorded-tsir(?:\.ts)?["'`]/.test(code) ? /\billTyped\b/.exec(code) : null
+  if (illTyped !== null) found.push({ line: lineOf(code, illTyped.index), why: `asks for the recording of an ill-typed program (\`illTyped\`), which ${NAME}, the front's untyped extraction, made; ask for a type-valid program` })
+  return found.sort((a, b) => a.line - b.line).map(({ line, spec, why }) => `${file}:${line}: ${why ?? reason(spec)}`)
 }
 
 /** `file:line: reason` for every violation among `files` (repository-relative, `/`-separated) under `root`: an untyped
@@ -206,7 +218,7 @@ export function findViolations(root, files, allowlist = ALLOWLIST) {
   const imports = files.flatMap((file) => (allowed.has(file) ? [] : raw(file)))
   const stale = allowlist
     .filter((entry) => raw(entry.file).length === 0)
-    .map((entry) => `${entry.file}:1: stale allowlist entry (${entry.reason}): the file no longer imports ${NAME}; remove the entry from ALLOWLIST`)
+    .map((entry) => `${entry.file}:1: stale allowlist entry (${entry.reason}): the file no longer imports ${NAME} or asks for an \`illTyped\` recording; remove the entry from ALLOWLIST`)
   return [...imports, ...stale]
 }
 

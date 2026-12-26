@@ -76,6 +76,19 @@ describe("type-valid extraction gate (scripts/check-extract-callers.mjs, check s
     for (const [file, text] of allowed) expect(violationsIn(file, text), `${file}: ${text}`).toEqual([])
   })
 
+  it("a test that asks for the recording of an ill-typed program is held to the list like an importer", () => {
+    const helper = `import { recordings } from "./support/recorded-tsir.ts"\nconst recorded = recordings(import.meta.url)\n`
+    const asks = `${helper}await recorded("a/tsconfig.json", { illTyped: true })\n`
+    expect(violationsIn("packages/translate/test/a.test.ts", asks)).toEqual([expect.stringMatching(/^packages\/translate\/test\/a\.test\.ts:3: asks for the recording of an ill-typed program/)])
+    for (const text of [`${helper}await recorded("a/tsconfig.json")\n`, `${helper}// illTyped is for others\n`, `const illTyped = true\n`]) expect(violationsIn("packages/translate/test/a.test.ts", text), text).toEqual([])
+    const root = mkdtempSync(join(tmpdir(), "extract-callers-"))
+    tempRoots.push(root)
+    put(root, "a.test.ts", asks)
+    expect(findViolations(root, ["a.test.ts"], [{ file: "a.test.ts", reason: "r" }])).toEqual([])
+    put(root, "a.test.ts", helper)
+    expect(findViolations(root, ["a.test.ts"], [{ file: "a.test.ts", reason: "r" }])).toEqual([expect.stringContaining("stale allowlist entry")])
+  })
+
   it("a comment or a string that merely mentions the name or a path is not an import", () => {
     const texts = [
       `// ${NAME} is the untyped door: import { ${NAME} } from "@ts-lean/front"\n`,

@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 
 /* T-P6-13: the translator's half of generic type declarations. Each named instantiation the front end registers
  * (`Box__str`, `Box__num`, `Pair__num_str`, a recursive `Chain__num`) is an ordinary record declaration: it is emitted as
  * one, every extracted function over it is emitted, and the module compiles in the real Lean compiler. The DRT half
  * (values against Node) is packages/cli/test/drt-generic-type-declarations.test.ts. */
 
+const recorded = recordings(import.meta.url)
 const DIR = "packages/front/test/fixtures/generic-type-declarations"
 const INPUT = `${DIR}/input.ts`
 
 async function input(): Promise<{ readonly module: TsirModule; readonly extracted: ReadonlySet<string> }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   const module = program.modules.find((m) => m.path === INPUT) as TsirModule
   return { module, extracted: new Set(outcomes.filter((o) => o.status === "extracted").map((o) => o.decl)) }
 }
