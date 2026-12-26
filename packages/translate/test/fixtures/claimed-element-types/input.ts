@@ -22,6 +22,7 @@ export function counted(n: number): readonly number[] { return Array.from<number
 export function absent(n: number): readonly boolean[] { return Array.from({ length: n }, (x: number | undefined) => typeof x === "number") }
 export function defaulted(n: number): readonly number[] { return Array.from({ length: n }, (x: number = 5) => x) }
 export function allGiven(): readonly string[] { return Array.from({ length: 2, 0: "a", 1: "b" }) }
+// Refused: the list may hold an object with the key that the predicate adds (T-P6-293).
 export function lastAdded(xs: readonly Stored[]): number { return xs.findLast((x): x is Added => true)?.v ?? 1 }
 export function replaced(s: string): string { return s.replace("a", (m: string, at: number, all: string) => m + all) }
 export function flattened(xs: readonly (readonly number[])[], d?: 1): readonly number[] { return xs.flat(d) }

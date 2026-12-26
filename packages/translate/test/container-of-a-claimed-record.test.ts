@@ -70,9 +70,9 @@ const guard = (name: string, args: Args, expected: unknown, mod: TsirModule): st
 }
 
 /** The calls of an external over an object it may tell from another with the same fields, or a callback whose calls the
- * model does not have whole: refused `TSL-E214` in front (T-P6-293). Those of `refused.ts` are in its ownership-only program, for the
+ * model does not have whole, or an external that gives an element of its list at a type with a key more: refused `TSL-E214` in front (T-P6-293). Those of `refused.ts` are in its ownership-only program, for the
  * translator's own refusal. */
-const LOSSY = ["fromObjectOther", "fromObjectIgnored"]
+const LOSSY = ["lastOf", "fromObjectOther", "fromObjectIgnored"]
 const fixture = async (path: string): Promise<TsirModule> => {
   const options = { repoRoot: REPO }
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, path === REFUSED ? { ...options, reportOwnershipOnly: true } : options)
@@ -88,7 +88,7 @@ function header(mod: TsirModule): string {
   const own = translate([mod]).files["TsLeanCorpus/External.lean"]!.split("\n").filter((l) => l.startsWith("opaque ")).map((l) => (l.includes("ArrayConstructor_of_") ? `${l.replace(/^opaque /, "def ")} := pure [${[...l.matchAll(/\((p\d+) :/g)].map(([, p]) => p).join(", ")}]` : l))
   return [...corpus, "namespace TsLeanCorpus.External", ...own, "end TsLeanCorpus.External"].join("\n")
 }
-const UNKNOWN = /^(placed|lastOf|from.*)$/
+const UNKNOWN = /^(placed|from.*)$/
 
 const LACKS = (field: string, record: string): string => `the field \`.${field}\` has no emission here: the value is a \`${record}\` where it is stored, and that record declares no \`${field}\``
 
@@ -101,7 +101,7 @@ describe("a container of a record that a type predicate adds a field to (T-P6-22
     expect([...declarations].filter(([, d]) => d.status !== "emitted").map(([id, d]) => [id.split("#")[1], (d as { readonly code?: string }).code])).toEqual([["fromTuples", "TSL-E512"]])
     // The records the translator adds are no declarations of the program.
     expect([...declarations.keys()].sort()).toEqual([...mod.types, ...mod.functions, ...mod.constants].map((d) => String(d.id)).sort())
-    const guards = Object.keys(node).filter((name) => typeof node[name] === "function" && !UNKNOWN.test(name)).flatMap((name) => {
+    const guards = Object.keys(node).filter((name) => typeof node[name] === "function" && !UNKNOWN.test(name) && !LOSSY.includes(name)).flatMap((name) => {
       const params = mod.functions.find((f) => f.name === name)!.params.map((p) => valuesOf(p.type, mod))
       const rows = params.reduce<readonly Args[]>((all, values) => all.flatMap((row) => values.map((v) => [...row, v])), [[]])
       return rows.map((args) => guard(name, args, node[name]!(...args), mod))
