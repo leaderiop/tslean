@@ -995,9 +995,41 @@ export interface ApiSession {
   openProject(tsconfig: string): OpenedProject | undefined
 }
 
+/** How much the checker's heap may grow, in percent of what is live, before Go's runtime cleans it again (Go's default is 100):
+ * a higher value cleans less often, which costs memory and saves processor time. It changes no answer of the checker.
+ *
+ * Measured with TypeScript 7.0.2 (T-P6-389, 2026-12-26; TSIR identical in every run). Processor time of the checker per file of
+ * `fixtures/apps`, each value against 100 on the same file in turn, and the mean peak memory of the checker for the program of
+ * `scale-sweep.test.ts` that needs the most by default, 20,000 interfaces with a literal each:
+ *
+ *   | value | processor time | peak memory      |
+ *   | 100   |                | 509 MiB          |
+ *   | 200   | 13 % less      | 772 MiB (+ 52 %) |
+ *   | 250   | 15 % less      | 714 MiB (+ 40 %) |
+ *   | 300   | 14 % less      | 748 MiB (+ 47 %) |
+ *   | 400   | 20 % less      | 954 MiB (+ 87 %) |
+ *
+ * A peak is one to three readings and depends on when a cleaning falls, so neighbouring values are not told apart by it. 400
+ * saves the most and is not used: many checkers run side by side, and it takes nearly twice the memory for a large program. */
+const CHECKER_GOGC = "250"
+
+/** Start the checker process with {@link CHECKER_GOGC}, unless the caller has set `GOGC` (an empty value included). The API has
+ * no option for the environment of the process, which is copied from ours inside the constructor: the variable is set for that
+ * one synchronous call only, and removed also when the start throws. */
+function startChecker(cwd: string): API {
+  const env: Record<string, string | undefined> = process.env
+  if (env.GOGC !== undefined) return new API({ cwd })
+  env.GOGC = CHECKER_GOGC
+  try {
+    return new API({ cwd })
+  } finally {
+    delete env.GOGC
+  }
+}
+
 /** Run one synchronous unit of checker work and release tsgo on every exit path. The callback receives an `ApiSession`, never the raw `API`, so no raw checker is reachable outside this module. */
 export function withApi<A>(cwd: string, use: (session: ApiSession) => A): A {
-  const api = new API({ cwd })
+  const api = startChecker(cwd)
   try {
     return use({
       openProject(tsconfig) {
