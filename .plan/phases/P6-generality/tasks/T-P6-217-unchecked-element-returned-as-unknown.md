@@ -3,24 +3,36 @@ id: T-P6-217
 title: "With `noUncheckedIndexedAccess` off, `return xs[0]` from a function that returns `unknown` is refused TSL-E246"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf177-impl-T-P6-217
+claimed_at: 2026-12-26T00:51Z
 size: S
 priority: normal
 depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/stmt.ts"
   - "packages/front/test/unchecked-element-as-unknown.test.ts"
   - "packages/front/test/fixtures/unchecked-element-as-unknown/**"
   - "packages/translate/test/unchecked-element-as-unknown.test.ts"
   - "packages/translate/test/fixtures/unchecked-element-as-unknown/**"
+  - "packages/front/test/unchecked-index-names.test.ts"
+  - "packages/front/test/fixtures/unchecked-index-names/input.ts"
+  - "packages/front/test/unchecked-index-uses.test.ts"
+  - "packages/front/test/fixtures/unchecked-index-uses/input.ts"
+  - "packages/front/test/unknown-element-is-array.test.ts"
+  - "packages/translate/test/unknown-element-names.test.ts"
+  - "packages/translate/test/fixtures/unknown-element-names/unchecked/input.ts"
+  - "packages/translate/test/unknown-inside-literals.test.ts"
+  - "packages/translate/test/fixtures/unknown-inside-literals/unchecked/refused.ts"
+  - "spec/README.md"
+  - "spec/components/008-tsl-diagnostics.md"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-401                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-217 — unchecked element returned as unknown
