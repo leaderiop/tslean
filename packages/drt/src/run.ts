@@ -11,6 +11,7 @@ import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import { CLOCK_READ, classify, parseLeanLine, recordClassPaths, undeclaredFields, verdictLabel } from "./compare.ts"
+import { helperEnded, helperStarted } from "./helper-watch.ts"
 import { openDifferentialProbe, patienceOf } from "./probe.ts"
 import type { ProbeEnv } from "./probe.ts"
 import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
@@ -409,7 +410,9 @@ export class OracleProcess {
 
   private start(): void {
     const gen = ++this.generation
-    const child = (spawn as unknown as DrtSpawn)(this.spec.command, this.spec.args, { cwd: this.spec.cwd, stdio: ["pipe", "pipe", "pipe"] })
+    const child = (spawn as unknown as DrtSpawn)(this.spec.command, this.spec.args, { cwd: this.spec.cwd, detached: true, stdio: ["pipe", "pipe", "pipe"] })
+    // It leads a process group: what an oracle behind a proxy leaves goes with it, and it ends with this process.
+    helperStarted(child.pid)
     this.child = child
     this.buffer = ""
     this.stderrTail = ""
@@ -430,6 +433,7 @@ export class OracleProcess {
       if (gen === this.generation) this.stderrTail = (this.stderrTail + chunk).slice(-400)
     })
     child.on("exit", (code: number | null, signal: string | null) => {
+      helperEnded(child.pid)
       if (gen !== this.generation) return
       this.child = null
       if (this.queue.length > 0) this.fault({ k: "crash", detail: `oracle exited (code ${code}, signal ${signal})${this.stderrTail === "" ? "" : `: ${this.stderrTail.trim()}`}` })

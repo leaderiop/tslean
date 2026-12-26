@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process"
 import type { OracleChild } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -14,6 +13,7 @@ import { translate } from "../src/translation.ts"
 import type { OracleEntry } from "../src/oracle.ts"
 import { C, COUNTER, MODULE, REL, TYPES, bumpCounter, call, cn, e, fn, lit, local, ret } from "./support/backward-module.ts"
 import { moduleOf } from "./support/translate-one.ts"
+import { startOracle } from "./support/oracle-process.ts"
 import { REPO, leanBuild, moduleText } from "./support/lean-probe.ts"
 
 /* T-RUN-06 (ADR-EL-012, ADR-EL-014, EL-COMP-009 §7.2): the generated oracle of a backward-mode declaration answers
@@ -36,7 +36,7 @@ class Oracle {
   private waiter: ((line: string) => void) | null = null
 
   constructor(command: string, cwd: string) {
-    this.child = spawn(command, [], { cwd, stdio: ["pipe", "pipe", "pipe"] })
+    this.child = startOracle(command, [], cwd)
     this.child.stderr.resume()
     createInterface({ input: this.child.stdout }).on("line", (line: string) => {
       if (this.waiter !== null) {

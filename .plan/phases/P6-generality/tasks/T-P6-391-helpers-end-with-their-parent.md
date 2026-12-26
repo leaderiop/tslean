@@ -3,7 +3,7 @@ id: T-P6-391
 title: "A helper program never outlives the test or command that started it"
 phase: P6
 lane: drt
-status: claimed
+status: in-progress
 owner: wf199-impl-T-P6-391
 claimed_at: 2026-12-26T23:52Z
 size: M

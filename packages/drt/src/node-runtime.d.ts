@@ -25,6 +25,7 @@ declare module "node:child_process" {
     on(event: "data", listener: (chunk: string) => void): unknown
   }
   export interface DrtChild {
+    readonly pid?: number
     readonly stdin: { write(data: string): boolean; end(): void; on(event: "error", listener: (error: unknown) => void): unknown }
     readonly stdout: DrtReadable
     readonly stderr: DrtReadable
@@ -35,7 +36,7 @@ declare module "node:child_process" {
   export type DrtSpawn = (
     command: string,
     args: readonly string[],
-    options: { readonly cwd: string; readonly stdio: readonly ["pipe", "pipe", "pipe"] },
+    options: { readonly cwd: string; readonly detached?: boolean; readonly stdio: readonly ["pipe", "pipe", "pipe"] },
   ) => DrtChild
   export function spawn(command: string, args: readonly string[], options: { readonly cwd: string; readonly stdio: readonly ["pipe", "pipe", "pipe"] }): unknown
 }

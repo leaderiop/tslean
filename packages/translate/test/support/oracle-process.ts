@@ -4,6 +4,7 @@ import { resolve } from "node:path"
 import { createInterface } from "node:readline"
 import type { TsirModule, TslValue, ValueCodec } from "@ts-lean/tsir"
 import { programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
+import { helperEnded, helperStarted } from "../../../drt/src/helper-watch.ts"
 import type { OracleEntry } from "../../src/oracle.ts"
 
 /** What the native-oracle tests share: `oracle.test.ts` (the corpus) and `oracle-native.test.ts` (the fixture), one file until
@@ -54,6 +55,15 @@ export async function settleDivergent(): Promise<void> {
   }
 }
 
+/** Start an oracle that ends with this process, whatever ends it and whatever the oracle is computing (T-P6-391). Every
+ * oracle of these tests starts here. */
+export function startOracle(command: string, args: readonly string[], cwd: string): OracleChild {
+  const child = spawn(command, args, { cwd, detached: true, stdio: ["pipe", "pipe", "pipe"] })
+  helperStarted(child.pid)
+  child.on("exit", () => helperEnded(child.pid))
+  return child
+}
+
 /** A long-lived oracle process: one request line in, one outcome line out. */
 export class Oracle {
   private child!: OracleChild
@@ -73,7 +83,7 @@ export class Oracle {
   }
 
   private start(): void {
-    const child = spawn(this.command, this.args, { cwd: this.cwd, stdio: ["pipe", "pipe", "pipe"] })
+    const child = startOracle(this.command, this.args, this.cwd)
     this.child = child
     this.lines = []
     this.waiter = null

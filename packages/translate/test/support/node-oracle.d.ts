@@ -15,6 +15,7 @@ declare module "node:child_process" {
     options: { readonly cwd: string; readonly encoding: "utf8"; readonly timeout: number },
   ): SpawnSyncResult
   export interface OracleChild {
+    readonly pid?: number
     readonly stdin: { write(data: string): boolean; end(): void }
     readonly stdout: unknown
     readonly stderr: { resume(): void }
@@ -24,7 +25,7 @@ declare module "node:child_process" {
   export function spawn(
     command: string,
     args: readonly string[],
-    options: { readonly cwd: string; readonly stdio: readonly ["pipe", "pipe", "pipe"] },
+    options: { readonly cwd: string; readonly detached?: boolean; readonly stdio: readonly ["pipe", "pipe", "pipe"] },
   ): OracleChild
 }
 

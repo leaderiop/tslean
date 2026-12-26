@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process"
 import type { OracleChild } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -12,6 +11,7 @@ import { translate } from "../src/translation.ts"
 import { EFFECT_MODEL, NEVER_MODEL } from "../src/types.ts"
 import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
 import { leanBuild } from "./support/lean-probe.ts"
+import { startOracle } from "./support/oracle-process.ts"
 import { openTsRunner } from "../../drt/src/tsrunner.ts"
 import type { TsRunner } from "../../drt/src/tsrunner.ts"
 import { EFFECT_OPTION_MODEL, EFFECT_RESULT_MODEL, encodeEffectChannel } from "../../drt/src/effect.ts"
@@ -117,7 +117,7 @@ class OracleProcess {
   private readonly lines: string[] = []
   private waiter: ((line: string) => void) | null = null
   constructor(command: string, cwd: string) {
-    this.child = spawn(command, [], { cwd, stdio: ["pipe", "pipe", "pipe"] })
+    this.child = startOracle(command, [], cwd)
     this.child.stderr.resume()
     createInterface({ input: this.child.stdout }).on("line", (line: string) => {
       if (this.waiter !== null) {

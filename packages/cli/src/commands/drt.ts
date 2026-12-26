@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { moduleHash } from "@ts-lean/tsir"
 import type { GoldenSchemaDomain, TsirModule } from "@ts-lean/tsir"
-import { ZONES, ZONE_ENV, hostZoneName, isObservabilityWarning, mergeReports, outsideDrift, runDrt, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
+import { ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, mergeReports, outsideDrift, runDrt, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport, DrtZone, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
@@ -446,6 +446,7 @@ async function runShards(args: DrtArgs, argv: readonly string[], root: string, o
       const out = join(tmp, String(i))
       const child = (spawn as unknown as ShardSpawn)(process.execPath, ["--experimental-strip-types", main, "drt", ...forwarded, "--root", root, "--oracle", oracle, "--no-build", "--out", out, "--shard", `${i}/${args.jobs}`], { cwd: root, env, stdio: ["pipe", "pipe", "pipe"] })
       running.add(child)
+      helperStarted(child.pid)
       child.stdin.end()
       child.stdout.setEncoding("utf8")
       child.stdout.on("data", () => {})
@@ -457,6 +458,7 @@ async function runShards(args: DrtArgs, argv: readonly string[], root: string, o
       })
       child.on("exit", (code: number | null) => {
         running.delete(child)
+        helperEnded(child.pid)
         done(code === 0 ? null : `shard ${i}/${args.jobs} exited with ${code}: ${errors.slice(-2000)}`)
       })
     }))
