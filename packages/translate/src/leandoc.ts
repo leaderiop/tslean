@@ -71,7 +71,7 @@ export interface LeanIf {
   readonly elseExpr: LeanDoc
 }
 
-/** A structure field projection: `e.field` */
+/** A structure field projection: `e.field`; `field` is the name in the source (`names.ts#projName` spells it). */
 export interface LeanProj {
   readonly k: "proj"
   readonly expr: LeanDoc

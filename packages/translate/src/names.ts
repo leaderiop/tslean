@@ -71,10 +71,36 @@ export function needsEscaping(name: string): boolean {
  * Lean reads it as one plain identifier, otherwise `«…»` around it (with
  * the characters a quoted name cannot carry spelled `⟪XXXX⟫`). Every
  * emitted source name — locals, parameters, module functions and constants,
- * types, fields, constructors — goes through here or through `print.ts`,
- * which calls it. */
+ * types, fields (by {@link projName}), constructors — goes through here or
+ * through `print.ts`, which calls it. */
 export function mangleIdent(name: string): string {
   return isPlainLeanIdent(name) ? name : `«${quotedBody(name)}»`
+}
+
+/** The one-component names Lean 4.34 declares under every inductive or structure `U` besides its constructors and
+ * projections (measured by listing the environment, T-P2-93 and T-P6-254): the recursors and no-confusion principles of any
+ * of them; `ctorElim` for one of several constructors; `below`/`brecOn` for a recursive one; `rec_<n>`, `below_<n>`,
+ * `brecOn_<n>` per nested occurrence (`List U`, `Option U`); `_sizeOf_<n>`, `_sizeOf_<n>_eq` and `_sizeOf_inst` for its
+ * `SizeOf` instance. A constructor or a field spelling one of them is `already declared` (or a kernel type mismatch for
+ * `ctorIdx`), so a tag that spells one names its constructor apart (`unions.ts#unionSpelling`), and so does a field
+ * ({@link projName}). Two-component names (`U.c.inj`, `U.c.elim`, `U.brecOn.go`) sit under a constructor or one of these,
+ * never beside it. */
+const LEAN_DERIVED = new Set(["rec", "recOn", "casesOn", "noConfusion", "noConfusionType", "ctorIdx", "ctorElim", "ctorElimType", "below", "brecOn", "_sizeOf_inst"])
+const LEAN_DERIVED_NUMBERED = /^(?:(?:rec|below|brecOn)_[1-9][0-9]*|_sizeOf_[1-9][0-9]*(?:_eq)?)$/
+/** Whether Lean declares `U.<name>` for an inductive or a structure `U` on its own (see {@link LEAN_DERIVED}). */
+export const isLeanDerivedName = (name: string): boolean => LEAN_DERIVED.has(name) || LEAN_DERIVED_NUMBERED.test(name)
+
+/** Whether a field of a structure cannot have the name `name`: Lean declares it with the structure, its constructor `mk`
+ * included, or it is `_root_`, which would capture the prefix of every global name in the types of the fields after it
+ * (T-P6-242). */
+const isTakenInStructure = (name: string): boolean => isLeanDerivedName(name) || name === "mk" || name === "_root_"
+
+/** THE spelling of a field of a record (T-P6-254), wherever one is written: its declaration, a projection, a structure
+ * value or update, a codec, an oracle entry. It depends on the name alone, because a place that reads a field knows its
+ * name and not always its record. A name a structure cannot give a field gets a trailing `'`, and so does such a name that
+ * ends in `'` already (`rec` is `rec'`, and a field `"rec'"` is `rec''`): two fields never get one spelling. */
+export function projName(name: string): string {
+  return mangleIdent(isTakenInStructure(name.replace(/'+$/, "")) ? `${name}'` : name)
 }
 
 /** Type namespace: a type `Foo` keeps the plain name `Foo`.

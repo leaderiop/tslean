@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
-import { mangleIdent } from "../src/names.ts"
+import { isLeanDerivedName, mangleIdent } from "../src/names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
-import { asFnName, ctorName, isLeanDerivedName, tagFnName } from "../src/unions.ts"
+import { asFnName, ctorName, tagFnName } from "../src/unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P2-93: every declaration under a union's name is distinct. Before, a variant tagged `tsTag` emitted the

@@ -7,7 +7,7 @@ import { libraryArgTypes } from "./library-args.ts"
 import { assignPlace, emitStmts, unreachableEnd } from "./stmt.ts"
 import { isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType, tupleReadNarrows } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
-import { mangleIdent } from "./names.ts"
+import { mangleIdent, projName } from "./names.ts"
 import type { TypeDecls } from "./types.ts"
 import { asFnName, ctorName, tagFnName, tagTerm, unionOf, variantOf } from "./unions.ts"
 import { shapeOfRecord } from "./shapes.ts"
@@ -3438,11 +3438,6 @@ function emitTupleLiteral(expr: Extract<TsirExpr, { readonly k: "array" }>, ctx:
   const members = expr.items.map((item) => emitExpr(item.value, ctx))
   const bindings = members.flatMap((m) => m.bindings)
   return { bindings, doc: raw(members.length === 1 ? arg(members[0]!.doc) : `(${members.map((m) => render(m.doc)).join(", ")})`) }
-}
-
-/** A field name as a structure-field / projection identifier. */
-function projName(name: string): string {
-  return mangleIdent(name)
 }
 
 /** `number` or a number-literal type. */

@@ -10,7 +10,7 @@ import { FLAT_CHAIN_MIN, someHolds, emitExpr, emitTest, flatChains, emitIndex, i
 import { assertedBranchesOf, branchesOf, holdsFunction, libCallSources, onlyThrows, opensErrorType, presentBranchesOf, returnedBy, returnsOf } from "./open-functions.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
-import { mangleIdent } from "./names.ts"
+import { mangleIdent, projName } from "./names.ts"
 import { carrierGuard, readsNarrowed, withMatched } from "./unknown-match.ts"
 import { assignedOuterLocals, declaredName } from "./loops.ts"
 import { assertNever, refuse } from "./refusal.ts"
@@ -246,7 +246,7 @@ export function placeText(place: Place, ctx: DeclarationScope): string {
     case "local":
       return mangleIdent(ctx.lean.local(String(place.local)))
     case "field":
-      return `${placeText(place.base, ctx)}.${mangleIdent(place.name)}`
+      return `${placeText(place.base, ctx)}.${projName(place.name)}`
     case "index":
       // The front-end refuses an interior index write (TSL-E314); a TSIR that
       // carries one anyway has no facade operation to emit.
@@ -267,7 +267,7 @@ export function assignPlace(place: Place, value: string, ctx: DeclarationScope):
   if (place.k === "local") return `${placeText(place, ctx)} := ${value}`
   if (place.k === "index") return placeText(place, ctx)
   const update = (p: Place, v: string): string =>
-    p.k === "field" ? update(p.base, `{ ${placeText(p.base, ctx)} with ${mangleIdent(p.name)} := ${v} }`) : v
+    p.k === "field" ? update(p.base, `{ ${placeText(p.base, ctx)} with ${projName(p.name)} := ${v} }`) : v
   return `${placeRoot(place, ctx)} := ${update(place, value)}`
 }
 

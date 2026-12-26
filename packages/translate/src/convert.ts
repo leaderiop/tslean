@@ -3,7 +3,7 @@ import { effectConversion } from "./effect.ts"
 import { fieldValueType, restSplit, typeTable, unaliased } from "@ts-lean/tsir"
 import type { DeclFlows, FlowRule, FlowSite, FunctionType, Resolved, TsirExpr, TsirTag, TsirType, TsirTypeDecl, MemberKind } from "@ts-lean/tsir"
 import { ident, paren, raw } from "./leandoc.ts"
-import { mangleIdent } from "./names.ts"
+import { projName } from "./names.ts"
 import { jsStringTerm, print } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
 import { shapeOfRecord } from "./shapes.ts"
@@ -196,8 +196,6 @@ function tagOfRecord(record: RecordDecl, tagField: string, decls: ReadonlyMap<st
   }
   return undefined
 }
-
-const projName = (name: string): string => mangleIdent(name)
 
 /** Rebuild `source` as `target` field by field; the rebuilt value is the same value at the target type (TypeScript
  * records are structural and immutable). Fields the target lacks are dropped (the v0 static record type carries no

@@ -1,7 +1,7 @@
 import type { TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { variantName } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
-import { mangleIdent } from "./names.ts"
+import { isLeanDerivedName, mangleIdent } from "./names.ts"
 import { docCommentText, jsStringTerm } from "./print.ts"
 import type { TypeDecls } from "./types.ts"
 
@@ -54,18 +54,6 @@ const unionName = (names: LeanNames, union: UnionDecl): string => names.site(uni
 const unionRef = (names: LeanNames, union: UnionDecl): string => names.ref(union.id, "union")
 
 const tsTagSuffix = "tsTag"
-
-/** The one-component names Lean 4.34 declares under every inductive `U` besides its constructors (measured over a
- * plain, a recursive and a nested-recursive `inductive` by listing the environment, T-P2-93): the recursors and
- * no-confusion principles of any inductive; `below`/`brecOn` for a recursive one; `rec_<n>`, `below_<n>`, `brecOn_<n>`
- * per nested occurrence (`List U`, `Option U`); `_sizeOf_<n>`, `_sizeOf_<n>_eq` and `_sizeOf_inst` for its `SizeOf`
- * instance. A constructor spelling one of them is `already declared` (or a kernel type mismatch for `ctorIdx`), so a
- * tag that spells one names its constructor apart ({@link unionSpelling}). Two-component names (`U.c.inj`, `U.c.elim`,
- * `U.brecOn.go`) sit under a constructor or one of these, never beside a constructor. */
-const LEAN_DERIVED = new Set(["rec", "recOn", "casesOn", "noConfusion", "noConfusionType", "ctorIdx", "ctorElim", "ctorElimType", "below", "brecOn", "_sizeOf_inst"])
-const LEAN_DERIVED_NUMBERED = /^(?:(?:rec|below|brecOn)_[1-9][0-9]*|_sizeOf_[1-9][0-9]*(?:_eq)?)$/
-/** Whether Lean declares `U.<name>` for an inductive `U` on its own (see {@link LEAN_DERIVED}). */
-export const isLeanDerivedName = (name: string): boolean => LEAN_DERIVED.has(name) || LEAN_DERIVED_NUMBERED.test(name)
 
 /** How one union spells the declarations under its name, unmangled: each variant's constructor, the tag function and
  * each variant's narrowing. */

@@ -1,5 +1,5 @@
 import type { LeanDoc } from "./leandoc.ts"
-import { mangleIdent } from "./names.ts"
+import { mangleIdent, projName } from "./names.ts"
 
 /** Render a LeanDoc AST to Lean source text. Pure and deterministic: the same
  * AST always produces the same string. Handles precedence, parenthesization,
@@ -36,7 +36,7 @@ function printAt(doc: LeanDoc, indent: number): string {
     case "if":
       return `(if ${printAt(doc.cond, indent)} then ${printAt(doc.thenExpr, indent)} else ${printAt(doc.elseExpr, indent)})`
     case "proj":
-      return `${printAtom(doc.expr, indent)}.${escapeIdent(doc.field)}`
+      return `${printAtom(doc.expr, indent)}.${projName(doc.field)}`
     case "paren":
       return isDelimited(doc.inner) ? printAt(doc.inner, indent) : `(${printAt(doc.inner, indent)})`
     case "raw":

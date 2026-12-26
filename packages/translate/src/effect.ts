@@ -8,7 +8,7 @@ import { leanKey } from "./convert.ts"
 import { rebindStatements } from "./builders.ts"
 import { ident, paren, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
-import { mangleIdent } from "./names.ts"
+import { mangleIdent, projName } from "./names.ts"
 import { refuse, TranslatorRefusal } from "./refusal.ts"
 import { EFFECT_MODEL, isNeverType } from "./types.ts"
 import { asFnName, unionOf } from "./unions.ts"
@@ -113,7 +113,7 @@ function projectionOf(R1: TsirType, R: TsirType, ctx: DeclarationScope): string 
     if (own === undefined || own.optional !== f.optional || !sameLean(own.type, f.type, ctx)) {
       return refuse("TSL-E500", `the requirement \`${tyOf(R1, ctx)}\` does not embed into \`${tyOf(R, ctx)}\`: its port \`${f.name}\` is not one of the enclosing requirement's (EL-COMP-011 §4)`)
     }
-    const name = mangleIdent(f.name)
+    const name = projName(f.name)
     return `${name} := o.${name}`
   })
   return `(fun o => ({ ${fields.join(", ")} } : ${tyOf(R1, ctx)}))`
@@ -210,7 +210,7 @@ export function emitYieldStar(expr: Extract<TsirExpr, { readonly k: "yieldStar" 
     if (outer === undefined || !outer.fields.some((f) => f.name === key)) {
       return refuse("TSL-E500", `the port \`${key}\` is not a field of the block's requirement \`${channel(frame.R, "Unit", ctx)}\` (EL-COMP-011 §5)`)
     }
-    return { bindings: [], doc: raw(`${frame.r}.${mangleIdent(key)}`) }
+    return { bindings: [], doc: raw(`${frame.r}.${projName(key)}`) }
   }
   const e = emitExpr(operand, ctx)
   const embedded = embedTerm(print(paren(e.doc)), operand.type, frame.E, frame.R, ctx)
@@ -463,7 +463,7 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
       const key = portKey(expr)
       const { R } = channelsOf(expr.type, "a port read", ctx)
       if (recordOf(R, ctx.program.facts.types)?.fields.some((f) => f.name === key) !== true) return refuse("TSL-E500", `the port read \`${key}\` is not typed by a requirement that holds it (EL-COMP-011 §10)`)
-      return { bindings: [], doc: raw(ascribed(`${LIB}.service (fun o => o.${mangleIdent(key)})`, expr.type, ctx)) }
+      return { bindings: [], doc: raw(ascribed(`${LIB}.service (fun o => o.${projName(key)})`, expr.type, ctx)) }
     }
     case "Context#Service.op": {
       // A port operation (`port.op(args)`): the operation is a function value of the port's record, whose structure

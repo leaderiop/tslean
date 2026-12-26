@@ -5,7 +5,7 @@ import type { KeyForm, MemberKind, TsirModule, TsirType, TsirTypeDecl, ValueCode
 import { FORM_REFUSALS, typeofOfKind, variantName } from "@ts-lean/tsir"
 import type { LayoutProblem, LeanNames } from "./lean-names.ts"
 import { moduleNamespace } from "./lean-names.ts"
-import { mangleIdent } from "./names.ts"
+import { projName } from "./names.ts"
 import { docCommentText, isWellFormedUtf16, leanNumLiteral, leanStringLiteral, lineCommentText } from "./print.ts"
 import type { ProgramIndex } from "./program.ts"
 import { idModule } from "@ts-lean/tsir"
@@ -278,7 +278,7 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
     const fields = shape.fields.map((f, i) => {
       // `name?: T` and `name?: T | undefined` are both one `Option T` field in Lean (emit.ts `structureLines`).
       const form = f.optional && f.form.k === "option" ? f.form.some : f.form
-      return { f, form, c: leanCodec(form, view), local: `f${i}`, name: leanLit(f.name), proj: mangleIdent(f.name) }
+      return { f, form, c: leanCodec(form, view), local: `f${i}`, name: leanLit(f.name), proj: projName(f.name) }
     })
     const encOf = (pick: (x: (typeof fields)[number]) => string): string => {
       const parts = fields.map((x) => (x.f.optional ? `${O}.optEnc ${x.name} ${pick(x)} x.${x.proj}` : `[(${x.name}, ${pick(x)} x.${x.proj})]`))

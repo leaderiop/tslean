@@ -10,7 +10,7 @@ import { exportNameOf, idModule, recordOf, typeTable, unaliased } from "@ts-lean
 import { leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { docCommentText, leanStringLiteral } from "./print.ts"
-import { mangleIdent } from "./names.ts"
+import { projName } from "./names.ts"
 
 /* ------------------------------------------------------------------ *
  * Lean DRT oracles (T-P4-02, ADR-EL-014, EL-COMP-009 §7).
@@ -267,7 +267,7 @@ function effectEntryLines(name: string, args: readonly { readonly dec: string }[
     // A data field (T-P5-21): a required one is decoded from the port's record of the services script at its own type
     // (the Node stub binds the same value); an optional one is `none` (absent on Node: no stub binds it).
     const dataTerms = port.data.map((d, i) => {
-      if (d.optional) return `${mangleIdent(d.name)} := none`
+      if (d.optional) return `${projName(d.name)} := none`
       let dec: string
       try {
         dec = codecOf(d.type, ctx).dec
@@ -276,7 +276,7 @@ function effectEntryLines(name: string, args: readonly { readonly dec: string }[
         throw error
       }
       scripts.push(`      let data${p}_${i} ← ${O}.reqField port${p} ${leanStringLiteral(d.name)} ${dec}`)
-      return `${mangleIdent(d.name)} := data${p}_${i}`
+      return `${projName(d.name)} := data${p}_${i}`
     })
     const opTerms = port.ops.map((op, o) => {
       const where = `the operation \`${port.key}.${op.name}\``
@@ -297,9 +297,9 @@ function effectEntryLines(name: string, args: readonly { readonly dec: string }[
       const script = `script${p}_${o}`
       scripts.push(`      let ${script} ← ${O}.reqField port${p} ${leanStringLiteral(op.name)} (${EO}.decOpScript ${canon} ${opFailure.dec} ${opSuccess.dec})`)
       const ys = params.length === 0 ? ["_"] : params.map((_, i) => `y${i}`)
-      return `${mangleIdent(op.name)} := fun ${ys.join(" ")} => ${EO}.callOp ${leanStringLiteral(port.key)} ${leanStringLiteral(op.name)} [${params.map((c, i) => `${c.enc} y${i}`).join(", ")}] ${script}`
+      return `${projName(op.name)} := fun ${ys.join(" ")} => ${EO}.callOp ${leanStringLiteral(port.key)} ${leanStringLiteral(op.name)} [${params.map((c, i) => `${c.enc} y${i}`).join(", ")}] ${script}`
     })
-    portTerms.push(`${mangleIdent(port.key)} := { ${[...opTerms, ...dataTerms].join(", ")} }`)
+    portTerms.push(`${projName(port.key)} := { ${[...opTerms, ...dataTerms].join(", ")} }`)
   })
   const servicesTerm = record === null ? "()" : `({ ${portTerms.join(", ")} } : ${record})`
   const all = [...args.map((_, i) => `a${i}`), "s"]

@@ -1,7 +1,7 @@
 import { isDateMember, isUnknownType, pushAll, typeTable } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import type { TsirField, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { mangleIdent } from "./names.ts"
+import { projName } from "./names.ts"
 import { globalName, leanType } from "./types.ts"
 import { DERIVING_CLAUSE } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
@@ -61,18 +61,19 @@ interface StructureField {
  *
  * A field of a Lean structure is a local name in the types of the fields after it, so a field named `Option`, `List`,
  * `TsLean` or like the root namespace captures the type of a later field (T-P6-242). `typeOf` is given the names that are
- * local where the type stands and writes around them (`TypeContext.captured`): a library name from `_root_`. Neither the
- * reference to a recursive type nor `_root_` itself has such a spelling, so a field named like the root namespace, and
- * after it one named `_root_`, is declared after the others: it captures nothing there. The order of its fields is no
- * part of a TS type, and nothing the translation emits reads a structure by position. */
+ * local where the type stands and writes around them (`TypeContext.captured`): a library name from `_root_`, which no field
+ * captures (`names.ts#projName`). The reference to a type that is being declared has no such spelling: that type is itself
+ * a local. So a field named like the root namespace is declared last, where it captures nothing. The order of its fields is
+ * no part of a TS type, and nothing the translation emits reads a structure by position. */
 export function structureFields(fields: readonly TsirField[], root: string, typeOf: (type: TsirType, captured: ReadonlySet<string>) => string): readonly StructureField[] {
-  const rank = (field: TsirField): number => [root, "_root_"].indexOf(field.name) + 1
+  const rank = (field: TsirField): number => Number(field.name === root)
   const captured = new Set<string>()
   return [...fields].sort((a, b) => rank(a) - rank(b)).map((field) => {
     const base = typeOf(field.type, captured)
     const type = field.optional && field.type.k !== "option" ? `(${globalName("Option", captured)} ${base})` : base
-    captured.add(field.name)
-    return { name: field.name, type, line: `${mangleIdent(field.name)} : ${type}` }
+    const name = projName(field.name)
+    captured.add(name)
+    return { name: field.name, type, line: `${name} : ${type}` }
   })
 }
 
@@ -102,7 +103,7 @@ function canonicalType(type: TsirType, decls: TypeDecls, names: LeanNames, stack
           if (stack.includes(id)) throw new NotCanonical()
           const shape = shapeOfRecord(decl, decls, names, [...stack, id], sink)
           if (shape === undefined) throw new NotCanonical()
-          return globalName(shape.qualified, captured)
+          return shape.qualified
         }
       }
     },

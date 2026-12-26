@@ -10,7 +10,6 @@ import { shapeOfRecord, structureFields } from "../src/shapes.ts"
 import { translate } from "../src/translation.ts"
 import type { Translation } from "../src/translation.ts"
 import { leanType } from "../src/types.ts"
-import { capturableTypeNames } from "./support/core-heads.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 
 /** T-P6-242: a field of a Lean structure is a local name in the types of the fields after it, so a field named `Option`,
@@ -51,7 +50,7 @@ const OF_A_NUMBER: readonly (readonly [string, string, number | boolean, number 
   [RECURSIVE, "rooted", 5, 14],
   [RECURSIVE, "knot", 2, 5],
   [RECURSIVE, "late", 21, 24],
-  [RECURSIVE, "ownNames", 110, 113],
+  [RECURSIVE, "ownNames", 115, 118],
   [RECURSIVE, "ownName", 53, 56],
   [RECURSIVE, "abroad", 5, 8],
   [RECURSIVE, "group", 54, 57],
@@ -83,7 +82,7 @@ describe("a field that has the name of a type the emission writes (T-P6-242)", (
       guard(SHAPES, "anInt", [[{ Int: 4, z: 7n }, `{ Int := ${num(4)}, z := 7 }`]], 5),
       guard(SHAPES, "allOfThem", [[
         { BEq: true, Bool: true, Int: 1n, List: [1n, 2n], Option: "ab", Prod: [4, "x"], Repr: 5, TsLean: 6, TsLeanCorpus: { at: 7 }, Unit: undefined, _root_: [{ at: 8 }], z: [true, ["a", "b", "c"]] },
-        `{ BEq := true, Bool := true, Int := 1, List := [1, 2], Option := some ${jsStringTerm("ab")}, Prod := (${num(4)}, ${jsStringTerm("x")}), Repr := ${num(5)}, TsLean := ${num(6)}, TsLeanCorpus := { «at» := ${num(7)} }, Unit := (), _root_ := [{ «at» := ${num(8)} }], z := (true, [${["a", "b", "c"].map(jsStringTerm).join(", ")}]), zz := none }`,
+        `{ BEq := true, Bool := true, Int := 1, List := [1, 2], Option := some ${jsStringTerm("ab")}, Prod := (${num(4)}, ${jsStringTerm("x")}), Repr := ${num(5)}, TsLean := ${num(6)}, TsLeanCorpus := { «at» := ${num(7)} }, Unit := (), _root_' := [{ «at» := ${num(8)} }], z := (true, [${["a", "b", "c"].map(jsStringTerm).join(", ")}]), zz := none }`,
       ]], 141),
       guard(RECURSIVE, "runs", [[
         { TsLean: 3, Unit: 4, run: () => "ab" },
@@ -109,36 +108,17 @@ describe("a field that has the name of a type the emission writes (T-P6-242)", (
     expect(written([field("TsLean.JsString", str), field("TsLea", str), field("JsString", str), field("b", str)]).at(-1)).toBe("b : TsLean.JsString")
   })
 
-  it("the root namespace and `_root_` are declared last, in this order; the others keep theirs", () => {
+  it("the root namespace is declared last, and `_root_` is spelled apart; the others keep their order", () => {
     const n: TsirType = { k: "num" }
-    expect(written([field("_root_", n), field("z", n), field(DEFAULT_LEAN_ROOT, n), field("TsLean", n), field("a", n)])).toEqual([
+    expect(written([field("_root_", n), field(DEFAULT_LEAN_ROOT, n), field("z", n), field("TsLean", n), field("a", n)])).toEqual([
+      "_root_' : TsLean.JsNum",
       "z : TsLean.JsNum",
       "TsLean : TsLean.JsNum",
       "a : _root_.TsLean.JsNum",
       `${DEFAULT_LEAN_ROOT} : _root_.TsLean.JsNum`,
-      "_root_ : _root_.TsLean.JsNum",
     ])
     // The root is the translation's own.
     expect(written([field("App", n), field(DEFAULT_LEAN_ROOT, n), field("z", n)], "App")).toEqual([`${DEFAULT_LEAN_ROOT} : TsLean.JsNum`, "z : TsLean.JsNum", "App : TsLean.JsNum"])
-  })
-
-  it("a reference captured at the root namespace is the own name of a declaration of the module, and rooted for another module's or where the own name is captured too", () => {
-    const decls = new Map([["t:m.ts#A", { k: "record" } as TsirTypeDecl]])
-    const names = { ref: (id: string) => `App.${id.slice(2, 3).toUpperCase()}.Record_${id.at(-1)!}`, site: (id: string) => `Record_${id.at(-1)!}` } as unknown as LeanNames
-    const at = (id: string, ...captured: readonly string[]): string => leanType({ k: "ref", decl: id } as TsirType, { names, decls, captured: new Set(captured) })
-    expect([at("t:m.ts#A"), at("t:m.ts#A", "App"), at("t:n.ts#B"), at("t:n.ts#B", "App")]).toEqual(["App.M.Record_A", "Record_A", "App.N.Record_B", "_root_.App.N.Record_B"])
-    // One captured name alone leaves the other spelling: the own name is written only where it helps.
-    expect([at("t:m.ts#A", "App", "Record_A"), at("t:m.ts#A", "Record_A"), at("t:m.ts#A", "App", "Record_B")]).toEqual(["_root_.App.M.Record_A", "App.M.Record_A", "Record_A"])
-  })
-
-  it("no enclosing module captures a type written by its own name: the module declares it, and the guard still sees another module's", { timeout: 60000 }, async () => {
-    const translation = translate(await fixture())
-    const { file } = translation.modules.get(RECURSIVE)!
-    const text = translation.files[file]!
-    expect(text).toContain("  _root_ : (_root_.List Record_Late)\n")
-    expect(capturableTypeNames(translation, RECURSIVE)).toEqual([])
-    const elsewhere = { ...translation, files: { ...translation.files, [file]: text.replace("(_root_.List Record_Late)", "(_root_.List Record_Other)") } }
-    expect(capturableTypeNames(elsewhere, RECURSIVE)).toEqual(["Record_Other"])
   })
 
   it("a canonical shape reads an alias and an enum around the fields before them", () => {

@@ -33,7 +33,7 @@ export const knot = (n: number): number => {
   return k.Record_Knot.length + k._root_.length + (k.TsLean === undefined ? 0 : k.TsLean.n)
 }
 
-/** After a field of the root namespace's name, the field `_root_` writes a type that is being declared by its own name. */
+/** The field `_root_` writes a type that is being declared, beside a field of the root namespace's name. */
 export interface Late { readonly TsLeanCorpus: number; readonly List: number; readonly _root_: readonly Late[]; readonly other?: Other }
 export const late = (n: number): number => {
   const leaf: Late = { TsLeanCorpus: n, List: 1, _root_: [] }
@@ -41,7 +41,7 @@ export const late = (n: number): number => {
   return k._root_.length * 10 + k.TsLeanCorpus
 }
 /** The own Lean names of the types of `_root_` are names of fields too: a union, an enum and a record that are declared
- * before this record, and the record itself, whose own name is free. */
+ * before this record, and the record itself (T-P6-254). */
 export type Choice = { readonly kind: "p"; readonly n: number } | { readonly kind: "q"; readonly s: string }
 export type Level = "low" | "high"
 export interface OwnNames {
@@ -49,15 +49,16 @@ export interface OwnNames {
   readonly Union_Choice: number
   readonly Enum_EnumHighLow: number
   readonly Record_Tree: number
+  readonly Record_OwnNames: number
   readonly _root_: readonly (readonly [Choice, Level, Tree, readonly OwnNames[]])[]
 }
 export const ownNames = (n: number): number => {
-  const leaf: OwnNames = { TsLeanCorpus: n, Union_Choice: 2, Enum_EnumHighLow: 3, Record_Tree: 4, _root_: [] }
+  const leaf: OwnNames = { TsLeanCorpus: n, Union_Choice: 2, Enum_EnumHighLow: 3, Record_Tree: 4, Record_OwnNames: 5, _root_: [] }
   const choice: Choice = { kind: "p", n: 1 }
   const level: Level = "low"
   const t: Tree = { Option: 1, List: 1, kids: [], text: "" }
   const o: OwnNames = { ...leaf, _root_: [[choice, level, t, [leaf, leaf]]] }
-  return o._root_.length * 100 + o.TsLeanCorpus + o.Union_Choice + o.Enum_EnumHighLow + o.Record_Tree
+  return o._root_.length * 100 + o.TsLeanCorpus + o.Union_Choice + o.Enum_EnumHighLow + o.Record_Tree + o.Record_OwnNames
 }
 /** The same in a record that is not recursive. */
 export interface OwnName { readonly TsLeanCorpus: number; readonly Union_Choice: number; readonly _root_: Choice }

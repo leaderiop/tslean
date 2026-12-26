@@ -154,6 +154,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/constant-long-text.test.ts",
   "packages/translate/test/cross-module-ref.test.ts",
   "packages/translate/test/derived-instance-names.test.ts",
+  "packages/translate/test/derived-field-names.test.ts",
   "packages/translate/test/destructuring-declarations.test.ts",
   "packages/translate/test/destructuring-defaults.test.ts",
   "packages/translate/test/annotated-pattern.test.ts",
