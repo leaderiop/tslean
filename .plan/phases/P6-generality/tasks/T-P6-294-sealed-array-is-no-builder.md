@@ -12,6 +12,12 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/lower/receiver-mutation.ts"
+  - "packages/front/src/value-sources.ts"
+  - "packages/front/src/ownership/local.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/test/value-sources.test.ts"
+  - "packages/front/test/fixtures/sealed-builders/**"
+  - "fixtures/README.md"
   - "packages/front/test/sealed-builders.test.ts"
   - "packages/front/test/receiver-mutation.test.ts"
   - "spec/components/007-ownership-tier1.md"
