@@ -3,7 +3,7 @@ id: T-P6-234
 title: "A concatenation of 300 parts is emitted and rejected by Lean (`maximum recursion depth`)"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf182-impl-T-P6-234
 claimed_at: 2026-12-26T00:21Z
 size: S
@@ -51,9 +51,9 @@ Lean answers `maximum recursion depth has been reached` and rejects the module. 
 3. If the emission changes, the run's count of the text a concatenation copies (`model-run.ts`, T-P6-222) follows it: amend `touches`.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/concatenation-of-many-parts.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for a function and a constant
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/concatenation-of-many-parts.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for a function and a constant
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -61,3 +61,42 @@ Lean answers `maximum recursion depth has been reached` and rejects the module. 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T03:10Z · wf182-impl-T-P6-234 · in-progress → review
+- Did: a form TypeScript writes on one level, or as a chain, is a Lean term whose depth does not grow with its parts. No refusal was added; a form under its bound keeps its text.
+  - Concatenation (`expr.ts#joined`, `appended`): more than 32 parts (`JOIN_RUN`) are split in halves. `a + b + …` is one list of parts (`concatenated`), so it is split too.
+  - Labels of one `switch` clause (`someHolds`, called by `stmt.ts`): more than 32 are halves of `List.or` lists. Halves of `||` alone are not enough: Lean's compiler runs out of heartbeats at 2000 labels.
+  - Optional spreads of an object that give one field: from 8 (`FLAT_CHAIN_MIN`) the value is the last one present in a list (`convert.ts#spreadPresentAt`). Past 32 `let`s a source is read where it is used.
+  - `a ? x : b ? y : … : z`: from 8 conditionals, `flatConditional`. Pure terms are one list; fallible ones take the form of an `else if` ladder (T-OUT-23), with its compile bound. Chains of `typeof u === …` that read `u` included.
+- Instruction 1, probed in Lean 4.34.0 (the module failed unless said otherwise):
+
+| Form | Passes | Fails | Now |
+|---|---|---|---|
+| parts of a template | 250 (the task) | 300 | 3000 pass |
+| labels of one clause | 250 | 300 | 3000 pass |
+| optional spreads of one field | 120 | 300 | 3000 pass |
+| pure conditionals | 60 | 100 | 240 pass (the front end stops at 256) |
+| conditionals with a fallible term | not searched | 230: a located refusal (T-OUT-21) | 230 pass |
+| spreads of lists; arguments of a call; `Math.max`; `push` | 1000 | | unchanged |
+| fields of a record, members of a tuple, variants of a union, `!`, conditionals in the first arm | | | T-P6-273 |
+
+- Acceptance:
+  - `npx vitest run packages/translate/test/concatenation-of-many-parts.test.ts` → exit 0, 9 tests. Each of the functions and 5 constants is Node's value in Lean. Red before: with the nested emission Lean rejects exactly the rows marked `deep`, and two of the constants.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, byte-identical; `gen-tsir-goldens`, `gen-loop-examples` `--check` → exit 0
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Gates:
+  - 295 affected test files (every one of `packages/translate/test` that names a changed form, `mutation-expr-s*`, the guards, `vitest-projects`, `check-plan`) → exit 0, 4455 tests. After it: `anyOf` renamed to `someHolds` (front hygiene refused the name) and a rebase; then the task's test, `expression-chain-depth`, `conversion-point-guard`, `vitest-projects` → exit 0, 44 tests, and `verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0.
+  - 23 check-steps (10 to 13, 60, 65 to 67, 70, 71 both, 72 to 75, 77, 79, 82 to 86, 88), after the rename → exit 3, all ok. Step 53 → ok before it.
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-234` → exit 0
+- Tree: fb94cd2074505ea317a2fc9d3ee2fbc00d137e9d before this entry; base af8113fb4
+- Baseline-only: not run (no full check)
+- Mutations: about 50, one or more for each guard, bound and order. Those that survived a first run got a row (a converted value, a claimed record, a chain that reads an `unknown` value, a field already optional, an absent value whose type only the conditional says, the compile bound) or had their condition deleted, and are killed now. Those killed in the first run were not run again after the later edits. Two are left, in `landsUnchanged`: `own.rebuild === undefined` and `asserted === undefined`. I found no input where either decides (6 forms of claimed tags, kinds, unions, casts and lists emit the same text without them): a tag that is checked also makes the conversion differ. They stay, because the function states when `emitExpr` returns the value as it is.
+- Regenerated artifacts: unchanged.
+- hub `packages/translate/src/expr.ts`: clean with T-P6-225 (`git merge-tree`); `fixtures/README.md` conflicts (append-only: keep both rows).
+- Flakes: none.
+- Deviations:
+  1. Touches: `funs.ts` dropped at the claim (T-P6-227 holds it), then `stmt.ts`, `convert.ts`, `expression-chain-depth` (test and fixture), `conversion-point-guard.test.ts` added on `main` before they were edited, but for the guard: its two list entries were found red by the affected run, then amended, then edited.
+  2. `expression-chain-depth.test.ts`: the operand of its refused row was a chain of 60 conditionals, which is a value now. It nests in the first arm instead and is still refused.
+  3. Instruction 3 is not done here: `model-run.ts` is held by T-P6-227. The count of copies is never too low for the new form, so no constant is wrongly emitted; one of 1200 parts of a byte is still refused, located. T-P6-236 takes it (its Instruction 4, edge on this task).
+- Open: T-P6-273 (types of some 250 members, terms nested to the limit of the source), T-P6-274 (each conditional spread doubles the term: 12 took 21 s, 14 did not end in 100 s). A chain of conditionals with more code than the compile bound is refused although Lean takes some of them (120 values of 7 factors).
+- Next: the reviewer runs the whole suites of `packages/translate`. T-P6-227 should probe a constant with a long flat chain after its rebase: on `main` the run refuses it from about 30 conditionals.
