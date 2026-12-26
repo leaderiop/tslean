@@ -3,9 +3,9 @@ id: T-P8-01
 title: "Research memo: Tier-2 heap model options"
 phase: P8
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf196-impl-T-P8-01
+claimed_at: 2026-12-26T16:13:59Z
 size: M
 priority: critical-path
 depends_on: []
@@ -19,7 +19,7 @@ evidence: []
 
 # T-P8-01 — Research memo: Tier-2 heap model options
 
-> **Status:** `todo` · **Size:** M · **Lane:** lean · **Priority:** normal
+> **Status:** `claimed` · **Size:** M · **Lane:** lean · **Priority:** normal
 > **Depends on:** nothing (see the last log entry)
 > **Unblocks:** [T-P8-02](T-P8-02-heap-prototype.md)
 
