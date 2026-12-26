@@ -3,15 +3,18 @@ id: T-P6-247
 title: "A field named by a number and read where a test narrowed it is emitted under a name that is no Lean identifier (`let 0_some_3 ← …`)"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf183-impl-T-P6-247
+claimed_at: 2026-12-26T05:32:11Z
 size: S
 priority: normal
 depends_on: []
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
+  - "packages/translate/src/lean-names.ts"
+  - "packages/translate/src/unknown-match.ts"
+  - "packages/translate/test/mutation-names-lean-names.test.ts"
   - "packages/translate/test/binder-of-a-number-field.test.ts"
   - "packages/translate/test/fixtures/binder-of-a-number-field/**"
   - "fixtures/README.md"
