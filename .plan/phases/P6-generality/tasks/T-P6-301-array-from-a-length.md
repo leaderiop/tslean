@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/lower/claimed-results.ts"
   - "packages/front/test/claimed-element-types.test.ts"
   - "packages/front/test/fixtures/claimed-element-types/**"
+  - "packages/front/test/regex-match-all.test.ts"
   - "packages/translate/test/claimed-element-types.test.ts"
   - "packages/translate/test/fixtures/claimed-element-types/**"
   - "packages/translate/test/fixtures/container-of-a-claimed-record/input.ts"
