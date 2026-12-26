@@ -3,7 +3,7 @@ id: T-P6-212
 title: "The text of an Effect Schema constant types an alias, and a union member that shares its name: a member `A` is extracted with the tag and the fields of `const A = Schema.Struct(…)`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf189-impl-T-P6-212
 claimed_at: 2026-12-26T11:56Z
 size: S
@@ -76,7 +76,7 @@ Since T-P6-154 `type V = typeof V.Type` is mapped by the members the checker giv
 - [x] `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
 - [x] Hand-applied mutants of what stays are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The Schema reading of a boundary's input domain.
@@ -124,3 +124,24 @@ Since T-P6-154 `type V = typeof V.Type` is mapped by the members the checker giv
 - Deviations: 1. `touches` amended on `main` before the edits: `types/context.ts`, `.plan/mutation-scope.json`, `tests/mutation-scope.test.ts`, `stryker.config.skip.json`. `.plan/mutation-scope.json` and the skip list name a deleted file and a moved line; the draft had missed both. 2. `types/collect.ts` is in `touches` and not edited.
 - Open: T-P6-288 (the outcome of a constant is told by the spelling `Schema.`).
 - Next: review.
+
+### 2026-12-26T13:44Z · wf189-rev-T-P6-212 · review → done
+- Verdict: approved, merged on the pre-merge gate of §9.2.
+- Did: read the diff against the deliverables; no tracker edit; every path is inside `touches` on `main`. One reviewer row, below. Two rebases with one conflict each, in `spec/README.md` (append-only): the entry of this task is revision 1.415 now.
+- Acceptance, re-run by the reviewer:
+  - `npx vitest run packages/front/test/schema-union-text-mapper.test.ts` → exit 0, 17 passed (16 and the reviewer row)
+  - `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0 (in one run with `union-capability` and `checker-string-fidelity`: 172 passed)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 goldens byte-identical
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Pre-merge gate, on the first rebase (base f1367b03c): `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 249 files, 11004 passed, a fresh run; steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 88-census-generality-fresh → exit 0; `gen-corpus-lean --check`, `gen-loop-examples --check`, `check-front-hygiene`, `check-plan` → exit 0; every `*guard*` test → 267 passed; the eight pinned files of the wave's prompt → 312 passed; `verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0; `cli/test/{scale-bound,pipeline}` with the three Schema files of `packages/translate` → 74 passed.
+- After the second rebase (`main` moved by T-P6-281: drt, smt, cli replay; nothing `packages/front` reads): typecheck, goldens, the spec checks, `--touches-diff` → exit 0; the static steps of §9.2 rule 3 → exit 3, their pass; the task's test, `vitest-projects`, `mutation-scope` and the three test files of T-P6-281 it could meet → exit 0.
+- Tree: base 2867e5683, code at eb8113404
+- Baseline-only: no full check run (§9.2)
+- Probes: 19 mutants of `map-type.ts`, none from the implementer's list by copy. 17 killed, one of them only by the reviewer row. Killed: the optional, mixed-kind and repeated-value tests of `discriminantOf`; its sort; the order of the conventional names; the tags of another qualifying name; the choice of T-P6-208 ignored; the inexact-tag refusal; the failures of the message; the number reason; a symbol-keyed member; the inherited-field refusal; the sites of the members; the fields of a data class; `noteClassMembers`; the id at the early choice. Killed by the new row: a field whose name is inexact is left out in place of a refusal.
+  - 2 survivors, both on lines `main` already has: the pre-registration of a declared union's id (redundant since T-P6-208, `chooseVariants` sets it), and the rollback after `registerVariantRecords` refuses. Neither can accept a wrong program by itself: the first sets the same id twice, the second follows a refusal.
+- Reviewer row: `schema-union-text-mapper.test.ts`, "a field whose name the checker cannot give exactly refuses the union, and is never left out of the variant" (fixture `tags.ts`, `InexactName`).
+- Public-interface probe, `main` against the branch: 7 unions, 6 `typeof` aliases, a Schema class and a recursive Schema. The one difference is a type alias `A1` beside a constant `A1`: `main` gives its member the tag "a" and `n: string`, the branch the fields of the type. An own type or an imported one, `.Encoded`, optional or non-literal `_tag`, and nested unions are the same on both.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: 1 accepted (the scope and skip lists name the deleted file and the moved line). 2 accepted: reproduced, `lower-panic.test.ts` with `PANIC_STATIC=0` and the `certain` of the field read removed → 141 passed, 7 skipped, no violation. 3 accepted (T-P6-208 deleted `isUnionAliasTarget`).
+- Open: T-P6-288, as filed.
