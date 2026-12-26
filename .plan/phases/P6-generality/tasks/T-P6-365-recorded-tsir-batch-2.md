@@ -3,7 +3,7 @@ id: T-P6-365
 title: "Move translator tests onto recorded TSIR, batch 2 of 6"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: wf198-impl-T-P6-365
 claimed_at: 2026-12-26T20:40Z
 size: M
@@ -79,9 +79,9 @@ Each moved file stops rerunning when only the front end changes.
 3. A file whose subject is the front end stays, with its reason, in the end-to-end part of the list.
 
 ## Acceptance criteria
-- [ ] The same number of tests and assertions before and after, per file
-- [ ] For five files of the batch, a hand-made fault in the translator is caught before and after
-- [ ] `tests/translate-front-free.json` is shorter by the files moved
+- [x] The same number of tests and assertions before and after, per file
+- [x] For five files of the batch, a hand-made fault in the translator is caught before and after
+- [x] `tests/translate-front-free.json` is shorter by the files moved
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -93,3 +93,35 @@ Each moved file stops rerunning when only the front end changes.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T20:51Z · wf198-impl-T-P6-365 · claimed → in-progress → review
+- Note: the assignment said "a reviewer requested changes" and that a worktree existed. Neither did: the task was `todo` with an empty log. It was worked as the new claim its notes also name.
+- Did: 38 files read `recorded()`; `convert.test.ts` left the front end by a split; 39 of the 41 files of the batch no longer start it.
+  - 38 files: the import, the call and one line `const recorded = …`; no line with `expect(` changed. 51 recordings and 38 lists are new. `facade` asks for its fixture ill-typed and well-typed; the refusal TSL-E006 of `expression-chain-depth` is a recorded refusal. One comment there said the extraction takes seconds; it does not any more.
+  - `convert.test.ts` compared the translator with a live function of the front end (`missingOnWidening`), and no TSIR document holds that answer. The rows are now in `support/conversion-rows.ts`. `convert.test.ts` holds the translator to them, `convert-parity-end-to-end.test.ts` the front end, so a new row is checked on both sides. The four parity `expect` calls moved word for word.
+- Left: `flatmap-result.test.ts`, held by T-P6-293 (in `toMove`, for a later batch). `generic-type-declarations.test.ts` was moved by T-P6-363. Both left `touches` in the claim commit.
+- Acceptance:
+  - same tests and assertions: `npx vitest run --maxWorkers=4 <the 39 files>` before (on main) and after → exit 0 both, 373 tests, the same names per file. `expect(` in the text: equal in each of the 38; `convert` 93 → 89, and 4 in the parity file (56 tests)
+  - the run after was made with a `throw` as first line of `packages/front/src/extract.ts` (taken out again): the 39 files passed
+  - hand-made faults, each before and after the move, the same number of failing tests:
+    - `shapes.ts` `captured.add(name)` removed → `field-name-capture`, 4 of 5
+    - `facade.ts` `Date.new:time` always takes 0 → `date-objects`, 1 of 5
+    - `expr.ts` the left side of `??` always `none` → `destructuring-defaults`, 2 of 6
+    - `convert.ts` `absent.push(slot.name)` removed → `convert`, 25 of 134
+    - `facade.ts` `Array.map:idx` → `mapM` → `facade`, 2 of 48
+    - and in the front end: `widenRecord` (`ownership/exact.ts`) sees no missing field → before `convert`, 19 of 134; after `convert-parity-end-to-end`, 18 of 56 (the row of the unwrap ran twice in a `describe.each`, now once)
+  - `tests/translate-front-free.json`: `toMove` 240 → 201, the 39 files; `endToEnd` has the parity file with its reason
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Implementer mutations: no guard or branch is new in the code. The list: the `endToEnd` entry removed, a moved file put back → `translate-front-free-guard`, red both times
+- Gates, on the tree rebased onto main:
+  - `node scripts/record-tsir.mjs --check` → exit 0, 55 recordings, 16.6 s (1-minute load 89); the directory is 884 KB on disk
+  - the 17 static steps of §9.2 rule 3 → exit 3, their pass
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-365` → exit 0
+  - `npx vitest run --maxWorkers=4` with `tests/*guard*`, `packages/*/test/*guard*`, `recorded-tsir`, `recorded-tsir-fresh`, `check-extract-callers`, `vitest-projects`, `test-tree-purity`, `longest-first-order`, `suite-record`, the parity file and the 39 files → exit 0, 62 files, 903 tests
+  - not run: whole package suites and the full check (§9.2: the reviewer's and the sentinel's)
+- Time of the 39 files, summed: 303 s before, 155 s after. One run each on a busy machine, so an indication only; the gain meant here is that they do not rerun on a front-end change
+- Deviations:
+  1. Two files the task did not name, by a `plan(amend)` on main before the edit: the parity test and the rows.
+  2. The comment above `missingOnWidening` in `packages/front/src/ownership/exact.ts` still names `convert.test.ts` for the pairing. That file's header points to the parity test; the comment was left, because an edit there reruns the whole front suite.
+- Regenerated artifacts: unchanged; no source of a package is touched. hub: none held. Flakes: none. Baseline-only: not applicable (no full check, §9.2)
+- Open: none
