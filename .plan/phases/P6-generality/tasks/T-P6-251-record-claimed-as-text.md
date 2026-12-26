@@ -15,6 +15,7 @@ touches:
   - "packages/translate/test/record-claimed-as-text.test.ts"
   - "packages/translate/test/fixtures/record-claimed-as-text/**"
   - "packages/translate/test/mutation-model-run-exprs.test.ts"
+  - "packages/translate/test/mutation-model-run-stmts.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
