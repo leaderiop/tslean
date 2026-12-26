@@ -3,7 +3,7 @@ id: T-P6-297
 title: "An own key that holds `undefined` or `null` is lost where a record flows into a union of records with no tag, so the `in` test gives another answer than Node"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: wf197-impl-T-P6-297
 claimed_at: 2026-12-26T10:55Z
 size: S
@@ -353,3 +353,17 @@ It type-checks under every strict flag and has no cast. The emitted term is `{ a
 - Rebase: `spec/README.md` (now 1.419) and EL-COMP-008 (now 1.126) conflicted in the append-only cells; both entries kept.
 - Baseline-only: no full check run. Regenerated artifacts: unchanged. Flakes: none.
 - Open: T-P6-348 (filed, dfbacfdd0): `holdsUnknown` walks a declaration again on every path. A chain of 10 unions of 4 variants takes 135 s on `main`, 8 types of 16 variants 379 s. Another cause and another file; with it mended in a trial, this branch takes 0.2 s and 0.4 s for the two.
+
+### 2026-12-26T16:47Z · wf197-impl-T-P6-297 · claimed → review (rebased, the shared list lost its key)
+- Took the task over from wf195-impl-T-P6-297 (owner set on `main`, 3ff217247). F5 and F6 are as that entry says; no source or test of them changed in this round.
+- Did: rebased onto 3ff217247; deleted the key `T-P6-297` with its eight programs of `s03.ts` from `packages/translate/test/fixtures/unsound-programs/expected-failures.json`. No other key is touched.
+- Rebase: `spec/README.md` and EL-COMP-008 conflicted in the append-only cells. Both entries kept, this task's renumbered to 1.420 and 1.127. The added and removed lines of `packages/`, `fixtures/` and `vitest.config.ts` are the same before and after the rebase. Task file: that of `main`, then the entries of the branch, so the orchestrator's entry of 16:43Z stands above the older ones.
+- Acceptance:
+  - `npx vitest run packages/front/test/nil-key-at-open-union.test.ts packages/translate/test/nil-key-at-open-union.test.ts`, in one run with `unsound-programs`, `unsound-programs-open-tasks`, `constant-held-function-call`, `deep-flow-relations`, `flow-relations-below`, `vitest-projects`, `scale-bound` and `pipeline` → exit 0, 10 files, 481 passed.
+  - Mutants: not run again, the rule and its tests are unchanged (20 of 21 killed, one equivalent, entry above).
+  - `pnpm check`: deferred to the sentinel (§9.2), box left unticked.
+- Cheap gates on the rebased tree, each exit 0: `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `check-plan --touches-diff T-P6-297`; `check-registries`, `check-links`, `check-ccr`; `--check` of gen-tsir-goldens and gen-corpus-lean; `drt-mutation --check-fresh`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` with the static steps of §9.2 rule 3 and `89-unsound-programs` (red in the entry above, green now).
+- Baseline-only: no full check run. Regenerated artifacts: unchanged. Flakes: none.
+- Deviations: none.
+- Open: none new (T-P6-298, T-P6-344 and T-P6-348 are filed).
+- Next: T-P6-293 is active in the same list; on a conflict each side keeps the removal of its own key.
