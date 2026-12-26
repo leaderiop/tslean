@@ -3,7 +3,7 @@ id: T-P6-310
 title: "The false theorems of the study must fail to be proved, on every commit"
 phase: P6
 lane: lean
-status: in-progress
+status: review
 owner: wf196-impl-T-P6-310
 claimed_at: 2026-12-26T16:15Z
 size: M
@@ -43,10 +43,10 @@ A closed program that gives the right value does not show that a statement about
 3. New families go here first, red, from then on.
 
 ## Acceptance criteria
-- [ ] with the fix of T-P6-293 undone by hand, the S6 rows fail
-- [ ] `npx vitest run packages/translate/test/false-theorems.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] with the fix of T-P6-293 undone by hand, the S6 rows fail
+- [x] `npx vitest run packages/translate/test/false-theorems.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -58,3 +58,25 @@ A closed program that gives the right value does not show that a statement about
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T16:34Z · wf196-impl-T-P6-310 · in-progress → review
+- Did: `packages/translate/test/false-theorems.test.ts` tries 30 false statements with their proofs over the emitted Lean, externals opaque as a user has them: the 26 of the study (10 of its library study, 15 of its unsound-program study, and `map_extra`, which only Lean accepted) and four values that were wrong the same way (S3 twice, S4, T-P6-308). `fixtures/false-theorems/theorems.ts` holds claim, proof and control; `support/false-theorems.ts` the prover and the rule. The programs, the calls, the reader, the judge and the list of open tasks are those of T-P6-309; `support/unsound-programs.ts` only gives its builder of the Lean text a name (`emittedText`). No source of a package changes: no accepted program is lost or gained.
+- The rule. A program that is refused, or that leaves the model, has no theorem. In every other case the proof must break AND the judge of T-P6-309 must find Node's outcome (one possible outcome where an external decides). Lean itself decides that the claim is false of Node's outcome, so the negation holds there. A proof that breaks while the program is still wrong is a fault that no list excuses.
+- The true neighbour (instruction 2): `src/controls.ts` has one for each statement, with the same claim and the same proof, over the same operations; Lean decides that its claim is true of Node. For S2 and S4 it calls the same function with another argument.
+- One list: a statement that is still proved is excused only by its program's entry in `unsound-programs/expected-failures.json`. Whoever closes T-P6-293, 297, 298, 302, 303 or 308 edits that one file, as before, and nothing here.
+- Acceptance:
+  - S6 with the fix undone: in a throwaway worktree at 549254d4e (the branch of T-P6-293, not merged yet) the test → exit 0; with `packages/{front,tsir,translate}/src` and `lean/TsLean` put back to its merge base → exit 1, exactly the 10 S6 rows and the S7 row fail
+  - `npx vitest run packages/translate/test/false-theorems.test.ts` → exit 0, 11 passed, about 13 s. Red before: at 71744b2c2, the commit the study measured, all 30 statements are proved (exit 1; the 8 of S1, S2 and S9 are on no list any more)
+  - on 12b00dc73 (the branch of T-P6-297, older than T-P6-309, so with the full list) the test asks for `s03.ts#hasB` and `s03.ts#lenBD` to be taken off, as it should
+  - `npx vitest run packages/translate/test/unsound-programs.test.ts` → exit 0, 16 passed
+  - `npx vitest run packages/translate/test/name-capture.test.ts tests/test-tree-purity.test.ts tests/suite-record.test.ts tests/unsound-programs-open-tasks.test.ts` → passed; `tests/vitest-projects.test.ts` → exit 0 after the change below
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-310` → exit 0; steps 10, 11, 12, 13, 65, 67, 70, 74, 82, 84, 85 → exit 3 (their pass)
+  - `pnpm check`: deferred to the sentinel (§9.2); the whole `packages/translate` suite: the reviewer's
+- Tree: rebased on 57919168c
+- Probes: 18 hand mutants, 18 killed: each branch of `theoremFault` removed (8) or weakened (2); the list excuses every fault; a listed program always passes; any axiom but `sorryAx` counts as standard; every statement counts as proved; the claim not negated for Node; a proof script broken; a claim that is true in Node; a control whose claim is false.
+- **Red on main, not from this task, fixed here:** `tests/vitest-projects.test.ts` rule (d) fails since 464e4f6f1, because `tests/unsound-programs-open-tasks.test.ts` reaches a child-process API and was not in `SPAWNING_TESTS`. It is now (membership only, §8).
+- Baseline-only: no failure left
+- Regenerated artifacts: unchanged (no input changed)
+- Deviations: S8 has no row: `Object.seal` is opaque in Lean, so "it never throws" is not provable of the run alone, and the study's proof needed a premise about the external; T-P6-294 is done and `s08.ts` of the unsound suite covers it. S5 (T-P6-212, done) had no program in the study.
+- Open: check step 89 runs the unsound suite only; this test runs with vitest in every full check. T-P6-316 names both.
+- Next: a new family goes into `theorems.ts` red, with its program in `unsound-programs/src/` listed under its open task, and a neighbour in `src/controls.ts`.
