@@ -10,6 +10,7 @@ export interface Wide { readonly kids: readonly number[]; readonly n: number | u
 export interface Opt { readonly kids: readonly number[]; readonly n?: number }
 export interface OptKids { readonly kids?: readonly number[]; readonly n: number }
 export interface Und { readonly kids: readonly number[]; readonly n?: number | undefined; readonly m: number }
+export interface Part { readonly n?: number | undefined; readonly m: number }
 export interface UndWide { readonly kids: readonly number[]; readonly n?: number | undefined; readonly m: number | undefined }
 export interface Deep { readonly q: Q; readonly n: number }
 export interface Table { readonly n: number; readonly m: Readonly<Record<string, number>> }
@@ -40,6 +41,8 @@ export const optionalKept = (q: Opt): Opt => ({ ...q, kids: [] })
 export const undefinedToOptional = (q: { readonly n: number | undefined }): { readonly kids: readonly number[]; readonly n?: number | undefined } => ({ ...q, kids: [] })
 export const nothing = (): Partial<F> => ({})
 export const nothingUnderNil = (): Partial<F> | undefined => ({})
+export const undefinedAdded = (q: Part): UndWide => ({ ...q, kids: [] })
+export const wideAdded = (q: Rest): Wide => ({ ...q, kids: [] })
 export const optionalList = (q: OptKids): OptKids => ({ ...q, kids: [] })
 export const undefinedKept = (q: Und): Und => ({ ...q, kids: [] })
 export const undefinedWider = (q: Und): UndWide => ({ ...q, kids: [] })
@@ -78,6 +81,8 @@ export const viaFunction = (q: F): F => { const make: () => F = () => ({ ...q, k
 export const viaPlain = (n: number): F => { const make: (n: number) => F = (m) => ({ n: m, kids: [] }); return make(n) }
 export const viaList = (n: number): readonly number[] => { const make: (n: number) => readonly number[] = (m) => (m > 0 ? [] : [m]); return make(n) }
 export const viaEmpty = (): readonly number[] => { const make: () => readonly number[] = () => []; return make() }
+export const viaNothing = (): Partial<F> => { const make: () => Partial<F> = () => ({}); return make() }
+export const keptMerge = (n: number, t: string): number => { const r: Rest = { n }; const s: Named = { t }; const held = { a: { ...r, ...s } } satisfies { readonly a: { readonly n: number | undefined; readonly t: string } }; return held.a.n }
 export const viaBlock = (q: F, c: boolean): F => { const make: (c: boolean) => F = (d) => { if (d) return { ...q, kids: [] }; return q }; return make(c) }
 export const viaMerge = (n: number, k: number): Both => { const make: (n: number) => Both = (m) => { const r: Rest = { n: m }; const s: Named = { t: "x" }; return { ...r, ...s, kids: [], n: k } }; return make(n) }
 
@@ -93,6 +98,7 @@ export const tagOnBothSides = (r: Rest, c: boolean): U => ({ ...r, kids: [], ...
 export const tagNarrowed = (u: U): U => (u.tag === "a" ? { ...u, kids: [] } : u)
 export const tagOfOtherUnion = (v: V): U => (v.tag === "a" ? { ...v, kids: [] } : { tag: "b", kids: [] })
 export const tagIntoField = (u: U): VA => (u.tag === "a" ? { ...u, kids: [] } : { tag: "a", kids: [], n: 0 })
+export const tagOfOtherIntoField = (v: V): VA => (v.tag === "a" ? { ...v, kids: [] } : { tag: "a", kids: [], n: 0 })
 export const tagUnderNil = (r: Rest): U | undefined => ({ ...r, tag: "a", kids: [] })
 export const tagBoolean = (r: Rest): Flag => ({ ok: true, kids: [], ...(r.n > 0 ? {} : {}) })
 
