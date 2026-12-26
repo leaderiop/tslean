@@ -1,25 +1,28 @@
 ---
 id: T-P6-296
-title: "A field read of an `Object.assign({ ...a }, …)` result and a field write on a `let` of a tagged union are emitted, and Lean rejects the project"
+title: "A field write on a `let` of a tagged union is emitted, and Lean rejects the project"
 phase: P6
-lane: translate
-status: todo
-owner: null
-claimed_at: null
+lane: front
+status: claimed
+owner: wf191-impl-T-P6-296
+claimed_at: 2026-12-26T19:51Z
 size: S
 priority: normal
-depends_on: [T-P6-241]
+depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/lower/receiver-mutation.ts"
-  - "packages/translate/src/externals.ts"
   - "packages/translate/test/accepted-then-rejected.test.ts"
   - "packages/translate/test/fixtures/accepted-then-rejected/**"
   - "fixtures/README.md"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/front/test/receiver-mutation.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-424
 ---
 
 # T-P6-296 — accepted programs lean rejects
@@ -56,3 +59,7 @@ The first has an external whose result type Lean cannot infer. The second is adm
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T19:51Z · wf191-impl-T-P6-296 · plan amendment with the claim (PROTOCOL §6.3)
+- Scope: the union write only. The `Object.assign` program (the first of *Why*, instruction 2) goes to T-P6-241, whose rule it needs; that task waits on T-P6-360, so `depends_on` is empty here and `externals.ts` leaves `touches`.
+- `touches` += the front test of the same rule and the `TSL-E314` row of EL-COMP-008; CCR-EL-424 reserved. EL-COMP-007 is held by T-P6-337 and is not edited; `packages/front/src/lower/stmt.ts` for the known variant.

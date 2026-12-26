@@ -64,3 +64,6 @@ export function named(b: B): number { const xs = Object.values({ e: b }); return
 
 ### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `depends_on` += T-P6-360: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.
+
+### 2026-12-26T19:51Z · wf191-impl-T-P6-296 · plan amendment (PROTOCOL §6.3)
+- Scope: the `Object.assign` part of T-P6-296 moves here, its cause is this task's. Add it as a red row, built in real Lean: `export function f(a: { readonly n: number }): number { const b = Object.assign({ ...a }, { n: 2 }); return a.n * 10 + b.n }` (Lean: "Invalid field notation", the type of `b` is open).
