@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 70 |
-| `claimed` | 10 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 604 |
+| `done` | 605 |
 | `dropped` | 20 |
 | **total** | **713** |
 
@@ -755,7 +755,7 @@ Sizes: S = 353, M = 277, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-279](phases/P6-generality/tasks/T-P6-279-member-of-an-undeclared-union.md) | A member of a union that no alias of the module declares (written in place, or imported) has one record before the union is first read and another after: Lean rejects the module | front | S |  | T-P6-208, T-P6-212 |  | `todo` | — |
 | [T-P6-280](phases/P6-generality/tasks/T-P6-280-intersection-member-of-a-union.md) | A union with a member that is an intersection of object types (`type A = { k: "a" } & { n: number }`) is refused TSL-E103 | front | S |  | T-P6-208, T-P6-212 |  | `todo` | — |
 | [T-P6-281](phases/P6-generality/tasks/T-P6-281-starved-worker-is-no-fault.md) | The DRT gate reports a machine that gives the worker no processor time as a fault of the program: a false divergence | drt | S |  | — |  | `todo` | — |
-| [T-P6-282](phases/P6-generality/tasks/T-P6-282-queue-reads-memory-pressure.md) | The heavy-run queue starts a run while the machine waits for its swap: tests fail on their time limits | process | S |  | — |  | `claimed` | wf187-impl-T-P6-282 |
+| [T-P6-282](phases/P6-generality/tasks/T-P6-282-queue-reads-memory-pressure.md) | The heavy-run queue starts a run while the machine waits for its swap: tests fail on their time limits | process | S |  | — |  | `done` | wf187-impl-T-P6-282 |
 | [T-P6-283](phases/P6-generality/tasks/T-P6-283-field-given-twice-by-nested-spreads.md) | A field that nested object literals give twice (`{ ...{ ...o, b: x }, b: y }`) is emitted twice in one structure update, and the module fails in Lean | front | S |  | — |  | `todo` | — |
 | [T-P6-284](phases/P6-generality/tasks/T-P6-284-plain-object-from-the-carrier-in-a-constant.md) | A constant whose computation narrows an object literal to `Record<string, unknown>` is refused TSL-E502 | translate | S |  | T-P6-218, T-P6-227 |  | `todo` | — |
 | [T-P6-285](phases/P6-generality/tasks/T-P6-285-spread-into-a-plain-object.md) | An object literal with a spread or a conditional spread is refused at a string-keyed plain object and at an `unknown` place | front | M |  | T-P6-218 |  | `todo` | — |
