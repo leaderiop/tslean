@@ -44,6 +44,8 @@ export const APPEND_ONLY = [
   "packages/tsir/src/builtins/es/index.ts",
   // The rows a fix closes: each task removes its own key only (T-P6-309).
   "packages/translate/test/fixtures/unsound-programs/expected-failures.json",
+  // Recorded TSIR, one file per program named by its content, and the list of tests still to move, which only shrinks (D-33).
+  "packages/translate/test/recorded/**", "tests/translate-front-free.json",
 ]
 
 /** D-11: deterministic outputs of in-repo generators whose staleness a `pnpm check` gate catches. Listed in
