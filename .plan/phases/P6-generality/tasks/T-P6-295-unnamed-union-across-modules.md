@@ -3,9 +3,9 @@ id: T-P6-295
 title: "A record with a field of an unnamed union (`(string | number)[]`) does not cross modules: each module has its own copy, Lean rejects the program and the whole project fails"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf191-impl-T-P6-295
+claimed_at: 2026-12-26T11:43Z
 size: M
 priority: normal
 depends_on: []
