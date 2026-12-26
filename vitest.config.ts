@@ -264,6 +264,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/schema-nested-record.test.ts",
   "packages/translate/test/alias-variant-order.test.ts",
   "packages/translate/test/field-name-capture.test.ts",
+  "packages/translate/test/present-by-claimed-intersection.test.ts",
   "packages/translate/test/synthesized-names.test.ts",
   "packages/translate/test/schema-tagged-struct.test.ts",
   "packages/translate/test/set-has.test.ts",
