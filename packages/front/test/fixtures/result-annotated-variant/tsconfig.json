@@ -19,6 +19,9 @@
     "shared.ts",
     "derived.ts",
     "shapes.ts",
+    "errors.ts",
+    "data-class.ts",
+    "refused-member.ts",
     "refused.ts"
   ]
 }

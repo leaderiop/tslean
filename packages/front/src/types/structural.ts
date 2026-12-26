@@ -11,7 +11,7 @@ import { DATE_VALUE_TYPE, REGEXP_MATCH_ARRAY_TYPE, REGEXP_VALUE_TYPE } from "@ts
 import { accessorRefusal } from "../ownership/realm.ts"
 import { encodeTypeInstance } from "../mono.ts"
 import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
-import type { CheckerType, SettledRecord, TypeMapContext } from "./context.ts"
+import type { CheckerType, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { DEFAULT_EXPORT, absentKinds, anonymousRecordIdentity, canonicalJson, declIdOrRefusal, declaredName, declaredTypeNames, exactPropertyName, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, typeArgumentsOf } from "./naming.ts"
 import { declaredVariantOf, mapType } from "./map-type.ts"
@@ -350,7 +350,7 @@ export function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]
   // `{ _tag: "Rules", rules }` built against the union): it refs the
   // variant's record, not a second anonymous record of the same shape
   // (T-P0-29). The tag itself is the union's constructor, not a field.
-  // A union the collection has not finished is asked by `settledRecord`
+  // A union the collection has not finished is asked by `settledRecords`
   // below (T-P2-77, T-P6-208): a value of the type is mapped once every
   // declaration is, so the identity must not depend on their order.
   // A member of a collected union (a value of that union narrowed to it) is
@@ -369,7 +369,7 @@ export function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]
   const parts = fields.map((f) => f.name).sort()
   const identity = anonymousRecordIdentity(ctx, "Record", parts, fields, at)
   if (isDiagnostic(identity)) return identity
-  const settled = settledRecord(ctx, identity.id)
+  const settled = caches(ctx).settledRecords.get(identity.id)
   if (settled !== undefined) return settled
   const registered = registerAnonymousRecord(ctx, "Record", parts, fields, at)
   if (isDiagnostic(registered)) return registered
@@ -465,13 +465,13 @@ function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], ownU
   // them claims the fields (an instantiation whose fields differ) does every union compete.
   if (ownUnions !== undefined) {
     const own = claimantOf(ctx, fields, ownUnions.flatMap((id) => caches(ctx).decls.get(id) ?? []))
-    if (own !== undefined) return own.id
+    if (own !== undefined) return own
   }
-  return claimantOf(ctx, fields, caches(ctx).unions())?.id
+  return claimantOf(ctx, fields, caches(ctx).unions())
 }
 
-/** The variant record of the first union of `unions` that claims these fields (`variantRecordOf`), and that union. */
-function claimantOf(ctx: TypeMapContext, fields: readonly TsirField[], unions: Iterable<TsirTypeDecl>): { readonly id: TypeId; readonly union: TypeId } | undefined {
+/** The variant record of the first union of `unions` that claims these fields (`variantRecordOf`). */
+function claimantOf(ctx: TypeMapContext, fields: readonly TsirField[], unions: Iterable<TsirTypeDecl>): TypeId | undefined {
   // The first union in declaration order that claims the fields: the unions come from an index in no order, so the
   // claimant of the lowest rank wins, as the walk of every declaration in order found it (T-CHK-45).
   let found: { readonly id: TypeId; readonly union: TypeId; readonly rank: number } | undefined
@@ -494,33 +494,19 @@ function claimantOf(ctx: TypeMapContext, fields: readonly TsirField[], unions: I
     if (same) found = { id: record.id, union: decl.id, rank }
   }
   if (found !== undefined) caches(ctx).claimedUnions.add(found.union)
-  return found
-}
-
-/** The record that takes the place of the record `id`, which its fields alone decided (T-P6-208): an earlier pass of the
- * collection found, once every declaration was mapped, a union with the fields as a variant or the one interface with these
- * fields ({@link unsettledRecords}). */
-function settledRecord(ctx: TypeMapContext, id: TypeId): TypeId | undefined {
-  const settled = caches(ctx).settledRecords.get(id)
-  if (settled?.union !== undefined) caches(ctx).claimedUnions.add(settled.union)
-  return settled?.record
+  return found?.id
 }
 
 /** The records of this collection pass that their fields alone decided, and that are another declaration now that every
  * declaration is mapped (T-P6-208): the record a value of the type has. A union or an interface may be mapped after an object
  * of its shape, or hold that object, so no order of the declarations decides them all in one pass. */
-export function unsettledRecords(ctx: TypeMapContext): ReadonlyMap<TypeId, SettledRecord> {
-  const found = new Map<TypeId, SettledRecord>()
+export function unsettledRecords(ctx: TypeMapContext): ReadonlyMap<TypeId, TypeId> {
+  const found = new Map<TypeId, TypeId>()
   for (const [id, instance] of caches(ctx).shapeRecords) {
     const decl = caches(ctx).decls.get(id)
     if (decl?.k !== "record") continue
-    const variant = claimantOf(ctx, decl.fields, caches(ctx).unions())
-    if (variant !== undefined) {
-      found.set(id, { record: variant.id, union: variant.union })
-      continue
-    }
-    const named = instance ? undefined : namedRecordOf(ctx, decl.fields)
-    if (named !== undefined) found.set(id, { record: named, union: undefined })
+    const settled = variantRecordOf(ctx, decl.fields) ?? (instance ? undefined : namedRecordOf(ctx, decl.fields))
+    if (settled !== undefined) found.set(id, settled)
   }
   return found
 }
@@ -676,7 +662,7 @@ function namedInstanceRecord(
   }
   const id = instanceDeclId(ctx, name, at)
   if (isDiagnostic(id)) return id
-  const settled = settledRecord(ctx, id)
+  const settled = caches(ctx).settledRecords.get(id)
   if (settled !== undefined) return settled
   const declared = genericInstanceDeclaration(ctx, id, fields, at)
   if (!isDiagnostic(declared)) caches(ctx).shapeRecords.set(declared, true)

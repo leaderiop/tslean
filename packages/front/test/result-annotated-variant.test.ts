@@ -1,7 +1,8 @@
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../src/extract.ts"
+import { extractProgram, extractTypeValid } from "../src/extract.ts"
+import { probeNativeReads } from "../src/tsapi.ts"
 import { memoInTests } from "./support/extract-cache.ts"
 
 /** T-P6-208: a type is at one record, whichever place names it and whatever is declared first. An alias that is a member of a union
@@ -105,14 +106,50 @@ describe("a type is at one record (T-P6-208)", () => {
       "RecordB-…": "b: BoxedP",
       Plain: "w: num",
       Wrap__num: "w: num",
+      "RecordIn-…": "in: Wrap__num",
     })
-    expect(signatures(module)).toMatchObject({ holder: "Holder -> Named", point: "Named -> Named", points: "Named -> Named[]", box: "RecordB-… -> BoxedP", wrap: "Wrap__num -> Plain" })
+    expect(signatures(module)).toMatchObject({ holder: "Holder -> Named", point: "Named -> Named", points: "Named -> Named[]", box: "RecordB-… -> BoxedP", wrap: "Wrap__num -> Plain", heldWrap: "RecordIn-… -> Wrap__num" })
+  })
+
+  it("a data class of another module is the variant, and a member it does not declare stays refused", async () => {
+    expect(signatures(await moduleOf("data-class.ts"))).toEqual({ id: "FailureGone -> num", failure: "Failure -> str" })
+    expect((await fixture()).refused).toContain("data-class.ts#message TSL-E401")
   })
 
   it("a refused union has no variants, and an accessor is refused beside the union of its type", async () => {
     const module = await moduleOf("refused.ts")
     expect(signatures(module)).toEqual({ kept: "RecordKN-… -> RecordKN-…", shaped: "RecordAt-… -> RecordKN-…" })
     expect(declared(module)["RecordAt-…"]).toBe("at: RecordKN-…")
-    expect((await fixture()).refused.sort()).toEqual(["refused.ts#Bad TSL-E109", "refused.ts#Got TSL-E310", "refused.ts#bad TSL-E109", "refused.ts#got TSL-E310"])
+    expect(signatures(await moduleOf("refused-member.ts"))).toEqual({ kept: "RecordKN-… -> RecordKN-…" })
+    // The alias `Got` is not refused: a literal with a member that is no property is mapped where it is used.
+    expect((await fixture()).refused.filter((r) => r.startsWith("refused")).sort()).toEqual(["refused-member.ts#Bad TSL-E109", "refused.ts#Bad TSL-E109", "refused.ts#bad TSL-E109", "refused.ts#got TSL-E310"])
+  })
+
+  it("whichever read of the collection panics, once, no record is at a declaration that is set aside", async () => {
+    /** Extract the module with one panic, at the `n`-th read of a property's type by the collection (0: none). */
+    const extractWithPanic = async (n: number) => {
+      let reads = 0
+      probeNativeReads(() => {
+        const stack = new Error().stack ?? ""
+        if (!stack.includes("collectTypeDeclsOnce") || !/at (?:Object\.)?typeOfSymbol /.test(stack)) return
+        if (++reads === n) throw new Error("injected checker panic")
+      })
+      try {
+        return { extraction: await extractProgram(`${DIR}/set-aside/tsconfig.json`, { repoRoot: REPO }), reads }
+      } finally {
+        probeNativeReads(undefined)
+      }
+    }
+    const { reads } = await extractWithPanic(0)
+    const asides = new Set<string>()
+    for (let n = 1; n <= reads; n++) {
+      const { extraction } = await extractWithPanic(n)
+      const module = extraction.program.modules[0]!
+      const declaredIds = new Set<string>(module.types.map((t) => t.id))
+      const named = [...JSON.stringify([module.types, module.functions]).matchAll(/"k":"ref","decl":"([^"]+)"/g)].map((m) => m[1]!)
+      expect(named.filter((id) => !declaredIds.has(id)), `read ${n}`).toEqual([])
+      for (const d of extraction.program.diagnostics) if (d.code === "TSL-E241") asides.add(/type declaration (\w+)/.exec(d.message)?.[1] ?? "")
+    }
+    expect([...asides].sort()).toEqual(["At", "Either", "Named", "Point"])
   })
 })

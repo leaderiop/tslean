@@ -62,12 +62,6 @@ interface JournalMark {
   alive: boolean
 }
 
-/** The declaration that has the fields of a record (T-P6-208): a variant of `union`, or an interface. */
-export interface SettledRecord {
-  readonly record: TypeId
-  readonly union: TypeId | undefined
-}
-
 /** The mapper's undo journal (T-CHK-45, C09.48): every write to a journaled cache appends the step that undoes it, a
  * checkpoint is a position, and a rollback replays the steps back to that position. A checkpoint costs O(1) and a
  * rollback the writes made since, where the copy it replaces cost the size of every cache, once per top-level
@@ -311,9 +305,10 @@ class TypeMapCaches {
    * is a union's variant but never another interface (T-P6-208). A later declaration may have the same fields
    * (`unsettledRecords`). */
   readonly shapeRecords: Map<TypeId, boolean> = new JournaledMap<TypeId, boolean>(this.#journal)
-  /** What an earlier collection pass found for the records of `shapeRecords` once every declaration was mapped (T-P6-208).
-   * Not journaled: it outlives the rollback of the pass that found it. */
-  readonly settledRecords: Map<TypeId, SettledRecord> = new Map<TypeId, SettledRecord>()
+  /** What an earlier collection pass found for the records of `shapeRecords` once every declaration was mapped (T-P6-208): the
+   * variant of a union it kept, or the interface, with the same fields. It is refused in no later pass: it refers to what the
+   * record in its place referred to. Not journaled: it outlives the rollback of the pass that found it. */
+  readonly settledRecords: Map<TypeId, TypeId> = new Map<TypeId, TypeId>()
   /** The unions whose variant record an object type has claimed (`variantRecordOf`, T-P2-77). After a collection pass,
    * one that the pass refused (positivity, a transitive refusal) makes `collectTypeDecls` run the pass again with it
    * unclaimable. */

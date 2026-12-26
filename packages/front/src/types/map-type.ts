@@ -311,8 +311,10 @@ function membersKey(ctx: TypeMapContext, parts: readonly CheckerType[]): { reado
 }
 
 /** The union aliases of the module by their members, read once. A panic refuses the declaration being mapped (`certain`), as a
- * union taken for undeclared would be declared a second time. */
-function unionAliases(ctx: TypeMapContext): ReadonlyMap<string, readonly UnionAlias[]> {
+ * union taken for undeclared would be declared a second time. `undefined` before the collection, and after its rollback: no
+ * alias declares anything there. */
+function unionAliases(ctx: TypeMapContext): ReadonlyMap<string, readonly UnionAlias[]> | undefined {
+  if (caches(ctx).namedAliases.size === 0) return undefined
   const known = unionAliasesOf.get(ctx)
   if (known !== undefined) return known
   const table = new Map<string, UnionAlias[]>()
@@ -351,8 +353,6 @@ function spellsMembers(ctx: TypeMapContext, target: Node, key: string): boolean 
  * one that adds no nil. The answer is read from the declarations, so it is the same whichever alias is mapped first, and while
  * one of them is in flight. `undefined` when no alias of the module has these members. */
 export function declaredUnionOf(ctx: TypeMapContext, parts: readonly CheckerType[]): string | undefined {
-  // Before the collection, and after its rollback, no alias declares anything.
-  if (caches(ctx).namedAliases.size === 0) return undefined
   const members = membersKey(ctx, parts)
   if (members === undefined) return undefined
   return declaringAlias(ctx, members.key)?.name
@@ -360,7 +360,7 @@ export function declaredUnionOf(ctx: TypeMapContext, parts: readonly CheckerType
 
 /** The alias that declares the union with the members `key` ({@link declaredUnionOf}). */
 function declaringAlias(ctx: TypeMapContext, key: string): UnionAlias | undefined {
-  const aliases = unionAliases(ctx).get(key) ?? []
+  const aliases = unionAliases(ctx)?.get(key) ?? []
   if (aliases.length < 2) return aliases[0]
   const spelled = aliases.filter((alias) => spellsMembers(ctx, alias.target, key))
   const named = spelled.length > 0 ? spelled : aliases
@@ -373,10 +373,12 @@ const unionsByMember = new WeakMap<TypeMapContext, ReadonlyMap<number, readonly 
 
 /** The names of the declared unions the type is a member of, in source order. */
 function unionsOfMember(ctx: TypeMapContext, type: CheckerType): readonly string[] {
+  const aliases = unionAliases(ctx)
+  if (aliases === undefined) return []
   let table = unionsByMember.get(ctx)
   if (table === undefined) {
     const found = new Map<number, string[]>()
-    const declaring = [...unionAliases(ctx).keys()].map((key) => ({ key, alias: declaringAlias(ctx, key)! }))
+    const declaring = [...aliases.keys()].map((key) => ({ key, alias: declaringAlias(ctx, key)! }))
     for (const { key, alias } of declaring.sort((a, b) => a.alias.rank - b.alias.rank)) {
       for (const member of key.split(",").map(Number)) found.set(member, [...(found.get(member) ?? []), alias.name])
     }
@@ -390,7 +392,6 @@ function unionsOfMember(ctx: TypeMapContext, type: CheckerType): readonly string
  * collection has not mapped yet is mapped first, and one in flight has chosen the records of its members already, so an alias,
  * a field of another member and a value of the type are at one record. `undefined` when no declared union has the member. */
 export function declaredVariantOf(ctx: TypeMapContext, type: CheckerType): TypeId | undefined {
-  if (caches(ctx).namedAliases.size === 0) return undefined
   for (const name of unionsOfMember(ctx, type)) {
     const pending = [...caches(ctx).pendingUnionAliases].find(([id]) => idName(id) === name)
     if (pending !== undefined) {

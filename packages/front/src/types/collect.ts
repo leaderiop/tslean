@@ -50,8 +50,6 @@ export function collectTypeDecls(
       if (refusedClaims.length > 0) {
         rollbackTypeMap(ctx, checkpoint)
         for (const id of refusedClaims) caches(ctx).unclaimableUnions.add(id)
-        // What a pass settled may rest on a variant of a union that is unclaimable now.
-        caches(ctx).settledRecords.clear()
         continue
       }
       // An object read before the declaration with its fields was mapped is at a record of its own, while a value of its type
@@ -60,7 +58,7 @@ export function collectTypeDecls(
       const unsettled = unsettledRecords(ctx)
       if (unsettled.size > 0) {
         rollbackTypeMap(ctx, checkpoint)
-        for (const [id, settled] of unsettled) caches(ctx).settledRecords.set(id, settled)
+        for (const [id, record] of unsettled) caches(ctx).settledRecords.set(id, record)
         continue
       }
       for (const declaration of aside.values()) refuseUnreadableDeclaration(ctx, declaration)
@@ -71,6 +69,8 @@ export function collectTypeDecls(
       const key = declarationKey(culprit.statement, culprit.file)
       if (aside.has(key)) throw error
       rollbackTypeMap(ctx, checkpoint)
+      // The declaration set aside may be the one an earlier pass settled a record at (T-P6-208).
+      caches(ctx).settledRecords.clear()
       aside.set(key, { ...culprit, panic: error })
     }
   }
