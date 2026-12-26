@@ -3,7 +3,7 @@ id: T-P6-218
 title: "A list or object literal that holds an `unknown` value is refused at a place typed `unknown` or `unknown[]`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf198-impl-T-P6-218
 claimed_at: 2026-12-26T02:35Z
 size: M
@@ -76,7 +76,7 @@ The arguments packed for a rest parameter are such a list (review of T-P6-204). 
 - [x] `npx vitest run packages/translate/test/literal-of-unknown-values.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form that is admitted
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - An assignment of such a value to a `let` (`TSL-E101`, a stored value).
@@ -154,3 +154,14 @@ Both findings are fixed; rebased onto `main` at 4caaf6fa4 (T-P6-296, T-P6-364 an
 - `pnpm check`: deferred to the sentinel (§9.2). The whole package suites are the reviewer's. baseline-only: not measured.
 - hub `packages/front/src/lower/expr.ts`: clean against `tsl/T-P6-293-external-lossy-value`. Its conflicts are the two spec files (append-only) and two recordings (`array-claimed-nils`, `claimed-rest-parameter`): the one that lands second runs `node scripts/record-tsir.mjs --all`.
 - Conflict of the rebase over T-P6-296: the entries of CCR-EL-424 are kept, those of this task are 1.428 (README) and 1.131 (EL-COMP-008).
+
+### 2026-12-26T22:19Z · wf198-rev-T-P6-218 · review → done (approved, §9.2)
+Second review. F1 and F2 are fixed; the F1 fix is the general rule (`landsAtUnknown` decides, the checker's context is left for `any`). Gate run on the tree rebased onto `main` at 38d7bd4b3; after it `main` moved by plan commits only.
+- Scope: all paths inside `touches` on `main`, tracker diff empty. The deviations stand: `TSL-E512` in place of `TSL-E101` below a `satisfies` of another type is still a located refusal, pinned by rows; the other refused forms have other causes.
+- Mutants: 20 hand-applied to `expr.ts` and `unknown-uses.ts`, 19 killed (each by `literal-of-unknown-values` or `unknown-inspection`, run twice with the same outcome). Survivor: `takesTheValue` before the `any` branch, older than this task, declared by the implementer; no input found that shows it.
+- Probe: 40 new functions (generic calls, casts, computed and numeric keys, `switch`, arrows, destructuring, tuples, records, two values tested together): 19 accepted, run on 15 values each, 406 `#guard`s in Lean, all Node's value. The others are refused, located.
+- `heavy.mjs --kind suite -- npx vitest run packages/front` (whole: `--parts` → 3) → 0, and `packages/translate` → 0: 11568 and 4728 tests passed in the two, none failed.
+- Steps 71-tsir-determinism, 72, 73, 88, 89 (both) → 0; the 17 static steps → 3 (their pass). 71-census-freshness → 1 at a 1-minute load near 77 (one module `extraction-failed`, `Errors.ts` in the first replay, `PortDerivation.ts` in the second), → 0 alone at load 52 (98/986).
+- Source guards → 0 (271); the eight cross-package files with `cli/scale-bound`, `cli/pipeline`, `recorded-tsir-fresh`, `literal-of-unknown-values` → 0 (409); the digest row of `cli/verify` → 0.
+- R4: `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples --check` → 0, nothing to regenerate. Typecheck, front hygiene, `check-plan`, registries, links, ccr → 0.
+- `pnpm check`: deferred to the sentinel (§9.2). baseline-only: not measured.
