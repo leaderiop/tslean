@@ -3,7 +3,7 @@ id: T-P6-331
 title: "Author ADR-EL-018 to 024: checked `any`, real doubles, state and heap by type, classes as a closed sum, yield points, contracts with a witness, one Lean type per type"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf194-impl-T-P6-331
 claimed_at: 2026-12-26T12:30:25Z
 size: M
@@ -60,7 +60,7 @@ D-31 records what was decided; an ADR says what the code must keep. A late chang
 ## Acceptance criteria
 - [x] `check-registries` and `check-ccr` pass
 - [x] each ADR says which clause of an older one it changes, and when
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Pitfalls
 - The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
@@ -141,3 +141,21 @@ D-31 records what was decided; an ADR says what the code must keep. A late chang
   2. Limit 2 of the stop rule now names the two forms of the `-0` rule as the allowed correction. No measurement has been made.
 - Open: none.
 - Next: 021, 022, 024 and `index.yaml` are unchanged since the review.
+
+### 2026-12-26T12:49Z · wf194-rev-T-P6-331 · review → done
+- Verdict: approved, merged under §9.2. The six findings of the first review are closed; each was checked again against the text, Lean and Node.
+- Acceptance: `check-registries` exit 0 (5); `check-ccr` exit 0 (402/402); `check-links` exit 0 (337); `check-doc-examples`, `check-dod-table` exit 0. Each ADR names the changed clause and the task: read against ADR-EL-007 and 013 and the texts of T-P10-05, T-P11-03, T-P11-24, T-P11-26, T-P12-02, T-P13-02. `pnpm check`: deferred to the sentinel (§9.2).
+- Added by the reviewer (§9.2 rule 2):
+  1. 019: a comment said that the integer shortcut holds "when the result is not zero". That is false for `7 / 2`. The comment and one sentence of the text now say that the lemma for `/` needs an exact division, with a row for `7 / 2`.
+  2. 018: no row covered the names of a Boolean; the edit `.bool _ => .error .model` survived. Two rows (`valueOf`, absent `a`) reject it, and also `.bool _ => .ok .undefined`.
+- Samples: 8 of 8 blocks exit 0 on Lean 4.34.0; axioms of the 018 and 020 theorems within the standard three. Node 26.13.0: the name lists of 018 equal the prototypes, none missing or extra; the `-0` table of 019 is right for all pairs of integers from -6 to 6, and `+` and `-` never give `-0` there.
+- Probes: 16 edits of the samples (018 seven, 019 two, 020 six, 023 one): 15 rejected, 1 survivor, closed by item 2.
+- Pre-merge gate, on the tree rebased onto ebfb1049b: static steps of §9.2 rule 3 exit 3 (their pass, 18 of 18 ok); source guards, the listed cross-package files and `tests/check-plan.test.ts` exit 0 (23 files, 834 tests); `pnpm typecheck:packages` exit 0; `check-front-hygiene` exit 0; `check-plan` exit 0; `check-plan --touches-diff T-P6-331` exit 0 (18 paths). The diff touches no package, so there is no package suite. Tracker diff empty.
+- Tree: 44a98e05ae94f7065fd7831465295a48bd02edf2; base ebfb1049b; content commit 067e15c05
+- `main` moved by acf8c2380 (plan files only) before the merge: rebased; `check-plan` and `tests/check-plan.test.ts` run again, exit 0.
+- Baseline-only: not run (§9.2)
+- Regenerated artifacts: unchanged (none listed, R4 has nothing to do)
+- Flakes: none
+- Deviations: 1 (`%` and the rounding functions are not in the sample) accepted: core has no such computable operation, and T-P11-02 defines them. 2 (limit 2 names the two forms of the `-0` rule) accepted: changed before any measurement. 3 (T-P11-26 after T-P10-01) accepted: it needs that carrier.
+- Open: none.
+- Next: the ADRs stay Proposed until the exits named in `.plan/decisions/README.md`.
