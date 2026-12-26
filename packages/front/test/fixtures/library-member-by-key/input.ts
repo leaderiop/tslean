@@ -37,6 +37,11 @@ export function claimedKey(x: number[]): number { const k = "size" as string as 
 export function claimedGlobal(): number { const k = "PI" as string as "E"; return Math[k] }
 export function noMember(x: number[]): number | undefined { return x["NaN"] }
 
+// A receiver, and a key, of a type the model refuses: the reason is the type's.
+export function anyDot(x: number): number { return (x as any).length }
+export function anyKey(x: number): number { return (x as any)["length"] }
+export function anyIndex(x: number[], k: number): number | undefined { return x[k as any] }
+
 // A key that is a number stays an index.
 export function counted(x: number[], k: number): number | undefined { return x[k] }
 export function counted01(x: string, k: 0 | 1): string | undefined { return x[k] }

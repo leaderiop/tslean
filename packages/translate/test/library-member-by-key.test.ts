@@ -42,6 +42,8 @@ const VALUES: Readonly<Record<string, readonly unknown[]>> = {
   member: TUPLES,
   carried: ANY.map((v) => [1, v]),
   inner: ANY.map((v) => [1, v]),
+  absent: ANY.map((v) => [1, v]),
+  deep: ANY.map((v) => [1, v]),
   unitOf: TEXTS,
   eitherOf: [...TEXTS, ...WORDS],
   inside: WORDS,

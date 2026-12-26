@@ -113,6 +113,12 @@ describe("what neither spelling admits (T-P6-235)", () => {
     expect((body as { readonly value: TsirExpr }).value).toMatchObject(read)
   })
 
+  it.each(["anyDot", "anyKey", "anyIndex"])("%s: a receiver or a key of a refused type is refused for the type alone", async (name) => {
+    const e = await refused()
+    expect(outcomes(e).get(name)).toBe("refused TSL-E100")
+    expect(refusals(e, name)).toEqual([expect.stringContaining("explicit `any`")])
+  })
+
   it("a text that is not the text of its number names a member", async () => {
     const claimed = functionsOf(await refused(), REFUSED).find((f) => f.name === "claimedMember")!
     expect(JSON.stringify(claimed.body)).toContain('"name":"01"')

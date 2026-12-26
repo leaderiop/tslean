@@ -83,6 +83,12 @@ export function carriedKey(x: readonly [number, unknown]): string { return typeo
 export function innerAt(x: readonly [number, unknown]): number { return Array.isArray(x[1]) ? x[1].length : -1 }
 export function innerKey(x: readonly [number, unknown]): number { return Array.isArray(x["1"]) ? x["1"].length : -1 }
 
+export function absentAt(x: readonly [number, unknown]): boolean { return Array.isArray(x[1]) && x[1].some((v) => v === null) }
+export function absentKey(x: readonly [number, unknown]): boolean { return Array.isArray(x["1"]) && x["1"].some((v) => v === null) }
+
+export function deepAt(x: readonly [number, unknown]): unknown { return Array.isArray(x[1]) ? x[1][0] : "other" }
+export function deepKey(x: readonly [number, unknown]): unknown { return Array.isArray(x["1"]) ? x["1"]["0"] : "other" }
+
 export function unitOfAt(x: string): string | undefined { return x[0] }
 export function unitOfKey(x: string): string | undefined { return x["0"] }
 

@@ -682,9 +682,7 @@ function memberRead(ctx: LowerContext, node: Node, name: string): SymbolRef | un
 
 /** The built-in the member access `node` reads as `name`, by the resolved origin of the member. */
 function builtinRead(ctx: LowerContext, node: Node, name: string): BuiltinRef | undefined {
-  const isNamed = node.kind === SyntaxKind.PropertyAccessExpression
-  const member = isNamed ? undefined : memberRead(ctx, node, name)
-  if (!isNamed && member === undefined) return undefined
+  const member = node.kind === SyntaxKind.PropertyAccessExpression ? undefined : memberRead(ctx, node, name)
   const origin = resolveOrigin(ctx.adapter, ctx.program, node, member)
   return origin === undefined ? undefined : builtinRefOfOrigin(origin)
 }
