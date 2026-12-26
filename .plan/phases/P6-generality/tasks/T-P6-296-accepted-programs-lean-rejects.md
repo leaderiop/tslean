@@ -20,6 +20,7 @@ touches:
   - "packages/front/test/receiver-mutation.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/007-ownership-tier1.md"
+  - "packages/translate/test/recorded/**"
   - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
