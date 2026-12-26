@@ -35,6 +35,7 @@ touches:
   - "spec/README.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "fixtures/README.md"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
