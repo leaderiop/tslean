@@ -2,12 +2,14 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { isLeanDerivedName, mangleIdent } from "../src/names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { asFnName, ctorName, tagFnName } from "../src/unions.ts"
 import { HEADER, REPO, lean, moduleText, canonicalText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-93: every declaration under a union's name is distinct. Before, a variant tagged `tsTag` emitted the
  * constructor `Union_X.tsTag` and then `def Union_X.tsTag` (`has already been declared`), a variant `tsAs_x` next to a
@@ -98,7 +100,7 @@ const makerGuard = (fn: string, union: string, tagFn: string, node: Obj): string
   `-- ${fn}(5) — Node: ${JSON.stringify(node)}\n#guard (match (${fn} (ε := Empty) ${num(5)}).run with | some (.ok v) => Union_${union}.${tagFn} v == ${str(node["kind"] as string)} | _ => false)`
 
 async function extracted(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.status !== "extracted" && o.status !== "typeOnly").map((o) => `${o.decl} ${o.status} ${o.codes.join(",")}`)).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }

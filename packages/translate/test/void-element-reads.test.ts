@@ -3,9 +3,11 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-155: `void | undefined` has one absent value. The model of `void` holds `undefined` alone, so an option of it held
  * `undefined` twice, and an element read out of a `void[]` tested as present. Every row runs the fixture function in Node and
@@ -59,7 +61,7 @@ function term(v: unknown, type: TsirType): string {
 const at = (modules: readonly TsirModule[], file: string): TsirModule => modules.find((m) => m.path === `${DIR}/${file}`) as TsirModule
 
 async function fixture(): Promise<{ readonly modules: readonly TsirModule[]; readonly mod: TsirModule; readonly refused: Record<string, readonly string[]>; readonly exports: Record<string, Fn> }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   const refused = Object.fromEntries(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted").map((o) => [o.decl.split("#")[1]!, (o as { readonly codes: readonly string[] }).codes]))
   return { modules: program.modules, mod: at(program.modules, "input.ts"), refused, exports: (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn> }
 }

@@ -3,10 +3,12 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { fieldValueType, isUnknownType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-214: a field declared `unknown` read by a literal key (`e["v"]`, `e?.["v"]`, a constant key) is the carrier, as `e.v` is,
  * wherever a test narrowed it. Every function is run in Node (this process imports the fixture) at every nil its parameter
@@ -90,7 +92,7 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
 const nilsOf = (type: TsirType): readonly unknown[] => (type.k !== "option" ? [] : type.none === "both" ? [undefined, null] : [type.none === "undef" ? undefined : null])
 
 async function fixture(): Promise<Emitted> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   expect([...translate([mod]).declarations.values()].filter((d) => d.status === "refused")).toEqual([])

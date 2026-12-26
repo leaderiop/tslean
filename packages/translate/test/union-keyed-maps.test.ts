@@ -3,9 +3,11 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import { programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-186: a `Map` or `ReadonlyMap` keyed by a union of string literals or by a string enum is mapped, and its keys are
  * `JsKey.str` for every reader. Every row runs the fixture function in Node and becomes a `#guard` on the emitted Lean,
@@ -66,7 +68,7 @@ function term(v: unknown, name: string): string {
 }
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly text: string }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
   // the aliases and the record that hold such a map
   expect(outcomes.filter((o) => o.decl.startsWith(`t:${DIR}/`) && o.status === "refused")).toEqual([])
@@ -128,7 +130,7 @@ describe("maps keyed by a union of string literals or a string enum (T-P6-186)",
 })
 
 describe("what stays refused beside a map keyed by a union", async () => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.refusals.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.refusals.json`)
   const codes = (decl: string): readonly string[] => {
     const span = outcomes.find((o) => o.decl === decl && o.status === "refused")?.span
     return span === undefined ? [] : program.diagnostics.filter((d) => d.span.file === BAD && d.span.start >= span.start && d.span.end <= span.end).map((d) => d.code)

@@ -3,10 +3,12 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import { isUnknownType } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-204: an `unknown` value read where an earlier test left a type that is no kind of it (`{}`, `{} | null`, a union of kinds)
  * is passed on unchanged where it lands at an `unknown` place, also inside an object or tuple literal, a conditional or a function.
@@ -15,7 +17,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const DIR = "packages/translate/test/fixtures/unknown-inside-literals"
 
 async function outcomesOf(dir: string, file: string) {
-  const { program, outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${dir}/tsconfig.json`)
   return { diagnostics: program.diagnostics, mod: program.modules.find((m) => m.path === `${dir}/${file}`) as TsirModule, refused: outcomes.filter((o) => o.status === "refused" && String(o.decl).startsWith(`v:${dir}/${file}#`)) }
 }
 

@@ -3,10 +3,12 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 const codec = valueCodec(typeTable([]))
@@ -80,7 +82,7 @@ function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>): string {
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }[] }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes }
 }
 

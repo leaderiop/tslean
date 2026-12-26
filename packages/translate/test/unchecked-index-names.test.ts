@@ -2,9 +2,11 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-90, ADR-EL-006 clause (e): with `noUncheckedIndexedAccess` off, a name bound to an index read agrees with Node at
  * every admitted use, on out-of-range reads and on a capture group that did not participate, and so does a use of the
@@ -139,7 +141,7 @@ function guardFor(fn: string, args: readonly unknown[], answer: unknown): string
 }
 
 async function extracted(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(TSCONFIG)
   const compiled = [...Object.keys(FUNCTIONS), ...COMPILED]
   for (const fn of compiled) expect(outcomes.find((o) => o.decl === `v:${REL}#${fn}`), fn).toMatchObject({ status: "extracted" })
   const whole = program.modules.find((m) => m.path === REL)!

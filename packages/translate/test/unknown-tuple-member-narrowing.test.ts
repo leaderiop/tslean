@@ -3,12 +3,14 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { isMonadic } from "../src/expr.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-149: a member of type `unknown` of a tuple, read in place where the checker narrowed it (`typeof t[0] === "string" ?
  * t[0].length : 0`), extracts the kind from the carrier, as an element of `unknown[]` does; a member that does not hold the kind
@@ -24,7 +26,7 @@ const always = (test: TsirExpr): TsirExpr => ({ k: "lit", value: true, type: tes
 
 /** The module, with the condition of each `?:` and `if` of the `lie…` functions replaced by `true` (see the fixture). */
 async function fixture(rel = REL): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   // A member read as a value of a union of kinds: no one constructor of the carrier holds it (T-P6-215).
   expect(outcomes.filter((o) => o.status === "refused").map((o) => [String(o.decl).split("/").pop(), ...o.codes])).toEqual([["refused.ts#either", "TSL-E101"]])
   const mod = program.modules.find((m) => m.path === rel) as TsirModule

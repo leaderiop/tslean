@@ -2,10 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-112: `[undefined, null]` and `[]` have no TSIR type of their own. At an `unknown` slot the front typed the literal
  * `unknown`, so no conversion applied and a `List Unit` stood where Lean expects `TsLean.Unknown`. The literal is now the
@@ -15,7 +17,7 @@ const DIR = "packages/translate/test/fixtures/array-of-nils-into-unknown"
 const REL = `${DIR}/input.ts`
 const REFUSED = `${DIR}/refused.ts`
 
-const extracted = extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+const extracted = recorded(`${DIR}/tsconfig.json`)
 const moduleAt = async (path: string): Promise<TsirModule> => (await extracted).program.modules.find((m) => m.path === path) as TsirModule
 
 const term = (v: unknown): string => (typeof v === "string" ? `TsLean.JsString.ofUtf16 ${JSON.stringify(v)}` : String(v))

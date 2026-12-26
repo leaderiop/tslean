@@ -2,9 +2,11 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P0-46: an `unknown` value that is only passed through, on T-P0-45's carrier `TsLean.Unknown`. A parameter typed
  * `unknown` is the carrier (an omitted optional one is its `undefined`); a required record field typed `unknown` is the
@@ -18,7 +20,7 @@ const REL = `${DIR}/input.ts`
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly { readonly decl: string; readonly status: string }[] }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes }
 }
 

@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/unknown-inside-literals/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/unknown-inside-literals/unchecked/tsconfig.json"}
+]

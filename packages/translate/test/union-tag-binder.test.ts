@@ -2,9 +2,11 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-79: the `tsAs_<tag>` narrowing of a union is a match `| .<ctor> <binder> => some <binder>` declared inside the
  * union's own namespace, where a bare identifier that names one of the union's constructors resolves to it. Before, the
@@ -61,7 +63,7 @@ const guardFor = (row: Row, node: unknown): string => {
 }
 
 async function extracted(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.status !== "extracted" && o.status !== "typeOnly").map((o) => `${o.decl} ${o.status} ${o.codes.join(",")}`)).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }

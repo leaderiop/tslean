@@ -2,10 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { leanNum, leanStr, leanUnknown, shownUnknown } from "../../drt/test/unknown-lean.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P0-45: the inspected-`unknown` fixture (`packages/front/test/fixtures/unknown-inspection/input.ts`, the corpus shapes
  * of `json-predicates.ts`, `json-get-by-path.ts` and `json-depth-guard.ts` plus one function per inspection) translated
@@ -205,7 +207,7 @@ function argTerm(fn: string, k: number, v: unknown): string {
 type Fn = (...args: unknown[]) => unknown
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly codes: ReadonlyMap<string, string> }> {
-  const { program, outcomes } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(TSCONFIG)
   const codes = new Map(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)).map((o) => [o.decl.slice(`v:${REL}#`.length), o.status]))
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, codes }
 }

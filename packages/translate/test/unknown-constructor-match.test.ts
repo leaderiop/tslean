@@ -2,10 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { leanNum, leanStr, leanUnknown, shownUnknown } from "../../drt/test/unknown-lean.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P0-76: a `typeof` / `Array.isArray` / `=== null` / `=== undefined` test of an `unknown` local whose branch reads
  * that local is emitted as a `match` on the carrier's constructor (`unknown-match.ts`), the read being the arm's payload;
@@ -115,7 +117,7 @@ function argTerm(fn: string, k: number, v: unknown): string {
 type Fn = (...args: unknown[]) => unknown
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly codes: ReadonlyMap<string, string> }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   const codes = new Map(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)).map((o) => [o.decl.slice(`v:${REL}#`.length), o.status]))
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, codes }
 }

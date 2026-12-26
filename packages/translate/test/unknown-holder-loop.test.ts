@@ -3,10 +3,12 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { UNKNOWN_TYPE } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { derivable } from "../src/shapes.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P0-79: an explicit stack of holder records (`{ readonly value: unknown; readonly depth: number }`) walked by a
  * `while` loop, with the taking call `const frame = stack.pop()` (the element read, `List.getLast?`, then the builder
@@ -19,7 +21,7 @@ const REL = `${DIR}/input.ts`
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly { readonly decl: string; readonly status: string }[] }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes }
 }
 

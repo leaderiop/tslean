@@ -2,10 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-74: `unknown`-valued records (`Record<string, unknown>`, the `TsLean.JsMap TsLean.Unknown` carrier) through
  * T-P6-46's `Object.entries` / `Object.fromEntries` rows (`TsLean.JsMap.ownEntries` / `fromEntries`), `map` / `filter`
@@ -28,7 +30,7 @@ let mod: TsirModule
 let outcomes: readonly { readonly decl: string; readonly status: string }[]
 let js: Record<string, Fn>
 beforeAll(async () => {
-  const extracted = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const extracted = await recorded(`${DIR}/tsconfig.json`)
   mod = extracted.program.modules.find((m) => m.path === REL) as TsirModule
   outcomes = extracted.outcomes
   js = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>

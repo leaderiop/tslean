@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/union-keyed-maps/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/union-keyed-maps/tsconfig.refusals.json"}
+]

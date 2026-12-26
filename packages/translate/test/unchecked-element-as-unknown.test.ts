@@ -1,10 +1,12 @@
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-217: with `noUncheckedIndexedAccess` off, an element that is not there is `undefined` wherever its place is typed `unknown`,
  * and an element whose own type admits `undefined` is read as with the flag on. Every function of the fixture is called with an
@@ -51,7 +53,7 @@ const inNode = (f: (xs: readonly unknown[]) => string, xs: readonly unknown[]): 
 
 describe("an element read where the place takes `undefined`, with `noUncheckedIndexedAccess` off (T-P6-217)", () => {
   it("every function gives Node's value in the real Lean compiler, for a list with the element and one without", { timeout: 900000 }, async () => {
-    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
     expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
     const mod = program.modules.find((m) => m.path === `${DIR}/input.ts`)!
     expect([...translate([mod]).declarations].filter(([, o]) => o.status === "refused")).toEqual([])

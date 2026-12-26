@@ -2,10 +2,12 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-41: two unions that share a member of the same shape (declared separately, or one type literal that is a member
  * of both). A value of the SECOND union narrowed to that member is read through the second union's `tsAs_*`, never
@@ -127,7 +129,7 @@ function guardFor(row: { readonly fn: string; readonly arg: unknown }, node: unk
 }
 
 async function extracted(): Promise<TsirModule> {
-  const { program } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
+  const { program } = await recorded(TSCONFIG)
   return program.modules.find((m) => m.path === REL) as TsirModule
 }
 

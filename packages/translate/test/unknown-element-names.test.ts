@@ -3,12 +3,14 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { UNKNOWN_TYPE, isUnknownType } from "@ts-lean/tsir"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { declaredIndexKeepsOption } from "../src/convert.ts"
 import { isMonadic } from "../src/expr.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { readsCarrierElement } from "../src/types.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-100: `const x = xs[i]` over `xs: unknown[]`. `undefined` is a value of the `unknown` carrier, so an element that is
  * not there is that value: the name is the carrier, tested and narrowed as a parameter typed `unknown` is, and so is an
@@ -100,7 +102,7 @@ interface Emitted {
 
 async function fixture(dir = DIR, refused: Readonly<Record<string, string>> = Object.fromEntries(REFUSED.map((name) => [name, "TSL-E101"]))): Promise<Emitted> {
   const rel = `${dir}/input.ts`
-  const { program, outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${dir}/tsconfig.json`)
   const failed = outcomes.flatMap((o) => (o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted" ? [[o.decl.slice(`v:${rel}#`.length), o.codes.join()]] : []))
   expect(Object.fromEntries(failed)).toEqual(refused)
   const mod = program.modules.find((m) => m.path === rel) as TsirModule

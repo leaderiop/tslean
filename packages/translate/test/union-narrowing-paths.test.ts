@@ -2,9 +2,11 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-80: a union value reached through a property path (`o.inner`, `p.mid.inner`, `h.t.value`), not a local, and
  * narrowed there by the checker (`o.inner._tag === "Ok" ? o.inner.data : …`) is read through the union's `tsAs_<tag>`
@@ -84,7 +86,7 @@ function guardFor(row: { readonly fn: string; readonly arg: unknown }, node: num
 }
 
 async function extracted(): Promise<TsirModule> {
-  const { program } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
+  const { program } = await recorded(TSCONFIG)
   return program.modules.find((m) => m.path === REL) as TsirModule
 }
 
@@ -108,7 +110,7 @@ describe("a union value narrowed through a property path is read through its var
   })
 
   it("a path narrowed to another union's structurally identical variant record (T-P2-82, front) follows the rule of a local: projected through `tsAs_<tag>` exactly when the local is", async () => {
-    const { program } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
+    const { program } = await recorded(TSCONFIG)
     const shared = program.modules.find((m) => m.path === `${DIR}/shared-member.ts`) as TsirModule
     const emitted = moduleText(shared).join("\n")
     const body = (fn: string): string => emitted.slice(emitted.indexOf(`def ${fn} `), emitted.indexOf("\ndef ", emitted.indexOf(`def ${fn} `) + 1))

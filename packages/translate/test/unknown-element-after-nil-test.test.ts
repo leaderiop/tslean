@@ -3,10 +3,12 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import type { TsirExpr, TsirFunction, TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-198: an `unknown` element, tuple member or property read where an earlier test of the same read left a type that is no kind of
  * the carrier (`{}`, `{} | null`, `{} | undefined`) is the carrier where it lands at an `unknown` place, where `Array.isArray` asks
@@ -22,7 +24,7 @@ const FRONT_REFUSED: Readonly<Record<string, string>> = {
 }
 
 async function fixture(rel = REL): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(Object.fromEntries(outcomes.filter((o) => o.status === "refused").map((o) => [String(o.decl).split("/").pop(), o.codes.join()]))).toEqual(
     Object.fromEntries(Object.entries(FRONT_REFUSED).map(([name, code]) => [`refused.ts#${name}`, code])),
   )

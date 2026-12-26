@@ -2,9 +2,11 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-88, ADR-EL-006 clause (e): with `noUncheckedIndexedAccess` off, an index read at a use that takes `undefined`
  * (`Number(xs[i])`, a template literal, `typeof`, truthiness) agrees with Node on out-of-range reads and on a capture
@@ -115,7 +117,7 @@ function guardFor(fn: string, args: readonly unknown[], answer: unknown): string
 }
 
 async function extracted(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(TSCONFIG)
   for (const fn of Object.keys(FUNCTIONS)) expect(outcomes.find((o) => o.decl === `v:${REL}#${fn}`), fn).toMatchObject({ status: "extracted" })
   const whole = program.modules.find((m) => m.path === REL)!
   // No row: their parameter is a generated union or a map. Their emission is compiled with the others.

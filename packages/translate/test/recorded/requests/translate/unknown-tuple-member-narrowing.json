@@ -1,0 +1,3 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/unknown-tuple-member-narrowing/tsconfig.json"}
+]

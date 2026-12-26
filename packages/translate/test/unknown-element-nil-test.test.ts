@@ -3,11 +3,13 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import type { TsirExpr, TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { isMonadic } from "../src/expr.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-175: a nil test and a `typeof` of an `unknown` element, tuple member or property read the carrier, where an earlier test of
  * the same read left a type that is no kind of it (`{}`, `{} | null`, `{} | undefined`). Every constant of the fixture is judged
@@ -17,7 +19,7 @@ const DIR = "packages/translate/test/fixtures/unknown-element-nil-test"
 const REL = `${DIR}/input.ts`
 
 async function fixture(rel = REL): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   // A comparison with a value that is no nil reads the union of kinds the predicate names: no value of the carrier (T-P6-215).
   expect(outcomes.filter((o) => o.status === "refused").map((o) => [String(o.decl).split("/").pop(), ...o.codes])).toEqual([["refused.ts#compared", "TSL-E101"], ["refused.ts#comparedLeft", "TSL-E101"]])
   return program.modules.find((m) => m.path === rel) as TsirModule
