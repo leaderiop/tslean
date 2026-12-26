@@ -20,7 +20,7 @@ import type {
 } from "@ts-lean/tsir"
 import { UNKNOWN_TYPE, alignFunctionParams, fieldValueType, idModule, idName, isDateMember, isUnknownType, memberKindOf, pushAll, recordOf, recordsOf, stmtParts, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
-import type { MemberDeclaration, Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
+import type { IndexInfo, MemberDeclaration, Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { declarationPackage, isEsGlobalAt, isEsLibraryPath, resolveOrigin } from "../origin.ts"
 import { modelIdForOrigin } from "../registry/index.ts"
 import { declarations, exactStringLiteralOf, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, restListOf, variantTagFields, withDetachedMapper, type CheckerType, type DetachedMapper, type RecordClassMembers } from "../types.ts"
@@ -1203,7 +1203,7 @@ function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, ty
   const decls = declarations(ctx.types)
   const receiver = unaliased(arr.type.k === "option" ? arr.type.some : arr.type, decls)
   if (receiver.k === "tuple") return type
-  if (admitsUndefined(ctx, type) || elementDeclaredAbsent(ctx, node)) return type
+  if (admitsUndefined(ctx, type) || elementDeclaredAbsent(ctx, node, receiver)) return type
   const element = unaliased(type, decls)
   if (element.k !== "option" && element.k !== "null" && takesAbsent()) return { k: "option", some: type, none: "undef" }
   return refuseExpr(
@@ -1220,20 +1220,22 @@ function admitsUndefined(ctx: LowerContext, type: TsirType): boolean {
   return isUnknownType(resolved) || resolved.k === "undef" || resolved.k === "void" || (resolved.k === "option" && resolved.none !== "null")
 }
 
-/** Does the element that `node` (`xs[i]`, `d[k]`, `d.k`) reads, of a list or through an index signature, have a DECLARED type that
- * admits `undefined`, whatever a test narrowed the read to (T-P6-217)? For a receiver of a union (`string | (string | undefined)[]`)
- * one of the declared types is enough, since the read has the union of them. Asked of the checker, whose type is the evidence:
- * the model's own list may say more (a match array holds `string | undefined`, where the library declares `string`). */
-function elementDeclaredAbsent(ctx: LowerContext, node: Node): boolean {
+/** Does the element that `node` (`xs[i]`, `d[k]`, `d.k`) reads of `receiver`, a list or a plain object, have a DECLARED type that
+ * admits `undefined`, whatever a test narrowed the read to (T-P6-217)? For a union (`string | (string | undefined)[]`) one of the
+ * declared types is enough, since the read has the union of them. The evidence is the checker's type: the model's own list may
+ * say more (a match array holds `string | undefined`, where the library declares `string`), so it only says when to ask. */
+function elementDeclaredAbsent(ctx: LowerContext, node: Node, receiver: TsirType): boolean {
+  const held = (typeofUnionDeclOf(ctx, receiver)?.members ?? [receiver]).map((holder) => (holder.k === "array" ? holder.elem : holder.k === "map" ? holder.value : holder))
+  if (!held.some((element) => admitsUndefined(ctx, element))) return false
   if (node.kind !== SyntaxKind.ElementAccessExpression && node.kind !== SyntaxKind.PropertyAccessExpression) return false
-  const receiver = certain(() => ctx.adapter.typeAt((node as unknown as { readonly expression: Node }).expression))
-  const elementsOf = (holder: CheckerType): readonly CheckerType[] => {
+  const declared = unionMembers(ctx.adapter, typeAtHandle(ctx, (node as unknown as { readonly expression: Node }).expression)).flatMap((holder) => {
     const item = arrayElementType(ctx, holder)
-    return item !== undefined ? [item] : (certain(() => ctx.adapter.indexInfos(holder)) ?? []).map((info) => info.value)
-  }
-  const elements = receiver === undefined ? [] : unionMembers(ctx.adapter, receiver).flatMap(elementsOf)
-  return elements.some((element) => unionMembers(ctx.adapter, element).some((part) => ABSENT_FACTS.some((fact) => ctx.adapter.typeFacts(part).has(fact))))
+    return item === undefined ? indexSignaturesOf(ctx, holder).map((info) => info.value) : [item]
+  })
+  return declared.some((element) => unionMembers(ctx.adapter, element).some((part) => ABSENT_FACTS.some((fact) => ctx.adapter.typeFacts(part).has(fact))))
 }
+
+const indexSignaturesOf = (ctx: LowerContext, type: CheckerType): readonly IndexInfo[] => certain(() => ctx.adapter.indexInfos(type))
 
 /** The checker's facts of a type that `undefined` is a value of. */
 const ABSENT_FACTS: readonly TypeFact[] = ["unknown", "any", "undefined"]
@@ -4030,7 +4032,7 @@ function stringKeyedLiteral(ctx: LowerContext, node: Node, fields: readonly Expr
   const site = demandingSite(ctx, node)
   // Asked of the checker first: mapping any other demanded type here would name its declarations at this literal.
   const checker = site === undefined ? undefined : checkerContextualType(ctx, site)
-  const keyed = checker !== undefined && unionMembers(ctx.adapter, checker).some((part) => certain(() => ctx.adapter.indexInfos(part)).some((info) => info.key === "string"))
+  const keyed = checker !== undefined && unionMembers(ctx.adapter, checker).some((part) => indexSignaturesOf(ctx, part).some((info) => info.key === "string"))
   const demanded = keyed ? contextualType(ctx, site!) : undefined
   if (demanded === undefined) return undefined
   const held = presentType(ctx, demanded)
@@ -4152,7 +4154,7 @@ function landsUnread(ctx: LowerContext, node: Node): boolean {
 }
 
 /** Is `node` an assignment `a = b`? A read is lowered of its right operand alone: the left one is written. */
-function isAssignment(node: Node | undefined): node is Node {
+function isAssignment(node: Node | undefined): boolean {
   return node?.kind === SyntaxKind.BinaryExpression && (node as unknown as { readonly operatorToken: { readonly kind: SyntaxKind } }).operatorToken.kind === SyntaxKind.EqualsToken
 }
 
