@@ -3,7 +3,7 @@ id: T-P6-300
 title: "`pop`, `push` and other in-place members on a local tuple are emitted as list writes, while its length and members keep the values of the type"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf193-impl-T-P6-300
 claimed_at: 2026-12-26T11:43Z
 size: S
@@ -50,8 +50,8 @@ export function tup(): number { const t: [number[]] = [[1, 2]]; t.pop(); return 
 3. Look for the same test on a type kind elsewhere (index writes, `length` writes, `Array.isArray` narrowing).
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/tuple-builders.test.ts packages/front/test/receiver-mutation.test.ts` → exit 0, red before the fix
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/tuple-builders.test.ts packages/front/test/receiver-mutation.test.ts` → exit 0, red before the fix
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -59,3 +59,30 @@ export function tup(): number { const t: [number[]] = [[1, 2]]; t.pop(); return 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T11:50Z · wf193-impl-T-P6-300 · in-progress → review
+- Did: `lower/receiver-mutation.ts#updatesAList`: a member of `Array` that writes its receiver needs an operand whose TSIR type is `array`. Asked at the four places a write is admitted: a builder statement, the element taken by `const x = t.pop()`, the write-back of a map entry, a fresh temporary. On a tuple the call is `TSL-E313` with its own reason. EL-COMP-007 §1 *A tuple is no list* and §4a, the `TSL-E313` row of EL-COMP-008; CCR-EL-412. No new code. EL-COMP-016 already said it (`TupleType`), unchanged.
+- Rule: it asks for a list, not "is no tuple", so a new type kind is refused until it has an update. The one exception is a type the mapper refused: the declaration keeps that code (`TSL-E115` for an optional or rest member, `TSL-E104` for an interface that extends `Array`), since the safety net right after this check refuses it.
+- Acceptance:
+  - `npx vitest run packages/front/test/tuple-builders.test.ts packages/front/test/receiver-mutation.test.ts` → exit 0, 125 passed. Red before: with the source of T-P6-294, 37 of the 125 fail. Every write row also runs in Node.
+  - Mutants: below, none survives
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2), not run, unticked
+- Accepted programs that are lost: only in-place `Array` members on a tuple.
+  - `[T[]]`, every builder member (pop, push, shift, unshift, splice): a wrong value was proved. `const t: [number[]] = [[1, 2]]; t.push([3]); return 0` was right by luck: the update wrote the inner list, and nothing read it.
+  - Other tuples (`[number]`, `[number, number]`): the emitted Lean did not compile and failed the whole `verify`.
+  - `const x = t.pop()`, temporaries (`([2, 1] as [number, number]).sort()`) and map entries: extracted, then refused by the translator (`TSL-E500`, `TSL-E512`), so no proof is lost.
+  - Kept: reads, copies (`t.slice()`, `[...t]`) and writes of the copy, `Object.seal`, `Object.assign` of the same tuple type, `[...number[]]` (an array), arrays of tuples, every array.
+- Instruction 3: `t[0] = v` and `xs.length = 0` are `TSL-E314` whatever the type (pinned); after `Array.isArray(t)` the type is still the tuple, refused (pinned). A union that holds a tuple is `TSL-E103`; a write through an array-typed second name, a parameter or a field was `TSL-E313` already.
+- Affected files on the final tree: 49 files, 3782 tests, exit 0 (front receiver, ownership, tuple, builder and call-flow files; translate builders and tuples; cli pipeline, scale-bound; every `*guard*` test; vitest-projects). Before the claim, the same source on the head of T-P6-294: 60 files, 3883 tests, exit 0.
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-300`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, the three spec scripts → exit 0. Check-steps 10, 12, 60, 71 (both), 72, 73, 74, 79, 82, 83, 85, 86 → ok (partial run, exit 3 is its pass).
+- Tree: 2c673a8106ec3780b60af975db3e25136bf11765 before this entry; base 1eca0aae6
+- Baseline-only: no failing test seen in the final runs; no whole suite was run (§9.2)
+- Probes (`mutation → killing test`, in tuple-builders unless named; run in the draft worktree on a byte-identical source file): temporary not asked → temporaryPop; statement not asked → popLength; taken element not asked → takenPop; map entry not asked → throughMapEntry; owner test dropped → receiver-mutation admits the owned local builders; missing receiver called a tuple → "a receiver the lowering did not keep"; `array` dropped → receiver-mutation admits the owned local builders; `tuple` admitted → popLength; refused types not excepted → optionalMember; message off → "names the tuple"; message always, flag inverted → receiver-mutation T-OUT-09.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations:
+  1. Touches: the fixture directory and the EL-COMP-008 row were added in the claim commit, `fixtures/README.md` by an amend commit on main, all before the edits.
+  2. Synthetic rows of `receiver-mutation.test.ts` typed the pushed-to local `num`; they now type it as an array. No expectation changed.
+  3. The rule reads the operand's type as it is, without following an alias: the mapper writes a structural alias out (`type P = [number[]]`, pinned as throughNamed, throughAgain, throughGeneric), and refuses a recursive one. An alias left in place would be refused, never admitted.
+- Open: none.
+- Next: the reviewer runs the package suite of `packages/front` and the digest test (§9.2 rule 3).
