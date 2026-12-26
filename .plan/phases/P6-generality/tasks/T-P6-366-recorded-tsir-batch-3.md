@@ -49,6 +49,8 @@ touches:
   - "packages/translate/test/nested-option.test.ts"
   - "packages/translate/test/never-nil-comparison.test.ts"
   - "packages/translate/test/nil-container-local.test.ts"
+  - "packages/translate/test/lambda-builders-parity-end-to-end.test.ts"
+  - "packages/translate/test/support/builder-frames.ts"
   - "packages/translate/test/recorded/**"
   - "tests/translate-front-free.json"
 kpis: []
