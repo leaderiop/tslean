@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
+import { withContentHash } from "@ts-lean/tsir"
 import { RECORDED_DIR, REPO, asked, decodeRecording, packRecording, programInputs, programRequest, recordingFile, recordingName, recordingText, requestsFile, testOfRequests, unpackRecording } from "./support/recorded-program.ts"
 import { ProjectErrors, checkAsked, reader, wholeAndGreen } from "./support/recorded-tsir.ts"
 
@@ -48,7 +49,19 @@ describe("the files a program can read are found without TypeScript", () => {
       "app/tsconfig.json": `{ "compilerOptions": { "types": ["node"] }, "files": ["input.ts"] }`,
       "app/input.ts": `import { x } from "lib/sub"\nimport type { Y } from "@scope/y/z"\nimport fs from "node:fs"\nimport "gone"\n/// <reference types="typed" />`,
       "node_modules/lib/package.json": `{ "version": "1.2.3" }`, "app/node_modules/@scope/y/package.json": `{ "version": "4.0.0" }`, "node_modules/@types/node/package.json": `{ "version": "26.0.0" }`, "node_modules/@types/typed/package.json": `{ "version": "7.0.0" }`,
-    }, ["app/input.ts", "app/tsconfig.json"], ["@scope/y@4.0.0", "gone@absent", "lib@1.2.3", "node@26.0.0", "typed@7.0.0"]],
+    }, ["app/input.ts", "app/tsconfig.json"], ["@scope/y@4.0.0", "@types/node@26.0.0", "@types/typed@7.0.0", "gone@absent", "lib@1.2.3"]],
+    ["a package with its separate types, and all they depend on", {
+      "app/tsconfig.json": CONFIG, "app/input.ts": `import "@s/lib"`,
+      "node_modules/@s/lib/package.json": `{ "version": "1.0.0", "dependencies": { "dep": "*" }, "peerDependencies": { "peer": "*" }, "optionalDependencies": { "opt": "*" }, "devDependencies": { "dev": "*" } }`,
+      "node_modules/@types/s__lib/package.json": `{ "version": "1.0.1", "dependencies": { "@types/deep": "*" } }`,
+      "node_modules/dep/package.json": `{ "version": "2.0.0", "dependencies": { "@s/lib": "*" } }`, "node_modules/@s/lib/node_modules/dep/package.json": `{ "version": "2.0.1" }`,
+      "node_modules/peer/package.json": `{ "version": "3.0.0" }`, "node_modules/@types/deep/package.json": `{ "version": "4.0.0" }`, "node_modules/dev/package.json": `{ "version": "5.0.0" }`,
+    }, ["app/input.ts", "app/tsconfig.json"], ["@s/lib@1.0.0", "@types/deep@4.0.0", "@types/s__lib@1.0.1", "dep@2.0.1", "opt@absent", "peer@3.0.0"]],
+    ["its own `files`, when the base it extends selects nothing", { "app/tsconfig.json": `{ "extends": "./base.json", "files": ["input.ts"] }`, "app/base.json": "{}", "app/input.ts": "", "app/other.ts": "" }, ["app/base.json", "app/input.ts", "app/tsconfig.json"]],
+    ["each package.json from a file up to the root, and that of an imported directory, but nothing they name", {
+      "app/tsconfig.json": CONFIG, "app/input.ts": `import "../lib/deep/a.ts"\nimport "../dir"`, "lib/deep/a.ts": "", "dir/package.json": `{ "main": "./m.ts" }`, "dir/m.ts": "",
+      "package.json": `{ "exports": "./e.ts" }`, "e.ts": "", "app/package.json": "{}", "lib/package.json": "{}", "other/package.json": "{}",
+    }, ["app/input.ts", "app/package.json", "app/tsconfig.json", "dir/package.json", "lib/deep/a.ts", "lib/package.json", "package.json"]],
   ] as [Case[0], Case[1], Case[2], Case[3]?][]).map(([what, files, found, packages = []]) => [what, files, found, packages])
   it.each(cases)("%s", (_what, files, found, packages) => {
     expect(inputs(files)).toEqual({ files: found, packages })
@@ -56,7 +69,19 @@ describe("the files a program can read are found without TypeScript", () => {
 
   it("leaves a file outside the root to the front end, which refuses the program", () => {
     const outer = tree({ "root/tsconfig.json": CONFIG, "root/input.ts": `import "../outside.ts"`, "outside.ts": "" })
-    expect([...programInputs("tsconfig.json", join(outer, "root")).files.keys()]).toEqual(["tsconfig.json", "input.ts"])
+    const found = programInputs("tsconfig.json", join(outer, "root"))
+    expect([...found.files.keys()]).toEqual(["tsconfig.json", "input.ts"])
+    expect(found.outside).toEqual([join(outer, "outside.ts")])
+    const wide = tree({ "root/tsconfig.json": `{ "include": ["../beside"] }`, "beside/b.ts": "" })
+    expect(programInputs("tsconfig.json", join(wide, "root")).outside).toEqual([join(wide, "beside/b.ts")])
+  })
+
+  it("refuses a symbolic link among them, and leaves node_modules alone", () => {
+    const root = tree({ "app/tsconfig.json": "{}", "app/input.ts": "", "real/a.ts": "" })
+    symlinkSync(join(root, "real"), join(root, "app/node_modules"))
+    expect([...programInputs("app/tsconfig.json", root).files.keys()]).toEqual(["app/tsconfig.json", "app/input.ts"])
+    symlinkSync(join(root, "real"), join(root, "app/linked"))
+    expect(() => programInputs("app/tsconfig.json", root)).toThrow(/app\/linked is a symbolic link/)
   })
 
   it("refuses a config it cannot follow", () => {
@@ -83,6 +108,8 @@ describe("the name of a recording is the content of its program", () => {
     ["an imported file", { "app/a.ts": "export const a = 2" }],
     ["a file that now comes before an imported one", { "app/a.ts.ts": "" }],
     ["the version of a package", { "node_modules/lib/package.json": `{ "version": "1.0.1" }` }],
+    ["a package.json beside the config", { "app/package.json": `{ "type": "commonjs" }` }],
+    ["a package.json at the root", { "package.json": `{ "type": "commonjs" }` }],
   ] as const)("changes with %s", (_what, changes) => {
     expect(nameOf(changes)).not.toBe(base)
   })
@@ -104,26 +131,111 @@ describe("the name of a recording is the content of its program", () => {
     writeFileSync(join(two, "node_modules/p/index.d.ts"), "export const x: 1")
     expect(recordingName(programRequest("tsconfig.json", { root: two }))).not.toBe(name)
     expect(() => programRequest(join(one, "tsconfig.json"), { root: two })).toThrow(/is outside/)
+    // the same files in the repository are another request: they are recorded where they are
+    const plain = tree({ "tsconfig.json": CONFIG, "input.ts": "" })
+    expect(recordingName(programRequest("tsconfig.json"), plain)).not.toBe(recordingName(programRequest("tsconfig.json", { root: plain })))
+  })
+
+  it("is that of the installed packages, too, for a program that links to those of the repository", () => {
+    const files = { "tsconfig.json": CONFIG, "input.ts": `import { Option } from "effect"` }
+    const linked = (link: string, target: string) => {
+      const root = tree(files)
+      mkdirSync(dirname(join(root, link)), { recursive: true })
+      symlinkSync(join(REPO, target), join(root, link))
+      return programRequest("tsconfig.json", { root })
+    }
+    const whole = linked("node_modules", "node_modules")
+    const { version } = JSON.parse(readFileSync(join(REPO, "node_modules/effect/package.json"), "utf8")) as { version: string }
+    expect(whole).toEqual({ tsconfig: "tsconfig.json", files, installed: { links: { node_modules: "node_modules" }, packages: expect.arrayContaining([`effect@${version}`]) } })
+    expect(linked("node_modules", "node_modules")).toEqual(whole)
+    expect(linked("node_modules/effect", "node_modules/effect").installed).toEqual({ links: { "node_modules/effect": "node_modules/effect" }, packages: whole.installed!.packages })
+    const names = [whole, { ...whole, installed: undefined }, { ...whole, installed: { ...whole.installed!, packages: ["effect@0.0.0"] } }].map((request) => recordingName(request as typeof whole))
+    expect(new Set(names).size).toBe(3)
+    // any other link: out of the program, to something that is no package, to nothing
+    for (const [link, target] of [["linked.ts", "vitest.config.ts"], ["node_modules", "packages"], ["src", "node_modules"], ["node_modules/gone", "node_modules/no-such-package"], ["node_modules", "../node_modules"]] as const) expect(() => linked(link, target), link).toThrow(/is a symbolic link, but not one from its node_modules to packages installed/)
+  })
+
+  it("is refused for a program that no other run or checkout has", () => {
+    const request = (files: Readonly<Record<string, string>>) => () => {
+      const root = tree({})
+      mkdirSync(join(root, "in"))
+      for (const [file, text] of Object.entries({ "in/tsconfig.json": CONFIG, "in/input.ts": "", ...files })) writeFileSync(join(root, file), text.replace("<here>", join(root, "in")))
+      return programRequest("tsconfig.json", { root: join(root, "in") })
+    }
+    expect(request({ "in/input.ts": `import "<here>/a.ts"` })).toThrow(/^input\.ts of tsconfig\.json names .* by its absolute path/)
+    expect(request({ "in/input.ts": `// ${REPO}` })).toThrow(`names ${REPO} by its absolute path`)
+    expect(request({ "in/input.ts": `import "../out.ts"`, "out.ts": "" })).toThrow(/names .*\/out\.ts outside its root/)
+    expect(request({ "in/input.ts": `// ${REPO}-other` })).not.toThrow()
+  })
+})
+
+/** The answer of a recording that is in the repository. */
+const [real] = readdirSync(join(REPO, RECORDED_DIR)).filter((file) => file.endsWith(".json.gz"))
+const result = (() => {
+  const { recording } = decodeRecording(unpackRecording(readFileSync(join(REPO, RECORDED_DIR, real!))))
+  return "result" in recording ? recording : undefined
+})()!
+
+describe("a recording is the same text in every place", () => {
+  const request = { tsconfig: "tsconfig.json", files: { "tsconfig.json": CONFIG } }
+  const span = { file: "input.ts", start: 1, end: 2, line: 3, column: 4 }
+  /** What the front end gives at `root`: each kind of text that can name a place, as `message`. */
+  const at = (message: string) => {
+    const { contentHash: _, ...program } = result.result.program
+    return {
+      result: {
+        ...result.result,
+        program: withContentHash({ ...program, project: { ...program.project, compilerOptions: { ...program.project.compilerOptions, pathsBasePath: message, strict: true } }, diagnostics: [{ code: "TSL-E001", category: "error", message, span }] }),
+        exactnessFindings: [{ decl: "v:input.ts#a", code: "TSL-E305", message }],
+      },
+    } as const
+  }
+  const says = (root: string, repository: string) => `'typeof import("${root}/b")' of ${repository}/node_modules/effect, not ${root}-b or ${root}. End`
+
+  it("the root and the repository stand in one neutral form, and read back as the path of the reader", () => {
+    const [one, two] = [{ root: "/one/$&/a.b(c", repository: "/repo/x" }, { root: "/repo/y/.tmp/longer/p", repository: "/repo/y" }]
+    for (const answer of [(p: typeof one) => at(`import("${p.root}/b") of ${p.repository}/node_modules/effect in ${p.root}. End`), (p: typeof one) => ({ refused: [{ code: "TSL-E001", message: `${p.root}/b.ts and ${p.repository}/c.ts`, span }] })]) {
+      const text = recordingText(request, answer(one), one)
+      expect(recordingText(request, answer(two), two)).toBe(text)
+      expect(text).toContain("<root>/b")
+      expect(text).toContain("<repository>/")
+      expect(decodeRecording(text, two).recording).toEqual(answer(two))
+    }
+  })
+
+  it("is not written when it names a place of this machine that it cannot turn back", () => {
+    const places = { root: "/work/here", repository: "/repo" }
+    const write = (recording: Parameters<typeof recordingText>[1]) => () => recordingText(request, recording, places)
+    // a directory beside the root, whose name only starts like it
+    expect(write(at(says(places.root, places.repository)))).toThrow("would name /work/")
+    expect(write({ refused: [{ code: "TSL-E001", message: "x", span: { ...span, file: "/work/here/input.ts" } }] })).toThrow("would name /work/")
+    expect(write({ refused: [{ code: "TSL-E001", message: "x", span: { ...span, file: "/repo/input.ts" } }] })).toThrow("would name /repo")
+    expect(write({ refused: [{ code: "TSL-E001", message: "/repository/input.ts", span }] })).not.toThrow()
+    expect(write({ refused: [{ code: "TSL-E001", message: "the text <root> itself", span }] })).toThrow("does not read back")
+  })
+
+  it("is not written when TypeScript cut a message that names a place: where depends on the length of the path", () => {
+    const write = (message: string) => () => recordingText(request, { refused: [{ code: "TSL-E001", message, span }] }, { root: "/work/here", repository: "/repo" })
+    for (const cut of [`[typeof import("/work/here/b"), number, nu...`, `Type '[typeof import("/wo...'`, `Type '[typeof import("/repo...'`]) {
+      expect(write(cut)).toThrow("TypeScript cut a message")
+      expect(() => recordingText(request, at(cut), { root: "/work/here", repository: "/repo" })).toThrow("TypeScript cut a message")
+    }
+    expect(write(`Type '{ a: number; ... 3 more ...; }'`)).not.toThrow()
   })
 })
 
 describe("a test reads its recording or fails with the command", () => {
   const TEST = "packages/translate/test/some.test.ts"
-  /** The recording of a test that is in the repository, as the program of a temporary one. */
-  const [real] = readdirSync(join(REPO, RECORDED_DIR)).filter((file) => file.endsWith(".json.gz"))
-  const result = (() => {
-    const { recording } = decodeRecording(unpackRecording(readFileSync(join(REPO, RECORDED_DIR, real!))))
-    return "result" in recording ? recording : undefined
-  })()!
   const root = tree({ "tsconfig.json": CONFIG, "input.ts": "export const x = 1" })
   const request = programRequest("tsconfig.json", { root })
   const name = recordingName(request)
+  const places = { root, repository: REPO }
   const place = (recordings: Readonly<Record<string, string>>, list: readonly unknown[] = [asked(request, name)]) => {
     const directory = tree({ [requestsFile(TEST)]: JSON.stringify(list) })
     for (const [file, text] of Object.entries(recordings)) writeFileSync(join(directory, file), packRecording(text) as never)
     return { directory, collect: undefined }
   }
-  const good = { [recordingFile(name)]: recordingText(request, result) }
+  const good = { [recordingFile(name)]: recordingText(request, result, places) }
   const COMMAND = `node scripts/record-tsir.mjs ${TEST}`
 
   it("gives what was recorded, a fresh value each time", async () => {
@@ -153,10 +265,10 @@ describe("a test reads its recording or fails with the command", () => {
   })
 
   it("rejects as the front end does for a refused project", async () => {
-    const refused = [{ code: "TSL-E001", message: "Ill-typed file: TS2322", span: { file: "input.ts", start: 1, end: 2, line: 3, column: 4 } }]
-    const error = await reader(TEST, place({ [recordingFile(name)]: recordingText(request, { refused }) })).recorded("tsconfig.json", { root }).then(() => undefined, (e: unknown) => e)
+    const refused = [{ code: "TSL-E001", message: `Ill-typed file: TS2322 ${root}/b`, span: { file: "input.ts", start: 1, end: 2, line: 3, column: 4 } }]
+    const error = await reader(TEST, place({ [recordingFile(name)]: recordingText(request, { refused }, places) })).recorded("tsconfig.json", { root }).then(() => undefined, (e: unknown) => e)
     expect(error).toBeInstanceOf(ProjectErrors)
-    expect(error).toMatchObject({ name: "ProjectErrors", errors: refused, message: "project refused: input.ts:3:4: TSL-E001 Ill-typed file: TS2322" })
+    expect(error).toMatchObject({ name: "ProjectErrors", errors: refused, message: `project refused: input.ts:3:4: TSL-E001 Ill-typed file: TS2322 ${root}/b` })
   })
 
   it("does not read a document of another format, or one the TSIR decoder refuses", async () => {
@@ -171,7 +283,7 @@ describe("a test reads its recording or fails with the command", () => {
   it("is not written when it would lose a part of the front end's answer", () => {
     const [outcome] = result.result.outcomes
     const lossy = { result: { ...result.result, outcomes: [{ ...outcome!, span: undefined }] } } as unknown as typeof result
-    expect(() => recordingText(request, lossy)).toThrow("does not read back")
+    expect(() => recordingText(request, lossy, places)).toThrow("does not read back")
   })
 
   it("collects for the script what a run asks for, and still does not run the front end", async () => {

@@ -1,5 +1,5 @@
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterAll } from "vitest"
 import { RECORDED_DIR, RECORD_COMMAND, REPO, asked, askedKey, below, decodeRecording, exists, programRequest, recordingFile, recordingName, requestsFile, unpackRecording } from "./recorded-program.ts"
@@ -63,7 +63,7 @@ export function reader(test: string, place: RecordingPlace = here()): { readonly
     }
     if (missing) throw new Error(`no recorded TSIR for ${request.tsconfig} as ${test} asks for it (the program is new or was edited). Make it with\n  ${command}`)
     if (!listed.has(key) && place.collect === undefined) throw new Error(`${test} asks for ${request.tsconfig}, which is not on its list ${RECORDED_DIR}/${requestsFile(test)}. Bring it up to date with\n  ${command}`)
-    const { recording } = decodeRecording(unpackRecording(readFileSync(file)))
+    const { recording } = decodeRecording(unpackRecording(readFileSync(file)), { root: resolve(options.root ?? REPO), repository: REPO })
     if ("refused" in recording) throw new ProjectErrors(recording.refused)
     return recording.result
   }
@@ -84,10 +84,10 @@ export function checkAsked(test: string, suite: Task, unasked: readonly string[]
   if (unasked.length > 0 && wholeAndGreen(suite)) throw new Error(`${test} no longer asks for ${unasked.join(", ")}, which its list of recordings names. Bring the list up to date with\n  ${RECORD_COMMAND} ${test}`)
 }
 
-/** The recordings of the test file `url` (`import.meta.url`). Call it once, at the top level of the file. */
-export function recordings(url: string): Recorded {
+/** The recordings of the test file `url` (`import.meta.url`). Call it once, at the top level of the file. `place` is for the
+ * test of this module. */
+export function recordings(url: string, place: RecordingPlace = here()): Recorded {
   const test = below(REPO, fileURLToPath(url)) ?? url
-  const place = here()
   const { recorded, unasked } = reader(test, place)
   afterAll(({}, suite: unknown) => {
     if (place.collect === undefined) checkAsked(test, suite as Task, unasked())

@@ -4,6 +4,10 @@
 declare module "node:fs" {
   export function readFileSync(path: string): Uint8Array
   export function appendFileSync(path: string, data: string): void
+  export function readlinkSync(path: string): string
+  interface CliDirent {
+    isSymbolicLink(): boolean
+  }
 }
 
 declare module "node:util" {

@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto"
-import { readFileSync, readdirSync, statSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { readFileSync, readdirSync, readlinkSync, realpathSync, statSync } from "node:fs"
+import { basename, dirname, join, resolve } from "node:path"
 import { isDeepStrictEqual } from "node:util"
 import { gunzipSync, gzipSync } from "node:zlib"
-import { decodeTsirProgram } from "@ts-lean/tsir"
+import { decodeTsirProgram, withContentHash } from "@ts-lean/tsir"
 import type { SourceSpan, TsirProgram } from "@ts-lean/tsir"
 
 /** The recorded TSIR of the programs of the tests: what a request is, what names its recording, and how a recording is
@@ -11,13 +11,21 @@ import type { SourceSpan, TsirProgram } from "@ts-lean/tsir"
  * `scripts/record-tsir.mjs`. This file runs no compiler and imports none.
  *
  * A recording is named by its CONTENT: the sha256 of the tsconfig, the options, the text of every file the program can
- * read and the name and version of every package it names. So an edited program has another name and its old recording
- * answers for nothing, and two branches never write different text to one name. What the name cannot hold is the front
- * end itself: `tests/recorded-tsir-fresh.test.ts` makes every recording again and compares it.
+ * read, each `package.json` from there up to the root, and the name and version of every package it names and of all they
+ * depend on. So an edited program has another name and its old recording answers for nothing, and two branches never
+ * write different text to one name. What the name cannot hold is the front end itself:
+ * `tests/recorded-tsir-fresh.test.ts` makes every recording again and compares it.
  *
  * Which files a program reads is decided here without TypeScript, by a rule that takes too many rather than too few:
  * every path a string literal of a file can mean, whether it is an import or not. The writer compares the set with the
- * files TypeScript loaded and refuses to record a program that read a file outside it. */
+ * files and the packages TypeScript loaded and refuses to record a program that read one outside it.
+ *
+ * The text of a recording is the same in every checkout: where the front end names the root of the program or the
+ * repository by its absolute path, a recording has {@link ROOT} or {@link REPOSITORY}, and the reader puts back the path the
+ * test knows ({@link decodeRecording}). A text that would hold such a path anywhere else is not written.
+ *
+ * A program outside the repository is its files and nothing around them. It may link to the packages installed in the
+ * repository, as `node_modules` or a part of it; it is recorded with that link in place. */
 
 const FORMAT = "recorded-tsir/1"
 export const RECORD_COMMAND = "node scripts/record-tsir.mjs"
@@ -41,6 +49,13 @@ export interface ProgramRequest extends ProgramOptions {
   readonly tsconfig: string
   /** The files of a program outside the repository, by their path below its root. */
   readonly files?: Readonly<Record<string, string>>
+  /** The packages of the repository such a program links to. */
+  readonly installed?: {
+    /** Each link: its path below the root, and what it points to, below the repository. */
+    readonly links: Readonly<Record<string, string>>
+    /** The packages the program names, as {@link programInputs} gives them. */
+    readonly packages: readonly string[]
+  }
 }
 
 /** `ExtractResult` of the front end, as it reads without the front end's own types. */
@@ -62,19 +77,24 @@ export const below = (root: string, path: string): string | undefined => (path.s
 
 const SOURCE = /\.(?:[cm]?[jt]sx?|json)$/
 
-/** The files below `dir`, relative to `root`, sorted. Installed packages are left out unless they are asked for. */
-function filesBelow(root: string, dir: string, installed: boolean): string[] {
-  const found: string[] = []
+/** Is `path` a `node_modules` directory, or in one? */
+const inInstalled = (path: string): boolean => /(?:^|\/)node_modules(?:\/|$)/.test(path)
+
+/** The files below `dir`, sorted, and the symbolic links. Installed packages are left out unless they are asked for. */
+function walked(dir: string, installed: boolean): { readonly files: readonly string[]; readonly links: readonly string[] } {
+  const files: string[] = []
+  const links: string[] = []
   const walk = (at: string): void => {
     for (const entry of readdirSync(at, { withFileTypes: true })) {
       const path = join(at, entry.name)
-      if (entry.isDirectory()) {
-        if (installed || entry.name !== "node_modules") walk(path)
-      } else if (SOURCE.test(entry.name)) found.push(path.slice(root.length + 1))
+      if (entry.name === "node_modules" && !installed) continue
+      if (entry.isSymbolicLink()) links.push(path)
+      else if (entry.isDirectory()) walk(path)
+      else if (SOURCE.test(entry.name)) files.push(path)
     }
   }
   walk(dir)
-  return found.sort()
+  return { files: files.sort(), links: links.sort() }
 }
 
 interface Config {
@@ -100,38 +120,85 @@ const EXTENSIONS = ["", ".ts", ".tsx", ".mts", ".cts", ".d.ts", ".d.mts", ".d.ct
 /** Every file a path written in a source can mean: all of them, so a file that would come before another counts too. */
 function meant(path: string): string[] {
   const stems = [path, path.replace(/\.([cm]?)jsx?$/, ""), join(path, "index")]
-  return [...new Set(stems.flatMap((stem) => EXTENSIONS.map((extension) => `${stem}${extension}`)))].filter((file) => SOURCE.test(file) && isFile(file))
+  return [...new Set([...stems.flatMap((stem) => EXTENSIONS.map((extension) => `${stem}${extension}`)), join(path, "package.json")])].filter((file) => SOURCE.test(file) && isFile(file))
 }
 
-/** The directory of the package `name` as Node finds it from `from`. */
-function packageDirectory(name: string, from: string): string | undefined {
+/** The directory of the package `name` as Node finds it from `from`, in `top` or below. */
+function packageDirectory(name: string, from: string, top: string): string | undefined {
   for (let dir = from; ; dir = dirname(dir)) {
     const place = join(dir, "node_modules", name)
     if (exists(join(place, "package.json"))) return place
-    if (dir === dirname(dir)) return undefined
+    if (dir === top || dir === dirname(dir)) return undefined
   }
 }
 
-/** `name@version` of an installed package, and of one that is not there: its absence is part of the program. */
-function packageVersion(name: string, from: string): string {
-  const place = packageDirectory(name, from) ?? packageDirectory(`@types/${name.replace(/^@/, "").replace("/", "__")}`, from)
-  return `${name}@${place === undefined ? "absent" : (JSON.parse(readFileSync(join(place, "package.json"), "utf8")) as { readonly version?: string }).version}`
+interface Manifest {
+  readonly name?: string
+  readonly version?: string
+  readonly dependencies?: Readonly<Record<string, string>>
+  readonly peerDependencies?: Readonly<Record<string, string>>
+  readonly optionalDependencies?: Readonly<Record<string, string>>
+}
+const manifestOf = (place: string): Manifest => JSON.parse(readFileSync(join(place, "package.json"), "utf8")) as Manifest
+
+/** `name@version` of the installed package that holds `path`, or undefined when none does. */
+export function packageHolding(path: string): string | undefined {
+  const [place, name] = /^.*\/node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(path) ?? []
+  if (place === undefined) return undefined
+  return `${name}@${exists(join(place, "package.json")) ? manifestOf(place).version : "unknown"}`
 }
 
 const packageName = (specifier: string): string => specifier.split("/").slice(0, specifier.startsWith("@") ? 2 : 1).join("/")
 
-/** The files of the repository a program can read, by path with their text, and the packages it names. */
-export function programInputs(tsconfig: string, root: string = REPO): { readonly files: ReadonlyMap<string, string>; readonly packages: readonly string[] } {
+/** What a program can read. */
+export interface ProgramInputs {
+  /** The files below the root, by path with their text. */
+  readonly files: ReadonlyMap<string, string>
+  /** `name@version` of each package the program names, of its `@types`, and of all they depend on; `name@absent` for one
+   * that is not installed: its absence is part of the program. */
+  readonly packages: readonly string[]
+  /** Files it names outside the root. */
+  readonly outside: readonly string[]
+}
+
+export function programInputs(tsconfig: string, root: string = REPO): ProgramInputs {
   const files = new Map<string, string>()
   const packages = new Set<string>()
+  const outside = new Set<string>()
   const pending: string[] = []
   const paths: { readonly dir: string; readonly pattern: string; readonly targets: readonly string[] }[] = []
-  /** A file outside the root is left out: the front end refuses a program that reads one (TSL-E005), and so does the writer. */
+  /** A file outside the root is no input: the front end refuses a program that reads one (TSL-E005), and so does the writer. */
   const add = (path: string): void => {
     const name = below(root, path)
-    if (name === undefined || files.has(name)) return
+    if (name === undefined) return void outside.add(path)
+    if (files.has(name)) return
     files.set(name, readFileSync(path, "utf8"))
     pending.push(path)
+  }
+  /** Everything below `dir`. A link is an error: the name would hold neither where it points nor what is there. */
+  const addBelow = (dir: string): void => {
+    const { files: found, links } = walked(dir, false)
+    if (links.length > 0) throw new Error(`${tsconfig}: ${links.join(", ")} is a symbolic link, which a recorded program cannot have`)
+    found.forEach(add)
+  }
+  /** TypeScript takes the module kind of a file, and what `#name` means in it, from a `package.json` above it. */
+  const manifestsAbove = (dir: string): void => {
+    for (let at = dir; at === root || below(root, at) !== undefined; at = dirname(at)) if (isFile(join(at, "package.json"))) add(join(at, "package.json"))
+  }
+  const places = new Set<string>()
+  const addPackage = (name: string, from: string): void => {
+    // Installed packages are links into a store: what they depend on is looked up from there.
+    const top = [root, REPO].find((dir) => from === dir || below(dir, from) !== undefined) ?? "/"
+    const types = name.startsWith("@types/") ? [] : [`@types/${name.replace(/^@/, "").replace("/", "__")}`]
+    const found = [name, ...types].flatMap((candidate) => packageDirectory(candidate, from, top) ?? [])
+    if (found.length === 0) packages.add(`${name}@absent`)
+    for (const place of found.map((path) => realpathSync(path))) {
+      if (places.has(place)) continue
+      places.add(place)
+      const manifest = manifestOf(place)
+      packages.add(packageHolding(place) ?? `${manifest.name}@${manifest.version}`)
+      for (const dependency of Object.keys({ ...manifest.dependencies, ...manifest.peerDependencies, ...manifest.optionalDependencies })) addPackage(dependency, place)
+    }
   }
   const configs = new Set<string>()
   /** Reads a config and what it extends. The nearest `files` or `include` wins in TypeScript; here all of them count. */
@@ -157,17 +224,20 @@ export function programInputs(tsconfig: string, root: string = REPO): { readonly
       const wildcard = fixed.findIndex((part) => /[*?]/.test(part))
       const start = resolve(dir, ...(wildcard < 0 ? fixed : fixed.slice(0, wildcard)))
       if (isFile(start)) add(start)
-      else if (exists(start)) for (const file of filesBelow(root, start, false)) add(join(root, file))
+      else if (exists(start)) addBelow(start)
     }
-    for (const type of parsed.compilerOptions?.types ?? []) packages.add(packageVersion(packageName(type), dir))
+    for (const type of parsed.compilerOptions?.types ?? []) addPackage(packageName(type), dir)
     for (const [pattern, targets] of Object.entries(parsed.compilerOptions?.paths ?? {})) paths.push({ dir, pattern, targets })
     return selects
   }
   const entry = resolve(root, tsconfig)
   if (!isFile(entry)) throw new Error(`${tsconfig}: no such tsconfig`)
-  if (!config(entry)) for (const file of filesBelow(root, dirname(entry), false)) add(join(root, file))
+  if (!config(entry)) addBelow(dirname(entry))
   for (let path = pending.pop(); path !== undefined; path = pending.pop()) {
-    if (configs.has(path)) continue
+    // A config is read above. A `package.json` names files too, those of the whole package it is of, and no program reads
+    // them all: one that reads any (`#name`, its own name) is refused by the writer.
+    if (configs.has(path) || basename(path) === "package.json") continue
+    manifestsAbove(dirname(path))
     const text = files.get(below(root, path)!)!
     const dir = dirname(path)
     for (const [, literal] of text.matchAll(/["'`](\.{1,2}(?:\/[^"'`\n]*)?)["'`]/g)) for (const file of meant(resolve(dir, literal!))) add(file)
@@ -179,15 +249,27 @@ export function programInputs(tsconfig: string, root: string = REPO): { readonly
         const star = pattern.includes("*") ? specifier!.slice(before.length, specifier!.length - after.length) : ""
         for (const target of targets) for (const file of meant(resolve(base, target.replace("*", star)))) add(file)
       }
-      if (!specifier!.startsWith("node:")) packages.add(packageVersion(packageName(specifier!), dir))
+      if (!specifier!.startsWith("node:")) addPackage(packageName(specifier!), dir)
     }
   }
-  return { files, packages: [...packages].sort() }
+  return { files, packages: [...packages].sort(), outside: [...outside].sort() }
 }
 
-/** The files of a program that is not in the repository: all of them below its root, its installed packages too. */
-export function filesOfRoot(root: string): Readonly<Record<string, string>> {
-  return Object.fromEntries(filesBelow(root, root, true).map((file) => [file, readFileSync(join(root, file), "utf8")]))
+/** A program that is not in the repository: every file below its root, copies of packages too, and its links to the packages
+ * installed in the repository. Another link, or a text that names a place of this machine, would make it a program that
+ * no other checkout has. */
+function programOfRoot(tsconfig: string, root: string): Pick<ProgramRequest, "files" | "installed"> {
+  const { files, links } = walked(root, true)
+  const texts = Object.fromEntries(files.map((file) => [below(root, file)!, readFileSync(file, "utf8")]))
+  for (const [file, text] of Object.entries(texts)) for (const place of [root, REPO]) if (naming(place).test(text)) throw new Error(`${file} of ${tsconfig} names ${place} by its absolute path, which is another one in the next run or checkout: write it relative`)
+  const targets = links.map((link): [string, string] => {
+    const target = below(REPO, resolve(dirname(link), readlinkSync(link)))
+    if (target === undefined || !inInstalled(target) || !inInstalled(below(root, link)!) || !exists(link)) throw new Error(`${link} of ${tsconfig} is a symbolic link, but not one from its node_modules to packages installed in ${REPO}: a recorded program cannot have it`)
+    return [below(root, link)!, target]
+  })
+  const { packages, outside } = programInputs(tsconfig, root)
+  if (outside.length > 0) throw new Error(`${tsconfig} names ${outside.join(", ")} outside its root ${root}: its recording would be made without it`)
+  return { files: texts, ...(targets.length === 0 ? {} : { installed: { links: Object.fromEntries(targets), packages } }) }
 }
 
 /** The request for `tsconfig` (relative to `root`, or absolute below it) with its options in one order. */
@@ -200,16 +282,17 @@ export function programRequest(tsconfig: string, options: ProgramOptions & { rea
     ...(options.onlyModule === undefined ? {} : { onlyModule: options.onlyModule }),
     ...(options.keepReceiverMutation === undefined ? {} : { keepReceiverMutation: options.keepReceiverMutation }),
     ...(options.illTyped === undefined ? {} : { illTyped: options.illTyped }),
-    ...(options.root === undefined ? {} : { files: filesOfRoot(root) }),
+    ...(options.root === undefined ? {} : programOfRoot(path, root)),
   }
 }
 
-/** The name of the recording that answers `request`: the hash of everything named above. */
+/** The name of the recording that answers `request`: the hash of everything named above. The whole request is in it, so
+ * two requests with one name are equal. */
 export function recordingName(request: ProgramRequest, root: string = REPO): string {
   const { files: own, ...rest } = request
   const { files, packages } = own === undefined ? programInputs(request.tsconfig, root) : { files: new Map(Object.entries(own)), packages: [] }
   const texts = [...files].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, text]) => [path, sha256(text)])
-  return sha256(JSON.stringify([FORMAT, Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1)), texts, packages]))
+  return sha256(JSON.stringify([FORMAT, own === undefined ? "of the repository" : "of its own files", Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1)), texts, packages]))
 }
 
 /** What a test file asks for: a program of the repository by its request, one from elsewhere by its recording, which
@@ -229,11 +312,54 @@ export const testOfRequests = (file: string): string => file.replace(/^requests\
 
 export const recordingFile = (name: string): string => `${name}.json.gz`
 
+/** What stands in a recording for the root of the program, and for the repository of a program that is not in it. */
+export const ROOT = "<root>"
+export const REPOSITORY = "<repository>"
+/** Where the front end ran, or where the test that reads has its program. */
+export interface Places {
+  readonly root: string
+  readonly repository: string
+}
+
+/** Finds `place` as a whole path, not the start of a longer name beside it. */
+const naming = (place: string): RegExp => new RegExp(`${place.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?![\\w-]|\\.\\w)`, "g")
+
+/** `recording` with `change` made in each text in which the front end names a place by its absolute path: the options
+ * (`pathsBasePath`) and the messages. The content hash is over the options too, so it is made again. */
+function inTexts(recording: Recording, change: (text: string) => string): Recording {
+  const inMessages = <Row extends { readonly message: string }>(rows: readonly Row[]): readonly Row[] => rows.map((row) => ({ ...row, message: change(row.message) }))
+  if ("refused" in recording) return { refused: inMessages(recording.refused) }
+  const { program, exactnessFindings } = recording.result
+  const { contentHash: _, ...old } = program
+  const compilerOptions = Object.fromEntries(Object.entries(program.project.compilerOptions).map(([key, value]) => [key, typeof value === "string" ? change(value) : value]))
+  const changed = { ...old, project: { ...program.project, compilerOptions }, diagnostics: inMessages(program.diagnostics) }
+  return { result: { ...recording.result, program: isDeepStrictEqual(changed, old) ? program : withContentHash(changed), exactnessFindings: inMessages(exactnessFindings) } }
+}
+
+/** TypeScript cuts a long type in a message. Where it cuts depends on the length of the paths before. */
+function cutAtPath(recording: Recording, place: string): string | undefined {
+  const messages = "refused" in recording ? recording.refused : [...recording.result.program.diagnostics, ...recording.result.exactnessFindings]
+  const cut = (text: string): boolean => text.includes("...") && (naming(place).test(text) || Array.from(place, (_, i) => `"${place.slice(0, i + 1)}...`).some((start) => text.includes(start)))
+  return messages.find(({ message }) => cut(message))?.message
+}
+
 /** The text of a recording: one line, its keys as the front end wrote them, so a reader sees what the test saw before.
- * It stands for the front end's own objects in a test: throws when something of them is lost on the way. */
-export function recordingText(request: ProgramRequest, recording: Recording): string {
-  const text = `${JSON.stringify({ format: FORMAT, request, ...recording })}\n`
-  if (!isDeepStrictEqual(decodeRecording(text), { request, recording })) throw new Error(`${request.tsconfig}: the recording does not read back as what the front end gave`)
+ * It stands for the front end's own objects in a test: throws when something of them is lost on the way, and when the
+ * text would be another one in another place. */
+export function recordingText(request: ProgramRequest, recording: Recording, places: Places): string {
+  const { root, repository } = places
+  for (const place of [root, repository]) {
+    const message = cutAtPath(recording, place)
+    if (message !== undefined) throw new Error(`${request.tsconfig}: TypeScript cut a message that names a file by its absolute path, so its text depends on the checkout: ${message}`)
+  }
+  const neutral = inTexts(recording, (text) => text.replace(naming(root), ROOT).replace(naming(repository), REPOSITORY))
+  const text = `${JSON.stringify({ format: FORMAT, request, ...neutral })}\n`
+  for (const place of [root, repository]) {
+    // what is beside the place is of this machine as well
+    const beside = dirname(place) === "/" ? undefined : `${dirname(place)}/`
+    if (naming(place).test(text) || (beside !== undefined && text.includes(beside))) throw new Error(`${request.tsconfig}: its recording would name ${beside ?? place}, a place of this machine, outside the options and the messages`)
+  }
+  if (!isDeepStrictEqual(decodeRecording(text, places), { request, recording })) throw new Error(`${request.tsconfig}: the recording does not read back as what the front end gave`)
   return text
 }
 
@@ -242,11 +368,13 @@ export function recordingText(request: ProgramRequest, recording: Recording): st
 export const packRecording = (text: string): Uint8Array => gzipSync(text, { level: 9 })
 export const unpackRecording = (bytes: Uint8Array): string => gunzipSync(bytes).toString("utf8")
 
-/** A recording's request and what it answers, through the strict decoder of the TSIR border (EL-COMP-005 §8.2). */
-export function decodeRecording(text: string): { readonly request: ProgramRequest; readonly recording: Recording } {
+/** A recording's request and what it answers, through the strict decoder of the TSIR border (EL-COMP-005 §8.2). With
+ * `places`, a path reads as the front end gives it for a program there. */
+export function decodeRecording(text: string, places: Places = { root: ROOT, repository: REPOSITORY }): { readonly request: ProgramRequest; readonly recording: Recording } {
   const document = JSON.parse(text) as { readonly format: string; readonly request: ProgramRequest } & { readonly result?: RecordedExtract; readonly refused?: readonly ProjectError[] }
   if (document.format !== FORMAT) throw new Error(`a recording of format ${document.format}, not ${FORMAT}`)
-  if (document.refused !== undefined) return { request: document.request, recording: { refused: document.refused } }
+  const answer = (recording: Recording) => ({ request: document.request, recording: inTexts(recording, (part) => part.replaceAll(ROOT, () => places.root).replaceAll(REPOSITORY, () => places.repository)) })
+  if (document.refused !== undefined) return answer({ refused: document.refused })
   if (document.result === undefined) throw new Error("a recording with neither a result nor a refusal")
-  return { request: document.request, recording: { result: { ...document.result, program: decodeTsirProgram(document.result.program) } } }
+  return answer({ result: { ...document.result, program: decodeTsirProgram(document.result.program) } })
 }

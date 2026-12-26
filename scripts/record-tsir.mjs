@@ -20,29 +20,50 @@
  * them before `--all`: that is the change of the front end as the translator will see it.
  */
 import { spawnSync } from "node:child_process"
-import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { isDeepStrictEqual } from "node:util"
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads"
-import { RECORDED_DIR, RECORD_COMMAND, REPO, askedKey, below, packRecording, programInputs, recordingFile, recordingName, recordingText, requestsFile, testOfRequests, unpackRecording } from "../packages/translate/test/support/recorded-program.ts"
+import { RECORDED_DIR, RECORD_COMMAND, REPO, askedKey, below, decodeRecording, packRecording, packageHolding, programInputs, recordingFile, recordingName, recordingText, requestsFile, testOfRequests, unpackRecording } from "../packages/translate/test/support/recorded-program.ts"
 
 const SELF = fileURLToPath(import.meta.url)
 
-/** The files TypeScript loaded for a program: those of the project, and whether any came from an installed package. */
-const loadedFiles = ({ program, sourceFiles }) => ({
-  own: sourceFiles.map((file) => file.fileName),
-  installed: program.getSourceFileNames().some((name) => name.includes("/node_modules/") && !sourceFiles.some((file) => file.fileName === name) && !program.isSourceFileDefaultLibrary(program.getSourceFile(name))),
-})
+/** The files TypeScript loaded for a program, without those of its own library. */
+const loadedFiles = ({ program }) => program.getSourceFileNames().filter((name) => !program.isSourceFileDefaultLibrary(program.getSourceFile(name)))
 
 /** The name of a recording holds what `programInputs` found without TypeScript. A program that read more would keep its
- * name when that file is edited, and its recording would answer for a program it was not made from. */
+ * name when that is edited, and its recording would answer for a program it was not made from. So each file TypeScript
+ * loaded is one of the program's, or of a package that is named with its version. */
 function checkInputs(request, root, loaded) {
-  const { files, packages } = request.files === undefined ? programInputs(request.tsconfig, root) : { files: new Map(Object.entries(request.files)), packages: [] }
-  const unseen = loaded.own.filter((file) => !files.has(below(root, file) ?? file))
-  if (unseen.length > 0) throw new Error(`${request.tsconfig}: TypeScript read ${unseen.join(", ")}, which programInputs (recorded-program.ts) does not find: teach it that form first`)
-  if (request.files === undefined && loaded.installed && packages.length === 0) throw new Error(`${request.tsconfig}: TypeScript read an installed package that programInputs (recorded-program.ts) does not name: teach it that form first`)
+  const { files, packages } = programInputs(request.tsconfig, root)
+  const own = new Set(request.files === undefined ? files.keys() : Object.keys(request.files))
+  const unseen = loaded.filter((file) => !own.has(below(root, file)) && !packages.includes(packageHolding(file)))
+  if (unseen.length > 0) throw new Error(`${request.tsconfig}: TypeScript read ${unseen.map((file) => `${file}${packageHolding(file) === undefined ? "" : ` of ${packageHolding(file)}`}`).join(", ")}, which programInputs (recorded-program.ts) does not find: teach it that form first`)
+}
+
+/** A directory for the programs that are not in the repository. TypeScript looks for packages and for a `package.json` in
+ * every directory above a file, and TMPDIR may be in a checkout: a program that finds one there is another program. */
+export function emptyPlace(candidates = [os.tmpdir(), "/tmp", "/var/tmp", "/dev/shm"]) {
+  const found = (dir) => ["node_modules", "package.json"].some((name) => existsSync(path.join(dir, name))) || (dir !== path.dirname(dir) && found(path.dirname(dir)))
+  const place = candidates.filter((dir) => existsSync(dir)).map((dir) => realpathSync(dir)).find((dir) => !found(dir))
+  if (place === undefined) throw new Error(`each of ${candidates.join(", ")} has a node_modules or a package.json in it or above it, and a program recorded there would read it: set TMPDIR to a directory without`)
+  return place
+}
+
+/** Writes a program that is not in the repository to `root`, with its links to the installed packages. */
+function writeProgram({ tsconfig, files, installed }, root) {
+  mkdirSync(root)
+  const place = (file) => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+    return path.join(root, file)
+  }
+  for (const [file, text] of Object.entries(files)) writeFileSync(place(file), text)
+  if (installed === undefined) return
+  for (const [link, target] of Object.entries(installed.links)) symlinkSync(path.join(REPO, target), place(link))
+  const now = programInputs(tsconfig, root).packages
+  const changed = [...now.filter((name) => !installed.packages.includes(name)), ...installed.packages.filter((name) => !now.includes(name))]
+  if (changed.length > 0) throw new Error(`${tsconfig} was recorded with other installed packages: ${changed.join(", ")}`)
 }
 
 /** Runs the front end on `request` and gives the text of its recording. Throws when the recording would not be faithful.
@@ -50,13 +71,10 @@ function checkInputs(request, root, loaded) {
 export async function record(request, home = REPO) {
   const { ProjectErrors, extractProgram, extractTypeValid } = await import("../packages/front/src/extract.ts")
   const { ProjectRefusal, withProject } = await import("../packages/front/src/project.ts")
-  const scratch = request.files === undefined ? undefined : mkdtempSync(path.join(os.tmpdir(), "record-tsir-"))
+  const scratch = request.files === undefined ? undefined : mkdtempSync(path.join(emptyPlace(), "record-tsir-"))
   try {
     const root = scratch === undefined ? home : path.join(scratch, "program")
-    for (const [file, text] of Object.entries(request.files ?? {})) {
-      mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
-      writeFileSync(path.join(root, file), text)
-    }
+    if (scratch !== undefined) writeProgram(request, root)
     let loaded
     const options = {
       repoRoot: root,
@@ -78,15 +96,17 @@ export async function record(request, home = REPO) {
       recording = await answer(extractProgram)
     }
     if (loaded === undefined) {
-      // A refused project stops before `onLoaded`: open it once more for what it read. One the loader cannot open read nothing.
+      // A refused project stops before `onLoaded`: open it once more for what it read. One the loader gives nothing of is
+      // refused for the file it names.
       try {
         loaded = withProject({ tsconfig: request.tsconfig, repoRoot: root }, loadedFiles)
       } catch (error) {
         if (!(error instanceof ProjectRefusal)) throw error
+        loaded = [path.join(root, error.refusal.span.file)]
       }
     }
-    if (loaded !== undefined) checkInputs(request, root, loaded)
-    return recordingText(request, recording)
+    checkInputs(request, root, loaded)
+    return recordingText(request, recording, { root, repository: scratch === undefined ? root : REPO })
   } finally {
     if (scratch !== undefined) rmSync(scratch, { recursive: true, force: true })
   }
@@ -129,8 +149,9 @@ const readList = (directory, file) => JSON.parse(readFileSync(path.join(director
 /** Does the test file still read recordings? */
 const reads = (test) => existsSync(path.join(REPO, test)) && /\brecordings\(\s*import\.meta\.url\s*\)/.test(readFileSync(path.join(REPO, test), "utf8"))
 
-/** What the lists ask for, and what the directory holds: `wanted` by recording name, with the tests that ask. */
-export function survey(directory) {
+/** What the lists ask for, those of `only` or all, and what the directory holds: `wanted` by recording name, with the
+ * tests that ask. */
+export function survey(directory, only) {
   const wanted = new Map()
   const deadLists = []
   const broken = []
@@ -142,6 +163,7 @@ export function survey(directory) {
   }
   for (const file of globSync("requests/**/*.json", { cwd: directory }).sort()) {
     const test = testOfRequests(file)
+    if (only !== undefined && !only.includes(test)) continue
     if (!reads(test)) {
       deadLists.push(file)
       continue
@@ -164,6 +186,14 @@ export function survey(directory) {
 }
 
 const readText = (directory, name) => unpackRecording(readFileSync(path.join(directory, recordingFile(name))))
+/** The text of the recording `name` with its request. Throws when it cannot be read, or is that of another program. */
+function readRecording(directory, name) {
+  const text = readText(directory, name)
+  const { request } = decodeRecording(text)
+  // The name is made of the whole request, so equal names are equal requests.
+  if (recordingName(request) !== name) throw new Error("it is the recording of another program")
+  return { text, request }
+}
 const inDirectory = (directory, file) => path.relative(REPO, path.join(directory, file))
 
 /** The path of the first place where two JSON values differ, with both. */
@@ -198,20 +228,19 @@ export async function check(directory = path.join(REPO, RECORDED_DIR), jobs = de
   const held = []
   for (const [name, { tests, request }] of wanted) {
     if (missing.some((row) => row.name === name)) continue
+    // Only the test that writes a program knows it when its recording does not tell.
+    const again = `Make it again with\n    ${RECORD_COMMAND} ${request === undefined ? tests[0] : "--all"}`
     try {
-      const text = readText(directory, name)
-      const own = JSON.parse(text).request
-      // The document names its own request: it is the one that is asked for, or the file was put under a wrong name.
-      if (recordingName(own) !== name || (request !== undefined && !isDeepStrictEqual(own, request))) throw new Error("it is the recording of another program")
-      held.push({ name, tests, request: own, text })
+      const { text, request: own } = readRecording(directory, name)
+      held.push({ name, tests, request: request ?? own, text, again })
     } catch (error) {
-      problems.push(`stale recording ${inDirectory(directory, recordingFile(name))} for ${tests.join(", ")}: ${error.message}. Make it again with\n    ${RECORD_COMMAND} --all`)
+      problems.push(`stale recording ${inDirectory(directory, recordingFile(name))} for ${tests.join(", ")}: ${error.message}. ${again}`)
     }
   }
   const answers = await recordAll(held.map((row) => row.request), jobs)
-  held.forEach(({ name, tests, request, text }, i) => {
+  held.forEach(({ name, tests, request, text, again }, i) => {
     const answer = answers[i]
-    if (answer.error !== undefined) problems.push(`${request.tsconfig} for ${tests.join(", ")} cannot be recorded any more: ${answer.error}`)
+    if (answer.error !== undefined) problems.push(`${request.tsconfig} for ${tests.join(", ")} cannot be recorded any more: ${answer.error}. When that is put right:\n    ${RECORD_COMMAND} ${tests[0]}`)
     else if (answer.text !== text) problems.push(`stale recording ${inDirectory(directory, recordingFile(name))} of ${request.tsconfig} for ${tests.join(", ")}: the front end now gives another document, first at ${firstDifference(JSON.parse(text), JSON.parse(answer.text)) ?? "the order of its keys"}. Make it again with\n    ${RECORD_COMMAND} --all`)
   })
   return { problems, recordings: held.length }
@@ -256,6 +285,15 @@ const ROUNDS = 30
 /** Runs the test files until they find every recording they ask for, making those that are missing, and writes their lists. */
 async function recordTests(directory, tests, jobs) {
   const scratch = mkdtempSync(path.join(os.tmpdir(), "record-tsir-run-"))
+  const listOf = (test) => (existsSync(path.join(directory, requestsFile(test))) ? readList(directory, requestsFile(test)) : [])
+  // A recording that cannot be read is made again like a missing one.
+  for (const [name] of survey(directory, tests).wanted) {
+    try {
+      readRecording(directory, name)
+    } catch {
+      rmSync(path.join(directory, recordingFile(name)), { force: true })
+    }
+  }
   try {
     for (let round = 0; ; round++) {
       if (round === ROUNDS) return [`the tests ask for new programs in every one of ${ROUNDS} runs: a program that differs from run to run has no recording`]
@@ -276,7 +314,7 @@ async function recordTests(directory, tests, jobs) {
       for (const test of tests) {
         const file = path.join(directory, requestsFile(test))
         const entries = new Map(rows.filter((row) => row.test === test).map((row) => [askedKey(row.entry), row.entry]))
-        if (run.status !== 0 && existsSync(file)) for (const entry of readList(directory, requestsFile(test))) entries.set(askedKey(entry), entry)
+        if (run.status !== 0) for (const entry of listOf(test)) entries.set(askedKey(entry), entry)
         mkdirSync(path.dirname(file), { recursive: true })
         writeFileSync(file, `[\n${[...entries].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, entry]) => `  ${JSON.stringify(entry)}`).join(",\n")}\n]\n`)
         console.log(`record-tsir: ${test} asks for ${entries.size} program(s)`)
@@ -319,10 +357,11 @@ async function main(argv) {
     const requests = new Map()
     failures = [...broken]
     for (const { name, tests: askers, request } of rows) {
-      const file = path.join(directory, recordingFile(name))
-      if (request !== undefined) requests.set(name, request)
-      else if (existsSync(file)) requests.set(name, JSON.parse(readText(directory, name)).request)
-      else failures.push(`the program of ${recordingFile(name)} is written by ${askers.join(", ")}: ${RECORD_COMMAND} ${askers[0]}`)
+      try {
+        requests.set(name, request ?? readRecording(directory, name).request)
+      } catch {
+        failures.push(`the program of ${recordingFile(name)} is written by ${askers.join(", ")}: ${RECORD_COMMAND} ${askers[0]}`)
+      }
     }
     const done = await write(directory, requests, jobs)
     written = done.written
