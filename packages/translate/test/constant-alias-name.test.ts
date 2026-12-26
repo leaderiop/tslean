@@ -2,10 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { jsStringTerm, lineCommentText } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-110: a module-level constant named like a type alias (`export const T = 3`
  * beside `export type T = { readonly q: number }`) was typed as the alias's record
@@ -20,7 +22,7 @@ const DIR = "packages/front/test/fixtures/constant-alias-name"
 const INPUT = `${DIR}/input.ts`
 
 async function fixture(): Promise<TsirModule> {
-  const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program } = await recorded(`${DIR}/tsconfig.json`)
   return program.modules.find((m) => m.path === INPUT) as TsirModule
 }
 

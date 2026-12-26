@@ -2,9 +2,11 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-BLT-25 (C03.25, C03.24). `new Map<K, V>()` and `new Map(new Map<K, V>())` read as a receiver emitted a bare
  * `TsLean.JsMap.empty`, whose value type Lean cannot synthesize: the empty constructor now carries the Lean type of the
@@ -17,7 +19,7 @@ const REL = `${DIR}/input.ts`
 const KEYED = `${DIR}/keyed.ts`
 
 async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly { decl: string; status: string }[] }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes }
 }
 
@@ -70,7 +72,7 @@ describe("the empty Map/Set constructors elaborate in Lean (T-BLT-25, C03.25)", 
 })
 
 describe("a Map keyed by an enum or a literal union is constructed (T-P6-186; T-BLT-25, C03.24, had refused it)", async () => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.keyed.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.keyed.json`)
   const mod = program.modules.find((m) => m.path === KEYED) as TsirModule
 
   it("each constructor is extracted and is its call form", () => {

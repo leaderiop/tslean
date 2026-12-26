@@ -1,0 +1,6 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/constant-names-function/control/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-names-function/cycle/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-names-function/reverse/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-names-function/tsconfig.json"}
+]

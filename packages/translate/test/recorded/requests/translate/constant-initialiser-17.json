@@ -1,0 +1,8 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-17/forms/tsconfig.json","illTyped":true},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-17/grid/tsconfig.json","illTyped":true},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-17/depthfam/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-17/forms/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-17/grid/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-17/headline/tsconfig.json"}
+]

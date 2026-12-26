@@ -2,13 +2,15 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import { isPlainLeanIdent } from "../src/names.ts"
 import { jsStringTerm } from "../src/print.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-247: a name the emission binds is made from a source name (`let 0_some_3 ← …` from the field `0`), and one that
  * started with a digit was no identifier, so Lean rejected the module. The supply of the invented names makes an identifier
@@ -20,7 +22,7 @@ const INPUT = `${DIR}/input.ts`
 
 describe("a name the emission binds is an identifier, whatever the source name it is made from (T-P6-247)", () => {
   it("Node and the real Lean compiler agree on every read of the fixture", { timeout: 600000 }, async () => {
-    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
     expect(outcomes.filter((o) => o.status === "refused").map((o) => `${o.decl} ${o.codes.join(",")}`)).toEqual([])
     const { modules } = program
     expect(modules.map((m) => m.path)).toEqual([CAPTURED, INPUT])

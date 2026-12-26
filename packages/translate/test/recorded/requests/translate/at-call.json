@@ -1,0 +1,5 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/at-call/chain/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/at-call/optional/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/at-call/tsconfig.json"}
+]

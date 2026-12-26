@@ -3,12 +3,14 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import { AT, NUM, STR, arrayOf, at, constOf, fails, field, global, index, libCall, lit, objectOf, option, outcome, undef } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-220: the reference run of a constant tells a place that holds `undefined` from one that is not there. `undefined` is a value of
  * `unknown`, so a field, a cast or an own key at that type has it. Every constant of the fixture is judged against real Lean and Node. */
@@ -16,7 +18,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const DIR = "packages/translate/test/fixtures/constant-undefined-field"
 
 async function moduleAt(file: string): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.status === "refused").map((o) => [o.decl, ...o.codes])).toEqual([])
   return program.modules.find((m) => m.path === `${DIR}/${file}`)!
 }

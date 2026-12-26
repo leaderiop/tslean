@@ -3,7 +3,7 @@ id: T-P6-364
 title: "Move translator tests onto recorded TSIR, batch 1 of 6"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf198-impl-T-P6-364
 claimed_at: 2026-12-26T20:40Z
 size: M

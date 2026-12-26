@@ -2,13 +2,15 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirConst, TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome } from "../src/translation.ts"
 import { C, FN, NUM, REL, SPAN, STR, TYPES, assign, at, call, cn, e, field, fn, lambda, let_, lit, local, num, object, rec, record, ret, sub, thr } from "./support/backward-module.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { moduleOf } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-259: a function that a module constant holds is a value, as one that a local holds is: a call with no argument applies it to
  * `()`. Whether the call can throw, and at which error type, is read from the constant too: in a function that writes its parameter
@@ -18,7 +20,7 @@ import { moduleOf } from "./support/translate-one.ts"
 const DIR = "packages/translate/test/fixtures/constant-held-function-call"
 
 const fixture = async (name: string): Promise<{ readonly mod: TsirModule; readonly elsewhere: TsirModule }> => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   const named = (file: string): TsirModule => program.modules.find((m) => m.path === `${DIR}/${file}`) as TsirModule
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/${name}#`) && o.status !== "extracted")).toEqual([])
   return { mod: named(name), elsewhere: named("elsewhere.ts") }

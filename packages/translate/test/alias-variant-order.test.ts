@@ -2,12 +2,14 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-77: the record a nested object field maps to does not depend on the
  * declaration order of the union alias that has the field and the union alias
@@ -36,7 +38,7 @@ const ROWS: readonly Row[] = READERS.flatMap(([fn, result]) => NS.map((i): Row =
 
 describe("a nested field's record is order-free across union aliases (T-P2-77)", () => {
   it("both declaration orders, TypeScript and Schema forms: one union per alias, readers agree with Node in the real Lean compiler", { timeout: 600000 }, async () => {
-    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
     const mod = program.modules.find((m) => m.path === INPUT) as TsirModule
     const status = new Map(outcomes.map((o) => [o.decl, o]))
     const aliases = ["AU", "BB1", "BB2", "BC1", "BC2", "BU", "CU", "EU", "JU", "KU", "OB", "SU", "VW", "WB", "WC", "WO", "WR", "WS", "WU", "WV", "WX", "XC", "XU"]
@@ -95,7 +97,7 @@ describe("a nested field's record is order-free across union aliases (T-P2-77)",
   it("many union aliases with unclaimed tagged object fields: the collection stays polynomial and maps each alias once", { timeout: 120000 }, async () => {
     const MANY = `${DIR}/many/input.ts`
     const started = Date.now()
-    const { program, outcomes } = await extractTypeValid(`${DIR}/many/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${DIR}/many/tsconfig.json`)
     const elapsed = Date.now() - started
     const mod = program.modules.find((m) => m.path === MANY) as TsirModule
     const names = Array.from({ length: 20 }, (_, i) => `U${i}`)
@@ -109,7 +111,7 @@ describe("a nested field's record is order-free across union aliases (T-P2-77)",
 
   it("a checker panic in the alias that asked, after a union alias was mapped on demand for it, sets that alias aside, never the one mapped on demand", async () => {
     const PANIC = `${DIR}/panic/input.ts`
-    const { outcomes } = await extractTypeValid(`${DIR}/panic/tsconfig.json`, { repoRoot: REPO })
+    const { outcomes } = await recorded(`${DIR}/panic/tsconfig.json`)
     const of = (name: string) => outcomes.find((o) => o.decl.endsWith(`${PANIC}#${name}`))
     expect([of("WP")?.status, of("WP")?.codes]).toEqual(["refused", ["TSL-E218"]])
     expect(of("PU")?.status).toBe("typeOnly")

@@ -2,11 +2,13 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram, extractTypeValid, ProjectErrors } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
@@ -25,14 +27,14 @@ type Fn = (...args: unknown[]) => unknown
 /** The fixtures whose subject is a read of a constant before its declaration in the SAME scope, which TypeScript itself
  * rejects (TS2448 "used before its declaration", TS2454 "used before being assigned"): JavaScript fails to load them (the
  * point: `nodeLoad` is asserted to fail), so no type-valid project holds them, and they are the only fixtures of this
- * directory extracted by the untyped door (T-PIPE-07, owner decision (2) of `scripts/check-extract-callers.mjs`). The
- * dead zones TypeScript cannot see (through a function, a lambda, another module) are type-valid and go through
- * `extractTypeValid`. The test below pins that this list is exactly what the type-valid door refuses. */
+ * directory recorded through the untyped door (`illTyped`; T-PIPE-07, owner decision (2) of
+ * `scripts/check-extract-callers.mjs`). The dead zones TypeScript cannot see (through a function, a lambda, another
+ * module) are type-valid and recorded through the type-valid door. The test below pins that this list is exactly what the type-valid door refuses. */
 const TS_REJECTED = ["dead-array", "dead-arrow-argument", "dead-arrow-declarators", "dead-arrow-expression", "dead-arrow-read", "dead-arrow-record", "dead-chain", "dead-declarators", "dead-direct", "dead-ok", "dead-operand", "dead-record", "dead-self"] as const
 
 async function extracted(dir = DIR): Promise<TsirModule> {
   const rejected = (TS_REJECTED as readonly string[]).includes(dir.slice(dir.lastIndexOf("/") + 1))
-  const { program } = rejected ? await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO }) : await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
+  const { program } = rejected ? await recorded(`${dir}/tsconfig.json`, { illTyped: true }) : await recorded(`${dir}/tsconfig.json`)
   return program.modules.find((m) => m.path === `${dir}/input.ts`) as TsirModule
 }
 
@@ -261,7 +263,7 @@ describe("the fixtures extracted by the untyped door are exactly the ones TypeSc
   for (const name of TS_REJECTED) {
     it(`${name}: the type-valid door refuses it with TS2448 (a read before the declaration), the untyped door extracts it`, async () => {
       const dir = `${DIR}/${name}`
-      const error = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO }).then(
+      const error = await recorded(`${dir}/tsconfig.json`).then(
         () => undefined,
         (e: unknown) => e,
       )
@@ -275,7 +277,7 @@ describe("the fixtures extracted by the untyped door are exactly the ones TypeSc
 describe("a callee in another module is not 'declared after' the constant (T-OUT-15)", () => {
   it("a module's constants are initialised before the importing module runs: the order rule is the same module's only", async () => {
     const dir = `${DIR}/cross`
-    const { program } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
+    const { program } = await recorded(`${dir}/tsconfig.json`)
     const translation = translate(program.modules)
     const b = program.modules.find((m) => m.path === `${dir}/b.ts`)!
     const a = program.modules.find((m) => m.path === `${dir}/a.ts`)!
@@ -404,7 +406,7 @@ describe("a constant that reaches a constant declared after it is refused TSL-E5
   it("a constant in another module is initialised first: reading it is no dead zone, though it starts later in its file", async () => {
     const dir = `${DIR}/dead-cross`
     expect((await nodeLoad(dir, "a.ts")).status).toBe(0)
-    const { program } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
+    const { program } = await recorded(`${dir}/tsconfig.json`)
     const a = program.modules.find((m) => m.path === `${dir}/a.ts`)!
     const b = program.modules.find((m) => m.path === `${dir}/b.ts`)!
     expect(b.constants[0]!.span.start).toBeGreaterThan(a.constants[0]!.span.start)

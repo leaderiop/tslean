@@ -2,11 +2,13 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-197: a container a written type predicate claims holds something else (`xs: readonly (string | null)[]` as `null[]`, a
  * record, a tuple, a map or a function the same way) never gives the answer of the claim. Each row runs the fixture function in
@@ -121,7 +123,7 @@ const CASES = new Map<string, Case>([
 ])
 
 const fixture = async (path: string): Promise<TsirModule> => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === path) as TsirModule
 }

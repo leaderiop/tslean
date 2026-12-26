@@ -3,7 +3,6 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirConst, TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { CONTAINER_WEIGHT, LITERAL_DEPTH, LITERAL_WEIGHT, literalDepth, literalWeight } from "../src/funs.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import {
@@ -17,6 +16,9 @@ import {
 } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { moduleOf } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-227: how far Lean's kernel goes in the proof of a module constant, and what the reference run counts to stay below it.
  * Lean rejects a proof for its heartbeats (`WORK_BUDGET`) or for its depth (`DEPTH_BUDGET`), whatever the machine. The two
@@ -268,7 +270,7 @@ const REFUSED: string = source("past", [
 const LINE = REFUSED.split("\n").findIndex((l) => l.includes(" unordered:")) + 1
 
 async function extracted(name: string): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === file(name))!
 }

@@ -2,12 +2,14 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { encodeFunction } from "../../smt/src/encode.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-BLT-14: `xs.at(i)` and `s.at(i)` are their own construct (ECMA-262 §23.1.3.1, §22.1.3.2) with their own catalogue
  * row and `FACADE` entry (`Array.at`, `String.at`): a negative integer counts from the end, an index out of range is
@@ -117,7 +119,7 @@ function genericFunctions(mod: TsirModule): ReadonlySet<string> {
 
 async function fixture(rel: string): Promise<TsirModule> {
   const dir = rel.replace(/\/input\.ts$/, "")
-  const { program, outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${dir}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === rel) as TsirModule
 }

@@ -2,11 +2,13 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { OBJECT_PROTOTYPE_KEYS, reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-209: a module constant that reads a string-keyed plain object. The object is `TsLean.JsMap.fromEntries`, whose key order is
  * a structural sort, so the proof of the constant evaluates it. A constant the reference run cannot give a value, and that is
@@ -43,7 +45,7 @@ function term(v: unknown, type: TsirType): string {
 }
 
 async function extracted(config: string): Promise<readonly TsirModule[]> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/${config}`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/${config}`)
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   return program.modules
 }

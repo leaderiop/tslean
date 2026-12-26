@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/call-result-provenance/alias/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/call-result-provenance/tsconfig.json"}
+]

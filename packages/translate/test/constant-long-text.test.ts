@@ -3,7 +3,6 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirConst, TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { BYTE_COST, KEY_COST, TEXT_BUDGET, TEXT_LIMIT, reference, runConstant } from "../src/model-run.ts"
 import { TEXT_PIECE, jsStringTerm, utf8Length } from "../src/print.ts"
@@ -15,6 +14,9 @@ import {
 } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { moduleOf } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-222: a module constant that reads a long text. Its proof is evaluated by Lean's kernel, which unfolds a literal byte by byte,
  * so a text of up to `TEXT_LIMIT` bytes is Node's value in Lean in every form that reads one, and a longer one is a located refusal.
@@ -129,7 +131,7 @@ const REFUSED = source([2000], 2400, [
 ])
 
 async function extracted(name: string): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === file(name))!
 }

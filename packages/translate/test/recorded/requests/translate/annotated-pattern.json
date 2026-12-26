@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/annotated-pattern/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/annotated-pattern/unchecked/tsconfig.json"}
+]

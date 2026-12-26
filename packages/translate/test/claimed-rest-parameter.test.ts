@@ -2,11 +2,13 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-255: a function that takes a rest list and one that takes a list have one Lean type, and are called in another way. A type
  * predicate, a cast or the type of a constant may say the one of the other: a call gives its arguments to the function as it is declared
@@ -17,7 +19,7 @@ const DIR = "packages/translate/test/fixtures/claimed-rest-parameter"
 const INPUT = `${DIR}/input.ts`
 
 const fixture = async (path: string): Promise<TsirModule> => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted").map((o) => o.decl)).toEqual([])
   return program.modules.find((m) => m.path === path) as TsirModule
 }

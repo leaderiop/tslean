@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/collection-constructors-annotated/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/collection-constructors-annotated/tsconfig.keyed.json"}
+]

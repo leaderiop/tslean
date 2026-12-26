@@ -1,0 +1,23 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/arrow-before/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/arrow-below/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/arrow-between/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/block-function/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/class-declaration/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/constant-below/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/cross/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/export-default/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/export-list/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/expression-below/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/generic/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/mutual/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/ok/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/reaches-arrow-deep/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/reaches-arrow/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/recursive/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/same-statement/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/thrower/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/value-arrow-below/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/value-hoisted-below/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/var-declaration/tsconfig.json"}
+]

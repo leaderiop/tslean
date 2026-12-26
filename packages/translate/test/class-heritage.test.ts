@@ -3,10 +3,12 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { jsStringTerm } from "../src/print.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-06: the translator's half of class heritage. A subclass record and its inherited methods are ordinary records and
  * functions, so every extracted declaration of the front end's fixture is emitted; `new E(m)` of an error class is the
@@ -35,7 +37,7 @@ const ROWS: readonly Row[] = [
 ]
 
 async function modules(): Promise<{ readonly at: (rel: string) => TsirModule; readonly extracted: ReadonlySet<string> }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   const at = (rel: string) => program.modules.find((m) => m.path === rel) as TsirModule
   return { at, extracted: new Set(outcomes.filter((o) => o.status === "extracted").map((o) => o.decl)) }
 }

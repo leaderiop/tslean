@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/front/test/fixtures/internal-error-sweep/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/callee-option-unwrap/tsconfig.json"}
+]

@@ -4,9 +4,11 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-TRK-58: the module-state scan reads which members only read a container from the catalogue's rows, which adds `flat`,
  * `toString` and `toLocaleString` to the hand-written list. The declarations that are accepted because of it agree with
@@ -25,7 +27,7 @@ const REFUSED_CLASS = ["witnessRead", "unnamedRead", "aliasedRead", "printedRead
 const num = (v: number): string => `(TsLean.JsNum.int (${v}))`
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly statusOf: (name: string, rel?: string) => unknown }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   const byName = new Map(outcomes.map((o) => [o.decl, { status: o.status, codes: o.codes }]))
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, statusOf: (name, rel = REL) => byName.get(`v:${rel}#${name}`) }
 }

@@ -2,12 +2,14 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-137: the value of `const <pattern>: T = e` flows into `T`, and each name is read from it at `T`. Every function
  * of the fixture is extracted with `noUncheckedIndexedAccess` on and off, translated, and `#guard`-evaluated in the real
@@ -65,7 +67,7 @@ const source = (mod: TsirModule, checks: readonly string[]): string =>
 describe.each(Object.entries(CONFIGS))("annotated destructuring declarations, `noUncheckedIndexedAccess` %s (T-P6-137)", (_flag, config) => {
   let mod: TsirModule
   beforeAll(async () => {
-    mod = (await extractTypeValid(config, { repoRoot: REPO })).program.modules.find((m) => m.path === REL)!
+    mod = (await recorded(config)).program.modules.find((m) => m.path === REL)!
   }, 120000)
 
   it("every function is extracted and emitted, and has rows", () => {

@@ -1,0 +1,5 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/alias-variant-order/many/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/alias-variant-order/panic/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/alias-variant-order/tsconfig.json"}
+]

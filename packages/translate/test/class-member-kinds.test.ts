@@ -3,9 +3,11 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-09: the translator's half of class member kinds. A constructor, a get accessor and a static method are ordinary
  * functions over the class's record (`Class.constructor` returns it; `Class.key` takes it as `self` or not at all), so every
@@ -26,7 +28,7 @@ const ROWS: readonly { readonly fn: string; readonly args: readonly number[] }[]
 ]
 
 async function admitted(): Promise<{ readonly module: TsirModule; readonly extracted: ReadonlySet<string> }> {
-  const { program, outcomes } = await extractTypeValid(`packages/front/test/fixtures/class-member-kinds/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`packages/front/test/fixtures/class-member-kinds/tsconfig.json`)
   const module = program.modules.find((m) => m.path === ADMITTED) as TsirModule
   return { module, extracted: new Set(outcomes.filter((o) => o.status === "extracted").map((o) => o.decl)) }
 }

@@ -3,7 +3,6 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { clockReaders } from "@ts-lean/tsir"
 import type { TsirExpr, TsirFunction, TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { EFFECT_CLOCK } from "../src/oracle.ts"
 import { indexProgram } from "../src/program.ts"
@@ -12,6 +11,9 @@ import { EFFECT_MODEL, NEVER_MODEL } from "../src/types.ts"
 import { C, COUNTER, NUM, REL as BACKWARD_REL, TYPES, assign, at, call, cn, counterOf, e, fn, let_, lit, local, num as numOp, ret, sub } from "./support/backward-module.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { moduleOf } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-60 (D-17, H-18 option (a); `lean/TsLean/Lib/Clock.lean`, EL-COMP-007 §10): a function that reads the host clock
  * takes the reads of its run as a `TsLean.JsDate.Clock`, one value per position, and no theorem can relate two reads.
@@ -25,7 +27,7 @@ const REL = `${DIR}/input.ts`
 const UTC = "@[instance_reducible] def utc : TsLean.JsDate.Zone := TsLean.JsDate.Zone.ofTable 0 []\nattribute [local instance] utc"
 
 async function fixture(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }

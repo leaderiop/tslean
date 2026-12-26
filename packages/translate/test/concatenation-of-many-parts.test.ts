@@ -3,7 +3,6 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { FLAT_CHAIN_MIN, JOIN_RUN, someHolds, flatChains } from "../src/expr.ts"
 import { elaboration } from "../src/funs.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
@@ -12,6 +11,9 @@ import type { Translation } from "../src/translation.ts"
 import { BOOL, C, COUNTER, NUM, REL, STR, TYPES, call, counterOf, e, field, fn, let_, lit, local, num, object, rec, ret, strictEq, tid } from "./support/backward-module.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { moduleOf } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-234: a form TypeScript writes on one level (the parts of a template, the labels of one `switch` clause, the spreads of an
  * object) or as a chain (`a + b + …`, `a ? x : b ? y : …`) was a Lean term nested once per part, and Lean rejects the module at 100 to
@@ -168,7 +170,7 @@ let refused: TsirModule
 let exports: Record<string, unknown>
 
 beforeAll(async () => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   mod = program.modules.find((m) => m.path === PATH)!
   refused = program.modules.find((m) => m.path === REFUSED)!

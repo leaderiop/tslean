@@ -3,7 +3,6 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractProgram, extractTypeValid, ProjectErrors } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { runConstant, reference, show } from "../src/model-run.ts"
 import { indexProgram } from "../src/program.ts"
@@ -11,6 +10,9 @@ import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome, Translation } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
+import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-OUT-17 (C10.14, D-05, CCR-EL-233): a module constant whose initialiser needs bindings is `Option.get (run) (by decide +kernel)`
  * (T-OUT-15, T-P6-222),
@@ -36,13 +38,13 @@ const namespaceOf = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROO
 /** The fixtures that are the subject because TypeScript rejects them: `grid` is every numeric operation over literal
  * operands (`0 === 1`, `0 !== 1`: TS2367 "no overlap", TS2845), `forms` holds an always-truthy operand (TS2872). Their
  * constants are the folding the model-run judges, so a type-valid spelling would not be the same program. They are the
- * only fixtures of this directory extracted by the untyped door (T-PIPE-07, owner decision (2) of
+ * only fixtures of this directory recorded through the untyped door (`illTyped`; T-PIPE-07, owner decision (2) of
  * `scripts/check-extract-callers.mjs`); the test below pins that the type-valid door refuses exactly these. */
 const TS_REJECTED = { grid: /TS2367|TS2845/, forms: /TS2872/ } as const
 
 async function extracted(name: string): Promise<TsirModule> {
   const dir = `${FIXTURES}/${name}`
-  const { program } = name in TS_REJECTED ? await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO }) : await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
+  const { program } = name in TS_REJECTED ? await recorded(`${dir}/tsconfig.json`, { illTyped: true }) : await recorded(`${dir}/tsconfig.json`)
   return program.modules.find((m) => m.path === `${dir}/input.ts`) as TsirModule
 }
 
@@ -326,7 +328,7 @@ describe("the fixtures extracted by the untyped door are exactly the ones TypeSc
   for (const [name, code] of Object.entries(TS_REJECTED)) {
     it(`${name}: the type-valid door refuses it (${code.source}), the untyped door extracts it`, async () => {
       const dir = `${FIXTURES}/${name}`
-      const error = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO }).then(
+      const error = await recorded(`${dir}/tsconfig.json`).then(
         () => undefined,
         (e: unknown) => e,
       )
