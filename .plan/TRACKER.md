@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 228 |
-| `claimed` | 11 |
+| `todo` | 227 |
+| `claimed` | 12 |
 | `in-progress` | 0 |
 | `blocked` | 10 |
 | `needs-human` | 7 |
@@ -847,7 +847,7 @@ Sizes: S = 408, M = 354, L = 141 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-371](phases/P6-generality/tasks/T-P6-371-front-import-cycle.md) | Break the import cycle of 19 files in the front end, and keep it broken | front | M | ★ | T-P6-361 |  | `todo` | — |
 | [T-P6-372](phases/P6-generality/tasks/T-P6-372-translate-import-cycle.md) | Break the import cycle of 7 files in the translator, and keep it broken | translate | M | ★ | T-P6-360, T-P6-362 |  | `todo` | — |
 | [T-P6-373](phases/P6-generality/tasks/T-P6-373-layer-packages.md) | Turn the layers of the front end and the translator into packages | process | M |  | T-P6-371, T-P6-372 |  | `todo` | — |
-| [T-P6-374](phases/P6-generality/tasks/T-P6-374-test-file-results-shadow.md) | Know which test files a change can affect: results per test file, in shadow mode | process | L | ★ | — |  | `todo` | — |
+| [T-P6-374](phases/P6-generality/tasks/T-P6-374-test-file-results-shadow.md) | Know which test files a change can affect: results per test file, in shadow mode | process | L | ★ | — |  | `claimed` | wf198-impl-T-P6-374 |
 | [T-P6-375](phases/P6-generality/tasks/T-P6-375-test-file-results-on.md) | Use the results per test file in the pre-merge gate and in the check of main | process | M | ★ | T-P6-374, T-P6-363 |  | `todo` | — |
 | [T-P6-376](phases/P6-generality/tasks/T-P6-376-stress-test-lane.md) | Run the 11 stress-test files in a lane of their own | process | M | ★ | — |  | `todo` | — |
 | [T-P6-377](phases/P6-generality/tasks/T-P6-377-build-tool-trial.md) | Trial of Turborepo with a stop rule | process | M |  | T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-373, T-P6-374 |  | `todo` | — |
