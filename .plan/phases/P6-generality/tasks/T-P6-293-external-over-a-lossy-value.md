@@ -59,6 +59,7 @@ touches:
   - "packages/front/test/fixtures/fresh-shapes/input.ts"
   - "packages/tsir/src/builtins/flow-facts.ts"
   - "packages/tsir/test/builtins-flow-facts.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
