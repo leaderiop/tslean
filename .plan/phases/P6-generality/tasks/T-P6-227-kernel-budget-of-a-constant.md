@@ -3,7 +3,7 @@ id: T-P6-227
 title: "The depth budget and the `sort()` rows of the reference run describe Lean's elaborator, not the kernel"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf185-impl-T-P6-227
 claimed_at: 2026-12-26T00:21Z
 size: M
@@ -125,3 +125,34 @@ So the limit is time, not depth, and it differs by form. `sort()` is refused wit
 - Hubs: none held.
 - Deviations: no whole package suite and no full check (§9.2). `touches` past the filing is an estimate miss (see the entry above).
 - Open: T-P6-256 (a long list literal in a pure constant). T-P6-236 keeps the text limit of 1200 bytes, which is the translator's.
+
+### 2026-12-26T02:04Z · wf185-rev-T-P6-227 · review → in-progress
+- Verdict: **changes requested** (a defect in the code: the run answers `completes` for constants Lean's kernel rejects, so the whole module fails). Not merged, no pre-merge gate, no full check (§9.2).
+- Re-run, on e648d9b29: `constant-kernel-budget.test.ts` → exit 0, 80 passed (Lean results possibly from the probe cache); `gen-corpus-lean --check` → exit 0; the three `spec/scripts` checks → exit 0; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff` → exit 0. Tracker diff empty.
+- Probe: 56 constants, each at the largest list size the translator emits (binary search on `translate()`), over 16000 distinct numbers and texts, elaborated by plain `lean` 4.34.0 from the emitted text. The WORK budget holds in the 35 Lean accepts (at most 127 of 200 million heartbeats). The DEPTH count does not: 21 are `(kernel) deep recursion detected`. On `main`, ten of these forms (all but the call and the `x % 3` ones) are located refusals at 200 elements already, so the failures are new with this branch.
+
+| Form (loop or list of n) | Emitted up to | Lean passes | Lean fails | Estimated depth at the failure (budget 5600) |
+|---|---|---|---|---|
+| `t = Math.max(t, x)` (`min` and `reduce` alike, fail at 3911 and 3252) | 3911 | 1000 | 1300 | 25 |
+| `t = Math.abs(t)` (`reduce` alike) | 9777 | 1300 | 1700 | 20 |
+| `t = Math.sign(t)` | 9777 | 1700 | 2200 | 20 |
+| `t = -t` | 9777 | 3000 | 9777 | 20 |
+| `t = f(t, x)`, `f` returning `Math.max(x, y)` | 2793 | not measured | 2793 | 35 |
+| `t = t.slice(0, 1)` | 1117 | 200 | 350 | 1765 |
+| `s = s.trim()` | 1117 | 350 | 500 | 2515 |
+| `s = s === "a" ? "b" : "a"` | 1117 | 350 | 500 | 2515 |
+| `t = new Set([...t])`, texts | 557 | 500 | 557 | 5591 |
+| `new Map(xs.map((x) => ["a", x])).size`, and `.get("a")`, `Object.fromEntries(…)["a"]` | 2437 | 700 | 900 | 1820 |
+| `new Set(xs.map((x) => x < 5)).size` (`(x) => "a"` alike, fails at 2795) | 2790 | 700 | 900 | 1820 |
+| `new Map(xs.map((x) => [String(x % 3), x])).size`, the `Set` and the `Object.entries` of it | 1473 to 1857 | not measured | 1473 to 1857 | 2966 to 3734 |
+
+- Findings:
+  - [ ] F1. "A number an operation answers is evaluated with it" (`num`: `this.deferred = 0`; `libCall`: `isNum(v) && e.receiver === null`) is false for the operations that check no range. `neg`, `Math.abs`, `Math.sign`, `Math.max`, `Math.min` answer `pure` of a term (`-i`, `if 0 ≤ i then i else -i`, `foldl maxStep`), which stays put off. The row "`Math.max(t, x)` adds 0" of the task's test pins the wrong rule. Judge every numeric row (`floor`, `trunc`, `round`, `pow`, `mod`, `neg`, `parseInt`, …; `floor` at 9777 and `pow` at 8889 do pass), or make the Lean definitions force their result, if no statement changes.
+  - [ ] F2. `DEFER_DEPTH` (5) was measured on `t + "a"` and is given to every library form. `slice` nests at least three times as deep, `trim` and `=== … ? … : …` more than twice, `new Set([...t])` more than its estimate. Measure each row of `REFERENCE` that takes its receiver or an argument unevaluated, and give each its own depth (or one bound above all of them); the comparison of two texts inside a choice too.
+  - [ ] F3. A `Map`, a `Set` or a plain object with keys that are texts or booleans is a `foldl` nobody forces: it nests with each element of its SOURCE list, duplicates included. `mapOfPairs` and `setOfArrayRow` note no depth since `call.nest(buildCost * (i + 1))` was removed. Distinct text keys hide it (the work budget stops them near 300). Number keys (`setM`, `addM`) pass.
+  - [ ] F4. Lean rows for F1 to F3 at the edge of the new estimate, in the fixture (`FORMS`, `edge`), and probes of the neighbouring rows not listed here: the general rule, not these twelve forms.
+  - [ ] F5. The texts that state the wrong rule: the DEPTH comment of `model-run.ts`, the 008 row and its history ("only a list built by a callback and the operations put off …"), and the measurements in the handoff.
+  - [ ] F6. Test rows for surviving mutants of my own: `{ v: error.value, …, deferred: 0 }` (catch binding); `[0, 0]` for `[listed, listed]` in `sortCompareRow`; `walk(Number(t))` for `walk(Number(t > s ? t : s))` in `sliceRow`; `weight >= LITERAL_WEIGHT` (no row sits at the exact weight). `this.keyed(o, key)` for `this.keyed(o, key, true)` in `ownRead` survives because `plain` is dead where `sought` is given: drop the argument.
+- Mutations: 41 of my own applied (14 test files of the task and its neighbours, `TSL_LEAN_PROBE=skip`), 36 killed, 5 survivors (F6).
+- Read and accepted: the merge with T-P6-232 in `ev` / `value` / `evaluated`, the cast, the `let`; the structural sorts and `stableSort_eq`; `sameUnits_iff`; `touches` past the filing (an estimate miss).
+- Scripts kept for the next round, in the worktree: `.tmp/rev/gen.mjs` (search and emission), `forms2.mjs`, `forms3.mjs`, `split.py`, `run.sh`, `res.py`; copy a `forms*.mjs` to `forms.mjs` to run it.
