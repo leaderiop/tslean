@@ -3,7 +3,7 @@ id: T-P6-370
 title: "CLI and DRT tests that only need TSIR read the recording"
 phase: P6
 lane: evidence
-status: claimed
+status: review
 owner: wf198-impl-T-P6-370
 claimed_at: 2026-12-26T22:49Z
 size: M
@@ -70,8 +70,8 @@ The CLI tests use 1,710 processor seconds of a full check, and about two thirds 
 3. Keep the comparison with Node on real TypeScript.
 
 ## Acceptance criteria
-- [ ] The table is in the report, with seconds before and after
-- [ ] No test about the pipeline as a whole was moved
+- [x] The table is in the report, with seconds before and after
+- [x] No test about the pipeline as a whole was moved
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -83,3 +83,29 @@ The CLI tests use 1,710 processor seconds of a full check, and about two thirds 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T23:47Z · wf198-impl-T-P6-370 · claimed → in-progress → review
+- Did: 28 CLI and DRT test files read recorded TSIR (25 whole; `compiled-fixpoint`, `analyze`, `analyze-lean-replay` in part), 17 recordings and 28 lists added. `packages/cli/src/pipeline/extract.ts` loads the front end when it extracts, not when it is imported: `verify`, `drt` and the report reach it through the pipeline, so every test of a report depended on the front end. `runAnalyze` takes its extraction as a third parameter (default: the same one), as `runExtract` has it. `tests/translate-front-free-guard.test.ts` has a second part: 5 files of the two packages load the front end, each with its reason (39 before). `pipeline.test.ts` checks that no command loads it at the top. The table of the 86 files is `.plan/reports/P6-cli-test-inputs.md`.
+- Acceptance:
+  - moved files and controls, each alone, at `bcff8eaa5` (before the rebase; no source of a package and no CLI or DRT file changed in the rebase): 40 files, every exit 0. It includes the real Lean oracles and the corpus digest of `verify.test.ts`. Test counts per file equal `main`'s, plus one new test in `pipeline`; no `expect` changed in a moved file
+  - the front end against the recording for the 26 programs: 26 same (modules, outcomes, findings, reliances, and the translator's Lean and oracle); only the absolute `tsconfig` path and the hash over it differ, and no test reads them
+  - `node scripts/record-tsir.mjs --check` exit 0: 387 recordings are what the front end gives
+  - `node scripts/run-check.mjs --step` with the 17 static steps of §9.2 → exit 3, its pass
+  - `npx vitest run --maxWorkers=4` on 15 files (both guards' tests, `vitest-projects`, `recorded-tsir-fresh`, `test-tree-purity`, `check-extract-callers`, `pipeline`, 9 moved files) after the last code change → exit 0, 192 tests
+  - `npx vitest run --maxWorkers=4` on 25 files (every `*guard*` test, recorder, project and order tests, `extract-internal-error`, `project-outside-root`) → exit 1, 3 of 562 failed: one real failure, fixed (see Deviations 5), and two time limits (see Flakes)
+  - `node scripts/check-plan.mjs --touches-diff T-P6-370` exit 0
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Tree: 808f9247eeb65c8c179ef17661af015b5fe6fe07 without this entry; base df76be45d
+- Baseline-only: no
+- Probes: 12 hand mutations, 12 killed, 0 survivors. The door loads at the top (killed by `pipeline` and by the guard); a moved CLI test imports the front end; a moved DRT test takes the door; an entry of `KEEP_FRONT` removed, one too many; the guard forgets the door, counts type imports, counts `await import` in a source, does not count it in a test; `pipeline`'s reader forgets `await import`; `analyze` ignores the extraction it is given (killed only by a run of the whole file, whose list of recordings is then unused; with `-t` it survives, since the answer is the same)
+- Regenerated artifacts: unchanged. The recording of `optional-list-of-unknown` was stale on `main` (T-P6-218 and T-P6-367 merged together); T-P6-366 and T-P6-369 merged the same bytes first
+- Flakes: `core-name-guard` "each `_root_.` name" and `vitest-projects` "(b)+(c)" passed 30 s at load 77; each passed alone. In the "before" measurement of `main`, one `analyze` test passed its limit of 30 s; it passed in the "after"
+- Evidence: `.plan/reports/P6-cli-test-inputs.md`
+- Deviations:
+  1. The prompt spoke of a reviewer's requests and an existing worktree. There was neither: the task was `todo` with an empty log, and was worked as a new claim.
+  2. The two helper files first named in `touches` were not needed (plan commit ba8e95467); `commands/analyze.ts` and two `analyze` test files were added when the measurement was read (44d9f89b9).
+  3. `reliance-id-collision` is held by T-P6-293 and stays; T-P6-397 has it, and now depends on this task.
+  4. "After" was measured with `GOGC=100`, so that T-P6-389 is not counted as a gain of this task.
+  5. The guard's sample text named `../src/report.ts`, which exists at the root and starts processes, so `vitest-projects` (d) took the guard for a spawning test. The sample has another name now.
+- Open: the gain is in what a change of the front end makes run again. The seconds of a full run hardly change: 53 starts of the checker less, about 16 s elapsed of 2,899 processor seconds; the rest is Lean and Node.
+- Next: a reviewer may start with `KEEP_FRONT` and the "stays" reasons of the table
