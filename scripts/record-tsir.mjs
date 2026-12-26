@@ -26,7 +26,7 @@ import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { isDeepStrictEqual } from "node:util"
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads"
-import { RECORDED_DIR, RECORD_COMMAND, REPO, askedKey, below, decodeRecording, packRecording, programInputs, recordingFile, recordingName, recordingText, requestsFile, testOfRequests, unpackRecording } from "../packages/translate/test/support/recorded-program.ts"
+import { RECORDED_DIR, RECORD_COMMAND, REPO, askedKey, below, packRecording, programInputs, recordingFile, recordingName, recordingText, requestsFile, testOfRequests, unpackRecording } from "../packages/translate/test/support/recorded-program.ts"
 
 const SELF = fileURLToPath(import.meta.url)
 
@@ -86,10 +86,7 @@ export async function record(request, home = REPO) {
       }
     }
     if (loaded !== undefined) checkInputs(request, root, loaded)
-    const text = recordingText(request, recording)
-    // The document stands for the front end's own objects in a test, so nothing may be lost on the way.
-    if (!isDeepStrictEqual(decodeRecording(text), { request, recording })) throw new Error(`${request.tsconfig}: the recording does not read back as what the front end gave`)
-    return text
+    return recordingText(request, recording)
   } finally {
     if (scratch !== undefined) rmSync(scratch, { recursive: true, force: true })
   }
@@ -264,7 +261,7 @@ async function recordTests(directory, tests, jobs) {
       if (round === ROUNDS) return [`the tests ask for new programs in every one of ${ROUNDS} runs: a program that differs from run to run has no recording`]
       const collect = path.join(scratch, String(round))
       mkdirSync(collect)
-      const run = spawnSync(process.execPath, [path.join(REPO, "node_modules/vitest/vitest.mjs"), "run", "--maxWorkers=4", ...tests], { cwd: REPO, encoding: "utf8", env: { ...process.env, TSL_RECORD_TSIR: collect }, maxBuffer: 1 << 28 })
+      const run = spawnSync(process.execPath, [path.join(REPO, "node_modules/vitest/vitest.mjs"), "run", "--maxWorkers=4", ...tests], { cwd: REPO, encoding: "utf8", env: { ...process.env, TSL_RECORD_TSIR: collect, TSL_RECORD_TSIR_DIRECTORY: directory }, maxBuffer: 1 << 28 })
       const requests = new Map(globSync("*.request.json", { cwd: collect }).map((file) => [file.replace(/\.request\.json$/, ""), JSON.parse(readFileSync(path.join(collect, file), "utf8"))]))
       if (requests.size > 0) {
         const { written, failures } = await write(directory, requests, jobs)

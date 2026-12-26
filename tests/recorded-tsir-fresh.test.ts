@@ -92,10 +92,11 @@ describe("the check sees each fault and names the command", { timeout: 120_000 }
     const other = recordingFile("0".repeat(64))
     copyFileSync(join(dir, recordingFile(NAME)), join(dir, other))
     writeFileSync(join(dir, "notes.txt"), "")
+    writeFileSync(join(dir, NAME), "")
     writeFileSync(join(dir, "requests/translate/no-such.json"), "[]")
     const found = await problems(dir)
-    expect(found).toHaveLength(3)
-    for (const [i, start] of [`unused recording`, `unused recording`, `unused list`].entries()) expect(found[i]).toMatch(new RegExp(`^${start} [^]*Drop it with\\n    node scripts/record-tsir\\.mjs$`))
+    expect(found).toHaveLength(4)
+    for (const [i, start] of ["unused recording", "unused recording", "unused recording", "unused list"].entries()) expect(found[i]).toMatch(new RegExp(`^${start} [^]*Drop it with\\n    node scripts/record-tsir\\.mjs$`))
     expect(found.join()).toContain(other)
     expect(found.join()).toContain("notes.txt")
   })
@@ -105,6 +106,15 @@ describe("the check sees each fault and names the command", { timeout: 120_000 }
     const other = readdirSync(DIRECTORY).find((file) => file.endsWith(".json.gz") && file !== recordingFile(NAME))!
     copyFileSync(join(DIRECTORY, other), join(dir, recordingFile(NAME)))
     expect(await problems(dir)).toEqual([expect.stringContaining("it is the recording of another program")])
+  })
+
+  it("a program that cannot be recorded any more", async () => {
+    const dir = copy()
+    const request = { tsconfig: CONFIG, illTyped: true } as const
+    writeFileSync(join(dir, LIST), JSON.stringify([request]))
+    writeFileSync(join(dir, recordingFile(recordingName(request))), packRecording(text(dir).replace(`"${CONFIG}"`, `"${CONFIG}","illTyped":true`)))
+    rmSync(join(dir, recordingFile(NAME)))
+    expect(await problems(dir)).toEqual([expect.stringMatching(/^packages\/translate\/.* cannot be recorded any more: .*TypeScript accepts it/)])
   })
 
   it("the command: exit 1 with the problem, then it is put right, then exit 0; a repair does not touch what is good", () => {
@@ -121,12 +131,26 @@ describe("the check sees each fault and names the command", { timeout: 120_000 }
     expect(run("--check").status).toBe(1)
     expect(run("--all").stdout).toContain("1 recording(s) written, 0 dropped")
     expect(text(dir)).toBe(good)
+    expect(run("--all").stdout).toContain("0 recording(s) written, 0 dropped")
     expect(run("--check").status).toBe(0)
     rmSync(join(dir, recordingFile(NAME)))
     expect(run().stdout).toContain("1 recording(s) written")
     expect(text(dir)).toBe(good)
     for (const wrong of [["--al"], ["--all", TEST], ["--jobs", "0"], ["packages/translate/test/funs.test.ts"]]) expect(run(...wrong).status, wrong.join(" ")).toBe(2)
   })
+})
+
+it("a test file run by the script makes its recording and its list, the same as the committed ones", { timeout: 120_000 }, () => {
+  const dir = scratch()
+  const run = (...args: string[]) => spawnSync(process.execPath, ["scripts/record-tsir.mjs", ...args, "--directory", dir, "--jobs", "1"], { cwd: REPO, encoding: "utf8" })
+  const made = run(TEST)
+  expect([made.status, made.stdout], made.stderr).toEqual([0, expect.stringContaining(`${TEST} asks for 1 program(s)`)])
+  expect(text(dir)).toBe(text(DIRECTORY))
+  expect(readFileSync(join(dir, LIST), "utf8")).toBe(readFileSync(join(DIRECTORY, LIST), "utf8"))
+  // an entry the test does not ask for leaves the list with the next run
+  writeFileSync(join(dir, LIST), JSON.stringify([{ tsconfig: CONFIG }, { tsconfig: "packages/translate/test/fixtures/loops/tsconfig.json" }]))
+  expect(run(TEST).status).toBe(0)
+  expect(readFileSync(join(dir, LIST), "utf8")).toBe(readFileSync(join(DIRECTORY, LIST), "utf8"))
 })
 
 describe("what is recorded", { timeout: 120_000 }, () => {

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { RECORDED_DIR, REPO, asked, decodeRecording, packRecording, programInputs, programRequest, recordingFile, recordingName, recordingText, requestsFile, testOfRequests, unpackRecording } from "./support/recorded-program.ts"
-import { ProjectErrors, reader, wholeAndGreen } from "./support/recorded-tsir.ts"
+import { ProjectErrors, checkAsked, reader, wholeAndGreen } from "./support/recorded-tsir.ts"
 
 /** T-P6-363: the reader of the recordings. A recording answers for exactly the program it was made from, and a program
  * without one is an error that names the command, never a run of the front end. What the recordings hold is judged
@@ -43,20 +43,24 @@ describe("the files a program can read are found without TypeScript", () => {
       "app/a.ts": `import "../deep/z.ts"`, "app/b.ts": "", "app/c/index.ts": "", "app/d.ts": "", "app/e.json": "{}", "app/f.d.ts": "", "app/g.d.ts": "", "app/h.ts": "", "deep/z.ts": `import ".."`, "index.ts": "", "app/unread.ts": "",
     }, ["app/a.ts", "app/b.ts", "app/c/index.ts", "app/d.ts", "app/e.json", "app/f.d.ts", "app/g.d.ts", "app/h.ts", "app/input.ts", "app/tsconfig.json", "deep/z.ts", "index.ts"]],
     ["every file a path can mean, for one that would come first", { "app/tsconfig.json": CONFIG, "app/input.ts": `import "./a"`, "app/a.ts": "", "app/a.d.ts": "", "app/a/index.ts": "" }, ["app/a.d.ts", "app/a.ts", "app/a/index.ts", "app/input.ts", "app/tsconfig.json"]],
-    ["`paths`, exact and with a star", { "app/tsconfig.json": `{ "compilerOptions": { "paths": { "@s/*": ["../shared/*"], "one": ["./uno.ts"], "x/*.ts": ["./x-*.ts"] } }, "files": ["input.ts"] }`, "app/input.ts": `import "@s/m"\nimport "one"\nimport "x/q.ts"`, "shared/m.ts": "", "app/uno.ts": "", "app/x-q.ts": "" }, ["app/input.ts", "app/tsconfig.json", "app/uno.ts", "app/x-q.ts", "shared/m.ts"], ["@s/m@absent", "one@absent", "x@absent"]],
+    ["`paths`, exact and with a star", { "app/tsconfig.json": `{ "compilerOptions": { "paths": { "@s/*": ["../shared/*"], "one": ["./uno.ts"], "x/*.ts": ["./x-*.ts"], "@other/*": ["./no.ts"], "two": ["./no.ts"], "@s/*.css": ["./no.ts"] } }, "files": ["input.ts"] }`, "app/input.ts": `import "@s/m"\nimport "one"\nimport "x/q.ts"`, "shared/m.ts": "", "app/uno.ts": "", "app/x-q.ts": "", "app/no.ts": "" }, ["app/input.ts", "app/tsconfig.json", "app/uno.ts", "app/x-q.ts", "shared/m.ts"], ["@s/m@absent", "one@absent", "x@absent"]],
     ["packages by name and version, their types, and `types`", {
       "app/tsconfig.json": `{ "compilerOptions": { "types": ["node"] }, "files": ["input.ts"] }`,
       "app/input.ts": `import { x } from "lib/sub"\nimport type { Y } from "@scope/y/z"\nimport fs from "node:fs"\nimport "gone"\n/// <reference types="typed" />`,
       "node_modules/lib/package.json": `{ "version": "1.2.3" }`, "app/node_modules/@scope/y/package.json": `{ "version": "4.0.0" }`, "node_modules/@types/node/package.json": `{ "version": "26.0.0" }`, "node_modules/@types/typed/package.json": `{ "version": "7.0.0" }`,
     }, ["app/input.ts", "app/tsconfig.json"], ["@scope/y@4.0.0", "gone@absent", "lib@1.2.3", "node@26.0.0", "typed@7.0.0"]],
-    ["a file outside the root is left to the front end, which refuses the program", { "app/tsconfig.json": CONFIG, "app/input.ts": `import "../../outside.ts"` }, ["app/input.ts", "app/tsconfig.json"]],
   ] as [Case[0], Case[1], Case[2], Case[3]?][]).map(([what, files, found, packages = []]) => [what, files, found, packages])
   it.each(cases)("%s", (_what, files, found, packages) => {
     expect(inputs(files)).toEqual({ files: found, packages })
   })
 
+  it("leaves a file outside the root to the front end, which refuses the program", () => {
+    const outer = tree({ "root/tsconfig.json": CONFIG, "root/input.ts": `import "../outside.ts"`, "outside.ts": "" })
+    expect([...programInputs("tsconfig.json", join(outer, "root")).files.keys()]).toEqual(["tsconfig.json", "input.ts"])
+  })
+
   it("refuses a config it cannot follow", () => {
-    expect(() => inputs({ "app/tsconfig.json": `{ "extends": "@tsconfig/strict" }` })).toThrow(/app\/tsconfig\.json: extends @tsconfig\/strict/)
+    expect(() => inputs({ "app/tsconfig.json": `{ "extends": "@tsconfig/strict" }` })).toThrow(/app\/tsconfig\.json: extends @tsconfig\/strict, which is no file beside it/)
     expect(() => inputs({ "app/tsconfig.json": `{ "extends": "./gone.json" }` })).toThrow(/extends \.\/gone\.json, which does not exist/)
     expect(() => inputs({ "app/tsconfig.json": "{ nonsense" })).toThrow(/app\/tsconfig\.json: not a tsconfig/)
     expect(() => inputs({})).toThrow(/no such tsconfig/)
@@ -164,6 +168,12 @@ describe("a test reads its recording or fails with the command", () => {
     ] as const) await expect(reader(TEST, place({ [recordingFile(name)]: bad })).recorded("tsconfig.json", { root })).rejects.toThrow(message)
   })
 
+  it("is not written when it would lose a part of the front end's answer", () => {
+    const [outcome] = result.result.outcomes
+    const lossy = { result: { ...result.result, outcomes: [{ ...outcome!, span: undefined }] } } as unknown as typeof result
+    expect(() => recordingText(request, lossy)).toThrow("does not read back")
+  })
+
   it("collects for the script what a run asks for, and still does not run the front end", async () => {
     const collect = tree({})
     const { recorded } = reader(TEST, { ...place({}, []), collect })
@@ -180,6 +190,10 @@ it("the unused entries of a list are judged after a whole green run only", () =>
   expect(wholeAndGreen({ tasks: [ran("pass"), { tasks: [ran("pass")] }] })).toBe(true)
   expect(wholeAndGreen({ tasks: [ran("pass"), { tasks: [ran("fail")] }] })).toBe(false)
   expect(wholeAndGreen({ tasks: [ran("pass"), { mode: "skip" }] })).toBe(false)
+  const test = "packages/translate/test/a.test.ts"
+  expect(() => checkAsked(test, { tasks: [ran("pass")] }, ["x"])).toThrow(`node scripts/record-tsir.mjs ${test}`)
+  checkAsked(test, { tasks: [ran("fail")] }, ["x"])
+  checkAsked(test, { tasks: [ran("pass")] }, [])
 })
 
 it("a list has one place per test file of any package", () => {

@@ -6,6 +6,10 @@ declare module "node:fs" {
   export function appendFileSync(path: string, data: string): void
 }
 
+declare module "node:util" {
+  export function isDeepStrictEqual(a: unknown, b: unknown): boolean
+}
+
 declare module "node:zlib" {
   export function gzipSync(data: string, options: { readonly level: number }): Uint8Array
   export function gunzipSync(data: Uint8Array): { toString(encoding: "utf8"): string }

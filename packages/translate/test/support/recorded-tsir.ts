@@ -37,7 +37,11 @@ export interface RecordingPlace {
   /** Where `scripts/record-tsir.mjs` collects what a run asks for; undefined in every other run. */
   readonly collect: string | undefined
 }
-const here = (): RecordingPlace => ({ directory: join(REPO, RECORDED_DIR), collect: process.env["TSL_RECORD_TSIR"] })
+/** The script may work on another directory; a run that is not the script's reads the committed one, whatever is set. */
+const here = (): RecordingPlace => {
+  const collect = process.env["TSL_RECORD_TSIR"]
+  return { directory: (collect === undefined ? undefined : process.env["TSL_RECORD_TSIR_DIRECTORY"]) ?? join(REPO, RECORDED_DIR), collect }
+}
 
 /** The reader for one test file, without its check at the end. `place` is for the test of this module. */
 export function reader(test: string, place: RecordingPlace = here()): { readonly recorded: Recorded; readonly unasked: () => readonly string[] } {
@@ -75,14 +79,18 @@ interface Task {
 /** Did every test of the file run and pass? With `-t`, a skipped or a red test, a request may be missing for that reason. */
 export const wholeAndGreen = (task: Task): boolean => (task.tasks === undefined ? task.mode === "run" && task.result?.state === "pass" : task.tasks.every(wholeAndGreen))
 
+/** Throws when the finished `suite` of `test` asked for less than its list names. */
+export function checkAsked(test: string, suite: Task, unasked: readonly string[]): void {
+  if (unasked.length > 0 && wholeAndGreen(suite)) throw new Error(`${test} no longer asks for ${unasked.join(", ")}, which its list of recordings names. Bring the list up to date with\n  ${RECORD_COMMAND} ${test}`)
+}
+
 /** The recordings of the test file `url` (`import.meta.url`). Call it once, at the top level of the file. */
 export function recordings(url: string): Recorded {
   const test = below(REPO, fileURLToPath(url)) ?? url
   const place = here()
   const { recorded, unasked } = reader(test, place)
   afterAll(({}, suite: unknown) => {
-    const left = place.collect === undefined && wholeAndGreen(suite as Task) ? unasked() : []
-    if (left.length > 0) throw new Error(`${test} no longer asks for ${left.join(", ")}, which its list of recordings names. Bring the list up to date with\n  ${RECORD_COMMAND} ${test}`)
+    if (place.collect === undefined) checkAsked(test, suite as Task, unasked())
   })
   return recorded
 }

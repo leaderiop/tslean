@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
+import { isDeepStrictEqual } from "node:util"
 import { gunzipSync, gzipSync } from "node:zlib"
 import { decodeTsirProgram } from "@ts-lean/tsir"
 import type { SourceSpan, TsirProgram } from "@ts-lean/tsir"
@@ -228,8 +229,13 @@ export const testOfRequests = (file: string): string => file.replace(/^requests\
 
 export const recordingFile = (name: string): string => `${name}.json.gz`
 
-/** The text of a recording: one line, its keys as the front end wrote them, so a reader sees what the test saw before. */
-export const recordingText = (request: ProgramRequest, recording: Recording): string => `${JSON.stringify({ format: FORMAT, request, ...recording })}\n`
+/** The text of a recording: one line, its keys as the front end wrote them, so a reader sees what the test saw before.
+ * It stands for the front end's own objects in a test: throws when something of them is lost on the way. */
+export function recordingText(request: ProgramRequest, recording: Recording): string {
+  const text = `${JSON.stringify({ format: FORMAT, request, ...recording })}\n`
+  if (!isDeepStrictEqual(decodeRecording(text), { request, recording })) throw new Error(`${request.tsconfig}: the recording does not read back as what the front end gave`)
+  return text
+}
 
 // Compressed: 316 programs are 66 MB of JSON and 4 MB so. The bytes depend on the zlib of the running Node, so
 // everything compares texts, never files.
