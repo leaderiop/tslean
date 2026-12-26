@@ -326,7 +326,7 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
       const read = unknownReadType(ctx, node, typed)
       return "code" in read ? read : { k: "var", ref: local, type: read, span: ctxSpan(ctx, node) }
     }
-    const type = "type" in typed ? typed.type : narrowedUnknownName(ctx, node, shorthand) ? UNKNOWN_LIST_TYPE : placeReadType(ctx, node, typed, declared)
+    const type = "type" in typed ? typed.type : narrowedUnknownName(ctx, node, shorthand) ? UNKNOWN_LIST_TYPE : declared === undefined ? deferredType(typed) : withoutLostNils(ctx, declared, typeAtHandle(ctx, node))
     return { k: "var", ref: local, type: wholeAtOpenRecord(ctx, node, type), span: ctxSpan(ctx, node) }
   }
   const model = libConstOf(ctx, text, node)
@@ -500,11 +500,14 @@ function declaredTypeOf(ctx: LowerContext, node: Node, shorthand?: Node): TsirTy
   return symbol === undefined ? undefined : declaredSymbolType(ctx, symbol, node)
 }
 
-/** The type a read `node` of a place is recorded at: the checker's (`typed`), or, where the checker narrowed the place to a type
- * with no TSIR shape, the type `declared` the place is declared at, without the nils that are gone (T-P6-253). One rule for a name,
- * a field, by its name or by a key of a union, an element, and the operand of a `!`, whose value is the operand's (`x!` on a `T | undefined` is a `T & {}`). */
+/** The type a read `node` of a field (by its name or by a key of a union) or of an element is recorded at: the checker's (`typed`),
+ * or, where the checker narrowed the place to a type with no TSIR shape, the type `declared` the place is declared at, without the
+ * nils that are gone (T-P6-253), as for a name. The operand of a `!` is one too: its value is the operand's (`x!` on a
+ * `T | undefined` is a `T & {}`). A type that holds `any`, what `Array.isArray` leaves of an `object`, is refused as an `any`
+ * (ADR-EL-006 clause (d)). */
 function placeReadType(ctx: LowerContext, node: Node, typed: TypeAt, declared: TsirType | undefined): TsirType {
-  return "type" in typed || declared === undefined ? deferredType(typed) : withoutLostNils(ctx, declared, typeAtHandle(ctx, node))
+  if ("type" in typed || declared === undefined || typed.refusal.code === "TSL-E100") return deferredType(typed)
+  return withoutLostNils(ctx, declared, typeAtHandle(ctx, node))
 }
 
 /** The type the read `obj.name` is declared at, by the record `obj` is of: the field's, with the `undefined` of an optional chain.
