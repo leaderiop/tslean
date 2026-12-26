@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.12 · **Date:** 2026-12-26
+> **Document ID:** EL-COMP-018 · **Revision:** 1.13 · **Date:** 2026-12-26
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208) |
 
 ## What maps
 
@@ -159,6 +159,28 @@ and a constant give it no name. So `type S = { R: P | Q }` declares nothing unde
 `R`, whatever alias, interface, enum or class has that name, and the unions at two fields of
 one name are two declarations unless they have the same variants. A field of an alias's type
 literal is mapped as the field of a value is, so the alias and its values have one record.
+
+## The record of a member (revision 1.13, T-P6-208)
+
+A type is at one record, whether it is read at a parameter, a result, a cast, a field, an alias
+or a constant. For a member of a declared union that record is the union's variant. With
+`type A = { readonly k: "a"; readonly n: number }` and `type U = A | B`, the result of
+`function make(n: number): A` and the value `x as A` are at the variant `UA`, as a parameter
+`x: A` is, so `return make(n)` where `U` is expected wraps that record in its constructor.
+
+The declarations decide it, not their order:
+
+- A member of several declared unions is a variant of the first in the source that maps. A member
+  is compared as a checker type, so a type literal of the same shape in another union does not
+  take it.
+- The records of a union's variants are chosen before its fields map. A field of one member that
+  names another, or the member itself, is at the variant: `type Fork = { k: "fork"; left: Leaf }`
+  with `type Tree = Fork | Leaf` holds the variant of `Leaf`, and `type A = { k: "a"; next?: A }`
+  is admitted when a declared union has the member `A`.
+- An object type that no declaration names, with the fields of a variant or of one interface, is
+  that declaration, also when it is mapped before it or inside it.
+
+A union that is refused has no variants: its members are records of their own, with the tag.
 
 ## What refuses
 

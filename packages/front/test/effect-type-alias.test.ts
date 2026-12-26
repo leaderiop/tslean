@@ -106,6 +106,6 @@ describe("T-P6-237 an alias of a type of `effect`", () => {
     const input = program.modules.find((m) => m.path === `${DIR}/input.ts`)!
     const result = input.functions.find((f) => f.id.endsWith("#cast"))!.result
     expect(result).toEqual({ k: "ref", decl: `t:${DIR}/input.ts#UAA` })
-    expect(input.types.find((t) => t.k === "record" && t.fields.some((f) => f.name === "_tag"))).toBeUndefined()
+    expect(input.types.filter((t) => t.k === "record" && t.fields.some((f) => f.name === "_tag")).map((t) => t.name)).toEqual(["S"])
   })
 })
