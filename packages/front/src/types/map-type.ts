@@ -2,7 +2,7 @@ import type { Diagnostic } from "@ts-lean/tsir"
 import { MEMBER_KINDS, UNKNOWN_TYPE, idName, isArrayMember, isDateMember, isUnknownType, typeofTagOfMember, variantName } from "@ts-lean/tsir"
 import type { MemberKind, TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
-import type { Node, SymbolRef, TypeAliasDeclaration, TypeReferenceNode, UnionTypeNode } from "../tsapi.ts"
+import type { Node, SymbolRef, TypeAliasDeclaration, UnionTypeNode } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { refuse } from "../diagnostics.ts"
 import { accessorRefusal } from "../ownership/realm.ts"
@@ -208,7 +208,7 @@ export function mapType(
  * alias. */
 function namesTypeAt(ctx: TypeMapContext, type: CheckerType, at: Node): boolean {
   const { adapter } = ctx
-  const name = at.kind === SyntaxKind.TypeReference ? (at as unknown as TypeReferenceNode).typeName : at
+  const name = at.kind === SyntaxKind.TypeReference ? (at as unknown as { readonly typeName: Node }).typeName : at
   const symbol = certain(() => adapter.symbolAt(name))
   if (symbol === undefined || !isOwnTopLevel(ctx, symbol)) return false
   const named = certain(() => adapter.typeAt(at))

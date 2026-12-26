@@ -3117,7 +3117,7 @@
         {
           "decl": "t:packages/core/src/RenderablePredicate.ts#Classified",
           "codes": [
-            "TSL-E102"
+            "TSL-E115"
           ]
         },
         {
@@ -4108,10 +4108,6 @@
         "count": 5
       },
       {
-        "code": "TSL-E102",
-        "count": 4
-      },
-      {
         "code": "TSL-E107",
         "count": 4
       },
@@ -4132,11 +4128,15 @@
         "count": 4
       },
       {
-        "code": "TSL-E104",
-        "count": 2
+        "code": "TSL-E102",
+        "count": 3
       },
       {
         "code": "TSL-E115",
+        "count": 3
+      },
+      {
+        "code": "TSL-E104",
         "count": 2
       },
       {
@@ -4730,7 +4730,6 @@
         "legacyExtracted": 14,
         "newExtracted": 3,
         "newRefusedCodes": [
-          "TSL-E102",
           "TSL-E115",
           "TSL-E118",
           "TSL-E213",

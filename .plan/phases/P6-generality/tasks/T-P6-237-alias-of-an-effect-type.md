@@ -3,7 +3,7 @@ id: T-P6-237
 title: "An alias of an Effect type (`type ES = Effect.Effect<string>`) is mapped to an Effect of the alias: `Effect<Effect<string>>`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf185-impl-T-P6-237
 claimed_at: 2026-12-26T01:04:51Z
 size: S
