@@ -3,7 +3,7 @@ id: T-P6-212
 title: "The text of an Effect Schema constant types an alias, and a union member that shares its name: a member `A` is extracted with the tag and the fields of `const A = Schema.Struct(…)`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf189-impl-T-P6-212
 claimed_at: 2026-12-26T11:56Z
 size: S
@@ -72,10 +72,10 @@ Since T-P6-154 `type V = typeof V.Type` is mapped by the members the checker giv
 4. `lower-panic.test.ts`: move the entries of the tag scan, and drop those of the deleted reads.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/schema-union-text-mapper.test.ts` → exit 0: each form of step 1 at its alias and at a value; the example of *Measured*; the later union through each spelling of its alias
-- [ ] `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
-- [ ] Hand-applied mutants of what stays are killed
+- [x] `npx vitest run packages/front/test/schema-union-text-mapper.test.ts` → exit 0: each form of step 1 at its alias and at a value; the example of *Measured*; the later union through each spelling of its alias
+- [x] `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
+- [x] Hand-applied mutants of what stays are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -91,3 +91,36 @@ Since T-P6-154 `type V = typeof V.Type` is mapped by the members the checker giv
 - Changed from the first draft: `isObjectUnionTarget` is `declaresUnion`, on the rule of T-P6-208 (the alias that declares the union). New fixture `same-shape.ts`: without it a mutant of that rule survived, because the second pass of T-P6-208 hides the order.
 - Open: T-P6-288, filed (the outcome of a constant is told by the spelling `Schema.`).
 - Next: when T-P6-208 is done, apply the patch with `git apply --3way`, check whether the fix of its F2 still needs `pendingUnionAliases` (delete `declaresUnion` with it if not), and run the mutants again.
+
+### 2026-12-26T12:31Z · wf189-impl-T-P6-212 · in-progress → review
+- Did: applied the draft on what T-P6-208 merged. `types/schema.ts`, the `TypeQuery` case of `mapAliasTargetNode` and `cookQuotedLiteral` are deleted. `discriminantOf` (`types/map-type.ts`) replaces `discriminantCandidates` and `memberTags`: one scan gives the tag field and the tag of each member, and both `chooseVariants` and `mapDiscriminatedUnion` read it. `mapDiscriminatedUnion` has no loop over candidates any more: a refused field already refused the union, so the second candidate was never tried. `chosenVariants` (`types/context.ts`) keeps the records only. EL-COMP-018 1.14, CCR-EL-414.
+- Not needed from the draft: `declaresUnion` and the change of `types/collect.ts` (instruction 3). T-P6-208 deleted `isUnionAliasTarget`: a union alias is known by its members there. The rows of `order.ts` and `same-shape.ts` stay as its guard.
+- Red before: `schema-union-text-mapper.test.ts` with `packages/front/src` of `main`: 5 failed, 11 passed (the 11 are the tag order, the inexact tag and the later unions, which `main` already has right).
+- Acceptance:
+  - `npx vitest run packages/front/test/schema-union-text-mapper.test.ts` → exit 0, 16 passed
+  - `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 goldens byte-identical
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Affected tests: 45 files, 805 passed, exit 0 (the front and translate files of the draft's list, `types-detached`, `type-map-checkpoint`, `cli/test/{pipeline,scale-bound}`, `tests/mutation-scope`, every `*guard*`). After the last rebase: 6 files, 221 passed. `packages/cli/test/verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0.
+- Gates, each exit 0: `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `check-plan --touches-diff T-P6-212`; `gen-corpus-lean --check` (158 files); `gen-loop-examples --check`; `check-registries`, `check-links`, `check-ccr`; steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 88-census-generality-fresh. The static steps of §9.2 rule 3: exit 3, its pass. The censuses, both generators' first run and the 45 files ran before the rebase over T-P6-235; the goldens, the corpus, the typecheck and the 6 files after it.
+- Tree: base bc577be50, code at 436a99c23
+- Baseline-only: no full check run (§9.2)
+- Probes: 15 mutants, all killed (test in brackets; `new` = `schema-union-text-mapper.test.ts`):
+  - first tag by name, conventional names ignored → `new`, "`_tag`, `kind` and `type` before the other names"
+  - last of the other names → the same row
+  - only conventional names → the same row, and the field of `OfExclude`
+  - the tag kept as a field → `new`, 8 rows
+  - the tag of the first member for all → `new`, 8 rows
+  - inexact tag under any name; under none → `new`, "a literal the checker cannot give exactly"
+  - a field's refusal overwritten by the inherited-field check; ignored → `synthesized-names`/`types`, "a checker-path named union refused after reserving a variant name releases it on rollback"
+  - no rollback of a refused union → `types-detached` (e)
+  - every member of a declared union at the record of the first tag → `result-annotated-variant`, "members that name each other"
+  - no record chosen → `new`, the three members of `same-shape.ts`
+  - a property that is a tag in only some members qualifies → `new`, 13 rows
+  - `certain` removed at the properties of the scan, and of the fields → `lower-panic`, the named kills
+- Panic register: `types.ts:1238` (the type of a member's field) is no kill since T-P6-208: a miss refuses the union `TSL-E116`. With the wrap removed no fault was accepted (`PANIC_STATIC=0`, 143 passed, 7 skipped). Its entry is a `proof` now and its named kill is gone.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: 1. `touches` amended on `main` before the edits: `types/context.ts`, `.plan/mutation-scope.json`, `tests/mutation-scope.test.ts`, `stryker.config.skip.json`. `.plan/mutation-scope.json` and the skip list name a deleted file and a moved line; the draft had missed both. 2. `types/collect.ts` is in `touches` and not edited.
+- Open: T-P6-288 (the outcome of a constant is told by the spelling `Schema.`).
+- Next: review.
