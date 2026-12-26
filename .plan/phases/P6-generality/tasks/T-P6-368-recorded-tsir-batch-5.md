@@ -52,6 +52,18 @@ touches:
   - "packages/translate/test/typeof-of-narrowed-option.test.ts"
   - "packages/translate/test/typeof-value-in-constants.test.ts"
   - "packages/translate/test/unary-plus.test.ts"
+  - "packages/translate/test/flatmap-result.test.ts"
+  - "packages/translate/test/uncalled-local-function.test.ts"
+  - "packages/translate/test/array-sort.test.ts"
+  - "packages/translate/test/array-to-sorted.test.ts"
+  - "packages/translate/test/claimed-element-types.test.ts"
+  - "packages/translate/test/container-of-a-claimed-record.test.ts"
+  - "packages/translate/test/library-callback-flows.test.ts"
+  - "packages/translate/test/loud-emission-failures.test.ts"
+  - "packages/translate/test/nonnull-in-chain.test.ts"
+  - "packages/translate/test/optional-chain-calls.test.ts"
+  - "packages/translate/test/literal-node-text.test.ts"
+  - "scripts/check-extract-callers.mjs"
   - "packages/translate/test/recorded/**"
   - "tests/translate-front-free.json"
 kpis: []
@@ -77,6 +89,8 @@ Each moved file stops rerunning when only the front end changes.
 1. Move each file with `recorded()`; the assertions do not change.
 2. A file held by an active task is left in the list and named in the handoff; do not wait for it.
 3. A file whose subject is the front end stays, with its reason, in the end-to-end part of the list.
+4. The last eleven test files of `touches` were left by batch 6 (T-P6-369). T-P6-293 held ten of them. `literal-node-text.test.ts` waits for `scripts/check-extract-callers.mjs`, whose list names it and which T-P6-390 held. Its option `keepEffectComputations` has had no effect since T-P5-03b: `fixture(true)` can read what `fixture()` reads (the types of `effect.ts` are equal, its functions are the same five), and its entry leaves the list.
+5. This is the last batch. A file that is still held at the claim goes to a new task that depends on its holder, so that none is lost.
 
 ## Acceptance criteria
 - [ ] The same number of tests and assertions before and after, per file
