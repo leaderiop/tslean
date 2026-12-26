@@ -275,5 +275,8 @@ describe("an external over an operand whose encoding dropped what the member rea
     const operands = externalOperands(call, programTypeTable([]))
     expect(operands).toEqual({ receiver: { lost: "code" }, args: [] })
     expect(() => checkedOperands(call, operands, { receiver: "fs", args: [] }, {} as never)).toThrow(/`x:es\/Array#prototype\.join` has no emission: it may read the text of a function/)
+    // Nor has one whose result is of a type nothing is known of.
+    const from = { ...call, receiver: undefined, ext: "x:es/Array#of", type: { k: "ref", decl: "t:a.ts#Missing" } } as unknown as ExternalCall
+    expect(() => checkedOperands(from, externalOperands(from, programTypeTable([])), { receiver: null, args: [] }, {} as never)).toThrow(/`x:es\/Array#of` has no emission: it may read a value the model does not look into/)
   })
 })

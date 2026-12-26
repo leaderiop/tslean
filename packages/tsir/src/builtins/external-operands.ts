@@ -383,7 +383,7 @@ export function typeSays(type: TsirType, types: TypeTable): string | undefined {
     const record = types.decl(id)
     const tags = record?.k === "record" ? tagsOf(record, types, told) : undefined
     if (record?.k !== "record" || tags === undefined) throw new Unknown()
-    const fields = record.fields.flatMap((f) => { const text = says(fieldValueType(f), false); return text === "" ? [] : [`${JSON.stringify(f.name)}:${text}`] })
+    const fields = record.fields.flatMap((f) => { const text = says(f.type, false); return text === "" ? [] : [`${JSON.stringify(f.name)}:${text}`] })
     return tags.length + fields.length === 0 ? "" : `{${[...tags.map(tagText), ...fields].join(",")}}`
   }
   try {

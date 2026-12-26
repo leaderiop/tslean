@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs"
 import { beforeEach, describe, expect, it } from "vitest"
+import { externalReadRefusals } from "../src/external-reads.ts"
+import { LibraryRegistry } from "../src/registry/index.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P6-293 (EL-COMP-013 §3): an external is one Lean constant applied to encoded operands. Where the encoding of an operand
@@ -68,6 +70,15 @@ describe("an external over an operand whose encoding drops what it may read (T-P
     expect(outcomeOf(name)).toEqual({ status: "extracted", codes: [] })
     const fn = program.modules.flatMap((m) => m.functions).find((f) => f.name === name)
     expect(JSON.stringify(fn)).toContain('"k":"extCall"')
+  })
+
+  it("a call whose result has a type nothing is known of is refused too", () => {
+    // No program of the checker has one, so the type of the call is written here.
+    const [module] = program.modules
+    const fn = module!.functions.find((f) => f.name === "movedObjects")!
+    const body = JSON.parse(JSON.stringify(fn.body), (_, node) => (node?.k === "extCall" ? { ...node, type: { k: "ref", decl: "t:a.ts#Missing" } } : node))
+    const refused = externalReadRefusals({ ...program, modules: [{ ...module!, functions: [{ ...fn, body }] }] }, new LibraryRegistry([]))
+    expect(refused.map(({ decl, code, message }) => [decl, code, message.includes("its result holds a value the model does not look into")])).toEqual([[fn.id, "TSL-E214", true]])
   })
 
   it("every value of the fixture is in this file", () => {

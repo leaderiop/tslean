@@ -331,6 +331,12 @@ describe("externalOperands (T-P6-293)", () => {
     expect(held({ k: "tuple", elems: [ref("t:w.ts#MB"), ref("t:w.ts#MB"), ref("t:w.ts#Null"), ref("t:w.ts#Null")], readonly: true } as TsirType)).toBe('[{"k":"b"},"0",{"w":null[]},"1"]')
     // What is not known: a declaration that is missing, and a record that two unions give two values of one tag.
     expect([typeSays(list(ref("t:a.ts#Missing")), TABLE), typeSays(list(ref("t:a.ts#BF")), TABLE)]).toEqual([undefined, undefined])
+    // Nothing may be moved then, whatever reads it, and no result has that type.
+    const lost = { lost: "uninterpreted" }
+    expect([receiverOf("x:es/Array#prototype.toReversed", list(ref("t:a.ts#BF"))), argumentOf("x:es/Array#of", ref("t:a.ts#Missing"))]).toEqual([lost, lost])
+    expect(externalOperands({ ...call("x:es/Array#from", null, xs), type: list(ref("t:a.ts#BF")) } as ExternalCall, TABLE)).toEqual({ args: [KEPT], result: lost })
+    // The receiver of an optional chain is the value the chain is called on.
+    expect(judged("x:es/Array#prototype.toReversed", variable(option(list(ref("t:a.ts#UX")), "undef"))).receiver).toEqual({ ...KEPT, fixed: 'type:[{"k":"x"}]' })
   })
 
   it("no member of the catalogue moves, iterates or owns an operand, or gives a result, whose type says more than the constant's name", () => {

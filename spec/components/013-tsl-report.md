@@ -9,7 +9,7 @@
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.28 (2026-12-26): CCR-EL-408 — T-P6-293 (soundness; EL-COMP-008 revision 1.130): §3 *An external is applied to encodings*: two operands the model holds as one (two fractions, the two zeros, two key orders, two tags of a variant, two functions it cannot run) no longer give one Lean term where the member tells them apart. The detail is part of the constant's name, or ends the run in a model fault, or the call is refused `TSL-E214`. Before, `(0.25).toFixed(2) === (0.75).toFixed(2)` was provably `true` whenever it answers. The entry `a:function-input.<name>.<n>` states the same reliance of a function the program is given. No key, kind or id of the report changes. |
+> | Change History | 1.28 (2026-12-26): CCR-EL-408 — T-P6-293 (soundness; EL-COMP-008 revision 1.130): §3 *An external is applied to encodings*: two operands the model holds as one (two fractions, the two zeros, two key orders, two tags of a variant, two functions it cannot run) no longer give one Lean term where the member tells them apart. The detail is part of the constant's name, or ends the run in a model fault, or the call is refused `TSL-E214`. What only a type says of an operand or of the result (a tag, which nil) is in the name for every member. Before, `(0.25).toFixed(2) === (0.75).toFixed(2)` was provably `true` whenever it answers. The entry `a:function-input.<name>.<n>` states the same reliance of a function the program is given. No key, kind or id of the report changes. |
 > | Change History | 1.27 (2026-12-24): CCR-EL-379 — T-P6-110 (D-30; EL-COMP-007 revision 1.39 §9): §3 *A supplied function writes nothing it is handed*: the entry `a:function-input.<name>.<n>` of a call that hands such a function a value it could write also states that it neither writes nor keeps it. No key, kind or id of the report changes, and no entry of the corpus report. |
 > | Change History | 1.26 (2026-12-23): CCR-EL-373 — T-P6-101 (soundness; EL-COMP-011 revision 1.16): §4 states whose an assumption is when declarations share a span: a cast or a non-null assertion is of the declaration whose TSIR holds its node, and an assumption no node names is of every declaration of the smallest span around it. Before, it was the first of them: the second instance of a generic and the second name of a `const` statement lost theirs, and so did the theorems about them. No key of the report changes, and no entry of the corpus report. |
 > | Change History | 1.25 (2026-12-23): CCR-EL-371 — T-P6-91 (soundness; EL-COMP-009 revision 1.31): §3 *A function input answers equal calls equally*: each call of a function a declaration is given (a parameter, a field, an element, a port operation, an Effect value it runs) is a located `external` assumption `a:function-input.<name>.<n>` (§4), so a theorem about `f() - f()` lists it. Before, only §3's prose said so. §4: an entry whose id names its declaration is that declaration's, not that of the first declaration at its span: the second instance of a generic lost its `a:effect.sequential.<name>` and `a:realm.4.<name>`. No key of the report and no kind changes. |
@@ -382,14 +382,28 @@ fraction is `JsNum.frac` and both zeros are `int 0` (ADR-EL-008), an object
 has no identity, no frozen state and no key order, and an absent key is one
 that holds `undefined` (ADR-EL-012), the record of a variant of a tagged union
 has no tag, neither the key nor its value, a function has no text, and all functions
-that leave the model at an argument are one there. One table says, by member
-and with its ECMA-262 clause, what a member does not read
-(`packages/tsir/src/builtins/external-operands.ts`); what the table does not
+that leave the model at an argument are one there.
+
+What the TYPE of a value says and its encoding does not is in the constant's
+name for every external, whatever its member reads: the tag of a variant, which
+of `null` and `undefined` a field holds, a plain object where a `Map` has the
+same encoding, an empty list type beside `undefined`, a rest parameter, the
+class of a library value; at any depth, of each operand at the type it is
+encoded at, and of the result (`typeSays`,
+`packages/tsir/src/builtins/external-operands.ts`). A member that only moves its
+operand needs this too: `Array.from<U>(xs)` with `xs` a list of the variant `X`,
+and with a list of the variant `Y`, were one constant at one list, and the tag
+is read of the result. An argument that lands converted at the type of its place
+(`us.concat(xs)`) is encoded at that type, which has the tag. A type of which
+nothing is known is refused.
+
+Of what the type does not say, one table says, by member and with its ECMA-262
+clause, what a member does not read (the same file); what the table does not
 say is read. For a detail that is read, wherever in the operand it is held:
 
 | The detail | Example | Decision |
 | --- | --- | --- |
-| the call itself fixes it | `(0.25).toFixed(2)`, `[0.5, x].join()`, `JSON.stringify({ b: 1, a: 1 }, null, 2)`, `Math.atan2(-0, y)`; the tag of a variant, which its type says: `Object.hasOwn(p, "k")` with `p` narrowed to `{ k: "x"; v: number }` | part of the constant's name: two calls that differ in it are two constants |
+| the call itself fixes it | `(0.25).toFixed(2)`, `[0.5, x].join()`, `JSON.stringify({ b: 1, a: 1 }, null, 2)`, `Math.atan2(-0, y)` | part of the constant's name: two calls that differ in it are two constants |
 | the run has it, as a value that lost it | a fraction in `x.toFixed(2)`; a zero in `x.toLocaleString()` or `Math.atan2(x, y)`, which tell `-0` from `0` | the run leaves the model at the call (`nonIntegral`, `signOfZero`), as the interpreted operations do (`lean/TsLean/External.lean`) |
 | a callback cannot be run in the model on some argument | `xs.findLastIndex((x) => x * 0.25 > 1)` | the callback is run on every call the member can make (the elements of the iterable or of a tuple, each index below the `length` of an object written in `Array.from({ length: n }, f)`, the steps of a fold, the pairs of a sort, each match of a text in `s.replace(t, f)` with its position, the one value of `JSON.stringify(v, f)` when `f` answers a scalar) before the constant is applied, and the run ends as the callback does. Where the member reads the answer (the sign a comparator gives, the key of a group), a fraction there ends the run too: `Map.groupBy(xs, (x) => x / 2)` |
 | nothing has it | the sign of `const z = -0`; the keys of an object with two declared keys (the tag of a variant is one), or an optional one, in `JSON.stringify(o, null, 2)`; `f.toString()`; `Object.isFrozen(o)`; an object `Array.from` reads by index that is not written at the call (`const o = { length: n }`: its type does not say which indexes it has); a callback whose calls are not known (a replacer of a regular expression, a `JSON.stringify` replacer that answers an object) | refused `TSL-E214` at the call; the translator refuses the same call in a TSIR from elsewhere (`TSL-E500`) |
