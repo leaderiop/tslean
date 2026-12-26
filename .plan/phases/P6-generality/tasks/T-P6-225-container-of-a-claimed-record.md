@@ -3,7 +3,7 @@ id: T-P6-225
 title: "A list, an object or a function made of a record that a type predicate adds a field to is refused where nothing reads the field"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf186-impl-T-P6-225
 claimed_at: 2026-12-25T22:36:43Z
 size: M
@@ -156,3 +156,24 @@ T-P6-223 gives a name, a conditional and an assignment the record the value is s
 - Probes: about 220 throwaway functions against Node in Lean: callbacks in every position (named, local, cast, returned by a function, second and rest parameters, receiver, accumulator, start value), landings after a call, unions of kinds, recursive records, changed fields, constants, Effect rows with a declared result, `gen`, nested rows. Beside F4 every use of a field that is not there is refused, and no emitted function that calls no opaque external gives another value than Node.
 - To note, not for this task: `Effect.map(Effect.succeed(b), (x: { readonly v: number | undefined; readonly w?: number }) => …)` does not elaborate; it is T-P6-258.
 - Verified, each exit 0: `npx vitest run` of `container-of-a-claimed-record`, `field-added-by-predicate` and `array-claimed-nils` (12 passed); `gen-corpus-lean.mjs --check` (158 byte-identical); `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-225` (17 paths); `pnpm typecheck:packages`. Tracker diff empty. The deviations are accepted.
+
+### 2026-12-26T01:08Z · wf183-impl-T-P6-225 · in-progress → review (F4)
+- Did, on the branch rebased onto `main` at 2a638a6b5 (with T-P6-206, T-P6-242 and T-P6-253; `fixtures/README.md`, append-only, conflicted: both sides kept, and one row of this task):
+  - **F4**: `held-types.ts#elementsOf`, one function for what a reader of the elements of a value is given, each member as claimed and as held: the element of a list, the entry of a map, each member of a tuple, each index field of an array-like object. `#handed` gives them to each parameter the catalogue says takes an element, and each lands at the type the callback declares.
+  - **The default is safe**: `#handed` answers `undefined` where what is handed is not known (a source with no known elements, a tuple receiver with members of different types, a row with no fact of the callback). The callback is then taken to need all that is claimed, and the call is refused. A function that is only stored (`fs.concat(g)`, `Array.of(f, g)`) is handed nothing.
+  - **The same cause one level down**, in `lackedField`: a tuple that lands in a list, and a record that lands in an object read by key, were passed over. So `Array.from([[b, b] as const], (p: readonly Opt[]) => …)`, the same through `Effect.map`, and `Effect.map(Effect.succeed({ k: b }), (r: Readonly<Record<string, Opt>>) => …)` were emitted. They are refused; the landings that were refused for want of a conversion (`TSL-E512`) name the field now.
+  - **An index field that only the claim gives** (`o is { length: number; 0: Extra }` of a `{ length: number }`): `Array.from(o)` and `Array.from(o, (x) => …)` read a field the value does not have; refused at `.0`. `Array.from(o, () => 1)` is emitted.
+- Rows: 21 in `refused.ts` (each form of the finding, and those above), 12 in `input.ts` (`fromTuple` is the row asked for; all 12 call an external, so they are elaborated and not run), and one TSIR test for a source with no known elements (the front-end refuses an iterator, `TSL-E102`). `takesInSecondMember` is the row for the cut of `places`. Its first tag is `W`, not `Y`: with `Y` the mutant survives in this fixture, where the landing has the shape of the union `WO`, declared with `X` first. The fixture's `target` is es2024, for `Map.groupBy`.
+- Tests, each exit 0:
+  - `npx vitest run packages/translate/test/{container-of-a-claimed-record,field-added-by-predicate,array-claimed-nils}.test.ts` → 13 passed, on the final tree
+  - 131 test files the diff affects (translate tests with an Effect, a predicate, a callback or a claim, the source guards, `tests/vitest-projects.test.ts`), through `heavy.mjs --kind suite`, before the last rebase (which brought T-P6-206, no `packages/translate/src` file of this task) → 2171 passed
+  - `gen-corpus-lean --check` (158 byte-identical), `gen-tsir-goldens --check`, `gen-loop-examples --check`, `drt-mutation --check-fresh`, on the final tree
+  - `tsl-census.mjs --corpus generality --check` and `verify.test.ts -t "exits 0, writes a schema-valid report"`, before the last rebase
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Cheap gates, each exit 0: `pnpm typecheck:packages` and `check-front-hygiene.mjs` on the final tree; `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-225` (17 paths) and the 17 static steps of §9.2.
+- Mutations: 25 hand-applied, against the three test files, 24 killed. Killed: `places` cut to its first record; a list landing for lists only; a map landing for maps only, and for no map; a lacked member passed over; the first member only; no members of a tuple; no index fields; every field as an index field; the failure channel; a stored function as unknown, and in a rest position; nothing handed where the catalogue does not type a receiver; the index parameter given the elements; no elements to the callback; unknown elements as none; unknown accepted; a callback of no parameter checked; no rest parameter; no read without a callback; that read with a callback; the recursion guard; the callback counted among what is handed; the refusal in `emitExpr`. The survivor, the source taken through `present`, has no reachable effect (without it an option would be unknown, so refused) and is deleted.
+- Probes: about 105 throwaway functions (tuples and array-like objects in every position, nested, absent, changed fields, rest and `function` callbacks, landings, Effect rows, iterators, `call`/`apply`/`bind`). Every use of a field that is not there is refused.
+- Seen, with no claim either, so older than this task: `Array.from({ length: 2, 0: b }).length` does not elaborate (T-P6-241, an external whose result type no argument fixes); `Effect.map(Effect.succeed({ k: b }), (r: Readonly<Record<string, B>>) => …)` and the same with a tuple do not elaborate (T-P6-258).
+- hub `packages/translate/src/expr.ts`: clean with T-P6-234 (`git merge-tree`: the only conflict is the append-only `fixtures/README.md`)
+- Baseline-only: no full check (§9.2). Regenerated artifacts: unchanged. Flakes: none. Deviations: none.
+- Next: the reviewer runs the pre-merge gate of §9.2.
