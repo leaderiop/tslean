@@ -3,7 +3,7 @@ id: T-P6-381
 title: "`unifyAgainst` compares the same two types again for every member of a union: the inference of type arguments takes a time exponential in the depth of generic unions"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-26T21:37Z
 size: M
@@ -39,9 +39,9 @@ The chain of the task before this one and `function pick<T>(x: A0<T>, d: T): T` 
 3. Show that every call of the corpus, of the generality projects and of the tests infers the same arguments as before, or say which change and why the new ones are those of TypeScript.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/type-arguments-inferred-once.test.ts` → exit 0, the new case red before the fix
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/type-arguments-inferred-once.test.ts` → exit 0, the new case red before the fix (exit 0, 9 passed; the chains fail on the old source: `a type was read more than 5000 times`)
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0 (exit 0)
+- [x] Hand-applied mutants of the changed rule are killed (10 of 10, listed in the handoff of T-P6-335)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -49,3 +49,6 @@ The chain of the task before this one and `function pick<T>(x: A0<T>, d: T): T` 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T22:28Z · obj-O7 · claimed → review
+Slice of O7: the handoff is in T-P6-335.

@@ -219,20 +219,23 @@ function tagOf(record: TypeId, decls: ReadonlyMap<string, TsirTypeDecl>): string
   return own === undefined ? undefined : JSON.stringify([own.union.tagField, own.tag])
 }
 
-/** Is a value of `a` one of `b` with no conversion: the same type, records by their fields and their tag? `open` holds the pairs of
- * records being compared: one met again is recursive, and answered where it was first met. */
-function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, open: readonly string[] = []): boolean {
+/** Is a value of `a` one of `b` with no conversion: the same type, records by their fields and their tag? `met` holds the pairs of
+ * records compared: one met again is answered where it was first met, whether it is recursive or mentioned twice (compared again on
+ * every path to it, a pair takes a time exponential in the depth of the records). The first difference ends the search. */
+export function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, met: Set<string> = new Set()): boolean {
   const [x, y] = [unaliased(a, decls), unaliased(b, decls)]
-  const all = (xs: readonly TsirType[], ys: readonly TsirType[]): boolean => xs.length === ys.length && xs.every((t, i) => sameType(t, ys[i]!, decls, open))
+  const all = (xs: readonly TsirType[], ys: readonly TsirType[]): boolean => xs.length === ys.length && xs.every((t, i) => sameType(t, ys[i]!, decls, met))
   if (x.k === "ref" && y.k === "ref") {
     if (x.decl === y.decl) return true
     const [from, to] = [recordOf(x, decls), recordOf(y, decls)]
     if (from === undefined || to === undefined || tagOf(from.id, decls) !== tagOf(to.id, decls)) return false
     const pair = `${from.id} ${to.id}`
-    return open.includes(pair) || (from.fields.length === to.fields.length && from.fields.every((f) => {
+    if (met.has(pair)) return true
+    met.add(pair)
+    return from.fields.length === to.fields.length && from.fields.every((f) => {
       const other = to.fields.find((g) => g.name === f.name)
-      return other !== undefined && sameType(fieldValueType(f), fieldValueType(other), decls, [...open, pair])
-    }))
+      return other !== undefined && sameType(fieldValueType(f), fieldValueType(other), decls, met)
+    })
   }
   if (x.k === "array" && y.k === "array") return all([x.elem], [y.elem])
   if (x.k === "set" && y.k === "set") return all([x.elem], [y.elem])

@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest"
+import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { sameType } from "../src/held-types.ts"
+
+/** T-P6-335: two records are compared once, however many paths lead to them. The bound is on the declarations read, never on the time. */
+
+const NUM: TsirType = { k: "num" }
+const ref = (decl: string): TsirType => ({ k: "ref", decl: decl as never })
+const record = (id: string, ...types: readonly TsirType[]): TsirTypeDecl => ({ k: "record", id: id as never, name: id, fields: types.map((type, i) => ({ name: `f${i}`, type, optional: false })), exact: true })
+
+/** Two chains of `n` records, each of which holds the next of its own twice, the last with a field of the type `ends` gives it. */
+const chains = (n: number, ends: readonly [TsirType, TsirType]): ReadonlyMap<string, TsirTypeDecl> =>
+  new Map(["a", "b"].flatMap((c, j) => Array.from({ length: n + 1 }, (_, i) => record(`t:${c}${i}`, ...(i === n ? [ends[j]!] : [ref(`t:${c}${i + 1}`), ref(`t:${c}${i + 1}`)])))).map((d) => [String(d.id), d]))
+
+/** `decls`, and how often the one read most was read. */
+function counted(decls: ReadonlyMap<string, TsirTypeDecl>): { readonly decls: ReadonlyMap<string, TsirTypeDecl>; readonly most: () => number } {
+  const reads = new Map<string, number>()
+  class Counted extends Map<string, TsirTypeDecl> {
+    override get(id: string): TsirTypeDecl | undefined {
+      const n = (reads.get(id) ?? 0) + 1
+      if (n > 1000) throw new Error(`${id} was read more than 1000 times`)
+      reads.set(id, n)
+      return super.get(id)
+    }
+  }
+  return { decls: new Counted(decls), most: () => Math.max(...reads.values()) }
+}
+
+describe("a pair of records is compared once, however many paths lead to it (sameType)", () => {
+  it("no declaration is read more often in a chain twice as deep", () => {
+    const [short, long] = [5, 10].map((n) => counted(chains(n, [NUM, NUM])))
+    expect(sameType(ref("t:a0"), ref("t:b0"), short!.decls)).toBe(true)
+    expect(sameType(ref("t:a0"), ref("t:b0"), long!.decls)).toBe(true)
+    expect(long!.most()).toBe(short!.most())
+  })
+
+  it("a difference at the end of the chains is found, whichever path leads to it", () => {
+    expect(sameType(ref("t:a0"), ref("t:b0"), chains(10, [NUM, { k: "str" }]))).toBe(false)
+  })
+
+  it("recursive records are compared where they were first met", () => {
+    const decls = (last: TsirType): ReadonlyMap<string, TsirTypeDecl> => new Map([record("t:a", ref("t:a"), NUM), record("t:b", ref("t:b"), last)].map((d) => [String(d.id), d]))
+    expect(sameType(ref("t:a"), ref("t:b"), decls(NUM))).toBe(true)
+    expect(sameType(ref("t:a"), ref("t:b"), decls({ k: "str" }))).toBe(false)
+  })
+})

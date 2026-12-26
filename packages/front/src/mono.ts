@@ -161,137 +161,154 @@ function mergeCandidates(candidates: Candidates): Map<string, MonoBinding> | nul
   return bindings
 }
 
-/** First-order structural unification: walk the formal type; wherever a
- * type parameter appears, add the mapped actual type at the same structural
- * position to that parameter's candidates. Returns false when a parameter
- * cannot be bound. */
+/** The parameters a comparison binds, in the order it met them; `undefined` where one cannot be bound. */
+type Bound = readonly (readonly [name: string, binding: MonoBinding])[] | undefined
+
 const UNIFY_MAX_DEPTH = 16
 
-function unifyAgainst(
-  adapter: CheckerAdapter,
-  declaredFormal: CheckerType,
-  givenActual: CheckerType,
-  candidates: Candidates,
-  mapArg: PlanMonomorphizationInputs["mapArg"],
-  file: SourceFile,
-  at: Node,
-  depth = 0,
-  seen = new Set<number>(),
-): boolean {
-  // Depth + cycle guards: Effect-heavy formals carry structurally recursive
-  // types, and an unbounded structural walk spun for minutes on Qadi.ts
-  // (T-P1-14 class 2). Beyond the bound the tuple is honestly unresolvable.
-  if (depth > UNIFY_MAX_DEPTH) return false
-  // `NoInfer<T>` unifies as `T`: the actual is what TypeScript inferred, already substituted, so no inference is added (T-P6-65).
-  const formal = standsFor(adapter, declaredFormal)
-  const actual = standsFor(adapter, givenActual)
-  if (formal === undefined || actual === undefined) return false
-  // Keyed by type id, never by handle identity (D-09 Open risks).
-  const formalId = adapter.typeId(formal)
-  if (seen.has(formalId)) return true
-  seen.add(formalId)
-  if (isTypeParameter(adapter, formal)) {
-    const name = typeParameterName(adapter, formal)
-    if (name === undefined) return false
-    const mapped = mapArg(file, actual, at)
-    if (mapped === null) return false
-    const list = candidates.get(name) ?? []
-    list.push({ encoded: mapped, checkerType: actual, at })
-    candidates.set(name, list)
-    return true
+/** The formals a comparison has visited: those visited before it, and its own. What it asked of the ones before it is kept: with the
+ * two types and the depth, that is all its result depends on. */
+class Visited {
+  readonly #before: Visited | undefined
+  /** A formal that counts as not visited before (a fresh visit of it, member by member). */
+  readonly #again: number | undefined
+  readonly own = new Set<number>()
+  readonly asked = new Map<number, boolean>()
+
+  constructor(before?: Visited, again?: number) {
+    this.#before = before
+    this.#again = again
   }
-  const formalArgs = typeArgumentsOf(adapter, formal)
-  const actualArgs = typeArgumentsOf(adapter, actual)
-  if (formalArgs.length > 0 && formalArgs.length === actualArgs.length) {
-    return formalArgs.every((f, i) => {
-      const actualArg = actualArgs[i]
-      if (actualArg === undefined) return false
-      return unifyAgainst(adapter, f, actualArg, candidates, mapArg, file, at, depth + 1, seen)
-    })
+
+  has(formal: number): boolean {
+    if (this.own.has(formal)) return true
+    if (this.#before === undefined || formal === this.#again) return false
+    const answer = this.#before.has(formal)
+    this.asked.set(formal, answer)
+    return answer
   }
-  const formalUnion = unionConstituents(adapter, formal)
-  if (formalUnion !== undefined) {
-    // TypeScript first matches the members the two unions share (`undefined` of `T | undefined` against `undefined` of
-    // `number | undefined`) and infers only from what is left (T-CHK-43): T is `number`, never the whole union, and an argument
-    // that is exactly `undefined` binds nothing (another argument or the default decides).
-    const reduced = reduceByMatchingMembers(adapter, formalUnion, actual)
-    if (reduced === "nothing") return true
-    if (reduced === "unresolvable") return false
-    return unifyAgainstFormalUnion(adapter, formalUnion, reduced ?? actual, candidates, mapArg, file, at, depth, seen)
-  }
-  const actualUnion = unionConstituents(adapter, actual)
-  if (actualUnion !== undefined) {
-    // Member by member (T-CHK-43): each member is a fresh visit of the same formal, so the formal this call just marked seen must
-    // not short-circuit it (it used to: every member returned at the `seen` guard and nothing was bound).
-    const snapshot: Candidates = new Map()
-    for (const [name, list] of candidates) snapshot.set(name, [...list])
-    for (const constituent of actualUnion) {
-      const memberSeen = new Set(seen)
-      memberSeen.delete(formalId)
-      const ok = constituent !== undefined && unifyAgainst(adapter, formal, constituent, candidates, mapArg, file, at, depth + 1, memberSeen)
-      if (!ok) {
-        candidates.clear()
-        for (const [name, list] of snapshot) candidates.set(name, list)
-        return false
-      }
-    }
-    return true
-  }
-  const formalProperties = propertiesOf(adapter, formal)
-  const actualProperties = propertiesOf(adapter, actual)
-  if (formalProperties === undefined || actualProperties === undefined) return false
-  if (formalProperties.length > 0 && actualProperties.length > 0) {
-    let matched = false
-    for (const formalProperty of formalProperties) {
-      const actualProperty = actualProperties.find((p) => p.name === formalProperty.name)
-      if (actualProperty === undefined) continue
-      const formalType = formalProperty.type
-      const actualType = actualProperty.type
-      if (formalType === undefined || actualType === undefined) continue
-      matched = true
-      if (!unifyAgainst(adapter, formalType, actualType, candidates, mapArg, file, at, depth + 1, seen)) return false
-    }
-    if (matched) return true
-  }
-  // Structural leaf: primitives, literals, string/number-coercible — no
-  // parameter to bind here.
-  return true
 }
 
-/** Unify one (non-union) actual against the members of a union formal. Prefer the members that actually BIND a parameter:
- * `T | undefined` against a string argument must bind T := str, not succeed vacuously on the undefined leaf. */
-function unifyAgainstFormalUnion(
-  adapter: CheckerAdapter,
-  formalUnion: readonly CheckerType[],
-  actual: CheckerType,
-  candidates: Candidates,
-  mapArg: PlanMonomorphizationInputs["mapArg"],
-  file: SourceFile,
-  at: Node,
-  depth: number,
-  seen: ReadonlySet<number>,
-): boolean {
-  let leafSuccess: Candidates | undefined
-  for (const constituent of formalUnion) {
-    if (constituent === undefined) continue
-    const attempt: Candidates = new Map()
-    for (const [name, list] of candidates) attempt.set(name, [...list])
-    if (!unifyAgainst(adapter, constituent, actual, attempt, mapArg, file, at, depth + 1, new Set(seen))) continue
-    const bindsNew = [...attempt].some(([name, list]) => {
-      const previous = candidates.get(name) ?? []
-      return list.length > previous.length
-    })
-    if (bindsNew) {
-      for (const [name, list] of attempt) candidates.set(name, list)
-      return true
+/** A comparison made before, with what it asked of the formals visited before it, and those it visited itself. */
+interface Compared {
+  readonly bound: Bound
+  readonly visited: Visited
+}
+
+/** First-order structural unification of one parameter with its argument: walk the formal type; wherever a type parameter appears,
+ * the mapped actual type at the same structural position is a candidate for it.
+ *
+ * The walk over the members of a union is a fresh visit for each (T-CHK-43), so it comes to the same two types once per path. A
+ * comparison is made once and its result taken again wherever it would be the same (T-P6-381): at the same depth, since the bound
+ * counts it, and with the same answers to what it asked of the formals visited before. */
+class Unification {
+  readonly #adapter: CheckerAdapter
+  readonly #mapArg: (type: CheckerType) => TsirType | null
+  readonly #at: Node
+  readonly #compared = new Map<string, Compared[]>()
+
+  constructor(adapter: CheckerAdapter, mapArg: (type: CheckerType) => TsirType | null, at: Node) {
+    this.#adapter = adapter
+    this.#mapArg = mapArg
+    this.#at = at
+  }
+
+  unifyAgainst(declaredFormal: CheckerType, givenActual: CheckerType, depth = 0, before = new Visited()): Bound {
+    // Depth + cycle guards: Effect-heavy formals carry structurally recursive
+    // types, and an unbounded structural walk spun for minutes on Qadi.ts
+    // (T-P1-14 class 2). Beyond the bound the tuple is honestly unresolvable.
+    if (depth > UNIFY_MAX_DEPTH) return undefined
+    // `NoInfer<T>` unifies as `T`: the actual is what TypeScript inferred, already substituted, so no inference is added (T-P6-65).
+    const formal = standsFor(this.#adapter, declaredFormal)
+    const actual = standsFor(this.#adapter, givenActual)
+    if (formal === undefined || actual === undefined) return undefined
+    // Keyed by type id, never by handle identity (D-09 Open risks).
+    const formalId = this.#adapter.typeId(formal)
+    if (before.has(formalId)) return []
+    const key = `${formalId} ${this.#adapter.typeId(actual)} ${depth}`
+    const made = this.#compared.get(key) ?? []
+    let compared = made.find(({ visited }) => [...visited.asked].every(([asked, answer]) => before.has(asked) === answer))
+    if (compared === undefined) {
+      const visited = new Visited(before)
+      visited.own.add(formalId)
+      compared = { bound: this.#compare(formal, formalId, actual, depth, visited), visited }
+      this.#compared.set(key, [...made, compared])
     }
-    leafSuccess ??= attempt
+    for (const id of compared.visited.own) before.own.add(id)
+    return compared.bound
   }
-  if (leafSuccess !== undefined) {
-    for (const [name, list] of leafSuccess) candidates.set(name, list)
-    return true
+
+  #compare(formal: CheckerType, formalId: number, actual: CheckerType, depth: number, visited: Visited): Bound {
+    const adapter = this.#adapter
+    if (isTypeParameter(adapter, formal)) {
+      const name = typeParameterName(adapter, formal)
+      if (name === undefined) return undefined
+      const mapped = this.#mapArg(actual)
+      if (mapped === null) return undefined
+      return [[name, { encoded: mapped, checkerType: actual, at: this.#at }]]
+    }
+    const formalArgs = typeArgumentsOf(adapter, formal)
+    const actualArgs = typeArgumentsOf(adapter, actual)
+    if (formalArgs.length > 0 && formalArgs.length === actualArgs.length) {
+      return allBound(formalArgs, (f, i) => {
+        const actualArg = actualArgs[i]
+        return actualArg === undefined ? undefined : this.unifyAgainst(f, actualArg, depth + 1, visited)
+      })
+    }
+    const formalUnion = unionConstituents(adapter, formal)
+    if (formalUnion !== undefined) {
+      // TypeScript first matches the members the two unions share (`undefined` of `T | undefined` against `undefined` of
+      // `number | undefined`) and infers only from what is left (T-CHK-43): T is `number`, never the whole union, and an argument
+      // that is exactly `undefined` binds nothing (another argument or the default decides).
+      const reduced = reduceByMatchingMembers(adapter, formalUnion, actual)
+      if (reduced === "nothing") return []
+      if (reduced === "unresolvable") return undefined
+      return this.#unifyFormalUnion(formalUnion, reduced ?? actual, depth, visited)
+    }
+    const actualUnion = unionConstituents(adapter, actual)
+    if (actualUnion !== undefined) {
+      // Member by member (T-CHK-43): each member is a fresh visit of the same formal, so the formal this call just marked visited must
+      // not short-circuit it (it used to: every member returned at the `visited` guard and nothing was bound).
+      return allBound(actualUnion, (constituent) => (constituent === undefined ? undefined : this.unifyAgainst(formal, constituent, depth + 1, new Visited(visited, formalId))))
+    }
+    const formalProperties = propertiesOf(adapter, formal)
+    const actualProperties = propertiesOf(adapter, actual)
+    if (formalProperties === undefined || actualProperties === undefined) return undefined
+    // Structural leaf: primitives, literals, string/number-coercible — no
+    // parameter to bind here. So is a property the actual does not have.
+    return allBound(formalProperties, ({ name, type: formalType }) => {
+      const actualType = actualProperties.find((p) => p.name === name)?.type
+      return formalType === undefined || actualType === undefined ? [] : this.unifyAgainst(formalType, actualType, depth + 1, visited)
+    })
   }
-  return false
+
+  /** Unify one (non-union) actual against the members of a union formal. Prefer the members that actually BIND a parameter:
+   * `T | undefined` against a string argument must bind T := str, not succeed vacuously on the undefined leaf. */
+  #unifyFormalUnion(formalUnion: readonly CheckerType[], actual: CheckerType, depth: number, visited: Visited): Bound {
+    let leaf: Bound
+    for (const constituent of formalUnion) {
+      if (constituent === undefined) continue
+      const bound = this.unifyAgainst(constituent, actual, depth + 1, new Visited(visited))
+      if (bound !== undefined && bound.length > 0) return bound
+      leaf ??= bound
+    }
+    return leaf
+  }
+}
+
+/** What each item binds, in order; `undefined` at the first that cannot be bound. A binding found again adds nothing: the first
+ * stands for it ({@link mergeCandidates}), and kept once per path they would be as many as the paths. */
+function allBound<T>(items: readonly T[], boundOf: (item: T, index: number) => Bound): Bound {
+  const all = new Map<string, readonly [string, MonoBinding]>()
+  for (const [i, item] of items.entries()) {
+    const bound = boundOf(item, i)
+    if (bound === undefined) return undefined
+    for (const one of bound) {
+      const key = JSON.stringify([one[0], one[1].encoded])
+      if (!all.has(key)) all.set(key, one)
+    }
+  }
+  return [...all.values()]
 }
 
 /** The identity a union member is matched by: `undefined`, `null` and `void` by kind (the checker has several `undefined` types,
@@ -686,7 +703,9 @@ function resolveTuple(
       const actual = instantiated[i]
       if (formal === undefined || actual === undefined) return NO_TUPLE
       // A call whose argument cannot be matched is not rescued by a default: the inference failed, and the call is refused.
-      if (!unifyAgainst(adapter, formal, actual, candidates, mapArg, file, actualNode)) return NO_TUPLE
+      const bound = new Unification(adapter, (type) => mapArg(file, type, actualNode), actualNode).unifyAgainst(formal, actual)
+      if (bound === undefined) return NO_TUPLE
+      for (const [name, binding] of bound) candidates.set(name, [...(candidates.get(name) ?? []), binding])
     }
   }
   const merged = mergeCandidates(candidates)

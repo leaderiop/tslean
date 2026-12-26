@@ -260,6 +260,79 @@ describe("a rest function and a one-list-parameter function are two values insid
   })
 })
 
+describe("the marks of a declaration are found once, however many paths lead to it (restMarks, T-P6-335)", () => {
+  /** `n` unions, each with a variant of two fields of the next one, the last with a field of the type `end`. */
+  const chain = (n: number, end: TsirType, p = "U"): TsirTypeDecl[] => [
+    ...Array.from({ length: n }, (_, i) => [rec(`${p}A${i}`, [["l", R(`${p}${i + 1}`)], ["r", R(`${p}${i + 1}`)]]), rec(`${p}B${i}`, [["n", NUM]]), union(`${p}${i}`, [["a", `${p}A${i}`], ["b", `${p}B${i}`]])]).flat(),
+    rec(`${p}End`, [["f", end]]),
+    union(`${p}${n}`, [["a", `${p}End`]]),
+  ]
+  /** The scope of `types`, and how often the declaration read most is read from now on. */
+  const counting = (types: readonly TsirTypeDecl[]): { readonly s: DeclarationScope; readonly most: () => number } => {
+    const s = scope(types)
+    const reads = new Map<string, number>()
+    const decls = s.program.facts.types
+    const get = decls.get.bind(decls)
+    Object.defineProperty(decls, "get", {
+      value: (key: string) => {
+        const n = (reads.get(key) ?? 0) + 1
+        if (n > 1000) throw new Error(`${key} was read more than 1000 times`)
+        reads.set(key, n)
+        return get(key)
+      },
+    })
+    return { s, most: () => Math.max(...reads.values()) }
+  }
+
+  it.each([["no function", NUM], ["a rest function", REST_FN]])("a chain that ends in %s: no declaration is read more often in a chain twice as deep, and 40 more questions read no further", (_, end) => {
+    const most = [5, 14].map((n) => {
+      const { s, most } = counting(chain(n, end))
+      restMarks(R("U0"), s)
+      const once = most()
+      for (let i = 0; i < 40; i++) restMarks(array(R("U0")), s)
+      expect(most()).toBeLessThanOrEqual(once + 40)
+      return once
+    })
+    expect(most[1]).toBe(most[0])
+  })
+
+  it("long marks are named by a digest: two chains with the same functions agree, one with another function at its end does not", () => {
+    const s = scope([...chain(14, REST_FN), ...chain(14, REST_FN, "V"), ...chain(14, LIST_FN, "W")])
+    expect(restMarks(R("U0"), s)).toBe(restMarks(R("V0"), s))
+    expect(restMarks(R("U0"), s)).not.toBe(restMarks(R("W0"), s))
+    expect(restMarks(R("U0"), s).length).toBeLessThan(200)
+  })
+
+  it("the marks of a declaration do not depend on which was asked for first", () => {
+    const types = [...TYPES, rec("Loop", [["f", REST_FN], ["next", option(R("Pool"))], ["same", option(R("Pool"))]]), rec("Pool", [["g", LIST_FN], ["back", option(R("Loop"))]]), rec("Both2", [["l", R("Loop")], ["p", R("Pool")]])]
+    const ask = (...names: readonly string[]): Record<string, string> => {
+      const s = scope(types)
+      return Object.fromEntries(names.map((name) => [name, restMarks(R(name), s)]))
+    }
+    const first = ask("Loop", "Pool", "Both2")
+    expect(ask("Both2", "Pool", "Loop")).toEqual(first)
+    // One being read marks nothing; one read to its end marks the same where it is met again.
+    expect(first).toEqual({
+      Loop: "f:(r),next:back:,g:(f),same:back:,g:(f)",
+      Pool: "back:f:(r),next:,same:,g:(f)",
+      Both2: "l:f:(r),next:back:,g:(f),same:back:,g:(f),p:back:f:(r),next:,same:,g:(f)",
+    })
+  })
+
+  it("a recursive declaration that mentions one twice has the marks of one that mentions two alike", () => {
+    const node = (name: string, l: string, r: string): TsirTypeDecl => rec(name, [["l", option(R(l))], ["r", option(R(r))]])
+    const leaf = (name: string, back: string): TsirTypeDecl => rec(name, [["back", R(back)], ["f", REST_FN]])
+    const s = scope([...TYPES, node("N1", "P", "P"), leaf("P", "N1"), node("N2", "P1", "P2"), leaf("P1", "N2"), leaf("P2", "N2")])
+    expect(restMarks(R("N1"), s)).toBe(restMarks(R("N2"), s))
+  })
+
+  it("an alias that is being read marks nothing more, one read before is read again", () => {
+    const s = scope([...TYPES, alias("Pair", tuple(REST_FN, R("Pair"))), alias("ViaPair", R("Pair")), alias("Rest2", REST_FN), rec("TwoA", [["a", R("Rest2")], ["b", R("Rest2")]])])
+    expect(restMarks(R("ViaPair"), s)).toBe("(r)")
+    expect(restMarks(R("TwoA"), s)).toBe("a:(r),b:(r)")
+  })
+})
+
 describe("a value into a union of primitive members (intoTypeofUnion, T-P6-08)", () => {
   const SN = `${NS}.Sum_SN`
   it("a value of a member's kind is that member's constructor: a string, a string literal, a string enum (through an alias)", () => {
