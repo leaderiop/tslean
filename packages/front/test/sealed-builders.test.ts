@@ -2,9 +2,10 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { beforeAll, beforeEach, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { programFreshResults, programWritableResults } from "../src/ownership/local.ts"
 import { refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
-import { isFreshStorage, isWritableStorage } from "../src/value-sources.ts"
+import { isFreshStorage, isWritableStorage, restrictsItsOperand, writeCallOf } from "../src/value-sources.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P6-294: a builder is storage the program can still extend and write. `Object.freeze`, `Object.seal` and
@@ -103,6 +104,18 @@ describe("T-P6-294 isWritableStorage", () => {
       // `Record<string, number>`: its entries are properties of a plain object.
       expect(isWritableStorage(of({ k: "map", key: { k: "str" }, value: num, plain: true })), member).toBe(false)
     }
+  })
+
+  it("the members that restrict their operand are the three of ECMA-262, among every row of the catalogue", () => {
+    const restricting = catalogueRows().filter(({ ref, facts }) => {
+      if (facts.writes === null) return false
+      const instance = ref.placement === "instance"
+      const id = `x:es/${ref.owner}#${instance ? "prototype." : ""}${ref.member}`
+      const write = writeCallOf({ k: "extCall", ext: id as never, ...(instance ? { receiver: fresh(array) } : {}), args: [fresh(array)], type: array, span })
+      expect(write, id).toBeDefined()
+      return restrictsItsOperand(write!)
+    })
+    expect(restricting.map(({ ref }) => `${ref.owner}#${ref.member}`).sort()).toEqual(["Object#freeze", "Object#preventExtensions", "Object#seal"])
   })
 
   it("a static that redefines a property or the prototype is not writable whatever it is given (`TSL-E310` refuses both today)", () => {

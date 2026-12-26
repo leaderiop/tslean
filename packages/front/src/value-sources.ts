@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
 import { exprParts, idName, isPrimitiveType, type ArrayItem, type LocalId, type ObjectSource, type TsirExpr, type TsirType } from "@ts-lean/tsir"
-import { builtinCallOf, isDateValueType, type BuiltinRef } from "@ts-lean/tsir/builtins"
+import { builtinCallOf, builtinRow, isDateValueType, type BuiltinRef } from "@ts-lean/tsir/builtins"
 
 /** Value sources (D-09 "SRC: value sources", T-SRC-03).
  *
@@ -328,11 +328,16 @@ export function isFreshStorage(expr: TsirExpr, fresh: FreshResults = NO_FRESH_RE
   return identical.length > 0 && identical.every((source) => isFreshStorage(source.of, fresh))
 }
 
-/** The `Object` / `Reflect` statics that take away the right to extend an object, or to write its properties (ECMA-262
- * §7.3.14 SetIntegrityLevel, §10.1.4 [[PreventExtensions]]). Each succeeds on an object it, or another of them, has
- * already restricted, so its own operand need not be writable. */
-const RESTRICTING_MEMBERS: ReadonlySet<string> = new Set(["freeze", "seal", "preventExtensions"])
-export const restrictsItsOperand = (write: WriteCall): boolean => RESTRICTING_MEMBERS.has(write.ref.member)
+/** `Object.assign` stores values into its operand and changes no attribute of it. */
+const storesValues = (write: WriteCall): boolean => write.ref.owner === "Object" && write.ref.member === "assign"
+
+/** `Object.freeze`, `seal` and `preventExtensions`: the call takes away the right to extend its operand, or to write its
+ * properties (ECMA-262 §7.3.14 SetIntegrityLevel, §10.1.4 [[PreventExtensions]]), and returns it. Read from the catalogue:
+ * the statics that return the operand they write, less `Object.assign` and the ones the realm refuses (`Object.defineProperty`,
+ * `Object.setPrototypeOf`), so a new one is taken to restrict until someone says otherwise. Each succeeds on an object it, or
+ * another of them, has already restricted, so its own operand need not be writable. */
+export const restrictsItsOperand = (write: WriteCall): boolean =>
+  write.target === "arg0" && write.returnsOperand && !storesValues(write) && builtinRow(write.ref).facts.realm !== "refused"
 
 /** A value whose updates write an internal slot ([[MapData]], [[SetData]], [[DateValue]]), never a property: an integrity
  * level says nothing about the slot, so `Object.freeze(new Map()).set(k, v)` completes. A plain object carried as a
@@ -345,7 +350,7 @@ const updatesASlot = (type: TsirType): boolean => (type.k === "map" && type.plai
  * property read-only or take the methods away. */
 const keepsWritable = (write: WriteCall): boolean =>
   write.target === "receiver" ||
-  (write.ref.owner === "Object" && write.ref.member === "assign") ||
+  storesValues(write) ||
   (restrictsItsOperand(write) && write.operand !== null && updatesASlot(write.operand.type))
 
 /** Fresh storage the program can still extend and write (T-P6-294): the node allocates it, or it IS (through `is` sources)
