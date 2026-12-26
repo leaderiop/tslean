@@ -3,7 +3,7 @@ id: T-P6-206
 title: "An interface of the program named `Set` or `Map` is taken for the library's: a parameter of `interface Set<T> { size: number }` is extracted as a JavaScript `Set`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf180-impl-T-P6-206
 claimed_at: 2026-12-25T17:29Z
 size: M
@@ -74,7 +74,7 @@ export function mapSize(x: Map<string, number>): boolean { return x.size >= 0 } 
 - [x] No reader compares the name of a type with a library name without its declaration (`rg`, the list in the handoff)
 - [x] The goldens and corpus checks exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - New library types.
@@ -321,3 +321,28 @@ export function mapSize(x: Map<string, number>): boolean { return x.size >= 0 } 
 - Deviations: 1. The front suite was not run (§9.2 rule 1); it is the reviewer's.
 - Open: none new. Where two packages both declare a global interface and neither is the original, the home is the one the checker lists first, so a member of the other is refused.
 - Next: review.
+
+### 2026-12-26T01:03Z · wf184-rev-T-P6-206 · review → done (approved)
+- Reviewed 479a18dd1. F7 is fixed by the general rule (a type has one home), with the two forms my proposal left open. Rebased onto d77f4f403 (after T-P6-253, T-P6-242); the one conflict was the append-only `fixtures/README.md`, both rows kept. `main` had one plan commit after the gate (T-P6-266, below).
+- Changed by the reviewer: the comment of `refuseAddedMember` is wrapped at the line width. Nothing else.
+- Acceptance:
+  - the acceptance line with `string-or*`, `tsapi`, `class-member-kinds`, `refused-class-record-row`, `unknown-field-by-key`, `panic-survivors`, `branded-string*` and `field-added-by-predicate` → exit 0, 15 files, 922 passed
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` with `--check` → exit 0 each, nothing changed (R4: nothing to regenerate)
+  - `rg referenceName packages/front/src` → a local variable of `map-type.ts` alone
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Pre-merge gate (§9.2 rule 3), on the rebased tree:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 240 files, 10668 passed
+  - `lake build`, `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `--touches-diff T-P6-206` → exit 0 each; no tracker in the diff
+  - the static steps with 71-tsir-determinism, 72, 73, 88 → every step ok, exit 0; `71-census-freshness` → ok, exit 0
+  - the guards → exit 0, 267 passed; the wave's extra files → exit 0, 312 passed; the digest of the corpus report → exit 0; `field-added-by-predicate`, `present-by-claimed-intersection`, `narrow*` of translate → exit 0, 33 passed
+- Mutations (reviewer, `library-container-names`), all 20 killed (failing rows): one home for all packages (13); the home taken from a library path (1); the last package (19); a primitive without a home (12); a mapped type judged by its alias (3); listed members asked of a library type (12); an owner without a home adds (1); the owner replaced by the home (5); tuple `length` without the symbol (1), without the name (1); no declaration taken for the library's (6); every base the home's (10); `some` → `every` file (1); inherited dropped (7), not kept (1); what the others' bases have: own (10), added (1) dropped; `implements` read as `extends` (1); every clause writes every base (9); instances of a base compared (1).
+- Probes, each with the outcome on `main` beside it:
+  - 60 declarations with no addition (interfaces over an alias of an intersection, `Pick`, `Omit`, `Readonly`, generics, merged interfaces, a namespace, `Error` and `Schema` classes, class heritage): the same outcome as `main`, every one.
+  - 57 with additions by a package and by the program (chains of three, an alias of an intersection and a generic as added bases, numbers, booleans, arrays, maps, `Result` of `effect`, a namespace, positions) and 15 over the places T-P6-253 types: every added member is refused but one form, and every own member is extracted.
+  - That form: `x.w` on `T & Readonly<G<number>>`, where `G` has `w` by an `extends` written outside its home. It is extracted, as on `main`, and the translator refuses it (TSL-E500, checked), so no wrong meaning. The adapter has no query for the type a mapped type copies: a different cause, filed as **T-P6-266**.
+- Deviations: both accepted (the suite left to the reviewer, §9.2 rule 1; the two additions to the proposed rule are the same cause).
+- Known limit, accepted: where two packages declare a global interface and neither is the original, a member of the second is refused (loud).
+- Tree of the gate after the plan commit: `HEAD^{tree}` 2a290f84af277a57fefef55cb4747c523bd03ca0 before this entry.
+- hub packages/front/src/lower/expr.ts: conflict with T-P6-217: fixtures/README.md  
+- Baseline-only: no failure seen. Flakes: none.
+- Next: T-P6-212 waits on this task; T-P6-266 is open.
