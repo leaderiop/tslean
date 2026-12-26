@@ -30,8 +30,13 @@ export interface ProbeEnv {
   readonly codec: ValueCodec
   /** Per-call budget on each side (ms). */
   readonly timeoutMs: number
+  /** `TsRunnerOptions.patienceMs` (absent: its default). */
+  readonly patienceMs?: number
   readonly oracle: OracleSource
 }
+
+/** The patience of an environment as a runner option (none stated: none passed on). */
+export const patienceOf = (env: { readonly patienceMs?: number }): { readonly patienceMs?: number } => (env.patienceMs === undefined ? {} : { patienceMs: env.patienceMs })
 
 export type LeanSide =
   | { readonly k: "answered"; readonly answer: LeanAnswer }
@@ -87,7 +92,7 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
     const key = `${observeClock ? "clock" : "plain"}:${fn.modulePath}`
     let runner = runners.get(key)
     if (runner === undefined) {
-      runner = openTsRunner(fn.modulePath, { timeoutMs: env.timeoutMs, isolation, observeClock })
+      runner = openTsRunner(fn.modulePath, { timeoutMs: env.timeoutMs, isolation, observeClock, ...patienceOf(env) })
       runners.set(key, runner)
     }
     return runner

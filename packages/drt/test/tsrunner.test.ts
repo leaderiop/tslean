@@ -6,7 +6,7 @@ import path from "node:path"
 import { Worker } from "node:worker_threads"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
-import { DEFAULT_LOAD_TIMEOUT_MS, DEFAULT_SETTLE_MS, openTsRunner } from "../src/tsrunner.ts"
+import { DEFAULT_LOAD_TIMEOUT_MS, DEFAULT_PATIENCE_MS, DEFAULT_SETTLE_MS, openTsRunner } from "../src/tsrunner.ts"
 import type { TsCall, TsOutcome, TsRunnerOptions } from "../src/tsrunner.ts"
 import { FIXTURES } from "./tsrunner.fixtures.ts"
 
@@ -1127,4 +1127,137 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
       }
     }
   }, scaled(90000))
+})
+
+// T-P6-281: a deadline is a question, not a verdict. The runner blames the module for the time the module was given (the processor time it used,
+// and the time its event loop waited while the worker could run), never for the time the machine took. The rows park the worker (`Atomics.wait` with a
+// bound): that is a worker without processor time, whatever the load of the machine.
+describe("a worker that gets no processor time is no fault of the module (T-P6-281)", () => {
+  const values = (outs: readonly TsOutcome[]): unknown[] => outs.map((o) => (o.k === "returned" ? o.value : o.k))
+  type CpuWorker = { cpuUsage?: () => Promise<{ user: number; system: number }> }
+  /** Node 24.6 and later. The Node of `.node-version` (22) has no reading: there the clock on the wall stays the measure, which the last row states. */
+  const reads = it.runIf(typeof (Worker.prototype as unknown as CpuWorker).cpuUsage === "function")
+  const start = (options: Partial<TsRunnerOptions> = {}): ReturnType<typeof openTsRunner> => {
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 300, isolation: "per-module", settleMs: 40, ...options })
+    opened.push(runner)
+    return runner
+  }
+  /** Run `f` on a Node whose `Worker` has no `cpuUsage` (before 24.6). */
+  const withoutReading = async (f: () => Promise<void>): Promise<void> => {
+    const proto = Worker.prototype as unknown as CpuWorker
+    const real = proto.cpuUsage
+    delete proto.cpuUsage
+    try {
+      await f()
+    } finally {
+      if (real !== undefined) proto.cpuUsage = real
+    }
+  }
+  /** Block the host's own thread: whatever the worker sends meanwhile waits behind the host's timers. */
+  const stallHost = (ms: number): void => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) }
+
+  for (const isolation of ["per-module", "per-call"] as const) {
+    reads(`a call that is not run for three times its budget still returns its value (${isolation})`, async () => {
+      const runner = start({ isolation })
+      expect(values(await runner.run([call("parked", 900), call("countCall")]))).toEqual([900, 1])
+      expect(runner.restarts).toBe(0)
+      expect(runner.faults()).toEqual([])
+    })
+    reads(`a worker that is not run in the settle for longer than the settle bound and its slack leaves no fault (${isolation})`, async () => {
+      const runner = start({ isolation })
+      expect(values(await runner.run([call("parkedT", 1600)]))).toEqual([7])
+      await runner.settle()
+      expect(runner.faults()).toEqual([])
+      expect(runner.restarts).toBe(0)
+    })
+    reads(`the settle bound counts the time the worker could run: a chain is not cut by a stall between its links (${isolation})`, async () => {
+      const runner = start({ isolation, settleMs: 200, timeoutMs: HANG_BOUND_MS })
+      await runner.run([call("chainOverPark", 600, 20)])
+      await runner.settle()
+      expect(runner.faults().map((f) => f.message)).toEqual(["chain over a park"])
+      expect(runner.pendingAtBound()).toBe(0)
+    })
+    reads(`a module that blocks for ever without the processor ends at the second limit, as undecided, never as its fault (${isolation})`, async () => {
+      const runner = start({ isolation, patienceMs: 500 })
+      const outs = await watched(runner.run([call("parkedForEverT")]), "parkedForEverT")
+      await watched(runner.settle(), "the settle of parkedForEverT")
+      expect(values(outs)).toEqual([7])
+      const waited = isolation === "per-call" ? 1040 : 340
+      expect(runner.faults()).toEqual([{
+        message: `the settle after a call returned was given up ${waited + 500} ms after it started, and the worker was not seen to use its budget of ${waited} ms: the machine did not run it, or the module blocks without using the processor`,
+        afterCall: isolation === "per-call" ? -1 : 0,
+        undecided: true,
+      }])
+      expect(runner.restarts).toBe(1)
+    })
+  }
+
+  reads("a call that blocks for ever without the processor ends at the second limit as `starved`, and the next call runs on a fresh worker", async () => {
+    const runner = start({ patienceMs: 500 })
+    const outs = await watched(runner.run([call("parkedForEver"), call("countCall")]), "parkedForEver")
+    expect(outs[0]).toEqual({ k: "runner", cause: "starved", message: "the call was given up 800 ms after it started, and the worker was not seen to use its budget of 300 ms: the machine did not run it, or the module blocks without using the processor" })
+    expect(outs[1]).toMatchObject({ k: "returned", value: 1 })
+    expect(runner.restarts).toBe(1)
+  })
+
+  reads("a worker inside one long native call answers nothing: the second limit ends that wait too", async () => {
+    const outs = await watched(start({ timeoutMs: 100, patienceMs: 100 }).run([call("longNative")]), "longNative")
+    expect(outs).toMatchObject([{ k: "runner", cause: "starved" }])
+  })
+
+  it("the default patience is a minute", () => {
+    expect(DEFAULT_PATIENCE_MS).toBe(60000)
+    expect((start() as unknown as { patienceMs: number }).patienceMs).toBe(DEFAULT_PATIENCE_MS)
+  })
+
+  reads("an async call is not charged for a stall between its waits", async () => {
+    const runner = start()
+    expect(await runner.run([asyncCall("parkedBetweenWaits", 20, 900)])).toMatchObject([{ k: "returned", value: 900 }])
+  })
+
+  it("what never ends is a timeout with its budget, as before: a loop, a promise that never settles, a timer that loops while the call waits", async () => {
+    const runner = start()
+    const outs = await watched(runner.run([call("hang"), asyncCall("neverResolves"), asyncCall("asyncLoop"), asyncCall("asyncLoopMacro"), asyncCall("waitThenHang", 20)]), "what never ends")
+    expect(outs).toEqual(Array.from({ length: 5 }, () => ({ k: "timeout", ms: 300 })))
+    expect(runner.restarts).toBe(5)
+  })
+
+  it("a timer that blocks the worker before the next call starts is that call's timeout, as before", async () => {
+    const runner = start()
+    expect(values(await runner.run([call("spinT", 0)]))).toEqual([7])
+    await new Promise((resolve) => setTimeout(resolve, 50)) // the worker spins: the next call never starts
+    expect(await watched(runner.run([call("countCall")]), "a call behind a loop")).toEqual([{ k: "timeout", ms: 300 }])
+  })
+
+  reads("a call that has not started is not charged for what the worker used before it was asked", async () => {
+    const runner = start()
+    const marker = path.join(fixtureDir, "burnt.log")
+    await runner.run([{ ...call("burnThenParkT", marker, 700, 1200), timeoutMs: HANG_BOUND_MS }])
+    await until("the timer has used the processor", () => existsSync(marker))
+    expect(values(await runner.run([call("countCall")]))).toEqual([1])
+    expect(runner.restarts).toBe(0)
+  })
+
+  it("a reply that waits behind a stalled host's timers is read before the call is judged, at either limit", async () => {
+    const late = async (options: Partial<TsRunnerOptions>): Promise<void> => {
+      const runner = start(options)
+      await runner.run([call("countCall")])
+      // In the check phase, as in any callback but the port's own: the host's due timers run before it reads the port again.
+      await new Promise<void>((resolve) => (globalThis as unknown as { setImmediate(f: () => void): void }).setImmediate(resolve))
+      const pending = runner.run([call("countCall")])
+      stallHost(700)
+      expect(values(await pending)).toEqual([2])
+    }
+    await late({ patienceMs: 0 })
+    await withoutReading(() => late({}))
+  })
+
+  it("LIMIT: where Node cannot read a worker's processor time (before 24.6) the budget is the clock's, as it was", async () => {
+    await withoutReading(async () => {
+      expect(await start().run([call("parked", 1500)])).toEqual([{ k: "timeout", ms: 300 }])
+      const settling = start({ isolation: "per-call" })
+      expect(values(await settling.run([call("parkedT", 3000)]))).toEqual([7])
+      expect(settling.faults()).toEqual([{ message: "the module's own pending timer or request blocked the worker for more than 1040 ms while the runner waited for it after a call returned", afterCall: -1 }])
+    })
+  })
 })

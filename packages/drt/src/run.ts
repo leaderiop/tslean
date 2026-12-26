@@ -11,7 +11,7 @@ import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import { CLOCK_READ, classify, parseLeanLine, recordClassPaths, undeclaredFields, verdictLabel } from "./compare.ts"
-import { openDifferentialProbe } from "./probe.ts"
+import { openDifferentialProbe, patienceOf } from "./probe.ts"
 import type { ProbeEnv } from "./probe.ts"
 import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
 import { argumentCheckedScript, captureEffect, classifyEffect, defaultScript, describeEffectNode, effectCall, effectCaseArbitrary, effectRequest, isEffectCase, makeEffectCase, requiredData } from "./effect-gate.ts"
@@ -182,6 +182,8 @@ export interface DrtOptions {
   readonly casesPerFunction: number
   /** Per-call timeout on each side (ms). */
   readonly timeoutMs: number
+  /** How long the TypeScript runner waits beyond a budget for a worker the machine does not run (`TsRunnerOptions.patienceMs`; absent: its default). */
+  readonly patienceMs?: number
   /** Literal pools per module path (`literalPools`). */
   readonly literals?: ReadonlyMap<string, LiteralPools>
   /** Parallel lanes (an oracle process and module workers each). Results do
@@ -877,6 +879,7 @@ interface FunctionRun {
   /** The evidence of each of the function's schema input domains, from its cases (T-P5-12). */
   readonly inputDomains: readonly DrtInputDomain[]
   readonly divergent: Map<DivergenceKind, { first: DrtCase; firstVerdict: Verdict; count: number }>
+  /** The harness failures of its cases, then the settles the runner gave up (T-P6-281), added when its module's runner closed. */
   readonly harness: HarnessRecord[]
   /** The runner faults placed on this function's cases, read when its module's runner closed (D-06 A1). */
   faults: PlacedFault[]
@@ -900,7 +903,7 @@ const laneWorker = (lane: Lane, fn: DrtFunction, opts: DrtOptions, isolateModule
   let w = lane.workers.get(fn.module)
   if (w === undefined) {
     const observeClock = opts.functions.some((f) => f.module === fn.module && f.readsClock === true)
-    w = openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs, isolation: isolateModules.has(fn.module) ? "per-call" : "per-module", observeClock })
+    w = openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs, isolation: isolateModules.has(fn.module) ? "per-call" : "per-module", observeClock, ...patienceOf(opts) })
     lane.workers.set(fn.module, w)
   }
   return w
@@ -957,6 +960,8 @@ export interface PlacedFault {
   readonly first: DrtCase
   readonly message: string
   readonly afterCall: number
+  /** The runner gave up the settle and knows nothing about the module (`TsFault.undecided`): a harness record, not a divergence. */
+  readonly undecided?: true
 }
 
 /** Where each of a module's runner faults surfaced. The fault was raised after call `afterCall` replied and
@@ -970,7 +975,7 @@ export function placeFaults(ledger: CallLedger | undefined, faults: readonly TsF
     const id = fault.afterCall + 1
     const span = id >= ledger.issued ? last : ledger.spans.find((s) => id >= s.base && id < s.base + s.cases.length) ?? last
     const at = id >= ledger.issued ? span.cases.length - 1 : Math.min(Math.max(id - span.base, 0), span.cases.length - 1)
-    return { fn: span.fn, first: span.cases[at]!, message: fault.message, afterCall: fault.afterCall }
+    return { fn: span.fn, first: span.cases[at]!, message: fault.message, afterCall: fault.afterCall, ...(fault.undecided === true ? { undecided: true } : {}) }
   })
 }
 
@@ -984,6 +989,19 @@ export const FAULT_SEVERITY: "divergence" | "warning" = "divergence"
  * attribute it any better (an unhandled rejection or an uncaught timer exception belongs to no call). */
 export function describeFault(message: string, afterCall: number): string {
   return `the module left a runner fault: ${JSON.stringify(message)} (surfaced after call ${afterCall}; may originate from an earlier call or a timer)`
+}
+
+/** The report's wording of a settle the runner gave up (T-P6-281): no statement about the module, so no `fault`. */
+export function describeUndecided(message: string, afterCall: number): string {
+  return `whether the module leaves a runner fault is undecided: ${JSON.stringify(message)} (after call ${afterCall})`
+}
+
+/** How many harness records of one declaration carry their input. */
+const HARNESS_WITH_INPUT = 20
+/** Add a harness failure of a case; beyond the first `HARNESS_WITH_INPUT` it is counted without its input. */
+function pushHarness(records: HarnessRecord[], fn: DrtFunction, c: DrtCase, detail: string): void {
+  if (records.length < HARNESS_WITH_INPUT) records.push({ key: fn.key, caseIndex: c.index, input: inputOf(fn, c), detail })
+  else records.push({ key: fn.key, caseIndex: c.index, input: [], detail: "(further harness errors elided)" })
 }
 
 /** The prefix of the warning a fault becomes when `FAULT_SEVERITY` is `warning` (`mergeReports` keeps them). */
@@ -1056,7 +1074,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     // the report independent of machine load.
     for (let i = 0; i < chunk.length; i += 1) {
       if (!timeSensitive(verdicts[i]!)) continue
-      const fresh = openCaseProbe({ codec: opts.codec, timeoutMs: opts.timeoutMs * RETRY_FACTOR, oracle: opts.oracle }, "per-call")
+      const fresh = openCaseProbe({ codec: opts.codec, timeoutMs: opts.timeoutMs * RETRY_FACTOR, ...patienceOf(opts), oracle: opts.oracle }, "per-call")
       try {
         verdicts[i] = (await fresh.runCase(fn, chunk[i]!)).verdict!
       } finally {
@@ -1083,8 +1101,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
           break
         }
         case "harness":
-          if (harness.length < 20) harness.push({ key: fn.key, caseIndex: c.index, input: inputOf(fn, c), detail: verdict.detail })
-          else harness.push({ key: fn.key, caseIndex: c.index, input: [], detail: "(further harness errors elided)" })
+          pushHarness(harness, fn, c, verdict.detail)
           break
       }
     })
@@ -1195,7 +1212,7 @@ function openEffectProbe(env: ProbeEnv, isolation: "per-call" | "per-module"): C
       try {
         let runner = runners.get(fn.modulePath)
         if (runner === undefined) {
-          runner = openTsRunner(fn.modulePath, { timeoutMs: env.timeoutMs, isolation })
+          runner = openTsRunner(fn.modulePath, { timeoutMs: env.timeoutMs, isolation, ...patienceOf(env) })
           runners.set(fn.modulePath, runner)
         }
         const faultsBefore = runner.faults().length
@@ -1229,7 +1246,7 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
   const seed = functionSeed(opts.seed, fn.key)
   const replay = `pnpm ts-lean drt --profile ${opts.profile} --seed ${opts.seed} --cases ${opts.casesPerFunction} --only ${fn.key}${opts.zone === undefined ? "" : ` --zone ${opts.zone.name}`}`
   const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: inputOf(fn, first), detail, replay }
-  const env = (factor: number): ProbeEnv => ({ codec: opts.codec, timeoutMs: opts.timeoutMs * factor, oracle: opts.oracle })
+  const env = (factor: number): ProbeEnv => ({ codec: opts.codec, timeoutMs: opts.timeoutMs * factor, ...patienceOf(opts), oracle: opts.oracle })
   const sameKind = (r: CaseRun): boolean => (kind === "fault"
     ? r.faults.some((f) => f.message === faultMessage)
     : r.verdict !== null && r.verdict.bucket === "divergence" && r.verdict.kind === kind)
@@ -1405,7 +1422,13 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
             if (runner !== undefined) await runner.settle()
             if (runner !== undefined) {
               if (runner.pendingAtBound() > 0) pendingWarnings.push(pendingWarning(fn.module, runner.pendingAtBound()))
-              for (const placed of placeFaults(lane.ledgers.get(fn.module), runner.faults())) runs.get(placed.fn.key)?.faults.push(placed)
+              for (const placed of placeFaults(lane.ledgers.get(fn.module), runner.faults())) {
+                const run = runs.get(placed.fn.key)
+                if (run === undefined) continue
+                // Like a fault it belongs to no case, so the case counts stay as they are; the record itself fails the gate.
+                if (placed.undecided === true) pushHarness(run.harness, placed.fn, placed.first, describeUndecided(placed.message, placed.afterCall))
+                else run.faults.push(placed)
+              }
             }
             runner?.close()
             lane.workers.delete(fn.module)

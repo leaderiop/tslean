@@ -128,6 +128,19 @@ export async function slowUntilLeak(result: number): Promise<number> {
 }
 // The call says it is running (a marker file written before it spins), so a test that acts on a running call waits for that event.
 export function hangMarked(marker: string): never { writeFileSync(marker, "running\\n"); for (;;) {} }
+// T-P6-281: \`Atomics.wait\` with a bound is a worker that gets no processor time for that long, on any machine: the thread sleeps in the system,
+// as one the system does not schedule does. A test of a starved worker needs no load and no injected clock.
+const park = (ms: number): void => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) }
+const burn = (ms: number): void => { const end = performance.now() + ms; while (performance.now() < end) { /* uses the processor */ } }
+export function parked(ms: number): number { park(ms); return ms }
+export function parkedForEver(): number { park(Infinity); return 1 }
+export function parkedT(ms: number): number { setTimeout(() => park(ms), 0); return 7 }
+export function parkedForEverT(): number { setTimeout(() => park(Infinity), 0); return 7 }
+export async function parkedBetweenWaits(wait: number, ms: number): Promise<number> { await new Promise<void>((r) => setTimeout(r, wait)); park(ms); await new Promise<void>((r) => setTimeout(r, wait)); return ms }
+export function chainOverPark(ms: number, link: number): number { setTimeout(() => { park(ms); setTimeout(() => { throw new Error("chain over a park") }, link) }, 0); return 9 }
+export function burnThenParkT(marker: string, busy: number, ms: number): number { setTimeout(() => { burn(busy); writeFileSync(marker, "burnt\\n"); park(ms) }, 0); return 7 }
+export function longNative(): number { return Number((3n ** (3n ** 17n)) % 7n) } // one native call of a second or more: the thread runs no JavaScript, so it answers no question
+export function waitThenHang(ms: number): Promise<number> { return new Promise<number>(() => { setTimeout(() => { for (;;) { /* uses the processor */ } }, ms) }) }
 export function leakyThenNever(): Promise<number> { void Promise.reject(new Error("own")); return new Promise<number>(() => {}) }
 export function leakyThenExit(ms: number): number { void Promise.reject(new Error("before exit")); setTimeout(() => process.exit(4), ms); return 1 }
 export function floodRejections(): number { for (let i = 0; i < 200; i += 1) void Promise.reject(new Error("flood " + i)); return 1 }

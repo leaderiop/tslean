@@ -150,7 +150,7 @@ export interface PortCall {
 }
 
 /** Why the runner could not run an Effect export (beyond the causes of `TsOutcome`). */
-export type EffectRunnerCause = "load" | "load-timeout" | "not-callable" | "uncloneable" | "died" | "not-effect" | "async-effect" | "effect-runtime"
+export type EffectRunnerCause = "load" | "load-timeout" | "not-callable" | "uncloneable" | "died" | "starved" | "not-effect" | "async-effect" | "effect-runtime"
 
 export type EffectOutcome =
   | {
