@@ -25,6 +25,12 @@ touches:
   - "packages/front/test/fixtures/panic/empties.ts"
   - ".reports/tsl/census/generality/**"
   - "packages/front/test/sibling-declarators.test.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/support/whole-stack.ts"
+  - "packages/front/test/result-annotated-variant.test.ts"
+  - "packages/translate/test/throw-values.test.ts"
+  - "packages/translate/test/fixtures/throw-values/refused.ts"
 kpis: []
 adrs: []
 evidence: []
