@@ -19,11 +19,19 @@ const LOST: Readonly<Record<string, string>> = {
   mergedElse: "`b`", firstArm: "`b`", lastArm: "`b`", taggedArm: "`b`", copiedOrNone: "`b`", requiredElsewhere: "`n`", sameNameBelow: "`u.b`", copiedRequired: "`n`",
   instance: "`b`", ofConstant: "`b`", pushed: "`b`",
   sameBelow: "`h.v.b`", sameBelowOrNone: "`h.v.b`", sameBelowBesideText: "`h.v.b`", sameBelowInList: "`h.vs.[].b`",
+  writtenBelow: "`u.b`", secondWriterAlike: "`u.b`", firstWriterAlike: "`u.b`", elseWriterAlike: "`u.b`", copiedAlike: "`u.b`", choiceBelow: "`u.b`",
+  defaultBelow: "`u.b`", armBelow: "`u.b`", copiedBelow: "`u.b`", secondWriter: "`b`", firstWriter: "`b`", secondElement: "`b`", writtenOverOnce: "`b`",
+  besideTextBelow: "`b`", pushedBuild: "`b`", secondElementAlike: "`[].b`", firstElementAlike: "`[].b`", secondMember: "`[].b`", elementsSpread: "`[].b`",
+  memberSpread: "`[].b`", joined: "`[].b`", elementsSpreadAlike: "`us.[].b`", pushedBelow: "`us.[].b`", returned: "`(result).b`", returnedInBody: "`(result).b`",
+  recursiveBelow: "`l.v.l.v.b`",
 }
 const KEPT = [
   "hasB", "valued", "every", "leftOut", "leftOutInArm", "leftOutOrNone", "leftOutBesideText", "leftOutNested", "overridden", "present",
   "leftOutInArms", "overriddenInside", "leftOutTagged", "copiedUnion", "builtCommon", "common", "wide", "wider", "closed", "closedMerge", "widerInList",
   "fullBelow", "ownBelow",
+  "fieldBelow", "argumentBelow", "variantBelow", "elementBuilt", "updatedBelow", "mergedBelow", "builtTwice", "recursiveFull", "defaultFull",
+  "memberBuilt", "membersApart", "elementsOfBuilt", "fieldOfSpread", "writtenOver", "writtenOverInBoth", "writtenOverBelow", "textBelow",
+  "optionalBelow", "armsBelow", "returnedBuild", "returnedBelow", "pushedFull", "pushedFullBelow", "joinedFull", "joinedBelow", "stored",
 ]
 
 describe.each([

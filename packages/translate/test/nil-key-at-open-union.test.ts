@@ -25,11 +25,14 @@ const ROWS: readonly Row[] = [
   ["every", { a: 3, b: "xy" }],
   ...["xyz", "", undefined].flatMap((b): Row[] => [["leftOut", 3, b], ["leftOutTest", 3, b], ["leftOutLen", false, b], ["leftOutLen", true, b], ["leftOutBesideText", b], ["present", b]]),
   ["overridden", "x"],
+  ...["xyz", "", undefined].flatMap((b): Row[] => [["fieldBelow", b], ["fieldValue", b], ["elementBelow", b], ["elementAmong", b], ["updatedBelow", b, { u: { a: 1 } }], ["updatedBelow", b, { u: { b: "s" } }]]),
+  ...["xyz", "", undefined].flatMap((b): Row[] => [["returnedBelow", b], ["pushedBelow", b]]),
 ]
 
 /** What Node answers where the key is there without a value. */
 const LOST: Readonly<Record<string, true | "throws">> = {
   lostLocal: true, lostLiteral: true, lostMaybe: true, lostNull: true, lostCast: true, lostElement: true, lostField: true, lostMerge: true, lostRead: "throws",
+  lostSecondWriter: true, lostSecondElement: true,
 }
 
 interface Emitted {
@@ -65,7 +68,9 @@ const inNode = async (): Promise<Record<string, (...args: unknown[]) => unknown>
 function guardFor([name, ...args]: Row, node: unknown, e: Emitted): string {
   const fn = e.mod.functions.find((f) => f.name === name)
   if (fn === undefined) throw new Error(`no function ${name}`)
-  const call = `(${name} (ε := Empty) ${fn.params.map((p, i) => term(args[i], p.type, e)).join(" ")})`
+  // A function is emitted at every type of errors, or at the program's own.
+  const errors = moduleText(e.mod).some((text) => new RegExp(`\\bdef ${name} [^:]*ε`).test(text)) ? "(ε := Empty) " : ""
+  const call = `(${name} ${errors}${fn.params.map((p, i) => term(args[i], p.type, e)).join(" ")})`
   return `-- ${name}(${args.map((x) => JSON.stringify(x)).join(", ")}): Node ${JSON.stringify(node)}\n#guard (match ${call}.run with | some (.ok v) => v == ${term(node, fn.result, e)} | _ => false)`
 }
 
@@ -80,7 +85,7 @@ describe("the keys of a value of a union of records with no tag are the keys it 
     }
     const e = await fixture()
     expect([...e.refused].sort()).toEqual(Object.keys(LOST).sort())
-    expect(new Set([...ROWS.map(([name]) => name), "beside"])).toEqual(new Set(e.mod.functions.map((f) => f.name)))
+    expect(new Set([...ROWS.map(([name]) => name), "beside", "pushed"])).toEqual(new Set(e.mod.functions.map((f) => f.name)))
   })
 
   it("every row of what is translated agrees with Node in the real Lean compiler", { timeout: 900000 }, async () => {

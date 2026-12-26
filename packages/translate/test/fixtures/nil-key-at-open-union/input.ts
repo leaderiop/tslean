@@ -41,6 +41,40 @@ export function present(b: string | undefined): boolean {
   const u: U = b === undefined ? { a: 7 } : { a: 7, b }
   return hasB(u)
 }
+interface Holder {
+  readonly u: U
+}
+export function fieldBelow(b: string | undefined): boolean {
+  const h: Holder = { u: { a: 7, ...(b !== undefined ? { b } : {}) } }
+  return "b" in h.u
+}
+export function fieldValue(b: string | undefined): Holder {
+  return { u: { a: 7, ...(b !== undefined ? { b } : {}) } }
+}
+export function elementBelow(b: string | undefined): boolean {
+  const us: readonly U[] = [{ a: 7, ...(b !== undefined ? { b } : {}) }]
+  return us.some((u) => "b" in u)
+}
+export function elementAmong(b: string | undefined): number {
+  const us: readonly U[] = [{ a: 1 }, { a: 7, ...(b !== undefined ? { b } : {}) }, { b: "s" }]
+  return us.filter((u) => "b" in u).length
+}
+export function updatedBelow(b: string | undefined, h: Holder): boolean {
+  const next: Holder = { ...h, u: { a: 7, ...(b !== undefined ? { b } : {}) } }
+  return "b" in next.u
+}
+export function returnedBelow(b: string | undefined): boolean {
+  const make: (b: string | undefined) => U = (b) => ({ a: 7, ...(b !== undefined ? { b } : {}) })
+  return "b" in make(b)
+}
+function pushed(b: string | undefined): readonly U[] {
+  const us: U[] = []
+  us.push({ a: 7, ...(b !== undefined ? { b } : {}) })
+  return us
+}
+export function pushedBelow(b: string | undefined): boolean {
+  return pushed(b).some((u) => "b" in u)
+}
 
 // --- Refused: Node answers `true`, or throws.
 export function lostLocal(): boolean {
@@ -80,4 +114,14 @@ export function lostMerge(): boolean {
 export function lostRead(): number {
   const w = { a: 0, b: undefined }
   return len(w)
+}
+export function lostSecondWriter(): boolean {
+  const w: { a: number; b?: string | undefined } = { a: 0, b: undefined }
+  const write = (c: boolean, b: string | undefined): Holder => ({ u: { a: 7, ...(b !== undefined ? { b } : {}) }, ...(c ? { u: w } : {}) })
+  return "b" in write(true, "s").u
+}
+export function lostSecondElement(): boolean {
+  const w: { a: number; b?: string | undefined } = { a: 0, b: undefined }
+  const list = (b: string | undefined): readonly U[] => [{ a: 7, ...(b !== undefined ? { b } : {}) }, w]
+  return list(undefined).some((u) => "b" in u)
 }

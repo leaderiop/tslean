@@ -358,9 +358,7 @@ function lambdaResultGap(value: TsirExpr, to: TsirType, first: string, shallow: 
   const dst = unaliased(to, shallow.decls)
   if (src.k !== "fn" || dst.k !== "fn") return first
   if (alignFunctionParams(src, dst).some((pair) => missingOnWidening(pair.dst, pair.src, shallow.decls) !== undefined)) return first
-  const returns: TsirExpr[] = []
-  if (Array.isArray(value.body)) returnValues(value.body as readonly TsirStmt[], returns)
-  else returns.push(value.body as TsirExpr)
+  const returns = lambdaReturns(value)
   // The conversion reads the result's missing fields off the value AFTER it landed at the lambda's own result type, so
   // each return is judged there (a `NotedRule` local returned through `(r): Rule => n` keeps its `note`, which the
   // translation drops and refills with `none`), at the depth of each of the result's gaps (`[].note` reads inside the items).
@@ -638,6 +636,18 @@ export const typeKey = (t: TsirType): string => JSON.stringify(t, (key, value) =
  * two walks would hide the second one's. */
 export class RelatedPairs {
   private readonly seen = new Set<string>()
+  private readonly builds = new Map<TsirExpr, number>()
+
+  /** What is known of a value, as a part of a visit: each type, and each expression by its own number in this walk. */
+  originsKey(origins: readonly Origin[]): string {
+    const keys = origins.map(({ type, build }) => {
+      if (build === undefined) return typeKey(type)
+      const at = this.builds.get(build) ?? this.builds.size
+      this.builds.set(build, at)
+      return `#${at}`
+    })
+    return [...new Set(keys)].join("\n")
+  }
 
   firstVisit(from: TsirType, to: TsirType, position = ""): boolean {
     // A line feed cannot occur in JSON text, so the key determines its parts.
@@ -897,31 +907,35 @@ function nonRecordKind(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>)
  * (parameters contravariantly, the result covariantly), library type
  * arguments. A walk relates a pair of types once for what is excused there (T-P6-82). A record flowing
  * into records with no tag is found too where it may hold a key without a value
- * (`nilKey`); `valued` names the fields of the value itself that its
- * build shows to hold one whenever they are there (`valuedFields`). */
-export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, valued: ReadonlySet<string> = NONE_VALUED): { readonly path: string; readonly kind: string } | undefined {
-  return nonRecordPart(from, to, decls, new RelatedPairs(), valued)
+ * (`nilKey`): `origins`, what the expression that flows shows of it (`originsOf`), say more of that than its
+ * type, at the value and at each place below it that the expression builds. */
+export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, origins: readonly Origin[] = [typeOrigin(from, decls)]): { readonly path: string; readonly kind: string } | undefined {
+  return nonRecordPart(from, to, decls, new RelatedPairs(), origins)
 }
 
-const NONE_VALUED: ReadonlySet<string> = new Set()
-
-/** `nonRecordFlow` for one pair of its walk. `valued` is part of the visit: it excuses fields of the value itself and none
- * below it, so a recursive record met again below the value can hold there the key it was excused for (T-P6-297). */
-function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, valued: ReadonlySet<string> = NONE_VALUED): { readonly path: string; readonly kind: string } | undefined {
+/** `nonRecordFlow` for one pair of its walk. The walk goes down `origins`, what is known of the value, together with its type.
+ * They are part of the visit: a recursive record met again below the value can hold there a key that the build above
+ * excludes (T-P6-297). */
+function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, origins: readonly Origin[]): { readonly path: string; readonly kind: string } | undefined {
   if (typeKey(from) === typeKey(to)) return undefined
   const src = unaliased(from, decls)
   const dst = unaliased(to, decls)
-  if (!pairs.firstVisit(src, dst, JSON.stringify([...valued]))) return undefined
-  const inner = (a: TsirType, b: TsirType, step: string): { readonly path: string; readonly kind: string } | undefined => {
-    const found = nonRecordPart(a, b, decls, pairs)
+  if (!pairs.firstVisit(src, dst, pairs.originsKey(origins))) return undefined
+  const inner = (a: TsirType, b: TsirType, step: string, below: readonly Origin[] = [typeOrigin(a, decls)]): { readonly path: string; readonly kind: string } | undefined => {
+    const found = nonRecordPart(a, b, decls, pairs, below)
     return found === undefined ? undefined : { path: found.path === "" ? step : `${step}.${found.path}`, kind: found.kind }
+  }
+  // The value as one member of its union: what is known by the type of the union is known by the type of the member.
+  const asMember = (member: TsirType): readonly Origin[] => {
+    const whole = typeKey(presentPart(src, decls))
+    return origins.map((origin) => (origin.build === undefined && typeKey(origin.type) === whole ? typeOrigin(member, decls) : origin))
   }
   if (dst.k === "option") {
     if (NIL_KINDS.has(src.k)) return undefined
-    return nonRecordPart(src.k === "option" ? src.some : src, dst.some, decls, pairs, valued)
+    return nonRecordPart(src.k === "option" ? src.some : src, dst.some, decls, pairs, origins)
   }
   // An option narrowed away (`r!`, a checked `r !== undefined`): its payload.
-  if (src.k === "option") return nonRecordPart(src.some, dst, decls, pairs)
+  if (src.k === "option") return nonRecordPart(src.some, dst, decls, pairs, origins)
   const targetDecl = dst.k === "ref" ? decls.get(dst.decl) : undefined
   const sourceUnion = src.k === "ref" ? decls.get(src.decl) : undefined
   if (targetDecl?.k === "typeofUnion") {
@@ -933,7 +947,7 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     for (const member of sourceUnion?.k === "typeofUnion" ? sourceUnion.members : [src]) {
       const kind = memberKindOf(member, kindOf)
       if (kind !== "record" && targetDecl.members.some((m) => memberKindOf(m, kindOf) === kind && isDateMember(m) === isDateMember(member))) continue
-      const found = nonRecordPart(member, { k: "ref", decl: record.id }, decls, pairs, valued)
+      const found = nonRecordPart(member, { k: "ref", decl: record.id }, decls, pairs, asMember(member))
       if (found !== undefined) return found
     }
     return undefined
@@ -943,7 +957,7 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     // `mapRecordMember`): the ASSUMED projection of `x as Options`, as `x as string` is one, a wrong one a model failure.
     if (recordMemberOf(sourceUnion, decls)?.id === targetDecl.id) return undefined
     for (const member of sourceUnion.members) {
-      const found = nonRecordPart(member, dst, decls, pairs)
+      const found = nonRecordPart(member, dst, decls, pairs, asMember(member))
       if (found !== undefined) return found
     }
     return undefined
@@ -955,14 +969,16 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     const sourceDecl = decls.get(src.decl)
     if (targetDecl.k === "union") {
       for (const [record, into] of sourceDecl === undefined ? [] : variantInjections(sourceDecl, targetDecl, decls)) {
-        const found = nonRecordPart({ k: "ref", decl: record.id }, { k: "ref", decl: into.id }, decls, pairs)
+        const own: TsirType = { k: "ref", decl: record.id }
+        const found = nonRecordPart(own, { k: "ref", decl: into.id }, decls, pairs, asMember(own))
         if (found !== undefined) return found
       }
       return undefined
     }
     if (sourceDecl?.k === "union") {
       for (const variant of sourceDecl.variants) {
-        const found = nonRecordPart({ k: "ref", decl: variant.record }, dst, decls, pairs, valued)
+        const own: TsirType = { k: "ref", decl: variant.record }
+        const found = nonRecordPart(own, dst, decls, pairs, asMember(own))
         if (found !== undefined) return found
       }
       return undefined
@@ -970,11 +986,11 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     if (sourceDecl?.k !== "record") return undefined
     const undeclared = sourceDecl.exact ? undefined : undeclaredField(sourceDecl, targetDecl)
     if (undeclared !== undefined) return { path: undeclared, kind: UNDECLARED_FIELD }
-    const nil = nilKey(sourceDecl, targetDecl, decls, valued)
+    const nil = nilKey(sourceDecl, targetDecl, decls, origins)
     if (nil !== undefined) return { path: nil, kind: NIL_KEY }
     for (const slot of targetDecl.fields) {
       const own = sourceDecl.fields.find((f) => f.name === slot.name)
-      const found = own === undefined ? undefined : inner(fieldValueType(own), fieldValueType(slot), slot.name)
+      const found = own === undefined ? undefined : inner(fieldValueType(own), fieldValueType(slot), slot.name, fieldOrigins(origins, slot.name, decls))
       if (found !== undefined) return found
     }
     return undefined
@@ -986,7 +1002,7 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     const a = elems(src, count) ?? []
     const b = elems(dst, count) ?? []
     for (let i = 0; i < Math.min(a.length, b.length); i++) {
-      const found = inner(a[i] as TsirType, b[i] as TsirType, "[]")
+      const found = inner(a[i] as TsirType, b[i] as TsirType, "[]", elementOrigins(origins, src.k === "tuple" ? i : undefined, a[i] as TsirType, decls))
       if (found !== undefined) return found
     }
     return undefined
@@ -999,7 +1015,7 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
       const found = inner(pair.dst, pair.src, pair.label)
       if (found !== undefined) return found
     }
-    return inner(src.result, dst.result, "(result)")
+    return inner(src.result, dst.result, "(result)", resultOrigins(origins, src.result, decls))
   }
   if (src.k === "lib" && dst.k === "lib" && src.model === dst.model) {
     for (let i = 0; i < Math.min(src.args.length, dst.args.length); i++) {
@@ -1048,36 +1064,127 @@ function nilKeyByType(record: RecordTypeDecl, own: TsirField, decls: ReadonlyMap
   return (record.exact || !own.optional) && mayHoldNil(own, decls)
 }
 
-/** The first optional field of the open record `target` (records with no tag, T-P6-160) whose key `source` may hold with
- * `undefined` or `null` (T-P6-297). Presence is `!== undefined` in the model (`"f" in x`, T-P6-178), so the open record holds a
- * key only with a value: a flow of `{ a: 0, b: undefined }` would lose `b`. A value from outside the program is the located
- * reliance's. */
-function nilKey(source: RecordTypeDecl, target: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>, valued: ReadonlySet<string>): string | undefined {
+/** The first optional field of the open record `target` (records with no tag, T-P6-160) whose key a value of the record `source`
+ * may hold with `undefined` or `null` (T-P6-297), by its type and by what is known of it. Presence is `!== undefined` in the
+ * model (`"f" in x`, T-P6-178), so the open record holds a key only with a value: a flow of `{ a: 0, b: undefined }` would lose
+ * `b`. A value from outside the program is the located reliance's. */
+function nilKey(source: RecordTypeDecl, target: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>, origins: readonly Origin[]): string | undefined {
   if (target.exact) return undefined
-  return source.fields.find((own) => !valued.has(own.name) && nilKeyByType(source, own, decls) && target.fields.some((slot) => slot.name === own.name && slot.optional))?.name
+  return source.fields.find((own) => nilKeyByType(source, own, decls) && target.fields.some((slot) => slot.name === own.name && slot.optional) && mayHoldNilKey(origins, own.name, decls))?.name
 }
+
+/** One of the things a value may be: what the expression `build` makes (a record, an array or a function written there), or any
+ * value of `type`, an option and an alias looked through. A value of several (the arms of a conditional, the fields two
+ * sources of a merge write) has one of each. */
+export interface Origin {
+  readonly type: TsirType
+  readonly build?: Build
+}
+
+type RecordBuild = Extract<TsirExpr, { readonly k: "object" | "spreadUpdate" | "spreadMerge" }>
+type Build = RecordBuild | Extract<TsirExpr, { readonly k: "array" | "lambda" }>
 
 /** An expression that builds a record: an object literal, an update or a merge. */
-const isRecordBuild = (expr: TsirExpr): expr is Extract<TsirExpr, { readonly k: "object" | "spreadUpdate" | "spreadMerge" }> => expr.k === "object" || expr.k === "spreadUpdate" || expr.k === "spreadMerge"
+const isRecordBuild = (expr: TsirExpr): expr is RecordBuild => expr.k === "object" || expr.k === "spreadUpdate" || expr.k === "spreadMerge"
 
-/** Can the record `expr` is hold the key `name` with `undefined` or `null`? A record built here holds what its fields write and
- * what its spreads copy where no later field overrides the key; any other value is what its type says. */
-function mayHoldNilKey(expr: TsirExpr, name: string, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
-  if (expr.k === "cond") return mayHoldNilKey(expr.then, name, decls) || mayHoldNilKey(expr.else, name, decls)
-  if (!isRecordBuild(expr)) {
-    return recordsOf(presentPart(expr.type, decls), decls).some((source) => source.fields.some((own) => own.name === name && nilKeyByType(source, own, decls)))
-  }
-  const written = expr.k === "spreadMerge" ? writtenFields(expr.sources) : expr.fields
-  if (written.some((field) => field.name === name && mayHoldNil({ type: field.value.type, optional: false }, decls))) return true
-  const sites = expr.k === "object" ? [] : expr.k === "spreadUpdate" ? updateSites(expr) : mergeSites(expr)
-  return sites.some((site) => !site.overriddenAfter.has(name) && mayHoldNilKey(site.value, name, decls))
+const typeOrigin = (type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): Origin => ({ type: presentPart(type, decls) })
+
+/** What the value of `expr` may be: the arms of a conditional and the operands of `??`, `||` and `&&` each, what is built here,
+ * and by its type any other value (a name, a call, a cast). */
+export function originsOf(expr: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] {
+  if (expr.k === "cond") return [...originsOf(expr.then, decls), ...originsOf(expr.else, decls)]
+  if (expr.k === "logic") return [...originsOf(expr.l, decls), ...originsOf(expr.r, decls)]
+  const { type } = typeOrigin(expr.type, decls)
+  return [isRecordBuild(expr) || expr.k === "array" || expr.k === "lambda" ? { type, build: expr } : { type }]
 }
 
-/** The fields of the record `expr` is whose key may hold `undefined` or `null` by its type and never does by its build
- * (`{ a, ...(b !== undefined ? { b } : {}) }`). None for a value that is not built here: its type is all that is known. */
-function valuedFields(expr: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlySet<string> {
-  const byType = recordsOf(presentPart(expr.type, decls), decls).flatMap((record) => record.fields.filter((own) => nilKeyByType(record, own, decls)))
-  return new Set(byType.filter((own) => !mayHoldNilKey(expr, own.name, decls)).map((own) => own.name))
+/** What may put the key of a field into a record: whether it may put it there with `undefined` or `null`, and what the value is. */
+interface FieldWriter {
+  readonly nil: boolean
+  readonly origins: readonly Origin[]
+}
+
+/** The writers of a field, `always` when one of them is certain to write it: nothing before them shows then. */
+interface FieldWriters {
+  readonly writers: readonly FieldWriter[]
+  readonly always: boolean
+}
+
+/** The writers of the field `name` over every origin of a value. A type writes what its records declare, never certainly. */
+function fieldWriters(origins: readonly Origin[], name: string, decls: ReadonlyMap<string, TsirTypeDecl>): FieldWriters {
+  const each = origins.map(({ type, build }): FieldWriters => {
+    if (build !== undefined && isRecordBuild(build)) return writtenBy(sourcesOfBuild(build), name, decls)
+    const declared = recordsWithin(type, decls).flatMap((record) => record.fields.filter((own) => own.name === name).map((own) => ({ nil: nilKeyByType(record, own, decls), origins: [typeOrigin(own.type, decls)] })))
+    return { writers: declared, always: false }
+  })
+  return { writers: each.flatMap((one) => one.writers), always: each.every((one) => one.always) }
+}
+
+/** The writers of the field `name` in an object literal of these sources, from the last source to the first certain one. */
+function writtenBy(sources: readonly ObjectSource[], name: string, decls: ReadonlyMap<string, TsirTypeDecl>): FieldWriters {
+  const writers: FieldWriter[] = []
+  for (const source of [...sources].reverse()) {
+    const found = ((): FieldWriters => {
+      if (source.k === "spread") return fieldWriters(originsOf(source.value, decls), name, decls)
+      if (source.k === "when") {
+        const arms = [writtenBy(source.then, name, decls), writtenBy(source.else, name, decls)]
+        return { writers: arms.flatMap((arm) => arm.writers), always: arms.every((arm) => arm.always) }
+      }
+      const own = source.fields.find((field) => field.name === name)
+      return own === undefined ? { writers: [], always: false } : { writers: [{ nil: mayHoldNil({ type: own.value.type, optional: false }, decls), origins: originsOf(own.value, decls) }], always: true }
+    })()
+    writers.push(...found.writers)
+    if (found.always) return { writers, always: true }
+  }
+  return { writers, always: false }
+}
+
+/** A record build as the sources it writes, in order. */
+function sourcesOfBuild(build: RecordBuild): readonly ObjectSource[] {
+  if (build.k === "spreadMerge") return build.sources
+  const props: ObjectSource = { k: "props", fields: build.fields }
+  return build.k === "object" ? [props] : [{ k: "spread", value: build.base }, props]
+}
+
+/** The records a value of `type` may be: a record, the variants of a tagged union, the record beside primitives. */
+function recordsWithin(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly RecordTypeDecl[] {
+  return recordsOf(recordMemberType(type, decls) ?? type, decls)
+}
+
+/** Can a value of these origins hold the key `name` with `undefined` or `null`? */
+const mayHoldNilKey = (origins: readonly Origin[], name: string, decls: ReadonlyMap<string, TsirTypeDecl>): boolean => fieldWriters(origins, name, decls).writers.some((writer) => writer.nil)
+
+/** What the field `name` of a value may be. */
+export const fieldOrigins = (origins: readonly Origin[], name: string, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] => fieldWriters(origins, name, decls).writers.flatMap((writer) => writer.origins)
+
+/** What an element of a list may be, or its element `at` where the list is a tuple: the items an array literal writes, each on
+ * its own, and by the type `elem` where nothing shows more. */
+export function elementOrigins(origins: readonly Origin[], at: number | undefined, elem: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] {
+  return origins.flatMap(({ type, build }): readonly Origin[] => {
+    if (build?.k === "array") {
+      const placed = at !== undefined && build.items.every((item) => item.k === "item") ? build.items.slice(at, at + 1) : build.items
+      return placed.flatMap((item) => (item.k === "item" ? originsOf(item.value, decls) : elementOrigins(originsOf(item.value, decls), undefined, elem, decls)))
+    }
+    if (type.k === "array") return [typeOrigin(type.elem, decls)]
+    if (type.k === "tuple") return (at === undefined ? type.elems : type.elems.slice(at, at + 1)).map((part) => typeOrigin(part, decls))
+    return [typeOrigin(elem, decls)]
+  })
+}
+
+/** What a call of a function may return: what a function written here returns, and by the type `result` otherwise. */
+export function resultOrigins(origins: readonly Origin[], result: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] {
+  return origins.flatMap(({ type, build }) => {
+    if (build?.k === "lambda") return lambdaReturns(build).flatMap((value) => originsOf(value, decls))
+    return [typeOrigin(type.k === "fn" ? type.result : result, decls)]
+  })
+}
+
+/** The values a lambda returns. */
+function lambdaReturns(lambda: Extract<TsirExpr, { readonly k: "lambda" }>): readonly TsirExpr[] {
+  if (!Array.isArray(lambda.body)) return [lambda.body as TsirExpr]
+  const returns: TsirExpr[] = []
+  returnValues(lambda.body as readonly TsirStmt[], returns)
+  return returns
 }
 
 /** `nilKey` of a record built at an open record itself, with no flow into it: the field, and the record. */
@@ -1085,13 +1192,8 @@ function nilKeyBuilt(expr: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl>): 
   if (!isRecordBuild(expr)) return undefined
   const record = recordOf(expr.type, decls)
   if (record === undefined || record.exact) return undefined
-  const slot = record.fields.find((field) => field.optional && mayHoldNilKey(expr, field.name, decls))
+  const slot = record.fields.find((field) => field.optional && mayHoldNilKey(originsOf(expr, decls), field.name, decls))
   return slot === undefined ? undefined : { name: slot.name, record }
-}
-
-/** The fields the sources of a merge write by name, those of a conditional source included. */
-function writtenFields(sources: readonly ObjectSource[]): Extract<ObjectSource, { readonly k: "props" }>["fields"] {
-  return sources.flatMap((source) => (source.k === "props" ? source.fields : source.k === "when" ? [...writtenFields(source.then), ...writtenFields(source.else)] : []))
 }
 
 /** The parts a type is made of: a structural type's components, a declaration's fields, variants or members. */
@@ -1369,7 +1471,7 @@ export function analyzeExactness(
       violations.push({ decl, code: "TSL-E305", message })
     }
     for (const site of sitesOf(decl)) {
-      const found = nonRecordFlow(site.value.type, site.to, decls, valuedFields(site.value, decls))
+      const found = nonRecordFlow(site.value.type, site.to, decls, originsOf(site.value, decls))
       if (found !== undefined) {
         const at = found.path === "" ? "" : ` at \`${found.path}\``
         report(`structural flow of ${describeValue(site.value)} into ${describeType(site.to, decls)}${at}: ${flowReason(found.kind)} and the translation has no conversion to it (spec 007 R-Exact, T-P3-15)`)

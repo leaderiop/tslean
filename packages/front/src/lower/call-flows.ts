@@ -3,7 +3,7 @@ import { libTypeFacts } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, type CheckerAdapter, type Node, type SignatureRef, type TypeFact } from "../tsapi.ts"
 import { declarations, withDetachedMapper, type CheckerType, type DetachedMapper, type TypeMapContext } from "../types.ts"
 import { throughSubstitution } from "../types/substitution.ts"
-import { describeType, flowReason, nonRecordFlow } from "../ownership/exact.ts"
+import { describeType, elementOrigins, fieldOrigins, flowReason, nonRecordFlow, originsOf, resultOrigins, type Origin } from "../ownership/exact.ts"
 import { spanOf } from "../span.ts"
 import { refuseExpr, type LowerContext } from "./context.ts"
 import type { Lowered } from "./expr.ts"
@@ -75,12 +75,20 @@ type Settled = Relation
 const NOT_APPLICABLE = Symbol("not applicable")
 type Verdict = Settled | typeof NOT_APPLICABLE
 
-/** What the supplied side of a relation is: its TSIR type, and the checker type of the value when the
- * argument's own type names it (a union parameter keeps the constituents that checker type is assignable to). */
+/** What the supplied side of a relation is: its TSIR type, the checker type of the value when the
+ * argument's own type names it (a union parameter keeps the constituents that checker type is assignable to), and what the
+ * lowered argument shows of the value beyond its type (T-P6-297), when it shows something. */
 interface Site {
   readonly mapped: TsirType
   readonly source: CheckerType | undefined
+  readonly origins?: readonly Origin[] | undefined
 }
+
+/** What the argument shows of the element of `site`, a list: of its element `at` where the list is a tuple. */
+const elementShown = (walk: Walk, site: Site, elem: TsirType, at?: number): readonly Origin[] | undefined => (site.origins === undefined ? undefined : elementOrigins(site.origins, at, elem, decls(walk)))
+
+/** What the argument shows of the field `name` of `site`, a record. */
+const fieldShown = (walk: Walk, site: Site, name: string): readonly Origin[] | undefined => (site.origins === undefined ? undefined : fieldOrigins(site.origins, name, decls(walk)))
 
 interface Walk {
   readonly adapter: CheckerAdapter
@@ -234,7 +242,7 @@ function mappedRule(walk: Walk, site: Site, param: CheckerType, depth: number): 
   if (mentionsSubstituted(walk, param)) return NOT_APPLICABLE
   const mapped = walk.scratch.map(param, walk.at)
   if (mapped === undefined) return NOT_APPLICABLE
-  const found = nonRecordFlow(site.mapped, mapped, decls(walk))
+  const found = nonRecordFlow(site.mapped, mapped, decls(walk), site.origins)
   if (found !== undefined) return { k: "flow", to: mapped, ...found }
   const viaIndex = indexRule(walk, site, param, depth)
   if (viaIndex !== NOT_APPLICABLE) return viaIndex.k === "flow" ? viaIndex : related("R1")
@@ -271,7 +279,7 @@ function argumentConstituents(walk: Walk, site: Site): readonly Site[] {
   const whole = unaliased(site.mapped, decls(walk))
   const present = whole.k === "option" ? whole.some : site.mapped
   const kept = certain(() => walk.adapter.unionParts(source))
-  return kept.map((part) => ({ mapped: walk.scratch.map(part, walk.at) ?? present, source: part }))
+  return kept.map((part) => ({ mapped: walk.scratch.map(part, walk.at) ?? present, source: part, origins: site.origins }))
 }
 
 /** One constituent of the argument against the constituents of a union parameter. */
@@ -388,7 +396,7 @@ function suppliedSites(walk: Walk, site: Site, supplied: readonly TsirType[]): r
         return undefined
     }
   }
-  return supplied.map((mapped, i) => ({ mapped, source: sourceAt(i) }))
+  return supplied.map((mapped, i) => ({ mapped, source: sourceAt(i), origins: elementShown(walk, site, mapped, value.k === "tuple" ? i : undefined) }))
 }
 
 /** The checker type of the member `name` of an object type. */
@@ -411,7 +419,7 @@ function tupleRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
   const arg = unaliased(site.mapped, decls(walk))
   if (arg.k !== "tuple" && arg.k !== "array") return slots.every((slot) => holdsNoRecord(walk, slot.type)) ? related("R5") : residualOf(walk, param, "tuple type whose argument supplies unknown elements")
   const argParts = tupleParts(walk, site, arg)
-  const elementSite = (k: number): Site => (arg.k === "tuple" ? { mapped: arg.elems[k] as TsirType, source: argParts?.[k] } : { mapped: arg.elem, source: elementSource(walk, site.source) })
+  const elementSite = (k: number): Site => (arg.k === "tuple" ? { mapped: arg.elems[k] as TsirType, source: argParts?.[k], origins: elementShown(walk, site, arg.elems[k] as TsirType, k) } : { mapped: arg.elem, source: elementSource(walk, site.source), origins: elementShown(walk, site, arg.elem) })
   const at = (i: number): readonly Site[] => (arg.k === "tuple" ? (i < arg.elems.length ? [elementSite(i)] : []) : [elementSite(0)])
   const from = (i: number): readonly Site[] => (arg.k === "tuple" ? arg.elems.slice(i).map((_, k) => elementSite(i + k)) : [elementSite(0)])
   const verdicts: Settled[] = []
@@ -491,7 +499,7 @@ function signatureRule(walk: Walk, site: Site, param: CheckerType, depth: number
     }
     const returned = certain(() => walk.adapter.signatureShape(signature).returnType)
     if (returned === undefined) continue
-    const verdict = relate(walk, { mapped: arg.result, source: resultSource }, returned, depth + 1)
+    const verdict = relate(walk, { mapped: arg.result, source: resultSource, origins: site.origins === undefined ? undefined : resultOrigins(site.origins, arg.result, decls(walk)) }, returned, depth + 1)
     if (verdict.k === "flow") return { ...verdict, path: verdict.path === "" ? "(result)" : `(result).${verdict.path}` }
     if (verdict.k === "residual") residual ??= verdict
   }
@@ -524,7 +532,7 @@ function indexRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
     const property = properties.find((symbol) => walk.adapter.symbolName(symbol) === field.name)
     if (property === undefined) continue
     const type = certain(() => walk.adapter.typeOfSymbol(property))
-    const verdict = type === undefined ? residualOf(walk, param) : relate(walk, { mapped: fieldValueType(field), source: memberSource(walk, site.source, field.name) }, type, depth + 1)
+    const verdict = type === undefined ? residualOf(walk, param) : relate(walk, { mapped: fieldValueType(field), source: memberSource(walk, site.source, field.name), origins: fieldShown(walk, site, field.name) }, type, depth + 1)
     if (verdict.k === "flow") return below(verdict, field.name)
     if (verdict.k === "residual") residual ??= verdict
   }
@@ -532,7 +540,8 @@ function indexRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
     const values = indexedValues(site.mapped, decls(walk), info.key === "string")
     for (const [k, [label, value]] of values.entries()) {
       const source = arg.k === "array" ? elementOfArray : arg.k === "tuple" ? argParts?.[k] : memberSource(walk, site.source, label)
-      const verdict = relate(walk, { mapped: value, source }, info.value, depth + 1)
+      const origins = arg.k === "array" ? elementShown(walk, site, value) : arg.k === "tuple" ? elementShown(walk, site, value, k) : fieldShown(walk, site, label)
+      const verdict = relate(walk, { mapped: value, source, origins }, info.value, depth + 1)
       if (verdict.k === "flow") return { ...verdict, path: verdict.path === "" ? label : `${label}.${verdict.path}` }
       if (verdict.k === "residual") residual ??= verdict
     }
@@ -554,7 +563,7 @@ function fieldRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
     const property = properties.find((symbol) => walk.adapter.symbolName(symbol) === field.name)
     const type = property === undefined ? undefined : certain(() => walk.adapter.typeOfSymbol(property))
     if (type === undefined) continue
-    const verdict = relate(walk, { mapped: fieldValueType(field), source: memberSource(walk, site.source, field.name) }, type, depth + 1)
+    const verdict = relate(walk, { mapped: fieldValueType(field), source: memberSource(walk, site.source, field.name), origins: fieldShown(walk, site, field.name) }, type, depth + 1)
     if (verdict.k === "flow") return below(verdict, field.name)
     if (verdict.k === "residual") residual ??= verdict
   }
@@ -861,10 +870,10 @@ function keyedArgument(walk: Walk, arg: CheckerType): { readonly map: boolean; r
  * An argument the mapper does not map (`argMapped` undefined) is related by its checker type (`relateUnmapped`, T-FLOW-33).
  * `scratch` is the open detached-mapper session `argMapped` was mapped in. With a `substitution`, `param` is a DECLARED parameter type
  * and each own type parameter it mentions is related as what the substitution says it stands for (T-FLOW-29). The
- * answer is total: a parameter is never silently unrelated. */
-export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, scratch: DetachedMapper, arg: CheckerType, argMapped: TsirType | undefined, param: CheckerType, at: Node, substitution?: Substitution): Relation {
+ * answer is total: a parameter is never silently unrelated. `value` is the lowered argument, where the caller has it. */
+export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, scratch: DetachedMapper, arg: CheckerType, argMapped: TsirType | undefined, param: CheckerType, at: Node, substitution?: Substitution, value?: TsirExpr): Relation {
   const walk: Walk = { adapter, types, scratch, at, substitution }
-  return argMapped === undefined ? relateUnmapped(walk, arg, param, 0) : relateSite(walk, { mapped: argMapped, source: arg }, param, 0)
+  return argMapped === undefined ? relateUnmapped(walk, arg, param, 0) : relateSite(walk, { mapped: argMapped, source: arg, origins: value === undefined ? undefined : originsOf(value, declarations(types)) }, param, 0)
 }
 
 /** What a callee parameter is related through (T-FLOW-22, C01.16). A parameter whose DECLARED type is a type parameter of the callee's
@@ -941,8 +950,9 @@ const isGeneratorFunction = (node: Node): boolean =>
 
 /** A located `TSL-E305` when a library, external or adapter call (or a `new`
  * on a library constructor) hands a non-record value to a parameter whose
- * resolved type is a declared record (at any depth), or undefined. */
-function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): Diagnostic | undefined {
+ * resolved type is a declared record (at any depth), or undefined. `lowered` are the operands of the call as it is lowered: the one
+ * at the place of a source argument is its value, which shows more than its type (T-P6-297). */
+function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string, lowered: readonly TsirExpr[] = []): Diagnostic | undefined {
   const args = (node as unknown as { readonly arguments?: readonly Node[] }).arguments ?? []
   if (args.length === 0) return undefined
   const signature = certain(() => ctx.adapter.resolvedSignature(node))
@@ -958,8 +968,10 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): 
       if (isGeneratorFunction(at)) continue
       // An argument the mapper does not map is related by its checker type, never skipped (T-FLOW-33, C01.27).
       const argMapped = scratch.map(argType, at)
+      const place = spanOf(at, ctx.sf, ctx.repoRoot)
+      const value = lowered.find((operand) => operand.span.start === place.start && operand.span.end === place.end)
       const through: Through = signature === undefined ? { k: "instantiated", param: paramType } : parameterThrough(ctx.adapter, node, signature, i, paramType)
-      let relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, through.param, at, through.k === "substituted" ? through.substitution : through.k === "constraint" && signature !== undefined ? recursionOf(ctx.adapter, node, signature, through.param) : undefined)
+      let relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, through.param, at, through.k === "substituted" ? through.substitution : through.k === "constraint" && signature !== undefined ? recursionOf(ctx.adapter, node, signature, through.param) : undefined, value)
       const named = through.k === "constraint" ? through.typeParameter : relation.k === "flow" ? relation.through : undefined
       let via = named === undefined ? "" : ` (the constraint of its type parameter \`${named}\`)`
       // An unanswered constraint is related by the type parameter itself: its residual decides (at the top, or where the declared type mentions it).
@@ -969,7 +981,7 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): 
         // `object`, a second type parameter of the callee as in `Object.freeze`'s `{ [idx: string]: U | null | undefined | object }`), so the
         // reading T-FLOW-11 gave decides: the constraint adds FLOWS and never lifts a refusal. It is not the argument's own type when the
         // call instantiates the type parameter explicitly (`idE<Len>(xs)` with `T extends {}`: the value is typed `Len` by the caller).
-        relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, paramType, at)
+        relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, paramType, at, undefined, value)
         via = ""
       }
       if (relation.k === "flow") {
@@ -1009,7 +1021,7 @@ export type OpaqueCallNode =
  * `at`. `describe` names the callee in the refusal message. */
 export function lowerOpaqueCall(ctx: LowerContext, site: OpaqueCallSite, node: OpaqueCallNode, at: Node, describe: string): Lowered {
   if ("call" in site) {
-    const refused = libraryCallFlowRefusal(ctx, site.call, describe)
+    const refused = libraryCallFlowRefusal(ctx, site.call, describe, "libCall" in node ? node.libCall.args : node.extCall.args)
     if (refused !== undefined) return refused
   }
   const span = spanOf(at, ctx.sf, ctx.repoRoot)
