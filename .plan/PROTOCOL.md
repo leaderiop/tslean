@@ -410,3 +410,14 @@ Each phase ends with an **exit task** (`T-<phase>-EXIT`, the last id in the phas
 - **Decisions bind like ADRs, for implementers.** An implementer who finds a `D-NN` wrong follows §10 (record the evidence, set the task `blocked`, propose a superseding `D-NN`) and never improvises. When a decision and a task disagree, the decision wins; when a decision and this protocol disagree, this protocol wins.
 - **Human gates.** A gate is open or resolved as in [DECISIONS-NEEDED.md](DECISIONS-NEEDED.md); the loader reads a gate as resolved when its row says **Resolved**.
 - **Commands.** `node scripts/check-plan.mjs` validates both roots; `--write` regenerates both trackers; `--check-trackers` turns a stale tracker into an error (§2). The former stand-alone `.tasks` tracker script is deleted (T-TRK-10); V12 rejects a citation of it in live text. The closed list of historical text that may keep one, with the reasons, is `SHIM_CITATION_EXEMPT` in `scripts/check-plan.mjs`.
+
+## 16. Work by objective (owner instruction, 2026-12-26, [D-34](../.tasks/decisions/D-34-work-by-objective.md))
+
+Applies to a wave whose prompt names §16. Tasks claimed before it end under the rules they started with.
+
+1. **Owner.** One agent owns an objective of [OBJECTIVES.md](OBJECTIVES.md) at a time. It takes the cases in the order it finds best; the gates and `depends_on` still hold.
+2. **Slice.** One general rule and all the cases it closes. The owner claims those cases in one plan commit (§5), all with the same `owner`; their `touches` may overlap each other. The branch is `tsl/<objective>-<slug>`, the worktree `../tsl-<objective>-<slug>`. §3 rule 4 and D-19 still hold against every other owner.
+3. **Record.** The slice has one handoff entry, in the file of its first case; the other cases get one line that names it. Every acceptance criterion of every case is ticked with its result.
+4. **Review.** One independent review and one gate (§9.2) for the slice. It merges whole. A case that is not ready goes back to `todo` with a line that says why, and does not hold the others.
+5. **Findings.** The same cause is fixed in the slice. Another cause is one line in *Found on the way* of the objective that owns it, by a plan commit. A false result gets a critical-path task and the edge of T-P6-316 as before, an accepted program that Lean rejects gets the edge of T-P6-332.
+6. **End.** An objective is reached when its cases are `done` or `dropped`, its *Found on the way* list is empty, and its *Done when* is shown by a test or a measure. T-P6-EXIT needs all of them.

@@ -1,0 +1,208 @@
+# Objectives
+
+> Since 2026-12-26 the work of P6 is organised by **objective**, not by single task ([D-34](../.tasks/decisions/D-34-work-by-objective.md), rules in PROTOCOL §16). The task files stay as the record of each known case, with its example and its acceptance criteria. The status of a case is in its task file and in [TRACKER.md](TRACKER.md), never here. The phases P9 to P15 are objectives already.
+
+## O1 — No false result
+
+**Done when:** Every statement TSLean proves is true of the program in Node. Ends with gate T-P6-316.
+
+Cases:
+- T-P6-262 — A module function that a type predicate claims gives another result is called with its result unchecked, and Lean rejects the module
+- T-P6-266 — A member that comes to a type by an added `extends`, copied by a mapped type (`Readonly<G>` after another file writes `interface G extends Added {}`), is taken for a member of the copy
+- T-P6-277 — The DRT gate gives a spread source an explicit `undefined` in an optional field, which its type does not allow: a false divergence
+- T-P6-293 — An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved
+- T-P6-298 — Records with no tag do not say which optional field may hold `undefined`: a key of one union is lost at another, and an exact optional field is refused where it could flow
+- T-P6-302 — A mutable place read before and after code the model does not see (an `await`, a callback, another module) is held to be unchanged, and the assumption that covers it says such code is refused
+- T-P6-303 — A callback whose type has fewer parameters or returns `void` is applied as if its value had that signature: `f() === undefined` is proved for `() => 5`, and `xs.map(g)` ignores the index `g` reads
+- T-P6-308 — A false `!` inside an optional chain gives `undefined` in Lean where Node throws: `o?.a[0]!.b`, `o?.a.find(p)!.toString()`
+- T-P6-311 — Each assumption text has a counterexample test: the text must be false of the program that breaks the claim
+- T-P6-313 — The differential test never creates aliases, key orders, fractions, -0, `undefined` keys, class members or callbacks that write
+- T-P6-314 — The three scored libraries are compared with Node, and the report says how many declarations were
+- T-P6-316 — Gate 0: no known false statement is open
+- T-P6-352 — The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement
+- T-P6-384 — The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws
+
+Found on the way (one line each: the program, what happens, what should happen):
+
+## O2 — Smaller parts
+
+**Done when:** The three big files are split, no import cycles, layers are packages. No change of behaviour.
+
+Cases:
+- T-P6-360 — Split `translate/src/expr.ts` (4,350 lines) into one module per kind of expression, without changing one byte of output
+- T-P6-361 — Split `front/src/lower/expr.ts` (5,334 lines) into one module per kind of expression, without changing one byte of output
+- T-P6-362 — Split `translate/src/model-run.ts` (2,724 lines, class `Run` 1,123) into modules, without changing one result
+- T-P6-371 — Break the import cycle of 19 files in the front end, and keep it broken
+- T-P6-372 — Break the import cycle of 7 files in the translator, and keep it broken
+- T-P6-373 — Turn the layers of the front end and the translator into packages
+
+Found on the way (one line each: the program, what happens, what should happen):
+
+## O3 — Fast checks
+
+**Done when:** The table "Target: ten times" of D-33 is met, with no test removed or weakened.
+
+Cases:
+- T-P6-292 — A worker that V8 cannot stop keeps the process of the DRT gate alive for ever
+- T-P6-364 — Move translator tests onto recorded TSIR, batch 1 of 6
+- T-P6-365 — Move translator tests onto recorded TSIR, batch 2 of 6
+- T-P6-366 — Move translator tests onto recorded TSIR, batch 3 of 6
+- T-P6-367 — Move translator tests onto recorded TSIR, batch 4 of 6
+- T-P6-368 — Move translator tests onto recorded TSIR, batch 5 of 6
+- T-P6-369 — Move translator tests onto recorded TSIR, batch 6 of 6
+- T-P6-370 — CLI and DRT tests that only need TSIR read the recording
+- T-P6-374 — Know which test files a change can affect: results per test file, in shadow mode
+- T-P6-375 — Use the results per test file in the pre-merge gate and in the check of main
+- T-P6-377 — Trial of Turborepo with a stop rule
+- T-P6-378 — Measure the development speed again, and decide the number of agents
+- T-P6-379 — The callers of the unsound programs leave no state in a module, so false-theorems and unsound-programs pass in one worker
+- T-P6-383 — The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once
+- T-P6-385 — The pre-merge gate names the freshness test of the recorded TSIR
+- T-P6-387 — The content hash of a program with `paths` depends on where the checkout is
+- T-P6-389 — Start the TypeScript checker with a setting that spends less processor time on memory cleaning
+- T-P6-390 — One shared tool that compares the output of every program before and after a change
+- T-P6-391 — A helper program never outlives the test or command that started it
+- T-P6-392 — One shared runner for hand-made mutants that keeps the test process warm
+- T-P6-393 — Tests that open the same program many times keep one checker open
+
+Found on the way (one line each: the program, what happens, what should happen):
+
+## O4 — Values of type unknown
+
+**Done when:** A value typed `unknown` can be read, stored, passed and returned wherever TypeScript allows it.
+
+Cases:
+- T-P6-213 — A property read of a `Record<string, unknown>` (`d[k]`, `d.q`) is refused TSL-E101
+- T-P6-218 — A list or object literal that holds an `unknown` value is refused at a place typed `unknown` or `unknown[]`
+- T-P6-219 — `x ?? y`, `b && x` and `xs[0]!` over an `unknown` value are refused at a place typed `unknown`
+- T-P6-221 — A value typed by the checker from a tested `unknown` value (`const o = { v: x }`, `const y = x`, a callback's result) is refused at an `unknown` place
+- T-P6-238 — `slice`, `at`, `find`, `concat`, `reduce` and the callbacks with an index are refused over a list of `unknown` values
+- T-P6-239 — The translator re-types reads of an `unknown` element that the front end now types itself
+- T-P6-241 — A call of an external whose result type no argument fixes (`Object.values(o)`, `Object.entries(o)`) is emitted, and Lean rejects the module
+- T-P6-248 — `Array.isArray` on a read that may give a field declared `unknown` or another one leaves a union of lists, and is refused
+- T-P6-250 — A port with an operation that takes an `unknown` refuses every function that requires the port (TSL-E101)
+- T-P6-260 — A function with no result annotation that returns a tested `unknown` value, and a generic function called with one, are refused
+- T-P6-264 — A value made of a place whose claimed type has no shape (`const c = e` after `x is string & { … }`, `e ?? d`, `{ ...o, f: o.f }`, `xs.filter(q)`) is refused TSL-E108
+- T-P6-268 — A `let` declared `unknown` cannot be assigned an `unknown` value (`y = x`): refused TSL-E101
+- T-P6-275 — A value of a union of kinds (`string | number`) is refused TSL-E512 at a place typed `unknown`
+- T-P6-278 — An instance of a generic interface that holds an `unknown` (`Box<unknown>`, a port `Repo<unknown>`) is refused TSL-E101
+- T-P6-284 — A constant whose computation narrows an object literal to `Record<string, unknown>` is refused TSL-E502
+- T-P6-286 — `v?.k` and `v?.[k]` of an `unknown` value that a test leaves an object or a nil is a model failure where Node reads `undefined`
+- T-P6-307 — A record, a tuple and a union of tagged records are refused TSL-E512 at a place typed `unknown`
+
+Found on the way (one line each: the program, what happens, what should happen):
+
+## O5 — Unions, records and literals
+
+**Done when:** One TypeScript type has one Lean type, however a union, a record or a literal is written.
+
+Cases:
+- T-P6-233 — An alias of a `Record` keyed by literals or a string enum is refused TSL-E113, while every use of the alias is extracted
+- T-P6-249 — A spread argument of a port operation with a rest parameter (`port.op(...xs)`) is refused TSL-E214
+- T-P6-257 — `t[k] instanceof Date` with a union key, beside a field of primitives, leaves `Date | (string & Date)`, and is refused
+- T-P6-265 — An optional field typed by a type parameter (`interface Box<T> { readonly f?: T }`) and `NonNullable<T>` refuse the generic function that uses them (TSL-E108)
+- T-P6-267 — The tag of an `Option` or a `Result` of `effect` compared with a literal (`o._tag === "Some"`) is emitted as a field the Lean type does not have
+- T-P6-269 — With `noUncheckedIndexedAccess` off, an element inside a literal or a conditional at a place typed `T | undefined` is refused TSL-E246
+- T-P6-272 — The alias of a union that names a member twice (`type W = U1 | U2`, both with `Y`) is refused TSL-E103, while every use of the alias is extracted
+- T-P6-279 — A member of a union that no alias of the module declares (written in place, or imported) has one record before the union is first read and another after: Lean rejects the module
+- T-P6-280 — A union with a member that is an intersection of object types (`type A = { k: "a" } & { n: number }`) is refused TSL-E103
+- T-P6-283 — A field that nested object literals give twice (`{ ...{ ...o, b: x }, b: y }`) is emitted twice in one structure update, and the module fails in Lean
+- T-P6-285 — An object literal with a spread or a conditional spread is refused at a string-keyed plain object and at an `unknown` place
+- T-P6-287 — An object literal that spreads one of two literals (`{ a: 1, ...(x ? { b: x } : { b: false }) }`) crashes the translator
+- T-P6-289 — A branded string as a member of a union (`"none" | UserId`, `number | UserId`) is refused TSL-E103
+- T-P6-296 — A field write on a `let` of a tagged union is emitted, and Lean rejects the project
+- T-P6-299 — A local builder that is frozen or sealed as it is returned is refused: `return Object.freeze(out)`
+- T-P6-304 — The translator throws a `TypeError` on `xs.find(isA)?._tag === "A"` where the predicate `isA` claims a `_tag` the record does not have
+- T-P6-305 — Two unions with different tag fields whose variants are otherwise equal end the extraction: `record slot k not found`
+- T-P6-306 — `[]` at a place typed `string | string[]` is typed as the union: Lean rejects the module, or it is refused TSL-E512 in an arm
+- T-P6-333 — An invariant test: one TypeScript type has one Lean type in the whole project (D8)
+- T-P6-334 — A literal with an empty list as the right side of `&&`, or returned by a callback without a result type, is refused TSL-E116
+- T-P6-338 — A record made with a union of literals as its tag (`{ _tag: k, v: 1 }` with `k: "A" | "B"`) is refused TSL-E512 at the union it is a value of
+- T-P6-341 — The spread of a variant into a wider record (`const w: W = { ...a, w: 1 }`) is Lean that does not compile, and with a second spread the translator throws
+- T-P6-344 — A list built by a callback of the library is known by its type alone: `bs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))` is refused at records with no tag
+- T-P6-346 — A literal whose tag a conditional spread decides after a property that may fail (`{ n: f(m), ...(x ? { k: "a" } : { k: "b" }) }`) is refused TSL-E214
+- T-P6-347 — A field that both sides of a conditional spread give does not count as set after an earlier spread (`{ ...o, ...(x ? { ok: x } : { ok: false }) }`, TSL-E305)
+- T-P6-349 — An unnamed union whose variants are some of a named union's is the named one in its module and its own type in another: Lean rejects the caller
+- T-P6-386 — A literal with an empty list as the argument of `push`, `unshift` or `Map.set` is refused TSL-E305
+
+Found on the way (one line each: the program, what happens, what should happen):
+
+## O6 — Lean accepts what we accept
+
+**Done when:** No accepted program is rejected by Lean. Ends with gate T-P6-332.
+
+Cases:
+- T-P6-256 — A list literal of some 1000 to 3000 elements is emitted and rejected by Lean (`maximum recursion depth`)
+- T-P6-273 — A type of some 250 members, or a term nested to the limit of the source, is emitted and rejected by Lean
+- T-P6-276 — A local named `rec` (`const rec = r.n`) is emitted `let rec := …`, which Lean reads as a recursive definition: Lean rejects the module
+- T-P6-291 — A function converted to a type with more parameters is a lambda whose binders have no type, and Lean does not elaborate where no use names them
+- T-P6-332 — Gate 1: one Lean type per type, no accepted program that Lean rejects, honest levels
+- T-P6-350 — A constant that calls a recursive function through another constant (`const held = down; const n = held(3)`) is emitted, and Lean rejects the module
+- T-P6-351 — A constant that holds a function which throws a declared type (`const held = strict`) is emitted at another error type, and Lean rejects the module
+- T-P6-353 — A constant of an optional function type whose initialiser is an arrow (`const f: F | undefined = (n) => n + 1`) is emitted as a function, and Lean rejects every test or use of it as an optional value
+- T-P6-354 — A compiled recursion keeps every call that may never end (Lean issue 16887): the oracle never answers for a run the model gives no value
+- T-P6-358 — A recursive function that gives itself to another function of the program is emitted, and Lean rejects the module (`Could not prove … to be monotone`)
+- T-P6-394 — `JSON.parse` in a `try` that carries a local is emitted, and Lean rejects the project
+
+Found on the way (one line each: the program, what happens, what should happen):
+
+## O7 — No slow programs
+
+**Done when:** The time of a translation grows with the size of the program, not with the number of paths through it.
+
+Cases:
+- T-P6-274 — An object literal with 14 conditional spreads takes the translator minutes: each doubles the term
+- T-P6-335 — `restMarks` writes the marks of a declaration again on every path to it: the translation takes a time exponential in the depth of types that mention another twice
+- T-P6-380 — A generic tagged union is mapped again on every path to it: the extraction takes a time exponential in the depth of generic unions that mention another twice
+- T-P6-381 — `unifyAgainst` compares the same two types again for every member of a union: the inference of type arguments takes a time exponential in the depth of generic unions
+- T-P6-382 — A tuple type that mentions another twice is written out at every place: the TSIR type of a chain of tuple aliases has a size exponential in its depth
+- T-P6-388 — `claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end
+
+Found on the way (one line each: the program, what happens, what should happen):
+
+## O8 — Built-ins, calls and callbacks
+
+**Done when:** Every built-in we have a model for is used in every form of call, and harmless forms are not refused.
+
+Cases:
+- T-P6-229 — An index read of a text typed as a union of literals, and a plain object read at such a key, are refused TSL-E214
+- T-P6-230 — A module constant whose run loops over a text with `for…of` is refused as undecided
+- T-P6-231 — `[...s]` over a text is refused TSL-E512, where `for…of` over it is emitted
+- T-P6-236 — A constant that reads a text of 1201 to 4000 bytes is refused, and Lean computes it
+- T-P6-261 — A callback that declares no parameter (`ns.map(() => 1)`) makes the call an opaque external
+- T-P6-271 — A built-in string method called on a union of literals is an assumed external, not the modelled row
+- T-P6-288 — A constant of the program's own object named `Schema` is taken for Effect schema wiring, so every use of it is refused; one of Effect's under another name is refused
+- T-P6-290 — A built-in method called by a string key (`xs["join"](",")`, `Math["floor"](x)`) is refused TSL-E213
+- T-P6-319 — An unsupported expression refuses its whole function, where only the runs that reach it are unknown
+- T-P6-321 — Module state is doubted for the wrong reason: a method named `add`, a `typeof window`, or one refused write refuses functions in other files (TSL-E244)
+- T-P6-322 — A modelled built-in counts as one that may throw anything: `out.push(x)` beside a `throw`, and `toFixed` inside a `try`, are refused (TSL-E240, TSL-E239)
+- T-P6-323 — A bigint literal, `const m: Map<K, V> = new Map()` and an unannotated `let x;` are refused as `any` (TSL-E100)
+- T-P6-325 — Five harmless declarations are refused: a constructor default, an anonymous default function, a local type, a module `let` nobody writes, a reserved file name
+- T-P6-327 — `Object.keys(r)` over a `Record`, an interface with a string index signature, and a generic function that calls itself are refused
+- T-P6-328 — `Number.parseInt`, `Number.parseFloat` and `Map.has` are opaque, although Lean has their model
+- T-P6-336 — A call, with an argument, of a value that a type predicate claims is a function ends the extraction: `call of local l:x, which is not a function value`
+- T-P6-339 — `JSON.stringify(x)` of a union of texts or of scalars is refused as a value that is not exact: `x: "a" | "b"`, `x: string | number`
+- T-P6-342 — The value given to a row of `Effect` is at no flow site: a conversion that fills an optional field, or lands in a channel, is refused
+- T-P6-343 — A callback of an Effect row with a block body, a default, a pattern or a name (`Effect.map(e, f)`) is refused TSL-E500
+- T-P6-355 — `const o = { length: n }; Array.from(o, f)` is refused, though the object has no index: `Array.from` does not judge the object it reads as exact
+- T-P6-356 — The matches of a regular expression are refused TSL-E512 at a place that takes strings (`s.match(/a/g)` returned as `string[]`, mapped with `(x) => x.length`)
+
+Found on the way (one line each: the program, what happens, what should happen):
+
+## O9 — Honest reports
+
+**Done when:** Each message, level and score says what is true, in words a TypeScript user understands.
+
+Cases:
+- T-P6-252 — A refusal names a local by the id its emission uses (`some#0`, `x#2`), which the source does not contain
+- T-P6-312 — The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws
+- T-P6-317 — One module that Lean rejects sets its whole library to 0 in the score and fails `verify`
+- T-P6-318 — The report gives each declaration a level from L0 to L5 and names every opaque built-in its result rests on
+- T-P6-320 — TSL-C3 counts the code that runs, at level L3, and is not valid while a false statement is open (D-32)
+- T-P6-329 — The coverage table EL-COMP-016 is wrong in 15 rows; a script checks each row against a real sample, and each refusal has a test
+- T-P6-330 — Sixteen refusal messages name the wrong cause (TSL-E313, E100, E309, E213, E214, E235, E240, …)
+- T-P6-345 — A failed proof that names a generic instance is reported with no TypeScript declaration
+- T-P6-357 — Text that starts a line with `//@` inside a template literal or a block comment is read as a specification: TSL-E260 or TSL-E261
+- T-P6-359 — A line break in the tag of a union moves the source map of every declaration below it: the doc comment of the record holds the break as it is
+
+Found on the way (one line each: the program, what happens, what should happen):

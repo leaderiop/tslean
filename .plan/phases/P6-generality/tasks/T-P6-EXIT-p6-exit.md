@@ -97,3 +97,6 @@ PROTOCOL §13.
 
 ### 2026-12-26T20:38Z · wf191-rev-T-P6-296 · plan amendment (PROTOCOL §6.3)
 - `depends_on` += T-P6-394 (filed from the review of T-P6-296).
+
+### 2026-12-26T20:42Z · orchestrator · plan amendment (PROTOCOL §6.3, D-34)
+- P6 is worked by objective (PROTOCOL §16). The exit also needs every objective of `.plan/OBJECTIVES.md` reached, its *Found on the way* list empty included.
