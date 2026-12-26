@@ -3,9 +3,9 @@ id: T-P6-331
 title: "Author ADR-EL-018 to 024: checked `any`, real doubles, state and heap by type, classes as a closed sum, yield points, contracts with a witness, one Lean type per type"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf194-impl-T-P6-331
+claimed_at: 2026-12-26T12:30:25Z
 size: M
 priority: critical-path
 depends_on: []
@@ -26,7 +26,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-018, ADR-EL-019, ADR-EL-020, ADR-EL-021, ADR-EL-022, ADR-EL-023, ADR-EL-024]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-415
 ---
 
 # T-P6-331 — Author ADR-EL-018 to 024: checked `any`, real doubles, state and heap by type, classes as a closed sum, yield points, contracts with a witness, one Lean type per type
