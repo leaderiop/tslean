@@ -112,3 +112,14 @@ The tags of a union have this rule since T-P2-93: `unions.ts#isLeanDerivedName`.
 - **Incident, repaired.** Before the claim, a failed step in one of my commands let `git apply` of the draft run in the PRIMARY checkout. Under the §5 lock I restored exactly the patch's paths, which were the only dirty tracked ones, and compared the saved diff with the draft afterwards: same changed lines. No commit was made from that state and no work of others was in those files.
 - baseline-only: not applicable (no full check, §9.2).
 - Open: none new. T-P6-276 and T-P6-277 were filed from the draft's probes. / Next: the diff touches `packages/translate` and `packages/cli`, so the pre-merge gate runs both suites.
+
+### 2026-12-26T10:12Z · wf189-impl-T-P6-254 · review → review (resumed after the reboot, no finding, no code change)
+- Did: the first review was cut off by the reboot of 2026-12-26 before a verdict. Rebased onto `main` at 71744b2c2, no conflict; `git range-diff` shows the three commits unchanged, and `main` had moved in `.plan` only. Before the rebase every tracked file was compared with the index by content: same.
+- The untracked probe of the cut-off reviewer (`zz-rev254.test.ts`, `fixtures/zz-rev254/`) is moved to `.tmp/rev254-probe/` of the worktree. It was not run and nothing of it is committed; its verdict is unknown.
+- Acceptance, on the rebased tree:
+  - `npx vitest run packages/translate/test/derived-field-names.test.ts packages/translate/test/field-name-capture.test.ts packages/translate/test/union-helper-names.test.ts packages/cli/test/drt-derived-field-names.test.ts tests/vitest-projects.test.ts` → exit 0, 22 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Cheap gates, each exit 0: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `gen-loop-examples.mjs --check`; `check-plan.mjs` and `check-plan.mjs --touches-diff T-P6-254` on the commit of this entry.
+- Not repeated, since no code changed: the 111 affected files and the 49 mutants of the entry above.
+- Next: a fresh review from §9 step 1; the pre-merge gate runs the suites of `packages/translate` and `packages/cli`.
