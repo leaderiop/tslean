@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 233 |
-| `claimed` | 13 |
+| `claimed` | 12 |
 | `in-progress` | 1 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
 | `review` | 0 |
-| `done` | 637 |
+| `done` | 638 |
 | `dropped` | 20 |
 | **total** | **920** |
 
@@ -769,7 +769,7 @@ Sizes: S = 417, M = 361, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-293](phases/P6-generality/tasks/T-P6-293-external-over-a-lossy-value.md) | An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved | front | M | ★ | — |  | `claimed` | wf202-impl-T-P6-293 |
 | [T-P6-294](phases/P6-generality/tasks/T-P6-294-sealed-array-is-no-builder.md) | `push`, `pop` and `sort` on a sealed or frozen local array complete in the model, and Node throws | front | S | ★ | — |  | `done` | wf191-impl-T-P6-294 |
 | [T-P6-295](phases/P6-generality/tasks/T-P6-295-unnamed-union-across-modules.md) | A record with a field of an unnamed union (`(string \| number)[]`) does not cross modules: each module has its own copy, Lean rejects the program and the whole project fails | translate | M |  | — |  | `done` | wf191-impl-T-P6-295 |
-| [T-P6-296](phases/P6-generality/tasks/T-P6-296-accepted-programs-lean-rejects.md) | A field write on a `let` of a tagged union is emitted, and Lean rejects the project | front | S |  | — |  | `claimed` | wf191-impl-T-P6-296 |
+| [T-P6-296](phases/P6-generality/tasks/T-P6-296-accepted-programs-lean-rejects.md) | A field write on a `let` of a tagged union is emitted, and Lean rejects the project | front | S |  | — |  | `done` | wf191-impl-T-P6-296 |
 | [T-P6-297](phases/P6-generality/tasks/T-P6-297-own-key-holding-undefined-at-an-open-union.md) | An own key that holds `undefined` or `null` is lost where a record flows into a union of records with no tag, so the `in` test gives another answer than Node | front | S | ★ | — |  | `done` | wf197-impl-T-P6-297 |
 | [T-P6-298](phases/P6-generality/tasks/T-P6-298-marked-optional-at-an-open-union.md) | Records with no tag do not say which optional field may hold `undefined`: a key of one union is lost at another, and an exact optional field is refused where it could flow | front | S | ★ | T-P6-277, T-P6-297 |  | `todo` | — |
 | [T-P6-299](phases/P6-generality/tasks/T-P6-299-restricted-on-return.md) | A local builder that is frozen or sealed as it is returned is refused: `return Object.freeze(out)` | front | S |  | T-P6-294 |  | `todo` | — |
