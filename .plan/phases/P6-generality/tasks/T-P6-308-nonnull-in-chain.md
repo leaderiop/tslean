@@ -70,3 +70,6 @@ The chain and the `!` share one nil in the emitted term, so a nil of the element
 
 ### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `depends_on` += T-P6-360, T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.
+
+### 2026-12-26T18:28Z · wf198-impl-T-P6-263 · plan amendment (PROTOCOL §6 step 5)
+- Paired with T-P6-384: `chainIndexD` (`chainIndex({ a: [] })`) extracts since T-P6-263 and shows the same wrong value. Claim both and merge both; the fix here makes its row right.

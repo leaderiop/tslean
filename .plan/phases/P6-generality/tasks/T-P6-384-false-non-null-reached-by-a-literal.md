@@ -1,0 +1,44 @@
+---
+id: T-P6-384
+title: "The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: critical-path
+depends_on: [T-P6-360, T-P6-361]
+human_gate: null
+touches:
+  - "packages/translate/test/fixtures/unsound-programs/expected-failures.json"
+kpis: [TSL-S2]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-384 — the false `!` of a chain, reached by a literal with an empty list
+
+> **Filed 2026-12-26T18:28Z under PROTOCOL §6 step 5** by wf198-impl-T-P6-263. **Paired with T-P6-308 (PROTOCOL §5): claim both, fix once, merge both.** It has the same cause and needs no code of its own. It is a task only because §8 lets no task edit another task's key of `expected-failures.json`.
+
+## Goal
+`chainIndexD` of `unsound-programs/src/n01.ts` faults in Lean, as Node does.
+
+## Why
+```ts
+function chainIndex(o: { readonly a: readonly L[] } | undefined): number | undefined { return o?.a[0]!.b }
+function chainIndexD(): number | undefined { return chainIndex({ a: [] }) }   // Node: TypeError. Lean: undefined
+```
+Measured. `chainIndex` was wrong before, for a caller outside the program (`n01.ts#chainIndex called`, under T-P6-308). `chainIndexD` was refused (TSL-E116), because its literal holds an empty list at an optional record. T-P6-263 accepts that literal, so the wrong value is now reached from inside the program.
+
+## Instructions
+1. Claim it together with T-P6-308, on the branch of T-P6-308.
+2. When the fix of T-P6-308 makes the row right, remove the key `T-P6-384` in the same change.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/translate/test/unsound-programs.test.ts tests/unsound-programs-open-tasks.test.ts` → exit 0 with no key `T-P6-384` in the list
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

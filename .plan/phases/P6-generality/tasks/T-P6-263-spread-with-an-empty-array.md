@@ -21,6 +21,7 @@ touches:
   - ".reports/tsl/census/qadi.json"
   - "packages/translate/test/fixtures/literal-at-a-record/refused.ts"
   - "packages/front/test/untagged-record-union.test.ts"
+  - "packages/translate/test/fixtures/unsound-programs/expected-failures.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
