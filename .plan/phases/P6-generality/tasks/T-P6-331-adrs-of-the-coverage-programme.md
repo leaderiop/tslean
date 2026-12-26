@@ -20,8 +20,12 @@ touches:
   - "spec/decisions/024-one-lean-type-per-type.md"
   - "spec/decisions/index.yaml"
   - "spec/decisions/006-type-valid-input-only.md"
+  - "spec/decisions/007-jsresult-carrier.md"
   - "spec/decisions/008-jsnum-checked-safe-integers.md"
+  - "spec/decisions/010-loop-lowering.md"
   - "spec/decisions/012-tier1-ownership.md"
+  - "spec/decisions/014-differential-random-testing-gate.md"
+  - "spec/decisions/015-claim-levels-and-untrusted-z3.md"
   - "spec/README.md"
 kpis: []
 adrs: [ADR-EL-018, ADR-EL-019, ADR-EL-020, ADR-EL-021, ADR-EL-022, ADR-EL-023, ADR-EL-024]

@@ -40,7 +40,7 @@ Since Lean 4.33 `Float` is logical: `0.1 + 0.2 ≠ 0.3` is proved by `decide`. E
 
 ## Instructions
 1. `==` of `Float` is `===`; Lean's equality is `Object.is`.
-2. `floor`, `ceil`, `trunc`, `round`, `%` and `sqrt` are opaque in core: define them on the model.
+2. `floor`, `ceil` and `round` are opaque in core, and it has no `trunc` or `%`: define them on the model. `sqrt` is defined in core on Lean 4.34.0 and computes in the kernel (checked by T-P6-331).
 3. Compare with Node on edge values: NaN, -0, infinities, 2^53, subnormals, ties. The four soundness errors of Dafny's doubles were all at such edges.
 4. Take ideas from lean-hardware-float after a licence check. No Mathlib (D-31).
 5. `Object.is` is Lean's equality; the constants `Number.MAX_VALUE`, `MIN_VALUE`, `EPSILON` and the safe limits.

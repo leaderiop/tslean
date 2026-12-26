@@ -35,7 +35,7 @@ The report adopts doubles only after this test (D-31).
 
 
 ## Instructions
-1. Before the run write the stop rule: how many proofs may change, and how much slower a build may be.
+1. The stop rule is in ADR-EL-019 (section "Stop rule of the trial"). Commit the baseline of `main` it asks for before the run; a limit is changed only by an amendment of that ADR made before the measurement.
 2. Rebuild the corpus, the proofs and the three libraries on the branch. Report each proof that changed and why.
 3. Over the limit: keep `JsNum` for integers and use doubles for fractions only, and say what that costs. Then amend ADR-EL-019.
 
