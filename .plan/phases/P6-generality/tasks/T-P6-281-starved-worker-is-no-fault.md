@@ -3,9 +3,9 @@ id: T-P6-281
 title: "The DRT gate reports a machine that gives the worker no processor time as a fault of the program: a false divergence"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf187-impl-T-P6-281
+claimed_at: 2026-12-26T07:35Z
 size: S
 priority: normal
 depends_on: []
@@ -16,7 +16,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-407
 ---
 
 # T-P6-281 — a starved worker is no fault of the module
