@@ -11,7 +11,8 @@ priority: normal
 depends_on: [T-P6-228, T-P6-362]
 human_gate: null
 touches:
-  - "packages/translate/src/model-run.ts"
+  - "packages/translate/src/model-run/statements.ts"
+  - "packages/translate/src/model-run/costs.ts"
   - "packages/translate/test/constant-loops-over-a-text.test.ts"
   - "packages/translate/test/mutation-model-run-stmts.test.ts"
   - "packages/translate/test/fixtures/constant-loops-over-a-text/**"
@@ -58,3 +59,6 @@ is refused `TSL-E502`: "`for…of` over a value that is neither an array nor a s
 
 ### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `depends_on` += T-P6-362: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.
+
+### 2026-12-26T22:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `model-run.ts` was split by T-P6-362. The task now names `model-run/statements.ts`, `model-run/costs.ts`; the table old name → new module is in the handoff of T-P6-362. The claim narrows or adds as the code asks.

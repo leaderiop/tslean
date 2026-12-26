@@ -13,7 +13,7 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/convert.ts"
-  - "packages/translate/src/model-run.ts"
+  - "packages/translate/src/model-run/expr/array.ts"
   - "packages/tsir/src/flows.ts"
   - "packages/translate/test/spread-of-a-text.test.ts"
   - "packages/translate/test/fixtures/spread-of-a-text/**"
@@ -62,3 +62,6 @@ is refused `TSL-E512`: "element … str → str[] has no conversion". The flow o
 
 ### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `depends_on` += T-P6-360, T-P6-362: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.
+
+### 2026-12-26T22:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `model-run.ts` was split by T-P6-362. The task now names `model-run/expr/array.ts`; the table old name → new module is in the handoff of T-P6-362. The claim narrows or adds as the code asks.
