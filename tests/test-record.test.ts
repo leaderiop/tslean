@@ -133,6 +133,9 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     expect(trace(`${process.execPath} -e 'require("dgram").createSocket("udp4").send("x", 9, "127.0.0.1", () => process.exit())'`).none).toBe("connects (family:2)")
     expect(trace("ls /proc").none).toContain("lists the processes of the machine")
     expect(trace(connect('"/run/nobody.sock"')).none).toBe("connects (unix:/run/nobody.sock)")
+    writeFileSync(path.join(dir, "netlink.c"), "#include <linux/netlink.h>\n#include <sys/socket.h>\nint main(void) { struct sockaddr_nl a = {.nl_family = AF_NETLINK}; return connect(socket(AF_NETLINK, SOCK_RAW, 0), (struct sockaddr *)&a, sizeof a); }\n")
+    expect(spawnSync("cc", ["-o", path.join(dir, "netlink"), path.join(dir, "netlink.c")]).status).toBe(0)
+    expect(trace(path.join(dir, "netlink")), "asks this kernel").toMatchObject({ none: null, status: 0 })
     expect(trace(connect('process.env.OWN + "/s.sock"')).none).toBeNull()
   })
 
@@ -509,6 +512,17 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     git("add", "-A")
     git("commit", "-qm", "installed")
   }
+
+  it("the shared part: any variable counts, but not the session's, nor which run of the queue it is", () => {
+    install()
+    const of = (extra: Record<string, string>) => sharedPart(root, { ...environment(), TSL_HEAVY_TOKEN: "1", ...extra })
+    const base = of({})
+    expect(of({ TSL_HEAVY_TOKEN: "2", TMPDIR: "/elsewhere", CLAUDE_SESSION: "x", SHLVL: "9" })).toBe(base)
+    expect(of({ NEW_VARIABLE: "x" })).not.toBe(base)
+    expect(sharedPart(root, { ...environment(), TSL_HEAVY_TOKEN: undefined })).not.toBe(base)
+    put("node_modules/vitest/more.js", "")
+    expect(of({}), "an installed package").not.toBe(base)
+  })
 
   it("measure, keys and shadow: a change skips the test files that do not read it, and a red one that was skipped is named", () => {
     install()

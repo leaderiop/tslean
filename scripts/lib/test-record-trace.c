@@ -224,7 +224,7 @@ static void peer(pid_t tid, const uint64_t *args, int at, char *to, size_t size)
   struct iovec local = {&address, length}, remote = {(void *)args[at], length};
   if (process_vm_readv(tid, &local, 1, &remote, 1, 0) < (ssize_t)sizeof address.sun_family) return;
   if (address.sun_family == AF_UNIX) snprintf(to, size, "unix:%.100s", address.sun_path[0] ? address.sun_path : address.sun_path + 1);
-  else if (address.sun_family != AF_UNSPEC) snprintf(to, size, "family:%d", address.sun_family);
+  else if (address.sun_family != AF_UNSPEC && address.sun_family != AF_NETLINK) snprintf(to, size, "family:%d", address.sun_family);
 }
 
 /* A path of the traced program, in place; `end` as in `find`. */

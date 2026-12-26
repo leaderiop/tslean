@@ -380,10 +380,16 @@ function toolVersions(root, env) {
 /** Variables that name the calling session. Every other variable counts, also one nobody thought of. */
 const SESSION_ENV = /^(?:_|OLDPWD|SHLVL|AI_AGENT|CLAUDECODE|CLAUDE_\w+|HC_\w+|GPG_TTY|LS_COLORS|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_SESSION_\w+|SSH_\w+|MOTD_SHOWN)$/
 
+/**
+ * Variables that name one run of the heavy-run queue or of the check, or a folder made for it, another value each time: that
+ * they are set counts. A measurement has a temporary folder of its own whatever TMPDIR says.
+ */
+const RUN_ENV = new Set(["TMPDIR", "TSL_HEAVY_TOKEN", "TSL_CHECK_SLOT_HELD", "TSL_VITEST_ERRORS_FILE", "TSL_VITEST_TIMES_FILE"])
+
 const environment = (root, env) =>
   Object.entries(env)
     .filter(([name, value]) => value !== undefined && !SESSION_ENV.test(name))
-    .map(([name, value]) => [name, (name === "PATH" ? [...new Set(value.split(":"))].join(":") : value).replaceAll(root, "<root>")])
+    .map(([name, value]) => [name, RUN_ENV.has(name) ? "<run>" : (name === "PATH" ? [...new Set(value.split(":"))].join(":") : value).replaceAll(root, "<root>")])
     .sort(([a], [b]) => compare(a, b))
 
 /** The settings files every test shares, with what they import. */
