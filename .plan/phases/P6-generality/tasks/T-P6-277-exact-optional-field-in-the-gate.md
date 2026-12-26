@@ -3,9 +3,9 @@ id: T-P6-277
 title: "The DRT gate gives a spread source an explicit `undefined` in an optional field, which its type does not allow: a false divergence"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf188-impl-T-P6-277
+claimed_at: 2026-12-26T07:16Z
 size: S
 priority: normal
 depends_on: []

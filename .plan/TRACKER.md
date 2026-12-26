@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 72 |
-| `claimed` | 9 |
+| `todo` | 71 |
+| `claimed` | 10 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -750,7 +750,7 @@ Sizes: S = 353, M = 277, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-274](phases/P6-generality/tasks/T-P6-274-many-conditional-spreads.md) | An object literal with 14 conditional spreads takes the translator minutes: each doubles the term | translate | S |  | T-P6-234 |  | `todo` | — |
 | [T-P6-275](phases/P6-generality/tasks/T-P6-275-union-of-kinds-as-unknown.md) | A value of a union of kinds (`string \| number`) is refused TSL-E512 at a place typed `unknown` | translate | S |  | — |  | `todo` | — |
 | [T-P6-276](phases/P6-generality/tasks/T-P6-276-local-named-rec.md) | A local named `rec` (`const rec = r.n`) is emitted `let rec := …`, which Lean reads as a recursive definition: Lean rejects the module | translate | S |  | T-P6-254 |  | `todo` | — |
-| [T-P6-277](phases/P6-generality/tasks/T-P6-277-exact-optional-field-in-the-gate.md) | The DRT gate gives a spread source an explicit `undefined` in an optional field, which its type does not allow: a false divergence | drt | S |  | — |  | `todo` | — |
+| [T-P6-277](phases/P6-generality/tasks/T-P6-277-exact-optional-field-in-the-gate.md) | The DRT gate gives a spread source an explicit `undefined` in an optional field, which its type does not allow: a false divergence | drt | S |  | — |  | `claimed` | wf188-impl-T-P6-277 |
 | [T-P6-278](phases/P6-generality/tasks/T-P6-278-generic-instance-of-unknown.md) | An instance of a generic interface that holds an `unknown` (`Box<unknown>`, a port `Repo<unknown>`) is refused TSL-E101 | front | S |  | T-P6-250, T-P6-226 |  | `todo` | — |
 | [T-P6-279](phases/P6-generality/tasks/T-P6-279-member-of-an-undeclared-union.md) | A member of a union that no alias of the module declares (written in place, or imported) has one record before the union is first read and another after: Lean rejects the module | front | S |  | T-P6-208, T-P6-212 |  | `todo` | — |
 | [T-P6-280](phases/P6-generality/tasks/T-P6-280-intersection-member-of-a-union.md) | A union with a member that is an intersection of object types (`type A = { k: "a" } & { n: number }`) is refused TSL-E103 | front | S |  | T-P6-208, T-P6-212 |  | `todo` | — |
