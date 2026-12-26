@@ -3,7 +3,7 @@ id: T-P6-293
 title: "An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf202-impl-T-P6-293
 claimed_at: 2026-12-26T10:45Z
 size: M
@@ -295,3 +295,22 @@ T-P6-89 asks whether JavaScript fixes the result from the operands. Nobody asks 
 - Flakes: none
 - Deviations: `touches` +`packages/translate/test/recorded/**` (b9b59139f) while T-P6-364 and T-P6-366 listed it too: it is generated, and the other tasks amended it in the same way. After a rebase the reviewer runs `node scripts/record-tsir.mjs --check`, and `--all` if it is stale.
 - Open: T-P6-355 (from the second round).
+
+### 2026-12-26T21:52Z · wf202-rev-T-P6-293 · review → in-progress (changes requested, fourth review)
+- Reviewed at cc8a5750a. F8 and F9 are fixed, and one rule for every operand and for the result is the right design. Two false theorems of the same form remain: each program below is extracted, Node answers `false`, and "whenever it answers, it answers `true`" is proved in real Lean on this tree by `twiceRead` (axioms: `propext` only). Not rebased.
+- Findings:
+  - [ ] **F10 (soundness, code of this round). The numbers of `typeSays` collide.** A declaration met again is written `"<n>"`, where `n` counts every declaration met, those that say nothing included. The text shows nothing of those, so two types with a different number of them give one text. A union of string literals is an `enum` declaration, a `string` is none, and both are `JsString` in the shape:
+    - `type P = { a: "m" | "n"; b: X; c: Y; d: X }`, `type Q = { a: string; b: X; c: Y; d: Y }`, `type R = { a: string; b: X; c: Y; d: U }`. Both `P` and `Q` say `{"b":{"k":"x"},"c":{"k":"y"},"d":"2"}`. With `rd = (xs: readonly R[]): string => xs.map((r) => r.d.k).join()`, `rd(Array.from<R>(xs)) === rd(Array.from<R>(ys))` for one `P` and one `Q` calls `ext_es_ArrayConstructor_from_89ec52b4` twice at one operand.
+    - Rule: a reference must name something that the text itself shows (for example the number is written with the text it stands for, `1={…}`), so that the text can be read back without the declarations. Add the program to `MOVED`, and a row of `external-operands.test.ts` with a silent declaration before the repeated one.
+  - [ ] **F11 (soundness, `main` has it too). A key the operand's type does not declare is lost, and the type of the result declares it.** The header of `external-operands.ts` lists the undeclared key among what an encoding drops, and `carry`, `iterate`, `own` and `entries` answer that nothing is read of it. With `type V = { v: number }`, `type W = { v: number; k?: "x" | "y" }`, `kk = (ws: readonly W[]): string => ws.map((w) => w.k ?? "none").join()`, and `x: V = px`, `y: V = py`:
+    - proved: `kk(Array.from<W>(xs)) === kk(Array.from<W>(ys))` (`xs: V[] = [px]`, `ys: V[] = [py]`) and `kk(Object.values<W>({ a: x })) === kk(Object.values<W>({ a: y }))`;
+    - the same constant at the same operand, not proved by me: `Map.groupBy<string, W>(xs, h)`, `Object.fromEntries<W>(pairs)`, `Array.of<{ i: W }>({ i: x })` (nested), and `Array.of<N>(x)` with `N = { v: number; a: number } | { v: number }`, told apart by `"a" in n`.
+    - `const ws: W[] = xs`, `[].concat(xs)`, `with(0, x)`, `reduceRight<W>` and `Array.from(xs, f)` with `f: (w: W) => …` are refused `TSL-E305` for this reason: they have a flow site. The members that move a value to a type argument the program writes have none, so R-Exact never sees the flow from the type of the operand to the type of the result.
+    - Rule: that flow is judged like any other (a flow site from the element or value of the operand to its place in the result, or the same question in `externalOperands`, answered `keys`), at any depth and for a union told apart by a key. Default deny for a member that moves and has no known place. If the fix needs `packages/front/src/ownership/exact.ts`, check its holders first (§6 step 3).
+  - [ ] **F12 (test rows).** Two surviving mutants of `typeSays`: `says(arg, false)` made `true` for the arguments of a `lib` type, and `says(m, false)` made `true` for the members of a `typeofUnion`. The third survivor, the text of a map's key dropped, looks equivalent today (a key is a primitive, and a nil key is refused `TSL-E205`): add a row or say so at the line.
+- Checked and found right: `X[]` against `Y[]` moved to `W` (two constants), `Array.of` of `null` against `undefined`, unions that differ in the name of the tag field only (two Lean types: it is in the key of the shape), enums, a nil as a key of a `Set` or a `Map` (refused), class instances and tested `unknown` elements (refused), functions moved to a wider or narrower parameter.
+- Reviewer runs: the three acceptance files with `external-operands`, `decls`, `builtins-flow-facts`: exit 0, 155 passed. `tsl-census --corpus generality --check`: exit 0. `--touches-diff`: exit 0, 92 paths. Tracker diff empty. The cheap gates and the pre-merge gate were not run (§9 step 2.5: only for an approval).
+- Mutations: 19 applied to `typeSays`, `tagsOf` and `told`, against `external-operands.test.ts` and the front `external-lossy-arguments.test.ts`: 16 killed, 3 survived (F12).
+- Deviations 1 to 6: accepted. The first difference of each recording is not enough to read a regeneration, but `recorded-tsir-fresh` compares the whole documents.
+- Evidence: the probe programs are in `.tmp/r4`, `.tmp/r5` and `.tmp/r6` of the worktree; `node --experimental-strip-types .tmp/rprove.mts .tmp/r5` proves the three theorems.
+- Baseline-only: no
