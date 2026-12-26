@@ -3,9 +3,9 @@ id: T-P6-365
 title: "Move translator tests onto recorded TSIR, batch 2 of 6"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf198-impl-T-P6-365
+claimed_at: 2026-12-26T20:40Z
 size: M
 priority: critical-path
 depends_on: [T-P6-363]
@@ -38,7 +38,6 @@ touches:
   - "packages/translate/test/field-name-capture.test.ts"
   - "packages/translate/test/field-named-union.test.ts"
   - "packages/translate/test/flag-dependent-types.test.ts"
-  - "packages/translate/test/flatmap-result.test.ts"
   - "packages/translate/test/flow-conversions.test.ts"
   - "packages/translate/test/frac-search.test.ts"
   - "packages/translate/test/fresh-container-targets.test.ts"
@@ -48,7 +47,6 @@ touches:
   - "packages/translate/test/function-value-in-place.test.ts"
   - "packages/translate/test/gen-type-arguments.test.ts"
   - "packages/translate/test/generic-nil-alias.test.ts"
-  - "packages/translate/test/generic-type-declarations.test.ts"
   - "packages/translate/test/index-eval-order.test.ts"
   - "packages/translate/test/index-of-a-literal-text.test.ts"
   - "packages/translate/test/index-semantics.test.ts"
