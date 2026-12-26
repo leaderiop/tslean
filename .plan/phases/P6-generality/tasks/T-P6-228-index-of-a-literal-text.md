@@ -3,7 +3,7 @@ id: T-P6-228
 title: "An index read of a text whose type is a literal is emitted as an array read and rejected by Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf189-impl-T-P6-228
 claimed_at: 2026-12-26T12:09Z
 size: S
@@ -50,9 +50,9 @@ Both are emitted with `TsLean.Array.getIndex`, and Lean answers `Application typ
 2. Decide it by the kind of the type, in one place, not by a second case for `lit`. Look at the other tests of `k === "str"` in `expr.ts` and `model-run.ts` for the same confusion.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/index-of-a-literal-text.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/index-of-a-literal-text.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -76,3 +76,33 @@ Both are emitted with `TsLean.Array.getIndex`, and Lean answers `Application typ
 - Trial merge with T-P6-227 at e648d9b29 and T-P6-234 at 8aa0c5be0: 20 files of constants and of the reference run → 990 passed. The conflicts are the import line of `model-run.ts` and appended lines. T-P6-225 conflicts in the import line of `expr.ts`.
 - Left for the claim: the rebase, the affected files again, the generators' `--check`, the check-steps and the source guards. None of these was run.
 - Probed: 34 functions over literals, unions of literals, templates and aliases, by reading the emission; Lean named no error but the externals the probe did not declare, and no value was compared with Node. Filed: T-P6-271 (a built-in method of a union of literals is an assumed external).
+
+### 2026-12-26T12:30Z · wf189-impl-T-P6-228 · in-progress → review
+- Did: `baseTypeOf(type, decls)` and `indexedElementOf(receiver, decls)` in `packages/tsir/src/decls.ts` say what a value of a type is (a literal is its primitive, a union of string literals a string, aliases followed). The index read and its stored type, `length`, `for…of` (its list, its element, the type of its binding in `flows.ts`) and the stored type of the reference run ask them. `kindTruthiness` is deleted: `truthiness` tests a literal as its kind. No case was added beside `k === "str"`.
+- Acceptance:
+  - `npx vitest run packages/translate/test/index-of-a-literal-text.test.ts` → exit 0, 4 passed. With `packages/translate/src` and `packages/tsir/src` of main (30f1e4541) under the same tests → exit 1, 4 of 4 failed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+  - Hand-applied mutants: 21 of 21 killed (list below)
+  - `pnpm check` → deferred to the sentinel (§9.2), not run
+- Cheap gates:
+  - `gen-tsir-goldens.mjs --check` → exit 0; `gen-loop-examples.mjs --check` → exit 0
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0
+  - `node scripts/check-plan.mjs --touches-diff T-P6-228` → exit 0, 16 paths, all inside
+  - 124 affected test files (flows, declarations, expression, constant, loop, text and nil rows, `mutation-expr-s*`, source guards, `vitest-projects`, `scale-bound`, `pipeline`) with `--maxWorkers=4` → exit 0, 2707 passed
+  - `npx vitest run packages/cli/test/verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0
+  - `node scripts/run-check.mjs --step` with the 17 static steps of §9.2 rule 3 → exit 3, its pass
+- Tree: b58fe9e63117d563263edceb4ce23f6feca50fe7 before this entry; base 2667474839fc18dcbf1e8b0a5a0d77ed787fb6ab
+- Baseline-only: no full check was run (§9.2)
+- Mutants, `mutation → killing test` (I = `index-of-a-literal-text`, B = `base-type`, F = `field-added-by-predicate`):
+  - `baseTypeOf`: an enum is not a string, every declaration is a string, a literal is itself, a number literal is a boolean, a string literal is a number, an unresolved type throws → B
+  - `indexedElementOf`: the receiver's own type, an option not looked through, no element of a string, none of an array → B
+  - `flows.ts`, the binding asks the type itself → B
+  - `emitIndex` at the receiver's own type, or at the option → I; `length` at the own type → I; the list of `for…of` at the own type → I; its element at the own type → I; no stored type of an element → I; no stored element in the reference run → I
+  - `hasProperty`: no text has a length → I; every type has a length, a text or a list has every property → F (these two survive I and B)
+- Probes, not committed: 31 functions over index types (`1`, `0 | 1`), template literal types, `switch` narrowing, closures, `map` callbacks, sets and lists of literals, unions of literals in a record. Lean's only error was the external of `charAt`, which the probe does not declare. Values were not compared with Node there; the committed rows compare them.
+- Regenerated artifacts: unchanged
+- hub packages/translate/src/expr.ts: conflict with T-P6-293 (`tsl/T-P6-293-external-lossy-value`, in progress); the task that lands second resolves it
+- Flakes: none
+- Deviations: the code was drafted in a detached worktree while T-P6-227 and then T-P6-270 held its files, and moved to this branch after the claim.
+- Open: T-P6-271 (built-in methods of a union of literals), T-P6-229, T-P6-230, T-P6-231, filed earlier from this task's probes. Nothing new was filed.
+- Next: the reviewer runs the §9.2 gate.
