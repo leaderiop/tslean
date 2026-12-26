@@ -29,6 +29,8 @@ touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/collect.ts"
   - "packages/front/src/types/structural.ts"
+  - "packages/front/src/ownership/exact.ts"
+  - "spec/components/007-ownership-tier1.md"
   - "packages/front/test/optional-undefined-marker.test.ts"
   - "packages/front/test/fixtures/optional-undefined-marker/**"
   - "packages/front/test/nilable-union-alias.test.ts"
@@ -106,3 +108,6 @@ Under `exactOptionalPropertyTypes` the gate calls it with `[{ rec: 0 }, { rec: u
 - Runs on that tree, exit 0: 38 test files (2681 tests), then 56 (1319 tests, `mutation-expr-s01` to `s10`, the panic sweeps and `drt-exact-optional-field` included); `pnpm typecheck:packages`; front hygiene; the goldens, corpus and loop-example `--check`; the three spec checks; check-steps 71 (both), 73, 75, 76 (after the proof edit), 79, 80-lake-oracle, 81, 82, 83, 84, 85, 88.
 - 29 hand mutants: 26 killed. `present-nonundef-none` is equivalent: an option whose `none` is `null` in an optional field has no codec (TSL-E123 in the front). `same-named` and `signature` guard the same thing twice, and both together are killed. Script: `/home/yopu/.local/state/tslean-drafts/T-P6-277/mut277.py`.
 - Left, in this order, once T-P6-293 and T-P6-295 are `done`: rebase; goldens, corpus, digest and verify report, DRT pin (`ts-lean drt --profile pr`); check-steps 72, 74, 76, 80-drt-pr, 86; one full `node scripts/drt-mutation.mjs --jobs 3` (about 3 hours); the targeted tests again; handoff to review.
+
+### 2026-12-26T20:49Z · wf196-impl-T-P6-277 · plan amendment (PROTOCOL §6.3)
+- `touches` += `packages/front/src/ownership/exact.ts`, `spec/components/007-ownership-tier1.md`: two types in place that differ by the marker are two records, so a value made at one and read by `JSON.stringify` or `Object.keys` at the other was refused TSL-E305, and it was accepted before. The same for the argument of `new Map` is T-P6-396.

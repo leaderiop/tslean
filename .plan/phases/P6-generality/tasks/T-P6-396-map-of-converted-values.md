@@ -1,0 +1,61 @@
+---
+id: T-P6-396
+title: "`new Map<K, V>(entries)` and `new Map<K, V>(m)` whose values are records of another declaration than `V` are refused TSL-E205, where the same flow converts elsewhere"
+phase: P6
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-277]
+human_gate: null
+touches:
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/translate/src/facade.ts"
+  - "packages/front/test/map-of-converted-values.test.ts"
+  - "packages/translate/test/map-of-converted-values.test.ts"
+  - "packages/translate/test/fixtures/map-of-converted-values/**"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-396 — a map built from values of another record
+
+> **Filed 2026-12-26 under PROTOCOL §6 step 5** by wf196-impl-T-P6-277, from a probe. Loud: a located refusal.
+
+## Goal
+The argument of `new Map` is converted to the entry type of the map it builds, as an argument of `concat` or an assigned list is.
+
+## Why
+```ts
+interface A { readonly n?: number; readonly z: number }
+interface B { readonly n?: number; readonly z: number }
+export function named(as: readonly (readonly [string, A])[]): number { return new Map<string, B>(as).size }                          // TSL-E205, before T-P6-277 too
+type E = { readonly n?: number }
+type O = { readonly n?: number | undefined }
+export function inline(es: readonly (readonly [string, E])[]): number { return new Map<string, O>(es).size }                        // TSL-E205 since T-P6-277
+```
+Measured. The forms `Map.new:entries` and `Map.new:copy` ask for one type (`sameType`), because their emission converts no value. Assigning the list to `readonly (readonly [string, O])[]` first is accepted and converts it. T-P6-277 makes `E` and `O` two records, so the second program, accepted before it, joined the first.
+
+## Read first
+- `packages/tsir/src/builtins/forms.ts`: `entriesOf`, `mapConstructorRejection`, `"Map.new:copy"`
+- `packages/translate/src/facade.ts`: `"Map.new:entries"`; `packages/tsir/src/builtins/flow-facts.ts`: how a library argument states the type its place has
+
+## Instructions
+1. Red first, against Node: both forms, with entries in a list and in a map, a wider record, a variant into its union, and a value with a nil.
+2. One rule: the argument lands at the entry type of the constructed map, so the exactness check sees the flow and the translator converts it. A flow with no conversion stays refused.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/map-of-converted-values.test.ts packages/translate/test/map-of-converted-values.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- `new Set` over records: refused for the identity of its elements (TSL-E304).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

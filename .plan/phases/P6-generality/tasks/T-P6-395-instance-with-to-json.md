@@ -1,0 +1,67 @@
+---
+id: T-P6-395
+title: "`JSON.stringify` of a class instance held at a plain type ignores its `toJSON`: a false equality is proved"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: critical-path
+depends_on: [T-P6-277]
+human_gate: null
+touches:
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/test/instance-with-to-json.test.ts"
+  - "packages/front/test/fixtures/instance-with-to-json/**"
+  - "packages/translate/test/instance-with-to-json.test.ts"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/README.md"
+  - "fixtures/README.md"
+kpis: [TSL-S2]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-395 — an instance whose `toJSON` its type does not show
+
+> **Filed 2026-12-26 under PROTOCOL §6 step 5** by wf196-impl-T-P6-277, from a probe. Silent: an edge of T-P6-316.
+
+## Goal
+`JSON.stringify` of a value that may be an instance of a class with a `toJSON` gives Node's text or is refused, whatever type the value is held at.
+
+## Why
+```ts
+export class Q { readonly n: number; readonly y: string; constructor(n: number, y: string) { this.n = n; this.y = y } toJSON(): string { return "q" } }
+type In = { readonly n: number; readonly y: string }
+const lit = (s: string): In => ({ n: 1, y: s })
+const mk = (s: string): In => new Q(1, s)
+export function result(s: string): boolean { return JSON.stringify(mk(s)) === JSON.stringify(lit(s)) }
+export function local(s: string): boolean { const p: In = new Q(1, s); return JSON.stringify(p) === JSON.stringify(lit(s)) }
+export function chosen(s: string): boolean { const p: In = s === "a" ? new Q(1, s) : lit(s); return JSON.stringify(p) === JSON.stringify(lit(s)) }
+```
+Measured on `main` at d1226756c. All three are extracted and emitted; Node gives `false` for each (`"q"` against `{"n":1,"y":"a"}`). In Lean both arguments of the external are the one record `{ n := 1, y := s }`, and `(result s).run = some (.ok b) → b = true` is proved on the emitted text (axioms: `propext` only).
+
+The type `In`, written in place, has the shape of `Q`, so it is mapped to the record of the class. `refuseUnserialized` (`lower/expr.ts`) asks the CHECKER's type at the argument for a `toJSON`, and `In` has none; R-Exact then calls the value exact, because `new Q` returns an object literal at the record. With an interface of the same fields in place of `In` the flow is refused TSL-E305. In a list, in a field and through a cast it is refused too.
+
+## Read first
+- `packages/front/src/lower/expr.ts`: `refuseUnserialized`
+- `packages/front/src/ownership/exact.ts`: `flowExact`, `exactResultFunctions`, `sameKeys` and `classRecords` (T-P6-277: a class's record is not taken for another record in the deep reading)
+
+## Instructions
+1. Red first, against Node: the three forms above, a constant of the module, a parameter behind `//@ exact`, a class from another module, a `toJSON` that is a field holding a function, and controls with a class that has no `toJSON`.
+2. One rule, of the VALUE and not of the type at the call: a value built by the constructor of a class with a `toJSON` is not exact for the deep reading. The class's functions are in the program (`Class.toJSON`), a refused one included: decide where that fact comes from so that a refused `toJSON` still counts.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/instance-with-to-json.test.ts packages/translate/test/instance-with-to-json.test.ts` → exit 0, red before the fix
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] An instance of a class without `toJSON` is accepted wherever it is today
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- A model of `JSON.stringify` that calls `toJSON`: T-P11-11.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
