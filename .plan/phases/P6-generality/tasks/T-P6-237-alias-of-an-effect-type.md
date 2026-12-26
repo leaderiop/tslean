@@ -3,9 +3,9 @@ id: T-P6-237
 title: "An alias of an Effect type (`type ES = Effect.Effect<string>`) is mapped to an Effect of the alias: `Effect<Effect<string>>`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf185-impl-T-P6-237
+claimed_at: 2026-12-26T01:04:51Z
 size: S
 priority: normal
 depends_on: []
@@ -15,6 +15,8 @@ touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/test/effect-type-alias.test.ts"
   - "packages/front/test/fixtures/effect-type-alias/**"
+  - "packages/front/test/types.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/translate/test/effect-type-alias.test.ts"
   - "packages/translate/test/fixtures/effect-type-alias/**"
   - "fixtures/README.md"
