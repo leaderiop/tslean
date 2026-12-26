@@ -3,7 +3,7 @@ id: T-P6-331
 title: "Author ADR-EL-018 to 024: checked `any`, real doubles, state and heap by type, classes as a closed sum, yield points, contracts with a witness, one Lean type per type"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf194-impl-T-P6-331
 claimed_at: 2026-12-26T12:30:25Z
 size: M
@@ -59,7 +59,7 @@ D-31 records what was decided; an ADR says what the code must keep. A late chang
 
 ## Acceptance criteria
 - [x] `check-registries` and `check-ccr` pass
-- [ ] each ADR says which clause of an older one it changes, and when
+- [x] each ADR says which clause of an older one it changes, and when
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -112,3 +112,32 @@ D-31 records what was decided; an ADR says what the code must keep. A late chang
 - Gates: `pnpm typecheck:packages` 0, `check-front-hygiene` 0, `check-plan` 0, `check-plan --touches-diff T-P6-331` 0; tracker diff empty.
 - Pre-merge gate: not run (only for an approval).
 - Next: the implementer answers the six points; the other parts (021, 022, 024, the index and the register entry) need no change.
+
+### 2026-12-26T12:46Z · wf194-impl-T-P6-331 · in-progress → review
+- Did: all six findings answered in the texts and the samples; branch rebased onto e49e938a9.
+  1. 018: a property read has one rule: own keys (`length` and indices of texts and arrays too), then inherited names, where a member the model lacks is a model fault, then `undefined` only for a name known to be absent. The sample carries the complete name lists of the built-in prototypes, and a text is a list of UTF-16 units. Examples for own, inherited, shadowed and absent names. The same fault was in `Js.keys` (it answered `[]` for a text, an array and `null`): it throws or faults now.
+  2. 019: the general rule for `-0`, a table of the operators (`*`, unary `-`, `/`, `%`, `trunc`, `ceil`, `round`, `floor`), and the sample for `*`, unary `-` and `/` with both forms of the lemma. It also shows why `==` is not enough under `1 / x`.
+  3. 020 section 1: the carrier goes to a function that uses a cell or the heap, draws a bit, makes an outside call with a new result, or calls such a function. ADR-EL-007 row and header line name T-P10-05, T-P11-26 and T-P12-03 too; 023 says the same for outside calls.
+  4. 023: two rows for ADR-EL-013 (T-P11-24), one for ADR-EL-007, "Kept from" corrected, header line in ADR-EL-013. The person writes only the project file; `External.lean` stays generated and holds the condition and the `opaque` constant. The text of BEH-EL-019 is true today, so it is not changed here; T-P11-24 now has that file in its `touches` and the instruction.
+  5. 020 section 2: an address is unique in the whole heap, by one counter for all maps. The sample proves that allocation and a write keep this and that objects of two classes never share an address.
+  6. 020 sample: `put_same`, `put_other` and `put_points` state what a write changes and what it does not.
+- Plan commit on `main` (e49e938a9): `touches` +ADR-EL-013. The tasks that repeated an old sentence follow the ADRs: T-P11-03, T-P13-02, T-P10-05, T-P11-24, T-P11-26 (now also after T-P10-01, because it needs the carrier), T-P12-02.
+- Acceptance:
+  - `node spec/scripts/check-registries.mjs` → exit 0, 5 registries; `check-ccr.mjs` → exit 0, 402/402; `check-links.mjs` → exit 0, 337 links; `check-doc-examples.mjs`, `check-dod-table.mjs` → exit 0
+  - each ADR says which clause it changes and when: ADR-EL-013 and the carrier rows added; ticked again
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-331` → exit 0 (18 paths). No generator and no test file reads `spec/decisions`, so no vitest file is affected.
+- Samples: 8 of 8 blocks extracted from the texts, `lean` 4.34.0 exit 0; axioms within the standard three. Node 26.13.0: every value of the 018 examples agrees, its name lists equal `Object.getOwnPropertyNames` of the five prototypes with no name missing or extra, each example of the 019 table is `-0`, and `new C() === new D()` is `false`.
+- Probes: 16 edits of the samples, 16 rejected by Lean.
+  - 018 (7): inherited name answers `undefined`; `length` not own; indices not own; prototype before own keys; absent name faults; Object.prototype left out; code points in place of code units
+  - 019 (4): `0 * -5`, `-(0)`, `0 / -5` equal to 0; `==` kept by `1 / x`
+  - 020 (5): `put` writes every address (the survivor of the review), writes nothing, clears the other map; allocation does not advance the common counter; allocation at a place of its own
+- Tree: base e49e938a9, content commit e78eba4f4, tree cfb583110346cbd1e0efe43d8cf89bc960b644fd
+- Baseline-only: not run (§9.2)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations:
+  1. `%` and the rounding functions are in the table of 019 but not in the sample: core has no `%` or `trunc` on `Float`, and the others are opaque there. T-P11-02 defines them.
+  2. Limit 2 of the stop rule now names the two forms of the `-0` rule as the allowed correction. No measurement has been made.
+- Open: none.
+- Next: 021, 022, 024 and `index.yaml` are unchanged since the review.
