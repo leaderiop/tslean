@@ -897,8 +897,8 @@ function nonRecordKind(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>)
  * (parameters contravariantly, the result covariantly), library type
  * arguments. A walk relates a pair of types once for what is excused there (T-P6-82). A record flowing
  * into records with no tag is found too where it may hold a key without a value
- * (`nilKey`); `valued` names the fields of the value itself that are known to
- * hold one whenever they are there (`valuedFields`). */
+ * (`nilKey`); `valued` names the fields of the value itself that its
+ * build shows to hold one whenever they are there (`valuedFields`). */
 export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, valued: ReadonlySet<string> = NONE_VALUED): { readonly path: string; readonly kind: string } | undefined {
   return nonRecordPart(from, to, decls, new RelatedPairs(), valued)
 }
@@ -1042,13 +1042,19 @@ function mayHoldNil(field: { readonly type: TsirType; readonly optional: boolean
   return k === "option" || NIL_KINDS.has(k)
 }
 
+/** Does the type of `record` say that the key of its field `own` can be there and hold `undefined` or `null`? An optional field
+ * of an open record is under the rule of `nilKey` where its value was built: its key is there only with a value. */
+function nilKeyByType(record: RecordTypeDecl, own: TsirField, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
+  return (record.exact || !own.optional) && mayHoldNil(own, decls)
+}
+
 /** The first optional field of the open record `target` (records with no tag, T-P6-160) whose key `source` may hold with
  * `undefined` or `null` (T-P6-297). Presence is `!== undefined` in the model (`"f" in x`, T-P6-178), so the open record holds a
- * key only with a value: a flow of `{ a: 0, b: undefined }` would lose `b`. An optional field of a `source` that is open
- * itself is under the same rule where its value was built. A value from outside the program is the located reliance's. */
+ * key only with a value: a flow of `{ a: 0, b: undefined }` would lose `b`. A value from outside the program is the located
+ * reliance's. */
 function nilKey(source: RecordTypeDecl, target: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>, valued: ReadonlySet<string>): string | undefined {
   if (target.exact) return undefined
-  return source.fields.find((own) => (source.exact || !own.optional) && !valued.has(own.name) && mayHoldNil(own, decls) && target.fields.some((slot) => slot.name === own.name && slot.optional))?.name
+  return source.fields.find((own) => !valued.has(own.name) && nilKeyByType(source, own, decls) && target.fields.some((slot) => slot.name === own.name && slot.optional))?.name
 }
 
 /** An expression that builds a record: an object literal, an update or a merge. */
@@ -1059,7 +1065,7 @@ const isRecordBuild = (expr: TsirExpr): expr is Extract<TsirExpr, { readonly k: 
 function mayHoldNilKey(expr: TsirExpr, name: string, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
   if (expr.k === "cond") return mayHoldNilKey(expr.then, name, decls) || mayHoldNilKey(expr.else, name, decls)
   if (!isRecordBuild(expr)) {
-    return recordsOf(presentPart(expr.type, decls), decls).some((source) => source.fields.some((own) => own.name === name && (source.exact || !own.optional) && mayHoldNil(own, decls)))
+    return recordsOf(presentPart(expr.type, decls), decls).some((source) => source.fields.some((own) => own.name === name && nilKeyByType(source, own, decls)))
   }
   const written = expr.k === "spreadMerge" ? writtenFields(expr.sources) : expr.fields
   if (written.some((field) => field.name === name && mayHoldNil({ type: field.value.type, optional: false }, decls))) return true
@@ -1067,11 +1073,11 @@ function mayHoldNilKey(expr: TsirExpr, name: string, decls: ReadonlyMap<string, 
   return sites.some((site) => !site.overriddenAfter.has(name) && mayHoldNilKey(site.value, name, decls))
 }
 
-/** The fields of the record `expr` is that hold a value whenever they are there: the type of one may say that it can be
- * `undefined`, and the build says which it is (`{ a, ...(b !== undefined ? { b } : {}) }`). */
+/** The fields of the record `expr` is whose key may hold `undefined` or `null` by its type and never does by its build
+ * (`{ a, ...(b !== undefined ? { b } : {}) }`). None for a value that is not built here: its type is all that is known. */
 function valuedFields(expr: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlySet<string> {
-  const fields = recordsOf(presentPart(expr.type, decls), decls).flatMap((record) => record.fields)
-  return new Set(fields.filter((field) => !mayHoldNilKey(expr, field.name, decls)).map((field) => field.name))
+  const byType = recordsOf(presentPart(expr.type, decls), decls).flatMap((record) => record.fields.filter((own) => nilKeyByType(record, own, decls)))
+  return new Set(byType.filter((own) => !mayHoldNilKey(expr, own.name, decls)).map((own) => own.name))
 }
 
 /** `nilKey` of a record built at an open record itself, with no flow into it: the field, and the record. */
