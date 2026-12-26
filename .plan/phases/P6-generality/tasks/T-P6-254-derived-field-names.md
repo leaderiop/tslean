@@ -3,7 +3,7 @@ id: T-P6-254
 title: "A record field named like a constant Lean derives (`rec`, `casesOn`) is declared twice: Lean rejects the module"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf188-impl-T-P6-254
 claimed_at: 2026-12-26T07:16Z
 size: S
@@ -69,9 +69,9 @@ The tags of a union have this rule since T-P2-93: `unions.ts#isLeanDerivedName`.
 3. Narrow or widen `touches` at the claim to the files that spell a field.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/derived-field-names.test.ts` → exit 0, red before the fix, with rows that run in Node and in Lean
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/derived-field-names.test.ts` → exit 0, red before the fix, with rows that run in Node and in Lean
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -92,3 +92,23 @@ The tags of a union have this rule since T-P2-93: `unions.ts#isLeanDerivedName`.
 - Mutants, 49 by hand: 48 killed, 20 of the rule, of the list and of the order of the fields, 28 of the 29 places that call `projName`. The survivor is equivalent: the constant `projName("_tag")` in `expr.ts` is `_tag` either way.
 - Filed from its probes: T-P6-276 (a local named `rec`), T-P6-277 (the DRT gate samples an explicit `undefined` a type does not allow).
 - Left for the claim: the rebase, `rg mangleIdent packages/translate/src` for a new place that spells a field, the affected files again, the check-steps and the source guards. None of the last two was run.
+
+### 2026-12-26T07:48Z · wf188-impl-T-P6-254 · in-progress → review
+- Did: applied the draft of the entry above on `main` (T-P6-247 and T-P6-255 merged since its base; only `fixtures/README.md` conflicted, append-only, both rows kept). The rule is as described there: `names.ts#projName` is the one spelling of a field. `rg 'mangleIdent|escapeIdent' packages/translate/src`: no place left that spells a field, none added by the tasks merged since. No spec text states the spelling of a field: no CCR.
+- **Changed from the draft.** Check-step 82-lean-seam, which the draft had not run, was red: its first test imported `packages/cli/src/pipeline`, which a test of another package must not. The compiled-oracle run (every function of the fixture, codecs and ports) is now `packages/cli/test/drt-derived-field-names.test.ts` (`touches` amended on `main` in 955485ccc). The test of `packages/translate` has rows of its own that run in Node and as `#guard` in Lean.
+- Acceptance:
+  - `npx vitest run packages/translate/test/derived-field-names.test.ts packages/translate/test/field-name-capture.test.ts packages/translate/test/union-helper-names.test.ts packages/cli/test/drt-derived-field-names.test.ts tests/vitest-projects.test.ts` → exit 0, 22 passed
+  - red: the two new files with `projName` = `mangleIdent` (the spelling of `main`) → exit 1, 5 of 5 failed, "(kernel) constant has already been declared 'TsLeanCorpus.Shapes.Shape_rec_7ddddde3.rec'"
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, corpus text unchanged
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Affected: the 91 files of the draft's list and the test files of `packages/translate` changed since its base, 111 files, `npx vitest run --maxWorkers=4 …` → exit 0, 2443 passed. Run on dc3f2c675 with this `src`; after it only tests, `vitest.config.ts` and `fixtures/README.md` changed, and `main` moved in the queue scripts, their test and `.plan` only.
+- `npx vitest run packages/cli/test/scale-bound.test.ts packages/cli/test/pipeline.test.ts` → exit 0, 70 passed; `npx vitest run packages/cli/test/verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0, digest unchanged (same `src`)
+- Gates on the rebased tree, each exit 0: `pnpm typecheck:packages`, `gen-loop-examples.mjs --check`, `check-front-hygiene.mjs`, `drt-mutation.mjs --check-fresh`, the static steps of §9.2 rule 3 in one `run-check.mjs --step` (82-lean-seam included), the source guards (14 files, 267 passed). `check-plan.mjs` and `check-plan.mjs --touches-diff T-P6-254` on the commit of this entry.
+- Mutants, 49 by hand, on this test layout: 48 killed.
+  - 10 of the rule and of the order of the fields (each condition of `isTakenInStructure` and of `isLeanDerivedName` removed, the primes not stripped or only one, the rank, the sort, `captured.add`) → `derived-field-names.test.ts` or `field-name-capture.test.ts`; 10 names removed from `LEAN_DERIVED` → "what Lean declares under a structure …" (`ctorElim` → "two fields never get one spelling …")
+  - `projName` → `mangleIdent` at 29 places: `shapes` 1, `codec` 1, `oracle` 4, `effect` 3, `stmt` 2, `convert` 5, `print` 1, `expr` 11 of 12 → the two new test files
+  - Survivor, equivalent: `projName("_tag")` in `expr.ts`, a constant that both spell `_tag`
+- hub `packages/translate/src/expr.ts`: clean, shared 1/2; no other `tsl/*` branch changes it.
+- **Incident, repaired.** Before the claim, a failed step in one of my commands let `git apply` of the draft run in the PRIMARY checkout. Under the §5 lock I restored exactly the patch's paths, which were the only dirty tracked ones, and compared the saved diff with the draft afterwards: same changed lines. No commit was made from that state and no work of others was in those files.
+- baseline-only: not applicable (no full check, §9.2).
+- Open: none new. T-P6-276 and T-P6-277 were filed from the draft's probes. / Next: the diff touches `packages/translate` and `packages/cli`, so the pre-merge gate runs both suites.
