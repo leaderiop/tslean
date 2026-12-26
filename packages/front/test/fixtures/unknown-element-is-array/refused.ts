@@ -11,8 +11,8 @@ export function computedMember(t: [unknown, unknown], i: 0 | 1): number { return
 // An element declared `object`, which `Array.isArray` narrows to `any[]` too.
 export function objectElement(xs: object[]): number { return Array.isArray(xs[0]) ? xs[0].length : -1 }
 
-// A tuple read at a string key, and an element narrowed to another generic type whose first argument is `any`.
-export function stringKey(t: [unknown, string]): number { return Array.isArray(t["0"]) ? t["0"].length : -1 }
+// A tuple read at a string that the program does not fix, and an element narrowed to another generic type whose first argument is `any`.
+export function typedKey(t: [unknown, string], k: "0"): number { return Array.isArray(t[k]) ? t[k].length : -1 }
 function isMap(v: unknown): v is Map<any, string> { return false }
 export function mapElement(xs: unknown[]): number { return isMap(xs[0]) ? xs[0].size : -1 }
 

@@ -80,6 +80,9 @@ export function memberKey(x: readonly [number, string]): string { return x["1"] 
 export function carriedAt(x: readonly [number, unknown]): string { return typeof x[1] === "string" ? x[1] : "other" }
 export function carriedKey(x: readonly [number, unknown]): string { return typeof x["1"] === "string" ? x["1"] : "other" }
 
+export function innerAt(x: readonly [number, unknown]): number { return Array.isArray(x[1]) ? x[1].length : -1 }
+export function innerKey(x: readonly [number, unknown]): number { return Array.isArray(x["1"]) ? x["1"].length : -1 }
+
 export function unitOfAt(x: string): string | undefined { return x[0] }
 export function unitOfKey(x: string): string | undefined { return x["0"] }
 

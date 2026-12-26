@@ -4,7 +4,7 @@ import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import type { ExtractResult } from "../src/extract.ts"
 
-/** T-P6-173: an element of `unknown[]`, and a tuple member of type `unknown` at a literal index, read in place where
+/** T-P6-173: an element of `unknown[]`, and a tuple member of type `unknown` at a literal index or at its text (T-P6-235), read in place where
  * `Array.isArray` narrowed it (`Array.isArray(xs[0]) ? xs[0].length : 0`): the checker types the read `any[]`, and it lowers as a
  * list of `unknown` values, as a local and a record field do. An element declared `any` stays refused. */
 
@@ -34,7 +34,7 @@ function listReads(result: ExtractResult, name: string): unknown[] {
   return out
 }
 
-const NAMES = ["inPlaceTuple", "inPlaceArray", "secondMember", "readonlyArray", "aliased", "variableIndex", "branch", "loop", "callback", "callbackParen", "returned"]
+const NAMES = ["inPlaceTuple", "inPlaceArray", "secondMember", "readonlyArray", "aliased", "variableIndex", "branch", "loop", "callback", "callbackParen", "stringKey", "returned"]
 
 describe("an `unknown` element narrowed by `Array.isArray` where it is read (T-P6-173)", () => {
   it.each(NAMES)("%s reads a list of `unknown` values", async (name) => {
@@ -55,7 +55,7 @@ describe("an `unknown` element narrowed by `Array.isArray` where it is read (T-P
     ["anyListElement", "TSL-E100", 6],
     ["computedMember", "TSL-E100", 9],
     ["objectElement", "TSL-E100", 12],
-    ["stringKey", "TSL-E100", 15],
+    ["typedKey", "TSL-E214", 15],
     ["mapElement", "TSL-E101", 17],
     ["typedElements", "TSL-E101", 21],
   ])("%s stays refused %s", async (name, code, line) => {

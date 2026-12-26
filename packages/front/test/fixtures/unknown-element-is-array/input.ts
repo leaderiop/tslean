@@ -12,6 +12,7 @@ export function branch(xs: unknown[]): number { if (Array.isArray(xs[0])) return
 export function loop(xs: unknown[]): number { let n = 0; if (Array.isArray(xs[0])) { for (const x of xs[0]) { if (typeof x === "string") n += 1 } } return n }
 export function callback(t: [unknown, string]): boolean { return Array.isArray(t[0]) && t[0].some((x) => x === null) }
 export function callbackParen(xs: unknown[]): boolean { return Array.isArray(xs[0]) && (xs[0]).some((x) => x === null) }
+export function stringKey(t: [unknown, string]): number { return Array.isArray(t["0"]) ? t["0"].length : -1 }
 export function returned(xs: unknown[]): unknown[] { return Array.isArray(xs[0]) ? xs[0] : [] }
 
 // The elements of a list the checker types `any[]` are `unknown` values too (T-P6-215).
