@@ -41,6 +41,11 @@ export function size(k: "a" | "b", v: unknown, s: string): number {
 ```
 is refused TSL-E101 ("the object of the property read `.length`"), and `t[k].map(…)` TSL-E100. The checker narrows each member of the union by itself: `any[] | (string & any[])` with `b: string`, `any[] | string[]` with `b: string[]`, `any[] | unknown[]` with `b: unknown[]`. With `b: readonly unknown[]` it gives `any[]`, and the read is admitted (T-P6-224). `unknownReadType` and `narrowedToAnyList` ask for one array type and no union.
 
+No field need be `unknown` (added 2026-12-26 by wf186-impl-T-P6-257, from its probes). With T-P6-257 the member `string & any[]` is dropped wherever a union is mapped, so with `{ a: string[]; b: string }` the read `t[k]`, its `.length` and its landing are at `string[]`. What stays refused has `any` in the answer of the checker, not in a member of the union:
+- `t[k].map((x) => …)`, `t[k][0]` (TSL-E100) and `for (const x of t[k])` (TSL-E215): the callback's parameter and the element are `any`, joined over both members.
+- `{ a: readonly string[]; b: string }`: the checker leaves `any[] | (string & any[])`, so every read is TSL-E100.
+- `{ a: string[]; b: Options }`: `string[] | (Options & any[])`, TSL-E103. That member may have values (an array with more fields), so it is not dropped.
+
 ## Read first
 - `packages/front/src/lower/expr.ts`: `unknownReadType`, `narrowedToAnyList`, `literalUnionKeyedRead`, `memberReadType`
 
