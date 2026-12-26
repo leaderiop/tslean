@@ -20,6 +20,7 @@ touches:
   - "packages/front/test/fixtures/result-annotated-variant/**"
   - "packages/translate/test/result-annotated-variant.test.ts"
   - "packages/translate/test/fixtures/result-annotated-variant/**"
+  - "packages/front/test/effect-type-alias.test.ts"
   - "fixtures/README.md"
   - "spec/components/009-discriminated-unions.md"
   - "spec/README.md"
