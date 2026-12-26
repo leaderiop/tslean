@@ -3,11 +3,12 @@ import { join } from "node:path"
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 import { fieldValueType } from "@ts-lean/tsir"
-import type { ObjectSource, TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { ObjectSource, TsirExpr, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
+import { atHeldTypes, lackedByCall } from "../src/held-types.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
-import { translateOne } from "./support/translate-one.ts"
+import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-225: a list, an object, a function or a call made of a record that a type predicate claims has more fields. Its type is the one
@@ -164,5 +165,24 @@ describe("a container of a record that a type predicate adds a field to (T-P6-22
     expect(from("Extra", [], "B")).not.toContain(none)
     // What the callback gives is not what it is handed.
     expect(from("B", [num], "Extra")).not.toContain(none)
+  })
+  // `Effect.catchTag` over a claimed failure has no emission yet, and a row that is not admitted never reaches the pass (TSL-E400).
+  it("asks the Effect adapter which channel a row hands to its callback; a row it does not know is taken to hand on both", () => {
+    const [span, num] = [{ file: "input.ts", start: 0, end: 0, line: 1, column: 1 }, { k: "num" } as const]
+    const ref = (name: string): TsirType => ({ k: "ref", decl: `t:input.ts#${name}` }) as TsirType
+    const rec = (name: string, fields: string): TsirTypeDecl => ({ k: "record", id: `t:input.ts#${name}`, name, exact: true, fields: [...fields].map((f) => ({ name: f, type: num, optional: false })) }) as unknown as TsirTypeDecl
+    const effect = (success: TsirType, failure: TsirType): TsirType => ({ k: "lib", model: "pkg:effect/Effect#Effect", args: [success, failure, { k: "never" }] }) as unknown as TsirType
+    const lacks = (row: string, claimed: TsirType, stored: TsirType): string | undefined => {
+      const callback = { k: "lambda", captures: [], params: [{ id: "l:x", name: "x", type: ref("Opt") }], body: { k: "lit", value: 1, type: num, span }, type: { k: "fn", params: [ref("Opt")], result: num, throws: null }, span }
+      const value = { k: "libCall", model: `pkg:effect/Effect#${row}`, receiver: null, args: [{ k: "call", callee: "l:f", args: [], type: claimed, span }, callback], type: effect(num, num), span } as unknown as TsirExpr
+      const fn = functionOf("input.ts", "probe", { params: { f: { k: "fn", params: [], result: stored, throws: null } as unknown as TsirType }, result: effect(num, num), body: [{ k: "return", value, span } as unknown as TsirStmt] })
+      const [body] = atHeldTypes([moduleOf("input.ts", { types: [rec("B", "v"), rec("Extra", "vz"), rec("Opt", "vz")], functions: [fn] })]).modules[0]!.functions[0]!.body
+      return lackedByCall((body as Extract<TsirStmt, { readonly k: "return" }>).value!)?.name
+    }
+    const [B, Extra] = [ref("B"), ref("Extra")]
+    const asked = (row: string): readonly (string | undefined)[] => [lacks(row, effect(Extra, num), effect(B, num)), lacks(row, effect(num, Extra), effect(num, B))]
+    for (const row of ["map", "flatMap"]) expect(asked(row), row).toEqual(["z", undefined])
+    for (const row of ["catch", "catchTag"]) expect(asked(row), row).toEqual([undefined, "z"])
+    expect(asked("notAdmitted")).toEqual(["z", "z"])
   })
 })

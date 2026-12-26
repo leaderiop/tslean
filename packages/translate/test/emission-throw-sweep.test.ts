@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { NumOp, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { NUM_OP_TABLE } from "../src/expr.ts"
+import { atHeldTypes } from "../src/held-types.ts"
 import { indexProgram } from "../src/program.ts"
 import { leanNames } from "../src/lean-names.ts"
 import { shapeOfRecord } from "../src/shapes.ts"
@@ -56,6 +57,10 @@ describe("every remaining emission invariant of the translator is real (T-OUT-08
   it("refusal.ts assertNever: a node kind the schema does not have is an internal error, never a dropped node (D-05 Decision 1)", () => {
     expect(() => translateOne({ expr: e({ k: "bogusKind" }) })).toThrow('ts-lean internal error: no emission for TSIR expression "bogusKind"')
     expect(() => translateOne({ stmts: [stmt({ k: "bogusKind" })] })).toThrow('ts-lean internal error: no emission for TSIR statement "bogusKind"')
+    // `held-types.ts` is the first reader of a program, and names the node itself: a later stage that does is no guard of it
+    const pass = (...body: TsirStmt[]) => () => atHeldTypes([moduleOf("input.ts", { functions: [functionOf("input.ts", "f", { result: NUM, body })] })])
+    expect(pass(stmt({ k: "return", value: e({ k: "bogusKind" }) }))).toThrow('ts-lean internal error: no emission for TSIR expression "bogusKind"')
+    expect(pass(stmt({ k: "bogusKind" }))).toThrow('ts-lean internal error: no emission for TSIR statement "bogusKind"')
     // inside another node: a statement of a branch, an operand, a source of a literal, the base of a place
     expect(() => translateOne({ stmts: [stmt({ k: "if", cond: e({ k: "lit", value: true }, { k: "bool" }), then: [stmt({ k: "bogusKind" })], else: [] })] })).toThrow('ts-lean internal error: no emission for TSIR statement "bogusKind"')
     expect(() => translateOne({ expr: e({ k: "num", op: "neg", args: [e({ k: "bogusKind" })] }) })).toThrow('ts-lean internal error: no emission for TSIR expression "bogusKind"')
