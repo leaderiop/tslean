@@ -3,7 +3,7 @@ id: T-P6-294
 title: "`push`, `pop` and `sort` on a sealed or frozen local array complete in the model, and Node throws"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf191-impl-T-P6-294
 claimed_at: 2026-12-26T10:45Z
 size: S
@@ -51,8 +51,8 @@ export function sealPush(): number { const o = Object.seal([1]); o.push(2); retu
 3. A builder that is sealed after its last write stays accepted.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/sealed-builders.test.ts packages/front/test/receiver-mutation.test.ts` → exit 0, red before the fix
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/sealed-builders.test.ts packages/front/test/receiver-mutation.test.ts` → exit 0, red before the fix
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -60,3 +60,24 @@ export function sealPush(): number { const o = Object.seal([1]); o.push(2); retu
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T11:14Z · wf191-impl-T-P6-294 · in-progress → review
+- Did: `value-sources.ts#isWritableStorage` (fresh storage no call restricted) beside `isFreshStorage`. `lower/receiver-mutation.ts` asks for it wherever it asked for freshness before a write: a builder's initialiser, a temporary operand, an array `set` into a map entry; the message says the storage was restricted. `ownership/local.ts#writableResults` (greatest fixpoint, a subset of `freshResults`) is the program-wide fact `extract.ts` re-judges builders by, so a user function that returns a sealed value is covered. `Map`, `Set` and `Date` stay accepted (internal slots). EL-COMP-007 §1 *Writable storage*, §4a; CCR-EL-409. No new diagnostic code.
+- Acceptance:
+  - `npx vitest run packages/front/test/sealed-builders.test.ts packages/front/test/receiver-mutation.test.ts` → exit 0. Red before: with `receiver-mutation.ts` and `extract.ts` of main, 35 of the 56 tests the file then had fail (first commit). Every fixture export also runs in Node (31 throw `TypeError`, 3 complete and are refused, 16 complete and extract).
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2), not run, unticked
+- Affected files (last code commit): 35 files, 3322 tests, exit 0 (every `*guard*` test; front ownership, builtins, call-flows, value-sources; translate builders, fresh-shapes, call-result-provenance; cli pipeline, scale-bound). `verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0, digest unchanged.
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-294`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, the three spec scripts → exit 0. Check-steps 71 (both), 73, 82, 83, 85 → ok on the last code; 72, 74, 79, 86 → ok on the commit before the last (which changed only how the restricting members are named).
+- Tree: 37cdcd2c35f393e8c67c3d54211576dbaf236689 before this entry; base e89d1f697
+- Baseline-only: no failing test seen in the final runs; no whole suite was run (§9.2)
+- Probes (`mutation → killing test`, all in sealed-builders unless named): initialiser reads freshness → sealPush; temporary reads freshness → freezeSortTemporary; restricting call asks for writable → restrictedTwice; map entry reads freshness → inMapEntry; restricted locals never recorded, temporaries ignored, message off → the message test; restricted always → receiver-mutation T-OUT-09; indirect message off → receiver-mutation indirect rows; re-judged by `freshResults` → fromSealed; restriction test removed → sealPush; every operand-returning call restricts, receiver writers restrict → receiver-mutation fresh temporaries; `Object.assign` restricts → assignedThenPushed; assign judged by owner only → sealPush; slot rule off / map, set, date dropped → sealedMap, preventedSet, sealedDate; slot rule for any type → sealPush; for any static, plain map as a slot → isWritableStorage rows; target, returned-operand, realm tests dropped → the catalogue row; `some` for `every` → receiver-mutation shared conditional; set not passed down → fromOpenOrLiteral; allocation test dropped, empty sources accepted → receiver-mutation; one round of the fixpoint → fromSealedByCallee; some value for every value, assignments unread → fromSealedLater; initialisers unread → fromSealedLocal; fresh filter dropped → the subset test. Two early survivors: a guard the message no longer has (branches reordered, row added) and "set not passed down" (row added). None left.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations:
+  1. Touches amended on main before the edits: `value-sources.ts`, `ownership/local.ts`, `extract.ts`, the fixture. `value-sources.test.ts` and `fixtures/README.md` were added too and are not changed.
+  2. `tests/builtin-facts-guard.test.ts` refused a list of the three members in the front end. A fact on the catalogue row would be the natural home, but T-P6-293 holds `catalogue.ts`. The rule reads existing facts instead (statics that return the operand they write, not refused by the realm, less `Object.assign` by name); a test over every catalogue row pins that this is exactly freeze, seal, preventExtensions. For the reviewer to judge.
+  3. Three shapes that complete in Node are now refused, as the Goal asks for storage that can be extended and written whatever the write: `Object.seal([2, 1]).sort()`, `pop` after `preventExtensions`, `Object.assign(Object.seal({ n: 1 }), { n: 2 })`. Stated in the spec, pinned.
+  4. Instruction 3 says a builder sealed after its last write *stays* accepted. Only the copy (`Object.seal([...o])`) was; `return Object.seal(o)` was refused before this task and still is: filed as T-P6-299.
+  5. `Object.freeze(new Map())` is `TSL-E100` (`any` from a declaration file), before and after; the rows for `Map` and `Set` use `seal` and `preventExtensions`, and `freeze` is pinned on synthetic TSIR.
+- Open: T-P6-299.
+- Next: the reviewer runs the package suites of `packages/front` (§9.2 rule 3).
