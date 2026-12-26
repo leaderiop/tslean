@@ -16,7 +16,6 @@ touches:
   - "packages/translate/src/stmt.ts"
   - "packages/tsir/src/flows.ts"
   - "packages/translate/test/text-cast-to-a-tag.test.ts"
-  - "packages/translate/test/name-capture.test.ts"
   - "packages/translate/test/fixtures/text-cast-to-a-tag/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
