@@ -17,8 +17,8 @@ Theorems about the emitted `TsLeanCorpus.Apps.SchemaStructWidening.describeOblig
   carrier (T-P2-25, H-14), not an opaque axiom.
 * `describeObligation` is a non-recursive `JsResult ε` program with no external and no callback. Every proof is `rfl`
   or a rewrite.
-* `type Signature = typeof Signature.Type` is the record `RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690`, Lean
-  `Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002D118ce9b7c690`, the canonical shape
+* `type Signature = typeof Signature.Type` is the record `RecordMeaningSignedAtSignerIdSignerRole-d25a5d94f7a6`, Lean
+  `Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002Dd25a5d94f7a6`, the canonical shape
   `Shapes.Shape_meaning_signedAt_signerId_signerRole_7ef31e17` (`meaning : JsString`, `signedAt : JsNum`,
   `signerId : JsString`, `signerRole : Option JsString`). The branded `segmentBrand("SubjectId")` field
   (`string & Brand.Brand<"SubjectId">`) is its base `JsString` (T-P6-71: a brand is TypeScript-only nominal typing;
@@ -72,7 +72,7 @@ theorem describeObligation_eq {ε : Type} (o : Obligation) :
             else JsString.append (JsString.ofUtf16 "binding: ") o.id) := rfl
 
 /-- The emitted `Signature` record (local abbreviation for readability only). -/
-abbrev Signature := Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002D118ce9b7c690
+abbrev Signature := Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002Dd25a5d94f7a6
 
 /-- The branded `signerId` field is carried by `JsString` itself, not by a distinct type (T-P6-71). -/
 example (s : Signature) : JsString := s.signerId

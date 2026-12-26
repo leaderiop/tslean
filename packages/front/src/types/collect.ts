@@ -13,7 +13,7 @@ import { caches, checkpointTypeMap, declarationSpan, declareType, noteDeclSite, 
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { TYPE_CODES, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import type { TypeDiagnosticCode } from "./codes.ts"
-import { declIdOrRefusal, declRefs, declarationNames, declaredName, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isRealmMember, symbolKeyOf, symbolKeyRefusal, literalValue, mapAliasTargetNode, mapPropertyField, nonPositiveDeclarations, passthroughField, propertyShape, typeRefs } from "./naming.ts"
+import { declIdOrRefusal, declRefs, declarationNames, declaredName, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isRealmMember, symbolKeyOf, symbolKeyRefusal, literalValue, mapAliasTargetNode, mapPropertyField, nonPositiveDeclarations, passthroughField, propertyShape, recordField, typeRefs } from "./naming.ts"
 import { callableObjectRefusal, callableShape, inheritedFieldRefusal, unsettledRecords } from "./structural.ts"
 import { isAmbientClass, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./classes.ts"
 import type { RecordClassShape } from "./classes.ts"
@@ -464,7 +464,7 @@ function collectTypeDeclsOnce(
         failure = { ...mapped, span: spanOf(entry.declaration, ctx.sourceFile, ctx.repoRoot), message: `${label} ${entry.name} is refused, field ${fieldName}: ${mapped.message}` }
         break
       }
-      fields.push({ name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") })
+      fields.push(recordField(ctx, fieldName, mapped, prop, propType!))
     }
     if (failure === undefined && ownFields !== undefined && fields.length !== ownFields.size) {
       failure = typeDiagnostic(ctx, "TSL-E116", entry.declaration, `class ${entry.name}: a declared data field has no property on the instance type`)

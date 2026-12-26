@@ -13,7 +13,7 @@ import { encodeTypeInstance } from "../mono.ts"
 import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { DEFAULT_EXPORT, absentKinds, anonymousRecordIdentity, canonicalJson, declIdOrRefusal, declaredName, declaredTypeNames, exactPropertyName, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, typeArgumentsOf } from "./naming.ts"
+import { DEFAULT_EXPORT, absentKinds, anonymousRecordIdentity, canonicalJson, declIdOrRefusal, declaredName, declaredTypeNames, exactPropertyName, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, recordField, registerAnonymousRecord, relativeDeclFile, typeArgumentsOf } from "./naming.ts"
 import { declaredVariantOf, mapType } from "./map-type.ts"
 
 /** The refusal's phrase for the kind of the first offending tuple member (`required` is never refused). */
@@ -305,7 +305,7 @@ export function mapObject(
       }
       const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, unknownField && passthroughField(ctx, prop))
       if (isDiagnostic(mapped)) return mapped
-      const field: TsirField = { name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") }
+      const field = recordField(ctx, fieldName, mapped, prop, propType)
       const inherited = inheritedFieldRefusal(ctx, field, at, "")
       if (inherited !== undefined) return inherited
       fields.push(field)
@@ -382,11 +382,15 @@ function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: N
 const sameType = (a: TsirType, b: TsirType): boolean => shapeKey(a) === shapeKey(b)
 const shapeKey = (type: TsirType): string => JSON.stringify(type, (key, value) => (key === "readonly" ? undefined : value))
 
-/** A record's fields as one key: name, optionality and `shapeKey` of each, in name order. Two field lists with unique
- * names have the same signature exactly when each field of one has a field of the other of the same name, optionality
- * and `sameType` (what `namedRecordOf` matches), so the signature selects its candidates. */
+/** Whether two fields of one name are one field: the same optionality, the same marker of a present `undefined` (T-P6-277: a type
+ * that excludes it is not read as a declared one that admits it) and the same type. */
+const sameField = (a: TsirField, b: TsirField): boolean => a.optional === b.optional && a.admitsUndefined === b.admitsUndefined && sameType(a.type, b.type)
+
+/** A record's fields as one key: name, optionality, marker and `shapeKey` of each, in name order. Two field lists with unique
+ * names have the same signature exactly when each field of one has a field of the other of the same name and `sameField`
+ * (what `namedRecordOf` matches), so the signature selects its candidates. */
 export function fieldSignature(fields: readonly TsirField[]): string {
-  const keyed = fields.map((f) => [f.name, f.optional, shapeKey(f.type)] as const)
+  const keyed = fields.map((f) => [f.name, f.optional, f.admitsUndefined === true, shapeKey(f.type)] as const)
   keyed.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
   return JSON.stringify(keyed)
 }
@@ -421,7 +425,7 @@ export function namedUnionOf(
       if (record === undefined || record.k !== "record" || record.fields.length !== fields.length) return false
       return record.fields.every((f) => {
         const given = fields.find((g) => g.name === f.name)
-        return given !== undefined && given.optional === f.optional && sameType(given.type, f.type)
+        return given !== undefined && sameField(given, f)
       })
     })
     if (covered) matches.push(decl.id)
@@ -445,7 +449,7 @@ function namedRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeI
     if (decl.k !== "record" || !caches(ctx).isNamed(decl.id) || decl.fields.length !== fields.length) continue
     const same = decl.fields.every((own) => {
       const given = fields.find((f) => f.name === own.name)
-      return given !== undefined && given.optional === own.optional && sameType(given.type, own.type)
+      return given !== undefined && sameField(given, own)
     })
     if (same) matches.push(decl.id)
     // A second match already makes the answer "ambiguous" (T-CHK-45: N same-shape interfaces are N candidates).
@@ -488,7 +492,7 @@ function claimantOf(ctx: TypeMapContext, fields: readonly TsirField[], unions: I
     if (rest.length !== record.fields.length) continue
     const same = record.fields.every((own) => {
       const given = rest.find((f) => f.name === own.name)
-      return given !== undefined && given.optional === own.optional && sameType(given.type, own.type)
+      return given !== undefined && sameField(given, own)
     })
     if (same) found = { id: record.id, union: decl.id, rank }
   }

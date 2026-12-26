@@ -25,6 +25,9 @@ const goldenNames = modulesIn(GOLDEN_DIR)
 const withoutTypeSpans = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map(({ span: _span, ...decl }) => decl) })
 /** A golden module without its instance links (`tsir/0.11`, T-P4-17): refused under every older spelling, like the spans. */
 const withoutInstanceLinks = (module: unknown): unknown => ({ ...(module as Json), functions: ((module as Json)["functions"] as Json[]).map(({ instanceOf: _link, ...fn }) => fn) })
+/** A golden module without the marker of an optional field that admits `undefined` (`tsir/0.19`, T-P6-277): refused under
+ * every older spelling, like the spans. */
+const withoutUndefinedMarkers = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map((decl) => (decl["k"] !== "record" ? decl : { ...decl, fields: (decl["fields"] as Json[]).map(({ admitsUndefined: _marker, ...field }) => field) })) })
 /** A golden without the plain-object marker of a `map` type (`tsir/0.14`, T-P2-158): refused under every older spelling,
  * like the spans; an older producer wrote a `Record<string, V>` as the unmarked `map`. */
 const withoutPlainMarkers = (value: unknown): unknown =>
@@ -37,7 +40,7 @@ const withoutPlainMarkers = (value: unknown): unknown =>
  * fixtures were written before they existed; they are module-wide statements, not nodes a migration derives
  * (`ownership-realm.test.ts` pins them). */
 const withoutRealmSeven = (module: unknown): unknown => ({ ...(module as Json), assumptions: ((module as Json)["assumptions"] as Json[]).filter((a) => a["id"] !== "a:realm.7" && a["id"] !== "a:realm.8") })
-const goldens = new Map(goldenNames.map((name) => [name, withoutRealmSeven(withoutPlainMarkers(withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR))))))] as const))
+const goldens = new Map(goldenNames.map((name) => [name, withoutRealmSeven(withoutPlainMarkers(withoutUndefinedMarkers(withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR)))))))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 
 const span = { file: "src/sample.ts", start: 0, end: 1, line: 1, column: 1 }

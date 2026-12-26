@@ -11,7 +11,7 @@ import { dataClassOfType, effectUnionOf, mapEffectType, mapEffectUnion } from ".
 import { caches, checkpointTypeMap, declareType, mappedOnce, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { absentKinds, anonymousRecordIdentity, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf } from "./naming.ts"
+import { absentKinds, anonymousRecordIdentity, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, recordField, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf } from "./naming.ts"
 import { callableObjectRefusal, callableShape, inheritedFieldRefusal, mapObject, mapTuple, namedUnionOf } from "./structural.ts"
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey, refusedEnumUse } from "./classes.ts"
 import { brandedStringBase, isOpenString } from "./brand.ts"
@@ -766,10 +766,12 @@ function mapUntaggedRecords(ctx: TypeMapContext, members: readonly CheckerType[]
       if (propType === undefined) return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${name}`)
       const type = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, passthroughField(ctx, prop))
       if (isDiagnostic(type)) return type
-      const field: TsirField = { name, type, optional: optional(prop) }
+      const field = recordField(ctx, name, type, prop, propType)
       const known = merged.get(name)
-      if (known !== undefined && canonicalJson(known.field) !== canonicalJson(field)) return `the members declare the field \`${name}\` with two types, or as optional in one of them only`
-      merged.set(name, { field, count: (known?.count ?? 0) + 1 })
+      // The marker is no part of the comparison: the record's key may hold `undefined` where a member lets it.
+      const shape = ({ admitsUndefined: _marker, ...rest }: TsirField): string => canonicalJson(rest)
+      if (known !== undefined && shape(known.field) !== shape(field)) return `the members declare the field \`${name}\` with two types, or as optional in one of them only`
+      merged.set(name, { field: known?.field.admitsUndefined === true ? known.field : field, count: (known?.count ?? 0) + 1 })
     }
   }
   const fields: TsirField[] = []
@@ -1040,7 +1042,7 @@ function mapDiscriminatedUnion(
           memberFailure = { ...mapped, message: `union ${name} is refused, member ${tagValue}, field ${fieldName}: ${mapped.message}` }
           break
         }
-        fields.push({ name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") })
+        fields.push(recordField(ctx, fieldName, mapped, prop, propType!))
       }
       // A field the object may inherit from `Object.prototype` (T-P6-147).
       memberFailure ??= fields.map((field) => inheritedFieldRefusal(ctx, field, at, `union ${name} is refused: `)).find((refusal) => refusal !== undefined)
@@ -1202,18 +1204,20 @@ export function mapIntersection(
         return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
       }
       const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, passthroughField(ctx, prop))
-      const optional = ctx.adapter.symbolFacts(prop).has("optional")
+      if (isDiagnostic(mapped)) return mapped
+      const field = recordField(ctx, fieldName, mapped, prop, propType)
       const existing = merged.get(fieldName)
       if (existing === undefined) {
-        if (isDiagnostic(mapped)) return mapped
-        merged.set(fieldName, { name: fieldName, type: mapped, optional })
+        merged.set(fieldName, field)
         continue
       }
-      if (isDiagnostic(mapped)) return mapped
       if (JSON.stringify(existing.type) !== JSON.stringify(mapped)) {
         return typeDiagnostic(ctx, "TSL-E108", at, `conflicting types for property ${fieldName}`)
       }
-      merged.set(fieldName, { name: fieldName, type: mapped, optional: existing.optional && optional })
+      // The value is of every member, so the strictest field holds: a required one, then an optional one that is never a
+      // present `undefined`.
+      const freedom = (f: TsirField): number => (!f.optional ? 0 : f.admitsUndefined !== true ? 1 : 2)
+      merged.set(fieldName, freedom(field) < freedom(existing) ? field : existing)
     }
   }
   if (merged.size === 0) {

@@ -753,6 +753,7 @@
       "exact": true,
       "fields": [
         {
+          "admitsUndefined": true,
           "name": "name",
           "optional": true,
           "type": {

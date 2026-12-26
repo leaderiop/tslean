@@ -201,6 +201,35 @@ function sameType(a: TsirType | undefined, b: TsirType | undefined): boolean {
   return a !== undefined && b !== undefined && toCanonicalJson(a) === toCanonicalJson(b)
 }
 
+/** Whether a value whose own keys are those of `from` has those of `to`, nested values included for the deep reading: one type, or
+ * two whose records declare the same fields in the same order, as `{ n?: T }` and `{ n?: T | undefined }` do, two records since
+ * T-P6-277. What `JSON.stringify` or `Object.keys` reads of the value is then what it reads at its own type. Except of an
+ * instance of a class, whose `toJSON` is no field: at another record nothing says that `JSON.stringify` calls it. */
+function sameKeys(from: TsirType | undefined, to: TsirType | undefined, ctx: Pick<Exactness, "deep" | "decls" | "classes">, pairs: RelatedPairs = new RelatedPairs()): boolean {
+  if (from === undefined || to === undefined) return false
+  const [a, b] = [unaliased(from, ctx.decls), unaliased(to, ctx.decls)]
+  if (sameType(a, b)) return true
+  const each = (as: readonly TsirType[], bs: readonly TsirType[]): boolean => as.every((type, i) => sameKeys(type, bs[i], ctx, pairs))
+  if (a.k === "option" && b.k === "option") return a.none === b.none && each([a.some], [b.some])
+  if (a.k === "array" && b.k === "array") return each([a.elem], [b.elem])
+  if (a.k === "tuple" && b.k === "tuple") return each(a.elems, b.elems)
+  if (a.k !== "ref" || b.k !== "ref" || (ctx.deep && ctx.classes.has(a.decl))) return false
+  // A pair met again is being compared above, and one part that differs makes the whole answer `false`.
+  if (!pairs.firstVisit(a, b)) return true
+  const [source, target] = [ctx.decls.get(a.decl), ctx.decls.get(b.decl)]
+  if (source?.k === "record" && target?.k === "record") {
+    if (source.fields.length !== target.fields.length || !source.fields.every((field, i) => field.name === target.fields[i]!.name && field.optional === target.fields[i]!.optional)) return false
+    return !ctx.deep || each(source.fields.map((f) => f.type), target.fields.map((f) => f.type))
+  }
+  if (source?.k === "union" && target?.k === "union") {
+    return source.tagField === target.tagField && source.variants.every(({ tag, record }) => {
+      const at = target.variants.find((variant) => variant.tag === tag)
+      return at !== undefined && sameKeys({ k: "ref", decl: record }, { k: "ref", decl: at.record }, ctx, pairs)
+    })
+  }
+  return source?.k === "typeofUnion" && target?.k === "typeofUnion" && each(source.members, target.members)
+}
+
 /** What a flow check knows: the exact locals / functions for the shallow
  * reading (own keys of the value itself) or the deep one (own keys of every
  * nested value, `JSON.stringify`). */
@@ -211,7 +240,13 @@ interface Exactness {
   readonly consts: Members<string>
   readonly deep: boolean
   readonly decls: ReadonlyMap<string, TsirTypeDecl>
+  /** The records of the program's classes (`classRecords`). */
+  readonly classes: ReadonlySet<string>
 }
+
+/** The records an instance has: those a constructor (`Class.constructor`, T-P6-09) returns. A class without one is not constructed. */
+const classRecords = (functions: readonly TsirFunction[]): ReadonlySet<string> =>
+  new Set(functions.flatMap((fn) => (fn.id.endsWith(".constructor") && fn.result.k === "ref" ? [fn.result.decl] : [])))
 
 /** Whether a value whose own keys are those of `from` (exact at `from`) has no
  * key `to` does not declare, nested values included for the deep reading: every
@@ -327,10 +362,10 @@ function flowExact(expr: TsirExpr, given: TsirType | undefined, ctx: Exactness):
     case "var": {
       const ref = String(expr.ref)
       const exact = ref.startsWith("l:") ? ctx.locals.has(ref as LocalId) : ref.startsWith("v:") && ctx.consts.has(ref)
-      return exact && (target === undefined || sameType(typeOf(expr), target))
+      return exact && (target === undefined || sameKeys(typeOf(expr), target, ctx))
     }
     case "call":
-      return ctx.fns.has(String(expr.callee)) && (target === undefined || sameType(typeOf(expr), target))
+      return ctx.fns.has(String(expr.callee)) && (target === undefined || sameKeys(typeOf(expr), target, ctx))
     default:
       return false
   }
@@ -431,7 +466,7 @@ function writesObjects(fn: TsirFunction, mutators: ReadonlySet<string>, deep: bo
  * than one pass in source order, so an alias taken before a later rebinding
  * (in a loop) is not exact either. Parameters, `for…of` bindings and lambda
  * parameters have no definition here: never exact. */
-function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>, consts: Members<string>): readonly LocalId[] {
+function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>, classes: ReadonlySet<string>, consts: Members<string>): readonly LocalId[] {
   const order: LocalId[] = []
   const types = new Map<LocalId, TsirType>()
   const defs = new Map<LocalId, TsirExpr[]>()
@@ -451,7 +486,7 @@ function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mu
   })
   if (writesObjects(fn, mutators, deep)) return []
   const exact = new Set(order.filter((l) => defs.has(l)))
-  const ctx: Exactness = { locals: exact, fns, consts, deep, decls }
+  const ctx: Exactness = { locals: exact, fns, consts, deep, decls, classes }
   for (let changed = true; changed; ) {
     changed = false
     for (const local of [...exact]) {
@@ -507,12 +542,14 @@ function exactConstants(functions: readonly TsirFunction[], constants: readonly 
     for (const next of mentions.get(id) ?? []) stack.push(next)
   }
   const none: Members<string> = { has: () => false }
+  // Only a literal is exact here: no local, call or constant is, so none is asked at another record (`classes`).
+  const classes: ReadonlySet<string> = new Set()
   const out = new Set<string>()
   for (const constant of constants) {
     const value = constant.value
     if (value.k !== "object" || reached.has(constant.id) || !sameType(constant.type, value.type)) continue
     if (value.fields.some((f) => f.name === "__proto__")) continue
-    if (!flowExact(value, undefined, { locals: { has: () => false }, fns: none, consts: none, deep, decls })) continue
+    if (!flowExact(value, undefined, { locals: { has: () => false }, fns: none, consts: none, deep, decls, classes })) continue
     out.add(constant.id)
   }
   return out
@@ -523,16 +560,16 @@ function exactConstants(functions: readonly TsirFunction[], constants: readonly 
  * with a non-exact return until nothing changes. Sound because a returned
  * value is built by a finite chain of returns that ends at a non-call
  * expression. */
-function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>, consts: Members<string>): Set<string> {
+function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>, classes: ReadonlySet<string>, consts: Members<string>): Set<string> {
   const fns = new Set<string>(functions.map((fn) => fn.id))
   for (let changed = true; changed; ) {
     changed = false
     for (const fn of functions) {
       if (!fns.has(fn.id)) continue
-      const locals = new Set(exactLocalsOf(fn, fns, deep, mutators, decls, consts))
+      const locals = new Set(exactLocalsOf(fn, fns, deep, mutators, decls, classes, consts))
       const returns: TsirExpr[] = []
       returnValues(fn.body, returns)
-      if (!returns.every((value) => flowExact(value, fn.result, { locals, fns, consts, deep, decls }))) {
+      if (!returns.every((value) => flowExact(value, fn.result, { locals, fns, consts, deep, decls, classes }))) {
         fns.delete(fn.id)
         changed = true
       }
@@ -1444,10 +1481,11 @@ export function analyzeExactness(
   const constants = program.modules.flatMap((m) => m.constants)
   const decls = new Map<string, TsirTypeDecl>(program.modules.flatMap((m) => m.types.map((t) => [t.id as string, t] as const)))
   const mutators = new Set(functions.filter((fn) => fn.effects.mutatesParams.length > 0).map((fn) => fn.id))
+  const classes = classRecords(functions)
   const shallowConsts = exactConstants(functions, constants, false, mutators, decls)
   const deepConsts = exactConstants(functions, constants, true, mutators, decls)
-  const shallowFns = exactResultFunctions(functions, false, mutators, decls, shallowConsts)
-  const deepFns = exactResultFunctions(functions, true, mutators, decls, deepConsts)
+  const shallowFns = exactResultFunctions(functions, false, mutators, decls, classes, shallowConsts)
+  const deepFns = exactResultFunctions(functions, true, mutators, decls, classes, deepConsts)
 
   // Every place a value lands in a declared type, enumerated ONCE for the whole program (the `v:` signature
   // table spans modules): exactness has no position list of its own (T-FLOW-04, D-02 Decision 5).
@@ -1578,9 +1616,9 @@ export function analyzeExactness(
       const id = paramsByName.get(name)
       if (id !== undefined) declaredExact.add(id)
     }
-    const shallow = exactLocalsOf(fn, shallowFns, false, mutators, decls, shallowConsts)
-    const shallowCtx: Exactness = { locals: new Set(shallow), fns: shallowFns, consts: shallowConsts, deep: false, decls }
-    const deepCtx: Exactness = { locals: new Set(exactLocalsOf(fn, deepFns, true, mutators, decls, deepConsts)), fns: deepFns, consts: deepConsts, deep: true, decls }
+    const shallow = exactLocalsOf(fn, shallowFns, false, mutators, decls, classes, shallowConsts)
+    const shallowCtx: Exactness = { locals: new Set(shallow), fns: shallowFns, consts: shallowConsts, deep: false, decls, classes }
+    const deepCtx: Exactness = { locals: new Set(exactLocalsOf(fn, deepFns, true, mutators, decls, classes, deepConsts)), fns: deepFns, consts: deepConsts, deep: true, decls, classes }
     checkBody(fn.id, (visitor) => walkStmts(fn.body, visitor), shallowCtx, deepCtx, declaredExact, fn.params)
     exactLocalsByFn.set(fn.id, shallow)
   }
@@ -1588,7 +1626,7 @@ export function analyzeExactness(
   // it has no locals, only the exact-result functions.
   for (const constant of constants) {
     const none: Members<LocalId> = { has: () => false }
-    checkBody(constant.id, (visitor) => walkExpr(constant.value, visitor), { locals: none, fns: shallowFns, consts: shallowConsts, deep: false, decls }, { locals: none, fns: deepFns, consts: deepConsts, deep: true, decls }, new Set(), [])
+    checkBody(constant.id, (visitor) => walkExpr(constant.value, visitor), { locals: none, fns: shallowFns, consts: shallowConsts, deep: false, decls, classes }, { locals: none, fns: deepFns, consts: deepConsts, deep: true, decls, classes }, new Set(), [])
   }
 
   // Transitively: a declaration that calls (or passes as a value) a relying

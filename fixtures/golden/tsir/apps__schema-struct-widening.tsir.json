@@ -329,7 +329,7 @@
                     "start": 2021
                   },
                   "type": {
-                    "decl": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690",
+                    "decl": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-d25a5d94f7a6",
                     "k": "ref"
                   }
                 },
@@ -373,7 +373,7 @@
                     "start": 2044
                   },
                   "type": {
-                    "decl": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690",
+                    "decl": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-d25a5d94f7a6",
                     "k": "ref"
                   }
                 },
@@ -417,7 +417,7 @@
                     "start": 2060
                   },
                   "type": {
-                    "decl": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690",
+                    "decl": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-d25a5d94f7a6",
                     "k": "ref"
                   }
                 },
@@ -469,7 +469,7 @@
           "id": "l:s",
           "name": "s",
           "type": {
-            "decl": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690",
+            "decl": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-d25a5d94f7a6",
             "k": "ref"
           }
         }
@@ -556,6 +556,7 @@
           }
         },
         {
+          "admitsUndefined": true,
           "name": "signerRole",
           "optional": true,
           "type": {
@@ -570,9 +571,9 @@
           }
         }
       ],
-      "id": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690",
+      "id": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-d25a5d94f7a6",
       "k": "record",
-      "name": "RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690",
+      "name": "RecordMeaningSignedAtSignerIdSignerRole-d25a5d94f7a6",
       "span": {
         "column": 1,
         "end": 1839,

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.49 |
+> | Revision | 1.50 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.50 (2026-12-26): CCR-EL-406 — T-P6-277 (TSL-C3; EL-COMP-005 revision 1.45) states in §6 at which other types an exact value stays exact: those that declare the same keys in the same order, nested values included for `JSON.stringify`. `{ n?: T }` and `{ n?: T \| undefined }` written in place are two records since `tsir/0.19`, so `const b: { n?: number \| undefined } = made(s); JSON.stringify(b)` would have been refused, which it was not. Two interfaces of the same fields follow from the same rule. An instance of a class is excepted for `JSON.stringify`: the other record does not say that the instance has a `toJSON` |
 > | Change History | 1.49 (2026-12-26): CCR-EL-424 — T-P6-296 (TSL-C3; EL-COMP-008 revision 1.130) states in §4a, R-InteriorAssignment, which field write is carried and how: the write into the one record a `let` is known to hold, which for a `let` of a union is the rebuild of that record. |
 > | Change History | 1.48 (2026-12-26): CCR-EL-423 — T-P6-337 (TSL-C3; EL-COMP-018 revision 1.16) states in §6 *Widening* that the tag of a variant is not a missing field: the value has it, and the translation writes it. A list of variants, or a function over one, is no longer refused `TSL-E305` where a record with an optional tag is asked. A record whose tag may be absent, or is any text, may land in any variant. |
 > | Change History | 1.47 (2026-12-26): CCR-EL-410 — T-P6-297 (TSL-S2) adds *A key without a value* to §6: a record that may hold a key with `undefined` or `null` is refused `TSL-E305` where it flows into records with no tag, or is built at them, unless every member requires the field or what the program writes there shows a value. It was accepted and its key lost, so `"b" in u` was `false` where Node answers `true`, and a read that throws in Node returned. *The presence test* no longer says that verified code makes no such value because of exactness alone. |
@@ -530,8 +531,8 @@ in verified code, a spread construction over exact values, a conditional or logi
 between exact values, an exact local, an exact module constant (below), or the result of a
 same-program function whose every return is exact (the greatest fixpoint over the program: a
 returned value is built by a finite chain of returns ending at a non-call). A value that is not a fresh literal is exact only at its
-own declared type: `const narrow: Point = wide` with `wide = { x, y, z }` is not (TypeScript's
-excess-property check guards only fresh literals). Nor is a spread construction at a type whose
+own declared type, and at one that declares the same keys (below): `const narrow: Point = wide` with `wide = { x, y, z }` is not
+(TypeScript's excess-property check guards only fresh literals). Nor is a spread construction at a type whose
 record lacks one of its own type's fields: the spread copies every own key of its source and
 TypeScript does not check the keys a spread contributes for excess, so `const r: Rule = { ...noted }`
 holds `note`; a nested value of a literal is judged at the slot of the type the literal flows into
@@ -570,6 +571,15 @@ mentions it, directly or through the declarations it mentions (a callee, a funct
 another constant), so a program that keeps such a body (a test-only extraction option, a
 hand-built TSIR) still gets `TSL-E305`. A helper that returns such a constant has an exact
 result, and a spread over one needs no realm assumption 6.
+
+*The same keys at another type (T-P6-277).* An exact local, constant or function result is exact at a type of another
+declaration when the two declare the same keys: records with the same field names in the same order, each field optional in
+both or in neither; unions with the same tag field, each variant with the variant of its tag; and, element by element, options,
+arrays, tuples and unions of kinds. The types of the fields are compared by the same rule where the operation reads nested values
+(`JSON.stringify`), and do not count for `Object.keys`. So `{ n?: T }` and `{ n?: T | undefined }`, two records in TSIR
+(EL-COMP-005 §3), are one for this rule. The order counts because the model reads the keys in the order of the record. For
+`JSON.stringify` the record of a class is the same only as itself: it does not hold the methods, and a `toJSON` of the instance would
+be called where the other record shows none.
 
 *Listed reflection (T-P6-24).* On the final program (after every ownership and module-state
 refusal, so the constant is still extracted and R-Exact's judgement of it stands), `Object.keys`,

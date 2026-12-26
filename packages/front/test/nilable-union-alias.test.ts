@@ -67,7 +67,7 @@ describe("an alias of a tagged union with a nil (T-P6-139)", () => {
     const record = module.types.find((t) => t.name === "SkipX")
     if (record?.k !== "record") throw new Error("no record SkipX")
     const self = { k: "option", some: { k: "ref", decl: `t:${INPUT}#Skip` }, none: "undef" }
-    expect(record.fields).toEqual(["n", "m", "u"].map((name) => ({ name, type: self, optional: true })))
+    expect(record.fields).toEqual(["n", "m", "u"].map((name) => ({ name, type: self, optional: true, admitsUndefined: true })))
     expect([fields("PingX"), fields("PongX"), fields("RecordDeep")]).toEqual([{ n: "Opt<Pong, undef>" }, { n: "Opt<Ping, undef>" }, { deep: "Opt<Deep, undef>" }])
     expect(fields("Flat")).toEqual({ num: "num", u: "Opt<U, undef>", must: "Opt<num, undef>" })
     expect(parameter("skipNext")).toBe("Opt<Skip, undef>")

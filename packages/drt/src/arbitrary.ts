@@ -418,12 +418,17 @@ function unionFormOf(decl: Extract<TsirTypeDecl, { readonly k: "union" }>, b: Bu
 }
 
 /** A record's declared fields in declaration order, from its form
- * (`recordForm`: name, optionality), with the declared type of each. */
-function recordFieldsOf(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, b: Builder): readonly { readonly name: string; readonly optional: boolean; readonly type: TsirType }[] {
+ * (`recordForm`: name, optionality), with the declared type of each and whether an optional one that is there may hold
+ * `undefined` (`admitsUndefined`, `tsir/0.19`). */
+function recordFieldsOf(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, b: Builder): readonly { readonly name: string; readonly optional: boolean; readonly admitsUndefined: boolean; readonly type: TsirType }[] {
   const form = b.codec.recordForm(decl.id)
   if (form.fields === undefined) throw new TslValueError("refused" in form ? form.refused : `type ${decl.name} has no record form`, "$")
-  return form.fields.map((field, i) => ({ name: field.name, optional: field.optional, type: decl.fields[i]!.type }))
+  return form.fields.map((field, i) => ({ name: field.name, optional: field.optional, admitsUndefined: decl.fields[i]!.admitsUndefined === true, type: decl.fields[i]!.type }))
 }
+
+/** The type of an optional field's value when the key is there. A field of a reference type is written as an option, so
+ * that its absence is observable (`mapPropertyField`), and that `none` is the absent key, never a value of the field. */
+const presentType = (type: TsirType): TsirType => (type.k === "option" && type.none === "undef" ? type.some : type)
 
 /** The smallest values of a type: what a `{ref}` at the depth bound yields.
  * Collections are empty, options are none, and a declaration is built by
@@ -569,11 +574,15 @@ function buildRecordAt(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, le
   for (const field of recordFieldsOf(decl, b)) {
     const pool = b.literals.fields?.[field.name]
     if (field.optional) {
-      // An optional field with no finite value is always absent.
-      if (!finite(field.type, b)) continue
-      // Non-required record keys may be omitted entirely (absent) and the
-      // oneof may yield `undefined`, so both EL-COMP-009 §2 corners fire.
-      model[field.name] = fc.oneof(fc.constant(undefined), buildTypeAt(field.type, level, b, pool))
+      // Non-required record keys may be omitted entirely (absent). A present one holds `undefined` only where the declared
+      // type admits it (T-P6-277): elsewhere the call would be ill-typed, and a spread of the record would report a
+      // divergence that no typed caller sees. Where it does, both EL-COMP-009 §2 corners fire.
+      const present = presentType(field.type)
+      if (finite(present, b)) {
+        const value = buildTypeAt(present, level, b, pool)
+        model[field.name] = field.admitsUndefined ? fc.oneof({ weight: 1, arbitrary: fc.constant(undefined) }, { weight: 2, arbitrary: value }) : value
+      } else if (field.admitsUndefined) model[field.name] = fc.constant(undefined)
+      // Else no value of the field is finite: the key is always absent.
     } else {
       model[field.name] = buildTypeAt(field.type, level, b, pool)
       required.push(field.name)
@@ -586,7 +595,8 @@ function buildRecordAt(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, le
  *
  * Numbers are weighted toward special and boundary values, strings include
  * astral characters and lone surrogates, records keep declaration order with
- * absent-vs-undefined optional corners, unions dispatch by tag, collections
+ * an optional field absent or present (and `undefined` when present only where
+ * its declared type admits it, `admitsUndefined`), unions dispatch by tag, collections
  * are size-bounded, and `{ref}` types recurse through `fc.letrec` under
  * `maxDepth`: each ref hop consumes one level (a union and the record of
  * its chosen variant share one), and a ref at the bound yields

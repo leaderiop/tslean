@@ -64,7 +64,7 @@ const userDecl = {
   name: "User",
   fields: [
     { name: "id", type: numTy, optional: false },
-    { name: "nick", type: strTy, optional: true },
+    { name: "nick", type: strTy, optional: true, admitsUndefined: true },
   ],
   exact: true,
 } as const
@@ -118,7 +118,7 @@ describe("arbitraryFor recursive types", () => {
 })
 
 describe("arbitraryFor optional record fields", () => {
-  it("generates both absent keys and undefined values", () => {
+  it("generates both absent keys and undefined values where the field admits `undefined`", () => {
     const cases = 300
     const samples = fc.sample(
       arbitraryFor({ k: "ref", decl: userDecl.id }, codec, { maxDepth: 2 }),

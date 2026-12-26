@@ -103,13 +103,13 @@ export function canonicalJson(value: unknown): string {
 }
 
 /** THE identity of an anonymous record (T-CHK-11, C09.9): its fields ordered by
- * name, each `(name, mapped type, optional)` with the mapped type compared
+ * name, each `(name, mapped type, optional, admitsUndefined)` with the mapped type compared
  * structurally (a `ref` by declaration id, so a nested anonymous record by its
  * own identity; `readonly` is part of an array's or tuple's type), plus the
  * exactness flag. Two anonymous types share a declaration iff their keys are equal. */
 function recordKey(fields: readonly TsirField[], exact: boolean): string {
   const sorted = [...fields].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-  return canonicalJson({ exact, fields: sorted.map((f) => [f.name, f.type, f.optional]) })
+  return canonicalJson({ exact, fields: sorted.map((f) => (f.admitsUndefined === true ? [f.name, f.type, f.optional, true] : [f.name, f.type, f.optional])) })
 }
 
 /** A synthesized declaration's name: the field-name spelling, then `-` and a
@@ -271,6 +271,15 @@ export const propertyShape = (adapter: CheckerAdapter, prop: SymbolRef): { reado
   name: adapter.symbolName(prop),
   optional: adapter.symbolFacts(prop).has("optional"),
 })
+
+/** The record field of the property `prop` of type `propType`, which `mapPropertyField` mapped to `type`. The field's type has lost
+ * the `undefined` of an optional property, so the marker keeps what the checker says of it: whether the key may be there and
+ * hold `undefined` (T-P6-277). A field typed `unknown` says so by its type and carries none. */
+export function recordField(ctx: TypeMapContext, name: string, type: TsirType, prop: SymbolRef, propType: CheckerType): TsirField {
+  const { optional } = propertyShape(ctx.adapter, prop)
+  const admits = optional && certain(() => ctx.adapter.admitsUndefined(propType))
+  return admits ? { name, type, optional, admitsUndefined: true } : { name, type, optional }
+}
 
 /** Maps one property as a record field. Optional properties carry
  * `| undefined` in their declared type even under exactOptionalPropertyTypes

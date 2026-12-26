@@ -7,14 +7,24 @@
  * producer fails loudly in an older consumer instead of being read with the
  * new parts dropped. */
 
+/** `tsir/0.19` = `tsir/0.18` with the marker of an optional record field whose PRESENT value may be `undefined`: an optional
+ * `admitsUndefined: true` on a field with `optional: true` (`k?: T | undefined`, and `k?: T` with
+ * `exactOptionalPropertyTypes` off), absent on `k?: T` under that flag, whose value is a `T` when the key is there
+ * (EL-COMP-005 §3, §8.1; T-P6-277, CCR-EL-406). The field's `type` is the same either way: the model has one absent value.
+ * A consumer of `tsir/0.18` refuses the new key (strict decode). A feature gate names this fixed spelling, never
+ * `SCHEMA_VERSION`. */
+export const TSIR_0_19 = "tsir/0.19" as const
+
+/** The spelling every producer writes. */
+export const SCHEMA_VERSION = TSIR_0_19
+
 /** `tsir/0.18` = `tsir/0.17` whose `typeofUnion` may hold a record member (`string | Options`, `string | Date | Options`,
  * `Date | Options`): a `ref` to a `record`, last, after the `Date` when there is one and never beside an array
  * (EL-COMP-005 §3, §8.1; T-P6-108, CCR-EL-376). A consumer of `tsir/0.17` refuses it (the member rule); the decoder refuses
- * it in a document declaring `tsir/0.17` or older. A feature gate names this fixed spelling, never `SCHEMA_VERSION`. */
+ * it in a document declaring `tsir/0.17` or older. A feature gate names this fixed spelling, never `SCHEMA_VERSION`.
+ * Still accepted: a 0.18 document reads losslessly under `tsir/0.19` (it carries no marker: it does not say which of its
+ * optional fields admit a present `undefined`). No producer writes it any more. */
 export const TSIR_0_18 = "tsir/0.18" as const
-
-/** The spelling every producer writes. */
-export const SCHEMA_VERSION = TSIR_0_18
 
 /** `tsir/0.17` = `tsir/0.16` whose `typeofUnion` may hold a `Date` member (`string | Date`): a member of `typeof` tag
  * `object` that is the ES-lib `Date` (`opaque` of origin `es/Date`), and whose `typeTest` has the operation `instanceof`
@@ -173,7 +183,7 @@ export const TSIR_0_1 = "tsir/0.1" as const
 export const TSIR_0 = "tsir/0" as const
 
 /** Every version the decoders of this package understand, newest first. */
-export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_17, TSIR_0_16, TSIR_0_15, TSIR_0_14, TSIR_0_13, TSIR_0_12, TSIR_0_11, TSIR_0_10, TSIR_0_9, TSIR_0_8, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
+export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_18, TSIR_0_17, TSIR_0_16, TSIR_0_15, TSIR_0_14, TSIR_0_13, TSIR_0_12, TSIR_0_11, TSIR_0_10, TSIR_0_9, TSIR_0_8, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
 export type AcceptedSchemaVersion = (typeof ACCEPTED_SCHEMA_VERSIONS)[number]
 
 /** Whether `version` is `floor` or a later spelling (the accepted list is newest first): the one reading of "this document's

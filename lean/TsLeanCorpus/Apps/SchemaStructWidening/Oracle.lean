@@ -11,7 +11,7 @@ def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/schem
 /-- `v:apps/schema-struct-widening.ts#describeSignature`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← TsLeanCorpus.Apps.SchemaStructWidening.Codec.dec_Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002D118ce9b7c690 a0
+      let x0 ← TsLeanCorpus.Apps.SchemaStructWidening.Codec.dec_Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002Dd25a5d94f7a6 a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SchemaStructWidening.describeSignature (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 

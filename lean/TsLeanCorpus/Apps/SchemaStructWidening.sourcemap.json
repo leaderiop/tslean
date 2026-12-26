@@ -16,7 +16,7 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002D118ce9b7c690",
+      "lean": "TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002Dd25a5d94f7a6",
       "leanLine": 13,
       "spanSource": "tsir",
       "ts": {
@@ -26,7 +26,7 @@
         "line": 40,
         "start": 1794
       },
-      "tsirId": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690"
+      "tsirId": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-d25a5d94f7a6"
     },
     {
       "kind": "function",

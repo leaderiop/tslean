@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.44 |
+> | Revision | 1.45 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.45 (2026-12-26): CCR-EL-406 — T-P6-277 (TSL-S3; ADR-EL-014; EL-COMP-009 revision 1.37), `tsir/0.19`: an optional field of a `record` carries `admitsUndefined: true` when the key may be there and hold `undefined` (§3, §8.1, §8.2) |
 > | Change History | 1.44 (2026-12-25): CCR-EL-399 — T-P6-240 (TSL-C3; D-02; EL-COMP-011 revision 1.17) gives an argument of a port operation (`libCall pkg:effect/Context#Service.op`) a `parameter` site in §6.1: the parameter of the operation, whose type is that of the call's receiver. No change of the format |
 > | Change History | 1.43 (2026-12-25): CCR-EL-392 — T-P6-194 (TSL-C3) states in §3 that the `members` of an `enum` are values, for a TypeScript string enum too. No change of the format |
 > | Change History | 1.42 (2026-12-25): CCR-EL-387 — T-P6-160 (TSL-C3; ADR-EL-001; EL-COMP-018 revision 1.9, EL-COMP-007 revision 1.42 §6) gives `exact` of a `record` declaration its meaning in §3: `false` for the one record that records with no tag map to. No format change: the field was there and always `true`. |
@@ -282,7 +283,7 @@ them all finds the same writers (a function nothing calls included).
 
 | `k` | Required payload | Meaning |
 | --- | --- | --- |
-| `record` | `id`, `name`, `fields`, `exact` | Named record; each field has `name`, `type`, `optional`. `exact` is `false` for an OPEN record only (T-P6-160, CCR-EL-387): the one record that a union of records with no tag maps to (`{ a: S } \| { b: S }`, EL-COMP-018). An optional field of it may be one that a member of the union does not declare, so a value may hold anything under that name, and a consumer does not read the field at its type (EL-COMP-007 §6). <!-- k:record --> |
+| `record` | `id`, `name`, `fields`, `exact` | Named record; each field has `name`, `type`, `optional`, `admitsUndefined?`. The `type` of an optional field is that of its value without `undefined` (a reference is written as its option), and the model has one absent value. From `tsir/0.19`, `admitsUndefined: true` on an optional field says that the key may be there and hold `undefined`: `k?: T \| undefined`, and `k?: T` with `exactOptionalPropertyTypes` off; absent (never `false`), a key that is there holds a `T`. It states which values TypeScript lets a caller pass (EL-COMP-009 §8.7) and has no part in the translation. A field typed `unknown` admits `undefined` by its type and carries no marker. `exact` is `false` for an OPEN record only (T-P6-160, CCR-EL-387): the one record that a union of records with no tag maps to (`{ a: S } \| { b: S }`, EL-COMP-018). An optional field of it may be one that a member of the union does not declare, so a value may hold anything under that name, and a consumer does not read the field at its type (EL-COMP-007 §6). <!-- k:record --> |
 | `union` | `id`, `name`, `tagField`, `variants` | Discriminated union; each variant maps a tag to a record type id. `tagField` is the property every member declares with its own literal (the discriminant, EL-COMP-018); a variant's `tag` is that literal, a string or (from `tsir/0.8`) a boolean. The tags of one union are pairwise distinct and all strings or all booleans. <!-- k:union --> |
 | `enum` | `id`, `name`, `members` | A union of string literals, or a TypeScript string enum. `members` are the strings a value of the type may be, each once: the literals, or the values of the enum's members (`"red"` for `enum Color { Red = "red" }`), never their names. <!-- k:enum --> |
 | `alias` | `id`, `name`, `target` | Named alias after checker reduction and monomorphization. <!-- k:alias --> |
@@ -690,6 +691,7 @@ drifting fails the merge gate.
 | | The `spreadMerge` expression and its source list (`props`, `spread`, `when`), where the front-end used to refuse (`TSL-E214`). | CCR-EL-142 |
 | | `TsirFunction.ownership` filled (EL-COMP-007 §2) where it was always `null`, the five `realm` assumptions on every module, and `mutatesParams` narrowed to a write below the parameter. | CCR-EL-152 |
 | `tsir/0.2` | One `LocalId` per binding (§5.1): the first binding of a name in a declaration is `l:<name>`, a later one `l:<name>#<k>` (`k ≥ 2`); a declaration binds no id twice. No key, node or kind is new; the spelling of the ids of later bindings is, and a `tsir/0.1` consumer that parsed the text after the last `#` of an id would misread it, so the spelling changes. The ownership facts and `mutatesParams` of a function name bindings, so a parameter and a block-level binding of its name are no longer one entry. | CCR-EL-163 |
+| `tsir/0.19` | The marker of an optional field that admits a present `undefined` (§3): an optional `admitsUndefined: true` on a field with `optional: true`. Refused on a `tsir/0.18` (or older) document, and on a required field in every version. Two anonymous object types that differ by it are two records. The goldens differ from their `tsir/0.18` form by the marker, the name of an anonymous record that carries it, and the manifest's `schemaVersion`. | CCR-EL-406 |
 | `tsir/0.18` | The record member of a `typeofUnion` (§3): a `ref` to a `record`, last, at most one and never beside an array, where the front end refused `TSL-E103` (`string \| Options`, `string \| Date \| Options`, `Date \| Options`). No key, node or kind is added; the decoder refuses such a member in a `tsir/0.17` (or older) document, and the bump keeps a `tsir/0.17` consumer, whose translator has no record constructor, from reading such a document. A union with a record member has no `tsl-value/0` form (EL-COMP-009). The goldens differ from their `tsir/0.17` form only by the manifest's `schemaVersion`. | CCR-EL-376 |
 | `tsir/0.17` | The `Date` member of a `typeofUnion` (§3): the ES-lib `Date`, of tag `object`, in the place of the array member, where the front end refused `TSL-E103` (`string \| Date`); and the `typeTest` operation `instanceof` (§6), `value` `"Date"`. Both are refused in a `tsir/0.16` (or older) document; an `instanceof` test of another constructor is refused in every version. A union with a `Date` member has no `tsl-value/0` form (EL-COMP-009). The goldens differ from their `tsir/0.16` form only by the manifest's `schemaVersion`. | CCR-EL-360 |
 | `tsir/0.16` | The array member of a `typeofUnion` (§3): an `array` of `string`-kind elements (or of the `undefined` option of one), of tag `object`, last and at most one, where the front end refused `TSL-E103` (`string \| string[] \| RegExpMatchArray`). No key, node or kind is added; the decoder refuses such a member in a `tsir/0.15` (or older) document, and the bump keeps a `tsir/0.15` consumer, whose translator and value codec have no array member, from reading such a document. The goldens differ from their `tsir/0.15` form only by the manifest's `schemaVersion`. | CCR-EL-347 |
@@ -727,15 +729,15 @@ recorded it with the existing kind `cast`; CCR-EL-235 gives it the kind `exact`,
 
 ### 8.2 Accepted range
 
-Producers write `tsir/0.17`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
+Producers write `tsir/0.19`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
 `decodeTsirModule`), and through them the translator (its tests read the corpus goldens with `readTsirGoldens`), the corpus
 generator (which also writes the corpus source maps and DRT oracles) and the source-map
-gate, accepts exactly `tsir/0.17`, `tsir/0.16`, `tsir/0.15`, `tsir/0.14`, `tsir/0.13`, `tsir/0.12`, `tsir/0.11`, `tsir/0.10`, `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
+gate, accepts exactly `tsir/0.19`, `tsir/0.18`, `tsir/0.17`, `tsir/0.16`, `tsir/0.15`, `tsir/0.14`, `tsir/0.13`, `tsir/0.12`, `tsir/0.11`, `tsir/0.10`, `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
 `packages/tsir/src/version.ts` (`SCHEMA_VERSION`, `ACCEPTED_SCHEMA_VERSIONS`), and every
 other producer or consumer names them through it.
 
 - **Unknown versions are refused.** A document whose `schemaVersion` is outside the range
-  (including a later minor such as `tsir/0.18`, and a missing one) is refused before its
+  (including a later minor such as `tsir/0.20`, and a missing one) is refused before its
   shape is decoded, with a message naming the accepted range.
 - **Unknown keys are refused.** A key the schema does not declare, at any depth, is a
   decode error, never dropped (the codec runs with `onExcessProperty: "error"`; the open
@@ -764,6 +766,10 @@ other producer or consumer names them through it.
   A `tsir/0.1` document the front-end wrote for a bare block that shadows an outer local
   states the spliced scope (the block's binding visible to the rest of the list): that
   loss happened in its producer, and the reading keeps what the document states.
+- **Reading `tsir/0.18` as `tsir/0.19` is lossless.** The schema differs by one optional key on a record field (§3). A
+  `tsir/0.18` document does not carry it, so it decodes to the same value, keeps its `schemaVersion` and re-encodes to the
+  same bytes. It does not say which of its optional fields admit a present `undefined`; a consumer that generates values
+  draws none for them. The decoder refuses the key in a document that declares `tsir/0.18` or older.
 - **Reading `tsir/0.17` as `tsir/0.18` is lossless.** The schema is the same; the member rule of `typeofUnion` (§3) admits
   one more member. A `tsir/0.17` document never carries it (its producer refused such a union, `TSL-E103`), so it decodes
   to the same value, keeps its `schemaVersion` and re-encodes to the same bytes. The decoder refuses a record member in a

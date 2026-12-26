@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.36 |
+> | Revision | 1.37 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.37 (2026-12-26): CCR-EL-406 — T-P6-277 (TSL-S3; ADR-EL-014; EL-COMP-005 revision 1.45, `tsir/0.19`): §8.7 states how an optional record field is drawn. A present key held `undefined` in half the cases whatever its type, so a right translation of a spread of `{ k?: T }` was reported as a divergence under `exactOptionalPropertyTypes`; it now holds `undefined` only where the declared type admits it. No encoding, bucket or equivalence changes |
 > | Change History | 1.36 (2026-12-26): CCR-EL-419 — T-P6-315 (ADR-EL-014, ADR-EL-010): §7.2 *A compiled answer and the model* (new) states what the DRT may conclude from the oracle's answer. Lean's compiler takes a `partial_fixpoint` for a function that always ends, and drops a call whose value is not used (Lean issue 16887, present in 4.34.0): the compiled code then answers where the generated definition is `none`. An agreement therefore says that the model gives this value or none. §8.6 names the blind spot. No answer, bucket or report key changes. |
 > | Change History | 1.35 (2026-12-26): CCR-EL-407 — T-P6-281 (ADR-EL-014, D-06 A1): §8.1, §8.3 *What is observed*, §8.5 *Time the machine withholds*: the runner blames a module for the time the module was given, not for the time the machine took. A budget that has passed by the clock on the wall was a `timeout/ok` or `fault` divergence also when the system had not run the worker (a false `fault` of `bulkTotal` in a full check of `main` at a load of 70 to 100). A worker that is not seen to use its budget within a longer limit on the wall is a `harness` failure. No encoding or report format changes. |
 > | Change History | 1.34 (2026-12-25): CCR-EL-395 — T-P6-196 (ADR-EL-014, D-06 A1): §8.3 *What is observed*: the death of a shared worker while it is idle, between its last reply and the final settle, is the same runner fault as a death in the settle. The gate asks for the settle once the oracle has answered, so an exit that came earlier was dropped and the gate passed. No verdict, bucket or encoding changes. |
@@ -1058,6 +1059,15 @@ failure, §8.1):
   punctuation literal of the module, e.g. `"a.b.*"` for `split(".")` and
   `=== "*"`) and the random draw. An optional value is present in two
   samples out of three.
+- **An optional record field.** The key is absent, or there with a value of
+  the field's type. A key that is there holds `undefined` only where the
+  declared type admits it (`admitsUndefined`, EL-COMP-005 §3: `k?: T |
+  undefined`, or `exactOptionalPropertyTypes` off), then in one sample out of
+  three. Elsewhere such an input is ill-typed, and a spread of the record
+  would report a divergence no typed caller sees. Where the type admits it the
+  draw stays: the front end refuses each construct that tells a present
+  `undefined` from an absent key (`TSL-E216`, `TSL-E246`), and these inputs
+  check that it refuses all of them.
 - **A union with a record member** (`string | Options`). Each member is drawn
   equally often; at the depth bound, only a member other than the record, so a
   record that holds the union has a smallest value. A record member with no

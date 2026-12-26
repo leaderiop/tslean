@@ -58,6 +58,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/drt-zones.test.ts",
   "packages/cli/test/drt-record-wider-value-plain.test.ts",
   "packages/cli/test/drt-record-member-union.test.ts",
+  "packages/cli/test/drt-exact-optional-field.test.ts",
   "packages/cli/test/drt.test.ts",
   "packages/cli/test/effect-gate-corpus.test.ts",
   "packages/cli/test/effect-oracle-drt.test.ts",

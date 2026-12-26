@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, TSIR_0_14, TSIR_0_16, TSIR_0_17, TSIR_0_18, versionAtLeast } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, TSIR_0_14, TSIR_0_16, TSIR_0_17, TSIR_0_18, TSIR_0_19, versionAtLeast } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -236,8 +236,12 @@ export const TsirStmt: Schema.Codec<TsirStmt> = Schema.suspend((): Schema.Codec<
   Schema.Struct({ k: Schema.Literal("genBlock"), lib: LibModelId, body: Schema.Array(TsirStmt) }),
 ]))
 
-export interface TsirField { readonly name: string; readonly type: TsirType; readonly optional: boolean }
-const TsirField: Schema.Codec<TsirField> = Schema.Struct({ name: Schema.String, type: TsirType, optional: Schema.Boolean })
+/** A record field. `admitsUndefined: true` (`tsir/0.19`, T-P6-277), on an optional field only: the key may be there with the
+ * value `undefined` (`k?: T | undefined`, and `k?: T` with `exactOptionalPropertyTypes` off). Absent: a key that is there
+ * holds a `T`. `type` is `T` either way, and the model has one absent value for both: the marker says which values
+ * TypeScript lets a caller pass, so it is no part of a type's identity in Lean. */
+export interface TsirField { readonly name: string; readonly type: TsirType; readonly optional: boolean; readonly admitsUndefined?: true }
+const TsirField: Schema.Codec<TsirField> = Schema.Struct({ name: Schema.String, type: TsirType, optional: Schema.Boolean, admitsUndefined: Schema.optionalKey(Schema.Literal(true)) })
 /** A variant's tag: the literal every value of the variant holds in the union's `tagField` (T-P6-14). A string, or
  * (`tsir/0.8`) a boolean; the tags of one union are pairwise distinct and all of one kind ({@link validateUnionTags}). */
 export type TsirTag = string | boolean
@@ -486,6 +490,24 @@ function validatePlainMaps(modules: ReadonlyArray<TsirModule>, version: Accepted
       for (const child of Object.values(record)) visit(child)
     }
     visit(module)
+  }
+}
+
+/** `tsir/0.19` adds the marker of an optional field whose present value may be `undefined` (T-P6-277, CCR-EL-406). A document
+ * declaring `tsir/0.18` or older that carries the key is refused, and in every version a required field does not carry it:
+ * its own type says whether it admits `undefined`. */
+function validateAdmitsUndefined(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
+  const current = versionAtLeast(version, TSIR_0_19)
+  for (const module of modules) {
+    for (const decl of module.types) {
+      if (decl.k !== "record") continue
+      for (const field of decl.fields) {
+        if (field.admitsUndefined === undefined) continue
+        const fail = (why: string): never => { throw new Error(`ts-lean/tsir: ${module.path}: field ${field.name} of ${decl.id}: ${why}`) }
+        if (!current) fail(`a ${version} document does not carry the marker \`admitsUndefined\` (tsir/0.19)`)
+        if (!field.optional) fail("the marker `admitsUndefined` is of an optional field only")
+      }
+    }
   }
 }
 
@@ -745,6 +767,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   validateRel(program.modules, program.schemaVersion)
   validateInstanceofTests(program.modules, program.schemaVersion)
   validatePlainMaps(program.modules, program.schemaVersion)
+  validateAdmitsUndefined(program.modules, program.schemaVersion)
   return program
 }
 
@@ -770,6 +793,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   validateRel([module], schemaVersion)
   validateInstanceofTests([module], schemaVersion)
   validatePlainMaps([module], schemaVersion)
+  validateAdmitsUndefined([module], schemaVersion)
   return module
 }
 

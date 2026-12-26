@@ -59,7 +59,7 @@
  *   conditionalCheckType          the type mapper (types.ts, T-P6-15): the check type a TSL-E105 refusal names
  *   substitutionBase              the type mapper (types/map-type.ts), mono.ts and types/substitution.ts (T-P6-65): the type a substitution type stands for
  *   typeOfSymbol / contextualType / nonNullable / typeText / aliasDeclaration / isAssignable / properties /
- *   unionParts / typeArguments / tupleElements / indexInfos / libraryTypeName / literalValue / typeFacts / typeId
+ *   unionParts / typeArguments / tupleElements / indexInfos / libraryTypeName / literalValue / typeFacts / typeId / admitsUndefined
  *                                 the type mapper (types.ts, T-CHK-03), lower/expr.ts (T-CHK-04), adapters/effect.ts and mono.ts (T-CHK-05)
  *   callSignatures / constructSignatures  lower/default-params.ts ownSignature, lower/module.ts overloadGap, lower/module-init.ts (computed keys), types.ts function types
  *   signatureOfDeclaration        lower/default-params.ts ownSignature (T-P6-93): the signature a function writes, an overload implementation's included
@@ -231,6 +231,10 @@ export interface CheckerAdapter {
   nonNullable(type: TypeRef): TypeRef | undefined
   typeId(type: TypeRef): number
   typeFacts(type: TypeRef): TypeFacts
+  /** Whether `type` is `undefined` or a union with it: for an optional property's type (`typeOfSymbol`), whether
+   * the property may be THERE and hold `undefined`. `unknown`, `any` and `void` are no such type. The checker gives an optional property the type `undefined` beside its own, or, under `exactOptionalPropertyTypes`, a type of
+   * its own for the missing key that prints and is flagged as `undefined` and is another type: `typeFacts` cannot tell the two. */
+  admitsUndefined(type: TypeRef): boolean
   typeText(type: TypeRef, at?: Node): string
   /** `undefined` for a non-literal, and for a string holding U+FFFD (the checker also reports a lone surrogate so: a typed miss). */
   literalValue(type: TypeRef): string | number | bigint | boolean | undefined
@@ -705,6 +709,12 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     nonNullable: (type) => wrapType(contain(() => pastEmptyTuple(() => checker.getNonNullableType(unwrapType(type)), emptyTupleType), undefined)),
     typeId: (type) => unwrapType(type).id,
     typeFacts: (type) => decodeTypeFacts(checker, unwrapType(type)),
+    admitsUndefined: (ref) =>
+      contain(() => {
+        const type = unwrapType(ref)
+        const undefinedId = checker.getUndefinedType().id
+        return (view(type).isUnionType() ? view(type).getTypes() ?? [] : [type]).some((part) => part.id === undefinedId)
+      }, true),
     typeText: (type, at) => contain(() => checker.typeToString(unwrapType(type), at), ""),
     literalValue: (ref) => {
       const type = unwrapType(ref)
