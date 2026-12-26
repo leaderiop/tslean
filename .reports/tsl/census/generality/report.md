@@ -44,12 +44,12 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 | Code | Declarations | std-semver@f834d02 | tempo@e80e7f2 | zod@ca42965 |
 |---|---:|---:|---:|---:|
 | TSL-E213 | 44 | 2 | 1 | 41 |
+| TSL-E217 | 39 | 31 | 7 | 1 |
 | TSL-E121 | 38 | 0 | 0 | 38 |
 | TSL-E100 | 37 | 2 | 2 | 33 |
-| TSL-E217 | 37 | 29 | 7 | 1 |
 | TSL-E244 | 17 | 2 | 3 | 12 |
 | TSL-E103 | 14 | 1 | 4 | 9 |
-| TSL-E214 | 13 | 5 | 7 | 1 |
+| TSL-E214 | 11 | 3 | 7 | 1 |
 | TSL-E107 | 10 | 0 | 0 | 10 |
 | TSL-E122 | 10 | 0 | 0 | 10 |
 | TSL-E205 | 9 | 5 | 3 | 1 |
@@ -92,45 +92,45 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 8 | extract | TSL-E246 | an index read whose use needs the element, with `<name>` off | 5 | 5 | 2 | 0 | 4 | 1 |
 | 9 | extract | TSL-E107 | type <name> depends on the refused class <name> | 5 | 5 | 1 | 0 | 0 | 5 |
 | 10 | extract | TSL-E123 | optional field `<name>` also admits null | 4 | 4 | 2 | 0 | 1 | 3 |
-| 11 | extract | TSL-E214 | object literal without a mapped record type | 3 | 3 | 2 | 2 | 1 | 0 |
-| 12 | extract | TSL-E214 | a read of `<name>` of a match array | 3 | 3 | 1 | 3 | 0 | 0 |
-| 13 | extract | TSL-E214 | element access key on a record whose value is not fixed by the program's constants | 3 | 3 | 1 | 0 | 3 | 0 |
-| 14 | extract | TSL-E215 | an assignment whose target is not a local or a field or element path rooted at one, or whose value is used here | 3 | 3 | 1 | 0 | 3 | 0 |
-| 15 | extract | TSL-E235 | a switch case label must be a string, boolean, null or integer literal | 3 | 3 | 1 | 3 | 0 | 0 |
-| 16 | extract | TSL-E242 | the namespace <name> runs its body when the module loads, and the model does not run it | 3 | 3 | 1 | 0 | 0 | 3 |
-| 17 | extract | TSL-E260 | `<name>` | 3 | 3 | 1 | 0 | 3 | 0 |
-| 18 | extract | TSL-E261 | no declaration follows the `<name>` block | 3 | 3 | 1 | 0 | 3 | 0 |
-| 19 | extract | TSL-E303 | identity comparison on non-primitive operand(s) | 3 | 3 | 1 | 3 | 0 | 0 |
-| 20 | extract | TSL-E100 | `any` from a declaration file | 2 | 2 | 1 | 0 | 2 | 0 |
-| 21 | extract | TSL-E100 | `any` reached through another declaration | 2 | 2 | 1 | 0 | 0 | 2 |
-| 22 | extract | TSL-E100 | implicit `any` of a variable declared without a type <name> an initializer | 2 | 2 | 1 | 2 | 0 | 0 |
-| 23 | extract | TSL-E103 | union of intersection members | 2 | 2 | 1 | 0 | 0 | 2 |
-| 24 | extract | TSL-E103 | union of primitive members | 2 | 2 | 1 | 0 | 0 | 2 |
-| 25 | extract | TSL-E107 | Class types are outside the verified subset | 2 | 2 | 1 | 0 | 0 | 2 |
-| 26 | extract | TSL-E108 | intersection with a non-object member | 2 | 2 | 1 | 0 | 0 | 2 |
-| 27 | extract | TSL-E121 | class <name> member is a mutable field | 2 | 2 | 1 | 0 | 0 | 2 |
-| 28 | extract | TSL-E122 | class <name> is generic | 2 | 2 | 1 | 0 | 0 | 2 |
-| 29 | extract | TSL-E201 | `in` operator | 2 | 2 | 1 | 0 | 2 | 0 |
-| 30 | extract | TSL-E205 | new Intl.DateTimeFormat | 2 | 2 | 1 | 0 | 2 | 0 |
-| 31 | extract | TSL-E213 | identifier Boolean names an ambient declaration | 2 | 2 | 1 | 2 | 0 | 0 |
-| 32 | extract | TSL-E230 | an object type with 2 call signatures | 2 | 2 | 1 | 0 | 2 | 0 |
-| 33 | extract | TSL-E231 | module-level `let <name>` is mutable state | 2 | 2 | 1 | 0 | 0 | 2 |
-| 34 | extract | TSL-E232 | function <name> inside blocks hoist unpredictably | 2 | 2 | 1 | 0 | 2 | 0 |
-| 35 | extract | TSL-E313 | `Date#setDate` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
-| 36 | extract | TSL-E313 | `Date#setFullYear` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
-| 37 | extract | TSL-E313 | `Date#setMonth` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
-| 38 | extract | TSL-E313 | `Date#setUTCFullYear` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
-| 39 | extract | TSL-E309 | calendarDiff hands the parameter `<name>` to the function <name> `<name>`, whose body is not in the program | 1 | 3 | 1 | 0 | 1 | 0 |
-| 40 | extract | TSL-E103 | union of object, primitive members | 1 | 1 | 1 | 0 | 0 | 1 |
-| 41 | extract | TSL-E115 | tuple with a rest member | 1 | 1 | 1 | 0 | 0 | 1 |
-| 42 | extract | TSL-E115 | tuple with an optional member | 1 | 1 | 1 | 0 | 1 | 0 |
-| 43 | extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 1 | 0 | 0 | 1 |
-| 44 | extract | TSL-E116 | `never` is unresolvable in v0 | 1 | 1 | 1 | 0 | 0 | 1 |
-| 45 | extract | TSL-E117 | union mixes literal and object members | 1 | 1 | 1 | 0 | 0 | 1 |
-| 46 | extract | TSL-E213 | callee Symbol names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 1 |
-| 47 | extract | TSL-E214 | `<name>` reads its fields in the host time zone | 1 | 1 | 1 | 0 | 1 | 0 |
-| 48 | extract | TSL-E214 | callee <name> reads a function-typed record field, and a call names a declaration or a local only | 1 | 1 | 1 | 0 | 0 | 1 |
-| 49 | extract | TSL-E214 | line 44 | 1 | 1 | 1 | 0 | 1 | 0 |
+| 11 | extract | TSL-E214 | a read of `<name>` of a match array | 3 | 3 | 1 | 3 | 0 | 0 |
+| 12 | extract | TSL-E214 | element access key on a record whose value is not fixed by the program's constants | 3 | 3 | 1 | 0 | 3 | 0 |
+| 13 | extract | TSL-E215 | an assignment whose target is not a local or a field or element path rooted at one, or whose value is used here | 3 | 3 | 1 | 0 | 3 | 0 |
+| 14 | extract | TSL-E235 | a switch case label must be a string, boolean, null or integer literal | 3 | 3 | 1 | 3 | 0 | 0 |
+| 15 | extract | TSL-E242 | the namespace <name> runs its body when the module loads, and the model does not run it | 3 | 3 | 1 | 0 | 0 | 3 |
+| 16 | extract | TSL-E260 | `<name>` | 3 | 3 | 1 | 0 | 3 | 0 |
+| 17 | extract | TSL-E261 | no declaration follows the `<name>` block | 3 | 3 | 1 | 0 | 3 | 0 |
+| 18 | extract | TSL-E303 | identity comparison on non-primitive operand(s) | 3 | 3 | 1 | 3 | 0 | 0 |
+| 19 | extract | TSL-E100 | `any` from a declaration file | 2 | 2 | 1 | 0 | 2 | 0 |
+| 20 | extract | TSL-E100 | `any` reached through another declaration | 2 | 2 | 1 | 0 | 0 | 2 |
+| 21 | extract | TSL-E100 | implicit `any` of a variable declared without a type <name> an initializer | 2 | 2 | 1 | 2 | 0 | 0 |
+| 22 | extract | TSL-E103 | union of intersection members | 2 | 2 | 1 | 0 | 0 | 2 |
+| 23 | extract | TSL-E103 | union of primitive members | 2 | 2 | 1 | 0 | 0 | 2 |
+| 24 | extract | TSL-E107 | Class types are outside the verified subset | 2 | 2 | 1 | 0 | 0 | 2 |
+| 25 | extract | TSL-E108 | intersection with a non-object member | 2 | 2 | 1 | 0 | 0 | 2 |
+| 26 | extract | TSL-E121 | class <name> member is a mutable field | 2 | 2 | 1 | 0 | 0 | 2 |
+| 27 | extract | TSL-E122 | class <name> is generic | 2 | 2 | 1 | 0 | 0 | 2 |
+| 28 | extract | TSL-E201 | `in` operator | 2 | 2 | 1 | 0 | 2 | 0 |
+| 29 | extract | TSL-E205 | new Intl.DateTimeFormat | 2 | 2 | 1 | 0 | 2 | 0 |
+| 30 | extract | TSL-E213 | identifier Boolean names an ambient declaration | 2 | 2 | 1 | 2 | 0 | 0 |
+| 31 | extract | TSL-E230 | an object type with 2 call signatures | 2 | 2 | 1 | 0 | 2 | 0 |
+| 32 | extract | TSL-E231 | module-level `let <name>` is mutable state | 2 | 2 | 1 | 0 | 0 | 2 |
+| 33 | extract | TSL-E232 | function <name> inside blocks hoist unpredictably | 2 | 2 | 1 | 0 | 2 | 0 |
+| 34 | extract | TSL-E313 | `Date#setDate` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
+| 35 | extract | TSL-E313 | `Date#setFullYear` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
+| 36 | extract | TSL-E313 | `Date#setMonth` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
+| 37 | extract | TSL-E313 | `Date#setUTCFullYear` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
+| 38 | extract | TSL-E309 | calendarDiff hands the parameter `<name>` to the function <name> `<name>`, whose body is not in the program | 1 | 3 | 1 | 0 | 1 | 0 |
+| 39 | extract | TSL-E103 | union of object, primitive members | 1 | 1 | 1 | 0 | 0 | 1 |
+| 40 | extract | TSL-E115 | tuple with a rest member | 1 | 1 | 1 | 0 | 0 | 1 |
+| 41 | extract | TSL-E115 | tuple with an optional member | 1 | 1 | 1 | 0 | 1 | 0 |
+| 42 | extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 1 | 0 | 0 | 1 |
+| 43 | extract | TSL-E116 | `never` is unresolvable in v0 | 1 | 1 | 1 | 0 | 0 | 1 |
+| 44 | extract | TSL-E117 | union mixes literal and object members | 1 | 1 | 1 | 0 | 0 | 1 |
+| 45 | extract | TSL-E213 | callee Symbol names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 1 |
+| 46 | extract | TSL-E214 | `<name>` reads its fields in the host time zone | 1 | 1 | 1 | 0 | 1 | 0 |
+| 47 | extract | TSL-E214 | callee <name> reads a function-typed record field, and a call names a declaration or a local only | 1 | 1 | 1 | 0 | 0 | 1 |
+| 48 | extract | TSL-E214 | line 44 | 1 | 1 | 1 | 0 | 1 | 0 |
+| 49 | extract | TSL-E214 | object literal without a mapped record type | 1 | 1 | 1 | 0 | 1 | 0 |
 | 50 | extract | TSL-E214 | unsupported expression form | 1 | 1 | 1 | 0 | 1 | 0 |
 | 51 | extract | TSL-E215 | `++`/`--` whose value is used here | 1 | 1 | 1 | 0 | 1 | 0 |
 | 52 | extract | TSL-E219 | the implicit ToString of a union of primitive members depends on the kind of value it holds | 1 | 1 | 1 | 0 | 1 | 0 |
@@ -169,8 +169,10 @@ None.
 | extract | TSL-E217 | handleEqualOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | handleGreaterOrEqualOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | handleGreaterThanOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
+| extract | TSL-E217 | handleLeftHyphenRangeGroups uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | handleLessThanOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | handleLessThanOrEqualOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
+| extract | TSL-E217 | handleRightHyphenRangeGroups uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | handleTildeOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | increment uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | isRange uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
