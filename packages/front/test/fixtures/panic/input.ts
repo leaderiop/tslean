@@ -60,3 +60,13 @@ export const detachedMethod = (xs: ReadonlyArray<number>): number => {
   const p = xs.indexOf
   return p(1)
 }
+
+// T-P6-301: a library call whose declared types are only a claim: the reads that judge the claim, on a claim that is kept and on one
+// that is not.
+export interface Sized { readonly length: number; readonly a?: number }
+export const valuesOfLength = (): ReadonlyArray<string> => Object.values<string>({ length: 1, 0: "a" })
+export const valuesOfAbsent = (): ReadonlyArray<number> => {
+  const o: Sized = { length: 1 }
+  return Object.values<number>(o)
+}
+export const entriesOfLength = (): number => Object.entries<string>({ length: 1, 0: "a" }).length

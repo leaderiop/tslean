@@ -3,7 +3,7 @@ id: T-P6-301
 title: "`Array.from<number>({ length: n })` is believed to hold numbers: a `typeof` test on its elements folds to true, and Node has `undefined` there"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf193-impl-T-P6-301
 claimed_at: 2026-12-26T11:22Z
 size: S

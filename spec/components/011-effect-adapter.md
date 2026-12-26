@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.17 |
+> | Revision | 1.18 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.18 (2026-12-26): CCR-EL-411 — T-P6-301 (soundness; TSL-S2; EL-COMP-008 revision 1.125) adds to §12 the rule of a library call whose declared types are only a claim: it is refused `TSL-E214` where JavaScript does not keep them, and never an external typed by them. |
 > | Change History | 1.17 (2026-12-25): CCR-EL-399 — T-P6-240 (TSL-C3; EL-COMP-005 §6.1) states in §10 how the arguments of a port operation reach the operation: each converted to the type of its parameter, an omitted one as `undefined`, those of a rest parameter as its list. They were emitted as they are, and Lean rejected the module. The argument of `succeed` and `fail` is refused as before where it needs a conversion. |
 > | Change History | 1.16 (2026-12-23): CCR-EL-373 — T-P6-101 (EL-COMP-013 revision 1.26) adds to §5 what T-P6-91 records at each port operation call (CCR-EL-371): the bound handler answers equal calls equally, a located `external` assumption `a:function-input.<name>.<n>`. |
 > | Change History | 1.15 (2026-12-23): CCR-EL-370 — T-P6-94 (soundness; TSL-C1; EL-COMP-008 revision 1.104) narrows §12: a `JSON.stringify` call no form models whose result may be `undefined` (an argument that may be `undefined`, is a function or is an instance of a class with a `toJSON`; a replacer function whose result may be one of these) is refused `TSL-E214` at that argument. It was the opaque external `x:es/JSON#stringify`, typed `string` as the ES library declares it, so `JSON.stringify(v) === undefined` was the constant `false`. The admitted values, their text and the other externals are unchanged. |
@@ -689,6 +690,31 @@ where the replacer would answer a string for the absent value. A replacer that i
 `null`, `undefined` or a list of keys never changes whether there is a text. An
 array or tuple element, or a record field, that may be `undefined` is not this
 case: the text of the array or the record is a string.
+
+**A type the library only claims (T-P6-301).** A call of an ES library member no
+form models is an external whose Lean type is the one TypeScript gives the
+call, so a test that type decides is a constant. The type is a fact only where
+an argument carries a value of it. A signature says more in two ways: a type
+parameter of its own that no argument carries a value of
+(`from<T>(arrayLike: ArrayLike<T>): T[]`), and an `any` it hands to a callback,
+whose parameter then has the type the program writes. Every member with such a
+signature has an answer in one table (`packages/front/src/lower/claimed-results.ts`,
+which a test compares with the library's declarations), and a member without
+one is refused. A call that breaks the claim is refused `TSL-E214`, located at
+the argument that decides it:
+
+| Member | The claim is a fact when |
+| --- | --- |
+| `Array.from(items, f?)` | `items` is a list, a tuple, a set, a map or a text; or an object literal that gives each element below its own `length`; or the element type of the result (with `f`, each parameter `f` reads) takes `undefined`, which stands in the place of an element the object does not have |
+| `Object.values(o)`, `Object.entries(o)` | the value of every key of `o` has the declared type, that of `length` too |
+| `Object.assign(t, ...s)` | the declared type of each key takes what the last object that has the key gives: `undefined` for `k?: T \| undefined` |
+| `xs.flat(d)` | `d` is typed `number`, or a whole number of 0 to 21, the depths `FlatArray` counts |
+| `xs.find(p)`, `xs.findLast(p)`, `xs.filter(p)` with a type predicate `p` | `p` claims the element's own type, or that type with more fields (a read of one is `TSL-E500`); or TypeScript inferred the predicate from the tests of a function that calls nothing but `Array.isArray` |
+| `s.replace(t, f)`, `s.replaceAll(t, f)` with a text `t` | each parameter `f` reads takes what is given in its place: the match, its position, the whole text, then `undefined` |
+| `JSON.stringify(v, f)` | `v` and what `f` answers are scalars and the second parameter of `f` takes `v`; otherwise the replacer also sees the values inside them, and it must not read that parameter |
+
+A parameter the function never reads says nothing of what it is given:
+`Array.from<number, number>({ length: n }, (_, i) => i)` is accepted.
 
 **Records (T-P5-10).** A record's JSON follows the RUNTIME key ORDER of the
 object (`OrdinaryOwnPropertyKeys`: the array index keys in ascending numeric

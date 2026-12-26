@@ -190,7 +190,7 @@ export function fromTupleChanged(b: B): number { return isWhole(b) ? Array.from(
 export function fromTupleCopied(b: B): number { return isExtra(b) ? Array.from([b, b] as const).length : 0 }
 export function fromTuples(b: B): number { return isExtra(b) ? Array.from([[b, b] as const], (p: readonly B[]) => p.length).length : 0 }
 export function fromObject(b: B): number { return isExtra(b) ? Array.from({ length: 1, 0: b }, (x) => x.v ?? 1).length : 0 }
-export function fromObjectOther(b: B, d: Extra): number { if (isExtra(b)) { const o = { length: 1, 0: d, e: b }; return Array.from(o, optional).length } return 0 }
+export function fromObjectOther(b: B, d: Extra): number { if (isExtra(b)) { const o = { length: 1, 0: d, e: b }; return Array.from(o, (x: Opt | undefined) => (x === undefined ? 0 : optional(x))).length } return 0 }
 export function fromObjectIgnored(n: number): number { const o: Sized = { length: n }; return isSizedX(o) ? Array.from(o, () => 1).length : 0 }
 export function fromIndex(b: B): number { return isExtra(b) ? Array.from([b, b] as const, (x: V, i: number | Opt) => (typeof i === "number" ? i : i.z ?? 0)).length : 0 }
 export function fromGrouped(b: B): number { return isExtra(b) ? Map.groupBy([b, b] as const, valueOf).size : 0 }

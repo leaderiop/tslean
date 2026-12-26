@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2025",
+    "skipLibCheck": true,
+    "types": [],
+    "erasableSyntaxOnly": false,
+    "lib": [
+      "es2025"
+    ]
+  },
+  "include": [
+    "input.ts"
+  ]
+}

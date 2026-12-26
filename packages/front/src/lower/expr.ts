@@ -34,6 +34,7 @@ import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/ide
 import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
+import { refuseBrokenClaim } from "./claimed-results.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { NEVER, effectChannels, lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
@@ -2765,6 +2766,12 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     // a different program (T-P0-29/T-P0-30).
     if (origin.k === "package" || origin.k === "lib") {
       const type = deferredType(typeAt(ctx, node))
+      // What the library's declaration only claims of the call is no fact (T-P6-301): a call that breaks the claim is refused, after
+      // the rules of an opaque call, which keep their codes.
+      const believed = (external: Lowered): Lowered =>
+        isDiagnostic(external) || ref === undefined
+          ? external
+          : (refuseBrokenClaim(ctx, ref, { node, receiver, args, argNodes: view.arguments, type, types: typeResolverOf(ctx), absentOrValue: (property) => optionalKeyIsAbsentOrValue(ctx, property), definitionOf: (name) => definitionOf(ctx, name) }) ?? external)
       const name =
         origin.k === "package"
           ? `${origin.pkg}/${origin.module}#${origin.export}`
@@ -2773,11 +2780,11 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       // become `find(f)`): the searched collection is part of the meaning.
       const extReceiverNode = extCallReceiverNode(ctx, callee, origin, ref)
       if (extReceiverNode === undefined) {
-        return lowerOpaqueCall(ctx, { call: node }, { extCall: { ext: `x:${name}` as ExternalId, args, type } }, node, calleeName)
+        return believed(lowerOpaqueCall(ctx, { call: node }, { extCall: { ext: `x:${name}` as ExternalId, args, type } }, node, calleeName))
       }
       const extReceiver = extReceiverNode === receiverNode && receiver !== null ? receiver : lowerExpr(ctx, extReceiverNode)
       if (isDiagnostic(extReceiver)) return extReceiver
-      return lowerOpaqueCall(ctx, { call: node }, { extCall: { ext: `x:${name}` as ExternalId, receiver: extReceiver, args, type } }, node, calleeName)
+      return believed(lowerOpaqueCall(ctx, { call: node }, { extCall: { ext: `x:${name}` as ExternalId, receiver: extReceiver, args, type } }, node, calleeName))
     }
   }
 
@@ -4817,6 +4824,15 @@ function constInitializerOf(ctx: LowerContext, symbol: SymbolRef | undefined): {
   if (declaration.parent === undefined || bindingKind(declaration.parent) !== "const") return { why: "a variable that is not a `const` (its value can change)" }
   if (view.name.kind !== SyntaxKind.Identifier || view.initializer === undefined) return { why: "a `const` without an initializer of its own" }
   return { node: view.initializer }
+}
+
+/** What a name of the program always stands for: the initializer of the `const` it names, or the function declaration. */
+function definitionOf(ctx: LowerContext, name: Node): Node | undefined {
+  const symbol = placeSymbol(ctx, name)
+  const declaration = symbol === undefined ? undefined : valueDeclarationOf(ctx, symbol)
+  if (declaration?.kind === SyntaxKind.FunctionDeclaration) return declaration
+  const initializer = constInitializerOf(ctx, symbol)
+  return "node" in initializer ? initializer.node : undefined
 }
 
 function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {

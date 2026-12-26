@@ -143,12 +143,12 @@ export function takesFromClaimed(b: B): number { const p: Two = [b, b]; return i
 export function takesFromAbsent(b: B): number { const p = isExtra(b) ? ([b, b] as const) : undefined; return p === undefined ? 0 : Array.from(p, optZ).length }
 export function takesFromGiven(b: B): readonly number[] { return isExtra(b) ? [[b, b] as const].map((x) => Array.from(x, optZ)[0] ?? 0) : [] }
 export function takesFromObject(b: B): number { return isExtra(b) ? Array.from({ length: 1, 0: b }, optZ).length : 0 }
-export function takesFromObjectAbsent(b: B): number { const o = isExtra(b) ? { length: 2, 0: b } : undefined; return o === undefined ? 0 : Array.from(o, optZ).length }
-export function takesFromEleventh(b: B): number { return isExtra(b) ? Array.from({ length: 11, 10: b }, optZ).length : 0 }
+export function takesFromObjectAbsent(b: B): number { const o = isExtra(b) ? { length: 2, 0: b } : undefined; return o === undefined ? 0 : Array.from(o, (x: Opt | undefined) => x?.z ?? 0).length }
+export function takesFromEleventh(b: B): number { return isExtra(b) ? Array.from({ length: 11, 10: b }, (x: Opt | undefined) => x?.z ?? 0).length : 0 }
 export function takesGrouped(b: B): number { return isExtra(b) ? Map.groupBy([b, b] as const, optZ).size : 0 }
 export function takesOfTuple(b: B): number { return isExtra(b) ? ([b, 1] as const).map((x: Opt | number) => (typeof x === "number" ? 1 : x.z ?? 0)).length : 0 }
-export function claimedIndexTaken(n: number): number { const o: Sized = { length: n }; return isSizedX(o) ? Array.from(o, (x) => x.v ?? 0).length : 0 }
-export function claimedIndexCopied(n: number): number { const o: Sized = { length: n }; return isSizedX(o) ? Array.from(o)[0]?.v ?? 0 : 0 }
+export function claimedIndexTaken(n: number): number { const o: Sized = { length: n }; return isSizedX(o) ? Array.from(o, (x: Extra | undefined) => x?.v ?? 0).length : 0 }
+export function claimedIndexCopied(n: number): number { const o: Sized = { length: n }; return isSizedX(o) ? Array.from<Extra | undefined>(o)[0]?.v ?? 0 : 0 }
 // A tuple lands in a list, and a record in an object read by key.
 type Keyed = Readonly<Record<string, Opt>>
 type KeyedNumbers = Readonly<Record<string, number | undefined>>

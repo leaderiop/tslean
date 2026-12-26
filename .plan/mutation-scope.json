@@ -4,6 +4,7 @@
     "packages/front/src/effects.ts",
     "packages/front/src/external-reads.ts",
     "packages/front/src/lower/call-flows.ts",
+    "packages/front/src/lower/claimed-results.ts",
     "packages/front/src/lower/module-init.ts",
     "packages/front/src/lower/receiver-mutation.ts",
     "packages/front/src/lower/unknown-uses.ts",
