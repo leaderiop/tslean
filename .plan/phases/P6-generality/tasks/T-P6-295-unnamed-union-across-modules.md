@@ -16,10 +16,15 @@ touches:
   - "packages/translate/test/unnamed-union-across-modules.test.ts"
   - "packages/translate/test/fixtures/unnamed-union-across-modules/**"
   - "fixtures/README.md"
+  - "packages/translate/src/shapes.ts"
+  - "packages/translate/src/unions.ts"
+  - "packages/translate/src/typeof-unions.ts"
+  - "packages/translate/src/type-decls.ts"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-413                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-295 — unnamed union across modules
