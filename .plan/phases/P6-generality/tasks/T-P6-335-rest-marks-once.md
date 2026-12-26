@@ -3,7 +3,7 @@ id: T-P6-335
 title: "`restMarks` writes the marks of a declaration again on every path to it: the translation takes a time exponential in the depth of types that mention another twice"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: obj-O7
 claimed_at: 2026-12-26T21:37Z
 size: S
@@ -93,3 +93,42 @@ Replaces what the entry above says of T-P6-380 and of the branch: `tsl/O7-mapped
 - Deviations: `--touches-diff` of one case names the files of the other two; together they cover every path.
 - Open: as above
 - Next: as above
+
+### 2026-12-26T23:02Z · obj-O7-rev-1 · review → in-progress (changes requested in T-P6-380; T-P6-335 and T-P6-381 are sound)
+Not merged. `mappedOnce` (T-P6-380) takes an answer where a second mapping would give another one. Both cases give an outcome or a declaration that depends on the order of the source, where main gives the same in either order.
+
+Findings:
+- [ ] **F1. A program that main refuses is accepted, depending on the order of the fields.** What the key lacks: `expandingInstances`. The comment there ("a mapping that meets one of them changes `recursiveInstances`, or counts in `reentered`") covers an answer *made* while a type is being expanded, not one *taken* then. `polymorphicRecursion` refuses by what is being expanded, and a taken answer never asks it.
+  ```ts
+  // types.ts
+  export interface G<T> { readonly v: T; readonly k: T extends number ? { readonly p: G<T[]> } : null }
+  // input.ts
+  import type { G } from "./types.js"
+  type A = { readonly x: G<number[]>; readonly y: G<number[]>; readonly z: G<number> }
+  export function b(q: A): number { return q.z.v }
+  ```
+  main: `A` and `b` refused TSL-E118 (polymorphic recursion). This branch: `A` typeOnly, `b` extracted. With `z` written before `x` and `y`: refused TSL-E118 in both. The same with `interface A`, and in the TSIR of `function b(x: G<number[]>, y: G<number[]>, z: G<number>)` and of `a(x, y: G<number[]>)`, `c(x, y: G<number[]>)`, `b(z: G<number>)`. The record it accepts has the right shape (the inner instance does close), so no false statement was found; the rule and the order of the source are what break. A generic of the module itself does not show it: it is in `instances` by then.
+  Idea: keep with an answer the generic instances its mapping expanded, and take it only where `polymorphicRecursion` refuses none of them. Not taking any answer while an instance is being expanded restores the output of main (tried), but would lose the chains of generic interfaces.
+- [ ] **F2. An answer that swallowed the depth bound is taken where the bound is not met.** `height` says where the levels are *enough*; it does not say that a deeper level was refused and the refusal dropped. `namedInstanceRecord` drops it: an argument the body never reads that does not map leaves the structural record.
+  ```ts
+  interface P<T> { readonly n: number }
+  type D = number[][]… // 30 times []; written out at each use below
+  export function a(x: { readonly a: { readonly a: P<D> } }, y: { readonly a: { readonly a: P<D> } }): number { return 1 }
+  export function b(x: P<D>): number { return x.n }
+  ```
+  main: the parameter of `b` is `P__arr(…)` in either order. This branch: `RecordN-c0673b76f27a` when `a` is first, `P__arr(…)` when `b` is first.
+  Idea: count the refusal at the depth bound in `mapType` as `reentered` is counted, so that such an answer is not kept. Tried: the TSIR and the Lean text of 24 such programs are those of main again.
+- [ ] Correct the comments of `mappedOnce` and `expandingInstances` with it, add both programs as rows in both orders, and compare the output again.
+
+Added by the reviewer (missing rows; the code is unchanged):
+- `generic-union-mapped-once.test.ts`: 17 rows, a write to each cache a mapping reads is a new state, and its rollback the old one. Before, marking any of 13 caches `unread` survived the file (`ids`, `aliases`, `recursiveInstances`, `instances`, …); now each of the 17 is killed.
+- `held-types-compared-once.test.ts`: a record met again beside another one. Kills "the pair holds one side only", which survived.
+
+What was checked:
+- Mutants: 38 of 53 killed by the tests as they were, 14 of the rest by the rows above. One is left, "the members of a formal union share what they visited" (`#unifyFormalUnion`): no program was found that shows it, since the argument of a union parameter stays a union (`never | …`) and each of its members is a fresh visit. It is the rule of main, not a key.
+- T-P6-335: 6000 random graphs of declarations, most with a copy whose rest flags and references were changed at random; 416 000 pairs. `restMarks` never calls two types of one shape and other rest flags equal, does not depend on the order of the questions, and `sameType` answers as on main for every pair.
+- T-P6-381: `planMonomorphization` of main and of this branch over 240 random files of 25 generic calls each (1656 generics resolved, 4344 not): the same instances, bindings, checker types and refusals.
+- Extraction and translation of main and of this branch: 164 own programs (recursion through generics, mutual recursion entered from each member, types at and beyond the bound by a short and a long path, equal names in two modules, a refused member beside an accepted one, all orders of the declarations), 300 random programs of one or two modules in both orders, 300 more that are mostly accepted, all in one process per source, and 60 fixture projects chosen at random. The only differences are F2 and, in 8 more programs written for it, F1.
+- Line 314 of `lower-panic.test.ts`: with its `certain` removed the kill fails with `applyCallIdx: refused:TSL-E230 -> extracted:`; with it, it passes.
+- `npx vitest run` of the four test files of the slice exit 0 (145 passed; 163 with the new rows), `gen-tsir-goldens --check` exit 0, `gen-corpus-lean --check` exit 0, `pnpm typecheck:packages` exit 0, `check-front-hygiene` exit 0. The pre-merge gate was not run.
+- T-P6-335 and T-P6-381 (commit 7880ee075, with the new row of `held-types-compared-once.test.ts`) can merge alone after their own gate; nothing in them reads `mappedOnce`.

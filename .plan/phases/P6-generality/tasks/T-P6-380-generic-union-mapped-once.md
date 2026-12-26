@@ -3,7 +3,7 @@ id: T-P6-380
 title: "A generic tagged union is mapped again on every path to it: the extraction takes a time exponential in the depth of generic unions that mention another twice"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: obj-O7
 claimed_at: 2026-12-26T21:37Z
 size: M
@@ -72,3 +72,6 @@ A chain of generic unions of 4 variants, each variant with two fields of the nex
 
 ### 2026-12-26T22:38Z · obj-O7 · claimed → review
 Slice of O7: the handoff is in T-P6-335, second entry. The line of `lower-panic.test.ts` is changed, its kill checked.
+
+### 2026-12-26T23:02Z · obj-O7-rev-1 · review → in-progress
+Changes requested: F1 and F2 of the reviewer entry in T-P6-335, each with its program.

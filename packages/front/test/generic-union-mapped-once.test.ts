@@ -180,6 +180,24 @@ describe("when the answer of a type is taken again (mappedOnce)", () => {
     })).toBe(1)
   })
 
+  // Every cache a mapping reads, by its name: a write to one that kept the state would leave an answer of before it in force.
+  it.each([
+    "decls", "ids", "aliases", "namedAliases", "refusedEnums", "unreadable", "reservedNames", "recordClasses", "classMembers", "recursiveInstances", "instances",
+    "chosenVariants", "refusedUnions", "shapeRecords", "claimedUnions", "memberUnions", "variantRecords",
+  ] as const)("not after a write to `%s`, but again once it is rolled back", (name) => {
+    const write = (ctx: TypeMapContext): void => {
+      const cache = caches(ctx)[name] as unknown as Map<unknown, unknown> | Set<unknown>
+      if (cache instanceof Map) cache.set("key", name === "decls" ? record(R) : "value")
+      else cache.add("key")
+    }
+    expect(timesMapped(write)).toBe(2)
+    expect(timesMapped((ctx) => {
+      const checkpoint = checkpointTypeMap(ctx)
+      write(ctx)
+      rollbackTypeMap(ctx, checkpoint)
+    })).toBe(1)
+  })
+
   it("not a state that has the number of writes of another", () => {
     let times = 0
     withContext((ctx, [at], [type]) => {

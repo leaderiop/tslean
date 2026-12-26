@@ -38,6 +38,12 @@ describe("a pair of records is compared once, however many paths lead to it (sam
     expect(sameType(ref("t:a0"), ref("t:b0"), chains(10, [NUM, { k: "str" }]))).toBe(false)
   })
 
+  it("a record met again beside another one is compared with that one", () => {
+    const decls = new Map([record("t:a", ref("t:p"), ref("t:p")), record("t:b", ref("t:q"), ref("t:r")), record("t:p", NUM), record("t:q", NUM), record("t:r", { k: "str" })].map((d) => [String(d.id), d]))
+    expect(sameType(ref("t:a"), ref("t:b"), decls)).toBe(false)
+    expect(sameType(ref("t:b"), ref("t:a"), decls)).toBe(false)
+  })
+
   it("recursive records are compared where they were first met", () => {
     const decls = (last: TsirType): ReadonlyMap<string, TsirTypeDecl> => new Map([record("t:a", ref("t:a"), NUM), record("t:b", ref("t:b"), last)].map((d) => [String(d.id), d]))
     expect(sameType(ref("t:a"), ref("t:b"), decls(NUM))).toBe(true)
