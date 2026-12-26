@@ -13,7 +13,9 @@ human_gate: null
 touches:
   - "packages/cli/test/compiled-fixpoint.test.ts"
   - "packages/cli/src/lean/source-scan.ts"
-  - "spec/components/003-lean-core-library.md"
+  - "spec/components/009-drt-encoding.md"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/test/run.test.ts"
   - "spec/README.md"
 kpis: []
 adrs: []
