@@ -15,6 +15,9 @@ touches:
   - "scripts/lib/output-baseline.mjs"
   - "tests/compare-outputs.test.ts"
   - "scripts/lib/output-worker.mjs"
+  - "scripts/lib/suite-record.mjs"
+  - "scripts/lib/output-store.mjs"
+  - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
 evidence: []
