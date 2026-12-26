@@ -246,6 +246,14 @@ function refLeanName(id: string, root: string): string {
   return id.startsWith("v:") ? declLeanName(localName(id), root) : mangleIdent(localName(id))
 }
 
+/** The stem of an invented name made from `base`, which may be any text of the source: a local, a function, a field, a
+ * tag. Every character outside `[A-Za-z0-9_]` is written `_`, and a stem that would start with a digit, where Lean reads
+ * a number, starts with `_` (a field `0`, a tag `404`, T-P6-247). Two texts may share a stem: the counter of the supply
+ * keeps the names apart. */
+function inventedStem(base: string): string {
+  return base.replaceAll(/[^a-zA-Z0-9_]/g, "_").replace(/^(?=[0-9])/, "_")
+}
+
 // ---------------------------------------------------------------------------
 // The reserving fresh supply
 // ---------------------------------------------------------------------------
@@ -340,7 +348,8 @@ export interface DeclarationNames {
   readonly source: TsirFunction | TsirConst
   /** The emitted name of a local id (`l:x#2` → `x#2`, emitted `«x#2»`; T-P0-58). */
   local(id: string): string
-  /** The reserving supply (T-P2-40): never a name of the source, nor one derived from it. */
+  /** The reserving supply (T-P2-40): never a name of the source, nor one derived from it. A plain Lean identifier for any
+   *  `base` ({@link LeanNames.moduleFresh}): a caller passes a source name as it is. */
   fresh(base: string): string
   /** The names handed out so far. */
   readonly invented: ReadonlySet<string>
@@ -372,7 +381,8 @@ export interface LeanNames {
   site(id: string, kind?: TsirTypeDecl["k"]): string
   /** The fully qualified reference to a `v:`/`t:` declaration (a value, a callee or a type); a local is its name. */
   ref(id: string, kind?: TsirTypeDecl["k"]): string
-  /** The fresh supply of a module: one counter, shared by its declarations. */
+  /** The fresh supply of a module: one counter, shared by its declarations. Each name is one plain Lean identifier,
+   *  whatever the base ({@link inventedStem}), so it is written as it is. */
   moduleFresh(path: string): (base: string) => string
   /** The emitted name of a local id (`l:x#2` → `x#2`); the name of a module declaration for a `v:` id. */
   local(id: string): string
@@ -400,7 +410,7 @@ export function leanNames(index: ProgramIndex, root: string): LeanNames {
     let supply = supplies.get(path)
     if (supply === undefined) {
       let counter = 0
-      supply = (base: string): string => `${base}_${++counter}`
+      supply = (base: string): string => `${inventedStem(base)}_${++counter}`
       supplies.set(path, supply)
     }
     return supply

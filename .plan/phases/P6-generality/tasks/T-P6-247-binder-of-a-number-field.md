@@ -3,7 +3,7 @@ id: T-P6-247
 title: "A field named by a number and read where a test narrowed it is emitted under a name that is no Lean identifier (`let 0_some_3 ← …`)"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf183-impl-T-P6-247
 claimed_at: 2026-12-26T05:32:11Z
 size: S

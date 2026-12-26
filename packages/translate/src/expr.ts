@@ -211,7 +211,7 @@ export function indentBlock(lines: readonly string[], n: number): readonly strin
 /** Bind `doc` to a fresh name: the binding text is `let <name> ← <doc>`.
  * `doc` may be empty, when the caller appends a multi-line right-hand side. */
 function bindMonadic(base: string, doc: string, ctx: DeclarationScope): { readonly binding: string; readonly name: string } {
-  const name = ctx.names.fresh(base.replaceAll(/[^a-zA-Z0-9_]/g, "_"))
+  const name = ctx.names.fresh(base)
   return { binding: `let ${name} ← ${doc}`, name }
 }
 
@@ -3946,7 +3946,7 @@ function omittedArguments(callee: string, given: number, ctx: DeclarationScope):
  * result, or rethrows the error: in a backward caller with the caller's own post-state (`throwJs (e, post)`). */
 function emitSettledCall(applied: string, base: string, argumentBindings: readonly string[], writes: readonly (Place | null)[], ctx: DeclarationScope): Emission {
   const settled = ctx.names.fresh("out")
-  const result = ctx.names.fresh(base.replaceAll(/[^a-zA-Z0-9_]/g, "_"))
+  const result = ctx.names.fresh(base)
   const value = ctx.names.fresh("res")
   const error = ctx.names.fresh("err")
   const pattern = (): string => {

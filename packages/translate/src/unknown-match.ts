@@ -138,10 +138,10 @@ export interface MatchedCarrier {
 /** Emit `arm` (one branch's emission) with the local `guard.id` matched: inside it a read of the local at the guard's
  * kind is the payload. Returns the arm's pattern (`.str v_kind_N`, `.null`) and what `arm` returned. The binding is
  * undone when the arm ends (an enclosing match of the same local is restored), whatever it throws. The payload is named
- * after the local in plain identifier characters, as `bindMonadic` names the extraction's: the local's own name may need
- * guillemets (a shadowing `x#2`, a `none#0`, a `$v`), and it is written here without them (T-P6-188). */
+ * after the local by the declaration's supply, which returns a plain identifier: the local's own name may need guillemets
+ * (a shadowing `x#2`, a `none#0`, a `$v`), and the payload is written here without them (T-P6-188). */
 export function withMatched<T>(guard: CarrierGuard, ctx: DeclarationScope, arm: () => T): { readonly pattern: string; readonly value: T } {
-  const name = guard.payload ? ctx.names.fresh(`${ctx.lean.local(guard.id).replaceAll(/[^a-zA-Z0-9_]/g, "_")}_kind`) : null
+  const name = guard.payload ? ctx.names.fresh(`${ctx.lean.local(guard.id)}_kind`) : null
   const entry: MatchedCarrier = { extractor: guard.extractor, name }
   const saved = ctx.matched.get(guard.id)
   ctx.matched.set(guard.id, entry)

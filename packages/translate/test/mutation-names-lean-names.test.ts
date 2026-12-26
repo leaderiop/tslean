@@ -375,8 +375,8 @@ describe("the names of a translation", () => {
     expect(JSON.stringify((k.source as { value: unknown }).value)).toContain('"l:none#0"')
     expect((k.source as { name: string }).name).toBe("K")
     // `none#0` is the constant's own name now; `t_1` and `u_1` are the module's.
-    expect([k.fresh("t"), k.fresh("u"), k.fresh("none#0")]).toEqual(["t_2", "u_3", "none#0_4"])
-    expect([...k.invented]).toEqual(["t_2", "u_3", "none#0_4"])
+    expect([k.fresh("t"), k.fresh("u"), k.fresh("none#0")]).toEqual(["t_2", "u_3", "none_0_4"])
+    expect([...k.invented]).toEqual(["t_2", "u_3", "none_0_4"])
     expect(k.local("l:x#2")).toBe("x#2")
   })
 
