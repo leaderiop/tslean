@@ -18,6 +18,7 @@ touches:
   - "packages/translate/src/convert.ts"
   - "packages/translate/test/expression-chain-depth.test.ts"
   - "packages/translate/test/fixtures/expression-chain-depth/input.ts"
+  - "packages/translate/test/conversion-point-guard.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
