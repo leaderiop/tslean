@@ -708,10 +708,10 @@ the argument that decides it:
 | `Array.from(items, f?)` | `items` is a list, a tuple, a set, a map or a text; or an object literal that gives each element below its own `length`; or the element type of the result (with `f`, each parameter `f` reads) takes `undefined`, which stands in the place of an element the object does not have |
 | `Object.values(o)`, `Object.entries(o)` | the value of every key of `o` has the declared type, that of `length` too |
 | `Object.assign(t, ...s)` | the declared type of each key takes what the last object that has the key gives: `undefined` for `k?: T \| undefined` |
-| `xs.flat(d)` | `d` is typed `number`, or a whole number of 0 to 21, the depths `FlatArray` counts |
+| `xs.flat(d)`, `xs.flat()` | the type parameter `D` the result counts is `number` (the union of every depth), or `d` is a whole number of 0 to 21, the depths `FlatArray` counts; and where `d` is left out or may be `undefined`, which flattens one level, `D` takes `1`: `d?: 1` and `d?: number` are facts, `d?: 2` and `xs.flat<A, 2>()` are not. This holds for the modelled `xs.flat()` too, whose form reads no type argument |
 | `xs.find(p)`, `xs.findLast(p)`, `xs.filter(p)` with a type predicate `p` | `p` claims the element's own type, or that type with more fields (a read of one is `TSL-E500`); or TypeScript inferred the predicate from the tests of a function that calls nothing but `Array.isArray` |
-| `s.replace(t, f)`, `s.replaceAll(t, f)` with a text `t` | each parameter `f` reads takes what is given in its place: the match, its position, the whole text, then `undefined` |
-| `JSON.stringify(v, f)` | `v` and what `f` answers are scalars and the second parameter of `f` takes `v`; otherwise the replacer also sees the values inside them, and it must not read that parameter |
+| `s.replace(t, f)`, `s.replaceAll(t, f)` with a text `t` | each parameter `f` reads takes what is given in its place: the match, its position, the whole text, then `undefined`. A union of texts (`"a" \| "b"`) is a text. With any other `t` (a regular expression, where no form takes the call) only the match is known: each later parameter `f` reads must take every value |
+| `JSON.stringify(v, f)` | `v` and what `f` answers are scalars (a union of scalars and a union of texts are) and the second parameter of `f` takes `v`; otherwise the replacer also sees the values inside them, and it must not read that parameter |
 
 A parameter the function never reads says nothing of what it is given:
 `Array.from<number, number>({ length: n }, (_, i) => i)` is accepted.

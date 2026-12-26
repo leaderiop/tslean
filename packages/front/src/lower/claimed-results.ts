@@ -52,6 +52,8 @@ const UNDEF: TsirType = { k: "undef" }
 const NULL: TsirType = { k: "null" }
 const STR: TsirType = { k: "str" }
 const NUM: TsirType = { k: "num" }
+/** A value of which nothing is known: only a parameter that takes every value takes it. */
+const ANY_VALUE: TsirType = { k: "opaque", origin: { k: "lib", name: "value" } }
 
 /** Can every value of type `given` be at a place of type `place`, by the two types alone? `false` when the types do not say it. */
 function admits(place: TsirType, given: TsirType, call: ClaimedCall): boolean {
@@ -65,15 +67,19 @@ function admits(place: TsirType, given: TsirType, call: ClaimedCall): boolean {
   }
   if (from.k === "undef" || from.k === "void") return to.k === "undef" || to.k === "void" || (to.k === "option" && to.none !== "null")
   if (from.k === "null") return to.k === "null" || (to.k === "option" && to.none !== "undef")
+  const values = alternativesOf(from, call)
+  if (values !== undefined) return values.every((value) => admits(to, value, call))
   if (to.k === "option") return admits(to.some, from, call)
-  if (membersOf(to, call)?.some((member) => admits(member, from, call)) === true) return true
+  if (alternativesOf(to, call)?.some((member) => admits(member, from, call)) === true) return true
   if (from.k === "lit" && to.k !== "lit") return to.k === (typeof from.value === "string" ? "str" : typeof from.value === "number" ? "num" : "bool")
   return JSON.stringify(to) === JSON.stringify(from)
 }
 
-/** The member types of a union of kinds (`string | number`), `undefined` for every other type. */
-function membersOf(type: TsirType, call: ClaimedCall): readonly TsirType[] | undefined {
+/** The types a value of a union is one of: the members of a union of kinds (`string | number`), the texts of an enum (`"a" | "b"`);
+ * `undefined` for every other type. */
+function alternativesOf(type: TsirType, call: ClaimedCall): readonly TsirType[] | undefined {
   const decl = type.k === "ref" ? declarations(call.ctx.types).get(type.decl) : undefined
+  if (decl?.k === "enum") return decl.members.map((value) => ({ k: "lit", value }))
   return decl?.k === "typeofUnion" ? decl.members : undefined
 }
 
@@ -124,12 +130,13 @@ function carriesElements(type: TsirType, call: ClaimedCall): boolean {
     case "str":
       return true
     case "map":
-      // An object read by key is no `Map`.
+      // An object read by key is no `Map`. No program reaches it today: `Array.from` takes an iterable or an object that declares a
+      // `length`, and the mapper gives the second a record or refuses it (TSL-E104).
       return value.plain !== true
     case "lit":
       return typeof value.value === "string"
     case "ref":
-      return call.types.enumerates?.(value) === true || (membersOf(value, call)?.every((member) => carriesElements(member, call)) ?? false)
+      return alternativesOf(value, call)?.every((member) => carriesElements(member, call)) ?? false
     default:
       return false
   }
@@ -216,20 +223,31 @@ function mergedValues(call: ClaimedCall): Broken | undefined {
 /** The deepest `flat` the library's `FlatArray` counts (`lib.es2019.array.d.ts`: its table ends at 20, the depth below 21). */
 const COUNTED_DEPTH = 21
 
-/** `xs.flat(depth)`: the declared `FlatArray<A, D>` counts a depth of 0 to {@link COUNTED_DEPTH} down, and a depth typed `number` is the
- * union of every depth. Any other literal type is counted wrongly: `[[1]].flat(-1)` is typed `number[][][]` and copies the list. */
+/** `xs.flat(depth)`: the declared `FlatArray<A, D>` counts the type parameter `D` down, not the argument. A `D` that takes every
+ * `number` is the union of every depth, so it holds whatever is given. Any other one counts right only from a whole number of 0 to
+ * {@link COUNTED_DEPTH} (`[[1]].flat(-1)` is typed `number[][][]` and copies the list). An absent depth and `undefined` are the depth
+ * 1 (ECMA-262 §23.1.3.13 step 3), whatever `D` says: `d?: 2` gives `D` the type `2`. */
 function countedDepth(call: ClaimedCall): Broken | undefined {
   const { adapter, types } = call.ctx
   const node = call.argNodes[0]
-  if (node === undefined) return undefined
-  const type = typeOf(call.ctx, node)
-  const counted = (part: TypeRef): boolean => {
+  const at = node ?? call.node
+  const membersOf = (type: TypeRef | undefined): readonly TypeRef[] => (type === undefined ? [] : unionMembers(adapter, type))
+  const isUndefined = (part: TypeRef): boolean => adapter.typeFacts(part).has("undefined")
+  // The parameter is `depth?: D`.
+  const parameter = certain(() => adapter.parameterType(call.signature, 0))
+  const counted = membersOf(parameter).filter((part) => !isUndefined(part))
+  if (counted.some((part) => adapter.typeFacts(part).has("number"))) return undefined
+  const type = node === undefined ? undefined : typeOf(call.ctx, node)
+  const given = membersOf(type)
+  if ((node === undefined || given.some(isUndefined)) && !counted.some((part) => literalValue(types, part) === 1)) {
+    return { at, why: `a depth that is absent or \`undefined\` flattens one level, and the declared result counts ${counted.map((part) => textOf(call, part)).join(" | ")}: write the depth, or give the parameter the default 1` }
+  }
+  const isDepth = (part: TypeRef): boolean => {
     const value = literalValue(types, part)
-    if (value === undefined) return adapter.typeFacts(part).has("number") || adapter.typeFacts(part).has("undefined")
     return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= COUNTED_DEPTH
   }
-  if (type !== undefined && unionMembers(adapter, type).every(counted)) return undefined
-  return { at: node, why: `the declared result counts the depth down from a whole number of 0 to ${COUNTED_DEPTH}, and ${textOf(call, type)} is not one` }
+  if (node === undefined || (given.length > 0 && given.every((part) => isUndefined(part) || isDepth(part)))) return undefined
+  return { at, why: `the declared result counts the depth down from a whole number of 0 to ${COUNTED_DEPTH}, and ${textOf(call, type)} is not one` }
 }
 
 /** Did the checker itself prove what the predicate `node` claims: a function of the program that writes no result type (TypeScript
@@ -287,20 +305,28 @@ function claimOfPredicate(call: ClaimedCall): Broken | undefined {
 }
 
 /** `replace` and `replaceAll` with a function: after the match the library declares `any`, and a search text has no captures, so the
- * function gets the match, its position and the whole text (ECMA-262 §22.1.3.19 step 11). The captures of a regular expression
- * are of no known number here: only the match is known. */
+ * function gets the match, its position and the whole text (ECMA-262 §22.1.3.19 step 11). Of any other search only the match is
+ * known, which is declared `string`: the captures of a regular expression are of no known number, and one that took no part is
+ * `undefined`. */
 function argumentsOfReplacer(call: ClaimedCall): Broken | undefined {
   const [search, replacer] = call.args
-  if (search === undefined || replacer === undefined || functionOf(replacer, call) === undefined || !admits(STR, search.type, call)) return undefined
-  const index = mistakenParameter(replacer, [[STR], [NUM], [STR]], call)
-  return index === undefined ? undefined : { at: call.argNodes[1]!, why: `the function is called with the match (a \`string\`), its position (a \`number\`) and the whole text (a \`string\`), and its ${ordinal(index)} parameter does not take what it is given` }
+  const fn = functionOf(replacer, call)
+  if (search === undefined || replacer === undefined || fn === undefined) return undefined
+  const isText = admits(STR, search.type, call)
+  const index = mistakenParameter(replacer, [[STR], ...(isText ? [[NUM], [STR]] : fn.params.map(() => [ANY_VALUE]))], call)
+  if (index === undefined) return undefined
+  const given = isText
+    ? "the function is called with the match (a `string`), its position (a `number`) and the whole text (a `string`)"
+    : "the search is not a text, so nothing says what the function is called with after the match (a capture may be `undefined`)"
+  return { at: call.argNodes[1]!, why: `${given}, and its ${ordinal(index)} parameter does not take what it is given` }
 }
 
 /** Is a value of `type` a scalar of JSON, which has no value inside it and is given to a replacer as it is? A value the model holds by
  * name may be another one there (a `Date` is its text). */
 function isScalar(type: TsirType, call: ClaimedCall): boolean {
   const value = call.types.resolve(type)
-  return value.k === "option" ? isScalar(value.some, call) : ["str", "num", "bool", "null", "lit"].includes(value.k)
+  if (value.k === "option") return isScalar(value.some, call)
+  return alternativesOf(value, call)?.every((member) => isScalar(member, call)) ?? ["str", "num", "bool", "null", "lit"].includes(value.k)
 }
 
 /** `JSON.stringify(value, replacer)` (ECMA-262 §25.5.2.2 to §25.5.2.6): the replacer is called on the whole value, then on every value
@@ -309,8 +335,7 @@ function valuesOfReplacer(call: ClaimedCall): Broken | undefined {
   const [value, replacer] = call.args
   const fn = functionOf(replacer, call)
   if (value === undefined || replacer === undefined || fn === undefined) return undefined
-  const unknown: TsirType = { k: "opaque", origin: { k: "lib", name: "value" } }
-  const index = mistakenParameter(replacer, [[STR], [isScalar(value.type, call) && isScalar(fn.result, call) ? value.type : unknown]], call)
+  const index = mistakenParameter(replacer, [[STR], [isScalar(value.type, call) && isScalar(fn.result, call) ? value.type : ANY_VALUE]], call)
   return index === undefined ? undefined : { at: call.argNodes[1]!, why: `the replacer is called on the whole value and on every value inside what it answers, and its ${ordinal(index)} parameter does not take each of them` }
 }
 
@@ -346,6 +371,11 @@ export const CLAIMS: ReadonlyMap<string, Answer> = new Map<string, Answer>([
   // The async adapter (T-P5-05): only a call of an async function of the program is awaited.
   ...rows("elsewhere", "Array.fromAsync Promise.all Promise.allSettled Promise.any Promise.race Promise.reject Promise.resolve Promise.try Promise.withResolvers Promise::then Promise::catch"),
 ])
+
+/** The members whose form takes a call by its arguments alone, where the declared type of the call reads a type argument the arguments
+ * do not fix: `xs.flat<number[][][], 2>()` is typed two levels down and flattens one. Their modelled calls are judged too; every other
+ * form relates the declared result to its operands. */
+export const JUDGED_FORMS: ReadonlySet<string> = new Set(["Array::flat"])
 
 /** The key of a member in {@link CLAIMS}. */
 export const claimKey = (ref: Pick<BuiltinRef, "owner" | "member" | "placement" | "family">): string =>

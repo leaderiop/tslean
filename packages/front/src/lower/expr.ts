@@ -34,7 +34,7 @@ import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/ide
 import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
-import { refuseBrokenClaim } from "./claimed-results.ts"
+import { JUDGED_FORMS, claimKey, refuseBrokenClaim } from "./claimed-results.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { NEVER, effectChannels, lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
@@ -2733,7 +2733,8 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
           return refuseExpr(ctx, "TSL-E205", node, `new ${ref.spelledOwner}: no lowering for the ${selected.form.id} form`)
         }
         const site = selected.form.site === undefined ? { call: node } : { synthesized: FORM_SITES[selected.form.site](calleeName) }
-        return lowerOpaqueCall(ctx, site, { libCall: { model: modelIdForOrigin(origin)!, form: selected.form.id, receiver, args, type: type! } }, node, calleeName)
+        const modelled = lowerOpaqueCall(ctx, site, { libCall: { model: modelIdForOrigin(origin)!, form: selected.form.id, receiver, args, type: type! } }, node, calleeName)
+        return isDiagnostic(modelled) || !JUDGED_FORMS.has(claimKey(ref)) ? modelled : (brokenClaim(ctx, ref, node, view.arguments, receiver, args, type!) ?? modelled)
       }
       // A `Date` no form models (T-P6-52) is refused, located, by what it reads (`TSL-E214`): never an opaque external,
       // which would be one fixed function of its arguments.
@@ -2768,10 +2769,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       const type = deferredType(typeAt(ctx, node))
       // What the library's declaration only claims of the call is no fact (T-P6-301): a call that breaks the claim is refused, after
       // the rules of an opaque call, which keep their codes.
-      const believed = (external: Lowered): Lowered =>
-        isDiagnostic(external) || ref === undefined
-          ? external
-          : (refuseBrokenClaim(ctx, ref, { node, receiver, args, argNodes: view.arguments, type, types: typeResolverOf(ctx), absentOrValue: (property) => optionalKeyIsAbsentOrValue(ctx, property), definitionOf: (name) => definitionOf(ctx, name) }) ?? external)
+      const believed = (external: Lowered): Lowered => (isDiagnostic(external) || ref === undefined ? external : (brokenClaim(ctx, ref, node, view.arguments, receiver, args, type) ?? external))
       const name =
         origin.k === "package"
           ? `${origin.pkg}/${origin.module}#${origin.export}`
@@ -4825,6 +4823,10 @@ function constInitializerOf(ctx: LowerContext, symbol: SymbolRef | undefined): {
   if (view.name.kind !== SyntaxKind.Identifier || view.initializer === undefined) return { why: "a `const` without an initializer of its own" }
   return { node: view.initializer }
 }
+
+/** The refusal of a library call whose declared types JavaScript does not keep (T-P6-301), or `undefined`. */
+const brokenClaim = (ctx: LowerContext, ref: BuiltinRef, node: Node, argNodes: readonly Node[], receiver: TsirExpr | null, args: readonly TsirExpr[], type: TsirType): Diagnostic | undefined =>
+  refuseBrokenClaim(ctx, ref, { node, receiver, args, argNodes, type, types: typeResolverOf(ctx), absentOrValue: (property) => optionalKeyIsAbsentOrValue(ctx, property), definitionOf: (name) => definitionOf(ctx, name) })
 
 /** What a name of the program always stands for: the initializer of the `const` it names, or the function declaration. */
 function definitionOf(ctx: LowerContext, name: Node): Node | undefined {

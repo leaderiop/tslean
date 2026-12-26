@@ -7,6 +7,10 @@ export function claimed(): boolean { return Array.from<number>({ length: 1 }).ev
 export function claimedContext(): boolean { const xs: number[] = Array.from({ length: 1 }); return xs.every((x) => typeof x === "number") }
 export function claimedMapped(): boolean { return Array.from({ length: 1 }, (x: number) => typeof x === "number").every((b) => b) }
 
+export function claimedDepth(d?: 2): boolean { return [[[1]]].flat(d).every((x) => typeof x === "number") }
+export function claimedDepthLeftOut(): boolean { return [[[1]]].flat<number[][][], 2>().every((x) => typeof x === "number") }
+export function claimedPosition(x: "a" | "b" = "a"): boolean { return "a".replace(x, (m: string, at: string) => (typeof at === "string" ? "y" : "n")) === "y" }
+
 // A fact: the elements are those of a list.
 export function given(xs: readonly number[]): boolean { return Array.from(xs).every((x) => typeof x === "number") }
 // The true type: an element may be `undefined`, so the test is made.
@@ -20,3 +24,6 @@ export function defaulted(n: number): readonly number[] { return Array.from({ le
 export function allGiven(): readonly string[] { return Array.from({ length: 2, 0: "a", 1: "b" }) }
 export function lastAdded(xs: readonly Stored[]): number { return xs.findLast((x): x is Added => true)?.v ?? 1 }
 export function replaced(s: string): string { return s.replace("a", (m: string, at: number, all: string) => m + all) }
+export function flattened(xs: readonly (readonly number[])[], d?: 1): readonly number[] { return xs.flat(d) }
+export function flattenedOnce(xs: number[][]): readonly number[] { return xs.flat<number[][], 1>() }
+export function replacedEither(s: string, x: "a" | "b"): string { return s.replace(x, (m: string, at: number) => m + String(at)) }

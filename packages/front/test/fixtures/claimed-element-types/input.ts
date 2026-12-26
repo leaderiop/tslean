@@ -27,6 +27,7 @@ export function fromSome(): boolean { return Array.from({ length: 2, 0: "a" }).e
 export function fromSpread(): boolean { return Array.from({ length: 2, ...{ 0: "a" } }).every((x) => typeof x === "string") }
 export function fromNullable(): boolean { return Array.from<number | null>({ length: 1 }).every((x) => x === null || typeof x === "number") }
 export function fromNamedObject(): boolean { const o = { length: 1 }; return Array.from<number>(o).every((x) => typeof x === "number") }
+export function fromEither(n: number, x: string | { readonly length: number; readonly k: number } = { length: 1, k: 0 }): boolean { return Array.from<string>(x).every((y) => typeof y === "string") }
 export function fromHuge(): boolean { return Array.from({ length: 1000000, 0: "a" }).slice(0, 2).every((x) => typeof x === "string") }
 function copied<T>(n: number): T[] { return Array.from({ length: n }) }
 export function fromGeneric(): boolean { return copied<number>(1).every((x) => typeof x === "number") }
@@ -44,6 +45,16 @@ export function valuesUndefined(): boolean { const o: { readonly length: number;
 // `flat`: the declared result counts a negative depth past the end of its table.
 export function flatNegative(): boolean { const [x] = [[[1]]].flat(-1); return typeof x === "number" || typeof x?.[0] === "number" }
 export function flatNamed(): boolean { const [x] = [[[1]]].flat(down); return typeof x === "number" || typeof x?.[0] === "number" }
+// An absent depth and `undefined` are the depth 1, whatever the declared result counts.
+export function flatMaybe(n: number, d?: 2): boolean { return [[[n]]].flat(d).every((x) => typeof x === "number") }
+export function flatUndefined(n: number, d: 2 | undefined = undefined): boolean { return [[[n]]].flat(d).every((x) => typeof x === "number") }
+export function flatEither(n: number, d?: 2 | 3): boolean { return [[[n]]].flat(d).every((x) => typeof x === "number") }
+export function flatBranch(n: number): boolean { return [[[n]]].flat(n > 1 ? 2 : undefined).every((x) => typeof x === "number") }
+export function flatField(n: number, o: { readonly d?: 2 } = {}): boolean { return [[[n]]].flat(o.d).every((x) => typeof x === "number") }
+export function flatWritten(n: number): boolean { return [[[n]]].flat<number[][][], 2>(undefined).every((x) => typeof x === "number") }
+export function flatAsserted(n: number): boolean { return [[[n]]].flat<number[][][], 2>(undefined!).every((x) => typeof x === "number") }
+export function flatLeftOut(n: number): boolean { return [[[n]]].flat<number[][][], 2>().every((x) => typeof x === "number") }
+export function flatChained(n: number, xs: number[][][] | undefined = [[[n]]]): boolean { return xs?.flat<number[][][], 2>().every((x) => typeof x === "number") ?? true }
 // A predicate that claims what is not so, where no form checks it.
 export function lastClaimed(): boolean { const xs: readonly (number | string)[] = ["a"]; const x = xs.findLast((y): y is number => true); return x === undefined || typeof x === "number" }
 export function lastNamed(): boolean { const xs: readonly (number | string)[] = ["a"]; const x = xs.findLast(isNumber); return x === undefined || typeof x === "number" }
@@ -60,6 +71,15 @@ export function replaceAllPosition(): boolean { return "a".replaceAll("a", (m: s
 export function replaceMatch(): boolean { return "a".replace("a", (m: number | string, at: number, all: number) => (typeof all === "number" ? "y" : "n")) === "y" }
 export function replaceFourth(): boolean { return "a".replace("a", (m: string, at: number, all: string, more: string) => (typeof more === "string" ? "y" : "n")) === "y" }
 export function replaceRest(): boolean { return "a".replace("a", (...xs: string[]) => (xs.every((x) => typeof x === "string") ? "y" : "n")) === "y" }
+export function replaceEnum(n: number, x: "a" | "b" = "a"): boolean { return "a".replace(x, (m: string, at: string) => (typeof at === "string" ? "y" : "n")) === "y" }
+export function replaceAllEnum(n: number, x: "a" | "b" = "a"): boolean { return "a".replaceAll(x, (m: string, at: string) => (typeof at === "string" ? "y" : "n")) === "y" }
+function searched<S extends string>(x: S): boolean { return "a".replace(x, (m: string, at: string) => (typeof at === "string" ? "y" : "n")) === "y" }
+export function replaceGeneric(x: "a" | "b" = "a"): boolean { return searched<"a" | "b">(x) }
+// A regular expression, where the function is not one the form takes: its captures are not known.
+export function replaceExpression(): boolean { return "a".replace(/a/, (m: string, at: boolean) => (typeof at === "boolean" ? "y" : "n")) === "y" }
+export function replaceAllExpression(): boolean { return "a".replaceAll(/a/g, (m: string, at: boolean) => (typeof at === "boolean" ? "y" : "n")) === "y" }
+export function replaceExpressionRest(): boolean { return "a".replace(/a/, (...xs: string[]) => (xs.every((x) => typeof x === "string") ? "y" : "n")) === "y" }
+export function replaceExpressionThird(): boolean { return "a".replace(/a/, (m: string, at: unknown, all: number | undefined) => (typeof all === "string" ? "n" : "y")) === "y" }
 // The replacer of `JSON.stringify`: the whole value, then each value inside what it answers.
 export function stringifyList(): boolean { return JSON.stringify([1], (k: string, v: number) => (typeof v === "number" ? v : 0)) === "[1]" }
 export function stringifyRecord(): boolean { return JSON.stringify({ a: 1 }, (k: string, v: number) => (typeof v === "number" ? v : 0)) === '{"a":1}' }
@@ -70,6 +90,13 @@ export function assignUndefined(): boolean { const o: Opt = { k: undefined }; re
 // ---- A claim nothing guarantees ----
 export function noFlatFraction(xs: readonly (readonly number[])[]): number { return xs.flat(1.5).length }
 export function noFlatDeep(xs: readonly (readonly number[])[]): number { return xs.flat(22).length }
+export function noFlatMaybeZero(xs: readonly (readonly number[])[], d?: 0): number { return xs.flat(d).length }
+export function noFlatLeftOutZero(xs: number[][]): number { return xs.flat<number[][], 0>().length }
+export function noFlatTuple(p: [number[][], number[][]]): number { return p.flat<[number[][], number[][]], 2>().length }
+export function noFlatMaybeDeep(xs: readonly (readonly number[])[], d?: 1 | 22): number { return xs.flat(d).length }
+export function noEnumPart(b: boolean): string { return JSON.stringify(b ? "a" : "c", (k: string, v: "a" | "b") => v) }
+export function noEnumText(s: string): string { return JSON.stringify(s, (k: string, v: "a" | "b") => v) }
+export function noUnionList(x: number | string[]): string { return JSON.stringify(x, (k: string, v: number | string[]) => v) }
 export function noNull(x: number | null): string { return JSON.stringify(x, (k: string, v: number) => v) }
 export function noTupleRead(x: readonly [number, string]): string { return JSON.stringify(x, (k: string, v: number) => v) }
 export function noKeyed(x: Readonly<Record<string, number>>): string { return JSON.stringify(x, (k: string, v: Readonly<Record<string, number>>) => Object.keys(v).length) }
@@ -92,7 +119,8 @@ export function noFindOneField(xs: readonly Added[]): boolean { return xs.findLa
 export function noFindMap(xs: readonly Sized[]): boolean { return xs.findLast((x): x is ReadonlyMap<string, number> => true) === undefined }
 
 // ---- Refused for another reason ----
-export function otherSearch(s: string, x: RegExp): string { return s.replace(x, (m: string, at: string) => m + at) }
+export function otherSearch(s: string, x: RegExp): string { return s.replace(x, (m: string, at: unknown) => m) }
+export function otherMatch(s: string): string { return s.replace(/a/, (m: string | number, at: unknown) => (typeof m === "string" && typeof at === "number" ? m : "n")) }
 export function otherType(m: ReadonlyMap<string, number>): number { return Array.from(m.values()).length }
 
 // ---- A claim that is a fact ----
@@ -119,6 +147,14 @@ export function okValuesAbsent(): boolean { const o: { readonly length: number; 
 export function okEntries(): number { return Object.entries({ a: 1 }).length }
 export function okFlat(xs: readonly (readonly (readonly number[])[])[]): readonly number[] { return xs.flat(2) }
 export function okFlatZero(xs: readonly (readonly number[])[]): number { return xs.flat(0).length }
+export function okFlatNone(xs: readonly (readonly number[])[]): readonly number[] { return xs.flat() }
+export function okFlatOne(xs: number[][]): readonly number[] { return xs.flat<number[][], 1>() }
+export function okFlatMaybe(xs: readonly (readonly number[])[], d?: 1): readonly number[] { return xs.flat(d) }
+export function okFlatMaybeNumber(xs: readonly number[], d?: number): readonly number[] { return xs.flat(d) }
+export function okFlatMaybeEither(xs: readonly (readonly number[])[], d?: 1 | 2): readonly number[] { return xs.flat(d) }
+export function okFlatDefault(xs: readonly (readonly (readonly number[])[])[], d: 2 = 2): readonly number[] { return xs.flat(d) }
+export function okFlatTested(xs: readonly (readonly (readonly number[])[])[], d?: 2): readonly number[] { return d === undefined ? [] : xs.flat(d) }
+export function okFlatAnyNumber(xs: number[]): readonly number[] { return xs.flat<number[], number>(-1) }
 export function okFlatNumber(xs: readonly number[], d: number): readonly number[] { return xs.flat(d) }
 export function okLast(xs: readonly number[]): number | undefined { return xs.findLast((x) => x > 1) }
 export function okLastTested(xs: readonly (number | string)[]): boolean { return typeof xs.findLast((x) => typeof x === "number") === "string" }
@@ -128,8 +164,14 @@ export function okLastSame(xs: readonly number[]): number | undefined { return x
 export function okLastAdded(xs: readonly Stored[]): number { return xs.findLast((x): x is Added => true)?.v ?? 1 }
 export function okReplace(s: string): string { return s.replace("a", (m: string, at: number, all: string) => m + all + String(at)) }
 export function okReplaceUnread(s: string): string { return s.replace("a", (m: string, at: string) => m) }
+export function okReplaceEnum(s: string, x: "a" | "b"): string { return s.replace(x, (m: string, at: number, all: string) => m + all + String(at)) }
+export function okReplaceExpression(s: string): string { return s.replace(/a/, (m: string, at: number) => m + String(at)) }
 export function okReplaceText(s: string): string { return s.replaceAll("a", "b") }
 export function okStringify(n: number): string { return JSON.stringify(n, (k: string, v: number) => v + 1) }
+export function okStringifyEnum(b: boolean): string { return JSON.stringify(b ? "a" : "b", (k: string, v: string) => v) }
+export function okStringifyWiderEnum(b: boolean): string { return JSON.stringify(b ? "a" : "b", (k: string, v: "a" | "b" | "c") => v) }
+export function okStringifyKinds(b: boolean): string { return JSON.stringify(b ? "a" : 1, (k: string, v: string | number | boolean) => v) }
+export function okStringifyAnswersEnum(): string { return JSON.stringify(1, (k: string, v: number) => (v > 0 ? "a" : "b")) }
 export function okStringifyUnread(n: number): string { return JSON.stringify(n, (k: string, v: string) => k) }
 export function okAssign(): number { return Object.assign({ v: 1 }, { k: 2 }).k }
 export function okAssignExact(): number { const o: Exact = { k: 2 }; return Object.assign({ k: 1 }, o).k }

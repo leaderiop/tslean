@@ -108,10 +108,10 @@ describe("String#matchAll consumed at once and a function replacement (T-P6-73)"
 
   it("a replacer the forms do not read, or a regular expression they do not take, stays the opaque external with its write", async () => {
     const { codes, messages } = await extracted()
-    // a boolean parameter, a rest parameter: no reader
+    // a boolean parameter, a rest parameter of texts: no reader, and the captures are of no known type (T-P6-301)
     for (const name of ["fnBoolParam", "fnRest"]) {
-      expect(codes.get(name), name).toEqual(["TSL-E313"])
-      expect(messages.get(name), name).toContain("`String#replace` mutates its first argument")
+      expect(codes.get(name), name).toEqual(["TSL-E214"])
+      expect(messages.get(name), name).toContain("`String#replace`: the search is not a text, so nothing says what the function is called with after the match")
     }
     // a g constant is shared lastIndex state; replaceAll without g throws a TypeError; replaceAll on a g constant
     expect(codes.get("fnConstGlobal")).toEqual(["TSL-E313"])

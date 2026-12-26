@@ -32,8 +32,10 @@ const RESULT = /`ArrayConstructor\.from`: an object with a `length` need not hav
 const parameter = (nth: string): RegExp => new RegExp(`which the ${nth} parameter of the mapping function does not take`)
 const VALUE = (key: string, type: string): RegExp => new RegExp(`the values of every key of the object are taken, and the one of \`${key}\` is no \`${type}\``)
 const DEPTH = (type: string): RegExp => new RegExp(`from a whole number of 0 to 21, and \`${type}\` is not one`)
+const ABSENT = (counted: string): RegExp => new RegExp(`\`Array#flat\`: a depth that is absent or \`undefined\` flattens one level, and the declared result counts ${counted}:`)
 const PREDICATE = /the type the predicate claims of an element, and nothing checks the claim/
 const REPLACER = (nth: string): RegExp => new RegExp(`\`String#replace(?:All)?\`: the function is called with the match .* and its ${nth} parameter does not take what it is given`)
+const CAPTURE = (nth: string): RegExp => new RegExp(`\`String#replace(?:All)?\`: the search is not a text, .* and its ${nth} parameter does not take what it is given`)
 const VISITED = /`JSON\.stringify`: the replacer is called on the whole value .* and its second parameter does not take each of them/
 
 describe("a call whose declared types JavaScript does not keep is refused at the argument that decides it", () => {
@@ -45,6 +47,7 @@ describe("a call whose declared types JavaScript does not keep is refused at the
     ["fromSpread", '{ length: 2, ...{ 0: "a" } }', RESULT],
     ["fromNullable", "{ length: 1 }", RESULT],
     ["fromNamedObject", "o", RESULT],
+    ["fromEither", "x", RESULT],
     ["fromHuge", '{ length: 1000000, 0: "a" }', RESULT],
     ["mapTyped", '(x: number) => typeof x === "number"', parameter("first")],
     ["mapWritten", '(x) => typeof x === "number"', parameter("first")],
@@ -58,6 +61,15 @@ describe("a call whose declared types JavaScript does not keep is refused at the
     ["valuesUndefined", "o", VALUE("a", "number")],
     ["flatNegative", "-1", DEPTH("-1")],
     ["flatNamed", "down", DEPTH("-1")],
+    ["flatMaybe", "d", ABSENT("`2`")],
+    ["flatUndefined", "d", ABSENT("`2`")],
+    ["flatEither", "d", ABSENT("`2` \\| `3`")],
+    ["flatBranch", "n > 1 ? 2 : undefined", ABSENT("`2`")],
+    ["flatField", "o.d", ABSENT("`2`")],
+    ["flatWritten", "undefined", ABSENT("`2`")],
+    ["flatAsserted", "undefined!", DEPTH("never")],
+    ["flatLeftOut", "[[[n]]].flat<number[][][], 2>()", ABSENT("`2`")],
+    ["flatChained", "xs?.flat<number[][][], 2>()", ABSENT("`2`")],
     ["lastClaimed", "(y): y is number => true", PREDICATE],
     ["lastNamed", "isNumber", PREDICATE],
     ["lastWrapped", "(y) => isNumber(y)", PREDICATE],
@@ -72,6 +84,12 @@ describe("a call whose declared types JavaScript does not keep is refused at the
     ["replaceMatch", '(m: number | string, at: number, all: number) => (typeof all === "number" ? "y" : "n")', REPLACER("third")],
     ["replaceFourth", '(m: string, at: number, all: string, more: string) => (typeof more === "string" ? "y" : "n")', REPLACER("4th")],
     ["replaceRest", '(...xs: string[]) => (xs.every((x) => typeof x === "string") ? "y" : "n")', REPLACER("first")],
+    ["replaceEnum", '(m: string, at: string) => (typeof at === "string" ? "y" : "n")', REPLACER("second")],
+    ["replaceAllEnum", '(m: string, at: string) => (typeof at === "string" ? "y" : "n")', REPLACER("second")],
+    ["replaceExpression", '(m: string, at: boolean) => (typeof at === "boolean" ? "y" : "n")', CAPTURE("second")],
+    ["replaceAllExpression", '(m: string, at: boolean) => (typeof at === "boolean" ? "y" : "n")', CAPTURE("second")],
+    ["replaceExpressionRest", '(...xs: string[]) => (xs.every((x) => typeof x === "string") ? "y" : "n")', CAPTURE("first")],
+    ["replaceExpressionThird", '(m: string, at: unknown, all: number | undefined) => (typeof all === "string" ? "n" : "y")', CAPTURE("third")],
     ["stringifyList", '(k: string, v: number) => (typeof v === "number" ? v : 0)', VISITED],
     ["stringifyRecord", '(k: string, v: number) => (typeof v === "number" ? v : 0)', VISITED],
     ["stringifyAnswer", '(k: string, v: number): readonly boolean[] => (k !== "" && typeof v !== "number" ? [] : [true])', VISITED],
@@ -88,6 +106,13 @@ describe("a call whose declared types JavaScript does not keep is refused at the
   it.each<[keyof typeof input, string]>([
     ["noFlatFraction", "1.5"],
     ["noFlatDeep", "22"],
+    ["noFlatMaybeZero", "d"],
+    ["noFlatLeftOutZero", "xs.flat<number[][], 0>()"],
+    ["noFlatTuple", "p.flat<[number[][], number[][]], 2>()"],
+    ["noFlatMaybeDeep", "d"],
+    ["noEnumPart", '(k: string, v: "a" | "b") => v'],
+    ["noEnumText", '(k: string, v: "a" | "b") => v'],
+    ["noUnionList", "(k: string, v: number | string[]) => v"],
     ["noNull", "(k: string, v: number) => v"],
     ["noTupleRead", "(k: string, v: number) => v"],
     ["noKeyed", "(k: string, v: Readonly<Record<string, number>>) => Object.keys(v).length"],
@@ -114,6 +139,7 @@ describe("a call whose declared types JavaScript does not keep is refused at the
 
   it("and a call that another rule refuses keeps its code", async () => {
     expect(await outcomeOf("otherSearch")).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
+    expect(await outcomeOf("otherMatch")).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
     expect(await outcomeOf("otherType")).toMatchObject({ status: "refused", codes: ["TSL-E102"] })
   })
 
@@ -121,6 +147,10 @@ describe("a call whose declared types JavaScript does not keep is refused at the
     expect(input.fromGeneric()).toBe(false)
     expect(await outcomeOf("copied__num")).toMatchObject({ status: "refused", codes: ["TSL-E214"], at: "{ length: n }", message: expect.stringMatching(RESULT) })
     expect(await outcomeOf("fromGeneric")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
+    expect(input.replaceGeneric()).toBe(false)
+    const search = (await extracted()).outcomes.find((o) => o.decl.includes("#searched__"))!
+    expect(await outcomeOf(search.decl.split("#")[1]!)).toMatchObject({ status: "refused", codes: ["TSL-E214"], message: expect.stringMatching(REPLACER("second")) })
+    expect(await outcomeOf("replaceGeneric")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
   })
 
   it("and so is a call of a generic member the table does not answer, whatever it is given", async () => {

@@ -12,7 +12,7 @@ import * as input from "./fixtures/claimed-element-types/input.ts"
 
 const DIR = "packages/translate/test/fixtures/claimed-element-types"
 const REL = `${DIR}/input.ts`
-const CLAIMED = ["claimed", "claimedContext", "claimedMapped"] as const
+const CLAIMED = ["claimed", "claimedContext", "claimedMapped", "claimedDepth", "claimedDepthLeftOut", "claimedPosition"] as const
 
 /** The header with the externals of this module in the place of those of the corpus. */
 function header(mod: TsirModule): string {
