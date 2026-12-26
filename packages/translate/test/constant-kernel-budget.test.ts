@@ -8,7 +8,7 @@ import { CONTAINER_WEIGHT, LITERAL_DEPTH, LITERAL_WEIGHT, literalDepth, literalW
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import {
   ARGUMENT_COST, ARGUMENT_DEPTH, BIND_COST, BLOCK_DEPTH, BRANCH_DEPTH, BUILD_DEPTH, BYTE_COST, DEFER_DEPTH, DEPTH_BUDGET, DIGIT_COST, ELEMENT_COST, ENTRY_COST, FIELD_DEPTH, FRAME_DEPTH,
-  INDEX_DEPTH, KEEP_DEPTH, KEY_COST, KIND_DEPTH, LENGTH_DEPTH, NODE_COST, NUMBER_KEY_COST, PARSE_COST, READ_DEPTH, SEED_DEPTH, SLICE_DEPTH, SORT_NUMBER_COST, SORT_PAIR_COST, SORT_TEXT_COST, SORT_UNIT_COST, TERM_BIND_COST, TERM_COST, TEST_DEPTH, TEXT_KEY_COST, WORK_BUDGET, reference, runConstant,
+  INDEX_DEPTH, KEEP_DEPTH, KEY_COST, KIND_DEPTH, LENGTH_DEPTH, NODE_COST, NUMBER_KEY_COST, PARSE_COST, READ_DEPTH, SEED_DEPTH, SLICE_DEPTH, SORT_NUMBER_COST, SORT_PAIR_COST, SORT_TEXT_COST, SORT_UNIT_COST, TERM_BIND_COST, TERM_COST, TEST_DEPTH, TEXT_KEY_COST, WORK_BUDGET, REFERENCE, reference, runConstant,
 } from "../src/model-run.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
@@ -665,6 +665,11 @@ describe("the depth a run counts", () => {
       return depth(...inBody([letOf("t", o), ...Array.from({ length: n }, () => stmt({ k: "assign", target, value: yes })), ret(field(t, "a", BOOL))], BOOL)) as number
     }
     expect(written(40) - written(39)).toBe(1)
+    // What is put off on the value it is given stays as well.
+    const o = objectOf({ b: yes })
+    const target = { k: "field", base: { k: "local", local: "l:t" }, name: "b" }
+    const given = inBody([letOf("t", o), stmt({ k: "assign", target, value: not(not(not(yes))) }), ret(field(local("t", o.type), "b", BOOL))], BOOL)
+    expect(depth(...given)).toBe(FRAME_DEPTH + 6 + 1 + FIELD_DEPTH)
   })
   it("what is put off on a value stays put off on its name and on the parameter it is passed to", () => {
     const [t, flipped] = [local("t", BOOL), not(not(not(yes)))]
@@ -732,6 +737,16 @@ describe("the depth a run counts", () => {
     ...(["Array.reduce", "Array.reduce:idx"] as const).map((form) => [form, (k: TsirExpr) => libCall(form, k, lambda(["a", "y"], local("y")), lit(0))] as const),
   ])("%s goes through a constant list, which is evaluated there", (_name, form) => {
     expect(read((k) => minuses(60, form(k)), deepList)).toBe(deepRun(minuses(60, form(deepList))))
+  })
+  it("no other form looks: a constant it is given stays put off", () => {
+    const looks = Object.entries(REFERENCE).flatMap(([form, row]) => ("looks" in row ? [`${form} ${row.looks}`] : []))
+    const lists = ["map", "filter", "find", "some", "every", "reduce"].flatMap((name) => [`Array.${name} receiver`, `Array.${name}:idx receiver`])
+    expect(looks).toEqual([...lists, ...["max", "min", "floor", "ceil", "trunc", "round", "abs", "sign"].map((name) => `Math.${name} arguments`)])
+    const p = deepRun(deepList)
+    expect(read((k) => index(libCall("Array.slice", k, lit(0)), lit(0)), deepList)).toBe(p + SLICE_DEPTH + INDEX_DEPTH)
+    expect(read((k) => libCall("Array.at", k, lit(0)), deepList)).toBe(p + INDEX_DEPTH)
+    const flags = libCall("Set.new:array", null, arrayOf(yes))
+    expect(read((k) => ({ ...libCall("Set.has", flags, k), type: BOOL }) as TsirExpr, deepFlag)).toBe(deepRun(deepFlag) + TEST_DEPTH)
   })
   it("so does a loop; the first value of a `reduce` is put off, and so is a list only passed on", () => {
     const after = minuses(60, local("t"))
