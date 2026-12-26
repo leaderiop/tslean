@@ -9,7 +9,7 @@
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.47 (2026-12-26): CCR-EL-410 — T-P6-297 (TSL-S2) adds *A key without a value* to §6: a record that may hold a key with `undefined` or `null` is refused `TSL-E305` where it flows into records with no tag, or is built at them, unless every member requires the field. It was accepted and its key lost, so `"b" in u` was `false` where Node answers `true`, and a read that throws in Node returned. *The presence test* no longer says that verified code makes no such value because of exactness alone. |
+> | Change History | 1.47 (2026-12-26): CCR-EL-410 — T-P6-297 (TSL-S2) adds *A key without a value* to §6: a record that may hold a key with `undefined` or `null` is refused `TSL-E305` where it flows into records with no tag, or is built at them, unless every member requires the field or what the program writes there shows a value. It was accepted and its key lost, so `"b" in u` was `false` where Node answers `true`, and a read that throws in Node returned. *The presence test* no longer says that verified code makes no such value because of exactness alone. |
 > | Change History | 1.46 (2026-12-26): CCR-EL-412 — T-P6-300 (TSL-S2) adds *A tuple is no list* to §1 and asks for it in §4a: a member of `Array` that writes its receiver is refused `TSL-E313` on a tuple (a local builder, the element it takes, an entry of a map, a temporary), optional or not; an optional array stays one. The write-back of a map entry needs an entry known to be there. It was emitted as a list update that the length and the members, read from the type, did not see. |
 > | Change History | 1.45 (2026-12-26): CCR-EL-409 — T-P6-294 (TSL-S2) adds *Writable storage* to §1 and asks for it in §4a: a value that `Object.freeze`, `Object.seal` or `Object.preventExtensions` returned is fresh, but not storage the program can still extend and write, so a write of it is refused `TSL-E313` (a local builder it initialises, a temporary, an array stored in a map entry, the result of a user function that returns one). It was emitted as an update that completes where JavaScript throws a `TypeError`. A `Map`, a `Set` and a `Date` are updated in an internal slot, which no integrity level reaches: they stay admitted. |
 > | Change History | 1.44 (2026-12-25): CCR-EL-394 — T-P6-178 (TSL-C3; EL-COMP-018 revision 1.10) admits in §6 *Records with no tag* the presence test `"date" in x` and the read of the field it, an assignment or a type predicate narrows, each with a located `a:realm.6` reliance unless the value is exact. The narrowed value itself stays `TSL-E305`, in an object spread too. |
@@ -824,9 +824,10 @@ with a value, and is admitted, at the value and at every place below it that the
 there (an object literal, an update, a merge), an element of an array literal, a return of a function written there, an arm of
 a conditional, an operand of `??`, `||` or `&&`. A place is related from each expression that may give its value, so all of them
 must show it: `{ u: { a, ...(b !== undefined ? { b } : {}) }, ...(c ? { u: w } : {}) }` is refused where the type of `w` admits
-the nil. A writer that a later one always replaces is none of them. What a name, a call, a cast or the copy of a spread
-gives is known by its type, so a build kept in a local first, or returned by a callback of `map` with no declared result type, is refused
-(`(b): U => …` is admitted). The argument of a library call is related in the same way. A field that every member
+the nil. A writer that a later one always replaces is none of them, and in a tagged union neither is a build with the tag of
+another variant. What a name or a call gives is known by its type, also where a spread copies it or a cast changes it, so a build
+kept in a local first, or returned by a callback of `map` with no declared result type, is refused (`(b): U => …` is admitted). The
+argument of a library call is related in the same way. A field that every member
 requires is none of this: its key is in every value. Nor is an optional field of a value whose type is itself an open record,
 since the rule held where that value was built.
 
