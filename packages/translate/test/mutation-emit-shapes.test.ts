@@ -5,7 +5,7 @@ import { collectExternalSignatures, externalSignature, renderExternalsFile } fro
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
-import { collectShapes, derivable, renderShapesFile, canonicalShape, shapeOfRecord } from "../src/shapes.ts"
+import { canonicalShape, collectShapes, derivable, programShapes, renderShapesFile, shapeOfRecord } from "../src/shapes.ts"
 import type { TypeDecls } from "../src/types.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 
@@ -85,13 +85,13 @@ describe("a record's canonical shape", () => {
     const types = [inner, enumOf("E"), alias("A", array(STR)), alias("AR", ref("In")), record("Out", [["e", ref("E")], ["a", ref("A")], ["i", ref("In")], ["j", ref("AR")]])]
     const decls = declsOf(types)
     const names = namesOf(types)
-    const sink = new Map()
     const innerShape = shapeOfRecord(inner, decls, names)!
-    const out = shapeOfRecord(types[4] as RecordDecl, decls, names, [tid("Out")], sink)!
+    const out = shapeOfRecord(types[4] as RecordDecl, decls, names)!
     expect(out.lines.slice(1, 5)).toEqual(["  a : (List TsLean.JsString)", "  e : TsLean.JsString", `  i : ${innerShape.qualified}`, `  j : ${innerShape.qualified}`])
     expect(out.deps).toEqual([innerShape.name])
-    expect([...sink.keys()].sort()).toEqual([innerShape.name, out.name].sort())
-    expect(sink.get(innerShape.name)).toEqual(innerShape)
+    const { byName } = programShapes(decls, names)
+    expect([...byName.keys()].sort()).toEqual([innerShape.name, out.name].sort())
+    expect(byName.get(innerShape.name)).toBe(innerShape)
   })
   it("lists each dependency once, sorted", () => {
     const x = record("X", [["x", NUM]])
@@ -129,10 +129,41 @@ describe("a record's canonical shape", () => {
     const r = record("R", [["a", NUM]])
     const names = namesOf([r])
     const shape = shapeOfRecord(r, declsOf([r]), names)!
-    const sink = new Map([[shape.name, { ...shape, lines: ["structure other"] }]])
-    expect(() => shapeOfRecord(r, declsOf([r]), names, [r.id], sink)).toThrow(`ts-lean internal error: record shape name ${shape.name} denotes two different structures`)
-    const same = new Map([[shape.name, shape]])
-    expect(shapeOfRecord(r, declsOf([r]), names, [r.id], same)).toBe(shape)
+    const seeded = (first: typeof shape): TypeDecls => {
+      const decls = declsOf([r])
+      programShapes(decls, names).byName.set(first.name, first)
+      return decls
+    }
+    expect(() => shapeOfRecord(r, seeded({ ...shape, lines: ["structure other"] }), names)).toThrow(`ts-lean internal error: record shape name ${shape.name} denotes two different structures`)
+    expect(shapeOfRecord(r, seeded(shape), names)).toBe(shape)
+  })
+  it("a declaration is shaped once, whatever the number of the paths to it: a chain of doublings is linear, also to a cycle", () => {
+    const doubled = (depth: number, last: TsirTypeDecl[]): readonly TsirTypeDecl[] =>
+      [...last, ...Array.from({ length: depth }, (_, i) => record(`D${i + 1}`, [["a", ref(`D${i}`)], ["b", array(ref(`D${i}`))]]))]
+    let reads = 0
+    const counted = (types: readonly TsirTypeDecl[]): TypeDecls => {
+      const decls = new Map(types.map((d) => [d.id as string, d]))
+      const get = decls.get.bind(decls)
+      decls.get = (id) => (reads++, get(id))
+      return decls
+    }
+    const at = (types: readonly TsirTypeDecl[]): ReturnType<typeof shapeOfRecord> => {
+      reads = 0
+      return shapeOfRecord(types.at(-1) as RecordDecl, counted(types), namesOf(types))
+    }
+    expect(at(doubled(40, [typeofUnion("D0")]))?.lines.at(-1)).toBe("  deriving Repr, BEq")
+    expect(reads).toBeLessThan(1000)
+    expect(at(doubled(40, [record("D0", [["next", option(ref("D0"))]])]))).toBeUndefined()
+    expect(reads).toBeLessThan(1000)
+  })
+  it("a declaration has the same answer whether it is asked for first or found on the way", () => {
+    const types = [record("A", [["b", ref("B")], ["n", NUM]]), record("B", [["a", option(ref("A"))]]), record("C", [["l", ref("L")], ["b", ref("B")]]), record("L", [["n", NUM]])] as readonly RecordDecl[]
+    for (const order of [[0, 1, 2, 3], [3, 2, 1, 0], [2, 0, 3, 1]]) {
+      const decls = declsOf(types)
+      const names = namesOf(types)
+      expect(order.filter((i) => shapeOfRecord(types[i]!, decls, names) !== undefined)).toEqual([3])
+      expect(order.filter((i) => derivable({ k: "ref", decl: types[i]!.id } as TsirType, decls))).toEqual([3])
+    }
   })
   it("a field of both nils is `TsLean.Nilable` in the shape (T-P6-56; the type mapper threw on it before)", () => {
     const r = record("R", [["o", { k: "option", some: NUM, none: "both" } as TsirType]])

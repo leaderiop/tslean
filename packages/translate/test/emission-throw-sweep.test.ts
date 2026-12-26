@@ -4,7 +4,7 @@ import { NUM_OP_TABLE } from "../src/expr.ts"
 import { atHeldTypes } from "../src/held-types.ts"
 import { indexProgram } from "../src/program.ts"
 import { leanNames } from "../src/lean-names.ts"
-import { shapeOfRecord } from "../src/shapes.ts"
+import { programShapes, shapeOfRecord } from "../src/shapes.ts"
 import { moduleOf, functionOf, translateOne } from "./support/translate-one.ts"
 
 /** T-OUT-08, the sweep of every `throw new Error(` of `packages/translate/src`: the sites that are INVARIANTS (the front
@@ -99,9 +99,13 @@ describe("every remaining emission invariant of the translator is real (T-OUT-08
     const decl = mod.types[0] as Extract<TsirTypeDecl, { k: "record" }>
     const first = shapeOfRecord(decl, decls, names)!
     expect(first).toBeDefined()
-    const seeded = new Map([[first.name, { ...first, lines: [...first.lines, "  y : Unit"] }]])
-    expect(() => shapeOfRecord(decl, decls, names, [decl.id], seeded)).toThrow(`ts-lean internal error: record shape name ${first.name} denotes two different structures`)
+    const seeded = (shape: typeof first): typeof decls => {
+      const fresh = new Map(decls)
+      programShapes(fresh, names).byName.set(shape.name, shape)
+      return fresh
+    }
+    expect(() => shapeOfRecord(decl, seeded({ ...first, lines: [...first.lines, "  y : Unit"] }), names)).toThrow(`ts-lean internal error: record shape name ${first.name} denotes two different structures`)
     // the same structure under the same name is the same shape
-    expect(shapeOfRecord(decl, decls, names, [decl.id], new Map([[first.name, first]]))).toBe(first)
+    expect(shapeOfRecord(decl, seeded(first), names)).toBe(first)
   })
 })
