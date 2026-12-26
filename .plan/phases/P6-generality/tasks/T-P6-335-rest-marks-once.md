@@ -12,6 +12,8 @@ depends_on: [T-P6-295]
 human_gate: null
 touches:
   - "packages/translate/src/convert.ts"
+  - "packages/translate/src/held-types.ts"
+  - "packages/translate/test/held-types-compared-once.test.ts"
   - "packages/translate/test/mutation-convert.test.ts"
 kpis: [TSL-C3]
 adrs: []

@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/structural.ts"
   - "packages/front/src/types/context.ts"
+  - "packages/front/src/types/collect.ts"
   - "packages/front/test/generic-union-mapped-once.test.ts"
 kpis: [TSL-C3]
 adrs: []
