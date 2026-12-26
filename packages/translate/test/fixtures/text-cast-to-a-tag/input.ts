@@ -30,6 +30,8 @@ interface MBox { w: MW; n: number }
 
 const KEY = "A" as const
 const isTagA = (t: string): t is "A" => t.length === 1
+function assertTagA(t: string): asserts t is "A" {}
+function assertTrue(b: boolean): asserts b {}
 const isTrue = (b: boolean): b is true => b || !b
 const isA = (s: S): s is A => s.v > 0
 const isKindsA = (s: SKinds): s is SKinds & A => s.v > 0
@@ -43,6 +45,12 @@ const okOf = (r: Res): boolean => r.ok
 const asU = (w: W): U => w
 const same = (a: A): A => a
 const taken = (t: "A"): string => tagOf({ _tag: t, v: 1 })
+/** The parameter of a method is bivariant: a function of `"A"` is one of `string`, with no cast and no predicate. */
+interface OfText { of(t: string): string }
+interface ToUnion { of(t: string): U }
+interface OfFlag { of(b: boolean): boolean }
+interface Cell<K extends string> { readonly kind: K; readonly n: number }
+const cellOf = <K extends string>(kind: K): Cell<K> => ({ kind, n: 1 })
 
 export class Data {
   readonly _tag: "A"
@@ -91,6 +99,22 @@ export function conditional(t: string): string { const a: A = { _tag: t.length =
 export function coalesced(t: string): string { const o: Opt = { _tag: t as "A" }; const a: A = { _tag: o._tag ?? "A", v: 1 }; return a._tag }
 export function reassigned(t: string): string { let k: "A" = "A"; if (t !== "") k = t as "A"; return tagOf({ _tag: k, v: 1 }) }
 
+export function fromMap(t: string): string { const m = new Map<string, "A">([["k", t as "A"]]); const k = m.get("k"); return k === undefined ? "none" : tagOf({ _tag: k, v: 1 }) }
+export function fromSet(t: string): string { let r = ""; for (const k of new Set<"A">([t as "A"])) r = r + tagOf({ _tag: k, v: 1 }); return r }
+export function fromDefault(t: string): string { const f = (k: "A" = t as "A"): string => tagOf({ _tag: k, v: 1 }); return f() }
+export function fromDestructured(t: string): string { const { k } = { k: t as "A" }; return tagOf({ _tag: k, v: 1 }) }
+export function mapped(t: string): string { let r = ""; for (const u of [t as "A"].map((_tag): U => ({ _tag, v: 1 }))) r = r + u._tag; return r }
+export function generic(t: string): string { const x: Cell<"A"> | Cell<"B"> = cellOf(t as "A"); return x.kind }
+
+// No cast and no predicate where the record is made: an assertion, or a parameter of a method.
+export function asserted(t: string): string { assertTagA(t); const a: A = { _tag: t, v: 1 }; return tagOf(a) }
+export function assertedSatisfied(t: string): string { assertTagA(t); return ({ _tag: t, v: 1 } satisfies A)._tag }
+export function claimedUnion(t: string): string { if (isTagA(t)) { const u: U = { _tag: t, v: 1 }; return u._tag } return "no" }
+export function bivariant(t: string): string { const f: OfText["of"] = taken; return f(t) }
+export function bivariantLambda(t: string): string { const f: OfText["of"] = (k: "A") => tagOf({ _tag: k, v: 1 }); return f(t) }
+export function bivariantPassed(t: string): string { const run = (f: OfText["of"]): string => f(t); return run(taken) }
+export function bivariantUnion(t: string): string { const f: ToUnion["of"] = (k: "A") => ({ _tag: k, v: 1 }); return f(t)._tag }
+
 // The spread.
 export function spread(t: string): string { const a: A = { _tag: "A", v: 2 }; const b: A = { ...a, _tag: t as "A" }; return b._tag }
 export function spreadBoth(t: string): string { const a: A = { _tag: "A", v: 2 }; const b: A = { ...a, _tag: t as "A", v: 3 }; return tagOf(b) }
@@ -116,6 +140,8 @@ export function bool(b: boolean): boolean { const r: Ok = { ok: b as true, v: 1 
 export function boolClaimed(b: boolean): boolean { if (isTrue(b)) { const r: Ok = { ok: b, v: 1 }; return okOf(r) } return true }
 export function boolNamed(b: boolean): boolean { const k = b as true; return okOf({ ok: k, v: 1 }) }
 export function boolSpread(b: boolean): boolean { const r: Ok = { ok: true, v: 1 }; const s: Ok = { ...r, ok: b as true }; return s.ok }
+export function boolAsserted(b: boolean): boolean { assertTrue(b); return okOf({ ok: b, v: 1 }) }
+export function boolBivariant(b: boolean): boolean { const f: OfFlag["of"] = (k: true) => okOf({ ok: k, v: 1 }); return f(b) }
 
 // Nothing answers with the literal: the text is kept, and the value is Node's whatever is claimed.
 export function keptCast(t: string): string { return t as "A" }
@@ -155,6 +181,10 @@ export const liedConditional = conditional("Q")
 export const trueConditional = conditional("A")
 export const liedConstructed = constructed("Q")
 export const trueConstructed = constructed("A")
+export const liedAsserted = asserted("Q")
+export const trueAsserted = asserted("A")
+export const liedBivariant = bivariant("Q")
+export const trueBivariant = bivariant("A")
 export const liedCalledSpread = spread("Q")
 export const trueCalledSpread = spread("A")
 export const liedMerged = merged("Q")

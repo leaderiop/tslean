@@ -27,7 +27,7 @@ import type { CarrierGuard } from "./unknown-match.ts"
 import type { Rebinding } from "./builders.ts"
 import { builtinConstant, builtinRef, declResolver, isDateValueType, isErrorValueType, isRegExpValueType, memberResultOf } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
-import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
+import type { ObjectSource, Place, TsirConst, TsirExpr, TsirFunction, TsirStmt, TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import { baseTypeOf, indexedElementOf, unaliased } from "@ts-lean/tsir"
 import { claimedType, functionType, isUnplaced, keepsFields, lackedByCall, lackedField, namesOf, present, valueBranches } from "./held-types.ts"
@@ -2145,28 +2145,40 @@ function placeType(place: Place, ctx: DeclarationScope): TsirType | undefined {
 }
 
 /** Is the value of `expr` the literal `tag`, by what is written and not by its type: the literal itself, a constant or a `const` it
- * initialises, or a conditional, an `&&`, `||`, `??` or a cast of such values? */
-function writesTag(expr: TsirExpr, tag: TsirTag, ctx: DeclarationScope): boolean {
+ * initialises, or a conditional, an `&&`, `||`, `??` or a cast of such values? `judged` holds the answer for each name met so far. A name
+ * met again inside its own initialiser (two modules that import a constant from each other) writes no literal. */
+function writesTag(expr: TsirExpr, tag: TsirTag, ctx: DeclarationScope, judged = new Map<string, boolean>()): boolean {
   if (expr.k === "lit") return expr.value === tag
-  if (expr.k === "var") {
-    const init = initialiserOf(String(expr.ref), ctx)
-    return init !== undefined && writesTag(init, tag, ctx)
-  }
-  return valueBranches(expr)?.every((branch) => writesTag(branch, tag, ctx)) === true
+  if (expr.k !== "var") return valueBranches(expr)?.every((branch) => writesTag(branch, tag, ctx, judged)) === true
+  const id = String(expr.ref)
+  const known = judged.get(id)
+  if (known !== undefined) return known
+  judged.set(id, false)
+  const init = initialiserOf(id, ctx)
+  const writes = init !== undefined && writesTag(init, tag, ctx, judged)
+  judged.set(id, writes)
+  return writes
 }
 
 /** What the module constant or the `const` local `id` is initialised with. */
 function initialiserOf(id: string, ctx: DeclarationScope): TsirExpr | undefined {
-  if (!id.startsWith("l:")) {
-    const declaration = ctx.program.declaration(id)
-    return declaration?.kind === "constant" ? declaration.node.value : undefined
-  }
-  let init: TsirExpr | undefined
-  const visitor = { stmt: (s: TsirStmt): void => { if (s.k === "let" && !s.mutable && String(s.id) === id && s.init !== null) init = s.init } }
-  const source = ctx.names.source
+  if (id.startsWith("l:")) return constLocals(ctx.names.source).get(id)
+  const declaration = ctx.program.declaration(id)
+  return declaration?.kind === "constant" ? declaration.node.value : undefined
+}
+
+const constLocalIndex = new WeakMap<TsirFunction | TsirConst, ReadonlyMap<string, TsirExpr>>()
+
+/** What each `const` local of the declaration `source` is initialised with, by its id. */
+function constLocals(source: TsirFunction | TsirConst): ReadonlyMap<string, TsirExpr> {
+  const known = constLocalIndex.get(source)
+  if (known !== undefined) return known
+  const inits = new Map<string, TsirExpr>()
+  const visitor = { stmt: (s: TsirStmt): void => { if (s.k === "let" && !s.mutable && s.init !== null) inits.set(String(s.id), s.init) } }
   if ("body" in source) walkStmts(source.body, visitor)
   else walkExpr(source.value, visitor)
-  return init
+  constLocalIndex.set(source, inits)
+  return inits
 }
 
 /** A tag as a merge gives it to its record: the tag itself, or a term, `monadic` where it takes the value out of a union of kinds or of an

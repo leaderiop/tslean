@@ -16,6 +16,9 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const DIR = "packages/translate/test/fixtures/text-cast-to-a-tag"
 const REL = `${DIR}/input.ts`
 const REFUSED = `${DIR}/refused.ts`
+const NO_UNION = `${DIR}/no-union.ts`
+const EFFECTS = `${DIR}/effects.ts`
+const CYCLE = [`${DIR}/cycle-a.ts`, `${DIR}/cycle-b.ts`]
 
 type Arg = string | boolean
 type Exports = Readonly<Record<string, unknown>>
@@ -25,7 +28,7 @@ const modules = async (): Promise<ReadonlyMap<string, TsirModule>> => {
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
   return new Map(program.modules.map((m) => [m.path, m]))
 }
-const nodeExports = async (): Promise<Exports> => (await import(pathToFileURL(join(REPO, REL)).href)) as Exports
+const nodeExports = async (path = REL): Promise<Exports> => (await import(pathToFileURL(join(REPO, path)).href)) as Exports
 
 /** The exported functions, by the kind of their argument, and the constants. The classes are neither. */
 const functionsOf = (mod: TsirModule, node: Exports): readonly { readonly fn: string; readonly bool: boolean }[] =>
@@ -34,7 +37,7 @@ const constantsOf = (node: Exports): readonly string[] => Object.keys(node).filt
 
 const term = (v: unknown): string => (typeof v === "string" ? `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})` : String(v))
 const linesOf = (mod: TsirModule, guards: readonly string[]): readonly string[] =>
-  [HEADER([mod]), ...moduleText(mod), `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n").split("\n")
+  [HEADER([mod]), ...moduleText(mod), `open ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n").split("\n")
 
 const valueGuard = (fn: string, arg: Arg, value: unknown): string => `#guard (match (${fn} (ε := Empty) ${term(arg)}).run with | some (.ok v) => v == ${term(value)} | _ => false) -- ${fn}(${JSON.stringify(arg)})`
 const failGuard = (fn: string, arg: Arg): string => `#guard (match (${fn} (ε := Empty) ${term(arg)}).run with | some (.error (.model .unsupported)) => true | _ => false) -- ${fn}(${JSON.stringify(arg)})`
@@ -52,6 +55,7 @@ const HAS_TAG: Readonly<Record<string, readonly Arg[]>> = {
   written: ["Q", "QQ", ""],
   assignedVariant: [""],
   claimed: ["QQ", ""],
+  claimedUnion: ["QQ", ""],
 }
 
 describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () => {
@@ -63,7 +67,7 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
     const mod = (await modules()).get(REL)!
     const node = await nodeExports()
     const functions = functionsOf(mod, node)
-    expect([functions.length, functions.filter((f) => f.bool).length, functions.filter((f) => f.fn.startsWith("kept")).length]).toEqual([51, 5, 7])
+    expect([functions.length, functions.filter((f) => f.bool).length, functions.filter((f) => f.fn.startsWith("kept")).length]).toEqual([66, 7, 7])
     const guards: string[] = []
     let failing = 0
     for (const { fn, bool } of functions) {
@@ -80,8 +84,8 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
         expect(run(arg), `${fn}(${JSON.stringify(arg)})`).not.toBe(run(bool ? true : "A"))
       }
     }
-    // 40 functions of a text at 3 other values, less the 17 of `HAS_TAG`, and 4 of a boolean.
-    expect(failing).toBe(107)
+    // 53 functions of a text at 3 other values, less the 19 of `HAS_TAG`, and 6 of a boolean.
+    expect(failing).toBe(146)
     const outcome = await lean(linesOf(mod, guards).join("\n") + "\n", { name: "TextCastToATag" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
@@ -98,7 +102,7 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
     const node = await nodeExports()
     const constants = constantsOf(node)
     const lied = constants.filter((n) => n.startsWith("lied"))
-    expect([lied.length, constants.length]).toEqual([15, 33])
+    expect([lied.length, constants.length]).toEqual([17, 37])
     const { declarations } = translate([mod])
     for (const n of lied) {
       const made = /Assigned/.test(n) ? /the assignment at \d+:\d+ \(a tag that is not the one its type says\)/ : /Spread|Merged|Later/.test(n) ? /the spread at \d+:\d+ \(a record without the tag its type says\)/ : /the object literal at \d+:\d+ \(a record without the tag its type says\)/
@@ -137,6 +141,45 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
     const { declarations } = translate([mod])
     for (const fn of ["castUnion", "paramUnion"]) expect(declarations.get(`v:${REFUSED}#${fn}`), fn).toMatchObject({ status: "refused", code: "TSL-E512" })
   })
+
+  it("is Node's value, whatever is claimed, where no union has the record: its Lean record holds the tag", { timeout: 900000 }, async () => {
+    const all = await modules()
+    const mod = all.get(NO_UNION)!
+    const node = await nodeExports(NO_UNION)
+    const fns = functionsOf(mod, node).map(({ fn }) => fn)
+    expect(fns).toEqual(["bivariant", "bool", "claimed", "inPlace", "spread"])
+    const text = moduleText(mod).join("\n")
+    expect(text).not.toContain("failModel")
+    const outcome = await lean(linesOf(mod, fns.flatMap((fn) => ["A", "Q"].map((arg) => valueGuard(fn, arg, (node[fn] as (t: string) => unknown)(arg))))).join("\n") + "\n", { name: "TextCastToATagNoUnion" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
+    // A module with a union of such a variant, in the same program, and the record is made as one wherever it is.
+    const { files } = translate([mod, all.get(REL)!])
+    expect(Object.values(files).join("\n").split("-- generated from").filter((part) => part.startsWith(` ${NO_UNION} `)).join("\n").match(/failModel/g)).toHaveLength(5)
+  })
+
+  it("is compared inside an Effect: Node's value, or a model failure of the computation", { timeout: 900000 }, async () => {
+    const mod = (await modules()).get(EFFECTS)!
+    const node = await nodeExports(EFFECTS)
+    const { Effect } = (await import("effect")) as unknown as { Effect: { runSync: (e: unknown) => unknown } }
+    expect([...translate([mod]).declarations].filter(([, d]) => d.status !== "emitted")).toEqual([])
+    const guards = ["yielded", "mapped"].flatMap((fn) => ["A", "Q"].map((arg) => {
+      const value = Effect.runSync((node[fn] as (t: string) => unknown)(arg))
+      expect(value).toBe(arg)
+      const holds = arg === "A" ? `| some (.ok v) => v == ${term(value)}` : "| some (.error (.model .unsupported)) => true"
+      return `#guard (match (${fn} (ε := Empty) ${term(arg)}).run with | some (.ok eff) => (match (eff ()).run with ${holds} | _ => false) | _ => false) -- ${fn}(${arg})`
+    }))
+    const outcome = await lean(linesOf(mod, guards).join("\n") + "\n", { name: "TextCastToATagEffects" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
+  })
+
+  it("a constant whose initialiser leads back to it writes no tag: it is refused, and so is the function that reads it", async () => {
+    const all = await modules()
+    const { declarations } = translate(CYCLE.map((path) => all.get(path)!))
+    for (const id of [`v:${CYCLE[0]}#first`, `v:${CYCLE[0]}#made`, `v:${CYCLE[1]}#second`]) expect(declarations.get(id), id).toMatchObject({ status: "refused" })
+  })
+
   it("is checked by an assignment to any place: a field of a field, a local of an option, and no array element", async () => {
     const mod = (await modules()).get(REL)!
     const box = mod.types.find((t) => t.k === "record" && t.name === "MBox")!
