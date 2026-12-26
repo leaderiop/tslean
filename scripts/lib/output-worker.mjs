@@ -33,7 +33,6 @@ registerHooks({
   },
 })
 
-const source = (file) => import(path.join(root, "packages", file))
 const escapedRoot = JSON.stringify(root).slice(1, -1)
 const neutral = (text) => text.replaceAll(escapedRoot, "<root>")
 
@@ -57,8 +56,8 @@ const keep = (text) => writeBlob(store, text)
 
 const stages = {
   async front({ program: tsconfig }) {
-    const { extractProgram } = await source("front/src/extract.ts")
-    const { toCanonicalJson, withContentHash } = await source("tsir/src/index.ts")
+    const { extractProgram } = await import(path.join(root, "packages/front/src/extract.ts"))
+    const { toCanonicalJson, withContentHash } = await import(path.join(root, "packages/tsir/src/index.ts"))
     let opened = { errors: [], sourceFiles: [] }
     const { program, ...rest } = await extractProgram(tsconfig, { repoRoot: root, onLoaded: (project) => void (opened = project) })
     const text = toCanonicalJson(program)
@@ -70,8 +69,8 @@ const stages = {
     }
   },
   async translate({ tsir }) {
-    const { translate } = await source("translate/src/index.ts")
-    const { decodeTsirProgram } = await source("tsir/src/index.ts")
+    const { translate } = await import(path.join(root, "packages/translate/src/index.ts"))
+    const { decodeTsirProgram } = await import(path.join(root, "packages/tsir/src/index.ts"))
     const { files, ...rest } = translate(decodeTsirProgram(JSON.parse(readBlob(store, tsir))).modules)
     return { text: keep(json(files)), outcome: keep(lines(rest).join("\n")) }
   },
