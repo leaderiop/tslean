@@ -119,17 +119,18 @@ describe("the deepest source below the bound goes through the translator (T-CHK-
   }
 
   /** What the translator makes of the deepest accepted source: `emitted`, or `too deep` (T-OUT-21: the function's `do` block
-   * is past the depth Lean elaborates, refused TSL-E500 at the function; real Lean rejects the unchecked emission of these
-   * two with `maximum recursion depth has been reached`, measured by T-OUT-21). The `else if` ladder is emitted flat since
+   * is past the depth Lean elaborates, refused TSL-E500 at the function; real Lean rejects the unchecked emission of the
+   * sum with `maximum recursion depth has been reached`, measured by T-OUT-21). The `else if` ladder is emitted flat since
    * T-OUT-23 (a `match` on the index `List.findSomeM?` finds), and its 248 rungs elaborate in real Lean (measured by
-   * T-OUT-23). Either way the source went through the translator: no crash, no project refusal. */
+   * T-OUT-23). A chain of conditionals is emitted flat since T-P6-234: its 250 conditions elaborate in real Lean and give
+   * Node's value at both ends, in the middle and past the last one (measured 2026-12-26). Either way the source went through the translator: no crash, no project refusal. */
   const shapes = [
     ["parentheses", parens, "emitted"],
     ["a left-nested sum", sum, "too deep"],
     ["a string concatenation", concat, "emitted"],
     ["an else-if ladder", ladder, "emitted"],
     ["a call chain", chain, "emitted"],
-    ["nested conditionals", conditional, "too deep"],
+    ["nested conditionals", conditional, "emitted"],
   ] as const
   for (const [name, source, translated] of shapes) {
     it(`${name}: the deepest accepted source is extracted and translated, the next one is refused`, async () => {
