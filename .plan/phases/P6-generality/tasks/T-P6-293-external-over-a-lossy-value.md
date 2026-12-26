@@ -57,6 +57,8 @@ touches:
   - "packages/translate/test/nonnull-in-chain.test.ts"
   - "packages/translate/test/array-to-sorted.test.ts"
   - "packages/front/test/fixtures/fresh-shapes/input.ts"
+  - "packages/tsir/src/builtins/flow-facts.ts"
+  - "packages/tsir/test/builtins-flow-facts.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
