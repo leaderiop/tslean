@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 74 |
-| `claimed` | 11 |
+| `todo` | 73 |
+| `claimed` | 12 |
 | `in-progress` | 0 |
 | `blocked` | 10 |
 | `needs-human` | 0 |
@@ -743,7 +743,7 @@ Sizes: S = 358, M = 280, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-267](phases/P6-generality/tasks/T-P6-267-tag-of-an-option-or-a-result.md) | The tag of an `Option` or a `Result` of `effect` compared with a literal (`o._tag === "Some"`) is emitted as a field the Lean type does not have | translate | S |  | T-P6-237 |  | `todo` | — |
 | [T-P6-268](phases/P6-generality/tasks/T-P6-268-unknown-value-assigned.md) | A `let` declared `unknown` cannot be assigned an `unknown` value (`y = x`): refused TSL-E101 | front | S |  | T-P6-217 |  | `todo` | — |
 | [T-P6-269](phases/P6-generality/tasks/T-P6-269-unchecked-element-in-a-literal.md) | With `noUncheckedIndexedAccess` off, an element inside a literal or a conditional at a place typed `T \| undefined` is refused TSL-E246 | front | S |  | T-P6-217 |  | `todo` | — |
-| [T-P6-270](phases/P6-generality/tasks/T-P6-270-function-stored-in-a-written-list.md) | A function stored in a list or a map that is written later is emitted with no error type, and Lean does not elaborate | translate | S |  | T-P6-225 |  | `todo` | — |
+| [T-P6-270](phases/P6-generality/tasks/T-P6-270-function-stored-in-a-written-list.md) | A function stored in a list or a map that is written later is emitted with no error type, and Lean does not elaborate | translate | S |  | T-P6-225 |  | `claimed` | wf190-impl-T-P6-270 |
 | [T-P6-271](phases/P6-generality/tasks/T-P6-271-built-in-method-of-a-union-of-literals.md) | A built-in string method called on a union of literals is an assumed external, not the modelled row | translate | M |  | T-P6-228 |  | `todo` | — |
 | [T-P6-272](phases/P6-generality/tasks/T-P6-272-alias-of-a-union-with-a-repeated-member.md) | The alias of a union that names a member twice (`type W = U1 \| U2`, both with `Y`) is refused TSL-E103, while every use of the alias is extracted | front | S |  | T-P6-226, T-P6-212 |  | `todo` | — |
 | [T-P6-273](phases/P6-generality/tasks/T-P6-273-type-or-term-too-large.md) | A type of some 250 members, or a term nested to the limit of the source, is emitted and rejected by Lean | translate | M |  | T-P6-234, T-P6-227, T-P6-242 |  | `todo` | — |
