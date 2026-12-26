@@ -18,6 +18,7 @@ touches:
   - "scripts/lib/suite-record.mjs"
   - "scripts/lib/output-store.mjs"
   - ".plan/PROTOCOL.md"
+  - "scripts/check-extract-callers.mjs"
 kpis: []
 adrs: []
 evidence: []
