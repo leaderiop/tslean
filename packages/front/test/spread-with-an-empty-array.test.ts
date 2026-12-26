@@ -34,7 +34,7 @@ describe("an object literal that holds an empty list, with a spread (T-P6-263)",
     ["extraKey", "spreadUpdate", "Both"],
     // A field is added, or written at another type, and the others are those of the record demanded.
     ["added", "spreadUpdate", "F"],
-    ["undefinedToOptional", "spreadUpdate", "RecordKidsN"],
+    ["undefinedToOptional", "spreadUpdate", "Opt"],
     ["tagWritten", "spreadUpdate", "UA"],
     ["table", "spreadUpdate", "Table"],
     // One of the others has another type, or the record leaves it out, or the tag is copied: each is converted.
