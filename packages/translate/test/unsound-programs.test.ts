@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { readFileSync, readdirSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
@@ -10,7 +10,8 @@ import type { Extracted, NodeOutcome, Row, Run } from "./support/unsound-program
 
 // T-P6-309 (KPI TSL-S2): the programs whose TypeScript type says something false. Each one is refused, leaves the model, or
 // gives Node's value, on every commit. `fixtures/README.md` says where they come from. No program is excused here: one whose
-// task is open is in `expected-failures.json` under that task, and must fail until the task is done.
+// task is open is in `expected-failures.json` under that task, and must fail until the task is done
+// (`tests/unsound-programs-open-tasks.test.ts` holds that against the plan, which no test of a package reads).
 const DIR = "packages/translate/test/fixtures/unsound-programs"
 /** Other modules import it, so it is there whole for each function that runs alone. */
 const SHARED = "lib.ts"
@@ -74,17 +75,6 @@ describe("the programs whose type says something false", () => {
   it("a listed program that is right is taken off the list", () => {
     const { passing } = wrongRows(rows, EXPECTED)
     expect(passing, `remove these from ${DIR}/expected-failures.json`).toEqual([])
-  })
-
-  it("the list names open tasks only", () => {
-    const status = new Map<string, string>()
-    const entries = (dir: string): readonly string[] => readdirSync(join(REPO, dir)).map((name) => `${dir}/${name}`)
-    const phases = entries(".plan/phases").filter((phase) => entries(phase).includes(`${phase}/tasks`)).flatMap((phase) => entries(`${phase}/tasks`))
-    for (const file of [...phases, ...entries(".tasks/epics").flatMap(entries)].filter((path) => /\/T-[^/]*\.md$/.test(path))) {
-      const text = readFileSync(join(REPO, file), "utf8")
-      status.set(/^id: "?([\w-]+)/m.exec(text)?.[1] ?? file, /^status: "?([\w-]+)/m.exec(text)?.[1] ?? "none")
-    }
-    expect(closedTasks(EXPECTED, status), "tasks that are closed or do not exist").toEqual([])
   })
 
   it("each program has a run of its own beside the run with the others", () => {
