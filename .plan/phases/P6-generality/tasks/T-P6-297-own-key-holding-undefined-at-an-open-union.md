@@ -120,3 +120,25 @@ It type-checks under every strict flag and has no cast. The emitted term is `{ a
 - Flakes: none.
 - Deviations: 1. EL-COMP-007 was held by T-P6-294, then by T-P6-300; it was added to the touches on `main` when free (5254ba976), before the edit. 2. `vitest.config.ts`: one `SPAWNING_TESTS` entry only.
 - Open: T-P6-298 (filed, waits on T-P6-277). (a) A wrong value stays for an argument from outside verified code: `{ a: 0, c: undefined }` typed at a member with `c?: string | undefined` and tested at a union where another member requires `c`, since both unions are one record. (b) An exact optional field is refused where it could flow.
+
+### 2026-12-26T13:25Z · wf192-rev-T-P6-297 · review → in-progress (changes requested)
+- Reviewed d736d8744 (based on 5254ba976). One defect in the code. The rest holds: choice, scope, spec text, touches and deviations are accepted.
+- Findings:
+  - [ ] **F1. The walk forgets a key below the value when it met the same two types at the value.** `nonRecordPart` (`packages/front/src/ownership/exact.ts`) asks `pairs.firstVisit(src, dst)` without `valued`. The first visit of a pair excuses the fields the build shows (`valued`), the second one, below, excuses none, so it can find what the first did not. It is skipped, and `TSL-E305` is not reported. That breaks "at any depth" (EL-COMP-007 §6) and the statement of `RelatedPairs`, "the first visit relates everything below the pair, so a second one finds nothing more". Type-correct under every strict flag, no cast:
+    ```ts
+    interface HA { readonly v: { readonly a: number; readonly h: HA | undefined } | { readonly b: string; readonly h: HA | undefined } }
+    type UA = { readonly a: number; readonly h: HA | undefined } | { readonly b: string; readonly h: HA | undefined }
+    interface HW { readonly v: { a: number; b?: string | undefined; h: HW | undefined } }
+    function build(b: string | undefined, h: HW | undefined): UA { return { a: 0, h, ...(b !== undefined ? { b } : {}) } }   // extracted; must be TSL-E305 at `h.v.b`
+    function control(h: HW): UA { return { a: 0, h } }                                                                      // refused TSL-E305 at `h.v.b`, right
+    // build("s", { v: { a: 0, b: undefined, h: undefined } }): `"b" in r.h.v` is true in Node
+    ```
+    No wrong Lean value was found: the translator refuses `build` with `TSL-E512` (a recursive conversion, or a union into a record, has none). That is a limit of the conversions, not this rule, so the front must refuse it itself.
+    Fix: make what is excused part of the visit, as `position` does for the other walks (`firstVisit(src, dst, <valued, in a fixed order>)`). Tried by the reviewer: `build` is refused at `h.v.b`, and the 119 tests of the two files pass.
+  - [ ] **F2.** A row for `build` in `LOST` (path `h.v.b`), with both optional flags, and one admitted recursive value beside it. The mutant that drops the new part of the visit must be killed. Correct the comment of `RelatedPairs` or of `nonRecordPart` so that it says why the pair alone is not enough.
+- Acceptance: `npx vitest run packages/front/test/nil-key-at-open-union.test.ts packages/translate/test/nil-key-at-open-union.test.ts` → exit 0, 119 passed.
+- Cheap gates, each exit 0: `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `check-plan --touches-diff T-P6-297` (14 paths, all inside); `check-registries`; `check-links`; `check-ccr`; no tracker in the diff.
+- Mutants of the reviewer on the front test, 9 of 9 killed: exact target not excused → closed; required slot asked too → common; `typeofUnion` drops `valued` → leftOutBesideText; `overriddenAfter` ignored → overriddenInside; `||` of the arms as `&&` → taggedArm; `nilKeyBuilt` not reported → mergedAtUnion; `valued` passed below → sameNameBelow; nil kinds only by option → 44 rows; `when` of a merge ignored → merged.
+- Probes: about 100 functions at the neighbouring forms (generic instances, promises, sets, maps, callbacks, rest and default parameters, class fields, constants, tuples, spreads in spreads, casts, `satisfies`, interior writes). Only F1 let a key through.
+- Note, no change asked: a build returned by a callback with no result type (`xs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))` into `U[]`) is refused, since its type decides there. `(b): U => …` is admitted.
+- Not run: the pre-merge gate (only for an approval, §9.2). Baseline-only: no full check run.
