@@ -61,6 +61,9 @@ Both are accepted. The emitted Lean calls one opaque constant twice on the same 
 
 T-P6-89 asks whether JavaScript fixes the result from the operands. Nobody asks whether the Lean value of an operand keeps everything the result depends on. EL-COMP-013 §3 states the rule ("it must be true of every external that reaches Lean"); the code does not hold it.
 
+**Added 2026-12-26 (orchestrator):** the same loss for an own key that holds `undefined`: `Object.hasOwn({ a: undefined }, "a") === Object.hasOwn({}, "a")` is `false` in Node and "never `false`" is a theorem (`/home/yopu/Project/Perso/tslean/research_notes/TypeScript full coverage for TSLean/issues/7-unsound-programs.md` W4). It belongs to the list of what an encoding drops, and to the red tests.
+
+
 ## Read first
 - `packages/front/src/external-reads.ts` (T-P6-89, T-P6-91), `packages/tsir/src/builtins/catalogue.ts#externalFixity`
 - EL-COMP-013 §3; EL-COMP-011 near line 693 (R-Exact fixes the key set, not the order); ADR-EL-008 for `frac`

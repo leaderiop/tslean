@@ -45,6 +45,9 @@ function bool(b: boolean): boolean { const r: Ok = { ok: b as true, v: 1 }; retu
 
 With `t = "Q"` and `b = false` Node gives `"Q"` and `false`, and the emitted Lean `"A"` and `true` (measured on `main` at 109c58265, real Lean). The Lean record of a variant has no field for its tag (`unions.ts`), so the literal drops the value of `_tag`, and nothing compares it with the tag its type says. `return t as "A"` alone is Node's value: the text is kept. `claimsTag` (`expr.ts`) compares the tags of records only.
 
+**Added 2026-12-26 (orchestrator):** a cast is not the only way in. A false text reaches the tag through `asserts t is "A"`, a type predicate, and method bivariance (no cast or predicate at all): 12 functions differ from Node (`/home/yopu/Project/Perso/tslean/research_notes/TypeScript full coverage for TSLean/issues/7-unsound-programs.md` W2, samples in `~/.local/state/tslean-drafts/probes/unsound/`). The rule is therefore one of the constructor of the variant, whatever gave the text its type. W2 also saw a result change when other functions were added to the module: find out why.
+
+
 ## Read first
 - `packages/translate/src/expr.ts`: `landingClaims`, `checkedClaims`, `claimsTag`, `recordTags`, `tagCheck`, the `object`, `spreadUpdate` and `spreadMerge` branches (the tag a literal gives a variant is dropped there)
 - `packages/translate/src/model-run.ts`: `Run.judged`, `Run.holds` (the `lit` case compares the kind only), `Run.spreadTags`

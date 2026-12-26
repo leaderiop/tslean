@@ -1,0 +1,71 @@
+---
+id: T-P6-302
+title: "A mutable place read before and after code the model does not see (an `await`, a callback, another module) is held to be unchanged, and the assumption that covers it says such code is refused"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: []
+human_gate: null
+touches:
+  - "packages/front/src/adapters/async.ts"
+  - "packages/front/src/external-reads.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/test/reads-across-foreign-code.test.ts"
+  - "packages/translate/test/reads-across-foreign-code.test.ts"
+  - "packages/translate/test/fixtures/reads-across-foreign-code/**"
+  - "spec/components/011-effect-adapter.md"
+  - "spec/components/013-tsl-report.md"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/README.md"
+  - "fixtures/README.md"
+kpis: [TSL-S2]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-302 — reads across foreign code
+
+> **Filed 2026-12-26 by the orchestrator**, from the coverage inventory the owner asked for (measured at 71744b2c2; the samples are in `~/.local/state/tslean-drafts/`).
+
+## Goal
+A claim about a mutable place holds for every program that can run between two reads of it, or the report states exactly what is assumed.
+
+## Why
+```ts
+export async function gap(o: { v: number }): Promise<number> { const a = o.v; await tick(); return o.v - a }     // the caller writes o.v = 5 meanwhile: Node 4, Lean always 0
+export function twice(o: { v: number }, f: () => void): number { const a = o.v; f(); return o.v - a }             // f writes o.v = 5: Node 4, Lean always 0
+export const cfg: { n: number } = { n: 0 }
+export function readCfg(): number { return cfg.n }                                                                  // another module writes cfg.n = 9: Node 9, Lean 0
+```
+
+- `a:realm.4.<name>` covers the first, and its text (and `async.ts`) says extraction refuses shared state across an `await`. `async.ts:268` looks at module `let` and `var` only. Arrays, Maps, narrowings and a module `const` object are held the same way.
+- `a:function-input.<name>` covers the second. Its text is true of this program, and the claim is still false.
+- Nothing covers the third.
+
+## Read first
+- `packages/front/src/adapters/async.ts` near line 268, `packages/front/src/external-reads.ts` (T-P6-91)
+- EL-COMP-011 §11, EL-COMP-007 §9
+- `/home/yopu/Project/Perso/tslean/research_notes/TypeScript full coverage for TSLean/issues/7-unsound-programs.md` W5, W7, W8
+
+## Instructions
+1. Red first: the three programs, then an array, a Map, a narrowing (`if (o.v !== undefined) { await …; use(o.v) }`), a field of `this`, a place read once only (safe), a place typed `readonly` (a caller may still hold a mutable alias), and a local the function owns (safe).
+2. One rule: what may another writer reach, and where can it run. Refuse the read after such a point, or read the place again as an unknown value of its type, unless the function owns it. Where refusing costs too much, record one located assumption per place whose text says what must not happen, true for the program and false when the caller writes.
+3. An exported mutable module constant is state. Say what happens for one that the program never exports and never writes.
+4. Correct every text that calls this impossible. Report how the census moves.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/reads-across-foreign-code.test.ts packages/translate/test/reads-across-foreign-code.test.ts` → exit 0, red before the fix
+- [ ] Each assumption text of the report is checked by a test that names a program it excludes
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- A model of interleaving.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

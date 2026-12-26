@@ -1,0 +1,61 @@
+---
+id: T-P6-303
+title: "A callback whose type has fewer parameters or returns `void` is applied as if its value had that signature: `f() === undefined` is proved for `() => 5`, and `xs.map(g)` ignores the index `g` reads"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: []
+human_gate: null
+touches:
+  - "packages/front/src/external-reads.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/test/callback-signatures.test.ts"
+  - "packages/translate/test/callback-signatures.test.ts"
+  - "packages/translate/test/fixtures/callback-signatures/**"
+  - "spec/components/013-tsl-report.md"
+  - "spec/README.md"
+  - "fixtures/README.md"
+kpis: [TSL-S2]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-303 — callback with another signature
+
+> **Filed 2026-12-26 by the orchestrator**, from the coverage inventory the owner asked for (measured at 71744b2c2; the samples are in `~/.local/state/tslean-drafts/`).
+
+## Goal
+What a callback is given and what it returns is what JavaScript gives and returns, or the claim says otherwise.
+
+## Why
+```ts
+export function voidCb(f: () => void): boolean { return f() === undefined }        // voidCb(() => 5): Node false, Lean true
+[5, 5].map(g)   // g: (a: number, b?: number) => number = (a, b) => a + (b ?? 0), given as (a: number) => number: Node [5, 6]; Lean proves both members equal
+```
+
+Both callers are type-valid with no cast: TypeScript lets a function return more than `void`, and take optional parameters its type does not show. The model gives the callback exactly its declared signature.
+
+## Read first
+- `packages/front/src/external-reads.ts` (T-P6-91), T-P6-291 and T-P6-261 (binders of a callback)
+- `/home/yopu/Project/Perso/tslean/research_notes/TypeScript full coverage for TSLean/issues/7-unsound-programs.md` W6
+
+## Instructions
+1. Red first: both programs, `forEach`, `filter`, `some` and `reduce` with a function input, a `void` result that is stored, compared, returned or truth-tested, and a named function of the program whose own optional parameter receives the index.
+2. A `void` result carries no value: refuse each use of it except to drop it. A use of the index by the callback is either modelled (the call passes it) or stated.
+3. The common use, `xs.map(f)` with an `f` of the program that takes one parameter, must stay accepted without a new assumption.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/callback-signatures.test.ts packages/translate/test/callback-signatures.test.ts` → exit 0, red before the fix
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- Methods, which cannot be called yet.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
