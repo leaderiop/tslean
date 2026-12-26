@@ -3,7 +3,7 @@ id: T-P6-208
 title: "A function whose result is annotated with a type alias that is a variant of a union gets another record than the variant, and a return of its call as the union is rejected by Lean"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf189-impl-T-P6-208
 claimed_at: 2026-12-26T04:08Z
 size: S
@@ -67,7 +67,7 @@ The same reading types a cast (added 2026-12-25 by wf182-impl-T-P6-223, from its
 - [x] `npx vitest run packages/front/test/result-annotated-variant.test.ts packages/translate/test/result-annotated-variant.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
 - [x] `gen-tsir-goldens.mjs --check` and `gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The reference run of a constant (T-P6-203).
@@ -162,3 +162,14 @@ The same reading types a cast (added 2026-12-25 by wf182-impl-T-P6-223, from its
   - no type for a property (`TSL-E116`), and no type for a member's node: only if the checker gives no type for a symbol or a node it has just listed. By reading, not by a test.
 - Hubs: none held. Baseline-only: not measured.
 - Next: the reviewer runs the pre-merge gate of §9.2, the whole suites of front and translate included.
+
+### 2026-12-26T11:55Z · wf189-rev-T-P6-208 · review → done (approved, merged under §9.2)
+- Diff: inside `touches` of main (`--touches-diff` exit 0), tracker diff empty. F1 to F5 are closed: nothing is mapped on demand any more. Deviations accepted: the census change is one alias of zod with the cause of its alias; the pin `TSL-E401` is the union's own cause.
+- Acceptance, re-run: both task tests exit 0, 15 passed; `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check` exit 0. `pnpm check`: deferred to the sentinel (§9.2), not run.
+- Random probe with other seeds (101 to 106, 360 modules, 3 orders each): parameter and result at two records main 587, branch 0; references without a declaration main 18 files, branch 0; functions gained 1482, lost 28, every one of them in a module where main emitted such a reference. A second generator (480 modules: equal shapes, `a` and `A`, nil aliases, `Exclude`, aliases of aliases): 0 and 0. In the few modules that differ by order, only the refusal code differs, or one record nothing refers to.
+- Hand-written module, run in Lean on main and on the branch (chains of aliases, `Readonly`, `Pick`, a generic alias, boolean tags, a member that names itself, `satisfies`, a callback, a second module that imports the member): main has the type mismatch of this task and five `TSL-E118`; the branch refuses nothing and elaborates.
+- Mutants by the reviewer: 22, 20 killed by `result-annotated-variant` or `effect-type-alias` (one by the time limit: a settled record not read makes the collection repeat for ever). Survivors, both on the implementer's list and equivalent: an alias that adds a nil also chooses variants; no type for a member's node.
+- Pre-merge gate: `packages/front` 10788 passed (record c978a1ee8646b80a), run before T-P6-254, T-P6-227 and T-P6-294 merged. `packages/translate` 4497 passed (record 23eeb990fbabeb87), run after the first two. After T-P6-227: the front files that import the translator, 1445 passed. After T-P6-294 (front ownership): 111 files on ownership, builders, unions, variants and aliases, both task tests and the guards included, 4811 passed.
+- On the last code tree, exit 0: typecheck, front hygiene, goldens, corpus and loop `--check`, `check-registries`, `check-links`, `check-ccr`; the static steps of §9.2 rule 3 with 71-census-freshness and 88 (exit 3, their pass; 13-idiom-freeze ran on the tree before). Before T-P6-294: steps 71-tsir-determinism, 72, 73; the listed guard files, 312 passed; the digest test; `scale-bound` and `pipeline`, 70 passed.
+- R4: the generality census is unchanged after the rebase (step 88). `spec/README.md`: both entries kept, revision 1.411.
+- Baseline-only: not measured (no full check, §9.2). No failing test, no flake.
