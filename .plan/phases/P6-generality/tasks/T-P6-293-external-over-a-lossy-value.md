@@ -62,6 +62,7 @@ touches:
   - "packages/front/test/lower-panic.test.ts"
   - "packages/tsir/src/decls.ts"
   - "packages/tsir/test/decls.test.ts"
+  - "packages/translate/test/fixtures/unsound-programs/expected-failures.json"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
