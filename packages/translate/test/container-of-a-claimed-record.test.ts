@@ -166,7 +166,7 @@ describe("a container of a record that a type predicate adds a field to (T-P6-22
     // What the callback gives is not what it is handed.
     expect(from("B", [num], "Extra")).not.toContain(none)
   })
-  // `Effect.catchTag` over a claimed failure has no emission yet, and a row that is not admitted never reaches the pass (TSL-E400).
+  // `Effect.catchTag` over a claimed failure has no emission yet, and a row that is not admitted never reaches the pass (TSL-E401).
   it("asks the Effect adapter which channel a row hands to its callback; a row it does not know is taken to hand on both", () => {
     const [span, num] = [{ file: "input.ts", start: 0, end: 0, line: 1, column: 1 }, { k: "num" } as const]
     const ref = (name: string): TsirType => ({ k: "ref", decl: `t:input.ts#${name}` }) as TsirType

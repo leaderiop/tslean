@@ -3,7 +3,7 @@ id: T-P6-225
 title: "A list, an object or a function made of a record that a type predicate adds a field to is refused where nothing reads the field"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf186-impl-T-P6-225
 claimed_at: 2026-12-25T22:36:43Z
 size: M
@@ -190,3 +190,25 @@ T-P6-223 gives a name, a conditional and an assignment the record the value is s
 - Filed: T-P6-270, older than this task: `const fs = [f]; fs.push(f)` does not elaborate, with no claim either.
 - Verified on the rebased tree, each exit 0: the three test files of the task (13 passed before the rebase; the task's own file again with the two rows, 4 passed), `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-225`, `gen-corpus-lean --check`, `gen-tsir-goldens --check`, `gen-loop-examples --check`, `drt-mutation --check-fresh`, `tsl-census --corpus generality --check`, check-steps 53 and 75, the source guards, `verify.test.ts -t "exits 0, writes a schema-valid report"`. The 17 static steps of §9.2 → exit 3, their pass. Red: the eight named files (1 failed, 311 passed) and the suite of `packages/translate` (2 failed, 4258 passed).
 - Baseline-only: no, F5 to F7. The deviations are accepted.
+
+### 2026-12-26T05:02Z · wf186-impl-T-P6-225 · in-progress → review (F5, F6, F7)
+- Taken over from wf183-impl-T-P6-225 by the plan commit 25f579eb6 (owner, `ccr: CCR-EL-405`, `touches` + the seven files of F5 to F7). The branch is rebased onto it; `fixtures/README.md` conflicted (append-only: both sides kept, one row of this task), and no `src` file changed in the rebase.
+- Did:
+  - [x] **F5**: `packages/translate/src/effect.ts` owns what the pass had spelled itself: `effectRowOf` (is this call a row of `Effect`), `handedByRow` (the value it hands to its callback, from one table of rows: `map` and `flatMap` the success, `catch` and `catchTag` the failure) and `channelsIn` (the channels of a computation, which `effectChannels` now asks too). `held-types.ts` spells no Effect id, no channel index and no row name. The type of a `yield*` was read by the position of the channel as well: it asks `channelsIn`. A row the table does not have hands on what is not known, so its callback is taken to need all that is claimed.
+  - The pass is a seam: `EFFECT_SEAMS` and the importers of `effect.ts` in `tests/t-p5-08-adapter-boundary.test.ts`, BEH-EL-025, INV-EL-021 and the row of `spec/traceability.md` §1 list it (twenty-two seams), with CCR-EL-405.
+  - [x] **F6**: `Holder.expr` and `#stmt` end with `assertNever`. Two neighbours had the same gap and are closed: `#place` took an unknown place for an index, `#sources` an unknown source of a literal for a condition. The test covers the four, nested nodes too, and asks the pass itself for the first two, as a later stage names such a node as well and would hide the gap.
+  - [x] **F7**: the constant of `layout-problems.test.ts` has every field of the schema (`exported`, `type`, `value`, `span`). The pass tolerates no missing node.
+- Tests, each exit 0:
+  - `npx vitest run tests/t-p5-08-adapter-boundary.test.ts packages/translate/test/emission-throw-sweep.test.ts packages/translate/test/layout-problems.test.ts` → 31 passed
+  - `npx vitest run packages/translate/test/{container-of-a-claimed-record,field-added-by-predicate,array-claimed-nils}.test.ts` → passed; the first again on the final tree, 5 passed
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → `RECORDED … exit 0, 4265 passed (4265), files 311 passed (311); record 8e38724af51071fa`. After it only one word of a comment in `container-of-a-claimed-record.test.ts` changed, so the record is not reused.
+  - source guards (`tests/*guard*.test.ts packages/*/test/*guard*.test.ts`) → 267 passed; `verify.test.ts -t "exits 0, writes a schema-valid report"` → passed
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Cheap gates, each exit 0: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-225`, `check-registries`, `check-links`, `check-ccr`, `gen-corpus-lean --check`, `gen-tsir-goldens --check`, `gen-loop-examples --check`, `drt-mutation --check-fresh`, `tsl-census --corpus generality --check`, the 17 static steps of §9.2.
+- Mutations: 18 hand-applied, 18 killed.
+  - By `refused.ts` and `input.ts`: the other channel for `map`, `flatMap`, `catch`; each of the three rows deleted; no call is a row; a port read is a row; the type of a `yield*` unknown, or its failure; the held type for the claim.
+  - By the new TSIR test of `container-of-a-claimed-record.test.ts`: the other channel for `catchTag`; its row deleted; an unknown row hands on nothing.
+  - By `emission-throw-sweep.test.ts`: each of the four `assertNever`. The five that survived the first run (`catchTag` twice, the unknown row, the expression and the statement) are what these two tests were written for.
+- hub `packages/translate/src/expr.ts`: clean with T-P6-234 (`git merge-tree`: the only conflict is the append-only `fixtures/README.md`)
+- Baseline-only: no full check (§9.2). Regenerated artifacts: unchanged. Flakes: none. Deviations: none.
+- Next: the reviewer runs the pre-merge gate of §9.2.
