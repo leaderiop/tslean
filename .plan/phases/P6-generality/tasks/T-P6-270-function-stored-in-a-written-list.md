@@ -3,7 +3,7 @@ id: T-P6-270
 title: "A function stored in a list or a map that is written later is emitted with no error type, and Lean does not elaborate"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf190-impl-T-P6-270
 claimed_at: 2026-12-26T10:58:01Z
 size: S
@@ -58,7 +58,7 @@ Nothing names the error type of `f`, so Lean stops with `typeclass instance prob
 - [x] `npx vitest run packages/translate/test/function-stored-in-a-written-list.test.ts` → exit 0, red before the fix; each function gives Node's value in real Lean
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The error type of a function that only throws (T-P6-169).
@@ -98,3 +98,24 @@ Nothing names the error type of `f`, so Lean stops with `typeclass instance prob
   3. A function stored in a later local that would have been typed anyway (`const fs = [(n) => n + 2]; fs.push(f)`) now carries an ascription Lean did not need.
 - Open: T-P6-291, filed from the probes: `const f = () => 1; const g: Unary = f` emits `fun p_1 => f ()`, whose binder has no type. Another cause (`convert.ts`), older than this task.
 - Next: the reviewer runs the §9.2 gate; no hub is held.
+
+### 2026-12-26T12:08Z · wf190-rev-T-P6-270 · review → done
+- Verdict: approved, merged under §9.2. No defect found in the code.
+- Added in review (missing rows, §9.2 rule 2): `fixedCopyInClosure`, `fixedBesideNil`, `fixedInCallback` in the fixture and `readAndCalled` in the pinned ascriptions. Each kills a mutant that survived before: `joins` counting a tied local, `stores` without the type guard on a nil, the callback of a library call at the outer error type, the argument of a `push` followed as a copy.
+- Acceptance: the task test → exit 0, 3 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; touches-diff → exit 0; the tracker diff of the branch is empty. "Red before the fix" was not re-run on the task test itself; the probe below shows it with the `stmt.ts` of `main`.
+- Probes, not committed: 111 functions of my own, 83 of them admitted and translated (other signatures, curried, void, option, tuple, nested map, three locals in a ring, `finally`, a handler, a store in a loop with a `try`, a function that throws, an Effect generator). All 83 elaborate; with the `stmt.ts` of `main` 18 of them do not (`pushCond`, `threeWay`, `openListTry`, …). 79 of them give Node's value at 0, 1, 2 and 7 (316 guards). Three new seeds of the implementer's generator (901 to 903): 646 functions elaborate, 2536 guards on values pass.
+- Mutants, 21 of my own: 18 killed (4 of them by the new rows), 3 survive:
+  - a store into a field read as a store into the whole local: no local of a record type is ever open, and an indexed write is refused (TSL-E314), so equivalent on what the front end admits;
+  - `takes` without the type guard: a local that holds no function takes no store of one, so equivalent;
+  - the closure of an assignment to an open local at `closure` instead of `open`: the store joins the two locals, which ascribes the function anyway unless its first use is at the declared type. I found no program Lean rejects; not proved equivalent.
+- Deviations: 1 confirmed (`fs[0] = f` TSL-E314, a throwing function in `push` TSL-E240, `push` in a `try` TSL-E239). 2 and 3 accepted: an ascription Lean did not need changes no value. T-P6-291 is on `main`.
+- Pre-merge gate, first on 30f1e4541 (all of it):
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4495 passed, record 11b98c43862d656b
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `gen-loop-examples.mjs --check`, step 75-lake-corpus → exit 0 each
+  - the static steps of §9.2 rule 3 → exit 3, its pass
+  - source guards → exit 0, 267 passed; the eight files the wave names → exit 0, 312 passed
+  - digest of the corpus report → exit 0; `scale-bound` and `pipeline` → exit 0, 70 passed
+- `main` then moved (T-P6-294, T-P6-208: `packages/front` and tests, no source of `packages/translate`). Rebased onto a09bad481, one conflict in the append-only `fixtures/README.md`, both rows kept; `stmt.ts` is byte-identical to the reviewed one. Run again there: the task test with seven neighbours (56 passed), typecheck, corpus `--check`, the static steps (exit 3), guards with `vitest-projects` (274 passed), the digest, `scale-bound` and `pipeline` (70 passed), all green. The whole translate suite was not repeated.
+- Tree: bfe8d22f1fc2c3382a591622cae9003840172bf8 before this entry
+- Regenerated artifacts: none listed, none changed (R4)
+- full gate: deferred to the sentinel (§9.2). Baseline-only: no full check was run. Flakes: none.
