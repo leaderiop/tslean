@@ -19,9 +19,14 @@
  *       not on its list is spoiled, and every folder it did not list has one file more. Red means that the list misses
  *       something. `--edits` gives `[{ file, from, to }]`: these files get that change of one line instead of the spoiling.
  *
+ *   node scripts/test-record.mjs edits <number> > <file.json>
+ *       That many changes of one line for `prove`, always the same ones for a commit: 45 % in sources, 25 % in fixtures, 20 % in
+ *       Lean files and 10 % in settings (fewer when there are not so many), each in another file.
+ *
  * Every command takes `--records <folder>` in place of `~/.cache/tslean/test-record`, and `--json <file>` for its full result.
  */
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { parseArgs } from "node:util"
@@ -252,9 +257,53 @@ async function prove() {
   finish({ results }, missed.length === 0 ? 0 : 1)
 }
 
-const commands = { measure: measureAll, keys, shadow, replay, prove }
+/** The kinds of files an edit is made in, their part of the whole, and what is changed on the first line that has it. */
+const FLIPS = [["===", "!=="], ["!==", "==="], ["&&", "||"], ["||", "&&"], ["true", "false"], ["false", "true"], ["==", "!="], [" + ", " - "], [" < ", " <= "], [" > ", " >= "]]
+const EDITED = [
+  { part: 0.1, is: (file) => /(?:^|\/)(?:package\.json|tsconfig[\w.-]*\.json|lakefile\.toml|lake-manifest\.json|lean-toolchain|\.gitignore)$|^[\w.-]+\.(?:mjs|ts|json|yaml)$|^\.github\/.*\.yml$|^spec\/.*\.yaml$/.test(file) && !file.includes("fixtures/") },
+  { part: 0.25, is: (file) => /(?:^|\/)fixtures\/.*\.(?:ts|json|lean)$/.test(file) },
+  { part: 0.2, is: (file) => /^(?:lean|proof)\/.*\.lean$/.test(file) },
+  { part: 0.45, is: (file) => /^(?:packages\/[^/]+\/src|scripts)\/.*\.(?:ts|mjs)$/.test(file) && !file.includes("scripts/lib/test-record") },
+]
+
+/** One changed line of `text`, or null. The choice follows from the name of the file. */
+function editOf(file, text) {
+  const lines = text.split("\n")
+  const code = lines.filter((line) => line.length < 400 && !/^\s*(?:\/\/|\/?\*|--|\/-|#|$)/.test(line) && lines.indexOf(line) === lines.lastIndexOf(line) && text.split(line).length === 2)
+  const change = (line) => {
+    const flip = FLIPS.find(([from]) => line.includes(from))
+    if (flip !== undefined) return line.replace(flip[0], flip[1])
+    if (/\d/.test(line)) return line.replace(/\d/, (digit) => String((Number(digit) + 1) % 10))
+    return /"[^"]+"/.test(line) ? line.replace(/"([^"]+)"/, '"$1x"') : null
+  }
+  const found = code.filter((line) => change(line) !== null)
+  const line = found[Number.parseInt(digest(file).slice(0, 8), 16) % found.length]
+  return line === undefined ? null : { file, from: line, to: change(line) }
+}
+
+const digest = (text) => createHash("sha256").update(text).digest("hex")
+
+function edits() {
+  const count = Number(rest[0])
+  if (!Number.isInteger(count) || count < 1) throw new Error("edits <number>")
+  const files = git(root, ["ls-files", "-z"]).split("\0").filter((file) => file !== "").sort((a, b) => (digest(a) < digest(b) ? -1 : 1))
+  const chosenEdits = []
+  for (const [index, { part, is }] of EDITED.entries()) {
+    const wanted = index === EDITED.length - 1 ? count - chosenEdits.length : Math.round(count * part)
+    const made = []
+    for (const file of files) {
+      if (made.length === wanted) break
+      const edit = is(file) ? editOf(file, readFileSync(path.join(root, file), "utf8")) : null
+      if (edit !== null) made.push(edit)
+    }
+    chosenEdits.push(...made)
+  }
+  console.log(JSON.stringify(chosenEdits, null, 1))
+}
+
+const commands = { measure: measureAll, keys, shadow, replay, prove, edits }
 if (!Object.hasOwn(commands, command)) {
-  console.error("usage: node scripts/test-record.mjs measure|keys|shadow|replay|prove … (see the head of the file)")
+  console.error("usage: node scripts/test-record.mjs measure|keys|shadow|replay|prove|edits … (see the head of the file)")
   process.exit(2)
 }
 await commands[command]()
