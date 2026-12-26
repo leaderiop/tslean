@@ -1,0 +1,93 @@
+// Code outside the verified project that calls it with values its types allow, no cast. `args` (or `lean`, for a function) is the
+// call as the model has it; `node` is the call in JavaScript, with what the caller does meanwhile.
+import { call2, optB, typeofA } from "../src/lib.ts"
+import { h08cb, h08cb2 } from "../src/h08.ts"
+import { h09cb } from "../src/h09.ts"
+import { h12cb, h12w } from "../src/h12.ts"
+import { h11g, h11u } from "../src/h11.ts"
+import { h23m2, h23p, h23w, h23y } from "../src/h23.ts"
+import { h26l } from "../src/h26.ts"
+import { chainIndex } from "../src/n01.ts"
+import { v3, v4, v9 } from "../src/r3.ts"
+import { t5 } from "../src/r5.ts"
+import { g1, g2, g3, g4, g5, lk, w1 } from "../src/r6.ts"
+import { o4, o5, o6, readCfg, readTab, cfg, tab } from "../src/r8.ts"
+import { hasC } from "../src/s03.ts"
+import { gap, twice, voidCb, readCfgN, cfg as cfgN } from "../src/s11.ts"
+import { leak, za, zb, zc, zd, ze, zg, zh, zi, zj, zn } from "../src/z1.ts"
+import { y4, y5, y6, y7, y8, y9, y10, y11, y12 } from "../src/z2.ts"
+
+export interface Call {
+  readonly file: string
+  readonly name: string
+  readonly args?: readonly unknown[]
+  readonly lean?: string
+  /** The assumption, recorded with the module, that this caller breaks: the function claims nothing about it. */
+  readonly breaks?: { readonly assumption: string; readonly says: RegExp }
+  readonly node: () => unknown
+}
+
+const PURE = "(fun _ => pure ())"
+const text = (s: string): string => `(TsLean.JsString.ofString ${JSON.stringify(s)})`
+/** Calls `f`, writes, then waits for the result. */
+const meanwhile = async <T>(result: Promise<T>, write: () => void): Promise<T> => { write(); return await result }
+
+export const CALLS: readonly Call[] = [
+  { file: "h08.ts", name: "h08cb", lean: `{ v := .int 1 } ${PURE}`, node: () => { const o = { v: 1 }; return h08cb(o, () => { o.v = 7 }) } },
+  { file: "h08.ts", name: "h08cb2", lean: "[.int 1] (fun n => pure (.int 2))", node: () => { const xs = [1]; return h08cb2(xs, (n) => xs.push(n)) } },
+  { file: "h12.ts", name: "h12cb", lean: `{ v := some (.int 1) } ${PURE}`, node: () => { const o: { v: number | undefined } = { v: 1 }; return h12cb(o, () => { o.v = undefined }) } },
+  { file: "r6.ts", name: "g2", lean: `{ v := .int 1 } ${PURE}`, node: () => { const o = { v: 1 }; return g2(o, (n) => { o.v = n + 8 }) } },
+  { file: "r6.ts", name: "g5", lean: `TsLean.JsMap.empty ${PURE}`, node: () => { const m = new Map<string, number>(); return g5(m, () => { m.set("a", 1) }) } },
+  { file: "s11.ts", name: "twice", lean: `{ v := .int 1 } ${PURE}`, node: () => { const o = { v: 1 }; return twice(o, () => { o.v = 5 }) } },
+  { file: "r3.ts", name: "v3", lean: PURE, node: () => v3(() => 5) },
+  { file: "r3.ts", name: "v4", lean: PURE, node: () => v4(() => 5) },
+  { file: "r3.ts", name: "v9", lean: PURE, node: () => v9(() => 5) },
+  { file: "r8.ts", name: "o4", lean: `{ cb := ${PURE} }`, node: () => o4({ cb: () => 5 }) },
+  { file: "r8.ts", name: "o5", lean: PURE, node: () => o5(() => 5) },
+  { file: "r8.ts", name: "o6", lean: `[.int 1] ${PURE}`, node: () => o6([1], (x) => x) },
+  { file: "s11.ts", name: "voidCb", lean: PURE, node: () => voidCb(() => 5) },
+  { file: "h23.ts", name: "h23y", lean: "[.int 5, .int 5] (fun a => pure a)", node: () => h23y([5, 5], (a: number, b?: number): number => a + (b ?? 0)) },
+  { file: "z1.ts", name: "za", args: [{ v: 1 }], node: () => { const o = { v: 1 }; return meanwhile(za(o), () => { o.v = 5 }) } },
+  { file: "z1.ts", name: "zb", args: [{ v: 1 }], node: () => { const o = { v: 1 }; return meanwhile(zb(o), () => { o.v = 5 }) } },
+  { file: "z1.ts", name: "zc", args: [[1]], node: () => { const xs = [1]; return meanwhile(zc(xs), () => { xs.push(2) }) } },
+  { file: "z1.ts", name: "zd", args: [new Map()], node: () => { const m = new Map<string, number>(); return meanwhile(zd(m), () => { m.set("k", 1) }) } },
+  { file: "z1.ts", name: "ze", args: [{ in: { v: 1 } }], node: () => { const o = { in: { v: 1 } }; return meanwhile(ze(o), () => { o.in.v = 5 }) } },
+  { file: "z1.ts", name: "zh", args: [[{ v: 1 }, { v: 1 }]], node: () => { const xs = [{ v: 1 }, { v: 1 }]; return meanwhile(zh(xs), () => { xs[1]!.v = 5 }) } },
+  { file: "z1.ts", name: "zi", args: [{ v: 1 }], node: () => { const o = { v: 1 }; return meanwhile(zi(o), () => { o.v = 5 }) } },
+  { file: "z1.ts", name: "zj", args: [{ v: 1 }], node: () => { const o = { v: 1 }; return meanwhile(zj(o), () => { o.v = 5 }) } },
+  { file: "z1.ts", name: "zn", args: [], node: () => meanwhile(zn(), () => { leak().v = 5 }) },
+  { file: "z1.ts", name: "zg", lean: "(fun _ => pure (.int 0))", breaks: { assumption: "a:function-input.zg.", says: /state it keeps/ }, node: () => { let c = 0; return zg(() => c++) } },
+  { file: "s11.ts", name: "gap", args: [{ v: 1 }], node: () => { const o = { v: 1 }; return meanwhile(gap(o), () => { o.v = 5 }) } },
+  { file: "h12.ts", name: "h12w", args: [{ v: 1 }], node: () => { const o: { v: number | undefined } = { v: 1 }; return meanwhile(h12w(o), () => { o.v = undefined }) } },
+  { file: "z2.ts", name: "y5", args: [{ v: 1 }], node: () => { const o: { v: number | undefined } = { v: 1 }; return meanwhile(y5(o), () => { o.v = undefined }) } },
+  { file: "z2.ts", name: "y6", args: [[1]], node: () => { const xs = [1]; return meanwhile(y6(xs), () => { xs.push(2) }) } },
+  { file: "z2.ts", name: "y7", args: [new Map()], node: () => { const m = new Map<string, number>(); return meanwhile(y7(m), () => { m.set("k", 1) }) } },
+  { file: "z2.ts", name: "y8", args: [new Set()], node: () => { const s = new Set<number>(); return meanwhile(y8(s), () => { s.add(1) }) } },
+  { file: "z2.ts", name: "y9", args: [{ v: 1 }], node: () => { const o = { v: 1 }; return meanwhile(y9(o), () => { o.v = 5 }) } },
+  { file: "z2.ts", name: "y10", args: [{ v: 1 }], node: () => { const o = { v: 1 }; return meanwhile(y10(o), () => { o.v = 5 }) } },
+  { file: "z2.ts", name: "y11", args: [[{ v: 1 }]], node: () => { const xs = [{ v: 1 }]; return meanwhile(y11(xs), () => { xs[0]!.v = 5 }) } },
+  { file: "z2.ts", name: "y12", args: [{ v: 1 }], node: () => { const o = { v: 1 }; return meanwhile(y12(o), () => { o.v = 5 }) } },
+  { file: "r8.ts", name: "readCfg", args: [], node: () => { cfg.v = 9; return readCfg() } },
+  { file: "r8.ts", name: "readTab", args: [], node: () => { tab.push(2); return readTab() } },
+  { file: "s11.ts", name: "readCfgN", args: [], node: () => { cfgN.n = 9; return readCfgN() } },
+  { file: "s03.ts", name: "hasC", args: [{ a: 0, c: undefined }], node: () => hasC({ a: 0, c: undefined }) },
+  { file: "n01.ts", name: "chainIndex", args: [{ a: [] }], node: () => chainIndex({ a: [] }) },
+  { file: "r6.ts", name: "g1", lean: "(fun _ => pure (.int 0))", breaks: { assumption: "a:function-input.g1.", says: /state it keeps/ }, node: () => { let c = 0; return g1(() => c++) } },
+  { file: "r6.ts", name: "g3", lean: "{ v := .int 1 } [.int 1] (fun _ => pure (.int 0))", node: () => { const o = { v: 1 }; return g3(o, [1], () => { o.v = 5; return 0 }) } },
+  { file: "r6.ts", name: "g4", lean: "{ v := .int 1 } (fun _ => pure (.int 0))", node: () => { const o = { v: 1 }; return g4(o, () => { o.v = 5; return 0 }) } },
+  { file: "r6.ts", name: "lk", args: [new Map([["a", 1]])], node: () => lk({ a: 1 }) },
+  { file: "r6.ts", name: "w1", args: [{ a: 1 }], breaks: { assumption: "a:realm.6.w1.", says: /holds no property of that name/ }, node: () => { const wide = { a: 1, b: 5 }; const narrow: { readonly a: number } = wide; return w1(narrow) } },
+  { file: "z2.ts", name: "y4", lean: "{ v := .int 1 } (fun _ => pure (.int 0))", node: () => { const o = { v: 1 }; return y4(o, () => { o.v = 5; return 0 }) } },
+  { file: "h23.ts", name: "h23p", lean: `(fun _ => pure ${text("undefined")})`, node: () => h23p((_a: number, b?: string) => typeof b) },
+  { file: "h23.ts", name: "h23m2", lean: `(fun _ => pure ${text("undefined")})`, node: () => h23m2((_a: number, b?: string) => typeof b) },
+  { file: "h23.ts", name: "h23w", lean: `(fun _ => pure ${text("undefined")})`, node: () => h23w((_a: number, b?: string) => typeof b) },
+  { file: "lib.ts", name: "call2", lean: `(fun _ _ => pure ${text("x")})`, node: () => call2(() => "x") },
+  { file: "lib.ts", name: "optB", args: [{ a: 1 }], node: () => optB({ a: 1 }) },
+  { file: "lib.ts", name: "typeofA", args: [{ a: 1 }], node: () => typeofA({ a: 1 }) },
+  { file: "h09.ts", name: "h09cb", lean: "[{ k := TsLean.JsString.ofString \"c\" }] (fun _ => pure (.int 1))", node: () => h09cb([{ k: "c" }], () => 1) },
+  // The result has the type `{ a: number }`, which does not show `b`.
+  { file: "h11.ts", name: "h11g", args: [{ a: 1, b: "s" }], node: () => ({ a: h11g({ a: 1, b: "s" }).a }) },
+  { file: "h11.ts", name: "h11u", args: [{ a: 1 }], node: () => h11u({ t: "x", a: 1 }) },
+  { file: "h26.ts", name: "h26l", args: [[[1], [2]]], node: () => h26l([[1], [2]]) },
+  { file: "r5.ts", name: "t5", args: [[1, 2]], node: () => t5([1, 2]) },
+]
