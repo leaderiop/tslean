@@ -673,13 +673,15 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     baseTypes: (ref) =>
       contain(() => {
         // An instantiation (`G<number>`) answers no base types: its target, the declared type, does.
-        const bases = ((view(unwrapType(ref)).getTarget?.() ?? view(unwrapType(ref))) as TypeView).getBaseTypes?.() ?? []
+        const targetOf = (type: Type): TypeView => view(type).getTarget?.() ?? view(type)
+        const bases = targetOf(unwrapType(ref)).getBaseTypes?.() ?? []
         if (bases.length === 0) return []
         const written = symView(unwrapType(ref).getSymbol()!).declarations.flatMap((handle) => {
           const clauses = (handle.resolve() as unknown as { readonly heritageClauses?: readonly { readonly token: SyntaxKind; readonly types: readonly Node[] }[] } | undefined)?.heritageClauses ?? []
-          return clauses.filter((clause) => clause.token === SyntaxKind.ExtendsKeyword).flatMap((clause) => clause.types.map((node) => ({ path: handle.path, id: checker.getTypeAtLocation(node)?.id })))
+          return clauses.filter((clause) => clause.token === SyntaxKind.ExtendsKeyword).flatMap((clause) => clause.types.map((node) => ({ path: handle.path, type: checker.getTypeAtLocation(node) })))
         })
-        return bases.map((base) => ({ type: wrapType(base)!, paths: written.filter((one) => one.id === base.id).map((one) => one.path) }))
+        // The type of a class at its clause is another instance of the base: the declared types are compared.
+        return bases.map((base) => ({ type: wrapType(base)!, paths: written.filter((one) => one.type !== undefined && targetOf(one.type).id === targetOf(base).id).map((one) => one.path) }))
       }, []),
     properties: (type) => wrapSymbols(contain(() => checker.getPropertiesOfType(unwrapType(type)), [])),
     typeArguments: (ref) => {

@@ -914,7 +914,7 @@ function memberSources(ctx: LowerContext, type: CheckerType, name: string): Memb
   }, false)
   const bases = certain(() => adapter.baseTypes(type)).map((base) => ({
     sources: memberSources(ctx, base.type, name),
-    isHomes: home === undefined || base.paths.some((path) => providerOf(ctx, path) === home),
+    isHomes: base.paths.some((path) => providerOf(ctx, path) === home),
   }))
   const inherited = mergedSources(bases.filter((base) => base.isHomes).map((base) => base.sources))
   const others = mergedSources(bases.filter((base) => !base.isHomes).map((base) => base.sources))

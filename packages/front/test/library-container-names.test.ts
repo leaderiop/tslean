@@ -309,14 +309,14 @@ describe("a member a package adds to a type of the library or of another package
   const outcomes = withPackages("added", { "tsl-aug": "aug.d.ts", "tsl-box": "box.d.ts" }, true)
 
   it.each([
-    "textExtra", "textBased", "textKeyed", "litExtra", "listExtra", "pairExtra", "setExtra", "recExtra", "recBased", "recKeyed", "recPattern", "optionExtra", "optionBased",
-    "mineExtra", "mineKeyed", "pickedExtra", "heirExtra", "heirBased", "ownHeirExtra", "ownHeirBased", "ownHeirPicked", "boxExtra", "boxBased", "myBoxExtra", "myBoxBased", "augBoxExtra", "augBoxBased", "copiedBoxExtra", "caseExtra", "lidWide",
+    "textExtra", "textBased", "textKeyed", "litExtra", "listExtra", "pairExtra", "pairKeyed", "setLength", "flagLength", "setExtra", "recExtra", "recBased", "recKeyed", "recPattern", "optionExtra", "optionBased",
+    "mineExtra", "mineKeyed", "pickedExtra", "heirExtra", "heirBased", "ownHeirExtra", "ownHeirBased", "ownHeirPicked", "boxExtra", "boxBased", "myBoxExtra", "myBoxBased", "augBoxExtra", "augBoxBased", "copiedBoxExtra", "caseExtra", "caseHint", "trunkExtra", "lidWide", "crateExtra", "crateBased",
   ])("%s, a read of an added member, is refused TSL-E214", async (name) => {
     expect((await outcomes()).outcome("input.ts", name)).toBe("refused TSL-E214")
   })
 
   it.each([
-    "textLength", "listLength", "pairLength", "optionTag", "mineOwn", "heirOwn", "ownHeirOwn", "boxOwn", "myBoxOwn", "augBoxOwn", "copiedBoxOwn", "caseOwn", "lidSize", "basedOwn",
+    "textLength", "listLength", "pairLength", "optionTag", "mineOwn", "heirOwn", "ownHeirOwn", "boxOwn", "myBoxOwn", "augBoxOwn", "copiedBoxOwn", "caseOwn", "lidSize", "crateOwn", "looseOwn", "trunkOwn", "basedOwn",
   ])("%s, a read of a member the home of its type declares, is extracted", async (name) => {
     expect((await outcomes()).outcome("input.ts", name)).toBe("extracted")
   })

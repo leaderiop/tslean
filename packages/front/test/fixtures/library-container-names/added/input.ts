@@ -1,7 +1,7 @@
 // Reads of members that one package adds to a type of the library or of another package, on values of those types and on what a type
 // predicate claims (T-P6-206). `tsl-aug` comes first: the order of the imports does not say which package declares a type.
 import type { AugBased, AugBox, AugKeyed, AugText } from "tsl-aug"
-import type { Box, Case, Lid, Text } from "tsl-box"
+import type { Box, Case, Crate, Lid, Loose, Text, Trunk } from "tsl-box"
 import type * as Option from "effect/Option"
 
 type Lit = "a" | "b"
@@ -15,6 +15,9 @@ export function textKeyed(x: string): boolean { return x.keyed }
 export function litExtra(x: Lit): boolean { return x.toBool }
 export function listExtra(x: readonly number[]): boolean { return x.isEmpty }
 export function pairExtra(x: readonly [number, string]): boolean { return x.isEmpty }
+export function pairKeyed(x: readonly [number, string]): boolean { return x.filled }
+export function setLength(x: ReadonlySet<string>): number { return x.length }
+export function flagLength(x: boolean): number { return x.length }
 export function setExtra(x: ReadonlySet<string>): number { return x.extra }
 export function recExtra(x: Rec): number { return x.own }
 export function recBased(x: Rec): number { return x.deep }
@@ -34,6 +37,9 @@ const isAugBox = (x: readonly number[]): x is readonly number[] & AugBox => x.le
 const isCopiedBox = (x: readonly number[]): x is readonly number[] & Pick<Box, "toBool" | "z"> => x.length > 0
 const isCase = (x: readonly number[]): x is readonly number[] & Case => x.length > 0
 const isLid = (x: readonly number[]): x is readonly number[] & Lid => x.length > 0
+const isCrate = (x: readonly number[]): x is readonly number[] & Crate => x.length > 0
+const isLoose = (x: readonly number[]): x is readonly number[] & Loose => x.length > 0
+const isTrunk = (x: readonly number[]): x is readonly number[] & Trunk => x.length > 0
 const isBased = (x: readonly number[]): x is readonly number[] & AugBased => x.length > 0
 export function mineExtra(x: Lit): boolean { return isMine(x) ? x.toBool : false }
 export function mineKeyed(x: Lit): boolean { return isMine(x) ? x.keyed : false }
@@ -51,7 +57,11 @@ export function augBoxExtra(x: readonly number[]): boolean { return isAugBox(x) 
 export function augBoxBased(x: readonly number[]): boolean { return isAugBox(x) ? x.based : false }
 export function copiedBoxExtra(x: readonly number[]): boolean { return isCopiedBox(x) ? x.toBool : false }
 export function caseExtra(x: readonly number[]): boolean { return isCase(x) ? x.toBool : false }
+export function caseHint(x: readonly number[]): number { return isCase(x) ? x.hint ?? 1 : 0 }
+export function trunkExtra(x: readonly number[]): boolean { return isTrunk(x) ? x.toBool : false }
 export function lidWide(x: readonly number[]): boolean { return isLid(x) ? x.wide : false }
+export function crateExtra(x: readonly number[]): boolean { return isCrate(x) ? x.toBool : false }
+export function crateBased(x: readonly number[]): boolean { return isCrate(x) ? x.based : false }
 
 export function textLength(x: string): number { return x.length }
 export function listLength(x: readonly number[]): number { return x.length }
@@ -66,4 +76,7 @@ export function augBoxOwn(x: readonly number[]): number { return isAugBox(x) ? x
 export function copiedBoxOwn(x: readonly number[]): number { return isCopiedBox(x) ? x.z : 0 }
 export function caseOwn(x: readonly number[]): number { return isCase(x) ? x.z : 0 }
 export function lidSize(x: readonly number[]): number { return isLid(x) ? x.size : 0 }
+export function crateOwn(x: readonly number[]): number { return isCrate(x) ? x.z : 0 }
+export function looseOwn(x: readonly number[]): number { return isLoose(x) ? x.z : 0 }
+export function trunkOwn(x: readonly number[]): number { return isTrunk(x) ? x.y + x.z : 0 }
 export function basedOwn(x: readonly number[]): boolean { return isBased(x) ? x.based : false }
