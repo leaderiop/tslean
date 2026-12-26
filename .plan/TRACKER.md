@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 228 |
-| `claimed` | 14 |
+| `claimed` | 13 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
 | `review` | 0 |
-| `done` | 643 |
+| `done` | 644 |
 | `dropped` | 20 |
 | **total** | **921** |
 
@@ -842,7 +842,7 @@ Sizes: S = 417, M = 362, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-366](phases/P6-generality/tasks/T-P6-366-recorded-tsir-batch-3.md) | Move translator tests onto recorded TSIR, batch 3 of 6 | translate | M | ★ | T-P6-363 |  | `claimed` | wf198-impl-T-P6-366 |
 | [T-P6-367](phases/P6-generality/tasks/T-P6-367-recorded-tsir-batch-4.md) | Move translator tests onto recorded TSIR, batch 4 of 6 | translate | M | ★ | T-P6-363 |  | `done` | wf198-impl-T-P6-367 |
 | [T-P6-368](phases/P6-generality/tasks/T-P6-368-recorded-tsir-batch-5.md) | Move translator tests onto recorded TSIR, batch 5 of 6 | translate | M | ★ | T-P6-363 |  | `claimed` | wf198-impl-T-P6-368 |
-| [T-P6-369](phases/P6-generality/tasks/T-P6-369-recorded-tsir-batch-6.md) | Move translator tests onto recorded TSIR, batch 6 of 6 | translate | M | ★ | T-P6-363 |  | `claimed` | wf198-impl-T-P6-369 |
+| [T-P6-369](phases/P6-generality/tasks/T-P6-369-recorded-tsir-batch-6.md) | Move translator tests onto recorded TSIR, batch 6 of 6 | translate | M | ★ | T-P6-363 |  | `done` | wf198-impl-T-P6-369 |
 | [T-P6-370](phases/P6-generality/tasks/T-P6-370-cli-drt-recorded-tsir.md) | CLI and DRT tests that only need TSIR read the recording | evidence | M | ★ | T-P6-363 |  | `claimed` | wf198-impl-T-P6-370 |
 | [T-P6-371](phases/P6-generality/tasks/T-P6-371-front-import-cycle.md) | Break the import cycle of 19 files in the front end, and keep it broken | front | M | ★ | T-P6-361 |  | `todo` | — |
 | [T-P6-372](phases/P6-generality/tasks/T-P6-372-translate-import-cycle.md) | Break the import cycle of 7 files in the translator, and keep it broken | translate | M | ★ | T-P6-360, T-P6-362 |  | `todo` | — |
