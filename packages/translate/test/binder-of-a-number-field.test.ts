@@ -44,10 +44,10 @@ describe("a name the emission binds is an identifier, whatever the source name i
 
   it("the supply returns one plain identifier for any base, and keeps the text of a base that is one", () => {
     const fresh = leanNames(indexProgram([{ path: "m.ts", types: [], constants: [], functions: [] } as unknown as TsirModule]), DEFAULT_LEAN_ROOT).moduleFresh("m.ts")
-    const bases = ["add", "_", "a0", "0", "0_some", "404", "2fa", "3-d", "1.5", "", "-", "none#0", "$v", "é", "٣", "\u{1d7d8}", "\ud800", "«a»", "a b\n"]
+    const bases = ["add", "_", "a0", "0", "0_some", "404", "2fa", "3-d", "1.5", "", "-", "none#0", "$v", "é", "٣", "\u{1d7d8}", "\ud800", "«a»", "a b\n", "9"]
     const names = bases.map(fresh)
     expect(names).toEqual([
-      "add_1", "__2", "a0_3", "_0_4", "_0_some_5", "_404_6", "_2fa_7", "_3_d_8", "_1_5_9", "_10", "__11", "none_0_12", "_v_13", "__14", "__15", "___16", "__17", "_a__18", "a_b__19",
+      "add_1", "__2", "a0_3", "_0_4", "_0_some_5", "_404_6", "_2fa_7", "_3_d_8", "_1_5_9", "_10", "__11", "none_0_12", "_v_13", "__14", "__15", "___16", "__17", "_a__18", "a_b__19", "_9_20",
     ])
     expect(names.filter((name) => !isPlainLeanIdent(name))).toEqual([])
   })
