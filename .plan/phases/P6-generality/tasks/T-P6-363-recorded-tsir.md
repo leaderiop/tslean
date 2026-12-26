@@ -18,8 +18,6 @@ touches:
   - "tests/recorded-tsir-fresh.test.ts"
   - "tests/translate-front-free.test.ts"
   - "tests/translate-front-free.json"
-  - "package.json"
-  - "vitest.config.ts"
   - "fixtures/README.md"
   - "packages/translate/test/support/recorded-program.ts"
   - "packages/translate/test/constant-line-sites.test.ts"
@@ -27,7 +25,6 @@ touches:
   - "packages/translate/test/unnamed-union-across-modules.test.ts"
   - "scripts/check-extract-callers.mjs"
   - "tests/check-extract-callers.test.ts"
-  - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
 evidence: []
