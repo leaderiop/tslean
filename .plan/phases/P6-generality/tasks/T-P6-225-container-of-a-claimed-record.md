@@ -4,7 +4,7 @@ title: "A list, an object or a function made of a record that a type predicate a
 phase: P6
 lane: translate
 status: claimed
-owner: wf183-impl-T-P6-225
+owner: wf186-impl-T-P6-225
 claimed_at: 2026-12-25T22:36:43Z
 size: M
 priority: normal
@@ -23,10 +23,17 @@ touches:
   - "packages/translate/test/fixtures/array-claimed-nils/input.ts"
   - "packages/translate/test/fixtures/array-claimed-nils/refused.ts"
   - "fixtures/README.md"
+  - "packages/translate/test/emission-throw-sweep.test.ts"
+  - "packages/translate/test/layout-problems.test.ts"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
+  - "spec/behaviors/007-p5-library-adapters.md"
+  - "spec/invariants.md"
+  - "spec/traceability.md"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-405
 ---
 
 # T-P6-225 — container of a claimed record
