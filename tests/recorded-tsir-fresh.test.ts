@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { check, emptyPlace, record } from "../scripts/record-tsir.mjs"
+import { TEMP_ROOTS, check, emptyPlace, record } from "../scripts/record-tsir.mjs"
 import { RECORDED_DIR, REPO, asked, decodeRecording, packRecording, programRequest, recordingFile, recordingName, unpackRecording } from "../packages/translate/test/support/recorded-program.ts"
 
 /** T-P6-363 (D-33): the translator's tests read recorded TSIR, so this is where a change of the front end is seen by them.
@@ -251,25 +251,25 @@ describe("what is recorded", { timeout: 120_000 }, () => {
     symlinkSync(join(REPO, "node_modules"), join(surrounded, "node_modules"))
     writeFileSync(join(surrounded, "package.json"), `{ "type": "module" }`)
     const outer = process.env["TMPDIR"]
+    const empty = emptyPlace(tmpdir(), ...TEMP_ROOTS)
     try {
       for (const [files, code] of [[effect, "TS2307"], [meta, "TS1470"]] as const) {
         const texts: string[] = []
-        for (const place of [emptyPlace(), surrounded]) {
+        for (const place of [empty, surrounded]) {
           process.env["TMPDIR"] = place
           texts.push(await record(programRequest("tsconfig.json", { root: (() => { program(files); return dirs.at(-1)! })() })))
         }
         expect(texts[1]).toBe(texts[0])
         expect(texts[0]).toContain(code)
       }
-      const empty = emptyPlace()
-      expect(emptyPlace(["/no/such/directory", surrounded, empty])).toBe(empty)
+      expect(emptyPlace("/no/such/directory", surrounded, empty)).toBe(empty)
       for (const name of ["node_modules", "package.json"]) {
         const dir = mkdtempSync(join(empty, "recorded-fresh-"))
         dirs.push(dir)
         mkdirSync(join(dir, "below"))
-        expect(emptyPlace([join(dir, "below")])).toBe(join(dir, "below"))
+        expect(emptyPlace(join(dir, "below"))).toBe(join(dir, "below"))
         mkdirSync(join(dir, name))
-        expect(() => emptyPlace([join(dir, "below")]), name).toThrow(/has a node_modules or a package\.json in it or above it/)
+        expect(() => emptyPlace(join(dir, "below")), name).toThrow(/has a node_modules or a package\.json in it or above it/)
       }
     } finally {
       if (outer === undefined) delete process.env["TMPDIR"]

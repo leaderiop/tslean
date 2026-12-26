@@ -53,6 +53,11 @@ export const ALLOWLIST = Object.freeze([
       "T-P6-363: the writer of the recorded TSIR opens the untyped door for a request marked `illTyped` alone, after the type-valid door has refused the same project, and fails when it has not; the test file that asks is held to this list like an importer",
   },
   {
+    file: "tests/recorded-tsir-fresh.test.ts",
+    reason:
+      "T-P6-363: the test of that writer: it asks for an ill-typed program to show that `illTyped` gives the untyped answer for one TypeScript rejects and is an error for one it accepts",
+  },
+  {
     file: "scripts/check-determinism.mjs",
     reason:
       "owner decision (2): the TSIR determinism child extracts the front's `types` fixture (packages/front/test/fixtures/types), which holds an unresolved import on purpose (TS2307 `Cannot find module './gone-module.ts'` at input.ts:2:27, the front's unresolved-module case): the type-valid door refuses the project, and the gate compares the serializer's bytes over exactly that lowering, through the lowering's own door as before",

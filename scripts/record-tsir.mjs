@@ -42,9 +42,13 @@ function checkInputs(request, root, loaded) {
   if (unseen.length > 0) throw new Error(`${request.tsconfig}: TypeScript read ${unseen.map((file) => `${file}${packageHolding(file) === undefined ? "" : ` of ${packageHolding(file)}`}`).join(", ")}, which programInputs (recorded-program.ts) does not find: teach it that form first`)
 }
 
-/** A directory for the programs that are not in the repository. TypeScript looks for packages and for a `package.json` in
- * every directory above a file, and TMPDIR may be in a checkout: a program that finds one there is another program. */
-export function emptyPlace(candidates = [os.tmpdir(), "/tmp", "/var/tmp", "/dev/shm"]) {
+/** Where temporary files go when TMPDIR is no {@link emptyPlace}. */
+export const TEMP_ROOTS = ["/tmp", "/var/tmp", "/dev/shm"]
+
+/** The first of the temporary directories `candidates` for the programs that are not in the repository. TypeScript looks for
+ * packages and for a `package.json` in every directory above a file, and TMPDIR may be in a checkout: a program that finds
+ * one there is another program. */
+export function emptyPlace(...candidates) {
   const found = (dir) => ["node_modules", "package.json"].some((name) => existsSync(path.join(dir, name))) || (dir !== path.dirname(dir) && found(path.dirname(dir)))
   const place = candidates.filter((dir) => existsSync(dir)).map((dir) => realpathSync(dir)).find((dir) => !found(dir))
   if (place === undefined) throw new Error(`each of ${candidates.join(", ")} has a node_modules or a package.json in it or above it, and a program recorded there would read it: set TMPDIR to a directory without`)
@@ -71,7 +75,7 @@ function writeProgram({ tsconfig, files, installed }, root) {
 export async function record(request, home = REPO) {
   const { ProjectErrors, extractProgram, extractTypeValid } = await import("../packages/front/src/extract.ts")
   const { ProjectRefusal, withProject } = await import("../packages/front/src/project.ts")
-  const scratch = request.files === undefined ? undefined : mkdtempSync(path.join(emptyPlace(), "record-tsir-"))
+  const scratch = request.files === undefined ? undefined : mkdtempSync(path.join(emptyPlace(os.tmpdir(), ...TEMP_ROOTS), "record-tsir-"))
   try {
     const root = scratch === undefined ? home : path.join(scratch, "program")
     if (scratch !== undefined) writeProgram(request, root)
