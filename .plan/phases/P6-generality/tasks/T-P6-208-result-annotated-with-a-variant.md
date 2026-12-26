@@ -3,9 +3,9 @@ id: T-P6-208
 title: "A function whose result is annotated with a type alias that is a variant of a union gets another record than the variant, and a return of its call as the union is rejected by Lean"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf180-impl-T-P6-208
+claimed_at: 2026-12-26T04:08Z
 size: S
 priority: normal
 depends_on: []
@@ -13,16 +13,20 @@ human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/collect.ts"
-  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/types/structural.ts"
+  - "packages/front/src/types/naming.ts"
+  - "packages/front/src/types/context.ts"
   - "packages/front/test/result-annotated-variant.test.ts"
   - "packages/front/test/fixtures/result-annotated-variant/**"
   - "packages/translate/test/result-annotated-variant.test.ts"
   - "packages/translate/test/fixtures/result-annotated-variant/**"
   - "fixtures/README.md"
+  - "spec/components/009-discriminated-unions.md"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-404                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-208 — the result of a function is not the variant its annotation names
