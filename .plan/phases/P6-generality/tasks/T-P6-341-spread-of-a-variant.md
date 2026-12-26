@@ -1,0 +1,61 @@
+---
+id: T-P6-341
+title: "The spread of a variant into a wider record (`const w: W = { ...a, w: 1 }`) is Lean that does not compile, and with a second spread the translator throws"
+phase: P6
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-243]
+human_gate: null
+touches:
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/test/spread-of-a-variant.test.ts"
+  - "packages/translate/test/fixtures/spread-of-a-variant/**"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-341 — the tag a spread copies out of a variant
+
+> **Filed 2026-12-26 under PROTOCOL §6 step 5** by wf189-rev-T-P6-243, from the probes of its review. Loud: no wrong value, but the second form ends the translation of the whole program.
+
+## Goal
+A record made by the spread of a variant has the variant's tag in its own Lean field, where it has one.
+
+## Why
+```ts
+type A = { readonly _tag: "A"; readonly v: number }
+type U = A | { readonly _tag: "B"; readonly v: number }
+interface W { readonly _tag: "A"; readonly v: number; readonly w: number }
+const tagOf = (u: U): string => u._tag
+export function wider(v: number): string { const a: A = { _tag: "A", v }; const w: W = { ...a, w: 1 }; return w._tag + tagOf(a) }
+export function inferred(v: number): string { const a: A = { _tag: "A", v }; const p = { ...a, z: 1 }; return p._tag + tagOf(a) }
+export function merged(v: number): string { const a: A = { _tag: "A", v }; const p = { q: 1 }; const w = { ...a, ...p }; return w._tag + tagOf(a) }
+```
+The Lean record of `A` leaves its tag out, and that of `W` holds it. `wider` and `inferred` are emitted as `{ a with w := 1 }`, which Lean rejects: ``Fields missing: `_tag` ``. `merged` throws `ts-lean internal error: spreadMerge required field _tag has no source` out of `translate`. Measured on `main` at 3d001d7c3 and on the branch of T-P6-243. With the tag written (`{ ...a, _tag: "A", w: 1 }`) both are right.
+
+## Read first
+- `packages/translate/src/expr.ts`: the `spreadUpdate` branch, `emitSpreadMerge`, `mergeTerm`, `recordTags`, `heldRecord`
+
+## Instructions
+1. Red first: the three functions, a boolean tag, an optional source over the variant, a variant claimed by a predicate, a module constant, in Node and in real Lean.
+2. The tag of a variant is a source of the field like any other: the value is the one the record type says. One rule for `spreadUpdate` and `spreadMerge`.
+3. A spread whose result type is the variant itself is emitted as today.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/translate/test/spread-of-a-variant.test.ts` → exit 0, red before the change
+- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- The check of a tag where a record is made (T-P6-243).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
