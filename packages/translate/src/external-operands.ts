@@ -4,13 +4,10 @@
  * member reads, and gives the details a call fixes to the constant's name (`externals.ts`). */
 import type { TsirType } from "@ts-lean/tsir"
 import type { externalOperands, ExternalCall, OperandCheck, OperandIndex, OperandLoss } from "@ts-lean/tsir/builtins"
-import { applyConversion, conversion } from "./convert.ts"
-import { iterableElem, iteratedList } from "./expr.ts"
+import { iteratedList } from "./expr.ts"
 import type { FixedDetails } from "./externals.ts"
-import { ident, paren } from "./leandoc.ts"
 import { mangleIdent } from "./names.ts"
-import { print } from "./print.ts"
-import { refuse, TranslatorRefusal } from "./refusal.ts"
+import { refuse } from "./refusal.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { memberTagOf, typeofCtorName, typeofUnionOf } from "./typeof-unions.ts"
 
@@ -82,9 +79,6 @@ function keyTerm(check: OperandCheck, ctx: DeclarationScope): string {
   return num === undefined || num.k === "none" ? "TsLean.External.exact" : `(TsLean.External.key ${checkTerm(num, ctx)})`
 }
 
-/** What an iteration of a value of `type` gives. */
-const elementOf = (type: TsirType): TsirType => (type.k === "tuple" ? type.elems[0]! : type.k === "lit" ? { k: "str" } : iterableElem(type)!)
-
 /** The operands `receiver` and `args` (their terms, evaluated) as the constant is applied to them, after the bindings that
  * stop the run at a value it may not be applied to: first the values, then the callbacks, which are run on them. */
 export function checkedOperands(call: ExternalCall, operands: Operands, terms: { readonly receiver: string | null; readonly args: readonly string[] }, ctx: DeclarationScope): { readonly bindings: readonly string[]; readonly receiver: string | null; readonly args: readonly string[] } {
@@ -112,23 +106,10 @@ export function checkedOperands(call: ExternalCall, operands: Operands, terms: {
     if (type.k === "tuple") return `[${type.elems.map((_, i) => tuplePart(values[index]!, i, type.elems.length)).join(", ")}]`
     return iteratedList(values[index]!, type.k === "lit" ? { k: "str" } : type)
   }
-  /** The callback `f` after `run`, which calls it on elements of type `element` (`undefined`: the member's flow row converted the
-   * callback to them already). A callback that declares another parameter type is called through the conversion to its own; the
-   * constant gets the callback as it is. */
-  const called = (f: string, type: TsirType, run: string, element: TsirType | undefined, i: number): string => {
-    if (element === undefined || type.k !== "fn") return bind("callback", `${run} ${f}`)
-    const passed: TsirType = { ...type, params: [element, { k: "num" } as TsirType].slice(0, type.params.length) }
-    const converted = conversion(type, passed, { rule: "parameter", path: `args[${i}]`, calling: true }, ctx)
-    if (converted instanceof TranslatorRefusal) throw converted
-    if (converted.k === "identity") return bind("callback", `${run} ${f}`)
-    const name = ctx.names.fresh("callback")
-    bindings.push(`let ${name} := ${f}`, `let _ ← ${run} ${print(paren(applyConversion({ bindings: [], doc: ident(name) }, converted, ctx).doc))}`)
-    return name
-  }
   const args = checks.map((check, i) => {
     const f = values[i]!
-    if (check.k === "calls") return called(f, call.args[i]!.type, `TsLean.External.called${check.params} ${listAt(check.of)}`, check.of === "receiver" ? undefined : elementOf(call.args[check.of]!.type), i)
-    if (check.k === "callsOn") return called(f, call.args[i]!.type, `TsLean.External.calledOn${check.params} ${at(check.of)}`, { k: "str" }, i)
+    if (check.k === "calls") return bind("callback", `TsLean.External.called${check.params} ${listAt(check.of)} ${f}`)
+    if (check.k === "callsOn") return bind("callback", `TsLean.External.calledOn${check.params} ${at(check.of)} ${f}`)
     if (check.k === "folds") return bind("callback", `TsLean.External.${check.init === null ? "reduced" : "folded"}${check.params} ${check.right} ${at("receiver")} ${check.init === null ? "" : `${at(check.init)} `}${f}`)
     if (check.k === "compares") return bind("callback", check.optional ? `TsLean.External.given ${f} (TsLean.External.compared${check.params} ${at("receiver")})` : `TsLean.External.compared${check.params} ${at("receiver")} ${f}`)
     return f

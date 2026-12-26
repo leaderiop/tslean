@@ -68,11 +68,45 @@ function resolvedOf(type: TsirType, types: TypeTable): TsirType {
   return resolved.k === "unresolved" ? type : resolved.ty
 }
 
+/** What an iteration of a value of `type` gives (a tuple's when its elements agree). A plain object is not iterable. */
+function iterationElement(type: TsirType): TsirType | undefined {
+  switch (type.k) {
+    case "array":
+    case "tuple":
+      return receiverParts("Array", type)?.element
+    case "set":
+      return type.elem
+    case "map":
+      return type.plain === true ? undefined : { k: "tuple", elems: [type.key, type.value], readonly: false }
+    case "str":
+      return type
+    case "lit":
+      return typeof type.value === "string" ? { k: "str" } : undefined
+    default:
+      return undefined
+  }
+}
+
+/** The calling types of a static member that iterates its first argument and hands each element, with its index, to a
+ * callback (`Array.from` §23.1.2.1, `groupBy` §7.3.36; T-P6-293). A constructor, and a member that takes none, has no
+ * typed position. */
+function staticParameterTypes(call: CallExpr, builtin: NonNullable<ReturnType<typeof builtinCallOf>>, types: TypeTable | undefined): readonly (TsirType | undefined)[] | undefined {
+  const flow = builtin.row.facts.callbacks[0]
+  const [iterated, callback] = [call.args[0], flow === undefined ? undefined : call.args[flow.arg]].map((arg) => (arg === undefined ? undefined : typeOf(arg)))
+  if (builtin.ref.placement !== "static" || flow === undefined || iterated === undefined || callback?.k !== "fn") return undefined
+  const element = iterationElement(types === undefined ? iterated : resolvedOf(iterated, types))
+  if (element === undefined) return undefined
+  const params = flow.params.flatMap((source): TsirType[] => (source === "element" ? [element] : source === "index" ? [{ k: "num" }] : []))
+  if (params.length !== flow.params.length) return undefined
+  const result = flow.result === "resultElement" && call.type.k === "array" ? call.type.elem : callback.result
+  return call.args.map((_, i) => (i === flow.arg ? { k: "fn", params, result, throws: callback.throws } : undefined))
+}
+
 function parameterTypes(call: CallExpr, types?: TypeTable): readonly (TsirType | undefined)[] | undefined {
   const builtin = builtinCallOf(call)
   if (builtin === undefined) return undefined
   const receiver = (call as { readonly receiver?: TsirExpr | null }).receiver ?? null
-  if (receiver === null) return undefined
+  if (receiver === null) return staticParameterTypes(call, builtin, types)
   const recorded = typeOf(receiver)
   if (recorded === undefined) return undefined
   // A call on the payload of an optional chain (`o?.a.map(f)`, `xs?.map(f)`; T-BLT-31): its receiver is the chain's

@@ -189,8 +189,28 @@ describe("receivers", () => {
 })
 
 describe("opaque callees", () => {
-  it("a static (receiver-less) call and a constructor have no facts here (T-BLT-08's forms)", () => {
-    expect(typesOf(libCall("Array", "from", null, [v("xs", SELF), v("cb", fnT([REC], STR))], arr(STR)))).toBeUndefined()
+  it("a static member that iterates its first argument hands its callback each element and the index (T-P6-293)", () => {
+    const from = (xs: TsirType, member = "from", owner = "Array") => typesOf(libCall(owner, member, null, [v("xs", xs), v("cb", fnT([REC], OTHER))], arr(STR)))
+    const at = (element: TsirType, result: TsirType = STR) => [undefined, fnT([element, NUM], result)]
+    expect(from(SELF)).toEqual(at(REC))
+    expect(from(SET)).toEqual(at(REC))
+    expect(from(MAP)).toEqual(at({ k: "tuple", elems: [STR, REC], readonly: false } as never))
+    expect(from(STR)).toEqual(at(STR))
+    expect(from({ k: "lit", value: "ab" } as never)).toEqual(at(STR))
+    expect(from(tuple(REC, REC))).toEqual(at(REC))
+    // The answer of `groupBy` lands in no element.
+    expect(from(SELF, "groupBy", "Map")).toEqual(at(REC, OTHER))
+    expect(from(SELF, "groupBy", "Object")).toEqual(at(REC, OTHER))
+    // Through an alias, with the program's declarations.
+    const aliased = libCall("Array", "from", null, [v("xs", OTHER), v("cb", fnT([REC], STR))], arr(STR))
+    expect(BUILTIN_FLOW_FACTS.parameterTypes(aliased, { resolve: (t: TsirType) => (t === OTHER ? { k: "structural", ty: SELF } : { k: "unresolved" }) } as never)).toEqual(at(REC))
+    // No one element type, or not iterable.
+    for (const xs of [tuple(REC, STR), { ...(MAP as object), plain: true } as never, { k: "lit", value: 1 } as never, NUM, REC]) expect(from(xs)).toBeUndefined()
+    // No callback.
+    expect(typesOf(libCall("Array", "from", null, [v("xs", SELF)], arr(REC)))).toBeUndefined()
+  })
+
+  it("a static (receiver-less) call that calls nothing and a constructor have no facts here (T-BLT-08's forms)", () => {
     expect(typesOf(libCall("Array", "of", null, [v("x", REC)], arr(REC)))).toBeUndefined()
   })
 

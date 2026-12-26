@@ -350,6 +350,8 @@ function callbackCheck(call: ExternalCall, i: number, types: TypeTable): Operand
   if (passed === "element index" && placement === "static" && params <= 2 && isListed(typeOf(call.args[0])) && (member !== "groupBy" || answers("text"))) return { k: "calls", of: 0, params }
   // A replacer of a string pattern (§22.1.3.19 step 11.a, §22.1.3.20 step 14.a) gets the pattern first, then a position.
   if (owner === "String" && placement === "instance" && (member === "replace" || member === "replaceAll") && i === 1 && params <= 1 && answers("text")) {
+    // It has no flow row, so nothing converts it: it takes the text as it is.
+    if (params === 1 && typeOf({ type: fn.params[0]! } as TsirExpr)?.k !== "str") return undefined
     const pattern = typeOf(call.args[0])
     if (pattern?.k === "str" || (pattern?.k === "lit" && typeof pattern.value === "string")) return { k: "callsOn", of: 0, params }
   }

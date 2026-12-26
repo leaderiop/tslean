@@ -114,9 +114,13 @@ describe("externalOperands (T-P6-293)", () => {
     expect(from(xs, callback(1, STR), "x:es/Map#groupBy")).toEqual({ check: { k: "calls", of: 0, params: 1 } })
     expect(from(xs, callback(1, NUM), "x:es/Map#groupBy")).toEqual({ lost: "code" })
     const replace = (pattern: TsirExpr, f: TsirExpr) => judged("x:es/String#prototype.replace", variable(STR), pattern, f).args[1]
-    expect(replace(variable(STR), callback(1, STR))).toEqual({ check: { k: "callsOn", of: 0, params: 1 } })
+    const replacer = (param: TsirType, result: TsirType) => variable({ k: "fn", params: [param], result, throws: null } as TsirType)
+    expect(replace(variable(STR), callback(0, STR))).toEqual({ check: { k: "callsOn", of: 0, params: 0 } })
+    expect(replace(variable(STR), replacer(STR, STR))).toEqual({ check: { k: "callsOn", of: 0, params: 1 } })
+    // It takes the text as it is: a wider parameter would need a conversion no flow row gives.
+    expect(replace(variable(STR), replacer(NUM, STR))).toEqual({ lost: "code" })
     expect(replace(variable(STR), callback(2, STR))).toEqual({ lost: "code" })
-    expect(replace(variable({ k: "lib", model: "lib:es/RegExp", args: [] } as unknown as TsirType), callback(1, STR))).toEqual({ lost: "code" })
-    expect(replace(variable(STR), callback(1, NUM))).toEqual({ lost: "code" })
+    expect(replace(variable({ k: "lib", model: "lib:es/RegExp", args: [] } as unknown as TsirType), replacer(STR, STR))).toEqual({ lost: "code" })
+    expect(replace(variable(STR), replacer(STR, NUM))).toEqual({ lost: "code" })
   })
 })
