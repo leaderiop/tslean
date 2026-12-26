@@ -1,18 +1,20 @@
 /**
  * The lane of the stress tests (T-P6-376): the list of their files, and which changes have to wait for them.
  *
- *   node scripts/lib/stress-lane.mjs [<base>]     may the working tree merge on the first part alone? (base: main)
+ *   node scripts/heavy.mjs --parts [<base>]     may the working tree merge on the first part alone? (base: main)
  *
- * The sweeps, the contained-panic tests and the scale tests take more than half of the time of the front suite. They are
+ * The sweeps, the contained-panic tests and the scale tests take half of the time of the front suite. They are
  * a vitest project of their own (`stress`, vitest.config.ts), so a full check runs all of them as before, and the suite of
  * the pre-merge gate can run in two parts with two results: `node scripts/heavy.mjs --kind suite --part first|stress`.
  * PROTOCOL §9.2 rule 3 says when a merge waits for both.
  *
  * What a change does to a sweep cannot be read from its import graph: the sweeps extract whole programs, so every module of
  * the front end is reachable. `waitsForStress` asks instead whether the change touches what they AIM at, and answers "wait"
- * where it cannot tell. The second part runs for every change, so a wrong "do not wait" shows minutes after the merge.
+ * where a line shows it. The second part runs for every change, so a wrong "do not wait" shows minutes after the merge.
+ *
+ * Replayed on the 127 tasks that changed the front end in the 14 days before 2026-12-26: 28 would have merged on the first part.
+ * 38 tasks had to edit a stress test of the front end; their source changes alone, without that edit, make all 38 wait.
  */
-import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 
@@ -37,7 +39,7 @@ export const partArgument = (part) => (part === "stress" ? "--project=stress" : 
 export const STRESS_PACKAGES = [...new Set(STRESS_TESTS.map((file) => file.split("/").slice(0, 2).join("/")))]
 
 /** What decides how any test runs: the test runner, the installed packages, the compiler options. A fixture has files of the same names. */
-const RUNS_THE_TESTS = /^(?:vitest\.config\.ts|pnpm-lock\.yaml|pnpm-workspace\.yaml|patches\/.*|(?:packages\/[^/]+\/)?(?:package|tsconfig[^/]*)\.json|scripts\/test-time-budgets\.json|scripts\/lib\/(?:stress-lane|check-profile)\.mjs)$/
+const RUNS_THE_TESTS = /^(?:vitest\.config\.ts|pnpm-lock\.yaml|pnpm-workspace\.yaml|patches\/.*|(?:packages\/(?:[^/]+\/)?)?(?:package|tsconfig[^/]*)\.json|scripts\/test-time-budgets\.json|scripts\/lib\/(?:stress-lane|check-profile)\.mjs)$/
 /** A row of a list of test files (SPAWNING_TESTS): a new test file says nothing about the others. */
 const TEST_ROW = /^\s*(?:"(?:packages\/[^/]+\/test|tests)\/[^"]+\.test\.ts",\s*)?(?:\/\/.*)?$/
 /** What the stress tests judge as a whole: the contained reads, the bound of the nesting, the flow walk, and the ownership analyses, which do nothing but refuse. */
@@ -104,27 +106,4 @@ export function changesOf(diff) {
     else if (inHunk && /^[+-]/.test(line)) changes.at(-1).lines.push(line.slice(1))
   }
   return changes
-}
-
-if (import.meta.main) {
-  const git = (...args) => {
-    const result = spawnSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 })
-    if (result.status !== 0) {
-      console.error(`stress-lane: git ${args.join(" ")} failed: ${result.stderr}`)
-      process.exit(2)
-    }
-    return result.stdout
-  }
-  process.chdir(git("rev-parse", "--show-toplevel").trimEnd())
-  const base = git("merge-base", process.argv[2] ?? "main", "HEAD").trimEnd()
-  const untracked = git("ls-files", "--others", "--exclude-standard", "-z").split("\0").filter((file) => file !== "")
-  const changes = [
-    ...changesOf(git("-c", "core.quotePath=false", "diff", "--unified=0", "--no-renames", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", base)),
-    ...untracked.map((file) => ({ file, lines: readFileSync(file, "utf8").split("\n") })),
-  ]
-  const reasons = waitsForStress(changes)
-  console.log(reasons.length === 0
-    ? `stress-lane: FIRST PART: ${changes.length} changed files, none of them something the stress tests aim at. Merge when the first part is green; the stress part still has to run.`
-    : `stress-lane: BOTH PARTS: wait for the stress part before the merge.\n${reasons.map((reason) => `  ${reason}`).join("\n")}`)
-  process.exit(reasons.length === 0 ? 0 : 3)
 }

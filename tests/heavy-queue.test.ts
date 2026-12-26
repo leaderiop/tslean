@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, idleMeter, idleShare, MAX_START_PRESSURE, memoryMeter, nextInQueue, ownerProvablyDead, processStart, readAvailableMemory, readCpuTimes, readMemoryPressure, SlotTimeoutError, START_MEMORY, testWorkers } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, arrange, capTestWorkers, defaultSlotDir, heldAdmission, idleMeter, idleShare, MAX_START_PRESSURE, memoryMeter, nextInQueue, ownerProvablyDead, processStart, readAvailableMemory, readCpuTimes, readMemoryPressure, SlotTimeoutError, START_MEMORY, STRESS_YIELD_MS, testWorkers } from "../scripts/lib/check-slots.mjs"
 
 /** The heavy-run queue (T-P6-115): `scripts/heavy.mjs` over scripts/lib/check-slots.mjs, with real processes and a private slot directory. */
 
@@ -126,6 +126,49 @@ describe("which run is next", () => {
     expect(next(["full"], [train, suite])).toBe(null)
     expect(next(["suite", "suite", "suite"], [suite, full])).toBe(null)
   })
+})
+
+describe("the order of the queue (T-P6-376)", () => {
+  const NOW = 10_000_000_000
+  const ticket = (token: string, minutesAgo: number, extra: object = {}) => ({ token, kind: "suite", train: false, stress: false, startedAt: NOW - minutesAgo * 60_000, ...extra })
+  const order = (...tickets: { token: string }[]) => arrange(tickets, NOW).map((run) => run.token)
+
+  it("trains, then arrival, then the stress parts by arrival", () => {
+    expect(order(ticket("late", 1), ticket("stress2", 8, { stress: true }), ticket("stress1", 9, { stress: true }), ticket("full", 2, { kind: "full" }), ticket("train", 0, { kind: "full", train: true }))).toEqual(["train", "full", "late", "stress1", "stress2"])
+  })
+  it("a stress part that has waited long enough has its place by arrival, so nothing starves it", () => {
+    const minutes = STRESS_YIELD_MS / 60_000
+    expect(order(ticket("early", minutes + 1), ticket("stress", minutes, { stress: true }), ticket("late", minutes - 1))).toEqual(["early", "stress", "late"])
+    expect(order(ticket("stress", minutes - 1, { stress: true }), ticket("late", 1))).toEqual(["late", "stress"])
+  })
+  it("goes by arrival while a waiter does not know the rule: two orders at one time would let two runs wait for each other", () => {
+    expect(order(ticket("stress", 9, { stress: true }), ticket("old", 5, { stress: undefined }), ticket("late", 1))).toEqual(["stress", "old", "late"])
+  })
+  it("a suite that came later starts before a waiting stress part, which starts next", async () => {
+    // A stand-in for npx: logs its part, and waits for its file.
+    const bin = path.join(dir, "bin")
+    mkdirSync(bin)
+    writeFileSync(path.join(bin, "npx"), `#!/bin/sh\necho "in $4" >> "${dir}/log"; while [ ! -e "${dir}/go-$4" ]; do sleep 0.02; done\n`)
+    chmodSync(path.join(bin, "npx"), 0o755)
+    const env = { PATH: `${bin}:${process.env.PATH}`, XDG_CACHE_HOME: path.join(dir, "cache"), GITHUB_ACTIONS: "true" } // no record, so no key is computed
+    const front = ["--", "npx", "vitest", "run", "packages/front"]
+    start(["--kind", "full", "--", ...step("full")])
+    await until(() => expect(log()).toEqual(["in full"]))
+    start(["--kind", "suite", "--", ...step("held")])
+    await until(() => expect(log()).toContain("in held"))
+    start(["--kind", "suite", "--part", "stress", ...front], env)
+    await until(() => expect(names("wait-")).toHaveLength(1))
+    start(["--kind", "suite", "--part", "first", ...front], env)
+    await until(() => expect(names("wait-")).toHaveLength(2))
+    go("held")
+    await until(() => expect(log()).toContain("in --project=!stress"))
+    await settle()
+    expect(log()).not.toContain("in --project=stress")
+    go("--project=!stress")
+    await until(() => expect(log()).toContain("in --project=stress"))
+    for (const label of ["--project=stress", "full"]) go(label)
+    await Promise.all(children.map(exited))
+  }, 60_000)
 })
 
 describe("heavy.mjs: limits and order", () => {
@@ -1033,6 +1076,6 @@ describe("vitest workers of an admitted run", () => {
     const env = environment({ TSL_VITEST_WORKERS: String(workers), TSL_VITEST_SERIAL: "" })
     const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", env })
     expect(result.status, result.stderr).toBe(0)
-    expect(JSON.parse(result.stdout)).toEqual({ gherkin: 1, spawning: workers, unit: workers })
+    expect(JSON.parse(result.stdout)).toEqual({ gherkin: 1, spawning: workers, stress: workers, unit: workers })
   })
 })

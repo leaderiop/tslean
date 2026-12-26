@@ -4,6 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { STRESS_TESTS } from "../scripts/lib/stress-lane.mjs"
 import { greenCounts, isPackageSuite, MAX_AGE_MS, readRecord, recordDirectory, suiteKey, writeRecord } from "../scripts/lib/suite-record.mjs"
 
 /**
@@ -142,6 +143,44 @@ describe("heavy.mjs --kind suite: reuse", () => {
     put(inRoot("packages/demo/src/new.ts"), "export {}\n")
     expect(suite().stderr).toMatch(/^heavy: nothing to reuse: the worktree is not clean: packages\/demo\/src\/new\.ts\n/)
   })
+  it("each part of a suite has a record of its own, and neither part nor whole answers for another (T-P6-376)", () => {
+    const front = ["npx", "vitest", "run", "packages/front"]
+    const run = (...flags: string[]) => heavy(["--kind", "suite", ...flags, "--", ...front])
+    const parts = { first: "--project=!stress", stress: "--project=stress" }
+    for (const [part, argument] of Object.entries(parts)) {
+      expect(run("--part", part).stdout, part).toBe(SUMMARY)
+      expect(readFileSync(path.join(dir, "runs"), "utf8").trim().split("\n").at(-1)).toBe(`vitest run packages/front ${argument}`)
+      const again = run("--part", part).stdout
+      expect(again).toContain(`heavy: REUSED npx vitest run packages/front ${argument} → exit 0`)
+    }
+    expect(run().stdout).toBe(SUMMARY)
+    expect(run().stdout).toContain("REUSED npx vitest run packages/front → exit 0")
+    expect(runs()).toBe(3)
+  })
+  it("a red part leaves the green record of the other", () => {
+    const run = (part: string, extra: Record<string, string> = {}) => heavy(["--kind", "suite", "--part", part, "--", "npx", "vitest", "run", "packages/front"], extra)
+    // The key leaves CLAUDE_* out, so the red run has the key of a green one.
+    put(path.join(bin, "npx"), readFileSync(path.join(bin, "npx"), "utf8").replace("exit ${EXIT:-0}", "exit ${CLAUDE_EXIT:-0}"), 0o755)
+    expect([run("first").status, run("stress", { CLAUDE_EXIT: "3" }).status]).toEqual([0, 3])
+    expect(run("first").stdout).toContain("REUSED")
+    expect(run("stress").stdout).toBe(SUMMARY)
+  })
+  it("--part is refused where it could leave tests out unseen", () => {
+    const front = ["npx", "vitest", "run", "packages/front"]
+    const refused = [
+      ["--kind", "full", "--part", "first", "--", ...front],
+      ["--kind", "suite", "--part", "second", "--", ...front],
+      ["--kind", "suite", "--part", "--", ...front],
+      ["--kind", "suite", "--part", "first", "--", ...front, "-t", "x"],
+      ["--kind", "suite", "--part", "first", "--", ...front, "--project=stress"],
+      ["--kind", "suite", "--part", "first", "--", "pnpm", "check"],
+      ["--kind", "suite", "--part", "stress", "--", "npx", "vitest", "run", "packages/smt"],
+      ["--kind", "suite", "--part", "first", "--", ...front, "packages/smt/"],
+    ]
+    for (const args of refused) expect(heavy(args).status, args.join(" ")).toBe(2)
+    expect(heavy(refused.at(-1)!).stderr).toContain("packages/smt/ has no stress test, so its suite has one part")
+    expect(runs()).toBe(0)
+  })
   it("--fresh runs it anyway", () => {
     suite()
     const fresh = suite({}, "--fresh")
@@ -170,6 +209,46 @@ describe("heavy.mjs --kind suite: reuse", () => {
     expect(runs()).toBe(1)
     expect(slots().filter((name) => name.startsWith("slot-suite") || name.startsWith("wait-"))).toEqual([])
   }, 60_000)
+})
+
+describe("heavy.mjs --parts: may the change merge on the first part (T-P6-376)", () => {
+  // The helpers of the stress tests are read from the worktree, so the small repository has the files.
+  const parts = (...args: string[]) => heavy(["--parts", ...args])
+  beforeEach(() => {
+    for (const file of STRESS_TESTS) put(inRoot(file), 'import "vitest"\n')
+    put(inRoot("packages/front/src/lower/stmt.ts"), "export const a = 1\n")
+    commit()
+    git("branch", "-f", "base")
+  })
+  it("the first part, for a change that touches nothing the stress tests aim at", () => {
+    put(inRoot("packages/front/src/lower/stmt.ts"), "export const a = 2\n")
+    commit()
+    const result = parts("base")
+    expect([result.status, result.stdout]).toEqual([0, expect.stringMatching(/^heavy: FIRST PART: 1 changed files since /)])
+  })
+  it.each<[string, () => void]>([
+    ["committed", () => (put(inRoot("packages/front/src/lower/stmt.ts"), "certain(() => a)\n"), commit())],
+    ["not committed", () => put(inRoot("packages/front/src/lower/stmt.ts"), "certain(() => a)\n")],
+    ["in a new file git does not know", () => put(inRoot("packages/front/src/lower/new.ts"), "certain(() => a)\n")],
+    ["in a deleted file", () => (put(inRoot("packages/front/src/lower/old.ts"), "certain(() => a)\n"), commit(), git("branch", "-f", "base"), rmSync(inRoot("packages/front/src/lower/old.ts")))],
+    ["in a file that moved", () => (put(inRoot("packages/front/src/lower/old.ts"), "certain(() => a)\n"), commit(), git("branch", "-f", "base"), git("mv", "packages/front/src/lower/old.ts", "packages/front/src/lower/to.ts"), commit())],
+  ])("both, for a changed read that is %s", (_, change) => {
+    change()
+    const result = parts("base")
+    expect(result.status).toBe(3)
+    expect(result.stdout).toMatch(/^heavy: BOTH PARTS: .*\n {2}packages\/front\/src\/lower\/\w+\.ts: a line that reads the checker/)
+  })
+  it("counts from where the branch left the base, and fails for a base that does not exist", () => {
+    git("checkout", "-q", "-b", "work")
+    put(inRoot("packages/front/src/lower/stmt.ts"), "export const a = 3\n")
+    commit()
+    git("checkout", "-q", "base")
+    put(inRoot("packages/front/src/tsapi.ts"), "\n")
+    commit()
+    git("checkout", "-q", "work")
+    expect(parts("base").status).toBe(0)
+    expect(parts("nowhere").status).toBe(2)
+  })
 })
 
 describe("heavy.mjs --kind suite: a change makes it run, and a fault is found", () => {
@@ -326,7 +405,7 @@ describe("the key", () => {
   })
   it("changes with the script that computes it: another checkout's copy may be called", async () => {
     const lib = path.resolve("scripts/lib/suite-record.mjs")
-    const source = readFileSync(lib, "utf8").replace("../../packages/", `${path.resolve("packages")}/`)
+    const source = readFileSync(lib, "utf8").replace("../../packages/", `${path.resolve("packages")}/`).replace("./stress-lane.mjs", path.resolve("scripts/lib/stress-lane.mjs"))
     const keyOf = async (name: string, text: string) => {
       const copy = path.join(dir, name)
       put(copy, text)

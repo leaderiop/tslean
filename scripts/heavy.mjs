@@ -3,6 +3,7 @@
  *
  *   node scripts/heavy.mjs --kind full [--train] -- <command> [args...]
  *   node scripts/heavy.mjs --kind suite [--fresh] [--part first|stress] -- <command> [args...]
+ *   node scripts/heavy.mjs --parts [<base>]
  *   node scripts/heavy.mjs --status
  *
  * `full` is a full check (`TSL_CHECK_PROFILE=ci pnpm check`), `suite` a whole package suite. All worktrees share one
@@ -19,21 +20,24 @@
  *
  * `--part` runs one of the two parts of a package suite (T-P6-376, scripts/lib/stress-lane.mjs): `stress` its sweep, panic and
  * scale files, `first` all the others. Each part has its own result and record. A waiting stress part lets every other run pass
- * for 15 min, so nobody waits for it first. PROTOCOL §9.2 rule 3 says when a merge needs both.
+ * for 15 min, so nobody waits for it first.
+ * `--parts` says whether the changes since <base> (main) may merge on the first part alone (exit 0) or need both (exit 3); PROTOCOL §9.2
+ * rule 3 has the rule.
  *
  * The exit code is the command's. A signal that ends the command ends this process too. SIGINT, SIGTERM and SIGHUP are
  * passed to the command's whole process group. If this process is killed outright, a watchdog ends that group, and the
  * slot stays taken until the group is gone. Own exit codes: 2 usage, 6 started inside another heavy run, 127 no such command.
  */
-import { spawn } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
+import { readFileSync } from "node:fs"
 import os from "node:os"
 import { setTimeout } from "node:timers/promises"
 import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY } from "./lib/check-slots.mjs"
-import { PARTS, partArgument, STRESS_PACKAGES } from "./lib/stress-lane.mjs"
+import { changesOf, PARTS, partArgument, STRESS_PACKAGES, waitsForStress } from "./lib/stress-lane.mjs"
 import { describeRecord, greenCounts, isPackageSuite, readRecord, recordDirectory, suiteKey, unchangedSince, writeRecord } from "./lib/suite-record.mjs"
 
-const USAGE = "usage: node scripts/heavy.mjs --kind full [--train] -- <command> [args...]\n       node scripts/heavy.mjs --kind suite [--fresh] [--part first|stress] -- <command> [args...]\n       node scripts/heavy.mjs --status"
+const USAGE = "usage: node scripts/heavy.mjs --kind full [--train] -- <command> [args...]\n       node scripts/heavy.mjs --kind suite [--fresh] [--part first|stress] -- <command> [args...]\n       node scripts/heavy.mjs --parts [<base>]\n       node scripts/heavy.mjs --status"
 
 function fail(code, message) {
   console.error(`heavy: ${message}`)
@@ -145,6 +149,27 @@ if (argv.length === 1 && argv[0] === "--status") {
   console.log([`queue ${dir}, ${guard}`, ...describeQueue(dir)].join("\n"))
   process.exit(0)
 }
+
+/** Prints whether the working tree may merge on the first part of its suite, and gives the exit code: 0 the first part, 3 both. */
+function whichParts(base) {
+  const git = (...args) => {
+    const result = spawnSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 })
+    if (result.status !== 0) fail(2, `git ${args[0]} failed: ${(result.stderr ?? "").trim()}`)
+    return result.stdout
+  }
+  process.chdir(git("rev-parse", "--show-toplevel").trimEnd())
+  const from = git("merge-base", base, "HEAD").trimEnd()
+  const untracked = git("ls-files", "--others", "--exclude-standard", "-z").split("\0").filter((file) => file !== "")
+  const changes = [
+    ...changesOf(git("-c", "core.quotePath=false", "diff", "--unified=0", "--no-renames", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", from)),
+    ...untracked.map((file) => ({ file, lines: readFileSync(file, "utf8").split("\n") })),
+  ]
+  const reasons = waitsForStress(changes)
+  if (reasons.length === 0) console.log(`heavy: FIRST PART: ${changes.length} changed files since ${from.slice(0, 9)}, none of them something the stress tests aim at. Merge when the first part is green; the stress part still has to run.`)
+  else console.log(`heavy: BOTH PARTS: the merge waits for the stress part too.\n${reasons.map((reason) => `  ${reason}`).join("\n")}`)
+  return reasons.length === 0 ? 0 : 3
+}
+if (argv[0] === "--parts" && argv.length <= 2) process.exit(whichParts(argv[1] ?? "main"))
 
 const { kind, train, fresh, command, stress } = parse(argv)
 const outer = heldAdmission()

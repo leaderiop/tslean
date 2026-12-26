@@ -1,6 +1,7 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
+import { STRESS_TESTS } from "../scripts/lib/stress-lane.mjs"
 import config, { GHERKIN_INCLUDE, PROJECT_DEFINITIONS, SPAWNING_TESTS, TEST_INCLUDE, TIMEOUTS } from "../vitest.config.ts"
 
 /**
@@ -15,7 +16,9 @@ import config, { GHERKIN_INCLUDE, PROJECT_DEFINITIONS, SPAWNING_TESTS, TEST_INCL
  *      detected (README of scripts/check-steps says so).
  * Gherkin step files are their own serial project and exempt from (d).
  *  (e) every project of the RESOLVED config has an explicit testTimeout and hookTimeout, none of them
- *      vitest's 5000 ms default, and the TIMEOUTS table has exactly one entry per project (T-TRK-06).
+ *      vitest's 5000 ms default, and the TIMEOUTS table has exactly one entry per project (T-TRK-06);
+ *  (f) every stress test exists, and it runs exactly as a unit file does: the project only names it (T-P6-376). With (b)+(c), a
+ *      run that names no project has every test file once, and so do the two parts of a suite together.
  */
 
 // Built from pieces so that this file does not match its own rule.
@@ -69,8 +72,8 @@ describe("vitest project classification", () => {
     expect(bad, "files in no project or in several projects").toEqual([])
   })
 
-  it("the three projects exist and the gherkin files form their own project", () => {
-    expect(PROJECT_DEFINITIONS.map((p) => p.name).sort()).toEqual(["gherkin", "spawning", "unit"])
+  it("the four projects exist and the gherkin files form their own project", () => {
+    expect(PROJECT_DEFINITIONS.map((p) => p.name).sort()).toEqual(["gherkin", "spawning", "stress", "unit"])
     for (const file of allTestFiles().filter((f) => GHERKIN_INCLUDE.some((glob) => path.matchesGlob(f, glob)))) {
       expect(projectsOf(file)).toEqual(["gherkin"])
     }
@@ -104,6 +107,25 @@ describe("vitest project classification", () => {
         expect(value as number, `project ${project.test?.name} ${key} is not a bound above the default`).toBeGreaterThan(5000)
       }
     }
+  })
+
+  it("(f) every stress test exists, and runs with the settings of a unit file", () => {
+    expect(STRESS_TESTS.length).toBeGreaterThan(0)
+    for (const file of STRESS_TESTS) {
+      expect(existsSync(file), `${file} is in STRESS_TESTS but does not exist`).toBe(true)
+      expect(projectsOf(file)).toEqual(["stress"])
+    }
+    const settings = (name: string) => {
+      const { name: _name, include: _include, exclude: _exclude, ...rest } = (config.test!.projects as { readonly test: Record<string, unknown> }[]).map((project) => project.test).find((test) => test.name === name)!
+      return rest
+    }
+    expect(Object.keys(settings("unit"))).toContain("maxWorkers")
+    expect(settings("stress")).toEqual(settings("unit"))
+  })
+
+  it("(f) a sweep, panic or scale test of a package is a stress test: a new one does not join the first part unseen", () => {
+    const named = allTestFiles().filter((file) => /^packages\/.*(?:-sweep|panic|(?:^|\/)scale-)/.test(file))
+    expect(named).toEqual([...STRESS_TESTS].sort())
   })
 
   it("(e) the TIMEOUTS table has a key for each project and no other", () => {
