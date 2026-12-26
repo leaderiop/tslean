@@ -137,7 +137,10 @@ export function parkedForEver(): number { park(Infinity); return 1 }
 export function parkedT(ms: number): number { setTimeout(() => park(ms), 0); return 7 }
 export function parkedForEverT(): number { setTimeout(() => park(Infinity), 0); return 7 }
 export async function parkedBetweenWaits(wait: number, ms: number): Promise<number> { await new Promise<void>((r) => setTimeout(r, wait)); park(ms); await new Promise<void>((r) => setTimeout(r, wait)); return ms }
-export function chainOverPark(ms: number, link: number): number { setTimeout(() => { park(ms); setTimeout(() => { throw new Error("chain over a park") }, link) }, 0); return 9 }
+export function chainOverPark(ms: number, link: number): number { setTimeout(() => { park(ms); setTimeout(() => { throw new Error("chain over a park") }, link) }, link); return 9 }
+export async function burstsThenPark(busy: number, wait: number, ms: number): Promise<number> { await new Promise<void>((r) => setTimeout(r, 0)); burn(busy); await new Promise<void>((r) => setTimeout(r, wait)); park(ms); return busy }
+export function burstsForEver(busy: number): Promise<number> { const burst = (): void => { burn(busy); setTimeout(burst, 0) }; return new Promise<number>(() => { setTimeout(burst, 0) }) }
+export async function workThenChain(wait: number, busy: number, link: number): Promise<number> { await new Promise<void>((r) => setTimeout(r, wait)); burn(busy); setTimeout(() => { setTimeout(() => { throw new Error("chain after work") }, link) }, link); return 9 }
 export function burnThenParkT(marker: string, busy: number, ms: number): number { setTimeout(() => { burn(busy); writeFileSync(marker, "burnt\\n"); park(ms) }, 0); return 7 }
 export function longNative(): number { return Number((3n ** (3n ** 17n)) % 7n) } // one native call of a second or more: the thread runs no JavaScript, so it answers no question
 export function waitThenHang(ms: number): Promise<number> { return new Promise<number>(() => { setTimeout(() => { for (;;) { /* uses the processor */ } }, ms) }) }

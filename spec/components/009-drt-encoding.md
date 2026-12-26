@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.34 |
+> | Revision | 1.35 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.35 (2026-12-26): CCR-EL-407 — T-P6-281 (ADR-EL-014, D-06 A1): §8.1, §8.3 *What is observed*, §8.5 *Time the machine withholds*: the runner blames a module for the time the module was given, not for the time the machine took. A budget that has passed by the clock on the wall was a `timeout/ok` or `fault` divergence also when the system had not run the worker (a false `fault` of `bulkTotal` in a full check of `main` at a load of 70 to 100). A worker that is not seen to use its budget within a longer limit on the wall is a `harness` failure. No encoding or report format changes. |
 > | Change History | 1.34 (2026-12-25): CCR-EL-395 — T-P6-196 (ADR-EL-014, D-06 A1): §8.3 *What is observed*: the death of a shared worker while it is idle, between its last reply and the final settle, is the same runner fault as a death in the settle. The gate asks for the settle once the oracle has answered, so an exit that came earlier was dropped and the gate passed. No verdict, bucket or encoding changes. |
 > | Change History | 1.33 (2026-12-24): CCR-EL-380 — T-P6-135 (§7.3, §8.2, §8.7): a union of primitive members with a record member (`string \| Options`, `tsir/0.18`) has a `tsl-value/0` form, so the DRT runs the functions that take, hold or return one. Its value has no wire form of its own (§1 is unchanged): it is its member's own encoding, a record the record's `{rec}`, the member chosen by the value's kind. The record may hold the union. A union with a `bigint` or a `Date` member keeps its refusal, and a refusal of the record refuses the union. This replaces the refusal of revision 1.32 |
 > | Change History | 1.32 (2026-12-24): CCR-EL-376 — T-P6-108 (EL-COMP-005 revision 1.40, `tsir/0.18`): a union of primitive members with a record member (`string \| Options`) has no `tsl-value/0` form, so the DRT runs no function that takes or returns one. No encoding changes |
@@ -542,7 +543,7 @@ its instances not exported, listed as not run like any such declaration.
 | `agree` | both sides completed the same way (`ok`/`ok`, `throw`/`throw`) with values equal under §8.2 and, for a backward-mode declaration, the post-state of every declared-mutated parameter equal under §8.2, and Node showed nothing §8.3 lists; for an Effect function, both runs on the same channel (`success`/`success`, `failure`/`failure`, `defect`/`defect`, or `throw`/`throw` before an Effect exists) with values equal under §8.2 (*Effect functions*, below) | counted |
 | `outside` | the Lean answer is `fail`, `none`, no answer within the timeout (`div?`) or a dead process (`crash`), whatever Node did; or Lean answered and Node exhausted its call stack (`RangeError: Maximum call stack size exceeded`, §7.4); or Node's run read the host clock (`clock-read`, *Clock reads*, below) | counted, never a pass; a count above the outside pin fails (§8.6) |
 | `divergence` | any other outcome pair: `ok`/`throw` either way; unequal values; a JavaScript `Error` object thrown by Node (the model has no Error value, so it equals no Lean value); a Node call that does not finish while Lean answers; a Node result, thrown value or post-state with no `tsl-value/0` form at its declared type; equal values whose post-state of a declared-mutated parameter differs (`post/ok`, `post/throw`, §8.2); equal values with a §8.3 observation; for an Effect function, the two runs on different channels, unequal values on one channel, or an `unscripted` answer naming a declared operation (below) | fails |
-| `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export); the sample does not inhabit its declared types; an oracle answer whose post-state does not match what the declaration declares (below); an Effect run answer (`success`, `failure`, `defect`, `unscripted`) to a plain request; for an Effect function, the harness rows below | fails |
+| `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export), or gave up a call or a settle whose worker was not seen to use its budget (§8.5); the sample does not inhabit its declared types; an oracle answer whose post-state does not match what the declaration declares (below); an Effect run answer (`success`, `failure`, `defect`, `unscripted`) to a plain request; for an Effect function, the harness rows below | fails |
 
 **Clock reads (H-18, T-P6-60).** A declaration whose run can read the host clock
 (`new Date()`, `Date.now()`; EL-COMP-007 §10) has `readsClock` in its oracle
@@ -753,7 +754,7 @@ is `flaky` and fails the gate all the same).
 raised before the reply of the call that left it, or by a timer, immediate or
 I/O request that the module still holds when a call returns and that completes
 within the runner's **settle bound** (100 ms, measured from the start of the
-settle: a chain of timers is observed while its total stays within the bound
+settle, time in which the machine did not run the worker left out, §8.5: a chain of timers is observed while its total stays within the bound
 and is cut where the bound falls, so a 60 ms timer that arms another 60 ms
 timer is not observed). A module whose function mutates captured state runs
 every call in a fresh worker, which settles after the call's reply is
@@ -762,8 +763,8 @@ finished; a module that shares a worker is settled once, after its last case
 call's outcome**: the worker posts the finished reply first and the runner
 holds it, so a timer of the module that exits the worker or blocks it during
 the settle leaves the case as `returned` (or `threw`) exactly as without the
-settle, and the death or the block (the runner stops waiting a bounded time
-after the settle bound) is a runner fault, placed like every fault raised
+settle, and the death or the block (the module used the processor for a bounded
+time beyond the settle bound, §8.5) is a runner fault, placed like every fault raised
 while that call's worker settles; the same death or block during the one final settle of a shared worker is the same runner fault (placed on the last case), so a module that exits or spins from a timer after its last case fails the gate in both isolations. The gate asks for that final settle once
 the oracle has answered too, so a shared worker can die **idle**, between its last reply and the settle: that death is the same runner fault
 with the same text, placed on the last case before it, whatever the time the oracle took. A worker the runner stops itself (the end of the
@@ -835,6 +836,30 @@ its case (the declaration's seed and the case index as the replay path)
 under a property that fails exactly when the same divergence kind recurs, so
 every accepted shrink step is itself a re-run divergence; the minimal input
 is re-run once more before it is reported.
+
+*Time the machine withholds (T-P6-281).* A budget (a call's, or the settle's
+bound and its slack, §8.3) is time the worker is **given**, not time on the
+clock. When it has passed by the clock on the wall, the runner reads what the
+worker was given since the call or the settle started: the processor time it
+used and, while an `async` call or a settle waits, the time its event loop
+waited. The worker looks at its clocks every 10 ms while it waits, and of a
+longer gap without processor time only 20 ms count: the machine withheld the
+rest. A module that was given its budget is at fault, exactly as before (a
+loop, a promise that never settles, a timer that spins in the settle); one that
+was not gets the rest of it. A second limit, the budget and 60 s more on the
+wall, ends every wait. A worker that was not seen to use its budget by then is
+one the machine did not run, or one whose module blocks without the processor
+(`Atomics.wait`), or one inside a single native call that answers no question,
+and the runner cannot tell which. The text of the report names this limit, and
+nothing in it is a measured time. It is a failure of the run and no statement about
+the module: a call given up so is a `harness` case; a settle given up so is a
+`harness` record of the declaration it is placed on (like a fault, §8.3), which
+fails the gate and changes no case and no count of the declaration. Neither is a
+divergence, and neither passes. The reading is `Worker.cpuUsage`, which Node
+has from 24.6; on an older Node the clock on the wall is the only measure and a
+worker the machine does not run is still reported as a timeout or a fault. The
+budgets on the Lean side stay on the clock: an oracle that does not answer in
+time is `outside`, never a divergence.
 
 ### 8.6 Seeds, report and verdict
 

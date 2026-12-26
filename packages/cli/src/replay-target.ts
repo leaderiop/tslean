@@ -12,7 +12,7 @@
 // take, builds nothing.
 
 import { resolve } from "node:path"
-import { describeLean, describeNode, openDifferentialProbe, oracleStartFailure } from "@ts-lean/drt"
+import { describeLean, describeNode, describeUndecided, openDifferentialProbe, oracleStartFailure } from "@ts-lean/drt"
 import type { DifferentialProbe, DrtFunction, Erased, LeanSide, NodeCapture, OracleCommand, ProbeRun, TsOutcome, Verdict } from "@ts-lean/drt"
 import type { LeanReplay, ReplayRequest, ReplayRun, ReplayTarget, TsReplay } from "@ts-lean/smt"
 import { programTypeTable, valueCodec } from "@ts-lean/tsir"
@@ -91,9 +91,12 @@ export function leanReplayOf(lean: LeanSide, verdict: Verdict | null, node: Node
   }
 }
 
-/** One probe run as a replay run: the TS side, the Lean side, the oracle request line and the runner faults. */
+/** One probe run as a replay run: the TS side, the Lean side, the oracle request line and the runner faults. A settle the
+ * runner gave up (`TsFault.undecided`, T-P6-281) is no fault of the module: it is what the run could not decide. */
 export function replayRunOf(run: ProbeRun): ReplayRun {
-  return { ts: tsReplayOf(run.ts), lean: leanReplayOf(run.lean, run.verdict, run.node, run.unsolicited), request: run.request, faults: run.faults.map((f) => ({ message: f.message, afterCall: f.afterCall })) }
+  const undecided = run.faults.filter((f) => f.undecided === true).map((f) => describeUndecided(f.message, f.afterCall))
+  const faults = run.faults.filter((f) => f.undecided !== true).map((f) => ({ message: f.message, afterCall: f.afterCall }))
+  return { ts: tsReplayOf(run.ts), lean: leanReplayOf(run.lean, run.verdict, run.node, run.unsolicited), request: run.request, faults, ...(undecided.length === 0 ? {} : { undecided }) }
 }
 
 /** The probe's view of a TSIR function, for a program that is not the corpus (a `--project`, the bench's scratch

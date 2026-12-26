@@ -157,6 +157,11 @@ describe("leanReplayOf: every Verdict bucket and LeanSide variant maps to the ri
       unsolicited: 0,
     }
     expect(replayRunOf(run)).toEqual({ ts: { k: "returned", value: 3 }, lean: { k: "agree" }, request: run.request, faults: [{ message: "rej", afterCall: -1 }] })
+    // T-P6-281: a settle the runner gave up says nothing about the module, so it is not among its faults.
+    const lost = { message: "the settle after a call returned was given up", afterCall: -1, undecided: true } as const
+    expect(replayRunOf({ ...run, faults: [lost, ...run.faults] })).toEqual({
+      ...replayRunOf(run), undecided: ['whether the module leaves a runner fault is undecided: "the settle after a call returned was given up" (after call -1)'],
+    })
   })
 })
 

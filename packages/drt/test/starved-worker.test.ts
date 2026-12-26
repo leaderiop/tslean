@@ -1,13 +1,14 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { Worker } from "node:worker_threads"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { openDifferentialProbe } from "../src/probe.ts"
-import { mergeReports, runDrt } from "../src/run.ts"
+import { generateCases, mergeReports, openCaseProbe, runDrt } from "../src/run.ts"
 import type { DrtFunction, DrtOptions, DrtReport } from "../src/run.ts"
 
 /* T-P6-281: what the DRT gate reports when the runner's worker gets no processor time. A park (`Atomics.wait` with a
@@ -101,6 +102,52 @@ describe.runIf(typeof (Worker.prototype as unknown as { cpuUsage?: unknown }).cp
       expect([...looping.harness, ...blocked.harness]).toEqual([])
     }, 120000)
   }
+
+  /** The worker's `n`-th run of the function parks for ever; the runs before it loop. The count outlives the worker. */
+  const loopsUntil = (n: number): string => {
+    const name = `loopsUntil${n}`
+    writeFileSync(join(dir, `${name}.ts`), `
+import { appendFileSync, readFileSync } from "node:fs"
+export function ${name}(): number {
+  appendFileSync(${JSON.stringify(join(dir, `${name}.log`))}, "x")
+  if (readFileSync(${JSON.stringify(join(dir, `${name}.log`))}, "utf8").length >= ${n}) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0)
+  for (;;) { /* uses the processor */ }
+}
+`)
+    return name
+  }
+  it("the re-run of a time-sensitive case and the confirmation of a divergence keep the run's patience", async () => {
+    for (const n of [2, 3]) {
+      const name = loopsUntil(n)
+      const report = await runDrt({
+        functions: [{ ...fnOf(name, false), modulePath: join(dir, `${name}.ts`) }], codec, oracle, modules: [], seed: 1, casesPerFunction: 1, timeoutMs: 500, patienceMs: 5000, profile: "test",
+      })
+      // The patience is long enough for a loaded machine to give a loop its 3000 ms, and shorter than the default by far.
+      // Parked in the re-run (six times the budget), it is a harness failure; parked in the confirmation, the divergence did not reproduce.
+      expect(report.harness.map((h) => h.detail.includes("the call was given up 8000 ms after it started")), name).toEqual(n === 2 ? [true] : [])
+      expect(report.divergences.map((d) => [d.kind, d.status]), name).toEqual(n === 2 ? [] : [["timeout/ok", "flaky"]])
+      expect(report.verdict, name).toBe("fail")
+    }
+  }, 50000)
+
+  it("a probe of an Effect function passes its patience on: a run given up is a harness failure", async () => {
+    mkdirSync(join(dir, "node_modules"))
+    symlinkSync(dirname(createRequire(import.meta.url).resolve("effect/package.json")), join(dir, "node_modules", "effect"))
+    writeFileSync(join(dir, "e.ts"), `
+import { Effect } from "effect"
+export const lost = (): Effect.Effect<number> => Effect.sync(() => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0); return 7 })
+`)
+    const never: TsirType = { k: "lib", model: "lib:ts/never#type", args: [] } as unknown as TsirType
+    const fn: DrtFunction = { ...fnOf("lost", false), modulePath: join(dir, "e.ts"), effect: { success: NUM, failure: never, ports: [] } }
+    const probe = openCaseProbe({ codec, timeoutMs: 1000, patienceMs: 400, oracle }, "per-call")
+    try {
+      const { verdict } = await probe.runCase(fn, generateCases(fn, 1, 1, codec, undefined)[0]!)
+      expect(verdict).toMatchObject({ bucket: "harness" })
+      expect((verdict as { detail: string }).detail).toContain("starved: the call was given up 1400 ms after it started")
+    } finally {
+      probe.close()
+    }
+  }, 40000)
 
   it("a probe passes its patience on, and its run carries the undecided settle apart from a fault", async () => {
     const probe = openDifferentialProbe({ codec, timeoutMs: 500, patienceMs: 400, oracle }, "per-call")

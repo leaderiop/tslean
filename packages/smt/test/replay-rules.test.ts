@@ -467,6 +467,18 @@ describe("runner faults (D-06 A1) are recorded and never change a verdict (spec 
     expect(evidence.findings.filter((f) => f.k === "fault")).toHaveLength(2)
   })
 
+  it("what the target could not decide is a harness finding, never a fault of the module, and changes no verdict (T-P6-281)", async () => {
+    const reason = "whether the module leaves a runner fault is undecided"
+    for (const ts of [{ k: "returned", value: -1 }, { k: "returned", value: 5 }] as const) {
+      const scripted = scriptedTarget([{ ...row(ts), faults: [rejection] }])
+      const undecided = { replay: async (request: Parameters<typeof scripted.replay>[0]) => ({ ...(await scripted.replay(request)), undecided: [reason, reason] }) }
+      const decided = await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1, exact: true }, { target: scripted, timeoutMs: SOLVER_TIMEOUT_MS })
+      const evidence = await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1, exact: true }, { target: undecided, timeoutMs: SOLVER_TIMEOUT_MS })
+      expect(evidence).toEqual({ ...decided, findings: [{ k: "harness", args: [0], detail: reason }, ...decided.findings] })
+      expect(evidence.faults).toEqual([rejection])
+    }
+  })
+
   it("faults accumulate across the fraction decodings and the block-and-re-solve rounds, in order", async () => {
     const FRACTION = "(define-fun |v:l:x| () JsNum\n  (jsFrac 3 (/ 1.0 2.0)))"
     const fractions = await replayCounterexample(

@@ -710,7 +710,8 @@ const capFaults = (faults: readonly ReplayFault[]): readonly ReplayFault[] => (f
 
 /** What one attempt adds to its evidence besides the TS side's confirmation: the Lean side, the request line, the findings
  * of the Decision 7 table (the Lean side never changes `confirmed`, it only adds a finding) and the runner
- * faults, one per message (an attempt that leaks the same rejection twice names it once). */
+ * faults, one per message (an attempt that leaks the same rejection twice names it once). What the target could not decide about the faults (`ReplayRun.undecided`) is a harness finding: it says
+ * nothing about the module. */
 function attemptExtras(args: readonly unknown[], result: ReplayRun): Pick<ReplayEvidence, "lean" | "request" | "findings" | "faults"> {
   const { lean } = result
   const findings: ReplayFinding[] = []
@@ -722,6 +723,7 @@ function attemptExtras(args: readonly unknown[], result: ReplayRun): Pick<Replay
   } else if (lean.k === "harness") {
     findings.push({ k: "harness", args, detail: lean.detail })
   }
+  for (const detail of new Set(result.undecided ?? [])) findings.push({ k: "harness", args, detail })
   const seen = new Set<string>()
   const faults: ReplayFault[] = []
   for (const fault of result.faults) {

@@ -3,7 +3,7 @@ id: T-P6-281
 title: "The DRT gate reports a machine that gives the worker no processor time as a fault of the program: a false divergence"
 phase: P6
 lane: drt
-status: claimed
+status: in-progress
 owner: wf190-impl-T-P6-281
 claimed_at: 2026-12-26T07:35Z
 size: S

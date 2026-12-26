@@ -191,7 +191,6 @@ const { max, min, round } = Math
 const store = Atomics.store
 const toBig = BigInt
 const beatEvery = setInterval
-const stopBeat = clearInterval
 const PLAIN = new Set([Object.prototype, Array.prototype, Map.prototype, Set.prototype, null])
 // The Error constructor and the NativeErrors, by identity, read before user code runs (T-P6-06): a user class of the same name is not one.
 const NATIVE_ERRORS = new Map(${JSON.stringify(NATIVE_ERROR_CONSTRUCTORS)}.map((name) => [globalThis[name], name]))
@@ -321,7 +320,9 @@ function credit() {
   seenCpu = cpu
   publish()
 }
-// The settle (T-RUN-03 review F1): after the user's code returned, wait until the worker holds no pending timer, immediate or I/O request, or until it was given \`ms\`. A fault raised by anything armed in time is then reported before the reply, not lost with the worker. It looks at what is armed, not at the clock: only a timer within the poll granularity of the bound is scheduling-dependent.
+// While a call waits the thread uses no processor: the beat counts that time. Unref'd: it holds nothing open, and no settle sees it.
+beatEvery(credit, BEAT_MS).unref()
+// The settle (T-RUN-03 review F1): after the user's code returned, wait until the worker holds no pending timer, immediate or I/O request, or until it was given \`ms\` (the beat counts, so to within BEAT_MS). A fault raised by anything armed in time is then reported before the reply, not lost with the worker. It looks at what is armed, not at the clock: only a timer within the poll granularity of the bound is scheduling-dependent.
 // The worker's own port (the one the calls arrive on) is always held and is not the module's.
 const pending = () => resourcesOf().filter((kind) => kind !== "MessagePort").length
 async function settle(ms) {
@@ -330,7 +331,6 @@ async function settle(ms) {
     await new NativePromise((resolve) => defer(resolve))
     const held = pending()
     if (held === 0) return 0
-    credit()
     if (given >= ms * 1000) return held
     await new NativePromise((resolve) => pause(resolve, 1))
   }
@@ -369,14 +369,7 @@ async function drain() {
             const last = call.args[call.args.length - 1]
             // A rest call spreads its list (T-CHK-25); an ill-typed case's placeholder (not a list) is passed as it is.
             const r = call.rest === true && Array.isArray(last) ? target(...call.args.slice(0, -1), ...last) : target(...call.args)
-            let value = r
-            if (call.async) {
-              // While the call waits the thread uses no processor: the beat counts that time. Unref'd: it holds nothing open, and no settle sees it.
-              const beat = beatEvery(credit, BEAT_MS)
-              beat.unref()
-              try { value = await r } finally { stopBeat(beat) }
-            }
-            outcome = { ok: true, value }
+            outcome = { ok: true, value: call.async ? await r : r }
           }
         } catch (thrown) {
           if (thrown instanceof RangeError && /Maximum call stack size exceeded/.test(String(thrown.message))) outcome = { stack: true }
@@ -474,8 +467,6 @@ interface Watch {
   readonly budget: number
   /** What the worker was doing, for the text of the second limit. */
   readonly what: "the call" | "the settle after a call returned"
-  /** The end of the patience, on the clock of the wall. */
-  readonly endsAt: number
   /** The worker's processor time when the runner first looked, for a phase the worker has not started by then. */
   base: number | null
 }
@@ -511,7 +502,10 @@ class Runner implements TsRunner {
   private nextId = 0
   private closed = false
   private readonly queue: QueuedCall[] = []
+  /** The load limit while the module loads, then the end of the patience for the running phase. */
   private timer: ReturnType<typeof setTimeout> | null = null
+  /** When the runner next asks what the worker was given. */
+  private check: ReturnType<typeof setTimeout> | null = null
 
   private readonly moduleUrl: string
   private readonly timeoutMs: number
@@ -653,7 +647,9 @@ class Runner implements TsRunner {
 
   private clearTimer(): void {
     if (this.timer !== null) clearTimeout(this.timer)
+    if (this.check !== null) clearTimeout(this.check)
     this.timer = null
+    this.check = null
     this.watch = null
   }
 
@@ -665,51 +661,39 @@ class Runner implements TsRunner {
     // Once the call's reply is held, only the settle is running: its budget is the settle bound plus slack, not the call's.
     const settling = this.held !== null
     const budget = settling ? this.settleMs + SETTLE_SLACK_MS : (head.call.timeoutMs ?? this.timeoutMs)
-    this.watch = {
+    const watch: Watch = {
       phase: settling ? settlePhase(head.id) : runPhase(head.id),
       budget,
       what: settling || head.id < 0 ? "the settle after a call returned" : "the call",
-      endsAt: performance.now() + budget + this.patienceMs,
       base: null,
     }
-    this.waitFor(this.watch, budget)
+    this.watch = watch
+    // Two timers: a worker inside one long native call answers no question until that call ends, and the patience ends that wait too.
+    this.timer = this.after(budget + this.patienceMs, () => this.giveUp(watch))
+    this.check = this.after(budget, () => this.judge(watch))
   }
 
-  /** Run `f` in `ms`, unless the call or the settle of `watch` has ended by then. */
-  private later(watch: Watch, ms: number, f: () => void): void {
-    if (this.timer !== null) clearTimeout(this.timer)
+  /** Run `f` in `ms` for the running phase: `clearTimer` ends its timers with it. */
+  private after(ms: number, f: () => void): ReturnType<typeof setTimeout> {
     const gen = this.generation
-    this.timer = setTimeout(() => {
-      if (watch === this.watch) this.guarded(gen, f)
-    }, ms)
-  }
-
-  /** Give the worker `ms` more, and no longer than its patience, then look at what it was given. */
-  private waitFor(watch: Watch, ms: number): void {
-    const left = Math.max(0, watch.endsAt - performance.now())
-    this.later(watch, Math.min(ms, left), () => {
-      if (performance.now() >= watch.endsAt) this.giveUp(watch)
-      else this.judge(watch)
-    })
+    return setTimeout(() => this.guarded(gen, f), ms)
   }
 
   /** The budget has passed on the wall: the worker is at fault if it was given that much, and gets the rest if it was not. */
   private judge(watch: Watch): void {
-    // A worker inside one long native call answers nothing until that call ends: the patience ends that wait too.
-    this.later(watch, watch.endsAt - performance.now(), () => this.giveUp(watch))
     const gen = this.generation
     void this.givenMs(watch).then((given) => {
       if (watch !== this.watch) return // it ended while the question was on its way
       this.guarded(gen, () => {
         if (given >= watch.budget) this.fault({ k: "timeout", ms: watch.budget })
-        else this.waitFor(watch, Math.max(RECHECK_MS, watch.budget - given))
+        else this.check = this.after(Math.max(RECHECK_MS, watch.budget - given), () => this.judge(watch))
       })
     })
   }
 
   /** The patience has ended. What the worker posted before is read first: the host's own thread may have been stalled as well. */
   private giveUp(watch: Watch): void {
-    this.later(watch, 0, () => {
+    this.timer = this.after(0, () => {
       const message = `${watch.what} was given up ${watch.budget + this.patienceMs} ms after it started, and the worker was not seen to use its budget of ${watch.budget} ms: the machine did not run it, or the module blocks without using the processor`
       this.fault({ k: "runner", cause: "starved", message })
     })

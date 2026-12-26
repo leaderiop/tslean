@@ -1192,6 +1192,14 @@ describe("a worker that gets no processor time is no fault of the module (T-P6-2
     })
   }
 
+  reads("the settle starts from nothing: what its call waited or computed is not taken from the settle bound", async () => {
+    for (const [wait, busy] of [[600, 0], [0, 600]] as const) {
+      const runner = start({ isolation: "per-call", settleMs: 400, timeoutMs: HANG_BOUND_MS })
+      expect(values(await runner.run([asyncCall("workThenChain", wait, busy, 40)]))).toEqual([9])
+      expect(runner.faults().map((f) => f.message), `waited ${wait}, computed ${busy}`).toEqual(["chain after work"])
+    }
+  })
+
   reads("a call that blocks for ever without the processor ends at the second limit as `starved`, and the next call runs on a fresh worker", async () => {
     const runner = start({ patienceMs: 500 })
     const outs = await watched(runner.run([call("parkedForEver"), call("countCall")]), "parkedForEver")
@@ -1205,6 +1213,15 @@ describe("a worker that gets no processor time is no fault of the module (T-P6-2
     expect(outs).toMatchObject([{ k: "runner", cause: "starved" }])
   })
 
+  it("a call that ended leaves no timer of its limits on the host", async () => {
+    const timers = (): number => (globalThis as unknown as { process: { getActiveResourcesInfo(): string[] } }).process.getActiveResourcesInfo().filter((kind) => kind === "Timeout").length
+    const runner = start({ timeoutMs: 60000 })
+    await runner.run([call("countCall")])
+    const before = timers()
+    for (let i = 0; i < 40; i += 1) await runner.run([call("countCall")])
+    expect(timers() - before).toBeLessThan(20) // vitest has timers of its own; a leak is one or two for each call
+  })
+
   it("the default patience is a minute", () => {
     expect(DEFAULT_PATIENCE_MS).toBe(60000)
     expect((start() as unknown as { patienceMs: number }).patienceMs).toBe(DEFAULT_PATIENCE_MS)
@@ -1213,6 +1230,19 @@ describe("a worker that gets no processor time is no fault of the module (T-P6-2
   reads("an async call is not charged for a stall between its waits", async () => {
     const runner = start()
     expect(await runner.run([asyncCall("parkedBetweenWaits", 20, 900)])).toMatchObject([{ k: "returned", value: 900 }])
+  })
+
+  reads("what an async call computed is counted once, not again at every beat after it", async () => {
+    // It is given about 300 ms of its 1000; charged again at each of the ten beats of the wait, it would be over 1000 when the runner first asks.
+    const runner = start({ timeoutMs: 1000 })
+    expect(await runner.run([asyncCall("burstsThenPark", 200, 100, 1500)])).toMatchObject([{ k: "returned", value: 200 }])
+    expect(runner.faults()).toEqual([])
+  })
+
+  reads("the processor time an async call uses between its waits is counted in full: it ends as a timeout, not as `starved`", async () => {
+    // One beat per burst: counted as waiting, the 400 ms of a burst are 20, and ten seconds of bursts stay below the budget.
+    const outs = await watched(start({ timeoutMs: 1000, patienceMs: 9000 }).run([asyncCall("burstsForEver", 400)]), "burstsForEver")
+    expect(outs).toEqual([{ k: "timeout", ms: 1000 }])
   })
 
   it("what never ends is a timeout with its budget, as before: a loop, a promise that never settles, a timer that loops while the call waits", async () => {
@@ -1250,6 +1280,15 @@ describe("a worker that gets no processor time is no fault of the module (T-P6-2
     }
     await late({ patienceMs: 0 })
     await withoutReading(() => late({}))
+    // The call behind it, still running when the late reply is read, is not blamed for it.
+    await withoutReading(async () => {
+      const runner = start()
+      await runner.run([call("countCall")])
+      await new Promise<void>((resolve) => (globalThis as unknown as { setImmediate(f: () => void): void }).setImmediate(resolve))
+      const pending = runner.run([call("countCall"), { ...asyncCall("parkedBetweenWaits", 600, 0), timeoutMs: HANG_BOUND_MS }])
+      stallHost(700)
+      expect(values(await pending)).toEqual([2, 0])
+    })
   })
 
   it("LIMIT: where Node cannot read a worker's processor time (before 24.6) the budget is the clock's, as it was", async () => {

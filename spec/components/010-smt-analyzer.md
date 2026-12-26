@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-010 |
-> | Revision | 1.11 |
+> | Revision | 1.12 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.12 (2026-12-26): CCR-EL-407 — T-P6-281 (EL-COMP-009 revision 1.35; D-06 A1): §7 *Findings*, *Faults*: a settle the runner gave up without seeing the worker use its budget is a `harness` finding of the attempt, not a fault of the module. No report format change. |
 > | Change History | 1.11 (2026-11-29): CCR-EL-241 — T-RUN-10 (C06.10; D-06, D-08) bounds string inputs by the function's own literals, not by `--depth` alone (§5, §6). A top-level string input was asserted `(<= (seq.len s) N)`, so `coupon === "FLASH"` was dead at the default depth 3 and a buggy function was reported BOUNDED (`{qty: 11, coupon: "FLASH"}` returns -1). It is now bounded by S = max(N, L), L the longest string literal (UTF-16 code units) of the parameter types, the body, the switch cases and the requires/ensures, or one more than a number literal a string's `.length` is compared with, whichever is larger (`stringBound` in `packages/smt/src/encode.ts`). S is capped at `STRING_BOUND_CAP` = 32, chosen from measured Z3 times; an L above both N and the cap is never clamped silently: the function is `unknown` with the reason `string literal of <n> code units exceeds the string bound cap 32` (or `string length threshold of <n> code units …`). Arrays keep N; string record fields and array elements stay unbounded in length. Localization re-encodes at d with S = max(d, L). No report format change: a function whose strings fit in N encodes byte-identically, and the corpus digest is unchanged. |
 > | Change History | 1.10 (2026-10-11): CCR-EL-238 — T-CLAIM-09 (C08.11; D-08 Decision 1, D-10 §8, D-11) names every bench entry. The report is `smt-analyze/4` (the single further format change D-10 §8 allows after `smt-analyze/3`): each `bench.entries[i]` carries `module` and `fn`, the declaration id `v:<module>#<fn>` of the seeded function, beside `bug` (key order `module`, `fn`, `bug`, `verdict`, …), so a violation of the bench is located by the function it names. The bench's functions are a closed catalogue, `BENCH_CATALOGUE` in `packages/cli/src/claims.ts` (module `bench.ts`; `wrong-arithmetic-op` is `wrongOp`, `emod-vs-tmod` is `emodBug`, `off-by-one-bound` is `offByOne`, `dropped-negation` is `droppedNeg`), which `benchSet` builds and `claimInvariants` checks the entries against: an entry that names a function the bench does not have (a ghost), a module other than `bench.ts`, a bug carried by another function or an unknown bug, a repeated function or a missing one is a located violation (`bench.entries[i] ("v:bench.ts#<fn>"): …`, a name a forged document chose printed bounded), and `ts-lean analyze` refuses to write such a document as before (`invalid smt-analyze/4`). An `smt-analyze/3` document (anonymous entries) is no longer read: `ts-lean report` answers `unsupported document: smt-analyze/3 (regenerate the report: ts-lean analyze --out <file>)` and exits 2. Nothing else changes: the function rows, the summary, the timings file (`smt-analyze-timings/1`, its entries still keyed by `bug`) and the report bytes of a run without `--bench` are those of revision 1.9, apart from the format name. |
 > | Change History | 1.9 (2026-10-11): CCR-EL-234 — T-RUN-09 (C06.9; D-06, D-07) revises §7 (Skips): the oracle build of `ts-lean analyze` is bounded, interruptible and specified where it was silent. Each `lake` call of a build (the version check, `lake build tsl-oracle`) has a bound (default 1800 s, `--oracle-build-timeout <seconds>` or `TSL_ORACLE_BUILD_TIMEOUT`); a build that outlives it is killed with the process group of the `lake` the run started and every Lean side that needed it is `skipped` with `oracle unavailable: oracle build timed out after <N>s`, never a hang or a throw. SIGINT and SIGTERM remove every workspace the run created and end it with the signal (the build is asynchronous so the handler runs while `lake` does). The order of two skip reasons is stated: `analyze` names an argument with no `tsl-value/0` form BEFORE a translator refusal (its report is per argument), where DRT (EL-COMP-009) reports the refusal first (its report is per declaration). `--root` defaults to the nearest ancestor of the working directory holding a `lakefile.toml` or `lakefile.lean`, and a root without a `lakefile.toml` is the reason `--root <dir> has no lakefile.toml (it must be this repository, which provides TsLean)`. No report field, schema or verdict changes. |
@@ -384,7 +385,8 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
 - **Findings.** `ReplayEvidence.findings` holds, in attempt order, the
   findings of every attempt: `translation-divergence` (the attempt's
   arguments, the request line, the comparator's kind and both sides' text),
-  `harness` (the detail) and `fault` (below). `ReplayEvidence.lean` and
+  `harness` (the detail: a pair the comparator could not classify, or a
+  settle the runner gave up, below) and `fault` (below). `ReplayEvidence.lean` and
   `request` are those of the reported attempt (the confirming one, else the
   first model's). Gating a report on a finding is not decided here (D-08).
 - **Faults.** A runner fault is an unhandled promise rejection or an
@@ -403,7 +405,10 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   which settles after its reply is finished). The settle never changes the
   attempt's outcome: a timer of the module that exits or blocks the worker
   during it leaves the TS side `returned` (or `threw`), and the death is a
-  fault. A
+  fault. A settle whose worker the machine did not run, or whose module blocks
+  without the processor (EL-COMP-009 §8.5), is given up by the runner: nothing
+  is known about the module, so the port carries it apart from the faults
+  (`ReplayRun.undecided`) and it is a `harness` finding. A
   timer later than the bound, an `unref()`ed timer and anything raised after
   the attempt ends are not observable, so a replay whose module leaves only
   such a fault carries none and is reported as it would be without it.

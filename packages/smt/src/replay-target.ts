@@ -65,13 +65,16 @@ export interface ReplayRun {
   readonly request: string | null
   /** The runner faults that surfaced during this attempt. Never part of the verdict. */
   readonly faults: readonly ReplayFault[]
+  /** Present when the target cannot say whether the module left a fault (its worker was given no time to show one, EL-COMP-009
+   * §8.3), one text per reason. It says nothing about the module: replay reports each as a `harness` finding, never as a `fault`. */
+  readonly undecided?: readonly string[]
 }
 
 /** What replay reports beside a verdict (spec 010 §7): never silent, never a change of verdict. */
 export type ReplayFinding =
   /** The TS side and the Lean oracle disagree at an attempted input: a translator or model defect. */
   | { readonly k: "translation-divergence"; readonly args: readonly unknown[]; readonly request: string | null; readonly kind: string; readonly ts: string; readonly lean: string }
-  /** The comparator could not classify the pair: never agreement. */
+  /** The comparator could not classify the pair (never agreement), or the target could not say whether the module left a fault. */
   | { readonly k: "harness"; readonly args: readonly unknown[]; readonly detail: string }
   /** The module left a runner fault during the attempt. */
   | { readonly k: "fault"; readonly args: readonly unknown[]; readonly message: string; readonly afterCall: number }
