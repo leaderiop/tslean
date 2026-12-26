@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-253]
+depends_on: [T-P6-253, T-P6-212]
 human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
