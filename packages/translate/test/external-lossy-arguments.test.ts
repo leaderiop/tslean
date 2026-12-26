@@ -128,10 +128,10 @@ describe("an external over an operand whose encoding dropped what the member rea
       ...["TsLean.JsNum.frac", "(TsLean.JsNum.int 1)"].map((key) => `#guard (match (fromKeys (TsLean.JsMap.ofEntries [(.num ${key}, ${numberTerm(0)})])).run with | ${key.endsWith("frac") ? FAILS("nonIntegral") : "some (.ok _)"} => true | _ => false)`),
       guard(e, "lookup", 0.25, FAILS("nonIntegral")),
       guard(e, "lookup", 2, "some (.ok _)"),
-      guard(e, "fromMap", 0, "some (.ok _)"),
+      ...["fromMap", "fromWritten"].map((fn) => guard(e, fn, 0, "some (.ok _)")),
       // Both zeros print and compare alike; moved elements and a callback that is never called stop nothing.
       ...["fixed", "list", "record", "found"].map((fn) => guard(e, fn, -0, "some (.ok _)")),
-      ...["moved", "neverCalled", "fromMap"].map((fn) => guard(e, fn, 0.25, "some (.ok _)")),
+      ...["moved", "neverCalled", "fromMap", "fromWritten"].map((fn) => guard(e, fn, 0.25, "some (.ok _)")),
     ]
     const outcome = await lean(probe(e, answering, guards), { name: "LossyExternalsRun" })
     expect(outcome.output).not.toContain("error")

@@ -45,6 +45,7 @@ export const variants = (x: number): string => JSON.stringify([{ k: "x", v: 1 },
 export const recordOrNull = (x: number): string => JSON.stringify([{ b: 1, a: x }, null], null, 2)
 export const lookup = (x: number): boolean => new Map<number, { a: number }>([[1, { a: 1 }]]).has(x)
 export const fromMap = (x: number): Record<string, number> => Object.fromEntries(new Map([["a", x]]))
+export const fromWritten = (x: number): Record<string, number> => Object.fromEntries([[1, x]])
 export const fromKeys = (m: ReadonlyMap<number, number>): Record<string, number> => Object.fromEntries(m)
 export const subset = (x: number, ys: Set<number>): boolean => new Set([x]).isSubsetOf(ys)
 export const hasKey = (x: number): boolean => { const m = new Map<number, { a: number }>([[1, { a: 1 }]]); m.set(x, { a: 1 }); return m.has(0.25) }
