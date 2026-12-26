@@ -790,9 +790,9 @@ function recordName(ctx: TypeMapContext, member: TsirType): string {
  * checker gives the literal `[]`. */
 function isEmptyList(ctx: TypeMapContext, part: CheckerType): boolean {
   const facts = ctx.adapter.typeFacts(part)
-  const kind = certain(() => (facts.has("tuple") ? "tuple" : facts.has("array") ? "array" : undefined))
-  if (kind === "tuple") return certain(() => ctx.adapter.tupleElements(part))?.length === 0
-  if (kind === undefined) return false
+  const shape = certain(() => (facts.has("tuple") ? "tuple" : facts.has("array") ? "array" : undefined))
+  if (shape === "tuple") return certain(() => ctx.adapter.tupleElements(part))?.length === 0
+  if (shape === undefined) return false
   const element = certain(() => ctx.adapter.typeArguments(part))?.[0]
   return element !== undefined && ctx.adapter.typeFacts(element).has("never")
 }
