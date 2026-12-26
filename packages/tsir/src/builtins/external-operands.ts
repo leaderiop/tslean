@@ -6,8 +6,10 @@
  * record of a variant has no tag (`{ k: "x", v: 1 }` and `{ k: "y", v: 1 }` are one structure), an
  * object has no identity and no frozen state (ADR-EL-012), a function has no text and one failure for all it cannot compute.
  * Two operands that differ only there may give two results, while Lean proves them equal. {@link externalOperands} judges
- * each operand of a call, whatever it is nested in, and answers one of five things for each detail its encoding drops:
+ * each operand of a call, whatever it is nested in, and answers one of six things for each detail its encoding drops:
  *
+ *  - its type declares less than the place it moves to: a key it may hold unseen is read there, so the call has no value (`lost`,
+ *    whatever the member does with the operand, {@link movedUnseen});
  *  - its type says it (the tag of a variant, which nil a field holds): it is part of the name of the constant, whatever the member
  *    does with the operand, so calls that differ in it call two constants ({@link typeSays}, for every operand and the result);
  *  - the member does not read it: {@link ROWS}, a listed fact with its ECMA-262 clause. Default deny: an operand no row
@@ -19,7 +21,8 @@
  *  - otherwise the call has no value in the model (`lost`): the front end refuses it, and so does the translator.
  *
  * Pure over TSIR: no checker, no `node:` import. */
-import { fieldValueType, unaliased, type RecordDecl, type TypeTable, type VariantTag } from "../decls.ts"
+import { fieldValueType, recordsOf, unaliased, type RecordDecl, type TypeTable, type UnionDecl, type VariantTag } from "../decls.ts"
+import { alignFunctionParams } from "../flows.ts"
 import type { TsirExpr, TsirTag, TsirType, TsirTypeDecl, TypeId } from "../schema.ts"
 import { isUnknownType } from "../unknown.ts"
 import { builtinCallOf } from "./catalogue.ts"
@@ -312,11 +315,14 @@ const tagText = ({ field, tag }: VariantTag): string => `${JSON.stringify(field)
  * otherwise. `""`: the encoding has all the type says; `undefined`: what it says is not known.
  *
  * Fractions are not here: a run stops at each. The nils that the signature of the constant shows (`externals.ts` of the translator)
- * are left out, `shown`: those outside every declaration. A declaration is written once and named by its number after that, so
- * the text is as long as the type and ends for one that holds itself. */
+ * are left out, `shown`: those outside every declaration. A declaration is written once, and one that is met again is `#n`, where its text
+ * is `#n=` that text: a reference names what the text shows, never a count of what it leaves out. So the text is as long as the type and
+ * ends for one that holds itself. */
 export function typeSays(type: TsirType, types: TypeTable): string | undefined {
-  /** The number of each declaration met; `null`: it says nothing. */
-  const met = new Map<string, number | null>()
+  /** The mark of each declaration met; `null`: it says nothing. No text of a type has a line feed (JSON escapes it). */
+  const met = new Map<string, string | null>()
+  /** The marks of the declarations met again. */
+  const again = new Set<string>()
   class Unknown extends Error {}
   /** The parts of a holder, nothing when no part says anything. */
   const parts = (texts: readonly string[], text: (joined: string) => string): string => (texts.every((t) => t === "") ? "" : text(texts.join(",")))
@@ -331,6 +337,7 @@ export function typeSays(type: TsirType, types: TypeTable): string | undefined {
       case "set":
         return parts([says(t.elem, shown)], (joined) => `set[${joined}]`)
       case "map": {
+        // A key is a scalar today, which says nothing (a nil as a key is refused, `TSL-E205`); the test writes one that does.
         const held = [says(t.key, shown), says(t.value, shown)]
         return t.plain === true ? `plain[${held.join(",")}]` : parts(held, (joined) => `map[${joined}]`)
       }
@@ -354,14 +361,19 @@ export function typeSays(type: TsirType, types: TypeTable): string | undefined {
   }
   const declared = (id: string): string => {
     const known = met.get(id)
-    if (known !== undefined) return known === null ? "" : `"${known}"`
-    const number = met.size
-    met.set(id, number)
+    if (known === null) return ""
+    if (known !== undefined) {
+      again.add(known)
+      return `\n${known}\n`
+    }
+    const mark = String(met.size)
+    met.set(id, mark)
     const decl = types.decl(id)
     if (decl === undefined) throw new Unknown()
     const text = declarationSays(decl)
-    if (text === "") met.set(id, null)
-    return text
+    if (text !== "") return `\n${mark}=\n${text}`
+    met.set(id, null)
+    return ""
   }
   const declarationSays = (decl: TsirTypeDecl): string => {
     switch (decl.k) {
@@ -387,7 +399,9 @@ export function typeSays(type: TsirType, types: TypeTable): string | undefined {
     return tags.length + fields.length === 0 ? "" : `{${[...tags.map(tagText), ...fields].join(",")}}`
   }
   try {
-    return says(type, true)
+    // Numbered in the order the text has them, so that what says nothing changes no number.
+    const order = new Map<string, number>()
+    return says(type, true).replace(/\n(\d+)(=?)\n/g, (_, mark: string, given: string) => (again.has(mark) ? `#${order.get(mark) ?? order.set(mark, order.size).get(mark)!}${given}` : ""))
   } catch (error) {
     if (error instanceof Unknown) return undefined
     throw error
@@ -522,6 +536,183 @@ function callbackCheck(call: ExternalCall, i: number, calling: TsirType | undefi
   return undefined
 }
 
+/** The types a structural type holds, one level down; `undefined`: it is no container. A library type holds its arguments. */
+function heldBy(type: TsirType): readonly TsirType[] | undefined {
+  switch (type.k) {
+    case "option":
+      return [type.some]
+    case "array":
+    case "set":
+      return [type.elem]
+    case "tuple":
+      return type.elems
+    case "map":
+      return [type.key, type.value]
+    case "lib":
+      return type.args
+    default:
+      return undefined
+  }
+}
+
+/** A value an operand gives away: its type, and the expression where the call writes it. */
+interface Given {
+  readonly type: TsirType
+  readonly expr?: TsirExpr
+  /** The keys that the result does not have from it, whatever it holds: one an exact value does not have (R-Exact; what it holds is not known
+   * to be exact), one that another operand gives. */
+  readonly without?: (key: string) => boolean
+}
+
+/** Could a value of `given` hold a key that its type does not declare and `to` does (T-P6-293)? The encoding has no such key, so what the
+ * result says there is not fixed by it: with `x: { v: number }` and `W = { v: number; k?: string }`, `Array.of<W>(x)[0].k` is the `k` of
+ * whatever `x` is. It is the question `TSL-E305` asks at a flow site (`missingOnWidening` of the front end); an operand of an external
+ * lands at none, but for those of `parameterTypes`. A required key counts as an optional one: a predicate claims it
+ * (`xs.findLast((x): x is W => true)`). A type of which nothing is known is refused by what it says ({@link told}). */
+function mayGainKey(given: Given, to: TsirType, types: TypeTable, seen: Set<string> = new Set()): boolean {
+  const [from, into] = [types.resolve(given.type), types.resolve(to)]
+  if (from.k === "unresolved" || into.k === "unresolved") return false
+  const [src, dst] = [from.ty, into.ty]
+  const again = (type: TsirType, at: TsirType, expr?: TsirExpr): boolean => mayGainKey({ type, ...(expr === undefined ? {} : { expr }) }, at, types, seen)
+  if (src.k === "option") return mayGainKey({ ...given, type: src.some }, dst, types, seen)
+  if (dst.k === "option") return mayGainKey(given, dst.some, types, seen)
+  const written = given.expr?.k === "object" || given.expr?.k === "array" ? given.expr : undefined
+  if (written === undefined) {
+    if (sameType(src, dst)) return false
+    const pair = JSON.stringify([src, dst, given.without !== undefined])
+    if (seen.has(pair)) return false
+    seen.add(pair)
+  }
+  if (into.k === "decl" && into.decl.k === "typeofUnion") return into.decl.members.some((member) => mayGainKey(given, member, types, seen))
+  if (from.k === "decl") {
+    if (from.decl.k === "enum") return false
+    if (from.decl.k === "typeofUnion") return from.decl.members.some((member) => again(member, dst))
+    if (isOpen(dst)) return true
+    // The value of a plain object keeps each of its keys, one its type does not declare too.
+    if (dst.k === "map") return dst.plain === true
+    // A library type that names nothing (`{}`) may be any object; another has it where it names it.
+    if (into.k !== "decl") return dst.k === "lib" && (dst.args.length === 0 || dst.args.some((arg) => again(src, arg)))
+    if (into.decl.k !== "record" && into.decl.k !== "union") return false
+    const [sources, targets] = [recordsWithTags(from.decl, types), recordsWithTags(into.decl, types)]
+    return sources.some((source) => targets.some((target) => {
+      if (source.tags === undefined || target.tags === undefined) return false
+      const { record, tags } = source
+      // A value with one tag has no other: it is not of this variant.
+      const differ = (of: TaggedRecord, tag: VariantTag): boolean => { const own = tagAt(of, tag.field); return own !== undefined && own !== tag.tag }
+      if (target.tags.some((tag) => differ(source, tag)) || tags.some((tag) => differ(target, tag))) return false
+      return target.record.fields.some((slot) => {
+        const field = record.fields.find((f) => f.name === slot.name)
+        const value = written?.k === "object" ? written.fields.find((f) => f.name === slot.name)?.value : undefined
+        // A key that an object written here leaves out is absent.
+        if (field !== undefined) return (written?.k !== "object" || value !== undefined) && again(fieldValueType(field), fieldValueType(slot), value)
+        if (tags.some((own) => own.field === slot.name)) return false
+        return written?.k === "object" ? value !== undefined : given.without?.(slot.name) !== true
+      })
+    }))
+  }
+  if (isOpen(src)) return holdsKeys(dst, types, src)
+  if (isOpen(dst)) return holdsKeys(src, types)
+  if (src.k === "fn" && dst.k === "fn") {
+    // A parameter is given from the other side.
+    return alignFunctionParams(src, dst).some((pair) => again(pair.dst, pair.src)) || again(src.result, dst.result) || (src.throws !== null && dst.throws !== null && again(src.throws, dst.throws))
+  }
+  // A plain object has its keys in its encoding, and its values may be those of a record; no other container is a value of a record type
+  // (`TSL-E305`).
+  const slots = (): readonly TsirType[] => (src.k === "map" && src.plain === true ? recordsOf(dst, { resolve: (id) => types.decl(id) }).flatMap((record) => record.fields.map(fieldValueType)) : [])
+  const places = heldBy(dst) ?? slots()
+  const held = heldBy(src) ?? []
+  if (written?.k === "array" && written.items.every((item) => item.k === "item")) {
+    return written.items.some((item, i) => (dst.k === "tuple" ? dst.elems.slice(i, i + 1) : places).some((place) => again(src.k === "tuple" ? (src.elems[i] ?? item.value.type) : held[0]!, place, item.value)))
+  }
+  // Position by position where both have the same ones; a library type may take what its arguments name, too.
+  const pairwise = held.length === places.length && (src.k === "lib" && dst.k === "lib" ? src.model === dst.model : src.k === dst.k)
+  if (pairwise) return held.some((type, i) => again(type, places[i]!) || (src.k === "lib" && again(places[i]!, type)))
+  return held.some((type) => places.some((place) => again(type, place)))
+}
+
+/** A type with its aliases followed. */
+const withoutAliases = (type: TsirType, types: TypeTable): TsirType | undefined => { const resolved = types.resolve(type); return resolved.k === "unresolved" ? undefined : resolved.ty }
+const sameType = (a: TsirType, b: TsirType): boolean => typeText(a) === typeText(b)
+const typeText = (type: TsirType): string => JSON.stringify(type)
+
+/** A value the model holds by name, which shows whatever keys it has: `unknown`, or a class of the library. */
+const isOpen = (type: TsirType): boolean => type.k === "opaque" && !isDateValueType(type) && !isRegExpValueType(type)
+
+/** A record with the tags a value of it has; `undefined`: they are not known. */
+interface TaggedRecord {
+  readonly record: RecordDecl
+  readonly tags: readonly VariantTag[] | undefined
+}
+
+/** The records a value of the declaration may be of. */
+function recordsWithTags(decl: RecordDecl | UnionDecl, types: TypeTable): readonly TaggedRecord[] {
+  if (decl.k === "record") return [{ record: decl, tags: tagsOf(decl, types) }]
+  return decl.variants.flatMap(({ record: id, tag }) => { const record = types.decl(id); return record?.k === "record" ? [{ record, tags: [{ field: decl.tagField, tag }] }] : [] })
+}
+
+/** The tag at `name`: one its type says it has, or one its record keeps as a field (`{ k: "x" }` that is no variant of a union). */
+function tagAt({ record, tags }: TaggedRecord, name: string): VariantTag["tag"] | undefined {
+  const own = record.fields.find((f) => f.name === name)
+  return tags?.find((tag) => tag.field === name)?.tag ?? (own !== undefined && own.type.k === "lit" && typeof own.type.value !== "number" ? own.type.value : undefined)
+}
+
+/** Does a value of `type` hold an object with keys, one of the type `but` left out? */
+function holdsKeys(type: TsirType, types: TypeTable, but?: TsirType, seen: Set<string> = new Set()): boolean {
+  if (type.k === "ref") {
+    if (seen.has(type.decl)) return false
+    seen.add(type.decl)
+  }
+  const resolved = types.resolve(type)
+  if (resolved.k === "unresolved") return false
+  if (resolved.k === "decl") return resolved.decl.k === "typeofUnion" ? resolved.decl.members.some((member) => holdsKeys(member, types, but, seen)) : resolved.decl.k !== "enum"
+  return (isOpen(resolved.ty) && (but === undefined || !sameType(resolved.ty, but))) || (heldBy(resolved.ty)?.some((held) => holdsKeys(held, types, but, seen)) ?? false)
+}
+
+/** What a value gives away when its elements are moved: each of them, and with `fields` the values of an object, read by key or by index. */
+function partsOf({ type, expr }: Given, types: TypeTable, fields: boolean): readonly Given[] {
+  const resolved = types.resolve(type)
+  if (resolved.k === "decl" && resolved.decl.k !== "enum" && resolved.decl.k !== "typeofUnion") {
+    if (!fields) return []
+    const written = expr?.k === "object" ? expr : undefined
+    return recordsOf(type, { resolve: (id) => types.decl(id) }).flatMap((record) => record.fields.map((f) => { const value = written?.fields.find((own) => own.name === f.name)?.value; return { type: fieldValueType(f), ...(value === undefined ? {} : { expr: value }) } }))
+  }
+  if (resolved.k !== "type") return []
+  const held = resolved.ty
+  if (held.k === "option") return partsOf({ type: held.some, ...(expr === undefined ? {} : { expr }) }, types, fields)
+  if (expr?.k === "array" && (held.k === "array" || held.k === "tuple") && expr.items.every((item) => item.k === "item")) return expr.items.map((item, i) => ({ type: held.k === "array" ? held.elem : (held.elems[i] ?? item.value.type), expr: item.value }))
+  return (heldBy(held) ?? []).map((part) => ({ type: part }))
+}
+
+/** The places of a value of `type` that a member can put a moved value at: the value itself, and what the containers in it hold, at any
+ * depth; nothing inside an object, which the member did not make. `inside`: the member makes the outermost container, an object of
+ * groups too, so the value is no place itself. */
+function placesOf(type: TsirType, types: TypeTable, inside: boolean, seen: Set<string> = new Set()): readonly TsirType[] {
+  if (type.k === "ref") {
+    if (seen.has(type.decl)) return []
+    seen = new Set([...seen, type.decl])
+  }
+  const resolved = types.resolve(type)
+  if (resolved.k === "unresolved") return [type]
+  if (resolved.k === "decl") return inside && resolved.decl.k === "record" ? resolved.decl.fields.flatMap((f) => placesOf(fieldValueType(f), types, false, seen)) : [type]
+  const held = heldBy(resolved.ty)
+  return held === undefined ? [type] : [...(inside ? [] : [type]), ...held.flatMap((part) => placesOf(part, types, false, seen))]
+}
+
+/** Could the member move a value of the operand to a place of the result that declares a key the value may hold unseen? No row says where a
+ * member puts what it moves: each value it may take is asked at each place, so a member nobody thought of is refused, not trusted. */
+function movedUnseen(call: ExternalCall, operand: Given, use: OperandUse, types: TypeTable): boolean {
+  const inside = use === "iterate" || use === "own" || use === "entries"
+  const places = placesOf(call.type, types, inside)
+  const parts = partsOf(operand, types, inside)
+  /** What the elements hold too, at any depth, for a member that takes them apart. */
+  const flattened = (given: readonly Given[], seen: ReadonlySet<string> = new Set()): readonly Given[] =>
+    given.flatMap((part) => (seen.has(typeText(part.type)) ? [] : [part, ...flattened(partsOf(part, types, false), new Set([...seen, typeText(part.type)]))]))
+  // An iteration of a map gives its pairs, one of a list the elements, which are pairs.
+  const moved = use === "entries" && withoutAliases(operand.type, types)?.k !== "map" ? parts.flatMap((pair) => partsOf(pair, types, false)) : builtinCallOf(call)?.ref.member === "flat" ? flattened(parts) : parts
+  const given = [...(inside ? [] : [operand]), ...moved]
+  return given.some((value) => places.some((place) => mayGainKey(value, place, types)))
+}
+
 /** The operands of an external call, each judged: the receiver (at the payload of an optional chain) and the arguments at
  * the types they land at. Every one goes through {@link told}, whatever its member reads: what its type says is in the constant's
  * name, and what the type of the result says is, when it says something (`result`; a list of functions may be moved to a type whose
@@ -536,9 +727,21 @@ export function externalOperands(call: ExternalCall, types: TypeTable): { readon
   const targets = BUILTIN_FLOW_FACTS.parameterTypes(call, types)
   // An operand of a member no row names is read for its identity and its state too.
   const held = reads === undefined
+  // Where the answers of a callback make the result (`map`, a fold), each operand gets there through it, or as the seed: both are flow sites.
+  const answered = builtin?.row.facts.callbacks.some((flow) => (flow.result === "resultElement" || flow.result === "accumulator") && call.args[flow.arg]?.type.k === "fn") === true
+  const argumentUse = (i: number): Operand => reads?.args?.[i] ?? reads?.rest ?? "all"
+  /** The keys the exact operands have, which replace those of the target they are merged into (`Object.assign`). */
+  const merged = new Set(call.args.flatMap((arg, i) => (argumentUse(i) === "members" ? recordsOf(arg.type, { resolve: (id) => types.decl(id) }).flatMap((record) => [...record.fields.map((f) => f.name), ...(types.variantTags(record.id) ?? []).map((tag) => tag.field)]) : [])))
+  /** `judged`, unless a key that the operand may hold unseen is read where the member moves it. */
+  const moved = (judged: JudgedOperand, operand: Given, use: Operand): JudgedOperand => {
+    if (isLost(judged) || answered) return judged
+    const given = { ...operand, without: use === "members" ? () => true : (key: string) => merged.has(key) }
+    return movedUnseen(call, given, typeof use === "string" ? use : use.items, types) ? { lost: "keys" } : judged
+  }
   const receiverType = call.receiver?.type
   const payload = receiverType?.k === "option" ? receiverType.some : receiverType
-  const receiver = call.receiver === undefined || payload === undefined ? undefined : call.receiver.type === payload ? judge(call.receiver, payload, reads?.receiver ?? "all", held, types) : judgeType(payload, reads?.receiver ?? "all", held, types)
+  const receives = reads?.receiver ?? "all"
+  const receiver = call.receiver === undefined || payload === undefined ? undefined : moved(call.receiver.type === payload ? judge(call.receiver, payload, receives, held, types) : judgeType(payload, receives, held, types), { type: payload, expr: call.receiver }, receives)
   const argument = (arg: TsirExpr, i: number): JudgedOperand => {
     if (functionOperand(arg.type, { resolve: (id) => types.decl(id) }) !== undefined) {
       const check = callbackCheck(call, i, targets?.[i], types)
@@ -546,7 +749,8 @@ export function externalOperands(call: ExternalCall, types: TypeTable): { readon
       // A function a member calls is no value it only carries, whatever the row says of its position.
       if (builtin === undefined || builtin.row.facts.callbacks.some((flow) => flow.arg === i)) return { lost: "code" }
     }
-    return judge(arg, targets?.[i] ?? arg.type, reads?.args?.[i] ?? reads?.rest ?? "all", held, types)
+    const [target, use] = [targets?.[i] ?? arg.type, argumentUse(i)]
+    return moved(judge(arg, target, use, held, types), { type: target, expr: arg }, use)
   }
   const args = call.args.map((arg, i) => told(argument(arg, i), targets?.[i] ?? arg.type, types))
   const result = told(KEPT, call.type, types)

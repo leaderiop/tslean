@@ -34,6 +34,27 @@ export const replacerOfList = (n: number): string => JSON.stringify([n], () => [
 // Only the keys of an object written at the call are known, and `Array.from` reads each index below the `length`.
 export const viaName = (n: number): number[] => { const o = { length: n }; return Array.from(o, () => 0) }
 export const viaParameter = (o: { readonly length: number }): number => Array.from(o, () => 0).length
+// A key that the type of the operand does not declare and that of the result does: the object may hold it, and its record does not.
+interface Few { readonly v: number }
+interface More { readonly v: number; readonly k?: string }
+type Untagged = { v: number; a: number } | { v: number }
+export const unseenList = (xs: readonly Few[]): More[] => Array.from<More>(xs)
+export const unseenOne = (x: Few): More[] => Array.of<More>(x)
+export const unseenIndexed = (x: Few): More[] => Array.from<More>({ length: 1, 0: x })
+export const unseenHeld = (x: Few): { i: More }[] => Array.of<{ i: More }>({ i: x })
+export const unseenDeep = (xs: readonly { l: Few[] }[]): { l: More[] }[] => Array.from<{ l: More[] }>(xs)
+export const unseenValues = (x: Few): More[] => Object.values<More>({ a: x })
+export const unseenEntries = (x: Few): [string, More][] => Object.entries<More>({ a: x })
+export const unseenPairs = (xs: readonly (readonly [string, Few])[]): Record<string, More> => Object.fromEntries<More>(xs)
+export const unseenOfMap = (m: ReadonlyMap<string, Few>): Record<string, More> => Object.fromEntries<More>(m)
+export const unseenGroup = (xs: readonly Few[]): Map<string, More[]> => Map.groupBy<string, More>(xs, () => "a")
+export const unseenObjectGroup = (xs: readonly Few[]): Partial<Record<"a" | "b", More[]>> => Object.groupBy<"a" | "b", More>(xs, () => "a")
+export const unseenFlat = (xs: Few[][][]): More[] => xs.flat<More[][][], 2>(2)
+export const unseenClaim = (xs: readonly Few[]): More | undefined => xs.findLast((x): x is More => x.v === 1)
+export const unseenRequired = (xs: readonly Few[]): { v: number; k: string } | undefined => xs.findLast((x): x is { v: number; k: string } => x.v === 1)
+export const unseenPresence = (x: Few): Untagged[] => Array.of<Untagged>(x)
+export const unseenUnknown = (x: Few): unknown[] => Array.of<unknown>(x)
+export const unseenPlain = (x: { v: number }): Record<string, number>[] => Array.of<Record<string, number>>(x)
 
 // --- accepted: the member does not read it, the program fixes it, or the run sees it -------------------------------------
 export const texts = (a: string, b: boolean): string => [a.padStart(3), [b].join()].join("-")
@@ -81,3 +102,16 @@ export const onlyTag = (): string => { const p: Only = { k: "x" }; return JSON.s
 export const ownTag = (k: string): boolean => { const p: U = { k: "x", v: 1 }; return Object.hasOwn(p, k) }
 export const mergedTag = (): { k: "x" | "y"; v: number; w: number } => { const p: U = { k: "x", v: 1 }; return Object.assign({ w: 1 }, p) }
 export const optionalComparator = (xs: readonly number[], by: ((a: number, b: number) => number) | undefined): number[] => [...xs].sort(by)
+// Nothing is unseen: the type is the same, the call writes the object, a callback makes the result, or the value is a scalar.
+export const seenList = (xs: readonly More[]): More[] => Array.from<More>(xs)
+export const seenFewer = (xs: readonly More[]): Few[] => Array.from<Few>(xs)
+export const seenPairs = (xs: readonly (readonly [Few, More])[]): readonly (readonly [Few, More])[] => xs.toReversed()
+export const seenFields = (xs: readonly { a: Few; b: More }[]): { a: Few; b: More } | undefined => xs.findLast(() => true)
+export const seenWritten = (n: number): More[] => Array.from<More>([{ v: n }])
+export const seenWrittenOne = (n: number): More[] => Array.of<More>({ v: n } satisfies Few)
+export const seenWrittenValues = (n: number): More[] => Object.values<More>({ a: { v: n } })
+export const seenWrittenPairs = (n: number): Record<string, More> => Object.fromEntries<More>([["a", { v: n }]])
+export const seenMerged = (n: number): { a: number; b: number } => { const p = { b: n }; return Object.assign({ a: n }, p) }
+export const seenAnswers = (xs: readonly Few[]): More[] => Array.from(xs, (x): More => ({ v: x.v, k: "x" }))
+export const seenFold = (xs: readonly Few[]): More => xs.reduceRight<More>((a, x) => ({ v: a.v + x.v }), { v: 0 })
+export const seenScalars = (xs: readonly number[]): unknown[] => Array.from<unknown>(xs)

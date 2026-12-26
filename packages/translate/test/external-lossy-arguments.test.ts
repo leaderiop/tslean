@@ -44,7 +44,7 @@ const constantsOf = (text: string, name: string): string[] => bodyOf(text, name)
 /** Two calls that give two results in Node, on operands the model has as one. */
 const DIFFERENT = ["sameFixed", "sameText", "sameJoin", "sameJson", "sameOrder", "sameNil", "sameAngle", "sameTag", "sameTagOrder", "sameHeldTag", "sameOnlyTag", "sameOwnTag", "sameMergedTag"]
 /** Two calls whose operands differ in what only their types say, moved to a place of one type and read there. */
-const MOVED = ["movedPair", "movedWrittenPair", "movedOne", "movedList", "movedValues", "movedEntries", "movedLists", "movedDeep", "movedNil", "movedAliasedNil", "movedFunctions"]
+const MOVED = ["movedPair", "movedWrittenPair", "movedOne", "movedList", "movedValues", "movedEntries", "movedLists", "movedDeep", "movedNil", "movedAliasedNil", "movedCounted", "movedFunctions"]
 /** The same, where the member takes a callback too. */
 const MOVED_WITH = ["movedGroup", "movedToCallback", "movedByIndex"]
 /** The ones that compare the results: `===` of two numbers is no `true` for two NaN, and `sameMergedTag` reads a field. */

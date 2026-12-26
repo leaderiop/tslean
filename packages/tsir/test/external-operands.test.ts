@@ -309,6 +309,8 @@ describe("externalOperands (T-P6-293)", () => {
     // The records of a union lose their tag to it, and nothing else.
     ...["M", "N"].flatMap((name, i) => [inner(`${name}A`, option(STR, i === 0 ? "null" : "undef")), inner(`${name}B`, STR), { k: "union", id: `t:w.ts#${name}`, name, tagField: "k", variants: [{ tag: "a", record: `t:w.ts#${name}A` }, { tag: "b", record: `t:w.ts#${name}B` }], span }]),
     ...["X", "Y"].map((name) => ({ k: "typeofUnion", id: `t:w.ts#Sum${name}`, name: `Sum${name}`, members: [STR, ref(`t:w.ts#${name}`)], span })),
+    { k: "typeofUnion", id: "t:w.ts#SumNull", name: "SumNull", members: [STR, NULL], span },
+    { k: "enum", id: "t:w.ts#Texts", name: "Texts", members: ["m", "n"], span },
     inner("Empty", EMPTY!), inner("Plain", mapOf(NUM, true)), inner("Mapped", mapOf(NUM)),
     inner("Rest", fn([list(NUM)], STR, true)), inner("Function", fn([list(NUM)], STR)), inner("Error", ERROR!), inner("RangeError", FAULT!),
     // One that holds itself, and a chain whose text is as long as the chain.
@@ -325,10 +327,17 @@ describe("externalOperands (T-P6-293)", () => {
     expect([list(X), { k: "set", elem: X } as TsirType, mapOf(X), mapOf(X, true), option(X, "undef"), option(X, "both"), fn([X], STR), fn([STR], X), { k: "tuple", elems: [NUM, X], readonly: true } as TsirType, { ...fn([], STR), throws: X } as TsirType].map(held)).toEqual(['[{"k":"x"}]', 'set[{"k":"x"}]', 'map[,{"k":"x"}]', 'plain[,{"k":"x"}]', 'option[{"k":"x"}]', 'option[{"k":"x"}]', 'fn[{"k":"x"},,]', 'fn[,{"k":"x"},]', '[,{"k":"x"}]', 'fn[,{"k":"x"}]'])
     expect(held({ k: "lib", model: "pkg:effect/Option#Option", args: [X] } as unknown as TsirType)).toBe('"pkg:effect/Option#Option"[{"k":"x"}]')
     expect(["es/Date", "es/RegExp", "unknown", "es/Error"].map((name) => held({ k: "opaque", origin: { k: "lib", name } } as unknown as TsirType))).toEqual(["", "", "", '{"k":"lib","name":"es/Error"}'])
-    expect(held(ref("t:w.ts#Loop"))).toBe('{"next":null["0"]}')
+    expect(held(ref("t:w.ts#Loop"))).toBe('#0={"next":null[#0]}')
     expect(held(ref("t:w.ts#C59"))!.length).toBeLessThan(2000)
     // One declaration met twice, which says nothing, says nothing again.
-    expect(held({ k: "tuple", elems: [ref("t:w.ts#MB"), ref("t:w.ts#MB"), ref("t:w.ts#Null"), ref("t:w.ts#Null")], readonly: true } as TsirType)).toBe('[{"k":"b"},"0",{"w":null[]},"1"]')
+    expect(held({ k: "tuple", elems: [ref("t:w.ts#MB"), ref("t:w.ts#MB"), ref("t:w.ts#Null"), ref("t:w.ts#Null")], readonly: true } as TsirType)).toBe('[#0={"k":"b"},#0,#1={"w":null[]},#1]')
+    // A reference names what the text shows: a declaration that says nothing before it (`w`, a union of texts) moves no number.
+    const four = (w: TsirType, last: string) => ({ k: "tuple", elems: [w, X, ref("t:w.ts#Y"), ref(last)], readonly: true }) as TsirType
+    expect([four(ref("t:w.ts#Texts"), "t:w.ts#X"), four(STR, "t:w.ts#X"), four(ref("t:w.ts#Texts"), "t:w.ts#Y"), four(STR, "t:w.ts#Y")].map(held)).toEqual(['[,#0={"k":"x"},{"k":"y"},#0]', '[,#0={"k":"x"},{"k":"y"},#0]', '[,{"k":"x"},#0={"k":"y"},#0]', '[,{"k":"x"},#0={"k":"y"},#0]'])
+    // The signature shows no nil that a library type or a declaration holds.
+    expect([{ k: "lib", model: "pkg:effect/Option#Option", args: [option(STR, "null")] } as unknown as TsirType, ref("t:w.ts#SumNull")].map(held)).toEqual(['"pkg:effect/Option#Option"[null[]]', "[,null]"])
+    // The front end refuses a key that says something; one from elsewhere is told apart.
+    expect([{ k: "map", key: X, value: NUM }, { k: "map", key: X, value: NUM, plain: true }].map((type) => held(type as unknown as TsirType))).toEqual(['map[{"k":"x"},]', 'plain[{"k":"x"},]'])
     // What is not known: a declaration that is missing, and a record that two unions give two values of one tag.
     expect([typeSays(list(ref("t:a.ts#Missing")), TABLE), typeSays(list(ref("t:a.ts#BF")), TABLE)]).toEqual([undefined, undefined])
     // Nothing may be moved then, whatever reads it, and no result has that type.
@@ -381,5 +390,142 @@ describe("externalOperands (T-P6-293)", () => {
     expect(converted).toContain("x:es/Array#prototype.concat")
     // The walk is not empty: the members the front end keeps as externals that move an operand are kept here too.
     for (const ext of ["Array#from", "Array#of", "Object#values", "Object#entries", "Object#fromEntries", "Object#assign", "Object#freeze", "Map#groupBy", "Array#prototype.concat", "Array#prototype.toReversed", "Array#prototype.with", "Map#prototype.getOrInsert", "Map#prototype.entries", "Set#prototype.values"]) expect(kept, ext).toContain(`x:es/${ext}`)
+  })
+
+  const lib = (...args: TsirType[]): TsirType => ({ k: "lib", model: "lib:es/SetIterator", args }) as unknown as TsirType
+  // `More` declares a key that `Few` does not: an object of the type `Few` may hold it, and its encoding does not.
+  const KEY_TYPES = [
+    { k: "record", id: "t:k.ts#Few", name: "Few", fields: [field("v", NUM)], exact: true, span },
+    { k: "record", id: "t:k.ts#More", name: "More", fields: [field("v", NUM), field("k", STR, true)], exact: true, span },
+    { k: "record", id: "t:k.ts#Claimed", name: "Claimed", fields: [field("v", NUM), field("k", STR)], exact: true, span },
+    { k: "record", id: "t:k.ts#Only", name: "Only", fields: [field("k", STR)], exact: true, span },
+    { k: "record", id: "t:k.ts#Exactly", name: "Exactly", fields: [field("k", { k: "lit", value: "x" } as TsirType), field("n", NUM)], exact: true, span },
+    ...[["Few", ref("t:k.ts#Few")], ["More", ref("t:k.ts#More")]].map(([name, type]) => ({ k: "record", id: `t:k.ts#In${name as string}`, name: `In${name as string}`, fields: [field("i", type as TsirType, true)], exact: true, span })),
+    { k: "record", id: "t:k.ts#Groups", name: "Groups", fields: [field("a", list(ref("t:k.ts#More")), true)], exact: true, span },
+    { k: "record", id: "t:k.ts#A", name: "A", fields: [field("n", NUM)], exact: true, span },
+    { k: "record", id: "t:k.ts#B", name: "B", fields: [field("v", NUM)], exact: true, span },
+    { k: "union", id: "t:k.ts#AB", name: "AB", tagField: "k", variants: [{ tag: "x", record: "t:k.ts#A" }, { tag: "y", record: "t:k.ts#B" }], span },
+    { k: "record", id: "t:k.ts#B2", name: "B2", fields: [field("v", NUM), field("z", STR, true)], exact: true, span },
+    { k: "union", id: "t:k.ts#AB2", name: "AB2", tagField: "k", variants: [{ tag: "x", record: "t:k.ts#A" }, { tag: "y", record: "t:k.ts#B2" }], span },
+    { k: "record", id: "t:k.ts#Tagged", name: "Tagged", fields: [field("k", STR), field("n", NUM), field("v", NUM)], exact: true, span },
+    ...["Few", "More"].map((name) => ({ k: "typeofUnion", id: `t:k.ts#TextOr${name}`, name: `TextOr${name}`, members: [STR, ref(`t:k.ts#${name}`)], span })),
+    ...["Few", "More"].map((name) => ({ k: "alias", id: `t:k.ts#${name}Alias`, name: `${name}Alias`, target: list(ref(`t:k.ts#${name}`)), span })),
+    { k: "alias", id: "t:k.ts#Tree", name: "Tree", target: list(ref("t:k.ts#Tree")), span },
+    { k: "record", id: "t:k.ts#FewLoop", name: "FewLoop", fields: [field("next", ref("t:k.ts#FewLoop"), true)], exact: true, span },
+    { k: "record", id: "t:k.ts#MoreLoop", name: "MoreLoop", fields: [field("next", ref("t:k.ts#MoreLoop"), true)], exact: true, span },
+    { k: "enum", id: "t:k.ts#Texts", name: "Texts", members: ["m", "n"], span },
+    { k: "record", id: "t:k.ts#InLib", name: "InLib", fields: [field("i", lib(ref("t:k.ts#More")))], exact: true, span },
+    { k: "record", id: "t:k.ts#Chain", name: "Chain", fields: [field("next", option(ref("t:k.ts#Chain"), "undef"))], exact: true, span },
+    { k: "record", id: "t:k.ts#ChainMore", name: "ChainMore", fields: [field("next", option(ref("t:k.ts#ChainMore"), "undef")), field("k", STR, true)], exact: true, span },
+    { k: "record", id: "t:k.ts#Two", name: "Two", fields: [field("v", NUM)], exact: true, span },
+    ...["x", "y"].map((tag) => ({ k: "union", id: `t:k.ts#Two${tag}`, name: `Two${tag}`, tagField: "k", variants: [{ tag, record: "t:k.ts#Two" }], span })),
+    { k: "typeofUnion", id: "t:k.ts#FewOrPlain", name: "FewOrPlain", members: [ref("t:k.ts#Few"), mapOf(NUM, true)], span },
+    { k: "record", id: "t:k.ts#Both", name: "Both", fields: [field("a", ref("t:k.ts#Few")), field("b", ref("t:k.ts#More"))], exact: true, span },
+    { k: "record", id: "t:k.ts#SameGroups", name: "SameGroups", fields: [field("a", list(ref("t:k.ts#Few")), true)], exact: true, span },
+  ]
+  const KEYS = programTypeTable([{ types: KEY_TYPES } as never])
+  const at = (name: string): TsirType => ref(`t:k.ts#${name}`)
+  const [FEW, MORE, UNKNOWN] = [at("Few"), at("More"), { k: "opaque", origin: { k: "lib", name: "unknown" } } as unknown as TsirType]
+  const tupleOf = (...elems: TsirType[]): TsirType => ({ k: "tuple", elems, readonly: true }) as TsirType
+  const setOf = (elem: TsirType): TsirType => ({ k: "set", elem, readonly: false }) as TsirType
+  const callAt = (ext: string, receiver: TsirExpr | null, args: readonly TsirExpr[], result: TsirType, types = KEYS) => externalOperands({ ...call(ext, receiver, ...args), type: result } as ExternalCall, types)
+  /** What `Array.of<to>(from)` answers of its operand. */
+  const given = (from: TsirType | TsirExpr, to: TsirType) => callAt("x:es/Array#of", null, ["span" in from ? (from as TsirExpr) : variable(from as TsirType)], list(to)).args[0]
+  /** The same of an object that holds the value, moved to one that holds the place. */
+  const heldGiven = (from: TsirType, to: TsirType) => {
+    const [source, target] = [["Source", from], ["Target", to]].map(([name, type]) => ({ k: "record", id: `t:k.ts#${name as string}`, name, fields: [field("i", type as TsirType)], exact: true, span }))
+    return callAt("x:es/Array#of", null, [variable(at("Source"))], list(at("Target")), programTypeTable([{ types: [...KEY_TYPES, source, target] } as never])).args[0]
+  }
+  const UNSEEN = { lost: "keys" }
+
+  it("a value is not moved to a type that declares a key it may hold unseen, at any depth and in any position", () => {
+    const pairs: readonly (readonly [from: TsirType, to: TsirType])[] = [
+      [FEW, MORE], [FEW, at("Claimed")], [FEW, option(MORE, "undef")], [option(FEW, "undef"), option(MORE, "both")],
+      [list(FEW), list(MORE)], [tupleOf(NUM, FEW), tupleOf(NUM, MORE)], [tupleOf(NUM, FEW), list(at("TextOrMore"))], [tupleOf(FEW, NUM), mapOf(MORE)], [lib(FEW, NUM), { ...lib(NUM, MORE), model: "pkg:p#Other" } as unknown as TsirType], [setOf(FEW), setOf(MORE)], [mapOf(FEW), mapOf(MORE)], [mapOf(FEW, true), mapOf(MORE, true)],
+      [at("InFew"), at("InMore")], [at("FewAlias"), at("MoreAlias")], [at("TextOrFew"), at("TextOrMore")], [FEW, at("TextOrMore")], [at("AB"), at("AB2")], [at("B"), at("AB2")], [at("AB"), at("Tagged")],
+      // A function takes what the other side gives.
+      [fn([MORE], STR), fn([FEW], STR)], [fn([], FEW), fn([], MORE)], [{ ...fn([], STR), throws: FEW } as TsirType, { ...fn([], STR), throws: MORE } as TsirType],
+      // A value of any type shows each key, a plain object too; one with a plain object's encoding gives its values.
+      [FEW, UNKNOWN], [list(FEW), UNKNOWN], [at("TextOrFew"), UNKNOWN], [list(at("TextOrFew")), UNKNOWN], [FEW, mapOf(NUM, true)], [mapOf(FEW, true), at("InMore")], [UNKNOWN, MORE], [UNKNOWN, tupleOf(UNKNOWN, MORE)], [ERROR!, UNKNOWN], [ERROR!, at("Only")],
+      // Nothing says what a library type does with its arguments.
+      [lib(FEW), lib(MORE)], [lib(MORE), lib(FEW)], [list(FEW), lib(MORE)], [FEW, lib()], [FEW, lib(MORE)], [at("InFew"), at("InLib")],
+    ]
+    for (const [from, to] of pairs) expect([given(from, to), heldGiven(from, to)], JSON.stringify([from, to])).toEqual([UNSEEN, UNSEEN])
+  })
+
+  it("a value whose keys the encoding has, or that has none, is moved", () => {
+    const pairs: readonly (readonly [from: TsirType, to: TsirType])[] = [
+      [MORE, MORE], [MORE, FEW], [list(MORE), list(FEW)], [FEW, option(FEW, "undef")], [fn([FEW], STR), fn([MORE], STR)], [mapOf(FEW), mapOf(FEW)], [mapOf(NUM, true), at("More")], [at("FewLoop"), at("MoreLoop")],
+      // The other variants are of another tag.
+      [at("A"), at("AB2")], [at("AB"), at("Exactly")], [at("Exactly"), at("AB2")],
+      [NUM, UNKNOWN], [list(STR), UNKNOWN], [at("Texts"), UNKNOWN], [at("Texts"), STR], [{ k: "opaque", origin: { k: "lib", name: "es/Date" } } as unknown as TsirType, UNKNOWN], [lib(FEW), lib(FEW)], [at("Tree"), at("Tree")], [at("Tree"), UNKNOWN], [list(at("Texts")), UNKNOWN], [at("FewOrPlain"), at("FewOrPlain")], [fn([FEW], FEW), STR], [FEW, lib(FEW)], [mapOf(at("Both")), at("Both")], [list(at("Both")), at("Both")], [UNKNOWN, UNKNOWN],
+      // Two unions give the record two tags: what its type says is not known, and it is lost for that.
+      [at("Two"), MORE], [FEW, at("Two")],
+    ]
+    for (const [from, to] of pairs) expect([given(from, to), heldGiven(from, to)], JSON.stringify([from, to])).not.toContainEqual(UNSEEN)
+  })
+
+  it("an object the call writes has the keys it has there, and what it holds is judged as it is written", () => {
+    const written = (name: string, ...fields: (readonly [name: string, value: TsirExpr])[]): TsirExpr => ({ k: "object", decl: `t:k.ts#${name}`, fields: fields.map(([key, value]) => ({ name: key, value })), type: at(name), span }) as unknown as TsirExpr
+    const items = (type: TsirType, ...values: TsirExpr[]): TsirExpr => ({ k: "array", items: values.map((value) => ({ k: "item", value })), type, span }) as unknown as TsirExpr
+    const [n, few] = [variable(NUM), variable(FEW)]
+    const one = written("Few", ["v", n])
+    expect([given(one, MORE), given(items(list(FEW), one, one), list(MORE)), given(items(tupleOf(FEW, NUM), one, n), tupleOf(MORE, NUM)), given(written("InFew"), at("InMore")), given(written("InFew", ["i", one]), at("InMore"))]).toEqual([KEPT, KEPT, KEPT, KEPT, KEPT])
+    expect([given(written("Few", ["v", n], ["k", x]), MORE), given(items(list(FEW), one, few), list(MORE)), given(written("InFew", ["i", few]), at("InMore"))]).toEqual([UNSEEN, UNSEEN, UNSEEN])
+    // A spread gives elements the call does not show.
+    expect(given({ ...items(list(FEW), one), items: [{ k: "spread", value: variable(list(FEW)) }] } as unknown as TsirExpr, list(MORE))).toEqual(UNSEEN)
+    // By position: a spread moves those after it.
+    const spread = { ...items(tupleOf(NUM, NUM, FEW), n, few), items: [{ k: "spread", value: variable(tupleOf(NUM, NUM)) }, { k: "item", value: few }] } as unknown as TsirExpr
+    const held = (value: TsirExpr, to: TsirType) => {
+      const target = { k: "record", id: "t:k.ts#Target", name: "Target", fields: [field("i", to)], exact: true, span }
+      const source = { ...target, id: "t:k.ts#Source", name: "Source", fields: [field("i", value.type)] }
+      return callAt("x:es/Array#of", null, [written("Source", ["i", value])], list(at("Target")), programTypeTable([{ types: [...KEY_TYPES, source, target] } as never])).args[0]
+    }
+    expect([held(items(tupleOf(NUM, FEW), n, few), tupleOf(NUM, MORE)), held(spread, tupleOf(NUM, NUM, MORE)), held(items(tupleOf(NUM, FEW), n, one), tupleOf(NUM, MORE)), held(items(tupleOf(FEW, MORE), few, variable(MORE)), tupleOf(FEW, MORE))]).toEqual([UNSEEN, UNSEEN, KEPT, KEPT])
+    const from = (ext: string, value: TsirExpr, result: TsirType) => callAt(ext, null, [value], result).args[0]
+    expect([from("x:es/Array#from", items(list(FEW), one), list(MORE)), from("x:es/Object#values", written("InFew", ["i", one]), list(MORE))]).not.toContainEqual(UNSEEN)
+    expect(from("x:es/Array#from", spread, list(MORE))).toEqual(UNSEEN)
+    const orNone = (value: TsirExpr): TsirExpr => ({ ...value, type: option(list(FEW), "undef") }) as TsirExpr
+    expect([from("x:es/Array#from", orNone(items(list(FEW), one)), list(MORE)), from("x:es/Array#from", orNone(variable(list(FEW))), list(MORE))].map((judged) => JSON.stringify(judged) === JSON.stringify(UNSEEN))).toEqual([false, true])
+    expect(callAt("x:es/Array#prototype.findLast", items(list(FEW), one), [], option(MORE, "undef")).receiver).not.toEqual(UNSEEN)
+    // An argument that lands at a type of its position is one of that type there.
+    expect(callAt("x:es/Array#prototype.with", variable(list(MORE)), [n, few], list(MORE)).args[1]).not.toEqual(UNSEEN)
+    // The groups are the member's own object; and a list that holds itself is taken apart once.
+    expect(callAt("x:es/Object#groupBy", null, [variable(list(FEW)), x], at("SameGroups")).args[0]).not.toEqual(UNSEEN)
+    expect(callAt("x:es/Array#prototype.flat", variable(at("Tree")), [], list(NUM)).receiver).not.toEqual(UNSEEN)
+    expect(from("x:es/Object#fromEntries", items(list(tupleOf(STR, FEW)), items(tupleOf(STR, FEW), x, one)), mapOf(MORE, true))).toEqual(KEPT)
+    expect(from("x:es/Object#fromEntries", items(list(tupleOf(STR, FEW)), items(tupleOf(STR, FEW), x, few)), mapOf(MORE, true))).toEqual(UNSEEN)
+  })
+
+  it("an object that another is merged into the result from has its own keys only, and what it holds may have more", () => {
+    const merged = (...values: TsirExpr[]) => callAt("x:es/Object#assign", null, values, at("ChainMore")).args
+    const chain = (type: TsirType) => merged(variable(at("Two")), variable(type))[1]
+    expect([callAt("x:es/Object#assign", null, [variable(at("A")), variable(FEW)], at("More")).args[1], chain(at("Chain"))]).toEqual([KEPT, UNSEEN])
+    // A key the other operand gives replaces that of the target; the tag of a variant is one.
+    const target = (source: string, result: string) => callAt("x:es/Object#assign", null, [variable(FEW), variable(at(source))], at(result)).args[0]
+    expect([target("Only", "More"), target("A", "Exactly"), target("Few", "More")].map((judged) => JSON.stringify(judged) === JSON.stringify(UNSEEN))).toEqual([false, false, true])
+  })
+
+  it("no member moves an operand, or what it holds, to a place that declares more, whatever its row says", () => {
+    // Each container of results may hold what each operand holds; a pair is moved whole, or taken apart by a member that makes an object.
+    const results = [list(MORE), list(list(MORE)), list(tupleOf(STR, MORE)), mapOf(MORE), mapOf(list(MORE)), mapOf(MORE, true), at("Groups"), setOf(MORE), lib(MORE), lib(tupleOf(STR, MORE))]
+    const PAIRS = list(tupleOf(STR, FEW))
+    const holders = [list(FEW), setOf(FEW), mapOf(FEW), PAIRS, at("InFew")]
+    const unsafe: string[] = []
+    let calls = 0
+    for (const { ref: row } of catalogueRows()) {
+      const instance = row.placement === "instance"
+      const ext = `x:es/${row.owner}#${instance ? "prototype." : ""}${row.member}`
+      for (const holder of holders) {
+        for (const result of holder === PAIRS && row.member !== "fromEntries" ? [list(tupleOf(STR, MORE)), lib(tupleOf(STR, MORE))] : results) {
+          calls += 1
+          const { receiver, args } = instance ? callAt(ext, variable(holder), [], result) : callAt(ext, null, [variable(holder)], result)
+          const operand = instance ? receiver : args[0]
+          if (!("lost" in operand!)) unsafe.push(`${row.owner} ${row.member} ${JSON.stringify([holder, result])}`)
+        }
+      }
+    }
+    expect(calls).toBeGreaterThan(10000)
+    expect(new Set(unsafe)).toEqual(new Set())
   })
 })

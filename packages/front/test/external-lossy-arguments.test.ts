@@ -40,11 +40,21 @@ const REFUSED: readonly (readonly [name: string, external: string, operand: stri
   ["replacerOfList", "es/JSON#stringify", "argument 2", CODE],
   ["viaName", "es/ArrayConstructor#from", "argument 1", KEYS],
   ["viaParameter", "es/ArrayConstructor#from", "argument 1", KEYS],
+  ...["unseenList", "unseenDeep", "unseenIndexed"].map((name) => [name, "es/ArrayConstructor#from", "argument 1", KEYS] as const),
+  ...["unseenOne", "unseenHeld", "unseenPresence", "unseenUnknown", "unseenPlain"].map((name) => [name, "es/ArrayConstructor#of", "argument 1", KEYS] as const),
+  ["unseenValues", "es/ObjectConstructor#values", "argument 1", KEYS],
+  ["unseenEntries", "es/ObjectConstructor#entries", "argument 1", KEYS],
+  ...["unseenPairs", "unseenOfMap"].map((name) => [name, "es/ObjectConstructor#fromEntries", "argument 1", KEYS] as const),
+  ["unseenGroup", "es/MapConstructor#groupBy", "argument 1", KEYS],
+  ["unseenObjectGroup", "es/ObjectConstructor#groupBy", "argument 1", KEYS],
+  ["unseenFlat", "es/Array#prototype.flat", "its receiver", KEYS],
+  ...["unseenClaim", "unseenRequired"].map((name) => [name, "es/ReadonlyArray#prototype.findLast", "its receiver", KEYS] as const),
 ]
 const ACCEPTED = [
   "texts", "fraction", "fractions", "writtenZeros", "writtenKeys", "oneKey", "oneKeyList", "requiredKey", "assigned", "movedObjects", "movedFunctions", "valuesOfMap", "callback", "pairs", "firstIsSeed", "optionalComparator", "whichNil",
   "groupedByNumber", "groupedByChoice", "entriesOfMap", "writtenTag", "writtenTags", "writtenOrNull", "onlyTag", "ownTag", "mergedTag",
   "countedFrom", "indexesFrom", "absentFrom", "defaultFrom", "voidFrom", "replacedAt", "replacedAllAt", "replacerOfNumber", "replacerConstant", "absentReplacer", "restFrom", "restReplacer", "restComparator", "restUnread", "paddedReplacer", "eachOfPair",
+  "seenList", "seenFewer", "seenPairs", "seenFields", "seenWritten", "seenWrittenOne", "seenWrittenValues", "seenWrittenPairs", "seenMerged", "seenAnswers", "seenFold", "seenScalars",
 ]
 
 describe("an external over an operand whose encoding drops what it may read (T-P6-293)", () => {

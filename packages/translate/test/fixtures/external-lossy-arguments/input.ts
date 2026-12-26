@@ -51,6 +51,11 @@ const inBoxes = (xs: readonly Boxed[]): string => xs.map((b) => b.w.u.k).join()
 export const movedDeep = (): boolean => { const xs: { w: { u: X } }[] = [{ w: { u: px } }]; const ys: { w: { u: Y } }[] = [{ w: { u: py } }]; return inBoxes(Array.from<Boxed>(xs)) === inBoxes(Array.from<Boxed>(ys)) }
 const nils = (xs: readonly Nil[]): string => xs.map((o) => (o.a === null ? "null" : "undefined")).join()
 export const movedNil = (): boolean => { const xs: { a: string | null }[] = [{ a: null }]; const ys: { a: string | undefined }[] = [{ a: undefined }]; return nils(Array.from<Nil>(xs)) === nils(Array.from<Nil>(ys)) }
+// One type says of `a` what the encoding has, a union of texts; the other says nothing. What each says of `d` is still told apart.
+type Texts = { a: "m" | "n"; b: X; c: Y; d: X }
+type Text = { a: string; b: X; c: Y; d: Y }
+const last = (xs: readonly { a: string; b: X; c: Y; d: U }[]): string => xs.map((o) => o.d.k).join()
+export const movedCounted = (): boolean => { const xs: Texts[] = [{ a: "m", b: px, c: py, d: px }]; const ys: Text[] = [{ a: "m", b: px, c: py, d: py }]; return last(Array.from<{ a: string; b: X; c: Y; d: U }>(xs)) === last(Array.from<{ a: string; b: X; c: Y; d: U }>(ys)) }
 type Null = string | null
 type Undefined = string | undefined
 const which = (xs: readonly (string | null | undefined)[]): string => xs.map((x) => (x === null ? "null" : "undefined")).join()

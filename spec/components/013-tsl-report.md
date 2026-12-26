@@ -9,7 +9,7 @@
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.28 (2026-12-26): CCR-EL-408 — T-P6-293 (soundness; EL-COMP-008 revision 1.131): §3 *An external is applied to encodings*: two operands the model holds as one (two fractions, the two zeros, two key orders, two tags of a variant, two functions it cannot run) no longer give one Lean term where the member tells them apart. The detail is part of the constant's name, or ends the run in a model fault, or the call is refused `TSL-E214`. What only a type says of an operand or of the result (a tag, which nil) is in the name for every member. Before, `(0.25).toFixed(2) === (0.75).toFixed(2)` was provably `true` whenever it answers. The entry `a:function-input.<name>.<n>` states the same reliance of a function the program is given. No key, kind or id of the report changes. |
+> | Change History | 1.28 (2026-12-26): CCR-EL-408 — T-P6-293 (soundness; EL-COMP-008 revision 1.131): §3 *An external is applied to encodings*: two operands the model holds as one (two fractions, the two zeros, two key orders, two tags of a variant, two functions it cannot run) no longer give one Lean term where the member tells them apart. The detail is part of the constant's name, or ends the run in a model fault, or the call is refused `TSL-E214`. What only a type says of an operand or of the result (a tag, which nil) is in the name for every member. An operand that may hold a key its type does not declare is refused where the result declares it. Before, `(0.25).toFixed(2) === (0.75).toFixed(2)` was provably `true` whenever it answers. The entry `a:function-input.<name>.<n>` states the same reliance of a function the program is given. No key, kind or id of the report changes. |
 > | Change History | 1.27 (2026-12-24): CCR-EL-379 — T-P6-110 (D-30; EL-COMP-007 revision 1.39 §9): §3 *A supplied function writes nothing it is handed*: the entry `a:function-input.<name>.<n>` of a call that hands such a function a value it could write also states that it neither writes nor keeps it. No key, kind or id of the report changes, and no entry of the corpus report. |
 > | Change History | 1.26 (2026-12-23): CCR-EL-373 — T-P6-101 (soundness; EL-COMP-011 revision 1.16): §4 states whose an assumption is when declarations share a span: a cast or a non-null assertion is of the declaration whose TSIR holds its node, and an assumption no node names is of every declaration of the smallest span around it. Before, it was the first of them: the second instance of a generic and the second name of a `const` statement lost theirs, and so did the theorems about them. No key of the report changes, and no entry of the corpus report. |
 > | Change History | 1.25 (2026-12-23): CCR-EL-371 — T-P6-91 (soundness; EL-COMP-009 revision 1.31): §3 *A function input answers equal calls equally*: each call of a function a declaration is given (a parameter, a field, an element, a port operation, an Effect value it runs) is a located `external` assumption `a:function-input.<name>.<n>` (§4), so a theorem about `f() - f()` lists it. Before, only §3's prose said so. §4: an entry whose id names its declaration is that declaration's, not that of the first declaration at its span: the second instance of a generic lost its `a:effect.sequential.<name>` and `a:realm.4.<name>`. No key of the report and no kind changes. |
@@ -396,6 +396,21 @@ and with a list of the variant `Y`, were one constant at one list, and the tag
 is read of the result. An argument that lands converted at the type of its place
 (`us.concat(xs)`) is encoded at that type, which has the tag. A type of which
 nothing is known is refused.
+
+A key that the type of a value does not declare is not in its encoding, and an
+object may have one: `x` of `{ v: number }` may be `{ v: 1, k: "a" }`. It shows
+where the type of the result declares the key, `Array.of<{ v: number; k?:
+string }>(x)`. `TSL-E305` asks this where a value flows to a declared type; an
+external moves its operand to a type its caller writes, which is no such place.
+So each value a member may take from an operand (the operand, its elements, the
+values of an object it reads by key) is compared with each place it may have in
+the result, whatever the member: when a value may hold a key unseen that a place
+declares, at any depth, the call is refused `TSL-E214` (`movedUnseen`, the same
+file). A place that is `unknown`, `{}` or a plain object shows every key. Nothing
+is unseen in an object written in the call, nor in one that `Object.assign`
+merges, which is exact (`TSL-E305`), and an answer of a callback has its own
+check. Assign the operand to the wider type first (`const ws: W[] = xs`), where
+`TSL-E305` decides, or write the object in the call.
 
 Of what the type does not say, one table says, by member and with its ECMA-262
 clause, what a member does not read (the same file); what the table does not

@@ -161,7 +161,7 @@ export function okLastTested(xs: readonly (number | string)[]): boolean { return
 export function okLastNamed(xs: readonly (number | string)[]): boolean { return typeof xs.findLast(inferred) === "number" || typeof xs.findLast(renamed) === "number" || typeof xs.findLast(declared) === "number" }
 export function okLastList(xs: readonly (string | string[])[]): number { return xs.findLast((x) => Array.isArray(x))?.length ?? 0 }
 export function okLastSame(xs: readonly number[]): number | undefined { return xs.findLast((x): x is number => x > 1) }
-export function okLastAdded(xs: readonly Stored[]): number { return xs.findLast((x): x is Added => true)?.v ?? 1 }
+export function keysLastAdded(xs: readonly Stored[]): number { return xs.findLast((x): x is Added => true)?.v ?? 1 }
 export function okReplace(s: string): string { return s.replace("a", (m: string, at: number, all: string) => m + all + String(at)) }
 export function okReplaceUnread(s: string): string { return s.replace("a", (m: string, at: string) => m) }
 export function okReplaceEnum(s: string, x: "a" | "b"): string { return s.replace(x, (m: string, at: number, all: string) => m + all + String(at)) }
@@ -184,7 +184,8 @@ export function okNumberLiteral(): string { return JSON.stringify(1 as const, (k
 export function okOptionalReplacer(n: number, f?: (k: string, v: number) => number): string { return JSON.stringify(n, f) }
 export function okReplaceUnion(s: string): string { return s.replace("a", (m: string | number, at: number | string) => (typeof m === "string" ? m : typeof at === "number" ? "n" : "s")) }
 export function okReplaceMore(s: string): string { return s.replace("a", (m: string, at: number, all: string, more: string | undefined) => (more === undefined ? m : more)) }
-export function okFindOptional(xs: readonly Stored[]): number { return xs.findLast((x): x is AddedOptional => true)?.v ?? 1 }
+// The list may hold objects with a key that only the claimed type declares.
+export function keysFindOptional(xs: readonly Stored[]): number { return xs.findLast((x): x is AddedOptional => true)?.v ?? 1 }
 export function okFindVariant(xs: readonly AB[]): number { return xs.findLast((x) => x.k === "a")?.n ?? 0 }
 export function okFromEnum(x: "a" | "b"): number { return Array.from(x).length }
 export function okFromMap(m: ReadonlyMap<string, number>): number { return Array.from(m).length }
