@@ -79,6 +79,7 @@ touches:
   - "packages/cli/test/reliance-id-collision.test.ts"
   - "packages/translate/test/conversion-point-guard.test.ts"
   - "packages/translate/test/fixtures/library-callback-flows/input.ts"
+  - ".reports/tsl/verify/report.json"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
