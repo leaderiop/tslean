@@ -109,10 +109,16 @@ const ROWS: readonly Row[] = [
 ]
 
 const CONVERTING = [...new Set(ROWS.map((r) => r.fn))]
+/** The header with the externals of this module in the place of those of the corpus. */
+function header(mod: TsirModule): string {
+  const corpus = HEADER([mod]).split("\n").filter((l) => !/^(opaque |\/-- `x:|namespace TsLeanCorpus.External|end TsLeanCorpus.External)/.test(l))
+  const own = translate([mod]).files["TsLeanCorpus/External.lean"]!.split("\n").filter((l) => l.startsWith("opaque "))
+  return [...corpus, "namespace TsLeanCorpus.External", ...own, "end TsLeanCorpus.External"].join("\n")
+}
 /** T-P2-57's refused probes: the front end refuses each (TSL-E305). */
 const REFUSED_BY_EXACTNESS = ["pMapTyped", "pFnValue", "qReduce"]
-/** The arity-more probes: extracted, then refused by the translator (TSL-E512), located at the argument. */
-const REFUSED_BY_ARITY = ["arityMoreSort", "arityMoreSome"]
+/** Callbacks with more parameters than the member passes values. */
+const PADDED = ["arityMoreSort", "arityMoreSome"]
 
 describe("library callbacks are converted and checked on both sides (T-FLOW-06)", () => {
   it("T-P2-57's library probes that widen a non-exact value are refused TSL-E305 and never emitted", async () => {
@@ -144,7 +150,7 @@ describe("library callbacks are converted and checked on both sides (T-FLOW-06)"
       return `-- ${row.fn}(${JSON.stringify(row.args)}) — Node: ${JSON.stringify(value)}\n#guard (match (${row.fn} (ε := Empty) ${args}).run with | some (.ok v) => ${expectation(row.fn, value)} | _ => false)`
     })
     const emitted = moduleText(mod).join("\n")
-    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`)
+    const result = await lean(`${header(mod)}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
   })
@@ -177,26 +183,14 @@ describe("library callbacks are converted and checked on both sides (T-FLOW-06)"
     expect(decl("idxFilter")).toMatch(/TsLean\.Array\.filterIdxM \(fun p_\d+ p_\d+ => /)
   })
 
-  it("a callback with more parameters than the slot is refused TSL-E512, located at the argument; no Lean is emitted for the declaration", async () => {
-    // The front end refuses both first: the library does not say what such a parameter is given (T-P6-293). Its ownership-only
-    // program still has them, for the translator's own refusal.
-    const { status } = await extracted()
-    for (const name of REFUSED_BY_ARITY) expect({ name, status: status(name) }).toEqual({ name, status: "refused" })
-    const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO, reportOwnershipOnly: true })
-    const mod = program.modules.find((m) => m.path === REL) as TsirModule
+  it("a callback with more parameters than the slot gets `undefined` for each, as in JavaScript (T-P6-293)", async () => {
+    const { mod, status } = await extracted()
     const translation = translate([mod])
-    const sort = translation.declarations.get(`v:${REL}#arityMoreSort`)
-    expect(sort).toMatchObject({ status: "refused", code: "TSL-E512" })
-    expect((sort as { detail: string }).detail).toBe("parameter at body[0].value.args[0]: (num, num, num | undefined) => num → (num, num) => num has no conversion")
-    const some = translation.declarations.get(`v:${REL}#arityMoreSome`)
-    expect(some).toMatchObject({ status: "refused", code: "TSL-E512" })
-    expect((some as { detail: string }).detail).toBe("parameter at body[0].value.args[0]: (num, num | undefined, num[] | undefined, num | undefined) => bool → (num, num, num[]) => bool has no conversion")
+    for (const name of PADDED) expect({ name, status: status(name), emitted: translation.declarations.get(`v:${REL}#${name}`)?.status }).toEqual({ name, status: "extracted", emitted: "emitted" })
+    // No form models such a call: it is an external, whose callback is run on what the member passes and `undefined` past it.
     const emitted = moduleText(mod).join("\n")
-    expect(emitted).toContain("-- TSL-E512: function arityMoreSort: parameter at body[0].value.args[0]")
-    expect(emitted).toContain("-- TSL-E512: function arityMoreSome: parameter at body[0].value.args[0]")
-    expect(emitted).not.toMatch(/def arityMoreSort /)
-    expect(emitted).not.toMatch(/def arityMoreSome /)
-    // The same TypeScript is accepted by TypeScript and runs in Node: the refusal is the model's (no optional parameters), not the language's.
+    expect(emitted).toMatch(/External\.compared slice_\d+ \(fun p_\d+ p_\d+ (p_\d+) => \S+\.cmp3 p_\d+ p_\d+ [\s\S]*?\) \(fun (f_\d+) (x_\d+) (x_\d+) => \2 \3 \4 \(\)\)/)
+    expect(emitted).toMatch(/External\.called xs \(fun \(n : \S+\) \(k : \S+\) \(extra : [^)]+\)\) \(more : Unit\) => [\s\S]*?\) \(fun (f_\d+) (x_\d+) (i_\d+) => \1 \2 \3 xs \(\)\)/)
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
     expect((exports.arityMoreSort as Fn)([3, 1, 2])).toEqual([1, 2, 3])
     expect((exports.arityMoreSome as Fn)([-1, 2])).toBe(true)

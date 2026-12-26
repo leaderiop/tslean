@@ -133,9 +133,10 @@ const R1_ALLOWED: readonly string[] = [CONVERT]
 
 /** The expected callers of each conversion API name outside `convert.ts`: `file#function` entries, one per call.
  * `effect.ts#parameterOf` (T-P6-258): the value a row of `Effect` hands to its callback is no expression of the TSIR, so it is at
- * no flow site and `emitExpr` never meets it; the one catalogue still says how it converts. */
+ * no flow site and `emitExpr` never meets it; the one catalogue still says how it converts. `external-operands.ts#checkedOperands`
+ * (T-P6-293): an element of a tuple, or a value at an index, that a library member hands to its callback is none either. */
 const R2_EXTERNAL: Readonly<Record<string, readonly string[]>> = {
-  "conversion(": ["effect.ts#parameterOf", "expr.ts#landingClaims", "model-run.ts#converts"],
+  "conversion(": ["effect.ts#parameterOf", "expr.ts#landingClaims", "external-operands.ts#checkedOperands", "model-run.ts#converts"],
   "applyConversion(": ["expr.ts#emitExpr"],
 }
 const R2_BANNED_OUTSIDE = ["coerceValue", "coerceTo", "rebuildRecord"] as const
@@ -267,6 +268,8 @@ const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   // API: it embeds a channel only when it is the same type or `never`, and the success value converts at its flow site).
   // T-P6-258: and it converts the value a row hands to its callback (R2).
   "effect.ts": ["conversion", "leanKey"],
+  // T-P6-293: and so is an element of a tuple that a library member hands to its callback (R2).
+  "external-operands.ts": ["conversion"],
   // T-P6-111: the reference run asks whether the emitted `let` keeps the option of an index read (a type query on the
   // initialiser, not the conversion API: the run converts nothing), so that the rule has one home. T-P6-180: and where a
   // read narrowed to a nil lands (R3). T-P6-203: and whether an operand has a conversion at all (R2), of which it makes nothing.

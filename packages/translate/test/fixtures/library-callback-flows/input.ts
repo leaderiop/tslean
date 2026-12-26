@@ -52,10 +52,10 @@ export const arityFold = (xs: readonly number[]): number => xs.reduce((acc, n) =
 export const arityFoldIdx = (xs: readonly number[]): number => xs.reduce((acc, n, i) => acc + n * i, 0)
 export const aritySort = (xs: readonly number[]): readonly number[] => xs.slice().sort(cmp2)
 
-/** A callback with more parameters than the 2-parameter comparator slot (TS accepts it through the optional rule): refused TSL-E512. */
+/** A callback with more parameters than the 2-parameter comparator slot (TS accepts it through the optional rule): it gets `undefined`. */
 export const arityMoreSort = (xs: readonly number[]): readonly number[] => xs.slice().sort(cmp3)
 
-/** The same for the 3-parameter calling type of `some` (a callback of four, three of them optional): refused TSL-E512. */
+/** The same for the 3-parameter calling type of `some` (a callback of four, three of them optional). */
 export const arityMoreSome = (xs: readonly number[]): boolean =>
   xs.some((n: number, k?: number, extra?: readonly number[], more?: number) => n > 0)
 

@@ -72,7 +72,7 @@ const guard = (name: string, args: Args, expected: unknown, mod: TsirModule): st
 /** The calls of an external over an object it may tell from another with the same fields, or a callback whose calls the
  * model does not have whole: refused `TSL-E214` in front (T-P6-293). Those of `refused.ts` are in its ownership-only program, for the
  * translator's own refusal. */
-const LOSSY = ["fromObject", "fromObjectOther", "fromObjectIgnored"]
+const LOSSY = ["fromObjectOther", "fromObjectIgnored"]
 const fixture = async (path: string): Promise<TsirModule> => {
   const options = { repoRoot: REPO }
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, path === REFUSED ? { ...options, reportOwnershipOnly: true } : options)
