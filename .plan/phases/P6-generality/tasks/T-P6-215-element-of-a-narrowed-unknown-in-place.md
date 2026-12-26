@@ -3,7 +3,7 @@ id: T-P6-215
 title: "`Array.isArray(v) ? show(v[0]) : \"\"` is refused TSL-E100: an element of a narrowed `unknown` value is no `unknown` value"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf184-impl-T-P6-215
 claimed_at: 2026-12-26T02:30Z
 size: S
@@ -119,3 +119,27 @@ In the second the element itself is lowered at the checker's `object`, not as th
   - `packages/front/test/lower-panic.test.ts`, entry `expr.ts:282/:280`: `sites` without `"src/lower/expr.ts|const symbol = certain(() => ctx.adapter.symbolAt(node))"`.
 - Unblocking condition: T-P6-206 `done`.
 - Next: rebase onto `main`, add the two files to `touches`, make the three edits, run the two files with `packages/front/test/element-of-narrowed-unknown.test.ts` and `library-container-names.test.ts`, set `review`. The reviewer runs the whole suites of `packages/front` and `packages/translate`.
+
+### 2026-12-26T02:57Z · wf184-impl-T-P6-215 · blocked → in-progress → review
+- Taken over from wf177-impl-T-P6-215 and claimed again on `main` (85161aaf8). T-P6-206 was done, but T-P6-217 (`stmt.ts`, `expr.ts`, three test files) and T-P6-237 (`lower-panic-sweep.ts`) then held files of this task: both are in `depends_on`, and both were done before the claim. Hub `packages/front/src/lower/expr.ts` shared 1/2.
+- Did:
+  - The three edits the last entry left, in `lower-panic-sweep.ts` and `lower-panic.test.ts`.
+  - Rebased onto 85161aaf8. Conflicts resolved in `fixtures/README.md` and `vitest.config.ts` (both sides kept), in the two files of `unknown-element-names` (T-P6-217's rows kept: with the flag off a name is admitted, so `refusedName` and `refusedPattern` of the unchecked fixture are gone) and in `expr.ts`:
+    - `lowerIdentifier`: the carrier record of a name comes first; a declared type keeps T-P6-253's `withoutLostNils`.
+    - `elementReadType` takes the optional chain: a place that holds no `unknown` is read at `placeReadType` (T-P6-253), the others by the carrier.
+    - `atUnknownPlace`: an element that may be absent lands first (T-P6-217), then only a carrier does.
+  - New test row set: every function of the translate fixture is run again with `noUncheckedIndexedAccess` off (`tsconfig.unchecked.json`), which neither task pinned.
+- One outcome moved, `unknownItem` of T-P6-253's `refused.ts` (`isAnyText(xs[0]) ? xs[0] : ""` over `unknown[]`): refused by the translator (`TSL-E512`) and no longer by the front end (`TSL-E108`), as every read of the carrier at another type is. `present-by-claimed-intersection.test.ts` added to `touches` for it.
+- Acceptance, on the final tree:
+  - `npx vitest run packages/front/test/element-of-narrowed-unknown.test.ts packages/translate/test/element-of-narrowed-unknown.test.ts` → exit 0 (in the affected set below)
+  - `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 158 byte-identical
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Tests, exit 0 each: the four `lower-panic*.test.ts` files with `tests/vitest-projects.test.ts` (421 passed); 31 affected front files (1917 passed); 59 affected translate files, the `mutation-expr-s*` rows included (638 passed); `tests/*guard*.test.ts packages/*/test/*guard*.test.ts` (267 passed); `verify.test.ts -t "exits 0, writes a schema-valid report"`.
+- Gates, exit 0 each: `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-215` (37 paths, all inside); `gen-loop-examples.mjs --check`; check-steps 71-tsir-determinism, 71-census-freshness, 72, 73, 74; `drt-mutation.mjs --check-fresh`; `tsl-census.mjs --corpus generality --check`. The static steps of §9.2 rule 3 → exit 3, their pass.
+- Mutations of the functions the conflict changed (hand-applied; the unmutated run of the same 10 files passes): 10, 9 killed by the tests, 1 by the goldens check.
+  - `lowerIdentifier`: declared type dropped → translate `element-of-narrowed-unknown`; lost nils kept → `present-by-claimed-intersection`; carrier record ignored → translate `element-of-narrowed-unknown`.
+  - `elementReadType`: carrier rule off → `reads-of-an-absent-tuple`; `placeReadType` dropped, and the optional chain dropped → `present-by-claimed-intersection`; refusal ignored → front `element-of-narrowed-unknown`.
+  - `atUnknownPlace`: absent element not landed → `unchecked-element-as-unknown`; nothing lands → `unknown-inside-literals`; a read at any type lands → survives the tests, killed by `gen-tsir-goldens.mjs --check` (exit 1, on the draft of this rebase; the function is the same).
+- hub conflict resolved: `packages/front/src/lower/expr.ts`, `lowerIdentifier`, `lowerElementAccess`, `atUnknownPlace`, mutations 10/10 killed.
+- Deviations: `touches` amended by the claim (3 test files). The 47 mutants and the `main`-against-branch comparison of the last entry were not run again after the rebase.
+- Open: as in the last entry (T-P6-238, T-P6-239, T-P6-221, T-P6-219). Next: the reviewer runs the whole suites of `packages/front` and `packages/translate`.
