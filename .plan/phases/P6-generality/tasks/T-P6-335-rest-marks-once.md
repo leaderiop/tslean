@@ -75,3 +75,21 @@ First slice of O7: T-P6-335 and T-P6-381. T-P6-380 was claimed with them and is 
 - Deviations: 1. no whole package suite before review, as the slice was ordered (the owner's processor rule). 2. T-P6-388 not taken: `depends_on` T-P6-360 is open and T-P6-293 holds `translate/src/expr.ts`. 3. T-P6-382 not taken: what stays of it is the form of the output.
 - Open: see *Found on the way* of O5, O7 and O9.
 - Next: `lackedField` and `#heldAt` of `held-types.ts` have the same walk; they fit T-P6-388. Their answer depends on the path, so they need what they asked of it kept, as `Visited` in `mono.ts` does.
+
+### 2026-12-26T22:38Z · obj-O7 · review → review (the slice is one branch: T-P6-335, T-P6-381, T-P6-380)
+Replaces what the entry above says of T-P6-380 and of the branch: `tsl/O7-mapped-once` is the one branch of the slice, for one review and one merge. `tsl/O7-one-visit` is contained in it.
+- Did: T-P6-380 joined the slice (what it changes and its probes: its own file). `packages/front/test/lower-panic.test.ts` line 314: `read: 34` → `read: 29`, the one number the orchestrator shares with T-P6-293.
+- Acceptance, on the rebased tree:
+  - The named kill of line 314 passes. With its `certain` removed it fails: `applyCallIdx: refused:TSL-E230 -> extracted:`.
+  - `npx vitest run --maxWorkers=4` of `lower-panic*`, `panic-survivors`, `catch-panic-not-defect`, `emission-throw-sweep`, the front test files that touch the mapper or the inference, `mutation-convert` and `held-types-compared-once`: exit 0, 53 files, 2338 passed.
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `pnpm typecheck:packages`, `check-front-hygiene`: exit 0.
+- Output unchanged: the comparison was not made again. It was made at 837de7d6d, which holds T-P6-218 and T-P6-367, with all three cases on top; from there to 1188fe777 main changed three plan files and no source or fixture.
+- Tree: base 1188fe777
+- Baseline-only: no
+- Probes: the 48 mutants (20 here, 28 in T-P6-380) were run on the same sources before the rebase, not again.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the commits of this branch
+- Deviations: `--touches-diff` of one case names the files of the other two; together they cover every path.
+- Open: as above
+- Next: as above

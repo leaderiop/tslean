@@ -311,7 +311,7 @@ const NAMED_KILLS: readonly NamedKill[] = [
   { site: "src/types/map-type.ts|const partSymbol = certain(() => ctx.adapter.typeSymbol(part))", target: "panic-survivors", read: 0, sticky: true },
   { site: "src/types/classes.ts|const owner = member ? certain(() => adapter.parentSymbol(symbol)) : symbol", target: "panic-survivors", read: 0, sticky: true },
   // The index signatures of `CallIdx` (`applyCallIdx`), and the type symbol of the package interface `NumFn` (`applyNumFn`).
-  { site: "src/types/structural.ts|certain(() => ctx.adapter.indexInfos(type)).length === 0 &&", target: "panic-packages/rest", read: 34, sticky: false },
+  { site: "src/types/structural.ts|certain(() => ctx.adapter.indexInfos(type)).length === 0 &&", target: "panic-packages/rest", read: 29, sticky: false },
   { site: "src/types/structural.ts|const symbol = certain(() => ctx.adapter.typeSymbol(type))", target: "panic-packages/rest", read: 91, sticky: false },
 ]
 
