@@ -3,7 +3,7 @@ id: T-P6-251
 title: "A record that a type predicate claims is a text (`{ length: number }` tested by `x is string`) is emitted as the record at a text's place: Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf190-impl-T-P6-251
 claimed_at: 2026-12-26T15:06Z
 size: S
@@ -90,3 +90,21 @@ T-P6-244 decides which property a value of a given type has. Here the type itsel
 - Open: T-P6-336 (filed): `x(1)`, a call **with an argument** of a value claimed to be a function, ends the whole extraction with an internal error in the flow walk of the front end (`packages/tsir/src/flows.ts`), before the translator can refuse it. Not a case of this task: another package, and an invariant T-FLOW-15 pins.
 - Rebased onto `main` 92b264b9e (T-P6-301 included), no conflict. Run again there: eight files (this task's, field-added-by-predicate, mutation-model-run-exprs, container-of-a-claimed-record, claimed-element-types, array-claimed-nils, text-cast-to-a-tag, tested-claimed-nil) → exit 0; `gen-corpus-lean --check`, `typecheck:packages`, `--touches-diff` → 0. The other results above are from before the rebase.
 - Next: the reviewer runs the pre-merge gate of §9.2.
+
+### 2026-12-26T15:31Z · wf190-rev-T-P6-251 · review → in-progress (changes requested)
+- Verdict: changes requested. The rule is right and holds for a record, a list, a function and a union of kinds; it skips one kind of stored value, with the same defect and the same silent wrong values.
+- Findings:
+  - [ ] **F1. A value stored at a library or opaque type (`x: {}`, Lean `TsLean.TslValue`) is not covered.** `containerKind` returns `undefined` for `lib` and `opaque`, so `claimsAnotherKind` is `false` and everything is decided by the type claimed. `{}` is extracted as `{ k: "lib", model: "lib:ts/__type#type" }`; the tests cover only its named form `interface Empty {}`. On the branch, as on `main`, with `const q = (y: {}): y is … => true`:
+    - silent, accepted by Lean, not Node's value for `{}`: claimed `string`, `typeof x` is `"string"` and `typeof x === "string"` is `true` (also at a field `h.v`); claimed `readonly number[]`, `Array.isArray(x)` is `true`; claimed `Date`, `x instanceof Date` is `true`. Without the claim, `typeof x === "string"` and `Array.isArray(x)` of the same `x` are refused `TSL-E500`.
+    - rejected by Lean, the defect of this task: `return x` claimed `string`; `x ? 1 : 2` claimed `number`; `x.k` claimed `{ k: number }`; `x()` claimed `() => number`; `x ?? ""` of `{} | undefined`; `x.getTime()` claimed `Date`.
+    - Same cause, same function: with one line in `containerKind` (`lib`, and `opaque` unless `isUnknownType`, are a kind) all are refused except the two `Date` cases; the 175 test files of `packages/translate/test` that name claims, predicates, libraries, `instanceof` or Effect stay green (1712 tests) and `gen-corpus-lean --check` is byte-identical. That line is a trial, not the fix: `Date` is `opaque` (`es/Date`), so it must be another kind than `{}`, and a library value narrowed by a guard of its library to another type of that library must stay as it is. Keep the `unknown` carrier out.
+    - Add rows for each case above, elaborated by real Lean, with mutants of the new branch.
+  - [ ] **F2. The refusal of a test names the type claimed.** With F1 closed, `typeof` / `isArray` of a claimed `{}` says "on a `str` value is not decided by its static type"; it should name the type held.
+  - [ ] **F3. Two of my mutants survive:** `set` removed from `containerKind`, and `map` removed from it (this task's test, field-added-by-predicate and tested-claimed-nil stay green). Add a row where a stored set and a stored map are claimed to be another kind, or record why the older path (`elementNarrowing`) gives the same refusal on every reachable input. The message differs for `Readonly<Record<string, number>>` claimed `{ readonly a: number }`.
+- Deviations: 1 (a test of the kind is answered from the value held), 2 (`const y = x` and `x;` refused) and 3 (the test node typed as a function) accepted. A text, a list and a function passed at a record place are refused `TSL-E305`, so the answer of the record is the right one.
+- Checked on 705718e8d:
+  - `npx vitest run packages/translate/test/record-claimed-as-text.test.ts packages/translate/test/field-added-by-predicate.test.ts` → exit 0 (8 tests); `gen-corpus-lean.mjs --check` → 0; `gen-loop-examples.mjs --check` → 0; `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-251` → 0; no tracker edit
+  - about 150 probe functions, extracted, translated with `main` and with the branch, and elaborated: no wrong answer and no Lean error for a value stored as a record, a list, a function or a union of kinds
+  - 10 reviewer mutants: 8 killed, 2 survive (F3)
+- Not run: the pre-merge gate, the rebase (step 5 is for an approval). Baseline-only: not measured.
+- Next: the implementer closes F1 to F3.
