@@ -50,6 +50,7 @@ Cases:
 - T-P6-367 — Move translator tests onto recorded TSIR, batch 4 of 6
 - T-P6-368 — Move translator tests onto recorded TSIR, batch 5 of 6
 - T-P6-369 — Move translator tests onto recorded TSIR, batch 6 of 6
+- T-P6-397 — Move translator tests onto recorded TSIR, the files other tasks held
 - T-P6-370 — CLI and DRT tests that only need TSIR read the recording
 - T-P6-374 — Know which test files a change can affect: results per test file, in shadow mode
 - T-P6-375 — Use the results per test file in the pre-merge gate and in the check of main
