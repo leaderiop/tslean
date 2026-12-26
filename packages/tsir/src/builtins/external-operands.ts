@@ -350,10 +350,7 @@ function judge(expr: TsirExpr, target: TsirType, use: Operand, held: boolean, ty
   }
   const kept = judgeType(expr.type, use, held, types)
   // A value that needs no check needs none where it lands either (a `string` in a list of `string | number`).
-  if (isLost(kept) || kept.check.k === "none") return kept
-  const landed = judgeType(target, use, held, types)
-  // Its own type says the most of what is fixed.
-  return isLost(landed) || kept.fixed === undefined ? landed : { ...landed, fixed: kept.fixed }
+  return isLost(kept) || kept.check.k === "none" ? kept : judgeType(target, use, held, types)
 }
 
 /** Does an iteration of a value of this type give a list the translator has a term for (`iteratedList`)? */
@@ -386,7 +383,7 @@ function callbackCheck(call: ExternalCall, i: number, types: TypeTable): Operand
   /** The check of what the callback answers, read as `use`; `undefined`: the member may read what no answer has. */
   const answers = (use: OperandUse): OperandCheck | undefined => {
     const result = judgeType(fn.result, use, true, types)
-    return isLost(result) || result.fixed !== undefined ? undefined : result.check
+    return isLost(result) ? undefined : result.check
   }
   if (passed === "element element" && placement === "instance" && over?.k === "array" && params <= 2 && isNumber(fn.result)) return { k: "compares", optional, params }
   if (optional) return undefined

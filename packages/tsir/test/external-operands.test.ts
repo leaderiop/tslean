@@ -190,6 +190,10 @@ describe("externalOperands (T-P6-293)", () => {
     expect(assign("UX", "UX")).toEqual([{ check: { k: "none" }, fixed: '{"k":"x"}' }, { check: { k: "none" }, fixed: '{"k":"x"}' }])
     // An absent key of the target stays absent; one of a source leaves the target's value.
     expect(assign("Maybe", "Maybe")).toEqual([KEPT, { lost: "keys" }])
+    // The values of the target are moved, whether it is written or not; what is no object is read in full.
+    const target = (value: TsirExpr) => judged("x:es/Object#assign", null, value).args[0]
+    expect(target(object("One", ["a", variable(NUM)]))).toEqual({ check: { k: "none" }, fixed: '{"a":}' })
+    expect([list(NUM), NUM].map((type) => target(variable(type)))).toEqual([KEPT, { check: SIGNED }])
     const map = (plain: boolean) => variable({ k: "map", key: STR, value: NUM, readonly: false, ...(plain ? { plain } : {}) } as unknown as TsirType)
     expect([true, false].map((plain) => judged("x:es/Object#assign", null, map(plain)).args[0])).toEqual([KEPT, { lost: "object" }])
   })

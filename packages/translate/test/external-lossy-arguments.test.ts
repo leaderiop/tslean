@@ -203,6 +203,16 @@ describe("an external over an operand whose encoding dropped what the member rea
     expect(method.decl).toContain("(p0 : TsLean.JsString /- r -/) (p1 : TsLean.JsNum /- a -/)")
   })
 
+  it("the answer of a replacer of a string pattern is checked too", () => {
+    // The checker admits a `string` there only, which needs none, so the call is written here.
+    const span = { file: "a.ts", start: 0, end: 0, line: 1, col: 1 } as never
+    const [str, num] = [{ k: "str" }, { k: "num" }] as never[]
+    const variable = (ref: string, type: never) => ({ k: "var", ref, type, span })
+    const call = { k: "extCall", ext: "x:es/String#prototype.replace", receiver: variable("l:s", str!), args: [variable("l:p", str!), variable("l:f", { k: "fn", params: [str], result: num, throws: null } as never)], type: str, span } as unknown as ExternalCall
+    const { bindings, args } = checkedOperands(call, externalOperands(call, programTypeTable([])), { receiver: "s", args: ["p", "f"] }, { names: { fresh: (base: string) => base } } as never)
+    expect({ bindings, args }).toEqual({ bindings: ["let callback ← TsLean.External.calledOn1 p f TsLean.External.whole"], args: ["p", "callback"] })
+  })
+
   it("a lost operand has no emission either: a program that did not come from the front end is refused TSL-E500", () => {
     const span = { file: "a.ts", start: 0, end: 0, line: 1, col: 1 } as never
     const fn = { k: "fn", params: [], result: { k: "num" } } as never
