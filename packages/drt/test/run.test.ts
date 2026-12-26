@@ -330,6 +330,7 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     // ADR-EL-014 as amended by CCR-EL-284: the report states both generator properties it does not have.
     expect(report.blindSpots.filter((b) => b.startsWith("function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run"))).toHaveLength(1)
     expect(report.blindSpots.filter((b) => b.startsWith("argument aliasing: inputs are trees"))).toHaveLength(1)
+    expect(report.blindSpots.filter((b) => b.startsWith("a compiled answer where the model has none: Lean's compiler drops a call of a recursion that never ends"))).toHaveLength(1)
   }, 120000)
 
   it("the report is tsl-drt-report/1: it records the modules it read, sorted by path, and names no claim level (T-CLAIM-04)", async () => {

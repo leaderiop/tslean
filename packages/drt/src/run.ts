@@ -861,6 +861,7 @@ export const BLIND_SPOTS: readonly string[] = [
   "the sign of zero: -0 and 0 compare equal (EL-COMP-009 §2); sign-observing operations are refused by the translator",
   "an optional record field that is absent and one holding undefined compare equal (EL-COMP-009 §7.4)",
   "outcomes outside the model (Lean fail/none/timeout/crash, Node call-stack RangeError) are counted, not compared",
+  "a compiled answer where the model has none: Lean's compiler drops a call of a recursion that never ends when the call's value is not used (Lean issue 16887), so an agreement says that the model gives this value or none, never that it gives one; a translation defect that only makes the model run for ever may pass (EL-COMP-009 §7.2, T-P6-315)",
   "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
   "only exported declarations run: the rest are reached only through the exported ones",
   "class members (`Class.constructor`, methods, get accessors, statics) are not run on their own: they are reached through the module functions that use the class (T-P6-49)",

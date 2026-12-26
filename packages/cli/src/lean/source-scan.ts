@@ -278,9 +278,9 @@ function lexLean(source: string): LexWindow[] {
 }
 
 /** Refused words, matched on the stripped text, then kept only where Lean
- * reads them as the keyword / the name itself: not continuing an identifier
- * (`x.axiom`, `my_sorry`, `sorry'`) — judged by Lean's identifier rules on the
- * characters around, the source character after (`sorry«x»` is `sorry`). */
+ * reads them as the keyword itself: not continuing an identifier (`x.axiom`,
+ * `my_sorry`, `sorry'`) — judged by Lean's identifier rules on the characters
+ * around, the source character after (`sorry«x»` is `sorry`). */
 const FORBIDDEN_WORD = new RegExp(
   "(?:" +
     [
@@ -291,15 +291,23 @@ const FORBIDDEN_WORD = new RegExp(
       // User code run while the library is elaborated or imported.
       "run_cmd", "run_elab", "run_meta", "run_tac", "by_elab", "elab", "elab_rules", "initialize", "builtin_initialize",
       "simproc", "dsimproc", "simproc_decl", "dsimproc_decl",
-      // The compiler-trust axioms and environment surgery, qualified or not.
-      "sorryAx", "ofReduceBool", "ofReduceNat", "trustCompiler", "reduceBool", "reduceNat",
-      "addDecl[\\w'!?]*", "addAndCompile[\\w'!?]*", "modifyEnv", "setEnv", "skipKernelTC",
       // A `native := true` configuration field.
       "native\\s*:=",
     ].join("|") +
     ")|#eval!?|\\+\\s*native",
   "gu",
 )
+
+/** The refused constants of the toolchain: the compiler-trust axioms (a proof
+ * by compiled code rests on one; compiled code can answer where the definition
+ * has no value, T-P6-315), what they are stated with, and environment surgery.
+ * Unlike a keyword, a constant has other spellings, all of them refused
+ * (`namesToolchainConstant`): qualified (`Lean.ofReduceBool`,
+ * `_root_.Lean.ofReduceBool`) and with `«escaped»` parts. */
+const FORBIDDEN_CONSTANT =
+  "(?:sorryAx|ofReduceBool|ofReduceNat|trustCompiler|reduceBool|reduceNat|nativeEqTrue|addDecl[\\w'!?]*|addAndCompile[\\w'!?]*|modifyEnv|setEnv|skipKernelTC)"
+const FORBIDDEN_NAME = new RegExp(FORBIDDEN_CONSTANT, "gu")
+const FORBIDDEN_ESCAPED_NAME = new RegExp(`«(${FORBIDDEN_CONSTANT})»`, "gu")
 
 /** Attributes refused inside `@[…]` and `attribute […]`. */
 const FORBIDDEN_ATTRIBUTE = /(?<![\w.])(?:implemented_by|extern|export|csimp|init|builtin_\w+|command_elab|term_elab|tactic|simproc|sevalproc|delab|app_delab)(?![\w'!?])/u
@@ -322,6 +330,41 @@ function isWholeWord(text: string, at: number, truncated: boolean, source: strin
   if (at > 0 && (text[at - 1] === "." || continuesIdentifier(text, at, truncated))) return false
   const next = source.codePointAt(sourceEnd)
   return next === undefined || !isIdRest(next)
+}
+
+/** The parts before the last one of the dotted name whose last part starts at
+ * `at` (window offset), `«…»` parts without their guillemets; `null` when what
+ * is before the `.` is no name (`(e).f`, `.f`). A name holds no string
+ * literal, so one that ends in a window's new text starts in it too. */
+function qualifierOf(text: string, base: number, at: number, source: string): string[] | null {
+  const parts: string[] = []
+  let start = at
+  while (start > 0 && text[start - 1] === ".") {
+    const end = start - 1
+    if (end > 0 && source[base + end - 1] === "»" && text[end - 1] === " ") {
+      start = source.lastIndexOf("«", base + end - 1) - base
+      parts.unshift(source.slice(base + start + 1, base + end - 1))
+    } else {
+      start = end
+      while (start > 0) {
+        const { cp, start: before } = codePointBefore(text, start)
+        if (!isIdRest(cp)) break
+        start = before
+      }
+      if (start === end) return null
+      parts.unshift(text.slice(start, end))
+    }
+  }
+  return parts
+}
+
+/** Can the dotted name ending in a refused constant be the toolchain's? The
+ * constant alone (under `open Lean`), or under `Lean`. A name of the program
+ * under another namespace, or a field of a value (`cfg.setEnv`), is its own. */
+function namesToolchainConstant(qualifier: readonly string[] | null): boolean {
+  if (qualifier === null) return false
+  const parts = qualifier[0] === "_root_" ? qualifier.slice(1) : qualifier
+  return parts.length === 0 || parts[0] === "Lean"
 }
 
 /** The stripped text of `text[from, to)` with each `«escaped»` identifier
@@ -378,6 +421,19 @@ function scanWindows(file: string, source: string, report: Report): void {
       const word = /^[\p{L}_]/u.test(match[0])
       if (word && !isWholeWord(text, match.index, truncated, source, base + match.index + match[0].length)) continue
       report("source-token", file, source, base + match.index, `forbidden Lean token ${JSON.stringify(match[0].replace(/\s+/g, " "))}`)
+    }
+    const reportName = (at: number, name: string): void => {
+      if (namesToolchainConstant(qualifierOf(text, base, at, source))) report("source-token", file, source, base + at, `forbidden Lean token ${JSON.stringify(name)}`)
+    }
+    for (const match of text.matchAll(FORBIDDEN_NAME)) {
+      if (!fresh(match)) continue
+      const next = source.codePointAt(base + match.index + match[0].length)
+      if (continuesIdentifier(text, match.index, truncated) || (next !== undefined && isIdRest(next))) continue
+      reportName(match.index, match[0])
+    }
+    for (const match of source.slice(base, base + text.length).matchAll(FORBIDDEN_ESCAPED_NAME)) {
+      // Only where the window reads it as an identifier part (`_`), not in a comment or a literal.
+      if (fresh(match) && text[match.index] === "_") reportName(match.index, match[1]!)
     }
     for (const match of text.matchAll(/@\[([^\]]*)\]|attribute\s*\[([^\]]*)\]/gu)) {
       if (!fresh(match)) continue

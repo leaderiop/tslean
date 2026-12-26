@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.35 |
+> | Revision | 1.36 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.36 (2026-12-26): CCR-EL-419 — T-P6-315 (ADR-EL-014, ADR-EL-010): §7.2 *A compiled answer and the model* (new) states what the DRT may conclude from the oracle's answer. Lean's compiler takes a `partial_fixpoint` for a function that always ends, and drops a call whose value is not used (Lean issue 16887, present in 4.34.0): the compiled code then answers where the generated definition is `none`. An agreement therefore says that the model gives this value or none. §8.6 names the blind spot. No answer, bucket or report key changes. |
 > | Change History | 1.35 (2026-12-26): CCR-EL-407 — T-P6-281 (ADR-EL-014, D-06 A1): §8.1, §8.3 *What is observed*, §8.5 *Time the machine withholds*: the runner blames a module for the time the module was given, not for the time the machine took. A budget that has passed by the clock on the wall was a `timeout/ok` or `fault` divergence also when the system had not run the worker (a false `fault` of `bulkTotal` in a full check of `main` at a load of 70 to 100). A worker that is not seen to use its budget within a longer limit on the wall is a `harness` failure. No encoding or report format changes. |
 > | Change History | 1.34 (2026-12-25): CCR-EL-395 — T-P6-196 (ADR-EL-014, D-06 A1): §8.3 *What is observed*: the death of a shared worker while it is idle, between its last reply and the final settle, is the same runner fault as a death in the settle. The gate asks for the settle once the oracle has answered, so an exit that came earlier was dropped and the gate passed. No verdict, bucket or encoding changes. |
 > | Change History | 1.33 (2026-12-24): CCR-EL-380 — T-P6-135 (§7.3, §8.2, §8.7): a union of primitive members with a record member (`string \| Options`, `tsir/0.18`) has a `tsl-value/0` form, so the DRT runs the functions that take, hold or return one. Its value has no wire form of its own (§1 is unchanged): it is its member's own encoding, a record the record's `{rec}`, the member chosen by the value's kind. The record may hold the union. A union with a `bigint` or a `Date` member keeps its refusal, and a refusal of the record refuses the union. This replaces the refusal of revision 1.32 |
@@ -258,6 +259,45 @@ and restarts the process. A process that dies (an exhausted native stack)
 answers nothing for that request and is classified and restarted the same way.
 A function that cannot throw is run at `ε := Empty`, so no `throw` answer can be
 fabricated for it.
+
+**A compiled answer and the model (T-P6-315).** The oracle runs compiled code,
+and the compiler of the pinned Lean (4.34.0) takes a `partial_fixpoint` for a
+function that always ends ([Lean issue 16887](https://github.com/leanprover/lean4/issues/16887)).
+Where it infers that such a recursion can only give `some (ok _)`, it removes
+the other branches at each call, and then may remove the call. So the oracle can answer
+with a value where the generated definition is `none`. Measured on emitted
+programs, the call is removed when its value is not used, its arguments are
+constants and the recursion holds no operation that can fail: as a statement,
+in an unused constant, and in a `for`, a `try`, a loop body or the callback of
+a library call. The call stays when its value is used, when an argument is not a
+constant, when the recursion holds an operation that can fail, and for
+`TsLean.Loop.run`, whose body the compiler does not know. These are
+measurements, not a rule to rely on: the compiler may inline a call and then
+remove one that stays today.
+
+What may be concluded:
+
+- **From an answer.** If the generated definition has a value for these
+  arguments, it is the answer. It is not known that it has one. An answer
+  never shows that a run ends.
+- **From an agreement.** Node and the model do not give two different values.
+  A translation defect that only makes the model run for ever may count as an
+  agreement; the report names this blind spot (§8.6).
+- **From an answer where Node does not end.** Never an agreement. A Node call
+  that exhausts its stack, which is how a JavaScript recursion that never ends
+  finishes, is `outside`; one that uses its whole budget is a `divergence`
+  (§8.1). The second fails the gate also when the model is `none` and only the
+  compiled code answers: such a divergence is examined, never waived by this
+  rule.
+- **For a proof, nothing.** The kernel computes with the definition, not with
+  compiled code. `native_decide`, `bv_decide` and `Lean.ofReduceBool` would
+  carry a compiled answer into a theorem, and the Lean audit refuses each
+  (INV-EL-003): on this Lean, `native_decide` proves the opposite of a theorem
+  the kernel accepts.
+
+`packages/cli/test/compiled-fixpoint.test.ts` pins each of these on a
+translated program. A change of `lean-toolchain` that turns a row red changes
+this section.
 
 ### 7.3 Codecs
 
@@ -873,7 +913,8 @@ the declarations not run, warnings (an out-of-model ratio above 50 %, or no
 agreement at all) and the blind spots (among them: "post-state is compared only
 for the parameters the effect summary declares mutated; any other argument
 mutation is a shape divergence", since a backward-mode declaration's post-state is
-compared and nothing else of an argument is; "argument aliasing", since the
+compared and nothing else of an argument is; "a compiled answer where the model has none", §7.2,
+T-P6-315; "argument aliasing", since the
 inputs are trees; "function-typed parameters", since such a declaration is
 not run, §8.7; "class members are not run on their own", §8; and "an instance
 of a class admitted as a record is compared by its own enumerable data

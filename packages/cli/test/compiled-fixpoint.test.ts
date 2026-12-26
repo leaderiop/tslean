@@ -1,0 +1,274 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { beforeAll, describe, expect, it } from "vitest"
+import { runDrt } from "@ts-lean/drt"
+import type { DrtReport, OracleCommand } from "@ts-lean/drt"
+import { fromJson, toJson } from "@ts-lean/tsir"
+import type { TsirModule } from "@ts-lean/tsir"
+import { OracleProcess } from "../../drt/src/run.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
+import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import { scanSources } from "../src/lean/source-scan.ts"
+import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
+import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
+import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+import type { Report } from "./support/verify-run.ts"
+
+/* T-P6-315: Lean issue 16887 on our toolchain. The compiler takes a `partial_fixpoint` for a function that always ends:
+ * it infers that `spin` below always gives `some (ok _)`, drops the other branches at each call, and then the call, when
+ * its value is not used and its arguments are constants. The compiled code answers where the definition is `none`.
+ *
+ * - The first block pins which emitted forms answer (EL-COMP-009 §7.2, *A compiled answer and the model*). A row that
+ *   turns red after a change of `lean-toolchain` says that Lean changed: read that section again, and T-P6-354.
+ * - The second block holds the DRT to what it may conclude from such an answer.
+ * - The third and fourth show that no verdict rests on compiled code: `ts-lean verify` refuses the false theorem that
+ *   `native_decide` proves here, and the source scan names each spelling of the compiler-trust constants. */
+
+removeScratch()
+
+const SPIN = `function spin(stop: boolean): boolean {
+  if (stop) return stop
+  return spin(stop)
+}
+`
+const SOURCE = `${SPIN}function even(stop: boolean): boolean { return stop ? true : odd(stop) }
+function odd(stop: boolean): boolean { return stop ? false : even(stop) }
+function failing(n: number): number {
+  if (n + 1 === 0) return n
+  return failing(n)
+}
+export function ends(n: number): number { spin(true); return n }
+export function statement(n: number): number { spin(false); return n }
+export function unusedConst(n: number): number { const _r = spin(false); return n }
+export function mapped(n: number): readonly number[] { return [n].map((x) => { spin(false); return x }) }
+export function iterated(n: number): number { let a = 0; for (const x of [n]) { spin(false); a = x } return a }
+export function tried(n: number): number { try { spin(false); return n } catch { return 1 } }
+export function inLoop(n: number): number { let go = true; while (go) { spin(false); go = false } return n }
+export function mutual(n: number): number { even(false); return n }
+export function used(n: number): number { return spin(false) ? n : 0 }
+export function argument(n: number, stop: boolean): number { spin(stop); return n }
+export function canFail(n: number): number { failing(5); return n }
+export function looped(n: number): number { let go = true; while (go) { go = true } return n }
+`
+
+/** What the kernel proves of the model. */
+const PROOFS = `import Std.Tactic.BVDecide
+import TsLeanProject.Index
+
+namespace FixProofs
+open TsLean TsLeanProject.Index
+
+theorem spin_never : spin (ε := Empty) false = none := by
+  apply spin.fixpoint_induct false (fun v => v = none)
+  · intro c hc h
+    exact Lean.Order.PartialOrder.rel_antisymm
+      (Lean.Order.csup_le (x := (none : JsResult Empty Bool)) hc (fun y hy => by rw [h y hy]; exact Lean.Order.PartialOrder.rel_refl))
+      Lean.Order.FlatOrder.rel.bot
+  · intro r ih
+    rw [ih]
+    rfl
+
+/-- The model gives \`statement\` no value. -/
+theorem statement_none (n : JsNum) : statement (ε := Empty) n = none := by
+  unfold statement
+  rw [spin_never]
+  rfl
+
+def answered : Bool := (statement (ε := Empty) (JsNum.int 3)).run.isSome
+
+theorem answered_false : answered = false := by
+  unfold answered
+  rw [statement_none]
+  rfl
+
+end FixProofs
+`
+
+/** The opposite, by each way to trust compiled code: Lean accepts all of it. */
+const COMPILED = PROOFS.replace("end FixProofs\n", `theorem by_native : answered = true := by native_decide
+theorem by_axiom : answered = true := Lean.ofReduceBool answered true rfl
+theorem by_escaped_axiom : answered = true := Lean.«ofReduceBool» answered true rfl
+theorem by_sat (x y : BitVec 8) : x &&& y = y &&& x := by bv_decide
+theorem nonsense : (1 : Nat) = 2 := absurd (answered_false.symm.trans by_native) (by decide)
+
+end FixProofs
+`)
+
+const line = (text: string, of: string): number => text.split("\n").findIndex((l) => l.includes(of)) + 1
+
+let project = ""
+let module: TsirModule
+let oracle: OracleCommand
+
+beforeAll(async () => {
+  project = tsProject({ "index.ts": SOURCE })
+  const { program } = await extractTypeValid(join(project, "tsconfig.json"), { repoRoot: project })
+  module = program.modules.find((m) => m.path === "index.ts") as TsirModule
+  const built = buildProgramOracle(processToolchain(resolveLake()), { modules: [module], repository: REPO }, join(tempDir("tsl-compiled-fixpoint-"), "ws"))
+  if ("unavailable" in built) throw new Error(built.unavailable)
+  oracle = built
+}, 900000)
+
+/** The oracle's answer to `name`, after a call that ends (the control: this process answers). "no answer": the DRT's
+ * `div?`, a run that outlives its budget. */
+async function answer(name: string, args: readonly unknown[]): Promise<unknown> {
+  const process = new OracleProcess(oracle, 3000)
+  try {
+    const [control, a] = await process.ask([{ fn: "v:index.ts#ends", args: [{ int: "7" }] }, { fn: `v:index.ts#${name}`, args }].map((q) => JSON.stringify(q)))
+    expect(control).toEqual({ k: "ok", value: fromJson({ int: "7" }) })
+    return a!.k === "timeout" ? "no answer" : a!.k === "ok" ? toJson(a!.value) : a
+  } finally {
+    process.close()
+  }
+}
+
+describe("Lean issue 16887 on the pinned toolchain: which emitted forms answer where the model has no value", () => {
+  // Every row calls a recursion that never ends, so the model of each is `none` (`statement_none` below proves one).
+  for (const name of ["statement", "unusedConst", "iterated", "tried", "inLoop", "mutual"]) {
+    it(`${name}: the compiled code drops the call and answers`, async () => {
+      expect(await answer(name, [{ int: "3" }])).toEqual({ int: "3" })
+    })
+  }
+
+  it("mapped: the same in the callback of a library call", async () => {
+    expect(await answer("mapped", [{ int: "3" }])).toEqual({ arr: [{ int: "3" }] })
+  })
+
+  // The call stays: its value is used, its argument is no constant, the recursion can fail, or it is a loop.
+  for (const [name, args] of [["used", [{ int: "3" }]], ["argument", [{ int: "3" }, false]], ["canFail", [{ int: "3" }]], ["looped", [{ int: "3" }]]] as const) {
+    it(`${name}: the compiled code does not answer`, async () => {
+      expect(await answer(name, args)).toBe("no answer")
+    })
+  }
+})
+
+describe("what the DRT concludes from such an answer (EL-COMP-009 §7.2)", () => {
+  const drt = (root: string): Promise<DrtReport> => {
+    const { functions, codec, literals } = corpusFunctions([module], root)
+    return runDrt({
+      functions: functions.filter((f) => f.name === "statement"), codec, literals, oracle, modules: [{ path: "index.ts", tsirHash: "0".repeat(64) }],
+      seed: 0x7e6315, casesPerFunction: 12, timeoutMs: 8000, profile: "test", maxShrinks: 5,
+    })
+  }
+
+  it("Node's recursion never ends either: every case is outside, none is an agreement", async () => {
+    const report = await drt(project)
+    const [f] = report.functions
+    expect([f!.ok, f!.throw, f!.divergences, f!.harness]).toEqual([0, 0, 0, 0])
+    expect(Object.values(f!.outside).reduce((a, b) => a + b, 0)).toBe(12)
+  }, 300000)
+
+  it("Node ends where the model does not: the cases count as agreement, the blind spot the report names", async () => {
+    // The oracle is the translation of SOURCE; Node runs a program whose \`spin\` ends, so the translation is wrong.
+    const other = tsProject({ "index.ts": SOURCE.replace(SPIN, "function spin(stop: boolean): boolean {\n  return stop\n}\n") })
+    const report = await drt(other)
+    expect([report.functions[0]!.ok, report.totals.divergences]).toEqual([12, 0])
+    expect(report.blindSpots.filter((b) => b.startsWith("a compiled answer where the model has none"))).toHaveLength(1)
+  }, 300000)
+})
+
+describe("no verdict rests on compiled code", () => {
+  const verify = async (proofs: string): Promise<{ readonly code: number; readonly stdout: string; readonly report: Report }> => {
+    const out = tempDir("tsl-compiled-fixpoint-verify-")
+    mkdirSync(join(out, "proofs"))
+    writeFileSync(join(out, "proofs/FixProofs.lean"), proofs)
+    const r = await verifyInProcess(
+      ["--gate", "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--proofs", "FixProofs", "--proof-dir", join(out, "proofs"), "--report", join(out, "r.json")],
+      processToolchain(resolveLake()),
+    )
+    return { ...r, report: JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report }
+  }
+
+  it("`ts-lean verify` proves that the model has no value where the compiled code answers", async () => {
+    const r = await verify(PROOFS)
+    expect(r.code, r.stdout).toBe(0)
+    expect(r.report.theorems.map((t) => [t.name, t.status])).toEqual(["answered_false", "spin_never", "statement_none"].map((t) => [`FixProofs.${t}`, "PROVEN"]))
+  }, 900000)
+
+  it("`ts-lean verify` refuses the opposite by native_decide, by the axiom under each spelling and by bv_decide", async () => {
+    const r = await verify(COMPILED)
+    expect(r.code, r.stdout).toBe(1)
+    // Lean itself accepts all of them: the build passes, the audit does not.
+    expect(r.report.steps.map((s) => [s.step, s.status]).slice(2, 4), r.stdout).toEqual([["build", "pass"], ["audit", "fail"]])
+    expect(r.report.theorems.filter((t) => t.status === "PROVEN")).toEqual([])
+    const audit = r.report.steps.find((s) => s.step === "audit")!.failures.map((f) => ({ line: f.lean?.line, message: f.message }))
+    for (const [theorem, name] of [["by_native", "native_decide"], ["by_axiom", "ofReduceBool"], ["by_escaped_axiom", "ofReduceBool"]] as const) {
+      expect(audit).toContainEqual({ line: line(COMPILED, `${theorem} :`), message: `forbidden Lean token "${name}"` })
+    }
+    for (const theorem of ["by_native", "by_axiom", "by_escaped_axiom", "by_sat", "nonsense"]) {
+      expect(audit.filter((f) => f.message.startsWith(`FixProofs.${theorem} depends on disallowed axiom `)), theorem).not.toEqual([])
+    }
+  }, 900000)
+})
+
+describe("the source scan names every spelling of a refused constant", () => {
+  const scan = (text: string, file = "X.lean"): string[] => {
+    const dir = tempDir("tsl-compiled-fixpoint-scan-")
+    mkdirSync(join(dir, file, ".."), { recursive: true })
+    writeFileSync(join(dir, file), `${text}\n`)
+    return scanSources([file], dir).map((f) => `${f.line}: ${f.detail}`)
+  }
+  const token = (name: string, at = 1): string[] => [`${at}: forbidden Lean token ${JSON.stringify(name)}`]
+
+  it("in a generated, a library and a proof file alike", () => {
+    for (const file of ["TsLeanProject/Index.lean", "TsLean/Num.lean", "proofs/FixProofs.lean"]) {
+      expect(scan("theorem t : p := by native_decide", file), file).toEqual(token("native_decide"))
+      expect(scan("theorem t : p := Lean.ofReduceBool a b rfl", file), file).toEqual(token("ofReduceBool"))
+    }
+  })
+
+  for (const [text, name] of [
+    ["ofReduceBool a b rfl", "ofReduceBool"],
+    ["_root_.Lean.ofReduceNat a b rfl", "ofReduceNat"],
+    ["Lean.«ofReduceBool» a b rfl", "ofReduceBool"],
+    ["«Lean».ofReduceBool a b rfl", "ofReduceBool"],
+    ["«Lean».«ofReduceBool» a b rfl", "ofReduceBool"],
+    ["«ofReduceBool» a b rfl", "ofReduceBool"],
+    ["Lean.trustCompiler", "trustCompiler"],
+    ["Lean.reduceBool c", "reduceBool"],
+    ["Lean.reduceNat c", "reduceNat"],
+    ["_root_.sorryAx _", "sorryAx"],
+    ["Lean.Meta.nativeEqTrue n e", "nativeEqTrue"],
+    ["Lean.Environment.addDeclCore env", "addDeclCore"],
+    ["Lean.addAndCompile d", "addAndCompile"],
+    ["Lean.setEnv e", "setEnv"],
+    ["Lean.modifyEnv f", "modifyEnv"],
+    ["Lean.debug.skipKernelTC", "skipKernelTC"],
+    ['s!"{Lean.ofReduceBool}"', "ofReduceBool"],
+  ] as const) {
+    it(`refused: ${text}`, () => {
+      expect(scan(`def x :=\n  ${text}`)).toEqual(token(name, 2))
+    })
+  }
+
+  it("after a string literal that can be read two ways, once", () => {
+    expect(scan('def x := (f "{"a"}", Lean.a.ofReduceBool, Lean.«ofReduceNat»)').map((l) => l.replace(/^1: forbidden Lean token /, ""))).toEqual(['"ofReduceBool"', '"ofReduceNat"'])
+  })
+
+  it("a name of the program is not cut from its namespace where a window of the scan starts", () => {
+    // The text after a literal with two readings is scanned with the 512 characters before it.
+    for (const name of ["ofReduceBool", "«ofReduceBool»"]) {
+      const literal = '"{"a"}"'
+      expect(scan(`def x := f my.${name}${" ".repeat(512 - name.length - literal.length)}${literal} + 1`), name).toEqual([])
+    }
+  })
+
+  for (const text of [
+    "cfg.setEnv", // a field of the program's own record
+    "(cfg).setEnv",
+    ".setEnv",
+    "TsLeanProject.Lean.setEnv", // a module of the program named `lean`
+    "my.ofReduceBool",
+    "Lean.ofReduceBool'",
+    "Lean.my_ofReduceBool",
+    "Lean.«ofReduceBool#0»",
+    "«sorry» + x.sorry", // a keyword escaped or after a dot is a name
+    '"Lean.ofReduceBool «ofReduceBool»"',
+    "1 -- Lean.ofReduceBool «ofReduceBool»",
+    "1 /- Lean.«ofReduceBool» -/",
+  ]) {
+    it(`accepted: ${text}`, () => {
+      expect(scan(`def x :=\n  ${text}`)).toEqual([])
+    })
+  }
+})
