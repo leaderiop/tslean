@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
-import { FLAT_CHAIN_MIN, JOIN_RUN, anyOf, flatChains } from "../src/expr.ts"
+import { FLAT_CHAIN_MIN, JOIN_RUN, someHolds, flatChains } from "../src/expr.ts"
 import { elaboration } from "../src/funs.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
@@ -396,8 +396,8 @@ describe("a conditional that writes a local (T-P6-234)", () => {
 describe("the test of a clause", () => {
   const tests = (n: number): readonly string[] => range(n).map((k) => `t${k}`)
   it("is written as before up to 32 labels, and past them as halves of lists", () => {
-    expect(anyOf(tests(1))).toBe("t0")
-    expect(anyOf(tests(32))).toBe(tests(32).join(" || "))
-    expect(anyOf(tests(33))).toBe(`((_root_.List.or [${tests(17).join(", ")}]) || (_root_.List.or [${tests(33).slice(17).join(", ")}]))`)
+    expect(someHolds(tests(1))).toBe("t0")
+    expect(someHolds(tests(32))).toBe(tests(32).join(" || "))
+    expect(someHolds(tests(33))).toBe(`((_root_.List.or [${tests(17).join(", ")}]) || (_root_.List.or [${tests(33).slice(17).join(", ")}]))`)
   })
 })

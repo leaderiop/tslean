@@ -2783,7 +2783,7 @@ function appended(parts: readonly string[]): string {
 
 /** Does one of `tests`, at least one, hold? As halves of more than {@link JOIN_RUN}, whose runs are lists: Lean's compiler makes a
  * branch of each `||`, and does not finish 2000 of them. */
-export function anyOf(tests: readonly string[]): string {
+export function someHolds(tests: readonly string[]): string {
   if (!flatChains.enabled || tests.length <= JOIN_RUN) return tests.join(" || ")
   return joined(tests, (l, r) => `(${l} || ${r})`, (items) => `(_root_.List.or [${items.join(", ")}])`)
 }
