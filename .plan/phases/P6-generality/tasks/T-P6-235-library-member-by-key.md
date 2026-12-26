@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/test/library-member-by-key.test.ts"
+  - "packages/front/src/origin.ts"
+  - "packages/front/test/fixtures/branded-string-intersection/input.ts"
   - "packages/front/test/error-constructors.test.ts"
   - "packages/translate/test/field-added-by-predicate.test.ts"
   - "packages/front/test/fixtures/library-member-by-key/**"
