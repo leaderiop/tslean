@@ -3,20 +3,47 @@ id: T-P6-277
 title: "The DRT gate gives a spread source an explicit `undefined` in an optional field, which its type does not allow: a false divergence"
 phase: P6
 lane: drt
-status: claimed
+status: blocked
 owner: wf188-impl-T-P6-277
 claimed_at: 2026-12-26T07:16Z
 size: S
 priority: normal
-depends_on: []
+depends_on: [T-P6-208]
 human_gate: null
 touches:
   - "packages/drt/src/arbitrary.ts"
   - "packages/drt/test/exact-optional-field.test.ts"
+  - "packages/drt/test/arbitrary.test.ts"
+  - "packages/cli/test/drt-exact-optional-field.test.ts"
+  - "packages/cli/test/fixtures/exact-optional-field/**"
+  - "packages/tsir/src/schema.ts"
+  - "packages/tsir/src/version.ts"
+  - "packages/tsir/src/value.ts"
+  - "packages/tsir/test/optional-undefined-marker.test.ts"
+  - "packages/tsir/test/version.test.ts"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/sample.tsir.json"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/src/types/naming.ts"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/collect.ts"
+  - "packages/front/src/types/structural.ts"
+  - "packages/front/test/optional-undefined-marker.test.ts"
+  - "packages/front/test/fixtures/optional-undefined-marker/**"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/drt/pr.json"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/README.md"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-406
 ---
 
 # T-P6-277 — an optional field that is there and `undefined`
@@ -55,3 +82,10 @@ Under `exactOptionalPropertyTypes` the gate calls it with `[{ rec: 0 }, { rec: u
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T07:19Z · wf188-impl-T-P6-277 · claimed → blocked
+- Measured on 0a99db1d3 (`runDrt`, seed 0x254, 60 cases, the function of *Why* with the fields `n` and `m`): 20 confirmed divergences, each with `n` present and `undefined`.
+- Instruction 2, the answer: the TSIR says nothing. `rec?: number` and `rec?: number | undefined` are one field, `{ type: num, optional: true }`; the front strips the `undefined` (`mapPropertyField`). The checker does tell them apart: an exact optional property has the *missing* type beside its own, the other the type `undefined` (through an alias, `Partial`, a generic instance and an intersection too), and with the flag off every optional property has the type `undefined`.
+- Not taken: drawing no present `undefined` at all. It is one line, and it would hide what the gate is for where the type admits the value: the front refuses each construct that tells a present `undefined` from an absent key (TSL-E216, TSL-E246, TSL-E201), and only such a draw checks that the list is complete.
+- So the field says it: a marker on an optional field whose present value may be `undefined` (`tsir/0.19`), written by the front from the checker, read by the generator. estimate miss: 6 `src` files and two packages more.
+- Blocked by T-P6-208, which holds `types/{naming,map-type,collect,structural}.ts` (PROTOCOL §6.3 c). Unblocking condition: T-P6-208 `done`; then rebase onto `main` and resume. The TSIR, checker-adapter and generator parts are prepared meanwhile: no active task holds their files.
