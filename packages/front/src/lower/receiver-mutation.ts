@@ -1,4 +1,4 @@
-import { exprParts, isPrimitiveType, placeExprs, recordOf, resolveDecl, stmtParts, walkExpr, walkStmts, type DeclTable, type Diagnostic, type Place, type TsirExpr, type TsirStmt, type TsirType } from "@ts-lean/tsir"
+import { exprParts, isPrimitiveType, placeExprs, recordOf, resolveDecl, stmtParts, walkExpr, walkStmts, type DeclTable, type Diagnostic, type Place, type RecordDecl, type TsirExpr, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { builtinCallOf, builtinRef, catalogueRows } from "@ts-lean/tsir/builtins"
 import { CODES } from "../diagnostics.ts"
 import { freshnessWitness, isFreshStorage, isWritableStorage, restrictsItsOperand, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
@@ -351,6 +351,14 @@ export function admittedInteriorAssignments(root: readonly TsirStmt[] | TsirExpr
   return new Set(unaliasedFieldWrites(root).map((write) => write.stmt))
 }
 
+/** The type declarations of the program, by id. */
+type ProgramTypes = ReadonlyMap<string, TsirTypeDecl>
+
+/** Is `name` a field of the values of `record`: one it declares, or the tag of a union it is a variant of, which the record leaves out? */
+function isFieldOf(name: string, record: RecordDecl, decls: ProgramTypes): boolean {
+  return record.fields.some((f) => f.name === name) || [...decls.values()].some((d) => d.k === "union" && d.tagField === name && d.variants.some((v) => v.record === record.id))
+}
+
 /** How the emission carries an unaliased field write (T-P6-296). The value of `o` is updated as ONE record that has the field:
  *
  * - `update`: `o` is declared at that record, and the emitted `o := { o with f := v }` is its update;
@@ -359,21 +367,19 @@ export function admittedInteriorAssignments(root: readonly TsirStmt[] | TsirExpr
  *   ({@link rebuildUnionWrites});
  * - `undefined`: no such record is known. The union is not narrowed to one of its members at the write (a field they share), or
  *   the field is none of the record's (`o.toString = f` writes a member every object has). Refused. */
-function writeForm({ stmt, declared }: UnaliasedWrite, decls: DeclTable): "update" | TsirExpr | undefined {
+function writeForm({ stmt, declared }: UnaliasedWrite, decls: ProgramTypes): "update" | TsirExpr | undefined {
   if (stmt.target.k !== "field") return undefined
   const { name } = stmt.target
-  const root = resolveDecl(declared, decls)
-  if (root?.k === "record") return root.fields.some((f) => f.name === name) ? "update" : undefined
+  const own = recordOf(declared, decls)
+  if (own !== undefined) return isFieldOf(name, own, decls) ? "update" : undefined
   const written = WRITTEN_VALUES.get(stmt.target)
   const record = recordOf(written?.type, decls)
-  // The record of a variant leaves its tag out, and the literal that rebuilds it gives one (`s.kind = "c"`).
-  const held = record !== undefined && (record.fields.some((f) => f.name === name) || (root?.k === "union" && root.tagField === name))
-  return held ? written : undefined
+  return record !== undefined && isFieldOf(name, record, decls) ? written : undefined
 }
 
 /** The `TSL-E314` message (without the code's title) and span of the first unaliased write of `root` that the emission does not
  * carry ({@link writeForm}), or `undefined` when there is none. `decls` are the type declarations of the program. */
-export function uncarriedWriteRefusal(root: readonly TsirStmt[] | TsirExpr, decls: DeclTable): { readonly message: string; readonly span: Diagnostic["span"] } | undefined {
+export function uncarriedWriteRefusal(root: readonly TsirStmt[] | TsirExpr, decls: ProgramTypes): { readonly message: string; readonly span: Diagnostic["span"] } | undefined {
   const [first, ...rest] = unaliasedFieldWrites(root).filter((write) => writeForm(write, decls) === undefined)
   if (first === undefined) return undefined
   const more = rest.length === 0 ? "" : ` (and ${rest.length} more in this declaration)`
@@ -383,36 +389,22 @@ export function uncarriedWriteRefusal(root: readonly TsirStmt[] | TsirExpr, decl
   }
 }
 
-/** `root` with each write into the known record of a union local as the rebuild of that record (T-P6-296): `s.r = 4` is
+/** Makes each write of `root` into the known record of a union local the rebuild of that record (T-P6-296): `s.r = 4` becomes
  * `s = { ...s, r: 4 }`, read at the variant. The two are one program only while no other name and no later reader holds the
  * object the write changes, and they are judged by different rules: the ownership passes see a write in place (a `finally`
  * block that writes what `return s` handed out, R-Escape), and no spread whose value R-Exact would judge. So this runs on the
- * final program, once every pass has judged the write. Pure: a node that holds no such write is returned as it is. */
-export function rebuildUnionWrites<Root extends readonly TsirStmt[] | TsirExpr>(root: Root, decls: DeclTable): Root {
-  const rebuilt = new Map<object, TsirStmt>()
+ * final program, once every pass has judged the write, and changes the statement where it stands, as the passes that annotate
+ * that program do. */
+export function rebuildUnionWrites(root: readonly TsirStmt[] | TsirExpr, decls: ProgramTypes): void {
   for (const write of unaliasedFieldWrites(root)) {
     const base = writeForm(write, decls)
     const { target, value } = write.stmt
     if (base === undefined || base === "update" || target.k !== "field") continue
-    rebuilt.set(write.stmt, { ...write.stmt, target: target.base, value: { k: "spreadUpdate", base: { ...base }, fields: [{ name: target.name, value }], type: base.type, span: value.span } })
+    const stmt = write.stmt as { target: Place; value: TsirExpr }
+    stmt.target = target.base
+    // The value may read the old field: the read of the local in it stays a node of its own.
+    stmt.value = { k: "spreadUpdate", base: { ...base }, fields: [{ name: target.name, value }], type: base.type, span: value.span }
   }
-  if (rebuilt.size === 0) return root
-  // Every node of the IR is a plain object or an array; one with nothing replaced below it keeps its identity.
-  const visit = (node: unknown): unknown => {
-    if (node === null || typeof node !== "object") return node
-    const replaced = rebuilt.get(node)
-    if (replaced !== undefined) return replaced
-    if (Array.isArray(node)) {
-      const items = node.map(visit)
-      return items.some((item, i) => item !== node[i]) ? items : node
-    }
-    const changed = Object.entries(node).flatMap(([key, part]) => {
-      const now = visit(part)
-      return now === part ? [] : [[key, now] as const]
-    })
-    return changed.length === 0 ? node : { ...node, ...Object.fromEntries(changed) }
-  }
-  return visit(root) as Root
 }
 
 /** Every assignment whose target is not a whole local, in walk order, except the

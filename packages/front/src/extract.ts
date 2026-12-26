@@ -8,7 +8,7 @@
 import { writeFileSync } from "node:fs"
 import { CODES, type DiagnosticCode } from "./diagnostics.ts"
 import { idModule, idName, pushAll } from "@ts-lean/tsir"
-import type { Assumption, DeclId, DeclTable, Diagnostic, SourceSpan, TsirProgram } from "@ts-lean/tsir"
+import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome, type LateRefusal } from "./lower/module.ts"
 import type { HandOffReliance } from "./ownership/external.ts"
@@ -292,7 +292,7 @@ function provisionalRefusals(program: TsirProgram): LateRefusal[] {
 }
 
 /** The type declarations of every module of the program, by id. */
-const typeDeclarationsOf = (program: TsirProgram): DeclTable => new Map(program.modules.flatMap((m) => m.types.map((t) => [t.id as string, t] as const)))
+const typeDeclarationsOf = (program: TsirProgram): ReadonlyMap<string, TsirTypeDecl> => new Map(program.modules.flatMap((m) => m.types.map((t) => [t.id as string, t] as const)))
 
 /** The declarations that hold a field write the emission does not carry (T-P6-296): each is refused `TSL-E314` at the first one. */
 function uncarriedWriteRefusals(program: TsirProgram): LateRefusal[] {
@@ -305,12 +305,12 @@ function uncarriedWriteRefusals(program: TsirProgram): LateRefusal[] {
   )
 }
 
-/** Every field write on a union local of the final program as the rebuild of the record it holds (`rebuildUnionWrites`, T-P6-296). */
+/** Makes every field write on a union local of the final program the rebuild of the record it holds (`rebuildUnionWrites`, T-P6-296). */
 function rebuildUnionFieldWrites(program: TsirProgram): void {
   const decls = typeDeclarationsOf(program)
   for (const module of program.modules) {
-    for (const fn of module.functions) (fn as { body: typeof fn.body }).body = rebuildUnionWrites(fn.body, decls)
-    for (const constant of module.constants) (constant as { value: typeof constant.value }).value = rebuildUnionWrites(constant.value, decls)
+    for (const fn of module.functions) rebuildUnionWrites(fn.body, decls)
+    for (const constant of module.constants) rebuildUnionWrites(constant.value, decls)
   }
 }
 

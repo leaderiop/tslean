@@ -17,6 +17,7 @@ export function chained(): Sh { let s: Sh = { kind: "c", r: 3, n: 0 }; s.r = s.n
 export function byKey(): number { let s: Sh = { kind: "c", r: 1, n: 0 }; s["r"] = 5; return s.r }
 export function readsItself(): number { let s: Sh = { kind: "c", r: 2, n: 5 }; s.r = s.r * 10 + s.n; return s.r }
 export function tag(): string { let s: Sh = { kind: "c", r: 1, n: 0 }; s.kind = "c"; return s.kind }
+export function tagOfVariant(): string { let s: Extract<Sh, { kind: "c" }> = { kind: "c", r: 1, n: 0 }; s.kind = "c"; s.r = 2; return s.kind }
 export function optionalField(): Sh { let s: Sh = { kind: "sq", side: 1, n: 0 }; s.note = "x"; return s }
 export function optionalAssigned(): string { let s: Sh = { kind: "sq", side: 1, n: 0 }; s.note ??= "y"; return s.note }
 export function fromSpread(q: { n: number }): Sh { let s: Sh = { ...q, kind: "c", r: 1 }; s.r = 2; return s }

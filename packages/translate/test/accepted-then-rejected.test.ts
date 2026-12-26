@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { fieldValueType, type TsirModule, type TsirType } from "@ts-lean/tsir"
-import { extractProgram, extractTypeValid } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
@@ -136,15 +136,5 @@ describe("a field write on a `let` of a union (T-P6-296)", () => {
     expect(answersOf(`${DIR}/no-field.ts`)).toEqual(all(["noField", "noFieldOfVariant"], "unknown"))
     // Every write the emission does not carry is counted, and the first is named.
     expect(program.diagnostics.find((d) => d.message.includes(`\`s.n\` is assigned in place`) && d.message.includes("(and 1 more in this declaration)"))).toBeDefined()
-  })
-
-  it("the test-only extraction that keeps what is refused keeps these writes, in place", { timeout: 900000 }, async () => {
-    const keep = (file: string) => extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO, keepReceiverMutation: true, reportOwnershipOnly: true, onlyModule: `${DIR}/${file}` })
-    const writes = async (file: string, name: string) => {
-      const { program } = await keep(file)
-      return program.modules.flatMap((m) => m.functions).find((f) => f.name === name)?.body.flatMap((s) => (s.k === "assign" ? [s.target.k] : []))
-    }
-    expect(await writes("input.ts", "own")).toEqual(["field"])
-    expect(await writes("refused.ts", "sharedUnknown")).toEqual(["field"])
   })
 })

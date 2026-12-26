@@ -727,6 +727,7 @@ describe("T-P6-296 rebuildUnionWrites", () => {
   const decls = new Map<string, TsirTypeDecl>([
     ["t:U", { k: "union", id: "t:U", name: "U", tagField: "kind", variants: [{ tag: "c", record: "t:C" }, { tag: "d", record: "t:D" }] }],
     ["t:C", { k: "record", id: "t:C", name: "C", exact: true, fields: [{ name: "r", type: { k: "num" }, optional: false, readonly: false }] }],
+    ["t:Other", { k: "record", id: "t:Other", name: "Other", exact: true, fields: [{ name: "r", type: { k: "num" }, optional: false, readonly: false }] }],
   ] as unknown as [string, TsirTypeDecl][])
   /** `let s: U = { r: 1 }; if (true) { true }; s.r = s.r; return s`, the write's place recorded as read at `type`. */
   const bodyOf = (type?: string): readonly TsirStmt[] => {
@@ -742,22 +743,43 @@ describe("T-P6-296 rebuildUnionWrites", () => {
     ] as unknown as TsirStmt[]
   }
 
-  it("rebuilds the record the place is read at, shares no expression, and keeps every other statement as it is", () => {
+  it("rebuilds the record the place is read at, shares no expression, and changes no other statement", () => {
     const body = bodyOf("t:C")
-    const rebuilt = rebuildUnionWrites(body, decls)
-    expect(rebuilt[2]).toMatchObject({ k: "assign", target: { k: "local", local: "l:s" }, value: { k: "spreadUpdate", base: { k: "var", ref: "l:s", type: ref("t:C") }, fields: [{ name: "r" }], type: ref("t:C") } })
-    for (const i of [0, 1, 3]) expect(rebuilt[i]).toBe(body[i])
+    expect(uncarriedWriteRefusal(body, decls)).toBeUndefined()
+    rebuildUnionWrites(body, decls)
+    expect(body[2]).toMatchObject({ k: "assign", target: { k: "local", local: "l:s" }, value: { k: "spreadUpdate", base: { k: "var", ref: "l:s", type: ref("t:C") }, fields: [{ name: "r" }], type: ref("t:C") } })
+    for (const i of [0, 1, 3]) expect(body[i]).toEqual(bodyOf("t:C")[i])
     // The write reads the old field: the read of `s` in it and the spread's are two nodes.
-    const [, , write] = rebuilt as unknown as readonly { readonly value: { readonly base: unknown; readonly fields: readonly { readonly value: { readonly obj: unknown } }[] } }[]
+    const [, , write] = body as unknown as readonly { readonly value: { readonly base: unknown; readonly fields: readonly { readonly value: { readonly obj: unknown } }[] } }[]
     expect(write!.value.fields[0]!.value.obj).toEqual(write!.value.base)
     expect(write!.value.fields[0]!.value.obj).not.toBe(write!.value.base)
-    expect(uncarriedWriteRefusal(body, decls)).toBeUndefined()
+  })
+
+  it("a tag is a field of the records that are variants of its union, and of no other record", () => {
+    const tagWrite = (record: string) => {
+      return [
+        { k: "let", id: "l:s", name: "s", type: ref(record), mutable: true, init: { k: "object", decl: record, fields: [], type: ref(record), span } },
+        { k: "assign", target: { k: "field", base: { k: "local", local: "l:s" }, name: "kind" }, value: { k: "lit", value: "c", type: { k: "lit", value: "c" }, span } },
+      ] as unknown as TsirStmt[]
+    }
+    expect(uncarriedWriteRefusal(tagWrite("t:C"), decls)).toBeUndefined()
+    expect(uncarriedWriteRefusal(tagWrite("t:Other"), decls)?.message).toContain("`s.kind` is assigned in place")
   })
 
   it("leaves a write whose variant is not known in place, and refuses it", () => {
     for (const body of [bodyOf(), bodyOf("t:U")]) {
-      expect(rebuildUnionWrites(body, decls)).toBe(body)
+      rebuildUnionWrites(body, decls)
+      expect(body).toEqual(bodyOf())
       expect(uncarriedWriteRefusal(body, decls)?.message).toContain("`s.r` is assigned in place")
     }
+  })
+  it("the test-only extraction that keeps what is refused keeps these writes, in place", async () => {
+    const dir = "packages/translate/test/fixtures/accepted-then-rejected"
+    const writes = async (file: string, name: string) => {
+      const { program } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true, onlyModule: `${dir}/${file}` })
+      return program.modules.flatMap((m) => m.functions).find((f) => f.name === name)?.body.flatMap((s) => (s.k === "assign" ? [s.target.k] : []))
+    }
+    expect(await writes("input.ts", "own")).toEqual(["field"])
+    expect(await writes("refused.ts", "sharedUnknown")).toEqual(["field"])
   })
 })
