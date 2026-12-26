@@ -15,6 +15,7 @@ touches:
   - "packages/front/test/tuple-builders.test.ts"
   - "packages/front/test/receiver-mutation.test.ts"
   - "packages/front/test/fixtures/tuple-builders/**"
+  - "fixtures/README.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
