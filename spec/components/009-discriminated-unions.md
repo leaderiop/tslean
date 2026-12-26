@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.14 · **Date:** 2026-12-26
+> **Document ID:** EL-COMP-018 · **Revision:** 1.15 · **Date:** 2026-12-26
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212); revision 1.15: CCR-EL-413 (T-P6-295) |
 
 ## What maps
 
@@ -264,9 +264,10 @@ the variant's record (which has no tag field: the tag IS the constructor), plus
 `Union_X.tsTag` and one `Union_X.tsAs_<Tag> : Union_X → Option <record>` per variant.
 A recursive family is emitted at once: a single self-recursive record as a plain
 recursive `structure`, anything larger in one `mutual … end` block mixing `structure`
-and `inductive` (measured: accepted, including `List`/`Option` nesting). A union is
-nominal (never a shared `Shape_*`), and so is every record that mentions one or is
-recursive. `deriving` is not requested for a recursive family: Lean 4.34 can derive
+and `inductive` (measured: accepted, including `List`/`Option` nesting). A union that does
+not reach itself is declared once for the program, in `<Root>.Shapes`, as a record is; the
+module's name of it is an abbreviation (next section). A recursive union or record is a
+declaration of its module. `deriving` is not requested for a recursive family: Lean 4.34 can derive
 `BEq` for it, but a derived `BEq` would make `===` on two objects structural where
 JavaScript compares identity.
 
@@ -277,6 +278,28 @@ union local read at one variant is narrowed with `tsAs_<Tag> … |>.getDM failMo
 (a wrong narrowing is a model failure, never a wrong value); `x._tag` is `tsTag x`;
 `tagEq` compares it with the literal. A value-returning body whose end control flow can
 reach (an exhaustive `if`/`switch` chain has no final `else`) closes with a model failure. The read-only-array callback methods are interpreted (monadic facade, EL-COMP-014 §6.3) in every function, so a recursive call inside a callback, including mutual recursion that goes only through a callback, has the proven monotone form (T-P2-22).
+
+## One Lean type for a union in a program (revision 1.15, T-P6-295)
+
+TypeScript compares types by structure, and the front end declares a union once in every module
+that reads it, under a name of that module. So the declaration in a module is no identity
+(ADR-EL-024). The Lean type of a union is `<Root>.Shapes.Union_<tags>_<hash>`, or
+`Sum_<kinds>_<hash>` for a union told apart by `typeof`, declared once with its helpers. Two unions
+are one type when these agree, whatever their names and the order of their members:
+
+- a tagged union: the name of the tag field, the tags (the text `"true"` is not the boolean
+  `true`), and the canonical type of each variant's record;
+- a union told apart by `typeof`: the kind of each member and its canonical type.
+
+A record that holds a union has a shape that names the union's. The module declares
+`abbrev Union_X := <Root>.Shapes.Union_…` and, in `namespace Union_X`, exports each constructor and
+each helper, so `Union_X.<Tag>`, `Union_X.tsTag` and `Union_X.tsAs_<Tag>` are aliases, in a term, in a
+pattern and for `simp` and `unfold`. Field notation is not: `u.tsTag` for a `u : Union_X` finds the
+alias and does not pass `u` to it. Write `Union_X.tsTag u`, as the emission does.
+
+A declaration that reaches itself, or a type that is not declared, has no canonical form. It stays
+in its module and derives no class. The front end refuses a recursive type of another module
+(`TSL-E118`), so two copies of it do not meet.
 
 ## What still refuses (revision 1.4)
 

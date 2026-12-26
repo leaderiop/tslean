@@ -357,8 +357,8 @@ function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: N
   if (variant !== undefined) return variant
   // An anonymous object type with exactly the fields of ONE collected
   // interface is that interface (`{ condition, effect }` built against
-  // `Rule`): TypeScript compares records by shape, and a recursive or
-  // union-carrying record is a distinct nominal Lean type, so the literal
+  // `Rule`): TypeScript compares records by shape, and a recursive
+  // record is a distinct nominal Lean type, so the literal
   // must not become a second same-shape declaration. Two interfaces of one
   // shape are ambiguous and left to the structural shapes (T-P2-09-F4).
   const named = namedRecordOf(ctx, fields)
