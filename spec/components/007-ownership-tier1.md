@@ -803,9 +803,9 @@ is wrong is a model failure, never a value. A generic body's `t.date !== undefin
 Neither follows from the type. A value typed `{ time: S }` may hold a `date`, own or inherited, where Node answers `true` and
 the model `false`. Verified code makes none. Where the type of the value does not name `date`, its flow into the union is
 refused unless exact (*Widening*). Where it does, the value of another type than the field's has no conversion, and a key that
-may hold no value is refused (*A key without a value*, below). What is left is a value from outside, so each test and each read of such a field records its located reliance `a:realm.6.<name>.<n>`: a value typed as a
-member that does not declare the field holds no property of that name. A receiver that is exact records none, since every key
-it holds is known.
+may hold no value is refused (*A key without a value*, below). What is left is a value from outside, so each test and each
+read of such a field records its located reliance `a:realm.6.<name>.<n>`: a value typed as a member that does not declare
+the field holds no property of that name. A receiver that is exact records none, since every key it holds is known.
 
 *A key without a value (T-P6-297).* TypeScript accepts `{ a: 0, b: undefined }` as a value of `{ a: number } | { b: string }`,
 under every strict flag and also written in place, and `"b" in u` is `true` for it in Node. The open record has a key only with
