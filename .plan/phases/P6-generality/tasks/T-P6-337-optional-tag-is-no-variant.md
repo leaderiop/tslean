@@ -113,3 +113,4 @@ Measured: with `tagged.optional ||` added to that test, every function above but
 - R4: no regenerated artifact changed.
 - Baseline-only: yes (no failure on the final tree)
 - Flakes: none
+- Correction (2026-12-26, wf196-rev-T-P6-337): the probes were 45 functions, not 47. 25 of them were emitted and compared with Node in real Lean on the branch; the other 20 are refused, on the branch as on `main`. 7 more, with an Effect, are the ones behind the line on `embedsError`.
