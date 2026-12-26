@@ -3,9 +3,9 @@ id: T-P6-362
 title: "Split `translate/src/model-run.ts` (2,724 lines, class `Run` 1,123) into modules, without changing one result"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf198-impl-T-P6-362
+claimed_at: 2026-12-26T18:10Z
 size: L
 priority: critical-path
 depends_on: []
@@ -13,9 +13,9 @@ human_gate: null
 touches:
   - "packages/translate/src/model-run.ts"
   - "packages/translate/src/model-run/**"
-  - ".plan/mutation-scope.json"
-  - "tests/mutation-scope.test.ts"
   - "tests/translate-form-guard.test.ts"
+  - "packages/translate/test/codec-block.test.ts"
+  - "packages/translate/test/funs.test.ts"
 kpis: []
 adrs: []
 evidence: []
