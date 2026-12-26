@@ -6,7 +6,8 @@
  * the command, the committed files, the installed packages, the versions of the tools and the environment. When a part
  * is not known, there is no key, and the suite runs. So there is no key for:
  *
- * - a command that is not exactly `npx vitest run packages/<pkg>…` at the root of the worktree;
+ * - a command that is not exactly `npx vitest run packages/<pkg>…` at the root of the worktree, or one part of it (T-P6-376: the
+ *   command then ends in the argument of the part, so each part has a record of its own and none answers for the whole suite);
  * - a worktree with a modified, untracked or unusual ignored file;
  * - `TSL_LAKE` (a compiler of unknown content), GitHub Actions, `TSL_CHECK_PROFILE=local`.
  *
@@ -23,6 +24,7 @@ import { createHash } from "node:crypto"
 import { lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { PARTS, partArgument } from "./stress-lane.mjs"
 import { LeanToolchainMissing, processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
 
 export const MAX_AGE_MS = 3 * 24 * 3_600_000
@@ -39,9 +41,10 @@ export function recordDirectory(env = process.env) {
   return path.join(path.isAbsolute(xdg) ? xdg : path.join(os.homedir(), ".cache"), "tslean", "suite-record")
 }
 
-/** Is this command a whole package suite and nothing else? Every other command always runs, without a record. */
+/** Is this command a whole package suite, or one part of it, and nothing else? Every other command always runs, without a record. */
 export function isPackageSuite(command) {
-  const [npx, vitest, run, ...filters] = command
+  const [npx, vitest, run, ...rest] = command
+  const filters = PARTS.some((part) => rest.at(-1) === partArgument(part)) ? rest.slice(0, -1) : rest
   return npx === "npx" && vitest === "vitest" && run === "run" && filters.length > 0 && filters.every((filter) => /^packages\/[a-z][a-z0-9-]*\/?$/.test(filter))
 }
 

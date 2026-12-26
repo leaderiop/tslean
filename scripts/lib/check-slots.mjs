@@ -325,7 +325,21 @@ function occupants(dir) {
   }
 }
 
-/** The queue: every readable ticket, trains first, then by arrival. An unreadable ticket cannot be ordered and never blocks. */
+/** How long the stress part of a suite lets every other run pass (T-P6-376). Then it keeps its place by arrival, so a stream of suites cannot starve it. */
+export const STRESS_YIELD_MS = 15 * 60_000
+
+/**
+ * The tickets in the order of the queue: trains first, then by arrival, and behind them the stress parts that have waited for
+ * less than `STRESS_YIELD_MS`. Every waiter must see the same order, or two of them could each wait for the other: while the
+ * ticket of a `heavy.mjs` from before that rule is there, which goes by arrival alone, all go by arrival.
+ */
+export function arrange(tickets, now = Date.now()) {
+  const known = tickets.every((run) => typeof run.stress === "boolean")
+  const rank = (run) => (run.train === true ? 0 : known && run.stress && now - run.startedAt < STRESS_YIELD_MS ? 2 : 1)
+  return tickets.toSorted((a, b) => rank(a) - rank(b) || a.startedAt - b.startedAt || (a.token < b.token ? -1 : 1))
+}
+
+/** The queue: every readable ticket, in the order of `arrange`. An unreadable ticket cannot be ordered and never blocks. */
 function queue(dir) {
   let names
   try {
@@ -333,10 +347,7 @@ function queue(dir) {
   } catch {
     return []
   }
-  return names
-    .map((name) => readOwner(path.join(dir, name)))
-    .filter((owner) => owner !== null && RUN_KINDS.includes(owner.kind) && typeof owner.token === "string")
-    .sort((a, b) => Number(b.train === true) - Number(a.train === true) || a.startedAt - b.startedAt || (a.token < b.token ? -1 : 1))
+  return arrange(names.map((name) => readOwner(path.join(dir, name))).filter((owner) => owner !== null && RUN_KINDS.includes(owner.kind) && typeof owner.token === "string"))
 }
 
 /**
@@ -405,7 +416,8 @@ export class SlotTimeoutError extends Error {}
  * and only ever removes the directory that carries this call's own token. The slot is also
  * released on process exit, SIGINT and SIGTERM (`signals: false` leaves the two signals to the caller).
  *
- * With `kind` ("full" or "suite") the call goes through the heavy-run queue: `train: true` goes to its head. A guard is
+ * With `kind` ("full" or "suite") the call goes through the heavy-run queue: `train: true` goes to its head, `stress: true`
+ * lets the other runs pass for a time (`arrange`). A guard is
  * optional: with `minIdle` the run also waits until at least that share of the processor was idle over the last
  * `idleWindowMs`; with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
  * `maxLoad`. Both also wait until `settleMs` have passed since the last start. With `minMemory` the run waits as well until
@@ -430,7 +442,7 @@ export async function acquireSlot(opts = {}) {
   const token = randomBytes(8).toString("hex")
   let owner = {
     ...(opts.owner ?? {}),
-    ...(kind === null ? {} : { kind, train: opts.train === true }),
+    ...(kind === null ? {} : { kind, train: opts.train === true, stress: opts.stress === true }),
     token,
     pid: process.pid,
     host: os.hostname(),

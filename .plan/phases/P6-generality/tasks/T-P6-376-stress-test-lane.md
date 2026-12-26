@@ -3,7 +3,7 @@ id: T-P6-376
 title: "Run the 11 stress-test files in a lane of their own"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf198-impl-T-P6-376
 claimed_at: 2026-12-26T18:11Z
 size: M

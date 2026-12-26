@@ -2,7 +2,7 @@
  * Runs one heavy command when the machine has room for it (T-P6-115, PROTOCOL §14).
  *
  *   node scripts/heavy.mjs --kind full [--train] -- <command> [args...]
- *   node scripts/heavy.mjs --kind suite [--fresh] -- <command> [args...]
+ *   node scripts/heavy.mjs --kind suite [--fresh] [--part first|stress] -- <command> [args...]
  *   node scripts/heavy.mjs --status
  *
  * `full` is a full check (`TSL_CHECK_PROFILE=ci pnpm check`), `suite` a whole package suite. All worktrees share one
@@ -17,6 +17,10 @@
  * same code, tools and environment then prints `REUSED` with that record and exits 0 without a slot; `--fresh` runs it
  * anyway. A full check has no record and always runs.
  *
+ * `--part` runs one of the two parts of a package suite (T-P6-376, scripts/lib/stress-lane.mjs): `stress` its sweep, panic and
+ * scale files, `first` all the others. Each part has its own result and record. A waiting stress part lets every other run pass
+ * for 15 min, so nobody waits for it first. PROTOCOL §9.2 rule 3 says when a merge needs both.
+ *
  * The exit code is the command's. A signal that ends the command ends this process too. SIGINT, SIGTERM and SIGHUP are
  * passed to the command's whole process group. If this process is killed outright, a watchdog ends that group, and the
  * slot stays taken until the group is gone. Own exit codes: 2 usage, 6 started inside another heavy run, 127 no such command.
@@ -26,9 +30,10 @@ import { once } from "node:events"
 import os from "node:os"
 import { setTimeout } from "node:timers/promises"
 import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY } from "./lib/check-slots.mjs"
+import { PARTS, partArgument, STRESS_PACKAGES } from "./lib/stress-lane.mjs"
 import { describeRecord, greenCounts, isPackageSuite, readRecord, recordDirectory, suiteKey, unchangedSince, writeRecord } from "./lib/suite-record.mjs"
 
-const USAGE = "usage: node scripts/heavy.mjs --kind full [--train] -- <command> [args...]\n       node scripts/heavy.mjs --kind suite [--fresh] -- <command> [args...]\n       node scripts/heavy.mjs --status"
+const USAGE = "usage: node scripts/heavy.mjs --kind full [--train] -- <command> [args...]\n       node scripts/heavy.mjs --kind suite [--fresh] [--part first|stress] -- <command> [args...]\n       node scripts/heavy.mjs --status"
 
 function fail(code, message) {
   console.error(`heavy: ${message}`)
@@ -42,14 +47,20 @@ function parse(argv) {
   let kind
   let train = false
   let fresh = false
+  let part
   for (let index = 0; index < flags.length; index++) {
     if (flags[index] === "--kind") kind = flags[++index]
     else if (flags[index] === "--train") train = true
     else if (flags[index] === "--fresh") fresh = true
+    else if (flags[index] === "--part") part = flags[++index] ?? ""
     else fail(2, `unknown argument "${flags[index]}"\n${USAGE}`)
   }
   if (!RUN_KINDS.includes(kind) || command.length === 0 || (fresh && kind !== "suite")) fail(2, USAGE)
-  return { kind, train, fresh, command }
+  if (part === undefined) return { kind, train, fresh, command, stress: false }
+  if (kind !== "suite" || !PARTS.includes(part) || !isPackageSuite(command) || command.at(-1).startsWith("--")) fail(2, `--part first|stress is for \`--kind suite -- npx vitest run packages/<pkg>\`\n${USAGE}`)
+  const whole = command.slice(3).filter((name) => !STRESS_PACKAGES.includes(name.replace(/\/$/, "")))
+  if (whole.length > 0) fail(2, `${whole.join(", ")} has no stress test, so its suite has one part: run it without --part`)
+  return { kind, train, fresh, command: [...command, partArgument(part)], stress: part === "stress" }
 }
 
 /** A guard knob for the tests: read only with a private slot directory, so the shared queue always has the real guard. */
@@ -135,7 +146,7 @@ if (argv.length === 1 && argv[0] === "--status") {
   process.exit(0)
 }
 
-const { kind, train, fresh, command } = parse(argv)
+const { kind, train, fresh, command, stress } = parse(argv)
 const outer = heldAdmission()
 const checkPid = Number(process.env.TSL_CHECK_SLOT_HELD)
 if (outer !== null || (Number.isInteger(checkPid) && checkPid >= 1 && alive(checkPid))) {
@@ -196,6 +207,7 @@ const slot = await acquireSlot({
   dir,
   kind,
   train,
+  stress,
   signals: false,
   ...startGuard(kind),
   settleMs: knob("TSL_HEAVY_SETTLE_MS", undefined),

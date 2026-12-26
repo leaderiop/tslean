@@ -2,15 +2,20 @@ import { gherkinTags, gherkinWatchTriggers } from "@effect-cucumber/vitest"
 import { configDefaults, defineConfig } from "vitest/config"
 import type { TestSequencer, TestSpecification, Vitest } from "vitest/node"
 import { checkProfile, excludedTests } from "./scripts/lib/check-profile.mjs"
+import { STRESS_TESTS } from "./scripts/lib/stress-lane.mjs"
 
 /**
- * Three vitest projects (T-TRK-02). The split is by what a test file does to
+ * Four vitest projects (T-TRK-02). The split is by what a test file does to
  * the machine, not by how long it takes:
  *
  * - gherkin  : features/**\/*.steps.test.ts, exactly the old settings (serial files).
  * - spawning : the explicit list below: files that start child processes (lake,
  *              lean, the CLI, tsl-oracle) directly or through a relative import
  *              (e.g. packages/translate/test/support/lean-probe.ts). Limited concurrency.
+ * - stress   : the sweep, panic and scale files, `STRESS_TESTS` of scripts/lib/stress-lane.mjs (T-P6-376). They run in the same
+ *              pool and with the same settings as the unit files; the project only gives them a name, so that the suite
+ *              of the pre-merge gate can run without them (`--project=!stress`) and they alone (`--project=stress`).
+ *              A run that names no project, a full check above all, runs every one of them.
  * - unit     : every other test file (the Lean-free ones). A new Lean-free file needs no edit here.
  *              Named `unit`, not `pure`, on purpose: vitest runs the projects of one group in NAME
  *              order, and the spawning files (verify.test.ts alone is ~200 s) must start first so
@@ -469,7 +474,8 @@ const spawnWorkers = integerEnv("TSL_VITEST_SPAWN_WORKERS", unitWorkers)
 /** Project definitions as data, so the classification test can evaluate them without running vitest. */
 export const PROJECT_DEFINITIONS = [
   { name: "spawning", include: [...SPAWNING_TESTS], exclude: [...configDefaults.exclude] },
-  { name: "unit", include: TEST_INCLUDE.filter((glob) => !GHERKIN_INCLUDE.includes(glob)), exclude: [...configDefaults.exclude, ...SPAWNING_TESTS] },
+  { name: "stress", include: [...STRESS_TESTS], exclude: [...configDefaults.exclude] },
+  { name: "unit", include: TEST_INCLUDE.filter((glob) => !GHERKIN_INCLUDE.includes(glob)), exclude: [...configDefaults.exclude, ...SPAWNING_TESTS, ...STRESS_TESTS] },
   { name: "gherkin", include: GHERKIN_INCLUDE, exclude: [...configDefaults.exclude] },
 ] as const
 
@@ -479,6 +485,7 @@ export const PROJECT_DEFINITIONS = [
  *
  * - spawning : files that start the CLI, lake or lean run beside 3 other workers on a shared machine: the 5 s default
  *              timed out two `extract.test.ts` tests at load 25-35 (T-TRK-02 round 2).
+ * - stress   : as unit, where these files were until T-P6-376; the long tests among them set their own bound.
  * - unit     : the in-process suites (front end, translator, checker) are CPU-bound: a slow suite timed out three tests at
  *              load 42-50 (T-TRK-02 round 3; that file has since been deleted), so the bound stays at 30 s. Tests that
  *              start `lean` or the CLI are in the spawning project instead.
@@ -490,11 +497,12 @@ export const PROJECT_DEFINITIONS = [
  */
 export const TIMEOUTS = {
   spawning: { testTimeout: 30_000, hookTimeout: 30_000 },
+  stress: { testTimeout: 30_000, hookTimeout: 30_000 },
   unit: { testTimeout: 30_000, hookTimeout: 30_000 },
   gherkin: { testTimeout: 30_000, hookTimeout: 30_000 },
 } as const satisfies Record<(typeof PROJECT_DEFINITIONS)[number]["name"], { readonly testTimeout: number; readonly hookTimeout: number }>
 
-const workersOf = { spawning: spawnWorkers, unit: unitWorkers, gherkin: 1 } as const
+const workersOf = { spawning: spawnWorkers, stress: unitWorkers, unit: unitWorkers, gherkin: 1 } as const
 
 /**
  * T-P4-22 (owner decision 2026-12-13, "do not run mutation tests on ci"): under the `ci` check profile
@@ -519,8 +527,8 @@ export default defineConfig({
         // Every project reads its bounds from TIMEOUTS (tests/vitest-projects.test.ts rule (e) fails on a project without one).
         ...TIMEOUTS[definition.name],
         // Projects with different maxWorkers must not share a group; groups run one after the other.
-        // spawning and unit share group 0 (one pool of the same size) unless their worker counts differ.
-        sequence: { groupOrder: definition.name === "gherkin" ? 2 : definition.name === "unit" && spawnWorkers !== unitWorkers ? 1 : 0 },
+        // spawning, stress and unit share group 0 (one pool of the same size) unless the worker count of the spawning files differs.
+        sequence: { groupOrder: definition.name === "gherkin" ? 2 : definition.name !== "spawning" && spawnWorkers !== unitWorkers ? 1 : 0 },
         // gherkinTags declares every tag present in the feature files (including
         // the reserved @skip/@only), no manual entries, they would collide.
         ...(definition.name === "gherkin" ? { tags: [...gherkinTags("features/**/*.feature", { cwd: process.cwd() })] } : {}),
