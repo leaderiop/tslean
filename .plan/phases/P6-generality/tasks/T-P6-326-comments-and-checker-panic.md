@@ -3,7 +3,7 @@ id: T-P6-326
 title: "`// @ts-ignore` is read as a specification comment, and `(s.match(/a/g) ?? []).length` stops at a panic of the checker"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf196-impl-T-P6-326
 claimed_at: 2026-12-26T17:04:10Z
 size: S
@@ -58,10 +58,10 @@ A comment that is no specification is ignored, and a panic of the checker is con
 2. For the panic: a minimal program, a check whether a newer checker has it, and the type taken from the enclosing expression meanwhile. File the panic upstream only if the owner agrees.
 
 ## Acceptance criteria
-- [ ] both forms extract, and a misspelled specification tag still gives its message
-- [ ] `npx vitest run packages/front/test/comments-and-checker-panic.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] both forms extract, and a misspelled specification tag still gives its message
+- [x] `npx vitest run packages/front/test/comments-and-checker-panic.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -73,3 +73,31 @@ A comment that is no specification is ignored, and a panic of the checker is con
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T17:49Z · wf196-impl-T-P6-326 · in-progress → review
+- Did:
+  - `specs.ts` (`isSpecLine`): `//@` with a space, or with no name, is a specification, as before. With no space the name decides: a tag, a tag with text run into it, or one misspelled by at most a third of its letters; any other name (`//@ts-ignore`, `//@jsx h`, `//@Input() x`) is a plain comment, also between two annotations. The task writes the form as `// @ts-ignore`; that one was never read, the refused form is `//@ts-ignore`.
+  - `tsapi.ts` (`pastEmptyTuple`): the 7.0.2 checker panics when it writes the type of a literal that is an empty tuple. The literal's type is a copy of `[]`, marked as a tuple target while it holds a reference, and no other type is such a copy, so the panic says what the type is. `typeAt`, `typesAt`, `typeOfSymbol`, `contextualType` and `nonNullable` answer the type `[]`; `unionParts`, `typeArguments` and `tupleElements` read the widened type. Any other panic is contained as before.
+  - `map-type.ts` (`withoutEmptyLists`): an empty list (`[]`, `never[]`) beside a member that maps to an array is dropped from the union. Without it the answered panic would only have become `TSL-E103`.
+- Newer checker: a program of one line, `(m ?? []).length` with `m: RegExpMatchArray | null`, panics in 7.0.2 and is answered in 7.1.2 and in 7.2.0-dev.20261217.1. There is nothing to file upstream. A move to 7.1 renames the API (`typescript/unstable/sync` is `typescript/sync`), so it is no part of this task.
+- Deviation from Instruction 2: the type does not come from the enclosing expression. That expression's own members panic too, and `const e: [] = []` has no such expression. The type `[]` is read where the library writes it (`Promise.all`); under a `lib` without it the declaration stays refused `TSL-E241`.
+- Limits, by design: a literal in a `const` context is `readonly []` and is answered `[]`; neither has a TSIR type (`TSL-E115`), so no program is accepted by it. `//@pre x` with no space is a plain comment, since `pre` is no documented tag; `//@ pre x` has its message.
+- Accepted programs lost: none. Refusals that changed code: a declaration that needs the type `[]` itself is `TSL-E115`, was `TSL-E241`.
+- Acceptance:
+  - `npx vitest run packages/front/test/comments-and-checker-panic.test.ts packages/translate/test/comments-and-checker-panic.test.ts` → exit 0; with the three source files of `main` both files fail. The second runs each function in Node and `#guard`s the emitted Lean.
+  - the 24 affected test files in one run, `unsound-programs`, `false-theorems`, `lower-panic`, `lower-panic-queries`, `specs-wiring`, `pipeline` and `scale-bound` among them → exit 0, 1456 passed.
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Cheap gates: `pnpm typecheck:packages` 0 · `check-front-hygiene` 0 · `check-plan` 0 · `--touches-diff T-P6-326` 0 · `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` 0, no file changed · `check-registries`, `check-links`, `check-ccr` 0 · steps `71-census-freshness`, `88-census-generality-fresh`, `89-unsound-programs` 0. No whole package suite (§9.2).
+- Census (`node scripts/tsl-census.mjs --corpus generality`): tempo loses its three `TSL-E260` and three `TSL-E261`, all of `//@ts-ignore`; no declaration changes its outcome.
+- Tests of others changed: `empty-tuple.test.ts` (the pin is `TSL-E115`; its control injects a panic) and `sibling-declarators.test.ts` (two tests used the real panic, they inject one now; a row pins the answer). `fixtures/panic/empties.ts` has three declarations that reach the new reads for the panic sweep.
+- Mutations → killing test (all in `packages/front/test/comments-and-checker-panic.test.ts`):
+  - each of the eight queries without its answer → "at every node…", "of a member…", "as the context…", "as a member of a union and of a tuple…"
+  - every panic answered; `readonly []` or a longer tuple taken for `[]` → "read from the node `[]` itself…"
+  - no panic answered; no throw where there is no answer; an empty tuple with unread flags → "at every node…", "but none where the library…"
+  - never dropped, always dropped, a longer tuple dropped, `[]` or `never[]` not seen, any array seen as empty, a member that maps to no array counted, the single member left → "adds nothing to the array…"
+  - no rollback → "the union is the array itself"
+  - every `//@` line read; no name; no prefix; no distance; a larger one; distance 1; no swap; case; letters outside ASCII → the three tables; the start and the inside of a block → "a comment between two annotations…"
+  - Survivors, equivalent: the two early returns of `withoutEmptyLists` and the `reference` test of `isEmptyList` (they only save queries: the rest gives the same members), and the node positions after a dropped member (an array is left in the union, and a union of objects with an array is refused before the nodes matter).
+- Filed: T-P6-356 (a match array is refused where strings are expected, with an empty list or without), T-P6-357 (a line `//@` in a template literal or a block comment is read as a specification). T-P6-306 has one more row.
+- Hubs: none held. CCR-EL-421. Estimate miss: no (one `src` file added).
+- Open: none. / Next: review.
