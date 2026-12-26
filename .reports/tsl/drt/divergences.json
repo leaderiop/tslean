@@ -1,6 +1,6 @@
 {
   "format": "tsl-drt-divergences/0",
-  "profile": "pr",
+  "profile": "nightly",
   "seed": 1592606800,
   "divergences": [],
   "harness": []
