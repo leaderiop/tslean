@@ -3,7 +3,7 @@ id: T-P6-300
 title: "`pop`, `push` and other in-place members on a local tuple are emitted as list writes, while its length and members keep the values of the type"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf193-impl-T-P6-300
 claimed_at: 2026-12-26T11:43Z
 size: S

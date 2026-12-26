@@ -347,6 +347,8 @@ const idOf = (member: Writer): string => member.id
 const container = { type: { k: "array", elem: { k: "num" }, readonly: false } as const, span: meta.span }
 
 const varOf = (ref: string): TsirExpr => ({ k: "var", ref: ref as never, ...meta })
+/** A local or parameter that holds an array: a member of `Array` on any other type is judged as one on a tuple (T-P6-300). */
+const arrayVar = (ref: string): TsirExpr => ({ k: "var", ref: ref as never, ...container })
 const freshArray: TsirExpr = { k: "array", items: [{ k: "spread", value: varOf("l:src") }], ...container }
 const call = (id: string, operand: TsirExpr, member: Writer): TsirExpr =>
   member.operand === "receiver"
@@ -623,7 +625,7 @@ describe("T-OUT-09 a numbered local is named by its source name", () => {
       const writer = writerOf(owner, member)
       const text = `A built-in that mutates its receiver is called on a value that is not a fresh temporary: \`${owner}#${member}\` mutates its receiver, the local \`x\`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call`
       for (const ref of ["l:x", "l:x#2"]) {
-        const diagnostic = refuseReceiverMutation([{ k: "expr", expr: call(idOf(writer), varOf(ref), writer) }], PARAMS)
+        const diagnostic = refuseReceiverMutation([{ k: "expr", expr: call(idOf(writer), arrayVar(ref), writer) }], PARAMS)
         expect(diagnostic?.code, `${owner}#${member} on ${ref}`).toBe("TSL-E313")
         expect(diagnostic?.message, `${owner}#${member} on ${ref}`).toBe(text)
       }
@@ -632,10 +634,10 @@ describe("T-OUT-09 a numbered local is named by its source name", () => {
 
   it("keeps the module constant and parameter wording, and composes an element, a field and a cast of a numbered local", () => {
     const cases: ReadonlyArray<readonly [TsirExpr, string]> = [
-      [varOf("v:input.ts#c"), "the module constant `c`"],
-      [varOf("v:src/m.ts#c"), "the module constant `c`"],
-      [varOf("l:p"), "the parameter `p`"],
-      [varOf("l:q#2"), "the parameter `q`"],
+      [arrayVar("v:input.ts#c"), "the module constant `c`"],
+      [arrayVar("v:src/m.ts#c"), "the module constant `c`"],
+      [arrayVar("l:p"), "the parameter `p`"],
+      [arrayVar("l:q#2"), "the parameter `q`"],
       [{ k: "index", arr: varOf("l:x#2"), index: lit(0), ...container }, "an element of the local `x`"],
       [{ k: "field", obj: varOf("l:x#2"), name: "items", optionalChain: false, ...container }, "the field `items` of the local `x`"],
       [{ k: "assumeCast", arg: varOf("l:x#2"), to: { k: "num" }, assumption: "a:1" as never, ...container }, "the local `x`"],
@@ -678,7 +680,8 @@ describe("T-P2-139 `out.splice(…)` on an owned local builder: admitted only wi
   const numLit: TsirExpr = { k: "lit", value: 1, type: { k: "lit", value: 1 }, span: meta.span }
   const strLit: TsirExpr = { k: "lit", value: "a", type: { k: "lit", value: "a" }, span: meta.span }
   const maybe: TsirExpr = { k: "var", ref: "l:n" as never, type: { k: "option", some: { k: "num" }, none: "undef" }, span: meta.span }
-  const splice = (args: readonly TsirExpr[]): TsirExpr => ({ k: "extCall", ext: "x:es/Array#prototype.splice" as never, receiver: varOf("l:out"), args, ...container })
+  const out = arrayVar("l:out")
+  const splice = (args: readonly TsirExpr[]): TsirExpr => ({ k: "extCall", ext: "x:es/Array#prototype.splice" as never, receiver: out, args, ...container })
   const admitted = (args: readonly TsirExpr[]): boolean => {
     const update = splice(args)
     const body: TsirStmt[] = [
@@ -706,7 +709,7 @@ describe("T-P2-139 `out.splice(…)` on an owned local builder: admitted only wi
   })
 
   it("the guard is splice's own: a push of a string item on the same builder is admitted", () => {
-    const update: TsirExpr = { k: "extCall", ext: "x:es/Array#prototype.push" as never, receiver: varOf("l:out"), args: [str], ...container }
+    const update: TsirExpr = { k: "extCall", ext: "x:es/Array#prototype.push" as never, receiver: out, args: [str], ...container }
     const body: TsirStmt[] = [
       { k: "let", id: "l:out" as never, name: "out", type: container.type, mutable: false, init: freshArray },
       { k: "expr", expr: update },

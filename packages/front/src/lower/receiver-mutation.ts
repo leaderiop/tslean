@@ -33,7 +33,8 @@ import { localSourceName } from "./context.ts"
  * fresh is refused: a local, a parameter, a field or element reached through
  * either, a module constant, the result of a user call, a conditional with a
  * shared branch; the message names the source (`freshnessWitness`). So is a write of storage that
- * `Object.freeze`, `seal` or `preventExtensions` returned (T-P6-294): JavaScript throws there.
+ * `Object.freeze`, `seal` or `preventExtensions` returned (T-P6-294): JavaScript throws there. And so is a call of an
+ * `Array` member on a tuple, fresh or not ({@link updatesAList}, T-P6-300).
  *
  * Walked with the total visitor (`@ts-lean/tsir` (`walk.ts`)): a call inside a condition, a
  * loop header, a lambda body, an object field or a `genBlock` is seen as well
@@ -49,6 +50,21 @@ export interface ReceiverMutation {
   readonly what: string
   /** The operand is fresh storage, or a local that holds one, which a call restricted (`Object.seal([1])`, T-P6-294). */
   readonly restricted: boolean
+  /** The call updates a list and the operand is none by its type: a tuple (T-P6-300). */
+  readonly fixed: boolean
+}
+
+/** Whether the value model has the update `write` makes, by the type of its operand (T-P6-300). A member of `Array` that
+ * writes its receiver changes the elements of a LIST, and only an `array` is one. A tuple is a product: its length and the
+ * place of each member are read from its type, so no update of the value reaches them (`const t: [number[]] = [[1, 2]];
+ * t.pop(); return t.length` returned 1, and the update dropped an element of the only member). Every type but `array` is
+ * taken for one, so a new kind is refused until it has an update. A type the mapper refused is the exception: the
+ * lowering refuses its declaration right after this check, and names that cause (`findEmbeddedDiagnostic`). The writers
+ * of every other owner keep the shape of what they write. */
+function updatesAList(write: WriteCall): boolean {
+  if (write.ref.owner !== "Array" || write.operand === null) return true
+  const { type } = write.operand
+  return type.k === "array" || "code" in type
 }
 
 /** The lowering's reading of a user call's result (T-P6-75): it judges one declaration before the program is whole, so
@@ -82,13 +98,14 @@ export function findReceiverMutations(
     if (builders.has(expr)) return
     const { operand } = write
     // An indirect invocation is refused whatever it is called on: the invoked function is not in the IR.
-    if (write.indirect !== true && operand !== null && (restrictsItsOperand(write) ? isFreshStorage(operand) : isWritableStorage(operand))) return
+    if (write.indirect !== true && operand !== null && updatesAList(write) && (restrictsItsOperand(write) ? isFreshStorage(operand) : isWritableStorage(operand))) return
     found.push({
       call: expr,
       write,
       operand,
       what: operand === null ? "a receiver the lowering did not keep" : (freshnessWitness(operand, params) ?? "a fresh value"),
       restricted: operand !== null && (isRestricted(operand) || restrictedLocals.has(localOf(operand) ?? "")),
+      fixed: !updatesAList(write),
     })
   }
   if (Array.isArray(root)) walkStmts(root as readonly TsirStmt[], { stmt, expr: visit })
@@ -122,6 +139,8 @@ function receiverMutationDetail(first: ReceiverMutation, more: number): string {
   const label = `${ref.spelledOwner}${ref.placement === "instance" ? "#" : "."}${ref.member}`
   if (first.write.indirect)
     return `\`${label}\` invokes a function value the IR does not carry, so a receiver-mutating callee (\`xs.push.call(xs, 1)\`) or a callee that writes its arguments would vanish; the value semantics cannot carry that update${others}`
+  if (first.fixed)
+    return `\`${label}\` mutates ${target}, ${first.what}, which is a tuple and not an array: its length and the place of each member are fixed by its type, and the value semantics has no update that changes them${others}`
   if (first.restricted)
     return `\`${label}\` mutates ${target}, ${first.what}, whose storage \`Object.freeze\`, \`Object.seal\` or \`Object.preventExtensions\` restricted: JavaScript throws a \`TypeError\` when the write needs what was taken away, and the value semantics has no such state${others}`
   return `\`${label}\` mutates ${target}, ${first.what}; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call${others}`
@@ -382,7 +401,7 @@ const localOf = (expr: TsirExpr | null | undefined): string | undefined =>
 function rebindableStatement(s: TsirStmt): { readonly call: CallNode; readonly local: string } | undefined {
   if (s.k !== "expr") return undefined
   const write = writeCallOf(s.expr)
-  if (write === undefined || write.indirect === true || write.target !== "receiver") return undefined
+  if (write === undefined || write.indirect === true || write.target !== "receiver" || !updatesAList(write)) return undefined
   const local = localOf(write.operand)
   if (local === undefined || !isRebindable(write.ref.owner, write.ref.member) || !rebindableArgs(s.expr as CallNode, write.ref.owner, write.ref.member)) return undefined
   return { call: s.expr as CallNode, local }
@@ -397,7 +416,7 @@ export const TAKING_MEMBERS: { readonly [owner: string]: readonly string[] } = r
 function takingInitialiser(s: TsirStmt): { readonly call: CallNode; readonly local: string } | undefined {
   if (s.k !== "let" || s.init === null) return undefined
   const write = writeCallOf(s.init)
-  if (write === undefined || write.indirect === true || write.target !== "receiver") return undefined
+  if (write === undefined || write.indirect === true || write.target !== "receiver" || !updatesAList(write)) return undefined
   const local = localOf(write.operand)
   const owner = write.ref.owner
   if (local === undefined || !Object.hasOwn(TAKING_MEMBERS, owner) || !TAKING_MEMBERS[owner]!.includes(write.ref.member)) return undefined
@@ -421,7 +440,8 @@ function isReceiverRead(expr: TsirExpr): boolean {
 /** The receiver-mutating calls of `body` that need no refusal (T-P2-31, spec 007 §2/§3/§4a): the update of an OWNED,
  * NON-ESCAPING local builder, which the translator emits as a rebinding (`out := out ++ [x]`,
  * `groups := JsMap.set groups k v`). A call is admitted when it is a STATEMENT (its result is discarded) of a member of
- * {@link REBINDABLE_MEMBERS} whose receiver is a bare local `x` that is
+ * {@link REBINDABLE_MEMBERS} whose receiver is a bare local `x`, an array where the member is one of `Array`
+ * ({@link updatesAList}: a tuple is no builder, T-P6-300), that is
  *
  * - declared in the function body itself, or in the block body of a lambda (T-P2-140: each lambda body is its own frame,
  *   judged exactly as the function body is; not in a `genBlock`), by a `let` or `const` whose initialiser is fresh
@@ -610,11 +630,11 @@ function mapGetOf(s: TsirStmt, decls: DeclTable): { readonly e: string; readonly
   return { e: String(s.id), map, key, call: init }
 }
 
-/** The write-back statements of `e`: `e.push(…)`/`e.unshift(…)` as statements. */
+/** The write-back statements of `e`, an array: `e.push(…)`/`e.unshift(…)` as statements. */
 function writeBackOf(s: TsirStmt, e: string): CallNode | undefined {
   if (s.k !== "expr") return undefined
   const write = writeCallOf(s.expr)
-  if (write === undefined || write.indirect === true || write.target !== "receiver" || localOf(write.operand) !== e) return undefined
+  if (write === undefined || write.indirect === true || write.target !== "receiver" || !updatesAList(write) || localOf(write.operand) !== e) return undefined
   return write.ref.owner === "Array" && (write.ref.member === "push" || write.ref.member === "unshift") ? (s.expr as CallNode) : undefined
 }
 
