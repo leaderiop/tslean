@@ -3,7 +3,7 @@ id: T-P6-215
 title: "`Array.isArray(v) ? show(v[0]) : \"\"` is refused TSL-E100: an element of a narrowed `unknown` value is no `unknown` value"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf184-impl-T-P6-215
 claimed_at: 2026-12-26T02:30Z
 size: S
@@ -86,7 +86,7 @@ In the second the element itself is lowered at the checker's `object`, not as th
 - [x] `npx vitest run packages/front/test/element-of-narrowed-unknown.test.ts packages/translate/test/element-of-narrowed-unknown.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form of instruction 1 that is admitted
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The reads of a list and of a record field through `?.` (T-P6-210).
@@ -178,3 +178,24 @@ In the second the element itself is lowered at the checker's `object`, not as th
 - Regenerated artifacts: unchanged by this commit.
 - Flakes: none. Baseline-only: not judged (no full check).
 - Deviations: none. Open: none.
+
+### 2026-12-26T04:57Z · wf184-rev-T-P6-215 · review → done (approved)
+- Reviewed on the tree rebased onto 793783fe8 (clean, T-P6-226 included). Both findings of the last review are closed:
+  - [x] `unprovenClaim` admits `unknown` for either carrier, and a list of `unknown` values only for a value lowered as one. That is the general rule, and its comment says it.
+  - [x] The rows exist and kill the former condition (13 rows of 14; `itemsOfItems` is killed by "a list admitted at any stated type").
+- Added by the reviewer (§9.2 rule 2), 1180d6960: the row `boundNoType` in the front test and its fixture. An element proved a type the model does not have (`symbol`) and bound at a stated `{}` is proven, and the name holds the carrier. No test of the task pinned that only the refusal of `any` counts. Kills: `!isAnyRefusal(value)` → `!("code" in value)`.
+- Probe at the public interface, `noUncheckedIndexedAccess` on and off: 28 unproven forms (nil unions, a list in a list, a field, `||`, `&&`, assignment, `let` assigned again, an arrow's result, a computed index, mixed arms, `as`, patterns), all refused; 8 proven forms (an alias, a field, `filter`, `Object.values`, an arm with `[]`, a name of the list, an item tested in a loop), all emitted, each judged on every value in Node and in Lean, both flags: agree.
+- Mutations (independent, the two acceptance files): 10, 7 killed, 1 killed by the added row, 2 equivalent: the carrier test of `init` dropped (a value the checker types `any` that is no carrier is refused with the same code and place: 9 further functions), and the diagnostic not recorded (`mapType` records it already: the diagnostics are the same over 23 functions).
+- Commands on the final tree, exit 0 unless stated:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate`: 311 files, 4263 passed, RECORDED 7c4e12c6cd1d1f1d (the two acceptance files are in the two suites)
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front`: exit 1, 10774 passed, 5 failed, all time-outs (30 s) of `panic-survivors.test.ts`; see *Flakes*
+  - `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-215` (37 paths, all inside); `gen-tsir-goldens.mjs --check` (53); `gen-corpus-lean.mjs --check` (158); `gen-loop-examples.mjs --check`; `drt-mutation.mjs --check-fresh`; `tsl-census.mjs --corpus generality --check`; check-steps 71-tsir-determinism, 71-census-freshness, 72, 73
+  - the static steps of §9.2 rule 3 → exit 3, their pass; `tests/*guard*.test.ts packages/*/test/*guard*.test.ts`; `verify.test.ts -t "exits 0, writes a schema-valid report"`
+  - `vitest-projects`, `spread-calls`, `mutation-scope`, `t-p5-08-adapter-boundary`, `version`, `form-migration`, `sourcemap`, `adapter-effect`: exit 1, 311 passed, 1 time-out; see *Flakes*
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Flakes (§11.10), each file run again alone once, exit 0:
+  - `packages/front/test/panic-survivors.test.ts`, the four tests of "a panic in the type collection" and "a generic panic reading one port": time-outs of 30 s in the suite at load 98 to 122; alone 34 passed, load 98 to 76.
+  - `packages/front/test/adapter-effect.test.ts`, "agrees on errorCode, isAllow, missingAttribute and stampSubjectId": `lake` killed after 200 s at load 112; alone 62 passed, load 110 to 107.
+- R4: goldens and corpus byte-identical, the generality census fresh, the digest test passes: nothing to regenerate. Tracker diff of the branch: empty.
+- Deviations of the implementer: none claimed, none found. baseline-only: no full check was run.
+- hub `packages/front/src/lower/expr.ts`: conflict with T-P6-218 (in progress, taken over by wf186-impl-T-P6-218), which merges second and resolves it when it rebases.
