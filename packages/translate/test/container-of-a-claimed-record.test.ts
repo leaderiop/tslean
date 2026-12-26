@@ -81,7 +81,7 @@ function header(mod: TsirModule): string {
   const own = translate([mod]).files["TsLeanCorpus/External.lean"]!.split("\n").filter((l) => l.startsWith("opaque ")).map((l) => (l.includes("ArrayConstructor_of_") ? `${l.replace(/^opaque /, "def ")} := pure [${[...l.matchAll(/\((p\d+) :/g)].map(([, p]) => p).join(", ")}]` : l))
   return [...corpus, "namespace TsLeanCorpus.External", ...own, "end TsLeanCorpus.External"].join("\n")
 }
-const UNKNOWN = new Set(["placed", "fromArguments", "lastOf"])
+const UNKNOWN = /^(placed|lastOf|from.*)$/
 
 const LACKS = (field: string, record: string): string => `the field \`.${field}\` has no emission here: the value is a \`${record}\` where it is stored, and that record declares no \`${field}\``
 
@@ -93,7 +93,7 @@ describe("a container of a record that a type predicate adds a field to (T-P6-22
     expect([...declarations].filter(([, d]) => d.status !== "emitted")).toEqual([])
     // The records the translator adds are no declarations of the program.
     expect([...declarations.keys()].sort()).toEqual([...mod.types, ...mod.functions, ...mod.constants].map((d) => String(d.id)).sort())
-    const guards = Object.keys(node).filter((name) => typeof node[name] === "function" && !UNKNOWN.has(name)).flatMap((name) => {
+    const guards = Object.keys(node).filter((name) => typeof node[name] === "function" && !UNKNOWN.test(name)).flatMap((name) => {
       const params = mod.functions.find((f) => f.name === name)!.params.map((p) => valuesOf(p.type, mod))
       const rows = params.reduce<readonly Args[]>((all, values) => all.flatMap((row) => values.map((v) => [...row, v])), [[]])
       return rows.map((args) => guard(name, args, node[name]!(...args), mod))
@@ -113,7 +113,7 @@ describe("a container of a record that a type predicate adds a field to (T-P6-22
     const refused = new Map([...declarations].filter(([, d]) => d.status !== "emitted").map(([id, d]) => [id.split("#")[1]!, d]))
     expect([...refused.keys()].sort()).toEqual([...mod.functions, ...mod.constants].filter((f) => f.exported && f.name !== "kept" && f.name !== "SizesTag").map((f) => f.name).sort())
     for (const [name, d] of refused) {
-      const detail = name.startsWith("changed") ? `that record declares no \`${name === "changedVariant" ? "_tag" : "z"}\`` : /(Variant|VariantTest|Union)$/.test(name) ? LACKS("_tag", "B") : name === "objectSpread" ? "that record declares no `z`" : LACKS("z", "B")
+      const detail = name.startsWith("claimedIndex") ? "the field `.0` has no emission here" : name.startsWith("changed") ? `that record declares no \`${name === "changedVariant" ? "_tag" : "z"}\`` : /(Variant|VariantTest|Union)$/.test(name) ? LACKS("_tag", "B") : /^(objectSpread|keyedLacked)$/.test(name) ? "that record declares no `z`" : LACKS("z", "B")
       expect(d, name).toMatchObject({ code: "TSL-E500", detail: expect.stringContaining(detail) })
     }
     const outcome = await lean([header(mod), moduleText(mod).join("\n")].join("\n"), { name: "ClaimedContainerRefused", runTimeoutMs: 600000 })
@@ -146,5 +146,23 @@ describe("a container of a record that a type predicate adds a field to (T-P6-22
       expect(read("w", props("w"), claimed, local("o", "Maybe"))).toContain(none)
       expect(read("w", props("w"), props("z"), claimed)).toContain(none)
     }
+  })
+  // The front-end refuses an iterator (TSL-E102), so its call is written in TSIR.
+  it("refuses a callback that takes a parameter where the elements of a claimed source are not known", () => {
+    const [span, num] = [{ file: "input.ts", start: 0, end: 0, line: 1, column: 1 }, { k: "num" } as const]
+    const ref = (name: string): TsirType => ({ k: "ref", decl: `t:input.ts#${name}` }) as TsirType
+    const rec = (name: string, fields: string): TsirTypeDecl => ({ k: "record", id: `t:input.ts#${name}`, name, exact: true, fields: [...fields].map((f) => ({ name: f, type: num, optional: false })) }) as unknown as TsirTypeDecl
+    const iterator = (of: TsirType): TsirType => ({ k: "lib", model: "lib:es/ArrayIterator#type", args: [of] }) as unknown as TsirType
+    const from = (source: string, params: readonly TsirType[], body: string): string => {
+      const callback = { k: "lambda", captures: ["l:b"], params: params.map((type) => ({ id: "l:x", name: "x", type })), body: { k: "var", ref: "l:b", type: ref(body), span }, type: { k: "fn", params, result: ref(body), throws: null }, span }
+      const expr = { k: "extCall", ext: "x:es/ArrayConstructor#from", args: [{ k: "call", callee: "l:f", args: [], type: iterator(ref(source)), span }, callback], type: { k: "array", elem: ref(body), readonly: false }, span } as unknown as TsirExpr
+      const { outcome } = translateOne({ expr }, { result: { k: "array", elem: ref("B"), readonly: false }, params: { b: ref("B"), f: { k: "fn", params: [], result: iterator(ref("B")), throws: null } }, types: [rec("B", "v"), rec("Extra", "vz")] })
+      return outcome.status === "emitted" ? "" : outcome.detail
+    }
+    const none = "declares no `z`"
+    expect(from("Extra", [num], "B")).toContain(none)
+    expect(from("Extra", [], "B")).not.toContain(none)
+    // What the callback gives is not what it is handed.
+    expect(from("B", [num], "Extra")).not.toContain(none)
   })
 })

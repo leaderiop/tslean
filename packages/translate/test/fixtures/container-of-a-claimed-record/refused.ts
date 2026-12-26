@@ -125,3 +125,36 @@ export function takesFlatEffect(b: B): Effect.Effect<number> { return isExtra(b)
 export function takesFailure(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.catch(Effect.map(Effect.fail(b), () => 1), (x: Opt) => Effect.succeed(x.z ?? 0)) : Effect.succeed(0) }
 export const takenOfConstant: readonly number[] = isExtra(K) ? [K].map(optZ) : []
 export function mapLanding(b: B): number { if (isExtra(b)) { const m = new Map([["k", b]]); const n: ReadonlyMap<string, Opt> = m; return n.get("k")?.z ?? 0 } return 0 }
+export function takesInSecondMember(b: B): readonly number[] { return isExtra(b) ? [{ _tag: "X" as const, e: b }].map((w: { readonly _tag: "W"; readonly n: number } | { readonly _tag: "X"; readonly e: Opt }) => (w._tag === "X" ? w.e.z ?? 0 : 1)) : [] }
+// Each member of a tuple, and each index field of an array-like object, is handed to the callback.
+type Sized = { readonly length: number }
+type SizedX = { readonly length: number; readonly 0: Extra }
+const isSizedX = (o: Sized): o is SizedX => o.length === 1
+type Two = readonly [B, B]
+type TwoX = readonly [Extra, Extra]
+const isTwoX = (p: Two): p is TwoX => p[0].v !== 5
+export function takesFromTuple(b: B): number { return isExtra(b) ? Array.from([b, b] as const, optZ).length : 0 }
+export function takesFromLater(b: B): number { return isExtra(b) ? Array.from([null, b] as const, (x: Opt | null) => x?.z ?? 0).length : 0 }
+export function takesFromBeside(b: B, d: Extra): number { return isExtra(b) ? Array.from([b, d] as const, optZ).length : 0 }
+export function takesFromMixed(b: B): number { return isExtra(b) ? Array.from([b, 1] as const, (x: Opt | number) => (typeof x === "number" ? x : x.z ?? 0)).length : 0 }
+export function takesFromRest(b: B): number { return isExtra(b) ? Array.from([b, b] as const, (...xs: readonly (Opt | number)[]) => (typeof xs[0] === "object" ? xs[0].z ?? 0 : 1)).length : 0 }
+export function takesFromClaimed(b: B): number { const p: Two = [b, b]; return isTwoX(p) ? Array.from(p, optZ).length : 0 }
+export function takesFromAbsent(b: B): number { const p = isExtra(b) ? ([b, b] as const) : undefined; return p === undefined ? 0 : Array.from(p, optZ).length }
+export function takesFromGiven(b: B): readonly number[] { return isExtra(b) ? [[b, b] as const].map((x) => Array.from(x, optZ)[0] ?? 0) : [] }
+export function takesFromObject(b: B): number { return isExtra(b) ? Array.from({ length: 1, 0: b }, optZ).length : 0 }
+export function takesFromObjectAbsent(b: B): number { const o = isExtra(b) ? { length: 2, 0: b } : undefined; return o === undefined ? 0 : Array.from(o, optZ).length }
+export function takesGrouped(b: B): number { return isExtra(b) ? Map.groupBy([b, b] as const, optZ).size : 0 }
+export function takesOfTuple(b: B): number { return isExtra(b) ? ([b, 1] as const).map((x: Opt | number) => (typeof x === "number" ? 1 : x.z ?? 0)).length : 0 }
+export function claimedIndexTaken(n: number): number { const o: Sized = { length: n }; return isSizedX(o) ? Array.from(o, (x) => x.v ?? 0).length : 0 }
+export function claimedIndexCopied(n: number): number { const o: Sized = { length: n }; return isSizedX(o) ? Array.from(o)[0]?.v ?? 0 : 0 }
+// A tuple lands in a list, and a record in an object read by key.
+type Keyed = Readonly<Record<string, Opt>>
+type KeyedNumbers = Readonly<Record<string, number | undefined>>
+type Plain = { readonly v: number | undefined }
+const isPlainZ = (b: Plain): b is { readonly v: number | undefined; readonly z: number } => b.v !== 5
+export function tuplePassed(b: B): number { return isExtra(b) ? takesOptional([b, b] as const) : 0 }
+export function tupleTaken(b: B): number { return isExtra(b) ? Array.from([[b, b] as const], (p: readonly Opt[]) => p[0]?.z ?? 0).length : 0 }
+export function tupleEffect(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.map(Effect.succeed([b, b] as const), (p: readonly Opt[]) => p[0]?.z ?? 0) : Effect.succeed(0) }
+export function keyedDeclared(b: B): number { if (isExtra(b)) { const o = { k: b }; const r: Keyed = o; return r["k"]?.z ?? 0 } return 0 }
+export function keyedEffect(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.map(Effect.succeed({ k: b }), (r: Keyed) => r["k"]?.z ?? 0) : Effect.succeed(0) }
+export function keyedLacked(b: Plain): Effect.Effect<number> { return isPlainZ(b) ? Effect.map(Effect.succeed(b), (r: KeyedNumbers) => r["z"] ?? 0) : Effect.succeed(0) }

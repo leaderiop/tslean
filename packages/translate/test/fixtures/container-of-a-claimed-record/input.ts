@@ -180,3 +180,20 @@ export function effectWidened(b: B): Effect.Effect<number | undefined> { return 
 export function effectFlatWidened(b: B): Effect.Effect<number | undefined> { return Effect.flatMap(Effect.succeed(b), (x): Effect.Effect<number | undefined> => Effect.succeed(x.v ?? 1)) }
 const computed = (n: number): Effect.Effect<number> => Effect.succeed(n)
 export function effectFlatChannel(b: B): Effect.Effect<number, string> { return Effect.flatMap(Effect.succeed(b), (x): Effect.Effect<number, string> => computed(x.v ?? 1)) }
+// The members of a tuple and the index fields of an array-like object, given to a callback that asks for no added field.
+type Sized = { readonly length: number }
+type SizedX = { readonly length: number; readonly 0: Extra }
+const isSizedX = (o: Sized): o is SizedX => o.length === 1
+export function fromTuple(b: B): number { return isExtra(b) ? Array.from([b, b] as const, (x) => x.v ?? 1).length : 0 }
+export function fromTupleTaken(b: B): number { return isExtra(b) ? Array.from([b, b] as const, valueOf).length : 0 }
+export function fromTupleChanged(b: B): number { return isWhole(b) ? Array.from([b, b] as const, (x) => x.v).length : 0 }
+export function fromTupleCopied(b: B): number { return isExtra(b) ? Array.from([b, b] as const).length : 0 }
+export function fromTuples(b: B): number { return isExtra(b) ? Array.from([[b, b] as const], (p: readonly B[]) => p.length).length : 0 }
+export function fromObject(b: B): number { return isExtra(b) ? Array.from({ length: 1, 0: b }, (x) => x.v ?? 1).length : 0 }
+export function fromObjectOther(b: B, d: Extra): number { if (isExtra(b)) { const o = { length: 1, 0: d, e: b }; return Array.from(o, optional).length } return 0 }
+export function fromObjectIgnored(n: number): number { const o: Sized = { length: n }; return isSizedX(o) ? Array.from(o, () => 1).length : 0 }
+export function fromIndex(b: B): number { return isExtra(b) ? Array.from([b, b] as const, (x: V, i: number | Opt) => (typeof i === "number" ? i : i.z ?? 0)).length : 0 }
+export function fromGrouped(b: B): number { return isExtra(b) ? Map.groupBy([b, b] as const, valueOf).size : 0 }
+// A function that is stored is handed nothing.
+export function fromStored(b: B): number { if (isExtra(b)) { const f = (n: number) => b; const g = (n: number) => b; return [f].concat(g).length } return 0 }
+export function fromStoredRest(b: B): number { if (isExtra(b)) { const f = (n: number) => b; const g = (n: number) => b; return Array.of(f, g).length } return 0 }

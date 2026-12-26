@@ -67,36 +67,74 @@ export interface Lacked {
   readonly record: TsirType
 }
 
-/** A field that a callback of the library call `expr` declares of a value it is handed, and that only a claim says the value has. */
+/** A field that the library call `expr` reads, or that its callback declares, of a value the call is given, and that only a claim says
+ * the value has. */
 type HandingCall = TsirExpr & { readonly lacks?: Lacked }
-export const lackedByCallback = (expr: TsirExpr): Lacked | undefined => (expr as HandingCall).lacks
+export const lackedByCall = (expr: TsirExpr): Lacked | undefined => (expr as HandingCall).lacks
 
 /** A field that `claimed` says a record inside the value has, that the record it is held at, in `held`, lacks, and that the place `to`
  * the value lands in declares. `open` holds the records being compared: one met again is recursive. */
 export function lackedField(claimed: TsirType, held: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, open: readonly string[] = []): Lacked | undefined {
   const [c, h, t] = [present(claimed, decls), present(held, decls), present(to, decls)]
-  const inside = (a: TsirType, b: TsirType, at: TsirType, under: readonly string[] = open): Lacked | undefined => lackedField(a, b, at, decls, under)
-  if ((c.k === "array" && h.k === "array" && t.k === "array") || (c.k === "set" && h.k === "set" && t.k === "set")) return inside(c.elem, h.elem, t.elem)
-  if (c.k === "map" && h.k === "map" && t.k === "map") return inside(c.value, h.value, t.value)
+  const record = recordMemberOf(h, decls)
+  const own = recordOf(record, decls)
+  if (own !== undefined && open.includes(own.id)) return undefined
+  const inside = (a: TsirType, b: TsirType, at: TsirType): Lacked | undefined => lackedField(a, b, at, decls, own === undefined ? open : [...open, own.id])
+  // A list takes the elements of a tuple too, and a plain object read by key (`Record<string, Opt>`) each field of a record.
+  if (t.k === "array" || t.k === "set") return lackedMember(elementsOf(c, h, decls), t.elem, h, inside)
+  if (t.k === "map") return c.k === "map" && h.k === "map" ? inside(c.value, h.value, t.value) : lackedMember(fieldsOf(c, h, decls), t.value, h, inside)
   if (c.k === "fn" && h.k === "fn" && t.k === "fn") return inside(c.result, h.result, t.result)
   const parts = (type: TsirType): readonly TsirType[] | undefined => (type.k === "tuple" ? type.elems : type.k === "lib" ? type.args : undefined)
   const [says, holds, takes] = [parts(c), parts(h), parts(t)]
   if (says !== undefined && holds !== undefined && takes !== undefined) return says.map((e, i) => inside(e, holds[i] ?? e, takes[i] ?? e)).find((lacked) => lacked !== undefined)
-  const [target, record] = [recordMemberOf(c, decls), recordMemberOf(h, decls)]
-  const own = recordOf(record, decls)
-  if (target === undefined || record === undefined || own === undefined || open.includes(own.id)) return undefined
+  const target = recordMemberOf(c, decls)
+  if (target === undefined || record === undefined || own === undefined) return undefined
   const [claims, has] = [namesOf(target, decls), namesOf(record, decls)]
-  const places = recordsOf(recordMemberOf(t, decls) ?? t, decls)
-  for (const place of places) {
+  const members = fieldsOf(target, record, decls)
+  for (const place of recordsOf(recordMemberOf(t, decls) ?? t, decls)) {
     const name = [...namesOf({ k: "ref", decl: place.id }, decls)].find((n) => claims.has(n) && !has.has(n))
     if (name !== undefined) return { name, record }
     for (const f of place.fields) {
-      const [a, b] = [recordOf(target, decls)?.fields.find((g) => g.name === f.name), own.fields.find((g) => g.name === f.name)]
-      const lacked = a === undefined || b === undefined ? undefined : inside(fieldValueType(a), fieldValueType(b), fieldValueType(f), [...open, own.id])
+      const m = members?.find((g) => g.name === f.name)
+      const lacked = m?.held === undefined ? undefined : inside(m.claimed, m.held, fieldValueType(f))
       if (lacked !== undefined) return lacked
     }
   }
   return undefined
+}
+
+/** A value inside another one: its type as claimed and as held, `undefined` for a field the record is only claimed to have. */
+interface Member {
+  readonly name: string
+  readonly claimed: TsirType
+  readonly held: TsirType | undefined
+}
+
+/** A field lacked where each of `members`, those of a value of type `held`, lands at `to`. */
+function lackedMember(members: readonly Member[] | undefined, to: TsirType, held: TsirType, inside: (claimed: TsirType, held: TsirType, to: TsirType) => Lacked | undefined): Lacked | undefined {
+  for (const m of members ?? []) {
+    const lacked = m.held === undefined ? { name: m.name, record: held } : inside(m.claimed, m.held, to)
+    if (lacked !== undefined) return lacked
+  }
+  return undefined
+}
+
+/** The fields of a value of the record `claimed` that is held at the record `held`; `undefined` where either is none. */
+function fieldsOf(claimed: TsirType, held: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Member[] | undefined {
+  const [target, own] = [recordOf(claimed, decls), recordOf(held, decls)]
+  return own === undefined ? undefined : target?.fields.map((f) => {
+    const at = own.fields.find((g) => g.name === f.name)
+    return { name: f.name, claimed: fieldValueType(f), held: at === undefined ? undefined : fieldValueType(at) }
+  })
+}
+
+/** What a reader of the elements of a present value is given, the value claimed at `c` and held at `h`: an element of a list or a set, an
+ * entry of a map, each member of a tuple, and each index field of an array-like object (`{ length: 1, 0: b }`, ECMA-262 §23.1.2.1).
+ * `undefined` where the types do not say. */
+function elementsOf(c: TsirType, h: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Member[] | undefined {
+  if (c.k === "tuple" && h.k === "tuple") return c.elems.map((elem, i) => ({ name: String(i), claimed: elem, held: h.elems[i] }))
+  const [elem, own] = [iterated(c), iterated(h)]
+  return elem !== undefined && own !== undefined ? [{ name: "0", claimed: elem, held: own }] : fieldsOf(c, h, decls)?.filter((f) => /^(0|[1-9][0-9]*)$/.test(f.name))
 }
 
 /** `type`, or the record member of it for a union of kinds. */
@@ -137,7 +175,8 @@ export function present(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>
   return at.k === "option" ? unaliased(at.some, decls) : at
 }
 
-/** What the iteration of a value of `type` gives: an element of a list or a set, an entry of a map. `undefined` for any other type. */
+/** What each step of the iteration of a value of `type` gives: an element of a list or a set, an entry of a map. `undefined` for any
+ * other type, a tuple included: each of its members has its own ({@link elementsOf}). */
 const iterated = (type: TsirType): TsirType | undefined => (type.k === "array" || type.k === "set" ? type.elem : type.k === "map" ? { k: "tuple", elems: [type.key, type.value], readonly: false } : undefined)
 
 /** The tag of the variant `record` is of its tagged union, which its Lean record leaves out. */
@@ -663,7 +702,7 @@ class Holder {
    * so its callback is given what they hold, and its result holds that too, or what the callback gives where the catalogue says so
    * (`map`). It lists the keys of no claimed record: the front-end refuses that of a value it does not know to be exact. A row that keeps the elements a type
    * predicate is true of (`filter`, `find`) keeps them as they are held. The parameter a callback declares is a place its values land in
-   * ({@link #lackedByCallback}). Any other library says nothing: it takes what is recorded. */
+   * ({@link #lackedByCall}). Any other library says nothing: it takes what is recorded. */
   #libraryCall(expr: LibraryCall, env: ReadonlyMap<string, TsirType>): Held {
     const recorded = expr.type
     const facts = builtinCallOf(expr)?.row.facts ?? (expr.k === "libCall" && expr.model.startsWith("pkg:effect/Effect#") ? EFFECT_FACTS : undefined)
@@ -691,39 +730,54 @@ class Holder {
       if (list.k === "array") held = this.#heldAt(held, held.k === "array" ? list : list.elem)
     }
     const typed = this.#as(call, held)
-    const lacks = typed === expr ? undefined : this.#lackedByCallback(expr, typed as LibraryCall)
+    const lacks = typed === expr ? undefined : this.#lackedByCall(expr, typed as LibraryCall, facts)
     return { expr: lacks === undefined ? typed : ({ ...typed, lacks } as HandingCall), recorded, held }
   }
 
-  /** The types of the values the library hands to its callback, the argument `arg` of `call`, in order: what the catalogue says of the
-   * receiver and the result (`flow-facts.ts`), an element of the first argument where there is no receiver (`Array.from(xs, f)`), and
-   * the success or the failure of the computation an Effect row is given. `undefined` for a value the catalogue does not type. */
-  #handed(call: LibraryCall, arg: number): readonly (TsirType | undefined)[] {
-    if (call.receiver !== null && call.receiver !== undefined) {
-      const calling = BUILTIN_FLOW_FACTS.parameterTypes(call)?.[arg]
-      return calling?.k === "fn" ? calling.params : []
+  /** The values the library hands to its callback, the argument `arg` of the call, for each parameter in order: what the catalogue says
+   * of the receiver and the result (`flow-facts.ts`), the elements of the first argument where there is no receiver (`Array.from(xs, f)`),
+   * and the success or the failure of the computation an Effect row is given. None for a function that is only stored (`fs.push(f)`).
+   * `undefined` where that is not known. */
+  #handed(claimed: LibraryCall, held: LibraryCall, arg: number, facts: Partial<BuiltinFacts>): readonly (readonly Member[])[] | undefined {
+    const [says, holds] = [claimed.args[0]?.type, held.args[0]?.type]
+    if (facts === EFFECT_FACTS) {
+      const channel = held.k === "libCall" && /#catch(Tag)?$/.test(held.model) ? 1 : 0
+      return says?.k === "lib" && holds?.k === "lib" ? [[{ name: "0", claimed: says.args[channel]!, held: holds.args[channel] }]] : undefined
     }
-    const [source] = call.args
-    if (source === undefined) return []
-    const given = present(source.type, this.#decls)
-    if (given.k === "lib") return [given.args[call.k === "libCall" && /#catch(Tag)?$/.test(call.model) ? 1 : 0]]
-    return [iterated(given)]
+    const flow = facts.callbacks?.find((f) => f.arg === arg)
+    if (flow === undefined) return facts.valueArgs?.some((f) => f.arg === arg || (f.rest && arg > f.arg)) === true ? [] : undefined
+    if (held.receiver !== null && held.receiver !== undefined) {
+      const [calls, called] = [claimed, held].map((call) => BUILTIN_FLOW_FACTS.parameterTypes(call)?.[arg])
+      return calls?.k === "fn" && called?.k === "fn" ? calls.params.map((type, i) => [{ name: String(i), claimed: type, held: called.params[i] }]) : undefined
+    }
+    const elements = says === undefined || holds === undefined ? undefined : elementsOf(says, holds, this.#decls)
+    return elements === undefined ? undefined : flow.params.map((source) => (source === "element" ? elements : []))
   }
 
-  /** A field that a callback of `held`, the call `claimed` with each type the one its value is held at, declares of a value it is handed,
-   * and that only a claim says the value has: the parameter is a place the value lands in ({@link lackedField}). */
-  #lackedByCallback(claimed: LibraryCall, held: LibraryCall): Lacked | undefined {
+  /** A field that the call `claimed`, `held` with each type the one its value is held at, needs of a value it is given, and that only a
+   * claim says the value has: one the callback declares, as its parameter is a place the value lands in ({@link lackedField}), or an
+   * index field of an array-like object. Where what the callback is handed is not known, it is taken to need all that is claimed. */
+  #lackedByCall(claimed: LibraryCall, held: LibraryCall, facts: Partial<BuiltinFacts>): Lacked | undefined {
+    const [says, holds] = [claimed.args[0]?.type, held.args[0]?.type]
+    const lands = (c: TsirType, h: TsirType, to: TsirType): Lacked | undefined => lackedField(c, h, to, this.#decls)
     for (const [i, callback] of held.args.entries()) {
       const takes = present(callback.type, this.#decls)
-      if (takes.k !== "fn") continue
-      const [says, holds, { fixed, elem }] = [this.#handed(claimed, i), this.#handed(held, i), restSplit(takes)]
-      for (const [j, claim] of says.entries()) {
-        const [value, to] = [holds[j], fixed[j] ?? elem]
-        const lacked = claim === undefined || value === undefined || to === undefined ? undefined : lackedField(claim, value, to, this.#decls)
-        if (lacked !== undefined) return lacked
-      }
+      if (takes.k !== "fn" || takes.params.length === 0) continue
+      const [handed, { fixed, elem }] = [this.#handed(claimed, held, i, facts), restSplit(takes)]
+      const given = (call: LibraryCall): readonly (TsirExpr | null | undefined)[] => [call.receiver, ...call.args.map((a, j) => (j === i ? null : a))]
+      const lacked = handed === undefined
+        ? given(claimed).map((c, j) => (c == null ? undefined : lands(c.type, given(held)[j]!.type, c.type)))
+        : handed.map((members, j) => {
+          const to = fixed[j] ?? elem
+          return to === undefined ? undefined : lackedMember(members, to, holds!, lands)
+        })
+      const [first] = lacked.flatMap((l) => l ?? [])
+      if (first !== undefined) return first
     }
-    return undefined
+    // With no callback the elements are those of the result (`Array.from(o)`), which is typed by what they hold.
+    const reads = held.receiver == null && facts.callbacks?.some((f) => f.result === "resultElement" && held.args[f.arg] === undefined) === true
+    const absent = reads && says !== undefined && holds !== undefined ? elementsOf(says, holds, this.#decls)?.find((m) => m.held === undefined) : undefined
+    return absent === undefined ? undefined : { name: absent.name, record: holds! }
   }
 
   /* ---- statements ---- */
