@@ -20,6 +20,7 @@ const decls: readonly TsirTypeDecl[] = [
   alias("textAgain", ref("text")),
   alias("twoAgain", ref("two")),
   alias("recAgain", ref("rec")),
+  alias("maybeText", { k: "option", some: ref("text"), none: "undef" }),
   alias("cycle", ref("cycle")),
 ]
 const table = new Map(decls.map((d) => [d.id as string, d]))
@@ -56,6 +57,8 @@ describe("indexedElementOf (T-P6-228)", () => {
     for (const text of [STR, literal("xyz"), ref("textAgain"), ref("two"), ref("twoAgain")]) {
       expect([text, optionOf(text, "undef"), optionOf(text, "null"), optionOf(text, "both")].map(element)).toEqual(Array(4).fill(STR))
     }
+    // The option is itself an alias (`type Maybe = "xyz" | undefined`).
+    expect(element(ref("maybeText"))).toEqual(STR)
   })
 
   it("an element of an array is its element as declared, and no other type has one", () => {
