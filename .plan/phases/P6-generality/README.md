@@ -89,3 +89,13 @@ P5 exit (or at least T-P5-05/06 for async and JSON). H-4 resolved.
 | [T-P6-385](tasks/T-P6-385-gate-of-the-recorded-tsir.md) | The pre-merge gate names the freshness test of the recorded TSIR | process | S | critical-path | T-P6-363, T-P6-376 |
 | [T-P6-387](tasks/T-P6-387-paths-base-in-the-content-hash.md) | The content hash of a program with `paths` depends on where the checkout is | front | S | normal | T-P6-326 |
 | [T-P6-388](tasks/T-P6-388-claimed-tags-once.md) | `claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end | translate | S | normal | T-P6-360 |
+
+### Filed 2026-12-26 to use less processor time ([D-33](../../../.tasks/decisions/D-33-architecture-for-speed.md))
+
+| ID | Task | Lane | Size | Priority | Depends on |
+|---|---|---|---|---|---|
+| [T-P6-389](tasks/T-P6-389-checker-memory-setting.md) | Start the TypeScript checker with a setting that spends less processor time on memory cleaning | front | S | critical-path | T-P6-326 |
+| [T-P6-390](tasks/T-P6-390-compare-outputs-tool.md) | One shared tool that compares the output of every program before and after a change | process | M | critical-path | — |
+| [T-P6-391](tasks/T-P6-391-helpers-end-with-their-parent.md) | A helper program never outlives the test or command that started it | drt | M | critical-path | — |
+| [T-P6-392](tasks/T-P6-392-hand-mutant-runner.md) | One shared runner for hand-made mutants that keeps the test process warm | process | M | critical-path | — |
+| [T-P6-393](tasks/T-P6-393-checker-stays-open.md) | Tests that open the same program many times keep one checker open | front | L | critical-path | T-P6-389, T-P6-361 |

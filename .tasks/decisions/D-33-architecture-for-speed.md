@@ -46,3 +46,20 @@ Every test still runs for every check of main unless nothing it reads has change
 ## Consequences
 
 Features and some soundness fixes that edit the three files wait some hours. Work that does not touch them continues.
+
+## Processor (added 2026-12-26, measured over ten minutes with 12 to 15 agents)
+
+Of 32 threads, 25.3 were busy, 20.7 of them ours: the TypeScript checker 8.8 (about 13,500 starts), agents' own scripts 5.4, the test runner 5.3, the Lean compiler 0.7, everything else 0.5. By purpose: the check of main 5.5, package suites before a merge 4.5, the rest is work inside tasks.
+
+| Idea | Result | What we do |
+|---|---|---|
+| Checker spends less on memory cleaning | 23 % less checker time | T-P6-389 |
+| Keep the checker open for the same program | 105 → 7 ms per repeat | T-P6-393 |
+| One checker for different programs | about 13 % | not worth its risk |
+| Compare outputs against a shared "before" | half of the work is repeated by every agent | T-P6-390 |
+| Keep the test process open between hand mutants | about 5 processor seconds per start | T-P6-392 |
+| Forgotten helper programs | one core for 5.5 hours | T-P6-391 |
+| Test only what a change can reach | 100 → 58 → 45 % of the test time | T-P6-363 to 375 |
+| Lint, type check, git hooks | no lint step and no hooks exist; type check 0.1 core | nothing to win |
+| Lean compiler | 0.7 core | nothing now |
+| Fewer full checks of main | saves up to 5.5 cores, finds a red main later | no: T-P6-375 makes each one cheaper instead |
