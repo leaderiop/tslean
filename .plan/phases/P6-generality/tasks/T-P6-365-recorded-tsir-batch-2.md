@@ -3,7 +3,7 @@ id: T-P6-365
 title: "Move translator tests onto recorded TSIR, batch 2 of 6"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf198-impl-T-P6-365
 claimed_at: 2026-12-26T20:40Z
 size: M
@@ -82,7 +82,7 @@ Each moved file stops rerunning when only the front end changes.
 - [x] The same number of tests and assertions before and after, per file
 - [x] For five files of the batch, a hand-made fault in the translator is caught before and after
 - [x] `tests/translate-front-free.json` is shorter by the files moved
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -125,3 +125,21 @@ Each moved file stops rerunning when only the front end changes.
   2. The comment above `missingOnWidening` in `packages/front/src/ownership/exact.ts` still names `convert.test.ts` for the pairing. That file's header points to the parity test; the comment was left, because an edit there reruns the whole front suite.
 - Regenerated artifacts: unchanged; no source of a package is touched. hub: none held. Flakes: none. Baseline-only: not applicable (no full check, §9.2)
 - Open: T-P6-369 (`flatmap-result`)
+
+### 2026-12-26T21:10Z · wf198-rev-T-P6-365 · review → done (approved, merge first §9.2)
+- Diff: read whole. No tracker edit, no path outside `touches` on main. The 38 files change the import, the call and one line each, their `expect` lines are byte-equal. Every line of the old `convert.test.ts` is in one of the three new files, apart from imports and comments (compared as multisets of lines). `facade` asks for the ill-typed door by `{ illTyped: true }`, as it did with `extractProgram`.
+- Acceptance, run again:
+  - the 39 files on main → 373 tests; the 40 files on the branch → exit 0, 429: the same 373 names, none lost, plus the 56 of the parity file
+  - `throw` as first line of `packages/front/src/extract.ts` → the 40 files stay green; the same in `ownership/exact.ts` → `convert` green, the parity file red
+  - `node scripts/record-tsir.mjs --check` → exit 0, 55 recordings are what the front end gives, 19.0 s
+  - `toMove` 240 → 201, held exact by `translate-front-free-guard`
+- Mutations of my own, each over all files of the batch, on main and on the branch, with the same set of failing tests: `Date.parse` not monadic (1, `date-string-parse`); nested absent paths dropped in `rebuildRecord` (1, `convert`); a required slot the source lacks filled with `none` (2, `convert`); `setMinutes` with one optional argument (1, `date-local-time`); `parseFloat` → `isInteger` (3, `es-global-functions`); `indexOf` with SameValueZero (3, `facade`, `frac-search`). No survivor.
+- Probes of the new parts: `missingOnWidening` always undefined → 18 of 56 parity tests red; a wrong `absent` in a shared row → red on both sides; `endToEnd` emptied → the guard red; a fixture edited without a new recording → `date-objects` red with the command to run.
+- Deviations, judged: all accepted. The split of `convert` keeps both halves on the same rows. The comment in `ownership/exact.ts` names `convert.test.ts`, whose header leads to the parity test; it is outside `touches` and can be corrected by the next task that edits that file.
+- Pre-merge gate, on the tree rebased onto f493a8ad4:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 337 files, 4717 tests, record 6979838095fc57ba
+  - the 17 static steps → exit 3, their pass; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-365` → exit 0
+  - every source guard, the 8 files of the wave's list, `recorded-tsir-fresh`, `test-tree-purity` → exit 0, 25 files, 641 tests
+  - after that main got plan commits only (`.plan`), so nothing ran again
+- R4: no regenerated artifact is listed or changed. No source of a package changed, so no other check-step has a changed input.
+- `pnpm check` exits 0: deferred to the sentinel (§9.2). baseline-only: not applicable (no full check). Flakes: none.
