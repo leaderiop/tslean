@@ -775,11 +775,13 @@ function missingField(from: TsirType, to: TsirType, decls: ReadonlyMap<string, T
 type RecordTypeDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
 type UnionTypeDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 
-/** The target record's fields in order: one the source record lacks is a path when it is optional, one both have is related. */
+/** The target record's fields in order: one the source record lacks is a path when it is optional, one both have is related. The tag
+ * of a variant is no field of its record, but its value has it, and the conversion writes it (T-P6-337): it is not missing. */
 function widenRecord(source: RecordTypeDecl, target: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, position: WalkPosition): MissingField | undefined {
   for (const slot of target.fields) {
     const own = source.fields.find((f) => f.name === slot.name)
     if (own === undefined) {
+      if (variantOf(source, decls)?.tagField === slot.name) continue
       const counts = position === "prototype" ? source.span !== undefined && PROTOTYPE_KEYS.get(source.span)?.has(slot.name) === true : position !== "passed"
       if (counts && fieldValueType(slot).k === "option") return { path: slot.name, nested: false }
       continue
@@ -790,14 +792,21 @@ function widenRecord(source: RecordTypeDecl, target: RecordTypeDecl, decls: Read
   return undefined
 }
 
-/** The variant tag of a record: its own discriminant field when that is a string or boolean literal, else the tag it
- * has as the variant record of some union (a variant record does not hold its tag field). */
+/** The tag every value of a record has in the field `tagField` (T-P6-337): its own field when it is not optional and is a string or boolean
+ * literal; or, when the record has no such field, the tag of the variant it is of a union told apart by that field (a variant record
+ * does not hold its tag). The same rule as the translator's (`convert.ts`). */
 function tagOfRecord(record: RecordTypeDecl, tagField: string, decls: ReadonlyMap<string, TsirTypeDecl>): TsirTag | undefined {
-  const own = record.fields.find((f) => f.name === tagField)?.type
-  if (own?.k === "lit" && (typeof own.value === "string" || typeof own.value === "boolean")) return own.value
+  const own = record.fields.find((f) => f.name === tagField)
+  if (own !== undefined) return !own.optional && own.type.k === "lit" && typeof own.type.value !== "number" ? own.type.value : undefined
+  const variant = variantOf(record, decls)
+  return variant?.tagField === tagField ? variant.tag : undefined
+}
+
+/** The tag of the union the record is a variant of, and the field that holds it in JavaScript; `undefined` for any other record. */
+function variantOf(record: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly tagField: string; readonly tag: TsirTag } | undefined {
   for (const decl of decls.values()) {
     const variant = decl.k === "union" ? decl.variants.find((v) => v.record === record.id) : undefined
-    if (variant !== undefined) return variant.tag
+    if (decl.k === "union" && variant !== undefined) return { tagField: decl.tagField, tag: variant.tag }
   }
   return undefined
 }

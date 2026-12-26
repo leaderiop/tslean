@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.47 |
+> | Revision | 1.48 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.48 (2026-12-26): CCR-EL-423 — T-P6-337 (TSL-C3; EL-COMP-018 revision 1.16) states in §6 *Widening* that the tag of a variant is not a missing field: the value has it, and the translation writes it. A list of variants, or a function over one, is no longer refused `TSL-E305` where a record with an optional tag is asked. A record whose tag may be absent, or is any text, may land in any variant. |
 > | Change History | 1.47 (2026-12-26): CCR-EL-410 — T-P6-297 (TSL-S2) adds *A key without a value* to §6: a record that may hold a key with `undefined` or `null` is refused `TSL-E305` where it flows into records with no tag, or is built at them, unless every member requires the field or what the program writes there shows a value. It was accepted and its key lost, so `"b" in u` was `false` where Node answers `true`, and a read that throws in Node returned. *The presence test* no longer says that verified code makes no such value because of exactness alone. |
 > | Change History | 1.46 (2026-12-26): CCR-EL-412 — T-P6-300 (TSL-S2) adds *A tuple is no list* to §1 and asks for it in §4a: a member of `Array` that writes its receiver is refused `TSL-E313` on a tuple (a local builder, the element it takes, an entry of a map, a temporary), optional or not; an optional array stays one. The write-back of a map entry needs an entry known to be there. It was emitted as a list update that the length and the members, read from the type, did not see. |
 > | Change History | 1.45 (2026-12-26): CCR-EL-409 — T-P6-294 (TSL-S2) adds *Writable storage* to §1 and asks for it in §4a: a value that `Object.freeze`, `Object.seal` or `Object.preventExtensions` returned is fresh, but not storage the program can still extend and write, so a write of it is refused `TSL-E313` (a local builder it initialises, a temporary, an array stored in a map entry, the result of a user function that returns one). It was emitted as an update that completes where JavaScript throws a `TypeError`. A `Map`, a `Set` and a `Date` are updated in an internal slot, which no integrity level reaches: they stay admitted. |
@@ -640,6 +641,10 @@ variant injection from a separately declared record: every absent optional field
 a path); arrays element-wise; options (a value into an option, an option narrowed into its
 payload); and functions with variance (a parameter is converted from the target's parameter type
 to the value's, the result from the value's to the target's). Aliases are resolved on both sides.
+The tag of a variant is no field of the variant's record, but every value of the variant has it and the
+translation writes it, so it is not missing (`_tag?: "A"` of a list of `{ _tag: "A"; … }`, T-P6-337).
+The discriminant names a variant only when every value of the record has it: with an optional one, or
+one that is any text, the absent fields of every variant are paths.
 Such a widening (also below a field, an array element, an option, or a function's parameter or
 result) is refused with `TSL-E305` unless the value is exact (deeply exact when the missing field is
 below the value). This is independent of the realm assumptions, and it covers the admitted spread's
