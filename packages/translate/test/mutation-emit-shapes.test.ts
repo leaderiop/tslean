@@ -5,7 +5,7 @@ import { collectExternalSignatures, externalSignature, renderExternalsFile } fro
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
-import { collectShapes, derivable, renderShapesFile, shapeOf, shapeOfRecord } from "../src/shapes.ts"
+import { collectShapes, derivable, renderShapesFile, canonicalShape, shapeOfRecord } from "../src/shapes.ts"
 import type { TypeDecls } from "../src/types.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 
@@ -141,16 +141,16 @@ describe("a record's canonical shape", () => {
 })
 
 describe("a union's canonical shape (T-P6-295)", () => {
-  type Shaped = Parameters<typeof shapeOf>[0]
-  const shape = (decl: TsirTypeDecl, others: readonly TsirTypeDecl[] = []): ReturnType<typeof shapeOf> => shapeOf(decl as Shaped, declsOf([decl, ...others]), namesOf([decl, ...others]))
+  type Shaped = Parameters<typeof canonicalShape>[0]
+  const shape = (decl: TsirTypeDecl, others: readonly TsirTypeDecl[] = []): ReturnType<typeof canonicalShape> => canonicalShape(decl as Shaped, declsOf([decl, ...others]), namesOf([decl, ...others]))
   const v = record("V", [["n", NUM]])
   const w = record("W", [["n", NUM]])
   const s = record("Text", [["n", STR]])
   const types = [v, w, s]
 
   it("a tagged union is an inductive over the shapes of its records, by the order of its tags, with its helpers", () => {
-    const sv = shapeOf(v, declsOf(types), namesOf(types))!.name
-    const st = shapeOf(s, declsOf(types), namesOf(types))!.name
+    const sv = canonicalShape(v, declsOf(types), namesOf(types))!.name
+    const st = canonicalShape(s, declsOf(types), namesOf(types))!.name
     const got = shape(union("U", [["b", "V"], ["a", "Text"]]), types)!
     expect(got.name).toBe(`Union_a_b_${hash8(JSON.stringify(["kind", ["a", `${S}.${st}`], ["b", `${S}.${sv}`]]))}`)
     expect(got.qualified).toBe(`${S}.${got.name}`)
@@ -199,7 +199,7 @@ describe("a union's canonical shape (T-P6-295)", () => {
     const holds = record("Runs", [["f", fn([], NUM)]])
     const runs = shape(typeofUnion("R", [STR, ref("Runs")]), [holds])!
     expect(runs.lines.join("\n")).not.toContain("deriving")
-    expect(runs.deps).toEqual([shapeOf(holds, declsOf([holds]), namesOf([holds]))!.name])
+    expect(runs.deps).toEqual([canonicalShape(holds, declsOf([holds]), namesOf([holds]))!.name])
     const plain = shape(typeofUnion("P", [STR, ref("V")]), types)!
     expect(plain.lines.join("\n")).toContain("deriving Repr, BEq")
     expect(plain.name).not.toBe(runs.name)

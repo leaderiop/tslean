@@ -5313,10 +5313,7 @@
         "a:realm.8"
       ],
       "build": "built",
-      "deps": [
-        "t:apps/ledger-service.ts#RecordFailed-4b8f0081922d",
-        "t:apps/ledger-service.ts#RecordTransferred-4b8f0081922d"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -5697,13 +5694,7 @@
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#MatcherSomeMatch"
       ],
       "extraction": {
         "codes": [],
@@ -5866,14 +5857,7 @@
         "a:realm.8"
       ],
       "build": "built",
-      "deps": [
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -5884,12 +5868,7 @@
       "module": "apps/matcher-union.ts",
       "opaques": [],
       "span": null,
-      "theorems": [
-        {
-          "name": "TsLeanProofs.MatcherUnion.eq_def",
-          "status": "PROVEN"
-        }
-      ],
+      "theorems": [],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEq",
@@ -5917,13 +5896,7 @@
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#MatcherSomeMatch"
       ],
       "extraction": {
         "codes": [],
@@ -6003,13 +5976,7 @@
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#MatcherSomeMatch"
       ],
       "extraction": {
         "codes": [],
@@ -6120,14 +6087,7 @@
         "a:realm.8"
       ],
       "build": "built",
-      "deps": [
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -6166,13 +6126,7 @@
         "t:apps/matcher-union.ts#MatcherFieldMatch",
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
-        "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#MatcherNeq"
       ],
       "extraction": {
         "codes": [],
@@ -6213,13 +6167,7 @@
         "a:realm.8"
       ],
       "build": "built",
-      "deps": [
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -7029,10 +6977,7 @@
         "a:realm.8"
       ],
       "build": "built",
-      "deps": [
-        "t:apps/payment-service.ts#RecordCharged-9d33eab881fa",
-        "t:apps/payment-service.ts#RecordStored-9d33eab881fa"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -10216,13 +10161,7 @@
         "a:realm.8"
       ],
       "build": "built",
-      "deps": [
-        "t:apps/schema-union-widening.ts#ValueRefActionRef",
-        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
-        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -10266,26 +10205,6 @@
         },
         {
           "name": "TsLeanProofs.SchemaUnionWidening.literal_eq",
-          "status": "PROVEN"
-        },
-        {
-          "name": "TsLeanProofs.SchemaUnionWidening.refText_ActionRef",
-          "status": "PROVEN"
-        },
-        {
-          "name": "TsLeanProofs.SchemaUnionWidening.refText_LiteralRef",
-          "status": "PROVEN"
-        },
-        {
-          "name": "TsLeanProofs.SchemaUnionWidening.refText_ResourceRef",
-          "status": "PROVEN"
-        },
-        {
-          "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectIdRef",
-          "status": "PROVEN"
-        },
-        {
-          "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectRef",
           "status": "PROVEN"
         },
         {
@@ -12228,10 +12147,7 @@
         "a:realm.8"
       ],
       "build": "built",
-      "deps": [
-        "t:apps/tagged-data-union.ts#DecisionAllow",
-        "t:apps/tagged-data-union.ts#DecisionDeny"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -12248,24 +12164,7 @@
         "line": 85,
         "start": 3543
       },
-      "theorems": [
-        {
-          "name": "TsLeanProofs.EffectDataGuards.isAllow_allow",
-          "status": "PROVEN"
-        },
-        {
-          "name": "TsLeanProofs.EffectDataGuards.isAllow_deny",
-          "status": "PROVEN"
-        },
-        {
-          "name": "TsLeanProofs.TaggedDataUnion.isAllow_allow",
-          "status": "PROVEN"
-        },
-        {
-          "name": "TsLeanProofs.TaggedDataUnion.isAllow_deny",
-          "status": "PROVEN"
-        }
-      ],
+      "theorems": [],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision",
@@ -12458,10 +12357,7 @@
         "a:realm.8"
       ],
       "build": "built",
-      "deps": [
-        "t:apps/tagged-data-union.ts#EvaluationErrorCircularRoleInheritance",
-        "t:apps/tagged-data-union.ts#EvaluationErrorMissingResource"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -12638,11 +12534,7 @@
         "a:realm.8"
       ],
       "build": "built",
-      "deps": [
-        "t:apps/tagged-data-union.ts#QadiErrorCircularRoleInheritance",
-        "t:apps/tagged-data-union.ts#QadiErrorInvalidBoundedPermits",
-        "t:apps/tagged-data-union.ts#QadiErrorMissingResource"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -12661,31 +12553,7 @@
       },
       "theorems": [
         {
-          "name": "TsLeanProofs.EffectDataGuards.errorCode_circularRoleInheritance",
-          "status": "PROVEN"
-        },
-        {
-          "name": "TsLeanProofs.EffectDataGuards.errorCode_invalidBoundedPermits",
-          "status": "PROVEN"
-        },
-        {
-          "name": "TsLeanProofs.EffectDataGuards.errorCode_missingResource",
-          "status": "PROVEN"
-        },
-        {
           "name": "TsLeanProofs.EffectDataGuards.errorCode_total",
-          "status": "PROVEN"
-        },
-        {
-          "name": "TsLeanProofs.TaggedDataUnion.errorCode_circularRoleInheritance",
-          "status": "PROVEN"
-        },
-        {
-          "name": "TsLeanProofs.TaggedDataUnion.errorCode_invalidBoundedPermits",
-          "status": "PROVEN"
-        },
-        {
-          "name": "TsLeanProofs.TaggedDataUnion.errorCode_missingResource",
           "status": "PROVEN"
         },
         {
@@ -13146,10 +13014,7 @@
         "a:realm.8"
       ],
       "build": "built",
-      "deps": [
-        "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
-        "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge"
-      ],
+      "deps": [],
       "extraction": {
         "codes": [],
         "status": "extracted"
@@ -17676,8 +17541,6 @@
       "build": "built",
       "deps": [
         "t:apps/ledger-service.ts#Account",
-        "t:apps/ledger-service.ts#RecordFailed-4b8f0081922d",
-        "t:apps/ledger-service.ts#RecordTransferred-4b8f0081922d",
         "t:apps/ledger-service.ts#TransferOutcome",
         "t:apps/ledger-service.ts#UnionFailedTransferred-340a6276913a",
         "v:apps/ledger-service.ts#applyCredit",
@@ -17981,12 +17844,7 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#ValueRef"
       ],
       "extraction": {
         "codes": [],
@@ -18062,13 +17920,7 @@
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#MatcherSomeMatch"
       ],
       "extraction": {
         "codes": [],
@@ -18136,13 +17988,7 @@
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#MatcherSomeMatch"
       ],
       "extraction": {
         "codes": [],
@@ -18189,13 +18035,7 @@
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#MatcherSomeMatch"
       ],
       "extraction": {
         "codes": [],
@@ -18271,13 +18111,7 @@
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#MatcherSomeMatch"
       ],
       "extraction": {
         "codes": [],
@@ -18342,13 +18176,7 @@
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#MatcherSomeMatch"
       ],
       "extraction": {
         "codes": [],
@@ -18404,13 +18232,7 @@
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#MatcherSomeMatch"
       ],
       "extraction": {
         "codes": [],
@@ -18487,13 +18309,7 @@
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#MatcherSomeMatch"
       ],
       "extraction": {
         "codes": [],
@@ -18540,13 +18356,7 @@
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#MatcherSomeMatch"
       ],
       "extraction": {
         "codes": [],
@@ -18630,13 +18440,7 @@
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#MatcherSomeMatch"
       ],
       "extraction": {
         "codes": [],
@@ -18706,12 +18510,7 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#ValueRef"
       ],
       "extraction": {
         "codes": [],
@@ -18758,13 +18557,7 @@
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#ValueRef",
-        "t:apps/matcher-union.ts#ValueRefActionRef",
-        "t:apps/matcher-union.ts#ValueRefLiteralRef",
-        "t:apps/matcher-union.ts#ValueRefResourceRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
-        "t:apps/matcher-union.ts#ValueRefSubjectRef"
+        "t:apps/matcher-union.ts#MatcherSomeMatch"
       ],
       "extraction": {
         "codes": [],
@@ -19333,8 +19126,6 @@
         "t:apps/payment-service.ts#PaymentOutcome",
         "t:apps/payment-service.ts#PaymentRecord",
         "t:apps/payment-service.ts#PaymentState",
-        "t:apps/payment-service.ts#RecordCharged-9d33eab881fa",
-        "t:apps/payment-service.ts#RecordStored-9d33eab881fa",
         "t:apps/payment-service.ts#UnionStoredCharged-26d7909d9f6f",
         "v:apps/payment-service.ts#findReceipt",
         "v:apps/payment-service.ts#makeReceipt"
@@ -22404,12 +22195,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#ValueRef",
-        "t:apps/schema-union-widening.ts#ValueRefActionRef",
-        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
-        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
+        "t:apps/schema-union-widening.ts#ValueRef"
       ],
       "extraction": {
         "codes": [],
@@ -22461,12 +22247,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#ValueRef",
-        "t:apps/schema-union-widening.ts#ValueRefActionRef",
-        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
-        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
+        "t:apps/schema-union-widening.ts#ValueRef"
       ],
       "extraction": {
         "codes": [],
@@ -22525,12 +22306,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#ValueRef",
-        "t:apps/schema-union-widening.ts#ValueRefActionRef",
-        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
-        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
+        "t:apps/schema-union-widening.ts#ValueRef"
       ],
       "extraction": {
         "codes": [],
@@ -22582,12 +22358,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#ValueRef",
-        "t:apps/schema-union-widening.ts#ValueRefActionRef",
-        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
-        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
+        "t:apps/schema-union-widening.ts#ValueRef"
       ],
       "extraction": {
         "codes": [],
@@ -22666,12 +22437,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#ValueRef",
-        "t:apps/schema-union-widening.ts#ValueRefActionRef",
-        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
-        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
+        "t:apps/schema-union-widening.ts#ValueRef"
       ],
       "extraction": {
         "codes": [],
@@ -22722,12 +22488,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#ValueRef",
-        "t:apps/schema-union-widening.ts#ValueRefActionRef",
-        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
-        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
+        "t:apps/schema-union-widening.ts#ValueRef"
       ],
       "extraction": {
         "codes": [],
@@ -22778,12 +22539,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#ValueRef",
-        "t:apps/schema-union-widening.ts#ValueRefActionRef",
-        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
-        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
-        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
+        "t:apps/schema-union-widening.ts#ValueRef"
       ],
       "extraction": {
         "codes": [],
@@ -23850,10 +23606,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/tagged-data-union.ts#QadiError",
-        "t:apps/tagged-data-union.ts#QadiErrorCircularRoleInheritance",
-        "t:apps/tagged-data-union.ts#QadiErrorInvalidBoundedPermits",
-        "t:apps/tagged-data-union.ts#QadiErrorMissingResource"
+        "t:apps/tagged-data-union.ts#QadiError"
       ],
       "extraction": {
         "codes": [],
@@ -23924,9 +23677,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/tagged-data-union.ts#Decision",
-        "t:apps/tagged-data-union.ts#DecisionAllow",
-        "t:apps/tagged-data-union.ts#DecisionDeny"
+        "t:apps/tagged-data-union.ts#Decision"
       ],
       "extraction": {
         "codes": [],
@@ -24601,8 +24352,6 @@
       "deps": [
         "t:apps/workflow-effect-rows.ts#EnumNotFoundTooLarge",
         "t:apps/workflow-effect-rows.ts#LookupError",
-        "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
-        "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge",
         "v:apps/workflow-effect-rows.ts#lookup"
       ],
       "extraction": {
@@ -24645,7 +24394,6 @@
       "deps": [
         "t:apps/workflow-effect-rows.ts#LookupError",
         "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
-        "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge",
         "v:apps/workflow-effect-rows.ts#lookup"
       ],
       "extraction": {
@@ -24687,9 +24435,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/workflow-effect-rows.ts#LookupError",
-        "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
-        "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge"
+        "t:apps/workflow-effect-rows.ts#LookupError"
       ],
       "extraction": {
         "codes": [],
@@ -24730,8 +24476,6 @@
       "build": "built",
       "deps": [
         "t:apps/workflow-effect-rows.ts#LookupError",
-        "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
-        "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge",
         "v:apps/workflow-effect-rows.ts#lookup"
       ],
       "extraction": {
@@ -24774,8 +24518,6 @@
       "build": "built",
       "deps": [
         "t:apps/workflow-effect-rows.ts#LookupError",
-        "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
-        "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge",
         "v:apps/workflow-effect-rows.ts#lookup"
       ],
       "extraction": {
@@ -24817,9 +24559,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/workflow-effect-rows.ts#LookupError",
-        "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
-        "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge"
+        "t:apps/workflow-effect-rows.ts#LookupError"
       ],
       "extraction": {
         "codes": [],
@@ -24860,8 +24600,6 @@
       "build": "built",
       "deps": [
         "t:apps/workflow-effect-rows.ts#LookupError",
-        "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
-        "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge",
         "v:apps/workflow-effect-rows.ts#lookup"
       ],
       "extraction": {
@@ -24903,8 +24641,6 @@
       "build": "built",
       "deps": [
         "t:apps/workflow-effect-rows.ts#LookupError",
-        "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
-        "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge",
         "v:apps/workflow-effect-rows.ts#lookup"
       ],
       "extraction": {
@@ -24946,8 +24682,6 @@
       "build": "built",
       "deps": [
         "t:apps/workflow-effect-rows.ts#LookupError",
-        "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
-        "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge",
         "v:apps/workflow-effect-rows.ts#lookup"
       ],
       "extraction": {
@@ -25308,7 +25042,7 @@
       "step": "audit"
     },
     {
-      "detail": "956 theorems in TsLeanProofs, 956 PROVEN, 0 UNPROVEN; kernel replay of 2879 declarations ok",
+      "detail": "956 theorems in TsLeanProofs, 956 PROVEN, 0 UNPROVEN; kernel replay of 2870 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
@@ -25317,7 +25051,7 @@
   "summary": {
     "built": 399,
     "declarations": 407,
-    "declarationsWithProvenTheorems": 255,
+    "declarationsWithProvenTheorems": 253,
     "extracted": 399,
     "extractionRefused": 8,
     "proven": 956,
@@ -28921,7 +28655,6 @@
     },
     {
       "about": [
-        "t:apps/tagged-data-union.ts#QadiError",
         "t:apps/tagged-data-union.ts#QadiErrorCircularRoleInheritance",
         "v:apps/tagged-data-union.ts#errorCode"
       ],
@@ -28947,12 +28680,11 @@
       "kernelChecked": true,
       "line": 41,
       "name": "TsLeanProofs.EffectDataGuards.errorCode_circularRoleInheritance",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance),\n  TsLeanCorpus.Apps.TaggedDataUnion.errorCode\n      (TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.CircularRoleInheritance r) =\n    pure (TsLean.JsString.ofUtf16 \"ACL002\")",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance),\n  TsLeanCorpus.Apps.TaggedDataUnion.errorCode\n      (TsLeanCorpus.Shapes.Union_CircularRoleInheritance_InvalidBoundedPe_17869c14.CircularRoleInheritance r) =\n    pure (TsLean.JsString.ofUtf16 \"ACL002\")",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/tagged-data-union.ts#QadiError",
         "t:apps/tagged-data-union.ts#QadiErrorInvalidBoundedPermits",
         "v:apps/tagged-data-union.ts#errorCode"
       ],
@@ -28978,12 +28710,11 @@
       "kernelChecked": true,
       "line": 47,
       "name": "TsLeanProofs.EffectDataGuards.errorCode_invalidBoundedPermits",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits),\n  TsLeanCorpus.Apps.TaggedDataUnion.errorCode\n      (TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.InvalidBoundedPermits r) =\n    pure (TsLean.JsString.ofUtf16 \"ACL003\")",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits),\n  TsLeanCorpus.Apps.TaggedDataUnion.errorCode\n      (TsLeanCorpus.Shapes.Union_CircularRoleInheritance_InvalidBoundedPe_17869c14.InvalidBoundedPermits r) =\n    pure (TsLean.JsString.ofUtf16 \"ACL003\")",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/tagged-data-union.ts#QadiError",
         "t:apps/tagged-data-union.ts#QadiErrorMissingResource",
         "v:apps/tagged-data-union.ts#errorCode"
       ],
@@ -29009,7 +28740,7 @@
       "kernelChecked": true,
       "line": 36,
       "name": "TsLeanProofs.EffectDataGuards.errorCode_missingResource",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource),\n  TsLeanCorpus.Apps.TaggedDataUnion.errorCode (TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.MissingResource r) =\n    pure (TsLean.JsString.ofUtf16 \"ACL001\")",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource),\n  TsLeanCorpus.Apps.TaggedDataUnion.errorCode\n      (TsLeanCorpus.Shapes.Union_CircularRoleInheritance_InvalidBoundedPe_17869c14.MissingResource r) =\n    pure (TsLean.JsString.ofUtf16 \"ACL001\")",
       "status": "PROVEN"
     },
     {
@@ -29044,7 +28775,6 @@
     },
     {
       "about": [
-        "t:apps/tagged-data-union.ts#Decision",
         "t:apps/tagged-data-union.ts#DecisionAllow",
         "v:apps/tagged-data-union.ts#isAllow"
       ],
@@ -29070,12 +28800,11 @@
       "kernelChecked": true,
       "line": 63,
       "name": "TsLeanProofs.EffectDataGuards.isAllow_allow",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow),\n  TsLeanCorpus.Apps.TaggedDataUnion.isAllow (TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision.Allow r) = pure true",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow),\n  TsLeanCorpus.Apps.TaggedDataUnion.isAllow (TsLeanCorpus.Shapes.Union_Allow_Deny_d3211691.Allow r) = pure true",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/tagged-data-union.ts#Decision",
         "t:apps/tagged-data-union.ts#DecisionDeny",
         "v:apps/tagged-data-union.ts#isAllow"
       ],
@@ -29101,7 +28830,7 @@
       "kernelChecked": true,
       "line": 68,
       "name": "TsLeanProofs.EffectDataGuards.isAllow_deny",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny),\n  TsLeanCorpus.Apps.TaggedDataUnion.isAllow (TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision.Deny r) = pure false",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny),\n  TsLeanCorpus.Apps.TaggedDataUnion.isAllow (TsLeanCorpus.Shapes.Union_Allow_Deny_d3211691.Deny r) = pure false",
       "status": "PROVEN"
     },
     {
@@ -42428,7 +42157,6 @@
     {
       "about": [
         "t:apps/matcher-union.ts#Matcher",
-        "t:apps/matcher-union.ts#MatcherEq",
         "t:apps/matcher-union.ts#ValueRef",
         "v:apps/matcher-union.ts#eq"
       ],
@@ -53095,7 +52823,7 @@
       "kernelChecked": true,
       "line": 53,
       "name": "TsLeanProofs.SchemaUnionWidening.action_eq",
-      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.action =\n    pure (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.ActionRef { })",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.action =\n    pure (TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.ActionRef { })",
       "status": "PROVEN"
     },
     {
@@ -53283,12 +53011,11 @@
       "kernelChecked": true,
       "line": 57,
       "name": "TsLeanProofs.SchemaUnionWidening.literal_eq",
-      "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.SchemaUnionWidening.literal v =\n    pure (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.LiteralRef { value := v })",
+      "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.SchemaUnionWidening.literal v =\n    pure (TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.LiteralRef { value := v })",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#ValueRef",
         "t:apps/schema-union-widening.ts#ValueRefActionRef",
         "v:apps/schema-union-widening.ts#refText"
       ],
@@ -53315,12 +53042,11 @@
       "kernelChecked": true,
       "line": 74,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_ActionRef",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefActionRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.ActionRef r) =\n    pure (TsLean.JsString.ofUtf16 \"action\")",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefActionRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.ActionRef r) =\n    pure (TsLean.JsString.ofUtf16 \"action\")",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#ValueRef",
         "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
         "v:apps/schema-union-widening.ts#refText"
       ],
@@ -53347,12 +53073,11 @@
       "kernelChecked": true,
       "line": 77,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_LiteralRef",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefLiteralRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.LiteralRef r) =\n    pure (TsLean.JsString.ofUtf16 \"literal\")",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefLiteralRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.LiteralRef r) =\n    pure (TsLean.JsString.ofUtf16 \"literal\")",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#ValueRef",
         "t:apps/schema-union-widening.ts#ValueRefResourceRef",
         "v:apps/schema-union-widening.ts#refText"
       ],
@@ -53379,12 +53104,11 @@
       "kernelChecked": true,
       "line": 70,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_ResourceRef",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefResourceRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.ResourceRef r) =\n    pure ((TsLean.JsString.ofUtf16 \"resource.\").append r.path)",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefResourceRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.ResourceRef r) =\n    pure ((TsLean.JsString.ofUtf16 \"resource.\").append r.path)",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#ValueRef",
         "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
         "v:apps/schema-union-widening.ts#refText"
       ],
@@ -53411,12 +53135,11 @@
       "kernelChecked": true,
       "line": 67,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectIdRef",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectIdRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.SubjectIdRef r) =\n    pure (TsLean.JsString.ofUtf16 \"subject.id\")",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectIdRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.SubjectIdRef r) =\n    pure (TsLean.JsString.ofUtf16 \"subject.id\")",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#ValueRef",
         "t:apps/schema-union-widening.ts#ValueRefSubjectRef",
         "v:apps/schema-union-widening.ts#refText"
       ],
@@ -53443,7 +53166,7 @@
       "kernelChecked": true,
       "line": 63,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectRef",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.SubjectRef r) =\n    pure ((TsLean.JsString.ofUtf16 \"subject.\").append r.path)",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.SubjectRef r) =\n    pure ((TsLean.JsString.ofUtf16 \"subject.\").append r.path)",
       "status": "PROVEN"
     },
     {
@@ -53631,7 +53354,7 @@
       "kernelChecked": true,
       "line": 49,
       "name": "TsLeanProofs.SchemaUnionWidening.resource_eq",
-      "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.resource p =\n    pure (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.ResourceRef { path := p })",
+      "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.resource p =\n    pure (TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.ResourceRef { path := p })",
       "status": "PROVEN"
     },
     {
@@ -53659,7 +53382,7 @@
       "kernelChecked": true,
       "line": 45,
       "name": "TsLeanProofs.SchemaUnionWidening.subjectId_eq",
-      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.subjectId =\n    pure (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.SubjectIdRef { })",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.subjectId =\n    pure (TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.SubjectIdRef { })",
       "status": "PROVEN"
     },
     {
@@ -53687,7 +53410,7 @@
       "kernelChecked": true,
       "line": 41,
       "name": "TsLeanProofs.SchemaUnionWidening.subject_eq",
-      "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.subject p =\n    pure (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.SubjectRef { path := p })",
+      "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.subject p =\n    pure (TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.SubjectRef { path := p })",
       "status": "PROVEN"
     },
     {
@@ -56312,7 +56035,6 @@
     },
     {
       "about": [
-        "t:apps/tagged-data-union.ts#QadiError",
         "t:apps/tagged-data-union.ts#QadiErrorCircularRoleInheritance",
         "v:apps/tagged-data-union.ts#errorCode"
       ],
@@ -56338,12 +56060,11 @@
       "kernelChecked": true,
       "line": 61,
       "name": "TsLeanProofs.TaggedDataUnion.errorCode_circularRoleInheritance",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance),\n  TsLeanCorpus.Apps.TaggedDataUnion.errorCode\n      (TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.CircularRoleInheritance r) =\n    pure (TsLean.JsString.ofUtf16 \"ACL002\")",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance),\n  TsLeanCorpus.Apps.TaggedDataUnion.errorCode\n      (TsLeanCorpus.Shapes.Union_CircularRoleInheritance_InvalidBoundedPe_17869c14.CircularRoleInheritance r) =\n    pure (TsLean.JsString.ofUtf16 \"ACL002\")",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/tagged-data-union.ts#QadiError",
         "t:apps/tagged-data-union.ts#QadiErrorInvalidBoundedPermits",
         "v:apps/tagged-data-union.ts#errorCode"
       ],
@@ -56369,12 +56090,11 @@
       "kernelChecked": true,
       "line": 68,
       "name": "TsLeanProofs.TaggedDataUnion.errorCode_invalidBoundedPermits",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits),\n  TsLeanCorpus.Apps.TaggedDataUnion.errorCode\n      (TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.InvalidBoundedPermits r) =\n    pure (TsLean.JsString.ofUtf16 \"ACL003\")",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits),\n  TsLeanCorpus.Apps.TaggedDataUnion.errorCode\n      (TsLeanCorpus.Shapes.Union_CircularRoleInheritance_InvalidBoundedPe_17869c14.InvalidBoundedPermits r) =\n    pure (TsLean.JsString.ofUtf16 \"ACL003\")",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/tagged-data-union.ts#QadiError",
         "t:apps/tagged-data-union.ts#QadiErrorMissingResource",
         "v:apps/tagged-data-union.ts#errorCode"
       ],
@@ -56400,7 +56120,7 @@
       "kernelChecked": true,
       "line": 56,
       "name": "TsLeanProofs.TaggedDataUnion.errorCode_missingResource",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource),\n  TsLeanCorpus.Apps.TaggedDataUnion.errorCode (TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.MissingResource r) =\n    pure (TsLean.JsString.ofUtf16 \"ACL001\")",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource),\n  TsLeanCorpus.Apps.TaggedDataUnion.errorCode\n      (TsLeanCorpus.Shapes.Union_CircularRoleInheritance_InvalidBoundedPe_17869c14.MissingResource r) =\n    pure (TsLean.JsString.ofUtf16 \"ACL001\")",
       "status": "PROVEN"
     },
     {
@@ -56435,7 +56155,6 @@
     },
     {
       "about": [
-        "t:apps/tagged-data-union.ts#Decision",
         "t:apps/tagged-data-union.ts#DecisionAllow",
         "v:apps/tagged-data-union.ts#isAllow"
       ],
@@ -56461,12 +56180,11 @@
       "kernelChecked": true,
       "line": 88,
       "name": "TsLeanProofs.TaggedDataUnion.isAllow_allow",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow),\n  TsLeanCorpus.Apps.TaggedDataUnion.isAllow (TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision.Allow r) = pure true",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow),\n  TsLeanCorpus.Apps.TaggedDataUnion.isAllow (TsLeanCorpus.Shapes.Union_Allow_Deny_d3211691.Allow r) = pure true",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/tagged-data-union.ts#Decision",
         "t:apps/tagged-data-union.ts#DecisionDeny",
         "v:apps/tagged-data-union.ts#isAllow"
       ],
@@ -56492,7 +56210,7 @@
       "kernelChecked": true,
       "line": 93,
       "name": "TsLeanProofs.TaggedDataUnion.isAllow_deny",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny),\n  TsLeanCorpus.Apps.TaggedDataUnion.isAllow (TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision.Deny r) = pure false",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny),\n  TsLeanCorpus.Apps.TaggedDataUnion.isAllow (TsLeanCorpus.Shapes.Union_Allow_Deny_d3211691.Deny r) = pure false",
       "status": "PROVEN"
     },
     {

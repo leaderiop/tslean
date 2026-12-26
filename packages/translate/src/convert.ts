@@ -6,7 +6,7 @@ import { ident, paren, raw } from "./leandoc.ts"
 import { projName } from "./names.ts"
 import { jsStringTerm, print } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
-import { shapeOf } from "./shapes.ts"
+import { canonicalShape } from "./shapes.ts"
 import { isNeverType, isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import type { Emission } from "./expr.ts"
@@ -165,12 +165,12 @@ export function leanKey(type: TsirType, scope: DeclarationScope, stack: readonly
         if (resolved.k === "type") return leanKey(resolved.ty, scope, [...stack, ...chain]) ?? scope.lean.ref(chain.at(-1)!, "alias")
         const decl = resolved.decl
         if (decl.k === "enum") return "TsLean.JsString"
-        // A declaration with no Lean carrier (`shapeOf` throws: an internal error since T-P6-56, which gave the field
+        // A declaration with no Lean carrier (`canonicalShape` throws: an internal error since T-P6-56, which gave the field
         // option of null and undefined its carrier): reached
         // through an alias, the type is the chain's last alias (`chain` ends with the declaration), as each alias of the old
         // walk caught the throw in its own `leanKey`; a direct reference keeps the throw (the whole key is `undefined`).
         try {
-          return shapeOf(decl, decls, scope.lean)?.qualified ?? scope.lean.ref(decl.id, decl.k)
+          return canonicalShape(decl, decls, scope.lean)?.qualified ?? scope.lean.ref(decl.id, decl.k)
         } catch (error) {
           if (chain.length > 1) return scope.lean.ref(chain.at(-2)!, "alias")
           throw error

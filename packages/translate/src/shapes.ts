@@ -116,7 +116,7 @@ function canonicalType(type: TsirType, decls: TypeDecls, names: LeanNames, stack
         case "typeofUnion":
         case "record": {
           if (stack.includes(id)) throw new NotCanonical()
-          const shape = shapeOf(decl, decls, names, [...stack, id], sink)
+          const shape = canonicalShape(decl, decls, names, [...stack, id], sink)
           if (shape === undefined) throw new NotCanonical()
           return shape.qualified
         }
@@ -161,7 +161,7 @@ export function derivable(type: TsirType, decls: TypeDecls, seen: ReadonlySet<st
 
 /** The canonical shape of a declaration, or `undefined` when it must stay a declaration of its module. Shapes found on the
  * way (including this one) are recorded in `sink`, keyed by name. `stack` holds the declarations being canonicalised. */
-export function shapeOf(decl: ShapedDecl, decls: TypeDecls, names: LeanNames, stack: readonly string[] = [decl.id], sink: Map<string, Shape> = new Map()): Shape | undefined {
+export function canonicalShape(decl: ShapedDecl, decls: TypeDecls, names: LeanNames, stack: readonly string[] = [decl.id], sink: Map<string, Shape> = new Map()): Shape | undefined {
   try {
     switch (decl.k) {
       case "record":
@@ -177,8 +177,8 @@ export function shapeOf(decl: ShapedDecl, decls: TypeDecls, names: LeanNames, st
   }
 }
 
-/** {@link shapeOf} of a record. */
-export const shapeOfRecord: (decl: RecordDecl, decls: TypeDecls, names: LeanNames, stack?: readonly string[], sink?: Map<string, Shape>) => Shape | undefined = shapeOf
+/** {@link canonicalShape} of a record. */
+export const shapeOfRecord: (decl: RecordDecl, decls: TypeDecls, names: LeanNames, stack?: readonly string[], sink?: Map<string, Shape>) => Shape | undefined = canonicalShape
 
 /** The name of a shape: its kind, what a reader knows it by, and the hash of its key, which is what identifies it. */
 function shapeName(kind: "Shape" | "Union" | "Sum", parts: readonly string[], key: string): string {
@@ -249,7 +249,7 @@ export function collectShapes(modules: readonly TsirModule[], names: LeanNames):
   const sink = new Map<string, Shape>()
   const decls: TypeDecls = new Map(modules.flatMap((mod) => mod.types.map((d) => [d.id as string, d] as const)))
   for (const mod of modules) {
-    for (const decl of mod.types) if (decl.k === "record" || decl.k === "union" || decl.k === "typeofUnion") shapeOf(decl, decls, names, [decl.id], sink)
+    for (const decl of mod.types) if (decl.k === "record" || decl.k === "union" || decl.k === "typeofUnion") canonicalShape(decl, decls, names, [decl.id], sink)
   }
   const ordered: Shape[] = []
   const done = new Set<string>()

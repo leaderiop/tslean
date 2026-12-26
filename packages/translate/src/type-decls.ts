@@ -4,7 +4,7 @@ import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
 import type { LeanNames } from "./lean-names.ts"
-import { shapeOf, structureFields } from "./shapes.ts"
+import { canonicalShape, structureFields } from "./shapes.ts"
 import { declEdges, declarationGroups, isRecursive } from "@ts-lean/tsir"
 import { UNION_SITE_LINE, unionHelperLines, unionInductiveLines, unionMemberIdents } from "./unions.ts"
 import { assertNever } from "./refusal.ts"
@@ -62,7 +62,7 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
 
   /** The declaration as an abbreviation of its canonical shape, with an alias for each of the names `under` it; `false` when it has none. */
   const abbreviated = (decl: Extract<TsirTypeDecl, { k: "record" | "union" | "typeofUnion" }>, under: readonly string[] = []): boolean => {
-    const shape = shapeOf(decl, program, names)
+    const shape = canonicalShape(decl, program, names)
     if (shape === undefined) return false
     const name = names.site(decl.id, decl.k)
     lines.push(`/-- \`${docCommentText(decl.name)}\`: the canonical shape \`${shape.name}\` (structural identity, ${decl.k === "record" ? "T-P2-09-F4" : "T-P6-295"}). -/`)

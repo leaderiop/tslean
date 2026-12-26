@@ -334,7 +334,8 @@ describe("Lean core names are never captured by a module named like their namesp
     }
     const translation = translateAll(modules)
     expect(modules.flatMap((m) => capturableTypeNames(translation, m.path))).toEqual([])
-    expect(freeNames(besideDeclarations(translation, INNER_CORE))).toEqual(expect.arrayContaining(["Except", "Repr", "BEq"]))
+    // Its types derive `Repr` and `BEq` in `Shapes.lean`, out of its namespace.
+    expect(new Set(freeNames(besideDeclarations(translation, INNER_CORE)))).toEqual(new Set(["TsLean", "Except", "pure"]))
     expect(Object.values(translation.files).flatMap((file) => capturableNames(file, DEFAULT_LEAN_ROOT))).toEqual([])
   })
 
