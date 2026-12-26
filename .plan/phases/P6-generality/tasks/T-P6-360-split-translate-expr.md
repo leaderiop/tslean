@@ -17,6 +17,7 @@ touches:
   - "tests/mutation-scope.test.ts"
   - "tests/t-p5-08-adapter-boundary.test.ts"
   - "tests/translate-form-guard.test.ts"
+  - "packages/translate/test/conversion-point-guard.test.ts"
   - "tests/builtin-facts-guard.test.ts"
   - "tests/declaration-lens-guard.test.ts"
 hub_exclusive: ["packages/translate/src/expr.ts"]
@@ -46,6 +47,7 @@ ccr: null
 4. Find every place that names the file: `rg -n "<file name>" scripts tests packages/*/test stryker*.json .plan/mutation-scope.json`. A new module inherits the mutation class of the file it came from (D-33).
 5. Only moves and the smallest signature needed to pass the shared context. A bug you see is filed, not fixed here.
 6. Seams: one module per `case` of the switch, with `eq`, `field`, `call`, `libCall`, `logic`, `typeTest`, `lambda`, `spreadMerge`, `index` and `object` as the large ones; narrowing and landing claims are leaf modules. The dispatch stays exhaustive by type: a missing kind is a compile error.
+7. `packages/translate/test/conversion-point-guard.test.ts` names a file by its last part (`path.basename`): a new `expr/stmt.ts` or `model-run/expr.ts` would get the permissions of `src/stmt.ts` or `src/expr.ts`. Name each file by its path below `src` instead, in `violationsIn` and `importViolationsIn`, with a test that a file of the same name in a directory has no permission (found by T-P6-362, whose modules have no such name and no import of `convert.ts`).
 
 ## Acceptance criteria
 - [ ] Output is byte-identical: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` then `git diff --exit-code fixtures/golden` → exit 0, and the emitted Lean text of every translator fixture is the same before and after (compare a hash per fixture, made by one script on both trees)
