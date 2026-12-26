@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, idleMeter, idleShare, memoryMeter, nextInQueue, ownerProvablyDead, processStart, readAvailableMemory, readCpuTimes, SlotTimeoutError, START_MEMORY, testWorkers } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, idleMeter, idleShare, MAX_START_PRESSURE, memoryMeter, nextInQueue, ownerProvablyDead, processStart, readAvailableMemory, readCpuTimes, readMemoryPressure, SlotTimeoutError, START_MEMORY, testWorkers } from "../scripts/lib/check-slots.mjs"
 
 /** The heavy-run queue (T-P6-115): `scripts/heavy.mjs` over scripts/lib/check-slots.mjs, with real processes and a private slot directory. */
 
@@ -27,7 +27,7 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-// This file may itself run under a queued run: its variables are cleared, the guard is off unless a test sets it, and no test reads the memory of the machine.
+// This file may itself run under a queued run: its variables are cleared, the guard is off unless a test sets it, and no test reads the memory of the machine or its pressure.
 const environment = (extra: Record<string, string> = {}) => ({
   ...process.env,
   TSL_SLOT_DIR: slots,
@@ -35,6 +35,7 @@ const environment = (extra: Record<string, string> = {}) => ({
   TSL_HEAVY_TOKEN: "",
   TSL_HEAVY_MAX_LOAD: "1000000",
   TSL_HEAVY_MEMINFO: path.join(dir, "no-meminfo"),
+  TSL_HEAVY_PRESSURE: path.join(dir, "no-pressure"),
   TSL_HEAVY_SETTLE_MS: "0",
   TSL_HEAVY_POLL_MS: "50",
   TSL_VITEST_WORKERS: "",
@@ -765,7 +766,7 @@ describe("the memory guard (T-P6-157)", () => {
       const waiting = () => heavy(["--status"], little).stdout.trimEnd().split("\n").slice(1)
       await until(() => expect(waiting()).toEqual([expect.stringContaining(because(full - 1, full))]))
       expect(heavy(["--status"], little).stdout).toContain(` idle over the last 2 s (a run starts at 0 % or more over 0.1 s), 1-minute load `)
-      expect(heavy(["--status"], little).stdout.split("\n")[0]).toMatch(new RegExp(`, ${full - 1}\\.0 GiB of memory available \\(a full check starts at ${full} or more, a suite at ${suite}\\)$`))
+      expect(heavy(["--status"], little).stdout.split("\n")[0]).toMatch(new RegExp(`, ${full - 1}\\.0 GiB of memory available \\(a full check starts at ${full} or more, a suite at ${suite}\\), memory pressure cannot be read$`))
       // A train goes to the head: what the first run wrote when it was next no longer holds.
       const train = start(["--kind", "suite", "--train", "--", ...step("train")], machine(suite - 1))
       await until(() => expect(waiting()).toEqual([expect.stringContaining(because(suite - 1, suite)), expect.stringMatching(new RegExp(` in ${process.cwd()}$`))]))
@@ -779,9 +780,122 @@ describe("the memory guard (T-P6-157)", () => {
     })
     it("the memory file cannot be changed for the shared queue", () => {
       const file = { TSL_HEAVY_MEMINFO: path.join(dir, "no-such-file") }
-      expect(heavy(["--status"], { ...guard, ...file }).stdout).toMatch(/, memory cannot be read\n$/)
+      expect(heavy(["--status"], { ...guard, ...file }).stdout).toMatch(/, memory cannot be read, memory pressure cannot be read\n$/)
       const shared = heavy(["--status"], { ...guard, ...file, TSL_SLOT_DIR: "", XDG_STATE_HOME: dir }).stdout
       expect(shared.includes("memory cannot be read")).toBe(readAvailableMemory() === null)
+    })
+  })
+})
+
+describe("the memory pressure (T-P6-282)", () => {
+  /** A suite on an idle processor that may start while at most a tenth of the last minute was lost; it needs 10 GiB where a row gives the memory. */
+  const guarded = (state: { pressure: number | null }, extra = {}) =>
+    acquireSlot({ dir: slots, kind: "suite", minIdle: 0.25, idleWindowMs: 200, settleMs: 0, pollMs: 20, readCpu: processor(0.9).read, maxPressure: 0.1, readPressure: () => state.pressure, ...extra })
+  const idle = "90\\.0 % of the processor was idle over the last \\d+ s"
+
+  it("an idle processor, enough memory and a machine that waits for its swap: the run waits, and starts when the pressure is gone", async () => {
+    const enough = { minMemory: 10, readMemory: () => 30 }
+    await heldBackBy(/^20\.5 % of the last minute lost to waits for memory, above 10\.0 % \(it waits 15 min for that at most\)$/, (stoppable) => guarded({ pressure: 0.2052 }, { ...enough, readCpu: stoppable(processor(0.9).read) }))
+    const state = { pressure: 0.11 }
+    const waiting = guarded(state, enough)
+    await until(() => expect(reason()).toMatch(/^11\.0 % of the last minute lost/))
+    expect(names("slot-")).toEqual([])
+    state.pressure = 0.02
+    const slot = await waiting
+    expect(slot.measure).toMatch(new RegExp(`^${idle}, 30\\.0 GiB of memory available, 2\\.0 % of the last minute lost to waits for memory$`))
+    slot.release()
+  })
+  it("a run starts at the bound", async () => {
+    const slot = await guarded({ pressure: 0.1 })
+    expect(slot.measure).toMatch(new RegExp(`^${idle}, 10\\.0 % of the last minute lost to waits for memory$`))
+    slot.release()
+  })
+  it("a pressure that cannot be read changes nothing: the processor and the memory decide", async () => {
+    const readPressure = () => readMemoryPressure(path.join(dir, "no-such-file"))
+    const slot = await guarded({ pressure: null }, { readPressure, minMemory: 10, readMemory: () => 10 })
+    expect(slot.measure).toMatch(new RegExp(`^${idle}, 10\\.0 GiB of memory available$`))
+    slot.release()
+    await heldBackBy(/^9\.0 GiB of memory available, below 10\.0 GiB \(it waits/, (stoppable) => guarded({ pressure: null }, { readPressure, minMemory: 10, readMemory: stoppable(() => 9) }))
+  })
+  it("memory that cannot be read does not lift the pressure", async () => {
+    await heldBackBy(/^30\.0 % of the last minute lost to waits for memory, above/, (stoppable) => guarded({ pressure: 0.3 }, { minMemory: 10, readMemory: () => null, readCpu: stoppable(processor(0.9).read) }))
+  })
+  it("where the load average replaces the processor times, the pressure still counts", async () => {
+    const unreadable = { readCpu: () => null, readLoad: () => 1 }
+    await expect(guarded({ pressure: 0.3 }, { ...unreadable, timeoutMs: 100 })).rejects.toThrow(/30\.0 % of the last minute lost/)
+    const slot = await guarded({ pressure: 0 }, unreadable)
+    expect(slot.measure).toBe("the 1-minute load is 1.0, 0.0 % of the last minute lost to waits for memory")
+    slot.release()
+  })
+  it("a pressure that does not end: the run starts after the longest wait, and its readings say so", async () => {
+    const queued = Date.now()
+    const slot = await guarded({ pressure: 0.4 }, { memoryWaitMs: 600 })
+    expect(Date.now() - queued).toBeGreaterThanOrEqual(790) // one window, then the wait
+    expect(slot.measure).toMatch(/, 40\.0 % of the last minute lost to waits for memory, above 10\.0 % after a wait of 0\.01 min$/)
+    slot.release()
+  })
+  it("little memory and pressure share one longest wait, and the reason names what is lacking now", async () => {
+    const state = { pressure: 0.4, free: 2 }
+    const waiting = guarded(state, { minMemory: 10, readMemory: () => state.free, memoryWaitMs: 2000 })
+    await until(() => expect(reason()).toMatch(/^2\.0 GiB of memory available, below 10\.0 GiB and 40\.0 % of the last minute lost to waits for memory, above 10\.0 % \(it waits/))
+    const seen = Date.now()
+    state.pressure = 0
+    await until(() => expect(reason()).toMatch(/^2\.0 GiB of memory available, below 10\.0 GiB \(it waits/))
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    Object.assign(state, { pressure: 0.4, free: 30 })
+    const changed = Date.now()
+    const slot = await waiting
+    // A wait of its own for the pressure would begin here and take 2 s.
+    expect(Date.now() - changed).toBeLessThan(1000 + 900)
+    expect(Date.now() - seen).toBeGreaterThanOrEqual(1000)
+    expect(slot.measure).toMatch(/, 40\.0 % of the last minute lost to waits for memory, above 10\.0 % after a wait of/)
+    slot.release()
+  }, 30_000)
+  it("a suite does not start beside a live full check while the pressure is high", async () => {
+    const full = await acquireSlot({ dir: slots, kind: "full" })
+    await heldBackBy(/^20\.0 % of the last minute lost/, (stoppable) => guarded({ pressure: 0.2 }, { readCpu: stoppable(processor(0.9).read) }))
+    const suite = await guarded({ pressure: 0.05 })
+    for (const slot of [suite, full]) slot.release()
+  })
+  it("reads the share of the last minute in which nothing went on; anything else is unreadable", () => {
+    const file = path.join(dir, "pressure")
+    const read = (text: string) => {
+      writeFileSync(file, text)
+      return readMemoryPressure(file)
+    }
+    const some = "some avg10=41.00 avg60=42.00 avg300=43.00 total=4\n"
+    expect(read(`${some}full avg10=11.00 avg60=12.50 avg300=13.00 total=1\n`)).toBe(0.125)
+    expect(read(`${some}full avg10=11.00 avg60=0.00 avg300=13.00 total=1\n`)).toBe(0)
+    for (const text of ["", some, "full avg10=1.00 avg300=1.00 total=1\n", "full avg10=1.00 avg60=x avg300=1.00 total=1\n"]) expect(read(text), text).toBe(null)
+  })
+  describe("heavy.mjs", () => {
+    /** The environment of a machine with an idle processor and enough memory that loses `percentage` of its time to waits for memory. */
+    const machine = (percentage: number) => {
+      const [meminfo, pressure] = ["meminfo", `pressure-${percentage}`].map((name) => path.join(dir, name)) as [string, string]
+      writeFileSync(meminfo, `MemAvailable: ${START_MEMORY.full * 1024 ** 2} kB\n`)
+      writeFileSync(pressure, `some avg10=99.00 avg60=99.00 avg300=99.00 total=1\nfull avg10=0.00 avg60=${percentage.toFixed(2)} avg300=0.00 total=1\n`)
+      return { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "0", TSL_HEAVY_IDLE_WINDOW_MS: "100", TSL_HEAVY_MEMINFO: meminfo, TSL_HEAVY_PRESSURE: pressure }
+    }
+    const bound = MAX_START_PRESSURE * 100
+
+    it.each(["full", "suite"])("a %s waits while the machine waits for its swap, and --status prints the reading, the bound and why", async (kind) => {
+      const swapping = machine(bound + 1)
+      const child = start(["--kind", kind, "--", ...step("held")], swapping)
+      const lost = `${(bound + 1).toFixed(1)} % of the last minute lost to waits for memory`
+      const status = () => heavy(["--status"], swapping).stdout.trimEnd().split("\n")
+      await until(() => expect(status()[1]).toMatch(new RegExp(`; ${lost}, above ${bound.toFixed(1)} % \\(it waits 15 min for that at most\\)$`)))
+      expect(status()[0]).toMatch(new RegExp(` GiB of memory available \\(.*\\), ${lost} \\(a run starts at ${bound} % or less\\)$`))
+      expect(log()).toEqual([])
+      child.kill("SIGTERM")
+      await exited(child)
+      const calm = heavy(["--kind", kind, "--", "true"], machine(bound))
+      expect([calm.status, calm.stderr]).toEqual([0, expect.stringContaining(` GiB of memory available, ${bound.toFixed(1)} % of the last minute lost to waits for memory), load `)])
+    }, 60_000)
+    it("the pressure file cannot be changed for the shared queue", () => {
+      const other = { ...machine(1), TSL_HEAVY_PRESSURE: path.join(dir, "no-such-file") }
+      expect(heavy(["--status"], other).stdout).toMatch(/, memory pressure cannot be read\n$/)
+      const shared = heavy(["--status"], { ...other, TSL_SLOT_DIR: "", XDG_STATE_HOME: dir }).stdout
+      expect(shared.includes("memory pressure cannot be read")).toBe(readMemoryPressure() === null)
     })
   })
 })

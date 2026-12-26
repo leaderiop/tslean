@@ -9,8 +9,8 @@
  * queue, the slot directory of scripts/lib/check-slots.mjs: one full check at a time, three suites, one suite beside a
  * live full check, `--train` first. A run starts when a quarter of the processor was idle over the last 20 s (T-P6-136),
  * and not in the 40 s after another start. Where /proc/stat cannot be read, the guard is a 1-minute load of at most 24 and
- * a pause of 60 s. Beside both, the memory a run of its kind needs must be available (T-P6-157, START_MEMORY); a run waits
- * 15 min at most for memory alone. There is no other time limit on the wait. The command gets its share of the cores as
+ * a pause of 60 s. Beside both, the memory a run of its kind needs must be available (T-P6-157, START_MEMORY), and the
+ * machine must not be waiting for its swap (T-P6-282, MAX_START_PRESSURE); a run waits 15 min at most for memory alone. There is no other time limit on the wait. The command gets its share of the cores as
  * TSL_VITEST_WORKERS.
  *
  * A green `npx vitest run packages/<pkg>` leaves a record (T-P6-116, scripts/lib/suite-record.mjs). The same command on the
@@ -25,7 +25,7 @@ import { spawn } from "node:child_process"
 import { once } from "node:events"
 import os from "node:os"
 import { setTimeout } from "node:timers/promises"
-import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, reapStaleSlots, RUN_KINDS, START_MEMORY } from "./lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY } from "./lib/check-slots.mjs"
 import { describeRecord, greenCounts, isPackageSuite, readRecord, recordDirectory, suiteKey, unchangedSince, writeRecord } from "./lib/suite-record.mjs"
 
 const USAGE = "usage: node scripts/heavy.mjs --kind full [--train] -- <command> [args...]\n       node scripts/heavy.mjs --kind suite [--fresh] -- <command> [args...]\n       node scripts/heavy.mjs --status"
@@ -82,8 +82,9 @@ function watchdog(group) {
   return () => child.kill("SIGKILL")
 }
 
-/** What memory is available. Like the knobs, another file than /proc/meminfo is read only with a private slot directory. */
+/** What memory is available, and how long the machine waits for it. Like the knobs, other files than those of /proc are read only with a private slot directory. */
 const readMemory = () => readAvailableMemory((process.env.TSL_SLOT_DIR && process.env.TSL_HEAVY_MEMINFO) || undefined)
+const readPressure = () => readMemoryPressure((process.env.TSL_SLOT_DIR && process.env.TSL_HEAVY_PRESSURE) || undefined)
 
 /** The guard of this queue for a run of `kind`. A load limit that somebody sets replaces all of it. */
 function startGuard(kind) {
@@ -95,16 +96,22 @@ function startGuard(kind) {
     maxLoad: MAX_START_LOAD,
     minMemory: START_MEMORY[kind],
     readMemory,
+    maxPressure: MAX_START_PRESSURE,
+    readPressure,
     memoryWaitMs: knob("TSL_HEAVY_MEMORY_WAIT_MS", MEMORY_WAIT_MS),
   }
 }
 
 const STATUS_WINDOW_S = 2
 
-/** The memory reading and the bound of each kind, or that there is none. */
+/** The two memory readings and their bounds, or that there is none. */
 function describeMemory() {
   const free = readMemory()
-  return free === null ? "memory cannot be read" : `${free.toFixed(1)} GiB of memory available (a full check starts at ${START_MEMORY.full} or more, a suite at ${START_MEMORY.suite})`
+  const pressure = readPressure()
+  return [
+    free === null ? "memory cannot be read" : `${free.toFixed(1)} GiB of memory available (a full check starts at ${START_MEMORY.full} or more, a suite at ${START_MEMORY.suite})`,
+    pressure === null ? "memory pressure cannot be read" : `${(pressure * 100).toFixed(1)} % of the last minute lost to waits for memory (a run starts at ${MAX_START_PRESSURE * 100} % or less)`,
+  ].join(", ")
 }
 
 /** What the guard reads now, and its bound. The idle share is taken over a shorter time than the guard's. */

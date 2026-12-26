@@ -121,7 +121,12 @@ export function idleMeter(windowMs, read = readCpuTimes, now = () => performance
  * Measurements: scripts/check-steps/README.md.
  */
 export const START_MEMORY = { full: 24, suite: 16 }
-/** A run starts without the memory once memory alone has held it back for this long in all: the memory may belong to somebody outside the queue. */
+/**
+ * A run starts when at most this share of the working time of the machine was lost to waits for memory over the last minute (T-P6-282):
+ * memory that is only available while the swap is being read is no memory for a test with a time limit. Measurements: scripts/check-steps/README.md.
+ */
+export const MAX_START_PRESSURE = 0.1
+/** A run starts anyway once memory alone, its amount or its pressure, has held it back for this long in all: the memory may belong to somebody outside the queue. */
 export const MEMORY_WAIT_MS = 15 * 60_000
 
 /** GiB of memory the kernel can give out without swapping, or null where `file` cannot be read. */
@@ -129,6 +134,19 @@ export function readAvailableMemory(file = "/proc/meminfo") {
   try {
     const kib = /^MemAvailable: +(\d+) kB$/m.exec(readFileSync(file, "utf8"))?.[1]
     return kib === undefined ? null : Number(kib) / 1024 ** 2
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The share of the last minute in which no task of a processor could go on because all that had work waited for memory (`full avg60`), or null
+ * where `file` cannot be read. The kernel averages it, so the first reading of a run already covers the minute.
+ */
+export function readMemoryPressure(file = "/proc/pressure/memory") {
+  try {
+    const percentage = /^full .*\bavg60=(\d+(?:\.\d+)?) /m.exec(readFileSync(file, "utf8"))?.[1]
+    return percentage === undefined ? null : Number(percentage) / 100
   } catch {
     return null
   }
@@ -391,9 +409,10 @@ export class SlotTimeoutError extends Error {}
  * optional: with `minIdle` the run also waits until at least that share of the processor was idle over the last
  * `idleWindowMs`; with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
  * `maxLoad`. Both also wait until `settleMs` have passed since the last start. With `minMemory` the run waits as well until
- * that many GiB of memory were available over the last `idleWindowMs`. It does so for at most `memoryWaitMs`, counting only
- * the time in which nothing else held it back; memory that cannot be read holds nothing back. `slot.measure` is what the
- * guard read; the owner record keeps it as `measure`.
+ * that many GiB of memory were available over the last `idleWindowMs`, and with `maxPressure` until at most that share of the last
+ * minute was lost to waits for memory. It does so for at most `memoryWaitMs` for both together, counting only the time in which
+ * nothing else held it back; a reading that cannot be taken holds nothing back. `slot.measure` is what the guard read; the owner
+ * record keeps it as `measure`.
  * `slot.update(fields)` adds fields to the owner record (the process group of the command).
  */
 export async function acquireSlot(opts = {}) {
@@ -468,34 +487,39 @@ export async function acquireSlot(opts = {}) {
   const heldBack = () => {
     const cpu = meter === null ? null : meter() // also while others are ahead: the window is full when the turn comes
     const free = memory === null ? null : memory()
+    const pressure = opts.maxPressure === undefined ? null : (opts.readPressure ?? readMemoryPressure)()
     const shortBefore = shortAt
     shortAt = null
     const live = liveRuns(dir)
     const waiting = queue(dir)
     if (nextInQueue(live.map((run) => run.kind), waiting)?.token !== token) return `place ${waiting.findIndex((run) => run.token === token) + 1} of ${waiting.length} in the queue`
     if (meter === null && opts.maxLoad === undefined) return null
-    const available = free === null ? "" : `, ${gib(free)} of memory available`
+    const memoryReadings = [
+      ...(free === null ? [] : [{ reading: `${gib(free)} of memory available`, lack: free >= opts.minMemory ? "" : `, below ${gib(opts.minMemory)}` }]),
+      ...(pressure === null ? [] : [{ reading: `${percent(pressure)} of the last minute lost to waits for memory`, lack: pressure <= opts.maxPressure ? "" : `, above ${percent(opts.maxPressure)}` }]),
+    ]
+    let processor
     if (cpu === null) {
       const load = (opts.readLoad ?? (() => os.loadavg()[0]))()
       const maxLoad = opts.maxLoad ?? MAX_START_LOAD
-      const reading = `the 1-minute load is ${load.toFixed(1)}`
-      measure = `${reading}${available}`
-      if (!(load <= maxLoad)) return `${NEXT}${reading}, above ${maxLoad}`
+      processor = `the 1-minute load is ${load.toFixed(1)}`
+      if (!(load <= maxLoad)) return `${NEXT}${processor}, above ${maxLoad}`
     } else {
       if (cpu.share === null) return `${NEXT}measuring how much of the processor is idle`
-      const reading = `${percent(cpu.share)} of the processor was idle over the last ${Math.round(cpu.ms / 1000)} s`
-      measure = `${reading}${available}`
-      if (cpu.share < opts.minIdle) return `${NEXT}${reading}, below ${percent(opts.minIdle)}`
+      processor = `${percent(cpu.share)} of the processor was idle over the last ${Math.round(cpu.ms / 1000)} s`
+      if (cpu.share < opts.minIdle) return `${NEXT}${processor}, below ${percent(opts.minIdle)}`
     }
     const settleMs = opts.settleMs ?? (cpu === null ? START_SETTLE_MS : IDLE_SETTLE_MS)
     const last = Math.max(0, ...live.map((run) => run.owner?.admittedAt ?? 0))
     if (Math.abs(Date.now() - last) < settleMs) return `${NEXT}the previous run started less than ${settleMs / 1000} s ago`
-    if (free === null || free >= opts.minMemory) return null
+    measure = [processor, ...memoryReadings.map(({ reading }) => reading)].join(", ")
+    const short = memoryReadings.filter(({ lack }) => lack !== "")
+    if (short.length === 0) return null
     shortAt = performance.now()
     if (shortBefore !== null) shortMs += shortAt - shortBefore
     const minutes = `${memoryWaitMs / 60_000} min`
-    if (shortMs < memoryWaitMs) return `${NEXT}${gib(free)} of memory available, below ${gib(opts.minMemory)} (it waits ${minutes} for that at most)`
-    measure += `, below ${gib(opts.minMemory)} after a wait of ${minutes}`
+    if (shortMs < memoryWaitMs) return `${NEXT}${short.map(({ reading, lack }) => reading + lack).join(" and ")} (it waits ${minutes} for that at most)`
+    measure = `${[processor, ...memoryReadings.map(({ reading, lack }) => reading + lack)].join(", ")} after a wait of ${minutes}`
     return null
   }
   /** Writes why this run waits into its ticket, for `--status`; only a run that is next has a reason of its own. */
