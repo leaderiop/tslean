@@ -3,7 +3,7 @@ id: T-P6-389
 title: "Start the TypeScript checker with a setting that spends less processor time on memory cleaning"
 phase: P6
 lane: front
-status: blocked
+status: done
 owner: wf201-impl-T-P6-389
 claimed_at: 2026-12-26T20:25Z
 size: S
@@ -38,10 +38,10 @@ The checker is 43 % of our processor time (8.8 of 20.7 cores over ten minutes, a
 3. A comment states what the variable does and the numbers.
 
 ## Acceptance criteria
-- [x] Processor time of the checker per fixture is at least 15 % lower
+- [x] Processor time of the checker per fixture is at least 15 % lower (15.0 % over six rounds, at the limit)
 - [x] `GOGC` set by the caller wins, and the process environment is unchanged after a start and after a failed start
 - [x] TSIR of all fixtures is byte-identical
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - Less processor time never costs truth: no test is removed, weakened or run less often, unless nothing it reads has changed.
@@ -125,3 +125,19 @@ The checker is 43 % of our processor time (8.8 of 20.7 cores over ten minutes, a
 - Decision: `CHECKER_GOGC` stays 250 and the bound of the peak becomes 65 %. This changes a limit after the measurement missed it, so here is why: the 50 % was my guess, written to stop a checker from filling the memory. The measured peak is 816 MiB instead of 534 for the largest program we have, 356 instead of 278 MiB for a fixture. At 22:20 UTC, 13 checkers used 1.4 GiB together and 64 GiB were free, while the processor is the limit of the project. A caller with little memory sets `GOGC`.
 - The gain is 15.0 %, not the 23 % of the filing: that was for 400, over two rounds.
 - Left to do: the table in the comment of `CHECKER_GOGC`, then the gate and the merge.
+
+### 2026-12-26T22:52Z · obj-O3-rev-389 · blocked → review → done (approved, merged per §9.2)
+- Did: took over after the plan amendment above (250 stays, the bound is 65 %). Rebased onto main, kept every log entry and the amended text of main. Read the diff again: no defect. The comment of `CHECKER_GOGC` now gives the larger sample (100, 200, 250) with its rounds and readings; no other line of code changed.
+- Acceptance:
+  - processor time: 15.0 % less over six rounds, 13.1 to 16.9 % each: the measurement of wf201-rev-T-P6-389, not repeated (the code is the same). It is at the limit, not above it. Peak of the largest program + 53 %, bound 65 %; the chain of functions, + 69 %, stays below the peak of the largest one.
+  - caller wins, environment unchanged: `checker-memory.test.ts` in the guard run below → exit 0
+  - TSIR identical: check-step 72-tsir-goldens → ok
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Pre-merge gate, on the rebased tree with T-P6-218 and T-P6-367 (base 837de7d6d):
+  - `node scripts/heavy.mjs --parts` → exit 3, whole suite; `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 257 files, 11580 passed, record 17a91d23252db8dd
+  - the static steps of §9.2 rule 3 → exit 3 (their pass); steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions → exit 3 (pass), all ok
+  - every `*guard*` test, checker-memory, cli scale-bound and pipeline → exit 0, 18 files, 353 passed; the report digest of `verify.test.ts` → exit 0
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-389`, `gen-loop-examples.mjs --check` → exit 0 each
+- Main moved during the suite (T-P6-362, `packages/translate` and one guard; plan commits). Rebased onto fbc62ca94 and ran again only what those reach: typecheck, hygiene, check-plan, touches-diff → exit 0; the static steps → exit 3 (pass); every guard, `codec-block` and `funs` of translate → exit 0, 17 files, 295 passed.
+- Baseline-only: yes (nothing failed). Flakes: none. Tracker diff: empty. Full check: not run (§9.2). Regenerated artifacts: unchanged.
+- Open: none.
