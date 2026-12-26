@@ -22,6 +22,20 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
   - "fixtures/README.md"
+  - "packages/tsir/src/builtins/external-operands.ts"
+  - "packages/tsir/src/builtins/index.ts"
+  - "packages/translate/src/external-operands.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/lean-tokens.ts"
+  - "lean/TsLean/External.lean"
+  - "lean/TsLean.lean"
+  - "packages/front/test/fixtures/external-lossy-arguments/**"
+  - "packages/front/test/function-parameter-determinism.test.ts"
+  - "packages/front/test/nondeterministic-externals.test.ts"
+  - "fixtures/golden/tsir/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
