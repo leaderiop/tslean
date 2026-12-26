@@ -17,6 +17,15 @@ touches:
   - "packages/drt/test/helper-ends.test.ts"
   - "packages/cli/test/helper-ends.test.ts"
   - "packages/translate/test/oracle-process.test.ts"
+  - "packages/drt/src/helper-watch.ts"
+  - "packages/cli/src/lean/helper-watch.ts"
+  - "tests/helper-watch-copy.test.ts"
+  - "packages/drt/src/node-runtime.d.ts"
+  - "packages/translate/test/support/node-oracle.d.ts"
+  - "packages/cli/src/commands/drt.ts"
+  - "packages/translate/test/oracle-post-state.test.ts"
+  - "packages/translate/test/effect-oracle.test.ts"
+  - "packages/translate/test/effect-data-channel.test.ts"
 kpis: []
 adrs: []
 evidence: []
