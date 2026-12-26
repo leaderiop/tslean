@@ -3,7 +3,7 @@ id: T-P6-362
 title: "Split `translate/src/model-run.ts` (2,724 lines, class `Run` 1,123) into modules, without changing one result"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf198-impl-T-P6-362
 claimed_at: 2026-12-26T18:10Z
 size: L
@@ -94,7 +94,7 @@ The reference run of a constant is a small state object plus modules for stateme
 - [x] No new file above about 1,000 lines and no function above about 150
 - [x] The handoff has a table: old function → new module, for every exported name and every case. The orchestrator re-points the open tasks with it
 - [x] The cost counters (peak, work, text, unread) give the same numbers for every constant of the fixtures
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -186,3 +186,14 @@ The reference run of a constant is a small state object plus modules for stateme
   3. The names that changed are in the table (`Run.value` → `unjudged` and so on): a method named like a local could not be a function of that name.
 - Open: `truncDiv` was called by nothing before the move and is not now.
 - Next: a task that edited `Run` finds its method in the table. `model-run/**` is listed by file on `main`.
+
+### 2026-12-26T22:45Z · wf198-rev-T-P6-362 · review → done
+- Verdict: approved. `pnpm check` exits 0: deferred to the sentinel (§9.2). Baseline-only: not measured (no full check).
+- The diff is a move: every line of the old file and of the new modules compared as sets, with `this` / `run` and the names of the table made equal. What is left is the wiring (`Evaluators`, `FORMS`), the headers of the cases and comments. No tracker edit; `--touches-diff` → exit 0, 49 paths. Each of the modules of `src/` loads as the first import of a process.
+- Comparison of my own, main a01dcfde6 against the branch: the whole translation of 159 recorded programs and each of their constants, and 12,000 random initialisers built as TSIR (functions, loops, throws, casts, spreads, maps, library rows), each at four budgets: 61,003 lines (verdict, costs, value), byte-identical, run with a large host stack.
+- With the default stack 46 of these lines differ, all in one direction: main ends in a `RangeError` of the host where the branch reaches `DEPTH_BUDGET` and fails with its reason. All need a recursive function in an initialiser, which `translate` refuses before the run (TSL-E502, tried end to end), so no source reaches it. Deviation 4 is confirmed.
+- Mutations: 20 of 20 killed. `Counters`: `apart` without the restore, `within` without `unread`. `calls.ts`: `counted` not restored, `joined` not fresh, `Blocked` without the id, the held depths dropped. No `made` in `spread-update`, `spread-merge`. `size` without `keyed`; prototype keys; `FORMS.cond`, `FORMS.rel` wired to another kind; `landingOf` own type; no `TERM_COST`; `Run.holds` true; a nested block without depth. Planted: a form test in `library/keyed.ts` (translate-form-guard), `function keyKind` in `expr/array.ts` (codec-block), `decreasing_by` in `places.ts` (funs), `siteOf(` in `library/arrays.ts` (conversion-point-guard).
+- Gate, on the branch rebased onto a01dcfde6: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4,767 passed, record 9799f163df64e307.
+- `main` moved (T-P6-218, T-P6-367: no file of `packages/translate/src`). Rebased onto 1188fe777, and there: typecheck 0; the static steps of §9.2 → exit 3 (their pass); source guards 271 passed; the list of the wave with `scale-bound` and `pipeline` 384 passed; the digest test passed; the translator tests the new commits changed and those of the run, 67 files, 1,393 passed; `tsl-census --corpus generality --check` 0; goldens, corpus and loop examples `--check` 0; `75-lake-corpus` 0.
+- Deviations: 1 is a breach of §14 with no effect on the result. 2 and 3 are right: the layout that leaves `converts` and `landingOf` in the entry is also the one with no cycle. The amendment of T-P6-360 names a real hole of that guard.
+- Flakes: `constant-names-function.test.ts` (control row, starts Lean) failed once in a second worktree without a build, before any mutant, at a load of about 60; it passed in the suite and in the 67 files.
