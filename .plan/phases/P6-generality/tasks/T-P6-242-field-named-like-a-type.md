@@ -3,7 +3,7 @@ id: T-P6-242
 title: "A field named like a type the emission writes (`Option`, `List`, `Bool`, `TsLean`) captures it in the structure that declares the field: Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf185-impl-T-P6-242
 claimed_at: 2026-12-25T23:39Z
 size: S
@@ -86,3 +86,20 @@ The cause is not T-P6-211's: there a declaration of an enclosing namespace captu
 - Affected tests: the 35 test files of `packages/translate` that name a structure, a shape or `leanType`, `mutation-expr-s*`, `effect*`, the guards of `packages/translate` and `tests`, `claims.test.ts`: 59 of 60 files green, 1 failure (`name-capture.test.ts`, the guard above); after the guard's change `field-name-capture`, `name-capture`, `core-name-guard`, `cross-module-ref` → exit 0, 35 passed. `tests/vitest-projects.test.ts` → exit 0 (the new file is in `SPAWNING_TESTS`)
 - Cheap gates, after the rebase onto `main` e240e91ab: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-242`, `gen-loop-examples --check` → exit 0; `run-check --step` 11, 12, 13, 70, 74, 77, 79, 82, 83, 84, 85, 86 → exit 0
 - Deviations: no whole package suite and no full check (§9.2). No §8.1 hub held. No `spec/` change. baseline-only: not run.
+
+### 2026-12-26T00:06Z · wf185-rev-T-P6-242 · review → in-progress (changes requested)
+- [ ] **1. A type of the module is written by its own name even when a field captures that name** (`packages/translate/src/types.ts`, `leanType`, case `ref`). The condition asks whether the qualified name is captured, not whether the own name is. Where the type is not being declared, `_root_.<qualified>` works, and the emission does not use it. Lean rejects each of these (root `App`; the same with `TsLeanCorpus`), loudly:
+  ```ts
+  export type LU = { readonly kind: "p"; readonly n: number } | { readonly kind: "q"; readonly s: string }
+  export type LM = "u" | "v"
+  export interface Z1 { readonly App: number; readonly Union_LU: number; readonly _root_: LU }
+  export interface Z2 { readonly App: number; readonly Union_LU: number; readonly u: LU; readonly kids: readonly Z2[]; readonly _root_: readonly LU[] }
+  export interface Z3 { readonly App: number; readonly Enum_EnumUV: number; readonly u: LU; readonly _root_: LM }
+  ```
+  `_root_ : Union_LU` after the field `Union_LU` → "type expected, got". It is the same cause as this task, and it is not the case left to T-P6-254, where the type is the record itself. Measured fix: the own name only where no field captures it, else `global(ref)`. With it Z1, Z2 and Z3 are accepted by Lean and `field-name-capture.test.ts` stays green (7 passed). Only a type that is still being declared then stays in T-P6-254, as its text says.
+- [ ] **2. Rows for finding 1**: a record of the fixture that runs in Node and in Lean, and the case "own name captured too" in the unit row on references; each kills the mutant that drops the new condition.
+- Everything else is accepted: the diff against the task, `check-plan --touches-diff T-P6-242` (exit 0), no tracker change, the deviations, the change to `capturableTypeNames`.
+- Acceptance, re-run: `npx vitest run packages/translate/test/field-name-capture.test.ts` → exit 0, 7 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
+- Own mutants: 11, 10 killed. The survivor (a captured name read from the mangled field, first component) is equivalent: a quoted name starts with `«`, which no global name does.
+- Own probes in Lean, roots `TsLeanCorpus` and `App`, all accepted, with values equal to Node: `_root_` after the root field with a union, an enum, a record, an alias, a sum type and another module's union; recursion through an alias; a port whose operations are named `Option`, `TsLean`, `List`, `Unit`; generics; parameters and locals of these names. Codecs and oracle elaborated under `App`.
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-loop-examples --check` → exit 0; `name-capture`, `core-name-guard`, `cross-module-ref`, `recursive`, `tests/vitest-projects` → 55 passed; every `*guard*` test → 267 passed. The pre-merge gate was not run (§9 step 5: only when approving). baseline-only: not run.
