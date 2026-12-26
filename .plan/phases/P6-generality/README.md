@@ -88,3 +88,4 @@ P5 exit (or at least T-P5-05/06 for async and JSON). H-4 resolved.
 | [T-P6-383](tasks/T-P6-383-sweeps-open-a-program-once.md) | The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once | front | M | normal | T-P6-376 |
 | [T-P6-385](tasks/T-P6-385-gate-of-the-recorded-tsir.md) | The pre-merge gate names the freshness test of the recorded TSIR | process | S | critical-path | T-P6-363, T-P6-376 |
 | [T-P6-387](tasks/T-P6-387-paths-base-in-the-content-hash.md) | The content hash of a program with `paths` depends on where the checkout is | front | S | normal | T-P6-326 |
+| [T-P6-388](tasks/T-P6-388-claimed-tags-once.md) | `claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end | translate | S | normal | T-P6-360 |
