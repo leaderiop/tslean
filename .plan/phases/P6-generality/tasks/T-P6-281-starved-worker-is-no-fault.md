@@ -4,7 +4,7 @@ title: "The DRT gate reports a machine that gives the worker no processor time a
 phase: P6
 lane: drt
 status: claimed
-owner: wf187-impl-T-P6-281
+owner: wf190-impl-T-P6-281
 claimed_at: 2026-12-26T07:35Z
 size: S
 priority: normal
@@ -19,7 +19,13 @@ touches:
   - "packages/drt/src/effect.ts"
   - "packages/drt/src/probe.ts"
   - "packages/drt/src/node-runtime.d.ts"
+  - "packages/smt/src/replay-target.ts"
+  - "packages/smt/src/reify.ts"
+  - "packages/smt/test/replay-rules.test.ts"
+  - "packages/cli/src/replay-target.ts"
+  - "packages/cli/test/replay-target.test.ts"
   - "spec/components/009-drt-encoding.md"
+  - "spec/components/010-smt-analyzer.md"
   - "spec/README.md"
 kpis: []
 adrs: []
