@@ -3,15 +3,17 @@ id: T-P6-310
 title: "The false theorems of the study must fail to be proved, on every commit"
 phase: P6
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf196-impl-T-P6-310
+claimed_at: 2026-12-26T16:15Z
 size: M
 priority: critical-path
 depends_on: [T-P6-309]
 human_gate: null
 touches:
   - "packages/translate/test/false-theorems.test.ts"
+  - "packages/translate/test/support/false-theorems.ts"
+  - "packages/translate/test/support/unsound-programs.ts"
   - "packages/translate/test/fixtures/false-theorems/**"
   - "fixtures/README.md"
 kpis: [TSL-S2]
