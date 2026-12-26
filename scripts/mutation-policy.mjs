@@ -127,8 +127,8 @@ export const CENSUS_TASK = "T-P2-155"
  */
 export const censusProblem = (root, head, options = {}) => readCensus(root, head, options)
 
-/** T-P2-EXIT and every later phase exit, in the PROTOCOL §2 phase order (M0 P0 P1 P2 P3 P4 PS P5 P6 P7 P8). */
-export const EXIT_PHASES = Object.freeze(["P2", "P3", "P4", "PS", "P5", "P6", "P7", "P8"])
+/** T-P2-EXIT and every later phase exit, in the PROTOCOL §2 phase order (M0 P0 P1 P2 P3 P4 PS P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15). */
+export const EXIT_PHASES = Object.freeze(["P2", "P3", "P4", "PS", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15"])
 
 /** Shared mutation inputs: a change to one touches every package (Stryker and vitest configs, skip list, register, lockfile). */
 export const MUTATION_CONFIG = Object.freeze([

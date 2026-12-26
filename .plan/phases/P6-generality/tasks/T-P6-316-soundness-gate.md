@@ -1,0 +1,55 @@
+---
+id: T-P6-316
+title: "Gate 0: no known false statement is open"
+phase: P6
+lane: process
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: critical-path
+depends_on: [T-P6-308, T-P6-309, T-P6-310, T-P6-311, T-P6-313, T-P6-212, T-P6-243, T-P6-266, T-P6-293, T-P6-297, T-P6-298, T-P6-300, T-P6-301, T-P6-302, T-P6-303]
+human_gate: null
+touches:
+  - ".plan/reports/P6-soundness-gate.md"
+kpis: [TSL-S2]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-316 — Gate 0: no known false statement is open
+
+> **Filed 2026-12-26 by the orchestrator** from the coverage study, on the owner's instruction to apply all its improvements and recommendations ([D-31](../../../../.tasks/decisions/D-31-coverage-programme.md)).
+
+## Goal
+One short report shows that every family S1 to S13 is closed, so that work that widens the accepted code may start.
+
+## Why
+D-31: no feature that widens the accepted code is merged before this gate. A percentage of accepted code means nothing while accepted code can be proved wrong.
+
+## Read first
+- [Coverage study](../../../reports/coverage-study-2026-12-26.md), section 5.1, phase 0
+- [D-31](../../../../.tasks/decisions/D-31-coverage-programme.md): the order, the binding decisions D1 to D8 and what was rejected
+- [D-32](../../../../.tasks/decisions/D-32-score-of-running-code.md): what counts as covered
+
+
+## Instructions
+1. On one commit run the two suites, the DRT with the new situations and the assumption tests; all expected-failure lists are empty.
+2. Run a fresh adversarial study of about 100 programs written by an agent that has not read the fixes; it looks for the five patterns of report section 2.1 in new places.
+3. Each new false result is a critical-path task and an edge of this gate.
+
+## Acceptance criteria
+- [ ] the report names the commit, the counts and the study's programs
+- [ ] no `critical-path` soundness task is open
+- [ ] `pnpm check` exits 0 (on the final tree)
+
+## Pitfalls
+- The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
+- `touches` was derived from the study and the nearest finished tasks; narrow or extend it in the claim commit (PROTOCOL §5.1).
+
+## Out of scope
+- Fixing what the measurement finds: file it.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

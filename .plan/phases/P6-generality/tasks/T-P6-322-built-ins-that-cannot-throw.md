@@ -1,0 +1,69 @@
+---
+id: T-P6-322
+title: "A modelled built-in counts as one that may throw anything: `out.push(x)` beside a `throw`, and `toFixed` inside a `try`, are refused (TSL-E240, TSL-E239)"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: []
+human_gate: null
+touches:
+  - "packages/front/src/throws.ts"
+  - "packages/tsir/src/builtins/catalogue.ts"
+  - "packages/tsir/src/builtins/flow-facts.ts"
+  - "packages/front/test/built-ins-that-cannot-throw.test.ts"
+  - "packages/front/test/fixtures/built-ins-that-cannot-throw/**"
+  - "packages/translate/test/built-ins-that-cannot-throw.test.ts"
+  - "packages/translate/test/fixtures/built-ins-that-cannot-throw/**"
+  - "fixtures/README.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-322 — A modelled built-in counts as one that may throw anything: `out.push(x)` beside a `throw`, and `toFixed` inside a `try`, are refused (TSL-E240, TSL-E239)
+
+> **Filed 2026-12-26 by the orchestrator** from the coverage study, on the owner's instruction to apply all its improvements and recommendations ([D-31](../../../../.tasks/decisions/D-31-coverage-programme.md)).
+
+## Goal
+What each built-in can throw is a fact of its catalogue row, taken from the standard.
+
+## Why
+`throw new Error(m)` and `out.push(x)` in one function is ordinary "validate and collect" code. `throws.ts:113, 128` takes every call for a throw of unknown type.
+
+## Read first
+- [Coverage study](../../../reports/coverage-study-2026-12-26.md), section 2.3 and 4.7
+- [D-31](../../../../.tasks/decisions/D-31-coverage-programme.md): the order, the binding decisions D1 to D8 and what was rejected
+- `packages/front/src/throws.ts`
+- `packages/tsir/src/builtins/catalogue.ts`
+- `packages/tsir/src/builtins/flow-facts.ts`
+
+## Instructions
+1. Add to each row: throws nothing, throws a `RangeError` or `TypeError` under a stated condition, or runs a callback (then the callback's throws). The value comes from the ECMAScript text; a row with no entry stays "anything".
+2. Use it in E240 and E239, also for `try … finally` with no `catch`.
+3. Check the table: for each row that claims a throw, run the case in Node; for each that claims none, run the DRT's inputs.
+
+## Acceptance criteria
+- [ ] the programs of report section 2.3 extract and equal Node
+- [ ] `(1).toFixed(101)` inside a `try` gives the `RangeError`
+- [ ] B15 and B16 of appendix D equal Node
+- [ ] `npx vitest run packages/front/test/built-ins-that-cannot-throw.test.ts packages/translate/test/built-ins-that-cannot-throw.test.ts` → exit 0, red before the change
+- [ ] Hand-applied mutants of each changed rule are killed
+- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Pitfalls
+- The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
+- `touches` was derived from the study and the nearest finished tasks; narrow or extend it in the claim commit (PROTOCOL §5.1).
+
+## Out of scope
+- Any other row of the study: it has its own task.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

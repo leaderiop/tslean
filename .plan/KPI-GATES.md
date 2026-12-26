@@ -116,11 +116,13 @@ A phase exit task (`T-<phase>-EXIT`) measures every row of its gate, writes the 
 
 | # | KPI | Target | Hard? | Command |
 |---|---|---|---|---|
-| 1 | TSL-C3 | ≥ 60 % of the generality corpus (09: the P6 exit criterion) | hard | `node scripts/tsl-census.mjs --corpus generality` |
+| 1 | Truth of the results (H-20, D-32; replaces "TSL-C3 ≥ 60 %", now a hard row of the P14 exit) | T-P6-316 and T-P6-332 are `done`: 0 known false statements, 0 accepted programs of the study that Lean rejects, a level for each declaration, and the D-32 score published with no threshold | hard | the two gate reports and `node scripts/tsl-census.mjs --corpus generality` |
 | 2 | TSL-C1 | ≥ 80 % | soft | census |
 | 3 | Demo properties | ≥ 3 PROVEN properties per generality library | hard | report |
 | 4 | TSL-S3 | 0 divergences per ≥ 10⁷ nightly cases | soft | nightly record (T-P4-08) |
 | 5 | Refusal transparency (H-15) | every refusal of a scored library has a registered root cause (a `TSL-E###` code of `spec/components/008-tsl-diagnostics.md`), and each consequence refusal (TSL-E217, TSL-E507, TSL-E244, TSL-E213 on a program name) links to the refusal that caused it; TSL-C5 (refusal precision) ≥ 98 % on a sample of n = 50 refusals of the scored libraries; 0 declarations extracted from unchecked input in the `controls` group (T-P6-29) | hard (H-14 plan change 12) | `node scripts/tsl-census.mjs --corpus generality` (consequence class and controls line of `report.md`) + the n = 50 refusal sample in the exit report |
+
+H-20 ([D-32](../.tasks/decisions/D-32-score-of-running-code.md), owner, 2026-12-26): row 1 is replaced as shown. The paragraphs below keep the history of the old row; where they call it unchanged or hard, D-32 supersedes them.
 
 H-14/H-15 (owner, 2026-12-01): row 1 is unchanged and stays **hard** (H-15: not re-baselined). The generality corpus is the one D-13 selects (`.tasks/decisions/D-13-generality-corpus-readmission.md`; vendored by T-P6-01b); luxon@4262a38 and compare-versions@497a7e0 are a non-scored `controls` group, and their last scored rows (3.08 % at `11abcc5b`) are frozen in `.reports/tsl/census/generality/retired.md` (T-P6-29). The TSL-C3 counting definition is written by T-P6-33 (H-15) below; a stricter definition never moves the 60 % threshold. Row 5 (refusal transparency) is hard (H-14 plan change 12).
 
@@ -139,3 +141,63 @@ T-P6-33 (owner ruling H-15, 2026-12-01). One definition, implemented once in `pa
 ## P7 exit: cutover
 
 The [ARCHITECTURE §5 cutover checklist](ARCHITECTURE.md#cutover-checklist-t-p7-01) is 100 % done, all gates run on `ts-lean`, legacy is deleted, and H-3 is resolved.
+
+## P9 exit: everyday code
+
+| # | KPI | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | No known false statement; the unsound and false-theorems suites have no expected failure | 0 | hard | the adversarial study in .plan/reports/P9-exit.md, on the final tree |
+| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
+| 3 | D-32 score by library and by module, beside the study's bound | published | hard | `node scripts/tsl-census.mjs --corpus generality` |
+
+## P10 exit: named state and identity
+
+| # | KPI | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | No known false statement; the unsound and false-theorems suites have no expected failure | 0 | hard | the adversarial study in .plan/reports/P10-exit.md, on the final tree |
+| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
+| 3 | D-32 score by library and by module, beside the study's bound | published | hard | `node scripts/tsl-census.mjs --corpus generality` |
+
+## P11 exit: numbers, library, types and contracts
+
+| # | KPI | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | No known false statement; the unsound and false-theorems suites have no expected failure | 0 | hard | the adversarial study in .plan/reports/P11-exit.md, on the final tree |
+| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
+| 3 | D-32 score by library and by module, beside the study's bound | published | hard | `node scripts/tsl-census.mjs --corpus generality` |
+| 4 | D-32 score of std-semver, and of tempo, each on its own | ≥ 60 % | hard | census |
+
+## P12 exit: classes and shared objects
+
+| # | KPI | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | No known false statement; the unsound and false-theorems suites have no expected failure | 0 | hard | the adversarial study in .plan/reports/P12-exit.md, on the final tree |
+| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
+| 3 | D-32 score by library and by module, beside the study's bound | published | hard | `node scripts/tsl-census.mjs --corpus generality` |
+| 4 | Theorems of the pure corpus | unchanged | hard | `packages/cli/test/verify.test.ts` |
+
+## P13 exit: checked any and unknown
+
+| # | KPI | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | No known false statement; the unsound and false-theorems suites have no expected failure | 0 | hard | the adversarial study in .plan/reports/P13-exit.md, on the final tree |
+| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
+| 3 | D-32 score by library and by module, beside the study's bound | published | hard | `node scripts/tsl-census.mjs --corpus generality` |
+| 4 | Special rules for `unknown` left | 0, or each explained | hard | T-P13-03 |
+
+## P14 exit: async
+
+| # | KPI | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | No known false statement; the unsound and false-theorems suites have no expected failure | 0 | hard | the adversarial study in .plan/reports/P14-exit.md, on the final tree |
+| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
+| 3 | D-32 score by library and by module, beside the study's bound | published | hard | `node scripts/tsl-census.mjs --corpus generality` |
+| 4 | D-32 score | ≥ 60 % (335 of 558 at 71744b2c2) | hard | census |
+
+## P15 exit: the outside world
+
+| # | KPI | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | No known false statement; the unsound and false-theorems suites have no expected failure | 0 | hard | the adversarial study in .plan/reports/P15-exit.md, on the final tree |
+| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
+| 3 | D-32 score by library and by module, beside the study's bound | published | hard | `node scripts/tsl-census.mjs --corpus generality` |

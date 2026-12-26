@@ -22,3 +22,12 @@
 | R-16 | **Patched local TypeScript** (`@effect/tsgo` modifies the native binary) makes the local checker differ from CI's | H | M | `tsc --version` shows `+effect-tsgo`; advisory counts differ between machines | H-9 decision in T-M0-02; TSIR goldens exclude advisories (T-P0-14) | process |
 | R-17 | **CI drift** (CI uses Node 24 and builds tsgoparse with Go; local uses 22.22.0) | H | M | green locally, red in CI (or the reverse) | T-M0-14, T-P0-15, T-P7-02 keep the workflow in step; nightly T-P4-08 | process |
 | R-18 | **Main-branch contention** between agents (claims, merges, generated files) | M | M | failed claim commits; dirty primary checkout | `.git/tsl-main.lock` mutex, explicit-path commits, never `pnpm check` in the primary checkout (PROTOCOL §5–§6) | process |
+| R-19 | **New features open old holes** (unsound programs safe only because a feature is refused) | H | H | a row of the unsound suite turns red | each feature task turns its rows on; T-P6-309; an adversarial study at each exit | translate |
+| R-20 | **A mistake in the alias analysis**: P9 accepts many more writes, and the random tests never made aliases | M | H | a DRT divergence on aliased inputs | T-P6-313 generates aliases before P9 starts | front |
+| R-21 | **Doubles make integer proofs slow** | M | H | corpus proofs slower than the stop rule allows | T-P11-03; trial on a branch, T-P11-04 | lean |
+| R-22 | **The heap spreads**: types assignable to each other share the choice | M | H | many types change to addresses for one mutable use | T-P12-01 counts them first and names the line | front |
+| R-23 | **The bounds of the coverage study are far too high** (std-semver: bound 77, result 0) | H | M | a measure task is far below its bound | a measure task after each phase; the plan is changed from the numbers | evidence |
+| R-24 | **Large mutual blocks in Lean are slow** | M | M | one class hierarchy takes minutes | T-P11-01 first; one zod hierarchy tested early in T-P12-05 | lean |
+| R-25 | **A false contract** for external code | M | H | the contract's test against the real package fails | witness in Lean and tests, T-P11-25 | adapters |
+| R-26 | **Lean itself has errors** (a kernel bug fixed in 2026; compiled `partial_fixpoint`, issue #16887) | L | H | a Lean advisory; the second judge disagrees | no `native_decide`; kernel replay; T-P6-315; T-P11-29 | lean |
+| R-27 | **Other TypeScript verifiers move faster** (six appeared between March and October 2026) | M | M | a competitor proves statements about values that a kernel checks | T-P9-23 | process |

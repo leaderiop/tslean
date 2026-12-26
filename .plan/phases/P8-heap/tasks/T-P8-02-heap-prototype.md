@@ -7,7 +7,7 @@ status: todo
 owner: null
 claimed_at: null
 size: L
-priority: normal
+priority: critical-path
 depends_on: [T-P8-01]
 human_gate: null
 touches:
@@ -61,3 +61,6 @@ It measures the real proof cost before committing to Tier 2 (R-6).
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
+- `priority` critical-path: T-P12-02 waits for it. Include one nested class and one `Map` of objects: the flat case already passed in the study.

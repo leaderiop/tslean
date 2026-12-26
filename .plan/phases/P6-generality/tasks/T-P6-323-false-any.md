@@ -1,0 +1,68 @@
+---
+id: T-P6-323
+title: "A bigint literal, `const m: Map<K, V> = new Map()` and an unannotated `let x;` are refused as `any` (TSL-E100)"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: []
+human_gate: null
+touches:
+  - "packages/front/src/types/naming.ts"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/test/false-any.test.ts"
+  - "packages/front/test/fixtures/false-any/**"
+  - "packages/translate/test/false-any.test.ts"
+  - "packages/translate/test/fixtures/false-any/**"
+  - "fixtures/README.md"
+  - "spec/components/006-jsnum-semantics.md"
+  - "spec/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-323 — A bigint literal, `const m: Map<K, V> = new Map()` and an unannotated `let x;` are refused as `any` (TSL-E100)
+
+> **Filed 2026-12-26 by the orchestrator** from the coverage study, on the owner's instruction to apply all its improvements and recommendations ([D-31](../../../../.tasks/decisions/D-31-coverage-programme.md)).
+
+## Goal
+A type is `any` only where the checker says the value really is.
+
+## Why
+`literalValue` forgets bigint (`naming.ts:543`). The `any` of `new Map()` comes from the default type arguments in the library file, while the place it is assigned to has the exact type. 24 refused declarations wait for this rule and 130 for it with others.
+
+## Read first
+- [Coverage study](../../../reports/coverage-study-2026-12-26.md), section 2.3 and 4.5 stage B
+- [D-31](../../../../.tasks/decisions/D-31-coverage-programme.md): the order, the binding decisions D1 to D8 and what was rejected
+- `packages/front/src/types/naming.ts`
+- `packages/front/src/types/map-type.ts`
+- `packages/front/src/lower/expr.ts`
+
+## Instructions
+1. `return 1n`: a bigint literal has a literal type and a Lean value.
+2. An expression whose own type is `any` from a library default takes the contextual type of its place, when TypeScript itself would infer it there; a written `any` is not touched.
+3. `let x;` takes the control-flow type of each read.
+
+## Acceptance criteria
+- [ ] the three forms extract and equal Node
+- [ ] `const m: Map<string, number> = JSON.parse(s)` is still refused
+- [ ] `npx vitest run packages/front/test/false-any.test.ts packages/translate/test/false-any.test.ts` → exit 0, red before the change
+- [ ] Hand-applied mutants of each changed rule are killed
+- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Pitfalls
+- The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
+- `touches` was derived from the study and the nearest finished tasks; narrow or extend it in the claim commit (PROTOCOL §5.1).
+
+## Out of scope
+- Any other row of the study: it has its own task.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

@@ -59,3 +59,6 @@ The research track closes with a decision, not with code.
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
+- The go / no-go was decided by the owner's instruction of 2026-12-26 (H-20): go, per type. The exit memo records what the prototype taught and confirms or corrects the tasks of P12.

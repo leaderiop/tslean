@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url"
 import yaml from "js-yaml"
 import { lintSnippets } from "./lib/plan-lint-snippets.mjs"
 
-export const PHASE_ORDER = ["M0", "P0", "P1", "P2", "P3", "P4", "PS", "P5", "P6", "P7", "P8"]
+export const PHASE_ORDER = ["M0", "P0", "P1", "P2", "P3", "P4", "PS", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15"]
 export const STATUS_ORDER = ["todo", "claimed", "in-progress", "blocked", "needs-human", "review", "done", "dropped"]
 /** The programmes of the `.tasks` root (PROTOCOL §15, T-P6-121): each has its own finding register, the grammar of its
  * finding ids, its epics and the exit task that closes it. A programme none of whose epic directories exists is dormant:

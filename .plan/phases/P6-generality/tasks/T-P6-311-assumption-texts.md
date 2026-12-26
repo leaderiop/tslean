@@ -1,0 +1,64 @@
+---
+id: T-P6-311
+title: "Each assumption text has a counterexample test: the text must be false of the program that breaks the claim"
+phase: P6
+lane: evidence
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: [T-P6-302, T-P6-303]
+human_gate: null
+touches:
+  - "packages/cli/src/claims.ts"
+  - "packages/cli/test/assumption-texts.test.ts"
+  - "packages/cli/test/fixtures/assumption-texts/**"
+  - "spec/components/013-tsl-report.md"
+  - "fixtures/README.md"
+  - "spec/README.md"
+kpis: [TSL-S2]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-311 — Each assumption text has a counterexample test: the text must be false of the program that breaks the claim
+
+> **Filed 2026-12-26 by the orchestrator** from the coverage study, on the owner's instruction to apply all its improvements and recommendations ([D-31](../../../../.tasks/decisions/D-31-coverage-programme.md)).
+
+## Goal
+No theorem can be broken by a program of which every recorded assumption is true.
+
+## Why
+In S10 to S13 the recorded text is true of the counterexample, or nothing is recorded (S12), so it protects nobody. Pattern 4 of the study.
+
+## Read first
+- [Coverage study](../../../reports/coverage-study-2026-12-26.md), section 2.1, patterns, and appendix H
+- [D-31](../../../../.tasks/decisions/D-31-coverage-programme.md): the order, the binding decisions D1 to D8 and what was rejected
+- `packages/cli/src/claims.ts`
+
+## Instructions
+1. List every assumption kind the report can print (realm.1 to realm.8, function-input, nonNull, casts, externals, …).
+2. For each kind write one program where the assumption fails and the claim breaks, and state in the test why the text is false of it. A kind for which no such program exists is either useless or badly worded: fix it.
+3. Correct the texts of rows 20, 21, 25 to 28 of appendix H.
+4. A new kind with no counterexample row fails the test.
+5. A function of a module whose loading can throw or fault answers today with NO assumption. Record one, with the place of the throw: that is a missing assumption, not a matter of display.
+
+## Acceptance criteria
+- [ ] the test enumerates the kinds from the code, not from a copied list
+- [ ] a function of a module that throws while it loads has a recorded assumption, false of that module
+- [ ] `npx vitest run packages/cli/test/assumption-texts.test.ts` → exit 0, red before the change
+- [ ] Hand-applied mutants of each changed rule are killed
+- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Pitfalls
+- The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
+- `touches` was derived from the study and the nearest finished tasks; narrow or extend it in the claim commit (PROTOCOL §5.1).
+
+## Out of scope
+- Any other row of the study: it has its own task.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

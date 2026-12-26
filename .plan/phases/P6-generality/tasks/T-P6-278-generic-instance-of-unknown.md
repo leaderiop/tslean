@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-250, T-P6-226]
+depends_on: [T-P6-250, T-P6-226, T-P13-03]
 human_gate: null
 touches:
   - "packages/front/src/types/structural.ts"
@@ -62,3 +62,6 @@ Refused TSL-E101, "`unknown` in field `save` of a generic instance, a class, a b
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
+- `depends_on` += T-P13-03, and this task leaves the `depends_on` of T-P6-EXIT. It is a special case of the general rule that T-P13-03 builds; doing it alone would be written twice. Its red samples are acceptance rows of T-P13-03. When that is done, this task needs only a short review that its own acceptance holds.

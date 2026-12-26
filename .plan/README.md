@@ -66,6 +66,15 @@
        P8 Tier-2 heap model (research track, outline only)
 ```
 
+After the two truth gates of P6, the coverage programme ([D-31](../.tasks/decisions/D-31-coverage-programme.md)) runs without waiting for P7:
+
+```
+ P6 truth gates ──┬─► P9 everyday code ─► P10 module state ─► P12 heap + classes ─┬─► P13 any ─┐
+                  │                                          ▲                   │            ▼
+                  └─► P11 values, unions, contracts ─────────┘                   └─► P14 async ─► 60 % gate
+ P8 heap research ───────────────────────────────────────────┘        P15 the rest, on demand (H-21)
+```
+
 | Phase | Folder | Goal (one line) | Exit gate (summary; details in [KPI-GATES](KPI-GATES.md)) |
 |---|---|---|---|
 | **M0** | [phases/M0-stabilize](phases/M0-stabilize/README.md) | Make the ground safe: freeze idiom growth, fix or declare live soundness gaps, add gates, workspace, ADRs | typecheck gate + determinism gate live; workspace builds; ADRs Proposed |
@@ -76,9 +85,16 @@
 | **P4** | [phases/P4-drt](phases/P4-drt/README.md) | Differential random testing as the translation-validation gate | TSL-S3 = 0 per ≥ 10⁶ cases; harness mutation score |
 | **PS** | [phases/PS-smt](phases/PS-smt/README.md) | Z3 SMT Analyzer: counterexamples, bounded checks, DRT inputs | TSL-S8 = 0; TSL-E5 < 1 s |
 | **P5** | [phases/P5-adapters](phases/P5-adapters/README.md) | Effect / Promise / JSON / Schema adapters; Effect proof port | TSL-C1 ≥ 75 %; all pilot theorems re-proved |
-| **P6** | [phases/P6-generality](phases/P6-generality/README.md) | Prove generality on 3 non-Effect OSS libraries (corpus selected early, T-P6-01, so C3 baselines exist from P0) | TSL-C3 ≥ 60 %; TSL-C1 ≥ 80 % |
+| **P6** | [phases/P6-generality](phases/P6-generality/README.md) | Prove generality on 3 non-Effect OSS libraries (corpus selected early, T-P6-01, so C3 baselines exist from P0) | no known false statement, a level for each declaration (D-32; 60 % is a P14 row); TSL-C1 ≥ 80 % |
 | **P7** | [phases/P7-cutover](phases/P7-cutover/README.md) | Cut over, delete legacy, rename to ts-lean | legacy gone; all gates on the new CLI |
 | **P8** | [phases/P8-heap](phases/P8-heap/README.md) | Tier-2 heap model (research) | research-track exit memo |
+| **P9** | [phases/P9-everyday-code](phases/P9-everyday-code/README.md) | Everyday code | no known false statement; 0 divergences; score published |
+| **P10** | [phases/P10-named-state](phases/P10-named-state/README.md) | Named state and identity | no known false statement; 0 divergences; score published |
+| **P11** | [phases/P11-values](phases/P11-values/README.md) | Numbers, library, types and contracts | no known false statement; 0 divergences; score published; std-semver and tempo ≥ 60 % each |
+| **P12** | [phases/P12-classes-and-heap](phases/P12-classes-and-heap/README.md) | Classes and shared objects | no known false statement; 0 divergences; score published; pure theorems unchanged |
+| **P13** | [phases/P13-checked-any](phases/P13-checked-any/README.md) | Checked any and unknown | no known false statement; 0 divergences; score published |
+| **P14** | [phases/P14-async](phases/P14-async/README.md) | Async | no known false statement; 0 divergences; score published; D-32 score ≥ 60 % |
+| **P15** | [phases/P15-outside-world](phases/P15-outside-world/README.md) | The outside world | no known false statement; 0 divergences; score published |
 
 **Critical path** (★ in the tracker; computed from the dependency graph with S = ½, M = 1½, L = 4 agent-days, ≈ **63.5 agent-days** end to end): T-M0-00 (human) → T-M0-01 → T-M0-13 → T-M0-11 → T-P0-01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → T-P0-11 → T-P2-01 → 02 → 03 → 04 → 05 → 06 → T-P2-09 → T-P4-02 → T-P4-05 → T-PS-07 → T-P6-03a → T-P6-EXIT → T-P7-01 → 02 → 03 → 04 → 05 → T-P7-EXIT. Human gates on or near the path: H-2/H-1/H-8/H-9 (T-M0-00), H-4 (P6), H-10 (T-P4-08 feeds cutover), H-3 (T-P7-04).
 **Parallel lanes:** *Lean lane* (P1) runs alongside P0. *Process lane* (M0-04…M0-10) runs alongside M0-11. PS and P3 run alongside P4.
@@ -110,3 +126,4 @@
 |---|---|---|
 | 1.0 | 2026-09-26 | Initial plan: 107 tasks across M0–P8, grounded in `.research/` 01–11 and EV-01…EV-22 |
 | 1.1 | 2026-09-26 | Applied the adversarial plan review (14 blocking + 20 important findings, spot-verified): a human kickoff task (T-M0-00); an atomic claim lock, stale-claim rule by branch activity and CCR reservation (PROTOCOL §5/§8); append-only extension points (check-steps, registry areas, CLI commands, grid areas, Lean import blocks) so lanes run in parallel; missing gates wired (Lean tests/examples/proofs, regeneration, TSIR/Lean determinism, assumption lint); Lean carrier instances (`DecidableEq`, `Inhabited`); `target: esnext`; an include-based package typecheck; ADRs renumbered contiguously; a normative layer per phase (CC-P3); thrown types, monomorphization, construct coverage, ownership integration, nightly CI, analyze CLI; proof ports split into 13 + 5 small tasks; cutover depends on every phase exit; JSNUM/JSSTRING soundness fixes; H-9 (patched TypeScript) and H-10 (enable CI). 146 tasks. |
+| 1.2 | 2026-12-26 | Coverage programme: P9 to P15, D-31, D-32, H-20, H-21; the 60 % row moves from P6 to P14 |

@@ -58,3 +58,6 @@ export function named(b: B): number { const xs = Object.values({ e: b }); return
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
+- Scope: two more programs of report section 2.2 have the same cause and no task of their own: `const xs: { a: number }[] = Array.from({ length: 1 })` (after T-P6-301) and `Reflect.getPrototypeOf(o) === null`. Add both as red rows.

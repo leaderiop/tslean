@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-215, T-P6-224]
+depends_on: [T-P6-215, T-P6-224, T-P11-14]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
@@ -64,3 +64,6 @@ No field need be `unknown` (added 2026-12-26 by wf186-impl-T-P6-257, from its pr
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
+- `depends_on` += T-P11-14, and this task leaves the `depends_on` of T-P6-EXIT. It is a special case of the general rule that T-P11-14 builds; doing it alone would be written twice. Its red samples are acceptance rows of T-P11-14. When that is done, this task needs only a short review that its own acceptance holds.

@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-240, T-P6-218, T-P6-254]
+depends_on: [T-P6-240, T-P6-218, T-P6-254, T-P13-03]
 human_gate: null
 touches:
   - "packages/front/src/lower/unknown-uses.ts"
@@ -84,3 +84,6 @@ export function readOnly(n: number): Effect.Effect<string, never, Open> { return
   - On af8113fb4, before the rebases: the two test files are red without the source change (9 of 9); 31 mutants, 30 killed. The survivor drops `storesUnknown(lowered.type, …)` in `module.ts`, a check that main has and no row was found for. Goldens, corpus text, loop examples and generality census unchanged.
 - Left for the claim: regenerate the qadi census (`node --experimental-strip-types scripts/tsl-census.mjs`: on af8113fb4 four declarations moved from `TSL-E101` to the cause behind it, none was gained or lost), run `spec250.py`, run `mutation-expr-s*` and the cheap gates, and run the mutants again.
 - Limits: an instance of a generic interface at `unknown` (a port `Repo<unknown>`) is T-P6-278, filed. A port with an operation over `ReadonlySet<unknown>` stays refused, as such a set is everywhere: its members are told apart by identity, which the carrier does not hold.
+
+### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
+- `depends_on` += T-P13-03, and this task leaves the `depends_on` of T-P6-EXIT. It is a special case of the general rule that T-P13-03 builds; doing it alone would be written twice. Its red samples are acceptance rows of T-P13-03. When that is done, this task needs only a short review that its own acceptance holds.

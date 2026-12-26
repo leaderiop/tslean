@@ -7,7 +7,7 @@ status: todo
 owner: null
 claimed_at: null
 size: S
-priority: normal
+priority: critical-path
 depends_on: [T-P6-206]
 human_gate: null
 touches:
@@ -63,3 +63,6 @@ The same for `T & Pick<String, "w">` after `interface String extends Added {}`. 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
+- `priority` normal → critical-path: the study could not decide whether the value is wrong. The first step is to decide it by a run in Node against the evaluated Lean term. T-P6-316 waits for the answer.

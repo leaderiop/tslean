@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P6-EXIT]
+depends_on: [T-P6-332]
 human_gate: null
 touches:
   - ".plan/reports/P8-tag-correlated-any-memo.md"
@@ -20,7 +20,7 @@ evidence: []
 # T-P8-03 — Research memo (ADR candidate): tag-correlated narrowing of written `any` (zod `getParsedType` pattern)
 
 > **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** normal
-> **Depends on:** [T-P6-EXIT](../../P6-generality/tasks/T-P6-EXIT-p6-exit.md) (post-P6 by design: not P6 work, and not a P6 exit dependency)
+> **Depends on:** T-P6-332 (see the last log entry)
 > **Unblocks:** nothing (a research memo; implementation is re-planned only after an accepted memo and an owner decision on ADR-EL-006)
 
 ## Goal
@@ -70,3 +70,6 @@ A memo records the "tag-correlated narrowing of written `any`" pattern found by 
 
 ### 2026-12-15T21:45Z · plan-D18 · (new) → todo (filed by D-18, H-19 resolution)
 - Filed as the post-P6 research/ADR-candidate item D-18 requires ("Tag-correlated narrowing of written `any` (zod getParsedType pattern)"). Placed in P8 because P8 is the plan's post-P6 research track (memos first, implementation re-planned after acceptance); it is not heap work, and it is neither a P6 task nor a T-P6-EXIT dependency.
+
+### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
+- `depends_on` T-P6-EXIT → T-P6-332. The recommendation is decided (D-31, H-20): `any` becomes a universal value tested at each use, so the memo no longer asks whether to amend ADR-EL-006. It designs how a tag test narrows that value, as input of T-P13-01.

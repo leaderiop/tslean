@@ -7,8 +7,8 @@ status: todo
 owner: null
 claimed_at: null
 size: M
-priority: normal
-depends_on: [T-P3-EXIT]
+priority: critical-path
+depends_on: []
 human_gate: null
 touches:
   - ".plan/reports/P8-heap-memo.md"
@@ -20,7 +20,7 @@ evidence: []
 # T-P8-01 — Research memo: Tier-2 heap model options
 
 > **Status:** `todo` · **Size:** M · **Lane:** lean · **Priority:** normal
-> **Depends on:** [T-P3-EXIT](../../P3-ownership/tasks/T-P3-EXIT-p3-exit.md)
+> **Depends on:** nothing (see the last log entry)
 > **Unblocks:** [T-P8-02](T-P8-02-heap-prototype.md)
 
 ## Goal
@@ -62,3 +62,7 @@ Refusals from P3 bound TSL-C3 on real code. This is the path to the next coverag
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
+- `depends_on` −= T-P3-EXIT: that exit waits for the deferred mutation runs (D-21), and every P3 task this memo reads is done. `priority` critical-path: P12 waits for it.
+- The go decision is taken (D-31, H-20): a heap per type that needs it, never for all code. The memo compares how, not whether. Start from report sections 3.1 and 4.2 and the study's notes on mutation, and test the border theorem on a nested object first.

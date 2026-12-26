@@ -1,0 +1,69 @@
+---
+id: T-P6-327
+title: "`Object.keys(r)` over a `Record`, an interface with a string index signature, and a generic function that calls itself are refused"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: []
+human_gate: null
+touches:
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/collect.ts"
+  - "packages/front/src/mono.ts"
+  - "packages/front/test/record-keys-and-index-signatures.test.ts"
+  - "packages/front/test/fixtures/record-keys-and-index-signatures/**"
+  - "packages/translate/test/record-keys-and-index-signatures.test.ts"
+  - "packages/translate/test/fixtures/record-keys-and-index-signatures/**"
+  - "fixtures/README.md"
+  - "spec/components/015-jscollections-semantics.md"
+  - "spec/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-327 — `Object.keys(r)` over a `Record`, an interface with a string index signature, and a generic function that calls itself are refused
+
+> **Filed 2026-12-26 by the orchestrator** from the coverage study, on the owner's instruction to apply all its improvements and recommendations ([D-31](../../../../.tasks/decisions/D-31-coverage-programme.md)).
+
+## Goal
+The three forms extract like their accepted twins.
+
+## Why
+`Object.entries(r)` of the same value is accepted, `keys`, `values` and `hasOwn` are not (E305). `interface D { [k: string]: T }` gives "numeric index signature" while the same `type` works (E104). `size<T>(xs: T[])` that calls itself at the same `T` is ordinary recursion, not polymorphic recursion (E122).
+
+## Read first
+- [Coverage study](../../../reports/coverage-study-2026-12-26.md), section 2.3
+- [D-31](../../../../.tasks/decisions/D-31-coverage-programme.md): the order, the binding decisions D1 to D8 and what was rejected
+- `packages/front/src/lower/expr.ts`
+- `packages/front/src/types/map-type.ts`
+- `packages/front/src/types/collect.ts`
+- `packages/front/src/mono.ts`
+
+## Instructions
+1. `keys`, `values` and `hasOwn` of a dictionary come from the model `entries` uses, with the same key order rule.
+2. Map the interface form as the type form; keep the message for a real numeric signature.
+3. E122 only when a recursive call changes the type arguments without end.
+
+## Acceptance criteria
+- [ ] the forms equal Node, also with integer-like keys, whose order differs
+- [ ] `npx vitest run packages/front/test/record-keys-and-index-signatures.test.ts packages/translate/test/record-keys-and-index-signatures.test.ts` → exit 0, red before the change
+- [ ] Hand-applied mutants of each changed rule are killed
+- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Pitfalls
+- The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
+- `touches` was derived from the study and the nearest finished tasks; narrow or extend it in the claim commit (PROTOCOL §5.1).
+
+## Out of scope
+- Any other row of the study: it has its own task.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

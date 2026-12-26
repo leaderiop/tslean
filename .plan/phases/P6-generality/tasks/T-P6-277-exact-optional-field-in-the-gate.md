@@ -7,7 +7,7 @@ status: blocked
 owner: wf188-impl-T-P6-277
 claimed_at: 2026-12-26T07:16Z
 size: S
-priority: normal
+priority: critical-path
 depends_on: [T-P6-208]
 human_gate: null
 touches:
@@ -89,3 +89,6 @@ Under `exactOptionalPropertyTypes` the gate calls it with `[{ rec: 0 }, { rec: u
 - Not taken: drawing no present `undefined` at all. It is one line, and it would hide what the gate is for where the type admits the value: the front refuses each construct that tells a present `undefined` from an absent key (TSL-E216, TSL-E246, TSL-E201), and only such a draw checks that the list is complete.
 - So the field says it: a marker on an optional field whose present value may be `undefined` (`tsir/0.19`), written by the front from the checker, read by the generator. estimate miss: 6 `src` files and two packages more.
 - Blocked by T-P6-208, which holds `types/{naming,map-type,collect,structural}.ts` (PROTOCOL §6.3 c). Unblocking condition: T-P6-208 `done`; then rebase onto `main` and resume. The TSIR, checker-adapter and generator parts are prepared meanwhile: no active task holds their files.
+
+### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
+- `priority` normal → critical-path: T-P6-298, T-P6-313 and T-P6-316 wait for it. T-P6-208, the task it was blocked on, is done.

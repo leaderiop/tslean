@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-218, T-P6-227, T-P6-254]
+depends_on: [T-P6-218, T-P6-227, T-P6-254, T-P13-03]
 human_gate: null
 touches:
   - "packages/front/src/lower/unknown-uses.ts"
@@ -94,3 +94,6 @@ A constant that does the read is judged by `packages/translate/src/model-run.ts#
 - Checked on the draft, not on a claimed branch: the task tests, 13 front and 44 translate files of the neighbourhood, the panic sweep, the DRT carrier test, `lake build TsLeanProofs`; goldens, corpus text and generality census unchanged; over 544 fixture projects no function is lost. 40 mutants: 36 killed; M9, M10, M12 and M16 of `mut213.py` survive (M9 only admits `xs["length"]`, which is T-P6-235; the others change no outcome found).
 - Left for the claim: merge `ownRead` with T-P6-227's version (it drops the parameter `fr`), regenerate the corpus report digest (only the hash of the report moves, by the new Lean definition), run `spec213.py`, and run the affected tests again.
 - Filed: T-P6-286 (`v?.k` of an `unknown` value that is a nil). A constant that reads a plain object out of the carrier is T-P6-284.
+
+### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
+- `depends_on` += T-P13-03, and this task leaves the `depends_on` of T-P6-EXIT. It is a special case of the general rule that T-P13-03 builds; doing it alone would be written twice. Its red samples are acceptance rows of T-P13-03. When that is done, this task needs only a short review that its own acceptance holds.
