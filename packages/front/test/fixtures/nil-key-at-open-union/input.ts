@@ -531,6 +531,9 @@ export function castBuild(b: string | undefined): Holder {
 export function variantsApart(c: boolean, b: string | undefined, w: Built): Pair {
   return c ? { k: "x", u: w } : { k: "y", u: { a: 0, ...(b !== undefined ? { b } : {}) } }
 }
+export function variantsByType(c: boolean, b: string | undefined, p: { readonly k: "x"; readonly u: Built } | { readonly k: "y"; readonly u: Full }): Pair {
+  return c ? p : { k: "y", u: { a: 0, ...(b !== undefined ? { b } : {}) } }
+}
 export function writtenOverByArms(c: boolean, b: string | undefined): U {
   return { a: 0, ...(c ? { b } : {}), ...(c ? { b: "x" } : { b: "y" }) }
 }

@@ -39,7 +39,7 @@ const KEPT = [
   "fieldBelow", "argumentBelow", "variantBelow", "elementBuilt", "updatedBelow", "mergedBelow", "builtTwice", "recursiveFull", "defaultFull",
   "memberBuilt", "membersApart", "elementsOfBuilt", "fieldOfSpread", "writtenOver", "writtenOverInBoth", "writtenOverBelow", "textBelow",
   "optionalBelow", "armsBelow", "returnedBuild", "returnedBelow", "pushedFull", "pushedFullBelow", "joinedFull", "joinedBelow", "stored",
-  "forced", "castBuild", "variantsApart", "writtenOverByArms", "updatedOver", "tuplesApart", "valuesFull", "generated",
+  "forced", "castBuild", "variantsApart", "variantsByType", "writtenOverByArms", "updatedOver", "tuplesApart", "valuesFull", "generated",
   "writtenOverByArmsBelow", "castOption", "eitherSpread", "generatedFrom", "frozen",
 ]
 
