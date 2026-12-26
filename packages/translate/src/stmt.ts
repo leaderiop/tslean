@@ -8,6 +8,7 @@ import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder, noCodecReason } from "./codec.ts"
 import { FLAT_CHAIN_MIN, someHolds, emitExpr, emitTest, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, namedType, namesCarrier, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
 import { assertedBranchesOf, branchesOf, holdsFunction, libCallSources, onlyThrows, opensErrorType, presentBranchesOf, returnedBy, returnsOf } from "./open-functions.ts"
+import { localWriteOf } from "./builders.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
 import { mangleIdent, projName } from "./names.ts"
@@ -554,7 +555,8 @@ function landsAsIs(from: TsirType, to: TsirType, ctx: DeclarationScope): boolean
 
 /** What the uses of a local that holds functions say of their types. */
 interface FunctionUses {
-  /** A function it holds is handed on to a place with a type: an argument, a field, an assignment, the declaration's own `return`. */
+  /** A function it holds is handed on to a place with a type: an argument, a field, a local whose type does not come from it,
+   * the declaration's own `return`. */
   readonly landed: boolean
   /** A function it holds is called, or is a callback, and gives no function back; or another local, judged at its own `let`,
    * takes the function a call gives. */
@@ -566,11 +568,17 @@ interface FunctionUses {
   readonly errorTypes: ReadonlySet<string>
   /** A `try` carries it, or a copy, before a use has given it the declared error type. */
   readonly carriedOpen: boolean
+  /** It has the error type of a local judged by itself, which may be used at another one: one is stored into the other, or one
+   * value holds both. Each of them has the declared one then, by its first use or by an ascription. */
+  readonly joined: boolean
 }
 
 const DECLARED_ERROR = "declared"
 /** That of a closure held by a local: the declared one, which Lean may learn only from a later use of that local. */
 const CLOSURE_ERROR = "closure"
+/** One that is not known at the use: that of a closure that lands beside another function, or in a local, whose type is open
+ * itself, or that of a value which holds the function. */
+const OPEN_ERROR = "open"
 
 /** The error type of a block of a `try` that carries `names`. */
 function carriedError(names: readonly string[], ctx: DeclarationScope): string {
@@ -579,16 +587,25 @@ function carriedError(names: readonly string[], ctx: DeclarationScope): string {
 }
 
 /** The uses of the local `id` in `rest`. Copies (`const g = f`), items (`fs[0]`, a `for…of`) and results of calls are
- * followed, except out of a tuple with several functions: a use of one says nothing of the others. */
+ * followed, except out of a tuple with several functions: a use of one says nothing of the others.
+ *
+ * A store into a local (`g = f`, `fs.push(f)`) says what that local's type says. One declared before `id` has its type already,
+ * by its own `let` and uses. One declared after it is `open` where its type may be waiting too: its value reads `id` or another
+ * open local, or is itself one that leaves its functions open. Two such locals stored into each other would each wait for the
+ * other, so a store into one gives nothing (T-P6-270). */
 function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationScope, flow: Flow): FunctionUses {
   const own = ownReturns(ctx)
   const copies = new Set([id])
   const parts = new Set([id])
+  const open = new Set([id])
+  // The locals that take the type of a function `id` holds: a use of one is no use of `id`, but it is at the same error type.
+  const tied = new Set([id])
   const calls: (readonly TsirExpr[] | null)[] = []
   const errorTypes = new Set<string>()
   let landed = false
   let called = false
   let carriedOpen = false
+  let joined = false
   const isCopy = (e: TsirExpr): boolean => assertedBranchesOf(e).some((v) => v.k === "var" && copies.has(String(v.ref)))
   // The tuple may be absent (`t?.[0]`, T-P6-216).
   const oneFunction = (type: TsirType): boolean => {
@@ -598,7 +615,34 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
   }
   const isPart = (e: TsirExpr): boolean => holdsFunction(e.type, ctx) && assertedBranchesOf(e).some((v) =>
     v.k === "var" ? parts.has(String(v.ref)) : v.k === "index" ? oneFunction(v.arr.type) && isPart(v.arr) : v.k === "logic" ? isPart(v.l) || isPart(v.r) : v.k === "call" && parts.has(String(v.callee)))
-  const lands = (value: TsirExpr, at: string): void => { if (isPart(value)) { landed = true; errorTypes.add(at) } }
+  const readsOne = (e: TsirExpr, locals: ReadonlySet<string>): boolean => holdsFunction(e.type, ctx) && [...locals].some((local) => mentionsLocal(e, local))
+  const lands = (value: TsirExpr, at: string): void => {
+    if (isPart(value)) landed = true
+    // Lean may learn the type of what a longer value holds only after the uses that follow.
+    if (readsOne(value, tied)) errorTypes.add(isPart(value) ? at : OPEN_ERROR)
+  }
+  // Whether `value`, bound to a local, gives the functions `id` holds and those of another name one type.
+  const joins = (value: TsirExpr): boolean => {
+    let other = false
+    walkExpr(value, { expr: (e) => { if ((e.k === "var" && holdsFunction(e.type, ctx) && !tied.has(String(e.ref))) || (e.k === "call" && !tied.has(String(e.callee)))) other = true } })
+    return other
+  }
+  // The type of the local may come from `value`.
+  const takes = (local: string, value: TsirExpr): void => {
+    if (readsOne(value, tied)) tied.add(local)
+    if (readsOne(value, open) || (holdsFunction(value.type, ctx) && opensErrorType(value, ctx))) open.add(local)
+  }
+  // The local is a name of what `value` is: its uses from here on are those of `value`.
+  const names = (local: string, value: TsirExpr): void => {
+    if (isCopy(value)) copies.add(local)
+    if (isPart(value)) parts.add(local)
+    takes(local, value)
+  }
+  const stores = (value: TsirExpr, local: string, whole: boolean): void => {
+    if (readsOne(value, tied) || (tied.has(local) && holdsFunction(value.type, ctx))) joined = true
+    if (!open.has(local)) return lands(value, DECLARED_ERROR)
+    ;(whole ? names : takes)(local, value)
+  }
   const block = (stmts: readonly TsirStmt[], at: string): void => stmts.forEach((s) => stmt(s, at))
   // `closure`: the error type of a lambda inside the expression.
   const within = (list: readonly (TsirExpr | readonly TsirStmt[])[], at: string, closure: string): void => {
@@ -612,17 +656,15 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
       case "let": {
         if (s.init === null) return
         expr(s.init, at, holdsFunction(s.type, ctx) ? CLOSURE_ERROR : at)
-        if (isCopy(s.init)) copies.add(String(s.id))
-        if (isPart(s.init)) {
-          if (assertedBranchesOf(s.init).some((v) => v.k === "call" && parts.has(String(v.callee)))) called = true
-          parts.add(String(s.id))
-        }
+        if (readsOne(s.init, tied) && joins(s.init)) joined = true
+        if (isPart(s.init) && assertedBranchesOf(s.init).some((v) => v.k === "call" && parts.has(String(v.callee)))) called = true
+        names(String(s.id), s.init)
         return
       }
       case "assign":
-        // Assigned to itself or to a copy, it is as open as it was.
-        if (!parts.has(placeRootId(s.target))) lands(s.value, DECLARED_ERROR)
-        return within(stmtParts(s), at, DECLARED_ERROR)
+        // The update of a list or a map by a member (`rebindStatements`) stores the arguments of the call, not its result.
+        if (localWriteOf(s.value)?.local !== placeRootId(s.target)) stores(s.value, placeRootId(s.target), s.target.k === "local")
+        return within(stmtParts(s), at, open.has(placeRootId(s.target)) ? OPEN_ERROR : DECLARED_ERROR)
       case "return":
         if (s.value === null) return
         if (!own.has(s.value)) return expr(s.value, at, at)
@@ -630,6 +672,7 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
         return expr(s.value, at, DECLARED_ERROR)
       case "forOf":
         if (isPart(s.iterable)) parts.add(String(s.binding))
+        takes(String(s.binding), s.iterable)
         break
       case "try": {
         const carried = outerWrites([s], ctx)
@@ -642,12 +685,17 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
   }
   const expr = (e: TsirExpr, at: string, closure: string): void => {
     switch (e.k) {
-      case "lambda":
-        return within(exprParts(e), closure, closure)
+      case "lambda": {
+        const before = { landed, called }
+        within(exprParts(e), closure, closure)
+        // What it gives a type, it gives its own.
+        if (closure === OPEN_ERROR) ({ landed, called } = before)
+        return
+      }
       case "call": {
         const callee = String(e.callee)
+        if (tied.has(callee)) errorTypes.add(at)
         if (parts.has(callee)) {
-          errorTypes.add(at)
           if (!holdsFunction(e.type, ctx)) called = true
           if (copies.has(callee)) calls.push(e.args)
         }
@@ -655,9 +703,12 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
         e.args.forEach((arg) => lands(arg, DECLARED_ERROR))
         return within(exprParts(e), at, DECLARED_ERROR)
       }
-      case "extCall":
-        e.args.forEach((arg) => lands(arg, at))
-        return within(exprParts(e), at, at)
+      case "extCall": {
+        const written = localWriteOf(e)
+        const closed = written !== undefined && open.has(written.local) ? OPEN_ERROR : at
+        e.args.forEach((arg) => (written === undefined ? lands(arg, at) : stores(arg, written.local, false)))
+        return within(exprParts(e), at, closed)
+      }
       case "libCall":
         for (const arg of e.args) {
           const type = unaliased(arg.type, declsOf(ctx))
@@ -667,20 +718,19 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
           if (isCopy(arg)) calls.push(null)
         }
         // A callback over its items writes their type at its parameter.
-        if (e.receiver !== null && isPart(e.receiver) && e.args.some((arg) => arg.k === "lambda")) {
-          landed = true
-          errorTypes.add(DECLARED_ERROR)
-        }
-        return within(exprParts(e), at, DECLARED_ERROR)
+        if (e.receiver !== null && e.args.some((arg) => arg.k === "lambda")) lands(e.receiver, DECLARED_ERROR)
+        // A callback runs in the block of the call; a function in any other operand is one of the result's.
+        for (const part of exprParts(e)) within([part], at, !Array.isArray(part) && (part as TsirExpr).k === "lambda" ? DECLARED_ERROR : closure)
+        return
       case "object":
       case "spreadUpdate":
         e.fields.forEach((f) => lands(f.value, DECLARED_ERROR))
         return within(exprParts(e), at, DECLARED_ERROR)
     }
-    within(exprParts(e), at, closure)
+    within(exprParts(e), at, readsOne(e, open) && !opensErrorType(e, ctx) ? OPEN_ERROR : closure)
   }
   block(rest, flow.frame.carry === null ? DECLARED_ERROR : carriedError(flow.frame.carry.names, ctx))
-  return { landed, called, calls, errorTypes, carriedOpen }
+  return { landed, called, calls, errorTypes, carriedOpen, joined }
 }
 
 /** Whether a call names the type of each parameter that every value of a local function drops. A nil names none, and an
@@ -840,12 +890,13 @@ function ownReturns(ctx: DeclarationScope): ReadonlySet<TsirExpr | null> {
  * function that only throws, the error type of one that nothing calls (T-P6-169), also in an array, a tuple or the result
  * of a function, or a parameter the value drops and no argument names (T-P6-177). A local has one error type, the
  * one of its first use: one used first in a carrying `try` and then elsewhere, or whose own text has the declared one, is
- * ascribed too, and the lift of the block takes its call. */
+ * ascribed too, and the lift of the block takes its call. So is one that shares its error type with another local, unless its
+ * first use is at the declared one (T-P6-270). */
 function leavesFunctionOpen(stmt: Extract<TsirStmt, { readonly k: "let" }>, init: TsirExpr, ctx: DeclarationScope, flow: Flow, rest: readonly TsirStmt[]): boolean {
   const values = presentBranchesOf(init, ctx)
   if (!holdsFunction(stmt.type, ctx) || !opensErrorType(init, ctx)) return false
   const uses = functionUses(String(stmt.id), rest, ctx, flow)
-  if (uses.carriedOpen) return true
+  if (uses.carriedOpen || (uses.joined && [...uses.errorTypes][0] !== DECLARED_ERROR)) return true
   const namesParameters = uses.landed || namesDropped(values, stmt.type, uses, ctx)
   if (values.every((v) => onlyThrows(v, ctx))) return flow.frame.carry !== null || !usesFixResult(String(stmt.id), rest, ctx) || !namesParameters
   const first = [...uses.errorTypes].find((at) => at !== CLOSURE_ERROR) ?? DECLARED_ERROR

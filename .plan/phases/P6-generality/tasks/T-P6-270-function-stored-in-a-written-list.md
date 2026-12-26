@@ -3,7 +3,7 @@ id: T-P6-270
 title: "A function stored in a list or a map that is written later is emitted with no error type, and Lean does not elaborate"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf190-impl-T-P6-270
 claimed_at: 2026-12-26T10:58:01Z
 size: S

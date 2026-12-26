@@ -115,6 +115,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/optional-chain-in-union-test.test.ts",
   "packages/translate/test/function-value-in-place.test.ts",
   "packages/translate/test/open-function-types.test.ts",
+  "packages/translate/test/function-stored-in-a-written-list.test.ts",
   "packages/translate/test/shadowed-unknown-narrowing.test.ts",
   "packages/translate/test/record-member-codec.test.ts",
   "packages/translate/test/record-plain-map-reads.test.ts",
