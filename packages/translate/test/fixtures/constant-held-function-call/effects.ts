@@ -8,6 +8,16 @@ const checked = (n: number): number => {
   return n
 }
 const refuses = (): number => checked(-1)
+interface Bad { readonly code: number }
+interface Holder { readonly g: () => number }
+/** Declares a thrown type, and calls what a record field holds: its error type is the field's, the opaque one. */
+const asks = (n: number): number => {
+  const h: Holder = { g: () => n }
+  const g = h.g
+  const bad: Bad = { code: n }
+  if (n > 100) throw bad
+  return g()
+}
 const twice = (n: number): number => n * 2
 
 const held: () => number = five
@@ -28,4 +38,5 @@ export const callsInSync = (n: number): Effect.Effect<number> => Effect.sync(() 
 export const defect = (n: number): Effect.Effect<number> => Effect.gen(function* () { return heldRefuses() + n })
 export const defectNarrowed = (n: number): Effect.Effect<number> => Effect.gen(function* () { return maybeRefuses === undefined ? 0 : maybeRefuses() + n })
 export const defectWithArgument = (n: number): Effect.Effect<number> => Effect.map(Effect.succeed(n), (x) => heldChecked(x))
+export const callsDeclared = (n: number): Effect.Effect<number> => Effect.gen(function* () { return asks(n) + held() })
 export const refusedSync = (n: number): Effect.Effect<number> => Effect.sync(() => heldRefuses() + n)
