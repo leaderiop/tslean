@@ -3,7 +3,7 @@ id: T-P6-243
 title: "A text cast to the tag of a variant (`{ _tag: t as \"A\", v: 1 }`) builds the variant whatever the text is: a silent wrong value"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf189-impl-T-P6-243
 claimed_at: 2026-12-26T13:17Z
 size: M
