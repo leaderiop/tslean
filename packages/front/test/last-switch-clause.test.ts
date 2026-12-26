@@ -4,13 +4,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
-import { extractProgram } from "../src/lower/module.ts"
 import { extractCached } from "./support/extract-cache.ts"
 
 /** T-P6-324: a clause falls through only when it can reach its end AND a later clause has a body. The last clause has
  * nothing to fall into, and clauses without a body share the next one's, `default` included.
  *
- * Every layout of up to three clauses is generated (a label `case 1`, `case 2` or `default`; a body that is absent, an
+ * Every layout of up to three clauses, and two longer ones, is generated (a label `case 1`, `case 2` or `default`; a body that is absent, an
  * empty block, one that completes, one that breaks). Node runs each one, and the lowered `switch` is evaluated here by its
  * definition (EL-COMP-005: the first case that holds the value, else the default). The Node-vs-Lean rows are in
  * packages/translate/test/last-switch-clause.test.ts. */
@@ -34,7 +33,14 @@ const LABELS: readonly Label[] = [1, 2, "default"]
 const BODIES: readonly Body[] = ["absent", "block", "completes", "breaks"]
 const CLAUSES: readonly Clause[] = LABELS.flatMap((label) => BODIES.map((body) => ({ label, body })))
 
-/** Every list of one to three clauses with at most one `default` (JavaScript allows no second one). A label may repeat. */
+/** Longer lists, for what three clauses cannot show: each label grouped with `default` is taken from the cases below it, and a
+ * case below keeps the labels the default does not hold. */
+const LONGER: readonly (readonly Clause[])[] = [
+  [{ label: 1, body: "absent" }, { label: 2, body: "absent" }, { label: "default", body: "breaks" }, { label: 1, body: "breaks" }, { label: 2, body: "completes" }],
+  [{ label: 2, body: "absent" }, { label: "default", body: "breaks" }, { label: 2, body: "absent" }, { label: 1, body: "completes" }],
+]
+
+/** Every list of one to three clauses with at most one `default` (JavaScript allows no second one), then `LONGER`. A label may repeat. */
 function layouts(): Layout[] {
   let lists: Clause[][] = [[]]
   const all: Clause[][] = []
@@ -42,7 +48,7 @@ function layouts(): Layout[] {
     lists = lists.flatMap((list) => CLAUSES.map((clause) => [...list, clause])).filter((list) => list.filter((c) => c.label === "default").length <= 1)
     all.push(...lists)
   }
-  return all.map((clauses, i) => ({ name: `f${i}`, clauses }))
+  return [...all, ...LONGER].map((clauses, i) => ({ name: `f${i}`, clauses }))
 }
 
 const hasBody = (c: Clause): boolean => c.body === "completes" || c.body === "breaks"
@@ -91,31 +97,31 @@ function evaluate(body: readonly TsirStmt[], param: string, x: number): number {
 describe("T-P6-324 the last clause of a switch, and labels grouped with default", () => {
   const all = layouts()
   let dir!: string
-  let sweep!: Awaited<ReturnType<typeof extractProgram>>
   let node!: Record<string, (x: number) => number>
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "tslean-last-switch-clause-"))
     writeFileSync(join(dir, "tsconfig.json"), readFileSync(join(REPO, DIR, "tsconfig.json"), "utf8").replace("input.ts", "sweep.ts"))
     writeFileSync(join(dir, "sweep.ts"), all.map(render).join("\n"))
-    sweep = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
     node = (await import(pathToFileURL(join(dir, "sweep.ts")).href)) as typeof node
-  }, 300000)
+  })
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
+  /** The generated program, extracted by the first test that reads it (`memoInTests`). */
+  const extracted = () => extractCached(join(dir, "tsconfig.json"), dir)
 
   const named = <A extends { readonly decl: string }>(outcomes: readonly A[]): Map<string, A> => new Map(outcomes.map((o) => [o.decl.slice(o.decl.lastIndexOf("#") + 1), o]))
 
-  it("a layout is refused (TSL-E235) exactly when a clause that completes has a body below it", () => {
-    const outcomes = named(sweep.outcomes)
+  it("a layout is refused (TSL-E235) exactly when a clause that completes has a body below it", { timeout: 300000 }, async () => {
+    const outcomes = named((await extracted()).outcomes)
     const wrong = all.filter((l) => {
       const o = outcomes.get(l.name)
       return fallsThrough(l.clauses) ? !(o?.status === "refused" && o.codes.join() === "TSL-E235") : o?.status !== "extracted"
     })
     expect(wrong.map(render)).toEqual([])
-    expect([all.length, all.filter((l) => fallsThrough(l.clauses)).length]).toEqual([1420, 376])
+    expect([all.length, all.filter((l) => fallsThrough(l.clauses)).length]).toEqual([1422, 376])
   })
 
-  it("the lowered switch of every accepted layout gives Node's value, for each label and for a value with none", () => {
-    const functions = new Map(sweep.program.modules.flatMap((m) => m.functions).map((f) => [f.name, f]))
+  it("the lowered switch of every accepted layout gives Node's value, for each label and for a value with none", { timeout: 300000 }, async () => {
+    const functions = new Map((await extracted()).program.modules.flatMap((m) => m.functions).map((f) => [f.name, f]))
     const wrong: string[] = []
     let ran = 0
     for (const l of all.filter((x) => !fallsThrough(x.clauses))) {
@@ -128,19 +134,19 @@ describe("T-P6-324 the last clause of a switch, and labels grouped with default"
       }
     }
     expect(wrong).toEqual([])
-    expect(ran).toBe(3 * 1044)
+    expect(ran).toBe(3 * 1046)
   })
 
-  it("every case of a lowered switch holds a label: a case whose labels are all taken by the default above it is not kept", () => {
+  it("every case of a lowered switch holds a label: a case whose labels are all taken by the default above it is not kept", { timeout: 300000 }, async () => {
     const wrong: string[] = []
-    for (const fn of sweep.program.modules.flatMap((m) => m.functions)) {
+    for (const fn of (await extracted()).program.modules.flatMap((m) => m.functions)) {
       for (const s of fn.body) if (s.k === "switch" && s.cases.some((c) => c.match.values.length === 0)) wrong.push(fn.name)
     }
     expect(wrong).toEqual([])
   })
 
-  it("the lowered switch holds each clause's own labels, and a default slot when a `default` is written", () => {
-    const functions = new Map(sweep.program.modules.flatMap((m) => m.functions).map((f) => [f.name, f]))
+  it("the lowered switch holds each clause's own labels, and a default slot when a `default` is written", { timeout: 300000 }, async () => {
+    const functions = new Map((await extracted()).program.modules.flatMap((m) => m.functions).map((f) => [f.name, f]))
     /** The labels of each case and the number of statements of the default slot, of the layout written as `label:body`. */
     const shape = (written: string): readonly [readonly unknown[], number | null] => {
       const name = all.find((l) => l.clauses.map((c) => `${c.label}:${c.body}`).join(" ") === written)!.name
@@ -154,6 +160,8 @@ describe("T-P6-324 the last clause of a switch, and labels grouped with default"
     expect(shape("1:breaks default:absent")).toEqual([[[1]], 0])
     expect(shape("1:breaks 2:absent default:completes")).toEqual([[[1]], 1])
     expect(shape("2:absent default:breaks 2:completes")).toEqual([[], 2])
+    expect(shape("1:absent 2:absent default:breaks 1:breaks 2:completes")).toEqual([[], 2])
+    expect(shape("2:absent default:breaks 2:absent 1:completes")).toEqual([[[1]], 2])
   })
 
   it("a fall-through is located at the clause that falls, with the form it has", async () => {
