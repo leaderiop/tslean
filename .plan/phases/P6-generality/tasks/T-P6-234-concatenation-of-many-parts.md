@@ -14,6 +14,8 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/concatenation-of-many-parts.test.ts"
   - "packages/translate/test/fixtures/concatenation-of-many-parts/**"
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/src/convert.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
