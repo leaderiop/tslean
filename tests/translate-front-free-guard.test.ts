@@ -204,10 +204,10 @@ describe("the tests of the CLI and the DRT leave the front end (T-P6-370)", () =
   it("sees a value import, the door, and a dynamic import in a test, and no import that loads nothing", () => {
     const files: Readonly<Record<string, string>> = {
       "packages/cli/src/pipeline/extract.ts": `import type { X } from "@ts-lean/front"\nexport const door = async () => (await import("@ts-lean/front")).x`,
-      "packages/cli/src/report.ts": `import { door } from "./pipeline/extract.ts"`,
+      "packages/cli/src/reads-only.ts": `import { door } from "./pipeline/extract.ts"`,
       "packages/cli/src/eager.ts": `import {\n  x,\n} from "@ts-lean/front"`,
-      "packages/cli/test/report.ts": `import { report } from "../src/report.ts"\nimport type { Y } from "../../front/src/extract.ts"`,
-      "packages/cli/test/eager.ts": `import type { Y } from "../src/report.ts"\nimport { x } from "../src/eager.ts"`,
+      "packages/cli/test/report.ts": `import { report } from "../src/reads-only.ts"\nimport type { Y } from "../../front/src/extract.ts"`,
+      "packages/cli/test/eager.ts": `import type { Y } from "../src/reads-only.ts"\nimport { x } from "../src/eager.ts"`,
       "packages/cli/test/door.ts": `import { door } from "../src/pipeline/extract.ts"`,
       "packages/cli/test/direct.ts": `import { x } from "../../front/src/extract.ts"`,
       "packages/cli/test/dynamic.ts": `const { x } = await import("../../front/src/extract.ts")`,
