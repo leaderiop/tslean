@@ -97,12 +97,12 @@ Each moved file stops rerunning when only the front end changes.
 ### 2026-12-26T20:51Z · wf198-impl-T-P6-365 · claimed → in-progress → review
 - Note: the assignment said "a reviewer requested changes" and that a worktree existed. Neither did: the task was `todo` with an empty log. It was worked as the new claim its notes also name.
 - Did: 38 files read `recorded()`; `convert.test.ts` left the front end by a split; 39 of the 41 files of the batch no longer start it.
-  - 38 files: the import, the call and one line `const recorded = …`; no line with `expect(` changed. 51 recordings and 38 lists are new. `facade` asks for its fixture ill-typed and well-typed; the refusal TSL-E006 of `expression-chain-depth` is a recorded refusal. One comment there said the extraction takes seconds; it does not any more.
+  - 38 files: the import, the call and one line `const recorded = …`; no line with `expect(` changed. 52 recordings and 38 lists are new. `facade` asks for its fixture ill-typed and well-typed; the refusal TSL-E006 of `expression-chain-depth` is a recorded refusal. One comment there said the extraction takes seconds; it does not any more.
   - `convert.test.ts` compared the translator with a live function of the front end (`missingOnWidening`), and no TSIR document holds that answer. The rows are now in `support/conversion-rows.ts`. `convert.test.ts` holds the translator to them, `convert-parity-end-to-end.test.ts` the front end, so a new row is checked on both sides. The four parity `expect` calls moved word for word.
-- Left: `flatmap-result.test.ts`, held by T-P6-293 (in `toMove`, for a later batch). `generic-type-declarations.test.ts` was moved by T-P6-363. Both left `touches` in the claim commit.
+- Left: `flatmap-result.test.ts`, held by T-P6-293 (still in `toMove`; added to the last batch, T-P6-369, by a plan commit). `generic-type-declarations.test.ts` was moved by T-P6-363. Both left `touches` in the claim commit.
 - Acceptance:
   - same tests and assertions: `npx vitest run --maxWorkers=4 <the 39 files>` before (on main) and after → exit 0 both, 373 tests, the same names per file. `expect(` in the text: equal in each of the 38; `convert` 93 → 89, and 4 in the parity file (56 tests)
-  - the run after was made with a `throw` as first line of `packages/front/src/extract.ts` (taken out again): the 39 files passed
+  - the run after was made with a `throw` as first line of `packages/front/src/extract.ts` (taken out again): the 39 files passed. `convert` lost some unused imports during that run, so it ran again with a `throw` in `ownership/exact.ts`: 134 passed, and the parity file failed, as it should
   - hand-made faults, each before and after the move, the same number of failing tests:
     - `shapes.ts` `captured.add(name)` removed → `field-name-capture`, 4 of 5
     - `facade.ts` `Date.new:time` always takes 0 → `date-objects`, 1 of 5
@@ -124,4 +124,4 @@ Each moved file stops rerunning when only the front end changes.
   1. Two files the task did not name, by a `plan(amend)` on main before the edit: the parity test and the rows.
   2. The comment above `missingOnWidening` in `packages/front/src/ownership/exact.ts` still names `convert.test.ts` for the pairing. That file's header points to the parity test; the comment was left, because an edit there reruns the whole front suite.
 - Regenerated artifacts: unchanged; no source of a package is touched. hub: none held. Flakes: none. Baseline-only: not applicable (no full check, §9.2)
-- Open: none
+- Open: T-P6-369 (`flatmap-result`)
