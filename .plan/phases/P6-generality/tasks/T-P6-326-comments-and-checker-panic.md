@@ -24,6 +24,7 @@ touches:
   - "packages/translate/test/fixtures/comments-and-checker-panic/**"
   - "packages/front/test/fixtures/panic/empties.ts"
   - ".reports/tsl/census/generality/**"
+  - "packages/front/test/sibling-declarators.test.ts"
 kpis: []
 adrs: []
 evidence: []
