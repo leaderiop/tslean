@@ -1,0 +1,53 @@
+---
+id: T-P6-347
+title: "A field that both sides of a conditional spread give does not count as set after an earlier spread (`{ ...o, ...(x ? { ok: x } : { ok: false }) }`, TSL-E305)"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-287, T-P6-297]
+human_gate: null
+touches:
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/test/field-of-both-sides.test.ts"
+  - "packages/front/test/fixtures/field-of-both-sides/**"
+  - "packages/translate/test/field-of-both-sides.test.ts"
+  - "packages/translate/test/fixtures/field-of-both-sides/**"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-347 — a field that both sides of a conditional spread give
+
+> **Filed 2026-12-26 under PROTOCOL §6 step 5** by `wf190-impl-T-P6-287`, from its probes. Loud: a located refusal, the same before that task.
+
+## Goal
+A spread is admitted when every path of the literal sets, after it, the fields its value does not declare.
+
+## Why
+```ts
+export function g(o: { readonly n: number }, x: boolean): boolean { const r = { ...o, ...(x ? { ok: x } : { ok: false }) }; return r.ok }
+```
+Refused `TSL-E305`: "the result field `ok` is neither declared by RecordN nor set after the spread". It is set, on both sides. `mergeSites` counts only a `props` group after the spread, because a conditional may take the side without the field; it does not ask whether both sides give it.
+
+## Read first
+- `mergeSites` and `realmSixGap` in `packages/front/src/ownership/exact.ts`; `givenKeys` in `packages/front/src/lower/expr.ts`, the same question about the keys of a literal
+
+## Instructions
+1. Red first: the function above, nested conditionals, a field that only one side gives (stays refused), and a side that spreads a value whose field is optional (stays refused).
+2. Add to what overrides a source the fields that both sides of a later conditional give. A required field of a later spread is the same question: decide it here too, with its reason.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/field-of-both-sides.test.ts packages/translate/test/field-of-both-sides.test.ts` → exit 0, red before the change, with Node-vs-Lean rows
+- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
