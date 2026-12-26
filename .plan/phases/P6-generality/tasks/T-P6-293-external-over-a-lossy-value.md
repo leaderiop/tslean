@@ -55,6 +55,8 @@ touches:
   - "packages/translate/test/externals.test.ts"
   - "packages/translate/test/mutation-expr-s04.test.ts"
   - "packages/translate/test/nonnull-in-chain.test.ts"
+  - "packages/translate/test/array-to-sorted.test.ts"
+  - "packages/front/test/fixtures/fresh-shapes/input.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
