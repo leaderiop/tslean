@@ -5,10 +5,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { runDrt } from "@ts-lean/drt"
 import type { DrtReport, OracleCommand } from "@ts-lean/drt"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-41: the DRT gate, end to end, over two unions that share a member of the same shape (declared separately in each,
  * or one type literal that is a member of both), with string and boolean tags. The front end's fixture
@@ -38,7 +40,7 @@ afterAll(() => {
 })
 
 beforeAll(async () => {
-  const { program } = await extractTypeValid(`${REPO}/packages/front/test/fixtures/variant-shape-collision/tsconfig.json`, { repoRoot: REPO })
+  const { program } = await recorded(`${REPO}/packages/front/test/fixtures/variant-shape-collision/tsconfig.json`)
   module = program.modules.find((m) => m.path === REL) as TsirModule
   dir = mkdtempSync(join(tmpdir(), "tsl-drt-variant-shape-collision-"))
   const built = buildProgramOracle(processToolchain(resolveLake()), { modules: [module], repository: REPO }, dir)

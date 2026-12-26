@@ -5,10 +5,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { runDrt } from "@ts-lean/drt"
 import type { DrtOptions, DrtReport, OracleCommand } from "@ts-lean/drt"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P5-21 (EL-COMP-009 §7.6): the DRT gate, end to end, over an Effect computation whose port record has data
  * (non-function) fields. The fixture (`fixtures/effect-oracle-port-data/input.ts`) is extracted, translated and its
@@ -60,7 +62,7 @@ afterAll(() => {
 })
 
 beforeAll(async () => {
-  const { program } = await extractTypeValid(`${REPO}/packages/cli/test/fixtures/effect-oracle-port-data/tsconfig.json`, { repoRoot: REPO })
+  const { program } = await recorded(`${REPO}/packages/cli/test/fixtures/effect-oracle-port-data/tsconfig.json`)
   module = program.modules.find((m) => m.path === REL) as TsirModule
   dir = mkdtempSync(join(tmpdir(), "tsl-effect-oracle-port-data-"))
   writeFileSync(join(dir, "proxy.mjs"), PROXY)

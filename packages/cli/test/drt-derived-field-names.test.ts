@@ -3,10 +3,12 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { runDrt } from "@ts-lean/drt"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-254: the end-to-end row of `packages/translate/test/derived-field-names.test.ts`, which owns the fixture and says what
  * the rule is. It is here because only a test under packages/cli may reach the CLI pipeline (check-step 82, rule (c)).
@@ -19,7 +21,7 @@ const SEED = 0x254
 
 describe("DRT of records and ports whose fields have the name of a constant Lean derives (T-P6-254)", () => {
   it("every function of the fixture answers in Lean what it answers in Node, its records and ports passed in and out", { timeout: 1800000 }, async () => {
-    const { program, outcomes } = await extractTypeValid(`${REPO}/${FIXTURE}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${REPO}/${FIXTURE}/tsconfig.json`)
     expect(outcomes.filter((o) => o.status === "refused").map((o) => `${o.decl} ${o.codes.join(",")}`)).toEqual([])
     const { modules } = program
     const dir = mkdtempSync(join(tmpdir(), "tsl-derived-field-names-"))

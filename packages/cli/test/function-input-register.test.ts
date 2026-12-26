@@ -3,15 +3,17 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { extractTypeValid } from "@ts-lean/front"
 import type { ModuleSourceMap } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import { BLIND_SPOTS } from "@ts-lean/drt"
 import { assembleReport, validateReport, type ReportStep } from "../src/commands/verify.ts"
 import { leanCorpusTranslation } from "../src/corpus.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-91 (EL-COMP-013 §3, §4): a theorem about a declaration that calls a function it is given, or that reaches one,
- * lists the assumption that the function answers equal calls equally. The project is really extracted and translated;
+ * lists the assumption that the function answers equal calls equally. The project's TSIR is the front end's, recorded (T-P6-370), and it is really translated;
  * only the Lean introspection is a stand-in, so no Lean process runs. */
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..")
@@ -52,7 +54,7 @@ beforeAll(async () => {
     compilerOptions: { strict: true, noUncheckedIndexedAccess: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", skipLibCheck: true, types: [] },
     files: ["input.ts"],
   }))
-  const { program, realmReliances } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const { program, realmReliances } = await recorded(join(dir, "tsconfig.json"), { root: dir })
   const modules = program.modules as readonly TsirModule[]
   const { files, translation } = leanCorpusTranslation({ refused: [] }, [...modules], { root: "TsLeanCorpus", prefix: "" })
   const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)

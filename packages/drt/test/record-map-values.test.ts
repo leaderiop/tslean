@@ -5,10 +5,12 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { arbitraryFor } from "../src/arbitrary.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
 import type { TsRunner } from "../src/tsrunner.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P2-143, T-P2-158: what DRT hands a `Record<string, V>` parameter. T-P2-143 found TSIR mapping `Record<string, V>`
  * and `Map<string, V>` to the same `map` type (T-P2-25), so a `map` parameter was generated, decoded and run as a JS `Map`
@@ -73,7 +75,7 @@ describe("a `Record<string, V>` parameter under DRT (T-P2-143, T-P2-158)", () =>
   })
 
   it("the front marks the `Record` parameters `plain` and extracts the reads T-P2-143 refused", { timeout: 120000 }, async () => {
-    const { outcomes, program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const { outcomes, program } = await recorded(join(dir, "tsconfig.json"), { root: dir })
     const status = Object.fromEntries(outcomes.map((o) => [o.decl.split("#")[1], `${o.status}:${o.codes.join("+")}`]))
     expect(status).toMatchObject({ passThrough: "extracted:", wrap: "extracted:", sizeKey: "extracted:", ownKey: "extracted:" })
     for (const f of program.modules[0]!.functions) expect(f.params[0]!.type, f.name).toEqual(PLAIN)

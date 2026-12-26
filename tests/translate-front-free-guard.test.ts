@@ -12,7 +12,11 @@ import { describe, expect, it } from "vitest"
  * - `endToEnd`: files whose subject is the step from TypeScript to TSIR, with the reason. They keep the front end and say
  *   `end-to-end` in their name.
  *
- * What counts is the graph of relative imports, through the helpers too, and the package name. */
+ * What counts is the graph of relative imports, through the helpers too, and the package name.
+ *
+ * The tests of the CLI and of the DRT read recorded TSIR too (T-P6-370). The second part holds them to {@link KEEP_FRONT}:
+ * the files that load the front end, each with its reason. A test that starts a command on a project (`--project`) runs the
+ * whole pipeline on purpose; the command loads the front end when it extracts, and no import shows that. */
 
 const LIST = "tests/translate-front-free.json"
 const HOW = "read its programs with recordings(import.meta.url) of packages/translate/test/support/recorded-tsir.ts and run `node scripts/record-tsir.mjs <the file>` once; only a test about the step from TypeScript to TSIR keeps the front end, as <name>-end-to-end.test.ts with its reason in `endToEnd`"
@@ -162,5 +166,53 @@ describe("the tests of the translator leave the front end", () => {
     }
     const of = (name: string) => reachesFront(`t/${name}.ts`, (file) => files[file]) !== undefined
     expect(Object.fromEntries(["direct", "dynamic", "named", "helper", "deep", "none"].map((name) => [name, of(name)]))).toEqual({ direct: true, dynamic: true, named: true, helper: true, deep: true, none: false })
+  })
+})
+
+/** The tests of the CLI and the DRT that load the front end, with the reason. A test that only needs the TSIR of a program
+ * does not belong here: {@link HOW}. */
+const KEEP_FRONT: Readonly<Record<string, string>> = {
+  "packages/cli/test/extract-internal-error.test.ts": "its subject is `ts-lean extract`: what the command writes and says when the extraction fails",
+  "packages/cli/test/project-outside-root.test.ts": "its subject is what the CLI's door and `ts-lean extract` say about a project the loader refuses",
+  "packages/cli/test/reliance-id-collision.test.ts": "to move: T-P6-293 was changing it when the others moved (T-P6-370)",
+  "packages/cli/test/scale-bound.test.ts": "its subject is the loader's bound on nesting, found by search over programs of any depth",
+  "packages/drt/test/schema.test.ts": "its subject is the front end's `schemaInputDomains`, which reads an opened project and is in no TSIR document",
+}
+
+/** The CLI's door: it loads the front end when it is called, so a test that imports it runs the front end. */
+const DOOR = /\b(?:from|import)\s*\(?\s*["'`][^"'`\n]*\/pipeline\/extract\.ts["'`]/
+
+/** `text` of `file` with the imports that load nothing taken out: those of types, and in the source of a package an
+ * `await import(…)`, which loads when it is reached. In a test it counts. */
+const loading = (file: string, text: string): string => {
+  const values = text.replace(/\b(?:import|export)\s+type\b[^;"'`]*?\bfrom\s*["'][^"'\n]+["']/g, "")
+  return /^packages\/[^/]+\/src\//.test(file) ? values.replace(/\bawait\s+import\(\s*["'][^"'\n]+["']\s*\)/g, "") : values
+}
+
+/** Does the test `file` load the front end, or call the CLI's door to it? */
+function loadsFront(file: string, read: (file: string) => string | undefined): boolean {
+  const text = read(file) ?? ""
+  return DOOR.test(loading(file, text)) || reachesFront(file, (at) => { const own = read(at); return own === undefined ? undefined : loading(at, own) }) !== undefined
+}
+
+describe("the tests of the CLI and the DRT leave the front end (T-P6-370)", () => {
+  it("only the listed files load it, and each of them does", () => {
+    const loads = globSync(["packages/cli/test/**/*.test.ts", "packages/drt/test/**/*.test.ts"]).filter((file) => loadsFront(file, readRepository)).sort()
+    expect(loads, `a test that needs the TSIR of a program: ${HOW}`).toEqual(Object.keys(KEEP_FRONT))
+  })
+
+  it("sees a value import, the door, and a dynamic import in a test, and no import that loads nothing", () => {
+    const files: Readonly<Record<string, string>> = {
+      "packages/cli/src/pipeline/extract.ts": `import type { X } from "@ts-lean/front"\nexport const door = async () => (await import("@ts-lean/front")).x`,
+      "packages/cli/src/report.ts": `import { door } from "./pipeline/extract.ts"`,
+      "packages/cli/src/eager.ts": `import {\n  x,\n} from "@ts-lean/front"`,
+      "packages/cli/test/report.ts": `import { report } from "../src/report.ts"\nimport type { Y } from "../../front/src/extract.ts"`,
+      "packages/cli/test/eager.ts": `import type { Y } from "../src/report.ts"\nimport { x } from "../src/eager.ts"`,
+      "packages/cli/test/door.ts": `import { door } from "../src/pipeline/extract.ts"`,
+      "packages/cli/test/direct.ts": `import { x } from "../../front/src/extract.ts"`,
+      "packages/cli/test/dynamic.ts": `const { x } = await import("../../front/src/extract.ts")`,
+    }
+    const of = (name: string): boolean => loadsFront(`packages/cli/test/${name}.ts`, (file) => files[file])
+    expect(Object.fromEntries(["report", "eager", "door", "direct", "dynamic"].map((name) => [name, of(name)]))).toEqual({ report: false, eager: true, door: true, direct: true, dynamic: true })
   })
 })

@@ -5,10 +5,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { runDrt, undeclaredFields } from "@ts-lean/drt"
 import type { OracleCommand } from "@ts-lean/drt"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-69: the end-to-end DRT row of a value of a wider record type at an interface, alias or object record type, kept
  * here because only a test under packages/cli may reach the CLI pipeline (check-step 82, rule (c)). The fixture is
@@ -36,7 +38,7 @@ afterAll(() => {
 })
 
 beforeAll(async () => {
-  const result = await extractTypeValid(`${REPO}/${FIXTURE}/tsconfig.json`, { repoRoot: REPO })
+  const result = await recorded(`${REPO}/${FIXTURE}/tsconfig.json`)
   module = result.program.modules.find((m) => m.path === INPUT)
   outcomes = result.outcomes
 }, 600000)

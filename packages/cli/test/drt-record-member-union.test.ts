@@ -5,10 +5,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { runDrt } from "@ts-lean/drt"
 import type { DrtReport, OracleCommand } from "@ts-lean/drt"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-135: the DRT over a union of primitives and one record (`string | Options`), end to end. The oracle of the
  * fixture is built with the real Lean toolchain, and every function of it runs against Node, one of them with a wrong
@@ -45,7 +47,7 @@ function seeded(mod: TsirModule, from: number, to: number): TsirModule {
 
 describe("the DRT gate over a union with a record member, against the real oracle (T-P6-135)", () => {
   beforeAll(async () => {
-    const { program } = await extractTypeValid(`${REPO}/${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program } = await recorded(`${REPO}/${DIR}/tsconfig.json`)
     module = seeded(program.modules.find((m) => m.path === REL) as TsirModule, 7, 8)
     dir = mkdtempSync(join(tmpdir(), "tsl-drt-record-member-"))
     const built = buildProgramOracle(processToolchain(resolveLake()), { modules: [module], repository: REPO }, dir)

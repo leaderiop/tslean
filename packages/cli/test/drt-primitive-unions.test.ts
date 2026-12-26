@@ -5,10 +5,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { runDrt } from "@ts-lean/drt"
 import type { DrtReport, OracleCommand } from "@ts-lean/drt"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-08: the DRT gate, end to end, over unions of primitive members (`string | number`, `string | boolean`,
  * `number | bigint`). The front end's fixture (`packages/front/test/fixtures/primitive-unions`) is extracted, translated
@@ -37,7 +39,7 @@ afterAll(() => {
 })
 
 beforeAll(async () => {
-  const { program } = await extractTypeValid(`${REPO}/packages/front/test/fixtures/primitive-unions/tsconfig.json`, { repoRoot: REPO })
+  const { program } = await recorded(`${REPO}/packages/front/test/fixtures/primitive-unions/tsconfig.json`)
   module = program.modules.find((m) => m.path === REL) as TsirModule
   dir = mkdtempSync(join(tmpdir(), "tsl-drt-primitive-unions-"))
   const built = buildProgramOracle(processToolchain(resolveLake()), { modules: [module], repository: REPO }, dir)

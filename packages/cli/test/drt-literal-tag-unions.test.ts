@@ -5,10 +5,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { runDrt } from "@ts-lean/drt"
 import type { DrtReport, OracleCommand } from "@ts-lean/drt"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-14: the DRT gate, end to end, over unions discriminated by a common literal-typed property other than
  * `_tag`/`kind`/`type`: `code` and `status` (string literals) and `success` (boolean literals, `tsir/0.8`). The front
@@ -38,7 +40,7 @@ afterAll(() => {
 })
 
 beforeAll(async () => {
-  const { program } = await extractTypeValid(`${REPO}/packages/front/test/fixtures/literal-tag-unions/tsconfig.json`, { repoRoot: REPO })
+  const { program } = await recorded(`${REPO}/packages/front/test/fixtures/literal-tag-unions/tsconfig.json`)
   module = program.modules.find((m) => m.path === REL) as TsirModule
   dir = mkdtempSync(join(tmpdir(), "tsl-drt-literal-tag-unions-"))
   const built = buildProgramOracle(processToolchain(resolveLake()), { modules: [module], repository: REPO }, dir)

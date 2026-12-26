@@ -4,11 +4,13 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../src/pipeline/extract.ts"
 import { corpusOracle, corpusOracleAsync, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_SECONDS } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle, defaultRepositoryRoot, processProgramOracle, processProgramOracleAsync, unavailableBecause } from "../src/pipeline/oracle-build.ts"
 import { LeanToolchainError, LeanToolchainTimeout, SCENARIO_FORMAT, processToolchain, recordedToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanRun, LeanScenario, LeanToolchain, RecordedCall } from "../src/lean/index.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recordedTsir = recordings(import.meta.url)
 
 /* T-RUN-04 (D-06 Decision 6, D-07): `buildProgramOracle` translates a program, writes it with its oracle files into a
  * generated workspace (the `tsl-oracle` stanza written by `prepareWorkspace`) and builds it through the Lean toolchain
@@ -49,7 +51,7 @@ beforeAll(async () => {
   mkdirSync(join(project, "src"))
   writeFileSync(join(project, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./src/**/*.ts"] }))
   for (const [path, text] of Object.entries(SOURCES)) writeFileSync(join(project, path), text)
-  modules = (await extractTypeValid("tsconfig.json", project)).program.modules
+  modules = (await recordedTsir(join(project, "tsconfig.json"), { root: project })).program.modules
 }, 120000)
 
 /** A repository stand-in: the Lake package `effect-lean` providing `TsLean`, pinned to Lean 4.34.0. */

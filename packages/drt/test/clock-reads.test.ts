@@ -4,7 +4,6 @@ import { dirname, join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, ValueCodec } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../../translate/src/index.ts"
 import { prepareWorkspace, processToolchain, readLakefile, resolveLake } from "../../cli/src/lean/index.ts"
 import { openDifferentialProbe } from "../src/probe.ts"
@@ -12,6 +11,9 @@ import { describeEffectNode } from "../src/effect-gate.ts"
 import { clockWarning, describeNode, literalPools, mergeReports, runDrt } from "../src/run.ts"
 import type { DrtFunction, DrtOptions, DrtReport, FunctionReport, LiteralPools, OracleCommand } from "../src/index.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-60 (H-18 option (a), EL-COMP-009 §8.1): a run that reads the host clock has other reads than the oracle's, so the
  * DRT excludes the case (`outside: clock-read`), compares every other case of the function, and the report states the
@@ -32,7 +34,7 @@ afterAll(() => {
 })
 
 beforeAll(async () => {
-  const { program, outcomes } = await extractTypeValid(`${REPO}/${FIXTURE}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${REPO}/${FIXTURE}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const modules: readonly TsirModule[] = program.modules.filter((m) => m.path === REL)
   const translation = translate(modules, { root: ROOT })

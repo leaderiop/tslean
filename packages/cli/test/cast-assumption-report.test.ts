@@ -2,18 +2,20 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { extractTypeValid } from "@ts-lean/front"
 import type { ModuleSourceMap } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import { leanCorpusTranslation } from "../src/corpus.ts"
 import { assembleReport, validateReport } from "../src/commands/verify.ts"
 import type { ReportStep } from "../src/commands/verify.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-FLOW-16 (CCR-EL-225), Deliverable 4: `x as T` over an option lowers to the total unwrap of `x!`, and that does
  * not make the value a proven one. The report of a function that uses the cast lists the cast's ASSUMED register
  * entry (id, kind, source span), a theorem about that function rests on it, and `validateReport` rejects the entry
  * at any level above ASSUMED. The register is assembled by the real `assembleReport` (the path `ts-lean verify`
- * takes) over a really extracted and translated module; the pattern is the register block of `verify.test.ts`. */
+ * takes) over the module as the front end gives it (recorded, T-P6-370), really translated; the pattern is the register block of `verify.test.ts`. */
 
 const SOURCE = [
   "export function okAt(xs: number[], i: number): number {",
@@ -57,7 +59,7 @@ beforeAll(async () => {
     include: ["src/**/*.ts"],
   }))
   writeFileSync(join(dir, "src/probe.ts"), SOURCE)
-  const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const { program } = await recorded(join(dir, "tsconfig.json"), { root: dir })
   mod = program.modules.find((m) => m.path === "src/probe.ts") as TsirModule
   const { files, translation } = leanCorpusTranslation({ refused: [] }, [mod], { root: "TsLeanCorpus", prefix: "" })
   const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)

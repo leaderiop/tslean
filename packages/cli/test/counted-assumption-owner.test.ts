@@ -2,15 +2,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { extractTypeValid } from "@ts-lean/front"
 import type { ModuleSourceMap } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import { assembleReport, validateReport, type ReportStep } from "../src/commands/verify.ts"
 import { leanCorpusTranslation } from "../src/corpus.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-101 (EL-COMP-013 §4): an assumption counted per module (`a:cast.<n>`, `a:trust-<n>`) belongs to the declaration
  * whose TSIR holds its node, and, when no node names it, to every declaration of the smallest span around it. The
- * project is really extracted and translated; only the Lean introspection is a stand-in, so no Lean process runs. */
+ * project's TSIR is the front end's, recorded (T-P6-370), and it is really translated; only the Lean introspection is a stand-in, so no Lean process runs. */
 
 const SOURCE = [
   // Two instances of one generic, at one span.
@@ -70,7 +72,7 @@ beforeAll(async () => {
     compilerOptions: { strict: true, noUncheckedIndexedAccess: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", skipLibCheck: true, types: [] },
     include: ["src/**/*.ts"],
   }))
-  const { program, realmReliances } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const { program, realmReliances } = await recorded(join(dir, "tsconfig.json"), { root: dir })
   const modules = program.modules as readonly TsirModule[]
   const { files, translation } = leanCorpusTranslation({ refused: [] }, [...modules], { root: "TsLeanCorpus", prefix: "" })
   const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)

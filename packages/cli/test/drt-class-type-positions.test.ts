@@ -4,10 +4,12 @@ import { join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { runDrt } from "@ts-lean/drt"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-05: the end-to-end half of the front end's `packages/front/test/class-type-positions.test.ts`, kept here because
  * only a test under packages/cli may reach the CLI pipeline (check-step 82, rule (c)). The front end's fixture
@@ -30,7 +32,7 @@ afterAll(() => {
 })
 
 beforeAll(async () => {
-  const { program } = await extractTypeValid(`${REPO}/${FIXTURE}/tsconfig.json`, { repoRoot: REPO })
+  const { program } = await recorded(`${REPO}/${FIXTURE}/tsconfig.json`)
   modules = program.modules
 }, 600000)
 

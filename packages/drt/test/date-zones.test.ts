@@ -4,7 +4,6 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../../translate/src/index.ts"
 import { prepareWorkspace, processToolchain, readLakefile, resolveLake } from "../../cli/src/lean/index.ts"
 import { ZONE_ENV, mergeReports, runDrt, zonelessProblem, zoneProblem } from "../src/run.ts"
@@ -12,6 +11,9 @@ import type { DrtFunction, DrtReport, OracleCommand } from "../src/run.ts"
 import { ZONES, tableText } from "../src/zones.ts"
 // @ts-expect-error -- a plain ES module of the grid generators, with no declaration file
 import { readSnapshot } from "../../../scripts/grids/date-zones.mjs"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-54: the DRT runs a Date program that reads local time once per zone of D-17's TZ matrix (UTC, New York,
  * London, Lord Howe, Kathmandu, Apia, Sao Paulo, Amsterdam, Troll). The zone is the PROCESS's (realm.8: one host
@@ -42,7 +44,7 @@ afterAll(() => {
 })
 
 beforeAll(async () => {
-  const { program, outcomes } = await extractTypeValid(`${REPO}/${FIXTURE}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${REPO}/${FIXTURE}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   modules = program.modules.filter((m) => m.path === REL)
   const translation = translate(modules, { root: ROOT })

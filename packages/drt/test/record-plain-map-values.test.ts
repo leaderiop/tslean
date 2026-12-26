@@ -5,10 +5,12 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { PLAIN_OBJECT_KEYS, arbitraryFor, correlate } from "../src/arbitrary.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
 import type { TsRunner } from "../src/tsrunner.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P2-158: a `Record<string, V>` parameter reaches Node as a plain object and a `Map<K, V>` parameter as a `Map`. The
  * front marks the plain object's `map` (`plain: true`); DRT generates a plain object for it (its keys mixed with the
@@ -71,7 +73,7 @@ const plainOf = (entries: readonly (readonly [string, number])[]): unknown => co
 
 describe("a Record parameter reaches Node as a plain object, a Map parameter as a Map (T-P2-158)", () => {
   it("the front marks `Record<string, V>` and `{ [k: string]: V }` plain, and `Map<K, V>` not", { timeout: 120000 }, async () => {
-    const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const { program } = await recorded(join(dir, "tsconfig.json"), { root: dir })
     const param = (name: string): TsirType | undefined => program.modules[0]!.functions.find((f) => f.name === name)?.params[0]!.type
     expect(param("read")).toEqual(PLAIN)
     expect(param("passThrough")).toEqual(PLAIN)

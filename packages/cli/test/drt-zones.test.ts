@@ -5,12 +5,14 @@ import { dirname, join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { ZONES, ZONE_ENV, offsetTable, outsideDrift, tableText, zoneOf } from "@ts-lean/drt"
 import type { DrtReport } from "@ts-lean/drt"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../../translate/src/index.ts"
 import { runDrtCommand, parseDrtArgs } from "../src/commands/drt.ts"
 import { readTsirGoldens, tsirGoldenFiles } from "../src/corpus.ts"
 import { prepareWorkspace, processToolchain, readLakefile, resolveLake } from "../src/lean/index.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-77: `ts-lean drt --zone <name>` and `--zones matrix`, the product run of a program that reads local time (realm.8,
  * spec 007 §10 *The DRT rule*). The commands run on a repository root of their own (`fixtures/apps/local.ts`, the DRT's
@@ -58,7 +60,8 @@ async function rootOf(name: string, write: (file: string) => void): Promise<stri
   writeFileSync(join(root, "package.json"), `{ "type": "module" }\n`)
   write(join(root, CORPUS.scope, name))
   writeFileSync(join(root, CORPUS.tsconfig), JSON.stringify({ compilerOptions: { target: "ES2022", module: "ESNext", moduleResolution: "bundler", strict: true, noEmit: true, types: [] }, include: ["apps/**/*.ts"] }))
-  const extracted = await extractTypeValid(join(root, CORPUS.tsconfig), { repoRoot: join(root, CORPUS.sourceRoot) })
+  // The codes of a recording are plain text; the front end's own type names each of them.
+  const extracted = (await recorded(join(root, CORPUS.tsconfig), { root: join(root, CORPUS.sourceRoot) })) as Parameters<typeof tsirGoldenFiles>[0]
   const { files, manifest } = tsirGoldenFiles(extracted, { prefix: CORPUS.scopePrefix, source: CORPUS.source, scope: CORPUS.scope })
   for (const [file, text] of Object.entries(files)) writeFileSync(join(root, CORPUS.goldens, file), text)
   writeFileSync(join(root, CORPUS.goldens, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`)

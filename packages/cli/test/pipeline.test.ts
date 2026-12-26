@@ -919,9 +919,11 @@ describe("structure: type-valid extraction is the only extraction, and the corpu
   const rel = (file: string): string => file.slice(SRC.length + 1)
   /** `text` without its comments. */
   const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1")
-  /** The import statements of `text`: `import … from "…"`, comments removed. */
+  /** The import statements of `text`, `import … from "…"`, and what it takes from an `await import("…")`; comments removed. */
   const imports = (text: string): { readonly names: string; readonly from: string }[] =>
-    [...withoutComments(text).matchAll(/import\s+(?:type\s+)?([\s\S]*?)\s+from\s+["']([^"']+)["']/g)].map((m) => ({ names: m[1]!, from: m[2]! }))
+    [/import\s+(?:type\s+)?((?:(?!\bimport\b)[\s\S])*?)\s+from\s+["']([^"']+)["']/g, /const\s+(\{[^}]*\})\s*=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g].flatMap((form) =>
+      [...withoutComments(text).matchAll(form)].map((m) => ({ names: m[1]!, from: m[2]! })),
+    )
 
   it("only pipeline/extract.ts imports the front's extraction, and it is the type-valid door, in packages/cli/src", () => {
     // T-PIPE-07: the check moved into the front (`extractTypeValid`); the CLI door wraps it and maps its error. No file of
@@ -931,6 +933,14 @@ describe("structure: type-valid extraction is the only extraction, and the corpu
       .filter((f) => imports(readFileSync(f, "utf8")).some((i) => i.from === "@ts-lean/front" && /\bextractTypeValid\b/.test(i.names)))
       .map(rel)
     expect(importers).toEqual(["pipeline/extract.ts"])
+  })
+
+  it("the door loads the front end when it extracts, not when it is imported (T-P6-370)", () => {
+    // Every command and every test of a report reaches the door through the pipeline: a load at the top would tie them all to
+    // the front end. `writeProgram` (front/src/write.ts) is the one part of it a command imports, and it loads no compiler.
+    const value = (text: string): readonly string[] => [...withoutComments(text).matchAll(/^import\s+(?!type\b)[^;"']*?["']([^"']+)["']/gm)].map((m) => m[1]!)
+    const loads = walk(SRC).flatMap((f) => value(readFileSync(f, "utf8")).filter((from) => from.startsWith("@ts-lean/front")).map((from) => `${rel(f)}: ${from}`))
+    expect(loads).toEqual(["commands/extract.ts: @ts-lean/front/write.ts"])
   })
 
   it("every command that extracts imports extractTypeValid from pipeline/extract.ts", () => {

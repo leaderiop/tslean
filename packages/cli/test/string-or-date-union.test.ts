@@ -1,14 +1,16 @@
 import { resolve } from "node:path"
 import { expect, it } from "vitest"
-import { extractTypeValid } from "@ts-lean/front"
 import type { ModuleSourceMap } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import { leanCorpusTranslation } from "../src/corpus.ts"
 import { assembleReport, validateReport } from "../src/commands/verify.ts"
 import type { ReportStep } from "../src/commands/verify.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-57: the verification report names, for each test `x instanceof Date`, the located reliance on realm assumption 7
- * it rests on (EL-COMP-007 §10, EL-COMP-013 §4). The project is really extracted and translated; only the Lean
+ * it rests on (EL-COMP-007 §10, EL-COMP-013 §4). The project's TSIR is the front end's, recorded (T-P6-370), and it is really translated; only the Lean
  * introspection is a stand-in, so no Lean process runs. */
 
 type Report = {
@@ -21,7 +23,7 @@ const DIR = "packages/translate/test/fixtures/string-or-date-union"
 const FILE = `${DIR}/input.ts`
 
 it("each `instanceof Date` test is a realm-reliance entry of its declaration in the report, at the test", { timeout: 120_000 }, async () => {
-  const { program, realmReliances } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, realmReliances } = await recorded(`${DIR}/tsconfig.json`)
   const modules = program.modules as readonly TsirModule[]
   const { files, translation } = leanCorpusTranslation({ refused: [] }, [...modules], { root: "TsLeanCorpus", prefix: "" })
   const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)

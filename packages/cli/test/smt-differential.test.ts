@@ -29,9 +29,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { RESULT_LOCAL } from "@ts-lean/tsir"
-import { extractTypeValid } from "@ts-lean/front"
 import { replayCounterexample, solveQueries } from "@ts-lean/smt"
 import { openReplayTarget } from "../src/replay-target.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 const DEPTH = 3
 // Generous per-query budget: verdicts must not depend on machine load
@@ -881,7 +883,7 @@ beforeAll(async () => {
     }),
   )
   writeFileSync(join(dir, "index.ts"), SOURCE)
-  const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const { program } = await recorded(join(dir, "tsconfig.json"), { root: dir })
   mod = program.modules.find((m) => m.path === "index.ts")!
   diagnostics = program.diagnostics.map((d) => d.code)
   exportsOf = (await import(pathToFileURL(join(dir, "index.ts")).href)) as typeof exportsOf

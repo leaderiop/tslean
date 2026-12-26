@@ -6,13 +6,15 @@ import type { DrtReport, OracleCommand } from "@ts-lean/drt"
 import { fromJson, toJson } from "@ts-lean/tsir"
 import type { TsirModule } from "@ts-lean/tsir"
 import { OracleProcess } from "../../drt/src/run.ts"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { auditLibrary, processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-315: Lean issue 16887 on our toolchain. The compiler takes a `partial_fixpoint` for a function that always ends:
  * it infers that `spin` below always gives `some (ok _)`, drops the other branches at each call, and then the call, when
@@ -102,7 +104,7 @@ let oracle: OracleCommand
 
 beforeAll(async () => {
   project = tsProject({ "index.ts": SOURCE })
-  const { program } = await extractTypeValid(join(project, "tsconfig.json"), { repoRoot: project })
+  const { program } = await recorded(join(project, "tsconfig.json"), { root: project })
   module = program.modules.find((m) => m.path === "index.ts") as TsirModule
   const built = buildProgramOracle(processToolchain(resolveLake()), { modules: [module], repository: REPO }, join(tempDir("tsl-compiled-fixpoint-"), "ws"))
   if ("unavailable" in built) throw new Error(built.unavailable)

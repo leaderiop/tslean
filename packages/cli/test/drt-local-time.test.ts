@@ -2,8 +2,10 @@ import { resolve } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
 import { zonelessProblem } from "@ts-lean/drt"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-54 (review F4): the corpus view `ts-lean drt` runs carries the oracle entries' `readsLocalTime`, so a zone-less
  * run of a program that reads local time meets `zonelessProblem` (refused outside UTC) instead of comparing Node in the
@@ -18,7 +20,7 @@ const REL = `${FIXTURE}/input.ts`
 let modules: readonly TsirModule[] = []
 
 beforeAll(async () => {
-  const { program } = await extractTypeValid(`${REPO}/${FIXTURE}/tsconfig.json`, { repoRoot: REPO })
+  const { program } = await recorded(`${REPO}/${FIXTURE}/tsconfig.json`)
   modules = program.modules.filter((m) => m.path === REL)
 }, 600000)
 

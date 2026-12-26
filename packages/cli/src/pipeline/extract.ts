@@ -1,4 +1,3 @@
-import { extractTypeValid as extractTypeValidFront, ProjectErrors, schemaInputDomains } from "@ts-lean/front"
 import type { ExtractResult, SchemaInputDomain } from "@ts-lean/front"
 import { ProjectRefused } from "../corpus.ts"
 
@@ -15,8 +14,12 @@ export type CliExtractResult = ExtractResult & { readonly schemaDomains: readonl
  * The one CLI door onto the front's type-valid extraction (T-PIPE-04, C07.1; the check itself moved into the front
  * as `extractTypeValid`, T-PIPE-07, so package tests that may not import the CLI use it too): every command
  * extracts through here, and `pipeline.test.ts` fails if another file of `packages/cli/src` imports
- * `extractProgram`. */
+ * `extractProgram`.
+ *
+ * The front end is loaded by the first extraction, not with this module (T-P6-370): the report, the levels and the DRT
+ * commands import it through the pipeline and extract nothing, so a change of the front end is no change of theirs. */
 export async function extractTypeValid(tsconfig: string, projectDir: string): Promise<CliExtractResult> {
+  const { extractTypeValid: extractTypeValidFront, ProjectErrors, schemaInputDomains } = await import("@ts-lean/front")
   let schemaDomains: readonly SchemaInputDomain[] = []
   try {
     // The recognizer reads syntax only: it runs on the project the extraction opened, once it is type-valid.

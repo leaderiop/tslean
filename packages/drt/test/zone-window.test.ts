@@ -4,12 +4,14 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../../translate/src/index.ts"
 import { prepareWorkspace, processToolchain, readLakefile, resolveLake } from "../../cli/src/lean/index.ts"
 import { ZONE_ENV } from "../src/run.ts"
 import type { DrtFunction, DrtReport, DrtZone, OracleCommand } from "../src/run.ts"
 import { GREGORIAN_CYCLE, RANGE_END, ZONES, zoneOf } from "../src/zones.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-80: the oracle's zone after the end of its offset table (spec 007 §10 *The window of the table*). A zone that
  * still changes its offset after 2041 is given with the table of the 400 years from there, which `TsLean.JsDate.Zone`
@@ -35,7 +37,7 @@ const lean = processToolchain(resolveLake(), { timeoutMs: 900000 })
 
 beforeAll(async () => {
   zones = await Promise.all(ZONES.map(zoneOf))
-  const { program } = await extractTypeValid(`${REPO}/${FIXTURE}/tsconfig.json`, { repoRoot: REPO })
+  const { program } = await recorded(`${REPO}/${FIXTURE}/tsconfig.json`)
   modules = program.modules.filter((m) => m.path === REL)
   const translation = translate(modules, { root: ROOT })
   functions = translation.oracle.map((e) => ({
