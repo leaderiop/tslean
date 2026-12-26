@@ -3,7 +3,7 @@ id: T-P6-363
 title: "Translator tests read a recorded TSIR document instead of starting the TypeScript front end"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf198-impl-T-P6-363
 claimed_at: 2026-12-26T18:12Z
 size: L
@@ -113,3 +113,26 @@ A test asks for the TSIR of its program and gets a committed document, named by 
   - `arriving` holds seven files of branches that were open; the last batch takes them too.
   - `literal-node-text` uses an option only the lowering has (`keepEffectComputations`), and `opaque-entries` reads the registry of the front end: end-to-end, or a new option.
   - `name-capture` walks every fixture directory, so each new fixture would need a recording from it: decide that in its batch.
+
+### 2026-12-26T19:01Z · wf198-rev-T-P6-363 · review → in-progress (changes requested)
+- Verdict: changes requested. The design and the three moved files are right. The defects below are in the code of the writer and of the name, and the batches would build on them. Base: `main` 6a5a4fea4, the branch is 0 behind.
+- Findings, each reproduced:
+  - [ ] **F1. A recording can hold the absolute path of the checkout or of a random directory, so it is stale everywhere else.** All 551 configs of `packages/{translate,front}/test/fixtures` recorded in two worktrees of the same commit: 549 equal, 2 differ under one name. `project-outside-root/paths-import`: any accepted program with `paths` records `compilerOptions.pathsBasePath: "/home/…/<worktree>/…"`. `mono-faults`: the message of a refusal names the file by its absolute path (TS6053). A program of a test's own differs in every run: `import * as b from "./b.js"; export const a: number = b` gives `Type 'typeof import("/tmp/record-tsir-nbll0U/program/b")'…`, then another random name, so its freshness is red for ever. `paths` is supported by `programInputs` and has a test row, but no recording of it survives a second worktree (the sentinel's). Wanted: the root is written in one neutral form, in the options and in the messages, and turned back by the reader where a test can see it; and the writer refuses a text that still holds the root or its scratch directory. Tests: a program with `paths` and a refusal that names a file, each recorded from two roots, give one text.
+  - [ ] **F2. A program with files of its own is recorded in whatever surrounds TMPDIR.** The same request, the same name, TMPDIR in `/tmp` and in `<worktree>/.tmp` (the one the protocol prescribes): `import { Option } from "effect"` is refused with TS2307 in the first and accepted in the second, where the lookup climbs to the `node_modules` of the checkout; `import.meta.url` under `nodenext` without a package.json is refused with TS1470 in the first and accepted in the second, where the `"type": "module"` of the checkout counts. `checkInputs` skips the package check when `request.files` is there, and the name has `packages: []`. The test "the same text from any place" writes a package.json and imports nothing, so it does not see it. Wanted: what is read above the root is part of the request, or its place is fixed and the writer refuses a program that read above it.
+  - [ ] **F3. `filesOfRoot` drops a symbolic link in silence.** `readdirSync` gives a linked `node_modules` neither as a file nor as a directory. `writeAlone` of `support/unsound-programs.ts` links the checkout's `node_modules`, and `s05.ts` and `s05b.ts` import `effect`: `unsound-programs` is on `toMove`. The recording is then made of another program than the test wrote: refused, or right by the accident of F2. Wanted: a link to installed packages is named by the packages used and their versions and is there when the recording is made; any other link is an error.
+  - [ ] **F4. The name does not hold package.json, and the writer does not see that.** Program of the repository, `"type": "module"` against `"commonjs"` in the package.json beside the config: one name (7461767c06…), once accepted and once TS1470. The header says "an edited program has another name and its old recording answers for nothing". So does a change of `imports` or `exports` there. Wanted: every package.json from the files of the program up to the root is an input.
+  - [ ] **F5. The check of installed packages only asks whether ANY package is named.** `import { p } from "p"; import { q } from /* c */ "q"` records with `packages: ["p@1.0.0"]`; another version of `q` keeps the name. With one package it is refused, which is all the test covers. Wanted: compare the packages TypeScript loaded with the named ones, one by one (the dependencies of a named one apart, or named too).
+  - [ ] **F6. Mutants that survive** (the five test files of the diff's machinery run for each):
+    - `afterAll` of `recordings()` never calls `checkAsked` (`if (false)`): the end-of-file check is tested only as a function, not that a real test file has it;
+    - `if (run.status !== 0 && existsSync(file))` → `if (false)` in `recordTests`: after a red run the old entries of the list are lost;
+    - `selects = config(file) || selects` → `selects = config(file)`: a config with its own `files` that extends a base without any then takes everything beside it;
+    - `|| (request !== undefined && !isDeepStrictEqual(own, request))` removed in `check`: a test, or why the comparison of the names covers it.
+- For the record, no change asked: a file that moved stays in `AT_START`, so its name can go back to `toMove` without a red test. No static list can prevent that; the reviewer of a batch reads the diff of the JSON.
+- Deviations: 1 (no earlier review), 3 (`.json.gz`), 4 (touches), 5 (`check-extract-callers`) accepted. 2 accepted: T-P6-385 is filed and T-P6-EXIT waits on it. 6 (bound of 30 runs) accepted.
+- Run by the reviewer:
+  - `node scripts/check-plan.mjs --touches-diff T-P6-363` → exit 0, 22 paths; tracker diff empty; `check-plan`, `check-front-hygiene`, `typecheck:packages` → ok
+  - a `throw` as first line of `packages/front/src/extract.ts`: the three moved files and `recorded-tsir` → 39 passed; `array-sort` (not moved) → failed with it
+  - `recorded-tsir-fresh`, `translate-front-free-guard`, `check-extract-callers`, `vitest-projects` → 35 passed; `record-tsir.mjs --check` → exit 0, 1.6 s; the 17 static steps → exit 3, their pass
+  - 16 mutants of the reviewer: 12 killed, 4 survived (F6)
+  - not run: the suite of `packages/translate` (taken out of the queue when F1 was found); the rest of the pre-merge gate
+- Baseline-only: not applicable (no full check, §9.2)
