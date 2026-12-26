@@ -3,7 +3,7 @@ id: T-P6-227
 title: "The depth budget and the `sort()` rows of the reference run describe Lean's elaborator, not the kernel"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf185-impl-T-P6-227
 claimed_at: 2026-12-26T00:21Z
 size: M
@@ -84,7 +84,7 @@ So the limit is time, not depth, and it differs by form. `sort()` is refused wit
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rules are killed
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The text limits (`TEXT_LIMIT`, `TEXT_BUDGET`), measured by T-P6-222.
@@ -147,12 +147,12 @@ So the limit is time, not depth, and it differs by form. `sort()` is refused wit
 | `new Map(xs.map((x) => [String(x % 3), x])).size`, the `Set` and the `Object.entries` of it | 1473 to 1857 | not measured | 1473 to 1857 | 2966 to 3734 |
 
 - Findings:
-  - [ ] F1. "A number an operation answers is evaluated with it" (`num`: `this.deferred = 0`; `libCall`: `isNum(v) && e.receiver === null`) is false for the operations that check no range. `neg`, `Math.abs`, `Math.sign`, `Math.max`, `Math.min` answer `pure` of a term (`-i`, `if 0 ≤ i then i else -i`, `foldl maxStep`), which stays put off. The row "`Math.max(t, x)` adds 0" of the task's test pins the wrong rule. Judge every numeric row (`floor`, `trunc`, `round`, `pow`, `mod`, `neg`, `parseInt`, …; `floor` at 9777 and `pow` at 8889 do pass), or make the Lean definitions force their result, if no statement changes.
-  - [ ] F2. `DEFER_DEPTH` (5) was measured on `t + "a"` and is given to every library form. `slice` nests at least three times as deep, `trim` and `=== … ? … : …` more than twice, `new Set([...t])` more than its estimate. Measure each row of `REFERENCE` that takes its receiver or an argument unevaluated, and give each its own depth (or one bound above all of them); the comparison of two texts inside a choice too.
-  - [ ] F3. A `Map`, a `Set` or a plain object with keys that are texts or booleans is a `foldl` nobody forces: it nests with each element of its SOURCE list, duplicates included. `mapOfPairs` and `setOfArrayRow` note no depth since `call.nest(buildCost * (i + 1))` was removed. Distinct text keys hide it (the work budget stops them near 300). Number keys (`setM`, `addM`) pass.
-  - [ ] F4. Lean rows for F1 to F3 at the edge of the new estimate, in the fixture (`FORMS`, `edge`), and probes of the neighbouring rows not listed here: the general rule, not these twelve forms.
-  - [ ] F5. The texts that state the wrong rule: the DEPTH comment of `model-run.ts`, the 008 row and its history ("only a list built by a callback and the operations put off …"), and the measurements in the handoff.
-  - [ ] F6. Test rows for surviving mutants of my own: `{ v: error.value, …, deferred: 0 }` (catch binding); `[0, 0]` for `[listed, listed]` in `sortCompareRow`; `walk(Number(t))` for `walk(Number(t > s ? t : s))` in `sliceRow`; `weight >= LITERAL_WEIGHT` (no row sits at the exact weight). `this.keyed(o, key)` for `this.keyed(o, key, true)` in `ownRead` survives because `plain` is dead where `sought` is given: drop the argument.
+  - [x] F1. "A number an operation answers is evaluated with it" (`num`: `this.deferred = 0`; `libCall`: `isNum(v) && e.receiver === null`) is false for the operations that check no range. `neg`, `Math.abs`, `Math.sign`, `Math.max`, `Math.min` answer `pure` of a term (`-i`, `if 0 ≤ i then i else -i`, `foldl maxStep`), which stays put off. The row "`Math.max(t, x)` adds 0" of the task's test pins the wrong rule. Judge every numeric row (`floor`, `trunc`, `round`, `pow`, `mod`, `neg`, `parseInt`, …; `floor` at 9777 and `pow` at 8889 do pass), or make the Lean definitions force their result, if no statement changes.
+  - [x] F2. `DEFER_DEPTH` (5) was measured on `t + "a"` and is given to every library form. `slice` nests at least three times as deep, `trim` and `=== … ? … : …` more than twice, `new Set([...t])` more than its estimate. Measure each row of `REFERENCE` that takes its receiver or an argument unevaluated, and give each its own depth (or one bound above all of them); the comparison of two texts inside a choice too.
+  - [x] F3. A `Map`, a `Set` or a plain object with keys that are texts or booleans is a `foldl` nobody forces: it nests with each element of its SOURCE list, duplicates included. `mapOfPairs` and `setOfArrayRow` note no depth since `call.nest(buildCost * (i + 1))` was removed. Distinct text keys hide it (the work budget stops them near 300). Number keys (`setM`, `addM`) pass.
+  - [x] F4. Lean rows for F1 to F3 at the edge of the new estimate, in the fixture (`FORMS`, `edge`), and probes of the neighbouring rows not listed here: the general rule, not these twelve forms.
+  - [x] F5. The texts that state the wrong rule: the DEPTH comment of `model-run.ts`, the 008 row and its history ("only a list built by a callback and the operations put off …"), and the measurements in the handoff.
+  - [x] F6. Test rows for surviving mutants of my own: `{ v: error.value, …, deferred: 0 }` (catch binding); `[0, 0]` for `[listed, listed]` in `sortCompareRow`; `walk(Number(t))` for `walk(Number(t > s ? t : s))` in `sliceRow`; `weight >= LITERAL_WEIGHT` (no row sits at the exact weight). `this.keyed(o, key)` for `this.keyed(o, key, true)` in `ownRead` survives because `plain` is dead where `sought` is given: drop the argument.
 - Mutations: 41 of my own applied (14 test files of the task and its neighbours, `TSL_LEAN_PROBE=skip`), 36 killed, 5 survivors (F6).
 - Read and accepted: the merge with T-P6-232 in `ev` / `value` / `evaluated`, the cast, the `let`; the structural sorts and `stableSort_eq`; `sameUnits_iff`; `touches` past the filing (an estimate miss).
 - Scripts kept for the next round, in the worktree: `.tmp/rev/gen.mjs` (search and emission), `forms2.mjs`, `forms3.mjs`, `split.py`, `run.sh`, `res.py`; copy a `forms*.mjs` to `forms.mjs` to run it.
@@ -206,8 +206,8 @@ export const SECOND: number = size(N, FIRST)
 
   The same forms written inline, in one constant, pass: the kernel evaluates the argument first. Readers that look at the value in each iteration (`Math.abs(t)`) pass too. The statement forms (`if`, `switch`, `continue`, `break`, nested loops, field updates, records, calls, `reduce` with a record) all pass at their edge: no finding.
 - Findings:
-  - [ ] F7. Count the depth of a constant's own run where it is read. Tried here and taken back: `peak` saved, set to 0 and restored beside `work` in `constantValue`, and `this.peak` (`run.peak` in `runConstant`) recorded in place of `deferred`. With it the 31 forms of `c`, `d` and `g` (the first four rows, the last, a `filter` over 1300 texts) are refused past the sum or pass in Lean (`a` and `b`, the 1400 and 2000 texts, were not run again), and the 858 tests of the seven `model-run` / `constant-kernel-budget` files stay green. It refuses more than it must where the reader evaluates the constant at once (`Math.abs` over a constant of 690 `Math.abs`: 105 iterations instead of 797): measure whether an operation that settles or looks at its operand can take the constant's depth apart from what is put off after it, or record the cost.
-  - [ ] F8. Rows for F7 in `input.ts` (a constant reading a constant, at the edge) and `refused.ts` (one past it), with one chain of three constants; and the DEPTH comment of `model-run.ts` and the `TSL-E502` row say that a constant is evaluated where it is read. No test tells the two rules apart today.
+  - [x] F7. Count the depth of a constant's own run where it is read. Tried here and taken back: `peak` saved, set to 0 and restored beside `work` in `constantValue`, and `this.peak` (`run.peak` in `runConstant`) recorded in place of `deferred`. With it the 31 forms of `c`, `d` and `g` (the first four rows, the last, a `filter` over 1300 texts) are refused past the sum or pass in Lean (`a` and `b`, the 1400 and 2000 texts, were not run again), and the 858 tests of the seven `model-run` / `constant-kernel-budget` files stay green. It refuses more than it must where the reader evaluates the constant at once (`Math.abs` over a constant of 690 `Math.abs`: 105 iterations instead of 797): measure whether an operation that settles or looks at its operand can take the constant's depth apart from what is put off after it, or record the cost.
+  - [x] F8. Rows for F7 in `input.ts` (a constant reading a constant, at the edge) and `refused.ts` (one past it), with one chain of three constants; and the DEPTH comment of `model-run.ts` and the `TSL-E502` row say that a constant is evaluated where it is read. No test tells the two rules apart today.
 - Re-run on 283c24828: `constant-kernel-budget.test.ts` → exit 0, 172 passed; `gen-corpus-lean --check` → exit 0; `check-registries`, `check-links`, `check-ccr` → exit 0; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff` → exit 0. Tracker diff empty. The `pnpm check` line stays unticked.
 - Mutations: 19 of my own (18 in `model-run.ts` over the seven files, 1 in `funs.ts`, `TSL_LEAN_PROBE=skip`), all killed.
 - Read and accepted: the depths per operation and per form, `SETTLED`, `choose`, the `logic` and `cond` forms, `Seeds.seeds`, the `ownRead` clean-up, the resolution of the rebase.
@@ -245,3 +245,22 @@ export const SECOND: number = size(N, FIRST)
   - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-227`, `check-registries`, `check-links`, `check-ccr` → exit 0
 - Not run again: the 55 files, the mutants, the Lean measurements and the other generators of the entry above. What `main` gained since f0538c9b8 is the heavy-run queue, its test and plan files.
 - `pnpm check` exits 0: deferred to the sentinel (§9.2).
+
+### 2026-12-26T11:33Z · wf189-rev-T-P6-227 · review → done
+- Verdict: **approved**, merged at once (§9.2). F1 to F8 are closed. No defect in the code found; two test rows added (below).
+- Read: the diff of F7 and F8 line by line (`Held`, `within`, `hold`, `looks`, `constantValue`, `choose`, the field write), `funs.ts`, the Lean sorts and `sameUnits`, the spec rows. Tracker diff empty, `check-plan --touches-diff` → exit 0.
+- Deviations judged: the list of what the implementer did not run again after its rebase is covered by the runs below. What a constant inside a list, a record or a choice costs is a refusal without need, never a failed module: accepted.
+- Re-run on 23f5253ba: `constant-kernel-budget.test.ts` → exit 0, 201 passed (Lean results may come from the probe cache); `gen-corpus-lean --check`, `check-registries`, `check-links`, `check-ccr`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan` → exit 0.
+- Probes, plain `lean` 4.34.0 on the emitted text, each constant at the largest size the translator emits:
+  - 150 forms of my own: constants that are texts, flags, lists, records, unions, tuples, functions, sorted lists, and maps, sets and objects with one text key, read by loops of `trim`, `!`, `-`, `Math.abs`, `slice`, spreads, closures, comparators and callbacks. With the budget at 7000 in place of 5600 and no heartbeat limit: 130 accepted, 20 with no emission. With the real budget and Lean's own 200000 heartbeats: 128 accepted, 22 with no emission. 0 rejected.
+  - 90 generated chains of two or three constants (a seed of my own), budget at 7000: 90 accepted.
+- Mutations: 30 listed, 29 applied (the text of one did not match): 24 killed, 5 alive. One is equivalent (a call's block body starts with nothing put off: each statement resets it). The other four are killed by the rows added:
+  - "no other form looks: a constant it is given stays put off": the closed list of the forms with `looks`, and the depths of `slice`, `at` and `Set.has` over a constant. Kills `looks` given to each of the three.
+  - "a field written keeps what is put off on the others", one more case: what is put off on the value written. Kills its removal from the maximum.
+- Pre-merge gate, on the tree rebased onto 7cf0552db:
+  - `heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4490 passed (record 40578bb2089a410c); `packages/cli` → exit 0, 994 passed (record 31565f3c579833b6)
+  - the five `gen-* --check`, the cheap gates, `check-lean-axioms.mjs TsLean` → exit 0; the static steps → exit 3 (its pass); the source guards, the eight listed test files, the digest test → exit 0
+  - steps 49, 50, 51, 52, 53, 71-census, 73, 75, 76, 78, 80-lake-oracle, 80-drt-pr, 81, 88, 89, 90 → exit 0
+- `main` moved to 26a5bd637 (T-P6-254, names of derived fields in the translator, and plan commits). Rebased without conflict and run again: the five generators, typecheck, the spec checks, the static steps (exit 3), the guards, the digest test, and 34 test files (the constants, the run, the sorts, the names, `vitest-projects`; 1193 passed) → exit 0.
+- R4: no regenerated artifact changes after either rebase. Digest: only `bytes` and `sha256` of the report differ from `main` (new library lemmas).
+- `pnpm check` exits 0: deferred to the sentinel (§9.2). baseline-only: yes (no failure seen). Hubs: none held.
