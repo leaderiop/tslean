@@ -938,10 +938,10 @@ function declaresField(ctx: LowerContext, type: TsirType, name: string): boolean
   return records.length > 0 && records.every((record) => record.fields.some((field) => field.name === name) || variantTagFields(ctx.types, record.id).has(name))
 }
 
-/** A read of a member that the program, or a package, adds to a type of the ES library or of another package (`xs.isEmpty` after `interface Array<T> { isEmpty:
- * boolean }` merges with the library's, T-P6-206), refused, located: the value is made without such a member, so the
- * read has no meaning to emit (the projection `xs.isEmpty` would be Lean's own). On an object of the program it is a member of
- * `Object`, which the value's own type does not have ({@link memberSources}). */
+/** A read of a member that the program, or a package, adds to a type of the ES library or of another package (`xs.isEmpty` after
+ * `interface Array<T> { isEmpty: boolean }` merges with the library's, T-P6-206), refused, located: the value is made without such a
+ * member, so the read has no meaning to emit (the projection `xs.isEmpty` would be Lean's own). On an object of the program it is a
+ * member of `Object`, which the value's own type does not have ({@link memberSources}). */
 function refuseAddedMember(ctx: LowerContext, node: Node, obj: TsirExpr, name: string | undefined): Diagnostic | undefined {
   if (name === undefined || "code" in obj.type) return undefined
   const receiver = unaliased(obj.type, declarations(ctx.types))
