@@ -706,12 +706,12 @@ const CENSUS_SURVIVORS: readonly CensusWrap[] = [
   },
   {
     key: "call-flows.ts:469", site: "src/lower/call-flows.ts|const signatures = source === undefined ? [] : certain(() => walk.adapter.callSignatures(source))", wrap: 1, query: "walk.adapter.callSignatures(source)", how: "proof",
-    reached: { target: "panic-packages/rest", decl: "input.ts#callWithCallableOk", outcome: "extracted:" },
+    reached: { target: "panic-packages/rest", decl: "input.ts#callWithCallableOk", outcome: "refused:TSL-E214" },
     text: `\`returnTypeOf\`: a miss is \`[]\`, not one signature, so the result's source (a callback argument's result, a Map's \`entries()\`, a string's \`charAt\`) is undefined, and ${SOURCE_UNKNOWN}. Counter-inputs: \`panic\` (\`replaceCallback\`, \`fromString\`), \`rest\` (\`callWithCallable\`, \`callWithCallableOk\`, \`callWithOverloads\`, \`callWithOverloadsOk\`, \`callWithAny\`), \`generic-constraint/package\` (\`nestedMakerArray\`, \`nestedVisitorLens\`)`,
   },
   {
     key: "call-flows.ts:471", site: "src/lower/call-flows.ts|return only === undefined ? undefined : certain(() => walk.adapter.signatureShape(only).returnType)", wrap: 1, query: "walk.adapter.signatureShape(only).returnType", how: "proof",
-    reached: { target: "panic-packages/rest", decl: "input.ts#callWithCallableOk", outcome: "extracted:" },
+    reached: { target: "panic-packages/rest", decl: "input.ts#callWithCallableOk", outcome: "refused:TSL-E214" },
     text: `\`returnTypeOf\`: a miss is undefined, the result's source, so ${SOURCE_UNKNOWN}. Counter-inputs: as call-flows.ts:469`,
   },
   {
