@@ -247,6 +247,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/optional-element-both-nils.test.ts",
   "packages/translate/test/optional-list-of-unknown.test.ts",
   "packages/translate/test/unknown-field-by-key.test.ts",
+  "packages/translate/test/library-member-by-key.test.ts",
   "packages/translate/test/reads-of-an-absent-tuple.test.ts",
   "packages/translate/test/unknown-field-by-union-key.test.ts",
   "packages/translate/test/element-of-narrowed-unknown.test.ts",

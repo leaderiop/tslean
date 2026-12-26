@@ -471,6 +471,16 @@ function libConstOf(ctx: LowerContext, qualified: string, node: Node): string | 
   return isEsGlobalAt(ctx.adapter, root) ? model : undefined
 }
 
+/** The library constant that `receiver[keyNode]` reads at `key`, the string the program fixes (`Math["PI"]`, T-P6-235): the one
+ * `receiver.key` reads ({@link libConstOf}). `undefined` when that names none. */
+function libConstByKey(ctx: LowerContext, node: Node, receiver: Node, key: string, keyNode: Node): Lowered | undefined {
+  const qualifier = qualifiedText(receiver)
+  const model = qualifier === undefined ? undefined : libConstOf(ctx, `${qualifier}.${key}`, receiver)
+  if (model === undefined) return undefined
+  const name = literalKeyOf(ctx, keyNode, LIBRARY_KEY)
+  return typeof name === "string" ? libConst(ctx, node, model) : name
+}
+
 /** Why a reference resolves to nothing the program holds: an ambient value
  * (declared in a `.d.ts` or with `declare`: the host provides it, its value is
  * not in the program), a local outside its TSIR scope (a binding read from
@@ -621,11 +631,17 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   const optionalChain = view.questionDotToken !== undefined
   // A property access reaches here only as a VALUE read: a call of a built-in method never lowers its callee as an expression
   // (`lowerCall` reads the row), so a method of the library read here is a detached one (T-FLOW-17).
-  const detached = detachedLibraryMethod(ctx, node)
+  const name = (view.name as unknown as { text: string }).text
+  const detached = detachedLibraryMethod(ctx, node, name)
   if (detached !== undefined) return refuseExpr(ctx, "TSL-E214", node, detached)
   const obj = lowerExpr(ctx, view.expression)
   if (isDiagnostic(obj)) return obj
-  const name = (view.name as unknown as { text: string }).text
+  return lowerMemberRead(ctx, node, view.expression, obj, name, optionalChain)
+}
+
+/** The read `node` of the member `name` of `receiver`, lowered to `obj`: `x.length` and `x?.length`, and of a value of the library
+ * `x["length"]`, `x?.["length"]` and `x[K]` too (T-P6-235). */
+function lowerMemberRead(ctx: LowerContext, node: Node, receiver: Node, obj: TsirExpr, name: string, optionalChain: boolean): Lowered {
   const errorRead = refuseErrorValueRead(ctx, node, obj, name)
   if (errorRead !== undefined) return errorRead
   const functionProperty = refuseFunctionProperty(ctx, node, obj, name)
@@ -638,9 +654,9 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   if (union !== undefined) {
     if (name !== "length") return refuseExpr(ctx, "TSL-E214", node, `\`.${name}\` read on a union of primitive members: only \`length\` of a union of a string and an array of strings is read without narrowing; narrow it with \`typeof\` or \`Array.isArray\` first`)
     // `x?.length` on the union itself (never absent) reads as `x.length`.
-    return lowerSharedMemberRead(ctx, node, obj, union, deferredType(typeAt(ctx, node)), (receiver, type) => ({ k: "field", obj: receiver, name, optionalChain: false, type, span: ctxSpan(ctx, node) }))
+    return lowerSharedMemberRead(ctx, node, obj, union, deferredType(typeAt(ctx, node)), (member, type) => ({ k: "field", obj: member, name, optionalChain: false, type, span: ctxSpan(ctx, node) }))
   }
-  const accessor = lowerAccessorRead(ctx, node, view.expression, obj, name, optionalChain)
+  const accessor = lowerAccessorRead(ctx, node, receiver, obj, name, optionalChain)
   if (accessor !== undefined) return accessor
   const dataMember = refuseDataClassMember(ctx, node, obj, name)
   if (dataMember !== undefined) return dataMember
@@ -653,7 +669,29 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
     if (read !== type && "code" in read) return read
     return { k: "field", obj, name, optionalChain, type: read, span: ctxSpan(ctx, node) }
   }
-  return lowerFieldRead(ctx, node, view.expression, obj, name, optionalChain)
+  return lowerFieldRead(ctx, node, receiver, obj, name, optionalChain)
+}
+
+/** The member `name` that the member access `node` reads. The checker has a symbol for a name only: a key is looked up in the type of
+ * the receiver, its nils left out, as the checker looks a name up (`propertyNamed`, the library's type of a primitive included). */
+function memberRead(ctx: LowerContext, node: Node, name: string): SymbolRef | undefined {
+  if (node.kind === SyntaxKind.PropertyAccessExpression) return certain(() => ctx.adapter.symbolAt((node as unknown as { readonly name: Node }).name))
+  const receiver = certain(() => ctx.adapter.typeAt((node as unknown as { readonly expression: Node }).expression))
+  const present = receiver === undefined ? undefined : certain(() => ctx.adapter.nonNullable(receiver))
+  return present === undefined ? undefined : certain(() => ctx.adapter.propertyNamed(present, name))
+}
+
+/** The built-in the member access `node` reads as `name`, by the declaration of the member ({@link memberRead}): of a value, so an
+ * instance member, where it is read by a key. */
+function builtinRead(ctx: LowerContext, node: Node, name: string): BuiltinRef | undefined {
+  if (node.kind === SyntaxKind.PropertyAccessExpression) {
+    const origin = resolveOrigin(ctx.adapter, ctx.program, node)
+    return origin === undefined ? undefined : builtinRefOfOrigin(origin)
+  }
+  const member = memberRead(ctx, node, name)
+  const path = member === undefined ? undefined : ctx.adapter.declarationPaths(member)[0]
+  const owner = path === undefined || !isEsLibraryPath(path) ? undefined : certain(() => ctx.adapter.parentSymbol(member!))
+  return owner === undefined ? undefined : builtinRef(canonicalModelId({ owner: ctx.adapter.symbolName(owner), member: name, placement: "instance" }))
 }
 
 /** The read `node` of the field `name` of a record, `obj` the lowered `receiver`: the one rule of `o.f`, `o?.f`, `o["f"]` and
@@ -830,8 +868,7 @@ function plainObjectReceiver(ctx: LowerContext, obj: TsirExpr): boolean {
 function refusePlainObjectRead(ctx: LowerContext, node: Node, obj: TsirExpr, name: string | undefined, optionalChain: boolean): Diagnostic | undefined {
   const held = heldMap(ctx, obj)
   if (held === undefined || held.plain === true) return refuseAddedMember(ctx, node, obj, name)
-  const origin = resolveOrigin(ctx.adapter, ctx.program, node)
-  const ref = origin === undefined ? undefined : builtinRefOfOrigin(origin)
+  const ref = name === undefined ? undefined : builtinRead(ctx, node, name)
   if (ref !== undefined && ref.placement === "instance") return undefined
   const spelled = name === undefined ? (optionalChain ? "`?.[…]`" : "`[…]`") : `\`${optionalChain ? "?." : "."}${name}\``
   return refuseExpr(
@@ -950,13 +987,12 @@ function refuseAddedMember(ctx: LowerContext, node: Node, obj: TsirExpr, name: s
   const receiver = unaliased(obj.type, declarations(ctx.types))
   // The common read, of a field the record has: no query.
   if (declaresField(ctx, receiver.k === "option" ? receiver.some : receiver, name)) return undefined
-  const view = node as unknown as { readonly expression: Node; readonly name: Node }
-  const member = certain(() => ctx.adapter.symbolAt(view.name))
+  const member = memberRead(ctx, node, name)
   if (member === undefined) return undefined
   // The library's own member: no query.
   const paths = ctx.adapter.declarationPaths(member)
   if (paths.length > 0 && paths.every(isEsLibraryPath)) return undefined
-  const type = certain(() => ctx.adapter.typeAt(view.expression))
+  const type = certain(() => ctx.adapter.typeAt((node as unknown as { readonly expression: Node }).expression))
   const own = type === undefined ? undefined : certain(() => ctx.adapter.nonNullable(type))
   if (own === undefined || hasOwn(memberSources(ctx, own, name))) return undefined
   return refuseExpr(ctx, "TSL-E214", node, `\`.${name}\` read of a member added to a type from outside the library or the package that declares the type: the value is made without it, and the model holds the type's own members alone`)
@@ -978,11 +1014,10 @@ function refusePlainObjectKey(ctx: LowerContext, obj: TsirExpr, keyNode: Node, k
  * Lean projection `xs.indexOf` does not exist, so the read has no meaning to emit. Selected by the resolved origin
  * and the symbol's kind, never by spelling: a user record's field of function type, a library property
  * (`length`) and a static member are not this (T-FLOW-17). */
-function detachedLibraryMethod(ctx: LowerContext, node: Node): string | undefined {
-  const origin = resolveOrigin(ctx.adapter, ctx.program, node)
-  const ref = origin === undefined ? undefined : builtinRefOfOrigin(origin)
+function detachedLibraryMethod(ctx: LowerContext, node: Node, name: string): string | undefined {
+  const ref = builtinRead(ctx, node, name)
   if (ref === undefined || ref.placement !== "instance") return undefined
-  const symbol = certain(() => ctx.adapter.symbolAt((node as unknown as { name: Node }).name))
+  const symbol = memberRead(ctx, node, name)
   if (symbol === undefined || !ctx.adapter.symbolFacts(symbol).has("method")) return undefined
   return `\`.${ref.member}\` read as a value: a built-in method is bound to its receiver only at the call, so a detached method has no meaning in the model`
 }
@@ -1016,10 +1051,57 @@ function refuseErrorValueRead(ctx: LowerContext, node: Node, obj: TsirExpr, name
   return refuseExpr(ctx, "TSL-E214", node, `a member read${name === undefined ? "" : ` (\`.${name}\`)`} of an error value \`new Error(...)\` built: the error record is thrown, not read in the program`)
 }
 
+/** The subject of the `TSL-E214` details of a key of a value of the library. */
+const LIBRARY_KEY = "element access key on a value of the library"
+
+/** Is `obj` a value whose members its own type declares, and are not those of a type of the library: a record, a union of records, a
+ * plain object, or an `unknown` value (whose keys are read as properties, T-P0-45)? */
+function hasOwnKeys(ctx: LowerContext, obj: TsirExpr): boolean {
+  if (isTypeDiagnostic(obj.type)) return true
+  const holder = declaredHolder(ctx, presentType(ctx, obj.type))
+  return (holder !== undefined && holder.k !== "enum" && holder.k !== "typeofUnion") || plainObjectReceiver(ctx, obj) || isUnknownType(presentType(ctx, obj.type))
+}
+
+/** Can a value of `type` be a string: a key of that type names a property. */
+function holdsText(ctx: LowerContext, type: TsirType): boolean {
+  if (isTypeDiagnostic(type)) return false
+  const members = typeofUnionDeclOf(ctx, type)?.members ?? [unaliased(type, declarations(ctx.types))]
+  return members.some((member) => typeofTagOfMember(member, (id) => declarations(ctx.types).get(id)?.k === "enum") === "string")
+}
+
+/** The number whose text `key` is (`"0"`, `"-1"`): JavaScript makes a text of every key (ECMA-262 ToPropertyKey), so `xs["0"]` is
+ * `xs[0]`. `undefined` for any other text (`"length"`, `"01"`), which names a member. */
+function numberOfKey(key: string): number | undefined {
+  const value = Number(key)
+  return Number.isFinite(value) && String(value) === key ? value : undefined
+}
+
+/** `x[e]`. Where the program fixes `e` as a string, a value of the library has one rule for both spellings (T-P6-235): the text of a
+ * number reads the element at that number, and any other text names the member that the same read with a dot names
+ * ({@link lowerMemberRead}). A string the program does not fix may name any member, and is refused at the key, as on a record. */
 function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; argumentExpression: Node; questionDotToken?: unknown }
+  const key = constantKeyValue(ctx, view.argumentExpression, 0)
+  if (typeof key === "string") {
+    const constant = libConstByKey(ctx, node, view.expression, key, view.argumentExpression)
+    if (constant !== undefined) return constant
+  }
   const arr = lowerExpr(ctx, view.expression)
   if (isDiagnostic(arr)) return arr
+  const isLibraryValue = !hasOwnKeys(ctx, arr)
+  let position: number | undefined
+  if (isLibraryValue && typeof key === "string") {
+    const name = literalKeyOf(ctx, view.argumentExpression, LIBRARY_KEY)
+    if (typeof name !== "string") return name
+    position = numberOfKey(name)
+    if (position === undefined) {
+      const detached = detachedLibraryMethod(ctx, node, name)
+      if (detached !== undefined) return refuseExpr(ctx, "TSL-E214", node, detached)
+      // `xs["NaN"]`: the checker takes it for a number, and it names no member.
+      if (memberRead(ctx, node, name) === undefined) return refuseExpr(ctx, "TSL-E214", view.argumentExpression, `${LIBRARY_KEY} that names no member of it: ${JSON.stringify(name)}`)
+      return lowerMemberRead(ctx, node, view.expression, arr, name, view.questionDotToken !== undefined)
+    }
+  }
   const errorRead = refuseErrorValueRead(ctx, node, arr, undefined)
   if (errorRead !== undefined) return errorRead
   const functionProperty = refuseFunctionProperty(ctx, node, arr, undefined)
@@ -1029,7 +1111,16 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   // An element read of a union of a string and an array of strings (T-P6-22): a code unit or an element, per member.
   if (optionalTypeofUnion(ctx, arr.type)) return refuseExpr(ctx, "TSL-E214", node, "`?.[…]` read on an optional union of primitive members: test it against `undefined` first, then read the element")
   const union = typeofUnionDeclOf(ctx, arr.type)
-  if (union !== undefined) return lowerSharedElementRead(ctx, node, arr, union, view.argumentExpression)
+  const elementIndex = (): Lowered => {
+    if (position !== undefined) return { k: "lit", value: position, type: { k: "lit", value: position }, span: ctxSpan(ctx, view.argumentExpression) }
+    const index = lowerExpr(ctx, view.argumentExpression)
+    if (isDiagnostic(index) || !isLibraryValue || typeof key !== "object" || !holdsText(ctx, index.type)) return index
+    return refuseExpr(ctx, "TSL-E214", view.argumentExpression, `${LIBRARY_KEY} that may be a string the program's constants do not fix: ${key.why} — a string names a member, and which one is not known`)
+  }
+  if (union !== undefined) {
+    const index = elementIndex()
+    return isDiagnostic(index) ? index : lowerSharedElementRead(ctx, node, arr, union, index)
+  }
   const keyed = literalUnionKeyedRead(ctx, node, arr, view.expression, view.argumentExpression, view.questionDotToken !== undefined)
   if (keyed !== undefined) return keyed
   const name = recordElementKey(ctx, node, arr, view.argumentExpression, READ_KEY_ALSO)
@@ -1037,7 +1128,7 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
     if (typeof name !== "string") return name
     return lowerFieldRead(ctx, node, view.expression, arr, name, view.questionDotToken !== undefined)
   }
-  const index = lowerExpr(ctx, view.argumentExpression)
+  const index = elementIndex()
   if (isDiagnostic(index)) return index
   const plainKey = refusePlainObjectKey(ctx, arr, view.argumentExpression, index)
   if (plainKey !== undefined) return plainKey
@@ -1095,10 +1186,15 @@ function arrayElementType(ctx: LowerContext, type: CheckerType): CheckerType | u
   return array === true ? certain(() => ctx.adapter.typeArguments(type))?.[0] : undefined
 }
 
-/** The checker's type of the member of the tuple `type` at the numeric literal `key`; `undefined` for any other type or key. */
+/** The checker's type of the member of the tuple `type` at `key`, a numeric literal or a string the program fixes to the text of a
+ * number (`t["0"]`, T-P6-235); `undefined` for any other type or key. */
 function tupleMemberType(ctx: LowerContext, type: CheckerType, key: Node): CheckerType | undefined {
-  if (key.kind !== SyntaxKind.NumericLiteral) return undefined
-  return certain(() => ctx.adapter.tupleElements(type))?.[Number((key as unknown as { text: string }).text)]?.type
+  const elements = certain(() => ctx.adapter.tupleElements(type))
+  if (elements === undefined) return undefined
+  if (key.kind === SyntaxKind.NumericLiteral) return elements[Number((key as unknown as { text: string }).text)]?.type
+  const text = constantKeyValue(ctx, key, 0)
+  const position = typeof text === "string" ? numberOfKey(text) : undefined
+  return position === undefined ? undefined : elements[position]?.type
 }
 
 // --- reads shared by the members of a union of a string and an array (T-P6-22) --------------------------
@@ -1109,9 +1205,7 @@ function tupleMemberType(ctx: LowerContext, type: CheckerType, key: Node): Check
  * `undefined`, refused `TSL-E246` where it needs the element: an out-of-range read is `undefined` for both members, so
  * each member's existing rule is the union's, and no third is made). `x?.[i]` on the union itself (never absent) is
  * `x[i]`. */
-function lowerSharedElementRead(ctx: LowerContext, node: Node, arr: TsirExpr, union: TypeofUnionDecl, keyNode: Node): Lowered {
-  const index = lowerExpr(ctx, keyNode)
-  if (isDiagnostic(index)) return index
+function lowerSharedElementRead(ctx: LowerContext, node: Node, arr: TsirExpr, union: TypeofUnionDecl, index: TsirExpr): Lowered {
   const checked = deferredType(typeAt(ctx, node))
   const type = flagEvidence(ctx).indexReads ? checked : uncheckedIndexReadType(ctx, node, arr, checked, () => useTakesAbsent(ctx, node))
   if (type !== checked && "code" in type) return type

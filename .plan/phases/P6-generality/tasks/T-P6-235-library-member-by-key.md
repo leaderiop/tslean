@@ -3,7 +3,7 @@ id: T-P6-235
 title: "`xs[\"length\"]`, `s[\"length\"]` and `set[\"size\"]` are extracted as index reads at a string: the emitted Lean does not elaborate"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf190-impl-T-P6-235
 claimed_at: 2026-12-26T07:16Z
 size: S
