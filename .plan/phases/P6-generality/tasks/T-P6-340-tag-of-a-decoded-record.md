@@ -3,9 +3,9 @@ id: T-P6-340
 title: "`JSON.parse(s) as A` decodes a record without its tag: a text with `\"_tag\":\"Q\"`, or with no tag, is the variant `A` in Lean, a silent wrong value"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf196-impl-T-P6-340
+claimed_at: 2026-12-26T16:43Z
 size: S
 priority: critical-path
 depends_on: [T-P6-243]
@@ -13,9 +13,11 @@ human_gate: null
 touches:
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/translate/src/adapters/json.ts"
+  - "packages/translate/src/expr.ts"
   - "lean/TsLean/Lib/Json.lean"
   - "packages/translate/test/json-parse-of-a-tag.test.ts"
   - "packages/translate/test/fixtures/json-parse-of-a-tag/**"
+  - "packages/translate/test/adapter-json.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
