@@ -66,6 +66,7 @@ Cases:
 - T-P6-393 — Tests that open the same program many times keep one checker open
 
 Found on the way (one line each: the program, what happens, what should happen):
+- Three test files of `packages/front/test` fail in full checks on a busy machine and pass alone, so each run pays for them twice: `refused-enum-member-names` (23 times in 14 days), `library-container-names` (5 times), `result-annotated-variant` (sentinel log of f493a8ad4, 2026-12-26). Each walks every read that may panic in one test of 20 s or more. They should do less repeated work (as T-P6-383) or be split, not get a longer limit.
 
 ## O4 — Values of type unknown
 
