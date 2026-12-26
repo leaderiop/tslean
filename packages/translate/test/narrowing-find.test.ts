@@ -2,11 +2,13 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { at, arrayOf, big, lambda, lit, option, outcome as runOf, undef, BOOL, NUM, VOID } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-161: `xs.find(claims)` with a type predicate, typed at the claimed variant while the row gives the receiver's
  * element. The value found is narrowed to the variant: a claim that is false of it is a model failure, never the claimed
@@ -102,7 +104,7 @@ function term(v: unknown, type: TsirType, e: Emitted): string {
 }
 
 async function fixture(): Promise<Emitted> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   return { mod, others: program.modules.filter((m) => m !== mod), text: moduleText(mod).join("\n") }

@@ -2,9 +2,11 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
@@ -73,7 +75,7 @@ function guardFor(row: Row, node: unknown): string {
 }
 
 async function fixture(tsconfig: string, rel: string): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(tsconfig, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(tsconfig)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === rel) as TsirModule
 }

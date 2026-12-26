@@ -3,11 +3,13 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { ELABORATION_BUDGET, LADDER_COMPILE_BUDGET, elaboration, elaborationDepth, flatLadderCost, flatLadderFits } from "../src/funs.ts"
 import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome, Translation } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-OUT-21 (C10.18, D-05): a function whose `do` block is long enough fails to elaborate in Lean with `maximum recursion
  * depth has been reached` (`maxRecDepth`, 512 by default), at its own `def`, and the error fails the whole module. Lean's
@@ -213,7 +215,7 @@ export function fixtureSource(): string {
  * ------------------------------------------------------------------ */
 
 async function extracted(): Promise<TsirModule> {
-  const { program } = await extractTypeValid(`${FIXTURE}/tsconfig.json`, { repoRoot: REPO })
+  const { program } = await recorded(`${FIXTURE}/tsconfig.json`)
   return program.modules.find((m) => m.path === `${FIXTURE}/input.ts`) as TsirModule
 }
 

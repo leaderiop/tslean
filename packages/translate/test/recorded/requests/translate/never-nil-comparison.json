@@ -1,0 +1,5 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/never-nil-comparison/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/never-nil-comparison/tsconfig.refused.json"},
+  {"tsconfig":"packages/translate/test/fixtures/never-nil-comparison/tsconfig.unchecked.json"}
+]

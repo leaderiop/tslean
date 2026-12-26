@@ -2,10 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-182: the test of a union value that holds the truthiness of an option (`if ((s || i) || !b)` with
  * `b: string | null`). The option's test had an untyped binder, Lean postponed its body, and the `match` that tests the
@@ -69,7 +71,7 @@ const ROWS: Readonly<Record<string, readonly (readonly Value[])[]>> = {
 const ELABORATED = ["dateOption", "narrowedRecord"]
 
 async function fixture(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }

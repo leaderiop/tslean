@@ -17,8 +17,9 @@ import type { SourceSpan, TsirProgram } from "@ts-lean/tsir"
  * `tests/recorded-tsir-fresh.test.ts` makes every recording again and compares it.
  *
  * Which files a program reads is decided here without TypeScript, by a rule that takes too many rather than too few:
- * every path a string literal of a file can mean, whether it is an import or not. The writer compares the set with the
- * files and the packages TypeScript loaded and refuses to record a program that read one outside it.
+ * every path a string literal of a file can mean, whether it is an import or not, but none that only a comment names. The
+ * writer compares the set with the files and the packages TypeScript loaded and refuses to record a program that read one
+ * outside it.
  *
  * The text of a recording is the same in every checkout: where the front end names the root of the program or the
  * repository by its absolute path, a recording has {@link ROOT} or {@link REPOSITORY}, and the reader puts back the path the
@@ -114,6 +115,11 @@ function parseConfig(text: string, name: string): Config {
     throw new Error(`${name}: not a tsconfig: ${String(error)}`)
   }
 }
+
+/** `text` with a space for each comment: a path in one is no file of the program, and a fixture likes to name its test there.
+ * Strings and templates stay as they are, for they hold the paths. A quote or a slash in a regular expression can be taken
+ * for the start of one or of a comment; a file missed for that is one the writer refuses to record. */
+const withoutComments = (text: string): string => text.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\[^]|[^`\\])*`|\/\/[^\n]*|\/\*[^]*?\*\//g, (match) => (match.startsWith("/") ? " " : match))
 
 const EXTENSIONS = ["", ".ts", ".tsx", ".mts", ".cts", ".d.ts", ".d.mts", ".d.cts", ".js", ".jsx", ".mjs", ".cjs", ".json"]
 
@@ -238,11 +244,15 @@ export function programInputs(tsconfig: string, root: string = REPO): ProgramInp
     // them all: one that reads any (`#name`, its own name) is refused by the writer.
     if (configs.has(path) || basename(path) === "package.json") continue
     manifestsAbove(dirname(path))
-    const text = files.get(below(root, path)!)!
+    const whole = files.get(below(root, path)!)!
+    // In JavaScript TypeScript reads the types of the comments, and follows the imports in them.
+    const text = /\.[cm]?jsx?$/.test(path) ? whole : withoutComments(whole)
     const dir = dirname(path)
     for (const [, literal] of text.matchAll(/["'`](\.{1,2}(?:\/[^"'`\n]*)?)["'`]/g)) for (const file of meant(resolve(dir, literal!))) add(file)
-    for (const [, literal] of text.matchAll(/<reference\s+path\s*=\s*["']([^"']+)["']/g)) for (const file of meant(resolve(dir, literal!))) add(file)
-    for (const [, specifier] of text.matchAll(/(?:\bfrom|\bimport|\brequire|\bmodule|<reference\s+types\s*=)\s*\(?\s*["']([^."'\n][^"'\n]*)["']/g)) {
+    for (const [, literal] of whole.matchAll(/<reference\s+path\s*=\s*["']([^"']+)["']/g)) for (const file of meant(resolve(dir, literal!))) add(file)
+    // The two forms of a reference are comments.
+    for (const [, types] of whole.matchAll(/<reference\s+types\s*=\s*["']([^"'\n]+)["']/g)) if (!types!.startsWith(".")) addPackage(packageName(types!), dir)
+    for (const [, specifier] of text.matchAll(/(?:\bfrom|\bimport|\brequire|\bmodule)\s*\(?\s*["']([^."'\n][^"'\n]*)["']/g)) {
       for (const { dir: base, pattern, targets } of paths) {
         const [before, after = ""] = pattern.split("*") as [string, string?]
         if (pattern.includes("*") ? !specifier!.startsWith(before) || !specifier!.endsWith(after) : pattern !== specifier) continue

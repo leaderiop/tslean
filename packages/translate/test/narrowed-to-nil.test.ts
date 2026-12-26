@@ -3,11 +3,13 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { isUnknownType } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import type { ExternalSignature } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-133: a read the checker narrowed to `null` or `undefined` is that nil's `()`, whatever option its place is declared
  * at, and a model failure where the value is not that nil. Each row runs the fixture function in Node and becomes a
@@ -119,7 +121,7 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
 }
 
 async function fixture(): Promise<Emitted> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   return { mod, text: moduleText(mod).join("\n") }

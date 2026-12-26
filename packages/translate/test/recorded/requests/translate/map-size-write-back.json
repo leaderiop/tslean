@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/map-size-write-back/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/map-size-write-back/tsconfig.refusals.json"}
+]

@@ -3,9 +3,11 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-140: a place declared at an option of a tagged union (`U | undefined`, `U | null`, `U | null | undefined`), read
  * whole or for its tag after the checker narrowed `U` to one variant while a nil is still possible. The Lean value is still
@@ -102,7 +104,7 @@ function term(v: unknown, type: TsirType, e: Emitted): string {
 }
 
 async function fixture(): Promise<Emitted> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   return { mod, refused: program.modules.find((m) => m.path === REFUSED) as TsirModule, text: moduleText(mod).join("\n") }

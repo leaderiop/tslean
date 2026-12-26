@@ -1,0 +1,3 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/lone-surrogate-literals/tsconfig.json"}
+]

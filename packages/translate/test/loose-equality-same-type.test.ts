@@ -2,11 +2,13 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-68: `a == b` / `a != b` over two operands of one primitive type lowers as `a === b` / `a !== b` (ECMA-262
  * §7.2.14 step 1). Each row runs the fixture function in a FRESH Node import and turns the answer into a `#guard` on the
@@ -88,7 +90,7 @@ function guardFor(row: Row, generic: ReadonlySet<string>): string {
 }
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
-  const { program, outcomes } = await extractTypeValid("packages/translate/test/fixtures/loose-equality-same-type/tsconfig.json", { repoRoot: REPO })
+  const { program, outcomes } = await recorded("packages/translate/test/fixtures/loose-equality-same-type/tsconfig.json")
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   const index = indexProgram([mod])

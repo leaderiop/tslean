@@ -345,10 +345,10 @@ describe("what is recorded", { timeout: 120_000 }, () => {
     await expect(inRepository({ "input.ts": `import { b } from "./b.js"\nexport const a = b\n` })).resolves.toContain('"v:input.ts#a"')
     const installed = { "node_modules/p/package.json": `{ "name": "p", "version": "1.0.0", "types": "index.d.ts" }`, "node_modules/p/index.d.ts": "export declare const p: number\n" }
     await expect(inRepository({ ...installed, "input.ts": `import { p } from "p"\nexport const a = 1\n` })).resolves.toContain('"v:input.ts#a"')
-    // a comment between the keyword and the name hides the package from the scan, alone or beside one that is named
-    await expect(inRepository({ ...installed, "input.ts": `import { p } from /* the */ "p"\nexport const a = 1\n` })).rejects.toThrow(/TypeScript read .*index\.d\.ts of p@1\.0\.0, which programInputs/)
+    // an escape in the name hides the package from the scan, alone or beside one that is named
+    await expect(inRepository({ ...installed, "input.ts": `import { p } from "\\u0070"\nexport const a = 1\n` })).rejects.toThrow(/TypeScript read .*index\.d\.ts of p@1\.0\.0, which programInputs/)
     const second = { ...installed, "node_modules/q/package.json": `{ "name": "q", "version": "2.0.0", "types": "index.d.ts" }`, "node_modules/q/index.d.ts": "export declare const q: number\n" }
-    await expect(inRepository({ ...second, "input.ts": `import { p } from "p"\nimport { q } from /* c */ "q"\nexport const a = 1\n` })).rejects.toThrow(/TypeScript read [^,]*index\.d\.ts of q@2\.0\.0, which programInputs/)
+    await expect(inRepository({ ...second, "input.ts": `import { p } from "p"\nimport { q } from "\\u0071"\nexport const a = 1\n` })).rejects.toThrow(/TypeScript read [^,]*index\.d\.ts of q@2\.0\.0, which programInputs/)
     // what a named package depends on is named, what it only happens to find is not
     const uses = { ...second, "node_modules/p/index.d.ts": `export { q as p } from "q"\n`, "input.ts": `import { p } from "p"\nexport const a = 1\n` }
     await expect(inRepository(uses)).rejects.toThrow(/of q@2\.0\.0, which programInputs/)

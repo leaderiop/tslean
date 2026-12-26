@@ -2,10 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { jsStringTerm, lineCommentText } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-78: a string literal, a template literal or an identifier expression
  * whose text equals a type alias name was typed as that alias by the front
@@ -21,7 +23,7 @@ const DIR = "packages/front/test/fixtures/literal-alias-text"
 const INPUT = `${DIR}/input.ts`
 
 async function fixture(): Promise<TsirModule> {
-  const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program } = await recorded(`${DIR}/tsconfig.json`)
   return program.modules.find((m) => m.path === INPUT) as TsirModule
 }
 

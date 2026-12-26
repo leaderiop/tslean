@@ -2,11 +2,13 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-BLT-15: no nested option in emitted Lean. JavaScript has ONE `undefined`: an element `undefined` of `(W | undefined)[]`
  * and an index out of range are the same value, so `xs[i]`, `xs.at(i)` and `xs.find(f)` over such an array are `Option W`
@@ -173,7 +175,7 @@ function genericFunctions(mod: TsirModule): ReadonlySet<string> {
 
 async function fixture(dir: string): Promise<TsirModule> {
   const rel = `${dir}/input.ts`
-  const { program, outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${dir}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === rel) as TsirModule
 }
@@ -332,7 +334,7 @@ describe("the element readers that stay opaque externals are typed by the TSIR r
 
   it("`pop` and `shift` mutate the receiver: the front refuses them (TSL-E313), so no nested option can come from them", async () => {
     const dir = `${DIR}/refused`
-    const { outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
+    const { outcomes } = await recorded(`${dir}/tsconfig.json`)
     const mine = outcomes.filter((o) => o.decl.startsWith(`v:${dir}/input.ts#`))
     expect(mine.map((o) => [o.decl.split("#")[1], o.status, o.codes])).toEqual([
       ["popped", "refused", ["TSL-E313"]],
@@ -597,7 +599,7 @@ const LITERAL = `${GAPS}/literal`
 const LITERAL_REL = `${LITERAL}/input.ts`
 
 async function literalFixture(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${LITERAL}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${LITERAL}/tsconfig.json`)
   // the chain-CALL form on a literal receiver is refused by the front (a method call through `?.` on a cast), so it never
   // reaches the translator: recorded, not lowered
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${LITERAL_REL}#`) && o.status !== "extracted").map((o) => [o.decl.split("#")[1], o.status, o.codes])).toEqual([

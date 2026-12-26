@@ -213,6 +213,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/local-builder-rebinding.test.ts",
   "packages/translate/test/splice-rebinding.test.ts",
   "packages/translate/test/lambda-builders.test.ts",
+  "packages/translate/test/lambda-builders-parity-end-to-end.test.ts",
   "packages/translate/test/local-types-scope.test.ts",
   "packages/translate/test/lone-surrogate-literals.test.ts",
   "packages/translate/test/loops.test.ts",

@@ -3,10 +3,12 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { isUnknownType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-235: a member of a list, a tuple, a string, a `Set` or a `Map` read by a string key (`x["length"]`, `x?.[LENGTH]`), and an
  * element read at the text of its index (`x["0"]`). Every function is run in Node (this process imports the fixture) at every nil its
@@ -108,7 +110,7 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
 const nilsOf = (type: TsirType): readonly unknown[] => (type.k !== "option" ? [] : [type.none === "undef" ? undefined : null])
 
 async function fixture(): Promise<Emitted> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   expect([...translate([mod]).declarations.values()].filter((d) => d.status === "refused")).toEqual([])

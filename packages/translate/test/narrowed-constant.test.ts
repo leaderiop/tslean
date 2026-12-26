@@ -2,12 +2,14 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome } from "../src/translation.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-172: a module constant whose initialiser reads a value a written type predicate narrowed falsely is refused where it
  * is (`TSL-E502`), and no other one is. The two sides are held by the real compiler: the constants the reference run lets
@@ -17,7 +19,7 @@ const DIR = "packages/translate/test/fixtures/narrowed-constant"
 const REL = `${DIR}/input.ts`
 
 const fixture = async (): Promise<TsirModule> => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }

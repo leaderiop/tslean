@@ -3,11 +3,13 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
 import { walkStmts } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-23: a read `rec[k]` of a `const` object literal whose key type is a union of its own keys lowers to a match on
  * `k` (`k === m₁ ? rec.m₁ : … rec.mₙ`). Each row runs the fixture function in a FRESH Node import and turns the answer
@@ -84,7 +86,7 @@ function guardFor(row: Row, generic: ReadonlySet<string>): string {
 }
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
-  const { program, outcomes } = await extractTypeValid("packages/translate/test/fixtures/literal-union-keyed-record-access/tsconfig.json", { repoRoot: REPO })
+  const { program, outcomes } = await recorded("packages/translate/test/fixtures/literal-union-keyed-record-access/tsconfig.json")
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   const index = indexProgram([mod])

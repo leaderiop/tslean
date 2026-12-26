@@ -1,0 +1,8 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/nested-option/chain/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/nested-option/externals/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/nested-option/gaps/literal/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/nested-option/gaps/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/nested-option/refused/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/nested-option/tsconfig.json"}
+]

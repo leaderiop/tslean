@@ -3,12 +3,14 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirTag, TsirType } from "@ts-lean/tsir"
 import { declResolver, jsonParseShape } from "@ts-lean/tsir/builtins"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { JSON_PARSE_ROW, decoderOf } from "../src/adapters/json.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-340: `JSON.parse(s) as A` for a variant `A` was the variant `A` in Lean whatever tag the parsed object has: the Lean record has no
  * field for it, and the decoder read the fields only. The decoder compares each tag a reader takes from the type (`expr.ts#recordTags`)
@@ -21,7 +23,7 @@ const NO_UNION = `${DIR}/no-union.ts`
 const REFUSED = `${DIR}/refused.ts`
 
 const extracted = async () => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   return { modules: new Map(program.modules.map((m) => [m.path, m])), refused: outcomes.filter((o) => o.status === "refused").map((o) => `${o.decl} ${o.codes.join(",")}`) }
 }
 type Run = (arg: string) => unknown

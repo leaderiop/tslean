@@ -2,13 +2,15 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { REBINDING_NAMES, rebindingRow, REBINDINGS, TAKEN_ELEMENTS, takenElementFn } from "../src/builders.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-31: a receiver-mutating built-in on an OWNED, NON-ESCAPING local builder is emitted as a rebinding of the
  * local (`out := TsLean.Array.concat out [x]`, `groups := TsLean.JsMap.set groups k v`), so the declaration extracts
@@ -27,7 +29,7 @@ const REFUSED_E313 = ["aliased", "captured", "keptResult", "onParameter", "store
 type Outcome = { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }
 
 async function fixture(keepReceiverMutation = false): Promise<{ mod: TsirModule; outcomes: readonly Outcome[] }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO, ...(keepReceiverMutation ? { keepReceiverMutation } : {}) })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`, keepReceiverMutation ? { keepReceiverMutation } : {})
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes }
 }
 

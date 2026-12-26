@@ -2,10 +2,12 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, canonicalText, declaredAs, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-14: unions discriminated by a common literal-typed property other than `_tag`/`kind`/`type` — `code` and
  * `status` (string literals), `success` (boolean literals, `tsir/0.8`) — are Lean inductives with one constructor per
@@ -173,7 +175,7 @@ function guardFor(row: { readonly fn: string; readonly args: readonly unknown[] 
 }
 
 async function extracted(): Promise<TsirModule> {
-  const { program } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
+  const { program } = await recorded(TSCONFIG)
   return program.modules.find((m) => m.path === REL) as TsirModule
 }
 

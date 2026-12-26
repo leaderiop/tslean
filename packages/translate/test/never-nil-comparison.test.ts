@@ -2,9 +2,11 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-183: a comparison of a function, a `Date` or another object with `undefined` or `null` is decided by its type, its
  * operand still evaluated; `-x` of a string, a boolean or a string enum negates its ToNumber, and of any other value that
@@ -78,7 +80,7 @@ const UNCHECKED: Rows = {
 }
 
 async function fixture(name: string, config: string): Promise<{ readonly mod: TsirModule; readonly text: string }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/${config}`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/${config}`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted" && o.status !== "typeOnly")).toEqual([])
   const mod = program.modules.find((m) => m.path === `${DIR}/${name}`) as TsirModule
   return { mod, text: moduleText(mod).join("\n") }
@@ -133,7 +135,7 @@ describe("a nil comparison and a negation at types that have none (T-P6-183)", (
 })
 
 describe("unary `-` of an operand the model does not convert", async () => {
-  const { program } = await extractTypeValid(`${DIR}/tsconfig.refused.json`, { repoRoot: REPO })
+  const { program } = await recorded(`${DIR}/tsconfig.refused.json`)
   const OBJECT = "its ToPrimitive calls its `valueOf` / `toString`, which the model does not run"
   it("each is refused at the `-`, with its code and the kind of the operand", () => {
     expect(program.diagnostics.map((d) => [d.span.line, d.code, d.message.slice(d.message.indexOf(": ") + 2)])).toEqual([

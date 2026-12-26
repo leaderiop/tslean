@@ -4,10 +4,12 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { lineCommentText } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
@@ -35,7 +37,7 @@ const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 type Located = readonly [file: string, code: string, line: number, column: number]
 
 async function fixture(dir: string, onlyModule?: string) {
-  const { program, outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO, ...(onlyModule === undefined ? {} : { onlyModule: `${dir}/${onlyModule}` }) })
+  const { program, outcomes } = await recorded(`${dir}/tsconfig.json`, onlyModule === undefined ? {} : { onlyModule: `${dir}/${onlyModule}` })
   const moduleOf = (file: string): TsirModule => program.modules.find((m) => m.path === `${dir}/${file}`) as TsirModule
   const status = new Map(
     outcomes.filter((o) => o.decl.includes(`${dir}/`)).map((o) => [o.decl.slice(o.decl.indexOf(`${dir}/`) + dir.length + 1), { status: o.status, codes: o.codes }]),
@@ -58,7 +60,7 @@ async function packageObjectFixture(): Promise<{ readonly status: Readonly<Recor
     writeFileSync(join(dir, "node_modules/tsl-box/package.json"), JSON.stringify({ name: "tsl-box", version: "1.0.0", type: "module", types: "index.d.ts", main: "index.js" }))
     for (const file of ["index.d.ts", "index.js"]) writeFileSync(join(dir, "node_modules/tsl-box", file), readFileSync(join(source, file), "utf8"))
     for (const file of ["input.ts", "tsconfig.json"]) writeFileSync(join(dir, file), readFileSync(join(source, file), "utf8"))
-    const { outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const { outcomes } = await recorded(join(dir, "tsconfig.json"), { root: dir })
     const status = Object.fromEntries(outcomes.map((o) => [o.decl.split("#")[1], `${o.status}:${o.codes.join("+")}`]))
     const js = (await import(pathToFileURL(join(dir, "input.ts")).href)) as Readonly<Record<"hVal" | "vVal" | "wVal", (n: number) => number>>
     return { status, hVal: js.hVal(0), vVal: js.vVal(0), wVal: js.wVal(0) }

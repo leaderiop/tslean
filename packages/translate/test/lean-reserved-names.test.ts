@@ -5,7 +5,6 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
@@ -14,6 +13,9 @@ import { isPlainLeanIdent, mangleIdent } from "../src/names.ts"
 import { declLeanName } from "../src/lean-names.ts"
 import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
@@ -63,7 +65,7 @@ function rows(names: readonly string[]): { readonly source: string; readonly cal
 }
 
 async function extractDir(root: string, rel: string): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${rel}/tsconfig.json`, { repoRoot: root })
+  const { program, outcomes } = await recorded(`${rel}/tsconfig.json`, { root })
   expect(outcomes.filter((o) => o.status !== "extracted" && o.status !== "typeOnly").map((o) => `${o.decl} ${o.status} ${o.codes.join(",")}`)).toEqual([])
   return program.modules.find((m) => m.path === `${rel}/input.ts`) as TsirModule
 }

@@ -2,10 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-202: a `const` bound to an `unknown` element a nil test left at `{}`, narrowed by `Array.isArray`, is read at the list of
  * `unknown` values, as the element in place and a local declared `unknown` are. Every constant of the fixture is judged against real
@@ -18,7 +20,7 @@ const REL = `${DIR}/input.ts`
 const FRONT_REFUSED = ["mutable", "strings", "symbols"]
 
 async function fixture(rel = REL): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.status === "refused").map((o) => [...String(o.decl).split("/").slice(-1), ...o.codes]).sort()).toEqual(FRONT_REFUSED.map((name) => [`refused.ts#${name}`, "TSL-E101"]))
   return program.modules.find((m) => m.path === rel) as TsirModule
 }

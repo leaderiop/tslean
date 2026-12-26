@@ -2,12 +2,14 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { arrayOf, body, fails, letOf, libCall, lit, local, one, outcome, ret, undef } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-138: `Map#get` / `ReadonlyMap#get` is the library form `Map.get`: `TsLean.JsMap.get` over string and boolean keys,
  * the fallible `getM` over number keys (two erased `frac` keys cannot be told apart, T-P1-21), the key wrapped in the
@@ -18,7 +20,7 @@ const DIR = "packages/translate/test/fixtures/map-get-interpreted"
 const REL = `${DIR}/input.ts`
 
 async function fixture(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }

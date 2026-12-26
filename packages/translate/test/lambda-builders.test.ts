@@ -1,12 +1,14 @@
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
-import type { TsirExpr, TsirFunction, TsirModule, TsirStmt } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
-import { admittedLocalBuilders } from "../../front/src/lower/receiver-mutation.ts"
+import type { TsirExpr, TsirModule, TsirStmt } from "@ts-lean/tsir"
 import { localBuilderRebindings } from "../src/builders.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { DIR, EXTRACTED, REL } from "./support/builder-frames.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-140: an owned local builder declared, updated and returned inside ONE lambda block body is judged in the
  * lambda's own frame (spec 007 §4a) and emitted as a rebinding of a `let mut` inside the lambda's `do` block, as T-P2-31
@@ -14,17 +16,13 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * does a lambda's own builder that a closure nested in it reads, or that a record stores. A `genBlock` body is no such
  * frame (out of scope). The expected values are what Node computes, by running the fixture. */
 
-const DIR = "packages/translate/test/fixtures/lambda-builders"
-const REL = `${DIR}/input.ts`
-
-const EXTRACTED = ["insideLambda", "upToEach", "distinctPerRow", "nested", "lastPlusRest", "pairs"]
 const REFUSED_E313 = ["readByClosure", "pushedByCallback", "copiedByLambda", "readByInnerClosure", "storedInLambda"]
 
 type Outcome = { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }
 type Fn = (...args: unknown[]) => unknown
 
 async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly Outcome[] }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes }
 }
 const node = async (): Promise<Record<string, Fn>> => (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
@@ -39,24 +37,6 @@ const ok = (call: string, expected: string): string => `#guard (match (${call}).
 function program(mod: TsirModule, guards: readonly string[]): string {
   const header = HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
   return [header, moduleText(mod).join("\n"), `open ${prefixUnder(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
-}
-
-const fn = (mod: TsirModule, name: string): TsirFunction => mod.functions.find((f) => f.id === `v:${REL}#${name}`) as TsirFunction
-
-/** The block body of the first lambda in `stmts` (walk order). */
-function firstLambda(stmts: readonly TsirStmt[]): Extract<TsirExpr, { readonly k: "lambda" }> {
-  let found: Extract<TsirExpr, { readonly k: "lambda" }> | undefined
-  const visit = (node: unknown): void => {
-    if (found !== undefined || node === null || typeof node !== "object") return
-    if ((node as { k?: unknown }).k === "lambda" && Array.isArray((node as { body?: unknown }).body)) {
-      found = node as Extract<TsirExpr, { readonly k: "lambda" }>
-      return
-    }
-    for (const value of Object.values(node)) visit(value)
-  }
-  visit(stmts)
-  if (found === undefined) throw new Error("no block-bodied lambda")
-  return found
 }
 
 describe("owned local builders in a lambda body are rebindings in the lambda's frame (T-P2-140)", () => {
@@ -110,38 +90,10 @@ describe("owned local builders in a lambda body are rebindings in the lambda's f
     expect(result.status).not.toBe(0)
   })
 
-  it("a `genBlock` body is no rebinding frame; a lambda inside a `genBlock` still is (front end and translator agree)", async () => {
-    const { mod } = await fixture()
-    const lambda = firstLambda(fn(mod, "insideLambda").body)
-    const lambdaBody = lambda.body as readonly TsirStmt[]
-    const push = (lambdaBody[1] as Extract<TsirStmt, { readonly k: "expr" }>).expr
-    // The lambda's own statements, as the body of the function itself: admitted (T-P2-31) and rebound.
-    expect(admittedLocalBuilders(lambdaBody).has(push)).toBe(true)
-    expect(localBuilderRebindings({ body: lambdaBody }).has(push)).toBe(true)
-    // The same statements as a `genBlock` body: neither admitted nor rebound.
-    const inGen: TsirStmt[] = [{ k: "genBlock", lib: "pkg:effect/Effect#gen" as never, body: lambdaBody }]
-    expect(admittedLocalBuilders(inGen).has(push)).toBe(false)
-    expect(localBuilderRebindings({ body: inGen }).has(push)).toBe(false)
-    // The lambda itself inside a `genBlock`: its block body is its own frame, on both sides.
-    const lambdaInGen: TsirStmt[] = [{ k: "genBlock", lib: "pkg:effect/Effect#gen" as never, body: [{ k: "expr", expr: lambda }] }]
-    expect(admittedLocalBuilders(lambdaInGen).has(push)).toBe(true)
-    expect(localBuilderRebindings({ body: lambdaInGen }).has(push)).toBe(true)
-  })
-
   it("a node kind the schema does not have is left to the emitter, which refuses it by name (D-05 Decision 1)", () => {
     const bogusStmt = { k: "bogusStmt" } as unknown as TsirStmt
     const bogusExpr: TsirStmt = { k: "expr", expr: { k: "bogusKind", type: { k: "num" } } as unknown as TsirExpr }
     expect(localBuilderRebindings({ body: [bogusStmt] }).size).toBe(0)
     expect(localBuilderRebindings({ body: [bogusExpr] }).size).toBe(0)
-  })
-
-  it("the translator reads the frames the front end admits: every rebinding is an admitted call, and back", async () => {
-    const { mod } = await fixture()
-    for (const name of EXTRACTED) {
-      const body = fn(mod, name).body
-      const rebound = [...localBuilderRebindings({ body }).keys()]
-      const admitted = admittedLocalBuilders(body)
-      expect([name, admitted.size > 0, rebound.length, rebound.every((call) => admitted.has(call))]).toEqual([name, true, admitted.size, true])
-    }
   })
 })

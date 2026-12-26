@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/local-builder-rebinding/tsconfig.json","keepReceiverMutation":true},
+  {"tsconfig":"packages/translate/test/fixtures/local-builder-rebinding/tsconfig.json"}
+]

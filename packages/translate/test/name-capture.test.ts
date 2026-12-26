@@ -4,7 +4,6 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirFunction, TsirModule, TsirProgram } from "@ts-lean/tsir"
 import { decodeTsirProgram } from "@ts-lean/tsir"
-import { extractProgram, extractTypeValid, ProjectErrors } from "../../front/src/extract.ts"
 import { translate } from "../src/index.ts"
 import type { Translation } from "../src/index.ts"
 import { DEFAULT_LEAN_ROOT, EMITTER_VOCABULARY, declLeanName, declarationNames, isEmitterVocabulary, namespacePrefix as prefixOf, reservingFresh, sourceLeanNames } from "../src/lean-names.ts"
@@ -12,6 +11,9 @@ import { withEmissionNames } from "../src/scoped-names.ts"
 import { capturableNames, capturableTypeNames } from "./support/core-heads.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { declarationLines } from "./support/translate-one.ts"
+import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 const namespacePrefix = (path: string): string => prefixOf(path, DEFAULT_LEAN_ROOT)
 
@@ -133,7 +135,7 @@ const ROWS: readonly Row[] = [
 ]
 
 async function fixture(): Promise<{ readonly program: TsirProgram; readonly generic: ReadonlySet<string> }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   const generic = new Set<string>()
   for (const d of translate(program.modules).declarations.values()) {
@@ -382,7 +384,8 @@ const emissionOf = (translation: Translation, path: string): unknown => ({
   outcomes: [...translation.declarations.values()].filter((d) => d.module === path),
 })
 
-/** Every translator fixture project (a directory with a `tsconfig.json`). */
+/** Every translator fixture project (a directory with a `tsconfig.json`). Each is read from its recording, which the
+ * test of the fixture asks for. */
 const FIXTURE_DIRS = readdirSync(join(REPO, "packages/translate/test/fixtures"))
   .filter((d) => {
     try {
@@ -403,7 +406,7 @@ const TS_REJECTED = ["string-literal-receiver"]
 describe("the fixture projects extracted by the untyped door are exactly the ones TypeScript rejects (T-PIPE-07)", () => {
   for (const dir of TS_REJECTED) {
     it(`${dir}: the type-valid door refuses it`, async () => {
-      await expect(extractTypeValid(`packages/translate/test/fixtures/${dir}/tsconfig.json`, { repoRoot: REPO })).rejects.toBeInstanceOf(ProjectErrors)
+      await expect(recorded(`packages/translate/test/fixtures/${dir}/tsconfig.json`)).rejects.toBeInstanceOf(ProjectErrors)
     })
   }
 })
@@ -468,7 +471,7 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
 
     it("over a generic instance whose type argument is a hard text: the emission is right, and a wrong name in it is reported", { timeout: 600000 }, async () => {
       const path = "packages/translate/test/fixtures/unsound-programs/src/h19.ts"
-      const { program } = await extractTypeValid("packages/translate/test/fixtures/unsound-programs/tsconfig.json", { repoRoot: REPO })
+      const { program } = await recorded("packages/translate/test/fixtures/unsound-programs/tsconfig.json")
       const lib = "packages/translate/test/fixtures/unsound-programs/src/lib.ts"
       const modules = program.modules.filter((m) => m.path === path || m.path === lib)
       const judged = (instance: string, edit: (text: string) => string = (text) => text): { readonly text: string; readonly problems: readonly string[] } => {
@@ -547,13 +550,19 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
     const problems: string[] = []
     for (const dir of FIXTURE_DIRS) {
       const tsconfig = `packages/translate/test/fixtures/${dir}/tsconfig.json`
-      const { program } = TS_REJECTED.includes(dir) ? await extractProgram(tsconfig, { repoRoot: REPO }) : await extractTypeValid(tsconfig, { repoRoot: REPO })
+      // One without a recording is a problem like the others, so that a run names them all.
+      const read = await recorded(tsconfig, { walked: true, ...(TS_REJECTED.includes(dir) ? { illTyped: true } : {}) }).catch((error: unknown) => String(error))
+      if (typeof read === "string") {
+        problems.push(read)
+        continue
+      }
+      const { program } = read
       const translation = translateWith(program.modules)
       for (const mod of program.modules) checkModule(mod, translation, problems, mod.path)
       const locals = new Set([...sourceLeanNames(program.modules, DEFAULT_LEAN_ROOT)].filter((name) => !isEmitterVocabulary(name, DEFAULT_LEAN_ROOT)))
       for (const [file, text] of Object.entries(translation.files)) for (const name of capturableNames(text, DEFAULT_LEAN_ROOT, locals)) problems.push(`${dir} ${file}: \`${name}\` is not written from \`_root_\``)
       for (const path of translation.modules.keys()) for (const name of capturableTypeNames(translation, path)) problems.push(`${dir} ${path}: a type declaration or a codec reads \`${name}\`, which is not vocabulary`)
     }
-    expect(problems).toEqual([])
+    expect(problems, problems.join("\n")).toEqual([])
   })
 })

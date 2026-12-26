@@ -57,6 +57,17 @@ describe("the files a program can read are found without TypeScript", () => {
       "node_modules/dep/package.json": `{ "version": "2.0.0", "dependencies": { "@s/lib": "*" } }`, "node_modules/@s/lib/node_modules/dep/package.json": `{ "version": "2.0.1", "dependencies": { "@s/lib": "*" } }`,
       "node_modules/peer/package.json": `{ "version": "3.0.0" }`, "node_modules/@types/deep/package.json": `{ "version": "4.0.0" }`, "node_modules/dev/package.json": `{ "version": "5.0.0" }`,
     }, ["app/input.ts", "app/tsconfig.json"], ["@s/lib@1.0.0", "@types/deep@4.0.0", "@types/s__lib@1.0.1", "dep@2.0.1", "opt@absent", "peer@3.0.0"]],
+    ["no path or package that only a comment names, but both forms of a reference", {
+      "app/tsconfig.json": `{ "compilerOptions": { "paths": { "@s/*": ["../shared/*"] } }, "files": ["input.ts"] }`,
+      "app/input.ts": `// run by \`../test.ts\`, "../test.ts" and '../test.ts'\n/* import "../test.ts"\n import "gone" */\n/** from "@s/m" */\n/// <reference path="g.d.ts" />\n/// <reference types="typed" />\n/// <reference types="./local" />\nexport {}`,
+      "test.ts": "", "shared/m.ts": "", "app/g.d.ts": "", "node_modules/@types/typed/package.json": `{ "version": "7.0.0" }`,
+    }, ["app/g.d.ts", "app/input.ts", "app/tsconfig.json"], ["@types/typed@7.0.0"]],
+    ["a specifier with a comment before it, after one, or after a string or a template that holds the mark of one", {
+      "app/tsconfig.json": CONFIG,
+      "app/input.ts": `import { a } from /* c */ "./a.ts"\n/* d */ import "./b.ts" // e\nconst f = "/*"; import("./c.ts"); const g = '//'; import("./d.ts"); const h = \`/*\n//\`; import("./e.ts"); const i = "\\"/*"; import("./f.ts")\nimport { q } from /* c */ "q"\nimport r/* c */from "r"`,
+      "app/a.ts": "", "app/b.ts": "", "app/c.ts": "", "app/d.ts": "", "app/e.ts": "", "app/f.ts": "",
+    }, ["app/a.ts", "app/b.ts", "app/c.ts", "app/d.ts", "app/e.ts", "app/f.ts", "app/input.ts", "app/tsconfig.json"], ["q@absent", "r@absent"]],
+    ["an import in a comment of a JavaScript file, where TypeScript follows it", { "app/tsconfig.json": `{ "compilerOptions": { "allowJs": true }, "files": ["input.js"] }`, "app/input.js": `/** @type {import("./a.ts").A} */\nexport const a = 1`, "app/a.ts": "" }, ["app/a.ts", "app/input.js", "app/tsconfig.json"]],
     ["two configs that extend each other, each once", { "app/tsconfig.json": `{ "extends": "./b.json", "files": ["input.ts"] }`, "app/b.json": `{ "extends": "./tsconfig.json" }`, "app/input.ts": "" }, ["app/b.json", "app/input.ts", "app/tsconfig.json"]],
     ["its own `files`, when the base it extends selects nothing", { "app/tsconfig.json": `{ "extends": "./base.json", "files": ["input.ts"] }`, "app/base.json": "{}", "app/input.ts": "", "app/other.ts": "" }, ["app/base.json", "app/input.ts", "app/tsconfig.json"]],
     ["each package.json from a file up to the root, and that of an imported directory, but nothing they name", {
@@ -269,6 +280,13 @@ describe("a test reads its recording or fails with the command", () => {
   it("fails for a program that is not on the list of the test, or without a list", async () => {
     await expect(reader(TEST, place(good, [])).recorded("tsconfig.json", { root })).rejects.toThrow(/not on its list[^]*record-tsir\.mjs packages\/translate\/test\/some\.test\.ts/)
     await expect(reader("packages/translate/test/other.test.ts", place(good)).recorded("tsconfig.json", { root })).rejects.toThrow("not on its list")
+  })
+
+  it("reads a walked program that only another test lists, and fails for one without a recording", async () => {
+    const { recorded, unasked } = reader(TEST, place(good, []))
+    expect(await recorded("tsconfig.json", { root, walked: true })).toEqual(result.result)
+    expect(unasked()).toEqual([])
+    await expect(reader(TEST, place({}, [])).recorded("tsconfig.json", { root, walked: true })).rejects.toThrow(COMMAND)
   })
 
   it("reads the committed recordings in a run that is not the script's, whatever directory is set", async () => {

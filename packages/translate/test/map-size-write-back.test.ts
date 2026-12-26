@@ -2,9 +2,11 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-201: a read of `m.size` hands out no stored array, so a local map that has one keeps its get-then-push update
  * (EL-COMP-007 §4a). Every row runs the fixture function in Node and becomes a `#guard` on the emitted Lean, through the
@@ -30,7 +32,7 @@ const guardFor = (name: string, input: readonly string[], node: unknown): string
   `#guard (match ((${name} ${term(input)} : TsLean.JsResult TsLean.TslValue _)).run with | some (.ok v) => decide (v = ${term(node)}) | _ => false)`
 
 async function probe(guards: readonly string[], name: string): Promise<{ readonly status: number | null; readonly output: string }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   return lean([HEADER([mod]), moduleText(mod).join("\n"), `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n"), { name })
@@ -53,7 +55,7 @@ describe("a read of the size of a map beside a write-back (T-P6-201)", () => {
   })
 
   it("an iteration, a callback and a second holder of the entry stay refused TSL-E313 beside a read of the size", async () => {
-    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.refusals.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${DIR}/tsconfig.refusals.json`)
     const codes = ["iterated", "visited", "kept"].map((fn) => {
       const span = outcomes.find((o) => o.decl === `v:${BAD}#${fn}` && o.status === "refused")?.span
       return [fn, program.diagnostics.filter((d) => span !== undefined && d.span.file === BAD && d.span.start >= span.start && d.span.end <= span.end).map((d) => d.code)]

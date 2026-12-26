@@ -16,7 +16,8 @@ import type { Asked, ProgramOptions, ProjectError, RecordedExtract } from "./rec
  *
  * There is no way back to the front end: a program without a recording fails the test and names the command that makes
  * it. Each test file also has the list of what it asks for, so that a recording nobody asks for is found: a request that
- * is not on it fails, and so does an entry that a whole green run of the file did not ask for. */
+ * is not on it fails (but see {@link ReadOptions.walked}), and so does an entry that a whole green run of the file did not
+ * ask for. */
 
 /** The front end's `ProjectErrors`, for a refusal that was recorded. */
 export class ProjectErrors extends Error {
@@ -29,7 +30,14 @@ export class ProjectErrors extends Error {
   }
 }
 
-export type Recorded = (tsconfig: string, options?: ProgramOptions & { readonly root?: string }) => Promise<RecordedExtract>
+export interface ReadOptions extends ProgramOptions {
+  readonly root?: string
+  /** For a test that walks the programs of all the others: one that has a recording need not be on the list of this test,
+   * so a program that comes with its own test needs no edit here. When no test lists it any more, its recording is dropped
+   * and it is missing here. */
+  readonly walked?: true
+}
+export type Recorded = (tsconfig: string, options?: ReadOptions) => Promise<RecordedExtract>
 
 export interface RecordingPlace {
   /** The directory of the recordings and the lists. */
@@ -62,7 +70,7 @@ export function reader(test: string, place: RecordingPlace = here()): { readonly
       appendFileSync(join(place.collect, "asked.jsonl"), `${JSON.stringify({ test, entry })}\n`)
     }
     if (missing) throw new Error(`no recorded TSIR for ${request.tsconfig} as ${test} asks for it (the program is new or was edited). Make it with\n  ${command}`)
-    if (!listed.has(key) && place.collect === undefined) throw new Error(`${test} asks for ${request.tsconfig}, which is not on its list ${RECORDED_DIR}/${requestsFile(test)}. Bring it up to date with\n  ${command}`)
+    if (!listed.has(key) && place.collect === undefined && options.walked !== true) throw new Error(`${test} asks for ${request.tsconfig}, which is not on its list ${RECORDED_DIR}/${requestsFile(test)}. Bring it up to date with\n  ${command}`)
     const { recording } = decodeRecording(unpackRecording(readFileSync(file)), { root: resolve(options.root ?? REPO), repository: REPO })
     if ("refused" in recording) throw new ProjectErrors(recording.refused)
     return recording.result

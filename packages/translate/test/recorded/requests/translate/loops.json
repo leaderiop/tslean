@@ -1,0 +1,6 @@
+[
+  {"tsconfig":"packages/front/test/fixtures/switch-default-fallthrough/tsconfig.json"},
+  {"tsconfig":"packages/front/test/fixtures/switch-negative-label/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/loops/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/try-state/tsconfig.json"}
+]

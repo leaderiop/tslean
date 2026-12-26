@@ -2,11 +2,13 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
@@ -280,7 +282,7 @@ function guardFor(row: Row, node: unknown, generic: ReadonlySet<string>, argTerm
 }
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
-  const { program, outcomes } = await extractTypeValid("packages/translate/test/fixtures/loops/tsconfig.json", { repoRoot: REPO })
+  const { program, outcomes } = await recorded("packages/translate/test/fixtures/loops/tsconfig.json")
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   const index = indexProgram([mod])
@@ -373,7 +375,7 @@ const MIDDLE_ROWS: readonly Row[] = [
 
 describe("a middle default that jumps, against fresh Node runs in the real Lean compiler (T-CHK-32)", () => {
   async function middleFixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
-    const { program, outcomes } = await extractTypeValid(`${MIDDLE_DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${MIDDLE_DIR}/tsconfig.json`)
     const mine = outcomes.filter((o) => o.decl.startsWith(`v:${MIDDLE_REL}#`))
     // the refusals are not in the module: only the controls reach Lean
     expect(mine.filter((o) => o.decl.includes("#refused")).map((o) => o.status)).toEqual(new Array(6).fill("refused"))
@@ -455,7 +457,7 @@ const NEG_ROWS: readonly Row[] = [
 
 describe("a negative integer case label, against fresh Node runs in the real Lean compiler (T-CHK-33)", () => {
   async function negativeFixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
-    const { program, outcomes } = await extractTypeValid(`${NEG_DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${NEG_DIR}/tsconfig.json`)
     const mine = outcomes.filter((o) => o.decl.startsWith(`v:${NEG_REL}#`))
     // the refusals are not in the module: only the extracted functions reach Lean
     expect(mine.filter((o) => o.decl.includes("#refused")).map((o) => o.status)).toEqual(new Array(17).fill("refused"))
@@ -620,7 +622,7 @@ const LOOP_TRY_ROWS: readonly Row[] = [
 
 describe("a try that assigns enclosing locals, against fresh Node runs in the real Lean compiler (T-P2-33)", () => {
   async function tryFixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
-    const { program, outcomes } = await extractTypeValid(`${TRY_DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${TRY_DIR}/tsconfig.json`)
     expect(outcomes.filter((o) => o.decl.startsWith(`v:${TRY_REL}#`) && o.status !== "extracted")).toEqual([])
     const mod = program.modules.find((m) => m.path === TRY_REL) as TsirModule
     const index = indexProgram([mod])
