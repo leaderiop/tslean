@@ -12,6 +12,7 @@ depends_on: [T-P6-232]
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
+  - "packages/translate/test/mutation-stmt-backward.test.ts"
   - "packages/translate/src/effect.ts"
   - "packages/translate/src/backward-mode.ts"
   - "packages/translate/test/constant-held-function-call.test.ts"
