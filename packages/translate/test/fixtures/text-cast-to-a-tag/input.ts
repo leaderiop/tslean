@@ -53,8 +53,6 @@ const claimedCall = (t: string): "A" => t as "A"
 interface OfText { of(t: string): string }
 interface ToUnion { of(t: string): U }
 interface OfFlag { of(b: boolean): boolean }
-interface Cell<K extends string> { readonly kind: K; readonly n: number }
-const cellOf = <K extends string>(kind: K): Cell<K> => ({ kind, n: 1 })
 
 export class Data {
   readonly _tag: "A"
@@ -108,7 +106,6 @@ export function fromSet(t: string): string { let r = ""; for (const k of new Set
 export function fromDefault(t: string): string { const f = (k: "A" = t as "A"): string => tagOf({ _tag: k, v: 1 }); return f() }
 export function fromDestructured(t: string): string { const { k } = { k: t as "A" }; return tagOf({ _tag: k, v: 1 }) }
 export function mapped(t: string): string { let r = ""; for (const u of [t as "A"].map((_tag): U => ({ _tag, v: 1 }))) r = r + u._tag; return r }
-export function generic(t: string): string { const x: Cell<"A"> | Cell<"B"> = cellOf(t as "A"); return x.kind }
 
 // No cast and no predicate where the record is made: an assertion, or a parameter of a method.
 export function asserted(t: string): string { assertTagA(t); const a: A = { _tag: t, v: 1 }; return tagOf(a) }

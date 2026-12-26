@@ -18,14 +18,15 @@ const REL = `${DIR}/input.ts`
 const REFUSED = `${DIR}/refused.ts`
 const NO_UNION = `${DIR}/no-union.ts`
 const EFFECTS = `${DIR}/effects.ts`
+const GENERIC = `${DIR}/generic.ts`
 const OPTIONAL = `${DIR}/optional-tag.ts`
 const CYCLE = [`${DIR}/cycle-a.ts`, `${DIR}/cycle-b.ts`]
 
 type Arg = string | boolean
 type Exports = Readonly<Record<string, unknown>>
 
-const modules = async (): Promise<ReadonlyMap<string, TsirModule>> => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+const modules = async (config = "tsconfig.json"): Promise<ReadonlyMap<string, TsirModule>> => {
+  const { program, outcomes } = await extractTypeValid(`${DIR}/${config}`, { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
   return new Map(program.modules.map((m) => [m.path, m]))
 }
@@ -68,7 +69,7 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
     const mod = (await modules()).get(REL)!
     const node = await nodeExports()
     const functions = functionsOf(mod, node)
-    expect([functions.length, functions.filter((f) => f.bool).length, functions.filter((f) => f.fn.startsWith("kept")).length]).toEqual([71, 8, 7])
+    expect([functions.length, functions.filter((f) => f.bool).length, functions.filter((f) => f.fn.startsWith("kept")).length]).toEqual([70, 8, 7])
     const guards: string[] = []
     let failing = 0
     for (const { fn, bool } of functions) {
@@ -85,8 +86,8 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
         expect(run(arg), `${fn}(${JSON.stringify(arg)})`).not.toBe(run(bool ? true : "A"))
       }
     }
-    // 57 functions of a text at 3 other values, less the 19 of `HAS_TAG`, and 7 of a boolean.
-    expect(failing).toBe(159)
+    // 56 functions of a text at 3 other values, less the 19 of `HAS_TAG`, and 7 of a boolean.
+    expect(failing).toBe(156)
     const outcome = await lean(linesOf(mod, guards).join("\n") + "\n", { name: "TextCastToATag" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
@@ -158,6 +159,17 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
     // A module with a union of such a variant, in the same program, and the record is made as one wherever it is.
     const { files } = translate([mod, all.get(REL)!])
     expect(Object.values(files).join("\n").split("-- generated from").filter((part) => part.startsWith(` ${NO_UNION} `)).join("\n").match(/failModel/g)).toHaveLength(5)
+  })
+
+  it("is compared in an instance of a generic function: Node's value, or a model failure", { timeout: 900000 }, async () => {
+    const mod = (await modules("tsconfig.generic.json")).get(GENERIC)!
+    const node = await nodeExports(GENERIC)
+    const fns = functionsOf(mod, node).map(({ fn }) => fn)
+    expect(fns).toEqual(["copied", "generic", "given", "passed"])
+    for (const fn of fns) for (const arg of ["A", "Q"]) expect((node[fn] as (t: string) => unknown)(arg), fn).toBe(arg)
+    const outcome = await lean(linesOf(mod, fns.flatMap((fn) => [valueGuard(fn, "A", "A"), failGuard(fn, "Q")])).join("\n") + "\n", { name: "TextCastToATagGeneric" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
   })
 
   it("is compared inside an Effect: Node's value, or a model failure of the computation", { timeout: 900000 }, async () => {
