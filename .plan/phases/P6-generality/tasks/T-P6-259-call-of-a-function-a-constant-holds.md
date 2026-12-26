@@ -3,7 +3,7 @@ id: T-P6-259
 title: "A call with no argument of a function a module constant holds (`const held: () => number = five`) is emitted without `()`, and Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf190-impl-T-P6-259
 claimed_at: 2026-12-26T16:14Z
 size: S
@@ -58,7 +58,7 @@ export function inFunction(): number { return held() + 1 }
 - [x] `npx vitest run packages/translate/test/constant-held-function-call.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A constant whose function is chosen by an expression, which is refused (`TSL-E502`).
@@ -95,3 +95,20 @@ export function inFunction(): number { return held() + 1 }
 - Deviations: 1. `touches` amended on `main` before each edit: `backward-mode.ts`, `effect.ts`, `mutation-stmt-backward.test.ts`, three spec files (estimate miss: S named one source file). 2. The CCR was reserved by the filing commit, not by the claim: the need showed after it. 3. Functions that write their parameter are TSIR built by hand; the front end refuses them (`TSL-E314`).
 - Open: filed T-P6-350 (a constant that calls a recursive function through another constant is emitted, and Lean rejects the module) and T-P6-351 (a constant that holds a function which throws a declared type). Both are on `main` too, with an argument, and loud.
 - Next: the reviewer checks that the lift and the refusal of a late lambda stay one test.
+
+### 2026-12-26T16:42Z · wf190-rev-T-P6-259 · review → done
+- Verdict: approved, merged under PROTOCOL §9.2. Base: ca61e5df64cc17dcd5d057c4bc9706e1f65fea49.
+- Diff read against the task and §7: no tracker edit; `check-plan --touches-diff T-P6-259` → 0. The three deviations hold: each `touches` amendment is on `main`; the late CCR reservation changes nothing; the front end does refuse functions that write their parameter.
+- Acceptance, run again:
+  - `npx vitest run packages/translate/test/constant-held-function-call.test.ts packages/translate/test/mutation-stmt-backward.test.ts` → 0, 35 passed; the first with the `src` of `main` → 1, 4 of 4 failed.
+  - `gen-corpus-lean --check` → 0; `gen-tsir-goldens --check` → 0; `gen-loop-examples --check` → 0.
+  - `pnpm check`: deferred to the sentinel (§9.2).
+- Throwaway probes, Node against Lean: 24 exports in the forms `maybe?.()`, `if (maybe)`, `typeof maybe === "function"`, a default parameter, a loop condition, a `switch`, a destructured result, a `try` over constants of both nils; 9 Effect functions (both nils, `?.`, a callback inside a gen body, a throw before the effect exists). None gives a wrong value. One form is rejected by Lean for another cause, on `main` too: filed as T-P6-353 (`const f: F | undefined = (n) => …` is emitted as a function).
+- Mutations, 14 of my own: 13 killed. `effectCallLift` without `meetsFunctionField` survived, also under the seven Effect and function-field test files. I added the export `callsDeclared` to `effects.ts` (a function that declares a thrown type and calls what a record field holds): the mutant is killed.
+- Pre-merge gate on the rebased tree:
+  - `heavy.mjs --kind suite -- npx vitest run packages/translate` → 0, 4571 passed, record 0265ea41a0ab6f69.
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-registries`, `check-links`, `check-ccr` → 0; the static steps of §9.2 rule 3 → 3 (their pass).
+  - The guard files → 0; `scale-bound` and `pipeline` → 0; the digest row of `verify.test.ts` → 0; the seven other files the wave names → 0, 305 passed.
+  - `tests/vitest-projects.test.ts` → 1, rule (d) on `tests/unsound-programs-open-tasks.test.ts` (464e4f6f1, T-P6-309). The same failure on `main` alone: the sentinel's.
+- hub packages/translate/src/expr.ts: clean against T-P6-293 (conflicts only in the append-only `spec/README.md` and EL-COMP-008).
+- Regenerated artifacts: unchanged. Baseline-only: not measured (no full check, §9.2). Flakes: none.
