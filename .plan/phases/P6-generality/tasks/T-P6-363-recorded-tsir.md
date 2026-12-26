@@ -16,7 +16,6 @@ touches:
   - "packages/translate/test/recorded/**"
   - "scripts/record-tsir.mjs"
   - "tests/recorded-tsir-fresh.test.ts"
-  - "tests/translate-front-free.test.ts"
   - "tests/translate-front-free.json"
   - "fixtures/README.md"
   - "packages/translate/test/support/recorded-program.ts"
@@ -25,6 +24,8 @@ touches:
   - "packages/translate/test/unnamed-union-across-modules.test.ts"
   - "scripts/check-extract-callers.mjs"
   - "tests/check-extract-callers.test.ts"
+  - "packages/translate/test/support/node-recorded.d.ts"
+  - "tests/translate-front-free-guard.test.ts"
 kpis: []
 adrs: []
 evidence: []
