@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 195 |
-| `claimed` | 15 |
+| `claimed` | 14 |
 | `in-progress` | 0 |
 | `blocked` | 10 |
 | `needs-human` | 7 |
 | `review` | 0 |
-| `done` | 611 |
+| `done` | 612 |
 | `dropped` | 20 |
 | **total** | **858** |
 
@@ -804,7 +804,7 @@ Sizes: S = 386, M = 336, L = 136 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-328](phases/P6-generality/tasks/T-P6-328-rows-with-an-unused-model.md) | `Number.parseInt`, `Number.parseFloat` and `Map.has` are opaque, although Lean has their model | translate | S |  | — |  | `todo` | — |
 | [T-P6-329](phases/P6-generality/tasks/T-P6-329-coverage-table-checked.md) | The coverage table EL-COMP-016 is wrong in 15 rows; a script checks each row against a real sample, and each refusal has a test | evidence | M |  | T-P6-296 |  | `todo` | — |
 | [T-P6-330](phases/P6-generality/tasks/T-P6-330-messages-name-the-cause.md) | Sixteen refusal messages name the wrong cause (TSL-E313, E100, E309, E213, E214, E235, E240, …) | front | M |  | T-P6-321, T-P6-322, T-P6-323, T-P6-252 |  | `todo` | — |
-| [T-P6-331](phases/P6-generality/tasks/T-P6-331-adrs-of-the-coverage-programme.md) | Author ADR-EL-018 to 024: checked `any`, real doubles, state and heap by type, classes as a closed sum, yield points, contracts with a witness, one Lean type per type | process | M | ★ | — |  | `claimed` | wf194-impl-T-P6-331 |
+| [T-P6-331](phases/P6-generality/tasks/T-P6-331-adrs-of-the-coverage-programme.md) | Author ADR-EL-018 to 024: checked `any`, real doubles, state and heap by type, classes as a closed sum, yield points, contracts with a witness, one Lean type per type | process | M | ★ | — |  | `done` | wf194-impl-T-P6-331 |
 | [T-P6-332](phases/P6-generality/tasks/T-P6-332-ground-gate.md) | Gate 1: one Lean type per type, no accepted program that Lean rejects, honest levels | process | S | ★ | T-P6-316, T-P6-331, T-P6-317, T-P6-318, T-P6-319, T-P6-320, T-P6-321, T-P6-322, T-P6-323, T-P6-324, T-P6-325, T-P6-326, T-P6-327, T-P6-328, T-P6-329, T-P6-330, T-P6-314, T-P6-208, T-P6-228, T-P6-235, T-P6-241, T-P6-251, T-P6-252, T-P6-256, T-P6-258, T-P6-259, T-P6-262, T-P6-267, T-P6-273, T-P6-274, T-P6-276, T-P6-279, T-P6-281, T-P6-283, T-P6-287, T-P6-291, T-P6-292, T-P6-295, T-P6-296, T-P6-299, T-P6-304, T-P6-305, T-P6-312, T-P6-315, T-P6-333, T-P6-306 |  | `todo` | — |
 | [T-P6-333](phases/P6-generality/tasks/T-P6-333-one-lean-type-invariant.md) | An invariant test: one TypeScript type has one Lean type in the whole project (D8) | translate | M | ★ | T-P6-208, T-P6-279, T-P6-283, T-P6-295 |  | `todo` | — |
 | [T-P6-334](phases/P6-generality/tasks/T-P6-334-literal-typed-by-an-operator-or-a-call.md) | A literal with an empty list as the right side of `&&`, or returned by a callback without a result type, is refused TSL-E116 | front | S |  | T-P6-263 |  | `todo` | — |
