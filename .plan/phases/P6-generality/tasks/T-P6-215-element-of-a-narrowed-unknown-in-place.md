@@ -169,7 +169,7 @@ In the second the element itself is lowered at the checker's `object`, not as th
   - `pnpm check`: deferred to the sentinel (§9.2)
 - Tests, exit 0 each: the test files of the branch's diff and the front tests that name `lower/stmt` (16 files, 356 passed); `tests/*guard*.test.ts packages/*/test/*guard*.test.ts` (267 passed); `verify.test.ts -t "exits 0, writes a schema-valid report"`. The whole package suites: not run, the reviewer's (§9.2).
 - Gates, exit 0 each: `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-215` (37 paths, all inside); `gen-loop-examples.mjs --check`; check-steps 71-tsir-determinism, 71-census-freshness, 72, 73, 74; `drt-mutation.mjs --check-fresh`; `tsl-census.mjs --corpus generality --check`. The static steps of §9.2 rule 3 → exit 3, their pass.
-- Tree: 05deca1f372fcda1ee063c5e26d2f62a81ccdf8c (code commit; this entry is the next one); merge base af8113fb4. Not rebased: `main` has gained 4 commits, none in a file of this branch.
+- Tree: 05deca1f372fcda1ee063c5e26d2f62a81ccdf8c (code commit; this entry is the next one); merge base af8113fb4. Not rebased: `main` has gained 9 commits, T-P6-226 among them, which shares `fixtures/README.md` and `vitest.config.ts` with this branch; `git merge-tree` against `main` is clean. Nothing above was run on the merged tree.
 - Mutations of the condition (hand-applied, the two acceptance files): 4, 4 killed.
   - the former condition put back (`isCarrierType(type)` alone) → front `itemsWhole` and 12 more `items*` rows (all but `itemsOfItems`)
   - the list arm dropped → translate, both Lean rows tests (the proven forms are refused)
