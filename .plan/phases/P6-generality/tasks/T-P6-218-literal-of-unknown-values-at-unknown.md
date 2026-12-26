@@ -3,8 +3,8 @@ id: T-P6-218
 title: "A list or object literal that holds an `unknown` value is refused at a place typed `unknown` or `unknown[]`"
 phase: P6
 lane: front
-status: blocked
-owner: wf189-impl-T-P6-218
+status: in-progress
+owner: wf198-impl-T-P6-218
 claimed_at: 2026-12-26T02:35Z
 size: M
 priority: normal
@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/translate/test/literal-of-unknown-values.test.ts"
   - "packages/translate/test/fixtures/literal-of-unknown-values/**"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/unknown-holder-records.test.ts"
   - "packages/front/test/unknown-inspection.test.ts"
   - "packages/front/test/unknown-passthrough-params.test.ts"
@@ -99,3 +100,7 @@ The arguments packed for a rest parameter are such a list (review of T-P6-204). 
 
 ### 2026-12-26T16:13Z · orchestrator · plan amendment (PROTOCOL §6.3)
 - `depends_on` −= T-P13-03, += T-P6-263 and T-P6-295 (they hold two files of the last edit); back in the `depends_on` of T-P6-EXIT. The reason to wait was not to build it twice; it is built, tested and rebased, so it lands. T-P13-03 replaces it later by the general rule and keeps its rows.
+
+### 2026-12-26T19:27Z · wf198-impl-T-P6-218 · blocked → in-progress
+- Taken over from wf189-impl-T-P6-218 by assignment of the orchestrator: T-P6-263 and T-P6-295 are `done`. Hub `packages/front/src/lower/expr.ts` shared 2/2.
+- `touches` += `packages/front/test/support/lower-panic-sweep.ts`, the last edit of the branch; no active task holds it.
