@@ -58,6 +58,8 @@ touches:
   - "packages/translate/test/loud-emission-failures.test.ts"
   - "packages/translate/test/nonnull-in-chain.test.ts"
   - "packages/translate/test/optional-chain-calls.test.ts"
+  - "packages/translate/test/literal-node-text.test.ts"
+  - "scripts/check-extract-callers.mjs"
   - "packages/translate/test/recorded/**"
   - "tests/translate-front-free.json"
 kpis: []
@@ -85,6 +87,7 @@ Each moved file stops rerunning when only the front end changes.
 3. A file whose subject is the front end stays, with its reason, in the end-to-end part of the list.
 4. `flatmap-result.test.ts` was left by batch 2 (T-P6-365), because T-P6-293 held it.
 5. `library-callback-flows.test.ts` and `loud-emission-failures.test.ts` (held by T-P6-293) and `literal-at-a-record.test.ts` (held by T-P6-218) were left by batch 3 (T-P6-366).
+6. `literal-node-text.test.ts` was left by batch 3 (T-P6-366), because T-P6-390 held `scripts/check-extract-callers.mjs`, whose list names it. Its option `keepEffectComputations` has had no effect since T-P5-03b: `fixture(true)` can read what `fixture()` reads (the types of `effect.ts` are equal, its functions are the same five), and its entry leaves the list.
 
 ## Acceptance criteria
 - [ ] The same number of tests and assertions before and after, per file

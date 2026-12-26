@@ -20,7 +20,6 @@ touches:
   - "packages/translate/test/literal-alias-text.test.ts"
   - "packages/translate/test/literal-keyed-collections.test.ts"
   - "packages/translate/test/literal-keyed-lookups.test.ts"
-  - "packages/translate/test/literal-node-text.test.ts"
   - "packages/translate/test/literal-or-record-union.test.ts"
   - "packages/translate/test/literal-tag-unions.test.ts"
   - "packages/translate/test/literal-union-keyed-record-access.test.ts"
