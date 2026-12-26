@@ -135,7 +135,7 @@
     {
       "id": "a:function-input.SignatureHistory.signaturesFor.1",
       "k": "external",
-      "note": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `signaturesFor` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call",
+      "note": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `signaturesFor` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the key order, the identity or the frozen state of an object, the text of a function), breaks every claim about this call",
       "span": {
         "column": 33,
         "end": 1724,

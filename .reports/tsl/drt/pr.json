@@ -7,7 +7,7 @@
     },
     {
       "path": "apps/class-service-port.ts",
-      "tsirHash": "79973c59de7c5672f660a4afed6558a7091010f9524ca6fe4c1918daa8806ce0"
+      "tsirHash": "06f7e76a9890b7ea7f620059652bc06680c5bb5a21037c853c1f50f452e20304"
     },
     {
       "path": "apps/combining-algorithms.ts",
@@ -103,7 +103,7 @@
     },
     {
       "path": "apps/payment-port.ts",
-      "tsirHash": "c062760b673d71ffd1ce3a4a041c21292265048b489b0eaf99b633ca1a73a86e"
+      "tsirHash": "aea2d577ad36513dace2a792eb2331fbe3cd39ac9e9b87a1287c923d60c1fd50"
     },
     {
       "path": "apps/payment-service.ts",
@@ -175,11 +175,11 @@
     },
     {
       "path": "apps/service-port.ts",
-      "tsirHash": "499b432949658ed03ec314dbe1311c45043e0afa26b546c4790a2b609a772aab"
+      "tsirHash": "537d1035a8676d85002aa89fd937ff7462cde84f36e6d89c5adc3f6f07d77467"
     },
     {
       "path": "apps/signature-history.ts",
-      "tsirHash": "7fb491cfe92ba2162e2f9c7ed1ce7a16c71d808dba0272c1b10e5b8066a77538"
+      "tsirHash": "18912d710ac02e95b5d7088e7cc56d10ad10bceea1fce5f657c133b80067c5f0"
     },
     {
       "path": "apps/simplify-policy.ts",
