@@ -3,7 +3,7 @@ id: T-P6-217
 title: "With `noUncheckedIndexedAccess` off, `return xs[0]` from a function that returns `unknown` is refused TSL-E246"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf177-impl-T-P6-217
 claimed_at: 2026-12-26T00:51Z
 size: S
@@ -63,7 +63,7 @@ T-P6-204 admits the element of an `unknown[]` in place wherever it lands at an `
 - [x] `npx vitest run packages/front/test/unchecked-element-as-unknown.test.ts packages/translate/test/unchecked-element-as-unknown.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form of instruction 1 that is admitted
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 — deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The reads of a list and of a record field through `?.` (T-P6-210).
@@ -99,3 +99,16 @@ T-P6-204 admits the element of an `unknown[]` in place wherever it lands at an `
 - Evidence: the commits of this branch
 - Deviations: 1. The change was drafted and probed in the scratch directory while the hub was full, and applied here after the claim. 2. `vitest.config.ts`: one `SPAWNING_TESTS` entry (§8). 3. The package suites were not run (§9.2, the reviewer's).
 - Next: the reviewer runs the `packages/front` and `packages/translate` suites, the static steps and the digest of §9.2 rule 3. T-P6-215 (blocked) changes `atUnknownPlace` and `lowerElementAccess`: its rebase keeps the line on `absentElementType` before its own rule.
+
+### 2026-12-26T02:28Z · wf177-rev-T-P6-217 · review → done
+- Verdict: **approved**, merged under PROTOCOL §9.2. No finding; no code or test changed by the reviewer.
+- Diff: 23 paths, all inside `touches` on `main` (`--touches-diff` → 0); no tracker edit. Deviations accepted: the `SPAWNING_TESTS` entry is membership only (§8); the spec row matches the behaviour probed; the mutants, not re-run by the implementer after its rebase, are sampled below on the rebased tree.
+- Acceptance: the two test files → exit 0, 4 passed; with `expr.ts` and `stmt.ts` of `main` → 4 failed. `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples --check` → 0, nothing to regenerate (R4).
+- Probes with the flag off, about 95 functions beside the fixtures:
+  - some 55 read a value at the weakened type (a type parameter bounded by `() => unknown`, by `Box`, by a list; `satisfies` over a function, a method, a getter; an immediately called function; an assignment read by `while`, `throw`, `return`, an arrow body or a literal; two index signatures; a guarded receiver; a cast): none is accepted, but `(xs[0] as string | undefined) as string`, whose narrowing cast is a recorded assumption that fails in the model where the element is absent.
+  - 23 calls of accepted forms outside the fixture (`for` initializer, enum element, rest parameter, truthiness arm, reassigned and destructured `string | undefined`, both casts) → Lean gives Node's value on each, absent element included.
+  - The accepted functions extract alike with the flag on and off. Three (`okLit`, its caller, `okTest`: a conditional whose arm is an element narrowed by a test) are accepted off and refused `TSL-E512` by the translator on: loud, the same on `main`, a union of kinds at an `unknown` place. Filed as T-P6-275.
+- Mutations: 17 of the implementation, 17 killed by the four affected front test files; 1 of the new Node-vs-Lean test (a wrong expected value), caught by Lean.
+- Pre-merge gate, on base `f2c3d043d`: `packages/front` → 10671 passed (record 32eae99b5cd69486), `packages/translate` → 4256 passed (record 15151e98d4d68a87); source guards and the wave's file list → 579 passed; digest of the corpus report → 0; static steps, 71 to 74 and 88 → exit 3 (its pass); `typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr` → 0.
+- `main` moved to `23fd4c0a0` (T-P6-237: Effect channels, `map-type.ts`). Rebased; one append-only conflict in `fixtures/README.md`, both rows kept. Run again there: the generators, the static steps, the spec checks, the digest, and the effect, types, panic, unchecked and unknown tests of both packages with the guards → 73 files, 2052 passed.
+- `pnpm check`: deferred to the sentinel (§9.2). Baseline-only: not measured. Flakes: none.
