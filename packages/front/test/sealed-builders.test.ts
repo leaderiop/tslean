@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { beforeAll, beforeEach, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { programFreshResults, programWritableResults } from "../src/ownership/local.ts"
+import { refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
 import { isFreshStorage, isWritableStorage } from "../src/value-sources.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
@@ -28,7 +29,7 @@ const CONSERVATIVE: Readonly<Record<string, unknown>> = { sealSortTemporary: [1,
 const ACCEPTED: Readonly<Record<string, readonly [readonly unknown[], unknown]>> = {
   sealedMap: [[], 1], sealedMapDelete: [[], 0], preventedSet: [[], 1], sealedDate: [[], 5], sealedMapTemporary: [[], 1], fromSealedMap: [[], 1],
   sealedCopyOfBuilder: [[], [1, 2]], copyOfSealed: [[], 2], sliceOfSealed: [[], 2], restrictedTwice: [[], [1]], readOfSealed: [[], 1],
-  sortedThenPushed: [[], 3], assignedThenPushed: [[], 2], fromOpen: [[], 2], openMapEntry: [["k"], new Map([["k", [1, 3]]])],
+  sortedThenPushed: [[], 3], assignedThenPushed: [[], 2], fromOpen: [[], 2], fromOpenOrLiteral: [[true], 2], openMapEntry: [["k"], new Map([["k", [1, 3]]])],
 }
 
 describe("T-P6-294 a write of restricted storage (TSL-E313)", () => {
@@ -116,6 +117,14 @@ describe("T-P6-294 isWritableStorage", () => {
       expect(isWritableStorage(through(fresh(array)))).toBe(true)
       expect(isWritableStorage(through(seal(fresh(array))))).toBe(false)
     }
+  })
+
+  it("an invocation of a function value is refused as one, whatever was done to the function", () => {
+    const fn: TsirType = { k: "fn", params: [], result: num, throws: null }
+    const frozen = statically("x:es/ObjectConstructor#freeze", { k: "lambda", params: [], captures: [], body: { k: "lit", value: 1, type: num, span }, type: fn, span } as unknown as TsirExpr)
+    expect(isFreshStorage(frozen) && !isWritableStorage(frozen)).toBe(true)
+    const message = refuseReceiverMutation({ k: "extCall", ext: "x:es/CallableFunction#prototype.call" as never, receiver: frozen, args: [], type: num, span })?.message
+    expect(message).toContain("invokes a function value the IR does not carry")
   })
 
   it("a user call is writable when the given set names it, and shared storage never is", () => {

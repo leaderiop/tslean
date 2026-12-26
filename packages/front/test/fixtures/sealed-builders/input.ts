@@ -76,6 +76,7 @@ export const sortedThenPushed = (): number => { const o = [2, 1].sort(); o.push(
 export const assignedThenPushed = (): number => { const o = Object.assign([1], [2]); o.push(3); return o.length }
 const open = (): number[] => { const o = [1]; return o }
 export const fromOpen = (): number => { const o = open(); o.push(2); return o.length }
+export const fromOpenOrLiteral = (c: boolean): number => { const o = c ? open() : [1]; o.push(2); return o.length }
 export const openMapEntry = (k: string): Map<string, number[]> => {
   const m = new Map<string, number[]>()
   m.set(k, [1])

@@ -332,7 +332,7 @@ export function isFreshStorage(expr: TsirExpr, fresh: FreshResults = NO_FRESH_RE
  * §7.3.14 SetIntegrityLevel, §10.1.4 [[PreventExtensions]]). Each succeeds on an object it, or another of them, has
  * already restricted, so its own operand need not be writable. */
 const RESTRICTING_MEMBERS: ReadonlySet<string> = new Set(["freeze", "seal", "preventExtensions"])
-export const restrictsItsOperand = (write: WriteCall): boolean => write.target === "arg0" && RESTRICTING_MEMBERS.has(write.ref.member)
+export const restrictsItsOperand = (write: WriteCall): boolean => RESTRICTING_MEMBERS.has(write.ref.member)
 
 /** A value whose updates write an internal slot ([[MapData]], [[SetData]], [[DateValue]]), never a property: an integrity
  * level says nothing about the slot, so `Object.freeze(new Map()).set(k, v)` completes. A plain object carried as a

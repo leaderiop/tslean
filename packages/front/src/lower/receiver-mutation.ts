@@ -120,11 +120,11 @@ function receiverMutationDetail(first: ReceiverMutation, more: number): string {
   const others = more === 0 ? "" : ` (and ${more} more in this declaration)`
   const { ref } = first.write
   const label = `${ref.spelledOwner}${ref.placement === "instance" ? "#" : "."}${ref.member}`
-  if (first.restricted && !first.write.indirect)
+  if (first.write.indirect)
+    return `\`${label}\` invokes a function value the IR does not carry, so a receiver-mutating callee (\`xs.push.call(xs, 1)\`) or a callee that writes its arguments would vanish; the value semantics cannot carry that update${others}`
+  if (first.restricted)
     return `\`${label}\` mutates ${target}, ${first.what}, whose storage \`Object.freeze\`, \`Object.seal\` or \`Object.preventExtensions\` restricted: JavaScript throws a \`TypeError\` when the write needs what was taken away, and the value semantics has no such state${others}`
-  return first.write.indirect === true
-    ? `\`${label}\` invokes a function value the IR does not carry, so a receiver-mutating callee (\`xs.push.call(xs, 1)\`) or a callee that writes its arguments would vanish; the value semantics cannot carry that update${others}`
-    : `\`${label}\` mutates ${target}, ${first.what}; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call${others}`
+  return `\`${label}\` mutates ${target}, ${first.what}; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call${others}`
 }
 
 /** The re-judgement of a lowered body's builders once the program is whole (T-P6-75, spec 007 §4a *A user call's fresh
