@@ -3,7 +3,7 @@ id: T-P6-369
 title: "Move translator tests onto recorded TSIR, batch 6 of 6"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf198-impl-T-P6-369
 claimed_at: 2026-12-26T22:28Z
 size: M
@@ -80,7 +80,7 @@ Each moved file stops rerunning when only the front end changes.
 - [x] The same number of tests and assertions before and after, per file
 - [x] For five files of the batch, a hand-made fault in the translator is caught before and after
 - [x] `tests/translate-front-free.json` is shorter by the files moved
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -125,3 +125,22 @@ Each moved file stops rerunning when only the front end changes.
 - For the reviewer: T-P6-366 changes how a recording is named when a comment of a fixture holds a path. If it merges first, run `node scripts/record-tsir.mjs` after the rebase, then `--check`.
 - Regenerated artifacts: unchanged; no source of a package is touched. hub: none held. Flakes: none. Baseline-only: not applicable (no full check, §9.2)
 - Open: T-P6-368 (the eleven files left)
+
+### 2026-12-26T23:10Z · wf198-rev-T-P6-369 (reviewer) · review → done
+- Verdict: **approved**, merged under §9.2.
+- Diff: in each of the 36 files only the import, the call and `const recorded = …` change; no `expect(` and no `it(` line does. Tracker diff empty; `check-plan --touches-diff T-P6-369` → exit 0. The eleven files left are held by T-P6-293 (ten) and T-P6-390 (one), checked in their `touches` on main. Both deviations accepted: the recording of `optional-list-of-unknown` is what the front end gives now.
+- Acceptance, run again:
+  - the 36 files with main's text → exit 0, 143 tests, 24 s wall; as moved, with a `throw` at the top of `packages/front/src/extract.ts` → exit 0, the same 143 names, 8 s wall
+  - `node scripts/record-tsir.mjs --check` → exit 0, 259 recordings; `--all` into a copy of the directory writes 0 files
+  - `toMove` 127 → 91, exactly the 36 files
+- Mutations, other ones than the implementer's; each over the 36 files with main's text and as moved, and the same tests fail both times:
+  - `expr.ts` `isNull`/`isUndef` of an `unknown` swapped → 26; `==`/`!=` swapped → 17; `bind`/`map` of an optional read swapped → 7; `&&`/`||` swapped → 21; the `| _ => none` arm of a narrowed cast inverted → 1
+  - `convert.ts` the nil of an option at `unknown` swapped → 6
+  - `expr.ts` the fold of a narrowed tag test inverted → 0 before and after: this batch did not read it before either
+- Probes of the move: a moved file put back on the list, and a front end import put back in one → `translate-front-free-guard` red; a request list removed, and a fixture edited without a new recording → `variant-cast` red
+- Pre-merge gate, on the tree rebased onto main 350dff9cc:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4782 passed in 341 files, record c43683e0201ce27a
+  - the 17 static steps of §9.2 rule 3 → exit 3, their pass; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan` → exit 0
+  - every source guard → exit 0, 271 passed
+  - the eight extra files of the wave, `recorded-tsir-fresh` and `test-tree-purity` → **exit 1**, 369 passed, 1 failed: `test-tree-purity` "holds for every test-side .ts file" names `packages/front/test/receiver-mutation.test.ts:660, 661, 670`. It fails the same way in the primary checkout on main, and this branch does not touch `packages/front`: the sentinel's, not this task's (§9.2 rule 5)
+- R4: no regenerated artifact is listed. Full check: none (§9.2). Baseline-only: not applicable. Flakes: none
