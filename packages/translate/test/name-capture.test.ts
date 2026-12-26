@@ -441,6 +441,9 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
       ["a string that holds a quote", 'f "a \\" b" c', ["f", "c"]],
       ["a line comment that holds a quote and a `«`", 'f -- a " b « c\ng "h" i', ["f", "g", "i"]],
       ["a block comment that holds a quote, a `«` and a line comment", 'f /- a " b « c\n-- d -/ g "h" i', ["f", "g", "i"]],
+      ["two block comments, with a name between them", "f /- a -/ b /- c -/ d", ["f", "b", "d"]],
+      ["a comment between two names, with no space", "f/- a -/b", ["f", "b"]],
+      ["a qualified name with a quoted component: its head, once", 'M.«f("a -- b.c")».g h', ["M", "h"]],
     ])("tokens: %s", (_, text, expected) => {
       expect(names(text)).toEqual(expected)
     })
@@ -492,6 +495,9 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
         // A wrong name in the instance itself is reported under its whole name.
         const inside = judged(instance, (t) => t.replace(`def «${instance}»`, `def «${instance}» wrongName`))
         expect(inside.problems, instance).toEqual([`h19 «${instance}»: free identifier \`wrongName\` is not source, invented, closed or vocabulary`])
+        // So is a wrong binder.
+        const bound = judged(instance, (t) => t.replace(`def «${instance}»`, `def «${instance}» fun «wrong -- b» => 1`))
+        expect(bound.problems, instance).toContain(`h19 «${instance}»: binder \`«wrong -- b»\` is neither a source name, an invented name nor a closed binder`)
       }
     })
   })
