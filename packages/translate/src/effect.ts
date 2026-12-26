@@ -495,15 +495,17 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
   }
 }
 
-/** The lift of a call of a module function inside an effect scope (EL-COMP-011 §2): a function that never throws is
- * generic in its error type and is applied as it is (`null`); one that throws an opaque value is lifted by `liftJs` (its
- * exception becomes a defect); any other is refused. */
+/** The lift of a call of a module function, or of a function a module constant holds, inside an effect scope (EL-COMP-011 §2):
+ * one that never throws is generic in its error type and is applied as it is (`null`); one that throws an opaque value is
+ * lifted by `liftJs` (its exception becomes a defect); any other is refused. A constant names no thrown type: its error type is
+ * open or the opaque one. A function a local holds has the computation's own, which says nothing of its exception. */
 export function effectCallLift(callee: string, ctx: DeclarationScope): ((applied: string) => string) | null {
   const decl = callee.startsWith("v:") ? ctx.program.declaration(callee) : undefined
-  if (decl === undefined || decl.kind !== "function") {
+  if (decl === undefined || decl.kind === "type") {
     return refuse("TSL-E500", `a call of the function value \`${callee}\` inside an Effect computation has no emission: its exception could not be routed to the defect channel (EL-COMP-011 §2)`)
   }
-  const kind = errorTypeOf(decl.node, ctx.program.fixedError(callee), ctx.program.meetsFunctionField(callee))
+  const fixed = ctx.program.fixedError(callee)
+  const kind = decl.kind === "function" ? errorTypeOf(decl.node, fixed, ctx.program.meetsFunctionField(callee)) : fixed ? "opaque" : "generic"
   if (kind === "generic") return null
   if (kind === "opaque") {
     lifted++

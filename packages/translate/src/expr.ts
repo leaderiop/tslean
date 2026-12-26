@@ -323,11 +323,12 @@ function localType(id: string, ctx: DeclarationScope): TsirType | undefined {
 /** The Lean reference to `id` where its `Option` is tested or unwrapped. A module constant whose type holds a function
  * type is emitted `def C : … JsResult ε … := …` with `ε` an auto-bound implicit, which `Option.isNone C` and
  * `C.getDM …` cannot infer on their own (`don't know how to synthesize implicit argument`): the reference carries its
- * declared type under the enclosing function's error type (T-FLOW-17). Anything else is the plain reference. */
+ * declared type under the enclosing function's error type (T-FLOW-17), or under its own where that is fixed: a function that
+ * writes its parameter back, and an Effect computation, run at another (T-P6-259). Anything else is the plain reference. */
 function optionRef(id: string, ctx: DeclarationScope): string {
   const declared = id.startsWith("v:") ? ctx.program.facts.constants.get(id) : undefined
   if (declared === undefined || !holdsFunction(declared, ctx)) return ctx.lean.ref(id)
-  return `(${ctx.lean.ref(id)} : ${tyOf(declared, ctx)})`
+  return `(${ctx.lean.ref(id)} : ${tyOf(declared, ctx.program.fixedError(id) ? { ...ctx, errName: "TsLean.TslValue" } : ctx)})`
 }
 
 /** Does a call of `id` apply a value of an `Option` type (aliases followed)? Keyed by the DECLARED type of the callee,
@@ -1215,9 +1216,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const unwrapped = optionCallee(callee, ctx) ? bindMonadic(`${name}_some`, `${calleeRef}.getDM (${NARROW_FAIL})`, ctx) : undefined
       assertCalleeApplicable(callee, unwrapped !== undefined, ctx)
       const calleeBindings = unwrapped === undefined ? [] : [unwrapped.binding]
-      // A local callee is a function VALUE (a lambda, a parameter): with no
-      // argument it is applied to `()` (a module function of no parameter is
-      // a `def` with no binder, called as it is; T-P2-38).
+      // A callee that a local or a module constant holds is a function VALUE: with no argument it is applied to `()`
+      // (a module function of no parameter is a `def` with no binder, called as it is; T-P2-38, T-P6-259).
       // A trailing parameter the call omits is passed as its absent value (T-FLOW-27, `omittedArguments`): the
       // Lean function takes every declared parameter, and a short application is a partial one Lean rejects.
       const omitted = omittedArguments(callee, expr.args.length, ctx)
@@ -1227,14 +1227,15 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (isEffectScope(ctx) && backwardCallee(callee, ctx.program) !== undefined) {
         return refuse("TSL-E500", `a call of the backward function \`${callee}\` inside an Effect computation has no emission (its written-back parameters cannot ride the effect's channels)`)
       }
-      const unit = expr.args.length === 0 && omitted.length === 0 && callee.startsWith("l:") ? ["()"] : []
+      const unit = expr.args.length === 0 && omitted.length === 0 && calleeDeclared !== undefined ? ["()"] : []
       const applied = [unwrapped === undefined ? ctx.lean.ref(callee) : unwrapped.name, ...clockArgument(callee, ctx), ...argDocs.map(arg), ...omitted, ...unit].join(" ")
       // A callee emitted in backward mode returns its mutated parameters: settle the call, write them back (T-OUT-03).
       if (backwardCallee(callee, ctx.program) !== undefined) {
         return emitSettledCall(applied, name, [...bindings, ...calleeBindings], writeBacksOf(expr, ctx.program), ctx)
       }
-      // Inside a backward function a forward call that can throw carries the function's post-state on its throw.
-      const lifted = ctx.backward !== null && callee.startsWith("v:") && ctx.program.throws(callee)
+      // Inside a backward function a forward call at an error type of its own carries the function's post-state on its throw.
+      // The refusal of a lambda built before a write asks the same (`backward-mode.ts#throwsWithPost`).
+      const lifted = ctx.backward !== null && ctx.program.fixedError(callee)
       // A function held by a local, or whose error type is fixed, runs at an error type of its own already.
       const own = callee.startsWith("l:") || ctx.program.fixedError(callee)
       const bound = bindMonadic(name, lifted ? `TsLean.Backward.lift (${applied}) ${postTerm(ctx.backward!, ctx)}` : effectLift !== null ? effectLift(applied) : own ? applied : atDeclaredError(expr, applied, ctx), ctx)

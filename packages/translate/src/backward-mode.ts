@@ -230,8 +230,9 @@ function writtenRoots(node: Node, mutated: ReadonlySet<string>, program: Program
 }
 
 /** Does a lambda's body (a nested lambda's too) end in a JavaScript throw that the emission pairs with the enclosing
- * backward function's post-state: a `throw`, or a call of a function that throws (`lift`, or a backward one settled and
- * rethrown with the caller's post-state: that one test decides both)? */
+ * backward function's post-state: a `throw`, or a call of a function, declared or held by a module constant, whose error type
+ * is fixed (`lift`, or a backward one settled and rethrown with the caller's post-state: that one test decides both)? A
+ * function that calls what a record field holds has such a type and may throw, though it declares no throw. */
 function throwsWithPost(lambda: TsirExpr, program: ProgramIndex): boolean {
   let found = false
   descend(
@@ -240,7 +241,7 @@ function throwsWithPost(lambda: TsirExpr, program: ProgramIndex): boolean {
       if (stmt.k === "throw") found = true
     },
     (expr) => {
-      if (expr.k === "call" && String(expr.callee).startsWith("v:") && program.throws(String(expr.callee))) found = true
+      if (expr.k === "call" && program.fixedError(String(expr.callee))) found = true
       return true
     },
   )
