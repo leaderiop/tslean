@@ -144,8 +144,9 @@ export function bothWide(n: number): string {
   return notedText(m)
 }
 
+// One key: the order of two is not in the model, and a call that may read it is refused (T-P6-293).
 export function sameWidthKeys(n: number): number {
-  const a: Rule = { condition: "a", effect: "e" }
-  const c: Rule = { condition: "c", effect: "e" }
+  const a: { readonly condition: string } = { condition: "a" }
+  const c: { readonly condition: string } = { condition: "c" }
   return Object.keys(n > 0 ? a : c).length
 }

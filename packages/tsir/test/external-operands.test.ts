@@ -15,6 +15,8 @@ const DECLS = [
   { k: "alias", id: "t:a.ts#Nested", name: "Nested", target: list(ref("t:a.ts#Nested")), span },
   { k: "alias", id: "t:a.ts#Amount", name: "Amount", target: NUM, span },
   { k: "record", id: "t:a.ts#One", name: "One", fields: [{ name: "a", type: NUM, optional: false }], exact: true, span },
+  { k: "record", id: "t:a.ts#Length", name: "Length", fields: [{ name: "length", type: NUM, optional: false }], exact: true, span },
+  { k: "record", id: "t:a.ts#Indexed", name: "Indexed", fields: [{ name: "length", type: NUM, optional: false }, { name: "0", type: STR, optional: false }, { name: "2", type: STR, optional: false }], exact: true, span },
   { k: "record", id: "t:a.ts#Two", name: "Two", fields: [{ name: "a", type: NUM, optional: false }, { name: "b", type: NUM, optional: false }], exact: true, span },
   { k: "record", id: "t:a.ts#Maybe", name: "Maybe", fields: [{ name: "a", type: NUM, optional: true }], exact: true, span },
   { k: "record", id: "t:a.ts#Deep", name: "Deep", fields: [{ name: "a", type: list(ref("t:a.ts#Deep")), optional: false }], exact: true, span },
@@ -104,46 +106,98 @@ describe("externalOperands (T-P6-293)", () => {
     expect(judged("x:es/NumberConstructor#parseInt", null, variable(NUM)).args).toEqual([{ check: { k: "num", sign: false } }])
   })
 
+  const callback = (params: readonly TsirType[], result: TsirType = BOOL, rest = false): TsirExpr => variable({ k: "fn", params, result, throws: null, ...(rest ? { rest } : {}) } as unknown as TsirType)
+  const maybe = (f: TsirExpr, none = "undef"): TsirExpr => variable({ k: "option", some: f.type, none } as unknown as TsirType)
+  const [NONE, RECEIVER] = [{ k: "none" }, { operand: "receiver" }]
+  const calls = (over: unknown, args: readonly unknown[], answer: unknown = NONE, optional = false) => ({ check: { k: "calls", over, args, answer, optional } })
+  const nums = (n: number): readonly TsirType[] => Array.from({ length: n }, () => NUM)
+  const xs = variable(list(NUM))
+
   it("a callback is run on the calls the member can make; one whose calls are not known is lost", () => {
-    const callback = (params: number, result: TsirType = BOOL, rest = false) => variable({ k: "fn", params: Array.from({ length: params }, () => NUM), result, ...(rest ? { rest } : {}) } as unknown as TsirType)
-    const xs = variable(list(NUM))
     const of = (ext: string, i: number, ...args: TsirExpr[]) => judged(ext, xs, ...args).args[i]
-    expect(of("x:es/Array#prototype.findLastIndex", 0, callback(2))).toEqual({ check: { k: "calls", of: "receiver", params: 2, answer: { k: "none" } } })
-    expect(of("x:es/Array#prototype.findLastIndex", 0, callback(1, BOOL, true))).toEqual({ lost: "code" })
-    expect(of("x:es/Array#prototype.reduceRight", 0, callback(2, NUM), variable(NUM))).toEqual({ check: { k: "folds", right: true, init: 1, params: 2 } })
-    expect(of("x:es/Array#prototype.reduce", 0, callback(4, NUM))).toEqual({ check: { k: "folds", right: false, init: null, params: 4 } })
-    expect(of("x:es/Array#prototype.toSorted", 0, callback(2, NUM))).toEqual({ check: { k: "compares", optional: false, params: 2 } })
-    expect(of("x:es/Array#prototype.toSorted", 0, callback(2, STR))).toEqual({ lost: "code" })
+    const elements = { k: "iteration", of: "receiver" }
+    const last = "x:es/Array#prototype.findLastIndex"
+    expect(of(last, 0, callback(nums(2)))).toEqual(calls(elements, ["element", "index"]))
+    // A rest parameter takes all that is passed, and a parameter past it `undefined`.
+    expect(of(last, 0, callback([list(NUM)], BOOL, true))).toEqual(calls(elements, ["element", "index", RECEIVER]))
+    expect(of(last, 0, callback([NUM, NUM, list(NUM), NUM]))).toEqual(calls(elements, ["element", "index", RECEIVER, "undefined"]))
+    expect(of(last, 0, maybe(callback(nums(1))))).toEqual(calls(elements, ["element"], NONE, true))
+    expect(of(last, 0, maybe(callback(nums(1)), "both"))).toEqual({ lost: "code" })
+    expect(of("x:es/Array#prototype.reduceRight", 0, callback(nums(2), NUM), variable(NUM))).toEqual({ check: { k: "folds", right: true, init: 1, args: ["accumulator", "element"] } })
+    expect(of("x:es/Array#prototype.reduce", 0, callback([...nums(3), list(NUM)], NUM))).toEqual({ check: { k: "folds", right: false, init: null, args: ["accumulator", "element", "index", RECEIVER] } })
+    expect(of("x:es/Array#prototype.reduce", 0, callback([list(NUM)], NUM, true))).toEqual({ check: { k: "folds", right: false, init: null, args: ["accumulator", "element", "index", RECEIVER] } })
+    expect(of("x:es/Array#prototype.reduce", 0, maybe(callback(nums(2), NUM)))).toEqual({ lost: "code" })
+    expect(of("x:es/Array#prototype.toSorted", 0, callback(nums(2), NUM))).toEqual({ check: { k: "compares", optional: false, args: ["element", "other"] } })
+    expect(of("x:es/Array#prototype.toSorted", 0, callback([list(NUM)], NUM, true))).toEqual({ check: { k: "compares", optional: false, args: ["element", "other"] } })
+    expect(of("x:es/Array#prototype.toSorted", 0, callback(nums(2), STR))).toEqual({ lost: "code" })
     // A comparator reads the elements; without one the sort reads their texts.
-    const maybe = variable({ k: "option", some: callback(1, NUM).type, none: "undef" } as unknown as TsirType)
     const objects = variable(list(ref("t:a.ts#Two")))
-    expect(judged("x:es/Array#prototype.sort", objects, callback(2, NUM)).receiver).toEqual(KEPT)
-    expect(judged("x:es/Array#prototype.sort", objects, maybe)).toEqual({ receiver: { lost: "keys" }, args: [{ check: { k: "compares", optional: true, params: 1 } }] })
-    // No other member is known to call a callback that may be absent as it calls one that is there.
-    expect(of("x:es/Array#prototype.findLastIndex", 0, maybe)).toEqual({ lost: "code" })
-    const from = (items: TsirExpr, f: TsirExpr, ext = "x:es/Array#from") => judged(ext, null, items, f).args[1]
-    const [none, whole] = [{ k: "none" }, WHOLE]
-    expect(from(variable(STR), callback(1))).toEqual({ check: { k: "calls", of: 0, params: 1, answer: none } })
-    expect(from(variable({ k: "set", elem: ref("t:a.ts#One"), readonly: false } as unknown as TsirType), callback(1))).toEqual({ lost: "code" })
+    expect(judged("x:es/Array#prototype.sort", objects, callback([ref("t:a.ts#Two")], NUM)).receiver).toEqual(KEPT)
+    expect(judged("x:es/Array#prototype.sort", objects, maybe(callback([ref("t:a.ts#Two")], NUM)))).toEqual({ receiver: { lost: "keys" }, args: [{ check: { k: "compares", optional: true, args: ["element"] } }] })
+    // The entries of a collection, and the one key a computed value is asked for.
+    const map = variable({ k: "map", key: STR, value: NUM, readonly: false } as unknown as TsirType)
+    expect(judged("x:es/Map#prototype.forEach", map, callback([NUM, STR]))).toEqual({ receiver: KEPT, args: [calls(elements, ["entryValue", "entryKey"])] })
+    expect(judged("x:es/Set#prototype.forEach", variable({ k: "set", elem: NUM, readonly: false } as unknown as TsirType), callback(nums(2)))).toEqual({ receiver: KEPT, args: [calls(elements, ["element", "element"])] })
+    expect(judged("x:es/Map#prototype.getOrInsertComputed", map, variable(STR), callback([STR], NUM))).toEqual({ receiver: KEPT, args: [KEPT, calls({ k: "once" }, [{ operand: 0 }])] })
+    // One that runs after the call returns has no call to run here.
+    expect(judged("x:es/Array#fromAsync", null, xs, callback(nums(1))).args[1]).toEqual({ lost: "code" })
+  })
+
+  it("`Array.from` and `groupBy` call it on what the first argument gives", () => {
+    const from = (items: TsirExpr, f: TsirExpr, ext = "x:es/Array#from") => judged(ext, null, items, f).args
+    const elements = { k: "iteration", of: 0 }
+    expect(from(variable(STR), callback([STR]))[1]).toEqual(calls(elements, ["element"]))
+    expect(from(xs, callback([list(NUM)], NUM, true))[1]).toEqual(calls(elements, ["element", "index"]))
+    expect(from(variable({ k: "set", elem: ref("t:a.ts#One"), readonly: false } as unknown as TsirType), callback(nums(1)))[1]).toEqual({ lost: "code" })
+    // A tuple has a term for each element, converted to the type the callback takes.
     const tuple = (...elems: TsirType[]) => variable({ k: "tuple", elems, readonly: true } as unknown as TsirType)
-    expect([from(tuple(NUM, NUM), callback(1)), from(tuple(NUM, STR), callback(1)), from(tuple(), callback(1))]).toEqual([{ check: { k: "calls", of: 0, params: 1, answer: none } }, { lost: "code" }, { lost: "code" }])
+    const members = (elem: TsirType | null, ...types: TsirType[]) => ({ k: "members", of: 0, keys: types.map((type, i) => ({ name: String(i), type })), elem })
+    expect(from(tuple(NUM, STR), callback([BOOL]))[1]).toEqual(calls(members(BOOL, NUM, STR), ["element"]))
+    expect([from(tuple(NUM, NUM), callback([]))[1], from(tuple(), callback(nums(1)))[1]]).toEqual([calls(members(null, NUM, NUM), []), calls(members(NUM), ["element"])])
     // The answer is the key of a group: the run stops at a fraction there, and has no text for one that is moved.
-    expect([STR, NUM].map((key) => from(xs, callback(1, key), "x:es/Map#groupBy"))).toEqual([none, whole].map((answer) => ({ check: { k: "calls", of: 0, params: 1, answer } })))
-    expect([STR, NUM].map((key) => from(xs, callback(1, key), "x:es/Object#groupBy"))).toEqual([none, whole].map((answer) => ({ check: { k: "calls", of: 0, params: 1, answer } })))
-    expect(from(xs, callback(1, NUM))).toEqual({ check: { k: "calls", of: 0, params: 1, answer: none } })
+    expect([STR, NUM].map((key) => from(xs, callback(nums(1), key), "x:es/Map#groupBy")[1])).toEqual([NONE, WHOLE].map((answer) => calls(elements, ["element"], answer)))
+    expect([STR, NUM].map((key) => from(xs, callback(nums(1), key), "x:es/Object#groupBy")[1])).toEqual([NONE, WHOLE].map((answer) => calls(elements, ["element"], answer)))
+    expect(from(xs, callback(nums(1), NUM))[1]).toEqual(calls(elements, ["element"]))
     // A `Map` tells two arrays apart by identity, an object has the text of one as its key.
-    expect(["Map", "Object"].map((owner) => from(xs, callback(1, list(STR)), `x:es/${owner}#groupBy`))).toEqual([{ lost: "code" }, { check: { k: "calls", of: 0, params: 1, answer: none } }])
-    expect(from(xs, callback(1, ref("t:a.ts#One")), "x:es/Object#groupBy")).toEqual({ lost: "code" })
-    const replace = (pattern: TsirExpr, f: TsirExpr) => judged("x:es/String#prototype.replace", variable(STR), pattern, f).args[1]
-    const replacer = (param: TsirType, result: TsirType) => variable({ k: "fn", params: [param], result, throws: null } as TsirType)
-    expect(replace(variable(STR), callback(0, STR))).toEqual({ check: { k: "callsOn", of: 0, params: 0, answer: none } })
-    expect(replace(variable(STR), replacer(STR, STR))).toEqual({ check: { k: "callsOn", of: 0, params: 1, answer: none } })
-    // It takes the text as it is: a wider parameter would need a conversion no flow row gives.
-    expect(replace(variable(STR), replacer(NUM, STR))).toEqual({ lost: "code" })
-    expect(replace(variable(STR), callback(2, STR))).toEqual({ lost: "code" })
-    expect(replace(variable({ k: "lib", model: "lib:es/RegExp", args: [] } as unknown as TsirType), replacer(STR, STR))).toEqual({ lost: "code" })
-    expect(replace(variable(STR), replacer(STR, NUM))).toEqual({ check: { k: "callsOn", of: 0, params: 1, answer: whole } })
-    expect(replace(variable(STR), replacer(STR, ref("t:a.ts#One")))).toEqual({ lost: "code" })
+    expect(["Map", "Object"].map((owner) => from(xs, callback(nums(1), list(STR)), `x:es/${owner}#groupBy`)[1])).toEqual([{ lost: "code" }, calls(elements, ["element"])])
+    expect(from(xs, callback(nums(1), ref("t:a.ts#One")), "x:es/Object#groupBy")[1]).toEqual({ lost: "code" })
+  })
+
+  it("an object read by index gives each index below its `length`; only one written at the call has the keys of its type", () => {
+    const from = (items: TsirExpr, f: TsirExpr = callback([STR, NUM])) => judged("x:es/Array#from", null, items, f).args
+    const written = (length: TsirExpr, ...fields: (readonly [name: string, value: TsirExpr])[]) => object(fields.length > 0 ? "Indexed" : "Length", ["length", length], ...fields)
+    const key = (name: string) => ({ name, type: STR })
+    const length = { k: "fields", fields: [{ name: "length", check: WHOLE }] }
+    const n = variable(NUM)
+    expect(from(written(n), callback([{ k: "undef" }, NUM]))).toEqual([{ check: length }, calls({ k: "indices", of: 0, keys: [], elem: { k: "undef" } }, ["element", "index"])])
+    expect(from(written(n), callback([]))[1]).toEqual(calls({ k: "indices", of: 0, keys: [], elem: null }, []))
+    expect(from(written(literal(1.5, NUM)))[0]).toEqual({ check: NONE, fixed: "[1.5]" })
+    const fields = { k: "fields", fields: ["length", "0", "2"].map((name) => ({ name, check: name === "length" ? WHOLE : NONE })) }
+    expect(from(written(n, ["0", x], ["2", x]))).toEqual([{ check: fields }, calls({ k: "indices", of: 0, keys: [key("0"), key("2")], elem: STR }, ["element", "index"])])
+    // One that has each of them gives no `undefined`.
+    expect(from(written(one, ["0", x]))[1]).toEqual(calls({ k: "members", of: 0, keys: [key("0")], elem: STR }, ["element", "index"]))
+    expect(from(written(literal(2, NUM), ["0", x], ["2", x]))[1]).toEqual(calls({ k: "indices", of: 0, keys: [key("0"), key("2")], elem: STR }, ["element", "index"]))
+    expect(from(variable(ref("t:a.ts#Length")), callback([]))[0]).toEqual({ lost: "keys" })
+    expect(from(object("One", ["a", n]), callback([]))).toEqual([{ check: { k: "fields", fields: [{ name: "a", check: SIGNED }] }, fixed: '{"a":}' }, { lost: "code" }])
+  })
+
+  it("a replacer gets the match, its position and the text; a replacer of `JSON.stringify` the value, once, when its answer is a scalar", () => {
+    const replace = (pattern: TsirExpr, f: TsirExpr, member = "replace") => judged(`x:es/String#prototype.${member}`, variable(STR), pattern, f).args[1]
+    const [text, regexp] = [variable(STR), variable({ k: "lib", model: "lib:es/RegExp", args: [] } as unknown as TsirType)]
+    const matches = (all = false) => ({ k: "matches", pattern: 0, all })
+    expect(replace(text, callback([], STR))).toEqual(calls(matches(), []))
+    expect(replace(text, callback([STR, NUM, STR], STR), "replaceAll")).toEqual(calls(matches(true), [{ operand: 0 }, "element", RECEIVER]))
+    expect(replace(text, callback([list(STR)], STR, true))).toEqual(calls(matches(), [{ operand: 0 }, "element", RECEIVER]))
+    expect(replace(text, callback([STR], NUM))).toEqual(calls(matches(), [{ operand: 0 }], WHOLE))
+    expect(replace(text, callback([STR], ref("t:a.ts#One")))).toEqual({ lost: "code" })
+    const json = (value: TsirType, f: TsirExpr) => judged("x:es/JSON#stringify", null, variable(value), f).args[1]
+    expect(json(NUM, callback([STR, NUM], NUM))).toEqual(calls({ k: "once" }, ["emptyKey", { operand: 0 }], WHOLE))
+    expect(json(NUM, maybe(callback([STR], STR)))).toEqual(calls({ k: "once" }, ["emptyKey"], NONE, true))
+    expect(json(list(NUM), callback([STR], STR))).toEqual(calls({ k: "once" }, ["emptyKey"]))
+    expect([json(list(NUM), callback([STR, NUM], STR)), json(NUM, callback([STR], list(NUM)))]).toEqual([{ lost: "code" }, { lost: "code" }])
+    // The match is a text, but nothing says how often a regular expression matches.
+    expect(replace(regexp, callback([STR, NUM], STR))).toEqual({ lost: "code" })
+    expect(replace(regexp, callback([STR], STR))).toEqual({ lost: "code" })
   })
 
   const object = (name: string, ...fields: (readonly [name: string, value: TsirExpr])[]): TsirExpr => ({ k: "object", decl: `t:a.ts#${name}`, fields: fields.map(([field, value]) => ({ name: field, value })), type: ref(`t:a.ts#${name}`), span }) as unknown as TsirExpr

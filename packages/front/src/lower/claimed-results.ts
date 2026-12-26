@@ -1,5 +1,5 @@
-import { fieldValueType, isUnknownType, recordsOf, type Diagnostic, type TsirExpr, type TsirField, type TsirType } from "@ts-lean/tsir"
-import type { BuiltinRef, TypeResolver } from "@ts-lean/tsir/builtins"
+import { fieldValueType, isUnknownType, recordsOf, typeTable, type Diagnostic, type TsirExpr, type TsirField, type TsirType } from "@ts-lean/tsir"
+import { BUILTIN_FLOW_FACTS, functionOperand, givenLength, handedByOperands, type BuiltinRef, type TypeResolver } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, type Node, type SignatureRef, type SymbolRef, type TypeRef } from "../tsapi.ts"
 import { resolveOrigin } from "../origin.ts"
 import { declarations } from "../types.ts"
@@ -21,6 +21,7 @@ import { findEmbeddedDiagnostic, refuseExpr, type LowerContext } from "./context
 /** One call, as the rules read it. */
 interface ClaimedCall {
   readonly ctx: LowerContext
+  readonly ref: BuiltinRef
   readonly member: string
   readonly node: Node
   readonly signature: SignatureRef
@@ -98,6 +99,23 @@ function unread(callback: TsirExpr, index: number): boolean {
   return callback.k === "lambda" && param !== undefined && !JSON.stringify(callback.body).includes(JSON.stringify(param.id))
 }
 
+/** What the library hands to the function at argument 1, at each position the types of its values (`handedByOperands`). */
+const handedTo = (call: ClaimedCall): readonly (readonly TsirType[])[] | undefined =>
+  handedByOperands(call.ref, call.args, 1, declarations(call.ctx.types))?.map((type) => [type ?? ANY_VALUE])
+
+/** The external call with each parameter its functions leave unread at the type of what the library hands them (`(_: string, i) => i`,
+ * where no element is a `string`): the type such a parameter declares says nothing, and no value of the call has it. */
+export function withUnreadParameters(call: Extract<TsirExpr, { readonly k: "extCall" }>, ctx: LowerContext): TsirExpr {
+  const handed = BUILTIN_FLOW_FACTS.parameterTypes(call, typeTable(declarations(ctx.types)))
+  const args = call.args.map((arg, i): TsirExpr => {
+    const given = functionOperand(handed?.[i], declarations(ctx.types))?.fn.params
+    if (arg.k !== "lambda" || arg.type.k !== "fn" || arg.type.rest === true || given === undefined) return arg
+    const types = arg.type.params.map((type, p) => (unread(arg, p) ? given[p]! : type))
+    return { ...arg, params: arg.params.map((param, p) => ({ ...param, type: types[p]! })), type: { ...arg.type, params: types } }
+  })
+  return { ...call, args }
+}
+
 /** The first parameter of the function `callback` that is read and does not take what the library hands it: at each position, any value
  * of the types of `handed`. A rest parameter takes every value from its position on. */
 function mistakenParameter(callback: TsirExpr, handed: readonly (readonly TsirType[])[], call: ClaimedCall): number | undefined {
@@ -142,21 +160,14 @@ function carriesElements(type: TsirType, call: ClaimedCall): boolean {
   }
 }
 
-/** Is `arg` an object literal that gives each element below its own `length` (`{ length: 2, 0: "a", 1: "b" }`)? */
-function givesItsElements(arg: TsirExpr): boolean {
-  if (arg.k !== "object") return false
-  const length = arg.fields.find((field) => field.name === "length")?.value
-  return length?.k === "lit" && arg.fields.filter(({ name }) => /^(?:0|[1-9]\d*)$/.test(name) && Number(name) < Number(length.value)).length === length.value
-}
-
 /** `from(items, mapfn?)` (ECMA-262 §23.1.2.1 steps 7 to 12): an array-like that is no iterable is read by index, so an index it
  * does not have gives `undefined`, to the mapping function or to the list. */
 function elementsOfArrayLike(call: ClaimedCall): Broken | undefined {
   const [items, mapfn] = call.args
-  if (items === undefined || carriesElements(items.type, call) || givesItsElements(items)) return undefined
+  if (items === undefined || carriesElements(items.type, call) || givenLength(items) !== undefined) return undefined
   const absent = "an object with a `length` need not have the elements, and `undefined` is read in the place of each one it does not have"
   if (mapfn !== undefined && functionOf(mapfn, call) !== undefined) {
-    const index = mistakenParameter(mapfn, [[UNDEF], [NUM]], call)
+    const index = mistakenParameter(mapfn, handedTo(call) ?? [[UNDEF], [NUM]], call)
     return index === undefined ? undefined : { at: call.argNodes[1]!, why: `${absent}, which the ${ordinal(index)} parameter of the mapping function does not take: write its type with \`undefined\`, or leave the element out of the function` }
   }
   const result = call.types.resolve(call.type)
@@ -313,20 +324,12 @@ function argumentsOfReplacer(call: ClaimedCall): Broken | undefined {
   const fn = functionOf(replacer, call)
   if (search === undefined || replacer === undefined || fn === undefined) return undefined
   const isText = admits(STR, search.type, call)
-  const index = mistakenParameter(replacer, [[STR], ...(isText ? [[NUM], [STR]] : fn.params.map(() => [ANY_VALUE]))], call)
+  const index = mistakenParameter(replacer, handedTo(call)!, call)
   if (index === undefined) return undefined
   const given = isText
     ? "the function is called with the match (a `string`), its position (a `number`) and the whole text (a `string`)"
     : "the search is not a text, so nothing says what the function is called with after the match (a capture may be `undefined`)"
   return { at: call.argNodes[1]!, why: `${given}, and its ${ordinal(index)} parameter does not take what it is given` }
-}
-
-/** Is a value of `type` a scalar of JSON, which has no value inside it and is given to a replacer as it is? A value the model holds by
- * name may be another one there (a `Date` is its text). */
-function isScalar(type: TsirType, call: ClaimedCall): boolean {
-  const value = call.types.resolve(type)
-  if (value.k === "option") return isScalar(value.some, call)
-  return alternativesOf(value, call)?.every((member) => isScalar(member, call)) ?? ["str", "num", "bool", "null", "lit"].includes(value.k)
 }
 
 /** `JSON.stringify(value, replacer)` (ECMA-262 §25.5.2.2 to §25.5.2.6): the replacer is called on the whole value, then on every value
@@ -335,7 +338,7 @@ function valuesOfReplacer(call: ClaimedCall): Broken | undefined {
   const [value, replacer] = call.args
   const fn = functionOf(replacer, call)
   if (value === undefined || replacer === undefined || fn === undefined) return undefined
-  const index = mistakenParameter(replacer, [[STR], [isScalar(value.type, call) && isScalar(fn.result, call) ? value.type : ANY_VALUE]], call)
+  const index = mistakenParameter(replacer, handedTo(call)!, call)
   return index === undefined ? undefined : { at: call.argNodes[1]!, why: `the replacer is called on the whole value and on every value inside what it answers, and its ${ordinal(index)} parameter does not take each of them` }
 }
 
@@ -389,7 +392,7 @@ function ownTypeParameters(ctx: LowerContext, signature: SignatureRef): readonly
 
 /** Refuse a call of an ES member no form models whose declared types JavaScript does not keep (TSL-E214), located at the argument
  * that decides it; `undefined` when the types are facts, so the call may be an opaque external typed by them. */
-export function refuseBrokenClaim(ctx: LowerContext, ref: BuiltinRef, call: Omit<ClaimedCall, "ctx" | "member" | "signature">): Diagnostic | undefined {
+export function refuseBrokenClaim(ctx: LowerContext, ref: BuiltinRef, call: Omit<ClaimedCall, "ctx" | "ref" | "member" | "signature">): Diagnostic | undefined {
   const answer = CLAIMS.get(claimKey(ref))
   if (answer === "carried" || answer === "elsewhere") return undefined
   // A type the mapper refuses keeps its own code.
@@ -400,6 +403,6 @@ export function refuseBrokenClaim(ctx: LowerContext, ref: BuiltinRef, call: Omit
     if (signature === undefined || ownTypeParameters(ctx, signature).length === 0) return undefined
     return refuseExpr(ctx, "TSL-E214", call.node, `${name}: its declared type has a type parameter of its own, and nothing says that an argument carries a value of it`)
   }
-  const broken = signature === undefined ? undefined : answer({ ...call, ctx, member: ref.member, signature })
+  const broken = signature === undefined ? undefined : answer({ ...call, ctx, ref, member: ref.member, signature })
   return broken === undefined ? undefined : refuseExpr(ctx, "TSL-E214", broken.at, `${name}: ${broken.why}. The declared type is a claim, and a test of it would be a constant (T-P6-301)`)
 }

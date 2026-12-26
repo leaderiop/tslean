@@ -2,12 +2,13 @@
  * (`@ts-lean/tsir/builtins`) judges them, for the front end and for the translator: this file emits its checks
  * (`lean/TsLean/External.lean`), so that the constant is never applied to a value whose encoding dropped something the
  * member reads, and gives the details a call fixes to the constant's name (`externals.ts`). */
-import type { TsirType } from "@ts-lean/tsir"
-import type { externalOperands, ExternalCall, OperandCheck, OperandIndex, OperandLoss } from "@ts-lean/tsir/builtins"
-import { iteratedList } from "./expr.ts"
+import { unaliased, type TsirType } from "@ts-lean/tsir"
+import type { CallbackArgument, CallsOver, externalOperands, ExternalCall, OperandCheck, OperandIndex, OperandLoss } from "@ts-lean/tsir/builtins"
+import { conversion } from "./convert.ts"
+import { iteratedList, tyOf } from "./expr.ts"
 import type { FixedDetails } from "./externals.ts"
 import { mangleIdent } from "./names.ts"
-import { refuse } from "./refusal.ts"
+import { refuse, TranslatorRefusal } from "./refusal.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { memberTagOf, typeofCtorName, typeofUnionOf } from "./typeof-unions.ts"
 import { asFnName, unionOf } from "./unions.ts"
@@ -28,6 +29,8 @@ const LOST: Readonly<Record<OperandLoss, string>> = {
   code: "the text of a function and what it does outside the model",
   uninterpreted: "a value the model does not look into",
 }
+
+const paren = (type: string): string => (/\s/.test(type) && !type.startsWith("(") ? `(${type})` : type)
 
 /** Component `i` of a tuple of `n`, a right-nested product: the last one is `.2` of the pair before it. */
 const tuplePart = (value: string, i: number, n: number): string => (n === 1 ? value : `${value}${".2".repeat(i)}${i < n - 1 ? ".1" : ""}`)
@@ -99,27 +102,68 @@ export function checkedOperands(call: ExternalCall, operands: Operands, terms: {
     if ("lost" in operand) return refuse("TSL-E500", `the external call \`${call.ext}\` has no emission: it may read ${LOST[operand.lost]}, which its Lean operand does not have (T-P6-293; the front end refuses it, TSL-E214)`)
     return operand.check
   }
-  const isCallback = (check: OperandCheck): boolean => check.k === "calls" || check.k === "callsOn" || check.k === "folds" || check.k === "compares"
+  const isCallback = (check: OperandCheck): boolean => check.k === "calls" || check.k === "folds" || check.k === "compares"
   const value = (check: OperandCheck, term: string): string => (check.k === "none" || isCallback(check) ? term : bind("operand", `TsLean.External.kept ${term} ${checkTerm(check, ctx)}`))
   const receiver = terms.receiver === null ? null : value(checkOf(operands.receiver), terms.receiver)
   const checks = operands.args.map(checkOf)
   const values = checks.map((check, i) => value(check, terms.args[i]!))
   const at = (index: OperandIndex): string => (index === "receiver" ? receiver! : values[index]!)
-  /** What an iteration of the operand gives, as a list. The receiver of a member with a callback is an array. */
-  const listAt = (index: OperandIndex): string => {
-    if (index === "receiver") return receiver!
-    const type = call.args[index]!.type
-    if (type.k === "tuple") return `[${type.elems.map((_, i) => tuplePart(values[index]!, i, type.elems.length)).join(", ")}]`
-    return iteratedList(values[index]!, type.k === "lit" ? { k: "str" } : type)
+  const typeAt = (index: OperandIndex): TsirType => {
+    const type = unaliased((index === "receiver" ? call.receiver! : call.args[index]!).type, ctx.program.facts.types)
+    return type.k === "option" ? type.some : type
+  }
+  /** `value` of the type `from` where the callback takes one of the type `to`: the refusal of the conversion, or of one that drops a key. */
+  const landed = (value: string, from: TsirType, to: TsirType): string => {
+    const found = conversion(from, to, { rule: "parameter", path: `the elements \`${call.ext}\` hands to its callback`, calling: true }, ctx)
+    if (found instanceof TranslatorRefusal) throw found
+    if (found.k === "identity") return value
+    return found.k === "term" && found.absent.length === 0 ? found.apply(value) : refuse("TSL-E500", `an element of \`${call.ext}\` has no value at the type its callback takes`)
+  }
+  /** The elements a callback is called for, as a list. */
+  const listOf = (over: Exclude<CallsOver, { readonly k: "once" }>): string => {
+    if (over.k === "iteration") {
+      const type = typeAt(over.of)
+      return iteratedList(at(over.of), type.k === "lit" ? { k: "str" } : type)
+    }
+    if (over.k === "matches") return `(TsLean.External.positions ${over.all} ${at("receiver")} ${at(over.pattern)})`
+    const tuple = typeAt(over.of).k === "tuple"
+    const elements = over.keys.map(({ name, type }) => (over.elem === null ? "()" : landed(tuple ? tuplePart(at(over.of), Number(name), over.keys.length) : `${at(over.of)}.${mangleIdent(name)}`, type, over.elem)))
+    // Nothing else gives the type of the elements of an empty list.
+    if (over.k === "members") return elements.length === 0 ? `([] : List ${paren(over.elem === null ? "Unit" : tyOf(over.elem, ctx))})` : `[${elements.join(", ")}]`
+    const absent = over.elem === null ? "()" : landed("()", { k: "undef" }, over.elem)
+    return bind("elements", `TsLean.External.indices ${at(over.of)}.length [${elements.map((element, i) => `(${over.keys[i]!.name}, ${element})`).join(", ")}] ${absent}`)
+  }
+  /** One call of the callback as a function of the callback and of what the call is made for, each named only where it is taken. */
+  const calling = (taken: readonly CallbackArgument[], made: readonly CallbackArgument[]): string => {
+    const names = new Map<string, string>()
+    const nameOf = (what: string, base: string): string => names.get(what) ?? names.set(what, ctx.names.fresh(base)).get(what)!
+    const f = ctx.names.fresh("f")
+    const args = taken.map((arg) => {
+      if (typeof arg === "object") return at(arg.operand)
+      if (arg === "undefined") return "()"
+      if (arg === "emptyKey") return "(TsLean.JsString.ofUtf16 \"\")"
+      const name = nameOf(arg === "entryKey" || arg === "entryValue" ? "element" : arg, arg === "index" ? "i" : "x")
+      return arg === "entryKey" ? `${name}.1` : arg === "entryValue" ? `${name}.2` : name
+    })
+    return `(fun ${[f, ...made.map((what) => names.get(what as string) ?? "_")].join(" ")} => ${f} ${args.length === 0 ? "()" : args.join(" ")})`
   }
   const answer = (check: OperandCheck): string => (check.k === "none" ? "" : ` ${checkTerm(check, ctx)}`)
   const args = checks.map((check, i) => {
-    const f = values[i]!
-    if (check.k === "calls") return bind("callback", `TsLean.External.called${check.params} ${listAt(check.of)} ${f}${answer(check.answer)}`)
-    if (check.k === "callsOn") return bind("callback", `TsLean.External.calledOn${check.params} ${at(check.of)} ${f}${answer(check.answer)}`)
-    if (check.k === "folds") return bind("callback", `TsLean.External.${check.init === null ? "reduced" : "folded"}${check.params} ${check.right} ${at("receiver")} ${check.init === null ? "" : `${at(check.init)} `}${f}`)
-    if (check.k === "compares") return bind("callback", check.optional ? `TsLean.External.given ${f} (TsLean.External.compared${check.params} ${at("receiver")})` : `TsLean.External.compared${check.params} ${at("receiver")} ${f}`)
-    return f
+    /** `run` is applied to the callback; one that may be absent is run when it is there. */
+    const run = (optional: boolean, applied: (f: string) => string): string => {
+      if (!optional) return bind("callback", applied(values[i]!))
+      const f = ctx.names.fresh("f")
+      return bind("callback", `TsLean.External.given ${values[i]!} (fun ${f} => ${applied(f)})`)
+    }
+    if (check.k === "calls") {
+      const { over } = check
+      if (over.k === "once") return run(check.optional, (f) => `TsLean.External.calledOnce ${f} ${calling(check.args, [])}${answer(check.answer)}`)
+      const list = listOf(over)
+      return run(check.optional, (f) => `TsLean.External.called ${list} ${f} ${calling(check.args, ["element", "index"])}${answer(check.answer)}`)
+    }
+    if (check.k === "folds") return run(false, (f) => `TsLean.External.${check.init === null ? "reduced" : "folded"} ${check.right} ${at("receiver")} ${check.init === null ? "" : `${at(check.init)} `}${f} ${calling(check.args, ["accumulator", "element", "index"])}`)
+    if (check.k === "compares") return run(check.optional, (f) => `TsLean.External.compared ${at("receiver")} ${f} ${calling(check.args, ["element", "other"])}`)
+    return values[i]!
   })
   return { bindings, receiver, args }
 }

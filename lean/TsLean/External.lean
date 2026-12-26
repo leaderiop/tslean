@@ -104,32 +104,44 @@ private def eachIndexed (check : β → JsResult ε Unit) (call : α → JsNum �
 
 /-- The callback `f` after it answered `call f x i` for each element `x` of `xs`
 with its index `i`. A member that stops early makes some of these calls, and
-its result is a function of the answers. `check` is what a member needs that
-reads an answer (the key of a group). `called<n>` is the callback that takes `n`
-of the element, the index and the array. -/
-private def called (xs : List α) (f : γ) (check : β → JsResult ε Unit)
-    (call : γ → α → JsNum → JsResult ε β) : JsResult ε γ := do
+its result is a function of the answers. `call` passes what `f` takes of a call.
+`check` is what a member needs that reads an answer (the key of a group). -/
+def called (xs : List α) (f : γ) (call : γ → α → JsNum → JsResult ε β)
+    (check : β → JsResult ε Unit := exact) : JsResult ε γ := do
   eachIndexed check (call f) 0 xs
   pure f
 
-def called0 (xs : List α) (f : Unit → JsResult ε β)
-    (check : β → JsResult ε Unit := exact) := called xs f check fun f _ _ => f ()
-def called1 (xs : List α) (f : α → JsResult ε β)
-    (check : β → JsResult ε Unit := exact) := called xs f check fun f x _ => f x
-def called2 (xs : List α) (f : α → JsNum → JsResult ε β)
-    (check : β → JsResult ε Unit := exact) := called xs f check fun f x i => f x i
-def called3 (xs : List α) (f : α → JsNum → List α → JsResult ε β)
-    (check : β → JsResult ε Unit := exact) := called xs f check fun f x i => f x i xs
+/-- The callback of a member that calls it once. -/
+def calledOnce (f : γ) (call : γ → JsResult ε β)
+    (check : β → JsResult ε Unit := exact) : JsResult ε γ := do
+  answered check (call f)
+  pure f
 
-/-- The callback of a member that calls it on the one value `a`. -/
-def calledOn0 (_ : α) (f : Unit → JsResult ε β)
-    (check : β → JsResult ε Unit := exact) : JsResult ε (Unit → JsResult ε β) := do
-  answered check (f ())
-  pure f
-def calledOn1 (a : α) (f : α → JsResult ε β)
-    (check : β → JsResult ε Unit := exact) : JsResult ε (α → JsResult ε β) := do
-  answered check (f a)
-  pure f
+/-- What an object read by index holds below its `length` (ECMA-262 §23.1.2.1
+steps 7 to 12): the value `given` has at the index, or `absent`. ToLength
+(§7.1.20) of a fraction has no value in the model; an array of more than
+2^32 - 1 elements is a RangeError (§10.4.2.2) before any of them is read. -/
+def indices (length : JsNum) (given : List (Nat × α)) (absent : α) :
+    JsResult ε (List α) :=
+  match length with
+  | .frac => failModel .nonIntegral
+  | .nan | .posInf | .negInf => pure []
+  | .int n =>
+      if n > 4294967295 then pure []
+      else pure ((List.range n.toNat).map fun i => (given.lookup i).getD absent)
+
+/-- The positions at which `replace` (ECMA-262 §22.1.3.19, the first) and
+`replaceAll` (§22.1.3.20, `all`: each one after the end of the last) replace the
+text `pattern` in `s`. An empty pattern advances by one unit. -/
+def positions (all : Bool) (s pattern : JsString) : List JsNum :=
+  let found := (List.range (s.units.size + 1)).filter fun k =>
+    pattern.units.toList.isPrefixOf (s.units.toList.drop k)
+  let step := max 1 pattern.units.size
+  let taken := if all then
+      (found.foldl (fun (next, out) k => if k < next then (next, out) else (k + step, k :: out))
+        (0, [])).2.reverse
+    else found.take 1
+  taken.map fun k => .int (Int.ofNat k)
 
 private def fold (call : β → α → JsNum → JsResult ε β) : List (α × Nat) → β → JsResult ε Unit
   | [], _ => pure ()
@@ -146,43 +158,20 @@ private def visited (right : Bool) (xs : List α) : List (α × Nat) :=
   if right then xs.zipIdx.reverse else xs.zipIdx
 
 /-- The callback `f` of a fold from `init`: the calls it makes are those of the
-fold itself, up to the first that throws. `folded<n>` is the callback that takes
-`n` of the accumulator, the element, the index and the array. -/
-private def folded (right : Bool) (xs : List α) (init : β) (f : γ)
+fold itself, up to the first that throws. -/
+def folded (right : Bool) (xs : List α) (init : β) (f : γ)
     (call : γ → β → α → JsNum → JsResult ε β) : JsResult ε γ := do
   fold (call f) (visited right xs) init
   pure f
 
-def folded0 (right : Bool) (xs : List α) (init : β) (f : Unit → JsResult ε β) :=
-  folded right xs init f fun f _ _ _ => f ()
-def folded1 (right : Bool) (xs : List α) (init : β) (f : β → JsResult ε β) :=
-  folded right xs init f fun f acc _ _ => f acc
-def folded2 (right : Bool) (xs : List α) (init : β) (f : β → α → JsResult ε β) :=
-  folded right xs init f fun f acc x _ => f acc x
-def folded3 (right : Bool) (xs : List α) (init : β) (f : β → α → JsNum → JsResult ε β) :=
-  folded right xs init f fun f acc x i => f acc x i
-def folded4 (right : Bool) (xs : List α) (init : β) (f : β → α → JsNum → List α → JsResult ε β) :=
-  folded right xs init f fun f acc x i => f acc x i xs
-
 /-- `folded` without a seed: the first element visited is one, and the callback is
 not called on it (ECMA-262 §23.1.3.24 step 6, §23.1.3.25 step 6). -/
-private def reduced (right : Bool) (xs : List α) (f : γ)
+def reduced (right : Bool) (xs : List α) (f : γ)
     (call : γ → α → α → JsNum → JsResult ε α) : JsResult ε γ := do
   match visited right xs with
   | [] => pure ()
   | (init, _) :: rest => fold (call f) rest init
   pure f
-
-def reduced0 (right : Bool) (xs : List α) (f : Unit → JsResult ε α) :=
-  reduced right xs f fun f _ _ _ => f ()
-def reduced1 (right : Bool) (xs : List α) (f : α → JsResult ε α) :=
-  reduced right xs f fun f acc _ _ => f acc
-def reduced2 (right : Bool) (xs : List α) (f : α → α → JsResult ε α) :=
-  reduced right xs f fun f acc x _ => f acc x
-def reduced3 (right : Bool) (xs : List α) (f : α → α → JsNum → JsResult ε α) :=
-  reduced right xs f fun f acc x i => f acc x i
-def reduced4 (right : Bool) (xs : List α) (f : α → α → JsNum → List α → JsResult ε α) :=
-  reduced right xs f fun f acc x i => f acc x i xs
 
 private def comparedWith (f : γ) (call : γ → α → α → JsResult ε JsNum) (x : α) :
     List α → JsResult ε Unit
@@ -194,14 +183,10 @@ private def comparedWith (f : γ) (call : γ → α → α → JsResult ε JsNum
 /-- The comparator `f` of a sort after it answered every pair of `xs`: which pairs
 the sort compares, and in which order, is the engine's (ECMA-262 §23.1.3.30.1).
 The sort reads the sign of an answer, which a fraction does not have here. -/
-private def compared (xs : List α) (f : γ) (call : γ → α → α → JsResult ε JsNum) :
+def compared (xs : List α) (f : γ) (call : γ → α → α → JsResult ε JsNum) :
     JsResult ε γ := do
   each (fun x => comparedWith f call x xs) xs
   pure f
-
-def compared0 (xs : List α) (f : Unit → JsResult ε JsNum) := compared xs f fun f _ _ => f ()
-def compared1 (xs : List α) (f : α → JsResult ε JsNum) := compared xs f fun f x _ => f x
-def compared2 (xs : List α) (f : α → α → JsResult ε JsNum) := compared xs f fun f x y => f x y
 
 /-- A callback that may be absent (`xs.sort(by)`, `by` optional): `run` when it is there. -/
 def given (f : Option γ) (run : γ → JsResult ε γ) : JsResult ε (Option γ) :=

@@ -202,12 +202,57 @@ describe("opaque callees", () => {
     expect(from(SELF, "groupBy", "Map")).toEqual(at(REC, OTHER))
     expect(from(SELF, "groupBy", "Object")).toEqual(at(REC, OTHER))
     // Through an alias, with the program's declarations.
-    const aliased = libCall("Array", "from", null, [v("xs", OTHER), v("cb", fnT([REC], STR))], arr(STR))
-    expect(BUILTIN_FLOW_FACTS.parameterTypes(aliased, { resolve: (t: TsirType) => (t === OTHER ? { k: "structural", ty: SELF } : { k: "unresolved" }) } as never)).toEqual(at(REC))
+    const table = typeTable([{ k: "alias", id: "t:other", name: "Other", target: SELF, span }, { k: "alias", id: "t:f", name: "F", target: fnT([REC], STR), span }] as unknown as TsirTypeDecl[])
+    for (const f of [fnT([REC], STR), { k: "ref", decl: "t:f" } as never]) expect(BUILTIN_FLOW_FACTS.parameterTypes(libCall("Array", "from", null, [v("xs", OTHER), v("cb", f)], arr(STR)), table)).toEqual(at(REC))
     // No one element type, or not iterable.
     for (const xs of [tuple(REC, STR), { ...(MAP as object), plain: true } as never, { k: "lit", value: 1 } as never, NUM, REC]) expect(from(xs)).toBeUndefined()
     // No callback.
     expect(typesOf(libCall("Array", "from", null, [v("xs", SELF)], arr(REC)))).toBeUndefined()
+  })
+
+  const LENGTH = { k: "record", id: "t:length", name: "L", fields: [{ name: "length", type: NUM, optional: false }], exact: true, span }
+  const table = typeTable([LENGTH, { ...LENGTH, id: "t:indexed", fields: [...LENGTH.fields, { name: "0", type: STR, optional: false }] }, { k: "enum", id: "t:enum", name: "E", members: ["a", "b"], span }] as unknown as TsirTypeDecl[])
+  const [UNDEF, KEY] = [{ k: "undef" }, { k: "ref", decl: "t:enum" }] as unknown as TsirType[]
+  const REGEXP = { k: "lib", model: "lib:es/RegExp", args: [] } as unknown as TsirType
+  /** The calling type of the function `f`, the second argument of an external. */
+  const calling = (owner: string, member: string, receiver: TsirType | null, first: TsirType, f: TsirType, type: TsirType = STR) => {
+    const call = { ...libCall(owner, member, receiver === null ? null : v("r", receiver), [v("x", first), v("f", f)], type), k: "extCall", ext: `x:${modelOf(owner, member, receiver === null ? "static" : "instance").slice(4)}` } as unknown as Call
+    return BUILTIN_FLOW_FACTS.parameterTypes(call, table)?.[1]
+  }
+  const rest = (...params: TsirType[]) => ({ ...fnT(params, STR), rest: true }) as TsirType
+
+  it("the operands of an external decide what its callback gets (T-P6-293)", () => {
+    const one = fnT([OTHER], STR)
+    // An index an object does not have gives `undefined`; the values it has are given at the type the callback takes.
+    expect(calling("Array", "from", null, { k: "ref", decl: "t:length" } as never, one, arr(STR))).toEqual(fnT([UNDEF!, NUM], STR))
+    expect(calling("Array", "from", null, { k: "ref", decl: "t:indexed" } as never, one, arr(STR))).toEqual(fnT([OTHER, NUM], STR))
+    expect(calling("Array", "from", null, tuple(REC, STR), one, arr(STR))).toEqual(fnT([OTHER, NUM], STR))
+    expect(calling("Array", "from", null, tuple(REC, STR), fnT([], STR), arr(STR))).toEqual(fnT([UNDEF!, NUM], STR))
+    // A search text gives the match, its position and the text; any other search the match alone.
+    for (const member of ["replace", "replaceAll"]) {
+      for (const text of [STR, KEY!, { k: "lit", value: "a" } as TsirType]) expect(calling("String", member, STR, text, one)).toEqual(fnT([STR, NUM, STR], STR))
+      expect(calling("String", member, STR, REGEXP, one)).toEqual(fnT([STR], STR))
+      expect(calling("String", member, STR, REGEXP, fnT([STR, NUM], STR))).toBeUndefined()
+      expect(calling("String", member, STR, REGEXP, rest(arr(STR)))).toBeUndefined()
+    }
+    // A replacer gets the value itself when both it and the answer are scalars.
+    const maybe = { k: "option", some: NUM, none: "null" } as TsirType
+    for (const value of [NUM, STR, BOOL, KEY!, maybe]) expect(calling("JSON", "stringify", null, value, fnT([STR, OTHER], NUM))).toEqual(fnT([STR, value], NUM))
+    expect(calling("JSON", "stringify", null, arr(NUM), fnT([STR], NUM))).toEqual(fnT([STR], NUM))
+    expect(calling("JSON", "stringify", null, arr(NUM), fnT([STR, OTHER], NUM))).toBeUndefined()
+    expect(calling("JSON", "stringify", null, NUM, fnT([STR, OTHER], arr(NUM)))).toBeUndefined()
+    // A list of allowed keys is no function, and a member with no callback is given none.
+    expect(calling("JSON", "stringify", null, NUM, arr(STR))).toBeUndefined()
+    expect(calling("String", "split", STR, STR, one)).toBeUndefined()
+  })
+
+  it("a parameter past what the member passes gets `undefined`, a rest parameter all that is passed, and an absent function is no other", () => {
+    expect(calling("String", "replace", STR, STR, fnT([STR, NUM, STR, OTHER], STR))).toEqual(fnT([STR, NUM, STR, UNDEF!], STR))
+    expect(calling("String", "replace", STR, STR, rest(STR, arr(OTHER)))).toEqual(fnT([STR, NUM, STR], STR))
+    expect(calling("String", "replace", STR, STR, rest(STR, STR, STR, STR, arr(OTHER)))).toEqual(fnT([STR, NUM, STR, UNDEF!], STR))
+    expect(calling("JSON", "stringify", null, NUM, { k: "option", some: fnT([STR], NUM), none: "undef" } as TsirType)).toEqual({ k: "option", some: fnT([STR, NUM], NUM), none: "undef" })
+    const external = { ...libCall("Array", "map", v("xs", SELF), [v("f", fnT([REC, NUM, SELF, OTHER], STR))], arr(STR)), k: "extCall", ext: "x:es/Array#prototype.map" } as unknown as Call
+    expect(BUILTIN_FLOW_FACTS.parameterTypes(external)).toEqual([fnT([REC, NUM, SELF, UNDEF!], STR)])
   })
 
   it("a static (receiver-less) call that calls nothing and a constructor have no facts here (T-BLT-08's forms)", () => {

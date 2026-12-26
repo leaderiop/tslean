@@ -59,11 +59,15 @@ type Fault = "nonIntegral" | "signOfZero"
 /** A function of the fixture, two arguments the encoding has as one, the fault of the call there, and one it has whole. */
 const GUARDED: readonly (readonly [fn: string, a: number, b: number, fault: Fault, whole: number])[] = [
   ...["fixed", "chained", "list", "written", "tuples", "lastOfTuple", "nullables", "nilables", "unions", "record", "writtenRecord", "hasKey", "fromPairs", "variants", "recordOrNull", "locale", "localeOfList"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
-  ...["found", "foundAt", "foundIn", "foundConstant", "mapped", "mappedWide", "mappedText", "mappedSet", "mappedMap", "mappedPair", "sorted", "grouped", "groupedKey", "folded", "reduced", "reducedRight"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
+  ...["found", "foundAt", "foundIn", "foundConstant", "mapped", "mappedWide", "mappedText", "mappedSet", "mappedMap", "mappedPair", "sorted", "grouped", "groupedKey", "folded", "reduced", "reducedRight", "indexed", "indexedConstant", "indexedAbsent", "indexedDefault", "indexedValue", "indexedWhole", "mappedUnlike", "mappedRest", "sortedRest", "jsonScalar", "jsonConstant"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
+  // The `length` of an object read by index counts the calls.
+  ["counted", 2.5, 3.5, "nonIntegral", 3],
   // The answer of a comparator is read by its sign, which a fraction does not have in the model.
   ["sortedAlways", 0.25, -0.75, "nonIntegral", 2],
   ...["locale", "localeOfList", "angle"].map((fn) => [fn, 0, -0, "signOfZero", 2] as const),
 ]
+/** Functions of a number and a text, each with a text whose search matches where the callback reads the number. */
+const REPLACED: readonly (readonly [fn: string, text: string])[] = [["replaced", "abc"], ["replacedAll", "abc"], ["replacedAt", "abc"], ["replacedAllAt", "ab"], ["replacedPadded", "abc"], ["replacedRest", "abc"]]
 const FAULT = { nonIntegral: ".nonIntegral", signOfZero: ".signOfZero" }
 const numberTerm = (x: number): string => (Number.isInteger(x) ? `(TsLean.JsNum.int (${x === 0 ? 0 : x}))` : "TsLean.JsNum.frac")
 const guard = (e: Emitted, fn: string, x: number, arm: string, more = ""): string => {
@@ -80,6 +84,16 @@ function answering(sig: ExternalSignature): string {
   const value = result === "TsLean.JsString" ? '(TsLean.JsString.ofUtf16 "ok")' : result === "TsLean.JsNum" ? "(.int 1)" : result === "Bool" ? "true" : result.startsWith("(List") ? "[]" : result.startsWith("(Option") ? "none" : "TsLean.JsMap.empty"
   return `${sig.decl.replace(/^opaque /, "def ")} := pure ${value}`
 }
+
+/** Where Node calls the replacer of `s.replace(pattern, f)`, or of `replaceAll` (`every`). */
+function placesInNode(every: boolean, s: string, pattern: string): number[] {
+  const places: number[] = []
+  const record = (_: string, at: number): string => (places.push(at), "")
+  if (every) s.replaceAll(pattern, record)
+  else s.replace(pattern, record)
+  return places
+}
+const SEARCHES: readonly (readonly [every: boolean, s: string, pattern: string])[] = [true, false].flatMap((every) => ([["abcabc", "bc"], ["aaaaa", "aa"], ["ab", ""], ["", ""], ["", "a"], ["ab", "abc"], ["abc", "d"]] as const).map(([s, pattern]) => [every, s, pattern] as const))
 
 describe("an external over an operand whose encoding dropped what the member reads (T-P6-293)", () => {
   it("the module elaborates against the externals as they are declared, and equal calls are provably equal", { timeout: 900000 }, async () => {
@@ -112,15 +126,16 @@ describe("an external over an operand whose encoding dropped what the member rea
   it("a run stops at an operand its encoding does not hold whole, where Node gives two results, and at no other", { timeout: 900000 }, async () => {
     const [e, js] = [await fixture(), await node()]
     for (const [fn, a, b] of GUARDED) expect(js[fn]!(a), `${fn}: ${a} and ${b}`).not.toEqual(js[fn]!(b))
-    for (const fn of ["replaced", "replacedAll"]) expect(js[fn]!(0.25, "abc")).not.toEqual(js[fn]!(0.75, "abc"))
+    for (const [fn, text] of REPLACED) expect(js[fn]!(0.25, text), fn).not.toEqual(js[fn]!(0.75, text))
     expect([0.25, 0.75].map((x) => js.subset!(x, new Set([0.25])))).toEqual([true, false])
-    expect(js.sortedMaybe!(0.25, true)).not.toEqual(js.sortedMaybe!(0.75, true))
-    const text = ' (TsLean.JsString.ofUtf16 "abc")'
+    for (const fn of ["sortedMaybe", "mappedMaybe"]) expect(js[fn]!(0.25, true)).not.toEqual(js[fn]!(0.75, true))
+    const text = (value: string): string => ` (TsLean.JsString.ofUtf16 "${value}")`
     const guards = [
       ...GUARDED.flatMap(([fn, a, b, fault, whole]) => [guard(e, fn, a, FAILS(fault)), guard(e, fn, b, FAILS(fault)), guard(e, fn, whole, "some (.ok _)")]),
-      ...["replaced", "replacedAll"].flatMap((fn) => [guard(e, fn, 0.25, FAILS("nonIntegral"), text), guard(e, fn, 2, "some (.ok _)", text)]),
-      guard(e, "sortedMaybe", 0.25, FAILS("nonIntegral"), " true"),
-      ...[[0.25, "false"], [2, "true"]].map(([x, by]) => guard(e, "sortedMaybe", x as number, "some (.ok _)", ` ${by}`)),
+      ...REPLACED.flatMap(([fn, value]) => [guard(e, fn, 0.25, FAILS("nonIntegral"), text(value)), guard(e, fn, 2, "some (.ok _)", text(value))]),
+      // No match, no call.
+      ...["replaced", "replacedAll", "replacedAt"].map((fn) => guard(e, fn, 0.25, "some (.ok _)", text("xyz"))),
+      ...["sortedMaybe", "mappedMaybe"].flatMap((fn) => [guard(e, fn, 0.25, FAILS("nonIntegral"), " true"), guard(e, fn, 0.25, "some (.ok _)", " false"), guard(e, fn, 2, "some (.ok _)", " true")]),
       guard(e, "subset", 2, FAILS("nonIntegral"), " (TsLean.JsSet.ofValues [.num .frac])"),
       guard(e, "subset", 0.25, FAILS("nonIntegral"), " TsLean.JsSet.empty"),
       ...[2, -0].map((x) => guard(e, "subset", x, "some (.ok _)", " (TsLean.JsSet.ofValues [.num (.int 0)])")),
@@ -131,7 +146,7 @@ describe("an external over an operand whose encoding dropped what the member rea
       ...["fromMap", "fromWritten"].map((fn) => guard(e, fn, 0, "some (.ok _)")),
       // Both zeros print and compare alike; moved elements and a callback that is never called stop nothing.
       ...["fixed", "list", "record", "found"].map((fn) => guard(e, fn, -0, "some (.ok _)")),
-      ...["moved", "neverCalled", "fromMap", "fromWritten"].map((fn) => guard(e, fn, 0.25, "some (.ok _)")),
+      ...["moved", "neverCalled", "neverIndexed", "neverMatched", "fromMap", "fromWritten"].map((fn) => guard(e, fn, 0.25, "some (.ok _)")),
     ]
     const outcome = await lean(probe(e, answering, guards), { name: "LossyExternalsRun" })
     expect(outcome.output).not.toContain("error")
@@ -147,43 +162,48 @@ describe("an external over an operand whose encoding dropped what the member rea
       `(fun ${Array.from({ length: params }, (_, i) => `x${i}`).join(" ")} => ${calls.map(([args, next]) => `if ${args.map((a, i) => `x${i} = ${n(a)}`).join(" ∧ ")} then pure ${next} else `).join("")}${none})`
     const [ten, acc] = [`[${n(10)}, ${n(20)}]`, n(5)]
     const E = "TsLean.External"
+    const [frac, fault] = ["(TsLean.JsNum.frac)", "some (.error (.model .nonIntegral))"]
+    const [never, neverNum] = [`((${none}) : TsLean.JsResult Empty Bool)`, `((${none}) : TsLean.JsResult Empty TsLean.JsNum)`]
+    const thrown = (term: string): string => `#guard (match (${term}).run with | ${ok} => true | _ => false)`
+    const all = "(fun f x i => f x i)"
+    const text = (value: string): string => `(TsLean.JsString.ofUtf16 "${value}")`
+    const positions = (every: boolean, s: string, pattern: string, ...at: number[]): string => `#guard decide (${E}.positions ${every} ${text(s)} ${text(pattern)} = [${at.map(n).join(", ")}])`
+    const indices = (length: string, given: string, arm: string): string => `#guard (match (${E}.indices ${length} ${given} none : TsLean.JsResult Empty (List (Option Nat))).run with | ${arm} => true | _ => false)`
     const guards = [
-      run(`${E}.called2 ${ten} ${only(2, [[10, 0], "true"], [[20, 1], "true"])}`, ok),
-      run(`${E}.called1 ${ten} ${only(1, [[10], "true"])}`, stop),
-      run(`${E}.called3 ${ten} (fun _ _ xs => if xs = ${ten} then pure true else ${none})`, ok),
-      run(`${E}.called0 ([] : List TsLean.JsNum) (fun _ => (${none} : TsLean.JsResult Empty Bool))`, ok),
-      run(`${E}.called0 ${ten} (fun _ => (${none} : TsLean.JsResult Empty Bool))`, stop),
+      run(`${E}.called ${ten} ${only(2, [[10, 0], "true"], [[20, 1], "true"])} ${all}`, ok),
+      run(`${E}.called ${ten} ${only(1, [[10], "true"])} (fun f x _ => f x)`, stop),
+      run(`${E}.called ([] : List TsLean.JsNum) () (fun _ _ _ => ${never})`, ok),
+      run(`${E}.called ${ten} () (fun _ _ _ => ${never})`, stop),
       // A member that reads the answers checks each of them.
-      ...["_", "_", "_ _", "_ _ _"].map((params, i) => run(`${E}.called${i} ${ten} (fun ${params} => pure TsLean.JsNum.frac) ${E}.whole`, "some (.error (.model .nonIntegral))")),
-      ...[0, 1].map((i) => run(`${E}.calledOn${i} ${n(10)} (fun _ => pure TsLean.JsNum.frac) ${E}.whole`, "some (.error (.model .nonIntegral))")),
-      run(`${E}.called1 ${ten} (fun x => pure x) ${E}.whole`, ok),
-      run(`${E}.called1 ${ten} (fun _ => pure TsLean.JsNum.frac)`, ok),
-      run(`${E}.calledOn1 ${n(10)} ${only(1, [[10], "true"])}`, ok),
-      run(`${E}.calledOn0 ${n(10)} (fun _ => (${none} : TsLean.JsResult Empty Bool))`, stop),
-      run(`${E}.folded3 false ${ten} ${acc} ${only(3, [[5, 10, 0], n(6)], [[6, 20, 1], n(7)])}`, ok),
-      run(`${E}.folded3 true ${ten} ${acc} ${only(3, [[5, 20, 1], n(6)], [[6, 10, 0], n(7)])}`, ok),
-      run(`${E}.folded3 true ${ten} ${acc} ${only(3, [[5, 10, 0], n(6)], [[6, 20, 1], n(7)])}`, stop),
-      run(`${E}.folded4 false ${ten} ${acc} (fun _ _ _ xs => if xs = ${ten} then pure ${acc} else ${none})`, ok),
-      run(`${E}.folded2 false ${ten} ${acc} ${only(2, [[5, 10], n(6)], [[6, 20], n(7)])}`, ok),
-      run(`${E}.folded1 false ${ten} ${acc} ${only(1, [[5], n(6)], [[6], n(7)])}`, ok),
-      run(`${E}.folded0 false ${ten} ${acc} (fun _ => (${none} : TsLean.JsResult Empty TsLean.JsNum))`, stop),
-      run(`${E}.reduced3 false ${ten} ${only(3, [[10, 20, 1], n(6)])}`, ok),
-      run(`${E}.reduced3 true ${ten} ${only(3, [[20, 10, 0], n(6)])}`, ok),
-      run(`${E}.reduced4 true ${ten} (fun _ _ _ xs => if xs = ${ten} then pure ${acc} else ${none})`, ok),
-      run(`${E}.reduced2 false ${ten} ${only(2, [[10, 20], n(6)])}`, ok),
-      run(`${E}.reduced1 false ${ten} ${only(1, [[10], n(6)])}`, ok),
-      run(`${E}.reduced0 false [${n(10)}] (fun _ => (${none} : TsLean.JsResult Empty TsLean.JsNum))`, ok),
-      run(`${E}.reduced0 false ${ten} (fun _ => (${none} : TsLean.JsResult Empty TsLean.JsNum))`, stop),
-      run(`${E}.compared2 ${ten} (fun x y => if x = ${n(20)} ∧ y = ${n(10)} then ${none} else pure ${acc})`, stop),
-      run(`${E}.compared2 ${ten} (fun x y => if x = ${n(10)} ∧ y = ${n(20)} then pure .frac else pure ${acc})`, "some (.error (.model .nonIntegral))"),
-      run(`${E}.compared1 ${ten} (fun _ => pure ${acc})`, ok),
-      run(`${E}.compared2 ${ten} (fun _ _ => none)`, stop),
-      `#guard (match (${E}.compared0 ${ten} (fun _ => (TsLean.throwJs 0 : TsLean.JsResult Nat TsLean.JsNum))).run with | ${ok} => true | _ => false)`,
+      run(`${E}.called ${ten} ${only(2, [[10, 0], n(1)], [[20, 1], frac])} ${all} ${E}.whole`, fault),
+      run(`${E}.called ${ten} () (fun _ x _ => pure x) ${E}.whole`, ok),
+      run(`${E}.called ${ten} () (fun _ _ _ => pure ${frac})`, ok),
+      run(`${E}.calledOnce ${only(1, [[10], "true"])} (fun f => f ${n(10)})`, ok),
+      run(`${E}.calledOnce () (fun _ => ${never})`, stop),
+      run(`${E}.calledOnce () (fun _ => pure ${frac}) ${E}.whole`, fault),
+      run(`${E}.folded false ${ten} ${acc} ${only(3, [[5, 10, 0], n(6)], [[6, 20, 1], n(7)])} (fun f a x i => f a x i)`, ok),
+      run(`${E}.folded true ${ten} ${acc} ${only(3, [[5, 20, 1], n(6)], [[6, 10, 0], n(7)])} (fun f a x i => f a x i)`, ok),
+      run(`${E}.folded true ${ten} ${acc} ${only(3, [[5, 10, 0], n(6)], [[6, 20, 1], n(7)])} (fun f a x i => f a x i)`, stop),
+      run(`${E}.reduced false ${ten} ${only(3, [[10, 20, 1], n(6)])} (fun f a x i => f a x i)`, ok),
+      run(`${E}.reduced true ${ten} ${only(3, [[20, 10, 0], n(6)])} (fun f a x i => f a x i)`, ok),
+      run(`${E}.reduced false [${n(10)}] () (fun _ _ _ _ => ${neverNum})`, ok),
+      run(`${E}.reduced false ${ten} () (fun _ _ _ _ => ${neverNum})`, stop),
+      run(`${E}.compared ${ten} () (fun _ x y => if x = ${n(20)} ∧ y = ${n(10)} then ${none} else pure ${acc})`, stop),
+      run(`${E}.compared ${ten} () (fun _ x y => if x = ${n(10)} ∧ y = ${n(20)} then pure ${frac} else pure ${acc})`, fault),
+      run(`${E}.compared ${ten} () (fun _ _ _ => pure ${acc})`, ok),
+      run(`${E}.compared ${ten} () (fun _ _ _ => none)`, stop),
+      thrown(`${E}.compared ${ten} () (fun _ _ _ => (TsLean.throwJs 0 : TsLean.JsResult Nat TsLean.JsNum))`),
       // A thrown exception is an answer; a call without one is no answer, and ends the member's own.
-      `#guard (match (${E}.called1 [${n(1)}] (fun _ => (TsLean.throwJs 0 : TsLean.JsResult Nat Bool))).run with | ${ok} => true | _ => false)`,
-      `#guard (match (${E}.folded1 false ${ten} ${acc} (fun _ => (TsLean.throwJs 0 : TsLean.JsResult Nat TsLean.JsNum))).run with | ${ok} => true | _ => false)`,
-      run(`${E}.called1 [${n(1)}] (fun _ => (none : TsLean.JsResult Empty Bool))`, stop),
-      run(`${E}.folded1 false ${ten} ${acc} (fun _ => (none : TsLean.JsResult Empty TsLean.JsNum))`, stop),
+      thrown(`${E}.called [${n(1)}] () (fun _ _ _ => (TsLean.throwJs 0 : TsLean.JsResult Nat Bool))`),
+      thrown(`${E}.folded false ${ten} ${acc} () (fun _ _ _ _ => (TsLean.throwJs 0 : TsLean.JsResult Nat TsLean.JsNum))`),
+      run(`${E}.called [${n(1)}] () (fun _ _ _ => (none : TsLean.JsResult Empty Bool))`, stop),
+      run(`${E}.folded false ${ten} ${acc} () (fun _ _ _ _ => (none : TsLean.JsResult Empty TsLean.JsNum))`, stop),
+      // The values of an object read by index: ToLength of its `length`, and what it has at each index below.
+      indices(n(3), "[(1, some 7), (4, some 8)]", "some (.ok [none, some 7, none])"),
+      indices(frac, "[]", fault),
+      ...[n(0), "(TsLean.JsNum.int (-1))", ".nan", ".posInf", ".negInf", n(2 ** 32)].map((length) => indices(length, "[(0, some 7)]", "some (.ok [])")),
+      // Where `replace` and `replaceAll` find a text, as `indexOf` from the end of the last match does.
+      ...SEARCHES.map(([every, s, pattern]) => positions(every, s, pattern, ...placesInNode(every, s, pattern))),
     ]
     const outcome = await lean(["import TsLean", ...guards].join("\n"), { name: "LossyExternalsLibrary" })
     expect(outcome.output).not.toContain("error")
@@ -210,7 +230,7 @@ describe("an external over an operand whose encoding dropped what the member rea
     const variable = (ref: string, type: never) => ({ k: "var", ref, type, span })
     const call = { k: "extCall", ext: "x:es/String#prototype.replace", receiver: variable("l:s", str!), args: [variable("l:p", str!), variable("l:f", { k: "fn", params: [str], result: num, throws: null } as never)], type: str, span } as unknown as ExternalCall
     const { bindings, args } = checkedOperands(call, externalOperands(call, programTypeTable([])), { receiver: "s", args: ["p", "f"] }, { names: { fresh: (base: string) => base } } as never)
-    expect({ bindings, args }).toEqual({ bindings: ["let callback ← TsLean.External.calledOn1 p f TsLean.External.whole"], args: ["p", "callback"] })
+    expect({ bindings, args }).toEqual({ bindings: ["let callback ← TsLean.External.called (TsLean.External.positions false s p) f (fun f _ _ => f p) TsLean.External.whole"], args: ["p", "callback"] })
   })
 
   it("a lost operand has no emission either: a program that did not come from the front end is refused TSL-E500", () => {

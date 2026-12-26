@@ -35,7 +35,7 @@ function take(v?: number): number { return v ?? -1 }
 export function optionElement(xs: (number | undefined)[], i: number): number | undefined { return xs[i] }
 export function tupleMember(t: [number, string]): number { return t[0] }
 export interface P { readonly a?: number; readonly b: number }
-export interface R { readonly a: number; readonly b: number }
+export interface R { readonly b: number }
 export function valueRead(p: P): boolean { return p.a === undefined }
 //@ exact p
 export function keysOfOptional(p: P): number { return Object.keys(p).length }
@@ -74,7 +74,8 @@ export const arrowBodyOption = (xs: number[], i: number): number | undefined => 
 
 /** Refused `TSL-E246` with the flag off (the located diagnostic's line), and the flag-on outcome's codes: extracted (`[]`), or
  * refused for a cause of its own that the flag-off refusal precedes (`xs[i] + 1` on an option is `TSL-E212` once the
- * checker types the read `number | undefined`; `Object.values`/`entries` of a record has no TSIR result type). */
+ * checker types the read `number | undefined`; `Object.values`/`entries` of a record has no TSIR result type; an external
+ * that reads which keys an object has is `TSL-E214`, since `{}` and `{ a: undefined }` are one value of the model, T-P6-293). */
 const REFUSED_OFF: Readonly<Record<string, readonly [line: number, onCodes: readonly string[]]>> = {
   needsElement: [1, []],
   unannotatedLocal: [2, []],
@@ -83,19 +84,19 @@ const REFUSED_OFF: Readonly<Record<string, readonly [line: number, onCodes: read
   // The checker narrows a declared `number | undefined` local to the assigned value's (weakened) `number`, so a later read
   // of `y` would rest on that type: an assignment takes no option. (An initializer does: `annotatedLocal`, T-P6-90.)
   assignedLocal: [13, []],
-  keysOfOptional: [23, []],
+  keysOfOptional: [23, ["TSL-E214"]],
   valuesOfOptional: [25, ["TSL-E100"]],
   entriesOfOptional: [27, ["TSL-E100"]],
-  hasOwnOfOptional: [29, []],
-  hasOwnPropertyOfOptional: [31, []],
+  hasOwnOfOptional: [29, ["TSL-E214"]],
+  hasOwnPropertyOfOptional: [31, ["TSL-E214"]],
   spreadMerge: [35, []],
   // The right operand of `??` is the result itself, not a value tested for `undefined`.
   nullishRight: [39, []],
   // The optional property is declared by a later member of the union only (the checker orders the members by name).
-  keysOfUnion: [43, []],
-  // Two more observations of which keys exist (review F2): extracted with the flag on (an exact P), refused with it off.
-  namesOfOptional: [45, []],
-  propertyIsEnumerableOfOptional: [47, []],
+  keysOfUnion: [43, ["TSL-E214"]],
+  // Two more observations of which keys exist (review F2).
+  namesOfOptional: [45, ["TSL-E214"]],
+  propertyIsEnumerableOfOptional: [47, ["TSL-E214"]],
   // A contextual type that admits `undefined` does not reach an item of an enclosing literal or a conditional branch
   // (review F5): the checker types the enclosing expression from the weakened element (`[xs[i]]` is `number[]`), so an
   // option-typed item would sit inside a weakened TSIR type. Refused at the read instead.
@@ -192,7 +193,7 @@ describe("clause (e): the construct x flag matrix (T-P6-27)", () => {
     expect(outcome(indexOnly, "spreadMerge")).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
     // And the converse.
     expect(outcome(optionalOnly, "needsElement")).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
-    expect(outcome(optionalOnly, "keysOfOptional")).toMatchObject({ status: "extracted", codes: [] })
+    expect(outcome(optionalOnly, "keysOfOptional")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
     expect(outcome(optionalOnly, "spreadMerge")).toMatchObject({ status: "extracted", codes: [] })
   })
 

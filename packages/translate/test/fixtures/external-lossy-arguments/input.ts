@@ -75,7 +75,30 @@ export const mappedPair = (x: number): string[] => { const p: readonly [number, 
 export const sorted = (x: number): string[] => ["b", "a"].toSorted((a) => (a.length * 3 * x > 1 ? 1 : a === "a" ? -1 : 1))
 export const sortedAlways = (x: number): boolean[] => [true, false].toSorted(() => x)
 export const sortedMaybe = (x: number, by: boolean): string[] => { const f = by ? (a: string, b: string): number => (a.length * 3 * x > 1 ? 1 : a < b ? -1 : 1) : undefined; return ["b", "a"].toSorted(f) }
+// What the operands decide: the indexes of an object read by index, the elements of a tuple, the match of a text with its place, one value.
+export const counted = (x: number): number[] => Array.from({ length: x }, (_, i) => i)
+export const indexed = (x: number): string[] => Array.from({ length: 2 }, (_, i) => (i * 3 * x > 1 ? "a" : "b"))
+export const indexedConstant = (x: number): string[] => Array.from({ length: 2 }, () => (3 * x > 1 ? "a" : "b"))
+export const indexedAbsent = (x: number): string[] => Array.from({ length: 2 }, (y: number | undefined) => (y === undefined && 3 * x > 1 ? "a" : "b"))
+export const indexedDefault = (x: number): string[] => Array.from({ length: 2 }, (y: number = 3) => (y * x > 1 ? "a" : "b"))
+export const indexedValue = (x: number): string[] => Array.from({ length: 2, 1: 3 }, (y: number | undefined) => ((y ?? 1) * x > 1 ? "a" : "b"))
+export const indexedWhole = (x: number): string[] => Array.from({ length: 1, 0: 3 }, (y: number) => (y * x > 1 ? "a" : "b"))
+export const mappedUnlike = (x: number): string[] => { const p: readonly [string, number] = ["a", 3]; return Array.from(p, (y: string | number) => (typeof y === "number" && y * x > 1 ? "a" : "b")) }
+export const mappedMaybe = (x: number, by: boolean): string[] => { const f = by ? (y: string): string => (y.length * 3 * x > 1 ? "a" : "b") : undefined; return f === undefined ? ["c"] : Array.from(["d"], f) }
+export const jsonScalar = (x: number): string => JSON.stringify(3, (k: string, v: number) => (k === "" && v * x > 1 ? 1 : 2))
+export const jsonConstant = (x: number): string => JSON.stringify("a", () => 3 * x > 1)
+export const replacedAt = (x: number, s: string): string => s.replace("c", (m, at: number, all: string) => (at * x > 1 && all.length === 3 ? "b" : "c"))
+export const replacedAllAt = (x: number, s: string): string => s.replaceAll("", (m, at: number) => (at * x > 1 ? "b" : "c"))
+export const replacedPadded = (x: number, s: string): string => s.replace("a", (m: string, at: number, all: string, more?: number) => ((more ?? 3) * x > 1 ? "b" : "c"))
+
+// A rest parameter takes all the member passes.
+export const replacedRest = (x: number, s: string): string => s.replace("a", (...p: (string | number)[]) => (p.length * x > 1 ? "b" : "c"))
+export const mappedRest = (x: number): string[] => Array.from([3], (...p: number[]) => (p.length === 2 && (p[0] ?? 0) * x > 1 ? "a" : "b"))
+export const sortedRest = (x: number): string[] => ["b", "a"].toSorted((...p: string[]) => (p.length * x > 1 ? 1 : -1))
+
 /** The callback is not called on an empty array, nor a fold without a seed on one element. */
+export const neverIndexed = (x: number): number[] => Array.from({ length: 0 }, () => x * 2)
+export const neverMatched = (x: number): string => "abc".replace("d", () => x.toFixed(2))
 export const neverCalled = (x: number): number => [3].reduce((a, y) => a * x + y)
 
 // --- nothing the member reads is dropped --------------------------------------------------------------------------------

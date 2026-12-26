@@ -171,6 +171,16 @@ describe("a call whose declared types JavaScript does not keep is refused at the
     expect(names.length).toBeGreaterThan(30)
     for (const name of names) expect(await outcomeOf(name), name).toMatchObject({ status: "extracted", codes: [] })
   })
+
+  // The claim holds (an absent key gives no value), but the model has `{}` and `{ a: undefined }` as one value: which keys the call
+  // reads is not known (T-P6-293).
+  it("a call that reads which optional keys an object has is refused for that, not for its declared types", async () => {
+    for (const name of ["keysValuesAbsent", "keysAssignExact"]) {
+      const { status, codes, message } = await outcomeOf(name)
+      expect({ status, codes }, name).toEqual({ status: "refused", codes: ["TSL-E214"] })
+      expect(message, name).toContain("the model does not know which keys it has at run time nor their order")
+    }
+  })
 })
 
 // ---------------------------------------------------------------------------

@@ -36,10 +36,14 @@ const REFUSED: readonly (readonly [name: string, external: string, operand: stri
   // A tuple is a product in the model, not a list: no call on it has an emission (`TSL-E500` of the translator).
   ["tuple", "es/ReadonlyArray#prototype.findLastIndex", "argument 1", CODE],
   ["replacer", "es/JSON#stringify", "argument 2", CODE],
+  ["replacerOfList", "es/JSON#stringify", "argument 2", CODE],
+  ["viaName", "es/ArrayConstructor#from", "argument 1", KEYS],
+  ["viaParameter", "es/ArrayConstructor#from", "argument 1", KEYS],
 ]
 const ACCEPTED = [
   "texts", "fraction", "fractions", "writtenZeros", "writtenKeys", "oneKey", "oneKeyList", "requiredKey", "assigned", "movedObjects", "movedFunctions", "valuesOfMap", "callback", "pairs", "firstIsSeed", "optionalComparator",
   "groupedByNumber", "groupedByChoice", "entriesOfMap", "writtenTag", "writtenTags", "writtenOrNull", "onlyTag", "ownTag", "mergedTag",
+  "countedFrom", "indexesFrom", "absentFrom", "defaultFrom", "voidFrom", "replacedAt", "replacedAllAt", "replacerOfNumber", "replacerConstant", "absentReplacer", "restFrom", "restReplacer", "restComparator", "paddedReplacer", "eachOfPair",
 ]
 
 describe("an external over an operand whose encoding drops what it may read (T-P6-293)", () => {

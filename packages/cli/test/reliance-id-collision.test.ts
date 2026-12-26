@@ -28,7 +28,7 @@ const A = [
   "  return { ...r }",
   "}",
   "//@ exact r",
-  "export function keys(r: Rec): string[] {",
+  "export function keys(r: { readonly x: number }): string[] {",
   "  return Object.keys(r)",
   "}",
   "export async function quote(n: number): Promise<number> {",

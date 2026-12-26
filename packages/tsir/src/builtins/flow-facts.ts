@@ -1,8 +1,9 @@
-import type { TypeTable } from "../decls.ts"
-import type { LibraryFlowFacts } from "../flows.ts"
+import { baseTypeOf, recordOf, resolveDecl, unaliased, type DeclTable, type RecordDecl, type TypeTable } from "../decls.ts"
+import { restSplit, type LibraryFlowFacts } from "../flows.ts"
 import type { TsirExpr, TsirType } from "../schema.ts"
 import { builtinCallOf } from "./catalogue.ts"
 import { memberResultOf } from "./forms.ts"
+import type { BuiltinRef } from "./ref.ts"
 
 /** The production `LibraryFlowFacts` (D-02 Decision 4, D-10 §2, T-FLOW-06): the parameter types a built-in call's
  * arguments are called at, read from the call's catalogue row (`callbacks`, `valueArgs`). Exactness
@@ -87,26 +88,115 @@ function iterationElement(type: TsirType): TsirType | undefined {
   }
 }
 
-/** The calling types of a static member that iterates its first argument and hands each element, with its index, to a
- * callback (`Array.from` §23.1.2.1, `groupBy` §7.3.36; T-P6-293). A constructor, and a member that takes none, has no
- * typed position. */
-function staticParameterTypes(call: CallExpr, builtin: NonNullable<ReturnType<typeof builtinCallOf>>, types: TypeTable | undefined): readonly (TsirType | undefined)[] | undefined {
-  const flow = builtin.row.facts.callbacks[0]
-  const [iterated, callback] = [call.args[0], flow === undefined ? undefined : call.args[flow.arg]].map((arg) => (arg === undefined ? undefined : typeOf(arg)))
-  if (builtin.ref.placement !== "static" || flow === undefined || iterated === undefined || callback?.k !== "fn") return undefined
-  const element = iterationElement(types === undefined ? iterated : resolvedOf(iterated, types))
-  if (element === undefined) return undefined
-  const params = flow.params.flatMap((source): TsirType[] => (source === "element" ? [element] : source === "index" ? [{ k: "num" }] : []))
-  if (params.length !== flow.params.length) return undefined
-  const result = flow.result === "resultElement" && call.type.k === "array" ? call.type.elem : callback.result
-  return call.args.map((_, i) => (i === flow.arg ? { k: "fn", params, result, throws: callback.throws } : undefined))
+/** A function an operand is, aliases followed: `none` is the nil it may be instead (`xs.sort(by)`, `by` optional). */
+export interface FunctionOperand {
+  readonly fn: FnType
+  readonly none?: Extract<TsirType, { readonly k: "option" }>["none"]
 }
+export function functionOperand(type: TsirType | undefined, decls: DeclTable): FunctionOperand | undefined {
+  const own = type === undefined ? undefined : unaliased(type, decls)
+  if (own?.k !== "option") return own?.k === "fn" ? { fn: own } : undefined
+  const some = unaliased(own.some, decls)
+  return some.k === "fn" ? { fn: some, none: own.none } : undefined
+}
+
+/** The index a key of an object is, when it is one (`"0"`, not `"01"` nor `"length"`). */
+export const indexKey = (name: string): number | undefined => (/^(?:0|[1-9]\d*)$/.test(name) ? Number(name) : undefined)
+
+/** The record an object read by index and `length` is of (`ArrayLike<T>`): nothing iterates it. */
+export function arrayLikeOf(type: TsirType | undefined, decls: DeclTable): RecordDecl | undefined {
+  const record = recordOf(type, decls)
+  return record?.fields.some((field) => field.name === "length") === true ? record : undefined
+}
+
+/** The `length` of an object literal that gives each element below it (`{ length: 2, 0: "a", 1: "b" }`), else `undefined`. */
+export function givenLength(expr: TsirExpr): number | undefined {
+  if (expr.k !== "object") return undefined
+  const length = expr.fields.find((field) => field.name === "length")?.value
+  return length?.k === "lit" && typeof length.value === "number" && expr.fields.filter(({ name }) => (indexKey(name) ?? Infinity) < Number(length.value)).length === length.value ? length.value : undefined
+}
+
+/** Is a value of `type` a scalar of JSON, which holds no value and is given to a replacer as it is? A value the model holds by name may
+ * be another one there (a `Date` is its text). */
+export function isJsonScalar(type: TsirType, decls: DeclTable): boolean {
+  const resolved = resolveDecl(type, decls)
+  if (resolved !== undefined) return resolved.k === "enum" || (resolved.k === "typeofUnion" && resolved.members.every((member) => isJsonScalar(member, decls)))
+  const own = unaliased(type, decls)
+  return own.k === "option" ? isJsonScalar(own.some, decls) : ["str", "num", "bool", "null", "lit"].includes(own.k)
+}
+
+/** What the library hands to the function at argument `arg` where the operands decide it, position by position, `null` for a value
+ * nothing is known of; `undefined` where a row of the catalogue says it (`callbacks`), or nothing does. The claims of the front end
+ * (`claimed-results.ts`), the calling type and the calls an external is judged by (`external-operands.ts`) all read it.
+ *  - `Array.from(o, f)` of an object read by index (ECMA-262 §23.1.2.1 step 12): `undefined` for an index it does not have, and the index;
+ *  - `s.replace(t, f)` and `replaceAll` (§22.1.3.19 step 11, §22.1.3.20 step 14): the match, and of a text its position and the whole
+ *    text. The captures of a regular expression are of no known number, and one that took no part is `undefined`;
+ *  - `JSON.stringify(v, f)` (§25.5.2.2 to §25.5.2.6): the key `""` and the whole value, and no other call when the answer is a scalar:
+ *    else each value inside the answer. */
+export function handedByOperands(ref: Pick<BuiltinRef, "owner" | "member" | "placement">, args: readonly TsirExpr[], arg: number, decls: DeclTable): readonly (TsirType | null)[] | undefined {
+  const [first, fn] = [args[0], functionOperand(args[arg]?.type, decls)?.fn]
+  if (first === undefined || fn === undefined || arg !== 1) return undefined
+  if (ref.owner === "Array" && ref.placement === "static" && ref.member === "from") return arrayLikeOf(first.type, decls) === undefined ? undefined : [UNDEF, NUM]
+  if (ref.owner === "String" && ref.placement === "instance" && (ref.member === "replace" || ref.member === "replaceAll")) {
+    return isText(first.type, decls) ? [STR, NUM, STR] : [STR, ...Array.from({ length: Math.max(1, fn.params.length) }, () => null)]
+  }
+  if (ref.owner === "JSON" && ref.member === "stringify") return [STR, isJsonScalar(first.type, decls) && isJsonScalar(fn.result, decls) ? first.type : null]
+  return undefined
+}
+
+const [UNDEF, NUM, STR] = [{ k: "undef" }, { k: "num" }, { k: "str" }] as const satisfies readonly TsirType[]
+export const isText = (type: TsirType, decls: DeclTable): boolean => baseTypeOf(type, decls).k === "str"
+
+/** The type of the elements a callback gets of a value whose elements have no one type (`[number, string]`, `{ length: 2, 0: "a" }`): the
+ * one it declares for its first argument, to which each element is converted. */
+const declaredElement = (fn: FnType): TsirType | undefined => {
+  const { fixed, elem } = restSplit(fn)
+  return fixed[0] ?? elem
+}
+
+/** The type the callback is called at when it gets the values `handed`. JavaScript gives `undefined` for a parameter past them, and drops
+ * a value past the parameters: a value the callback does not take may be unknown. */
+function callingType(fn: FnType, handed: readonly (TsirType | null)[], result: TsirType): FnType | undefined {
+  const count = fn.rest === true ? Math.max(handed.length, fn.params.length - 1) : fn.params.length
+  const known = handed.includes(null) ? handed.slice(0, count) : handed
+  if (known.includes(null)) return undefined
+  const past = Array.from({ length: Math.max(0, count - known.length) }, () => UNDEF)
+  return { k: "fn", params: [...(known as readonly TsirType[]), ...past], result, throws: fn.throws }
+}
+
+/** The calling type of a function that the operands decide ({@link handedByOperands}), or that a static member hands each element of
+ * its first argument with the index (`Array.from` §23.1.2.1, `groupBy` §7.3.36; T-P6-293). */
+function operandCallingType(call: CallExpr, builtin: NonNullable<ReturnType<typeof builtinCallOf>>, arg: number, fn: FnType, decls: DeclTable): FnType | undefined {
+  const flow = builtin.row.facts.callbacks.find((row) => row.arg === arg)
+  const result = flow?.result === "resultElement" && call.type.k === "array" ? call.type.elem : fn.result
+  // A modelled form reads its operands itself (`replaceAll(/a/g, f)`).
+  const handed = call.k === "extCall" ? handedByOperands(builtin.ref, call.args, arg, decls) : undefined
+  const first = call.args[0]
+  if (handed !== undefined) {
+    const indexed = arrayLikeOf(first?.type, decls)?.fields.some((field) => indexKey(field.name) !== undefined) === true
+    return callingType(fn, indexed ? [declaredElement(fn) ?? UNDEF, ...handed.slice(1)] : handed, result)
+  }
+  if (builtin.ref.placement !== "static" || flow === undefined || first === undefined) return undefined
+  const iterated = unaliased(first.type, decls)
+  const element = iterationElement(iterated) ?? (call.k === "extCall" && iterated.k === "tuple" ? declaredElement(fn) ?? UNDEF : undefined)
+  const params = flow.params.flatMap((source): (TsirType | undefined)[] => (source === "element" ? [element] : source === "index" ? [NUM] : []))
+  return params.length !== flow.params.length || params.includes(undefined) ? undefined : callingType(fn, params as readonly TsirType[], result)
+}
+
+/** The calling type at the place of a function that may be absent. */
+const placed = (calling: FnType, { none }: FunctionOperand): TsirType => (none === undefined ? calling : { k: "option", some: calling, none })
 
 function parameterTypes(call: CallExpr, types?: TypeTable): readonly (TsirType | undefined)[] | undefined {
   const builtin = builtinCallOf(call)
   if (builtin === undefined) return undefined
   const receiver = (call as { readonly receiver?: TsirExpr | null }).receiver ?? null
-  if (receiver === null) return staticParameterTypes(call, builtin, types)
+  const decls: DeclTable = { resolve: (id) => types?.decl(id) }
+  const decided = call.args.map((arg, i): TsirType | undefined => {
+    const operand = functionOperand(typeOf(arg), decls)
+    const calling = operand === undefined ? undefined : operandCallingType(call, builtin, i, operand.fn, decls)
+    return calling === undefined ? undefined : placed(calling, operand!)
+  })
+  if (receiver === null) return decided.every((type) => type === undefined) ? undefined : decided
   const recorded = typeOf(receiver)
   if (recorded === undefined) return undefined
   // A call on the payload of an optional chain (`o?.a.map(f)`, `xs?.map(f)`; T-BLT-31): its receiver is the chain's
@@ -116,15 +206,16 @@ function parameterTypes(call: CallExpr, types?: TypeTable): readonly (TsirType |
   const self = chain ?? recorded
   const out: (TsirType | undefined)[] = call.args.map(() => undefined)
   const parts = receiverParts(builtin.ref.owner, self)
-  if (parts === undefined) return out
+  if (parts === undefined) return decided
   const argTypes = call.args.map((a) => typeOf(a) ?? ({ k: "void" } as TsirType))
   const result = chain === undefined ? call.type : memberResultOf(builtin, chain, argTypes, call.type, types === undefined ? undefined : { resolve: (t) => resolvedOf(t, types) })
   const resultElement = result.k === "array" ? result.elem : undefined
   const { callbacks, valueArgs } = builtin.row.facts
   for (const flow of callbacks) {
     const arg = call.args[flow.arg]
-    const callback = arg === undefined ? undefined : typeOf(arg)
-    if (callback?.k !== "fn") continue
+    const operand = arg === undefined ? undefined : functionOperand(typeOf(arg), decls)
+    if (operand === undefined) continue
+    const callback = operand.fn
     const params: TsirType[] = []
     for (const source of flow.params) {
       const type =
@@ -140,7 +231,8 @@ function parameterTypes(call: CallExpr, types?: TypeTable): readonly (TsirType |
     if (params.length !== flow.params.length) continue
     const calling: FnType = {
       k: "fn",
-      params,
+      // An external takes the callback as it is, so one with a parameter past those the member passes gets `undefined` there.
+      params: call.k === "extCall" ? callingType(callback, params, callback.result)!.params : params,
       // A `null` result relates to nothing: the callback's own declared result stays. `resultElement` is an element
       // of the result; a `spread` callback (`flatMap`) lands each ARM of its result in it (`flattenedResult`).
       result:
@@ -150,7 +242,7 @@ function parameterTypes(call: CallExpr, types?: TypeTable): readonly (TsirType |
         : result,
       throws: callback.throws,
     }
-    out[flow.arg] = calling
+    out[flow.arg] = placed(calling, operand)
   }
   for (const flow of valueArgs) {
     call.args.forEach((arg, i) => {

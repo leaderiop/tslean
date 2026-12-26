@@ -272,7 +272,7 @@ describe("method calls on an optional chain, in the real Lean compiler against f
     const unit = translate([chainModule("each", "ext", "forEach", OPT_ARR, UNDEF, [UNIT_FN])])
     expect(unit.declarations.get("v:t.ts#each")).toMatchObject({ status: "emitted" })
     const emitted = unit.files[unit.modules.get("t.ts")!.file]!
-    expect(emitted).toMatch(/\| none => pure \(\)\n\s+\| some v_(\d+) => do\n\s+let callback_\d+ ← TsLean\.External\.called1 v_\1 [\s\S]*?\n\s+let _ ← TsLeanCorpus\.External\.ext_es_Array_prototype_forEach_[0-9a-f]{8} v_\1 /)
+    expect(emitted).toMatch(/\| none => pure \(\)\n\s+\| some v_(\d+) => do\n\s+let callback_\d+ ← TsLean\.External\.called v_\1 [\s\S]*?\n\s+let _ ← TsLeanCorpus\.External\.ext_es_Array_prototype_forEach_[0-9a-f]{8} v_\1 /)
     const refusal = (name: string, detail: string, mod: TsirModule): void => {
       expect(translate([mod]).declarations.get(`v:t.ts#${name}`)).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringContaining(detail) })
     }

@@ -143,7 +143,7 @@ export function okLetter(): boolean { return Array.from("ab" as const).every((x)
 export function okTuple(p: readonly [number, string]): number { return Array.from(p, (x) => (typeof x === "number" ? x : 0)).length }
 export function okValues(): readonly number[] { return Object.values({ a: 1, b: 2 }) }
 export function okValuesLength(): boolean { return Object.values<number>({ length: 1 }).every((x) => typeof x === "number") }
-export function okValuesAbsent(): boolean { const o: { readonly length: number; readonly a?: number } = { length: 1 }; return Object.values<number>(o).every((x) => typeof x === "number") }
+export function keysValuesAbsent(): boolean { const o: { readonly length: number; readonly a?: number } = { length: 1 }; return Object.values<number>(o).every((x) => typeof x === "number") }
 export function okEntries(): number { return Object.entries({ a: 1 }).length }
 export function okFlat(xs: readonly (readonly (readonly number[])[])[]): readonly number[] { return xs.flat(2) }
 export function okFlatZero(xs: readonly (readonly number[])[]): number { return xs.flat(0).length }
@@ -174,7 +174,7 @@ export function okStringifyKinds(b: boolean): string { return JSON.stringify(b ?
 export function okStringifyAnswersEnum(): string { return JSON.stringify(1, (k: string, v: number) => (v > 0 ? "a" : "b")) }
 export function okStringifyUnread(n: number): string { return JSON.stringify(n, (k: string, v: string) => k) }
 export function okAssign(): number { return Object.assign({ v: 1 }, { k: 2 }).k }
-export function okAssignExact(): number { const o: Exact = { k: 2 }; return Object.assign({ k: 1 }, o).k }
+export function keysAssignExact(): number { const o: Exact = { k: 2 }; return Object.assign({ k: 1 }, o).k }
 export function okFlatEither(xs: readonly (readonly (readonly number[])[])[], b: boolean): number { return xs.flat(b ? 1 : 1).length }
 export function okFlatDeep(xs: readonly (readonly number[])[]): number { return xs.flat(21).length }
 export function okNull(x: number | null): string { return JSON.stringify(x, (k: string, v: number | null) => v) }

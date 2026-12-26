@@ -1,5 +1,5 @@
 import type { TsirExpr, TsirType, TypeTable } from "@ts-lean/tsir"
-import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
+import { BUILTIN_FLOW_FACTS, functionOperand } from "@ts-lean/tsir/builtins"
 
 /** The types a library call's arguments have AFTER the conversion of their flow sites (T-FLOW-06).
  *
@@ -25,7 +25,9 @@ export function libraryArgTypes(call: Extract<TsirExpr, { readonly k: "extCall" 
     if (target === undefined) return arg.type
     // A REST callback is adapted to the calling type's full arity (`etaRestFunction`: it takes one list, the library's
     // arguments are packed into it), not to the value's own parameter count (one: the list).
-    if (target.k === "fn" && arg.type.k === "fn") return arg.type.rest === true ? target : { ...target, params: target.params.slice(0, arg.type.params.length) }
-    return target
+    const [calling, value] = [target, arg.type].map((type) => functionOperand(type, { resolve: (id) => types.decl(id) }))
+    if (calling === undefined || value === undefined || value.fn.rest === true) return target
+    const fn: TsirType = { ...calling.fn, params: calling.fn.params.slice(0, value.fn.params.length) }
+    return calling.none === undefined ? fn : { k: "option", some: fn, none: calling.none }
   })
 }

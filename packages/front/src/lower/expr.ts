@@ -35,7 +35,7 @@ import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/ide
 import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
-import { JUDGED_FORMS, claimKey, refuseBrokenClaim } from "./claimed-results.ts"
+import { JUDGED_FORMS, claimKey, refuseBrokenClaim, withUnreadParameters } from "./claimed-results.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { NEVER, effectChannels, lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
@@ -2770,7 +2770,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       const type = deferredType(typeAt(ctx, node))
       // What the library's declaration only claims of the call is no fact (T-P6-301): a call that breaks the claim is refused, after
       // the rules of an opaque call, which keep their codes.
-      const believed = (external: Lowered): Lowered => (isDiagnostic(external) || ref === undefined ? external : (brokenClaim(ctx, ref, node, view.arguments, receiver, args, type) ?? external))
+      const believed = (external: Lowered): Lowered => (isDiagnostic(external) || ref === undefined ? external : (brokenClaim(ctx, ref, node, view.arguments, receiver, args, type) ?? (external.k === "extCall" ? withUnreadParameters(external, ctx) : external)))
       const name =
         origin.k === "package"
           ? `${origin.pkg}/${origin.module}#${origin.export}`
