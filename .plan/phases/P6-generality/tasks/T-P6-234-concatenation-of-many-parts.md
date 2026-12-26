@@ -3,16 +3,15 @@ id: T-P6-234
 title: "A concatenation of 300 parts is emitted and rejected by Lean (`maximum recursion depth`)"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf182-impl-T-P6-234
+claimed_at: 2026-12-26T00:21Z
 size: S
 priority: normal
 depends_on: [T-P6-222]
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
-  - "packages/translate/src/funs.ts"
   - "packages/translate/test/concatenation-of-many-parts.test.ts"
   - "packages/translate/test/fixtures/concatenation-of-many-parts/**"
   - "fixtures/README.md"
