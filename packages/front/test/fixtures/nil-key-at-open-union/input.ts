@@ -360,6 +360,10 @@ export function pushedSatisfies(b: string | undefined): readonly U[] {
   xs.push(({ a: 0, b }) satisfies U)
   return xs
 }
+/** A tag that is not written as one is any of them. */
+export function tagUnknown(k: "x" | "y", w: Built): { readonly v: Pair } {
+  return { v: { k, u: w } as PairAlike }
+}
 export function narrowedAlike(c: boolean, p: PairAlike): { readonly v: Pair } {
   if (p.k === "x") return { v: p }
   return { v: c ? p : { k: "x", u: { a: 0 } } }
@@ -605,11 +609,7 @@ export function pushedInBoth(b: string | undefined): readonly U[] {
   xs.push(((({ a: 0, ...(b !== undefined ? { b } : {}) }) satisfies U) satisfies U))
   return xs
 }
-/** Below the value too, a value of a tagged union is one variant at a time: only the one with no records with no tag may hold the key
- * without a value. */
-export function variantsApartBelow(c: boolean, b: string | undefined, p: PairFull): { readonly v: Pair } {
-  return { v: c ? p : { k: "y", u: { a: 0, ...(b !== undefined ? { b } : {}) } } }
-}
+/** A narrowed value is its variant: its tag is that of the variant, though the record of the variant leaves it out. */
 export function narrowedApart(c: boolean, b: string | undefined, p: PairFull): { readonly v: Pair } {
   if (p.k === "y") return { v: p }
   return { v: c ? p : { k: "y", u: { a: 0, ...(b !== undefined ? { b } : {}) } } }

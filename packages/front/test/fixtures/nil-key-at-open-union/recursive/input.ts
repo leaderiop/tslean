@@ -273,3 +273,17 @@ export type F5 =
 export function large(x: E0): F0 {
   return x
 }
+
+/** Into a record: the variants land in one declaration. */
+export type G0 =
+  | { readonly k: "v0"; readonly next: G0 | undefined }
+  | { readonly k: "v1"; readonly next: G1 | undefined }
+export type G1 =
+  | { readonly k: "v0"; readonly next: G1 | undefined }
+  | { readonly k: "v1"; readonly next: G0 | undefined }
+export interface Link {
+  readonly next: Link | undefined
+}
+export function linked(x: G0): Link {
+  return x
+}

@@ -32,7 +32,7 @@ const LOST: Readonly<Record<string, string>> = {
   recursiveBelow: "`l.v.l.v.b`",
   twoFields: "`v.b`", secondDefault: "`u.b`", textAlike: "`u.b`", memberAfterSpread: "`[].b`", firstReturn: "`(result).b`", lastReturn: "`(result).b`", castBelow: "`u.b`",
   castName: "`u.b`", variantsAlike: "`u.b`", variantByType: "`u.b`", storedAlike: "`b`", valuesOf: "`y.b`",
-  pushedNameInParens: "`b`", pushedSatisfies: "`b`", narrowedAlike: "`v.u.b`",
+  pushedNameInParens: "`b`", pushedSatisfies: "`b`", tagUnknown: "`v.u.b`", narrowedAlike: "`v.u.b`",
 }
 const KEPT = [
   "hasB", "valued", "every", "leftOut", "leftOutInArm", "leftOutOrNone", "leftOutBesideText", "leftOutNested", "overridden", "present",
@@ -43,7 +43,7 @@ const KEPT = [
   "optionalBelow", "armsBelow", "returnedBuild", "returnedBelow", "pushedFull", "pushedFullBelow", "joinedFull", "joinedBelow", "stored",
   "forced", "castBuild", "variantsApart", "variantsByType", "writtenOverByArms", "updatedOver", "tuplesApart", "valuesFull", "generated",
   "writtenOverByArmsBelow", "castOption", "eitherSpread", "generatedFrom", "frozen",
-  "pushedFullInParens", "pushedFullSatisfies", "pushedChoiceInParens", "joinedInParens", "pushedInBoth", "variantsApartBelow", "narrowedApart",
+  "pushedFullInParens", "pushedFullSatisfies", "pushedChoiceInParens", "joinedInParens", "pushedInBoth", "narrowedApart",
 ]
 
 describe.each([
@@ -95,14 +95,14 @@ describe("the walk of a flow between recursive tagged unions (T-P6-297)", () => 
     return { asked: asked.mock.calls.length, pairs: first.filter((call) => call[2] === undefined).length, visits: first.filter((call) => call[2] !== undefined).length }
   }
 
-  it.each(["small", "medium", "large"])("%s is extracted", async (name) => {
+  it.each(["small", "medium", "large", "linked"])("%s is extracted", async (name) => {
     expect((await extracted()).outcomes.find((o) => o.decl.endsWith(`#${name}`))).toMatchObject({ status: "extracted" })
   })
 
-  it.each([["A0", "B0", 3], ["C0", "D0", 4], ["E0", "F0", 6]] as const)("%s into %s: a value nothing is known of is asked once for each pair of types", async (from, to, unions) => {
+  it.each([["A0", "B0", 9], ["C0", "D0", 16], ["E0", "F0", 36], ["G0", "Link", 4]] as const)("%s into %s: a value nothing is known of is asked once for each pair of types", async (from, to, least) => {
     const { decls, named } = await program()
     const { pairs, visits } = visitsOf(named(from), named(to), decls)
-    expect(pairs).toBeGreaterThan(unions * unions)
+    expect(pairs).toBeGreaterThan(least)
     expect(visits).toBe(pairs)
   })
 
@@ -113,8 +113,27 @@ describe("the walk of a flow between recursive tagged unions (T-P6-297)", () => 
     expect(visits).toBeGreaterThan(pairs)
     // A pair of two unions is asked with a union, a pair of two variants with a variant.
     expect(visits).toBeLessThanOrEqual(pairs * origins.length)
-    // Each visit asks the two fields of a variant once more.
-    expect(asked).toBeLessThan(visits * 5)
+    // An origin that was asked is not followed again: with every origin followed at each visit, the walk asks 980 times for 206 visits.
+    expect(asked).toBeLessThan(visits * 4)
+  })
+
+  it("a variant of a union with another discriminant is known by what its record says of this one", () => {
+    const record = (id: string, fields: Readonly<Record<string, TsirType>>, optional = "", exact = true): readonly [string, TsirTypeDecl] =>
+      [id, { k: "record", id: id as never, name: id, exact, fields: Object.entries(fields).map(([name, type]) => ({ name, type, optional: name === optional })) }]
+    const union = (id: string, tagField: string, variants: Readonly<Record<string, string>>): readonly [string, TsirTypeDecl] =>
+      [id, { k: "union", id: id as never, name: id, tagField, variants: Object.entries(variants).map(([tag, of]) => ({ tag, record: of as never })) }]
+    const ref = (decl: string): TsirType => ({ k: "ref", decl: decl as never })
+    const string: TsirType = { k: "str" }
+    const lit = (value: string): TsirType => ({ k: "lit", value })
+    const decls = new Map([
+      record("Closed", { b: string }, "b"), record("Open", { b: string }, "b", false), record("Full", { b: string }),
+      union("From", "k", { x: "FromX", y: "FromY" }), record("FromX", { u: ref("Full") }), record("FromY", { u: ref("Closed") }),
+      union("To", "k", { x: "ToX", y: "ToY" }), record("ToX", { u: ref("Closed") }), record("ToY", { u: ref("Open") }),
+      union("Held", "t", { p: "HeldP", q: "HeldQ" }), record("HeldP", { k: lit("x"), u: ref("Closed") }), record("HeldQ", { k: lit("y"), u: ref("Full") }),
+      union("Lost", "t", { p: "LostP", q: "LostQ" }), record("LostP", { k: lit("x"), u: ref("Full") }), record("LostQ", { k: lit("y"), u: ref("Closed") }),
+    ])
+    expect(nonRecordFlow(ref("From"), ref("To"), decls, [{ type: ref("Held") }])).toBeUndefined()
+    expect(nonRecordFlow(ref("From"), ref("To"), decls, [{ type: ref("Lost") }])).toMatchObject({ path: "u.b" })
   })
 
   it("what a field may be is a set", async () => {
