@@ -21,6 +21,7 @@ touches:
   - "packages/translate/test/fixtures/container-of-a-claimed-record/refused.ts"
   - "packages/front/test/fixtures/panic/input.ts"
   - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/011-effect-adapter.md"
   - "spec/README.md"
