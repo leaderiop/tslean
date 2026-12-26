@@ -614,3 +614,11 @@ export function narrowedApart(c: boolean, b: string | undefined, p: PairFull): {
   if (p.k === "y") return { v: p }
   return { v: c ? p : { k: "y", u: { a: 0, ...(b !== undefined ? { b } : {}) } } }
 }
+/** The tag may be a boolean. */
+type Outcome = { readonly ok: true; readonly u: { readonly a: number; readonly b?: string | undefined } } | { readonly ok: false; readonly u: U }
+export function booleansApart(c: boolean, b: string | undefined, w: Built): Outcome {
+  return c ? { ok: true, u: w } : { ok: false, u: { a: 0, ...(b !== undefined ? { b } : {}) } }
+}
+export function booleansAlike(c: boolean, b: string | undefined, w: Built): Outcome {
+  return c ? { ok: true, u: { a: 0, ...(b !== undefined ? { b } : {}) } } : { ok: false, u: w }
+}

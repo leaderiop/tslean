@@ -32,7 +32,7 @@ const LOST: Readonly<Record<string, string>> = {
   recursiveBelow: "`l.v.l.v.b`",
   twoFields: "`v.b`", secondDefault: "`u.b`", textAlike: "`u.b`", memberAfterSpread: "`[].b`", firstReturn: "`(result).b`", lastReturn: "`(result).b`", castBelow: "`u.b`",
   castName: "`u.b`", variantsAlike: "`u.b`", variantByType: "`u.b`", storedAlike: "`b`", valuesOf: "`y.b`",
-  pushedNameInParens: "`b`", pushedSatisfies: "`b`", tagUnknown: "`v.u.b`", narrowedAlike: "`v.u.b`",
+  pushedNameInParens: "`b`", pushedSatisfies: "`b`", tagUnknown: "`v.u.b`", narrowedAlike: "`v.u.b`", booleansAlike: "`u.b`",
 }
 const KEPT = [
   "hasB", "valued", "every", "leftOut", "leftOutInArm", "leftOutOrNone", "leftOutBesideText", "leftOutNested", "overridden", "present",
@@ -43,7 +43,7 @@ const KEPT = [
   "optionalBelow", "armsBelow", "returnedBuild", "returnedBelow", "pushedFull", "pushedFullBelow", "joinedFull", "joinedBelow", "stored",
   "forced", "castBuild", "variantsApart", "variantsByType", "writtenOverByArms", "updatedOver", "tuplesApart", "valuesFull", "generated",
   "writtenOverByArmsBelow", "castOption", "eitherSpread", "generatedFrom", "frozen",
-  "pushedFullInParens", "pushedFullSatisfies", "pushedChoiceInParens", "joinedInParens", "pushedInBoth", "narrowedApart",
+  "pushedFullInParens", "pushedFullSatisfies", "pushedChoiceInParens", "joinedInParens", "pushedInBoth", "narrowedApart", "booleansApart",
 ]
 
 describe.each([
@@ -134,6 +134,13 @@ describe("the walk of a flow between recursive tagged unions (T-P6-297)", () => 
     ])
     expect(nonRecordFlow(ref("From"), ref("To"), decls, [{ type: ref("Held") }])).toBeUndefined()
     expect(nonRecordFlow(ref("From"), ref("To"), decls, [{ type: ref("Lost") }])).toMatchObject({ path: "u.b" })
+  })
+
+  it("what a value is not decides about its keys only: a place no origin shows is still related by the types", () => {
+    const record = (id: string, name: string, type: TsirType): readonly [string, TsirTypeDecl] => [id, { k: "record", id: id as never, name: id, exact: true, fields: [{ name, type, optional: false }] }]
+    const ref = (decl: string): TsirType => ({ k: "ref", decl: decl as never })
+    const decls = new Map([record("From", "v", { k: "array", elem: { k: "str" }, readonly: true }), record("To", "v", ref("Length")), record("Length", "length", { k: "num" })])
+    expect(nonRecordFlow(ref("From"), ref("To"), decls, [])).toMatchObject({ path: "v" })
   })
 
   it("what a field may be is a set", async () => {
