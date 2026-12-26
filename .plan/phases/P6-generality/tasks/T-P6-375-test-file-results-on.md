@@ -14,6 +14,8 @@ touches:
   - "scripts/heavy.mjs"
   - "scripts/run-check.mjs"
   - "scripts/lib/test-record.mjs"
+  - "scripts/test-record.mjs"
+  - "scripts/lib/suite-record.mjs"
   - "tests/test-record.test.ts"
   - ".plan/PROTOCOL.md"
 kpis: []
@@ -40,6 +42,9 @@ In three days agents ran test files 11,774 times by name, 893 different files.
 2. The output says for every file: ran, or reused from which commit.
 3. Once a day the check of main runs everything with no reuse; a difference turns the reuse off and is reported to the owner. CI never reuses.
 4. `TSL_CHECK_FRESH=1` runs everything, as today.
+5. `scripts/lib/test-record.mjs` has a copy of the rules of `scripts/lib/suite-record.mjs` for the environment, the installed packages and the versions of the tools (another task held that file during T-P6-374). Make them one module that both use, before anything is reused.
+6. The key holds every variable of the environment but the ones of the session. Measure how often an agent, the pre-merge gate and the check of main get the same key for the same tree, and name the variables that differ. A variable leaves the key only with the reason why no test can see it.
+7. A key says nothing about what another test file leaves in the same vitest worker (`isolate: false`, T-P6-379). Reuse waits for T-P6-379, or the daily run without reuse is the only thing that finds such a difference: say which of the two holds.
 
 ## Acceptance criteria
 - [ ] A planted failure in a leaf file, a fixture, a Lean file and an installed package each turn the right test red
@@ -58,3 +63,6 @@ In three days agents ran test files 11,774 times by name, 893 different files.
 
 ### 2026-12-26T20:33Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - Target (D-33, owner): the test part of the check of main takes 3 minutes for the middle change, against 27. Report the distribution over the last 100 merges, and name the ten test files that cost most in what is left.
+
+### 2026-12-26T21:08Z · wf198-impl-T-P6-374 · plan amendment (PROTOCOL §6.3)
+- Instructions 5 to 7 and two `touches` (`scripts/test-record.mjs`, `scripts/lib/suite-record.mjs`), from what T-P6-374 found and could not do inside its own touches.
