@@ -13,6 +13,9 @@ human_gate: null
 touches:
   - "scripts/lib/test-record.mjs"
   - "scripts/test-record.mjs"
+  - "scripts/lib/test-record-run.mjs"
+  - "scripts/lib/test-record-clock.mjs"
+  - "scripts/lib/test-record-trace.c"
   - "tests/test-record.test.ts"
   - ".plan/reports/P6-test-record-shadow.md"
 kpis: []
