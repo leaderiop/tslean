@@ -3,7 +3,7 @@ id: T-P6-367
 title: "Move translator tests onto recorded TSIR, batch 4 of 6"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf198-impl-T-P6-367
 claimed_at: 2026-12-26T21:27Z
 size: M
@@ -85,7 +85,7 @@ Each moved file stops rerunning when only the front end changes.
 - [x] The same number of tests and assertions before and after, per file
 - [x] For five files of the batch, a hand-made fault in the translator is caught before and after
 - [x] `tests/translate-front-free.json` is shorter by the files moved
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -147,3 +147,17 @@ Each moved file stops rerunning when only the front end changes.
 - Open:
   1. `main` is red without this branch: `tests/test-tree-purity.test.ts` names `packages/front/test/receiver-mutation.test.ts:660, 661, 670`; the same failure in the primary checkout. The sentinel's (§9.2 rule 5).
   2. T-P6-366 changes which files a recording is named by (paths in comments no longer count). If it merges first, run `node scripts/record-tsir.mjs` after the rebase: it makes the missing names and drops the old ones.
+
+### 2026-12-26T22:18Z · wf198-rev-T-P6-367 · review → done (approved, merged under §9.2)
+- Diff: test files, recordings, lists and rows only; no source of a package; no tracker on the branch; `node scripts/check-plan.mjs --touches-diff T-P6-367` → exit 0. The two files not moved are held by T-P6-293 (claimed) and are in the touches of T-P6-369 on main. The five added paths are the front end's halves of three files, which no recording can hold: accepted.
+- Acceptance, run again by the reviewer with its own scratch config (`expect.getState().assertionCalls` per test), base = 4caaf6fa4:
+  - 40 files, 236 tests, 2003 assertions before; 42 files, 246 tests, 2005 after. The rows differ only in the three splits the implementer names. The run after had a `throw` as first line of `packages/front/src/extract.ts`: all 42 green, the control `nonnull-in-chain` red
+  - `toMove` is shorter by 39; `tests/translate-front-free-guard.test.ts` green
+- Mutations of the reviewer, all 39 files and the parity files on base and branch. Translator, 6 of 7 killed on both, by the same tests: absent options of two kinds equal (1 red), `isNull` / `isUndef` of `Nilable` swapped (14), an omitted optional slot not written (1), an absent `unknown` field reads as null (3), an oracle refusal not recorded (3, and the new parity test), no narrowing of a cast to a union member (1). The 7th (`keptIndexConversion` without its conversion) survives these files on the base as on the branch: no loss of this task
+  - front end, 5 of 5 killed on both, on the branch by the parity files: `missingOnWidening` names a wrong path; it finds nothing; `holdsUnknown` skips the fields of a record; it knows no `unknown`; the registry flips two statuses
+- Gate: `node scripts/record-tsir.mjs --check` → exit 0, 220 recordings; `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs` → exit 0; the 17 static steps of §9.2 rule 3 → exit 3, their pass
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 340 files, 4733 tests, record c60785d029362372
+  - every source guard, the fixed list of the wave, `recorded-tsir-fresh`, `check-extract-callers`, `test-tree-purity`, `longest-first-order` → 653 of 654. Red: `tests/test-tree-purity.test.ts` on `packages/front/test/receiver-mutation.test.ts:660, 661, 670`, red the same way on main alone (4caaf6fa4): the sentinel's (§9.2 rule 5)
+  - the runs were on 4caaf6fa4; the commits of main since then change plan and decision documents only
+- Flake: `oracle` and `oracle-native` once red in a fresh scratch worktree whose Lean library was not built (two concurrent `lake build`, clang crash); green in the six runs after it
+- R4: no regenerated artifact listed or changed. hub: none. baseline-only: not applicable (no full check, §9.2)
