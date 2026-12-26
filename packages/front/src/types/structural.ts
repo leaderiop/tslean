@@ -2,7 +2,7 @@ import { refuse } from "../diagnostics.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
 import { declarationGroups, idName, unaliased } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
-import type { Node, SignatureRef, SourceFile } from "../tsapi.ts"
+import type { Node, SignatureRef, SourceFile, SymbolRef } from "../tsapi.ts"
 import type { TupleElementKind } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { dataClassOfType, registerDataClassRecord } from "../adapters/effect.ts"
@@ -234,15 +234,15 @@ export function mapObject(
     return { k: "map", key, value, plain: true }
   }
 
-  for (const prop of properties) {
-    if (isRealmMember(ctx.adapter, prop)) {
-      return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)
-    }
-  }
+  const realmRefusal = (prop: SymbolRef): Diagnostic | undefined => isRealmMember(ctx.adapter, prop)
+    ? refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)
+    : undefined
 
   // A member of a union the module declares is that union's variant, whatever its fields map to (T-P6-208).
   const variant = declaredVariantOf(ctx, type)
   if (variant !== undefined) {
+    const refusal = properties.map(realmRefusal).find((found) => found !== undefined)
+    if (refusal !== undefined) return refusal
     if (dataClass !== undefined) registerDataClassRecord(ctx, variant, dataClass)
     return { k: "ref", decl: variant }
   }
@@ -291,6 +291,8 @@ export function mapObject(
   let recursive: TypeId | undefined
   try {
     for (const prop of properties) {
+      const realm = realmRefusal(prop)
+      if (realm !== undefined) return realm
       const symbolKey = symbolKeyOf(ctx.adapter, prop)
       if (symbolKey !== undefined) return symbolKeyRefusal(ctx, at, "", symbolKey)
       const fieldName = exactPropertyName(ctx.adapter, ctx, prop)

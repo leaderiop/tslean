@@ -10,3 +10,4 @@ export function bad(x: Bad): string { return x.k }
 type Got = { readonly k: "g"; get now(): number }
 type Gets = Got | { readonly k: "h" }
 export function got(x: Got): number { return x.now }
+export function lone(x: { readonly n: number; get now(): number }): number { return x.n }

@@ -122,13 +122,13 @@ describe("a type is at one record (T-P6-208)", () => {
     expect((await fixture()).refused).toContain("data-class.ts#message TSL-E401")
   })
 
-  it("a refused union has no variants, and an accessor is refused beside the union of its type", async () => {
+  it("a refused union has no variants, and an accessor is refused in a member of a union as in any record", async () => {
     const module = await moduleOf("refused.ts")
     expect(signatures(module)).toEqual({ kept: "RecordKN-… -> RecordKN-…", shaped: "RecordAt-… -> RecordKN-…" })
     expect(declared(module)["RecordAt-…"]).toBe("at: RecordKN-…")
     expect(signatures(await moduleOf("refused-member.ts"))).toEqual({ kept: "RecordKN-… -> RecordKN-…" })
     // The alias `Got` is not refused: a literal with a member that is no property is mapped where it is used.
-    expect((await fixture()).refused.filter((r) => r.startsWith("refused")).sort()).toEqual(["refused-member.ts#Bad TSL-E109", "refused.ts#Bad TSL-E109", "refused.ts#bad TSL-E109", "refused.ts#got TSL-E310"])
+    expect((await fixture()).refused.filter((r) => r.startsWith("refused")).sort()).toEqual(["refused-member.ts#Bad TSL-E109", "refused.ts#Bad TSL-E109", "refused.ts#bad TSL-E109", "refused.ts#got TSL-E310", "refused.ts#lone TSL-E310"])
   })
 
   it("whichever read of the collection panics, once, no record is at a declaration that is set aside", async () => {
