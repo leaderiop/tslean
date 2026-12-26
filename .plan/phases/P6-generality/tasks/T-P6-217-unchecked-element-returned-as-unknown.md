@@ -3,7 +3,7 @@ id: T-P6-217
 title: "With `noUncheckedIndexedAccess` off, `return xs[0]` from a function that returns `unknown` is refused TSL-E246"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf177-impl-T-P6-217
 claimed_at: 2026-12-26T00:51Z
 size: S
@@ -60,9 +60,9 @@ T-P6-204 admits the element of an `unknown[]` in place wherever it lands at an `
 2. Ask one question for every position: does the place take `undefined`?
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/unchecked-element-as-unknown.test.ts packages/translate/test/unchecked-element-as-unknown.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form of instruction 1 that is admitted
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/unchecked-element-as-unknown.test.ts packages/translate/test/unchecked-element-as-unknown.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form of instruction 1 that is admitted
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -70,3 +70,32 @@ T-P6-204 admits the element of an `unknown[]` in place wherever it lands at an `
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T01:39Z · wf177-impl-T-P6-217 · in-progress → review
+- Did: two general questions in place of the rules per position. `packages/front/src/lower/expr.ts`, `lower/stmt.ts`; no translator change.
+  - **Is the element declared at a type that admits `undefined`?** (`elementDeclaredAbsent`, `admitsUndefined`, asked by `uncheckedIndexReadType`.) For `unknown`, `T | undefined` and a union of holders one of which has such an element, the flag adds nothing to the type, so the checker types and narrows the read alike with the flag on and off, and it is lowered alike: bound to a name (`name` of the Why), destructured, narrowed by `typeof`, `Array.isArray` or a nil test. The evidence is the checker's type: the model's list of a match array says `string | undefined` where the library declares `string` (rows of T-P6-88 and T-P6-90 catch that mutant). The exceptions for `unknown` in `lowerElementAccess`, `bindsName` and `bindName` are gone.
+  - **Does the place take `undefined`?** (`landsUnread`, `useTakesAbsent`.) An element of another type is `undefined` at any place typed `unknown`: a returned value, an arrow body, a declaration, an assignment, an item of a literal, an arm, a function body on its way there; also where it is thrown, and as the operand of `as T` where `T` admits `undefined`. What holds it has the type of the place, by the `LANDED` set of T-P6-185 and T-P6-204.
+  - Refused as before, because the checker types something by the element: below `satisfies` or `as const`, by a type parameter, in an inferred result, and in the value of an assignment that is read (`(o = { v: xs[0] }).v.length`). `isPartOfValue` did not know the shorthand `{ v }`, a hole of the same kind.
+  - `takesTheValue` knows a declaration, so with the flag on `const y: unknown = x` is accepted too where `x` was narrowed to a union of kinds or to a typed list (`TSL-E101` before; row `uDeclaredKinds`).
+  - Spec: `TSL-E246` narrowed, CCR-EL-401 (`spec/components/008-tsl-diagnostics.md`, `spec/README.md`).
+- Red first: the two test files with `expr.ts` and `stmt.ts` of `main` → 4 failed (4).
+- Acceptance:
+  - `npx vitest run packages/front/test/unchecked-element-as-unknown.test.ts packages/translate/test/unchecked-element-as-unknown.test.ts` → exit 0, 4 passed (in the affected run below): 61 functions, each called with the element there and absent, 234 `#guard`s in real Lean against Node; 28 refused functions
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0 each, nothing changed
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Affected tests, on the rebased tree: 159 files of front and translate, `tests/vitest-projects` and the source guards, `--maxWorkers=4` → exit 0, 3453 passed. The panic sweep passes with its `SWEEP` list as T-P6-206 left it.
+- Gates → 0 each: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-217`, `check-registries`, `check-links`, `check-ccr`; `TSL_PARTIAL_OK=1 run-check --step` 11, 12, 13, 60, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 82, 83, 84, 85, 88.
+- Moved rows, each a refusal this task removes: `unknownElement` (T-P6-90) and `unknownResult` (T-P6-88), now equal to the flag-on TSIR; `arrayElement`, `stringElement` (T-P6-173); `name`, `pattern`, `narrowed` (T-P6-100, `refused…` before, now Node-vs-Lean rows). `other` (T-P6-204) keeps its refusal over a literal the checker types.
+- Tree: `1fb867507` before this entry; base `910327bee`.
+- Mutations (hand-applied, 41, before the last rebase, whose one conflict in `src` was the import lines): 40 killed.
+  - `front/unchecked-element-as-unknown` kills 35: the declared element or the read's own type never asked; `unknown`, `undefined`, `void`, no option admitted; no list, no map value, no member of a union, no property read, no index signature; some → every; no `unknown` fact, no `undefined` fact; an `unknown` place never, a throw never, no assertion, an assertion to `unknown` not; the landing not noted; no assignment, any assignment, any operator; `satisfies` not asked; an assignment always or never; a `return` not climbed, or stopped at; a statement or a `for` that reads the value, any parent that does not, the `for` condition; no declaration; no shorthand; the name keeps its option, or never.
+  - `unchecked-index-names` kills 3: an option of `null` admitted, the kind of node not asked, the model's type taken as the evidence. `translate/unchecked-element-as-unknown` kills 1: no `<T>x`. `lower-panic` kills 1: the model not asked first.
+  - 1 survives, equivalent today: no `any` fact. An element the checker types `any` is refused `TSL-E100` before this question, narrowed too (probed). T-P6-215 types it as the carrier, and then the fact decides.
+- Limits, filed (plan commit `910327bee`), all loud: T-P6-268 (an `unknown` value assigned to a `let`, so `o = { v: ss[0] }` too), T-P6-269 (an element inside a literal at a place typed `T | undefined`), T-P6-219 extended with the casts (`x as unknown`, `{ v: x } as Box`). `xs[0] ?? 1` is T-P6-219's. No other open task of the family is closed: they refuse with the flag on.
+- Estimate miss: the task needed `stmt.ts`, the spec and five existing test files; all in `touches` since the claim.
+- Regenerated artifacts: unchanged
+- Hub: `packages/front/src/lower/expr.ts`: clean against T-P6-206 (`git merge-tree`, before it merged); hub conflict resolved after its merge: `expr.ts`, import lines only, no function. No other active holder now.
+- Baseline-only: not measured (no full check, §9.2). Flakes: none.
+- Evidence: the commits of this branch
+- Deviations: 1. The change was drafted and probed in the scratch directory while the hub was full, and applied here after the claim. 2. `vitest.config.ts`: one `SPAWNING_TESTS` entry (§8). 3. The package suites were not run (§9.2, the reviewer's).
+- Next: the reviewer runs the `packages/front` and `packages/translate` suites, the static steps and the digest of §9.2 rule 3. T-P6-215 (blocked) changes `atUnknownPlace` and `lowerElementAccess`: its rebase keeps the line on `absentElementType` before its own rule.
