@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirConst, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { BIND_COST, DEPTH_BUDGET, ELEMENT_COST, FRAME_COST, runConstant, numberOf, reference, show } from "../src/model-run.ts"
+import { runConstant, numberOf, reference, show } from "../src/model-run.ts"
 import type { Evaluation } from "../src/model-run.ts"
 import { leanNumLiteral } from "../src/print.ts"
 import { indexProgram } from "../src/program.ts"
@@ -285,12 +285,11 @@ describe("the library rows", () => {
     expect(failureOf(at_("String.split", lit("a,b"), lit(","), lit(0.5)))).toMatch(/ToUint32/)
   })
 
-  it("sort is a well-founded recursion that Lean does not unfold: every sort fails, except a comparator sort of at most one element", () => {
-    expect(failureOf(libCall("Array.sort:default", arr(2, 1)))).toMatch(/sort\(\)/)
-    expect(failureOf(libCall("Array.sort:default", arr()))).toMatch(/sort\(\)/)
-    expect(failureOf(libCall("Array.sort:cmp", arr(2, 1), lambda(["a", "b"], num("sub", local("a"), local("b")))))).toMatch(/2 elements/)
-    expect(shown(libCall("Array.sort:cmp", arr(2), lambda(["a", "b"], num("sub", local("a"), local("b")))))).toBe("[2]")
-    expect(shown(libCall("Array.sort:cmp", arr(), lambda(["a", "b"], num("sub", local("a"), local("b")))))).toBe("[]")
+  it("sort() orders by the text of each element, sort(compare) by the comparator", () => {
+    const minus = lambda(["a", "b"], num("sub", local("a"), local("b")))
+    expect(shown(libCall("Array.sort:default", arr(10, 9)))).toBe("[10, 9]")
+    expect(shown(libCall("Array.sort:cmp", arr(10, 9), minus))).toBe("[9, 10]")
+    expect(failureOf(libCall("Array.sort:default", arr(1, 0.5)))).toMatch(/sort\(\)/)
   })
 })
 
@@ -412,89 +411,5 @@ describe("constants", () => {
       reference.enabled = before
     }
     expect(run(num("add", lit(0.5), lit(1))).verdict.k).toBe("fails")
-  })
-})
-
-describe("the depth the translator leaves to Lean's evaluator", () => {
-  /** `0 + 1 + 2 + … + n`: n sequential binds in one block. */
-  const chain = (n: number): TsirExpr => Array.from({ length: n }, (_, i) => lit(i + 1)).reduce((acc, x) => num("add", acc, x), lit(0))
-  const loopFn = (n: number) =>
-    functionOf(PATH, "loop", {
-      result: NUM,
-      body: [
-        letOf("t", lit(0)),
-        stmt({ k: "forOf", binding: "l:x", iterable: arrayOf(...Array.from({ length: n }, (_, i) => lit(i))), label: null, body: [assignTo("t", num("add", local("t"), local("x")))] }),
-        ret(local("t")),
-      ],
-    })
-
-  it("the weights and the budget are the calibrated ones", () => {
-    expect([BIND_COST, FRAME_COST, ELEMENT_COST, DEPTH_BUDGET]).toEqual([9, 9, 8, 250])
-  })
-
-  it("n sequential binds complete up to the budget and fail past it", () => {
-    const fits = Math.floor(DEPTH_BUDGET / BIND_COST)
-    const edge = run(chain(fits))
-    expect(edge.verdict.k).toBe("completes")
-    expect(edge.verdict).toEqual({ k: "completes", depth: fits * BIND_COST, text: 0 })
-    const over = run(chain(fits + 1))
-    expect(over.verdict.k).toBe("fails")
-    expect("why" in over.verdict && over.verdict.why).toMatch(/nests more than 250 steps deep/)
-    expect("why" in over.verdict && over.verdict.why).toMatch(/the most the translator leaves to Lean's evaluator/)
-  })
-
-  it("a loop costs a level per element, and the body's binds are not carried past the loop", () => {
-    // a call frame, then n elements at ELEMENT_COST, then the body's one bind
-    const n = Math.floor((DEPTH_BUDGET - FRAME_COST - 3 * BIND_COST) / ELEMENT_COST) - 1
-    expect(run(call("loop"), { functions: [loopFn(n)] }).verdict.k).toBe("completes")
-    expect(run(call("loop"), { functions: [loopFn(n + 8)] }).verdict.k).toBe("fails")
-    // sequential statements that finish do not add up: the same loop twice has the depth of one
-    const twice = functionOf(PATH, "twice", {
-      result: NUM,
-      body: [
-        letOf("t", lit(0)),
-        ...[0, 1].map(() => stmt({ k: "forOf", binding: "l:x", iterable: arrayOf(...Array.from({ length: n }, (_, i) => lit(i))), label: null, body: [assignTo("t", num("add", local("t"), local("x")))] })),
-        ret(local("t")),
-      ],
-    })
-    const once = run(call("loop"), { functions: [loopFn(n)] })
-    const both = run(call("twice"), { functions: [twice] })
-    expect(both.verdict.k).toBe("completes")
-    expect(both.verdict.k === "completes" && once.verdict.k === "completes" && both.verdict.depth - once.verdict.depth).toBeLessThanOrEqual(2 * BIND_COST)
-  })
-
-  it("a short-circuit form binds its result wherever the run goes: a chain the first operand decides still costs a bind per operand", () => {
-    const logic = (op: string, l: TsirExpr, r: TsirExpr): TsirExpr => at({ k: "logic", op, l, r }, BOOL)
-    const compare = (i: number): TsirExpr => num("eq", lit(1), lit(i + 2))
-    // `true || (1 === 2) || (1 === 3) || …`: the first operand decides, the others are never evaluated
-    const orChain = (operands: number): TsirExpr => Array.from({ length: operands - 1 }, (_, i) => compare(i)).reduce((acc, x) => logic("or", acc, x), lit(true))
-    const andChain = (operands: number): TsirExpr => Array.from({ length: operands - 1 }, (_, i) => compare(i)).reduce((acc, x) => logic("and", acc, x), lit(false))
-    const fits = Math.floor(DEPTH_BUDGET / BIND_COST)
-    expect(run(orChain(fits + 1)).verdict).toEqual({ k: "completes", depth: fits * BIND_COST, text: 0 })
-    expect(run(orChain(fits + 2)).verdict.k).toBe("fails")
-    expect(run(andChain(fits + 1)).verdict).toEqual({ k: "completes", depth: fits * BIND_COST, text: 0 })
-    expect(run(andChain(fits + 2)).verdict.k).toBe("fails")
-    // an operand that cannot bind (a literal, a read) is not a bind
-    const pure = Array.from({ length: 80 }, () => lit(true)).reduce((acc, x) => logic("or", acc, x), lit(true))
-    expect(run(pure).verdict).toEqual({ k: "completes", depth: 0, text: 0 })
-    // the same for the branch a conditional does not take: `true ? 1 : 2 + 3` binds its result in the emission, `true ? 1 : 2` does not
-    const cond = (taken: TsirExpr, other: TsirExpr): TsirExpr => at({ k: "cond", test: lit(true), then: taken, else: other })
-    const sum = (n: number, other: TsirExpr): TsirExpr => Array.from({ length: n }, () => cond(lit(1), other)).reduce((acc, x) => num("add", acc, x), lit(0))
-    expect(run(sum(10, num("add", lit(2), lit(3)))).verdict).toEqual({ k: "completes", depth: 10 * 2 * BIND_COST, text: 0 })
-    expect(run(sum(10, lit(2))).verdict).toEqual({ k: "completes", depth: 10 * BIND_COST, text: 0 })
-  })
-
-  it("nested calls add a frame each", () => {
-    const frames = 12
-    const fns = Array.from({ length: frames }, (_, i) =>
-      functionOf(PATH, `f${i}`, { params: { n: NUM }, result: NUM, body: [ret(i === 0 ? local("n") : call(`f${i - 1}`, local("n")))] }),
-    )
-    const deep = run(call(`f${frames - 1}`, lit(1)), { functions: fns })
-    expect(deep.verdict.k).toBe("completes")
-    expect(deep.verdict.k === "completes" && deep.verdict.depth).toBeGreaterThanOrEqual(frames * FRAME_COST)
-    const many = Array.from({ length: 60 }, (_, i) =>
-      functionOf(PATH, `g${i}`, { params: { n: NUM }, result: NUM, body: [ret(i === 0 ? local("n") : call(`g${i - 1}`, local("n")))] }),
-    )
-    expect(run(call("g59", lit(1)), { functions: many }).verdict.k).toBe("fails")
   })
 })

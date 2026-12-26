@@ -27,11 +27,7 @@ import { functionOf, moduleOf } from "./support/translate-one.ts"
  *  - the module with the refusals in place elaborates whole (no Lean error at all).
  *
  * A disagreement in the first direction would be the regression back to a module that does not elaborate; one in the second
- * a refusal Lean would not have needed: {@link KERNEL_COMPUTES} names every one, and the depth rows are all of this kind. */
-
-/** The constants the run refuses though Lean's kernel computes them (T-P6-227): a loop past `DEPTH_BUDGET` and a `sort()`, which the
- * elaborator, the evaluator of the proof until T-P6-222, could not finish. */
-const KERNEL_COMPUTES: Readonly<Record<string, readonly string[]>> = { headline: ["LONG_TOTAL"], forms: ["SORTED_DEFAULT"] }
+ * a refusal Lean did not need: there is none here. How far the kernel goes, and the refusal past it, is `constant-kernel-budget.test.ts`'s. */
 
 const FIXTURES = "packages/translate/test/fixtures/constant-initialiser-17"
 
@@ -198,8 +194,7 @@ interface Judgement {
   readonly controlOutput: string
 }
 
-/** Judge a fixture against real Lean. `strict`: also require that what the run refuses fails in Lean, but for the constants of
- * {@link KERNEL_COMPUTES}. The CHECKED module must elaborate with no error at all, every emitted constant holding
+/** Judge a fixture against real Lean. `strict`: also require that what the run refuses fails in Lean. The CHECKED module must elaborate with no error at all, every emitted constant holding
  * Node's value; the CONTROL (unchecked) emission of the refused constants is elaborated in chunks of at most `chunk`
  * constants (Lean stops reporting at 100 errors a run) and each must fail. */
 async function judge(name: string, options: { readonly strict: boolean; readonly chunk?: number }): Promise<Judgement> {
@@ -246,7 +241,7 @@ async function judge(name: string, options: { readonly strict: boolean; readonly
     }
     controlOutput = outputs.join("\n")
     const accepted = refusedByRun.filter((n) => !failing.has(n))
-    expect(accepted, `${name}: refused by the run but accepted by real Lean when emitted unchecked`).toEqual(KERNEL_COMPUTES[name] ?? [])
+    expect(accepted, `${name}: refused by the run but accepted by real Lean when emitted unchecked`).toEqual([])
   }
   return { mod, checked, control, refusedByRun, emitted: emittedNames, controlOutput }
 }
@@ -365,9 +360,8 @@ describe("a constant outside the verified model is a located refusal, and the re
     ["SHARE_PLUS_ONE", /`<a non-integral number> \+ 1`/],
     ["LABEL_OF_FRACTION", /converting <a non-integral number> to a string/],
     ["OVERFLOW", /`134217728 \* 134217728`.*safe range/],
-    ["LONG_TOTAL", /nests more than 250 steps deep, the most the translator leaves to Lean's evaluator/],
   ]
-  const INSIDE = ["PRICE", "TAX", "QUANTITY", "MAX_ITEMS", "SUBTOTAL", "HALF", "SHARE", "CAPPED", "LABEL", "IDS", "FITS", "SHORT_TOTAL", "product", "total", "plain"]
+  const INSIDE = ["PRICE", "TAX", "QUANTITY", "MAX_ITEMS", "SUBTOTAL", "HALF", "SHARE", "CAPPED", "LABEL", "IDS", "FITS", "SHORT_TOTAL", "LONG_TOTAL", "product", "total", "plain"]
 
   it("each is refused TSL-E502 at the constant, naming the operation and where it is; its readers are TSL-E507; everything inside the model is emitted", async () => {
     const mod = await extracted("headline")
@@ -440,7 +434,7 @@ describe("library forms, statements, optionals and collections, against real Lea
   const REFUSED_BY_RUN = [
     "HALF_THEN_ADD", "BIG_PRODUCT", "SMALL_PRODUCT", "BASE_PLUS", "LABEL_FRAC", "TPL_FRAC", "CONCAT_BIG", "MAPPED_FRAC", "FILTERED_FRAC", "REDUCED_FRAC", "AT_FRAC", "SLICED_FRAC",
     "INCLUDES_FRAC_BOTH", "INDEX_OF_FRAC", "OUT_OF_RANGE", "SUM_LIST_FRAC", "FIRST_ABOVE_FRAC", "EVENS_FRAC", "LABELLED", "GUARDED_FRAC", "MOVED_FRAC", "MOVED_CHAIN", "BOX_NONE_USE",
-    "SQUARE", "NONE_BANG", "NULLISH_FRAC", "COND_TAKEN", "COND_FRAC", "SET_TWO_FRAC", "SET_HAS_FRAC", "MAP_FRAC_KEYS", "SORTED_DEFAULT", "SORTED_CMP",
+    "SQUARE", "NONE_BANG", "NULLISH_FRAC", "COND_TAKEN", "COND_FRAC", "SET_TWO_FRAC", "SET_HAS_FRAC", "MAP_FRAC_KEYS",
   ].sort()
   /** Refused for a reason that is not the run's: a reader of a refused constant (TSL-E507). `SET_HAS` and `SET_HAS_MISS` (a literal
    * looked up in a set of numbers) are values since T-P6-181, and the run refuses `SET_HAS_FRAC` (two `frac` keys).
@@ -473,14 +467,10 @@ describe("library forms, statements, optionals and collections, against real Lea
 })
 
 describe("the depth of the evaluation", () => {
-  it("is emitted up to the budget and refused past it; Lean's kernel computes both (T-P6-227)", { timeout: 900000 }, async () => {
-    const j = await judge("depthfam", { strict: false })
-    const status = (n: string): string => j.checked.declarations.get(`v:${j.mod.path}#${n}`)!.status
-    for (const n of ["SUM8", "SUM16", "SUM24", "RED10", "RED20", "MAP8", "CHAIN5", "CHAIN20", "EXPR20", "EXPR26", "TWICE5", "TWICE10", "SEQ10", "OR10", "OR20"]) expect(status(n), n).toBe("emitted")
-    // the estimate counts the binds a chain holds even when the first operand decides it (`OR40`)
-    for (const n of ["SUM80", "SUM100", "SUM300", "RED80", "MAP40", "CHAIN60", "EXPR100", "TWICE35", "OR40", "OR60", "OR90"]) expect(status(n), n).toBe("refused")
-    const run = await leanRun(headerOf(j.mod), moduleLines(j.mod, j.control).lines, namespaceOf(j.mod.path), [])
-    expect([...run.failing]).toEqual([])
+  it("of loops, lists, calls and chains is within the kernel's reach at every size of the family (T-P6-227)", { timeout: 900000 }, async () => {
+    const j = await judge("depthfam", { strict: true })
+    expect(j.refusedByRun).toEqual([])
+    expect(j.emitted).toHaveLength(j.mod.constants.length)
   })
 })
 

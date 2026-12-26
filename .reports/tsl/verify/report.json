@@ -25308,7 +25308,7 @@
       "step": "audit"
     },
     {
-      "detail": "956 theorems in TsLeanProofs, 956 PROVEN, 0 UNPROVEN; kernel replay of 2852 declarations ok",
+      "detail": "956 theorems in TsLeanProofs, 956 PROVEN, 0 UNPROVEN; kernel replay of 2879 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
@@ -57350,7 +57350,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -57380,7 +57379,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
-import { BIND_COST, ELEMENT_COST, FRAME_COST, REFERENCE } from "../src/model-run.ts"
+import { REFERENCE } from "../src/model-run.ts"
 import { arrayOf, body, fails, lambda, letOf, libCall, lit, local, num, one, outcome, ret, typeTest, undef } from "./fixtures/mutation-model-run/harness.ts"
 
 /** T-TRK-53 (C03.1, D-03): the reference run decides every call form in one total table. `tsc` rejects a missing entry;
@@ -74,16 +74,18 @@ describe("the reference table", () => {
 
   it("rows that share a builder keep their own form", () => {
     const xs = arrayOf(lit(NaN))
-    expect(outcome(libCall("Array.includes:num", xs, lit(NaN)))).toMatch(/ true$/)
-    expect(outcome(libCall("Array.indexOf:num", xs, lit(NaN)))).toMatch(/ -1$/)
-    expect(outcome(libCall("Math.max", null, lit(1), lit(2)))).toBe(`${BIND_COST} 2`)
-    expect(outcome(libCall("Math.min", null, lit(1), lit(2)))).toBe(`${BIND_COST} 1`)
-    const merge = "(its merge sort is a well-founded recursion that Lean's evaluator does not unfold)"
+    expect(outcome(libCall("Array.includes:num", xs, lit(NaN)))).toMatch(/^true$/)
+    expect(outcome(libCall("Array.indexOf:num", xs, lit(NaN)))).toMatch(/^-1$/)
+    expect(outcome(libCall("Math.max", null, lit(1), lit(2)))).toBe(`2`)
+    expect(outcome(libCall("Math.min", null, lit(1), lit(2)))).toBe(`1`)
     const two = arrayOf(lit(2), lit(1))
-    expect(outcome(libCall("Array.sort:default", two))).toBe(fails(`\`sort()\` at 3:7 ${merge}`, "unsupported", false))
-    expect(outcome(libCall("Array.toSorted:default", two))).toBe(fails(`\`toSorted()\` at 3:7 ${merge}`, "unsupported", false))
-    expect(outcome(libCall("Array.sort:cmp", two))).toBe(fails(`\`sort(compare)\` of 2 elements at 3:7 ${merge}`, "unsupported", false))
-    expect(outcome(libCall("Array.toSorted:cmp", two))).toBe(fails(`\`toSorted(compare)\` of 2 elements at 3:7 ${merge}`, "unsupported", false))
+    const down = lambda(["a", "b"], num("sub", local("b"), local("a")))
+    for (const member of ["sort", "toSorted"]) {
+      expect(outcome(libCall(`Array.${member}:default`, two))).toBe("[1, 2]")
+      expect(outcome(libCall(`Array.${member}:cmp`, arrayOf(lit(1), lit(2)), down))).toBe("[2, 1]")
+      expect(outcome(libCall(`Array.${member}:default`, arrayOf(lit(0.5), lit(1))))).toBe(fails(`\`${member}()\` at 3:7`, "nonIntegral", false))
+      expect(outcome(libCall(`Array.${member}:cmp`, two, lambda(["a", "b"], lit(1))))).toBe(fails(`\`${member}(compare)\` at 3:7, whose comparator is no consistent order of the elements`, "unsupported", false))
+    }
   })
 
   it.each([
@@ -98,21 +100,20 @@ describe("the reference table", () => {
     const absent = lambda(params, typeTest("isUndef", local("i")), { k: "bool" })
     const rest = name === "reduce" ? [lit(0)] : []
     const xs = arrayOf(lit(7), lit(8))
-    expect(outcome(libCall(`Array.${name}`, xs, absent, ...rest)).replace(/^\d+ /, "")).toBe(plain)
-    expect(outcome(libCall(`Array.${name}:idx`, xs, absent, ...rest)).replace(/^\d+ /, "")).toBe(indexed)
+    expect(outcome(libCall(`Array.${name}`, xs, absent, ...rest))).toBe(plain)
+    expect(outcome(libCall(`Array.${name}:idx`, xs, absent, ...rest))).toBe(indexed)
   })
 
-  // Two row details no other test pins (review of T-TRK-53): the depth of `Map.get`, and the `0` limit read before the separator.
-  it("Map.get charges ELEMENT_COST per entry it compares, from the chain of its block", () => {
+  // Two row details no other test pins (review of T-TRK-53): the entry `Map.get` answers, and the `0` limit read before the separator.
+  it("Map.get answers the entry of the key", () => {
     const entries = arrayOf(...[1, 2, 3].map((k) => arrayOf(lit(k), lit(k * 10))))
     const lets = [1, 2, 3, 4, 5].map((i) => letOf(`p${i}`, one()))
     const get = (key: number) => body([letOf("m", libCall("Map.new:entries", null, entries)), ...lets, ret(libCall("Map.get", local("m"), lit(key)))])
-    const base = FRAME_COST + 7 * BIND_COST
-    expect(get(3)).toBe(`${base + 3 * ELEMENT_COST} 30`)
-    expect(get(2)).toBe(`${base + 2 * ELEMENT_COST} 20`)
+    expect(get(3)).toBe(`30`)
+    expect(get(2)).toBe(`20`)
   })
 
   it("String.split with a limit of 0 is empty, also without a separator", () => {
-    expect(outcome(libCall("String.split", lit("a,b"), undef(), lit(0)))).toBe(`${BIND_COST} []`)
+    expect(outcome(libCall("String.split", lit("a,b"), undef(), lit(0)))).toBe(`[]`)
   })
 })

@@ -262,8 +262,7 @@ describe("Array#toSorted through the facade (T-P2-53)", () => {
 })
 
 /** The reference run of a constant's initialiser (`model-run.ts`) answers the `toSorted` forms as it answers `sort`'s
- * (`model-run.test.ts`): Lean's evaluator does not unfold the merge sort, so every comparator-less sort and every
- * comparator sort of two or more elements fails, naming the member; a comparator sort of at most one element answers. */
+ * (`mutation-model-run-library.test.ts`). */
 describe("toSorted in the reference run of a constant (T-P2-53)", () => {
   const NUM: TsirType = { k: "num" }
   const SPAN = { file: "input.ts", start: 0, end: 0, line: 3, column: 7 }
@@ -280,14 +279,14 @@ describe("toSorted in the reference run of a constant (T-P2-53)", () => {
     return `${verdict.k}: ${"why" in verdict ? verdict.why : ""}`
   }
 
-  it("fails every comparator-less toSorted and every comparator toSorted of two or more elements, and answers the rest", () => {
-    expect(verdictOf(libCall("Array.toSorted:default", arrayOf(2, 1)))).toMatch(/^fails: `toSorted\(\)` at /)
-    expect(verdictOf(libCall("Array.toSorted:default", arrayOf()))).toMatch(/^fails: `toSorted\(\)` at /)
-    expect(verdictOf(libCall("Array.toSorted:cmp", arrayOf(2, 1), cmp))).toMatch(/^fails: `toSorted\(compare\)` of 2 elements at /)
-    expect(verdictOf(libCall("Array.toSorted:cmp", arrayOf(2), cmp))).toBe("completes [2]")
-    expect(verdictOf(libCall("Array.toSorted:cmp", arrayOf(), cmp))).toBe("completes []")
-    // `sort` keeps its own name in the reason.
-    expect(verdictOf(libCall("Array.sort:default", arrayOf(2, 1)))).toMatch(/^fails: `sort\(\)` at /)
-    expect(verdictOf(libCall("Array.sort:cmp", arrayOf(2, 1), cmp))).toMatch(/^fails: `sort\(compare\)` of 2 elements at /)
+  it("answers `toSorted` as `sort`: by the text of the elements, by the comparator, and naming the member that fails", () => {
+    for (const member of ["toSorted", "sort"]) {
+      expect(verdictOf(libCall(`Array.${member}:default`, arrayOf(10, 9)))).toBe("completes [10, 9]")
+      expect(verdictOf(libCall(`Array.${member}:default`, arrayOf()))).toBe("completes []")
+      expect(verdictOf(libCall(`Array.${member}:cmp`, arrayOf(10, 9), cmp))).toBe("completes [9, 10]")
+      expect(verdictOf(libCall(`Array.${member}:cmp`, arrayOf(2), cmp))).toBe("completes [2]")
+      expect(verdictOf(libCall(`Array.${member}:default`, arrayOf(2, 0.5)))).toMatch(new RegExp(`^fails: \`${member}\\(\\)\` at `))
+      expect(verdictOf(libCall(`Array.${member}:cmp`, arrayOf(2, 0.5), cmp))).toMatch(/^fails: /)
+    }
   })
 })

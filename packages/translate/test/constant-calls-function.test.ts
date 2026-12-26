@@ -560,8 +560,6 @@ describe("a constant that calls a module function using a modelled, pure library
       ["VIA_ROLL", /calls `viaRoll`, which reaches an external library operation that has no model: `es\/Math#sin`/],
       ["DIRECT", /its initialiser calls an external library operation that has no model: `es\/Math#sin`/],
       ["FRAC", /leaves the verified model when the module loads: `Math\.floor\(<a non-integral number>\)`/],
-      ["SORTED", /leaves the verified model when the module loads: `sort\(compare\)` of 3 elements/],
-      ["DIRECT_SORTED", /leaves the verified model when the module loads: `sort\(compare\)` of 3 elements/],
       // the walk naming the external ends on a cycle (a self-recursive callee, a mutually recursive pair)
       ["RC", /calls `rec`, which reaches an external library operation that has no model: `es\/Math#sin`/],
       ["PP", /calls `pong`, which reaches an external library operation that has no model: `es\/Math#sin`/],
@@ -571,7 +569,7 @@ describe("a constant that calls a module function using a modelled, pure library
       expect({ name, status: of(name).status, code: of(name).code }).toEqual({ name, status: "refused", code: "TSL-E502" })
       expect(of(name).detail, name).toMatch(detail)
     }
-    for (const name of ["roll", "viaRoll", "floorHalf", "sorted"]) expect({ name, status: of(name).status }).toEqual({ name, status: "emitted" })
+    for (const name of ["roll", "viaRoll", "floorHalf", "sorted", "SORTED", "DIRECT_SORTED"]) expect({ name, status: of(name).status }).toEqual({ name, status: "emitted" })
     // `Date.now()` reads the clock (T-P6-60): `stamp` is emitted over a clock parameter, and the front end refuses `STAMP`
     // (TSL-E214), so it is no translator outcome (the translator's own refusal: `clock-reads.test.ts`)
     expect(of("stamp").status).toBe("emitted")

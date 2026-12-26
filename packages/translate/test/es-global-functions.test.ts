@@ -133,7 +133,7 @@ describe("ES global functions and primitive conversions (T-P6-18)", () => {
 
   // T-P6-18 review: a module constant built from these calls is `Option.get (run) (by decide +kernel)`, which Lean must finish. The model
   // run (`model-run.ts`) evaluates the seven forms by `Global.lean`'s own rows, and refuses (`TSL-E502`, located at the
-  // constant) a run that fails the model or needs a power `10^k` past Lean's exponent threshold (256); `Global.lean`'s fixed
+  // constant) a run that fails the model. The powers of ten are the kernel's to compute (T-P6-227), and `Global.lean`'s fixed
   // bounds are numerals. Both directions against real Lean: every emitted constant elaborates to Node's value and the module
   // elaborates whole; every constant refused by the run fails in Lean when emitted unchecked (the control).
   it("module constants from the global functions elaborate to the Node value or are refused TSL-E502 (real Lean)", { timeout: 600000 }, async () => {
@@ -159,17 +159,13 @@ describe("ES global functions and primitive conversions (T-P6-18)", () => {
       const o = outcome(n)
       expect(o.status === "refused" && o.code === "TSL-E502" && /^has an initialiser that leaves the verified model/.test(o.detail), `${n}: ${JSON.stringify(o)}`).toBe(true)
     }
-    // the fixture's own classification (Node: the value; the model: a fraction erased, an unsafe integer, a power past 256)
-    expect(refused).toEqual(["fracRadix", "numUnsafe", "floatPast256", "floatHuge", "floatUnsafe", "showFrac", "fracPastMargin"])
-    // The margin: a refusal where Lean would still have finished (a power just past 256, T-P6-227).
-    const margin = ["floatPast256"]
-    const past = outcome("floatPast256")
-    expect(past.status === "refused" ? past.detail : "").toContain("needs the power 10^257")
+    // the fixture's own classification (Node: the value; the model: a fraction erased, an unsafe integer)
+    expect(refused).toEqual(["fracRadix", "numUnsafe", "floatHuge", "floatUnsafe", "showFrac", "fracPastMargin"])
     const emitted = names.filter((n) => !refused.includes(n))
     expect(emitted).toContain("intDecimal")
     // Scans of 40 to 100 units (T-P6-222).
     expect(emitted).toEqual(expect.arrayContaining(["midDigits", "longDigits", "longFloat", "longBlank"]))
-    expect(emitted).toEqual(expect.arrayContaining(["numDecimal", "floatHalf", "showSeven", "zeroFalsy", "floatAt256", "fracInsideMargin", "zeroBound", "infinityBound"]))
+    expect(emitted).toEqual(expect.arrayContaining(["numDecimal", "floatHalf", "showSeven", "zeroFalsy", "floatAt256", "floatPast256", "fracInsideMargin", "zeroBound", "infinityBound"]))
     expect(outcome("readsConstants").status).toBe("emitted")
 
     const node = (await import(pathToFileURL(join(REPO, rel)).href)) as Record<string, unknown>
@@ -211,7 +207,7 @@ describe("ES global functions and primitive conversions (T-P6-18)", () => {
       for (const [name, at] of defs) if (at <= Number(m[1])) owner = name
       if (owner !== undefined) failing.add(owner)
     }
-    for (const n of refused.filter((r) => !margin.includes(r))) expect(failing.has(n), `${n} elaborates unchecked:\n${run.output.slice(0, 4000)}`).toBe(true)
-    for (const n of [...emitted, ...margin]) expect(failing.has(n), `${n} fails unchecked`).toBe(false)
+    for (const n of refused) expect(failing.has(n), `${n} elaborates unchecked:\n${run.output.slice(0, 4000)}`).toBe(true)
+    for (const n of emitted) expect(failing.has(n), `${n} fails unchecked`).toBe(false)
   })
 })

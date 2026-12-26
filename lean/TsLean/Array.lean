@@ -513,50 +513,103 @@ def cmpSign (r : JsNum) : JsResult ε Int :=
   | .posInf => pure 1
   | .negInf => pure (-1)
 
-/-- Stable merge of two sorted lists under the sign comparator `cmp` (§7).
+/-! The merge sorts below recurse structurally: the proof of a module constant evaluates them in the kernel, which does not
+always reduce a well-founded recursion (T-P6-227). A merge walks its left list, and for each head of it the right one. A
+sort is bounded by the length of its input, which halving reaches first. -/
+
+/-- Stable merge of `x :: xs` with a second sorted list under the sign comparator `cmp` (§7), `next` being the merge of
+`xs`.
 
 When the merge reorders — the right head `y` sorts before the left head `x` —
 the reversed comparison must not also order `x` before `y`; a comparator that
 claims both ways fails `unsupported` (§7, the inconsistency rule). Ties keep
 the left element, which is what makes the whole sort stable. -/
-private def mergeBy (cmp : α → α → JsResult ε Int) (xs ys : List α) :
-    JsResult ε (List α) :=
-  match xs, ys with
-  | [], _ => pure ys
-  | _, [] => pure xs
-  | x :: xs', y :: ys' => do
+private def mergeHead (cmp : α → α → JsResult ε Int) (x : α) (xs : List α)
+    (next : List α → JsResult ε (List α)) : List α → JsResult ε (List α)
+  | [] => pure (x :: xs)
+  | y :: ys => do
     let c ← cmp x y
     if c ≤ 0 then
-      let rest ← mergeBy cmp xs' (y :: ys')
+      let rest ← next (y :: ys)
       pure (x :: rest)
     else
       let c' ← cmp y x
       if 0 < c' then failModel .unsupported
       else
-        let rest ← mergeBy cmp (x :: xs') ys'
+        let rest ← mergeHead cmp x xs next ys
         pure (y :: rest)
-termination_by xs.length + ys.length
-decreasing_by
-  · simp only [List.length_cons]; omega
-  · simp only [List.length_cons]; omega
 
-/-- Stable merge sort under the sign comparator `cmp` (§7). Same-result
+/-- Stable merge of two sorted lists under the sign comparator `cmp` (`mergeHead`). -/
+private def mergeBy (cmp : α → α → JsResult ε Int) : List α → List α → JsResult ε (List α)
+  | [] => pure
+  | x :: xs => mergeHead cmp x xs (mergeBy cmp xs)
+
+/-- Stable merge sort of at most `n` elements under the sign comparator `cmp` (§7). Same-result
 uniqueness for consistent comparators makes this agree with Node's TimSort;
 divergence is only possible where the model already fails. -/
+private def mergeSortUpTo (cmp : α → α → JsResult ε Int) : Nat → List α → JsResult ε (List α)
+  | n + 1, x :: x' :: rest => do
+    let half := (x :: x' :: rest).length / 2
+    let left ← mergeSortUpTo cmp n ((x :: x' :: rest).take half)
+    let right ← mergeSortUpTo cmp n ((x :: x' :: rest).drop half)
+    mergeBy cmp left right
+  | _, xs => pure xs
+
+/-- Stable merge sort under the sign comparator `cmp` (§7, `mergeSortUpTo`). -/
 private def mergeSortWith (cmp : α → α → JsResult ε Int) (xs : List α) :
     JsResult ε (List α) :=
-  match xs with
-  | [] => pure []
-  | [x] => pure [x]
-  | x :: x' :: rest => do
-    let half := (x :: x' :: rest).length / 2
-    let left ← mergeSortWith cmp ((x :: x' :: rest).take half)
-    let right ← mergeSortWith cmp ((x :: x' :: rest).drop half)
-    mergeBy cmp left right
-termination_by xs.length
-decreasing_by
-  · simp only [List.length_take, List.length_cons]; omega
-  · simp only [List.length_drop, List.length_cons]; omega
+  mergeSortUpTo cmp xs.length xs
+
+/-- `List.merge` of `x :: xs` with a second list, `next` being the merge of `xs`. -/
+def stableMergeHead (le : α → α → Bool) (x : α) (xs : List α) (next : List α → List α) : List α → List α
+  | [] => x :: xs
+  | y :: ys => bif le x y then x :: next (y :: ys) else y :: stableMergeHead le x xs next ys
+
+/-- `List.merge`, by structural recursion. -/
+def stableMerge (le : α → α → Bool) : List α → List α → List α
+  | [] => id
+  | x :: xs => stableMergeHead le x xs (stableMerge le xs)
+
+/-- `List.mergeSort` of at most `n` elements, by structural recursion. -/
+def stableSortUpTo (le : α → α → Bool) : Nat → List α → List α
+  | n + 1, x :: x' :: rest =>
+    let half := ((x :: x' :: rest).length + 1) / 2
+    stableMerge le (stableSortUpTo le n ((x :: x' :: rest).take half))
+      (stableSortUpTo le n ((x :: x' :: rest).drop half))
+  | _, xs => xs
+
+/-- `List.mergeSort`, by structural recursion (`stableSort_eq`). -/
+def stableSort (le : α → α → Bool) (xs : List α) : List α := stableSortUpTo le xs.length xs
+
+theorem stableMerge_eq (le : α → α → Bool) (xs ys : List α) : stableMerge le xs ys = List.merge xs ys le := by
+  induction xs generalizing ys with
+  | nil => simp [stableMerge]
+  | cons x xs ih =>
+    show stableMergeHead le x xs (stableMerge le xs) ys = _
+    induction ys with
+    | nil => simp [stableMergeHead]
+    | cons y ys ihy =>
+      rw [List.cons_merge_cons, stableMergeHead, ih, ihy]
+      cases le x y <;> rfl
+
+theorem stableSortUpTo_eq (le : α → α → Bool) (n : Nat) (xs : List α) (h : xs.length ≤ n) :
+    stableSortUpTo le n xs = xs.mergeSort le := by
+  induction n generalizing xs with
+  | zero => match xs, h with | [], _ => simp [stableSortUpTo]
+  | succ n ih =>
+    match xs, h with
+    | [], _ => simp [stableSortUpTo]
+    | [x], _ => simp [stableSortUpTo]
+    | x :: y :: rest, h =>
+      simp only [List.length_cons] at h
+      rw [stableSortUpTo, List.mergeSort, stableMerge_eq]
+      simp only [List.MergeSort.Internal.splitInTwo_fst, List.MergeSort.Internal.splitInTwo_snd]
+      rw [ih _ (by simp only [List.length_take, List.length_cons]; omega),
+        ih _ (by simp only [List.length_drop, List.length_cons]; omega)]
+
+/-- `stableSort` is the merge sort of Lean's library. -/
+theorem stableSort_eq (le : α → α → Bool) (xs : List α) : stableSort le xs = xs.mergeSort le :=
+  stableSortUpTo_eq le _ xs (Nat.le_refl _)
 
 /-- One comparator call of a sort, sign-normalized by `cmpSign` (§7). A
 JavaScript exception the comparator throws becomes the model failure
@@ -604,7 +657,7 @@ def sortBySigns (m : List (List Int)) (xs : List α) : Option (List α) :=
   let rows := (m.map List.toArray).toArray
   let sign : Nat → Nat → Int := fun i j => ((rows[i]?).bind (·[j]?)).getD 0
   let n := xs.length
-  let order := (List.range n).mergeSort (fun i j => decide (sign i j ≤ 0))
+  let order := stableSort (fun i j => decide (sign i j ≤ 0)) (List.range n)
   let ranks := denseRanks sign n order
   let rank : Nat → Nat := fun i => ranks[i]?.getD 0
   let induced : Nat → Nat → Int := fun i j =>
@@ -661,7 +714,7 @@ identity) and compare by `JsString.lt`, the UTF-16 code-unit order (EV-11:
 never calls user code and never fails. The `undefined`-last row is vacuous
 over `string[]` (§1). -/
 def sortDefaultStr (xs : List JsString) : List JsString :=
-  xs.mergeSort (fun a b => a.le b)
+  stableSort (fun a b => a.le b) xs
 
 /-! ## Monotonicity for `partial_fixpoint`
 
@@ -1142,12 +1195,14 @@ theorem reduceIdxFromM_pure (q : β → α → JsNum → β) (xs : List α) :
 `sortDefaultStr` is a permutation of its input sorted by `JsString.le`, and
 those two facts determine it: any sorted permutation IS the result. -/
 
-theorem sortDefaultStr_perm (xs : List JsString) : (sortDefaultStr xs).Perm xs :=
-  List.mergeSort_perm xs _
+theorem sortDefaultStr_perm (xs : List JsString) : (sortDefaultStr xs).Perm xs := by
+  rw [sortDefaultStr, stableSort_eq]
+  exact List.mergeSort_perm xs _
 
 theorem sortDefaultStr_sorted (xs : List JsString) :
-    (sortDefaultStr xs).Pairwise (fun a b => a.le b = true) :=
-  List.pairwise_mergeSort (fun a b c => JsString.le_trans a b c)
+    (sortDefaultStr xs).Pairwise (fun a b => a.le b = true) := by
+  rw [sortDefaultStr, stableSort_eq]
+  exact List.pairwise_mergeSort (fun a b c => JsString.le_trans a b c)
     (fun a b => by simpa using JsString.le_total a b) xs
 
 theorem mem_sortDefaultStr (xs : List JsString) (x : JsString) :

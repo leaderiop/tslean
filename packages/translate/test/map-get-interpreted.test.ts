@@ -5,7 +5,6 @@ import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { BIND_COST, ELEMENT_COST, FRAME_COST } from "../src/model-run.ts"
 import { arrayOf, body, fails, letOf, libCall, lit, local, one, outcome, ret, undef } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
@@ -141,12 +140,12 @@ describe("Map.get in the reference run (T-P2-138)", () => {
   const map = entries([lit("a"), lit(1)], [lit("b"), undef()], [lit("c"), lit(3)])
 
   it("the value at the key, `undefined` for a stored `undefined` and an absent key", () => {
-    expect(get(map, lit("a"))).toMatch(/ 1$/)
-    expect(get(map, lit("b"))).toMatch(/ undefined$/)
-    expect(get(map, lit("c"))).toMatch(/ 3$/)
-    expect(get(map, lit("zz"))).toMatch(/ undefined$/)
-    expect(get(entries([lit(NaN), lit(1)]), lit(NaN))).toMatch(/ 1$/)
-    expect(get(entries([lit(1), lit(5)]), lit("1"))).toMatch(/ undefined$/)
+    expect(get(map, lit("a"))).toMatch(/^1$/)
+    expect(get(map, lit("b"))).toMatch(/^undefined$/)
+    expect(get(map, lit("c"))).toMatch(/^3$/)
+    expect(get(map, lit("zz"))).toMatch(/^undefined$/)
+    expect(get(entries([lit(NaN), lit(1)]), lit(NaN))).toMatch(/^1$/)
+    expect(get(entries([lit(1), lit(5)]), lit("1"))).toMatch(/^undefined$/)
   })
 
   it("two non-integral keys leave the model; a value that is not a map is undecided", () => {
@@ -155,12 +154,11 @@ describe("Map.get in the reference run (T-P2-138)", () => {
     expect(get(arrayOf(lit(1)), lit(1))).toBe("undecided: `get` on a value that is not a map")
   })
 
-  it("charges ELEMENT_COST per entry it compares, up to the hit", () => {
+  it("is the value of the entry whose key it is", () => {
     const number = { k: "num" } as const
     const lets = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => letOf(`p${i}`, one()))
     const read = (key: number): string =>
       body([letOf("m", entries([lit(1), lit(10)], [lit(2), lit(20)], [lit(3), lit(30)])), ...lets, ret(libCall("Map.get", local("m", { k: "map", key: number, value: number } as never), lit(key)))], number)
-    const base = FRAME_COST + 10 * BIND_COST
-    expect([1, 2, 3].map(read)).toEqual([`${base + ELEMENT_COST} 10`, `${base + 2 * ELEMENT_COST} 20`, `${base + 3 * ELEMENT_COST} 30`])
+    expect([1, 2, 3].map(read)).toEqual([`10`, `20`, `30`])
   })
 })

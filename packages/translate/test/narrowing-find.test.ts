@@ -180,11 +180,11 @@ describe("the element a find narrowed (T-P6-161)", () => {
   it("the reference run finds an undefined element held at `unknown` or `void` and a bigint held at `bigint`, and fails one claimed another kind", () => {
     const unknown = { k: "opaque", origin: { k: "lib", name: "unknown" } } as unknown as TsirType
     const firstAt = (type: TsirType, ...items: readonly ReturnType<typeof lit>[]): string => runOf(at({ k: "libCall", model: "x", form: "Array.find", receiver: arrayOf(...items), args: [lambda(["x"], lit(true, BOOL), BOOL)] }, type))
-    for (const type of [unknown, option(unknown), VOID, option(VOID)]) expect(firstAt(type, undef())).toMatch(/^\d+ undefined$/)
+    for (const type of [unknown, option(unknown), VOID, option(VOID)]) expect(firstAt(type, undef())).toMatch(/^undefined$/)
     const bigint = { k: "bigint" } as TsirType
-    expect(firstAt(bigint, big("1"))).toMatch(/^\d+ /)
+    expect(firstAt(bigint, big("1"))).toBe("1n")
     for (const [type, item] of [[NUM, undef()], [VOID, lit(1)], [NUM, big("1")], [bigint, lit(1)]] as const) expect(firstAt(type, item)).toContain("narrowed to a type it does not have")
     // A `filter` typed at no list (the value of the chain is discarded) has no element type to check against.
-    expect(runOf(at({ k: "libCall", model: "x", form: "Array.filter", receiver: arrayOf(lit(1)), args: [lambda(["x"], lit(true, BOOL), BOOL)] }, VOID))).toMatch(/^\d+ /)
+    expect(runOf(at({ k: "libCall", model: "x", form: "Array.filter", receiver: arrayOf(lit(1)), args: [lambda(["x"], lit(true, BOOL), BOOL)] }, VOID))).toBe("[1]")
   })
 })

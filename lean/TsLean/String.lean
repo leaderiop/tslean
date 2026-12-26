@@ -31,11 +31,31 @@ structure JsString where
 
 namespace JsString
 
-/-- Equality of the code units (§2), decided along their list: a proof that evaluates it reads each unit once, where
-the derived instance (`Array` equality) reads them by index. -/
+/-- Whether two lists of code units are the same, read once from the front. Each step is a `match` on one list and a
+comparison of two numerals, and the rest of the walk is its result: a proof that evaluates it takes a third of the steps
+of the derived equality of a list, and goes no deeper with each unit (T-P6-227). -/
+def sameUnits : List UInt16 → List UInt16 → Bool
+  | [], bs => match bs with
+    | [] => true
+    | _ :: _ => false
+  | a :: as, bs => match bs with
+    | [] => false
+    | b :: bs => bif Nat.beq a.toNat b.toNat then sameUnits as bs else false
+
+theorem sameUnits_iff (as bs : List UInt16) : sameUnits as bs = true ↔ as = bs := by
+  induction as generalizing bs with
+  | nil => cases bs <;> simp [sameUnits]
+  | cons a as ih =>
+    cases bs with
+    | nil => simp [sameUnits]
+    | cons b bs => simp [sameUnits, Bool.cond_eq_ite, ih, ← UInt16.toNat_inj]
+
+/-- Equality of the code units (§2), decided along their list (`sameUnits`): a proof that evaluates it reads each
+unit once, where the derived instance (`Array` equality) reads them by index. -/
 @[instance] def decEq (a b : JsString) : Decidable (a = b) :=
-  if h : a.units.toList = b.units.toList then isTrue (congrArg JsString.mk (Array.toList_inj.mp h))
-  else isFalse fun e => h (congrArg (·.units.toList) e)
+  if h : sameUnits a.units.toList b.units.toList = true then
+    isTrue (congrArg JsString.mk (Array.toList_inj.mp ((sameUnits_iff _ _).mp h)))
+  else isFalse fun e => h ((sameUnits_iff _ _).mpr (congrArg (·.units.toList) e))
 
 /-! ## Construction and views -/
 

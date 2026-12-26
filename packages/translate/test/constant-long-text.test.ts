@@ -253,7 +253,7 @@ describe("the text a run goes through", () => {
     ["||", logic("or", x(5), lit(1)), b(5)],
     ["??", logic("nullish", x(5), x(1)), 0],
     ["? :", cond(x(5), lit(1), lit(2)), b(5)],
-    ["...(c ? a : b)", at({ k: "spreadMerge", sources: [{ k: "cond", test: x(5), then: [], else: [] }] }, recordT({})), b(5)],
+    ["...(c ? a : b)", at({ k: "spreadMerge", sources: [{ k: "when", test: x(5), then: [], else: [] }] }, recordT({})), b(5)],
     ["+", concat(x(5), x(3)), 0],
     ["(a + b).length", field(concat(x(5), x(3)), "length"), b(8, 5)],
     ["split", libCall("String.split", x(5), lit(",")), b(6, 5)],

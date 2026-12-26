@@ -97,20 +97,19 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
     const unsupported = " leaves the verified model: an operation the model does not support"
     const erased = " leaves the verified model: a non-integral number, whose value the model erases (at "
     const reads = (name: string): string => `TSL-E502: has an initialiser that reads \`${name}\`, which is not proven to have a value Lean computes: `
-    const deep = "its evaluation nests more than 250 steps deep, the most the translator leaves to Lean's evaluator"
+    const heavy = "its evaluation takes more than 500000 steps, the most the translator leaves to Lean's kernel in one constant"
     const long = (bytes: number): string => `it reads a text of ${bytes} bytes, where the translator leaves a text of at most 1200 bytes to Lean's kernel`
-    const sort = `\`sort()\` at 1:23 (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)${unsupported}`
     const expected = {
       inherited: `TSL-E502: ${model}reading \`toString\`, which the object does not own and \`Object.prototype\` defines, at 8:26${unsupported}`,
       inheritedCalled: `TSL-E502: ${model}reading \`__proto__\`, which the object does not own and \`Object.prototype\` defines, at 5:72${unsupported}`,
-      wideRead: `${reads("wide")}${deep}`,
+      wideRead: `TSL-E502: ${model}${heavy}`,
       wideReader: "TSL-E507: uses wideRead, which the translator refused (TSL-E502)",
       longRead: `TSL-E502: ${model}${long(5000)}`,
       longPairsLength: `${reads("longPairs")}${long(5000)}`,
-      sortedLength: `${reads("sorted")}${sort}`,
-      againLength: `${reads("sorted")}${sort}`,
+      sortedLength: `${reads("sorted")}${long(1300)}`,
+      againLength: `${reads("sorted")}${long(1300)}`,
       readerOfReader: "TSL-E507: uses sortedLength, which the translator refused (TSL-E502)",
-      sortedCount: `${reads("sorted")}${sort}`,
+      sortedCount: `${reads("sorted")}${long(1300)}`,
       // Its module comes before the one of `sortedCount`.
       readerElsewhere: `TSL-E507: uses sortedCount of ${file("sorted")}, which the translator refused (TSL-E502)`,
       // Reads a constant with no proven value and a refused one.
@@ -129,16 +128,15 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
     expect(refused([...modules].reverse())).toEqual(expected)
   })
 
-  it("what is refused for the value of another constant is rejected by Lean when it is emitted unchecked", { timeout: 600000 }, async () => {
+  it("a key the object inherits is rejected by Lean when its read is emitted unchecked", { timeout: 600000 }, async () => {
     const modules = await extracted("tsconfig.refused.json")
     const mod = modules.find((m) => m.path === file("refused"))!
-    // The key sought is compared with an equal one of 5000 units.
-    const kept = ["longKey", "longRead"]
+    const kept = ["A", "inherited"]
     reference.enabled = false
     try {
-      const outcome = await lean(text({ ...mod, functions: [], constants: mod.constants.filter((c) => kept.includes(c.name)) }), { name: "ConstantFromLongKeyUnchecked" })
+      const outcome = await lean(text({ ...mod, functions: [], constants: mod.constants.filter((c) => kept.includes(c.name)) }), { name: "ConstantInheritedKeyUnchecked" })
       expect(outcome.output.match(/error: /g)).toHaveLength(1)
-      expect(outcome.output.match(/\(kernel\) deep recursion detected/g)).toHaveLength(1)
+      expect(outcome.output).toContain("Tactic `decide` proved that the proposition")
     } finally {
       reference.enabled = true
     }

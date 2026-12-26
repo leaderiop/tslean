@@ -81,13 +81,14 @@ export interface Parts {
   readonly types?: TsirTypeDecl[]
 }
 
-/** The reference run of `value` as the initialiser of a constant `C`, as one line: `<depth> <value>` when it completes,
+/** The reference run of `value` as the initialiser of a constant `C`, as one line: its value when it completes (what the
+ * run counts is `constant-kernel-budget.test.ts`'s),
  * `fails: <why>` or `undecided: <why>` otherwise. */
 export function outcome(value: TsirExpr, parts: Parts = {}): string {
   const target = constOf("C", value)
   const mod = moduleOf(PATH, { types: [...records(), ...(parts.types ?? [])], functions: parts.functions ?? [], constants: [...(parts.constants ?? []), target] })
   const { verdict, value: v } = runConstant(target, indexProgram([mod]))
-  return verdict.k === "completes" ? `${verdict.depth} ${show(v)}` : `${verdict.k}: ${verdict.why}`
+  return verdict.k === "completes" ? show(v!) : `${verdict.k}: ${verdict.why}`
 }
 
 /** The run of a function `f` holding `body`, called with no arguments. */

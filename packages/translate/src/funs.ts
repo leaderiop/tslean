@@ -129,10 +129,8 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
     const all = [...copies, ...body.lines, ...closing()]
     // T-OUT-21: a block Lean's `do` elaborator cannot reach the end of is refused here, at the function, not left to fail
     // the whole module in Lean.
-    const depth = elaborationDepth(all)
-    if (elaboration.enabled && depth > elaboration.budget) {
-      refuse("TSL-E500", `has a body too deep for Lean to elaborate: its \`do\` block nests ${depth} elaboration steps deep, over the budget of ${elaboration.budget} (Lean's \`maxRecDepth\`); split it into smaller functions`)
-    }
+    const deep = tooDeep(all)
+    if (deep !== null) refuse("TSL-E500", `has a body too deep for Lean to elaborate: ${deep}; split it into smaller functions`)
     for (const line of all.length === 0 ? ["pure ()"] : all) lines.push(`    ${line}`)
   }
   // A clock read with no position of its own (T-P6-60, H-18): the front end refuses it; a TSIR from elsewhere may hold one.
@@ -290,6 +288,43 @@ export function elaborationDepth(block: readonly string[]): number {
   }
   if (lines.length > 0) walk(0, lines.length, 0)
   return deepest
+}
+
+/** Why Lean cannot elaborate the `do` block `block` ({@link elaborationDepth}), or `null`. */
+function tooDeep(block: readonly string[]): string | null {
+  const depth = elaborationDepth(block)
+  return elaboration.enabled && depth > elaboration.budget ? `its \`do\` block nests ${depth} elaboration steps deep, over the budget of ${elaboration.budget} (Lean's \`maxRecDepth\`)` : null
+}
+
+/** The most elements of list literals, one inside the other, a computed constant may hold: an element sits behind those before it in
+ * its list, and in the lists around it, and Lean's elaborator recurses along them. 1500 pass and 1600 fail (Lean 4.34.0, T-P6-227). */
+export const LITERAL_DEPTH = 1350
+
+/** The most values the literals of a computed constant may hold, a list or an object counted as {@link CONTAINER_WEIGHT}: Lean's code
+ * generator recurses over the values it allocates. Of lists of 1, 2, 4 and 10 numbers it takes 1100, 900, 800 and 500 and not 1200,
+ * 1000, 890 and 600, so 5400 is within its reach in each shape measured; this is 0.8 of it. */
+export const LITERAL_WEIGHT = 4400
+export const CONTAINER_WEIGHT = 4
+
+const operands = (e: TsirExpr): readonly TsirExpr[] => exprParts(e).filter((part): part is TsirExpr => !Array.isArray(part))
+
+/** How deep the elements of the list literals of `e` nest ({@link LITERAL_DEPTH}). */
+export function literalDepth(e: TsirExpr): number {
+  return operands(e).reduce((deepest, part, i) => Math.max(deepest, (e.k === "array" ? i + 1 : 0) + literalDepth(part)), 0)
+}
+
+/** What the literals of `e` weigh ({@link LITERAL_WEIGHT}). */
+export function literalWeight(e: TsirExpr): number {
+  return operands(e).reduce((sum, part) => sum + literalWeight(part), e.k === "array" || e.k === "object" ? CONTAINER_WEIGHT : 1)
+}
+
+/** Why the literals of the constant's value `value` are more than Lean takes, or `null`. */
+function tooLarge(value: TsirExpr): string | null {
+  if (!elaboration.enabled) return null
+  const depth = literalDepth(value)
+  if (depth > LITERAL_DEPTH) return `its list literals nest ${depth} elements, over the limit of ${LITERAL_DEPTH}`
+  const weight = literalWeight(value)
+  return weight > LITERAL_WEIGHT ? `its literals weigh ${weight} (${CONTAINER_WEIGHT} for a list or an object, 1 for any other value), over the limit of ${LITERAL_WEIGHT}` : null
 }
 
 /** The pure-vs-monadic emission discipline from T-P2-04 carries: a
@@ -549,7 +584,12 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   const verdict = checkConstant(source, program)
   if (verdict.k === "fails") refuse("TSL-E502", `has an initialiser that leaves the verified model when the module loads: ${verdict.why}`)
   if (verdict.k === "undecided") refuse("TSL-E502", `has an initialiser the translator cannot check against the verified model, so it does not emit a value Lean would have to compute: ${verdict.why}`)
-  const inner = [...emitted.bindings, `pure ${print(paren(emitted.doc))}`].flatMap((b) => b.split("\n")).map((l) => `      ${l}`)
+  const block = [...emitted.bindings, `pure ${print(paren(emitted.doc))}`].flatMap((b) => b.split("\n"))
+  const deep = tooDeep(block)
+  if (deep !== null) refuse("TSL-E502", `has an initialiser too deep for Lean to elaborate: ${deep}; split it into functions or constants`)
+  const large = tooLarge(value)
+  if (large !== null) refuse("TSL-E502", `has an initialiser with literals too large for Lean to compile: ${large}; give a part of them a constant of its own`)
+  const inner = block.map((l) => `      ${l}`)
   const unproven: UnprovenRead | undefined = verdict.k !== "blocked" ? undefined : {
     reads: verdict.reads,
     refusal: { code: "TSL-E502", detail: `has an initialiser that reads \`${idName(verdict.reads.at(-1)!)}\`, which is not proven to have a value Lean computes: ${verdict.why}` },

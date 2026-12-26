@@ -60,9 +60,9 @@ describe("a constant that reads a place holding `undefined` (T-P6-220)", () => {
 
   it("a field that is not there has no `undefined` for `unknown` to hold; one that is there has", () => {
     const holds = objectOf({ v: undef() })
-    expect(outcome(field(holds, "v", UNKNOWN_TYPE))).toBe("0 undefined")
+    expect(outcome(field(holds, "v", UNKNOWN_TYPE))).toBe("undefined")
     expect(outcome(field(holds, "w", UNKNOWN_TYPE))).toBe(fails(`reading the absent field \`.w\` at ${AT}`, "unsupported", false))
-    expect(outcome(field(holds, "w", option(UNKNOWN_TYPE)))).toBe("0 undefined")
+    expect(outcome(field(holds, "w", option(UNKNOWN_TYPE)))).toBe("undefined")
   })
 
   it.each([
@@ -72,7 +72,7 @@ describe("a constant that reads a place holding `undefined` (T-P6-220)", () => {
     const alias = { k: "alias", id: "t:input.ts#Any", name: "Any", target: UNKNOWN_TYPE } as unknown as TsirTypeDecl
     const type = (value: TsirType): TsirType => ({ k: "map", key: STR, value, plain: true }) as TsirType
     const holder = (value: TsirType) => constOf("K", { ...libCall("Object.fromEntries:record", null, arrayOf(arrayOf(lit("u"), undef()), arrayOf(lit("n"), lit(null)))), type: type(value) } as TsirExpr)
-    const run = (key: string, value: TsirType): string => outcome(read(global("K", type(value)), key, value), { constants: [holder(value)], types: [alias] }).replace(/^\d+ /, "")
+    const run = (key: string, value: TsirType): string => outcome(read(global("K", type(value)), key, value), { constants: [holder(value)], types: [alias] }).replace(/^/, "")
     const absent = (key: string): string => fails(`reading the absent property \`${key}\` at ${AT}, where its type has no \`undefined\``, "unsupported", false)
     expect(["u", "n", "z"].map((key) => run(key, UNKNOWN_TYPE))).toEqual(["undefined", "null", absent("z")])
     expect(run("u", { k: "ref", decl: alias.id })).toBe("undefined")
@@ -82,7 +82,7 @@ describe("a constant that reads a place holding `undefined` (T-P6-220)", () => {
   it("a cast of a nil is violated at a type without one, and at no other", () => {
     const cast = (value: TsirExpr, to: TsirType): string => outcome(at({ k: "assumeCast", arg: value, to, assumption: "A1" } as never, to))
     const violated = fails(`the assumed cast at ${AT} (\`A1\`) is violated: the value is absent`, "unsupported", false)
-    expect([undef(), lit(null)].map((v) => cast(v, UNKNOWN_TYPE))).toEqual(["0 undefined", "0 null"])
+    expect([undef(), lit(null)].map((v) => cast(v, UNKNOWN_TYPE))).toEqual(["undefined", "null"])
     expect([undef(), lit(null)].map((v) => cast(v, NUM))).toEqual([violated, violated])
   })
 })

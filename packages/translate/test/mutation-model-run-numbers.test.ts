@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { BIND_COST, BUILD_COST } from "../src/model-run.ts"
 import { AT, arrayOf, big, eqOf, fails, field, lit, not, NULLT, num, objectOf, outcome, at, STR, undef, libCall } from "./fixtures/mutation-model-run/harness.ts"
 
 /** T-P2-71: the numeric rows of the reference run (`src/model-run.ts`), each checked against `lean/TsLean/Num.lean`'s
  * table (EL-COMP-006) as the header of `model-run.ts` states it: an `int` is exact while it stays safe, a `frac` is a
  * non-integral number whose value is erased (an operation that needs it fails `nonIntegral`), `NaN` and the infinities
- * follow ECMA-262, and a division by zero whose sign would depend on a folded `-0` fails `signOfZero`. Each `num` node is
- * one bind, so a completed row runs at depth `BIND_COST`. A failure names the operation and the node (`at 3:7`). */
+ * follow ECMA-262, and a division by zero whose sign would depend on a folded `-0` fails `signOfZero`. A failure names the operation and the node (`at 3:7`). */
 
-const B = BIND_COST
 const MAX = 2 ** 53 - 1
 const FRAC = 0.5
 const INF = Infinity
@@ -18,107 +15,107 @@ const n = (v: number) => lit(v)
 
 describe("arithmetic rows", () => {
   const rows: readonly [string, number, number, string][] = [
-    ["add", 1, 2, `${B} 3`],
-    ["add", NaN, 1, `${B} NaN`],
-    ["add", 1, NaN, `${B} NaN`],
-    ["add", INF, -INF, `${B} NaN`],
-    ["add", -INF, INF, `${B} NaN`],
-    ["add", INF, 1, `${B} Infinity`],
-    ["add", 1, INF, `${B} Infinity`],
-    ["add", -INF, 1, `${B} -Infinity`],
-    ["add", 1, -INF, `${B} -Infinity`],
-    ["add", FRAC, INF, `${B} Infinity`],
+    ["add", 1, 2, `3`],
+    ["add", NaN, 1, `NaN`],
+    ["add", 1, NaN, `NaN`],
+    ["add", INF, -INF, `NaN`],
+    ["add", -INF, INF, `NaN`],
+    ["add", INF, 1, `Infinity`],
+    ["add", 1, INF, `Infinity`],
+    ["add", -INF, 1, `-Infinity`],
+    ["add", 1, -INF, `-Infinity`],
+    ["add", FRAC, INF, `Infinity`],
     ["add", MAX, 1, fails("`9007199254740991 + 1`", "unsafeNumber")],
     ["add", FRAC, 1, fails(`\`${NF} + 1\``, "nonIntegral")],
-    ["sub", 5, 3, `${B} 2`],
-    ["sub", INF, INF, `${B} NaN`],
-    ["sub", 1, -INF, `${B} Infinity`],
-    ["sub", 1, NaN, `${B} NaN`],
+    ["sub", 5, 3, `2`],
+    ["sub", INF, INF, `NaN`],
+    ["sub", 1, -INF, `Infinity`],
+    ["sub", 1, NaN, `NaN`],
     ["sub", FRAC, 1, fails(`\`${NF} - 1\``, "nonIntegral")],
     ["sub", 1, FRAC, fails(`\`1 - ${NF}\``, "nonIntegral")],
     ["sub", -MAX, 1, fails("`-9007199254740991 - 1`", "unsafeNumber")],
-    ["mul", 3, 4, `${B} 12`],
-    ["mul", NaN, 0, `${B} NaN`],
-    ["mul", 0, NaN, `${B} NaN`],
+    ["mul", 3, 4, `12`],
+    ["mul", NaN, 0, `NaN`],
+    ["mul", 0, NaN, `NaN`],
     ["mul", 2 ** 30, 2 ** 30, fails("`1073741824 * 1073741824`", "unsafeNumber")],
-    ["mul", 0, INF, `${B} NaN`],
-    ["mul", INF, 0, `${B} NaN`],
-    ["mul", 2, INF, `${B} Infinity`],
-    ["mul", -2, INF, `${B} -Infinity`],
-    ["mul", INF, -2, `${B} -Infinity`],
-    ["mul", -INF, -2, `${B} Infinity`],
-    ["mul", -INF, 2, `${B} -Infinity`],
-    ["mul", INF, -INF, `${B} -Infinity`],
-    ["mul", -INF, -INF, `${B} Infinity`],
-    ["mul", INF, INF, `${B} Infinity`],
-    ["mul", FRAC, 0, `${B} 0`],
-    ["mul", 0, FRAC, `${B} 0`],
+    ["mul", 0, INF, `NaN`],
+    ["mul", INF, 0, `NaN`],
+    ["mul", 2, INF, `Infinity`],
+    ["mul", -2, INF, `-Infinity`],
+    ["mul", INF, -2, `-Infinity`],
+    ["mul", -INF, -2, `Infinity`],
+    ["mul", -INF, 2, `-Infinity`],
+    ["mul", INF, -INF, `-Infinity`],
+    ["mul", -INF, -INF, `Infinity`],
+    ["mul", INF, INF, `Infinity`],
+    ["mul", FRAC, 0, `0`],
+    ["mul", 0, FRAC, `0`],
     ["mul", FRAC, 2, fails(`\`${NF} * 2\``, "nonIntegral")],
     ["mul", 2, FRAC, fails(`\`2 * ${NF}\``, "nonIntegral")],
     ["mul", FRAC, FRAC, fails(`\`${NF} * ${NF}\``, "nonIntegral")],
     ["mul", INF, FRAC, fails(`\`Infinity * ${NF}\``, "nonIntegral")],
     ["mul", FRAC, -INF, fails(`\`${NF} * -Infinity\``, "nonIntegral")],
-    ["div", 6, 3, `${B} 2`],
-    ["div", 1, 2, `${B} frac`],
-    ["div", 0, 0, `${B} NaN`],
+    ["div", 6, 3, `2`],
+    ["div", 1, 2, `frac`],
+    ["div", 0, 0, `NaN`],
     ["div", 1, 0, fails("`1 / 0`", "signOfZero")],
     ["div", 2 ** 53, 1, fails("`9007199254740992 / 1`", "unsafeNumber")],
     ["div", 1, 2 ** 53, fails("`1 / 9007199254740992`", "unsafeNumber")],
-    ["div", NaN, 1, `${B} NaN`],
-    ["div", 1, NaN, `${B} NaN`],
-    ["div", INF, -INF, `${B} NaN`],
-    ["div", INF, 2, `${B} Infinity`],
-    ["div", INF, -2, `${B} -Infinity`],
-    ["div", -INF, 2, `${B} -Infinity`],
-    ["div", -INF, -2, `${B} Infinity`],
+    ["div", NaN, 1, `NaN`],
+    ["div", 1, NaN, `NaN`],
+    ["div", INF, -INF, `NaN`],
+    ["div", INF, 2, `Infinity`],
+    ["div", INF, -2, `-Infinity`],
+    ["div", -INF, 2, `-Infinity`],
+    ["div", -INF, -2, `Infinity`],
     ["div", INF, 0, fails("`Infinity / 0`", "signOfZero")],
-    ["div", 2, INF, `${B} 0`],
-    ["div", 2, -INF, `${B} 0`],
+    ["div", 2, INF, `0`],
+    ["div", 2, -INF, `0`],
     ["div", FRAC, 2, fails(`\`${NF} / 2\``, "nonIntegral")],
     ["div", 2, FRAC, fails(`\`2 / ${NF}\``, "nonIntegral")],
     ["div", INF, FRAC, fails(`\`Infinity / ${NF}\``, "nonIntegral")],
-    ["floorDiv", 7, 2, `${B} 3`],
-    ["floorDiv", -7, 2, `${B} -4`],
-    ["floorDiv", 7, -2, `${B} -4`],
-    ["floorDiv", -7, -2, `${B} 3`],
-    ["floorDiv", 6, -2, `${B} -3`],
-    ["floorDiv", -6, 2, `${B} -3`],
-    ["floorDiv", 0, -5, `${B} 0`],
-    ["floorDiv", 0, 0, `${B} NaN`],
+    ["floorDiv", 7, 2, `3`],
+    ["floorDiv", -7, 2, `-4`],
+    ["floorDiv", 7, -2, `-4`],
+    ["floorDiv", -7, -2, `3`],
+    ["floorDiv", 6, -2, `-3`],
+    ["floorDiv", -6, 2, `-3`],
+    ["floorDiv", 0, -5, `0`],
+    ["floorDiv", 0, 0, `NaN`],
     ["floorDiv", 1, 0, fails("`Math.floor(1 / 0)`", "signOfZero")],
     ["floorDiv", 2 ** 53, 2, fails("`Math.floor(9007199254740992 / 2)`", "unsafeNumber")],
-    ["floorDiv", INF, 2, `${B} Infinity`],
+    ["floorDiv", INF, 2, `Infinity`],
     ["floorDiv", FRAC, 2, fails(`\`Math.floor(${NF} / 2)\``, "nonIntegral")],
-    ["mod", 7, 3, `${B} 1`],
-    ["mod", -7, 3, `${B} -1`],
-    ["mod", 7, 0, `${B} NaN`],
-    ["mod", NaN, 1, `${B} NaN`],
-    ["mod", 1, NaN, `${B} NaN`],
-    ["mod", INF, 2, `${B} NaN`],
-    ["mod", -INF, 2, `${B} NaN`],
-    ["mod", 5, INF, `${B} 5`],
-    ["mod", 5, -INF, `${B} 5`],
+    ["mod", 7, 3, `1`],
+    ["mod", -7, 3, `-1`],
+    ["mod", 7, 0, `NaN`],
+    ["mod", NaN, 1, `NaN`],
+    ["mod", 1, NaN, `NaN`],
+    ["mod", INF, 2, `NaN`],
+    ["mod", -INF, 2, `NaN`],
+    ["mod", 5, INF, `5`],
+    ["mod", 5, -INF, `5`],
     ["mod", FRAC, 2, fails(`\`${NF} % 2\``, "nonIntegral")],
     ["mod", 2, FRAC, fails(`\`2 % ${NF}\``, "nonIntegral")],
     ["mod", FRAC, INF, fails(`\`${NF} % Infinity\``, "nonIntegral")],
   ]
   it.each(rows)("%s(%s, %s)", (op, a, b, expected) => {
-    expect(outcome(num(op, n(a), n(b)))).toBe(expected)
+    expect(outcome(num(op, n(a), n(b)))).toBe(String(expected))
   })
 
   it.each([
-    [3, `${B} -3`],
-    [FRAC, `${B} frac`],
-    [NaN, `${B} NaN`],
-    [INF, `${B} -Infinity`],
-    [-INF, `${B} Infinity`],
+    [3, `-3`],
+    [FRAC, `frac`],
+    [NaN, `NaN`],
+    [INF, `-Infinity`],
+    [-INF, `Infinity`],
   ] as const)("neg(%s)", (a, expected) => {
-    expect(outcome(num("neg", n(a)))).toBe(expected)
+    expect(outcome(num("neg", n(a)))).toBe(String(expected))
   })
 
   it("a `null` literal at type number is NaN; at another type it is `null`", () => {
-    expect(outcome(num("add", lit(null, { k: "num" }), n(1)))).toBe(`${B} NaN`)
-    expect(outcome(lit(null, NULLT))).toBe("0 null")
+    expect(outcome(num("add", lit(null, { k: "num" }), n(1)))).toBe(`NaN`)
+    expect(outcome(lit(null, NULLT))).toBe("null")
   })
 
   it("an operand that is not a number leaves the run undecided", () => {
@@ -143,7 +140,7 @@ describe("comparison rows", () => {
     ["ne", NaN, NaN, "true"], ["ne", 1, 1, "false"], ["ne", 1, 2, "true"],
   ]
   it.each(rows)("%s(%s, %s)", (op, a, b, expected) => {
-    expect(outcome(num(op, n(a), n(b)))).toBe(`${B} ${expected}`)
+    expect(outcome(num(op, n(a), n(b)))).toBe(String(expected))
   })
 
   it("an order or equality of a non-integral number with a finite number leaves the model, naming the operator", () => {
@@ -204,14 +201,14 @@ describe("`===` (the eq node) over every kind of value", () => {
   ]
   it.each(rows)("%s", (_name, l, r, same) => {
     const shown = outcome(eqOf(l, r))
-    expect(shown.endsWith(` ${same}`), shown).toBe(true)
-    expect(outcome(eqOf(l, r, true)).endsWith(` ${!same}`)).toBe(true)
+    expect(shown).toBe(String(same))
+    expect(outcome(eqOf(l, r, true))).toBe(String(!same))
   })
 
   it("two numbers bind once (JsNum.strictEq); other values compare without a bind", () => {
-    expect(outcome(eqOf(lit(1), lit(1)))).toBe(`${B} true`)
-    expect(outcome(eqOf(lit("a"), lit("a")))).toBe("0 true")
-    expect(outcome(eqOf(lit(1), lit("a")))).toBe("0 false")
+    expect(outcome(eqOf(lit(1), lit(1)))).toBe(`true`)
+    expect(outcome(eqOf(lit("a"), lit("a")))).toBe("true")
+    expect(outcome(eqOf(lit(1), lit("a")))).toBe("false")
   })
 
   it("two non-integral numbers at the top level leave the model, located at the eq node", () => {
@@ -225,16 +222,16 @@ describe("ToBoolean (the not node)", () => {
     [lit(""), true], [lit("a"), false], [lit(null), true], [undef(), true], [lit(false), true], [lit(true), false],
     [big("0"), true], [big("3"), false], [arrayOf(), false], [objectOf({}), false],
   ] as const)("!%#", (v, expected) => {
-    expect(outcome(not(v))).toBe(`0 ${expected}`)
+    expect(outcome(not(v))).toBe(String(expected))
   })
 })
 
 describe("string concatenation", () => {
   const concat = (...parts: ReturnType<typeof lit>[]) => at({ k: "strConcat", parts }, STR)
   it("converts each part as ECMA-262 ToString does; a number part is one bind", () => {
-    expect(outcome(concat(lit("a"), lit(true), lit(false), undef(), lit(null), big("5")))).toBe('0 "atruefalseundefinednull5"')
-    expect(outcome(concat(lit("n="), lit(42)))).toBe(`${B} "n=42"`)
-    expect(outcome(concat(lit(NaN), lit(INF), lit(-INF), lit(-3)))).toBe(`${4 * B} "NaNInfinity-Infinity-3"`)
+    expect(outcome(concat(lit("a"), lit(true), lit(false), undef(), lit(null), big("5")))).toBe('"atruefalseundefinednull5"')
+    expect(outcome(concat(lit("n="), lit(42)))).toBe(`"n=42"`)
+    expect(outcome(concat(lit(NaN), lit(INF), lit(-INF), lit(-3)))).toBe(`"NaNInfinity-Infinity-3"`)
   })
   it("a non-integral or unsafe number part leaves the model; an object part is undecided", () => {
     expect(outcome(concat(lit("x"), lit(FRAC)))).toBe(fails(`converting ${NF} to a string at ${AT}`, "nonIntegral", false))
@@ -245,11 +242,11 @@ describe("string concatenation", () => {
 
 describe("show, the test spelling of a value", () => {
   it("spells every kind", () => {
-    expect(outcome(big("12"))).toBe("0 12n")
-    expect(outcome(objectOf({ a: lit(1), b: lit("s") }))).toBe('0 {a: 1, b: "s"}')
-    expect(outcome(objectOf({}))).toBe("0 {}")
-    expect(outcome(libCall("Map.new:entries", null, arrayOf(arrayOf(lit(1), lit("a")), arrayOf(lit(2), lit("b")))))).toBe(`${B + 2 * BUILD_COST} Map[1 => "a", 2 => "b"]`)
-    expect(outcome(field(objectOf({ a: lit(null) }), "a", NULLT))).toBe("0 null")
-    expect(outcome(lit(FRAC))).toBe("0 frac")
+    expect(outcome(big("12"))).toBe("12n")
+    expect(outcome(objectOf({ a: lit(1), b: lit("s") }))).toBe('{a: 1, b: "s"}')
+    expect(outcome(objectOf({}))).toBe("{}")
+    expect(outcome(libCall("Map.new:entries", null, arrayOf(arrayOf(lit(1), lit("a")), arrayOf(lit(2), lit("b")))))).toBe(`Map[1 => "a", 2 => "b"]`)
+    expect(outcome(field(objectOf({ a: lit(null) }), "a", NULLT))).toBe("null")
+    expect(outcome(lit(FRAC))).toBe("frac")
   })
 })

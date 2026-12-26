@@ -1,4 +1,4 @@
-import { UNKNOWN_TYPE, constantFlows, fieldValueType, functionFlows, idName, isDateMember, isUnknownType, logicLeftFlows, programFlowContext, recordOf } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, constantFlows, exprParts, fieldValueType, functionFlows, idName, isDateMember, isUnknownType, logicLeftFlows, programFlowContext, recordOf, walkExpr } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, Place, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
@@ -21,15 +21,15 @@ import { unknownExtractor } from "./unknown-match.ts"
  * A constant whose initialiser needs bindings is emitted as `(Option.get (run) (by decide +kernel))` (T-OUT-15, T-P6-222):
  * Lean's kernel evaluates the `JsResult Empty` computation and the proof exists only when it completes with a value. A
  * computation that leaves the verified model (`1 - 0.2`: a non-integral operand; `2 ** 60` through a product: an unsafe
- * integer; `x / 0`), or that the kernel cannot finish (two equal texts of 5000 bytes compared), makes the WHOLE module fail to elaborate, where
+ * integer; `x / 0`), or that the kernel cannot finish (400 numbers put in a `Set`), makes the WHOLE module fail to elaborate, where
  * every other uncoverable constant is a located refusal. This module is the translator's own reference evaluation of the
  * initialiser, over the TSIR, with the numeric rows of `lean/TsLean/Num.lean` (EL-COMP-006) and the library rows of
  * `TsLean.Array` / `JsString` / `JsSet` / `JsMap` that the facade forms emit (`facade.ts`); it answers with a {@link Verdict}:
  *
- *  - `completes`: every operation it ran is inside the model and the run is shallow enough for Lean to finish it;
+ *  - `completes`: every operation it ran is inside the model and the kernel has the steps and the depth to finish it;
  *  - `fails`: the run reaches a model failure (a `failModel` row: `nonIntegral`, `unsafeNumber`, `signOfZero`,
- *    `unsupported`), a narrowing that cannot hold (`getDM` of an absent value), a uncaught `throw`, or more nesting than
- *    {@link DEPTH_BUDGET}, or it reads a text past {@link TEXT_LIMIT} or takes more steps over texts than {@link TEXT_BUDGET};
+ *    `unsupported`), a narrowing that cannot hold (`getDM` of an absent value), an uncaught `throw`, or it nests deeper than
+ *    {@link DEPTH_BUDGET}, takes more steps than {@link WORK_BUDGET}, or more over texts than {@link TEXT_BUDGET}, or reads a text past {@link TEXT_LIMIT};
  *  - `undecided`: the run meets a form this evaluation has no row for. The caller refuses it as well: a constant is emitted
  *    only when it is PROVEN to complete;
  *  - `blocked`: the run reads a constant whose own run fails or is undecided (T-P6-209). When that constant is refused, so is
@@ -44,54 +44,92 @@ import { unknownExtractor } from "./unknown-match.ts"
  * claims (`expr.ts`, `stmt.ts`). */
 
 export type Verdict =
-  /** `text`: the steps the run takes over texts, as {@link TEXT_BUDGET} counts them. */
-  | { readonly k: "completes"; readonly depth: number; readonly text: number }
+  /** `work`: the steps the kernel takes ({@link WORK_BUDGET}); `text`: those of them over texts ({@link TEXT_BUDGET}); `depth`: how
+   * deep it nests ({@link DEPTH_BUDGET}). */
+  | { readonly k: "completes"; readonly depth: number; readonly work: number; readonly text: number }
   | { readonly k: "fails"; readonly why: string }
   | { readonly k: "undecided"; readonly why: string }
   /** `reads`: the constants on the path to the one that has no value, by id, the one read first; `why`: that one's reason. */
   | { readonly k: "blocked"; readonly reads: readonly string[]; readonly why: string }
 
 /* ------------------------------------------------------------------ *
- * The depth estimate
+ * What Lean's kernel spends
  * ------------------------------------------------------------------ */
 
-/** What an evaluation of the emitted `do` block by Lean's ELABORATOR (`rfl`, the proof until T-P6-222) costs in recursion
- * depth, in units, measured with probes of the emitted shapes (`constant-initialiser-17.test.ts`, the depth family; 1250 constants, 150 of them rejected by Lean): a
- * chain of `n` sequential binds, a `for…of` over `n` elements, `map`/`filter` over `n` elements, nested loops and `n`
- * nested calls hit `maximum recursion depth has been reached` between 516 and 538 units of the weights below, but a
- * function mixing nested conditionals, loops and many locals failed at 360 (the smallest estimate Lean rejected in all the
- * probes), so the estimate is a heuristic with a spread of a third. The estimate counts the persistent chain of a block
- * (each bind adds to the depth of everything after it), the nesting of calls and loops (additive along the nesting path)
- * and nothing for sequential statements that finish. {@link DEPTH_BUDGET} is 0.7 of the smallest rejected estimate: a
- * refusal is possible well below Lean's real limit, an emission was never above it in any probe. The kernel, which evaluates
- * the proof since T-P6-222, goes far deeper (a `for…of` over 2000 elements passes), but takes longer than linear time over
- * nested loops and long maps: the budget stays until it is measured on that time (T-P6-227). */
-export const BIND_COST = 9
-export const FRAME_COST = 9
-export const ELEMENT_COST = 8
-export const BUILD_COST = 16
-export const DEPTH_BUDGET = 250
-/** The longest text a run may read, in bytes of its UTF-8 encoding. The kernel compares two texts one level deeper per unit, and
- * each other form that reads one is flat: an equality of 4000 units is computed and one of 4900 is `(kernel) deep recursion
- * detected`, in a block of its own (T-P6-222). No `maxRecDepth` is raised in the emission: the kernel replay of the audit
- * (`packages/cli/src/lean/kernel-audit.ts`) has the default one. */
+/* Lean rejects a proof for two resources, and neither is time: a slow or a loaded machine accepts what a fast one does.
+ *
+ * WORK. A declaration may take 200000 thousand heartbeats (`maxHeartbeats`), which count allocations. A step here is 0.26 thousand
+ * of them. The kernel keeps what it evaluates, so time and memory follow them too, by about the same measure whatever the form: a
+ * thousand steps are 0.1 to 0.15 s of processor and 10 MB (Lean 4.34.0, T-P6-227). Each cost below is an upper bound of what the
+ * form takes, measured over DISTINCT elements: the kernel evaluates equal terms once, so a list with a period hides its cost.
+ *
+ * DEPTH. The kernel evaluates a value when something needs it. It nests for each element of a list that a callback builds (`map`:
+ * 4000 elements pass, 4500 are `(kernel) deep recursion detected`), and for each operation put off on a value nobody has read
+ * (`t = t + "a"` in a loop: 1600 pass, 1800 fail). It does not nest along a `for…of`, a `reduce`, a search or a chain of statements:
+ * 16000 elements pass. */
+
+/** The most steps one run may take: 130000 thousand heartbeats, 65 % of what Lean gives a declaration. The rest is for the
+ * elaboration of the term, which its size bounds (`funs.ts#emitConstant`), and for the error of the costs. */
+export const WORK_BUDGET = 500_000
+/** One expression, statement, call or iteration of a loop. */
+export const NODE_COST = 2
+/** One monadic operation: a `JsNum` operation with its checks, a call, a library form. */
+export const BIND_COST = 10
+/** One element gone through: a length, an index, a copy of a list. */
+export const ELEMENT_COST = 2
+/** Two keys compared, beside the units they share ({@link KEY_COST}): two numbers (`JsKey.sameValueZeroM`), two texts or booleans. */
+export const NUMBER_KEY_COST = 9
+export const TEXT_KEY_COST = 7
+/** An entry of a plain object: its key told from an array index. */
+export const ENTRY_COST = 20
+/** A digit of a number that is written as a text, and one of a text that is read as a number, beside {@link BYTE_COST}. */
+export const DIGIT_COST = 5
+export const PARSE_COST = 10
+/** An argument of `Math.max` or `Math.min`. */
+export const ARGUMENT_COST = 14
+/** One comparison of a `sort()`: of two numbers, beside their digits, which are written each time; of two texts, and for each unit
+ * they share. */
+export const SORT_NUMBER_COST = 36
+export const SORT_TEXT_COST = 16
+export const SORT_UNIT_COST = 4
+/** One pair of a `sort(compare)`, beside its call: the comparator is called on every ordered pair and the signs are checked to be an
+ * order. An element of the list more makes each pair one step longer. */
+export const SORT_PAIR_COST = 45
+/** The elaboration of the term: one node of the initialiser, and, for its `n` monadic operations, each of which Lean elaborates
+ * inside those before it, the square of `n`. */
+export const TERM_COST = 60
+export const TERM_BIND_COST = 2
+
+/** The deepest a run may nest, in half elements of a `map`: 0.7 of the 8000 the kernel reaches. */
+export const DEPTH_BUDGET = 5600
+/** A call: Lean nests less, and the evaluation in this module is recursive as well. */
+export const FRAME_DEPTH = 10
+/** A nested block, or the branch of a short-circuit form. */
+export const BLOCK_DEPTH = 5
+/** An element of a list that is built behind the elements after it: `map`, `filter`, `sort()`, `JSON.stringify`. */
+export const BUILD_DEPTH = 2
+/** An operation put off until its value is read, unless its own row says less. */
+export const DEFER_DEPTH = 5
+/** A choice between two values, put off. */
+export const BRANCH_DEPTH = 4
+/** The longest text a run may read, in bytes of its UTF-8 encoding. The kernel goes further, and no form that reads a text nests with
+ * its length (8000 units pass in each, T-P6-227): what is left of the limit is the translator's (T-P6-236). No `maxRecDepth` is raised
+ * in the emission: the kernel replay of the audit (`packages/cli/src/lean/kernel-audit.ts`) has the default one. */
 export const TEXT_LIMIT = 1200
 /** What the kernel's work on the texts of a run is counted in: steps along a list of code units, 0.26 thousand heartbeats each
  * (Lean 4.34.0, texts of varied characters: a repeated one is cheaper, since the kernel evaluates equal terms once, T-P6-222). A copy
  * of a unit, or its comparison in a search, is one step; a byte of a text read, decoded from a literal of up to `TEXT_PIECE` bytes
  * (`print.ts`) and gone through by the form that reads it, is {@link BYTE_COST}; a unit two keys share is {@link KEY_COST}. */
 export const BYTE_COST = 40
-export const KEY_COST = 4
+export const KEY_COST = 2
 /** The most steps one run may take over texts: those of 10000 bytes read. It is about 105 thousand heartbeats, half of the
  * `maxHeartbeats` (200000) Lean gives a declaration, past which it rejects it. */
 export const TEXT_BUDGET = 10_000 * BYTE_COST
-/** The most operations one run may perform (a run is shallow, so this only stops a pathological fan-out). */
-export const STEP_BUDGET = 200_000
 
 /** Test-only: the control of `constant-initialiser-17.test.ts`. With `enabled` false {@link checkConstant} answers
  * `completes` for everything, which is the emission before T-OUT-17: the test elaborates it in real Lean to prove every
  * refusal of the run is a computation Lean does fail, and every emission one it completes. Never set outside tests. */
-export const reference = { enabled: true, budget: DEPTH_BUDGET, letCost: 0, bindCost: BIND_COST, frameCost: FRAME_COST, elementCost: ELEMENT_COST, buildCost: BUILD_COST, textLimit: TEXT_LIMIT, textBudget: TEXT_BUDGET }
+export const reference = { enabled: true, depthBudget: DEPTH_BUDGET, workBudget: WORK_BUDGET, textLimit: TEXT_LIMIT, textBudget: TEXT_BUDGET }
 
 /* ------------------------------------------------------------------ *
  * The numeric model (lean/TsLean/Num.lean, EL-COMP-006)
@@ -415,8 +453,11 @@ function toUint32(a: Num): bigint {
 
 interface Arr { readonly k: "arr"; readonly a: readonly Value[] }
 interface Rec { readonly k: "rec"; readonly f: ReadonlyMap<string, Value> }
-interface SetV { readonly k: "set"; readonly a: readonly Value[] }
-interface MapV { readonly k: "map"; readonly e: readonly (readonly [Value, Value])[] }
+interface SetV { readonly k: "set"; readonly a: readonly Value[]; readonly seeded?: Seeding }
+interface MapV { readonly k: "map"; readonly e: readonly (readonly [Value, Value])[]; readonly seeded?: Seeding }
+/** What building a map or a set from a list takes: the keys that are texts, one for each element of the list, and the steps of the
+ * comparisons of each with those before it (`shared`: along the units they share). */
+interface Seeding { readonly texts: readonly string[]; readonly compares: number; readonly shared: number }
 interface Big { readonly k: "big"; readonly v: bigint }
 interface Fn {
   readonly k: "fn"
@@ -426,27 +467,15 @@ interface Fn {
   readonly result: TsirType | undefined
 }
 /* `lean/TsLean/Global.lean` (T-P6-18): `parseInt`, `parseFloat` and `Number(s)` (`StringToNumber`) over the exact
- * decimal, mirrored definition by definition so the verdict is the one an evaluation by Lean's elaborator reaches (`rfl`, the
- * proof until T-P6-222; the kernel goes further, T-P6-227). The elaborator does not compute a power whose exponent exceeds
- * 256 (`exponent … exceeds the threshold 256`): it unfolds `Nat.pow` instead, a recursion as deep as the exponent (`2 ^ 1024`
- * reaches the maximum recursion depth; `10 ^ 399` at the top level still finishes). A power `10^k` with `k > 256` that the
- * definition would compute is therefore a verdict `fails` here (a margin: the constant is refused, located, `TSL-E502`, where
- * Lean might have finished). The four fixed bounds are numerals in `Global.lean` and need no power. The digit and white-space
- * scans read the whole argument, once (`Run.read`). */
+ * decimal, mirrored definition by definition so the verdict is the one Lean's kernel reaches. The kernel computes a power of two
+ * numerals natively up to an exponent of 2^24, and a power here has at most the exponent of a text of `TEXT_LIMIT` digits: none is
+ * out of its reach. The digit and white-space scans read the whole argument, once (`Run.read`). */
 
-/** The largest exponent Lean's elaborator evaluates in `b ^ k` (its `exponentiation` threshold). */
-export const LEAN_POW_THRESHOLD = 256n
 const OVERFLOW_BOUND = 2n ** 1024n
 const POW2_1025 = 2n ** 1025n
 const POW2_1074 = 2n ** 1074n
 const POW2_1076 = 2n ** 1076n
 const POW2_52 = 2n ** 52n
-
-/** `10 ^ k` as `Global.lean` computes it, or `fails` where Lean's evaluator would not. */
-function leanPow10(k: bigint, what: string): bigint {
-  if (k > LEAN_POW_THRESHOLD) throw new Fail(`${what} needs the power 10^${k}, past the exponent ${LEAN_POW_THRESHOLD} above which Lean's evaluator stops computing a power and unfolds it (a recursion \`2 ^ 1024\` already exhausts)`)
-  return 10n ** k
-}
 
 /** `JsNum.ofIntegral`. */
 function ofIntegralM(neg: boolean, n: bigint, bound: bigint, what: string): Num {
@@ -461,8 +490,8 @@ function ofDecimalM(neg: boolean, mant: bigint, exp: bigint, what: string): Num 
   const magnitude = BigInt(mant.toString().length) + exp
   if (magnitude <= -330n) return int(0n)
   if (400n < magnitude) return neg ? NINF : PINF
-  if (exp >= 0n) return ofIntegralM(neg, mant * leanPow10(exp, what), OVERFLOW_BOUND, what)
-  const d = leanPow10(-exp, what)
+  if (exp >= 0n) return ofIntegralM(neg, mant * 10n ** exp, OVERFLOW_BOUND, what)
+  const d = 10n ** -exp
   const rem = mant % d
   if (rem === 0n) return ofIntegralM(neg, mant / d, OVERFLOW_BOUND, what)
   if (OVERFLOW_BOUND * d <= mant) return neg ? NINF : PINF
@@ -698,6 +727,8 @@ interface Cell {
   v: Value
   /** The declared type, for the narrowing of an optional local read at its value type. */
   readonly t: TsirType | undefined
+  /** The depth of the operations put off on the value ({@link Run.deferred}). */
+  deferred: number
 }
 
 class Scope {
@@ -734,9 +765,9 @@ class HeldTypes extends Map<string, TsirType> {
   }
 }
 
-/** The chain of sequential binds of one `do` block, as an estimate of the recursion depth below it. */
+/** Where a block of the emission runs: how deep the kernel nests there. */
 interface Frame {
-  depth: number
+  readonly depth: number
 }
 
 type Completion =
@@ -779,21 +810,10 @@ function labelledJumpFromNestedLoop(body: readonly TsirStmt[], label: string, ne
   })
 }
 
-/** Whether the emission of `e` holds a monadic bind: anything but a literal, a read, a negation or a field of those (an upper bound,
- * as the depth estimate is: `expr.ts` binds exactly the operations of the model, calls and library forms). */
-function bindsStatically(e: TsirExpr): boolean {
-  switch (e.k) {
-    case "lit":
-    case "var":
-    case "libConst":
-      return false
-    case "not":
-      return bindsStatically(e.arg)
-    case "field":
-      return bindsStatically(e.obj)
-    default:
-      return true
-  }
+/** Does the emission of `e` surely do a monadic operation where it is evaluated: arithmetic, or a call? A lambda is only stored. */
+function operates(e: TsirExpr): boolean {
+  if (e.k === "num" || e.k === "call") return true
+  return e.k !== "lambda" && exprParts(e).some((part) => !Array.isArray(part) && operates(part as TsirExpr))
 }
 
 const THROWS = "its evaluation throws, which fails the load of the module"
@@ -806,7 +826,7 @@ function blockedBy(error: unknown): { readonly reads: readonly string[]; readonl
   throw error
 }
 
-type Constants = Map<string, { readonly state: "running" } | { readonly state: "done"; readonly value: Value; readonly text: number; readonly joined: ReadonlyMap<string, number> } | { readonly state: "blocked"; readonly reads: readonly string[]; readonly why: string }>
+type Constants = Map<string, { readonly state: "running" } | { readonly state: "done"; readonly value: Value; readonly work: number; readonly text: number; readonly deferred: number; readonly joined: ReadonlyMap<string, number> } | { readonly state: "blocked"; readonly reads: readonly string[]; readonly why: string }>
 
 class Run {
   readonly program: ProgramIndex
@@ -814,12 +834,17 @@ class Run {
   readonly constants: Constants
   /** Made on first use: few constants need the Lean type of a value. */
   names: LeanNames | undefined
-  steps = 0
   peak = 0
+  work = 0
   text = 0
+  /** How many monadic operations the run has done: a form that did one has been evaluated. */
+  binds = 0
+  /** How deep the operations put off on the value evaluated last nest. A number that an operation answers is evaluated with it. */
+  deferred = 0
   /** What reading a text the run has concatenated takes beside its bytes, by the text: the units each concatenation copies. */
   joined = new Map<string, number>()
-  /** The constants, and the maps and sets by their keys, whose text the run has counted: the kernel evaluates each once. */
+  /** The constants, the maps and sets by their keys, and the lists by their length, that the run has counted: the kernel evaluates
+   * each once. */
   counted = new Set<unknown>()
   /** What the emission checks of the value of an expression ({@link claimsOn}). */
   readonly claimed = new WeakMap<TsirExpr, readonly TsirType[]>()
@@ -832,13 +857,30 @@ class Run {
 
   /* -- accounting -------------------------------------------------- */
 
-  tick(): void {
-    if (++this.steps > STEP_BUDGET) throw new Undecided(`the run exceeds ${STEP_BUDGET} operations`)
+  /** The kernel takes `steps`. */
+  spend(steps: number): void {
+    this.work += steps
+    if (this.work > reference.workBudget) throw new Fail(`its evaluation takes more than ${reference.workBudget} steps, the most the translator leaves to Lean's kernel in one constant`)
   }
 
   note(depth: number): void {
     if (depth > this.peak) this.peak = depth
-    if (depth > reference.budget) throw new Fail(`its evaluation nests more than ${reference.budget} steps deep, the most the translator leaves to Lean's evaluator`)
+    if (depth > reference.depthBudget) throw new Fail(`its evaluation nests more than ${reference.depthBudget} steps deep, the most the translator leaves to Lean's kernel`)
+  }
+
+  /** One more operation, of depth `depth`, is put off on the value in hand. */
+  defer(depth: number): void {
+    this.deferred += depth
+  }
+
+  /** What `run` answers, and the depth of the operations put off on it; the value in hand stays the one before. */
+  apart<T>(run: () => T): readonly [T, number] {
+    const before = this.deferred
+    this.deferred = 0
+    const v = run()
+    const own = this.deferred
+    this.deferred = before
+    return [v, own]
   }
 
   /* An operation that depends on what a text is says so here; one that only passes a text on (a field, an element, an argument, a
@@ -849,12 +891,14 @@ class Run {
     if (typeof v !== "string") return
     const bytes = utf8Length(v)
     if (bytes > reference.textLimit) throw new Fail(`it reads a text of ${bytes} bytes, where the translator leaves a text of at most ${reference.textLimit} bytes to Lean's kernel`)
-    this.spend(bytes * BYTE_COST + (this.joined.get(v) ?? 0))
+    this.reads(bytes * BYTE_COST + (this.joined.get(v) ?? 0))
   }
 
-  spend(steps: number): void {
+  /** The kernel takes `steps` over texts. */
+  reads(steps: number): void {
     this.text += steps
     if (this.text > reference.textBudget) throw new Fail(`its evaluation goes through more text than the translator leaves to Lean's kernel in one constant (the work of reading ${reference.textBudget / BYTE_COST} bytes)`)
+    this.spend(steps)
   }
 
   /** `left + right`: `JsString.append` copies the units of `left`, once each time the result is read. */
@@ -875,7 +919,7 @@ class Run {
     let left = limit
     for (let at = 0; at < text.length && left > 0;) {
       const shared = sharedPrefix(text, sep, at)
-      this.spend(shared + 1)
+      this.reads(shared + 1)
       if (shared === sep.length) {
         at += shared
         left--
@@ -899,24 +943,49 @@ class Run {
    * first, whichever entry answers, comparing each key with those before it: a lone key is read only to be compared with `sought`,
    * or in a plain object (`plain`), where each name is told from an array index. */
   keyed(held: MapV | SetV, sought?: Value, plain = false): void {
-    const texts = (isMap(held) ? held.e.map(([k]) => k) : held.a).filter((k) => typeof k === "string")
+    const { texts, compares, shared } = held.seeded ?? UNSEEDED
+    const keys = isMap(held) ? held.e.map(([k]) => k) : held.a
+    if (sought !== undefined) this.spend(keys.length * keyCost(sought))
     if (texts.length === 0 || (texts.length === 1 && sought === undefined && !plain)) return
     if (!this.counted.has(held)) {
       this.counted.add(held)
-      texts.forEach((text, i) => {
-        this.read(text)
-        for (let j = 0; j < i; j++) this.spend(KEY_COST * sharedPrefix(texts[j]!, text))
-      })
+      for (const text of texts) this.read(text)
+      this.reads(shared)
+      this.spend(compares)
     }
     if (typeof sought !== "string") return
     this.read(sought)
-    for (const text of texts) this.spend(KEY_COST * sharedPrefix(text, sought))
+    for (const key of keys) if (typeof key === "string") this.reads(KEY_COST * sharedPrefix(key, sought))
   }
 
-  /** One monadic bind in the chain of `fr`: everything after it is nested one level deeper. */
-  bind(fr: Frame): void {
-    fr.depth += reference.bindCost
-    this.note(fr.depth)
+  /** The text `s` is read as a number. */
+  parsed(s: string): void {
+    this.read(s)
+    this.spend(PARSE_COST * s.length)
+  }
+
+  /** The number `n` is written as a text (`JsNum.toJsString`). */
+  written(n: Num, what: string): string {
+    const digits = toJsString(n, what)
+    this.spend(DIGIT_COST * digits.length)
+    return digits
+  }
+
+  /** `n` elements of a list are gone through. */
+  walk(n: number): void {
+    this.spend(ELEMENT_COST * n)
+  }
+
+  /** The run reads how long the list `xs` is: Lean counts it once. */
+  sized(xs: Arr): void {
+    if (!this.counted.has(xs)) this.walk(xs.a.length)
+    this.counted.add(xs)
+  }
+
+  /** One monadic operation. */
+  bind(): void {
+    this.binds++
+    this.spend(BIND_COST)
   }
 
   /* -- constants and functions ------------------------------------- */
@@ -925,8 +994,12 @@ class Run {
     const known = this.constants.get(id)
     if (known !== undefined) {
       if (known.state === "done") {
-        if (!this.counted.has(id)) this.spend(known.text)
+        if (!this.counted.has(id)) {
+          this.reads(known.text)
+          this.spend(known.work - known.text)
+        }
         this.counted.add(id)
+        this.deferred = known.deferred
         for (const [text, steps] of known.joined) this.copies(text, steps)
         return known.value
       }
@@ -935,20 +1008,22 @@ class Run {
     const decl = this.program.declaration(id)
     if (decl === undefined || decl.kind !== "constant") throw new Undecided(`\`${id}\` is not a constant of the program`)
     this.constants.set(id, { state: "running" })
-    // A constant is its own run: its depth is not this run's (it was evaluated, to completion, when the module loaded), and the text
-    // it reads is counted from none, so that whether it completes does not depend on its reader. The reader's proof evaluates it again.
-    const [text, counted, joined] = [this.text, this.counted, this.joined]
+    // A constant is its own run, counted from none, so that whether it completes does not depend on its reader. The reader's proof
+    // evaluates it again.
+    const [work, text, counted, joined] = [this.work, this.text, this.counted, this.joined]
+    this.work = 0
     this.text = 0
     this.joined = new Map()
     this.counted = new Set()
     try {
-      const value = this.ev(decl.node.value, new Scope(null, decl.node), { depth: 0 })
-      this.constants.set(id, { state: "done", value, text: this.text, joined: this.joined })
+      const [value, deferred] = this.apart(() => this.ev(decl.node.value, new Scope(null, decl.node), { depth: 0 }))
+      this.constants.set(id, { state: "done", value, work: this.work, text: this.text, deferred, joined: this.joined })
     } catch (error) {
       const blocked = blockedBy(error)
       this.constants.set(id, { state: "blocked", ...blocked })
       throw new Blocked([id, ...blocked.reads], blocked.why)
     } finally {
+      this.work = work
       this.text = text
       this.counted = counted
       this.joined = joined
@@ -960,12 +1035,13 @@ class Run {
     return { k: "fn", params: fn.params, body: fn.body, scope: new Scope(null, fn), result: fn.result }
   }
 
-  call(f: Fn, args: readonly Value[], fr: Frame): Value {
-    this.tick()
-    const inner: Frame = { depth: fr.depth + reference.frameCost }
+  /** The call of `f`, `deferred` being the depth of what is put off on each argument. */
+  call(f: Fn, args: readonly Value[], fr: Frame, deferred: readonly number[]): Value {
+    this.spend(NODE_COST)
+    const inner: Frame = { depth: fr.depth + FRAME_DEPTH }
     this.note(inner.depth)
     const scope = f.scope.inner()
-    f.params.forEach((p, i) => scope.cells.set(String(p.id), { v: args[i], t: p.type }))
+    f.params.forEach((p, i) => scope.cells.set(String(p.id), { v: args[i], t: p.type, deferred: deferred[i] ?? 0 }))
     let result: Value
     if (Array.isArray(f.body)) {
       const body = f.body as readonly TsirStmt[]
@@ -976,7 +1052,7 @@ class Run {
     } else {
       result = this.ev(f.body as TsirExpr, scope, inner)
     }
-    this.bind(fr)
+    this.bind()
     return result
   }
 
@@ -991,15 +1067,16 @@ class Run {
     return NORMAL
   }
 
-  /** A nested block (a branch, a loop body) runs in a frame of its own, one bind below its statement. */
-  nested(stmts: readonly TsirStmt[], scope: Scope, fr: Frame, base = fr.depth + reference.bindCost): Completion {
-    const inner: Frame = { depth: base }
-    this.note(base)
+  /** A nested block (a branch, a loop body). */
+  nested(stmts: readonly TsirStmt[], scope: Scope, fr: Frame): Completion {
+    const inner: Frame = { depth: fr.depth + BLOCK_DEPTH }
+    this.note(inner.depth)
     return this.block(stmts, scope, inner)
   }
 
   stmt(s: TsirStmt, scope: Scope, fr: Frame): Completion {
-    this.tick()
+    this.spend(NODE_COST)
+    this.deferred = 0
     switch (s.k) {
       case "let": {
         // `const x = a[i]` keeps the option the read returns; the uses narrow it. The rule is the emission's own
@@ -1011,14 +1088,12 @@ class Run {
         // A name of a record a type predicate claims is another holds the record as it is stored (`expr.ts#namedType`).
         const init = s.init
         const named = init === null ? s.type : this.asked(scope, (ctx) => namedType(init, s.type, ctx), s.type)
-        scope.cells.set(String(s.id), { v, t: namesCarrier(s, this.program.facts.types) ? UNKNOWN_TYPE : keeps ? { k: "option", some: named, none: "undef" } : named })
-        fr.depth += reference.letCost
+        scope.cells.set(String(s.id), { v, t: namesCarrier(s, this.program.facts.types) ? UNKNOWN_TYPE : keeps ? { k: "option", some: named, none: "undef" } : named, deferred: this.deferred })
         return NORMAL
       }
       case "assign": {
         const v = this.ev(s.value, scope, fr, s.target.k === "local" ? { local: String(s.target.local) } : {})
         this.assign(s.target, v, scope)
-        fr.depth += reference.letCost
         return NORMAL
       }
       case "expr":
@@ -1027,7 +1102,7 @@ class Run {
       case "if": {
         const test = this.test(this.ev(s.cond, scope, fr, { held: true }))
         const done = this.nested(test ? s.then : s.else, scope, fr)
-        this.bind(fr)
+        this.bind()
         return done
       }
       case "switch": {
@@ -1050,7 +1125,7 @@ class Run {
           // An unlabeled `break` leaves the `switch` (`stripSwitchBreaks`).
           if (done.k === "break" && done.label === null) done = NORMAL
         }
-        this.bind(fr)
+        this.bind()
         return done
       }
       case "forOf": {
@@ -1063,12 +1138,13 @@ class Run {
         }
         // The elements of a set (strings, numbers, booleans) are of one type: nothing narrows them.
         const elem = s.iterable.type.k === "array" ? s.iterable.type.elem : undefined
+        const deferred = this.deferred
         let result: Completion = NORMAL
         for (let i = 0; i < items.length; i++) {
-          this.tick()
+          this.spend(NODE_COST)
           const inner = scope.inner()
-          inner.cells.set(String(s.binding), { v: items[i], t: elem })
-          const done = this.nested(s.body, inner, fr, fr.depth + reference.elementCost * (i + 1))
+          inner.cells.set(String(s.binding), { v: items[i], t: elem, deferred })
+          const done = this.nested(s.body, inner, fr)
           if (done.k === "break") {
             if (done.label === null || done.label === s.label) break
             result = done
@@ -1084,7 +1160,7 @@ class Run {
             break
           }
         }
-        this.bind(fr)
+        this.bind()
         return result
       }
       case "loop":
@@ -1107,14 +1183,14 @@ class Run {
             throw error
           }
           const inner = scope.inner()
-          if (s.catchBinding !== null) inner.cells.set(String(s.catchBinding), { v: error.value, t: undefined })
+          if (s.catchBinding !== null) inner.cells.set(String(s.catchBinding), { v: error.value, t: undefined, deferred: this.deferred })
           done = this.nested(s.handler, inner, fr)
         }
         if (s.finalizer !== null) {
           const fin = this.nested(s.finalizer, scope, fr)
           if (fin.k !== "normal") return fin
         }
-        this.bind(fr)
+        this.bind()
         return done
       }
       case "genBlock":
@@ -1126,14 +1202,19 @@ class Run {
     // The flow sites of the declaration, read for the value assigned, hold no assignment to a local it does not declare.
     const cellOf = (id: string): Cell => scope.find(id)!
     if (target.k === "local") {
-      cellOf(String(target.local)).v = v
+      const cell = cellOf(String(target.local))
+      cell.v = v
+      cell.deferred = this.deferred
       return
     }
     if (target.k === "index") throw new Undecided("an assignment to an array element")
     // `a.b.c = v` is the whole-value update of the root local (`stmt.ts#assignPlace`).
     const update = (place: Place, value: Value): void => {
       if (place.k === "local") {
-        cellOf(String(place.local)).v = value
+        const cell = cellOf(String(place.local))
+        cell.v = value
+        // The other fields are the old record's: what is put off on them stays.
+        cell.deferred = Math.max(cell.deferred, this.deferred) + 1
         return
       }
       if (place.k === "index") throw new Undecided("an assignment through an array element")
@@ -1429,7 +1510,15 @@ class Run {
 
   /** The value of `e` before what is claimed of it is {@link judged}. */
   value(e: TsirExpr, scope: Scope, fr: Frame, use: ConversionOverride): Value {
-    this.tick()
+    this.spend(NODE_COST)
+    // The operands add to what is put off on this value; its own operands' siblings do not.
+    const [v, own] = this.apart(() => this.evaluated(e, scope, fr, use))
+    this.note(fr.depth + own)
+    this.deferred = Math.max(this.deferred, own)
+    return v
+  }
+
+  evaluated(e: TsirExpr, scope: Scope, fr: Frame, use: ConversionOverride): Value {
     switch (e.k) {
       case "lit": {
         if (e.value === null) return e.type.k === "num" ? NAN : null
@@ -1447,13 +1536,13 @@ class Run {
         if (ref.startsWith("l:")) {
           const cell = scope.find(ref)
           if (cell === undefined) throw new Undecided(`the unknown local \`${ref}\``)
+          this.deferred = cell.deferred
           return this.narrowed(cell.v, e, cell.t, `reading \`${idName(ref)}\` at ${at(e)}`, scope, use)
         }
         const decl = this.program.declaration(ref)
         if (decl === undefined) throw new Undecided(`the unknown declaration \`${ref}\``)
         if (decl.kind === "function") return this.functionValue(decl.node)
         if (decl.kind !== "constant") throw new Undecided(`the type \`${ref}\` read as a value`)
-        this.tick()
         return this.narrowed(this.constantValue(ref), e, this.program.facts.constants.get(ref), `reading \`${idName(ref)}\` at ${at(e)}`, scope, use)
       }
       case "num": {
@@ -1461,7 +1550,8 @@ class Run {
         const nums = args.map((a) => (isNum(a) ? a : undefined))
         if (nums.some((n) => n === undefined)) throw new Undecided(`the \`${e.op}\` operation on a value that is not a number`)
         const [a, b] = nums as [Num, Num]
-        this.bind(fr)
+        this.bind()
+        this.deferred = 0
         const at_ = `${at(e)}`
         try {
           switch (e.op) {
@@ -1493,8 +1583,8 @@ class Run {
           let text: string
           if (typeof v === "string") text = v
           else if (isNum(v)) {
-            this.bind(fr)
-            text = toJsString(v, `converting ${showNum(v)} to a string at ${at(part)}`)
+            this.bind()
+            text = this.written(v, `converting ${showNum(v)} to a string at ${at(part)}`)
           } else if (typeof v === "boolean") text = v ? "true" : "false"
           else if (v === undefined) text = "undefined"
           else if (v === null) text = "null"
@@ -1502,6 +1592,7 @@ class Run {
           else throw new Undecided("a string concatenation of an object")
           out = this.join(out, text)
         }
+        this.defer(DEFER_DEPTH)
         return out
       }
       case "eq": {
@@ -1509,8 +1600,9 @@ class Run {
         const l = this.compared(e.l, nil, scope, fr)
         const r = this.compared(e.r, nil, scope, fr)
         this.compares(l, r)
+        this.defer(1)
         try {
-          if (isNum(l) && isNum(r)) this.bind(fr)
+          if (isNum(l) && isNum(r)) this.bind()
           const same = strictEquals(l, r)
           return e.negate ? !same : same
         } catch (error) {
@@ -1527,9 +1619,12 @@ class Run {
         const strict = e.op === "lt" || e.op === "gt"
         this.compares(a, b)
         if (typeof a === "string" && typeof b === "string") return strict ? a < b : a <= b
-        this.bind(fr)
+        this.bind()
         const toNum = (v: Value): Num => {
-          if (typeof v === "string") return stringToNumberM(v, `ToNumeric of a string at ${at(e)}`)
+          if (typeof v === "string") {
+            this.spend(PARSE_COST * v.length)
+            return stringToNumberM(v, `ToNumeric of a string at ${at(e)}`)
+          }
           if (isNum(v)) return v
           throw new Undecided("a relational comparison of a value that is neither a string nor a number")
         }
@@ -1544,24 +1639,29 @@ class Run {
         }
       }
       case "not":
-        return !this.test(this.ev(e.arg, scope, fr, { held: true }))
+        {
+          const negated = !this.test(this.ev(e.arg, scope, fr, { held: true }))
+          this.defer(2)
+          return negated
+        }
       case "logic": {
         const tested = use.held === true && e.op !== "nullish" && this.testsHeld(e, scope)
         const to = consumedAt(e, this.types)
-        const l = this.ev(e.l, scope, fr, { held: tested, lands: false, ...(to === undefined ? {} : { to }) })
+        const binds = this.binds
+        const [l, own] = this.apart(() => this.ev(e.l, scope, fr, { held: tested, lands: false, ...(to === undefined ? {} : { to }) }))
         const evaluateRight = e.op === "and" ? this.test(l) : e.op === "or" ? !this.test(l) : isNil(l)
-        if (evaluateRight) return this.branch(e.r, scope, fr, { held: tested })
-        // The emission binds the result of the form whenever its right operand binds, whether or not this run reaches it (T-OUT-17
-        // review: a 90-operand `||` chain that the first operands decide is a chain of 90 binds in Lean).
-        this.skipped(e.r, fr)
+        const bound = (): boolean => this.binds !== binds || operates(e.r)
+        if (evaluateRight) {
+          this.deferred = own
+          return this.branch(e.r, scope, fr, bound, { held: tested })
+        }
+        this.choose(own, bound())
         return l
       }
       case "cond": {
+        const binds = this.binds
         const test = this.test(this.ev(e.test, scope, fr, { held: true }))
-        const before = fr.depth
-        const v = this.branch(test ? e.then : e.else, scope, fr)
-        if (fr.depth === before) this.skipped(test ? e.else : e.then, fr)
-        return v
+        return this.branch(test ? e.then : e.else, scope, fr, () => this.binds !== binds || operates(test ? e.else : e.then))
       }
       case "field": {
         const obj = this.tagged(e.obj, e.name, scope, fr)
@@ -1570,11 +1670,13 @@ class Run {
           return fail("unsupported", `reading \`.${e.name}\` of an absent value at ${at(e)}`)
         }
         this.read(obj)
+        this.defer(1)
+        if (isArr(obj) && e.name === "length") this.sized(obj)
         if (e.name === "length" && (isArr(obj) || typeof obj === "string")) return int(BigInt(isArr(obj) ? obj.a.length : obj.length))
         const plain = this.plainObject(obj, e.obj.type)
-        if (plain !== undefined) return this.ownRead(plain, e.name, e, fr, true)
+        if (plain !== undefined) return this.ownRead(plain, e.name, e, true)
         // The one property of an ES `Map` or `Set` (`TsLean.JsMap.size`, `TsLean.JsSet.size`): a `Map` holds its entries apart from it.
-        if (e.name === "size" && (isMap(obj) || isSet(obj))) return this.sizeRead(obj, fr)
+        if (e.name === "size" && (isMap(obj) || isSet(obj))) return this.sizeRead(obj)
         if (!isRec(obj)) throw new Undecided(`the member \`.${e.name}\` of a value that is not a record`)
         // Whether the field is there, not what it holds: a field may hold `undefined`, which its declared type judges (T-P6-220). One
         // that is not there is the `none` of an optional field, which a read at a type with no option unwraps, `unknown` included.
@@ -1592,6 +1694,7 @@ class Run {
       case "object": {
         const f = new Map<string, Value>()
         for (const field of e.fields) f.set(field.name, this.ev(field.value, scope, fr))
+        this.defer(1)
         return { k: "rec", f }
       }
       case "spreadUpdate": {
@@ -1599,6 +1702,7 @@ class Run {
         if (!isRec(base)) throw new Undecided("a spread of a value that is not a record")
         const f = new Map(base.f)
         for (const field of e.fields) f.set(field.name, this.ev(field.value, scope, fr))
+        this.defer(1)
         return this.spreadOf({ k: "rec", f }, e)
       }
       case "spreadMerge": {
@@ -1615,24 +1719,29 @@ class Run {
           }
         }
         apply(e.sources)
+        this.defer(DEFER_DEPTH)
         return this.spreadOf({ k: "rec", f }, e)
       }
       case "array": {
         const items: Value[] = []
-        for (const item of e.items) {
+        for (const [i, item] of e.items.entries()) {
           const v = this.ev(item.value, scope, fr, { listed: item.k === "spread" })
+          // The segments are appended from the left (`expr.ts`): each is put after a copy of those before it.
+          if (i > 0 && (item.k === "spread" || e.items[i - 1]!.k === "spread")) this.walk(items.length)
           if (item.k === "item") items.push(v)
           else if (isArr(v) || isSet(v)) {
             if (isSet(v)) this.keyed(v)
             for (const member of v.a) items.push(member)
           } else throw new Undecided("a spread of a value that is neither an array nor a set")
         }
+        if (e.items.some((item) => item.k === "spread")) this.defer(DEFER_DEPTH)
         return arr(items)
       }
       case "lambda":
         return { k: "fn", params: e.params, body: e.body, scope, result: e.type.k === "fn" ? e.type.result : undefined }
       case "typeTest": {
         const v = e.op === "tagEq" ? this.tagged(e.arg, "_tag", scope, fr) : this.ev(e.arg, scope, fr, { held: true })
+        this.defer(1)
         switch (e.op) {
           case "isUndef": return v === undefined
           case "isNull": return v === null
@@ -1654,7 +1763,7 @@ class Run {
         const v = this.value(e.arg, scope, fr, assumed)
         const to = this.types.resolve(e.to)
         if (isNil(v) && !this.takesNil(to)) {
-          this.bind(fr)
+          this.bind()
           return fail("unsupported", `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is absent`)
         }
         const violated = (): string => `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is not of the type asserted`
@@ -1676,15 +1785,18 @@ class Run {
     if (isNil(obj) && this.types.resolve(e.arr.type).k === "option") return undefined
     const index = this.ev(e.index, scope, fr)
     const what = `the index read at ${at(e)}`
+    this.defer(1)
     // `v[k]` of an `unknown` value (`TsLean.Unknown.getProp`): no initialiser the translator emits builds a plain object as the carrier.
     if (isUnknownType(e.arr.type)) throw new Undecided("a property read of an `unknown` value")
     const plain = this.plainObject(obj, e.arr.type)
     if (plain !== undefined) {
       if (typeof index !== "string") throw new Undecided("a property read of a plain object by a key that is not a string")
-      return this.ownRead(plain, index, e, fr, unwrap)
+      return this.ownRead(plain, index, e, unwrap)
     }
     let v: Value
     if (isArr(obj)) {
+      this.sized(obj)
+      if (isNum(index) && index.k === "int" && index.v >= 0n && index.v < BigInt(obj.a.length)) this.walk(Number(index.v) + 1)
       v = isNum(index) && index.k === "int" && index.v >= 0n && index.v < BigInt(obj.a.length) ? obj.a[Number(index.v)] : undefined
     } else if (typeof obj === "string") {
       this.read(obj)
@@ -1702,7 +1814,7 @@ class Run {
     }
     const resolved = this.types.resolve(e.type)
     if (unwrap && v === undefined && !isOptionType(resolved) && !isNilType(resolved)) {
-      this.bind(fr)
+      this.bind()
       return fail("unsupported", `${what} is out of range, where its type has no \`undefined\``)
     }
     // An absent element is judged above; a `const x = a[i]` keeps it.
@@ -1717,47 +1829,47 @@ class Run {
   }
 
   /** `m.size` / `s.size`: the number of entries. Lean builds the whole carrier to count them, and compares its keys to build it. */
-  sizeRead(held: MapV | SetV, fr: Frame): Value {
+  sizeRead(held: MapV | SetV): Value {
     const entries = isMap(held) ? held.e.length : held.a.length
-    this.note(fr.depth + reference.elementCost * entries)
+    this.walk(entries)
     this.keyed(held)
+    this.defer(DEFER_DEPTH)
     return int(BigInt(entries))
   }
 
   /** `o[k]` / `o.k` of a string-keyed plain object (`expr.ts#emitPlainObjectRead`, `TsLean.JsMap.ownGetM`): the own value, else
    * `undefined`, a model failure for a key the object inherits from `Object.prototype`. Read at a type that is no option (`unwrap`)
    * a key it does not own fails, and so does an own nil at a type without one. */
-  ownRead(o: MapV, key: string, e: TsirExpr, fr: Frame, unwrap: boolean): Value {
-    this.note(fr.depth + reference.elementCost * o.e.length)
+  ownRead(o: MapV, key: string, e: TsirExpr, unwrap: boolean): Value {
     this.keyed(o, key, true)
-    this.bind(fr)
+    this.bind()
     const own = o.e.find(([k]) => k === key)
     if (own === undefined && OBJECT_PROTOTYPE_KEYS.has(key)) {
       return fail("unsupported", `reading \`${key}\`, which the object does not own and \`Object.prototype\` defines, at ${at(e)}`)
     }
     const v = own?.[1]
     if (!unwrap || isOptionType(this.types.resolve(e.type))) return v
-    this.bind(fr)
+    this.bind()
     return own === undefined || (isNil(v) && !this.takesNil(e.type)) ? fail("unsupported", `reading the absent property \`${key}\` at ${at(e)}, where its type has no \`undefined\``) : v
   }
 
-  /** A branch this run does not take: the emission still binds the form's result when the branch binds (a `let r ← if c then … else …`),
-   * so the persistent chain of the block grows by that bind in Lean wherever the run goes. */
-  skipped(e: TsirExpr, fr: Frame): void {
-    if (bindsStatically(e)) this.bind(fr)
-  }
-
-  /** The branch of a short-circuit form, evaluated in a frame of its own when it binds. */
-  branch(e: TsirExpr, scope: Scope, fr: Frame, use: ConversionOverride = {}): Value {
-    const inner: Frame = { depth: fr.depth + reference.bindCost }
+  /** The branch `e` of a short-circuit form; `bound`: see {@link choose}. */
+  branch(e: TsirExpr, scope: Scope, fr: Frame, bound: () => boolean, use: ConversionOverride = {}): Value {
+    const inner: Frame = { depth: fr.depth + BLOCK_DEPTH }
     this.note(inner.depth)
-    const v = this.ev(e, scope, inner, use)
-    if (inner.depth !== fr.depth + reference.bindCost) this.bind(fr)
+    const [v, own] = this.apart(() => this.ev(e, scope, inner, use))
+    this.choose(own, bound())
     return v
   }
 
+  /** The value of a short-circuit form is one of depth `own`. Where its test or a branch is monadic, taken or not, the emission binds
+   * the form (`bound`) and the choice is made with it; else it is put off, with what the test read. */
+  choose(own: number, bound: boolean): void {
+    this.deferred = bound ? own : Math.max(this.deferred, own) + BRANCH_DEPTH
+  }
+
   callExpr(e: Extract<TsirExpr, { readonly k: "call" }>, scope: Scope, fr: Frame): Value {
-    const args = e.args.map((a) => this.ev(a, scope, fr))
+    const args = e.args.map((a) => this.apart(() => this.ev(a, scope, fr)))
     const callee = String(e.callee)
     let f: Value
     if (callee.startsWith("l:")) {
@@ -1771,7 +1883,7 @@ class Run {
       f = decl.kind === "function" ? this.functionValue(decl.node) : decl.kind === "constant" ? this.constantValue(callee) : undefined
     }
     if (!isFn(f)) throw new Undecided(`a call of \`${callee}\`, which is not a function`)
-    const result = this.call(f, args, fr)
+    const result = this.call(f, args.map(([v]) => v), fr, args.map(([, deferred]) => deferred))
     // Judged only where the emission checks it, a type predicate having claimed another result: one given at `() => void` is dropped.
     if (this.asked(scope, (ctx) => checksResult(e, ctx), false) && !this.holds(result, e.type)) return fail("unsupported", `calling \`${idName(callee)}\` at ${at(e)} (a result of a type it does not have)`)
     return result
@@ -1784,11 +1896,15 @@ class Run {
     // `o?.f(x)`: an absent receiver skips the call and its arguments.
     if (e.receiver !== null && isNil(receiver) && this.types.resolve(e.receiver.type).k === "option") return undefined
     const args = e.args.map((a) => this.ev(a, scope, fr))
-    this.bind(fr)
+    this.bind()
     // `form` is a `FormId` by its type; a module that skipped the schema may still hold another id, which has no row either.
     const row: ReferenceRow | Undecidable = REFERENCE[form] ?? noReference(form)
     if (typeof row !== "function") throw new Undecided(row.undecidable)
-    return row(new ReferenceCall(this, form, receiver, args, fr, at(e), e.type))
+    const v = row(new ReferenceCall(this, form, receiver, args, fr, at(e), e.type))
+    // The number a global function answers is evaluated with the checks of the model; one of a list, or of a callback, may not be.
+    if (isNum(v) && e.receiver === null) this.deferred = 0
+    else this.defer(DEFER_DEPTH)
+    return v
   }
 }
 
@@ -1850,19 +1966,28 @@ class ReferenceCall {
     return f
   }
 
-  /** Run the callback over the list, charging `weight` per element on top of the call's own frame. */
-  each(f: Fn, xs: readonly Value[], weight: number, withIndex: boolean, extra: (x: Value) => readonly Value[], visit: (result: Value, x: Value) => boolean): void {
+  /** Run the callback over the list. `build`: how deep an element nests behind those after it. `extra` gives the arguments before
+   * the index, the element last; the first of two is what the callback answered before. */
+  each(f: Fn, xs: readonly Value[], build: number, withIndex: boolean, extra: (x: Value) => readonly Value[], visit: (result: Value, x: Value) => boolean): void {
+    const listed = this.run.deferred
+    let answered = listed
+    let all = listed
     for (let i = 0; i < xs.length; i++) {
-      const inner: Frame = { depth: this.fr.depth + weight * (i + 1) }
-      this.run.note(inner.depth)
-      const result = this.run.call(f, [...extra(xs[i]), ...(withIndex ? [int(BigInt(i))] : [])], inner)
+      this.run.spend(NODE_COST)
+      const args = extra(xs[i])
+      const deferred = [...(args.length > 1 ? [answered] : []), listed]
+      const result = this.run.call(f, [...args, ...(withIndex ? [int(BigInt(i))] : [])], { depth: this.fr.depth + build * (i + 1) }, deferred)
+      answered = this.run.deferred
+      all = Math.max(all, answered)
+      this.run.deferred = all
       if (visit(result, xs[i])) return
     }
   }
 
-  /** The recursion over a list or string reaches `extra` steps below the call's own frame. */
-  nest(extra: number): void {
-    this.run.note(this.fr.depth + extra)
+  /** The list of the call, or `n` elements, is gone through, each nested behind those after it by `build`. */
+  walk(n: number, build = 0): void {
+    this.run.walk(n)
+    this.run.note(this.fr.depth + build * n)
   }
 
   /** The arguments, all numbers. */
@@ -1897,13 +2022,13 @@ function noReference(form: string): Undecidable {
 
 const mapRow = (withIndex: boolean): ReferenceRow => (call) => {
   const out: Value[] = []
-  call.each(call.callback(), call.list(), reference.buildCost, withIndex, (x) => [x], (r) => { out.push(r); return false })
+  call.each(call.callback(), call.list(), BUILD_DEPTH, withIndex, (x) => [x], (r) => { out.push(r); return false })
   return arr(out)
 }
 
 const filterRow = (withIndex: boolean): ReferenceRow => (call) => {
   const out: Value[] = []
-  call.each(call.callback(), call.list(), reference.buildCost, withIndex, (x) => [x], (r, x) => { if (call.run.test(r)) out.push(x); return false })
+  call.each(call.callback(), call.list(), BUILD_DEPTH, withIndex, (x) => [x], (r, x) => { if (call.run.test(r)) out.push(x); return false })
   const type = call.run.types.resolve(call.type)
   const list = type.k === "option" ? call.run.types.resolve(type.some) : type
   // A discarded `o?.xs.filter(p)` is no list.
@@ -1913,31 +2038,32 @@ const filterRow = (withIndex: boolean): ReferenceRow => (call) => {
 
 const findRow = (withIndex: boolean): ReferenceRow => (call) => {
   let found: Value = undefined
-  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [x], (r, x) => { if (call.run.test(r)) { found = call.claimed(x, call.type); return true } return false })
+  call.each(call.callback(), call.list(), 0, withIndex, (x) => [x], (r, x) => { if (call.run.test(r)) { found = call.claimed(x, call.type); return true } return false })
   return found
 }
 
 const someRow = (withIndex: boolean): ReferenceRow => (call) => {
   let hit = false
-  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [x], (r) => { if (call.run.test(r)) { hit = true; return true } return false })
+  call.each(call.callback(), call.list(), 0, withIndex, (x) => [x], (r) => { if (call.run.test(r)) { hit = true; return true } return false })
   return hit
 }
 
 const everyRow = (withIndex: boolean): ReferenceRow => (call) => {
   let all = true
-  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [x], (r) => { if (!call.run.test(r)) { all = false; return true } return false })
+  call.each(call.callback(), call.list(), 0, withIndex, (x) => [x], (r) => { if (!call.run.test(r)) { all = false; return true } return false })
   return all
 }
 
 const reduceRow = (withIndex: boolean): ReferenceRow => (call) => {
   let acc: Value = call.args[1]
-  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [acc, x], (r) => { acc = r; return false })
+  call.each(call.callback(), call.list(), 0, withIndex, (x) => [acc, x], (r) => { acc = r; return false })
   return acc
 }
 
 /** `flat` (one level) and `concat`: an array contributes its members, any other value itself. */
-function spliced(into: Value[], xs: readonly Value[]): Arr {
+function spliced(run: Run, into: Value[], xs: readonly Value[]): Arr {
   for (const x of xs) {
+    run.walk(into.length)
     if (isArr(x)) for (const member of x.a) into.push(member)
     else into.push(x)
   }
@@ -1946,6 +2072,7 @@ function spliced(into: Value[], xs: readonly Value[]): Arr {
 
 function sliceRow(call: ReferenceCall): Value {
   const xs = call.list()
+  call.run.sized(call.receiver as Arr)
   const bound = (v: Value | undefined, dflt: Num): bigint => {
     const n = v === undefined ? dflt : v
     if (!isNum(n)) throw new Undecided("a slice bound that is not a number")
@@ -1960,11 +2087,14 @@ function sliceRow(call: ReferenceCall): Value {
   }
   const s = bound(call.args[0], int(0n))
   const t = bound(call.args[1], int(BigInt(xs.length)))
+  call.run.walk(Number(t > s ? t : s))
   return arr(xs.slice(Number(s), Number(t > s ? t : s)))
 }
 
 function arrayAtRow(call: ReferenceCall): Value {
   const xs = call.list()
+  call.run.sized(call.receiver as Arr)
+  call.run.walk(xs.length)
   const i = call.args[0]
   if (!isNum(i)) throw new Undecided("an `at` index that is not a number")
   switch (i.k) {
@@ -1986,23 +2116,87 @@ function searchNumber(call: ReferenceCall, same: (y: Num, x: Num) => boolean): n
   for (let i = 0; i < xs.length; i++) {
     const y = xs[i]
     if (!isNum(y)) throw new Undecided("a search over a list that is not of numbers")
-    call.nest(reference.elementCost * (i + 1))
+    call.run.spend(NUMBER_KEY_COST)
     if (same(y, x)) return i
   }
   return -1
 }
 
-// `mergeSortWith` / `List.mergeSort` recurse by well-founded recursion. The kernel does not reduce `sort(cmp)` but for the lists
-// `toSorted` answers without a merge (zero or one element). It does reduce `sort()`, which `rfl`, the proof until T-P6-222,
-// did not (T-P6-227).
+/** The order `keys` are read in when they are sorted, stably, and how often each pair of positions is compared: the merge sort of
+ * `Array.lean` (`mergeSortWith`, which compares the other way round as well before it takes from the right; `stableSort`). */
+function merged<K>(keys: readonly K[], le: (a: K, b: K) => boolean, compare: (a: K, b: K) => void, both: boolean): readonly number[] {
+  const sort = (xs: readonly number[]): readonly number[] => {
+    if (xs.length < 2) return xs
+    const half = both ? Math.floor(xs.length / 2) : Math.ceil(xs.length / 2)
+    const [left, right] = [sort(xs.slice(0, half)), sort(xs.slice(half))]
+    const out: number[] = []
+    let [i, j] = [0, 0]
+    while (i < left.length && j < right.length) {
+      const [a, b] = [keys[left[i]!]!, keys[right[j]!]!]
+      compare(a, b)
+      if (le(a, b)) out.push(left[i++]!)
+      else {
+        if (both) compare(b, a)
+        out.push(right[j++]!)
+      }
+    }
+    return [...out, ...left.slice(i), ...right.slice(j)]
+  }
+  return sort(keys.map((_, i) => i))
+}
 
-const sortDefaultRow = (member: "sort" | "toSorted"): ReferenceRow => (call) =>
-  fail("unsupported", `\`${member}()\` at ${call.where} (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)`)
-
-const sortCompareRow = (member: "sort" | "toSorted"): ReferenceRow => (call) => {
+/** `sort()` / `toSorted()` (`sortDefault`, `sortDefaultStr`): by the text of each element, in code units. A list of one is never
+ * compared; of two or more, each number is written, and one outside the model fails. */
+const sortDefaultRow: ReferenceRow = (call) => {
   const xs = call.list()
-  if (xs.length <= 1) return arr(xs)
-  return fail("unsupported", `\`${member}(compare)\` of ${xs.length} elements at ${call.where} (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)`)
+  call.walk(xs.length, BUILD_DEPTH)
+  if (xs.length < 2) return arr(xs)
+  const written = xs.map((x) => {
+    if (typeof x === "string") {
+      call.run.read(x)
+      return x
+    }
+    if (isNum(x)) return toJsString(x, `\`${call.form.replace(/^Array\.|:.*$/g, "")}()\` at ${call.where}`)
+    throw new Undecided(`\`${call.form}\` over a value that is neither a number nor a string`)
+  })
+  const texts = typeof xs[0] === "string"
+  const compare = (a: string, b: string): void => {
+    if (texts) call.run.reads(SORT_UNIT_COST * sharedPrefix(a, b))
+    call.run.spend(texts ? SORT_TEXT_COST : SORT_NUMBER_COST + DIGIT_COST * (a.length + b.length))
+  }
+  return arr(merged(written, (a, b) => a <= b, compare, !texts).map((i) => xs[i]!))
+}
+
+/** `sort(compare)` / `toSorted(compare)` (`TsLean.Array.toSorted`): the comparator is called on every ordered pair, an element with
+ * itself included, and its signs must be those of an order. */
+const sortCompareRow: ReferenceRow = (call) => {
+  const xs = call.list()
+  if (xs.length < 2) return arr(xs)
+  const f = call.callback()
+  const what = `\`${call.form.replace(/^Array\.|:.*$/g, "")}(compare)\` at ${call.where}`
+  const listed = call.run.deferred
+  const signs = xs.map((a) => xs.map((b) => {
+    call.run.spend(SORT_PAIR_COST + xs.length)
+    let sign: Value
+    try {
+      sign = call.run.call(f, [a, b], call.fr, [listed, listed])
+    } catch (error) {
+      if (error instanceof Thrown) return fail("unsupported", `${what}, whose comparator throws`)
+      throw error
+    }
+    if (!isNum(sign)) throw new Undecided(`\`${call.form}\` with a comparator that answers no number`)
+    if (sign.k === "frac") return fail("nonIntegral", `${what}, whose comparator answers <a non-integral number>`)
+    return sign.k === "pinf" ? 1 : sign.k === "ninf" ? -1 : sign.k === "nan" || sign.v === 0n ? 0 : sign.v > 0n ? 1 : -1
+  }))
+  call.run.deferred = listed
+  const order = merged(xs.map((_, i) => i), (i, j) => signs[i]![j]! <= 0, () => {}, false)
+  // The rank of each element grows where the comparator puts one strictly before the next (`denseRanks`).
+  const ranks: number[] = []
+  order.forEach((i, at) => { ranks[i] = at === 0 ? 0 : ranks[order[at - 1]!]! + (signs[order[at - 1]!]![i]! < 0 ? 1 : 0) })
+  if (!signs.every((row, i) => row.every((sign, j) => sign === Math.sign(ranks[i]! - ranks[j]!)))) {
+    return fail("unsupported", `${what}, whose comparator is no consistent order of the elements`)
+  }
+  return arr(order.map((i) => xs[i]!))
 }
 
 function splitRow(call: ReferenceCall): Value {
@@ -2033,6 +2227,11 @@ function stringAtRow(call: ReferenceCall): Value {
   return k >= 0n && k < BigInt(s.length) ? s[Number(k)] : undefined
 }
 
+const extremumRow = (max: boolean): ReferenceRow => (call) => {
+  call.run.spend(ARGUMENT_COST * call.args.length)
+  return extremum(call.nums(), max)
+}
+
 function powRow(call: ReferenceCall): Value {
   const [a, b] = call.nums()
   return pow(a!, b!)
@@ -2050,11 +2249,38 @@ function setHasRow(call: ReferenceCall): Value {
   if (!isSet(set)) throw new Undecided("`has` on a value that is not a set")
   const key = call.args[0]
   call.run.keyed(set, key)
-  for (let i = 0; i < set.a.length; i++) {
-    call.nest(reference.elementCost * (i + 1))
-    if (keyEq(set.a[i], key)) return true
+  return set.a.some((held) => keyEq(held, key))
+}
+
+const UNSEEDED: Seeding = { texts: [], compares: 0, shared: 0 }
+
+/** The steps of comparing the key `k` with another, beside the units the two share. */
+const keyCost = (k: Value): number => (isNum(k) ? NUMBER_KEY_COST : TEXT_KEY_COST)
+
+/** The building of a map or a set, key after key. Keys that are numbers are compared by the call; other ones when the map or the set
+ * is read ({@link Run.keyed}). */
+class Seeds implements Seeding {
+  readonly texts: string[] = []
+  compares = 0
+  shared = 0
+  readonly run: Run
+  constructor(run: Run) {
+    this.run = run
   }
-  return false
+  /** `key` is compared with `times` keys. */
+  compared(key: Value, times: number): void {
+    if (isNum(key)) this.run.spend(times * keyCost(key))
+    else this.compares += times * keyCost(key)
+  }
+  /** Where `key` is among the keys `held`, or -1. */
+  find(held: readonly Value[], key: Value): number {
+    if (typeof key === "string") this.texts.push(key)
+    return held.findIndex((k) => {
+      this.compared(key, 1)
+      if (typeof k === "string" && typeof key === "string") this.shared += KEY_COST * sharedPrefix(k, key)
+      return keyEq(k, key)
+    })
+  }
 }
 
 /** `JsSet.ofValues(M)`: seed by `add`, a number key compared with `sameValueZeroM` (two `frac` keys fail). */
@@ -2062,11 +2288,11 @@ function setOfArrayRow(call: ReferenceCall): Value {
   const src = call.args[0]
   if (!isArr(src)) throw new Undecided("`new Set` of a value that is not an array")
   const out: Value[] = []
-  for (let i = 0; i < src.a.length; i++) {
-    call.nest(reference.buildCost * (i + 1))
-    if (!out.some((x) => keyEq(x, src.a[i]))) out.push(src.a[i])
+  const seeding = new Seeds(call.run)
+  for (const key of src.a) {
+    if (seeding.find(out, key) < 0) out.push(key)
   }
-  return { k: "set", a: out }
+  return { k: "set", a: out, seeded: seeding }
 }
 
 function setCopyRow(call: ReferenceCall): Value {
@@ -2079,12 +2305,7 @@ function mapGetRow(call: ReferenceCall): Value {
   const map = call.receiver
   if (!isMap(map)) throw new Undecided("`get` on a value that is not a map")
   call.run.keyed(map, call.args[0])
-  for (let i = 0; i < map.e.length; i++) {
-    call.nest(reference.elementCost * (i + 1))
-    const [key, value] = map.e[i]!
-    if (keyEq(key, call.args[0])) return value
-  }
-  return undefined
+  return map.e.find(([key]) => keyEq(key, call.args[0]))?.[1]
 }
 
 function mapCopyRow(call: ReferenceCall): Value {
@@ -2097,7 +2318,7 @@ function mapCopyRow(call: ReferenceCall): Value {
 function ownEntriesRow(call: ReferenceCall): Value {
   const o = call.args[0]
   if (!isMap(o)) throw new Undecided("`Object.entries` of a value that is not a plain object")
-  call.nest(reference.elementCost * o.e.length)
+  call.walk(o.e.length)
   call.run.keyed(o, undefined, true)
   return arr(o.e.map(([k, v]) => arr([k, v])))
 }
@@ -2112,7 +2333,11 @@ function fromEntriesRow(call: ReferenceCall): Value {
   const built = mapOfPairs(call, "`Object.fromEntries`")
   if (built.e.some(([k]) => typeof k !== "string")) throw new Undecided("`Object.fromEntries` of an entry whose key is not a string")
   const indices = built.e.filter(([k]) => arrayIndex(k) !== undefined).sort(([a], [b]) => arrayIndex(a)! - arrayIndex(b)!)
-  return { k: "map", e: [...indices, ...built.e.filter(([k]) => arrayIndex(k) === undefined)] }
+  // Each index is inserted before the first that is not below it, from the last on (`sortByIndex`).
+  const names = built.e.flatMap(([k]) => arrayIndex(k) ?? [])
+  const passed = names.reduce((n, x, i) => n + 1 + names.slice(i + 1).filter((y) => y < x).length, 0)
+  call.run.spend(ENTRY_COST * (built.e.length + 2 * passed))
+  return { k: "map", e: [...indices, ...built.e.filter(([k]) => arrayIndex(k) === undefined)], ...(built.seeded === undefined ? {} : { seeded: built.seeded }) }
 }
 
 /** `JsString.trim`, `trimStart`, `trimEnd`: the white space of ECMA-262 §22.1.3.32, as `String.prototype.trim` strips it. */
@@ -2130,15 +2355,19 @@ function mapOfPairs(call: ReferenceCall, form: string): MapV {
   const src = call.args[0]
   if (!isArr(src)) throw new Undecided(`${form} of a value that is not an array`)
   const entries: [Value, Value][] = []
-  for (let i = 0; i < src.a.length; i++) {
-    const pair = src.a[i]
+  const seeding = new Seeds(call.run)
+  for (const pair of src.a) {
     if (!isArr(pair) || pair.a.length !== 2) throw new Undecided(`${form} of an entry that is not a pair`)
-    call.nest(reference.buildCost * (i + 1))
-    const known = entries.findIndex(([k]) => keyEq(k, pair.a[0]))
-    if (known >= 0) entries[known] = [entries[known]![0], pair.a[1]]
+    const keys = entries.map(([k]) => k)
+    const known = seeding.find(keys, pair.a[0])
+    if (known >= 0) {
+      // `set` of a key that is there compares it with every key once more.
+      seeding.compared(pair.a[0], keys.length)
+      entries[known] = [entries[known]![0], pair.a[1]]
+    }
     else entries.push([pair.a[0], pair.a[1]])
   }
-  return { k: "map", e: entries }
+  return { k: "map", e: entries, seeded: seeding }
 }
 
 /** `TsLean.Json.stringify` (T-P5-06): a number is `toJsString`'s digits (NaN and the infinities `null`), a string
@@ -2146,17 +2375,18 @@ function mapOfPairs(call: ReferenceCall, form: string): MapV {
  * or tuple its elements in order. The form admits no other value (`jsonStringifyRejection`). */
 function stringifyRow(call: ReferenceCall): Value {
   const encode = (v: Value, depth: number): string => {
+    call.run.spend(BIND_COST)
     if (v === null || v === undefined) return "null"
     if (typeof v === "string") {
       call.run.read(v)
       return JSON.stringify(v)
     }
     if (typeof v === "boolean") return v ? "true" : "false"
-    if (isNum(v)) return v.k === "nan" || v.k === "pinf" || v.k === "ninf" ? "null" : toJsString(v, `\`JSON.stringify\` at ${call.where}`)
+    if (isNum(v)) return v.k === "nan" || v.k === "pinf" || v.k === "ninf" ? "null" : call.run.written(v, `\`JSON.stringify\` at ${call.where}`)
     if (isArr(v)) {
       const parts = v.a.map((x, i) => {
-        call.run.note(depth + reference.elementCost * (i + 1))
-        return encode(x, depth + reference.elementCost * (i + 1))
+        call.run.note(depth + BUILD_DEPTH * (i + 1))
+        return encode(x, depth + BUILD_DEPTH * (i + 1))
       })
       return `[${parts.join(",")}]`
     }
@@ -2165,21 +2395,20 @@ function stringifyRow(call: ReferenceCall): Value {
   return encode(call.args[0], call.fr.depth)
 }
 
-// `lean/TsLean/Global.lean` (T-P6-18), row by row, including where it fails the model and where Lean's evaluator cannot
-// finish (`leanPow`).
+// `lean/TsLean/Global.lean` (T-P6-18), row by row, including where it fails the model.
 
 function parseIntRow(call: ReferenceCall): Value {
   const [s, radix] = call.args
   if (typeof s !== "string") throw new Undecided("`parseInt` of a value that is not a string")
   if (radix !== undefined && !isNum(radix)) throw new Undecided("a `parseInt` radix that is not a number")
-  call.run.read(s)
+  call.run.parsed(s)
   return parseIntM(s, radix, `\`parseInt\` at ${call.where}`)
 }
 
 function parseFloatRow(call: ReferenceCall): Value {
   const s = call.args[0]
   if (typeof s !== "string") throw new Undecided("`parseFloat` of a value that is not a string")
-  call.run.read(s)
+  call.run.parsed(s)
   return parseFloatM(s, `\`parseFloat\` at ${call.where}`)
 }
 
@@ -2187,14 +2416,14 @@ function toStringRow(call: ReferenceCall): Value {
   const a = call.args[0]
   if (typeof a === "string") return a
   if (typeof a === "boolean") return a ? "true" : "false"
-  if (isNum(a)) return toJsString(a, `\`String\` at ${call.where}`)
+  if (isNum(a)) return call.run.written(a, `\`String\` at ${call.where}`)
   throw new Undecided("`String` of a value that is not a number, a string or a boolean")
 }
 
 function toNumberRow(call: ReferenceCall): Value {
   const a = call.args[0]
   if (typeof a === "string") {
-    call.run.read(a)
+    call.run.parsed(a)
     return stringToNumberM(a, `\`Number\` at ${call.where}`)
   }
   if (typeof a === "boolean") return int(a ? 1n : 0n)
@@ -2226,17 +2455,17 @@ export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable } =
   "Array.every:idx": everyRow(true),
   "Array.reduce": reduceRow(false),
   "Array.reduce:idx": reduceRow(true),
-  "Array.flat": (call) => spliced([], call.list()),
+  "Array.flat": (call) => spliced(call.run, [], call.list()),
   "Array.slice": sliceRow,
   "Array.at": arrayAtRow,
-  "Array.concat": (call) => spliced([...call.list()], call.args),
+  "Array.concat": (call) => spliced(call.run, [...call.list()], call.args),
   "Array.includes:num": (call) => searchNumber(call, sameValueZero) >= 0,
   "Array.includes:unknown": noReference("Array.includes:unknown"),
   "Array.indexOf:num": (call) => int(BigInt(searchNumber(call, strictEq))),
-  "Array.sort:default": sortDefaultRow("sort"),
-  "Array.sort:cmp": sortCompareRow("sort"),
-  "Array.toSorted:default": sortDefaultRow("toSorted"),
-  "Array.toSorted:cmp": sortCompareRow("toSorted"),
+  "Array.sort:default": sortDefaultRow,
+  "Array.sort:cmp": sortCompareRow,
+  "Array.toSorted:default": sortDefaultRow,
+  "Array.toSorted:cmp": sortCompareRow,
   // Decided to stop the run, with a reason of its own: not a form without a row.
   "Array.isArray": () => { throw new Undecided("`Array.isArray`") },
   "String.split": splitRow,
@@ -2256,8 +2485,8 @@ export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable } =
   "String.matchAll:regexp": noReference("String.matchAll:regexp"),
   "String.replace:regexp:fn": noReference("String.replace:regexp:fn"),
   "String.replaceAll:regexp:fn": noReference("String.replaceAll:regexp:fn"),
-  "Math.max": (call) => extremum(call.nums(), true),
-  "Math.min": (call) => extremum(call.nums(), false),
+  "Math.max": extremumRow(true),
+  "Math.min": extremumRow(false),
   "Math.floor": (call) => rounding(call.num1(), "floor"),
   "Math.ceil": (call) => rounding(call.num1(), "ceil"),
   "Math.trunc": (call) => rounding(call.num1(), "trunc"),
@@ -2320,7 +2549,7 @@ export interface Evaluation {
 
 /** The reference evaluation of the initialiser of `constant` (see the header). */
 export function runConstant(constant: TsirConst, program: ProgramIndex): Evaluation {
-  if (!reference.enabled) return { verdict: { k: "completes", depth: 0, text: 0 } }
+  if (!reference.enabled) return { verdict: { k: "completes", depth: 0, work: 0, text: 0 } }
   let constants = RUNS.get(program)
   if (constants === undefined) {
     constants = new Map()
@@ -2331,8 +2560,16 @@ export function runConstant(constant: TsirConst, program: ProgramIndex): Evaluat
   constants.set(id, { state: "running" })
   try {
     const value = run.ev(constant.value, new Scope(null, constant), { depth: 0 })
-    constants.set(id, { state: "done", value, text: run.text, joined: run.joined })
-    return { verdict: { k: "completes", depth: run.peak, text: run.text }, value }
+    constants.set(id, { state: "done", value, work: run.work, text: run.text, deferred: run.deferred, joined: run.joined })
+    let [nodes, operations] = [0, 0]
+    walkExpr(constant.value, {
+      expr: (e) => {
+        nodes++
+        if (e.k === "num" || e.k === "call" || e.k === "libCall") operations++
+      },
+    })
+    run.spend(TERM_COST * nodes + TERM_BIND_COST * operations * operations)
+    return { verdict: { k: "completes", depth: run.peak, work: run.work, text: run.text }, value }
   } catch (error) {
     constants.set(id, { state: "blocked", ...blockedBy(error) })
     if (error instanceof Fail) return { verdict: { k: "fails", why: error.why } }
