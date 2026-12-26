@@ -3,7 +3,7 @@ id: T-P6-297
 title: "An own key that holds `undefined` or `null` is lost where a record flows into a union of records with no tag, so the `in` test gives another answer than Node"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf197-impl-T-P6-297
 claimed_at: 2026-12-26T10:55Z
 size: S
@@ -367,3 +367,21 @@ It type-checks under every strict flag and has no cast. The emitted term is `{ a
 - Deviations: none.
 - Open: none new (T-P6-298, T-P6-344 and T-P6-348 are filed).
 - Next: T-P6-293 is active in the same list; on a conflict each side keeps the removal of its own key.
+
+### 2026-12-26T17:17Z · wf197-rev-T-P6-297 · review → in-progress (changes requested)
+- Reviewed ac97b6f9f, rebased without conflict onto f5f3b58e3. F5 and F6 are closed; the rule, the list and the spec text are right. One defect in the code, found by the pre-merge gate. It goes back because the rule of §9.2 leaves only test rows and comments to the reviewer.
+- Findings:
+  - [ ] **F7. `writtenBy` spreads an array whose length follows the program into a call.** `packages/tsir/test/spread-calls.test.ts` (T-CHK-16) is red on the branch and green on `main`: `packages/front/src/ownership/exact.ts:1139` `writers.push(...fieldWriters(…))` and `:1142` `writers.push(...arms.flatMap(…))`. Each element goes on the stack, so a long enough list throws `RangeError`. Fix: `pushAll(writers, …)` of `@ts-lean/tsir` at both, with its import. Do not add the two calls to `BOUNDED`: nothing bounds the number of writers. Tried by the reviewer and taken back: `spread-calls`, `nil-key-at-open-union` (both), `deep-flow-relations` and `flow-relations-below` pass (396), typecheck exits 0.
+- Added by the reviewer (85219ebf2), each kills a mutant that had survived:
+  - "a place no origin shows is still related by the types" → `unasked` ends the walk where no origin is left, also at a first visit.
+  - `booleansApart` admitted, with `booleansAlike` refused beside it → a boolean tag read as unknown in `tagsOf`.
+- Mutants of the reviewer on the front test, 23: 22 killed (two of them by the rows above), 1 survivor, equivalent (the tag of a variant looked up over all declarations; the implementer's entry lists it). Killed: `unasked` gives every origin again, gives none at a pair it met; `distinct` off; a union not taken apart; an unknown tag excluded; another discriminant read as this one; `variantTags` of any tag field; a partly unknown tag accepted; nil kinds only by option; an optional field of a closed record let through; fields below by type; variants of a source union not filtered; a closed target asked; one certain arm enough; a spread writes nothing; `loweredNode` without recursion, `satisfies` or parentheses; operands of an `extCall` dropped; constituents without origins.
+- Probes: 26 functions (recursion through a tagged union, a merge in the other order, the test inverted, reassignment, destructuring, a default parameter, `for…of`, `Object.assign`, `b!`, `unknown`, `void` and generic members). No key was let through and no admitted form was lost.
+- Acceptance: `npx vitest run packages/front/test/nil-key-at-open-union.test.ts packages/translate/test/nil-key-at-open-union.test.ts packages/translate/test/unsound-programs.test.ts` → exit 0, 344 passed.
+- Pre-merge gate on 85219ebf2, each exit 0 except the last line:
+  - `heavy.mjs --kind suite` of `packages/front` and of `packages/translate` (4574 passed).
+  - The static steps of §9.2 rule 3; check-steps 53, 71 (both), 72, 73, 88, 89-unsound-programs; the source guards; `scale-bound` and `pipeline`; the digest row of `verify.test.ts`.
+  - `typecheck:packages`; `check-front-hygiene`; `check-plan`; `--touches-diff`; `check-registries`, `check-links`, `check-ccr`; `drt-mutation --check-fresh`; `--check` of the goldens, the corpus and the loop examples. No tracker in the diff.
+  - **exit 1**: the eight pinned files (`vitest-projects`, `spread-calls`, …), 1 failed (F7), 311 passed.
+- Next: fix F7, run the eight pinned files and the task's tests again. `main` has moved since (T-P8-01); the next review repeats the suite of `packages/front` on the fixed code.
+- Baseline-only: no full check run.
