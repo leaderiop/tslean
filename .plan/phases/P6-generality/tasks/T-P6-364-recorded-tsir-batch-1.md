@@ -3,9 +3,9 @@ id: T-P6-364
 title: "Move translator tests onto recorded TSIR, batch 1 of 6"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf198-impl-T-P6-364
+claimed_at: 2026-12-26T20:40Z
 size: M
 priority: critical-path
 depends_on: [T-P6-363]
@@ -15,9 +15,6 @@ touches:
   - "packages/translate/test/annotated-pattern.test.ts"
   - "packages/translate/test/array-claimed-nils.test.ts"
   - "packages/translate/test/array-index-callbacks.test.ts"
-  - "packages/translate/test/array-of-nils-into-unknown.test.ts"
-  - "packages/translate/test/array-sort.test.ts"
-  - "packages/translate/test/array-to-sorted.test.ts"
   - "packages/translate/test/at-call.test.ts"
   - "packages/translate/test/binder-of-a-number-field.test.ts"
   - "packages/translate/test/block-lambda.test.ts"
@@ -28,7 +25,6 @@ touches:
   - "packages/translate/test/capture-read.test.ts"
   - "packages/translate/test/cast-option-unwrap.test.ts"
   - "packages/translate/test/checker-string-fidelity.test.ts"
-  - "packages/translate/test/claimed-element-types.test.ts"
   - "packages/translate/test/claimed-nil-constant.test.ts"
   - "packages/translate/test/claimed-rest-parameter.test.ts"
   - "packages/translate/test/class-heritage.test.ts"
@@ -45,12 +41,10 @@ touches:
   - "packages/translate/test/constant-initialiser-16.test.ts"
   - "packages/translate/test/constant-initialiser-17.test.ts"
   - "packages/translate/test/constant-kernel-budget.test.ts"
-  - "packages/translate/test/constant-line-sites.test.ts"
   - "packages/translate/test/constant-long-text.test.ts"
   - "packages/translate/test/constant-names-function.test.ts"
   - "packages/translate/test/constant-record-lambda-field.test.ts"
   - "packages/translate/test/constant-undefined-field.test.ts"
-  - "packages/translate/test/container-of-a-claimed-record.test.ts"
   - "packages/translate/test/container-reads.test.ts"
   - "packages/translate/test/recorded/**"
   - "tests/translate-front-free.json"
