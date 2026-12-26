@@ -2791,13 +2791,13 @@ export function someHolds(tests: readonly string[]): string {
 /** The parts of a concatenation. One that starts with a concatenation (`a + b + c`) takes its parts for its own, which gives the
  * same term and one list for {@link joined} to split. */
 function concatenated(expr: Extract<TsirExpr, { readonly k: "strConcat" }>): readonly TsirExpr[] {
-  const parts: TsirExpr[] = []
+  // From the last parts to the first. A template has any number of parts: they are never the arguments of one call.
+  const groups: (readonly TsirExpr[])[] = []
   let e = expr
   for (;;) {
-    const [first, ...rest] = e.parts
-    parts.unshift(...rest)
-    if (first === undefined) return parts
-    if (first.k !== "strConcat") return [first, ...parts]
+    const first = e.parts[0]
+    if (first?.k !== "strConcat") return [...groups, e.parts].reverse().flat()
+    groups.push(e.parts.slice(1))
     e = first
   }
 }

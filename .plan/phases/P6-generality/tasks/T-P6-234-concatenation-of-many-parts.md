@@ -3,7 +3,7 @@ id: T-P6-234
 title: "A concatenation of 300 parts is emitted and rejected by Lean (`maximum recursion depth`)"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf182-impl-T-P6-234
 claimed_at: 2026-12-26T00:21Z
 size: S
@@ -103,7 +103,7 @@ Lean answers `maximum recursion depth has been reached` and rejects the module. 
 
 ### 2026-12-26T04:56Z · wf182-rev-T-P6-234 · review → in-progress (changes requested)
 - Verdict: changes requested, for one defect in the code. Everything else is approved as it stands.
-- [ ] **F1, `expr.ts#concatenated`: `parts.unshift(...rest)` spreads an input-sized array into a call.** Two consequences:
+- [x] **F1, `expr.ts#concatenated`: `parts.unshift(...rest)` spreads an input-sized array into a call.** Two consequences:
   - `npx vitest run packages/tsir/test/spread-calls.test.ts` → exit 1: `packages/translate/src/expr.ts:2814: parts.unshift(...rest)` is not listed as bounded (T-CHK-16). It is green without this diff's line, so the sentinel would be red. The parts of a template have no bound, so an entry in `BOUNDED` would be false.
   - A hand-built `strConcat` of 130000 parts makes `translate` throw `RangeError: Maximum call stack size exceeded` (100000 are emitted), where the Goal is a value or a located refusal. The `unshift` also moves every part once per link of a chain.
   - Fix: gather the lists of parts and join them once, with no spread into a call, for example `groups.push(rest)` per link, then `groups.reverse().flat()`. Add a row to `concatenation-of-many-parts.test.ts` with 130000 parts or more that only translates. No touch is missing.
@@ -119,3 +119,19 @@ Lean answers `maximum recursion depth has been reached` and rejects the module. 
 - Mutations: 23 of mine, 20 killed (one of them, the last value read from the first conditional, by not ending in 900 s). Survivors: `landsUnchanged` without `rebuild` and `asserted` (as the implementer says: it only shortens a chain); `arg(raw(s.pure))` as `s.pure` (equivalent: every pure text of `stringPart` is an atom or in parentheses); the `option` test in `conditional` (moved code, not new).
 - hub `packages/translate/src/expr.ts`: clean with T-P6-225; `fixtures/README.md` conflicts (append-only).
 - Baseline-only: not run (no full check)
+
+### 2026-12-26T05:13Z · wf182-impl-T-P6-234 · in-progress → review
+- Did: F1. `expr.ts#concatenated` gathers one list of parts per link and joins them once (`[...groups, e.parts].reverse().flat()`): no part is an argument of a call, and none is moved once per link. The emitted text is the same.
+- New row in `concatenation-of-many-parts.test.ts`, translate only: a template of 600000 parts, and one that starts with a template, give every part in order. 130000 was not enough: a thread of vitest has four times the stack of a plain Node process, and the old code passed there. The row first asserts that a call with 600000 arguments throws in its own thread, so it cannot pass for a larger stack. Red with the old `expr.ts`: `RangeError` at `concatenated`. It takes about 20 s.
+- Acceptance, on this tree:
+  - `npx vitest run packages/tsir/test/spread-calls.test.ts` → exit 0, 9 tests
+  - `npx vitest run` of the task's test (10 tests, Lean rows included), `expression-chain-depth`, `conversion-point-guard`, `expr.test.ts` → exit 0, 65 tests
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, byte-identical; `gen-loop-examples.mjs --check` → exit 0
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Gates: `tests/*guard*.test.ts`, `packages/*/test/*guard*.test.ts`, `vitest-projects` → exit 0, 274 tests; the 17 static steps of §9.2 rule 3 → exit 3, passed; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-234` → exit 0.
+- Mutations: no `reverse` → the new row; `slice(1)` as `slice(0)` → the new row; the last list left out → the new row; a first concatenation not taken apart → "only a form past its bound changes" (`plus`).
+- Neighbours probed in a plain Node process, none throws: `someHolds` and the labels of one clause at 130000, a chain of 1000 concatenations, a concatenation of 130000 numbers (a located refusal), 8000 spreads of one field.
+- Open: the time of the spreads grows faster than their number (4000 in 2.5 s, 8000 in 8.2 s; 130000 did not end in 5 min). I did not search the cause, nor whether `main` does the same. No task filed.
+- Regenerated artifacts: unchanged. Flakes: none. Baseline-only: not run (no full check).
+- hubs: not computed again; the lines changed are those of this task only.
+- Next: the reviewer runs the whole suite of `packages/translate`. Not rebased: `main` moved by two plan commits only.

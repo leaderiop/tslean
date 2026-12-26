@@ -343,6 +343,20 @@ describe("a form the front end does not write", () => {
     expect(run.output).not.toContain(": error:")
     expect(run.status).toBe(0)
   })
+  it("emits every part of a concatenation in order, also when they are more than the arguments of a call", { timeout: 120000 }, () => {
+    // A plain Node process fails at about 126000 arguments; a thread of vitest has four times its stack.
+    const MANY = 600000
+    expect(() => Math.max(...range(MANY))).toThrow(RangeError)
+    const many = (parts: readonly TsirExpr[]): TsirExpr => e("strConcat", STR, { parts })
+    const from = (start: number): readonly TsirExpr[] => range(MANY, start).map((i) => lit(`<${i}>`))
+    const order = (value: TsirExpr): readonly number[] =>
+      [...moduleText(moduleOf(REL, { functions: [fnOf("f", STR, value)] })).join("\n").matchAll(/<(\d+)>/g)].map((m) => Number(m[1]))
+    // One template, and one that starts with another: the parts of both are one list.
+    // Not `toEqual`, which would print them.
+    const inOrder = (found: readonly number[], n: number): boolean => found.length === n && found.every((k, i) => k === i)
+    expect(inOrder(order(many(from(0))), MANY)).toBe(true)
+    expect(inOrder(order(many([many(from(0).slice(0, 5)), ...from(5)])), MANY + 5)).toBe(true)
+  })
 })
 
 describe("a required field that only optional spreads give", () => {
