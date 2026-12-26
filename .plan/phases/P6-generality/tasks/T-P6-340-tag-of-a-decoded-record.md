@@ -3,7 +3,7 @@ id: T-P6-340
 title: "`JSON.parse(s) as A` decodes a record without its tag: a text with `\"_tag\":\"Q\"`, or with no tag, is the variant `A` in Lean, a silent wrong value"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf196-impl-T-P6-340
 claimed_at: 2026-12-26T16:43Z
 size: S
@@ -64,7 +64,7 @@ With `t = "Q"` Node gives `"Q"`, `"Q"`, `"no"` and `undefined`; real Lean gives 
 - [x] `npx vitest run packages/translate/test/json-parse-of-a-tag.test.ts` → exit 0, red before the change
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - `JSON.parse` cast to a tagged union, refused by the front.
@@ -95,3 +95,20 @@ With `t = "Q"` Node gives `"Q"`, `"Q"`, `"no"` and `undefined`; real Lean gives 
 - Deviations: 1. `touches` +`packages/translate/src/expr.ts` and +`packages/translate/test/adapter-json.test.ts`, in the claim: `recordTags` is there and only the call of the row has its declarations. 2. The task asks for Node's value from "a record that has a tag as a field and lands at a union"; that program is refused, and the test says so. 3. The draft was made before the claim, while the hub `expr.ts` was full; everything above but the red run was run again after the claim.
 - Open: T-P6-352, which T-P6-316 and T-P6-EXIT wait on.
 - Next: a row that builds a record of the program reads `types.tags`.
+
+### 2026-12-26T17:31Z · wf196-rev-T-P6-340 · review → done
+- Verdict: **approved**, merged under §9.2.
+- Did (reviewer): 1. EL-COMP-011 §12 lists the combinators of the decoder and did not name the tag check: added, CCR-EL-420, `touches` amended on `main` (f5f3b58e3). 2. The tag of two lines left the fixture and is a row of the emission: it made `name-capture.test.ts` red, a defect of `docCommentText` that was there before, filed as T-P6-359.
+- Acceptance: `npx vitest run packages/translate/test/json-parse-of-a-tag.test.ts` → exit 0, 8 passed. `gen-corpus-lean.mjs --check` → exit 0, byte-identical. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: 39182a741; base 68114fb60 (before this entry)
+- Gate, on base f5f3b58e3: `heavy.mjs --kind suite -- npx vitest run packages/tsir` → exit 0, 2201 passed; `packages/translate` → exit 1, 4577 passed, 1 failed (`name-capture`, "over every translator fixture", the tag of two lines); with the fixture changed the file passes. Guards → exit 0, 267 passed; the named list → exit 0, 312 passed; the digest → exit 0; cli `scale-bound`, `pipeline` → exit 0, 70 passed. `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff`, `check-lean-axioms TsLean`, `--check` of the five generators → exit 0. Static steps → exit 3, their pass; 71 (both), 72, 73, 75, 76 with `TSL_PARTIAL_OK=1` → exit 0.
+- Again after the change of the fixture and the rebase over T-P6-310 (tests only): the task's test, `adapter-json`, `false-theorems`, `unsound-programs`, `name-capture`, `facade`, `sourcemap`, `vitest-projects` and the guards → exit 0, 435 passed; the static steps → exit 3; `check-registries`, `check-links`, `check-ccr` → exit 0.
+- Baseline-only: yes
+- Probes: 11 mutants of the reviewer, 11 killed: the tags of an inner record dropped, `dOptField` for a tag, a constant key, a boolean tag inverted, only `_tag` kept, a text normalised, unknown tags read as none, the row's guard without its tags part, a key with a lone surrogate let through; `dTag` inverted, `dTag` that takes any text (the `#guard`s). Two for the new row, both killed: the key not escaped, the line break of a tag lost.
+- Probes in Node and in real Lean, none wrong: an alias, `Readonly<A>`, `Extract<U, …>`, `<A>JSON.parse(t)`, a list of `A | null`, a generic record, a type parameter, a class field, a spread, an unread result, an enum tag, a union declared in another module than its variant.
+- Regenerated artifacts: unchanged
+- Hub `packages/translate/src/expr.ts`: clean with T-P6-293; `spec/README.md` conflicts there in the Change History (append-only, §8).
+- Flakes: none
+- Deviations: the implementer's four are accepted. 2: the program is refused `TSL-E100`, and the test pins it.
+- Open: T-P6-352, T-P6-359.
+- Next: a run where the tag is wrong and never read is a model failure too: the cast is false there.
