@@ -1,0 +1,255 @@
+/**
+ * The records of what each test file reads, in shadow mode (T-P6-374; the rules are in scripts/lib/test-record.mjs).
+ * No check and no gate reads them: every test still runs.
+ *
+ *   node scripts/test-record.mjs measure [--jobs N] [--all] [file…]
+ *       Runs each test file alone and keeps the list of what it read. Without a file: every one whose key is not that of
+ *       its record. Needs a built `.lake` and a clean worktree nobody edits. An hour or more for all; start it through
+ *       `node scripts/heavy.mjs --kind suite -- node scripts/test-record.mjs measure`. Exit code 1 when a file was red.
+ *   node scripts/test-record.mjs keys
+ *       Makes the key of every test file and says how many would be reused now, how many have none and why, and the time.
+ *   node scripts/test-record.mjs shadow <from> <to> --log <file>
+ *       The shadow report of one check: what a check of commit <to> after a green one of <from> could have skipped, and
+ *       whether each of those files was green in the log of the check. Exit code 1 when one was not.
+ *   node scripts/test-record.mjs replay <from>..<to> [--log <file>] [--logs <folder>]
+ *       The same for each merge of main in the range ("<id>: regenerate both trackers (done)"), with the times of the log. A
+ *       folder holds the logs of the sentinel, `<9 digits of the commit>.log`, and its `history`: every red check in it is judged too.
+ *   node scripts/test-record.mjs prove [--jobs N] [--edits <file.json>] [file…]
+ *       Looks for an input the keys miss: runs each test file in a view of the worktree where every committed file that is
+ *       not on its list is spoiled, and every folder it did not list has one file more. Red means that the list misses
+ *       something. `--edits` gives `[{ file, from, to }]`: these files get that change of one line instead of the spoiling.
+ *
+ * Every command takes `--records <folder>` in place of `~/.cache/tslean/test-record`, and `--json <file>` for its full result.
+ */
+import { spawnSync } from "node:child_process"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { parseArgs } from "node:util"
+import { buildTracer, committed, dropRecord, git, judge, keyMaker, measure, readCheckLog, readRecord, recordDirectory, runAlone, sharedPart, testFiles, worktree, writeRecord } from "./lib/test-record.mjs"
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { all: { type: "boolean" }, edits: { type: "string" }, jobs: { type: "string", default: "4" }, json: { type: "string" }, log: { type: "string" }, logs: { type: "string" }, records: { type: "string" } },
+})
+const [command, ...rest] = positionals
+const root = process.cwd()
+const directory = values.records ?? recordDirectory()
+if (directory === null) {
+  console.log("test-record: no records on GitHub Actions and under TSL_CHECK_PROFILE=local")
+  process.exit(0)
+}
+const jobs = Number(values.jobs)
+if (!Number.isInteger(jobs) || jobs < 1) throw new Error("--jobs must be an integer from 1")
+
+const share = (part, whole) => (whole === 0 ? "0 %" : `${((100 * part) / whole).toFixed(1)} %`)
+const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`
+const total = (rows) => rows.reduce((sum, { ms }) => sum + ms, 0)
+const groupOf = (file) => (file.startsWith("packages/") ? file.split("/").slice(0, 2).join("/") : file.split("/")[0])
+
+/** Runs `work` over `items`, `jobs` at a time. */
+async function eachOf(items, work) {
+  const waiting = [...items]
+  await Promise.all(Array.from({ length: Math.min(jobs, waiting.length) }, async () => {
+    while (waiting.length > 0) await work(waiting.shift())
+  }))
+}
+
+const chosen = (files) => {
+  for (const file of rest) if (!files.has(file)) throw new Error(`${file} is not a test file of vitest.config.ts`)
+  return rest.length === 0 ? [...files.keys()] : rest
+}
+
+function loadRecords(files, now = Date.now()) {
+  const records = new Map()
+  for (const file of files) {
+    const record = readRecord(directory, file, now)
+    if (record !== null) records.set(file, record)
+  }
+  return records
+}
+
+const finish = (result, code) => {
+  if (values.json !== undefined) writeFileSync(values.json, `${JSON.stringify(result, null, 1)}\n`)
+  process.exitCode = code
+}
+
+async function measureAll() {
+  const files = await testFiles(root)
+  const shared = sharedPart(root)
+  const tracer = buildTracer(directory)
+  const keyOf = keyMaker(worktree(root), shared)
+  const fresh = (file) => {
+    const record = readRecord(directory, file)
+    return record !== null && record.none === null && record.key === keyOf(record)
+  }
+  const todo = chosen(files).filter((file) => values.all === true || rest.length > 0 || !fresh(file))
+  console.log(`test-record: ${todo.length} of ${files.size} test files to measure, ${jobs} at a time`)
+  const red = []
+  await eachOf(todo, async (file) => {
+    const record = await measure({ root, file, settings: files.get(file), shared, tracer })
+    if (record.red !== undefined) {
+      dropRecord(directory, file)
+      red.push(record)
+      console.log(`  RED   ${file} ${seconds(record.ms)}\n${record.red.split("\n").slice(-25).join("\n")}`)
+      return
+    }
+    writeRecord(directory, record)
+    console.log(`  ${record.none === null ? "key  " : "none "} ${file} ${seconds(record.ms)}, ${record.looks.length} paths, ${record.lists.length} folders${record.none === null ? "" : `: ${record.none}`}`)
+  })
+  console.log(`test-record: ${todo.length - red.length} measured, ${red.length} red (no record)`)
+  finish({ red }, red.length === 0 ? 0 : 1)
+}
+
+async function keys() {
+  const startedAt = Date.now()
+  const files = await testFiles(root)
+  const keyOf = keyMaker(worktree(root), sharedPart(root))
+  const rows = [...files.keys()].map((file) => {
+    const record = readRecord(directory, file)
+    const why = record === null ? "no record" : record.none ?? (record.key === keyOf(record) ? null : "changed")
+    return { file, ms: record?.ms ?? 0, why }
+  })
+  const time = Date.now() - startedAt
+  const reasons = Map.groupBy(rows, ({ why }) => why ?? "would be reused")
+  for (const [why, of] of [...reasons].sort((a, b) => b[1].length - a[1].length)) console.log(`  ${of.length} files, ${seconds(total(of))}: ${why}`)
+  console.log(`test-record: the keys of ${files.size} test files took ${seconds(time)}`)
+  finish({ time, rows }, 0)
+}
+
+function show(name, { skipped, ran, wrong }) {
+  const all = total(skipped) + total(ran)
+  console.log(`${name}: ${skipped.length} of ${skipped.length + ran.length} files would be skipped, ${share(total(skipped), all)} of the test time; ${wrong.length} wrong`)
+  for (const { file } of wrong) console.log(`  WRONG SKIP ${file}`)
+}
+
+/** A test file of `tests/known-failures.json` is red in every check. It is never skipped: only a green run leaves a record. */
+function shadow() {
+  const [from, to] = rest
+  if (to === undefined || values.log === undefined) throw new Error("shadow <from> <to> --log <file>")
+  const run = readCheckLog(readFileSync(values.log, "utf8"))
+  if (run.size === 0) throw new Error(`${values.log} names no test file: the check did not reach vitest`)
+  const result = judge(committed(root, from), committed(root, to), loadRecords(run.keys()), run)
+  show(`${from}..${to}`, result)
+  finish(result, result.wrong.length === 0 ? 0 : 1)
+}
+
+function replay() {
+  const [from, to] = (rest[0] ?? "").split("..")
+  if (!to || (values.log === undefined) === (values.logs === undefined)) throw new Error("replay <from>..<to> --log <file> | --logs <folder>")
+  const trees = new Map()
+  const treeOf = (commit) => {
+    if (!trees.has(commit)) trees.set(commit, committed(root, commit))
+    return trees.get(commit)
+  }
+  const rows = []
+  const add = (name, before, after, run) => {
+    const result = judge(treeOf(before), treeOf(after), loadRecords(run.keys()), run)
+    show(name, result)
+    rows.push({ name, before, after, ...result })
+  }
+  if (values.log !== undefined) {
+    const run = readCheckLog(readFileSync(values.log, "utf8"))
+    // Only the times count here: these merges had no check of their own.
+    for (const each of run.values()) each.red = false
+    const merges = git(root, ["log", "--reverse", "--first-parent", "--format=%H %s", `${from}..${to}`]).split("\n").map((line) => /^(\w+) (T-[\w-]+): regenerate both trackers \(done\)/.exec(line)).filter((match) => match !== null)
+    let before = git(root, ["rev-parse", from]).trimEnd()
+    for (const [, commit, id] of merges) {
+      add(id, before, commit, run)
+      before = commit
+    }
+  } else {
+    let green = null
+    for (const line of readFileSync(path.join(values.logs, "history"), "utf8").split("\n")) {
+      const [, short, exit] = /full (\w+) exit (\d+)$/.exec(line) ?? []
+      if (short === undefined) continue
+      const log = path.join(values.logs, `${short}.log`)
+      const run = existsSync(log) ? readCheckLog(readFileSync(log, "utf8")) : new Map()
+      if (green !== null && run.size > 0) add(`${short} (exit ${exit}) after ${green}`, green, short, run)
+      else if (exit !== "0") console.log(`${short} (exit ${exit}): no test file ran`)
+      if (exit === "0") green = short
+    }
+  }
+  const groups = Map.groupBy(rows.flatMap(({ skipped, ran }) => [...skipped.map((row) => ({ ...row, skip: true })), ...ran.map((row) => ({ ...row, skip: false }))]), ({ file }) => groupOf(file))
+  for (const [group, of] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) console.log(`  ${group}: ${share(total(of.filter(({ skip }) => skip)), total(of))} of the test time skipped`)
+  const skipped = total(rows.flatMap((row) => row.skipped))
+  const wrong = rows.flatMap((row) => row.wrong.map(({ file }) => ({ name: row.name, file })))
+  console.log(`test-record: ${rows.length} checks, ${share(skipped, skipped + total(rows.flatMap((row) => row.ran)))} of the test time skipped, ${wrong.length} wrong skips`)
+  finish({ rows, wrong }, wrong.length === 0 ? 0 : 1)
+}
+
+const SPOILED = "SPOILED: no test that is skipped may read this file )]}\u0000\n"
+
+/** The view of the worktree one test file runs in: every file but those on its list is spoiled. Written over it by an overlay file system. */
+async function prove() {
+  const files = await testFiles(root)
+  const records = loadRecords(files.keys())
+  const edits = new Map((values.edits === undefined ? [] : JSON.parse(readFileSync(values.edits, "utf8"))).map((edit) => [edit.file, edit]))
+  const tracked = git(root, ["ls-files", "-z"]).split("\0").filter((file) => file !== "")
+  const folders = [...new Set(tracked.flatMap((file) => {
+    const above = []
+    for (let dir = path.dirname(file); dir !== "."; dir = path.dirname(dir)) above.push(dir)
+    return above
+  }))]
+  const place = mkdtempSync(path.join(root, ".tmp", "test-record-prove-"))
+  const write = (base, file, content) => {
+    mkdirSync(path.dirname(path.join(base, file)), { recursive: true })
+    writeFileSync(path.join(base, file), content)
+  }
+  const spoiled = path.join(place, "spoiled")
+  for (const file of tracked) {
+    const edit = edits.get(file)
+    if (edit === undefined) write(spoiled, file, SPOILED)
+    else {
+      const text = readFileSync(path.join(root, file), "utf8")
+      if (text.split(edit.from).length !== 2) throw new Error(`${file}: the text to change is not there once`)
+      write(spoiled, file, text.replace(edit.from, () => edit.to))
+    }
+  }
+  const results = []
+  const todo = chosen(files).filter((file) => records.has(file) && records.get(file).none === null)
+  const keyOf = keyMaker(worktree(root), sharedPart(root))
+  const stale = todo.filter((file) => records.get(file).key !== keyOf(records.get(file)))
+  if (stale.length > 0) throw new Error(`${stale.length} records are not of this tree (${stale[0]}): measure first`)
+  console.log(`test-record: ${todo.length} test files to prove, ${jobs} at a time`)
+  let number = 0
+  try {
+    await eachOf(todo, async (file) => {
+      const { looks, lists } = records.get(file)
+      const known = new Set(looks)
+      const listed = new Set(lists)
+      const view = path.join(place, String(++number))
+      const [real, upper, work] = ["real", "upper", "work"].map((name) => path.join(view, name))
+      for (const dir of [real, upper, work]) mkdirSync(dir, { recursive: true })
+      // The settings are on every list, and these scripts make the run.
+      const mine = tracked.filter((name) => known.has(name) || name === "vitest.config.ts" || name.startsWith("scripts/lib/test-record"))
+      for (const name of mine) {
+        const stat = statSync(path.join(root, name))
+        write(real, name, readFileSync(path.join(root, name)))
+        utimesSync(path.join(real, name), stat.atime, stat.mtime)
+      }
+      for (const dir of folders) if (!listed.has(dir)) write(real, `${dir}/zz-spoiled.test.ts`, SPOILED)
+      const wrap = ["bwrap", "--dev-bind", "/", "/", "--overlay-src", root, "--overlay-src", spoiled, "--overlay-src", real, "--overlay", upper, work, root, "--dev-bind", place, place, "--chdir", root]
+      const run = await runAlone({ root, file, settings: files.get(file), wrap, clock: false })
+      const same = run.green && JSON.stringify(run.counts) === JSON.stringify(records.get(file).counts)
+      const applied = [...edits.keys()].filter((name) => !known.has(name)).length
+      results.push({ file, same, ms: run.ms, applied, spoiled: tracked.length - mine.length, output: same ? undefined : run.output.slice(-4000) })
+      console.log(`  ${same ? "same" : "MISSED"} ${file} ${seconds(run.ms)}, ${tracked.length - mine.length} files spoiled`)
+      if (!same) console.log(run.output.split("\n").slice(-40).join("\n"))
+      rmSync(view, { recursive: true, force: true })
+    })
+  } finally {
+    // The kernel leaves a folder without rights in the work folder of an overlay.
+    spawnSync("chmod", ["-R", "u+rwX", place])
+    rmSync(place, { recursive: true, force: true })
+  }
+  const missed = results.filter(({ same }) => !same)
+  console.log(`test-record: ${results.length} test files with everything else spoiled, ${missed.length} not the same; ${results.reduce((sum, { applied }) => sum + applied, 0)} skips of a listed edit proved`)
+  finish({ results }, missed.length === 0 ? 0 : 1)
+}
+
+const commands = { measure: measureAll, keys, shadow, replay, prove }
+if (!Object.hasOwn(commands, command)) {
+  console.error("usage: node scripts/test-record.mjs measure|keys|shadow|replay|prove … (see the head of the file)")
+  process.exit(2)
+}
+await commands[command]()

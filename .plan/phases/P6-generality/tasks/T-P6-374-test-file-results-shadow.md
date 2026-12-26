@@ -3,7 +3,7 @@ id: T-P6-374
 title: "Know which test files a change can affect: results per test file, in shadow mode"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf198-impl-T-P6-374
 claimed_at: 2026-12-26T18:09Z
 size: L

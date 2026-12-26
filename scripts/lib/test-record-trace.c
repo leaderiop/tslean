@@ -1,0 +1,355 @@
+/*
+ * The files a command and every process it starts look at (T-P6-374). `trace <log> <command> [argument…]` runs the
+ * command and writes one record per look to <log>, each field ended by a NUL byte:
+ *
+ *   operation, result (0 or the error number), path[, second path]
+ *
+ *   r  opened for reading            w  opened and emptied, or created by this open     o  opened for writing, content kept
+ *   s  asked about (stat, access, readlink, extended attributes, chdir)                 l  listed (a directory)
+ *   x  started as a program          d  created as a directory                          m  put in place (rename, link: second path is the source)
+ *   u  removed                       n  a connection or a datagram (path: the family, and the address of a local socket)
+ *
+ * A hook in Node would miss what a child process reads: the TypeScript compiler is a static Go program, Lean and Lake are
+ * C++. So the calls are caught in the kernel's own interface: a seccomp filter stops only the calls below, ptrace reads
+ * their paths. A path is written as the kernel finds it, at the time of the call: absolute, and without a symbolic link or
+ * `..` in its folders (a test removes its own folders, so later nobody could tell where a link in them went). When the path
+ * itself is a link, or an opened file is somewhere else, the second path is where it leads.
+ *
+ * io_uring is refused (ENOSYS), as many kernels do, because its opens are not system calls. A program of another
+ * architecture is killed: its calls have other numbers. In both cases nothing is missed in silence.
+ *
+ * Linux on x86-64 only. Elsewhere this file does not compile, nothing is measured, and every test file runs.
+ */
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <linux/audit.h>
+#include <linux/filter.h>
+#include <linux/openat2.h>
+#include <linux/seccomp.h>
+#include <signal.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/prctl.h>
+#include <sys/ptrace.h>
+#include <sys/socket.h>
+#include <sys/syscall.h>
+#include <sys/uio.h>
+#include <sys/un.h>
+#include <sys/user.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#ifndef __x86_64__
+#error "the numbers and registers below are those of x86-64"
+#endif
+
+static FILE *out;
+
+static void die(const char *what) {
+  perror(what);
+  exit(125);
+}
+
+/* How a call names its files: the argument that holds the directory (-1: none), and the one that holds the path. */
+struct call {
+  int number;
+  char kind;
+  signed char dir, path, dir2, path2;
+};
+
+static const struct call CALLS[] = {
+    {SYS_open, 'O', -1, 0, -1, -1},         {SYS_openat, 'O', 0, 1, -1, -1},        {SYS_openat2, 'O', 0, 1, -1, -1},
+    {SYS_creat, 'O', -1, 0, -1, -1},        {SYS_stat, 's', -1, 0, -1, -1},         {SYS_lstat, 's', -1, 0, -1, -1},
+    {SYS_newfstatat, 's', 0, 1, -1, -1},    {SYS_statx, 's', 0, 1, -1, -1},         {SYS_access, 's', -1, 0, -1, -1},
+    {SYS_faccessat, 's', 0, 1, -1, -1},     {SYS_faccessat2, 's', 0, 1, -1, -1},    {SYS_readlink, 's', -1, 0, -1, -1},
+    {SYS_readlinkat, 's', 0, 1, -1, -1},    {SYS_getxattr, 's', -1, 0, -1, -1},     {SYS_lgetxattr, 's', -1, 0, -1, -1},
+    {SYS_listxattr, 's', -1, 0, -1, -1},    {SYS_llistxattr, 's', -1, 0, -1, -1},   {SYS_chdir, 's', -1, 0, -1, -1},
+    {SYS_getdents, 'l', 0, -1, -1, -1},     {SYS_getdents64, 'l', 0, -1, -1, -1},   {SYS_execve, 'x', -1, 0, -1, -1},
+    {SYS_execveat, 'x', 0, 1, -1, -1},      {SYS_mkdir, 'd', -1, 0, -1, -1},        {SYS_mkdirat, 'd', 0, 1, -1, -1},
+    {SYS_rename, 'm', -1, 1, -1, 0},        {SYS_renameat, 'm', 2, 3, 0, 1},        {SYS_renameat2, 'm', 2, 3, 0, 1},
+    {SYS_link, 'm', -1, 1, -1, 0},          {SYS_linkat, 'm', 2, 3, 0, 1},          {SYS_symlink, 'm', -1, 1, -1, -1},
+    {SYS_symlinkat, 'm', 1, 2, -1, -1},     {SYS_unlink, 'u', -1, 0, -1, -1},       {SYS_unlinkat, 'u', 0, 1, -1, -1},
+    {SYS_rmdir, 'u', -1, 0, -1, -1},        {SYS_connect, 'n', -1, 1, -1, -1},      {SYS_sendto, 'n', -1, 4, -1, -1},
+};
+#define COUNT ((int)(sizeof CALLS / sizeof *CALLS))
+
+static void install_filter(void) {
+  struct sock_filter code[2 * COUNT + 16];
+  int n = 0;
+  code[n++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
+  code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_X86_64, 1, 0);
+  code[n++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS);
+  code[n++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
+  /* The x32 calls of the same architecture: other numbers for the same work. */
+  code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, 0x40000000, 0, 1);
+  code[n++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS);
+  code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_io_uring_setup, 0, 1);
+  code[n++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | ENOSYS);
+  for (int i = 0; i < COUNT; i++) {
+    code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, CALLS[i].number, 0, 1);
+    code[n++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRACE);
+  }
+  code[n++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
+  struct sock_fprog program = {.len = n, .filter = code};
+  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) die("no_new_privs");
+  if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &program) != 0) die("seccomp");
+}
+
+/* What a stopped thread is in the middle of. */
+struct thread {
+  pid_t tid;
+  const struct call *call;
+  uint64_t flags;
+  char path[PATH_MAX + 64], second[PATH_MAX + 64];
+  struct thread *next;
+};
+static struct thread *threads[4096];
+
+static struct thread *thread_of(pid_t tid) {
+  struct thread **slot = &threads[tid % 4096];
+  for (struct thread *t = *slot; t != NULL; t = t->next)
+    if (t->tid == tid) return t;
+  struct thread *t = calloc(1, sizeof *t);
+  if (t == NULL) die("calloc");
+  t->tid = tid;
+  t->next = *slot;
+  return *slot = t;
+}
+
+static void forget(pid_t tid) {
+  for (struct thread **slot = &threads[tid % 4096]; *slot != NULL; slot = &(*slot)->next)
+    if ((*slot)->tid == tid) {
+      struct thread *gone = *slot;
+      *slot = gone->next;
+      free(gone);
+      return;
+    }
+}
+
+/* Copies at most `size` bytes, page by page: the text may end at the edge of the mapped memory. */
+static ssize_t copy(pid_t tid, uint64_t from, void *to, size_t size) {
+  size_t done = 0;
+  while (done < size) {
+    size_t part = 4096 - (from + done) % 4096;
+    if (part > size - done) part = size - done;
+    struct iovec local = {(char *)to + done, part}, remote = {(void *)(from + done), part};
+    ssize_t got = process_vm_readv(tid, &local, 1, &remote, 1, 0);
+    if (got <= 0) break;
+    if (memchr((char *)to + done, 0, got) != NULL) return done + got;
+    done += got;
+  }
+  return done;
+}
+
+static void link_target(char *to, size_t size, const char *format, pid_t tid, int fd) {
+  char name[64];
+  snprintf(name, sizeof name, format, tid, fd);
+  ssize_t length = readlink(name, to, size - 1);
+  to[length < 0 ? 0 : length] = 0;
+}
+
+/* The absolute path of an argument; empty when the call names no file by path (AT_EMPTY_PATH). */
+static void absolute(pid_t tid, const uint64_t *args, int dir, int path, char *to, size_t size) {
+  char text[PATH_MAX] = "";
+  to[0] = 0;
+  if (path >= 0) {
+    if (args[path] == 0) return;
+    ssize_t got = copy(tid, args[path], text, sizeof text);
+    if (got <= 0 || text[0] == 0) return;
+    text[sizeof text - 1] = 0;
+    if (text[0] == '/') {
+      snprintf(to, size, "%s", text);
+      return;
+    }
+  }
+  char base[PATH_MAX];
+  if (dir < 0 || (int)args[dir] == AT_FDCWD) link_target(base, sizeof base, "/proc/%d/cwd", tid, 0);
+  else link_target(base, sizeof base, "/proc/%d/fd/%d", tid, (int)args[dir]);
+  if (path < 0) snprintf(to, size, "%s", base);
+  else snprintf(to, size, "%s/%s", base, text);
+}
+
+/*
+ * `path` with the links in its folders followed, into `to`; where the whole of it leads into `end`, empty when that is the
+ * same place. The part that does not exist stays as it is written.
+ */
+static void find(const char *path, char *to, size_t size, char *end) {
+  char folder[PATH_MAX], real[PATH_MAX], name[PATH_MAX] = "";
+  end[0] = 0;
+  snprintf(folder, sizeof folder, "%s", path);
+  size_t length = strlen(folder);
+  while (length > 1 && folder[length - 1] == '/') folder[--length] = 0;
+  char *cut = strrchr(folder, '/');
+  const char *last = cut == NULL ? "" : cut + 1;
+  if (strcmp(last, ".") == 0 || strcmp(last, "..") == 0 || length <= 1) {
+    if (realpath(folder, real) == NULL) snprintf(to, size, "%s", folder);
+    else snprintf(to, size, "%s", real);
+    return;
+  }
+  for (;;) {
+    cut = strrchr(folder, '/');
+    if (cut == NULL) break;
+    char rest[PATH_MAX];
+    snprintf(rest, sizeof rest, "/%.*s%.*s", PATH_MAX / 2, cut + 1, PATH_MAX / 2 - 2, name);
+    snprintf(name, sizeof name, "%s", rest);
+    cut[cut == folder ? 1 : 0] = 0;
+    if (realpath(folder, real) != NULL) {
+      snprintf(to, size, "%s%s", strcmp(real, "/") == 0 ? "" : real, name);
+      if (realpath(to, real) != NULL && strcmp(real, to) != 0) snprintf(end, PATH_MAX, "%s", real);
+      return;
+    }
+    if (folder[1] == 0) break;
+  }
+  snprintf(to, size, "%s", path);
+}
+
+static void put(char operation, int error, const char *path, const char *second) {
+  if (path[0] == 0) return;
+  fprintf(out, "%c%c%d%c%s%c%s%c", operation, 0, error, 0, path, 0, second, 0);
+}
+
+static void peer(pid_t tid, const uint64_t *args, int at, char *to, size_t size) {
+  struct sockaddr_un address;
+  memset(&address, 0, sizeof address);
+  to[0] = 0;
+  if (args[at] == 0) return;
+  size_t length = args[at + 1] < sizeof address ? args[at + 1] : sizeof address;
+  struct iovec local = {&address, length}, remote = {(void *)args[at], length};
+  if (process_vm_readv(tid, &local, 1, &remote, 1, 0) < (ssize_t)sizeof address.sun_family) return;
+  if (address.sun_family == AF_UNIX) snprintf(to, size, "unix:%.100s", address.sun_path[0] ? address.sun_path : address.sun_path + 1);
+  else if (address.sun_family != AF_UNSPEC) snprintf(to, size, "family:%d", address.sun_family);
+}
+
+/* A path of the traced program, in place; `end` as in `find`. */
+static void resolve(char *path, char *end) {
+  char found[PATH_MAX + 64];
+  /* `/proc/self` is another process here. */
+  if (path[0] == 0 || strncmp(path, "/proc/", 6) == 0) return;
+  find(path, found, sizeof found, end);
+  snprintf(path, PATH_MAX + 64, "%s", found);
+}
+
+static void enter(pid_t tid, const struct user_regs_struct *regs) {
+  struct thread *t = thread_of(tid);
+  t->call = NULL;
+  for (int i = 0; i < COUNT; i++)
+    if (CALLS[i].number == (int)regs->orig_rax) t->call = &CALLS[i];
+  if (t->call == NULL) return;
+  const uint64_t args[6] = {regs->rdi, regs->rsi, regs->rdx, regs->r10, regs->r8, regs->r9};
+  t->second[0] = 0;
+  if (t->call->kind == 'n') {
+    peer(tid, args, t->call->path, t->path, sizeof t->path);
+    return;
+  }
+  absolute(tid, args, t->call->dir, t->call->path, t->path, sizeof t->path);
+  /* These change what is at the path, so it is found before they run. */
+  char end[PATH_MAX];
+  if (strchr("dmux", t->call->kind) != NULL) resolve(t->path, end);
+  if (t->call->path2 >= 0) {
+    absolute(tid, args, t->call->dir2, t->call->path2, t->second, sizeof t->second);
+    resolve(t->second, end);
+  }
+  if (t->call->number == SYS_open) t->flags = args[1];
+  if (t->call->number == SYS_openat) t->flags = args[2];
+  if (t->call->number == SYS_creat) t->flags = O_CREAT | O_WRONLY | O_TRUNC;
+  if (t->call->number == SYS_openat2) {
+    struct open_how how = {0};
+    struct iovec local = {&how, sizeof how}, remote = {(void *)args[2], sizeof how};
+    /* Unread, it is a read: the kind that counts most. */
+    if (process_vm_readv(tid, &local, 1, &remote, 1, 0) < (ssize_t)sizeof how.flags) how.flags = O_RDONLY;
+    t->flags = how.flags;
+  }
+  /* A program that starts replaces its thread: the exit of the call may be reported for another one. */
+  if (t->call->kind == 'x') put('x', 0, t->path, end);
+}
+
+static void leave(pid_t tid, const struct user_regs_struct *regs) {
+  struct thread *t = thread_of(tid);
+  if (t->call == NULL || t->call->kind == 'x') return;
+  long result = (long)regs->rax;
+  int error = result < 0 ? (int)-result : 0;
+  char kind = t->call->kind;
+  if (kind == 'O' || kind == 's') resolve(t->path, t->second);
+  if (kind == 'O') {
+    int access = t->flags & O_ACCMODE;
+    if (error != 0) kind = 'r';
+    else {
+      char real[PATH_MAX];
+      link_target(real, sizeof real, "/proc/%d/fd/%d", tid, (int)result);
+      if ((t->flags & O_CREAT && t->flags & O_EXCL) || t->flags & O_TRUNC || (t->flags & O_TMPFILE) == O_TMPFILE) kind = 'w';
+      else kind = access == O_WRONLY && !(t->flags & O_PATH) ? 'o' : 'r';
+      if (real[0] == '/') snprintf(t->second, sizeof t->second, "%s", strcmp(real, t->path) == 0 ? "" : real);
+    }
+  }
+  put(kind, error, t->path, t->second);
+  t->call = NULL;
+}
+
+int main(int argc, char **argv) {
+  if (argc < 3) {
+    fprintf(stderr, "usage: %s <log> <command> [argument...]\n", argv[0]);
+    return 125;
+  }
+  out = fopen(argv[1], "we");
+  if (out == NULL) die(argv[1]);
+  setvbuf(out, NULL, _IOFBF, 1 << 20);
+  int ready[2];
+  if (pipe2(ready, O_CLOEXEC) != 0) die("pipe");
+  pid_t child = fork();
+  if (child < 0) die("fork");
+  if (child == 0) {
+    char go;
+    close(ready[1]);
+    if (read(ready[0], &go, 1) != 1) _exit(125);
+    install_filter();
+    execvp(argv[2], argv + 2);
+    die(argv[2]);
+  }
+  long options = PTRACE_O_TRACESECCOMP | PTRACE_O_TRACECLONE | PTRACE_O_TRACEFORK | PTRACE_O_TRACEVFORK | PTRACE_O_TRACEEXEC | PTRACE_O_TRACESYSGOOD | PTRACE_O_EXITKILL;
+  if (ptrace(PTRACE_SEIZE, child, 0, options) != 0) {
+    kill(child, SIGKILL);
+    die("ptrace");
+  }
+  if (write(ready[1], "g", 1) != 1) die("pipe");
+  /* The signals that end a run go to the command; this process stays to the end of its log. */
+  signal(SIGINT, SIG_IGN);
+  int code = 125;
+  for (;;) {
+    int status;
+    pid_t tid = waitpid(-1, &status, __WALL);
+    if (tid < 0) {
+      if (errno == EINTR) continue;
+      break;
+    }
+    if (WIFEXITED(status) || WIFSIGNALED(status)) {
+      forget(tid);
+      if (tid == child) code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+      continue;
+    }
+    int signal_number = WSTOPSIG(status), event = status >> 16;
+    struct user_regs_struct regs;
+    if (event == PTRACE_EVENT_SECCOMP) {
+      if (ptrace(PTRACE_GETREGS, tid, 0, &regs) == 0) enter(tid, &regs);
+      /* To the exit of this call, where its result is known. */
+      ptrace(PTRACE_SYSCALL, tid, 0, 0);
+    } else if (signal_number == (SIGTRAP | 0x80)) {
+      if (ptrace(PTRACE_GETREGS, tid, 0, &regs) == 0) leave(tid, &regs);
+      ptrace(PTRACE_CONT, tid, 0, 0);
+    } else if (event == PTRACE_EVENT_STOP) {
+      int stopped = signal_number == SIGSTOP || signal_number == SIGTSTP || signal_number == SIGTTIN || signal_number == SIGTTOU;
+      ptrace(stopped ? PTRACE_LISTEN : PTRACE_CONT, tid, 0, 0);
+    } else if (event != 0) {
+      ptrace(PTRACE_CONT, tid, 0, 0);
+    } else {
+      /* A signal can stop a thread between the entry and the exit of a call: the exit is still wanted. */
+      ptrace(thread_of(tid)->call != NULL ? PTRACE_SYSCALL : PTRACE_CONT, tid, 0, signal_number);
+    }
+  }
+  if (ferror(out) || fclose(out) != 0) die(argv[1]);
+  return code;
+}

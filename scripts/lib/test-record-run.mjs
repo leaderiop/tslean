@@ -1,0 +1,29 @@
+/**
+ * Runs one test file in a process of its own, for a measurement of what it reads (T-P6-374; started by
+ * `measure` of scripts/lib/test-record.mjs under the tracer). `node test-record-run.mjs <file> <settings>`.
+ *
+ * `npx vitest run <file>` would not do: it looks for test files by the patterns of vitest.config.ts first, so every
+ * test file would seem to read every test folder. Here vitest gets the one file and the settings of its project, which
+ * the caller took from vitest.config.ts; that file is a part of every key.
+ *
+ * Exit code 0: every test passed, and there is at least one. The last line of the output is the counts, as JSON.
+ */
+import path from "node:path"
+import { createVitest } from "vitest/node"
+
+const [file, settings] = process.argv.slice(2)
+const { tags, ...test } = JSON.parse(settings)
+if (tags !== undefined) {
+  const { gherkinTags } = await import("@effect-cucumber/vitest")
+  test.tags = [...gherkinTags(tags, { cwd: process.cwd() })]
+}
+const vitest = await createVitest("test", { ...test, config: false, watch: false, run: true, reporters: ["default"], include: [], maxWorkers: 1, fileParallelism: false })
+await vitest.standalone()
+const { testModules, unhandledErrors } = await vitest.runTestSpecifications([vitest.getRootProject().createSpecification(path.resolve(file))], false)
+const counts = { passed: 0, failed: 0, skipped: 0 }
+for (const module of testModules) for (const each of module.children.allTests()) counts[each.result().state] = (counts[each.result().state] ?? 0) + 1
+const green = unhandledErrors.length === 0 && testModules.length === 1 && testModules[0].state() === "passed" && counts.failed === 0 && counts.passed > 0
+await vitest.close()
+console.log(JSON.stringify(counts))
+// A test may leave a handle open; vitest ends its own run the same way.
+process.exit(green ? 0 : 1)
