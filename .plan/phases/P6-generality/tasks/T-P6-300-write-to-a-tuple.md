@@ -3,7 +3,7 @@ id: T-P6-300
 title: "`pop`, `push` and other in-place members on a local tuple are emitted as list writes, while its length and members keep the values of the type"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf193-impl-T-P6-300
 claimed_at: 2026-12-26T11:43Z
 size: S
@@ -86,3 +86,17 @@ export function tup(): number { const t: [number[]] = [[1, 2]]; t.pop(); return 
   3. The rule reads the operand's type as it is, without following an alias: the mapper writes a structural alias out (`type P = [number[]]`, pinned as throughNamed, throughAgain, throughGeneric), and refuses a recursive one. An alias left in place would be refused, never admitted.
 - Open: none.
 - Next: the reviewer runs the package suite of `packages/front` and the digest test (§9.2 rule 3).
+
+### 2026-12-26T11:56Z · wf193-rev-T-P6-300 · review → in-progress (changes requested)
+- Verdict: changes requested on 4c74ae66c. The rule is right for a tuple and asked at the right four places, but `updatesAList` reads the operand's type without looking through `option`, so every in-place `Array` member under `?.` on an optional ARRAY is refused too, and is told it is on a tuple.
+- Findings:
+  - [ ] **F1 (code): correct programs are lost.** `type.k === "array"` is false for `{ k: "option", some: { k: "array" } }`, the type of the receiver of `xs?.…`. Extracted on main, `TSL-E313` on the branch: `xs?.slice().sort()`, `xs?.slice()?.reverse()`, `m.get("a")?.slice().sort((a, b) => a - b) ?? []`, `m.get("a")?.filter(p)?.sort(c)`, `const t = xs?.slice(); t?.push(1)`, `const t = mk(); t?.push(2)` and `const x = t?.pop()` (`mk(): number[] | undefined`), `const t = [1] as number[] | undefined; t?.push(2)`. With the source of main, `ts-lean verify --project` on these builds 9 of 9 declarations. The seven that call no opaque external give in Lean what Node gives (the builder is `t := Option.map (fun v => …) t`; the `reverse` one is an opaque external). So "accepted programs that are lost: only in-place members on a tuple" is false. Fix the general rule: judge the type under `option` (all three `none`), so that an optional array is a list and an optional tuple is not. Tried here with `held.k === "option" ? held.some : held`: exactly those programs come back, the optional tuples stay refused, and the 125 tests pass. A refused type under an `option` must still keep its own code.
+  - [ ] **F2 (code, same cause): a false message.** Programs that were refused before for another reason now say "which is a tuple and not an array" of an array: `(xs: number[] | undefined) => { xs?.push(1) }`, `r.xs?.push(1)`, `(c ? [1] : undefined)?.push(2)`.
+  - [ ] **F3 (tests): no row has an operand of type `option`.** `throughOptional` and `throughChain` are narrowed to the tuple by their initialiser. Mutant `type.k === "array"` → `type.k !== "tuple"`, which admits an optional tuple: SURVIVES (125 passed). Add refused rows for a tuple that stays optional (`const t = mkT(); t?.pop()` with `mkT(): [number[]] | undefined`; `[[1, 2]] as [number[]] | undefined`; the temporary `([2, 1] as [number, number] | undefined)?.sort()`; the first and the last were extracted on main, so they are the same defect), accepted rows for the programs of F1 (statement, taken element, temporary, `| null`), a message row for F2, and `option` types in the synthetic catalogue rows.
+  - [ ] **F4 (text):** say it in EL-COMP-007 §1 and §4a (the operand's type, under an `option` if it has one), the doc comment of `updatesAList`, and correct the list of lost programs in the handoff.
+- Acceptance re-run: `npx vitest run packages/front/test/tuple-builders.test.ts packages/front/test/receiver-mutation.test.ts` → exit 0, 125 passed. `pnpm check` not run (§9.2).
+- Reviewer mutants (both files above): statement not asked → 26 fail; taken element not asked → 3; map entry not asked → 1 (throughMapEntry); temporary not asked → 8; refused types not excepted → 4; `!== "tuple"` → SURVIVED (F3).
+- Probed without a finding: `satisfies` and casts, a record field, a map entry, an element of an array of tuples, a user predicate, `.call`, a reassigned `let`, `Reflect`/`defineProperty`, unions of arrays; a tuple literal that becomes an array (`const t: number[][] = [[1, 2]] as [number[]]`) is refused by the translator.
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-300` (10 paths, all inside), the three spec scripts → exit 0. Tracker diff empty. Suites and the pre-merge gate not run (the outcome is not approve).
+- Deviations 1 to 5: accepted; the claim commit, the amend commit and the synthetic rows are as described. Deviation 3 of the handoff (no alias is followed) holds: a recursive alias is `TSL-E116`/`TSL-E118`.
+- Next: fix F1 to F4 on this branch, in this worktree.
