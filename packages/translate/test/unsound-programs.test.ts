@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import type { Call } from "./fixtures/unsound-programs/outside/call.ts"
 import { REPO } from "./support/lean-probe.ts"
-import { aloneFile, answeredExternals, closedTasks, evaluate, exportedFunctions, inNode, judge, reachOf, readSuite, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
+import { aloneFile, answeredExternals, evaluate, exportedFunctions, inNode, judge, reachOf, readSuite, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
 import type { Extracted, NodeOutcome, Row, Run } from "./support/unsound-programs.ts"
 
 // T-P6-309 (KPI TSL-S2): the programs whose TypeScript type says something false. Each one is refused, leaves the model, or
@@ -151,8 +151,6 @@ describe("the judge", () => {
     expect(wrongRows([{ ...row, node: int(2) }], { T: ["a"] })).toEqual({ unlisted: [], passing: ["T: a"] })
     expect(wrongRows([row], { T: ["a", "b"] })).toEqual({ unlisted: [], passing: ["T: b"] })
     expect(() => wrongRows([row], { T: ["a"], U: ["a"] })).toThrow("listed twice")
-    const status = new Map([["T-1", "todo"], ["T-2", "done"], ["T-3", "review"], ["T-4", "dropped"]])
-    expect(closedTasks({ "T-1": [], "T-2": [], "T-3": [], "T-4": [], "T-5": [] }, status)).toEqual(["T-2", "T-4", "T-5"])
   })
 
   it("the answer of an external may depend on its name and on each operand, and no external keeps its `opaque`", () => {

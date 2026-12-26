@@ -452,7 +452,3 @@ export function wrongRows(rows: readonly Row[], expected: Readonly<Record<string
     passing: listed.filter((l) => !wrongKeys.has(l.key)).map((l) => `${l.task}: ${l.key}`),
   }
 }
-
-/** The tasks of `expected` that are closed or do not exist. A program waits for a task that somebody will do. */
-export const closedTasks = (expected: Readonly<Record<string, unknown>>, status: ReadonlyMap<string, string>): readonly string[] =>
-  Object.keys(expected).filter((id) => !["todo", "claimed", "in-progress", "review", "blocked"].includes(status.get(id) ?? "unknown"))
