@@ -1,4 +1,4 @@
-import { alignFunctionParams, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, memberKindOf, programFlows, recordOf, recordsOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { alignFunctionParams, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, memberKindOf, programFlows, pushAll, recordOf, recordsOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -1136,10 +1136,10 @@ function variantTags(record: RecordTypeDecl, tagField: string, decls: ReadonlyMa
 function writtenBy(sources: readonly ObjectSource[], name: string, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly writers: readonly FieldWriter[]; readonly always: boolean } {
   const writers: FieldWriter[] = []
   for (const source of [...sources].reverse()) {
-    if (source.k === "spread") writers.push(...fieldWriters(originsOf(source.value, decls), name, decls))
+    if (source.k === "spread") pushAll(writers, fieldWriters(originsOf(source.value, decls), name, decls))
     else if (source.k === "when") {
       const arms = [writtenBy(source.then, name, decls), writtenBy(source.else, name, decls)]
-      writers.push(...arms.flatMap((arm) => arm.writers))
+      pushAll(writers, arms.flatMap((arm) => arm.writers))
       if (arms.every((arm) => arm.always)) return { writers, always: true }
     } else {
       const own = source.fields.find((field) => field.name === name)

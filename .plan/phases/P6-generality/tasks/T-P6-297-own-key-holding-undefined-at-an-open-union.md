@@ -3,7 +3,7 @@ id: T-P6-297
 title: "An own key that holds `undefined` or `null` is lost where a record flows into a union of records with no tag, so the `in` test gives another answer than Node"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf197-impl-T-P6-297
 claimed_at: 2026-12-26T10:55Z
 size: S
@@ -371,7 +371,7 @@ It type-checks under every strict flag and has no cast. The emitted term is `{ a
 ### 2026-12-26T17:17Z · wf197-rev-T-P6-297 · review → in-progress (changes requested)
 - Reviewed ac97b6f9f, rebased without conflict onto f5f3b58e3. F5 and F6 are closed; the rule, the list and the spec text are right. One defect in the code, found by the pre-merge gate. It goes back because the rule of §9.2 leaves only test rows and comments to the reviewer.
 - Findings:
-  - [ ] **F7. `writtenBy` spreads an array whose length follows the program into a call.** `packages/tsir/test/spread-calls.test.ts` (T-CHK-16) is red on the branch and green on `main`: `packages/front/src/ownership/exact.ts:1139` `writers.push(...fieldWriters(…))` and `:1142` `writers.push(...arms.flatMap(…))`. Each element goes on the stack, so a long enough list throws `RangeError`. Fix: `pushAll(writers, …)` of `@ts-lean/tsir` at both, with its import. Do not add the two calls to `BOUNDED`: nothing bounds the number of writers. Tried by the reviewer and taken back: `spread-calls`, `nil-key-at-open-union` (both), `deep-flow-relations` and `flow-relations-below` pass (396), typecheck exits 0.
+  - [x] **F7. `writtenBy` spreads an array whose length follows the program into a call.** `packages/tsir/test/spread-calls.test.ts` (T-CHK-16) is red on the branch and green on `main`: `packages/front/src/ownership/exact.ts:1139` `writers.push(...fieldWriters(…))` and `:1142` `writers.push(...arms.flatMap(…))`. Each element goes on the stack, so a long enough list throws `RangeError`. Fix: `pushAll(writers, …)` of `@ts-lean/tsir` at both, with its import. Do not add the two calls to `BOUNDED`: nothing bounds the number of writers. Tried by the reviewer and taken back: `spread-calls`, `nil-key-at-open-union` (both), `deep-flow-relations` and `flow-relations-below` pass (396), typecheck exits 0.
 - Added by the reviewer (85219ebf2), each kills a mutant that had survived:
   - "a place no origin shows is still related by the types" → `unasked` ends the walk where no origin is left, also at a first visit.
   - `booleansApart` admitted, with `booleansAlike` refused beside it → a boolean tag read as unknown in `tagsOf`.
@@ -385,3 +385,19 @@ It type-checks under every strict flag and has no cast. The emitted term is `{ a
   - **exit 1**: the eight pinned files (`vitest-projects`, `spread-calls`, …), 1 failed (F7), 311 passed.
 - Next: fix F7, run the eight pinned files and the task's tests again. `main` has moved since (T-P8-01); the next review repeats the suite of `packages/front` on the fixed code.
 - Baseline-only: no full check run.
+
+### 2026-12-26T17:21Z · wf197-impl-T-P6-297 · in-progress → review (F7 fixed)
+- Did: `writtenBy` (`packages/front/src/ownership/exact.ts`) adds its writers with `pushAll` of `@ts-lean/tsir` at both places. `BOUNDED` is unchanged. These two were the only calls with a spread argument the branch adds; `spread-calls` reads every package source and finds no other.
+- Acceptance, each exit 0:
+  - `npx vitest run packages/tsir/test/spread-calls.test.ts packages/front/test/nil-key-at-open-union.test.ts packages/translate/test/nil-key-at-open-union.test.ts packages/translate/test/unsound-programs.test.ts` with `deep-flow-relations` and `flow-relations-below` → 6 files, 412 passed
+  - the eight pinned files, `npx vitest run tests/vitest-projects.test.ts packages/tsir/test/spread-calls.test.ts tests/mutation-scope.test.ts tests/t-p5-08-adapter-boundary.test.ts packages/tsir/test/version.test.ts packages/tsir/test/form-migration.test.ts packages/translate/test/sourcemap.test.ts packages/front/test/adapter-effect.test.ts` → 312 passed
+  - `npx vitest run tests/*guard*.test.ts packages/*/test/*guard*.test.ts packages/cli/test/scale-bound.test.ts packages/cli/test/pipeline.test.ts` → 16 files, 337 passed
+  - `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-297`; `node scripts/drt-mutation.mjs --check-fresh`; `--check` of gen-tsir-goldens, gen-corpus-lean and gen-loop-examples
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` with the 17 static steps of §9.2 rule 3 and 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions → all steps passed
+- Mutations, 4 of 4 killed:
+  - `writers.push(...fieldWriters(…))` put back → `spread-calls`, "every call that still spreads an array is listed as bounded"
+  - `writers.push(...arms.flatMap(…))` put back → the same test
+  - the writers of a spread source dropped → 12 rows of the front `nil-key-at-open-union` test, `copiedAtUnion` among them
+  - the writers of the arms dropped → 24 rows of the same test, `copiedRequired` among them
+- Not run: the whole package suites (the reviewer's, §9.2) and `pnpm check` (deferred to the sentinel, §9.2).
+- Next: `main` has moved; `git merge-tree` with it shows no conflict. The branch is not rebased here.
