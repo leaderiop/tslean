@@ -1059,50 +1059,66 @@ function lowerSwitch(ctx: LowerContext, node: Node): LoweredStatements {
   const state = labelState(ctx)
   state.switchDepth += 1
   try {
-    return lowerSwitchCases(ctx, node, scrutinee, view.caseBlock.clauses)
+    return lowerSwitchCases(ctx, scrutinee, view.caseBlock.clauses)
   } finally {
     state.switchDepth -= 1
   }
 }
 
-function lowerSwitchCases(ctx: LowerContext, node: Node, scrutinee: TsirExpr, clauses: readonly Node[]): LoweredStatements {
-  const cases: { match: { k: "literal"; values: (string | number | boolean | null)[] }; body: readonly TsirStmt[]; fallsThrough: false }[] = []
+type LabelValue = string | number | boolean | null
+
+/** The clauses of a `switch`, read into the TSIR's cases (tested in order, the first that holds the value runs) and its one
+ * `default` slot (read after every case).
+ *
+ * A clause whose body holds no statement runs the body of the next clause that has one, so it shares that clause's body:
+ * the labels of a run of such clauses are one case. When `default` is among them, the body is the `default` slot, which a
+ * value of those labels reaches because no case holds it (T-P6-324). A run at the end has no body to share: it does nothing.
+ *
+ * A body that can reach its end continues into the next one in JavaScript, which neither a case nor the slot can say: it
+ * is refused at its clause (T-CHK-32 for a `default`), unless no clause below it has a body. */
+function lowerSwitchCases(ctx: LowerContext, scrutinee: TsirExpr, clauses: readonly Node[]): LoweredStatements {
+  const cases: { match: { k: "literal"; values: LabelValue[] }; body: readonly TsirStmt[]; fallsThrough: false }[] = []
   let defaults: readonly TsirStmt[] | null = null
-  let pending: (string | number | boolean | null)[] = []
-  for (const [index, clause] of clauses.entries()) {
-    if (clause.kind === SyntaxKind.DefaultClause) {
-      if (pending.length > 0) {
-        return refuseStmt(ctx, "TSL-E235", clause, "this case falls through into default — every non-empty case ends with break/return")
-      }
-      const lowered = withLocalScope(ctx, () => lowerStmtList(ctx, (clause as unknown as { statements: readonly Node[] }).statements))
-      if (isDiagnostic(lowered)) return lowered
-      // The TSIR `switch` has one `default` slot, read after every case: a default that is followed by another clause and
-      // can reach its end (an EMPTY body included) would continue into that clause in JavaScript, which the slot cannot say.
-      if (index < clauses.length - 1 && completesNormally(lowered)) {
-        return refuseStmt(ctx, "TSL-E235", clause, "this default falls through into the next case — end it with break, continue, return or throw, or move it last")
-      }
-      defaults = lowered
-      continue
+  const labelsOfDefault = new Set<LabelValue>()
+  let labels: LabelValue[] = []
+  let withDefault = false
+  const close = (body: readonly TsirStmt[]): void => {
+    if (withDefault) {
+      defaults = body
+      for (const value of labels) labelsOfDefault.add(value)
+    } else {
+      // JavaScript takes the first clause with the label: a case below the default that repeats one of the default's
+      // labels never runs for it, and without another label never runs.
+      const values = labels.filter((value) => !labelsOfDefault.has(value))
+      if (values.length > 0) cases.push({ match: { k: "literal", values }, body, fallsThrough: false })
     }
-    const caseView = clause as unknown as { expression: Node; statements: readonly Node[] }
-    const label = caseLabel(ctx, caseView.expression)
-    if ("refusal" in label) return refuseStmt(ctx, "TSL-E235", clause, label.refusal)
-    const literal = label.value
-    pending.push(literal)
-    if (caseView.statements.length === 0) continue // empty-case grouping
+    labels = []
+    withDefault = false
+  }
+  /** The last clause with a body, when that body can reach its end. */
+  let falling: Node | undefined
+  for (const clause of clauses) {
+    if (clause.kind === SyntaxKind.DefaultClause) withDefault = true
+    else {
+      const label = caseLabel(ctx, (clause as unknown as { expression: Node }).expression)
+      if ("refusal" in label) return refuseStmt(ctx, "TSL-E235", clause, label.refusal)
+      labels.push(label.value)
+    }
     // Each TSIR case body is its own scope (JavaScript shares one across the
     // case block; a binding read from another case is refused, TSL-E213).
-    const lowered = withLocalScope(ctx, () => lowerStmtList(ctx, caseView.statements))
-    if (isDiagnostic(lowered)) return lowered
-    if (completesNormally(lowered)) {
-      return refuseStmt(ctx, "TSL-E235", clause, "this case falls through — end every non-empty case with break, continue, return or throw")
+    const body = withLocalScope(ctx, () => lowerStmtList(ctx, (clause as unknown as { statements: readonly Node[] }).statements))
+    const refused = isDiagnostic(body)
+    if (falling !== undefined && (refused || body.length > 0)) {
+      return refuseStmt(ctx, "TSL-E235", falling, falling.kind === SyntaxKind.DefaultClause
+        ? "this default falls through into the next case — end it with break, continue, return or throw, or move it last"
+        : "this case falls through into the next clause — end it with break, continue, return or throw")
     }
-    cases.push({ match: { k: "literal", values: pending }, body: lowered, fallsThrough: false })
-    pending = []
+    if (refused) return body
+    if (body.length === 0) continue
+    if (completesNormally(body)) falling = clause
+    close(body)
   }
-  if (pending.length > 0) {
-    return refuseStmt(ctx, "TSL-E235", node, "the last case falls out of the switch — give it a body with break/return (empty-case grouping is the only allowed fall-through)")
-  }
+  if (labels.length > 0 || withDefault) close([])
   return [ { k: "switch", scrutinee, cases, default: defaults } ]
 }
 
@@ -1208,7 +1224,7 @@ function breaksOutOf(stmt: TsirStmt, label: string | null, unlabelled: boolean):
 }
 
 /** What a `case` expression says: the value the IR compares the scrutinee with, or the reason it says none. */
-type CaseLabel = { readonly value: string | number | boolean | null } | { readonly refusal: string }
+type CaseLabel = { readonly value: LabelValue } | { readonly refusal: string }
 
 /** Case expressions must be literal values; anything else is a shape the IR's literal-match cannot represent.
  *

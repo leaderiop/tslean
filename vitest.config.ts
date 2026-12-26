@@ -109,6 +109,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/binder-of-a-number-field.test.ts",
   "packages/translate/test/block-lambda.test.ts",
   "packages/translate/test/index-of-a-literal-text.test.ts",
+  "packages/translate/test/last-switch-clause.test.ts",
   "packages/translate/test/literal-alias-text.test.ts",
   "packages/translate/test/math-computed-member.test.ts",
   "packages/translate/test/loose-equality-same-type.test.ts",

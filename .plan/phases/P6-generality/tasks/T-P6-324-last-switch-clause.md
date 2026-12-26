@@ -3,7 +3,7 @@ id: T-P6-324
 title: "The last clause of a `switch` with no `break`, and `case 2: default:`, are refused as fall-through (TSL-E235)"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf196-impl-T-P6-324
 claimed_at: 2026-12-26T17:18Z
 size: S

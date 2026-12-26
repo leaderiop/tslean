@@ -12,7 +12,8 @@ const REL = `${DIR}/input.ts`
  * can reach its end continues into the NEXT clause in JavaScript, which the slot cannot say: the translation silently ran
  * the other body instead (`defaultMiddleFall`: Node 1011, Lean 1009). It is refused TSL-E235, exactly as a non-empty case
  * that falls through is. A default that jumps (`break`, `return`, `continue`, `throw`, an `if`/`else` whose branches all
- * jump) in any position, and a LAST default (with or without a `break`), are unchanged.
+ * jump) in any position, and a LAST default (with or without a `break`), are unchanged. An EMPTY default above a case shares
+ * that case's body and is extracted (T-P6-324).
  *
  * The Node-vs-Lean rows of the extracted controls are in `packages/translate/test/loops.test.ts` (it spawns Lean). */
 describe("T-CHK-32 a default that falls through into the next clause", () => {
@@ -30,15 +31,16 @@ describe("T-CHK-32 a default that falls through into the next clause", () => {
   const fixtureLines = async (): Promise<string[]> => (await import("node:fs")).readFileSync(`${repositoryRoot()}/${REL}`, "utf8").split("\n")
 
   it("the fixture holds the shapes the task names (a guard against an emptied fixture)", () => {
-    expect(REFUSED).toEqual(["refusedMiddleFall", "refusedEmptyDefaultAbove", "refusedIfCompletes", "refusedIfNoElse", "refusedBeforeGroup", "refusedBlock", "refusedAfterTerminatingCase"])
+    expect(REFUSED).toEqual(["refusedMiddleFall", "refusedIfCompletes", "refusedIfNoElse", "refusedBeforeGroup", "refusedBlock", "refusedAfterTerminatingCase"])
     expect(EXTRACTED).toEqual([
       "lastWithBreak", "lastWithoutBreak", "lastEmpty",
       "middleBreak", "middleReturn", "middleContinue", "middleThrow", "middleIfElse", "middleNestedIf", "middleBetweenGroups", "middleFirst", "middleBlock", "middleNestedSwitch",
+      "emptyDefaultAbove",
     ])
   })
 
-  it("refuses a non-terminating default above a case, an empty default above a case, and a default ending in an `if` with a completing branch (TSL-E235)", () => {
-    for (const name of ["refusedMiddleFall", "refusedEmptyDefaultAbove", "refusedIfCompletes"]) {
+  it("refuses a non-terminating default above a case, and a default ending in an `if` with a completing branch (TSL-E235)", () => {
+    for (const name of ["refusedMiddleFall", "refusedIfCompletes"]) {
       expect(outcomeOf(name), name).toMatchObject({ status: "refused", codes: ["TSL-E235"] })
     }
   })

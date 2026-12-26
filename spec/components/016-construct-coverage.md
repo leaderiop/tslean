@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.31 |
+> | Revision | 1.32 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.32 (2026-12-26): CCR-EL-422 — T-P6-324 states what is refused of a `switch`: a body that continues into another body. The last clause without `break` and labels grouped with `default` are modelled. |
 > | Change History | 1.31 (2026-12-25): CCR-EL-394 — T-P6-178 (EL-COMP-018 revision 1.10): the `BinaryExpression` row names the `in` that is modelled over records with no tag. |
 > | Change History | 1.30 (2026-12-25): CCR-EL-390 — T-P6-186 (EL-COMP-015 revision 1.10): the `NewExpression` row no longer lists a Map keyed by a string enum or a literal union as a deliberate limit; it is modelled. |
 > | Change History | 1.29 (2026-12-25): CCR-EL-386 — T-P6-166 (EL-COMP-008 revision 1.114): the `TupleType` row no longer lists the widening of a tuple member by member as a limit; it is converted. A tuple at an array type stays `TSL-E512`. |
@@ -66,7 +67,7 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `BreakStatement` | modelled | `break`, single-level |
 | `ReturnStatement` | modelled | `return` with or without value |
 | `WithStatement` | refused (TSL-E234) | TSL-E234 — `with` statements |
-| `SwitchStatement` | modelled | `switch` with literal case matches; fall-through refused |
+| `SwitchStatement` | modelled | `switch` with literal case matches; clauses without a body share the next one's, `default` included; a body that continues into another body refused |
 | `LabeledStatement` | modelled | labels carried on break/continue/loop |
 | `ThrowStatement` | modelled | `throw` |
 | `TryStatement` | modelled | `try`/catch/finally |

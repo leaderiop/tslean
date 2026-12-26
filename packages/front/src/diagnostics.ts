@@ -184,7 +184,7 @@ export const CODES = {
   "TSL-E235": {
     block: "stmt",
     title: "Switch fall-through with a non-empty case body",
-    hint: "End every non-empty case with break, continue, return or throw; empty cases may group.",
+    hint: "End every clause that has a body, except the last one, with break, continue, return or throw; clauses without a body share the next one's.",
   },
   "TSL-E236": {
     block: "stmt",

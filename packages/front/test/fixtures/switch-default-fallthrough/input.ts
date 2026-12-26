@@ -1,7 +1,7 @@
 // T-CHK-32 fixture: a `default` that is not the last clause.
 //
 // JavaScript matches the cases first and runs the default only when none matches, but a default that completes
-// normally continues into the NEXT clause. The TSIR `switch` has one `default` slot read last, so such a default
+// normally continues into the body of the NEXT clause. The TSIR `switch` has one `default` slot read last, so such a default
 // cannot be represented: it is refused TSL-E235. Functions named `refused*` are the refusals; every other function is
 // extracted, and the translate-side test (packages/translate/test/loops.test.ts) runs it in Node and in real Lean.
 
@@ -25,18 +25,6 @@ export const refusedMiddleFall = (x: number, c: boolean): number => {
       r += 9
     case 2:
       r += 2
-      break
-  }
-  return r
-}
-
-/** An EMPTY default above a case is the same grouping: Node sets `r = 2` for every x, the TSIR default was empty. */
-export const refusedEmptyDefaultAbove = (x: number): number => {
-  let r = 0
-  switch (x) {
-    default:
-    case 2:
-      r = 2
       break
   }
   return r
@@ -361,6 +349,20 @@ export const middleNestedSwitch = (x: number, y: number): number => {
           break
       }
       break
+    case 2:
+      r = 2
+      break
+  }
+  return r
+}
+
+// --- extracted: a default with no body shares the next clause's -----------------------------------------------------
+
+/** An EMPTY default above a case is a grouping: `r = 2` for every x (T-P6-324; refused before). */
+export const emptyDefaultAbove = (x: number): number => {
+  let r = 0
+  switch (x) {
+    default:
     case 2:
       r = 2
       break

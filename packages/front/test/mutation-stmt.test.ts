@@ -54,9 +54,7 @@ const REFUSED: readonly (readonly [name: string, marker: string, code: string, t
   ["nonNullIncrement", "o.n!++", "TSL-E215", "`++`/`--` of something other than a local, or a field or element path rooted at one"],
   ["callResultIncrement", "f().n++", "TSL-E215", "`++`/`--` of something other than a local, or a field or element path rooted at one"],
   ["recordLogical", "??=", "TSL-E215", "a logical assignment to an element: JavaScript reads the element with its read type"],
-  ["defaultAfterCase", "default:", "TSL-E235", "this case falls through into default — every non-empty case ends with break/return"],
-  ["lastCaseFallsOut", "switch (x)", "TSL-E235", "the last case falls out of the switch — give it a body with break/return"],
-  ["caseFallsThrough", "case 1:", "TSL-E235", "this case falls through — end every non-empty case with break, continue, return or throw"],
+  ["caseFallsThrough", "case 1:", "TSL-E235", "this case falls through into the next clause — end it with break, continue, return or throw"],
   ["forOfExpressionHead", "for (a of xs)", "TSL-E230", "for…of needs exactly one `const <name>` or `let <name>` binding"],
   ["forOfDestructure", "for (const [a] of xs)", "TSL-E230", "destructuring for…of bindings are outside the verified subset — bind the element, then pick fields"],
   ["forOfVar", "for (var a of xs)", "TSL-E231", "`var` hoists across blocks — use `let`, or `const` when never reassigned"],
@@ -72,7 +70,7 @@ const REFUSED: readonly (readonly [name: string, marker: string, code: string, t
 ]
 
 /** Declarations that lower (the form is admitted). */
-const EXTRACTED = ["parenAssign", "continueOuter"]
+const EXTRACTED = ["parenAssign", "continueOuter", "defaultAfterCase", "lastCaseFallsOut"]
 
 /** An update hoisted out of an assignment's right side is refused (TSL-E215) only when it replaces an object the target is
  * reached through. `o.m++` and `xs[0]++` update a sibling place, so the lowering keeps them; the declaration is refused
