@@ -265,6 +265,7 @@ export function mapObject(
       return ref
     }
   }
+  caches(ctx).asked.set(handleId, instance)
   if (expanding.has(handleId)) {
     if (instance !== undefined) {
       const chosen = caches(ctx).recursiveInstances.get(handleId) ?? genericInstanceId(ctx, instance, at, depth)
@@ -272,7 +273,6 @@ export function mapObject(
       caches(ctx).recursiveInstances.set(handleId, chosen)
       return { k: "ref", decl: chosen }
     }
-    caches(ctx).reentered += 1
     return typeDiagnostic(
       ctx,
       "TSL-E118",
@@ -280,12 +280,9 @@ export function mapObject(
       `recursive type ${ctx.adapter.typeText(type)} has no non-generic declaration to refer to`,
     )
   }
-  if (instance !== undefined) {
-    const polymorphic = polymorphicRecursion(ctx, instance, at)
-    if (polymorphic !== undefined) {
-      caches(ctx).reentered += 1
-      return polymorphic
-    }
+  if (instance !== undefined && repeatedExpansion(ctx, instance)) {
+    const { name } = instance
+    return typeDiagnostic(ctx, "TSL-E118", at, `polymorphic recursion: ${name} re-enters itself at a type argument that contains an argument of the enclosing ${name} instantiation, so its instantiations never close`)
   }
   expanding.add(handleId)
   if (instance !== undefined) caches(ctx).expandingInstances.set(handleId, instance)
@@ -675,16 +672,13 @@ function namedInstanceRecord(
  * properly contains a type argument of that enclosing instantiation (`Nest<number>` → `Nest<Nest<number>>`, or
  * `Nest<number[]>`). Each such step is a new instantiation, so the set never closes: it is refused, never expanded until
  * the depth bound. Conservative: a growing argument whose own instantiation would close is refused as well. */
-function polymorphicRecursion(ctx: TypeMapContext, instance: GenericInstance, at: Node): Diagnostic | undefined {
+export function repeatedExpansion(ctx: TypeMapContext, instance: GenericInstance): boolean {
   for (const outer of caches(ctx).expandingInstances.values()) {
     if (outer.symbolId !== instance.symbolId) continue
     const outerIds = new Set(outer.args.map((arg) => ctx.adapter.typeId(arg)))
-    if (instance.args.some((arg) => properlyContains(ctx, arg, outerIds, 0))) {
-      const name = instance.name
-      return typeDiagnostic(ctx, "TSL-E118", at, `polymorphic recursion: ${name} re-enters itself at a type argument that contains an argument of the enclosing ${name} instantiation, so its instantiations never close`)
-    }
+    if (instance.args.some((arg) => properlyContains(ctx, arg, outerIds, 0))) return true
   }
-  return undefined
+  return false
 }
 
 /** Whether a type argument of `type` (of a reference: an instantiation, an array), at any depth up to the bound, has one

@@ -5,9 +5,9 @@ import type { TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile, TypeRef } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { findEmbeddedDiagnostic } from "../lower/context.ts"
-import { declaredTypeNames } from "./naming.ts"
-import { mapType } from "./map-type.ts"
-import { fieldSignature } from "./structural.ts"
+import { declaredTypeNames, namesAType } from "./naming.ts"
+import { mapType, nameSpelledAt } from "./map-type.ts"
+import { fieldSignature, repeatedExpansion } from "./structural.ts"
 import type { GenericInstance } from "./structural.ts"
 import { importedRecordClasses, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./classes.ts"
 import { notePrototypeKeys } from "../ownership/exact.ts"
@@ -221,6 +221,56 @@ class JournaledSet<V> extends Set<V> {
   }
 }
 
+/** A `Map` that outlives every rollback, and says when it is written. */
+class LastingMap<K, V> extends Map<K, V> {
+  readonly #written: () => void
+
+  constructor(written: () => void) {
+    super()
+    this.#written = written
+  }
+
+  override set(key: K, value: V): this {
+    this.#written()
+    return super.set(key, value)
+  }
+
+  override delete(key: K): boolean {
+    this.#written()
+    return super.delete(key)
+  }
+
+  override clear(): void {
+    this.#written()
+    super.clear()
+  }
+}
+
+/** A `Set` that outlives every rollback, and says when it is written. */
+class LastingSet<V> extends Set<V> {
+  readonly #written: () => void
+
+  constructor(written: () => void) {
+    super()
+    this.#written = written
+  }
+
+  override add(value: V): this {
+    this.#written()
+    return super.add(value)
+  }
+
+  override delete(value: V): boolean {
+    this.#written()
+    return super.delete(value)
+  }
+
+  override clear(): void {
+    this.#written()
+    super.clear()
+  }
+}
+
 /** A declaration's site (T-P0-27): the span the declaration is reported at, and whether it is the declaration's own
  * top-level statement (a named type), which no other site replaces. */
 interface DeclSite {
@@ -243,8 +293,14 @@ interface Answer {
   readonly state: number
   readonly typeBindings: TypeMapContext["typeBindings"]
   readonly instantiateConditional: TypeMapContext["instantiateConditional"]
+  /** The alias `at` names where the type was mapped ({@link aliasNamedAt}). */
+  readonly alias: string | undefined
   /** How many levels below its own the mapping went: the depth bound refuses the type where it does not have them. */
   readonly height: number
+  /** The object types the mapping asked the expansions under way about. */
+  readonly asked: ReadonlyMap<number, GenericInstance | undefined>
+  /** Those of them that were being expanded around it: it refers to each, and expands every other. */
+  readonly within: ReadonlySet<number>
   /** The declarations whose site the mapping noted. */
   readonly noted: ReadonlySet<string>
 }
@@ -317,11 +373,12 @@ class TypeMapCaches {
    * module's collection inside an import cycle. */
   readonly classMembers: Map<TypeId, readonly ClassMember[]> = new JournaledMap<TypeId, readonly ClassMember[]>(this.#journal)
   /** Checker type ids of the object types being expanded in place right now
-   * (recursion guard of `mapObject`). `unread`, as {@link expandingInstances}: a mapping that meets one of them changes
-   * `recursiveInstances`, or counts in {@link reentered}. */
+   * (recursion guard of `mapObject`). `unread`: the state of the caches does not say which they are, so each answer names the types it
+   * asked this about ({@link asked}), and is taken only where it would be told the same ({@link sameExpansions}). */
   readonly expanding: Set<number> = new JournaledSet<number>(this.#journal, { unread: true })
   /** The instantiations of a generic interface being expanded in place right now (T-P0-31): checker type id → the
-   * generic's symbol id and the instantiation's type arguments. Read to refuse polymorphic recursion. */
+   * generic's symbol id and the instantiation's type arguments. Read to refuse polymorphic recursion. `unread`, as {@link expanding}: a
+   * kept answer asks again, for each instantiation it expanded, whether it repeats one of these. */
   readonly expandingInstances: Map<number, GenericInstance> = new JournaledMap<number, GenericInstance>(this.#journal, { unread: true })
   /** The declaration chosen for an instantiation of a generic interface that re-entered itself while it was being
    * expanded (T-P0-31): checker type id → the instantiation's declaration id, registered when the outer expansion ends. */
@@ -341,8 +398,9 @@ class TypeMapCaches {
   readonly shapeRecords: Map<TypeId, boolean> = new JournaledMap<TypeId, boolean>(this.#journal)
   /** What an earlier collection pass found for the records of `shapeRecords` once every declaration was mapped (T-P6-208): the
    * variant of a union it kept, or the interface, with the same fields. It is refused in no later pass: it refers to what the
-   * record in its place referred to. Not journaled: it outlives the rollback of the pass that found it. */
-  readonly settledRecords: Map<TypeId, TypeId> = new Map<TypeId, TypeId>()
+   * record in its place referred to. Not journaled: it outlives the rollback of the pass that found it, so a write to it forgets
+   * the {@link answers} instead. */
+  readonly settledRecords: Map<TypeId, TypeId> = new LastingMap<TypeId, TypeId>(() => this.#forgetAnswers())
   /** The unions whose variant record an object type has claimed (`variantRecordOf`, T-P2-77), or chosen before a union with
    * a variant whose name was taken (`chooseVariants`, T-P6-208). After a collection pass,
    * one that the pass refused (positivity, a transitive refusal) makes `collectTypeDecls` run the pass again with it
@@ -350,8 +408,8 @@ class TypeMapCaches {
   readonly claimedUnions: Set<TypeId> = new JournaledSet<TypeId>(this.#journal)
   /** Unions refused by an earlier collection pass after an object type claimed one of their variants (T-P2-77): no object
    * type claims them, in either declaration order, as the checker path does not once the refusal has removed them. Not
-   * journaled: it outlives the rollback of the pass that found them. */
-  readonly unclaimableUnions: Set<TypeId> = new Set<TypeId>()
+   * journaled, as {@link settledRecords}. */
+  readonly unclaimableUnions: Set<TypeId> = new LastingSet<TypeId>(() => this.#forgetAnswers())
   /** The unions a member type literal is a variant of (T-P2-82): the checker symbol id of a registered union's member →
    * the ids of the unions that registered it. A value of `N` narrowed to a member has the type of `N`'s own member (the
    * same declaration, hence the same symbol), so it is `N`'s variant record even when a union declared earlier has a
@@ -370,16 +428,21 @@ class TypeMapCaches {
    * classes, non-string enums, positivity, unresolvable aliases. */
   readonly diagnostics: Diagnostic[] = []
   /** What types were mapped to ({@link mappedOnce}): one table for the types of a library adapter and one for all others. Not
-   * journaled: each answer names the state of the caches it holds in. `settledRecords` and `unclaimableUnions` have no part in that
-   * state, and need none: they change between two passes of the collection, and a pass registers the names of the declarations,
-   * a new state, before it maps a type. */
+   * journaled: each answer names the state of the caches it holds in. */
   readonly answers: Readonly<Record<AnswerKind, Map<number, Answer>>> = { adapted: new Map(), structural: new Map() }
   /** The deepest nesting the mapping under way has reached, and the declarations it has noted a site of: not those a rollback
    * removed. */
   reached = 0
   noted: Set<string> = this.noting()
-  /** How often an object type was refused because it is, or repeats, one being expanded. */
-  reentered = 0
+  /** The object types the mapping under way has asked the expansions about, with the instantiation each is. A rollback takes none
+   * back: what the trial was told decided that it was undone. */
+  asked: Map<number, GenericInstance | undefined> = new Map()
+  /** How many types were refused so far. */
+  refused = 0
+
+  #forgetAnswers(): void {
+    for (const table of Object.values(this.answers)) table.clear()
+  }
 
   noting(): Set<string> {
     return new JournaledSet<string>(this.#journal, { unread: true })
@@ -591,17 +654,52 @@ export function noteDeclSite(ctx: TypeMapContext, id: string, at: Node, statemen
   sites.set(id, { span: spanOf(at, ctx.sourceFile, ctx.repoRoot), statement })
 }
 
+/** The own alias whose name `at` spells, which {@link mapType} takes for the type `at` names. */
+function aliasNamedAt(ctx: TypeMapContext, at: Node): string | undefined {
+  if (!namesAType(ctx.adapter, at)) return undefined
+  const spelled = nameSpelledAt(ctx.adapter, at)
+  return caches(ctx).aliases.has(spelled) ? spelled : undefined
+}
+
+/** Whether the expansions under way tell the mapping of `answer` what they told it: that the types it refers to are being expanded, that
+ * no other it asked about is, and that no instantiation it expands repeats one of theirs at a larger argument. */
+function sameExpansions(ctx: TypeMapContext, { asked, within }: Answer): boolean {
+  const { expanding, expandingInstances } = caches(ctx)
+  for (const id of within) if (!expanding.has(id)) return false
+  for (const id of expanding) if (asked.has(id) && !within.has(id)) return false
+  if (expandingInstances.size === 0) return true
+  for (const [id, instance] of asked) {
+    if (instance !== undefined && !within.has(id) && repeatedExpansion(ctx, instance)) return false
+  }
+  return true
+}
+
 /** `map()`, the mapping of `type`, unless the type was mapped before and a second mapping would give the same: a type that several
  * fields mention is mapped once, and not once per path that leads to it, which are exponentially many in the depth of types that
  * mention another twice (T-P6-380).
  *
- * The mapping of a type is a function of the type, of what the caches hold, of the bindings of the type parameters in force and,
- * through the depth bound alone, of the depth. So the answer of a mapping that left the caches as they were is the answer of every
- * later one in that state of the caches, under those bindings, where the bound leaves the levels it needs. The first mapping of a
- * type declares what it holds, which another type may be told apart by from then on, so the second one is the answer that is kept.
- * What a mapping does beside its answer is to note `at` as a site of the declarations it meets, and a kept answer does it too. A
- * refusal is located, so it is not kept: it ends the mapping of the type that holds it. Nor is the answer of a mapping that met one
- * of the types being expanded and mapped to something else: it is another one where that type is not being expanded. */
+ * An answer is taken only where all that its mapping read is the same. What {@link mapType} and what it calls read, and how the
+ * answer holds it:
+ *
+ * - The type, and what the checker and the syntax say of it and of the program: they do not change. So are the tables that hold only
+ *   that (`declaredTypeNames`, the union aliases, the service table, the facts of the library types, the string literals).
+ * - The caches: `state`, the number of what they hold. A write is a new number unless its cache is declared `unread`, so a new cache is
+ *   held by default. A mapping that wrote is not kept: what it wrote would be missing.
+ * - `settledRecords` and `unclaimableUnions`, which outlive a rollback and with it the number: a write forgets every answer.
+ * - `typeBindings` and `instantiateConditional`: they are part of the answer.
+ * - `at`: the alias it names is part of the answer. Else it is where a refusal and a site are, and no more.
+ * - The depth: `height`, for the bound. (An opaque library type maps its arguments from depth 0: they count from there, so the height is
+ *   at least what it needs.)
+ * - The expansions under way (`expanding`, `expandingInstances`): `asked` and `within`, asked again by {@link sameExpansions}.
+ * - The collection of another module, which refuses its classes until it is done: only a refusal depends on it.
+ *
+ * What a mapping refuses: a refusal is located, and it can come from the depth, from an expansion or from another module's collection,
+ * so it is not kept. Nor is an answer whose mapping met one and mapped to something else (the name of an instantiation, a library
+ * type, the array or the `Date` of a union, a trial that was undone): {@link mapType} counts each refusal, whatever its
+ * reason, so no place that drops one has to say so. A panic of the checker is thrown through here, and nothing is kept.
+ *
+ * What a mapping writes beside the caches: the sites it notes (`noted`: a taken answer notes `at` too), and the data class of a record
+ * and the record class of another module, which are written for good under the record they belong to. */
 export function mappedOnce<A extends TsirType | Diagnostic | undefined>(ctx: TypeMapContext, kind: AnswerKind, type: CheckerType, at: Node, depth: number, maxDepth: number, map: () => A): A | TsirType {
   const own = caches(ctx)
   const answers = own.answers[kind]
@@ -609,25 +707,34 @@ export function mappedOnce<A extends TsirType | Diagnostic | undefined>(ctx: Typ
   const { state } = own
   const { typeBindings, instantiateConditional } = ctx
   const known = answers.get(id)
-  if (known !== undefined && known.state === state && known.typeBindings === typeBindings && known.instantiateConditional === instantiateConditional && depth + known.height <= maxDepth) {
+  if (
+    known !== undefined && known.state === state && known.typeBindings === typeBindings && known.instantiateConditional === instantiateConditional &&
+    depth + known.height <= maxDepth && known.alias === aliasNamedAt(ctx, at) && sameExpansions(ctx, known)
+  ) {
     own.reached = Math.max(own.reached, depth + known.height)
     for (const decl of known.noted) noteDeclSite(ctx, decl, at)
+    for (const [object, instance] of known.asked) own.asked.set(object, instance)
     return known.mapped
   }
-  const outer = { reached: own.reached, noted: own.noted }
-  const { reentered } = own
+  const outer = { reached: own.reached, noted: own.noted, asked: own.asked }
+  const { refused } = own
   own.reached = depth
   own.noted = own.noting()
+  own.asked = new Map()
   try {
     const mapped = map()
-    if (mapped !== undefined && !("code" in mapped) && own.state === state && own.reentered === reentered) {
-      answers.set(id, { mapped, state, typeBindings, instantiateConditional, height: own.reached - depth, noted: new Set(own.noted) })
+    if (mapped !== undefined && !("code" in mapped) && own.state === state && own.refused === refused) {
+      const { asked } = own
+      const within = new Set([...own.expanding].filter((object) => asked.has(object)))
+      answers.set(id, { mapped, state, typeBindings, instantiateConditional, alias: aliasNamedAt(ctx, at), height: own.reached - depth, asked, within, noted: new Set(own.noted) })
     }
     return mapped
   } finally {
     for (const decl of own.noted) outer.noted.add(decl)
+    for (const [object, instance] of own.asked) outer.asked.set(object, instance)
     own.reached = Math.max(outer.reached, own.reached)
     own.noted = outer.noted
+    own.asked = outer.asked
   }
 }
 

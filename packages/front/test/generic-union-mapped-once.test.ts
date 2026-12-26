@@ -17,13 +17,17 @@ const INPUT = "\n// input.ts\n"
 
 /** `use` of the project of the file `source`, or of the two it holds. */
 function withSource<T>(source: string, use: (project: LoadedProject) => T): T {
+  const [types, input] = source.includes(INPUT) ? source.split(INPUT) : [undefined, source]
+  return withFiles({ ...(types === undefined ? {} : { "types.ts": types }), "input.ts": input! }, use)
+}
+
+/** `use` of the project of these files. */
+function withFiles<T>(files: Readonly<Record<string, string>>, use: (project: LoadedProject) => T): T {
   mkdirSync(join(root, ".tmp"), { recursive: true })
   const dir = mkdtempSync(join(root, ".tmp/mapped-once-"))
   try {
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", module: "nodenext", moduleResolution: "nodenext", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, types: [] }, include: ["input.ts"] }))
-    const [types, input] = source.includes(INPUT) ? source.split(INPUT) : [undefined, source]
-    if (types !== undefined) writeFileSync(join(dir, "types.ts"), types)
-    writeFileSync(join(dir, "input.ts"), input!)
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", module: "nodenext", moduleResolution: "nodenext", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, types: [] }, include: ["*.ts"] }))
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
     return withProject({ repoRoot: dir, tsconfig: "tsconfig.json" }, use)
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -94,6 +98,8 @@ const CHAINS: readonly (readonly [string, (n: number) => string])[] = [
 export interface N${n}<T> { readonly z: T }${INPUT}import type { N0 } from "./types.js"\nexport function f(x: N0<number>): void {}`],
   ["tuples", (n) => chain(n, (name, x) => `type ${name} = readonly [${x}, ${x}]`, END, "N0")],
   ["types of effect", (n) => `import type { Result } from "effect"\n${chain(n, (name, x) => `type ${name} = Result.Result<${x}, ${x}>`, END, "N0")}`],
+  ["records that lead back to the generic that holds them", (n) => `interface L<T> { readonly v: T; readonly top: { readonly a: N0<T>; readonly b: N0<T> } }
+${chain(n, (name, x) => `type ${name}<T> = readonly [${x}<T>, ${x}<T>]`, (e) => `type ${e}<T> = readonly [L<T> | null]`, "L<number>")}`],
   ["function types", (n) => chain(n, (name, x) => `type ${name} = (a: ${x}) => ${x}`, END, "N0")],
 ]
 
@@ -134,6 +140,109 @@ export function f(x: { readonly l: Bad<number>; readonly r: Bad<number> }): void
     // N0 is 3 tuples over an interface, one level each: 1 + n + 3 levels below the parameter.
     expect(mapParameter(source(4), 8).type).not.toHaveProperty("code")
     expect(mapParameter(source(5), 8).type).toMatchObject({ code: "TSL-E118" })
+  })
+})
+
+interface MappedModule {
+  /** The type of each parameter, by the name of its function and its place. */
+  readonly types: Readonly<Record<string, unknown>>
+  readonly declared: readonly unknown[]
+  /** How many answers were taken. */
+  readonly taken: number
+}
+
+/** What the types of the module `file` map to and declare. Not `reuse`: every type is mapped where it is met, as no answer is found. */
+const mappedModule = (project: LoadedProject, name: string, reuse: boolean, maxDepth: number): MappedModule => {
+  const file = project.sourceFiles.find((f) => f.fileName.endsWith(`/${name}`))!
+  const ctx = createTypeMapContext({ adapter: project.adapter, sourceFile: file, sourceFiles: project.sourceFiles, repoRoot: root, maxDepth })
+  let taken = 0
+  for (const table of Object.values(caches(ctx).answers)) {
+    const get = table.get.bind(table)
+    table.get = (id) => {
+      const known = reuse ? get(id) : undefined
+      if (known !== undefined) taken++
+      return known
+    }
+  }
+  collectTypeDecls(ctx, [file])
+  const types: Record<string, unknown> = {}
+  for (const statement of (file as unknown as { readonly statements: readonly Node[] }).statements) {
+    const { name: called, parameters } = statement as unknown as { readonly name?: { readonly text: string }; readonly parameters?: readonly Node[] }
+    for (const [i, at] of (parameters ?? []).entries()) types[`${called!.text}${i}`] = mapType(ctx, project.adapter.typeAt(at)!, at)
+  }
+  return { types, declared: [...declarations(ctx).values()].map((decl) => ({ decl, at: declarationSpan(ctx, decl.id) })), taken }
+}
+
+const orders = <T>(items: readonly T[]): readonly (readonly T[])[] =>
+  items.length < 2 ? [items] : items.flatMap((item, i) => orders([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [item, ...rest]))
+
+/** The modules of `bodies`, each after what `declared` holds, in one project: a checker is started once for all of them. */
+const withModules = (declared: string, bodies: readonly string[], use: (project: LoadedProject, body: string, name: string) => void): void => {
+  const [types, head] = declared.includes(INPUT) ? declared.split(INPUT) : [undefined, declared]
+  const names = bodies.map((_, i) => `m${i}.ts`)
+  const files = Object.fromEntries(names.map((name, i) => [name, `${head}\n${bodies[i]!}\nexport {}`]))
+  withFiles({ ...(types === undefined ? {} : { "types.ts": types }), ...files }, (project) => {
+    for (const [i, name] of names.entries()) use(project, bodies[i]!, name)
+  })
+}
+
+/** A generic whose instantiation at a number holds one at a list of it, and at a list holds none. */
+const G = "interface G<T> { readonly v: T; readonly k: T extends number ? { readonly p: G<T[]> } : null }"
+const FOREIGN_G = `export ${G}${INPUT}import type { G } from "./types.js"`
+const G_FIELDS = ["readonly x: G<number[]>", "readonly y: G<number[]>", "readonly z: G<number>"]
+
+describe("a kept answer is the one the mapping would give at its place (T-P6-380)", () => {
+  // `G<number[]>` alone is a record. Beneath `G<number>` it repeats the generic at a larger argument, which is refused.
+  it("a generic that grows is refused also after a use of it that does not, in every order of the fields", () => {
+    withModules(FOREIGN_G, orders(G_FIELDS).map((fields) => `export function f(q: { ${fields.join("; ")} }): void {}`), (project, body, name) => {
+      expect({ body, type: mappedModule(project, name, true, 32).types["f0"] }).toEqual({ body, type: expect.objectContaining({ code: "TSL-E118", message: expect.stringContaining("polymorphic recursion") }) })
+    })
+  })
+
+  it("and in every order of the functions", () => {
+    const functions = ["export function a(x: G<number[]>, y: G<number[]>): void {}", "export function b(z: G<number>): void {}", "export function c(x: G<number[]>): void {}"]
+    withModules(FOREIGN_G, orders(functions).map((order) => order.join("\n")), (project, body, name) => {
+      const codes = Object.fromEntries(Object.entries(mappedModule(project, name, true, 32).types).map(([key, type]) => [key, (type as { readonly code?: string }).code]))
+      expect({ body, codes }).toEqual({ body, codes: { a0: undefined, a1: undefined, b0: "TSL-E118", c0: undefined } })
+    })
+  })
+
+  // The name of `P<D>` maps `D`, which the depth bound refuses two levels down: there alone the record is named by its fields.
+  it("the name of a record is the one its own place gives it, wherever the bound was met before", () => {
+    const type = `P<number${"[]".repeat(30)}>`
+    const nested = `{ readonly a: { readonly a: ${type} } }`
+    const functions = [`export function a(x: ${nested}, y: ${nested}): void {}`, `export function b(x: ${type}): void {}`]
+    withModules("interface P<T> { readonly n: number }", orders(functions).map((order) => order.join("\n")), (project, body, name) => {
+      expect({ body, type: mappedModule(project, name, true, 32).types["b0"] }).toEqual({ body, type: { k: "ref", decl: expect.stringMatching(/#P__arr/) } })
+    })
+  })
+
+  /** What a family is, its declarations, the fields whose orders it holds, and the depth bound. */
+  const FAMILIES: readonly (readonly [string, string, readonly string[], number])[] = [
+    ["generics of another module", FOREIGN_G, [...G_FIELDS, "readonly w: { readonly g: G<number[]> }"], 32],
+    ["generics of the module", G, [...G_FIELDS, "readonly w: { readonly g: G<number[]> }"], 32],
+    ["generics that name each other", `export interface A<T> { readonly b: B<T> | null; readonly v: T }\nexport interface B<T> { readonly v: T; readonly c: T extends string ? A<T[]> : null }${INPUT}import type { A, B } from "./types.js"`, ["readonly x: B<string[]>", "readonly y: A<string[]>", "readonly z: A<string>", "readonly w: B<number>"], 32],
+    ["recursive generics", "interface L<T> { readonly v: T; readonly next: L<T> | null; readonly two: { readonly l: L<T> | null } }", ["readonly x: L<number>", "readonly y: { readonly l: L<number> | null }", "readonly z: L<string>", "readonly w: L<number>"], 32],
+    ["recursive generics that hold a type which names them", "interface L<T> { readonly v: T; readonly a: In<T>; readonly b: In<T> }\ntype In<T> = { readonly o: Out<T>; readonly p: Out<T> }\ntype Out<T> = { readonly l: L<T> | null }", ["readonly x: L<number>", "readonly y: In<number>", "readonly z: Out<number>", "readonly w: { readonly l: L<number> | null }"], 32],
+    ["records that hold themselves", `type C<T> = { readonly v: T; readonly u: { readonly k: "a"; readonly c: C<T> } | { readonly k: "b" } }`, ["readonly x: C<number>", "readonly y: { readonly c: C<number> }", "readonly z: C<string>", "readonly w: number"], 32],
+    ["names met near the bound", "interface P<T> { readonly n: number }", ["readonly x: P<number[][][]>", "readonly y: { readonly a: P<number[][][]> }", "readonly z: { readonly a: { readonly a: P<number[][][]> } }", "readonly w: { readonly a: P<number[][][]> }"], 5],
+    ["types met near the bound", "", ["readonly x: number[][]", "readonly y: { readonly a: number[][] }", "readonly z: { readonly a: { readonly a: number[][] } }", "readonly w: { readonly a: number[][] }"], 5],
+    ["types met past the bound", "", ["readonly x: number[][]", "readonly y: { readonly a: number[][] }", "readonly z: { readonly a: { readonly a: number[][] } }", "readonly w: { readonly a: number[][] }"], 4],
+    ["opaque types whose arguments are met near the bound", `export interface O<T> {}${INPUT}import type { O } from "./types.js"`, ["readonly x: O<number[][][]>", "readonly y: { readonly a: O<number[][][]> }", "readonly z: { readonly a: { readonly a: O<number[][][]> } }", "readonly w: { readonly a: O<number[][][][][]> }"], 4],
+    ["arguments that do not map", "interface P<T> { readonly n: number }\ninterface Q<T> { readonly p: P<T>; readonly q: P<T> }", ["readonly x: P<symbol>", "readonly y: Q<symbol>", "readonly z: { readonly q: Q<number>; readonly l: readonly [number]; readonly r: readonly [number] }", "readonly w: P<any>"], 32],
+  ]
+  it.each(FAMILIES)("%s: in every order the types and declarations are those of a mapper that keeps none", (_, declared, fields, maxDepth) => {
+    const bodies = orders(fields).flatMap((order) => [
+      `export function f(a: { ${order.join("; ")} }, b: { ${order.slice(0, 2).join("; ")} }): void {}`,
+      order.map((field, i) => `export function f${i}(x: ${field.replace(/^readonly \w+: /, "")}): void {}`).join("\n"),
+    ])
+    let taken = 0
+    withModules(declared, bodies, (project, body, name) => {
+      const [reused, fresh] = [mappedModule(project, name, true, maxDepth), mappedModule(project, name, false, maxDepth)]
+      taken += reused.taken
+      expect({ body, types: reused.types, declared: reused.declared }).toEqual({ body, types: fresh.types, declared: fresh.declared })
+    })
+    expect(taken).toBeGreaterThan(0)
   })
 })
 
@@ -196,6 +305,102 @@ describe("when the answer of a type is taken again (mappedOnce)", () => {
       write(ctx)
       rollbackTypeMap(ctx, checkpoint)
     })).toBe(1)
+  })
+
+  // They outlive a rollback, and with it the number of the state.
+  it.each<readonly [string, (ctx: TypeMapContext) => void]>([
+    ["settledRecords.set", (ctx) => caches(ctx).settledRecords.set(R, R)],
+    ["settledRecords.delete", (ctx) => caches(ctx).settledRecords.delete(R)],
+    ["settledRecords.clear", (ctx) => caches(ctx).settledRecords.clear()],
+    ["unclaimableUnions.add", (ctx) => caches(ctx).unclaimableUnions.add(R)],
+    ["unclaimableUnions.delete", (ctx) => caches(ctx).unclaimableUnions.delete(R)],
+    ["unclaimableUnions.clear", (ctx) => caches(ctx).unclaimableUnions.clear()],
+  ])("not after %s, nor once the caches are rolled back", (_, write) => {
+    expect(timesMapped((ctx) => {
+      const checkpoint = checkpointTypeMap(ctx)
+      write(ctx)
+      rollbackTypeMap(ctx, checkpoint)
+    })).toBe(2)
+  })
+
+  it("not at a node that names another alias of the module", () => {
+    const answersAt = (aliases: readonly string[]): number =>
+      withSource("type A = { readonly a: number }\ntype B = { readonly b: number }\nexport function f(a: A, b: B): void {}", ({ adapter, sourceFiles }) => {
+        const file = sourceFiles.find((f) => f.fileName.endsWith("/input.ts"))!
+        const ctx = createTypeMapContext({ adapter, sourceFile: file, sourceFiles, repoRoot: root })
+        for (const alias of aliases) caches(ctx).aliases.set(alias, ANSWER)
+        const { parameters } = (file as unknown as { readonly statements: readonly { readonly parameters: readonly { readonly type: Node }[] }[] }).statements[2]!
+        const type = adapter.typeAt(parameters[0]!.type)!
+        let times = 0
+        for (const { type: at } of [...parameters, ...parameters]) mappedOnce(ctx, "structural", type, at, 0, 3, () => (times++, ANSWER))
+        return times
+      })
+    // The name of a declaration that is no alias of the caches decides nothing.
+    expect(answersAt([])).toBe(1)
+    // One answer is kept, that of the last place.
+    expect(answersAt(["A"])).toBe(4)
+    expect(answersAt(["A", "B"])).toBe(4)
+  })
+
+  describe("under other expansions", () => {
+    /** How often a type is mapped that asks about the object type 7, while `first` are being expanded, and then while `second` are. */
+    const timesUnder = (first: readonly number[], second: readonly number[], around: boolean): number => {
+      let times = 0
+      withContext((ctx, [at], [inner, outer]) => {
+        const { expanding } = caches(ctx)
+        const ask = () => mappedOnce(ctx, "structural", inner!, at!, 1, 3, () => (caches(ctx).asked.set(7, undefined), times++, ANSWER))
+        const once = (kind: "structural" | "adapted") => (around ? mappedOnce(ctx, kind, outer!, at!, 0, 3, () => (ask(), times++, ANSWER)) : ask())
+        const under = (ids: readonly number[], use: () => void) => {
+          for (const id of ids) expanding.add(id)
+          use()
+          for (const id of ids) expanding.delete(id)
+        }
+        // Around it, the first mapping keeps what the inner one asks when it is mapped, and the other one when its answer is taken.
+        under(first, () => once("structural"))
+        if (around) under(first, () => once("adapted"))
+        times = 0
+        under(second, () => once("structural"))
+        if (around) under(second, () => once("adapted"))
+      })
+      return times
+    }
+    it.each([false, true])("it is taken where it is told the same (through a mapping around it: %s)", (around) => {
+      expect(timesUnder([], [], around)).toBe(0)
+      expect(timesUnder([], [8], around)).toBe(0)
+      expect(timesUnder([7], [7], around)).toBe(0)
+      expect(timesUnder([7, 8], [9, 7], around)).toBe(0)
+    })
+    it.each([false, true])("it is not where a type it expanded is being expanded, nor where one it refers to is not (through a mapping around it: %s)", (around) => {
+      // Both mappings around it are made again, and the inner one once.
+      const again = around ? 3 : 1
+      expect(timesUnder([], [7], around)).toBe(again)
+      expect(timesUnder([7], [], around)).toBe(again)
+      expect(timesUnder([7, 8], [8], around)).toBe(again)
+    })
+  })
+
+  it("not where an instantiation it expanded repeats one being expanded at a larger argument, but where it refers to that one", () => {
+    withSource("export function f(a: number, b: number[]): void {}", ({ adapter, sourceFiles }) => {
+      const file = sourceFiles.find((f) => f.fileName.endsWith("/input.ts"))!
+      const { parameters } = (file as unknown as { readonly statements: readonly { readonly parameters: readonly Node[] }[] }).statements[0]!
+      const [small, large] = parameters.map((p) => ({ symbolId: 1, name: "G", args: [adapter.typeAt(p)!], home: file }))
+      /** How often a type is mapped that asks about the instantiation 7 at the larger argument, first under `first`, then beside 9 at the smaller. */
+      const times = (first: boolean): number => {
+        const ctx = createTypeMapContext({ adapter, sourceFile: file, sourceFiles, repoRoot: root })
+        const { expanding, expandingInstances, asked } = caches(ctx)
+        const expand = (id: number, instance: typeof small) => (expanding.add(id), expandingInstances.set(id, instance!))
+        let n = 0
+        const ask = () => mappedOnce(ctx, "structural", small!.args[0]!, parameters[0]!, 0, 3, () => (n++, caches(ctx).asked.set(7, large), ANSWER))
+        if (first) expand(7, large)
+        ask()
+        expand(9, small)
+        ask()
+        expect(asked.has(7)).toBe(true)
+        return n
+      }
+      expect(times(false)).toBe(2)
+      expect(times(true)).toBe(1)
+    })
   })
 
   it("not a state that has the number of writes of another", () => {
@@ -299,21 +504,21 @@ describe("when the answer of a type is taken again (mappedOnce)", () => {
     })
   })
 
-  it("not where the mapping met a type that was being expanded", () => {
+  it("not where the mapping met a refusal, and mapped to something else", () => {
     let times = 0
     withContext((ctx, [at], [type]) => {
-      const ask = () => mappedOnce(ctx, "structural", type!, at!, 0, 3, () => (times++, caches(ctx).reentered++, ANSWER))
+      const ask = () => mappedOnce(ctx, "structural", type!, at!, 0, 3, () => (times++, caches(ctx).refused++, ANSWER))
       ask()
       ask()
     })
     expect(times).toBe(2)
   })
 
-  it("an object type that is, or repeats, one being expanded counts as such", () => {
-    const reentered = (source: string): number => caches(mapParameter(source).ctx).reentered
-    expect(reentered("export function f(x: { readonly n: number }): void {}")).toBe(0)
-    expect(reentered("interface M<T> { readonly v: T; readonly next: M<T> | undefined }\nclass M<T> {}\nexport function f(x: M<number>): void {}")).toBeGreaterThan(0)
-    expect(reentered("interface P<T> { readonly v: T; readonly next: P<P<T>> | undefined }\nexport function f(x: P<number>): void {}")).toBeGreaterThan(0)
+  it("an object type that is, or repeats, one being expanded counts as a refusal", () => {
+    const refused = (source: string): number => caches(mapParameter(source).ctx).refused
+    expect(refused("export function f(x: { readonly n: number }): void {}")).toBe(0)
+    expect(refused("interface M<T> { readonly v: T; readonly next: M<T> | undefined }\nclass M<T> {}\nexport function f(x: M<number>): void {}")).toBeGreaterThan(0)
+    expect(refused("interface P<T> { readonly v: T; readonly next: P<P<T>> | undefined }\nexport function f(x: P<number>): void {}")).toBeGreaterThan(0)
   })
 
   it("the levels a taken answer needs count for the mapping around it", () => {

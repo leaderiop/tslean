@@ -3,7 +3,7 @@ id: T-P6-335
 title: "`restMarks` writes the marks of a declaration again on every path to it: the translation takes a time exponential in the depth of types that mention another twice"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: obj-O7
 claimed_at: 2026-12-26T21:37Z
 size: S
@@ -98,7 +98,7 @@ Replaces what the entry above says of T-P6-380 and of the branch: `tsl/O7-mapped
 Not merged. `mappedOnce` (T-P6-380) takes an answer where a second mapping would give another one. Both cases give an outcome or a declaration that depends on the order of the source, where main gives the same in either order.
 
 Findings:
-- [ ] **F1. A program that main refuses is accepted, depending on the order of the fields.** What the key lacks: `expandingInstances`. The comment there ("a mapping that meets one of them changes `recursiveInstances`, or counts in `reentered`") covers an answer *made* while a type is being expanded, not one *taken* then. `polymorphicRecursion` refuses by what is being expanded, and a taken answer never asks it.
+- [x] **F1. A program that main refuses is accepted, depending on the order of the fields.** What the key lacks: `expandingInstances`. The comment there ("a mapping that meets one of them changes `recursiveInstances`, or counts in `reentered`") covers an answer *made* while a type is being expanded, not one *taken* then. `polymorphicRecursion` refuses by what is being expanded, and a taken answer never asks it.
   ```ts
   // types.ts
   export interface G<T> { readonly v: T; readonly k: T extends number ? { readonly p: G<T[]> } : null }
@@ -109,7 +109,7 @@ Findings:
   ```
   main: `A` and `b` refused TSL-E118 (polymorphic recursion). This branch: `A` typeOnly, `b` extracted. With `z` written before `x` and `y`: refused TSL-E118 in both. The same with `interface A`, and in the TSIR of `function b(x: G<number[]>, y: G<number[]>, z: G<number>)` and of `a(x, y: G<number[]>)`, `c(x, y: G<number[]>)`, `b(z: G<number>)`. The record it accepts has the right shape (the inner instance does close), so no false statement was found; the rule and the order of the source are what break. A generic of the module itself does not show it: it is in `instances` by then.
   Idea: keep with an answer the generic instances its mapping expanded, and take it only where `polymorphicRecursion` refuses none of them. Not taking any answer while an instance is being expanded restores the output of main (tried), but would lose the chains of generic interfaces.
-- [ ] **F2. An answer that swallowed the depth bound is taken where the bound is not met.** `height` says where the levels are *enough*; it does not say that a deeper level was refused and the refusal dropped. `namedInstanceRecord` drops it: an argument the body never reads that does not map leaves the structural record.
+- [x] **F2. An answer that swallowed the depth bound is taken where the bound is not met.** `height` says where the levels are *enough*; it does not say that a deeper level was refused and the refusal dropped. `namedInstanceRecord` drops it: an argument the body never reads that does not map leaves the structural record.
   ```ts
   interface P<T> { readonly n: number }
   type D = number[][]… // 30 times []; written out at each use below
@@ -118,7 +118,7 @@ Findings:
   ```
   main: the parameter of `b` is `P__arr(…)` in either order. This branch: `RecordN-c0673b76f27a` when `a` is first, `P__arr(…)` when `b` is first.
   Idea: count the refusal at the depth bound in `mapType` as `reentered` is counted, so that such an answer is not kept. Tried: the TSIR and the Lean text of 24 such programs are those of main again.
-- [ ] Correct the comments of `mappedOnce` and `expandingInstances` with it, add both programs as rows in both orders, and compare the output again.
+- [x] Correct the comments of `mappedOnce` and `expandingInstances` with it, add both programs as rows in both orders, and compare the output again.
 
 Added by the reviewer (missing rows; the code is unchanged):
 - `generic-union-mapped-once.test.ts`: 17 rows, a write to each cache a mapping reads is a new state, and its rollback the old one. Before, marking any of 13 caches `unread` survived the file (`ids`, `aliases`, `recursiveInstances`, `instances`, …); now each of the 17 is killed.
@@ -132,3 +132,27 @@ What was checked:
 - Line 314 of `lower-panic.test.ts`: with its `certain` removed the kill fails with `applyCallIdx: refused:TSL-E230 -> extracted:`; with it, it passes.
 - `npx vitest run` of the four test files of the slice exit 0 (145 passed; 163 with the new rows), `gen-tsir-goldens --check` exit 0, `gen-corpus-lean --check` exit 0, `pnpm typecheck:packages` exit 0, `check-front-hygiene` exit 0. The pre-merge gate was not run.
 - T-P6-335 and T-P6-381 (commit 7880ee075, with the new row of `held-types-compared-once.test.ts`) can merge alone after their own gate; nothing in them reads `mappedOnce`.
+
+### 2026-12-26T23:45Z · obj-O7 · in-progress → review (F1, F2 and their cause)
+- Done: what the mapping reads, writes, refuses and drops was listed from `mapType` and all it calls, and the comment of `mappedOnce` says for each how an answer holds it. The two programs show two of four gaps:
+  - **The expansions under way (F1).** An answer keeps the object types it asked `expanding` about, with the instantiation each is (`asked`), and which of them were being expanded around it (`within`). `sameExpansions` asks again when it is taken: those of `within` are being expanded, no other is, and no instantiation it expanded repeats one under way at a larger argument (`repeatedExpansion`, the test `mapObject` itself makes). So chains of generic interfaces of another module stay fast.
+  - **Refusals (F2).** `mapType` counts each refusal, whatever its reason, and an answer is not kept when its mapping met one. No place that drops a refusal has to say so: `namedInstanceRecord`, `libTypeFor`, `mapDateMember`, `mapArrayMember`, `withoutEmptyLists`. This replaces `reentered`. It also covers the refusal of a class whose module is still being collected, which is another one later.
+  - **The alias `at` names**: part of the answer. `mapType` takes it for the type, so a part of a type at such a node is mapped otherwise.
+  - **`settledRecords`, `unclaimableUnions`**: they outlive a rollback, which gives the state its old number back. A write forgets every answer.
+  - Default: a cache is part of the state unless it is declared `unread`, and any refusal prevents keeping.
+- Stays slow: a chain over an instantiation with an argument that does not map and that no field reads (`interface P<T> { readonly n: number }`, `P<any>`, `P<symbol>`). Its name drops a refusal, so nothing above it is kept: 57 342 reads on main and 69 629 here for 12 levels of `type N<T> = readonly [M<T>, M<T>]`; over `P<number>`, 36 867 and 136. To keep these, a refusal would have to say that its place did not cause it.
+- Tests (`generic-union-mapped-once.test.ts`): F1 in all orders of the fields and of the functions, F2 in both orders; 11 families in all 24 orders of 4 uses, inline and apart, equal with and without reuse (the test hides the answers in the tables; no switch in the product), each required to take an answer; a row for each new dependency; one more chain under the count bound. Red before the change: both F1 rows and F2. Two reviewer rows on `reentered` now name `refused`, with the same assertions.
+- Commands:
+  - `npx vitest run` of `lower-panic*`, `panic-survivors*`, `emission-throw-sweep`: exit 0, 440 passed. Line 314 as before. The file sweeps contained reads, and first failed on a second copy of one: `mapType` and `aliasNamedAt` now share `nameSpelledAt`.
+  - `npx vitest run` of the 38 other test files that use the mapper, the monomorphizer or the comparison of types: exit 0, 2102 passed.
+  - `tsc -p packages/tsconfig.json`, `check-front-hygiene`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`: exit 0.
+- Output against main's source at 350dff9cc: 612 fixture projects and the reviewer's 796 programs (`hand`, `hand2`, `ph`, `fz`, `fy`), TSIR, outcomes and Lean text: no difference.
+- Random modules, reuse against no reuse, bounds 4, 7 and 12: 1600 modules, no difference. The generator finds the defects of F1 and F2 when their dependency is taken out (11 and 5 differences in 400 modules). It finds none for the alias or for `within`: only the rows show those two.
+- Mutants: 41 of 41 killed (24 of the slice, 17 new). 38 of them ran before `nameSpelledAt` was split off, which moves lines only. One survived at first (an instantiation the answer refers to is asked for growth too); it has a row now.
+- Tree: base 350dff9cc for the runs, rebased since; see the commit
+- Baseline-only: no
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none
+- Open: `pnpm check`, deferred to the sentinel
+- Next: the same reviewer

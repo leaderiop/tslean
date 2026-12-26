@@ -2,7 +2,7 @@ import type { Diagnostic } from "@ts-lean/tsir"
 import { MEMBER_KINDS, UNKNOWN_TYPE, idName, isArrayMember, isDateMember, isUnknownType, typeofTagOfMember, variantName } from "@ts-lean/tsir"
 import type { MemberKind, TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
-import type { Node, SymbolRef, TypeAliasDeclaration, UnionTypeNode } from "../tsapi.ts"
+import type { CheckerAdapter, Node, SymbolRef, TypeAliasDeclaration, UnionTypeNode } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { refuse } from "../diagnostics.ts"
 import { spanOf } from "../span.ts"
@@ -17,13 +17,21 @@ import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey, refu
 import { brandedStringBase, isOpenString } from "./brand.ts"
 import { flatMembers } from "./substitution.ts"
 
-/** mapType: checker type → TsirType, or a registered E1xx refusal. */
+/** mapType: checker type → TsirType, or a registered E1xx refusal. Each refusal is counted, so that no mapping that drops one is kept
+ * for another place ({@link mappedOnce}). */
 export function mapType(
   ctx: TypeMapContext,
   type: CheckerType,
   at: Node,
   depth = 0,
 ): TsirType | Diagnostic {
+  const mapped = mapKind(ctx, type, at, depth)
+  if (isDiagnostic(mapped)) caches(ctx).refused += 1
+  return mapped
+}
+
+/** The mapping of a type by its kind: a library's, a declaration's, a primitive's, or one that holds other types. */
+function mapKind(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic {
   const maxDepth = ctx.maxDepth ?? 32
   if (depth > maxDepth) {
     return typeDiagnostic(ctx, "TSL-E118", at, "type nesting exceeded the mapper depth bound")
@@ -79,13 +87,7 @@ export function mapType(
   // the alias declaration carries the alias name as plain text, keying the
   // expansion map collectTypeDecls filled in (the branded type handle hides
   // every relation, and node-handle symbols go stale after collection).
-  let referenceName = propertyNameOf(ctx.adapter, at)
-  if (referenceName === "") {
-    // Some acquisition paths hand back handles whose `text` is not served
-    // (schema-wrapped types): the source text is the stable fallback for
-    // the alias-name lookup only (T-P1-17).
-    referenceName = certain(() => adapter.nodeText(at)).trim()
-  }
+  const referenceName = nameSpelledAt(adapter, at)
   // Only a site that names a type keys the lookup (T-P2-78): the text of a
   // literal is its value and that of an expression its own spelling, so `"x"`
   // or a parameter `T` read beside `type x`/`type T` took the alias.
@@ -205,6 +207,18 @@ function mapStructure(ctx: TypeMapContext, type: CheckerType, at: Node, depth: n
   }
 
   return mapObject(ctx, type, at, depth)
+}
+
+/** The text of `at` as the name of a declaration, or `""`. */
+export function nameSpelledAt(adapter: CheckerAdapter, at: Node): string {
+  let referenceName = propertyNameOf(adapter, at)
+  if (referenceName === "") {
+    // Some acquisition paths hand back handles whose `text` is not served
+    // (schema-wrapped types): the source text is the stable fallback for
+    // the alias-name lookup only (T-P1-17).
+    referenceName = certain(() => adapter.nodeText(at)).trim()
+  }
+  return referenceName
 }
 
 /** Whether the alias the text of `at` keys is the type `type` is (T-P6-237): `at` refers to the module's own top-level

@@ -3,7 +3,7 @@ id: T-P6-381
 title: "`unifyAgainst` compares the same two types again for every member of a union: the inference of type arguments takes a time exponential in the depth of generic unions"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: obj-O7
 claimed_at: 2026-12-26T21:37Z
 size: M
@@ -55,3 +55,6 @@ Slice of O7: the handoff is in T-P6-335.
 
 ### 2026-12-26T23:02Z · obj-O7-rev-1 · review → in-progress
 No finding in this case. It is on the branch of T-P6-380, which goes back; it can merge without it (reviewer entry in T-P6-335).
+
+### 2026-12-26T23:45Z · obj-O7 · in-progress → review
+Unchanged, with the slice: the handoff is in T-P6-335, last entry.
