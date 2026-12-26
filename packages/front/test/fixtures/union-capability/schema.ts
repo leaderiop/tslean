@@ -1,4 +1,4 @@
-import { Schema } from "effect/Schema"
+import * as Schema from "effect/Schema"
 
 const SubjectRef = Schema.Struct({ _tag: Schema.Literal("SubjectRef"), path: Schema.String })
 const ActionRef = Schema.Struct({ _tag: Schema.Literal("ActionRef"), path: Schema.String })

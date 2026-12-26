@@ -295,8 +295,8 @@ class TypeMapCaches {
    * later mention of the same instantiation is a `ref`, never a second expansion. */
   readonly instances: Map<number, TypeId> = new JournaledMap<number, TypeId>(this.#journal)
   /** What the collection chose for each tagged union an alias of the module declares, by the alias's name, before any field maps
-   * (T-P6-208): the tag field, and the record of the variant of each tag (`chooseVariants`). */
-  readonly chosenVariants: Map<string, { readonly tagField: string; readonly records: ReadonlyMap<TsirTag, { readonly id: TypeId; readonly name: string }> }> = new JournaledMap(this.#journal)
+   * (T-P6-208): the record of the variant of each tag (`chooseVariants`). */
+  readonly chosenVariants: Map<string, ReadonlyMap<TsirTag, { readonly id: TypeId; readonly name: string }>> = new JournaledMap(this.#journal)
   /** The refusal of each alias that did not map, by its name (T-P6-208). A later use of the union it declares is refused with it,
    * never mapped again: its members have no variant. */
   readonly refusedUnions: Map<string, Diagnostic> = new JournaledMap<string, Diagnostic>(this.#journal)

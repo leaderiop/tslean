@@ -15,8 +15,7 @@ const UNION_TSCONFIG = "packages/front/test/fixtures/union-capability/tsconfig.j
  *    union's own ref (previously TSL-E103).
  *  - Schema-derived unions: `typeof X.Type` where
  *    `const X = Schema.Union([...Schema.Struct({_tag: …})])` maps from the
- *    initializer's syntax (previously TSL-E103 — the schema wrapper hides
- *    the carried type from every checker relation).
+ *    type the checker gives the constant (T-P6-212).
  *  - non-discriminated unions keep refusing (08 D-10). */
 
 describe("discriminated union capability (T-P1-15)", () => {
@@ -38,7 +37,7 @@ describe("discriminated union capability (T-P1-15)", () => {
     expect(JSON.stringify(fieldMatch?.fields[1]?.type)).toContain("#Matcher")
   })
 
-  it("a Schema.Union-derived alias maps from the initializer syntax", async () => {
+  it("a Schema.Union-derived alias maps from the type of the constant", async () => {
     const { program } = await extractProgram(UNION_TSCONFIG, { repoRoot: repositoryRoot() })
     const module = program.modules.find((m) => m.path.endsWith("schema.ts"))
     const union = module?.types.find((t) => t.k === "union" && t.name === "ValueRef") as

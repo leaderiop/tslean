@@ -169,7 +169,8 @@ const RETIRED: readonly Survivor[] = [
     text: "a miss makes `valueDeclarationOf` answer undefined, which every caller reads as \"an ambient declaration (the host's value, not the program's)\": `valueOfSymbol` answers NotConstant (the key refuses TSL-E214); the namespace-member branch of `constantObjectLiteral` and `constantKeyValue` then take `objectMemberInitializer`, which reads the qualifier (`KM` of `KM.K`, an import namespace, not a `const`) as a constant object and finds none, so it answers NotConstant too. A host constant is never lowered as in-program, so no miss accepts a key. The wrap stays `certain` and is pinned by the source scan",
   },
 ]
-const TAG_SCAN = "`panic-survivors` `Both` (two tag candidates `_tag` and `kind` on every member): hiding `_tag` from one member in the first tag attempt makes that attempt unusable and the union is re-tagged by `kind`, a different accepted fragment (the base run tags it `_tag`); with `certain` the panic throws and the declaration is refused"
+const TAG_SCAN = "`panic-survivors` `Both` (two tag candidates `_tag` and `kind` on every member): hiding `_tag` from one member in the tag scan (`discriminantOf`, the one scan since T-P6-212) leaves `_tag` no tag and the union is re-tagged by `kind`, a different accepted fragment (the base run tags it `_tag`); with `certain` the panic throws and the declaration is refused"
+const MEMBER_FIELDS = "`panic-survivors` `Both`: the properties of a member, read for its fields once the tag is known (T-P6-212; the read of T-CHK-04 was the first of two tag scans): a miss gives the variant a record with no fields, a different accepted fragment"
 const SURVIVORS: readonly Survivor[] = [
   {
     key: "call-flows.ts:91", how: "fixture", sites: ["src/lower/call-flows.ts|const returned = certain(() => walk.adapter.signatureShape(signature).returnType)"],
@@ -214,15 +215,14 @@ const SURVIVORS: readonly Survivor[] = [
     key: "types.ts:1004", how: "proof", sites: ["src/types/map-type.ts|return mapIntersection(ctx, certain(() => adapter.intersectionParts(type)), at, depth)"],
     text: "a miss returns `[type]`, the intersection ITSELF; `mapIntersection` starts by refusing TSL-E108 when a member has no `object` fact, and an intersection type carries the `intersection` flag and never the `object` flag, so the single member fails that test before any property is read. Attempts (`panic-survivors`: `Inter2`, `InterOpt`, `InterNarrow`, `InterSame`, `InterConflict`, `InterEmpty`), every read: refused TSL-E108 or identical",
   },
-  { key: "types.ts:1158", how: "fixture", sites: ["src/types/map-type.ts|const props = certain(() => ctx.adapter.properties(member))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: TAG_SCAN },
+  { key: "types.ts:1158", how: "fixture", sites: ["src/types/map-type.ts|const props = certain(() => ctx.adapter.properties(member))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: MEMBER_FIELDS },
   { key: "types.ts:1162", how: "fixture", sites: ["src/types/map-type.ts|const type = certain(() => ctx.adapter.typeOfSymbol(symbol))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: TAG_SCAN },
-  { key: "types.ts:1203", how: "fixture", sites: ["src/types/map-type.ts|const checkerProps = certain(() => ctx.adapter.properties(member))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: TAG_SCAN },
+  { key: "types.ts:1203", how: "fixture", sites: ["src/types/map-type.ts|const tables = members.map((m) => new Map(certain(() => ctx.adapter.properties(m)).map((p) => [ctx.adapter.symbolName(p), p] as const)))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: TAG_SCAN },
   // T-P6-14: the tag reads of `types.ts:1162` and `types.ts:1206` are one wrap since both call `tagOfSymbol`.
   { key: "types.ts:1206", how: "fixture", sites: ["src/types/map-type.ts|const type = certain(() => ctx.adapter.typeOfSymbol(symbol))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: TAG_SCAN },
   {
-    key: "types.ts:1238", how: "fixture", sites: ["src/types/map-type.ts|const propType = certain(() => ctx.adapter.typeOfSymbol(prop))"],
-    check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } },
-    text: "`panic-survivors` `Both`: a field type that cannot be read makes the `_tag` attempt unusable (`usable = false`) and the union is re-tagged by `kind`; the same fixture as the tag scan",
+    key: "types.ts:1238", how: "proof", sites: ["src/types/map-type.ts|const propType = certain(() => ctx.adapter.typeOfSymbol(prop))"],
+    text: "a miss is a member's field with no type, which refuses the union `TSL-E116` (since T-P6-208; it was re-tagged by a second candidate before, and the choice of the tag is made once since T-P6-212), so a miss only refuses. Attempt: `panic-survivors` `Both`, the wrap removed: no violation",
   },
   {
     key: "types.ts:1319", how: "proof", sites: ["src/types/map-type.ts|const propType = certain(() => ctx.adapter.typeOfSymbol(prop))#2"],
@@ -261,11 +261,10 @@ const NAMED_KILLS: readonly NamedKill[] = [
   { site: 'src/types/map-type.ts|if (certain(() => facts.has("array"))) {', target: "panic-packages/rest", read: 0, sticky: true },
   // The property table of an object type.
   { site: "src/types/structural.ts|let properties = certain(() => ctx.adapter.properties(type))", target: "panic", read: 0, sticky: true },
-  // The tag scan and the field mapping of a union whose members carry two tag candidates (`Both`): the `_tag` attempt is unusable and the union is re-tagged `kind`.
+  // The tag scan and the field mapping of a union whose members carry two tag candidates (`Both`): a miss leaves a variant without its fields, or leaves `_tag` no tag and the union re-tagged `kind`.
   { site: "src/types/map-type.ts|const props = certain(() => ctx.adapter.properties(member))", target: "panic-survivors", read: 1, sticky: false },
   { site: "src/types/map-type.ts|const type = certain(() => ctx.adapter.typeOfSymbol(symbol))", target: "panic-survivors", read: 1, sticky: false },
-  { site: "src/types/map-type.ts|const checkerProps = certain(() => ctx.adapter.properties(member))", target: "panic-survivors", read: 1, sticky: false },
-  { site: "src/types/map-type.ts|const propType = certain(() => ctx.adapter.typeOfSymbol(prop))", target: "panic-survivors", read: 0, sticky: false },
+  { site: "src/types/map-type.ts|const tables = members.map((m) => new Map(certain(() => ctx.adapter.properties(m)).map((p) => [ctx.adapter.symbolName(p), p] as const)))", target: "panic-survivors", read: 1, sticky: false },
   // T-P6-139: the parts of an alias with a nil, at a parameter (`linkGone`): lost, the nil is gone and the type is the bare union.
   { site: "src/types/map-type.ts|const parts = certain(() => adapter.unionParts(type))", target: "panic-survivors", read: 49, sticky: false },
   // T-P6-154: the members of an alias's target, of the module's union aliases and of a node of a target: lost, the alias is no longer at the union whose members it has.
@@ -638,6 +637,7 @@ interface CensusWrap {
   readonly reached: { readonly target: string; readonly decl: string; readonly outcome: string }
   readonly text: string
 }
+// `types.ts:1334` and `types.ts:2436` read the text of a Schema constant for a union member; T-P6-212 deleted that path.
 const CENSUS_KEYS = [
   "call-flows.ts:168", "call-flows.ts:221", "call-flows.ts:308", "call-flows.ts:339", "call-flows.ts:363", "call-flows.ts:364", "call-flows.ts:375", "call-flows.ts:406",
   "call-flows.ts:469", "call-flows.ts:471", "call-flows.ts:612", "call-flows.ts:613",
@@ -646,8 +646,8 @@ const CENSUS_KEYS = [
   "expr.ts:1490", "expr.ts:1530", "expr.ts:1840",
   "module.ts:823", "module.ts:824", "module.ts:976", "module.ts:1503", "module.ts:1642", "module.ts:1665", "module.ts:1668", "module.ts:1669",
   "types.ts:554", "types.ts:605", "types.ts:610", "types.ts:611", "types.ts:652", "types.ts:691", "types.ts:798", "types.ts:923", "types.ts:1037",
-  "types.ts:1208", "types.ts:1210", "types.ts:1334", "types.ts:1602", "types.ts:1672", "types.ts:1863", "types.ts:1870",
-  "types.ts:2138", "types.ts:2436",
+  "types.ts:1208", "types.ts:1210", "types.ts:1602", "types.ts:1672", "types.ts:1863", "types.ts:1870",
+  "types.ts:2138",
 ] as const
 /** The argument shared by the relation's reads of an ARGUMENT's checker type (`Site.source`). */
 const SOURCE_UNKNOWN =
@@ -935,11 +935,6 @@ const CENSUS_SURVIVORS: readonly CensusWrap[] = [
     text: REFUSED_ENUM,
   },
   {
-    key: "types.ts:1334", site: "src/types/map-type.ts|const memberName = memberNode === undefined ? undefined : certain(() => ctx.adapter.nodeText(memberNode)).trim()", wrap: 1, query: "ctx.adapter.nodeText(memberNode)", how: "proof",
-    reached: { target: "checker-string-fidelity", decl: "checker-string-fidelity/input.ts#shapeOf", outcome: "extracted:" },
-    text: "the schema-text tag read of a union member (pass 1 of `mapDiscriminatedUnion`), asked when the member's property table has no string-literal tag for the attempt: a miss is `\"\"`, `schemaMemberShape` finds no `const` of that name and the attempt fails, as it does whenever the member's text names no schema const (every plain TypeScript member: its text is a type literal or a type name with no `Schema.Struct` const). It differs only for a member whose text names a schema const that tags it, with a second tag candidate in the same struct (the next attempt would then re-read the text and tag by that candidate). Argued: no input built reaches that case unfaulted: `panic-packages` `Wrapped` (`SA | SB`, schema consts) is refused TSL-E103 unfaulted, and a variant with a second candidate (`Schema.Struct({ _tag, kind, ... })`, tried during this task) is refused the same way. Census: mode A, 54 positions over `panic`, `panic-survivors`, `checker-string-fidelity`: no violation",
-  },
-  {
     key: "types.ts:1602", site: "src/types/structural.ts|const refName = certain(() => ctx.adapter.libraryTypeName(type))", wrap: 1, query: "ctx.adapter.libraryTypeName(type)", how: "proof",
     reached: { target: "panic", decl: "panic/input.ts#lateCaptureMap", outcome: "extracted:" },
     text: "`mapObject`: a miss leaves no library name, so a `Map`, `ReadonlyMap`, `Set` or `ReadonlySet` reference is mapped as an object type by its members: the library interfaces carry methods whose types mention the interface itself, so the walk refuses (TSL-E118, a recursive type with no declaration; TSL-E100), and `Record<K, V>`, a mapped type the library names nothing by, maps by its index signature or its properties with or without the read. Attempts (`panic-survivors`): `sizeOfMap`, `sizeOfSet`, `recAB` (`Record<\"a\" | \"b\", number>`), `mkMap`, `mkSet`, `useRefMembers2`, with the wrap removed and every read one-shot and recurring: refusals only. Census: mode C, 102 positions over 18 fixtures: no violation",
@@ -963,11 +958,6 @@ const CENSUS_SURVIVORS: readonly CensusWrap[] = [
     key: "types.ts:2138", site: "src/types/collect.ts|const initType = certain(() => ctx.adapter.typeAt(initializer))", wrap: 1, query: "ctx.adapter.typeAt(initializer)", how: "proof",
     reached: { target: "expr", decl: "expr/input.ts#Level", outcome: "typeOnly:" },
     text: "an enum member's initializer type (pass 3 of the collection): a miss is undefined, the value is not a string and the enum is not string-only, so it is refused (TSL-E114, `refusedEnums`) instead of collected: every reference to it, and every union of its members (the refused-enum check of `mapUnion`), is refused. A miss only refuses. Counter-inputs: `types` (`Color2`, `Mixed`, `Pair2`), `expr` (`Level`, `Color2`), `literal-node-text` (`K`, `E`). Census: mode A, 54 positions: no violation",
-  },
-  {
-    key: "types.ts:2436", site: "src/types/schema.ts|const memberSymbol = certain(() => ctx.adapter.typeSymbol(member))", wrap: 1, query: "ctx.adapter.typeSymbol(member)", how: "proof",
-    reached: { target: "checker-string-fidelity", decl: "checker-string-fidelity/input.ts#shapeOf", outcome: "extracted:" },
-    text: "`schemaMemberShape`: the symbol is read for every call but used only when no `memberName` is given (`memberName ?? symbolName(memberSymbol)`), and both callers (the two passes of `mapDiscriminatedUnion`) pass the member's text as `memberName`: the answer, and so its miss, is never read",
   },
 ]
 

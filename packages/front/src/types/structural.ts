@@ -339,14 +339,8 @@ export function mapObject(
   return { k: "ref", decl: record }
 }
 
-/** The record an anonymous object type of these mapped fields denotes. The one
- * identity rule of both paths that map an object: the checker path
- * (`mapObjectType`) and the Schema declaration-text path (a `Schema.Struct` or
- * `Schema.TaggedStruct` const used as a field, `mapSchemaTypeText`), so a
- * nested schema record is the same declaration whichever path reaches it and
- * `namedUnionOf` recognizes a text-mapped alias where a function narrows it
- * (T-P2-62). */
-export function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: Node, ownUnions?: readonly TypeId[]): TypeId | Diagnostic {
+/** The record an anonymous object type of these mapped fields denotes. */
+function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: Node, ownUnions?: readonly TypeId[]): TypeId | Diagnostic {
   // An object type whose tag literal names a variant of a collected union
   // and whose other fields are exactly that variant's is the VARIANT (a
   // narrowed `p` in `if (p._tag === "Rules")`, or the literal

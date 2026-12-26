@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.13 · **Date:** 2026-12-26
+> **Document ID:** EL-COMP-018 · **Revision:** 1.14 · **Date:** 2026-12-26
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212) |
 
 ## What maps
 
@@ -16,8 +16,7 @@ a boolean literal — the literals pairwise distinct. This is TypeScript's own
 narrowing rule (a property of a unit literal type in every member), not a name
 convention. When several properties qualify, the first in a stable order is the
 discriminant: `_tag`, `kind`, `type` (a union they discriminated before keeps its
-form, and a schema-wrapper member is read from its declaration text for them),
-then every other qualifying property by name (code-unit order). The others stay
+form), then every other qualifying property by name (code-unit order). The others stay
 fields of each variant record; a read of one on a value of the union (not yet
 narrowed to a variant) is refused by the translator (`TSL-E500`). A number
 literal is no tag (the TSIR union form carries strings and booleans), and a
@@ -28,14 +27,16 @@ boolean discriminant has at most two members (`tsir/0.8`, EL-COMP-005 §3):
 | `type Issue = { code: "too_small"; minimum: number } \| { code: "custom"; message: string }` | maps; `tagField` is `code` |
 | `type SafeParse = { success: true; data: number } \| { success: false; error: string }` | maps; `tagField` is `success`, the variant tags the booleans `true` and `false` |
 | `type M = { _tag: "Eq"; … } \| { _tag: "SomeMatch"; matcher: M }` | maps; the self-referencing member fields become the union's own ref (the alias name is pre-registered before member fields map, so recursion terminates) |
-| `type V = typeof Schema.Union([Schema.Struct({ _tag: Schema.Literal("A"), … })]).Type` | maps by the members the checker gives the type, under the alias's name (revision 1.11, T-P6-154), as a value of the type does; a tag that is a constant, a spread and a computed field are read as the checker resolves them. The initializer's syntax is read only when the checker gives no union of object types |
-| `Schema.Struct` consts (`const R = Schema.Struct({ … })`, `type R2 = typeof R.Type`) | map to a single record ref |
+| `type V = typeof Schema.Union([Schema.Struct({ _tag: Schema.Literal("A"), … })]).Type` | maps by the members the checker gives the type, under the alias's name (revision 1.11, T-P6-154), as a value of the type does; a tag that is a constant, a spread and a computed field are read as the checker resolves them. Nothing is read from the initializer's syntax (revision 1.14) |
+| `Schema.Struct` consts (`const R = Schema.Struct({ … })`, `type R2 = typeof R.Type`) | map to a single record ref, from the type the checker gives them (revision 1.14) |
 | string-literal unions | map to an enum decl (member-derived name, T-P0-05) |
 | `true \| false` | maps to `bool` |
 | `T \| undefined` / `T \| null` | maps to `option` (one absent value; `none` says which) |
 | `T \| null \| undefined` | refused, `TSL-E123`: `null === undefined` is false, so one option cannot carry both (T-P0-37, CCR-EL-148) |
 
 ## Revision 1.1 — identifier members and schema wiring (T-P1-16, CCR-EL-136)
+
+*(The reading of an initializer below is removed by revision 1.14. A constant called on `Schema.` still has no outcome of its own.)*
 
 `Schema.Union` members may be IDENTIFIERS of sibling schema consts: the
 member's shape resolves from that const's `Schema.Struct` initializer
@@ -188,6 +189,22 @@ The declarations decide it, not their order:
 
 A union that is refused has no variants: its members are records of their own, with the tag, or
 variants of the next declared union that has them. A later use of it is refused with the same cause.
+
+## The type of a Schema constant (revision 1.14, T-P6-212)
+
+`typeof S.Type`, where `S` is a constant built with `Schema`, is the type the checker gives it, at
+an alias as at a value. No type is read from the text of an initializer, so:
+
+- A constant says nothing about a type that shares its name. With
+  `interface A { readonly n: number }` and `const A = Schema.Struct({ _tag: Schema.Literal("a"), n: Schema.String })`,
+  the member `A` of `type U = A | B` has the field `n: number` and no tag. It had the tag and the
+  fields of the constant, which no value of the type has.
+- A `Schema.Union` of primitives, of literals, of one member, of nested unions or beside a nil maps
+  as the same type written out does, and is refused only where that is.
+- A constant of the program's own object named `Schema` has the type the program gives it.
+
+The discriminant and the tag of each member are read once, by the rule of *What maps*, before any
+field maps. A member's field that is refused refuses the union: no other tag is tried.
 
 ## What refuses
 

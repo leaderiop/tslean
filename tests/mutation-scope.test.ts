@@ -78,7 +78,6 @@ const FRONT_REST = front([
   "types/context.ts",
   "types/map-type.ts",
   "types/naming.ts",
-  "types/schema.ts",
   "types/structural.ts",
   "write.ts",
 ])

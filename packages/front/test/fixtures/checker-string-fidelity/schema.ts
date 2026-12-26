@@ -1,5 +1,5 @@
-// T-P2-48: the Schema initializer TEXT path (T-P1-15/17) reads tags and keys
-// from source text: a quoted literal there is cooked, never its body —
+// T-P2-48: tags and keys written in a Schema constant, read from its type:
+// the exact units of the literal, never the text between its quotes —
 // `Schema.Literal("\uD800")` is one code unit, `"a\"b"` three.
 import * as Schema from "effect/Schema"
 

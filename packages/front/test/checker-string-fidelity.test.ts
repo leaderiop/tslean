@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirTypeDecl } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
-import { cookQuotedLiteral } from "../src/lower/literal-text.ts"
 import { checkerImage, checkerTextIsExact } from "../src/types.ts"
 
 /** T-P2-48: every string the front-end takes from the checker API — a literal
@@ -10,7 +9,7 @@ import { checkerImage, checkerTextIsExact } from "../src/types.ts"
  * a located code. The API reports a lone surrogate as three U+FFFD; the
  * checker keeps the literal types apart, so the source literals of a type
  * (by type id) and the declarations of a property recover the exact units.
- * The Schema initializer TEXT (T-P1-15/17) is cooked, not read raw. The
+ * A Schema constant is read from its type like any other (T-P6-212). The
  * translation of the same fixture is compared with Node in real Lean in
  * packages/translate/test/checker-string-fidelity.test.ts. */
 
@@ -46,15 +45,6 @@ describe("checker strings keep their exact UTF-16 code units (T-P2-48)", () => {
     expect(checkerTextIsExact(checkerImage("\uFFFD"))).toBe(false)
   })
 
-  it("a quoted literal read as source text is cooked, and only one whole literal is accepted", () => {
-    expect(cookQuotedLiteral(String.raw`"\uD800"`)).toBe("\uD800")
-    expect(cookQuotedLiteral(String.raw`"a\"b,c"`)).toBe("a\"b,c")
-    expect(cookQuotedLiteral(String.raw`'\uFEFFx'`)).toBe("\uFEFFx")
-    expect(cookQuotedLiteral(String.raw`"key"`)).toBe("key")
-    expect(cookQuotedLiteral(String.raw`"\x41\u{1F600}\0"`)).toBe("A\u{1F600}\0")
-    for (const bad of [`"a"b"`, `"a`, `'a"`, `"\\"`, `"\\01"`, `a`, `""x`]) expect(cookQuotedLiteral(bad), bad).toBeUndefined()
-  })
-
   it("literal-union members, tags and property names are the source's units", async () => {
     const { types } = await extracted()
     const input = types("input.ts")
@@ -73,7 +63,7 @@ describe("checker strings keep their exact UTF-16 code units (T-P2-48)", () => {
     ])
     const inline = input.find((t) => t.k === "record" && t.fields.some((f) => f.name === "y"))
     expect(inline?.k === "record" ? inline.fields.map((f) => f.name) : []).toEqual(["\uDFFF", "\uD83D", "y"])
-    // The Schema text path: `Schema.Literal("\uD800")` is one unit, `"a\"b,c"`
+    // The type of a Schema union: `Schema.Literal("\uD800")` is one unit, `"a\"b,c"`
     // five, a single-quoted `'\uFEFFx'` two; a quoted key `"key"` is `key`.
     const pick = types("schema.ts")
     expect(named(pick, "union", "Pick").variants.map((v) => v.tag)).toEqual(["\uD800", "a\"b,c", "\uFEFFx"])

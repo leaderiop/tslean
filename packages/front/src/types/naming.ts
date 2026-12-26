@@ -14,7 +14,6 @@ import type { CheckerType, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { declaredUnionOf, mapIntersection, mapNamedUnion, mapType, mapUnion } from "./map-type.ts"
 import { isOwnTopLevel } from "./classes.ts"
-import { mapSchemaTypeText, mapSchemaUnionMembers, qualifiedTextOf, schemaConstTextOf } from "./schema.ts"
 
 /** The absent values (`undefined`, `null`) a mapped type can hold as a VALUE
  * (`void` is `undefined`). */
@@ -741,8 +740,7 @@ export function mapAliasTargetNode(
     if (targetNode.kind === SyntaxKind.UnionType && members.some((member) => ctx.adapter.typeFacts(member).has("union"))) {
       // A member naming another union alias (`QadiError = EvaluationError |
       // InvalidBoundedPermits`): `A | (B | C)` is `A | B | C`. The member
-      // nodes no longer align with the parts, so the schema-text fallback
-      // (which reads a member's node) is not offered (T-P5-02).
+      // nodes no longer align with the parts, so they are not the variants' sites (T-P5-02).
       const flat = members.flatMap((member) => certain(() => ctx.adapter.unionParts(member)))
       return mapUnion(ctx, flat, at, depth, union)
     }
@@ -772,30 +770,6 @@ export function mapAliasTargetNode(
   if (targetNode.kind === SyntaxKind.TypeLiteral) {
     const named = (member: Node): boolean => member.kind === SyntaxKind.PropertySignature && (member as PropertySignatureDeclaration).name.kind !== SyntaxKind.ComputedPropertyName
     if (!(targetNode as TypeLiteralNode).members.every(named)) return undefined
-  }
-  if (targetNode.kind === SyntaxKind.TypeQuery) {
-    // `typeof value.Type` on a `Schema.Union([...])` const maps from the
-    // call's SYNTAX: the schema wrapper hides the carried type from every
-    // checker relation, so the member structs are read off the initializer
-    // (T-P1-15). Anything but a literal-tagged member struct refuses.
-    const query = targetNode as unknown as { exprName?: Node }
-    const exprName: Node | undefined = query.exprName
-    const exprText = qualifiedTextOf(exprName) ?? ""
-    if (exprText.endsWith(".Type")) {
-      const schemaCall = schemaConstTextOf(ctx, exprText.slice(0, -".Type".length))
-      if (schemaCall !== undefined) {
-        if (schemaCall.startsWith("Schema.Union(")) {
-          return mapSchemaUnionMembers(ctx, schemaCall, at, depth, alias)
-        }
-        // Schema.Struct consts map to a single record ref.
-        const record = mapSchemaTypeText(ctx, schemaCall, at, depth)
-        if (record !== undefined && !isDiagnostic(record)) return record
-      }
-    }
-    const symbol = exprName === undefined ? undefined : certain(() => ctx.adapter.symbolAt(exprName))
-    const resolved = symbol === undefined ? undefined : certain(() => ctx.adapter.typeOfSymbol(symbol))
-    if (resolved === undefined) return undefined
-    return mapType(ctx, resolved, at, depth)
   }
   if (targetNode.kind === SyntaxKind.TypeReference) {
     const reference = targetNode as unknown as {

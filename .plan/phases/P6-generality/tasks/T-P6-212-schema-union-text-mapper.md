@@ -3,7 +3,7 @@ id: T-P6-212
 title: "The text of an Effect Schema constant types an alias, and a union member that shares its name: a member `A` is extracted with the tag and the fields of `const A = Schema.Struct(…)`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf189-impl-T-P6-212
 claimed_at: 2026-12-26T11:56Z
 size: S
