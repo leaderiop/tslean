@@ -1,4 +1,9 @@
+import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { describe, expect, it } from "vitest"
+import { relateArgument, type Relation } from "../src/lower/call-flows.ts"
+import { withProject } from "../src/project.ts"
+import { SyntaxKind, type Node } from "../src/tsapi.ts"
+import { collectTypeDecls, createTypeMapContext, withDetachedMapper } from "../src/types.ts"
 import { extractCached, memoInTests } from "./support/extract-cache.ts"
 
 /** T-P6-297: the open record of a union of records with no tag (T-P6-160) has a key only with a value, so `"b" in u` (T-P6-178) is
@@ -24,6 +29,8 @@ const LOST: Readonly<Record<string, string>> = {
   besideTextBelow: "`b`", pushedBuild: "`b`", secondElementAlike: "`[].b`", firstElementAlike: "`[].b`", secondMember: "`[].b`", elementsSpread: "`[].b`",
   memberSpread: "`[].b`", joined: "`[].b`", elementsSpreadAlike: "`us.[].b`", pushedBelow: "`us.[].b`", returned: "`(result).b`", returnedInBody: "`(result).b`",
   recursiveBelow: "`l.v.l.v.b`",
+  twoFields: "`v.b`", secondDefault: "`u.b`", textAlike: "`u.b`", memberAfterSpread: "`[].b`", firstReturn: "`(result).b`", lastReturn: "`(result).b`", castBelow: "`u.b`",
+  castName: "`u.b`", variantsAlike: "`u.b`", variantByType: "`u.b`", storedAlike: "`b`", valuesOf: "`y.b`",
 }
 const KEPT = [
   "hasB", "valued", "every", "leftOut", "leftOutInArm", "leftOutOrNone", "leftOutBesideText", "leftOutNested", "overridden", "present",
@@ -32,6 +39,7 @@ const KEPT = [
   "fieldBelow", "argumentBelow", "variantBelow", "elementBuilt", "updatedBelow", "mergedBelow", "builtTwice", "recursiveFull", "defaultFull",
   "memberBuilt", "membersApart", "elementsOfBuilt", "fieldOfSpread", "writtenOver", "writtenOverInBoth", "writtenOverBelow", "textBelow",
   "optionalBelow", "armsBelow", "returnedBuild", "returnedBelow", "pushedFull", "pushedFullBelow", "joinedFull", "joinedBelow", "stored",
+  "forced", "castBuild", "variantsApart", "variantsByType", "writtenOverByArms", "updatedOver", "tuplesApart", "valuesFull", "generated",
 ]
 
 describe.each([
@@ -56,5 +64,60 @@ describe.each([
 
   it.each(KEPT)("%s is extracted", async (name) => {
     expect(outcome(await extracted(), name)).toMatchObject({ status: "extracted" })
+  })
+})
+
+/** The argument of a library call, related by the rule table of spec 007 §6. What the program writes in the argument is known at each
+ * step a rule takes, as it is where the mapper takes the parameter type whole. The library declares no parameter of these shapes with
+ * records in it, so the relation is asked itself, with an argument lowered by hand. */
+describe("the argument of a library call, by each rule that takes its parameter type apart (T-P6-297)", () => {
+  const CALLS = `${DIR}/calls/input.ts`
+  const type: TsirType = { k: "str" }
+  const span = { file: CALLS, start: 0, end: 0, line: 1, column: 0 }
+  const string: TsirExpr = { k: "lit", value: "s", type, span }
+  const nil: TsirExpr = { k: "libConst", model: "lib:es/undefined#value" as never, type: { k: "undef" }, span }
+  const object = (fields: Readonly<Record<string, TsirExpr>>): TsirExpr => ({ k: "object", decl: "t:x#X" as never, fields: Object.entries(fields).map(([name, value]) => ({ name, value })), type, span })
+  const list = (...values: readonly TsirExpr[]): TsirExpr => ({ k: "array", items: values.map((value) => ({ k: "item", value })), type, span })
+  const lambda = (body: TsirExpr): TsirExpr => ({ k: "lambda", params: [], body, captures: [], type, span })
+  const choice = (one: TsirExpr, two: TsirExpr): TsirExpr => ({ k: "cond", test: nil, then: one, else: two, type, span })
+
+  const relationsOf = (name: string, values: readonly (TsirExpr | undefined)[]): readonly Relation[] =>
+    withProject({ repoRoot: ROOT, tsconfig: `${DIR}/calls/tsconfig.json` }, ({ adapter, sourceFiles }) => {
+      const sourceFile = sourceFiles.find((file) => file.fileName.endsWith(CALLS))!
+      const types = createTypeMapContext({ adapter, sourceFile, sourceFiles, repoRoot: ROOT })
+      collectTypeDecls(types, sourceFiles)
+      let call: Node | undefined
+      sourceFile.forEachChild(function visit(node: Node): void {
+        if (node.kind === SyntaxKind.CallExpression && (node as unknown as { expression: { text?: string } }).expression.text === name) call = node
+        else node.forEachChild(visit)
+      })
+      const at = (call as unknown as { arguments: readonly Node[] }).arguments[0]!
+      return withDetachedMapper(types, (scratch) => {
+        const given = adapter.typeAt(at)!
+        const resolved = adapter.resolvedSignature(call!)!
+        const declared = adapter.declaredSignature(resolved)!
+        const own = adapter.signatureShape(declared).typeParameters
+        // As the call reads a parameter that mentions a constrained type parameter of the callee: declared, at the constraint.
+        const constraint = own.map((parameter) => [adapter.typeId(parameter), { k: "constraint", parameter, type: adapter.baseConstraint(parameter)!, name: "T" }] as const)
+        const param = adapter.parameterType(own.length === 0 ? resolved : declared, 0)!
+        return values.map((value) => relateArgument(adapter, types, scratch, given, scratch.map(given, at), param, at, own.length === 0 ? undefined : new Map(constraint), value))
+      })
+    })
+
+  it.each<readonly [callee: string, path: string, argument: (build: TsirExpr) => TsirExpr]>([
+    ["takesPair", "[].u.b", (build) => list(string, build)],
+    ["takesPairOfList", "[].u.b", (build) => list(build)],
+    ["takesCallback", "(result).u.b", (build) => lambda(build)],
+    ["takesProperty", "v.u.b", (build) => object({ v: build })],
+    ["takesIndexed", "v.u.b", (build) => object({ v: build })],
+    ["takesList", "[].u.b", (build) => list(build)],
+    ["takesListOfPair", "[].u.b", (build) => list(string, build)],
+    ["takesEither", "u.b", (build) => choice(build, nil)],
+    ["takesDeclared", "v.u.b", (build) => object({ v: build })],
+  ])("%s: a key with a value is related, one without it is a flow at %s, and so is one nothing shows", (callee, path, argument) => {
+    const [full, empty, unknown] = relationsOf(callee, [argument(object({ u: object({ a: string, b: string }) })), argument(object({ u: object({ a: string, b: nil }) })), undefined])
+    expect(full).toMatchObject({ k: "related" })
+    expect(empty).toMatchObject({ k: "flow", path })
+    expect(unknown).toMatchObject({ k: "flow", path })
   })
 })

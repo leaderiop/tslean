@@ -12,6 +12,10 @@ type Kinded = { readonly k: "x" | "y"; readonly a: number } | { readonly k: "x" 
 type Nil = { readonly a: number; readonly b: undefined }
 /** The type of the build `{ a: 0, ...(b !== undefined ? { b } : {}) }`: only the build says that its key holds a value. */
 type Built = { a: number; b?: string }
+/** A tagged union with records with no tag in one of its variants. */
+type Pair = { readonly k: "x"; readonly u: { readonly a: number; readonly b?: string | undefined } } | { readonly k: "y"; readonly u: U }
+type PairAlike = { readonly k: "x"; readonly u: Full } | { readonly k: "y"; readonly u: Built }
+type Full = { readonly a: number; readonly b: string }
 interface Holder {
   readonly u: U
 }
@@ -298,6 +302,53 @@ export function joined(us: readonly U[], b: string | undefined, w: Built): reado
   return us.concat([{ a: 0, ...(b !== undefined ? { b } : {}) }, w])
 }
 
+/** Two builds of one type in one value: each is known on its own. */
+export function twoFields(b: string | undefined): { readonly u: U; readonly v: U } {
+  return { u: { a: 0, ...(b !== undefined ? { b } : {}) }, v: { a: 0, ...(b !== "" ? { b } : {}) } }
+}
+export function secondDefault(b: string | undefined, w: Built): Holder {
+  return { u: (b === "" ? undefined : { a: 0, ...(b !== undefined ? { b } : {}) }) ?? w }
+}
+export function textAlike(c: boolean, b: string | undefined, t: string | Built): { readonly u: string | U } {
+  return { u: { a: 0, ...(b !== undefined ? { b } : {}) }, ...(c ? { u: t } : {}) }
+}
+export function memberAfterSpread(ps: readonly [Full, Full], w: Built): readonly [U, U, U] {
+  return [...ps, w]
+}
+export function firstReturn(w: Built): (b: string | undefined) => U {
+  return (b) => {
+    if (b === "x") return w
+    return { a: 0, ...(b !== undefined ? { b } : {}) }
+  }
+}
+export function lastReturn(w: Built): (b: string | undefined) => U {
+  return (b) => {
+    if (b === "x") return { a: 0, ...(b !== undefined ? { b } : {}) }
+    return w
+  }
+}
+export function castBelow(c: boolean, b: string | undefined, w: Built): Holder {
+  return { u: (c ? { a: 0, ...(b !== undefined ? { b } : {}) } : w) as Built }
+}
+/** What a cast makes of a value that is not built there is the type of the cast. */
+export function castName(x: { readonly a: number }): Holder {
+  return { u: x as Built }
+}
+export function variantsAlike(c: boolean, b: string | undefined, w: Built): Pair {
+  return c ? { k: "x", u: { a: 0, ...(b !== undefined ? { b } : {}) } } : { k: "y", u: w }
+}
+export function variantByType(c: boolean, p: PairAlike): Pair {
+  return c ? { k: "x", u: { a: 0 } } : p
+}
+export function storedAlike(m: ReadonlyMap<string, U>, w: Built): ReadonlyMap<string, U> {
+  const n = new Map(m)
+  n.set("x", w)
+  return n
+}
+export function valuesOf(b: string | undefined, w: Built): readonly U[] {
+  return Object.values<U>({ x: { a: 0, ...(b !== undefined ? { b } : {}) }, y: w })
+}
+
 // --- The key holds a value whenever it is there: admitted.
 export function valued(b: string): U {
   return { a: 0, b }
@@ -469,4 +520,32 @@ export function stored(m: ReadonlyMap<string, U>, b: string | undefined): Readon
   const n = new Map(m)
   n.set("x", { a: 0, ...(b !== undefined ? { b } : {}) })
   return n
+}
+export function forced(c: boolean, b: string | undefined): Holder {
+  return { u: (c ? undefined : { a: 0, ...(b !== undefined ? { b } : {}) })! }
+}
+export function castBuild(b: string | undefined): Holder {
+  return { u: { a: 0, ...(b !== undefined ? { b } : {}) } as Built }
+}
+/** Only the variant with no records with no tag may hold the key without a value. */
+export function variantsApart(c: boolean, b: string | undefined, w: Built): Pair {
+  return c ? { k: "x", u: w } : { k: "y", u: { a: 0, ...(b !== undefined ? { b } : {}) } }
+}
+export function variantsByType(c: boolean, b: string | undefined, p: { readonly k: "x"; readonly u: Built } | { readonly k: "y"; readonly u: Full }): Pair {
+  return c ? p : { k: "y", u: { a: 0, ...(b !== undefined ? { b } : {}) } }
+}
+export function writtenOverByArms(c: boolean, b: string | undefined): U {
+  return { a: 0, ...(c ? { b } : {}), ...(c ? { b: "x" } : { b: "y" }) }
+}
+export function updatedOver(o: { readonly u: Built; readonly n: number }, b: string | undefined): Updated {
+  return { ...o, u: { a: 0, ...(b !== undefined ? { b } : {}) } }
+}
+export function tuplesApart(c: boolean, p: readonly [Full, Built], w: Built, b: string | undefined): readonly [U, { readonly a: number; readonly b?: string | undefined }] {
+  return c ? p : [{ a: 0, ...(b !== undefined ? { b } : {}) }, w]
+}
+export function valuesFull(b: string | undefined): readonly U[] {
+  return Object.values<U>({ x: { a: 0, ...(b !== undefined ? { b } : {}) } })
+}
+export function generated(bs: readonly (string | undefined)[]): readonly U[] {
+  return bs.map<U>((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))
 }

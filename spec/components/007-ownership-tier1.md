@@ -819,8 +819,14 @@ key with `undefined` or `null` is refused `TSL-E305`, exact or not:
 * where an object literal, an update or a merge is built at the union itself, which no flow shows
   (`{ a: 0, ...(c ? { b: undefined } : {}) }`).
 
-What a record built at the flow itself writes is known better than its type says: `{ a, ...(b !== undefined ? { b } : {}) }` holds
-`b` only with a value, and is admitted, also in an arm of a conditional and below another spread. A field that every member
+What the program writes at the flow is known better than its type says: `{ a, ...(b !== undefined ? { b } : {}) }` holds `b` only
+with a value, and is admitted, at the value and at every place below it that the expression shows: a field of a record built
+there (an object literal, an update, a merge), an element of an array literal, a return of a function written there, an arm of
+a conditional, an operand of `??`, `||` or `&&`. A place is related from each expression that may give its value, so all of them
+must show it: `{ u: { a, ...(b !== undefined ? { b } : {}) }, ...(c ? { u: w } : {}) }` is refused where the type of `w` admits
+the nil. A writer that a later one always replaces is none of them. What a name, a call, a cast or the copy of a spread
+gives is known by its type, so a build kept in a local first, or returned by a callback of `map` with no declared result type, is refused
+(`(b): U => …` is admitted). The argument of a library call is related in the same way. A field that every member
 requires is none of this: its key is in every value. Nor is an optional field of a value whose type is itself an open record,
 since the rule held where that value was built.
 
