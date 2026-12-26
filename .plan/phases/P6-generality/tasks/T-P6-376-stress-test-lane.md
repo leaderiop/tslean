@@ -3,7 +3,7 @@ id: T-P6-376
 title: "Run the 11 stress-test files in a lane of their own"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: wf198-impl-T-P6-376
 claimed_at: 2026-12-26T18:11Z
 size: M
@@ -84,3 +84,14 @@ The sweep, panic and scale tests run beside the others, as often as today, and n
 - Open: T-P6-383.
 - Next: the diff itself waits for both parts (`heavy.mjs --parts` → exit 3: `vitest.config.ts` and the lane changed). `stryker.config.vitest.mjs` (not in touches) still says "three-project" in a comment.
 - Tree: 06d259a805e51def before this entry; base 105388eb7
+
+### 2026-12-26T19:02Z · wf198-rev-T-P6-376 · review → in-progress (changes requested)
+- Findings:
+  - [ ] **F1, `--parts` and `--part` say yes for packages the rule knows nothing about.** `waitsForStress` returns no reason for any source outside `packages/front/src` but `packages/tsir/src/flows.ts`. Reproduced: a new `packages/translate/src/zz-probe.ts` with one `throw new Error("ts-lean internal error: probe")`, the very thing `emission-throw-sweep.test.ts` sweeps, gives `FIRST PART: … none of them something the stress tests aim at. Merge when the first part is green`, exit 0; and `parse` accepts `--part first -- npx vitest run packages/translate` (and `packages/cli`). PROTOCOL says those suites stay whole, so the tool permits what the rule forbids, and fails open. Fix the cause: only the front suite has two parts. `--part` takes `packages/front` alone (also refused beside another package), `STRESS_PACKAGES` and its message follow, and the text of `--parts` names the front suite, so that exit 0 says nothing about another one. A test for each: `packages/translate`, `packages/cli` and `packages/front packages/translate` refused.
+  - [ ] **F2, a merge that needs both parts waits longer than today.** 100 of 130 front tasks exit 3. PROTOCOL tells the reviewer to start both parts and to ask `--parts` afterwards. While a full check is live (nearly always, the sentinel) one suite runs at a time, so the parts run one after the other, and the stress part then lets every later run pass for 15 min although a merge waits for it. Ask first: `--parts`, and at exit 3 run the suite whole, as before, or as two parts of which neither yields. The yielding is for a stress part nobody waits for (exit 0). State it in PROTOCOL §9.2 rule 3 and `scripts/check-steps/README.md`; if the queue gets a way to say it, test it.
+- Re-run by the reviewer: `vitest list --filesOnly` (ci profile): 835 files = 824 (`!stress`) + 11 (`stress`), disjoint; against `main` only `tests/stress-lane.test.ts` is new. check-plan, check-slots, heavy-queue, longest-first-order, stress-lane, suite-record, vitest-projects → exit 0, 485 passed. `--touches-diff` 0, tracker diff empty. typecheck:packages 0, front hygiene 0, check-plan 0. `--parts` on this diff → exit 3.
+- The rule for the front end, replayed independently (tasks grouped by commit subject since 2026-12-12): 130 tasks, 30 merge on the first part, 38 edited a front stress test, none of the 38 missed by its source changes alone. All 561 lines of `packages/front/src` that the panic sweep keys are caught by `FAULT_LINE`.
+- Mutations: 36 applied, 24 killed at once, 12 survived. 11 are closed by rows the reviewer added, each shown to kill its mutant: `signatureShape(`, `typeFacts(`, `Refused`, `patches/`, `pnpm-workspace.yaml`, `test-time-budgets.json`, `check-profile.mjs` (tests/stress-lane.test.ts); the settings of git, a non-ASCII file name and a start in a subdirectory (tests/suite-record.test.ts); the group order when the spawning files have their own worker count (tests/heavy-queue.test.ts). The last, `stress: opts.stress === true` → `opts.stress`, is equivalent: `heavy.mjs` is the only caller with a kind and always passes a boolean.
+- Not run: the suites of `packages/front` in two parts (queued, then cancelled by the reviewer before they started, because the fix changes the tree) and the rest of the pre-merge gate; the next review runs them, and checks the 259 s and the 10,474 + 617 tests there.
+- Deviations 1 to 5 of the implementer: accepted. The comment in `stryker.config.vitest.mjs` may be left.
+- Baseline-only: not applicable (no full check). Next: implementer fixes F1 and F2.

@@ -238,6 +238,16 @@ describe("heavy.mjs --parts: may the change merge on the first part (T-P6-376)",
     expect(result.status).toBe(3)
     expect(result.stdout).toMatch(/^heavy: BOTH PARTS: .*\n {2}packages\/front\/src\/lower\/\w+\.ts: a line that reads the checker/)
   })
+  it("reads the diff whatever the settings of git, the name of the file and the directory it is started in", () => {
+    put(inRoot("packages/front/src/lower/größe.ts"), "certain(() => a)\n")
+    commit()
+    const reason = /^ {2}packages\/front\/src\/lower\/größe\.ts: a line that reads the checker/m
+    expect(parts("base").stdout).toMatch(reason)
+    git("config", "diff.noprefix", "true")
+    git("config", "color.diff", "always")
+    expect(parts("base").stdout).toMatch(reason)
+    expect(heavy(["--parts", "base"], {}, inRoot("packages/front/src")).stdout).toMatch(reason)
+  })
   it("counts from where the branch left the base, and fails for a base that does not exist", () => {
     git("checkout", "-q", "-b", "work")
     put(inRoot("packages/front/src/lower/stmt.ts"), "export const a = 3\n")

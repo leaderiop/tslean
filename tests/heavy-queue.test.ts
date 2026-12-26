@@ -1078,4 +1078,12 @@ describe("vitest workers of an admitted run", () => {
     expect(result.status, result.stderr).toBe(0)
     expect(JSON.parse(result.stdout)).toEqual({ gherkin: 1, spawning: workers, stress: workers, unit: workers })
   })
+  it("no two projects of one group have different worker counts, which vitest refuses, also when the spawning files have their own", () => {
+    const script = `const { default: config } = await import(${JSON.stringify(pathToFileURL(path.resolve("vitest.config.ts")).href)})
+      console.log(JSON.stringify(config.test.projects.map(({ test }) => [test.name, test.sequence.groupOrder, test.maxWorkers])))`
+    const env = environment({ TSL_VITEST_WORKERS: "8", TSL_VITEST_SPAWN_WORKERS: "4", TSL_VITEST_SERIAL: "" })
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", env })
+    expect(result.status, result.stderr).toBe(0)
+    expect(JSON.parse(result.stdout)).toEqual([["spawning", 0, 4], ["stress", 1, 8], ["unit", 1, 8], ["gherkin", 2, 1]])
+  })
 })
