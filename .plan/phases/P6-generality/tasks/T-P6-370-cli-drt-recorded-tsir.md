@@ -3,9 +3,9 @@ id: T-P6-370
 title: "CLI and DRT tests that only need TSIR read the recording"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf198-impl-T-P6-370
+claimed_at: 2026-12-26T22:49Z
 size: M
 priority: critical-path
 depends_on: [T-P6-363]
