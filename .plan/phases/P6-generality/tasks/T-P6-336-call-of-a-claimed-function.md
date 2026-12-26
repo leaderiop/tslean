@@ -1,0 +1,65 @@
+---
+id: T-P6-336
+title: "A call, with an argument, of a value that a type predicate claims is a function ends the extraction: `call of local l:x, which is not a function value`"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-251]
+human_gate: null
+touches:
+  - "packages/tsir/src/flows.ts"
+  - "packages/tsir/test/flows.test.ts"
+  - "packages/tsir/test/flows-call-sites.test.ts"
+  - "packages/translate/test/call-of-a-claimed-function.test.ts"
+  - "packages/translate/test/fixtures/call-of-a-claimed-function/**"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-336 — a call of a claimed function
+
+> **Filed 2026-12-26 under PROTOCOL §6 step 5** by wf190-impl-T-P6-251, from its probes. No wrong value: the exception takes the whole project with it.
+
+## Goal
+A call of a place that holds no function, where a type predicate claims that it does, is a located refusal of the function that makes it, and the rest of the project is extracted.
+
+## Why
+```ts
+interface Len { readonly length: number }
+const isCallable = (x: Len): x is (n: number) => number => true
+export function f(x: Len): number { return isCallable(x) ? x(1) : 0 }
+const K: Len = { length: 3 }
+export function g(): number { return isCallable(K) ? K(1) : 0 }
+```
+
+A function has a `length`, so the checker accepts the predicate. `Error: ts-lean internal error: call of local l:x, which is not a function value` is thrown by `Enumeration.parameter` (`packages/tsir/src/flows.ts`), called from `analyzeExactness` of the front end; for `g` it is `call of unknown function`, since `programFlowContext` gives a constant of such a type no signature. The walk looks for a parameter only for an argument, so `x()` passes. T-FLOW-15 took the two as cases no front end produces ("TypeScript rejects the call"): a type predicate produces them.
+
+T-P6-251 refuses the call in the translator (`refuseKind`, the `call` case of `packages/translate/src/expr.ts`), with or without arguments. The flow walk has to get there.
+
+## Read first
+- `packages/tsir/src/flows.ts`: `callableOf`, `Enumeration.parameter`, `programFlowContext`
+- `packages/tsir/test/flows-call-sites.test.ts`: the tests that pin the two errors
+- The handoff log of T-P6-251
+
+## Instructions
+1. Red first: the module above, a call through an option and through a union of kinds (`boolean | Len`), a constant, a call with a spread.
+2. An argument of such a call lands at no site, as for a callee whose type TSIR cannot see into. A callee that no declaration binds (`l:nowhere`, `v:input.ts#Nowhere`) stays an internal error.
+3. Look for the other readers of a callee's declared type (`rg "call of" packages/*/src`).
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/translate/test/call-of-a-claimed-function.test.ts packages/tsir/test/flows.test.ts packages/tsir/test/flows-call-sites.test.ts` → exit 0, the first red before the fix, the rest of the module elaborated by real Lean
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- An emission of the call.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
