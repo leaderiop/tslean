@@ -374,15 +374,15 @@ describe("the variant record of a union rebuilt as a record that holds the tag (
   })
 
   it("a tag slot that may hold a nil takes the tag, and is never none: one that cannot hold it refuses the record (T-P6-337)", () => {
-    const into = (type: TsirType, optional = false): string => show(R("VarB"), R("Slot"), SITE, scope([...TYPES, { k: "enum", id: id("AB"), name: "AB", members: ["A", "B"] } as unknown as TsirTypeDecl, rec("Slot", [["_tag", type, optional]])]))
+    const into = (type: TsirType, optional = false): string => show(R("VarB"), R("Slot"), SITE, scope([...TYPES, { k: "enum", id: id("AB"), name: "AB", members: ["A", "B"] } as unknown as TsirTypeDecl, alias("OnlyA", lit("A")), alias("OnlyB", lit("B")), rec("Slot", [["_tag", type, optional]])]))
     const made = (tag: string): string => `(let x := v; ({ _tag := ${tag} } : ${NS}.Record_Slot))`
     const own = `(TsLean.JsString.ofUtf16 "B")`
-    for (const type of [STR, lit("B"), R("AB")]) {
+    for (const type of [STR, lit("B"), R("AB"), R("OnlyB")]) {
       expect(into(type), JSON.stringify(type)).toBe(made(own))
       expect(into(type, true), JSON.stringify(type)).toBe(made(`(some ${own})`))
       expect(into(option(type, "null")), JSON.stringify(type)).toBe(made(`(some ${own})`))
     }
-    for (const type of [lit("A"), R("Color"), NUM]) for (const slot of [type, option(type)]) expect(into(slot), JSON.stringify(slot)).toBe(refused("VarB", "Slot"))
+    for (const type of [lit("A"), R("Color"), R("OnlyA"), NUM]) for (const slot of [type, option(type)]) expect(into(slot), JSON.stringify(slot)).toBe(refused("VarB", "Slot"))
   })
 
   it("an optional slot the source lacks is none, and a field that has no conversion refuses the record", () => {
