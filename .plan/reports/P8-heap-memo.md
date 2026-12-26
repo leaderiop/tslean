@@ -87,11 +87,11 @@ Four forms, each with the same program: allocate W objects of N classes with K n
 | 5, 20 | 4, 1 | 1.31 | 1.35 | 1.60 | 1.41 |
 | 5, 20 | 4, 4 | 5.26 | 5.58 | 5.72 | 6.05 |
 
-Best of 3 runs on a busy machine; differences below about 20 % mean nothing.
+Best of 3 runs on a busy machine; differences below about 20 % mean nothing. The review ran the script a second time, and the ranges below cover both runs, in the rows above 0.2 s.
 
-- **Boxes are faster or equal when a class has one field (5 to 28 % in the rows above 0.2 s), and slower when it has several (8 to 52 %).** With several fields, an allocation writes one box per field, and each later read passes all of them. Proof time is no strong reason for or against boxes.
+- **Boxes are faster or equal when a class has one field (3 to 38 %), and slower when it has several and the program writes all of them (7 to 52 %).** With several fields and one write, the runs disagree (from 6 % faster to 43 % slower). With several fields, an allocation writes one box per field, and each later read passes all of them. Proof time is no strong reason for or against boxes.
 - **The reasons for the record are in the types.** In a boxed heap a field declared `number` can hold a string, and an object can have only some of its fields. So each read tests the box and has a branch that leaves the model, and each `Rep` needs one clause per field to exclude it. In the record, one fact says that the address holds an object of the class, with all its fields.
-- **Of the three typed forms, the record is the fastest or within 0.04 s of it in every row**, and a write to one class leaves the others unchanged by `rfl`. With one store of a sum, this needs the fact that the address held the first class.
+- **Of the three typed forms, the record is the fastest or within 0.07 s of it in every row**, and a write to one class leaves the others unchanged by `rfl`. With one store of a sum, this needs the fact that the address held the first class.
 - The sum store has one advantage: an address holds one object by construction. The record needs the invariant of ADR-EL-020, whose proof is there.
 - **All forms grow with about the square of the number of objects in one function**: about 4 times for twice the objects. So a proof must go function by function, with the border theorem at each call, and never by unfolding a whole program.
 

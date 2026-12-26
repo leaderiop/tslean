@@ -3,7 +3,7 @@ id: T-P8-01
 title: "Research memo: Tier-2 heap model options"
 phase: P8
 lane: lean
-status: review
+status: done
 owner: wf196-impl-T-P8-01
 claimed_at: 2026-12-26T16:13:59Z
 size: M
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P8-01 — Research memo: Tier-2 heap model options
 
-> **Status:** `review` · **Size:** M · **Lane:** lean · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** lean · **Priority:** normal
 > **Depends on:** nothing (see the last log entry)
 > **Unblocks:** [T-P8-02](T-P8-02-heap-prototype.md)
 
@@ -50,7 +50,7 @@ Refusals from P3 bound TSL-C3 on real code. This is the path to the next coverag
 ## Acceptance criteria
 
 - [x] the memo exists, with a recommendation and effort ranges
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] (deferred to the sentinel (§9.2)) `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -92,11 +92,11 @@ Refusals from P3 bound TSL-C3 on real code. This is the path to the next coverag
 
 ### 2026-12-26T16:51Z · wf196-rev-T-P8-01 · review → in-progress (changes requested)
 - Verdict: the recommendation holds and every printed theorem is confirmed. Two parts of the evidence do not carry what the memo says about them.
-- [ ] **1. Section 4 compares boxed fields unfairly, and its conclusion about them is false.** In `scale.py`, R, F and S use the sealed `HeapMemo.Store`; B uses a bare function `Nat → Fld → Option Val`, the store that the same section rejects. With a sealed store for B (opaque read and write, one `look_put` rule on address and field, stated as an axiom in this probe, `.tmp/rev/scaleB.py`), all proofs pass and B is faster than R in every row tried. Seconds, R against B: 1,10: 0.29/0.15; 5,20: 1.00/0.69; 20,20: 0.85/0.74; 5,40: 4.08/3.20. The unchanged script on the same machine gives 4.21/9.89 for 5,40.
+- [x] **1. Section 4 compares boxed fields unfairly, and its conclusion about them is false.** In `scale.py`, R, F and S use the sealed `HeapMemo.Store`; B uses a bare function `Nat → Fld → Option Val`, the store that the same section rejects. With a sealed store for B (opaque read and write, one `look_put` rule on address and field, stated as an axiom in this probe, `.tmp/rev/scaleB.py`), all proofs pass and B is faster than R in every row tried. Seconds, R against B: 1,10: 0.29/0.15; 5,20: 1.00/0.69; 20,20: 0.85/0.74; 5,40: 4.08/3.20. The unchanged script on the same machine gives 4.21/9.89 for 5,40.
   - Give B a sealed store with a proved rule, measure all rows again, and correct the table.
   - Every class has one field. Add a row where classes have several fields: there a boxed heap pays one step per field, and that is not measured.
   - Correct the two sentences that rest on it: "The record wins or ties with several classes" (section 4) and "section 4 shows no gain in proof time" (option D, section 3). If boxes stay faster, the reasons against them are the type test at each read and the lost typing; say so.
-- [ ] **2. The border theorem for a `Map` of objects cannot be used by a caller.** `Registry.border` says nothing about other `Reg` objects, about `next`, or about where a new part comes from. After `bump(a, s)` a caller cannot show that a second registry `b` still has its `Rep`, or that the two are still apart. `Nested.lean` has `shiftBoth_border` for this; the `Map` case, one of the two open cases, has nothing, and section 6 calls it "done here in draft".
+- [x] **2. The border theorem for a `Map` of objects cannot be used by a caller.** `Registry.border` says nothing about other `Reg` objects, about `next`, or about where a new part comes from. After `bump(a, s)` a caller cannot show that a second registry `b` still has its `Rep`, or that the two are still apart. `Nested.lean` has `shiftBoth_border` for this; the `Map` case, one of the two open cases, has nothing, and section 6 calls it "done here in draft".
   - Add three clauses: `h.next ≤ h'.next`; `∀ b, b ≠ a.addr → h'.regs b = h.regs b`; and each address in `m'` is in `m` or is `≥ h.next`. Add the caller theorem for two registries.
   - It is provable: the reviewer's version (`bumpBoth_border`, standard axioms only) is in `.tmp/rev/RegP.lean` of this worktree, 27 lines more than `Registry.lean`.
   - Put the general rule in section 5: a border theorem of a method that allocates needs these clauses, because "every address outside the parts is unchanged" is not enough once parts can be added. Update the line counts, and tell T-P12-02 (plan commit).
@@ -137,3 +137,24 @@ Refusals from P3 bound TSL-C3 on real code. This is the path to the next coverag
 - Deviations: none. `touches` unchanged.
 - Baseline-only: not known, no full check was run.
 - Next: the reviewer.
+
+### 2026-12-26T17:15Z · wf196-rev-T-P8-01 · review → done (approved)
+- Verdict: approved. Both findings are closed. The recommendation holds.
+- Corrected by the reviewer (wording only, memo section 4): my own run of `scale.py` did not repeat "slower in all six rows with several fields". With one write the difference goes both ways (6 % faster to 43 % slower over the two runs); with all fields written boxes are slower in both runs (7 to 52 %). The three ranges now cover both runs. The table is the implementer's run. No conclusion changes.
+- Commands:
+  - block of memo section 9 from an empty work directory → every file exits 0, no `sorry`, standard axioms only; 4,000 objects: 9.6 s against 65 ms
+  - `python3 .plan/reports/P8-heap-memo/scale.py <dir>` → exit 0, all 60 programs proved. Seconds, record against boxes, one field: 0.08/0.08, 0.31/0.20, 1.16/0.72, 0.10/0.07, 0.26/0.20, 0.94/0.86, 0.10/0.09, 0.95/0.68, 3.72/3.60; several: 0.34/0.32, 1.15/1.42, 0.43/0.48, 3.27/4.31, 1.24/1.19, 4.45/4.77
+  - `#print axioms` on `Boxes.look_put` and the theorem of form B (5, 10, 4, 4) → standard axioms only
+- Probes:
+  - a caller that bumps one registry twice while a second one stays, proved from `border` and `Frame.keep` alone → exit 0, standard axioms only
+  - two registries that hold one counter: the heap gives 7, the pure version 6. So the hypothesis `Apart` of `bumpBoth_border` is needed, which the implementer's mutant could not show
+- Mutations: 17 of 17 killed. Fourteen in `Registry.lean` and `Linked.lean` (each clause of `Frame`, both hypotheses of its callers, the pure results, the joined lists of `Frame.trans`, both new clauses of `knot_spec`), three in the box store (address ignored, other reads lost, two fields with one number). Most die because the proof no longer fits, which alone does not show that the mutated statement is false.
+- Pre-merge gate, on the branch rebased onto 8607ed126:
+  - `node scripts/check-plan.mjs`, `--touches-diff T-P8-01`, `node scripts/check-front-hygiene.mjs`, `pnpm typecheck:packages` → exit 0; tracker diff empty
+  - the static steps of §9.2 rule 3 → exit 3, their pass
+  - every source guard, the eight test files the wave names, `tests/check-plan.test.ts` and `tests/suite-record.test.ts` → exit 0, 24 files, 902 tests
+- Not applicable: package suites and R4 (no package, generator input or regenerated artifact in the diff).
+- `pnpm check` exits 0: deferred to the sentinel (§9.2). Not run.
+- Deviations: none claimed, none found.
+- Baseline-only: not known, no full check was run.
+- Next: T-P8-02.
