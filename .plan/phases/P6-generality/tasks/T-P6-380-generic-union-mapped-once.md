@@ -44,9 +44,9 @@ A chain of generic unions of 4 variants, each variant with two fields of the nex
 3. Measure the neighbours: a generic union that is recursive, one behind an alias, one with two type parameters, one that is refused.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/generic-union-mapped-once.test.ts` → exit 0, the new case red before the fix
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/generic-union-mapped-once.test.ts` → exit 0, the new case red before the fix (exit 0, 30 passed; 13 chains red on the old source)
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0 (exit 0)
+- [x] Hand-applied mutants of the changed rule are killed (28 of 28)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -62,3 +62,10 @@ A chain of generic unions of 4 variants, each variant with two fields of the nex
 
 ### 2026-12-26T22:30Z · obj-O7 · blocked → claimed
 - The orchestrator shares `packages/front/test/lower-panic.test.ts` with T-P6-293 for line 314 only, the one number `read: 34` → `read: 29`. Reason: T-P6-293 changes only lines 709 and 714, so git merges both. Nothing else in the file is covered.
+
+### 2026-12-26T22:28Z · obj-O7 · blocked (work finished, one line of `lower-panic.test.ts` left)
+- Did: `mappedOnce` in `types/context.ts` keeps what a type was mapped to and takes it again while a second mapping would give the same: in the same state of the caches, under the same type bindings, and where the depth bound leaves the levels it needs. `UndoJournal` numbers its states, and a rollback brings the old number back. A taken answer notes its use as a site. A refusal is not kept, nor an answer that met a type being expanded. `mapType` asks it for the types of a library adapter and for each type that holds others. `withoutEmptyLists` keeps what its trial declared when the list maps. This closes the chains of generic unions, and those of aliases of a record, maps, unions with no tag, unions with a string, intersections, tuples, function types, types of effect and generic interfaces of another module.
+- Acceptance: `npx vitest run packages/front/test/generic-union-mapped-once.test.ts` exit 0, 30 passed; its 13 chains fail on the old source. `gen-tsir-goldens --check` exit 0. `pnpm typecheck:packages` exit 0. 63 test files that touch the mapper: 3140 of 3141 passed; the one that fails is the pin above.
+- Output unchanged: the comparison of T-P6-335 with this commit on top, equal for all 612 projects.
+- Probes: 28 hand-applied mutants, 28 killed.
+- Next: after T-P6-293, rebase, write read 29 for read 34, check that the kill fails with the `certain` removed, then review.

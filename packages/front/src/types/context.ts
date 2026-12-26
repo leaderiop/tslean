@@ -58,6 +58,7 @@ type Undo = () => void
 /** A position in the undo journal: the state of every cache when `checkpoint()` took it. */
 interface JournalMark {
   readonly position: number
+  readonly state: number
   /** False once a rollback to an earlier mark undid the writes this one stands after (its state is gone). */
   alive: boolean
 }
@@ -67,17 +68,27 @@ interface JournalMark {
  * rollback the writes made since, where the copy it replaces cost the size of every cache, once per top-level
  * declaration (N x M on a module of N types and M declarations). */
 class UndoJournal {
+  /** The identity of what the caches hold: a new number after each write that a mapping can read, the old one again after the
+   * rollback that restores what they held. */
+  #state = 0
+  #states = 0
   readonly #steps: Undo[] = []
   /** The marks a rollback may still reach, by ascending position. */
   readonly #marks: JournalMark[] = []
 
-  record(undo: Undo): void {
+  get state(): number {
+    return this.#state
+  }
+
+  /** `unread`: no mapping reads what was written, so the state is the same. */
+  record(undo: Undo, unread: boolean): void {
+    if (!unread) this.#state = ++this.#states
     // Before the first checkpoint nothing can roll back, so nothing is kept.
     if (this.#marks.length > 0) this.#steps.push(undo)
   }
 
   mark(): JournalMark {
-    const mark: JournalMark = { position: this.#steps.length, alive: true }
+    const mark: JournalMark = { position: this.#steps.length, state: this.#state, alive: true }
     this.#marks.push(mark)
     return mark
   }
@@ -87,6 +98,7 @@ class UndoJournal {
   rollback(mark: JournalMark): void {
     if (!mark.alive) throw new Error("TypeMapCheckpoint was undone by a rollback to an earlier checkpoint")
     while (this.#steps.length > mark.position) this.#steps.pop()!()
+    this.#state = mark.state
     while (this.#marks.length > 0 && this.#marks[this.#marks.length - 1]!.position > mark.position) this.#marks.pop()!.alive = false
   }
 }
@@ -105,11 +117,13 @@ class JournaledMap<K, V> extends Map<K, V> {
   readonly #ranks = new Map<K, number>()
   #nextRank = 0
   readonly #changed: ((key: K, before: V | undefined, after: V | undefined) => void) | undefined
+  readonly #unread: boolean
 
-  constructor(journal: UndoJournal, changed?: (key: K, before: V | undefined, after: V | undefined) => void) {
+  constructor(journal: UndoJournal, { changed, unread = false }: { readonly changed?: (key: K, before: V | undefined, after: V | undefined) => void; readonly unread?: boolean } = {}) {
     super()
     this.#journal = journal
     this.#changed = changed
+    this.#unread = unread
   }
 
   override set(key: K, value: V): this {
@@ -117,7 +131,7 @@ class JournaledMap<K, V> extends Map<K, V> {
     const before = super.get(key)
     if (had && Object.is(before, value)) return this
     this.#put(key, value, had ? undefined : this.#nextRank++)
-    this.#journal.record(had ? () => this.#put(key, before as V, undefined) : () => this.#remove(key))
+    this.#journal.record(had ? () => this.#put(key, before as V, undefined) : () => this.#remove(key), this.#unread)
     return this
   }
 
@@ -133,7 +147,7 @@ class JournaledMap<K, V> extends Map<K, V> {
         super.delete(other)
         super.set(other, value)
       })
-    })
+    }, this.#unread)
     return true
   }
 
@@ -167,10 +181,12 @@ class JournaledSet<V> extends Set<V> {
   readonly #journal: UndoJournal
   readonly #ranks = new Map<V, number>()
   #nextRank = 0
+  readonly #unread: boolean
 
-  constructor(journal: UndoJournal) {
+  constructor(journal: UndoJournal, { unread = false }: { readonly unread?: boolean } = {}) {
     super()
     this.#journal = journal
+    this.#unread = unread
   }
 
   override add(value: V): this {
@@ -180,7 +196,7 @@ class JournaledSet<V> extends Set<V> {
     this.#journal.record(() => {
       super.delete(value)
       this.#ranks.delete(value)
-    })
+    }, this.#unread)
     return this
   }
 
@@ -196,7 +212,7 @@ class JournaledSet<V> extends Set<V> {
         super.delete(other)
         super.add(other)
       })
-    })
+    }, this.#unread)
     return true
   }
 
@@ -219,6 +235,20 @@ export interface ClassMember {
   readonly at: Node
 }
 
+type AnswerKind = "adapted" | "structural"
+
+/** What a type was mapped to, and what that answer depends on ({@link mappedOnce}). */
+interface Answer {
+  readonly mapped: TsirType
+  readonly state: number
+  readonly typeBindings: TypeMapContext["typeBindings"]
+  readonly instantiateConditional: TypeMapContext["instantiateConditional"]
+  /** How many levels below its own the mapping went: the depth bound refuses the type where it does not have them. */
+  readonly height: number
+  /** The declarations whose site the mapping noted. */
+  readonly noted: ReadonlySet<string>
+}
+
 /** The mapper's caches. One class owns them so that a checkpoint and a
  * rollback cover ALL of them, and a new cache is added in one place. Every
  * cache but `diagnostics` (append-only, rolled back by its length) writes
@@ -238,19 +268,23 @@ class TypeMapCaches {
   /** How many names of `ids` map to each decl id (a decl is NAMED when the count is positive). */
   readonly #namedCount = new Map<TypeId, number>()
   /** Declaration cache: decl id → decl. */
-  readonly decls: JournaledMap<string, TsirTypeDecl> = new JournaledMap<string, TsirTypeDecl>(this.#journal, (id, before, after) => {
-    if (before !== undefined) this.#unindexDecl(id, before)
-    if (after !== undefined) this.#indexDecl(id, after)
+  readonly decls: JournaledMap<string, TsirTypeDecl> = new JournaledMap<string, TsirTypeDecl>(this.#journal, {
+    changed: (id, before, after) => {
+      if (before !== undefined) this.#unindexDecl(id, before)
+      if (after !== undefined) this.#indexDecl(id, after)
+    },
   })
   /** Declaration symbol name → decl id (recursive types ref their own decl id
    * instead of re-expanding). */
-  readonly ids: Map<string, TypeId> = new JournaledMap<string, TypeId>(this.#journal, (_name, before, after) => {
-    if (before !== undefined) {
-      const count = this.#namedCount.get(before)! - 1
-      if (count === 0) this.#namedCount.delete(before)
-      else this.#namedCount.set(before, count)
-    }
-    if (after !== undefined) this.#namedCount.set(after, (this.#namedCount.get(after) ?? 0) + 1)
+  readonly ids: Map<string, TypeId> = new JournaledMap<string, TypeId>(this.#journal, {
+    changed: (_name, before, after) => {
+      if (before !== undefined) {
+        const count = this.#namedCount.get(before)! - 1
+        if (count === 0) this.#namedCount.delete(before)
+        else this.#namedCount.set(before, count)
+      }
+      if (after !== undefined) this.#namedCount.set(after, (this.#namedCount.get(after) ?? 0) + 1)
+    },
   })
   /** Alias expansions pre-computed at collect time, keyed by the alias
    * declaration's name: reference-site mapping reads this cache instead of
@@ -283,11 +317,12 @@ class TypeMapCaches {
    * module's collection inside an import cycle. */
   readonly classMembers: Map<TypeId, readonly ClassMember[]> = new JournaledMap<TypeId, readonly ClassMember[]>(this.#journal)
   /** Checker type ids of the object types being expanded in place right now
-   * (recursion guard of `mapObject`). */
-  readonly expanding: Set<number> = new JournaledSet<number>(this.#journal)
+   * (recursion guard of `mapObject`). `unread`, as {@link expandingInstances}: a mapping that meets one of them changes
+   * `recursiveInstances`, or counts in {@link reentered}. */
+  readonly expanding: Set<number> = new JournaledSet<number>(this.#journal, { unread: true })
   /** The instantiations of a generic interface being expanded in place right now (T-P0-31): checker type id → the
    * generic's symbol id and the instantiation's type arguments. Read to refuse polymorphic recursion. */
-  readonly expandingInstances: Map<number, GenericInstance> = new JournaledMap<number, GenericInstance>(this.#journal)
+  readonly expandingInstances: Map<number, GenericInstance> = new JournaledMap<number, GenericInstance>(this.#journal, { unread: true })
   /** The declaration chosen for an instantiation of a generic interface that re-entered itself while it was being
    * expanded (T-P0-31): checker type id → the instantiation's declaration id, registered when the outer expansion ends. */
   readonly recursiveInstances: Map<number, TypeId> = new JournaledMap<number, TypeId>(this.#journal)
@@ -330,10 +365,30 @@ class TypeMapCaches {
   /** Where each registered declaration comes from (T-P0-27, EL-COMP-005 §2): decl id → its site ({@link noteDeclSite}).
    * Kept beside `decls`, never in a declaration: the mapper compares declarations by content (an instantiation mapped
    * twice, a re-mapped union), and a span is a location, not content. */
-  readonly sites: Map<string, DeclSite> = new JournaledMap<string, DeclSite>(this.#journal)
+  readonly sites: Map<string, DeclSite> = new JournaledMap<string, DeclSite>(this.#journal, { unread: true })
   /** Declaration-level refusals collected during `collectTypeDecls`:
    * classes, non-string enums, positivity, unresolvable aliases. */
   readonly diagnostics: Diagnostic[] = []
+  /** What types were mapped to ({@link mappedOnce}): one table for the types of a library adapter and one for all others. Not
+   * journaled: each answer names the state of the caches it holds in. `settledRecords` and `unclaimableUnions` have no part in that
+   * state, and need none: they change between two passes of the collection, and a pass registers the names of the declarations,
+   * a new state, before it maps a type. */
+  readonly answers: Readonly<Record<AnswerKind, Map<number, Answer>>> = { adapted: new Map(), structural: new Map() }
+  /** The deepest nesting the mapping under way has reached, and the declarations it has noted a site of: not those a rollback
+   * removed. */
+  reached = 0
+  noted: Set<string> = this.noting()
+  /** How often an object type was refused because it is, or repeats, one being expanded. */
+  reentered = 0
+
+  noting(): Set<string> {
+    return new JournaledSet<string>(this.#journal, { unread: true })
+  }
+
+  /** What the caches hold, as a number: the same number is the same content. */
+  get state(): number {
+    return this.#journal.state
+  }
 
   #indexDecl(id: string, decl: TsirTypeDecl): void {
     if (decl.k === "union") {
@@ -525,6 +580,7 @@ export function registerDeclaration(ctx: TypeMapContext, decl: TsirTypeDecl): vo
  * reported in its own file (EL-COMP-005 §2). Journaled like `decls`: a rollback forgets the sites it undoes. */
 export function noteDeclSite(ctx: TypeMapContext, id: string, at: Node, statement = false): void {
   const sites = caches(ctx).sites
+  caches(ctx).noted.add(id)
   const known = sites.get(id)
   if (known?.statement === true) return
   const file = certain(() => ctx.adapter.sourceFileOf(at))
@@ -533,6 +589,46 @@ export function noteDeclSite(ctx: TypeMapContext, id: string, at: Node, statemen
   const end = at.getEnd()
   if (!statement && known !== undefined && (known.span.start < start || (known.span.start === start && known.span.end <= end))) return
   sites.set(id, { span: spanOf(at, ctx.sourceFile, ctx.repoRoot), statement })
+}
+
+/** `map()`, the mapping of `type`, unless the type was mapped before and a second mapping would give the same: a type that several
+ * fields mention is mapped once, and not once per path that leads to it, which are exponentially many in the depth of types that
+ * mention another twice (T-P6-380).
+ *
+ * The mapping of a type is a function of the type, of what the caches hold, of the bindings of the type parameters in force and,
+ * through the depth bound alone, of the depth. So the answer of a mapping that left the caches as they were is the answer of every
+ * later one in that state of the caches, under those bindings, where the bound leaves the levels it needs. The first mapping of a
+ * type declares what it holds, which another type may be told apart by from then on, so the second one is the answer that is kept.
+ * What a mapping does beside its answer is to note `at` as a site of the declarations it meets, and a kept answer does it too. A
+ * refusal is located, so it is not kept: it ends the mapping of the type that holds it. Nor is the answer of a mapping that met one
+ * of the types being expanded and mapped to something else: it is another one where that type is not being expanded. */
+export function mappedOnce<A extends TsirType | Diagnostic | undefined>(ctx: TypeMapContext, kind: AnswerKind, type: CheckerType, at: Node, depth: number, maxDepth: number, map: () => A): A | TsirType {
+  const own = caches(ctx)
+  const answers = own.answers[kind]
+  const id = ctx.adapter.typeId(type)
+  const { state } = own
+  const { typeBindings, instantiateConditional } = ctx
+  const known = answers.get(id)
+  if (known !== undefined && known.state === state && known.typeBindings === typeBindings && known.instantiateConditional === instantiateConditional && depth + known.height <= maxDepth) {
+    own.reached = Math.max(own.reached, depth + known.height)
+    for (const decl of known.noted) noteDeclSite(ctx, decl, at)
+    return known.mapped
+  }
+  const outer = { reached: own.reached, noted: own.noted }
+  const { reentered } = own
+  own.reached = depth
+  own.noted = own.noting()
+  try {
+    const mapped = map()
+    if (mapped !== undefined && !("code" in mapped) && own.state === state && own.reentered === reentered) {
+      answers.set(id, { mapped, state, typeBindings, instantiateConditional, height: own.reached - depth, noted: new Set(own.noted) })
+    }
+    return mapped
+  } finally {
+    for (const decl of own.noted) outer.noted.add(decl)
+    own.reached = Math.max(outer.reached, own.reached)
+    own.noted = outer.noted
+  }
 }
 
 /** True when `decl` is not synthesized: a type the module's own source declares by name (an interface, enum, class or

@@ -8,7 +8,7 @@ import { refuse } from "../diagnostics.ts"
 import { spanOf } from "../span.ts"
 import { accessorRefusal } from "../ownership/realm.ts"
 import { dataClassOfType, effectUnionOf, mapEffectType, mapEffectUnion } from "../adapters/effect.ts"
-import { caches, checkpointTypeMap, declareType, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
+import { caches, checkpointTypeMap, declareType, mappedOnce, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { absentKinds, anonymousRecordIdentity, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf } from "./naming.ts"
@@ -31,7 +31,7 @@ export function mapType(
 
   // Library adapter types first (T-P5-02, EL-COMP-011 §2/§10): `Effect`,
   // `Result`, `Option`, `Layer`, service tags, keyed on declaration origin.
-  const adapted = mapEffectType(ctx, type, at, depth)
+  const adapted = mappedOnce(ctx, "adapted", type, at, depth, maxDepth, () => mapEffectType(ctx, type, at, depth))
   if (adapted !== undefined) return adapted
 
   const adapter = ctx.adapter
@@ -156,6 +156,13 @@ export function mapType(
     return typeDiagnostic(ctx, "TSL-E114", at, "enum is not a collectable string enum")
   }
 
+  return mappedOnce(ctx, "structural", type, at, depth, maxDepth, () => mapStructure(ctx, type, at, depth))
+}
+
+/** The mapping of a type that holds other types: a union, an intersection, a list, a tuple or an object type. */
+function mapStructure(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic {
+  const adapter = ctx.adapter
+  const facts = adapter.typeFacts(type)
   if (facts.has("union")) {
     const parts = certain(() => adapter.unionParts(type))
     // A union of object types whose members are those of an alias of the module resolves to that alias's declaration, whichever
@@ -169,7 +176,6 @@ export function mapType(
   if (facts.has("intersection")) {
     return mapIntersection(ctx, certain(() => adapter.intersectionParts(type)), at, depth)
   }
-
 
   // Mapped instantiations are transparent wrappers around their first type
   // argument (schema-instance shapes travel this path); the unresolved
@@ -801,17 +807,21 @@ function isEmptyList(ctx: TypeMapContext, part: CheckerType): boolean {
 
 /** The members of a union without its empty lists, when another member maps to an array (T-P6-326): the one value of `[]` is a value
  * of `T[]` for every `T`, so the union adds nothing to the array. The checker keeps it apart where the array is no plain one
- * (`RegExpMatchArray | []` for `s.match(r) ?? []`). Beside no array (`[string] | []`, a record) the member stays, and is refused. */
+ * (`RegExpMatchArray | []` for `s.match(r) ?? []`). Beside no array (`[string] | []`, a record) the member stays, and is refused.
+ * What the array declares stays declared: the union maps to it next, and a mapping undone and made again at each level of nesting
+ * is made once per path (T-P6-380). */
 function withoutEmptyLists(ctx: TypeMapContext, members: readonly CheckerType[], at: Node, depth: number): readonly CheckerType[] {
   if (members.length < 2) return members
   const others = members.filter((part) => !isEmptyList(ctx, part))
   if (others.length === members.length) return members
-  const checkpoint = checkpointTypeMap(ctx)
   const beside = others.some((part) => {
-    const mapped = stringArrayCandidate(ctx, part) ? mapType(ctx, part, at, depth + 1) : undefined
-    return mapped !== undefined && !isDiagnostic(mapped) && mapped.k === "array"
+    if (!stringArrayCandidate(ctx, part)) return false
+    const checkpoint = checkpointTypeMap(ctx)
+    const mapped = mapType(ctx, part, at, depth + 1)
+    if (!isDiagnostic(mapped) && mapped.k === "array") return true
+    rollbackTypeMap(ctx, checkpoint)
+    return false
   })
-  rollbackTypeMap(ctx, checkpoint)
   return beside ? others : members
 }
 

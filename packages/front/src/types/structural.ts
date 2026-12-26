@@ -272,6 +272,7 @@ export function mapObject(
       caches(ctx).recursiveInstances.set(handleId, chosen)
       return { k: "ref", decl: chosen }
     }
+    caches(ctx).reentered += 1
     return typeDiagnostic(
       ctx,
       "TSL-E118",
@@ -281,7 +282,10 @@ export function mapObject(
   }
   if (instance !== undefined) {
     const polymorphic = polymorphicRecursion(ctx, instance, at)
-    if (polymorphic !== undefined) return polymorphic
+    if (polymorphic !== undefined) {
+      caches(ctx).reentered += 1
+      return polymorphic
+    }
   }
   expanding.add(handleId)
   if (instance !== undefined) caches(ctx).expandingInstances.set(handleId, instance)
