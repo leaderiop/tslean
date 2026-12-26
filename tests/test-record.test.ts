@@ -471,7 +471,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   expect(now).toBeInstanceOf(Date)
   expect(now.constructor).toBe(Date)
   expect(Math.abs(now.getTime() - Date.now())).toBeLessThan(5000)
-  expect(typeof Date()).toBe("string")
+  expect(new Date(Date()).getFullYear()).toBe(now.getFullYear())
   expect(new Date(0).toISOString()).toBe("1970-01-01T00:00:00.000Z")
   expect(new Date(2020, 1, 3).getMonth()).toBe(1)
   expect(Date.UTC(1970, 0, 2)).toBe(86400000)
