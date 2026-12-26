@@ -3,7 +3,7 @@ id: T-P6-376
 title: "Run the 11 stress-test files in a lane of their own"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf198-impl-T-P6-376
 claimed_at: 2026-12-26T18:11Z
 size: M
@@ -49,8 +49,8 @@ The sweep, panic and scale tests run beside the others, as often as today, and n
 3. First look whether a sweep repeats work: the same extraction made many times in one process is a finding of its own.
 
 ## Acceptance criteria
-- [ ] The same tests and the same number of cases run per full check
-- [ ] The time of the first part of the front suite before and after is in the handoff
+- [x] The same tests and the same number of cases run per full check
+- [x] The time of the first part of the front suite before and after is in the handoff
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -62,3 +62,25 @@ The sweep, panic and scale tests run beside the others, as often as today, and n
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T18:48Z · wf198-impl-T-P6-376 · in-progress → review
+- Did:
+  - `scripts/lib/stress-lane.mjs` (new): the list of the 11 files, the argument of each part, and `waitsForStress`, the rule which changes wait for both parts. `vitest.config.ts`: these files are a project of their own, `stress`, with exactly the settings of `unit`. A run that names no project runs everything, so the full check is unchanged.
+  - `scripts/heavy.mjs`: `--part first|stress` for the suites of the packages that have stress tests (refused for everything else), and `--parts [<base>]`, which applies the rule to the working tree (exit 0 first part, 3 both). `scripts/lib/suite-record.mjs`: each part has a record of its own; none answers for another or for the whole. `scripts/lib/check-slots.mjs`: a waiting stress part lets every other run pass for 15 min, then has its place by arrival; while a ticket of an older `heavy.mjs` waits, all go by arrival.
+  - PROTOCOL §9.2 rule 3: the two parts, when the merge waits for both, what a red stress part means (a red `main`), and that a gate with one part only is not complete. `scripts/check-steps/README.md` follows.
+- The 11 files: the study's list is not in the repository. They are the test files of `packages/` whose name says sweep, panic or scale, which are exactly 11; a new one must join (test (f) of `tests/vitest-projects.test.ts`).
+- Acceptance:
+  - Same tests, same number of cases: `npx vitest list --filesOnly` on `main` and on the branch differ only by `tests/stress-lane.test.ts`; the lists of `--project '!stress'` and `--project=stress` are disjoint and give the whole list. By cases, for `packages/front`: 10,474 tests in 242 files (first part) + 617 in 8 files (stress) = 11,091 in 250, the count of the whole suite recorded by T-P6-295 at 16:50Z on the same tests.
+  - Time of the first part: **259 s** (`node scripts/heavy.mjs --kind suite --part first -- npx vitest run packages/front` → exit 0, record 9dfa79745e7eea88, 18:36Z to 18:40Z, before the rebase). Before: the whole suite, **592 s** in tsl-T-P6-348, started 41 s later, so on the same busy machine (252 files; it ran on alone after the first part ended); the whole suites recorded green earlier on 2026-12-26 between 11:00Z and 18:00Z took 412 to 1,082 s.
+  - `npx vitest run` of the 15 affected files that the `ci` profile runs (check-plan, check-slots, heavy-queue, load-flakes, longest-first-order, run-check, run-check-known-failures, stress-lane, suite-record, test-time-budget, vitest-projects, …; the stress tests of translate and cli) → exit 0, 640 passed. After the rebase: check-plan, stress-lane, vitest-projects, longest-first-order → exit 0. `tests/check-plan.test.ts` was green before the PROTOCOL edit too (255).
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-376` → exit 0. 16 static check-steps of §9.2 rule 3 with `TSL_PARTIAL_OK=1` → exit 0 (60 was run as `typecheck:packages`).
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- The rule, replayed on the 127 tasks that changed `packages/front/src` in 14 days: 99 wait for both, **28 (22 %) merge on the first part**. 38 of the 127 had to edit a stress test of the front end; judged by their source changes alone, all 38 wait. A first version by the import graph let 5 of 127 pass, a version without refusals and the ownership analyses let 55 pass and missed 5 of the 38. So most front-end changes still wait for both; what they gain is that the two parts run side by side.
+- Limit of the rule: it reads lines. A change that makes a pass recursive or quadratic, or that only alters which declarations reach a read, can pass as "first part". The stress part still runs for it, and its red result is a red `main`; PROTOCOL says so and tells a reviewer in doubt to wait.
+- Instruction 3, repeated work: yes. The sweeps open a program again that the same worker had opened before, 1,317 times of about 1,560 extractions, 492 s of worker time, and trace 42 programs 86 times. Filed as T-P6-383.
+- Mutations: 37 applied by hand, 37 killed on the final code (guards of `waitsForStress`, `changesOf`, `arrange`, `--part`, `--parts`, the project's settings). Two survived at first: a border of the fixture name (rows added) and a guard of `--part` that another guard repeats (removed).
+- Baseline-only: yes. Regenerated artifacts: unchanged. Flakes: none.
+- Deviations: one run of the first part of the front suite by the implementer, because the acceptance asks for its time; no whole suite.
+- Open: T-P6-383.
+- Next: the diff itself waits for both parts (`heavy.mjs --parts` → exit 3: `vitest.config.ts` and the lane changed). `stryker.config.vitest.mjs` (not in touches) still says "three-project" in a comment.
+- Tree: 06d259a805e51def before this entry; base 105388eb7
