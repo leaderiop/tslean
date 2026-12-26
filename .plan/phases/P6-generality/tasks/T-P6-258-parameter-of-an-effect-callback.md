@@ -3,9 +3,9 @@ id: T-P6-258
 title: "The callback of an Effect row that declares another parameter type than it is given emits Lean that does not elaborate"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf190-impl-T-P6-258
+claimed_at: 2026-12-26T15:38:12+01:00
 size: S
 priority: normal
 depends_on: [T-P6-225]
