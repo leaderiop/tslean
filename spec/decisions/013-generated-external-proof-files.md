@@ -3,6 +3,7 @@
 > **Date:** 2026-09-26
 > **Extracted-from:** [Aeneas for TypeScript §2](../../.research/07-aeneas-for-typescript.md#2-the-reusable-blueprint-for-typescript) and [target architecture §4](../../.plan/ARCHITECTURE.md#4-lean-library-layout-rules)
 > **Change:** CCR-EL-096
+> **Planned change (CCR-EL-415):** [ADR-EL-023](./023-contracts-with-a-witness.md) (Proposed) ends the clause that contracts become theorem hypotheses, and moves what a person writes about an external from the External file to a project file, when T-P11-24 lands: a contract is then in the type of the `opaque` constant, with a witness. Until then this text holds in full.
 
 ## Context
 

@@ -15,7 +15,20 @@ ADR-EL-008 rejected a full IEEE-754 model because of its cost. That reason is ou
 
 **The meaning of `number` is Lean's `Float`**, the exact 64-bit value. Lean's `==` on `Float` is JavaScript's `===`, and Lean's `=` is `Object.is`, because the model has one `NaN` and two zeros. JavaScript code cannot tell two `NaN`s apart except through typed arrays, which are not modelled.
 
-**Integers are a proved shortcut.** For safe integers each operator equals the integer operator under its range condition. The facade `TsLean.Spec` rewrites with these lemmas, so a proof about safe integers never shows a float. `*` needs one condition more, because `0 * -5` is `-0`.
+**Integers are a proved shortcut.** For safe integers each operator equals the integer operator under its range condition, except where the result can be `-0`. The integers have one zero, so no integer is `-0`. The facade `TsLean.Spec` rewrites with these lemmas, so a proof about safe integers never shows a float.
+
+**The rule for `-0`.** A lemma for an operator that can give `-0` from integers has one of two forms. Either it has the condition that the result is not `-0`, and it is an equality. Or it has no such condition, and it is about `==`. The second form is enough for a comparison. It does not allow a rewrite inside every operation, because `1 / x` and `Object.is` still see the sign. The operators, each checked on Node 26.13.0:
+
+| Operator | Example that gives `-0` | When the result is `-0` |
+|---|---|---|
+| `*` | `0 * -5` | one operand is 0 and the other is negative |
+| unary `-` | `-(0)` | the operand is 0 |
+| `/` | `0 / -5` | the dividend is 0 and the divisor is negative |
+| `%` | `-4 % 2` | the dividend is negative and the remainder is 0 |
+| `Math.trunc`, `Math.ceil`, `Math.round` | `Math.trunc(-1 / 2)`, `Math.ceil(-1 / 2)`, `Math.round(-1 / 4)` | the argument is `-0`, or negative and rounded to 0 |
+| `Math.floor` | `Math.floor(0 / -5)` | the argument is `-0` |
+
+The rounding functions are in the table because integer division is written with them. `+` and `-` of two integers never give `-0`. An operator that is added later gets its row before its lemma.
 
 **What core does not give is defined here on the model.** `floor`, `ceil`, `round`, `pow` and `toString` are opaque in core 4.34.0, and `trunc` and `%` do not exist there. `sqrt` is defined and computes. Core's `toString` prints `0.1 + 0.2` as `0.300000`, so it must never be used for a JavaScript text. Each operator is compared with Node bit by bit on edge values.
 
@@ -31,9 +44,23 @@ example : ((0.0 : Float) == -0.0) = true := by decide
 example : (0.0 : Float) ≠ -0.0 := by decide
 example : (Float.nan == Float.nan) = false := by decide
 example : (0.0 / 0.0 : Float) = Float.nan := by decide
--- the condition of the integer shortcut for `*`: `0 * -5` is `-0`
-example : Float.ofInt 0 * Float.ofInt (-5) ≠ Float.ofInt 0 := by decide
-example : (Float.ofInt 0 * Float.ofInt (-5) == Float.ofInt 0) = true := by decide
+-- the integer shortcut holds when the result is not zero, and `+` and `-` need no condition for it
+example : Float.ofInt 6 * Float.ofInt (-5) = Float.ofInt (6 * -5) := by decide +kernel
+example : -(Float.ofInt 6) = Float.ofInt (-6) := by decide +kernel
+example : Float.ofInt 6 / Float.ofInt (-3) = Float.ofInt (Int.tdiv 6 (-3)) := by decide +kernel
+example : Float.ofInt 5 - Float.ofInt 5 = Float.ofInt (5 - 5) := by decide +kernel
+example : Float.ofInt (-5) + Float.ofInt 5 = Float.ofInt (-5 + 5) := by decide +kernel
+-- a result of zero can be `-0`, which is no integer: `0 * -5`, `-(0)` and `0 / -5`
+example : Float.ofInt 0 * Float.ofInt (-5) ≠ Float.ofInt (0 * -5) := by decide +kernel
+example : -(Float.ofInt 0) ≠ Float.ofInt (-0) := by decide +kernel
+example : Float.ofInt 0 / Float.ofInt (-5) ≠ Float.ofInt (Int.tdiv 0 (-5)) := by decide +kernel
+-- about `==` all three hold
+example : (Float.ofInt 0 * Float.ofInt (-5) == Float.ofInt (0 * -5)) = true := by decide +kernel
+example : (-(Float.ofInt 0) == Float.ofInt (-0)) = true := by decide +kernel
+example : (Float.ofInt 0 / Float.ofInt (-5) == Float.ofInt (Int.tdiv 0 (-5))) = true := by
+  decide +kernel
+-- `==` is no equality: a later operation can still see the sign
+example : (1 / (-(Float.ofInt 0)) == 1 / Float.ofInt (-0)) = false := by decide +kernel
 -- above 2^53 the result is rounded, as in Node
 example : (9007199254740992 + 1 : Float) = 9007199254740992 := by decide +kernel
 -- `sqrt` computes; core has no law of addition for the automation to use
@@ -51,7 +78,7 @@ T-P11-04 rebuilds the library, the corpus, the proofs and the three generality l
 `Float` is adopted only if **all** of these hold:
 
 1. **Truth.** Every operator of T-P11-02 equals Node bit by bit on its grid. There is no allowance here.
-2. **No theorem is lost.** Every theorem that is PROVEN on the baseline is PROVEN on the branch, with no new axiom. A statement about safe integers gets no hypothesis other than the safe range of its operands and results. The one other change allowed is the correction of a statement about zero that Node contradicts because of `-0`.
+2. **No theorem is lost.** Every theorem that is PROVEN on the baseline is PROVEN on the branch, with no new axiom. A statement about safe integers gets no hypothesis other than the safe range of its operands and results. The one other change allowed is the correction of a statement that Node contradicts because of `-0`, by one of the two forms of the rule for `-0`.
 3. **Few proofs change.** At most 10 % of the hand-written theorems of `proof/TsLeanProofs` need another proof text; a mere renaming does not count.
 4. **The build stays usable.** The processor time of a clean `lake build` of library, corpus and proofs is at most 1.5 times the baseline, and no module that took more than 10 s takes more than 3 times as long.
 5. **No constant is lost.** No module constant that is accepted on the baseline is refused for the kernel's work (`TSL-E502`).

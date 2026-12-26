@@ -16,12 +16,17 @@ A contract is an assumption, and it can fail in two ways. It can **contradict it
 
 **Each contract comes with a witness**: a function that satisfies it. Lean checks this, so a contract that contradicts itself cannot be declared. Proofs see the contract and never the witness. The best witness is a small TypeScript version of the function, because it is also the test oracle.
 
+**Where the Lean text lives.** A person writes the contract, the witness and, if Lean does not find it alone, the proof that the witness satisfies the contract. All of this is in the project file, and the tool never writes there. From it the translator generates the condition (`ClampSpec` in the block below) and the `opaque` constant, whose type carries the condition, into `External.lean`. That file stays generated, as [BEH-EL-019](../behaviors/005-p2-translation.md) says; nobody edits it, and regeneration gives the same text. So no hand-written External file is needed.
+
+**A theorem gets the contract from the type of the constant**, not from a hypothesis of its own. A theorem that states its own hypothesis about an outside function is still valid Lean, but this hypothesis is not a contract. The report lists it as a hypothesis with no witness and no test, and it is never shown as a contract.
+
 **Each contract is tested against the real package** on generated inputs, in the worker of the differential test, with no network. A witness stops contradictions, not mistakes. Each theorem that uses a contract prints it with "tested on n inputs" or "not tested". If a test fails, every such theorem is reported "not valid".
 
 **Code with no contract has a default meaning:** any value or a throw, new at each call.
 
 - The declared type of the result is a claim, so the value is tested at its typed uses ([ADR-EL-018](./018-checked-any.md)).
 - The call may write every object it can reach, so a read after it is a new read ([ADR-EL-022](./022-async-yield-points.md) step 1).
+- The answers come from a supply that the run threads. A function with such a call has the carrier with state, and so has each of its callers ([ADR-EL-020](./020-state-and-heap-by-type.md) section 1).
 - Two calls with equal arguments may differ. `f(x) === f(x)` has no provable answer, also through a wrapper function.
 - The report lists each such call. A result that rests on it does not count in the score (D6, [D-32](../../.tasks/decisions/D-32-score-of-running-code.md)).
 
@@ -65,9 +70,12 @@ theorem may_differ : ∃ w, (twoCalls w).map (·.1) = some (.ok 1, .error "e") :
 | ADR-EL-006 | Clause (c), "A `.d.ts` or `@types` file types only external or ambient boundaries, through the assumption path" | The type of a result from outside is no longer assumed: it is tested at each typed use | T-P11-26 lands |
 | ADR-EL-012 | "External contracts declare `modifies` and `captures` clauses" | Kept and extended: before, after, throws, whether the result is fixed by the arguments, and the witness | T-P11-24 lands |
 | ADR-EL-012 | "Anything outside these rules is refused or appears as an explicit reported assumption" | A call without a contract has the default meaning and is listed | T-P11-26 lands |
+| ADR-EL-013 | External functions' "contracts become theorem hypotheses or explicit assumptions" | The hypothesis form ends. The contract is in the type of the `opaque` constant, with a witness, and the report prints it as an assumption. The text of BEH-EL-019 that rests on this clause ("an external's contract enters a proof as a theorem hypothesis") changes in the same task | T-P11-24 lands |
+| ADR-EL-013 | "hand-written External files", which "supply opaque implementations or contract parameters" | The part that a person writes is the project file; `External.lean` is generated from it | T-P11-24 lands |
+| ADR-EL-007 | "Translated code lives in `JsResult ε α`" | Not for a function that calls outside code whose result is new at each call, nor for its callers (the row is in ADR-EL-020) | T-P11-26 lands |
 | ADR-EL-015 | A theorem over a contract is PROVEN beside an ASSUMED contract | The contract also prints its test status, and after a failed test the theorem is "not valid" and no longer PROVEN | T-P11-25 lands |
 
-Kept from [ADR-EL-013](./013-generated-external-proof-files.md): external functions are `opaque`, a contract is no `axiom`, and regeneration does not touch what a person wrote.
+Kept from [ADR-EL-013](./013-generated-external-proof-files.md): external functions are `opaque`, generated and library code has no `axiom`, Proof files are separate and hand-written, and regeneration does not touch what a person wrote. Its clause on contracts is not kept (rows above).
 
 ## Alternatives considered
 
