@@ -767,28 +767,11 @@ export function mapAliasTargetNode(
     }
     return { k: "tuple", elems, readonly: false }
   }
+  // A type literal is read as its values are (the last step below), so the alias and they are at one record (T-P6-208). One with a
+  // member that is no property, or with a computed name, has no reading of its own: each use maps it, and is refused if it is.
   if (targetNode.kind === SyntaxKind.TypeLiteral) {
-    const fields: TsirField[] = []
-    for (const member of (targetNode as TypeLiteralNode).members) {
-      if (member.kind !== SyntaxKind.PropertySignature) return undefined
-      const signature = member as PropertySignatureDeclaration
-      // A computed name is not its own text: its checker property carries the
-      // name (the checker path below maps it, T-P2-48).
-      if (signature.name.kind === SyntaxKind.ComputedPropertyName) return undefined
-      const memberName = propertyNameOf(ctx.adapter, signature.name)
-      const optional = signature.postfixToken?.kind === SyntaxKind.QuestionToken
-      const propShape = { name: memberName, optional }
-      // A field is no alias (T-P6-226): its type is mapped as the field of a value is, so a union written in it has no name but the
-      // one of an alias with its members, and the record is the one the values of the type have.
-      const memberType = certain(() => ctx.adapter.typeAt(signature.type))
-      if (memberType === undefined) return undefined
-      const mapped = mapPropertyField(ctx, propShape, memberType, at, depth + 1)
-      if (isDiagnostic(mapped)) return mapped
-      fields.push({ name: memberName, type: mapped, optional })
-    }
-    const registered = registerAnonymousRecord(ctx, "Record", fields.map((f) => f.name).sort(), fields, at)
-    if (isDiagnostic(registered)) return registered
-    return { k: "ref", decl: registered.id }
+    const named = (member: Node): boolean => member.kind === SyntaxKind.PropertySignature && (member as PropertySignatureDeclaration).name.kind !== SyntaxKind.ComputedPropertyName
+    if (!(targetNode as TypeLiteralNode).members.every(named)) return undefined
   }
   if (targetNode.kind === SyntaxKind.TypeQuery) {
     // `typeof value.Type` on a `Schema.Union([...])` const maps from the

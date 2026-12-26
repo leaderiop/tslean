@@ -11,10 +11,10 @@ import { DATE_VALUE_TYPE, REGEXP_MATCH_ARRAY_TYPE, REGEXP_VALUE_TYPE } from "@ts
 import { accessorRefusal } from "../ownership/realm.ts"
 import { encodeTypeInstance } from "../mono.ts"
 import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
-import type { CheckerType, TypeMapContext } from "./context.ts"
+import type { CheckerType, SettledRecord, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { DEFAULT_EXPORT, absentKinds, canonicalJson, declIdOrRefusal, declaredName, declaredTypeNames, exactPropertyName, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, typeArgumentsOf } from "./naming.ts"
-import { mapType } from "./map-type.ts"
+import { DEFAULT_EXPORT, absentKinds, anonymousRecordIdentity, canonicalJson, declIdOrRefusal, declaredName, declaredTypeNames, exactPropertyName, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, typeArgumentsOf } from "./naming.ts"
+import { declaredVariantOf, mapType } from "./map-type.ts"
 
 /** The refusal's phrase for the kind of the first offending tuple member (`required` is never refused). */
 const TUPLE_MEMBER_PHRASE: Readonly<Record<TupleElementKind, string>> = {
@@ -234,6 +234,19 @@ export function mapObject(
     return { k: "map", key, value, plain: true }
   }
 
+  for (const prop of properties) {
+    if (isRealmMember(ctx.adapter, prop)) {
+      return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)
+    }
+  }
+
+  // A member of a union the module declares is that union's variant, whatever its fields map to (T-P6-208).
+  const variant = declaredVariantOf(ctx, type)
+  if (variant !== undefined) {
+    if (dataClass !== undefined) registerDataClassRecord(ctx, variant, dataClass)
+    return { k: "ref", decl: variant }
+  }
+
   // An object type expanded in place that mentions itself has no declaration
   // to refer to (a generic or anonymous recursive type: named non-generic
   // declarations resolve to a `ref` before reaching here). Expanding it
@@ -278,9 +291,6 @@ export function mapObject(
   let recursive: TypeId | undefined
   try {
     for (const prop of properties) {
-      if (isRealmMember(ctx.adapter, prop)) {
-        return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)
-      }
       const symbolKey = symbolKeyOf(ctx.adapter, prop)
       if (symbolKey !== undefined) return symbolKeyRefusal(ctx, at, "", symbolKey)
       const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
@@ -340,13 +350,13 @@ export function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]
   // `{ _tag: "Rules", rules }` built against the union): it refs the
   // variant's record, not a second anonymous record of the same shape
   // (T-P0-29). The tag itself is the union's constructor, not a field.
-  // A union declared LATER than the alias being mapped is asked too
-  // (T-P2-77): the checker path maps the same object after every alias is
-  // collected, so the identity must not depend on the declaration order.
+  // A union the collection has not finished is asked by `settledRecord`
+  // below (T-P2-77, T-P6-208): a value of the type is mapped once every
+  // declaration is, so the identity must not depend on their order.
   // A member of a collected union (a value of that union narrowed to it) is
   // asked of its OWN union first (`ownUnions`, T-P2-82): a union declared
   // earlier with a member of the same shape must not take it.
-  const variant = variantRecordOf(ctx, fields, ownUnions) ?? pendingVariantRecordOf(ctx, fields)
+  const variant = variantRecordOf(ctx, fields, ownUnions)
   if (variant !== undefined) return variant
   // An anonymous object type with exactly the fields of ONE collected
   // interface is that interface (`{ condition, effect }` built against
@@ -356,8 +366,15 @@ export function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]
   // shape are ambiguous and left to the structural shapes (T-P2-09-F4).
   const named = namedRecordOf(ctx, fields)
   if (named !== undefined) return named
-  const registered = registerAnonymousRecord(ctx, "Record", fields.map((f) => f.name).sort(), fields, at)
-  return isDiagnostic(registered) ? registered : registered.id
+  const parts = fields.map((f) => f.name).sort()
+  const identity = anonymousRecordIdentity(ctx, "Record", parts, fields, at)
+  if (isDiagnostic(identity)) return identity
+  const settled = settledRecord(ctx, identity.id)
+  if (settled !== undefined) return settled
+  const registered = registerAnonymousRecord(ctx, "Record", parts, fields, at)
+  if (isDiagnostic(registered)) return registered
+  caches(ctx).shapeRecords.set(registered.id, false)
+  return registered.id
 }
 
 /** Structural type equality for shape matching. `readonly` is not part of a
@@ -448,13 +465,13 @@ function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], ownU
   // them claims the fields (an instantiation whose fields differ) does every union compete.
   if (ownUnions !== undefined) {
     const own = claimantOf(ctx, fields, ownUnions.flatMap((id) => caches(ctx).decls.get(id) ?? []))
-    if (own !== undefined) return own
+    if (own !== undefined) return own.id
   }
-  return claimantOf(ctx, fields, caches(ctx).unions())
+  return claimantOf(ctx, fields, caches(ctx).unions())?.id
 }
 
-/** The variant record of the first union of `unions` that claims these fields (`variantRecordOf`). */
-function claimantOf(ctx: TypeMapContext, fields: readonly TsirField[], unions: Iterable<TsirTypeDecl>): TypeId | undefined {
+/** The variant record of the first union of `unions` that claims these fields (`variantRecordOf`), and that union. */
+function claimantOf(ctx: TypeMapContext, fields: readonly TsirField[], unions: Iterable<TsirTypeDecl>): { readonly id: TypeId; readonly union: TypeId } | undefined {
   // The first union in declaration order that claims the fields: the unions come from an index in no order, so the
   // claimant of the lowest rank wins, as the walk of every declaration in order found it (T-CHK-45).
   let found: { readonly id: TypeId; readonly union: TypeId; readonly rank: number } | undefined
@@ -477,39 +494,35 @@ function claimantOf(ctx: TypeMapContext, fields: readonly TsirField[], unions: I
     if (same) found = { id: record.id, union: decl.id, rank }
   }
   if (found !== undefined) caches(ctx).claimedUnions.add(found.union)
-  return found?.id
+  return found
 }
 
-/** The variant record of a union alias the alias pass has not mapped yet that claims these fields (T-P2-77): each pending
- * union alias, in declaration order, is mapped on trial and rolled back; the first whose union claims the fields
- * (`variantRecordOf`) is then mapped for good (the alias pass skips it later), and every other maps at its own turn exactly
- * as before. Only an object with a literal field can be a variant (the tag), so no other object asks. */
-function pendingVariantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeId | undefined {
-  const pending = caches(ctx).pendingUnionAliases
-  if (pending.size === 0 || caches(ctx).onDemandTrial) return undefined
-  const tagged = fields.some((f) => f.type.k === "lit" && (typeof f.type.value === "string" || typeof f.type.value === "boolean"))
-  if (!tagged) return undefined
-  for (const [id, mapAlias] of [...pending]) {
-    const before = checkpointTypeMap(ctx)
-    pending.delete(id)
-    caches(ctx).onDemandTrial = true
-    try {
-      mapAlias()
-    } finally {
-      caches(ctx).onDemandTrial = false
+/** The record that takes the place of the record `id`, which its fields alone decided (T-P6-208): an earlier pass of the
+ * collection found, once every declaration was mapped, a union with the fields as a variant or the one interface with these
+ * fields ({@link unsettledRecords}). */
+function settledRecord(ctx: TypeMapContext, id: TypeId): TypeId | undefined {
+  const settled = caches(ctx).settledRecords.get(id)
+  if (settled?.union !== undefined) caches(ctx).claimedUnions.add(settled.union)
+  return settled?.record
+}
+
+/** The records of this collection pass that their fields alone decided, and that are another declaration now that every
+ * declaration is mapped (T-P6-208): the record a value of the type has. A union or an interface may be mapped after an object
+ * of its shape, or hold that object, so no order of the declarations decides them all in one pass. */
+export function unsettledRecords(ctx: TypeMapContext): ReadonlyMap<TypeId, SettledRecord> {
+  const found = new Map<TypeId, SettledRecord>()
+  for (const [id, instance] of caches(ctx).shapeRecords) {
+    const decl = caches(ctx).decls.get(id)
+    if (decl?.k !== "record") continue
+    const variant = claimantOf(ctx, decl.fields, caches(ctx).unions())
+    if (variant !== undefined) {
+      found.set(id, { record: variant.id, union: variant.union })
+      continue
     }
-    // Whatever the trial registered decides, as the checker path decides after the collection (a refused alias registers
-    // no union).
-    const claims = variantRecordOf(ctx, fields) !== undefined
-    rollbackTypeMap(ctx, before)
-    if (!claims) continue
-    // It claims: mapped again for good, now with its own object types free to ask the aliases still pending, exactly as at
-    // its own turn (the trial above did not let them).
-    pending.delete(id)
-    mapAlias()
-    return variantRecordOf(ctx, fields)
+    const named = instance ? undefined : namedRecordOf(ctx, decl.fields)
+    if (named !== undefined) found.set(id, { record: named, union: undefined })
   }
-  return undefined
+  return found
 }
 
 /** The signatures and members of an object type, read once (T-CHK-29). `plainCall` is set only for a plain function type: exactly
@@ -652,7 +665,7 @@ function namedInstanceRecord(
 ): TypeId | Diagnostic | undefined {
   const home = instance.home
   if (home === undefined || home.fileName.toLowerCase() !== ctx.sourceFile.fileName.toLowerCase()) return undefined
-  if ((variantRecordOf(ctx, fields, ownUnions) ?? pendingVariantRecordOf(ctx, fields)) !== undefined) return undefined
+  if (variantRecordOf(ctx, fields, ownUnions) !== undefined) return undefined
   const checkpoint = checkpointTypeMap(ctx)
   const name = instanceName(ctx, instance, at, depth)
   // A name a declaration of the module spells (`Wrap<number>` beside `interface Wrap__num`) is never shared: the
@@ -662,7 +675,12 @@ function namedInstanceRecord(
     return undefined
   }
   const id = instanceDeclId(ctx, name, at)
-  return isDiagnostic(id) ? id : genericInstanceDeclaration(ctx, id, fields, at)
+  if (isDiagnostic(id)) return id
+  const settled = settledRecord(ctx, id)
+  if (settled !== undefined) return settled
+  const declared = genericInstanceDeclaration(ctx, id, fields, at)
+  if (!isDiagnostic(declared)) caches(ctx).shapeRecords.set(declared, true)
+  return declared
 }
 
 /** Polymorphic recursion (T-P0-31): `instance` re-enters a generic whose expansion is in flight at a type argument that

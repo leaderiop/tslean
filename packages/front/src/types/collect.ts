@@ -14,10 +14,11 @@ import type { CheckerType, TypeMapContext } from "./context.ts"
 import { TYPE_CODES, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import type { TypeDiagnosticCode } from "./codes.ts"
 import { declIdOrRefusal, declRefs, declarationNames, declaredName, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isRealmMember, symbolKeyOf, symbolKeyRefusal, literalValue, mapAliasTargetNode, mapPropertyField, nonPositiveDeclarations, passthroughField, propertyShape, typeRefs } from "./naming.ts"
-import { callableObjectRefusal, callableShape, inheritedFieldRefusal } from "./structural.ts"
+import { callableObjectRefusal, callableShape, inheritedFieldRefusal, unsettledRecords } from "./structural.ts"
 import { isAmbientClass, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./classes.ts"
 import type { RecordClassShape } from "./classes.ts"
 import { qualifiedTextOf, schemaConstTextOf } from "./schema.ts"
+import { declaredUnionOf } from "./map-type.ts"
 
 /** Pre-pass: collect the named top-level declarations (interfaces, enums,
  * type aliases, classes) of the mapped files into the context caches, so
@@ -49,6 +50,17 @@ export function collectTypeDecls(
       if (refusedClaims.length > 0) {
         rollbackTypeMap(ctx, checkpoint)
         for (const id of refusedClaims) caches(ctx).unclaimableUnions.add(id)
+        // What a pass settled may rest on a variant of a union that is unclaimable now.
+        caches(ctx).settledRecords.clear()
+        continue
+      }
+      // An object read before the declaration with its fields was mapped is at a record of its own, while a value of its type
+      // is at that declaration: the pass runs again with what this one found (T-P6-208). The record of an object is settled
+      // once those of the objects in it are, so each retry settles one more level of nesting and the loop ends.
+      const unsettled = unsettledRecords(ctx)
+      if (unsettled.size > 0) {
+        rollbackTypeMap(ctx, checkpoint)
+        for (const [id, settled] of unsettled) caches(ctx).settledRecords.set(id, settled)
         continue
       }
       for (const declaration of aside.values()) refuseUnreadableDeclaration(ctx, declaration)
@@ -142,11 +154,14 @@ function mergeableEnums(ctx: TypeMapContext, name: string): readonly Node[] {
     .filter((statement) => statement.kind === SyntaxKind.EnumDeclaration && declarationNames(statement).includes(name))
 }
 
-/** True when an alias target can be a tagged union whose variants an object type of another alias may be (T-P2-77): a union
+/** True when an alias target can be a tagged union whose member an object type of another alias may be (T-P2-77): a union
  * type node, or a `typeof X.Type` query (a `Schema.Union` const's type, mapped from its text). */
-function isUnionAliasTarget(ctx: TypeMapContext, target: TypeNode | undefined): boolean {
+function isUnionAliasTarget(ctx: TypeMapContext, target: TypeNode | undefined, name: string): boolean {
   if (target === undefined) return false
   if (target.kind === SyntaxKind.UnionType) return true
+  // An alias that takes its members from another type (`Exclude<U, A>`) and declares their union (T-P6-208).
+  const type = certain(() => ctx.adapter.typeAt(target))
+  if (type !== undefined && declaredUnionOf(ctx, certain(() => ctx.adapter.unionParts(type))) === name) return true
   if (target.kind !== SyntaxKind.TypeQuery) return false
   const exprText = qualifiedTextOf((target as unknown as { exprName?: Node }).exprName) ?? ""
   return exprText.endsWith(".Type") && schemaConstTextOf(ctx, exprText.slice(0, -".Type".length))?.startsWith("Schema.Union(") === true
@@ -378,9 +393,9 @@ function collectTypeDeclsOnce(
   // Pass 5 — aliases: the target is mapped once here and cached under the
   // alias name (collection-position refusals surface as diagnostics and
   // cache entries). Aliases are transparent: they never become decls.
-  // A union alias may be mapped EARLIER, on demand, by an object type of an
-  // alias declared before it that has one of its variants' shape
-  // (`pendingVariantRecordOf`, T-P2-77); its turn then finds it mapped.
+  // A union alias may be mapped EARLIER, on demand, by a member of it that an
+  // alias declared before it uses (`declaredVariantOf`, T-P6-208); its turn
+  // then finds it mapped.
   const mapAlias = (entry: Gathered): void => {
     const asking = progress.current
     progress.current = { statement: entry.declaration, file: entry.file }
@@ -410,7 +425,7 @@ function collectTypeDeclsOnce(
   const aliasEntries = gathered.filter((entry) => entry.kind === SyntaxKind.TypeAliasDeclaration && !isGenericDeclaration(entry.declaration))
   const unionAliases = new Set(aliasEntries.filter((entry) => {
     progress.current = { statement: entry.declaration, file: entry.file }
-    return isUnionAliasTarget(ctx, (entry.declaration as TypeAliasDeclaration).type)
+    return isUnionAliasTarget(ctx, (entry.declaration as TypeAliasDeclaration).type, entry.name)
   }))
   for (const entry of unionAliases) pending.set(entry.id, () => mapAlias(entry))
   for (const entry of aliasEntries) {

@@ -62,6 +62,12 @@ interface JournalMark {
   alive: boolean
 }
 
+/** The declaration that has the fields of a record (T-P6-208): a variant of `union`, or an interface. */
+export interface SettledRecord {
+  readonly record: TypeId
+  readonly union: TypeId | undefined
+}
+
 /** The mapper's undo journal (T-CHK-45, C09.48): every write to a journaled cache appends the step that undoes it, a
  * checkpoint is a position, and a rollback replays the steps back to that position. A checkpoint costs O(1) and a
  * rollback the writes made since, where the copy it replaces cost the size of every cache, once per top-level
@@ -296,16 +302,18 @@ class TypeMapCaches {
    * later mention of the same instantiation is a `ref`, never a second expansion. */
   readonly instances: Map<number, TypeId> = new JournaledMap<number, TypeId>(this.#journal)
   /** The union aliases the alias pass of `collectTypeDecls` has not mapped yet, in declaration order, each with the step
-   * that maps it (T-P2-77). An anonymous object type that no collected union claims asks them (`pendingVariantRecordOf`),
-   * so the record of a nested field does not depend on whether the union that has its shape as a variant is declared
-   * before or after the alias that uses the field. Keyed by declaration id. Empty outside the alias
-   * pass. */
+   * that maps it (T-P2-77). An object type that is a member of one maps it first (`declaredVariantOf`, T-P6-208), so the
+   * record of a member does not depend on whether its union is declared before or after the use. Keyed by declaration id.
+   * Empty outside the alias pass. */
   readonly pendingUnionAliases: Map<TypeId, () => void> =
     new JournaledMap<TypeId, () => void>(this.#journal)
-  /** True while `pendingVariantRecordOf` maps a pending union alias on demand: an object type of THAT alias asks no further
-   * pending alias, so one object costs at most one mapping per pending alias (nested trials would be exponential in the
-   * number of union aliases whose variants hold tagged object fields no union claims). Not journaled: the trial resets it. */
-  onDemandTrial = false
+  /** The records that their fields alone decided, by id, and whether each is an instantiation of a generic interface, which
+   * is a union's variant but never another interface (T-P6-208). A later declaration may have the same fields
+   * (`unsettledRecords`). */
+  readonly shapeRecords: Map<TypeId, boolean> = new JournaledMap<TypeId, boolean>(this.#journal)
+  /** What an earlier collection pass found for the records of `shapeRecords` once every declaration was mapped (T-P6-208).
+   * Not journaled: it outlives the rollback of the pass that found it. */
+  readonly settledRecords: Map<TypeId, SettledRecord> = new Map<TypeId, SettledRecord>()
   /** The unions whose variant record an object type has claimed (`variantRecordOf`, T-P2-77). After a collection pass,
    * one that the pass refused (positivity, a transitive refusal) makes `collectTypeDecls` run the pass again with it
    * unclaimable. */
@@ -320,6 +328,11 @@ class TypeMapCaches {
    * member of the same shape. The symbol, not the type object, keys it: the checker may hand out a distinct type object
    * per acquisition path. */
   readonly memberUnions: Map<number, readonly TypeId[]> = new JournaledMap<number, readonly TypeId[]>(this.#journal)
+  /** The variant record of each member of a named union (T-P6-208): the member's checker type id → the union's id → the
+   * record. Written before the members' fields map, as the union's own name is, so a member met while its union is in
+   * flight has its record (`declaredVariantOf`). An entry of a union the collection refused stays: the union has left
+   * `ids`. */
+  readonly variantRecords: Map<number, ReadonlyMap<TypeId, TypeId>> = new JournaledMap<number, ReadonlyMap<TypeId, TypeId>>(this.#journal)
   /** Where each registered declaration comes from (T-P0-27, EL-COMP-005 §2): decl id → its site ({@link noteDeclSite}).
    * Kept beside `decls`, never in a declaration: the mapper compares declarations by content (an instantiation mapped
    * twice, a re-mapped union), and a span is a location, not content. */

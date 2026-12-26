@@ -3,7 +3,7 @@ id: T-P6-208
 title: "A function whose result is annotated with a type alias that is a variant of a union gets another record than the variant, and a return of its call as the union is rejected by Lean"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf189-impl-T-P6-208
 claimed_at: 2026-12-26T04:08Z
 size: S

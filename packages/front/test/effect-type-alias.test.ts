@@ -101,10 +101,11 @@ describe("T-P6-237 an alias of a type of `effect`", () => {
     }
   })
 
-  it("where an alias is named, its own declaration is taken: the record of `A`, not of the variant `A` of a union", async () => {
+  it("where an alias that is a member of a union is named, its type is the variant, as at a value (T-P6-208)", async () => {
     const { program } = await extracted()
     const input = program.modules.find((m) => m.path === `${DIR}/input.ts`)!
     const result = input.functions.find((f) => f.id.endsWith("#cast"))!.result
-    expect(result.k === "ref" ? input.types.find((t) => t.id === result.decl) : undefined).toMatchObject({ k: "record", fields: [{ name: "_tag" }, { name: "v" }] })
+    expect(result).toEqual({ k: "ref", decl: `t:${DIR}/input.ts#UAA` })
+    expect(input.types.find((t) => t.k === "record" && t.fields.some((f) => f.name === "_tag"))).toBeUndefined()
   })
 })
