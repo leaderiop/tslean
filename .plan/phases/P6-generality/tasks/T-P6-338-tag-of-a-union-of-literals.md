@@ -1,0 +1,60 @@
+---
+id: T-P6-338
+title: "A record made with a union of literals as its tag (`{ _tag: k, v: 1 }` with `k: \"A\" | \"B\"`) is refused TSL-E512 at the union it is a value of"
+phase: P6
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-243]
+human_gate: null
+touches:
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/test/tag-of-a-union-of-literals.test.ts"
+  - "packages/translate/test/fixtures/tag-of-a-union-of-literals/**"
+  - "packages/translate/test/text-cast-to-a-tag.test.ts"
+  - "packages/translate/test/fixtures/text-cast-to-a-tag/refused.ts"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-338 — a tag that is one of several literals
+
+> **Filed 2026-12-26 under PROTOCOL §6 step 5** by wf189-impl-T-P6-243, from its probes. Loud: a refusal, no wrong value.
+
+## Goal
+A record whose tag is typed as a union of literals is emitted at the tagged union TypeScript lets it be a value of: the constructor is chosen by the value of the tag.
+
+## Why
+```ts
+type U = { readonly _tag: "A"; readonly v: number } | { readonly _tag: "B"; readonly v: number }
+export function castUnion(k: "A" | "B"): string { const u: U = { _tag: k, v: 1 }; return u._tag }
+```
+Refused on `main`: `TSL-E512`, "`Record_tagV-…` → `U` has no conversion".
+
+## Read first
+- `packages/translate/src/convert.ts`: `tagOfRecord` and the conversion of a record into a union
+- `packages/translate/src/expr.ts`: `givenTags`, `recordTags` (T-P6-243: the tag is checked by its value, whatever its type says)
+
+## Instructions
+1. Red first: the function above, a boolean tag (`ok: b` with `b: boolean`), variants with other fields of one name, a tag that is a cast and is neither literal, in Node and in real Lean.
+2. Branch on the value of the tag, one constructor for each literal; any other value is a model failure. The reference run judges by the same rule.
+3. A record with more than one such tag, or whose fields fit only some variants, stays refused.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/translate/test/tag-of-a-union-of-literals.test.ts packages/translate/test/text-cast-to-a-tag.test.ts` → exit 0, red before the change
+- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- A union whose member has several tags itself (`{ k: "A" | "B" } | { k: "C" }`), refused TSL-E103 by the front.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
