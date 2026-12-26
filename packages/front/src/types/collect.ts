@@ -43,8 +43,8 @@ export function collectTypeDecls(
       const collected = collectTypeDeclsOnce(ctx, files, aside, progress)
       // A union refused by this pass after an object type claimed one of its variants (T-P2-77: positivity, a transitive
       // refusal) left that object on a record the checker path no longer gives it: the pass runs again with the union
-      // unclaimable, so the object maps as if the union were never declared (and a name it took is free, T-P6-208), whichever was declared first. Each retry
-      // makes at least one more union unclaimable, so the loop ends.
+      // unclaimable, so the object maps as if the union were never declared, whichever was declared first, and a name the
+      // union took is free (T-P6-208). Each retry makes at least one more union unclaimable, so the loop ends.
       const refusedClaims = [...caches(ctx).claimedUnions].filter((id) => !caches(ctx).decls.has(id) && !caches(ctx).unclaimableUnions.has(id))
       if (refusedClaims.length > 0) {
         rollbackTypeMap(ctx, checkpoint)

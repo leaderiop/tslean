@@ -184,6 +184,21 @@ describe("a type is at one record (T-P6-208)", () => {
       records: { T: "Pair?", Pair: "Pair", TR: "TR", A: "TRA" },
     },
     {
+      name: "a named member of a union, and an alias before it that adds a nil",
+      types: { Maybe: "Pair | undefined", A: '{ readonly k: "a"; readonly n: number }', Pair: 'A | { readonly k: "b" }' },
+      records: { Maybe: "Pair?", A: "PairA", Pair: "Pair" },
+    },
+    {
+      name: "a variant whose name a refused union had taken",
+      types: { T: '{ readonly k: "rA"; readonly s: symbol } | { readonly k: "b" }', A: '{ readonly k: "a"; readonly n: number }', TR: 'A | { readonly k: "c" }' },
+      records: { A: "TRA", TR: "TR" },
+    },
+    {
+      name: "a union whose tags are of two kinds has no variants",
+      types: { Mixed: 'A | { readonly kind: true; readonly s: string }', A: '{ readonly kind: "a"; readonly n: number }' },
+      records: { A: "RecordKindN-…" },
+    },
+    {
       name: "an instantiation that holds a refused union",
       types: { A: '{ readonly k: "a"; readonly v: Box<Bad> }', Bad: 'A | { readonly k: "x"; readonly m: ReadonlyMap<string, Bad> }', Plain: "{ readonly n: number }", "Box<T>": "{ readonly v: T }" },
       records: { Plain: "RecordN-…" },
@@ -211,7 +226,7 @@ describe("a type is at one record (T-P6-208)", () => {
           files.push({ file, row })
         }
       }
-      expect(files).toHaveLength(5 * 24 + 5 * 12 + 60 + 4)
+      expect(files).toHaveLength(5 * 24 + 5 * 12 + 60 + 4 + 2 * 3 + 2)
       writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", types: [] }, files: files.map(({ file }) => file) }))
       const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
       const modules = new Map(program.modules.map((m) => [m.path, m]))
