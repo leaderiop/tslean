@@ -3,9 +3,9 @@ id: T-P6-255
 title: "A function that a type predicate claims takes a rest list is called with one Lean list: `f(1, 2)` gives another value than Node"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf186-impl-T-P6-255
+claimed_at: 2026-12-26T05:57:51Z
 size: S
 priority: critical-path
 depends_on: [T-P6-225]
@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/held-types.ts"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/test/conversion-point-guard.test.ts"
   - "packages/translate/test/claimed-rest-parameter.test.ts"
   - "packages/translate/test/fixtures/claimed-rest-parameter/**"
   - "fixtures/README.md"
