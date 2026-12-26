@@ -3,7 +3,7 @@ id: T-P6-295
 title: "A record with a field of an unnamed union (`(string | number)[]`) does not cross modules: each module has its own copy, Lean rejects the program and the whole project fails"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: wf191-impl-T-P6-295
 claimed_at: 2026-12-26T11:43Z
 size: M
@@ -98,9 +98,9 @@ Extract and translate pass; Lean says "has type `List Shared.Sum_StringOrNumber`
 3. T-P6-279 concerns a member no alias declares, in one module: read it first and do not solve it twice.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/unnamed-union-across-modules.test.ts` → exit 0, red before the fix, and the fixture builds in real Lean
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/unnamed-union-across-modules.test.ts` → exit 0, red before the fix, and the fixture builds in real Lean
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -108,3 +108,37 @@ Extract and translate pass; Lean says "has type `List Shared.Sum_StringOrNumber`
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T15:59Z · wf191-impl-T-P6-295 · in-progress → review
+- Did: a union that does not reach itself has one Lean declaration in a program, in `Shapes.lean`, as a record has. No conversion between two copies: there is one (ADR-EL-024).
+  - `packages/translate/src/shapes.ts`: `canonicalShape` shapes a record, a tagged union or a union told apart by `typeof`. The identity of a tagged union is its tag field, its tags and the shapes of its records; of the other, its kinds and their canonical types; never a name or an order. `programShapes` answers once per declaration (see *Cost*).
+  - `unions.ts`, `typeof-unions.ts`, `types.ts` (`UnionPlace`): one writer for a union in `Shapes.lean` and a recursive one in its module; the names under a union no longer depend on the order of its variants.
+  - `type-decls.ts`: the module has `abbrev Union_X := …` and `namespace Union_X / export … (<constructors and helpers>)`, so `Union_X.a`, `Union_X.tsTag` stay valid in terms, patterns and `simp`: no function body of the corpus changes.
+  - `convert.ts`: `leanKey` of a union is its canonical name; `restMarks` covers the members of a `typeof` union and the tags of a union, because two unions that are now one Lean type are one value only when the calling conventions of what they hold agree.
+  - `lean-names.ts`: the rule of T-P6-245 for `instReprRecord_X` is deleted. A module has no `deriving` clause any more, and `derived-instance-names.test.ts` reads from Lean's environment that nothing is added to its namespace.
+- Same cause, so also fixed: the unions the program names (*Out of scope*). `HoldsNamed` and `HoldsPrim` failed in the same way. One unnamed-only rule would have been a second rule for one thing.
+- Acceptance:
+  - `npx vitest run packages/translate/test/unnamed-union-across-modules.test.ts` → exit 0, 3 passed. On the old `packages/translate/src`: 3 failed, 2 declarations refused, 21 occurrences of `error` in Lean's output. 22 functions at 4 arguments, Node against `#guard` in real Lean; a wrong answer is rejected.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (158 files). Changed files: `Shapes.lean` (header, the unions) and the six modules that declare a union that is not recursive (LedgerService, MatcherUnion, PaymentService, SchemaUnionWidening, TaggedDataUnion, WorkflowEffectRows): the declarations of types only, and their source maps.
+  - 148 test files (all that pin the text of a union or a shape, `mutation-expr-s*`, `scale-bound`, `pipeline`, `verify`, `lower-panic`, guards) → exit 0, 2580 passed; the 23 test files that `main` added or changed since the claim → exit 0, 623 passed.
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-295` (67 paths), `check-registries`, `check-links`, `check-ccr`, `gen-tsir-goldens --check` → exit 0.
+  - Check-steps 53, 71 (census), 73, 74, 75, 76, 77, 78, 79, 82, 84, 85, 86, 88, 89, 90 → 0. Step 89: the semver and tempo proof libraries pass, every theorem PROVEN.
+  - `pnpm check`: not run, deferred to the sentinel (§9.2).
+- Base commit: `67e38642d`
+- Baseline-only: no
+- Probes: 33 hand mutants of the changed rules. 28 killed at once. 4 survived and have a row now (names by source order, a `typeof` union nothing mentions, a record of a union of another module, the order of the marks). 1 was equivalent (the guard on recording an open declaration): the guard is deleted.
+- DRT mutation (D-22): `node scripts/drt-mutation.mjs --jobs 5` → exit 0: "600 mutants: killed 416 (4 by the nightly profile), survived 0, equivalent 6, uncompared 171, outside-only 5, unreachable 2, stillborn 0, errors 0; score 100 %". Each mutant has the status and the counts of the report on `main`. The run was made before the last two rebases; the corpus hash is the same (c43c67e6e099731d) and `--check-fresh` → exit 0.
+- Cost: the first version was exponential in the depth of types that mention another twice (4 unions deep: 4.3 s; 6 deep: over 100 s; the old code 0.1 s). A declaration is now shaped once, and so is `derivable`. A test bounds the reads for a chain of 40. At 14 deep, 12 s remain, 11 s before this task: that is `restMarks`, filed as T-P6-335.
+- Regenerated artifacts: `corpus.report.digest.json` and `.reports/tsl/verify/report.json`. One claim changes: `declarationsWithProvenTheorems` 255 → 253. The two are the types `Decision` and `MatcherEq`: Lean unfolds the abbreviation in a statement, so a theorem on `isAllow (Union_Decision.Allow r)` names the constructor of `Shapes.lean` and is no longer counted as one about the type. It still counts for the function. All 956 theorems are PROVEN, 182 about no declaration, as before. Records are counted in the same way since T-P2-09. `EmittedLoops.lean`: the header it quotes.
+- Flakes: none
+- Evidence: `.reports/tsl/drt/mutation.json`, `.reports/tsl/verify/report.json`
+- Deviations:
+  1. Named unions are fixed too (above).
+  2. Estimate miss: 6 `src` files and about 30 test files more than the claim. The tests pinned the text of the declaration in the module, or derived `BEq` on it; `derivingInstance` and `canonicalText` in `support/lean-probe.ts` go through the abbreviation.
+  3. `wrapSecondToFirst` (`variant-shape-collision`) was refused (`TSL-E500`) because a variant with a union field was another type in each union. It is one type now, so the function is emitted, and has rows against Node.
+- Open:
+  - T-P6-305 (filed): two unions with different tag fields and equal variants end the extraction (`record slot k not found`); found with the fixture, not caused by this change.
+  - T-P6-335 (filed): see *Cost*.
+  - Field notation `u.tsTag` for a `u : Union_X` is rejected by Lean; the emission never writes it. EL-COMP-018 revision 1.15 says so.
+  - A recursive union stays in its module. The front end refuses an imported recursive type (`TSL-E118`), so two copies do not meet.
+- Next: T-P6-333 (the invariant of ADR-EL-024) can start from `canonicalShape`: unions and records are done; it has the classes and the generics.
