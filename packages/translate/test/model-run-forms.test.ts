@@ -51,7 +51,7 @@ describe("the reference table", () => {
   it("31 forms are Undecidable, each with its own reason", () => {
     const undecidable = FORM_IDS.flatMap((form) => {
       const row = REFERENCE[form]
-      return typeof row === "function" ? [] : [[form, row.undecidable]]
+      return "undecidable" in row ? [[form, row.undecidable]] : []
     })
     expect(undecidable).toEqual(UNDECIDABLE.map((form) => [form, reason(form)]))
     expect(undecidable).toHaveLength(31)

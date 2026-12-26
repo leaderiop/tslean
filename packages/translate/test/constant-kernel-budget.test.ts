@@ -7,13 +7,13 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { CONTAINER_WEIGHT, LITERAL_DEPTH, LITERAL_WEIGHT, literalDepth, literalWeight } from "../src/funs.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import {
-  ARGUMENT_COST, BIND_COST, BLOCK_DEPTH, BRANCH_DEPTH, BUILD_DEPTH, BYTE_COST, DEFER_DEPTH, DEPTH_BUDGET, DIGIT_COST, ELEMENT_COST, ENTRY_COST, FRAME_DEPTH, KEY_COST, NODE_COST, NUMBER_KEY_COST,
-  PARSE_COST, SORT_NUMBER_COST, SORT_PAIR_COST, SORT_TEXT_COST, SORT_UNIT_COST, TERM_BIND_COST, TERM_COST, TEXT_KEY_COST, WORK_BUDGET, reference, runConstant,
+  ARGUMENT_COST, ARGUMENT_DEPTH, BIND_COST, BLOCK_DEPTH, BRANCH_DEPTH, BUILD_DEPTH, BYTE_COST, DEFER_DEPTH, DEPTH_BUDGET, DIGIT_COST, ELEMENT_COST, ENTRY_COST, FIELD_DEPTH, FRAME_DEPTH,
+  INDEX_DEPTH, KEEP_DEPTH, KEY_COST, KIND_DEPTH, LENGTH_DEPTH, NODE_COST, NUMBER_KEY_COST, PARSE_COST, READ_DEPTH, SEED_DEPTH, SLICE_DEPTH, SORT_NUMBER_COST, SORT_PAIR_COST, SORT_TEXT_COST, SORT_UNIT_COST, TERM_BIND_COST, TERM_COST, TEST_DEPTH, TEXT_KEY_COST, WORK_BUDGET, reference, runConstant,
 } from "../src/model-run.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import {
-  BOOL, NUM, PATH, STR, add, arrayOf, arrayT, at, call, cond, constOf, field, fnOf, forOf, global, index, lambda, letOf, libCall, lit, local, logic, not, num, objectOf, option, records, ret, spreadItems, stmt,
+  BOOL, NUM, PATH, STR, add, arrayOf, arrayT, at, call, cond, constOf, eqOf, field, fnOf, forOf, global, index, lambda, letOf, libCall, lit, local, logic, not, num, objectOf, option, records, ret, spreadItems, stmt, typeTest, undef,
 } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { moduleOf } from "./support/translate-one.ts"
@@ -30,13 +30,72 @@ const file = (name: string): string => `${DIR}/${name}.ts`
 const nums = (n: number): string => `NUMS.slice(0, ${n})`
 const words = (n: number): string => `WORDS.slice(0, ${n})`
 const entries = (n: number): string => `PAIRS.slice(0, ${n})`
+/** A list of `n` numbers, however long. */
+const many = (n: number): string => `[${Array.from({ length: Math.ceil(n / 4000) }, (_, i) => `...NUMS.slice(0, ${Math.min(4000, n - 4000 * i)})`).join(", ")}]`
+
+/** A function that does one operation for each element, on what it answered for the one before, and reads the last answer: `t`, first
+ * `init`, is `next`, and `done` is returned. No iteration reads `t`, so each nests on the last. */
+const LOOPS: readonly { readonly name: string; readonly type: string; readonly init: string; readonly next: string; readonly done: string }[] = [
+  { name: "maxed", type: "number", init: "0", next: "Math.max(t, x)", done: "t + 1" },
+  { name: "maxedOfThree", type: "number", init: "0", next: "Math.max(t, 1, x)", done: "t + 1" },
+  { name: "maxedByCall", type: "number", init: "0", next: "larger(t, x)", done: "t + 1" },
+  { name: "chosenLarger", type: "number", init: "0", next: "x > t ? x : t", done: "t + 1" },
+  { name: "magnitude", type: "number", init: "3", next: "Math.abs(t)", done: "t + 1" },
+  { name: "signed", type: "number", init: "3", next: "Math.sign(t)", done: "t + 1" },
+  { name: "negated", type: "number", init: "3", next: "-t", done: "t + 1" },
+  { name: "remainder", type: "number", init: "3", next: "t % 7", done: "t + 1" },
+  { name: "flooredMagnitude", type: "number", init: "3", next: "Math.floor(Math.abs(t))", done: "t + 1" },
+  { name: "integral", type: "boolean", init: "true", next: "Number.isInteger(Number(t))", done: "t ? 1 + 1 : 2 + 2" },
+  { name: "trimmed", type: "string", init: '"a"', next: "t.trim()", done: "t.length + 1" },
+  { name: "toggled", type: "string", init: '"a"', next: 't === "a" ? "b" : "a"', done: "t.length + 1" },
+  { name: "ordered", type: "string", init: '"a"', next: 't < "b" ? "c" : "a"', done: "t.length + 1" },
+  { name: "measured", type: "string", init: '"a"', next: 't.length === 1 ? "bb" : "a"', done: "t.length + 1" },
+  { name: "defaulted", type: "string", init: '"a"', next: 't || "b"', done: "t.length + 1" },
+  { name: "firstUnit", type: "string", init: '"a"', next: 't[0] ?? ""', done: "t.length + 1" },
+  { name: "firstPiece", type: "string", init: '"a"', next: 't.split(",")[0] ?? ""', done: "t.length + 1" },
+  { name: "encoded", type: "string", init: '"a"', next: 'JSON.stringify([t])[2] ?? ""', done: "t.length + 1" },
+  { name: "truth", type: "boolean", init: "true", next: 'String(!t) === "true"', done: "t ? 1 + 1 : 2 + 2" },
+  { name: "sliced", type: "ReadonlyArray<number>", init: "[1]", next: "t.slice(0, 1)", done: "t.length + 1" },
+  { name: "filled", type: "ReadonlyArray<number>", init: "[1]", next: "t.length > 0 ? t : [x]", done: "t.length + 1" },
+  { name: "reset", type: "ReadonlySet<string>", init: 'new Set(["a"])', next: "new Set([...t])", done: "t.size + 1" },
+  { name: "held", type: "boolean", init: "true", next: "new Set([t]).has(true)", done: "t ? 1 + 1 : 2 + 2" },
+  { name: "rebuilt", type: "Readonly<Record<string, number>>", init: 'Object.fromEntries([["a", 1] as const])', next: "Object.fromEntries(Object.entries(t))", done: '(t["a"] ?? 0) + 1' },
+]
+
+/** The largest size of each loop of {@link LOOPS} that is emitted. */
+const EDGE: Readonly<Record<string, number>> = {
+  maxed: 693,
+  maxedOfThree: 346,
+  maxedByCall: 692,
+  chosenLarger: 693,
+  magnitude: 797,
+  signed: 797,
+  negated: 2792,
+  remainder: 2792,
+  flooredMagnitude: 698,
+  integral: 465,
+  trimmed: 309,
+  toggled: 242,
+  ordered: 242,
+  measured: 214,
+  defaulted: 242,
+  firstUnit: 242,
+  firstPiece: 150,
+  encoded: 135,
+  truth: 146,
+  sliced: 186,
+  filled: 310,
+  reset: 252,
+  held: 265,
+  rebuilt: 179,
+}
 
 /** Each form over `n` elements: the size that is emitted, one that is refused, and the budget it is refused for. A size with `edge`
  * is the largest one emitted, and the refused one is the next. */
 const FORMS: readonly { readonly name: string; readonly expr: (n: number) => string; readonly within: number; readonly past: number; readonly budget: "steps" | "deep"; readonly edge?: true }[] = [
-  { name: "looped", expr: (n) => `sum(${nums(n)})`, within: 4000, past: 30000, budget: "steps" },
-  { name: "reduced", expr: (n) => `${nums(n)}.reduce((a, b) => a + b, 0)`, within: 2000, past: 30000, budget: "steps" },
-  { name: "mapped", expr: (n) => `${nums(n)}.map((x) => x + 1).length + 1`, within: 2790, past: 2791, budget: "deep", edge: true },
+  { name: "looped", expr: (n) => `sum(${many(n)})`, within: 4000, past: 30000, budget: "steps" },
+  { name: "reduced", expr: (n) => `${many(n)}.reduce((a, b) => a + b, 0)`, within: 2000, past: 30000, budget: "steps" },
+  { name: "mapped", expr: (n) => `${nums(n)}.map((x) => x + 1).length + 1`, within: 2777, past: 2778, budget: "deep", edge: true },
   { name: "nested", expr: (n) => `pairs(${nums(n)})`, within: 80, past: 154, budget: "steps" },
   { name: "numberSet", expr: (n) => `new Set(${nums(n)}).size + 1`, within: 323, past: 324, budget: "steps", edge: true },
   { name: "textSet", expr: (n) => `new Set(${words(n)}).size + 1`, within: 150, past: 309, budget: "steps" },
@@ -47,7 +106,18 @@ const FORMS: readonly { readonly name: string; readonly expr: (n: number) => str
   { name: "sortedBy", expr: (n) => `(${nums(n)}.toSorted((a, b) => b - a)[0] ?? 0) + 1`, within: 30, past: 60, budget: "steps" },
   { name: "appended", expr: (n) => `doubled(${nums(n)})`, within: 300, past: 674, budget: "steps" },
   { name: "flipped", expr: (n) => `flips(${nums(n)})`, within: 2792, past: 2793, budget: "deep", edge: true },
-  { name: "picked", expr: (n) => `picks(${nums(n)})`, within: 1396, past: 1397, budget: "deep", edge: true },
+  { name: "picked", expr: (n) => `picks(${nums(n)})`, within: 1117, past: 1118, budget: "deep", edge: true },
+  { name: "reducedMax", expr: (n) => `${nums(n)}.reduce((a, b) => Math.max(a, b), 0) + 1`, within: 694, past: 695, budget: "deep", edge: true },
+  { name: "reducedMin", expr: (n) => `${nums(n)}.reduce((a, b) => Math.min(a, b), 9) + 1`, within: 694, past: 695, budget: "deep", edge: true },
+  // Every element has one key: what nests is the list, not the keys.
+  { name: "oneKeyMap", expr: (n) => `new Map(${nums(n)}.map((x) => [text("a"), x] as const)).size + 1`, within: 461, past: 462, budget: "deep", edge: true },
+  { name: "oneKeyRead", expr: (n) => `(new Map(${nums(n)}.map((x) => [text("a"), x] as const)).get("a") ?? 0) + 1`, within: 460, past: 461, budget: "deep", edge: true },
+  { name: "threeKeyMap", expr: (n) => `new Map(${nums(n)}.map((x) => [String(x % 3), x] as const)).size + 1`, within: 461, past: 462, budget: "deep", edge: true },
+  { name: "flagSet", expr: (n) => `new Set(${nums(n)}.map((x) => x < 5)).size + 1`, within: 461, past: 462, budget: "deep", edge: true },
+  { name: "oneKeyObject", expr: (n) => `(Object.fromEntries(${nums(n)}.map((x) => [text("a"), x] as const))["a"] ?? 0) + 1`, within: 461, past: 462, budget: "deep", edge: true },
+  { name: "oneKeyEntries", expr: (n) => `Object.entries(Object.fromEntries(${nums(n)}.map((x) => [text("a"), x] as const))).length + 1`, within: 460, past: 461, budget: "deep", edge: true },
+  { name: "counted", expr: (n) => `${many(n)}.length + 1`, within: 16000, past: 40000, budget: "steps" },
+  ...LOOPS.map(({ name }) => ({ name, expr: (n: number) => `${name}By(${nums(n)})`, within: EDGE[name]!, past: EDGE[name]! + 1, budget: "deep", edge: true }) as const),
 ]
 
 /** `n` numbers below `n`, each once, in no order. */
@@ -58,8 +128,7 @@ function source(size: "within" | "past", more: readonly string[]): string {
   return `${[
     "// Generated by constant-kernel-budget.test.ts (source): forms whose cost grows with a list.",
     ...[0, 1, 2, 3].map(block),
-    "const NUMS4: ReadonlyArray<number> = [...PART0, ...PART1, ...PART2, ...PART3]",
-    size === "within" ? "const NUMS: ReadonlyArray<number> = NUMS4" : `const NUMS: ReadonlyArray<number> = [${Array(8).fill("...NUMS4").join(", ")}]`,
+    "const NUMS: ReadonlyArray<number> = [...PART0, ...PART1, ...PART2, ...PART3]",
     `const WORDS4: ReadonlyArray<string> = [${spread(400).map((x) => `"k${x}"`).join(", ")}]`,
     size === "within" ? "const WORDS: ReadonlyArray<string> = WORDS4" : `const WORDS: ReadonlyArray<string> = [${Array(8).fill("...WORDS4").join(", ")}]`,
     `const PAIRS: ReadonlyArray<readonly [string, number]> = [${spread(400).map((x) => `["k${x}", ${x + 7}]`).join(", ")}]`,
@@ -100,35 +169,61 @@ function source(size: "within" | "past", more: readonly string[]): string {
     "  }",
     "  return t ? 1 + 1 : 2 + 2",
     "}",
+    "function larger(a: number, b: number): number {",
+    "  return Math.max(a, b)",
+    "}",
+    "function text(s: string): string {",
+    "  return s",
+    "}",
+    ...LOOPS.flatMap((l) => [
+      `function ${l.name}By(xs: ReadonlyArray<number>): number {`,
+      `  let t: ${l.type} = ${l.init}`,
+      "  for (const x of xs) {",
+      `    t = ${l.next}`,
+      "  }",
+      `  return ${l.done}`,
+      "}",
+    ]),
     ...FORMS.map((f) => `export const ${f.name}: number = ${f.expr(f[size])}`),
     ...more,
   ].join("\n")}\n`
 }
 
-/** The most pairs of numbers in a literal beside the three other nodes of `[…].length + 1`. */
-const PAIRS_WITHIN = Math.floor((LITERAL_WEIGHT - CONTAINER_WEIGHT - 3) / (CONTAINER_WEIGHT + 2))
 const listOf = (n: number, item: (i: number) => string = String): string => `[${Array.from({ length: n }, (_, i) => item(i)).join(", ")}]`
+/** `[[…], [i, i], …].length + 1`, whose literals weigh `weight`: pairs of numbers, the first list taking what is left. */
+const weighing = (weight: number): string => {
+  const left = weight - CONTAINER_WEIGHT - 3
+  const lists = Math.floor(left / (CONTAINER_WEIGHT + 2))
+  return `${listOf(lists, (i) => listOf(i === 0 ? 2 + (left % (CONTAINER_WEIGHT + 2)) : 2, () => String(i)))}.length + 1`
+}
 /** `1 + 2 + … + n`: `n - 1` operations in one block. */
 const chain = (n: number): string => Array.from({ length: n }, (_, i) => i + 1).join(" + ")
 const INPUT = source("within", [
   // The largest literals, a long chain of operations, and a comparator that fails its check on a tie.
   `export const literal: number = ${listOf(LITERAL_DEPTH)}.reduce((a, b) => a + b, 0)`,
-  `export const literalPairs: number = ${listOf(PAIRS_WITHIN, (i) => `[${i}, ${i}]`)}.length + 1`,
+  `export const literalPairs: number = ${weighing(LITERAL_WEIGHT)}`,
   `export const chained: number = ${chain(200)}`,
   "export const ranked: ReadonlyArray<number> = [12, 3, 22, 1, 2].toSorted((a, b) => (a % 10) - (b % 10))",
   'export const byUnits: ReadonlyArray<string> = ["～", "😀", "b", "", "ab", "a"].toSorted()',
   "export const byDigits: ReadonlyArray<number> = [10, 9, -1, 100, 9007199254740991, 0].toSorted()",
 ])
-const REFUSED = source("past", [
+const REFUSED: string = source("past", [
   `export const literal: number = ${listOf(LITERAL_DEPTH + 1)}.reduce((a, b) => a + b, 0)`,
-  `export const literalPairs: number = ${listOf(PAIRS_WITHIN + 1, (i) => `[${i}, ${i}]`)}.length + 1`,
+  `export const literalPairs: number = ${weighing(LITERAL_WEIGHT + 1)}`,
   `export const chained: number = ${chain(210)}`,
   "export const unordered: ReadonlyArray<number> = [1, 2].toSorted((a, b) => a + b)",
   // Lean's own limits, for the control below.
-  `export const mappedFar: number = ${nums(4500)}.map((x) => x + 1).length + 1`,
-  `export const flippedFar: number = flips(${nums(5000)})`,
+  `export const mappedFar: number = ${many(4500)}.map((x) => x + 1).length + 1`,
+  `export const flippedFar: number = flips(${many(5000)})`,
+  `export const maxedFar: number = maxedBy(${nums(2000)})`,
+  `export const trimmedFar: number = trimmedBy(${nums(1000)})`,
+  `export const slicedFar: number = slicedBy(${nums(600)})`,
+  `export const oneKeyFar: number = new Map(${nums(1500)}.map((x) => [text("a"), x] as const)).size + 1`,
   `export const literalFar: number = ${listOf(1600)}.reduce((a, b) => a + b, 0)`,
 ])
+
+/** The line of `unordered` in the second fixture. */
+const LINE = REFUSED.split("\n").findIndex((l) => l.includes(" unordered:")) + 1
 
 async function extracted(name: string): Promise<TsirModule> {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
@@ -175,24 +270,25 @@ describe("how far Lean's kernel goes (T-P6-227)", () => {
     expect(refusals(await extracted("refused"))).toEqual({
       ...Object.fromEntries(FORMS.map((f) => [f.name, `${MODEL}${OVER[f.budget]}`])),
       literal: nests(LITERAL_DEPTH + 1),
-      literalPairs: literals(`its literals weigh ${(PAIRS_WITHIN + 1) * (CONTAINER_WEIGHT + 2) + CONTAINER_WEIGHT + 3} (4 for a list or an object, 1 for any other value), over the limit of ${LITERAL_WEIGHT}`),
+      literalPairs: literals(`its literals weigh ${LITERAL_WEIGHT + 1} (4 for a list or an object, 1 for any other value), over the limit of ${LITERAL_WEIGHT}`),
       chained: elaborates("its `do` block nests 419 elaboration steps deep, over the budget of 400 (Lean's `maxRecDepth`); split it into functions or constants"),
-      unordered: `${MODEL}\`toSorted(compare)\` at 65:49, whose comparator is no consistent order of the elements leaves the verified model: an operation the model does not support`,
+      unordered: `${MODEL}\`toSorted(compare)\` at ${LINE}:49, whose comparator is no consistent order of the elements leaves the verified model: an operation the model does not support`,
       mappedFar: `${MODEL}${OVER.deep}`,
-      flippedFar: `${MODEL}${OVER.deep}`,
+      ...Object.fromEntries(["flippedFar", "maxedFar", "trimmedFar", "slicedFar", "oneKeyFar"].map((name) => [name, `${MODEL}${OVER.deep}`])),
       literalFar: nests(1600),
     })
   })
 
   it("control: Lean rejects what is far past the depth and the literal limits when it is emitted unchecked", { timeout: 900000 }, async () => {
     const mod = await extracted("refused")
-    const far = ["mappedFar", "flippedFar", "unordered"]
+    const deep = ["mappedFar", "flippedFar", "maxedFar", "trimmedFar", "slicedFar", "oneKeyFar"]
+    const far = [...deep, "unordered"]
     reference.enabled = false
     try {
       const kept = mod.constants.filter((c) => !c.exported || far.includes(c.name))
       const outcome = await lean(text({ ...mod, constants: kept }), { name: "ConstantKernelBudgetUnchecked", runTimeoutMs: 800000 })
-      expect(outcome.output.match(/\(kernel\) deep recursion detected/g)).toHaveLength(2)
-      expect(outcome.output.match(/: error: /g)).toHaveLength(3)
+      expect(outcome.output.match(/\(kernel\) deep recursion detected/g)).toHaveLength(deep.length)
+      expect(outcome.output.match(/: error: /g)).toHaveLength(far.length)
     } finally {
       reference.enabled = true
     }
@@ -251,6 +347,7 @@ describe("the steps a run counts", () => {
     ["an index past the end", index(L(1, 2, 3), lit(5), option(NUM)), 2 * N + list(3) + 3 * E],
     ["at", libCall("Array.at", L(1, 2, 3), lit(0)), 2 * N + B + list(3) + 6 * E],
     ["slice: the length, and the elements up to its end", libCall("Array.slice", L(1, 2, 3), lit(0), lit(2)), 3 * N + B + list(3) + 3 * E + 2 * E],
+    ["slice that ends before it starts: the elements up to its start", libCall("Array.slice", L(1, 2, 3), lit(2), lit(1)), 3 * N + B + list(3) + 3 * E + 2 * E],
     ["[1, 2]", L(1, 2), list(2)],
     ["a cast, and the value it takes", at({ k: "assumeCast", arg: lit(1), to: NUM, assumption: "assume.1" }), 2 * N],
     ["[...a, x]: a copy of `a`", spreadItems({ spread: L(1, 2) }, lit(3)), 2 * N + list(2) + 2 * E],
@@ -348,11 +445,11 @@ describe("the depth a run counts", () => {
     const called = FRAME_DEPTH
     expect(depth(add(lit(1), lit(2)))).toBe(0)
     expect(depth(libCall("Array.map", L(1, 2, 3), inc))).toBe(3 * BUILD_DEPTH + called)
-    expect(depth(libCall("Array.filter", L(1, 2, 3), lambda(["x"], num("lt", x, lit(9)), BOOL)))).toBe(3 * BUILD_DEPTH + called)
+    expect(depth(libCall("Array.filter", L(1, 2, 3), lambda(["x"], num("lt", x, lit(9)), BOOL)))).toBe(3 * BUILD_DEPTH + called + 3)
     expect(depth(libCall("Array.reduce", L(1, 2, 3), lambda(["a", "x"], add(local("a"), x)), lit(0)))).toBe(called)
-    expect(depth(libCall("Array.some", L(1, 2, 3), lambda(["x"], num("lt", x, lit(0)), BOOL)))).toBe(called)
-    expect(depth(libCall("Array.sort:default", L(3, 2, 1)))).toBe(3 * BUILD_DEPTH)
-    expect(depth(libCall("JSON.stringify", null, arrayOf(L(1, 2), lit(1))))).toBe(2 * BUILD_DEPTH + BUILD_DEPTH)
+    expect(depth(libCall("Array.some", L(1, 2, 3), lambda(["x"], num("lt", x, lit(0)), BOOL)))).toBe(called + 3)
+    expect(depth(libCall("Array.sort:default", L(...Array.from({ length: 20 }, (_, i) => 20 - i))))).toBe(20 * BUILD_DEPTH)
+    expect(depth(libCall("JSON.stringify", null, arrayOf(L(...Array.from({ length: 20 }, (_, i) => i)), lit(1))))).toBe(20 * BUILD_DEPTH + BUILD_DEPTH)
     expect(depth(...inBody([forOf("x", L(1, 2, 3), [ret(lit(1))]), ret(lit(0))]))).toBe(called + BLOCK_DEPTH)
   })
 
@@ -368,29 +465,95 @@ describe("the depth a run counts", () => {
   const yes = lit(true)
   const minus = lambda(["a", "b"], [ret(num("sub", local("a"), local("b")))])
   const list0 = L(0)
+  const always = lambda(["y"], yes, BOOL)
+  const numberOf = (e: TsirExpr): TsirExpr => libCall("globalThis.Number", null, e)
+  const textOf = (e: TsirExpr): TsirExpr => ({ ...libCall("globalThis.String", null, e), type: STR }) as TsirExpr
+  const absent = { ...undef(), type: option(NUM) } as TsirExpr
+  const setOf = (e: TsirExpr): TsirExpr => ({ ...libCall("Set.new:array", null, arrayOf(e)), type: { k: "set", elem: e.type } }) as unknown as TsirExpr
   it.each([
     ["`!t`", perStep(yes, not), 2],
+    // A number: an operation that checks what it is given and its answer puts off nothing.
+    ...(["add", "sub", "mul", "div", "floorDiv"] as const).map((op) => [`\`${op}\``, perStep(lit(1), (t) => num(op, t, lit(1))), 0] as const),
+    ["`Math.pow(t, 1)`", perStep(lit(1), (t) => libCall("Math.pow", null, t, lit(1))), 0],
+    ["`t % 7`", perStep(lit(1), (t) => num("mod", t, lit(7))), 2],
+    ["`-t`", perStep(lit(1), (t) => num("neg", t)), 2],
+    ...(["lt", "le", "gt", "ge", "eq"] as const).map((op) => [`\`${op}\``, perStep(yes, (t) => num(op, numberOf(t), lit(1))), BRANCH_DEPTH + 3] as const),
+    ["`Number(t) !== 1`", perStep(yes, (t) => num("ne", numberOf(t), lit(1))), BRANCH_DEPTH + 5],
+    ...(["Math.abs", "Math.sign"] as const).map((form) => [`\`${form}(t)\``, perStep(lit(1), (t) => libCall(form, null, t)), KIND_DEPTH] as const),
+    ...(["Math.floor", "Math.ceil", "Math.trunc", "Math.round", "globalThis.Number"] as const).map((form) => [`\`${form}(t)\``, perStep(lit(1), (t) => libCall(form, null, t)), KEEP_DEPTH] as const),
+    ...(["Number.isInteger", "Number.isFinite", "Number.isNaN", "globalThis.isNaN", "globalThis.isFinite", "globalThis.Boolean"] as const).map((form) => [`\`${form}(Number(t))\``, perStep(yes, (t) => ({ ...libCall(form, null, numberOf(t)), type: BOOL }) as TsirExpr), BRANCH_DEPTH + KIND_DEPTH] as const),
+    ["`Math.max(t)`", perStep(lit(0), (t) => libCall("Math.max", null, t)), 0],
+    ["`Math.max(t, x)`", perStep(lit(0), (t) => libCall("Math.max", null, t, x)), ARGUMENT_DEPTH],
+    ["`Math.min(1, t, x)`", perStep(lit(0), (t) => libCall("Math.min", null, lit(1), t, x)), 2 * ARGUMENT_DEPTH],
+    ["`Number(String(t))`", perStep(lit(1), (t) => numberOf({ ...libCall("globalThis.String", null, t), type: STR } as TsirExpr)), 0],
+    ["`parseInt(`${t}`)`", perStep(lit(1), (t) => libCall("globalThis.parseInt", null, at({ k: "strConcat", parts: [t] }, STR))), 0],
+    ["`parseFloat(String(t))`", perStep(lit(1), (t) => libCall("globalThis.parseFloat", null, { ...libCall("globalThis.String", null, t), type: STR } as TsirExpr)), 0],
+    ["`[t].at(0)`", perStep(lit(0), (t) => libCall("Array.at", arrayOf(t), lit(0))), INDEX_DEPTH],
+    ["`[t][0]`", perStep(lit(0), (t) => index(arrayOf(t), lit(0))), INDEX_DEPTH],
+    ["`[1].indexOf(-t)`", perStep(lit(0), (t) => libCall("Array.indexOf:num", L(1), num("neg", t))), 0],
+    ["`String(-t) === \"1\" ? 1 : 2`", perStep(lit(1), (t) => cond(eqOf(textOf(num("neg", t)), lit("1")), lit(1), lit(2))), 0],
+    // A text.
     ["`t + \"a\"`", perStep(lit(""), (t) => at({ k: "strConcat", parts: [t, lit("a")] }, STR)), DEFER_DEPTH],
+    ["`String(t)`", perStep(lit("a"), (t) => ({ ...libCall("globalThis.String", null, t), type: STR }) as TsirExpr), KEEP_DEPTH],
+    ...(["trim", "trimStart", "trimEnd"] as const).map((member) => [`\`t.${member}()\``, perStep(lit("a"), (t) => ({ ...libCall(`String.${member}`, t), type: STR }) as TsirExpr), READ_DEPTH] as const),
+    ["`t === \"a\" ? \"b\" : \"a\"`", perStep(lit("a"), (t) => cond(eqOf(t, lit("a")), lit("b"), lit("a"))), READ_DEPTH + BRANCH_DEPTH],
+    ["`t < \"b\" ? \"c\" : \"a\"`", perStep(lit("a"), (t) => cond(at({ k: "rel", op: "lt", l: t, r: lit("b") }, BOOL), lit("c"), lit("a"))), READ_DEPTH + BRANCH_DEPTH],
+    ["`t || \"b\"`", perStep(lit(""), (t) => logic("or", t, lit("b"))), READ_DEPTH + BRANCH_DEPTH],
+    ["`t.length === 1 ? \"b\" : \"a\"`, whose test is an operation", perStep(lit("a"), (t) => cond(num("eq", field(t, "length"), lit(1)), lit("b"), lit("a"))), READ_DEPTH + 3 + BRANCH_DEPTH],
+    ["`t[0]`", perStep(lit("a"), (t) => index(t, lit(0), STR)), READ_DEPTH],
+    ["`t.at(0)`", perStep(lit("a"), (t) => ({ ...libCall("String.at", t, lit(0)), type: STR }) as TsirExpr), READ_DEPTH],
+    ["`t.split(\",\")[0]`", perStep(lit("a"), (t) => index({ ...libCall("String.split", t, lit(",")), type: arrayT(STR) } as TsirExpr, lit(0), STR)), READ_DEPTH + INDEX_DEPTH],
+    ["`JSON.stringify([t])`", perStep(lit("a"), (t) => index({ ...libCall("JSON.stringify", null, arrayOf(t)), type: STR } as TsirExpr, lit(2), STR)), 2 * READ_DEPTH],
+    ["`typeof` of what `typeof` answered", perStep(lit("a"), (t) => at({ k: "typeTest", op: "typeof", arg: t, value: null }, STR)), READ_DEPTH],
+    ["`Number.isInteger(Number(t.trim())) ? \"1\" : \"2\"`", perStep(lit("1"), (t) => cond({ ...libCall("Number.isInteger", null, numberOf({ ...libCall("String.trim", t), type: STR } as TsirExpr)), type: BOOL } as TsirExpr, lit("1"), lit("2"))), 0],
+    ["`String(t) === \"true\"`, the text of a boolean", perStep(yes, (t) => eqOf(textOf(t), lit("true"))), 2 * READ_DEPTH],
+    ["`${t}` === \"true\"", perStep(yes, (t) => eqOf(at({ k: "strConcat", parts: [t] }, STR), lit("true"))), DEFER_DEPTH + 2 * READ_DEPTH],
+    ["`{ _tag: t._tag === \"A\" ? \"A\" : \"B\" }`", perStep(objectOf({ _tag: lit("A") }), (t) => objectOf({ _tag: cond(typeTest("tagEq", t, "A"), lit("A"), lit("B")) })), READ_DEPTH + BRANCH_DEPTH + 1],
+    // A list, a set, an object.
     ["`[...t, x]`", perStep(list0, (t) => spreadItems({ spread: t }, x)), DEFER_DEPTH],
     ["`t.concat([x])`", perStep(list0, (t) => ({ ...libCall("Array.concat", t, arrayOf(x)), type: arrayT() }) as TsirExpr), DEFER_DEPTH],
+    ["`t.slice(0, 1)`", perStep(list0, (t) => ({ ...libCall("Array.slice", t, lit(0), lit(1)), type: arrayT() }) as TsirExpr), SLICE_DEPTH],
+    ...(["sort", "toSorted"] as const).flatMap((member) => [
+      [`\`t.${member}()\``, perStep(L(2, 1), (t) => ({ ...libCall(`Array.${member}:default`, t), type: arrayT() }) as TsirExpr), READ_DEPTH] as const,
+      [`\`t.${member}(compare)\``, perStep(L(2, 1), (t) => ({ ...libCall(`Array.${member}:cmp`, t, minus), type: arrayT() }) as TsirExpr), DEFER_DEPTH] as const,
+    ]),
+    ["`new Set(t)`", perStep(setOf(lit("a")), (t) => ({ ...libCall("Set.new:copy", null, t), type: t.type }) as TsirExpr, (t) => field(t, "size")), KEEP_DEPTH],
+    ["`new Map(t)`", perStep({ ...libCall("Map.new:entries", null, pairs("a")), type: MAP } as TsirExpr, (t) => ({ ...libCall("Map.new:copy", null, t), type: MAP }) as TsirExpr, (t) => field(t, "size")), KEEP_DEPTH],
+    ...(["map", "map:idx"] as const).map((form) => [`\`t.${form}((y) => y)\``, perStep(list0, (t) => ({ ...libCall(`Array.${form}`, t, lambda(["y"], local("y"))), type: arrayT() }) as TsirExpr), DEFER_DEPTH] as const),
+    ...(["filter", "filter:idx"] as const).map((form) => [`\`t.${form}(() => true)\``, perStep(list0, (t) => ({ ...libCall(`Array.${form}`, t, always), type: arrayT() }) as TsirExpr), DEFER_DEPTH] as const),
+    ...(["find", "find:idx"] as const).map((form) => [`\`[t].${form}(() => true)\``, perStep(lit(0), (t) => libCall(`Array.${form}`, arrayOf(t), always)), DEFER_DEPTH] as const),
+    ...(["reduce", "reduce:idx"] as const).map((form) => [`\`[t].${form}((a, y) => y, 0)\``, perStep(lit(0), (t) => libCall(`Array.${form}`, arrayOf(t), lambda(["a", "y"], local("y")), lit(0))), DEFER_DEPTH] as const),
+    ["`[t].flat()`", perStep(list0, (t) => ({ ...libCall("Array.flat", { ...arrayOf(t), type: arrayT(arrayT()) } as TsirExpr), type: arrayT() }) as TsirExpr), DEFER_DEPTH],
+    ["`Object.entries(Object.fromEntries(t))`", perStep(pairs("a"), (t) => ({ ...libCall("Object.entries:record", null, { ...libCall("Object.fromEntries:record", null, t), type: PLAIN } as TsirExpr), type: t.type }) as TsirExpr), SEED_DEPTH + INDEX_DEPTH + DEFER_DEPTH],
+    ["`[t.length]`", perStep(list0, (t) => arrayOf(field(t, "length"))), LENGTH_DEPTH],
+    ["`t.length > 0 ? t : [x]`, whose test is an operation", perStep(list0, (t) => cond(num("gt", field(t, "length"), lit(0)), t, arrayOf(x))), LENGTH_DEPTH + 3 + BRANCH_DEPTH],
+    ["`[t].includes(1)`", perStep(yes, (t) => ({ ...libCall("Array.includes:num", arrayOf(numberOf(t)), lit(1)), type: BOOL }) as TsirExpr), 0],
+    ...(["some", "some:idx", "every", "every:idx"] as const).map((form) => [`\`[!t].${form}((y) => y)\``, perStep(yes, (t) => ({ ...libCall(`Array.${form}`, arrayOf(not(t)), lambda(["x"], local("x", BOOL), BOOL)), type: BOOL }) as TsirExpr), 0] as const),
+    ["`new Set([t]).has(true)`", perStep(yes, (t) => ({ ...libCall("Set.has", setOf(t), yes), type: BOOL }) as TsirExpr), SEED_DEPTH + DEFER_DEPTH + TEST_DEPTH],
+    ["`new Set([t]).has(\"a\") ? \"a\" : \"b\"`", perStep(lit("a"), (t) => cond({ ...libCall("Set.has", setOf(t), lit("a")), type: BOOL } as TsirExpr, lit("a"), lit("b"))), SEED_DEPTH + DEFER_DEPTH + READ_DEPTH + BRANCH_DEPTH],
+    ["`new Set([Number(t)]).has(1)`", perStep(yes, (t) => ({ ...libCall("Set.has", setOf(numberOf(t)), lit(1)), type: BOOL }) as TsirExpr), 0],
+    ["`new Set([t]).size`", perStep(lit(0), (t) => field(setOf(t), "size")), DEFER_DEPTH + FIELD_DEPTH + LENGTH_DEPTH],
+    ["`new Map([[\"a\", t]]).get(\"a\")`", perStep(lit(0), (t) => libCall("Map.get", { ...libCall("Map.new:entries", null, arrayOf(arrayOf(lit("a"), t))), type: MAP } as TsirExpr, lit("a"))), SEED_DEPTH + 2 * DEFER_DEPTH + READ_DEPTH],
+    ["`new Map([[1, t]]).get(1)`", perStep(lit(0), (t) => libCall("Map.get", libCall("Map.new:entries", null, arrayOf(arrayOf(lit(1), t))), lit(1))), 2 * DEFER_DEPTH],
+    ["`{ a: t }[\"a\"]`, a plain object", perStep(lit(0), (t) => index({ ...libCall("Object.fromEntries:record", null, arrayOf(arrayOf(lit("a"), t))), type: PLAIN } as TsirExpr, lit("a"))), SEED_DEPTH + INDEX_DEPTH + DEFER_DEPTH],
+    ["`{ b: !t.b }`", perStep(objectOf({ b: yes }), (t) => objectOf({ b: not(field(t, "b", BOOL)) })), FIELD_DEPTH + 3],
+    ["`{ ...t, b: true }`", perStep(objectOf({ a: yes, b: yes }), (t) => at({ k: "spreadUpdate", base: t, fields: [{ name: "b", value: yes }] }, t.type), (t) => field(t, "a", BOOL)), 1],
+    ["`{ ...t, ...{} }`", perStep(objectOf({ a: yes }), (t) => at({ k: "spreadMerge", sources: [{ k: "spread", value: t }, { k: "props", fields: [] }] }, t.type), (t) => field(t, "a", BOOL)), DEFER_DEPTH],
+    // A choice. The kernel tests to go on where a branch is an operation, taken or not; a call may be of a pure function.
     ["`t ? false : true`", perStep(yes, (t) => cond(t, lit(false), yes)), BRANCH_DEPTH],
     ["`flag ? t : false`", perStep(yes, (t) => cond(yes, t, lit(false))), BRANCH_DEPTH],
     ["`t && true`", perStep(yes, (t) => logic("and", t, yes)), BRANCH_DEPTH],
     ["`t || true`, which stops at `t`", perStep(yes, (t) => logic("or", t, yes)), BRANCH_DEPTH],
-    ["`{ b: !t.b }`", perStep(objectOf({ b: yes }), (t) => objectOf({ b: not(field(t, "b", BOOL)) })), 4],
-    ["`{ ...t, b: true }`", perStep(objectOf({ a: yes, b: yes }), (t) => at({ k: "spreadUpdate", base: t, fields: [{ name: "b", value: yes }] }, t.type), (t) => field(t, "a", BOOL)), 1],
-    ["`{ ...t, ...{} }`", perStep(objectOf({ a: yes }), (t) => at({ k: "spreadMerge", sources: [{ k: "spread", value: t }, { k: "props", fields: [] }] }, t.type), (t) => field(t, "a", BOOL)), DEFER_DEPTH],
+    ["`t === false`", perStep(yes, (t) => eqOf(t, lit(false))), TEST_DEPTH],
+    ["`(t ?? 1) === undefined ? 1 : undefined`", perStep(lit(1, option(NUM)), (t) => cond(typeTest("isUndef", t), t, t)), TEST_DEPTH + BRANCH_DEPTH],
     ["`true ? t : () => x + 1`, a function that is not called", perStep(yes, (t) => cond(yes, t, lambda([], add(x, lit(1))))), BRANCH_DEPTH],
-    ["`t.toSorted(compare)`", perStep(L(2, 1), (t) => ({ ...libCall("Array.toSorted:cmp", t, minus), type: arrayT() }) as TsirExpr), DEFER_DEPTH],
-    ["`[t].at(0)`, a number no check has read", perStep(lit(0), (t) => libCall("Array.at", arrayOf(t), lit(0))), DEFER_DEPTH],
-    ["`typeof` of what `typeof` answered", perStep(lit("a"), (t) => at({ k: "typeTest", op: "typeof", arg: t, value: null }, STR)), 1],
-    // Nothing is put off where an operation answers the value, or where one of the branches is an operation.
-    ["`t + x`", perStep(lit(0), (t) => add(t, x)), 0],
-    ["`Math.max(t, x)`", perStep(lit(0), (t) => libCall("Math.max", null, t, x)), 0],
-    ["`x < 99 ? t : 0`", perStep(lit(0), (t) => cond(num("lt", x, lit(99)), t, lit(0))), 0],
-    ["`x < 99 && t`", perStep(yes, (t) => logic("and", num("lt", x, lit(99)), t)), 0],
+    ["`x < 99 ? t : 0`", perStep(lit(0), (t) => cond(num("lt", x, lit(99)), t, lit(0))), BRANCH_DEPTH],
+    ["`t && x < 99`", perStep(yes, (t) => logic("and", t, num("lt", x, lit(99)))), 0],
+    ["`t ? t : t`, an option", perStep(absent, (t) => cond(t, t, t)), TEST_DEPTH + BRANCH_DEPTH],
+    ["`x < 99 && t`", perStep(yes, (t) => logic("and", num("lt", x, lit(99)), t)), BRANCH_DEPTH],
     ["`(true ? t : 0) + x`", perStep(lit(0), (t) => add(cond(yes, t, lit(0)), x)), 0],
     ["`true ? t : x + 1`", perStep(lit(0), (t) => cond(yes, t, add(x, lit(1)))), 0],
+    ["`false ? x + 1 : t`", perStep(lit(0), (t) => cond(lit(false), add(x, lit(1)), t)), 0],
     ["`t || x < 9`, which stops at `t`", perStep(yes, (t) => logic("or", t, num("lt", x, lit(9)))), 0],
     ["`t`", perStep(yes, (t) => t), 0],
   ] as const)("%s adds the depth of one operation put off", (_name, got, expected) => {
@@ -409,8 +572,48 @@ describe("the depth a run counts", () => {
     const nots = (n: number): TsirExpr => Array.from({ length: n }).reduce<TsirExpr>((e) => not(e), yes)
     const first = libCall("Array.map", L(0, 1), lambda(["x"], [ret(cond(num("lt", x, lit(1)), nots(30), yes))], BOOL))
     const grown = (from: TsirExpr): TsirExpr => Array.from({ length: 20 }).reduce<TsirExpr>((e) => spreadItems({ spread: e }, yes), from)
-    expect(depth(grown(first))).toBe(60 + DEFER_DEPTH + 20 * DEFER_DEPTH)
+    expect(depth(grown(first))).toBe(60 + BRANCH_DEPTH + DEFER_DEPTH + 20 * DEFER_DEPTH)
     expect(depth(...inBody([forOf("x", grown(arrayOf(yes)), [ret(not(x))]), ret(yes)], BOOL))).toBe(FRAME_DEPTH + BLOCK_DEPTH + 20 * DEFER_DEPTH + 2)
+  })
+  it("a length, a search and the index of a callback nest no deeper over a longer list", () => {
+    const zeros = (n: number): TsirExpr => L(...Array.from({ length: n }, () => 0))
+    for (const over of [
+      (n: number) => field(zeros(n), "length"),
+      (n: number) => libCall("Array.at", zeros(n), lit(0)),
+      (n: number) => libCall("Array.indexOf:num", zeros(n), lit(1)),
+      (n: number) => libCall("Array.reduce:idx", zeros(n), lambda(["a", "x", "i"], local("i")), lit(0)),
+    ]) expect(depth(over(90))).toBe(depth(over(80)))
+  })
+  it("nothing is put off on the number a text is, on the position of no element, or on the `Math.max()` of nothing", () => {
+    for (const settled of [libCall("Array.indexOf:num", L(1), lit(2)), libCall("Math.max", null), libCall("globalThis.parseInt", null, lit("1")), libCall("globalThis.parseFloat", null, lit("1")), numberOf(lit("1"))]) {
+      expect(depth(libCall("Math.abs", null, settled))).toBe(KIND_DEPTH)
+    }
+  })
+  it("a map or a set of texts or booleans nests with each element of its list, a key that is there already included", () => {
+    const more = (key: (i: number) => string | number | boolean): readonly number[] => {
+      const keys = (n: number): TsirExpr[] => Array.from({ length: n }, (_, i) => lit(key(i)))
+      const by = (over: (n: number) => TsirExpr): number => (depth(over(60)) as number) - (depth(over(50)) as number)
+      const entries = (n: number): TsirExpr => arrayOf(...keys(n).map((k) => arrayOf(k, lit(1))))
+      return [by((n) => libCall("Set.new:array", null, arrayOf(...keys(n)))), by((n) => libCall("Map.new:entries", null, entries(n)))]
+    }
+    expect(more(() => "a")).toEqual([10 * SEED_DEPTH, 10 * SEED_DEPTH])
+    expect(more((i) => i % 2 === 0)).toEqual([10 * SEED_DEPTH, 10 * SEED_DEPTH])
+    expect(more((i) => i % 2)).toEqual([0, 0])
+  })
+  it("what is put off on the value thrown is put off on the name that catches it", () => {
+    const thrower = stmt({ k: "throw", value: not(not(not(yes))) })
+    const caught = stmt({ k: "try", body: [thrower], catchBinding: "l:e", handler: [ret(not(local("e", BOOL)))], finalizer: null })
+    expect(depth(...inBody([caught, ret(yes)], BOOL))).toBe(FRAME_DEPTH + BLOCK_DEPTH + 8)
+  })
+  it("a comparator gets what is put off on the elements", () => {
+    const deep = cond(Array.from({ length: 30 }).reduce<TsirExpr>((e) => not(e), yes), lit(1), lit(2))
+    expect(depth(libCall("Array.toSorted:cmp", arrayOf(deep, lit(0)), minus))).toBe(FRAME_DEPTH + 60 + BRANCH_DEPTH)
+  })
+  it("a call in a branch leaves the choice put off, as the emission of a pure function does", () => {
+    const f = fnOf("g", [ret(local("a", BOOL))], { a: BOOL }, BOOL)
+    const chain = (n: number): TsirExpr => Array.from({ length: n }).reduce<TsirExpr>((e) => cond(e, { ...call("g", yes), type: BOOL } as TsirExpr, yes), yes)
+    const of = (n: number): number => depth(chain(n), { functions: [f] }) as number
+    expect(of(40) - of(39)).toBe(BRANCH_DEPTH)
   })
   it("a field written keeps what is put off on the others", () => {
     const written = (n: number): number => {
