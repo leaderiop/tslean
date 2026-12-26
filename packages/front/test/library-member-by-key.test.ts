@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { Diagnostic, TsirExpr, TsirFunction } from "@ts-lean/tsir"
 import { extractCached, memoInTests } from "./support/extract-cache.ts"
@@ -92,6 +93,7 @@ describe("what neither spelling admits (T-P6-235)", () => {
     ["mixedKey", "a name that is not a `const`"],
     ["letKey", "a variable that is not a `const`"],
     ["claimedKey", 'whose value "size" is not its checker type\'s literal "length"'],
+    ["claimedIndex", 'whose value "0" is not its checker type\'s literal "1"'],
     ["claimedGlobal", 'whose value "PI" is not its checker type\'s literal "E"'],
     ["noMember", 'names no member of it: "NaN"'],
   ])("%s: a key that names no known member is refused where it stands", async (name, reason) => {
@@ -101,11 +103,27 @@ describe("what neither spelling admits (T-P6-235)", () => {
   })
 
   it.each([
+    ["typedKey", "k"],
+    ["typedEither", "k"],
+    ["mixedKey", "k"],
+    ["claimedKey", "k"],
+    ["claimedIndex", "k"],
+    ["noMember", '"NaN"'],
+  ])("%s: the refusal is located at the key", async (name, key) => {
+    const e = await refused()
+    const line = e.outcomes.find((o) => o.decl.endsWith(`#${name}`))!.span!.line
+    const source = readFileSync(`${ROOT}/${REFUSED}/input.ts`, "utf8")
+    const all = (e.program as unknown as { readonly diagnostics: readonly Diagnostic[] }).diagnostics
+    expect(all.filter((d) => d.span.line === line).map((d) => source.slice(d.span.start, d.span.end))).toEqual([key])
+  })
+
+  it.each([
     ["counted", { k: "index", index: { k: "var", ref: "l:k" } }],
     ["counted01", { k: "index", index: { k: "var", ref: "l:k" } }],
     ["plainAt", { k: "index", index: { k: "lit", value: "0" } }],
     ["plainByText", { k: "index", index: { k: "var", ref: "l:k" } }],
     ["recordLength", { k: "field", name: "length" }],
+    ["shadowed", { k: "field", name: "PI", obj: { k: "var", ref: "l:Math" } }],
   ])("%s: a key that is a number, and a key of an object of the program, are read as before", async (name, read) => {
     const e = await refused()
     expect(outcomes(e).get(name)).toBe("extracted")

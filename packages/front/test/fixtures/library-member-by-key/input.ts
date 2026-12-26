@@ -34,6 +34,7 @@ export function typedEither(x: string | string[], k: "length"): number { return 
 export function mixedKey(x: number[], k: "length" | 0): number | undefined { return x[k] }
 export function letKey(x: number[]): number { let k: "length" = "length"; return x[k] }
 export function claimedKey(x: number[]): number { const k = "size" as string as "length"; return x[k] }
+export function claimedIndex(x: [number, string]): string { const k = "0" as string as "1"; return x[k] }
 export function claimedGlobal(): number { const k = "PI" as string as "E"; return Math[k] }
 export function noMember(x: number[]): number | undefined { return x["NaN"] }
 
@@ -49,7 +50,8 @@ export function counted01(x: string, k: 0 | 1): string | undefined { return x[k]
 // A text that is not the text of its number names a member, here a claimed one.
 export function claimedMember(x: number[]): number { const q = (y: number[]): y is number[] & { readonly "01": number } => y.length > 1; return q(x) ? x["01"] : 0 }
 
-// The keys of a plain object are its own.
+// The keys of a plain object are its own, also of one that has the name of a global of the library.
+export function shadowed(Math: { readonly PI: number }): number { return Math["PI"] }
 export function plainAt(x: Record<string, number>): number | undefined { return x["0"] }
 export function plainByText(x: Record<string, number>, k: string): number | undefined { return x[k] }
 export function recordLength(x: { readonly length: number }): number { return x["length"] }
