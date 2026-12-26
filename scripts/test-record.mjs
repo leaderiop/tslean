@@ -190,7 +190,14 @@ async function prove() {
     for (let dir = path.dirname(file); dir !== "."; dir = path.dirname(dir)) above.push(dir)
     return above
   }))]
-  const place = mkdtempSync(path.join(root, ".tmp", "test-record-prove-"))
+  // The layers of an overlay may not lie in one another.
+  if (!path.relative(root, directory).startsWith("..")) throw new Error("prove needs a folder of records outside the worktree")
+  const place = mkdtempSync(path.join(directory, "prove-"))
+  const remove = (folder) => {
+    // The kernel leaves a folder without rights in the work folder of an overlay.
+    spawnSync("chmod", ["-R", "u+rwX", folder])
+    rmSync(folder, { recursive: true, force: true })
+  }
   const write = (base, file, content) => {
     mkdirSync(path.dirname(path.join(base, file)), { recursive: true })
     writeFileSync(path.join(base, file), content)
@@ -228,19 +235,17 @@ async function prove() {
         utimesSync(path.join(real, name), stat.atime, stat.mtime)
       }
       for (const dir of folders) if (!listed.has(dir)) write(real, `${dir}/zz-spoiled.test.ts`, SPOILED)
-      const wrap = ["bwrap", "--dev-bind", "/", "/", "--overlay-src", root, "--overlay-src", spoiled, "--overlay-src", real, "--overlay", upper, work, root, "--dev-bind", place, place, "--chdir", root]
+      const wrap = ["bwrap", "--dev-bind", "/", "/", "--overlay-src", root, "--overlay-src", spoiled, "--overlay-src", real, "--overlay", upper, work, root, "--chdir", root]
       const run = await runAlone({ root, file, settings: files.get(file), wrap, clock: false })
       const same = run.green && JSON.stringify(run.counts) === JSON.stringify(records.get(file).counts)
       const applied = [...edits.keys()].filter((name) => !known.has(name)).length
       results.push({ file, same, ms: run.ms, applied, spoiled: tracked.length - mine.length, output: same ? undefined : run.output.slice(-4000) })
       console.log(`  ${same ? "same" : "MISSED"} ${file} ${seconds(run.ms)}, ${tracked.length - mine.length} files spoiled`)
       if (!same) console.log(run.output.split("\n").slice(-40).join("\n"))
-      rmSync(view, { recursive: true, force: true })
+      remove(view)
     })
   } finally {
-    // The kernel leaves a folder without rights in the work folder of an overlay.
-    spawnSync("chmod", ["-R", "u+rwX", place])
-    rmSync(place, { recursive: true, force: true })
+    remove(place)
   }
   const missed = results.filter(({ same }) => !same)
   console.log(`test-record: ${results.length} test files with everything else spoiled, ${missed.length} not the same; ${results.reduce((sum, { applied }) => sum + applied, 0)} skips of a listed edit proved`)

@@ -7,7 +7,8 @@
  *   r  opened for reading            w  opened and emptied, or created by this open     o  opened for writing, content kept
  *   s  asked about (stat, access, readlink, extended attributes, chdir)                 l  listed (a directory)
  *   x  started as a program          d  created as a directory                          m  put in place (rename, link: second path is the source)
- *   u  removed                       n  a connection or a datagram (path: the family, and the address of a local socket)
+ *   u  removed                       n  a socket of a network (path: `family:` and its number), or a connection to a local
+ *                                       one (path: `unix:` and its address)
  *
  * A hook in Node would miss what a child process reads: the TypeScript compiler is a static Go program, Lean and Lake are
  * C++. So the calls are caught in the kernel's own interface: a seccomp filter stops only the calls below, ptrace reads
@@ -75,6 +76,7 @@ static const struct call CALLS[] = {
     {SYS_link, 'm', -1, 1, -1, 0},          {SYS_linkat, 'm', 2, 3, 0, 1},          {SYS_symlink, 'm', -1, 1, -1, -1},
     {SYS_symlinkat, 'm', 1, 2, -1, -1},     {SYS_unlink, 'u', -1, 0, -1, -1},       {SYS_unlinkat, 'u', 0, 1, -1, -1},
     {SYS_rmdir, 'u', -1, 0, -1, -1},        {SYS_connect, 'n', -1, 1, -1, -1},      {SYS_sendto, 'n', -1, 4, -1, -1},
+    {SYS_socket, 'n', -1, 0, -1, -1},
 };
 #define COUNT ((int)(sizeof CALLS / sizeof *CALLS))
 
@@ -242,6 +244,12 @@ static void enter(pid_t tid, const struct user_regs_struct *regs) {
   if (t->call == NULL) return;
   const uint64_t args[6] = {regs->rdi, regs->rsi, regs->rdx, regs->r10, regs->r8, regs->r9};
   t->second[0] = 0;
+  if (t->call->number == SYS_socket) {
+    /* Whatever is done with a socket of a network, it was made first. Netlink asks this kernel. */
+    t->path[0] = 0;
+    if ((int)args[0] != AF_UNIX && (int)args[0] != AF_NETLINK) snprintf(t->path, sizeof t->path, "family:%d", (int)args[0]);
+    return;
+  }
   if (t->call->kind == 'n') {
     peer(tid, args, t->call->path, t->path, sizeof t->path);
     return;

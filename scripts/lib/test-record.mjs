@@ -16,8 +16,8 @@
  * There is no key, with the reason, and the test file always runs, when the run
  *
  * - was not green, or was never measured, or is older than `MAX_AGE_MS`;
- * - asked git about this repository, or a network;
- * - read how busy the machine is, or does not pass when the date is another one (`test-record-clock.mjs`);
+ * - asked git about this repository, or made a socket of a network;
+ * - read how busy the machine is, or which processes it has, or does not pass when the date is another one (`test-record-clock.mjs`);
  * - saw a file change while it ran.
  *
  * What a build of Lean leaves in `.lake/build` counts as the sources it is made from. What the run itself wrote is no input.
@@ -27,7 +27,7 @@
  */
 import { execFile, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, globSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -94,7 +94,7 @@ export function settingsText(text, file) {
 
 // --- the state of a tree ----------------------------------------------------
 
-/** What is at a path: `-` nothing, `d` a folder, else the content (and whether it can be started). */
+/** What is at a path: `-` nothing, `d` a folder, else the content (and whether it can be started); of a link, its text and what is there. */
 const ABSENT = "-"
 const FOLDER = "d"
 const blob = (content) => createHash("sha1").update(`blob ${content.length}\0`).update(content).digest("hex")
@@ -103,17 +103,22 @@ const blob = (content) => createHash("sha1").update(`blob ${content.length}\0`).
 export function worktree(root) {
   const states = new Map()
   const lists = new Map()
+  const guarded = (read) => {
+    try {
+      return read()
+    } catch (error) {
+      return ["ENOENT", "ENOTDIR", "ELOOP"].includes(error.code) ? ABSENT : `unreadable ${error.code}`
+    }
+  }
+  const behind = (place) => {
+    const stat = statSync(place)
+    if (stat.isDirectory()) return FOLDER
+    if (!stat.isFile()) return "other"
+    return `${blob(readFileSync(place))}${stat.mode & 0o100 ? "x" : ""}`
+  }
   const look = (file) => {
     const place = path.resolve(root, file)
-    try {
-      const stat = statSync(place)
-      if (stat.isDirectory()) return FOLDER
-      if (!stat.isFile()) return "other"
-      return `${blob(readFileSync(place))}${stat.mode & 0o100 ? "x" : ""}`
-    } catch (error) {
-      if (["ENOENT", "ENOTDIR", "ELOOP"].includes(error.code)) return ABSENT
-      return `unreadable ${error.code}`
-    }
+    return guarded(() => (lstatSync(place).isSymbolicLink() ? `link ${blob(readlinkSync(place, "buffer"))} ${guarded(() => behind(place))}` : behind(place)))
   }
   const list = (dir) => {
     try {
@@ -142,11 +147,13 @@ export function worktree(root) {
 /** The files of a commit, with the same answers as `worktree`. A path git does not have (ignored, or outside) is the same in every commit. */
 export function committed(root, commit) {
   const files = new Map()
+  const links = new Map()
   const folders = new Map([["", new Set()]])
   for (const entry of git(root, ["ls-tree", "-r", "-z", commit]).split("\0")) {
     const [, mode, id, file] = /^(\d+) \w+ (\w+)\t(.*)$/s.exec(entry) ?? []
     if (file === undefined) continue
-    files.set(file, `${id}${mode === "100755" ? "x" : ""}`)
+    if (mode === "120000") links.set(file, id)
+    else files.set(file, `${id}${mode === "100755" ? "x" : ""}`)
     for (let name = file, leaf = ""; name !== ""; leaf = "/") {
       const parent = path.dirname(name) === "." ? "" : path.dirname(name)
       const known = folders.has(parent)
@@ -157,8 +164,13 @@ export function committed(root, commit) {
     }
   }
   const texts = new Map()
+  const state = (file, seen = 0) => {
+    const link = links.get(file)
+    if (link === undefined) return files.get(file) ?? (folders.has(file) ? FOLDER : ABSENT)
+    return `link ${link} ${seen > 40 ? ABSENT : state(path.join(path.dirname(file), git(root, ["cat-file", "blob", link])), seen + 1)}`
+  }
   return {
-    state: (file) => files.get(file) ?? (folders.has(file) ? FOLDER : ABSENT),
+    state: (file) => state(file),
     names: (dir) => (folders.has(dir) ? sha256([...folders.get(dir)].sort(compare).join("\0")) : ABSENT),
     text: (file) => {
       if (!files.has(file)) return null
@@ -192,7 +204,7 @@ export function staticImports(tree, file, known = new Map()) {
 }
 
 function resolveImport(tree, from, specifier) {
-  const isFile = (file) => /^[0-9a-f]{40}x?$/.test(tree.state(file))
+  const isFile = (file) => /(?:^| )[0-9a-f]{40}x?$/.test(tree.state(file))
   if (specifier.startsWith(".")) {
     const base = path.join(path.dirname(from), specifier)
     return [base, `${base}.ts`, `${base}.mjs`, base.replace(/\.m?js$/, ".ts"), path.join(base, "index.ts")].find((file) => !file.startsWith("..") && isFile(file)) ?? null
@@ -241,7 +253,7 @@ export function leanSources(tree, built, known = new Map()) {
 const LOAD = /^\/proc\/(?:loadavg|stat|uptime|vmstat|pressure(?:\/.*)?)$/
 
 /** The parts of the machine every key names already (`shared`), or that belong to the process itself. */
-const MACHINE = /^\/(?:proc|sys|dev|run)(?:\/|$)/
+const MACHINE = /^\/(?:proc|sys|dev)(?:\/|$)/
 
 const under = (file, dir) => file === dir || file.startsWith(dir === "/" ? dir : `${dir}/`)
 
@@ -264,6 +276,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
   }
   const look = (file, into = looks) => {
     if (isOwn(file)) return
+    if (file === "/proc" && into === lists) reasons.add("lists the processes of the machine")
     if (LOAD.test(file)) reasons.add(`reads how busy the machine is (${file})`)
     if (MACHINE.test(file) || tools.some((dir) => under(file, dir)) || under(root, file)) {
       // The root itself is a name to list, and a folder above it exists.
@@ -500,12 +513,12 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
 const gitFoldersOf = (root) => [...new Set(["--absolute-git-dir", "--git-common-dir"].map((name) => path.resolve(root, git(root, ["rev-parse", name]).trimEnd())))]
 
 /**
- * What every record names by its version: the Lean toolchains, with the program that chooses one and its notes, and the
- * installation of Node. The default toolchain (`settings.toml` of elan) is no part of it.
+ * What every record names by its version: the Lean toolchains, with the program that chooses one and its notes, and
+ * Node. The default toolchain (`settings.toml` of elan) is no part of it.
  */
 const toolFolders = (env) => [
   ...["bin", "env", "known-projects", "tmp", "toolchains"].map((name) => path.join(env.ELAN_HOME ?? path.join(os.homedir(), ".elan"), name)),
-  path.dirname(path.dirname(realpathSync(process.execPath))),
+  realpathSync(process.execPath),
 ]
 
 /** Every folder below `dir` and every file in them, as looks and lists. */

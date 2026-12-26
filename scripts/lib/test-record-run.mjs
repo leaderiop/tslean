@@ -17,7 +17,7 @@ if (tags !== undefined) {
   const { gherkinTags } = await import("@effect-cucumber/vitest")
   test.tags = [...gherkinTags(tags, { cwd: process.cwd() })]
 }
-const vitest = await createVitest("test", { ...test, config: false, watch: false, run: true, reporters: ["default"], include: [], maxWorkers: 1, fileParallelism: false })
+const vitest = await createVitest("test", { ...test, config: false, watch: false, run: true, cache: false, reporters: ["default"], include: [], maxWorkers: 1, fileParallelism: false })
 await vitest.standalone()
 const { testModules, unhandledErrors } = await vitest.runTestSpecifications([vitest.getRootProject().createSpecification(path.resolve(file))], false)
 const counts = { passed: 0, failed: 0, skipped: 0 }

@@ -1,0 +1,523 @@
+import { spawnSync } from "node:child_process"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import {
+  buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, MAX_AGE_MS, measure, readCheckLog, readLog, readRecord, recordDirectory, runAlone, settingsText,
+  sharedPart, staticImports, testFiles, worktree, writeRecord,
+} from "../scripts/lib/test-record.mjs"
+
+/**
+ * What each test file reads (T-P6-374): the tracer on real programs, the rules from its log to a key, and whole
+ * measurements in a small repository of its own. The danger is an input the key misses, so most rows here change one thing
+ * a run looked at and expect another key.
+ */
+
+const REPO = process.cwd()
+const CLI = path.join(REPO, "scripts/test-record.mjs")
+const linux = process.platform === "linux" && process.arch === "x64" && spawnSync("cc", ["--version"]).status === 0
+const overlays = linux && spawnSync("bwrap", ["--dev-bind", "/", "/", "true"]).status === 0
+
+let tools: string
+let tracer: string
+let dir: string
+let root: string
+
+const put = (file: string, text: string, mode = 0o644) => {
+  const place = path.join(root, file)
+  mkdirSync(path.dirname(place), { recursive: true })
+  writeFileSync(place, text)
+  chmodSync(place, mode)
+}
+const git = (...args: string[]): string => {
+  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: root, encoding: "utf8" })
+  expect(result.status, result.stderr).toBe(0)
+  return result.stdout.trim()
+}
+
+beforeAll(() => {
+  tools = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-test-record-tools-")))
+  if (linux) tracer = buildTracer(tools)
+})
+afterAll(() => rmSync(tools, { recursive: true, force: true }))
+beforeEach(() => {
+  dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-test-record-")))
+  root = path.join(dir, "tree")
+  mkdirSync(root)
+})
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+/** What a shell script looks at, by the tracer and the rules, in the small repository. */
+function trace(script: string, options: { readonly env?: Record<string, string> } = {}) {
+  const log = path.join(dir, "log")
+  const own = path.join(dir, "own")
+  rmSync(own, { recursive: true, force: true })
+  mkdirSync(own)
+  const run = spawnSync(tracer, [log, "/bin/sh", "-c", script], { cwd: root, encoding: "utf8", env: { PATH: "/usr/bin:/bin", OWN: own, ...options.env } })
+  return { ...run, ...readLog(readFileSync(log), { root, own: [own], gitFolders: [path.join(root, ".git")], tools: [] }) }
+}
+
+describe.runIf(linux)("the tracer sees what every process looks at", () => {
+  beforeEach(() => {
+    put("a/one.txt", "1\n")
+    put("a/two.txt", "2\n")
+    put("b/three.txt", "3\n")
+  })
+
+  it("a file opened by a program that a program starts, also by a relative path from another folder", () => {
+    const { looks, none, stdout } = trace("(cd a; sh -c 'cat one.txt; cat ../b/three.txt')")
+    expect(stdout).toBe("1\n3\n")
+    expect(looks).toEqual(expect.arrayContaining(["a/one.txt", "b/three.txt"]))
+    expect(looks).not.toContain("a/two.txt")
+    expect(none).toBeNull()
+  })
+
+  it("a file that is only asked about, one that is not there, and a program that is not there", () => {
+    expect(trace("test -e a/two.txt; test -e a/nope.txt; cat b/none.txt; ./a/tool; true").looks).toEqual(expect.arrayContaining(["a/two.txt", "a/nope.txt", "b/none.txt", "a/tool"]))
+  })
+
+  it("the names in a folder, and not the files in it", () => {
+    const { looks, lists } = trace("ls a")
+    expect(lists).toContain("a")
+    expect(looks).not.toContain("a/one.txt")
+  })
+
+  it("a link: the link itself, and the file it leads to", () => {
+    symlinkSync("../b/three.txt", path.join(root, "a/link"))
+    symlinkSync("../a", path.join(root, "b/folder"))
+    expect(trace("cat a/link").looks).toEqual(expect.arrayContaining(["a/link", "b/three.txt"]))
+    expect(trace("test -e a/link").looks).toEqual(expect.arrayContaining(["a/link", "b/three.txt"]))
+    expect(trace("cat b/folder/two.txt").looks).toContain("a/two.txt")
+  })
+
+  it("a link in a folder of the run, removed again, does not hide what is behind it", () => {
+    const { looks, lists } = trace(`ln -s ${root}/a "$OWN/l"; test -e "$OWN/l/nope.txt"; cat "$OWN/l/one.txt"; ls "$OWN/l/"; rm "$OWN/l"`)
+    expect(looks).toEqual(expect.arrayContaining(["a/nope.txt", "a/one.txt"]))
+    expect(lists).toContain("a")
+  })
+
+  it("what the run wrote is no input, in its own folder or in the repository; what it added to is one", () => {
+    const { looks, none } = trace('echo x > "$OWN/f"; cat "$OWN/f"; echo x > a/new.txt; cat a/new.txt; mkdir c; echo y > c/f; cat c/f; rm -r c a/new.txt; echo z >> a/one.txt; cat a/one.txt')
+    expect(looks.filter((name: string) => !name.startsWith("/"))).toEqual(["a/one.txt"])
+    expect(none).toBeNull()
+  })
+
+  it("a file that is overwritten counts when it was read before", () => {
+    expect(trace("cat a/one.txt; echo n > a/one.txt").looks).toContain("a/one.txt")
+    expect(trace("echo n > a/one.txt; cat a/one.txt").looks).not.toContain("a/one.txt")
+  })
+
+  it("a copy, a hard link and a move count what they took", () => {
+    expect(trace('cp a/one.txt "$OWN/c"; cat "$OWN/c"').looks).toContain("a/one.txt")
+    expect(trace('ln a/one.txt "$OWN/h"; cat "$OWN/h"').looks).toContain("a/one.txt")
+    const moved = trace('mv a/one.txt b/moved.txt; cat b/moved.txt')
+    expect(moved.looks).toContain("a/one.txt")
+    expect(moved.none).toContain("removes a file it did not write")
+  })
+
+  it("no key: a file of the repository that is removed, a folder of it that is moved", () => {
+    expect(trace("rm a/one.txt").none).toBe("removes a file it did not write")
+    expect(trace("mv a c; ls c").none).toContain("moves a folder of the repository")
+  })
+
+  it("no key: git about this repository, but not about another one; the load of the machine; a connection", () => {
+    git("init", "-q")
+    expect(trace("git status").none).toBe("asks git about this repository")
+    expect(trace('cd "$OWN" && git init -q . && git status').none).toBeNull()
+    expect(trace("cat /proc/loadavg").none).toBe("reads how busy the machine is (/proc/loadavg)")
+    expect(trace("cat /proc/pressure/memory").none).toContain("/proc/pressure/memory")
+    expect(trace("cat /proc/meminfo").none).toBeNull()
+    const connect = (to: string) => `${process.execPath} -e 'require("net").connect(${to}).on("error", () => {})'`
+    expect(trace(connect('9, "127.0.0.1"')).none).toBe("connects (family:2)")
+    expect(trace(`${process.execPath} -e 'require("dgram").createSocket("udp4").send("x", 9, "127.0.0.1", () => process.exit())'`).none).toBe("connects (family:2)")
+    expect(trace("ls /proc").none).toContain("lists the processes of the machine")
+    expect(trace(connect('"/run/nobody.sock"')).none).toBe("connects (unix:/run/nobody.sock)")
+    expect(trace(connect('process.env.OWN + "/s.sock"')).none).toBeNull()
+  })
+
+  it("the code of the program is passed on, and a signal as 128 and its number", () => {
+    expect(trace("exit 7").status).toBe(7)
+    expect(trace("kill -TERM $$").status).toBe(143)
+  })
+
+  it("threads, stopped and continued children, and programs that replace a thread are followed to their end", () => {
+    put("many.mjs", 'import fs from "node:fs"; import { Worker } from "node:worker_threads"\nif (process.argv[2]) await Promise.all(Array.from({ length: 8 }, (_, i) => new Promise((done) => new Worker(`require("fs").readFileSync("t/${i}"); require("fs").promises.readFile("p/${i}")`, { eval: true }).on("exit", done))))\n')
+    for (let i = 0; i < 8; i += 1) for (const folder of ["t", "p"]) put(`${folder}/${i}`, "x")
+    const { looks } = trace(`${process.execPath} many.mjs go; sh -c 'kill -STOP $$; cat a/two.txt' & sleep 0.3; kill -CONT $!; wait`)
+    expect(looks).toEqual(expect.arrayContaining([...Array.from({ length: 8 }, (_, i) => [`t/${i}`, `p/${i}`]).flat(), "a/two.txt"]))
+  })
+
+  it("a log that ends in the middle of a line gives no key", () => {
+    expect(readLog(Buffer.from("r\0000\0/x\0"), { root }).none).toBe("the log of the run is not whole")
+  })
+})
+
+describe("from a log to a list", () => {
+  const log = (...rows: ReadonlyArray<readonly [string, number, string, string?]>) => Buffer.from(rows.map(([operation, error, file, end = ""]) => `${operation}\0${error}\0${file}\0${end}\0`).join(""))
+  const read = (...rows: Parameters<typeof log>) => readLog(log(...rows), { root: "/r/tree", own: ["/r/own"], gitFolders: ["/r/main/.git"], tools: ["/opt/lean"] })
+
+  it("leaves out what every key has: the packages, the tools, the machine", () => {
+    const found = read(["r", 0, "/r/tree/node_modules/a/x.js"], ["r", 0, "/r/tree/packages/p/node_modules/b/y.js"], ["r", 0, "/opt/lean/bin/lean"], ["r", 0, "/proc/self/maps"], ["s", 0, "/sys/devices"], ["r", 0, "/dev/null"])
+    expect(found).toEqual({ looks: [], lists: [], none: null })
+  })
+
+  it("keeps a path outside the repository, whole", () => {
+    expect(read(["r", 0, "/usr/lib/libc.so.6"], ["r", 2, "/etc/none"], ["s", 0, "/opt/leaner"]).looks).toEqual(["/etc/none", "/opt/leaner", "/usr/lib/libc.so.6"])
+  })
+
+  it("leaves out the root in the other case, which the compiler asks for, and a folder above the root", () => {
+    expect(read(["s", 2, "/R/TREE/A.TS"], ["s", 0, "/r"], ["s", 0, "/r/tree"]).looks).toEqual([])
+    expect(read(["s", 2, "/r/treehouse"]).looks).toEqual(["/r/treehouse"])
+  })
+
+  it("git: the folder of the worktree and the common one", () => {
+    expect(read(["r", 0, "/r/main/.git/config"]).none).toBe("asks git about this repository")
+    expect(read(["r", 0, "/r/tree/.git/HEAD"]).none).toBe("asks git about this repository")
+    expect(read(["s", 0, "/r/tree/.git"]).none).toBeNull()
+  })
+
+  it("a list of the root is a list; a write that failed is a look", () => {
+    expect(read(["l", 0, "/r/tree"]).lists).toEqual([""])
+    expect(read(["w", 17, "/r/tree/x"], ["d", 17, "/r/tree/y"]).looks).toEqual(["x", "y"])
+  })
+
+  it("several reasons are all named", () => {
+    expect(read(["r", 0, "/proc/stat"], ["n", 0, "family:10"]).none).toBe("connects (family:10); reads how busy the machine is (/proc/stat)")
+  })
+})
+
+describe("the state of a tree and the keys", () => {
+  const record = { file: "tests/a.test.ts", looks: ["tests/a.test.ts", "src/a.ts", "src/none.ts", "src"], lists: ["fixtures", ""] }
+  const key = (over = record, shared = "tools") => keyMaker(worktree(root), shared)(over)
+
+  beforeEach(() => {
+    put("vitest.config.ts", 'import { rule } from "./scripts/rule.mjs"\nexport const LISTED = [\n  "tests/a.test.ts",\n]\n')
+    put("scripts/rule.mjs", "export const rule = 1\n")
+    put("tests/a.test.ts", "a\n")
+    put("tests/b.test.ts", "b\n")
+    put("src/a.ts", "a\n")
+    put("fixtures/f.json", "{}\n")
+  })
+
+  it.each<readonly [string, () => void]>([
+    ["the content of a file", () => put("src/a.ts", "A\n")],
+    ["the right to start a file", () => chmodSync(path.join(root, "src/a.ts"), 0o755)],
+    ["a file that was not there", () => put("src/none.ts", "")],
+    ["a folder where nothing was", () => mkdirSync(path.join(root, "src/none.ts"))],
+    ["a file that is gone", () => rmSync(path.join(root, "src/a.ts"))],
+    ["a new name in a listed folder", () => put("fixtures/g.json", "{}\n")],
+    ["a name less in a listed folder", () => rmSync(path.join(root, "fixtures/f.json"))],
+    ["a file that became a folder in a listed folder", () => {
+      rmSync(path.join(root, "fixtures/f.json"))
+      mkdirSync(path.join(root, "fixtures/f.json"))
+    }],
+    ["a new name at the root", () => put("new.json", "{}\n")],
+    ["the settings of vitest", () => put("vitest.config.ts", 'import { rule } from "./scripts/rule.mjs"\nexport const LISTED = [\n  "tests/a.test.ts",\n]\nexport const x = 1\n')],
+    ["what the settings import", () => put("scripts/rule.mjs", "export const rule = 2\n")],
+    ["the place of this file in a list of the settings", () => put("vitest.config.ts", 'import { rule } from "./scripts/rule.mjs"\nexport const LISTED = [\n]\n')],
+    ["where a link leads", () => {
+      rmSync(path.join(root, "src/a.ts"))
+      put("src/same.ts", "a\n")
+      symlinkSync("same.ts", path.join(root, "src/a.ts"))
+    }],
+  ])("another key: %s", (_, change) => {
+    const before = key()
+    change()
+    expect(key()).not.toBe(before)
+  })
+
+  it.each<readonly [string, () => void]>([
+    ["a file that was not looked at", () => put("tests/b.test.ts", "B\n")],
+    ["the content of a file in a listed folder", () => put("fixtures/f.json", "[]\n")],
+    ["a new file in a folder that was only asked about", () => put("src/b.ts", "b\n")],
+    ["another test file in a list of the settings", () => put("vitest.config.ts", 'import { rule } from "./scripts/rule.mjs"\nexport const LISTED = [\n  "tests/a.test.ts",\n  "tests/new.test.ts",\n]\n')],
+    ["the folder for temporary files", () => mkdirSync(path.join(root, ".tmp"))],
+  ])("the same key: %s", (_, change) => {
+    const before = key()
+    change()
+    expect(key()).toBe(before)
+  })
+
+  it("another key: other tools, another test file, one path more", () => {
+    expect(new Set([key(), key(record, "other tools"), key({ ...record, file: "tests/b.test.ts" }), key({ ...record, looks: [...record.looks, "x"] }), key({ ...record, lists: ["fixtures"] })]).size).toBe(5)
+  })
+
+  it("a commit has the same states and names as its worktree, and `differences` names what changed", () => {
+    symlinkSync("../src/a.ts", path.join(root, "tests/link"))
+    symlinkSync("../src/later.ts", path.join(root, "tests/dangling"))
+    put("bin/tool", "#!/bin/sh\n", 0o755)
+    put("deep/er/x.txt", "x\n")
+    put("deep/er/y.txt", "y\n")
+    put(".gitignore", ".tmp/\n")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "1")
+    const first = committed(root, "HEAD")
+    const now = worktree(root)
+    for (const file of ["src/a.ts", "bin/tool", "src", "deep", "deep/er/x.txt", "nope", "src/a.ts/x", "tests/link", "tests/dangling"]) expect(first.state(file), file).toBe(now.state(file))
+    for (const folder of ["deep", "deep/er", "src", "tests"]) expect(first.names(folder), folder).toBe(now.names(folder))
+    expect(differences(first, now, record)).toEqual(["/"]) // `.git`, which no commit has
+    put("src/a.ts", "A\n")
+    put("src/none.ts", "n\n")
+    put("fixtures/g.json", "g\n")
+    put("tests/b.test.ts", "B\n")
+    put("vitest.config.ts", "export default 1\n")
+    git("add", "-A")
+    git("commit", "-qm", "2")
+    expect(differences(first, committed(root, "HEAD"), record)).toEqual(["src/a.ts", "src/none.ts", "fixtures/", "settings"])
+    expect(differences(first, first, record)).toEqual([])
+  })
+
+  it("the text of the settings keeps the line of this file, with the name of its list, and no other line of a list", () => {
+    const text = 'export const ONE = [\n  // why\n  "tests/a.test.ts",\n  "tests/b.test.ts", // slow\n]\nexport const TWO: string[] = [\n  "tests/a.test.ts"\n]\nconst glob = "tests/**/*.test.ts"\n'
+    expect(settingsText(text, "tests/a.test.ts")).toBe('export const ONE = [\n  // why\nONE tests/a.test.ts\n]\nexport const TWO: string[] = [\nTWO tests/a.test.ts\n]\nconst glob = "tests/**/*.test.ts"\n')
+    expect(settingsText(text, "tests/b.test.ts")).toContain("ONE tests/b.test.ts")
+    expect(settingsText(text, "tests/c.test.ts")).not.toContain("tests/a.test.ts")
+  })
+})
+
+describe("the second net and the sources of Lean", () => {
+  it("static imports: relative, re-exported, dynamic, by package name, over several lines; not of types only, not a missing file", () => {
+    put("packages/one/package.json", '{ "exports": { ".": "./src/index.ts", "./deep": "./src/deep.ts" } }')
+    put("packages/one/src/index.ts", 'export * from "./part.ts"\n')
+    put("packages/one/src/part.ts", 'import type { T } from "./types.ts"\nimport {\n  a,\n  b,\n} from "./several.ts"\n')
+    put("packages/one/src/several.ts", 'await import("./lazy.mjs")\n')
+    for (const file of ["packages/one/src/lazy.mjs", "packages/one/src/deep.ts", "packages/one/src/types.ts", "t/side.ts", "t/old.ts", "t/folder/index.ts"]) put(file, "")
+    put("t/a.test.ts", 'import { x } from "@ts-lean/one"\nimport "@ts-lean/one/deep"\nimport "./side.ts"\nimport o from "./old.js"\nexport { f } from "./folder"\nimport z from "zod"\nconst text = `import "./missing.ts"`\n')
+    expect([...staticImports(worktree(root), "t/a.test.ts")].sort()).toEqual([
+      "packages/one/src/deep.ts", "packages/one/src/index.ts", "packages/one/src/lazy.mjs", "packages/one/src/part.ts", "packages/one/src/several.ts", "t/a.test.ts", "t/folder/index.ts", "t/old.ts", "t/side.ts",
+    ])
+  })
+
+  it("a file of `.lake/build` is its module and all that imports reach; a program is every Lean source", () => {
+    put("lakefile.toml", "")
+    put("lean/A.lean", "module\npublic import A.B\nimport Init.Data\n")
+    put("lean/A/B.lean", "/- import text -/ import all C\n")
+    put("lean/D.lean", "")
+    put("proof/C.lean", "")
+    const tree = worktree(root)
+    const settings = ["lake-manifest.json", "lakefile.lean", "lakefile.toml", "lean-toolchain"]
+    expect([...leanSources(tree, ".lake/build/lib/lean/A.olean")!].sort()).toEqual([...settings, "lean/A.lean", "lean/A/B.lean", "lean/C.lean", "proof/A.lean", "proof/A/B.lean", "proof/C.lean"].sort())
+    expect([...leanSources(tree, ".lake/build/ir/A/B.c.hash")!]).not.toContain("lean/A.lean")
+    expect(leanSources(tree, ".lake/build/bin/tool")).toBeNull()
+
+    put(".lake/build/bin/tool", "")
+    put("t/a.test.ts", "")
+    const all = completeList(root, tree, "t/a.test.ts", { looks: [".lake/build/bin/tool"], lists: [] })
+    expect(all.looks).toEqual([...settings, "lean/A.lean", "lean/A/B.lean", "lean/D.lean", "proof/C.lean", "t/a.test.ts"].sort())
+    expect(all.lists).toEqual(["lean", "lean/A", "proof"])
+    // A library of the system that is not in the folder of the build is no program of ours.
+    expect(completeList(root, tree, "t/a.test.ts", { looks: [".lake/build/lib/libc.so.6"], lists: [] }).looks).toEqual([...settings, "t/a.test.ts"].sort())
+  })
+})
+
+describe("records", () => {
+  const record = { file: "tests/a.test.ts", endedAt: 1000, none: null, key: "k", looks: ["x"], lists: [] }
+  it("a record is read back until it is old; a changed, damaged or missing one is none; a red result ends it", () => {
+    const store = path.join(dir, "store")
+    writeRecord(store, record)
+    expect(readRecord(store, record.file, 1000 + MAX_AGE_MS)).toMatchObject(record)
+    expect(readRecord(store, record.file, 1001 + MAX_AGE_MS)).toBeNull()
+    expect(readRecord(store, record.file, 999)).toBeNull()
+    expect(readRecord(store, "tests/b.test.ts", 1000)).toBeNull()
+    const place = path.join(store, "tests__a.test.ts.json")
+    writeFileSync(place, readFileSync(place, "utf8").replace('"x"', '"y"'))
+    expect(readRecord(store, record.file, 1000)).toBeNull()
+    writeRecord(store, record)
+    dropRecord(store, record.file)
+    expect(readRecord(store, record.file, 1000)).toBeNull()
+  })
+
+  it("no records on CI and where the mutation runs are local", () => {
+    expect(recordDirectory({ GITHUB_ACTIONS: "true" })).toBeNull()
+    expect(recordDirectory({ TSL_CHECK_PROFILE: "local" })).toBeNull()
+    expect(recordDirectory({ TSL_CHECK_PROFILE: "ci", XDG_CACHE_HOME: "/c" })).toBe("/c/tslean/test-record")
+    expect(recordDirectory({ XDG_CACHE_HOME: "relative" })).toBe(path.join(os.homedir(), ".cache/tslean/test-record"))
+  })
+
+  it("a compiler of unknown content gives no key at all", () => {
+    expect(() => sharedPart(root, { TSL_LAKE: "/x/lake" })).toThrow("TSL_LAKE")
+    expect(() => sharedPart(root, {})).toThrow("no packages are installed")
+  })
+})
+
+describe("the judgement", () => {
+  it("reads the test files of a check: the colours, the red ones, and only the first run of a file", () => {
+    const text = " \u001b[32m✓\u001b[39m |unit| tests/a.test.ts (3 tests) 12\u001b[2mms\u001b[22m\n ❯ |spawning| packages/p/test/b.test.ts (10 tests | 1 failed) 91ms\n ✓ |spawning| packages/p/test/b.test.ts (10 tests) 5ms\n     ✓ a name 646ms\n ✓ |unit| tests/c.test.ts (1 test | 1 skipped)\n"
+    expect(Object.fromEntries(readCheckLog(text))).toEqual({ "tests/a.test.ts": { red: false, ms: 12 }, "packages/p/test/b.test.ts": { red: true, ms: 91 }, "tests/c.test.ts": { red: false, ms: 0 } })
+  })
+
+  it("a file is skipped when it has a key and nothing on its list changed; skipped and red is wrong", () => {
+    put("vitest.config.ts", "")
+    put("a", "1")
+    put("b", "1")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "1")
+    const before = committed(root, "HEAD")
+    put("a", "2")
+    git("commit", "-qam", "2")
+    const after = committed(root, "HEAD")
+    const of = (file: string, looks: string[], none: string | null = null) => [file, { file, looks, lists: [], none }] as const
+    const records = new Map([of("reads a", ["a"]), of("reads b", ["b"]), of("asks git", ["b"], "asks git"), of("red and skipped", ["b"]), of("red and ran", ["a"])])
+    const run = new Map([...records.keys(), "never measured"].map((file) => [file, { red: file.startsWith("red"), ms: 1 }]))
+    const { skipped, ran, wrong } = judge(before, after, records, run)
+    expect(skipped.map(({ file }) => file)).toEqual(["reads b", "red and skipped"])
+    expect(ran.map(({ file, why }) => [file, why])).toEqual([["reads a", ["a"]], ["asks git", ["asks git"]], ["red and ran", ["a"]], ["never measured", ["no record"]]])
+    expect(wrong.map(({ file }) => file)).toEqual(["red and skipped"])
+  })
+})
+
+describe("the test files", () => {
+  it("are those of vitest.config.ts, each with the settings of its project", async () => {
+    const files = await testFiles(REPO)
+    expect(files.size).toBeGreaterThan(700)
+    expect(files.get("tests/test-record.test.ts")).toMatchObject({ isolate: false, pool: "threads", testTimeout: 30_000, hookTimeout: 30_000 })
+    expect(files.get("tests/test-record.test.ts")).not.toHaveProperty("tags")
+    expect(files.get("features/authorization.steps.test.ts")).toHaveProperty("tags")
+    expect([...files.keys()].filter((file) => file.includes("node_modules"))).toEqual([])
+  })
+})
+
+describe.runIf(linux)("whole measurements in a small repository", () => {
+  const settings = { isolate: false, pool: "threads", testTimeout: 30_000 }
+  /** The test file has just been written: later than one clock tick before the run is a change during it. */
+  const measured = async (file: string) => {
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    return measure({ root, file, settings, shared: "tools", tracer })
+  }
+  const test = (name: string, body: string, head = "") => put(`tests/${name}.test.ts`, `import { execFileSync } from "node:child_process"\nimport fs from "node:fs"\nimport { expect, it } from "vitest"\n${head}\nit("t", () => {\n${body}\n})\n`)
+
+  beforeEach(() => {
+    symlinkSync(path.join(REPO, "node_modules"), path.join(root, "node_modules"))
+    put("package.json", '{ "type": "module" }\n')
+    put("vitest.config.ts", 'export default { test: { isolate: false, pool: "threads", projects: [{ test: { name: "unit", include: ["tests/*.test.ts"], exclude: [], testTimeout: 30000 } }] } }\n')
+    put("fixtures/in.txt", "7\n")
+    put("fixtures/other.txt", "8\n")
+    put("src/a.ts", 'import { b } from "./b.ts"\nexport const a = b\n')
+    put("src/b.ts", "export const b = 7\n")
+    put(".gitignore", "node_modules\n.tmp/\n")
+    test("reads", '  expect(execFileSync("cat", ["fixtures/in.txt"], { encoding: "utf8" })).toBe(`${a}\\n`)', 'import { a } from "../src/a.ts"')
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "1")
+  })
+
+  it("the test, what it imports and what its child process reads are on the list, and nothing else of the repository's code", async () => {
+    const record = await measured("tests/reads.test.ts")
+    expect(record).toMatchObject({ none: null, counts: { passed: 1, failed: 0 } })
+    expect(record.looks).toEqual(expect.arrayContaining(["tests/reads.test.ts", "src/a.ts", "src/b.ts", "fixtures/in.txt"]))
+    expect(record.looks).not.toContain("fixtures/other.txt")
+    expect(record.lists.filter((name: string) => !name.startsWith("/"))).toEqual([])
+    expect(record.key).toBe(keyMaker(worktree(root), "tools")(record))
+    // The folder of the measurement is gone.
+    expect(spawnSync("ls", [path.join(root, ".tmp")], { encoding: "utf8" }).stdout).toBe("")
+  })
+
+  it("a red test file, one without a test, and one that fails outside a test have no record", async () => {
+    test("red", "  expect(1).toBe(2)")
+    put("tests/empty.test.ts", 'import { it } from "vitest"\nit.skip("s", () => {})\n')
+    test("late", "  setTimeout(() => { throw new Error('late') }, 0)\n  return new Promise((done) => setTimeout(done, 50))")
+    for (const name of ["red", "empty", "late"]) expect(await measured(`tests/${name}.test.ts`), name).toHaveProperty("red")
+  })
+
+  it.each([
+    ["the date", "  expect(new Date().getTime()).toBeLessThan(Date.UTC(2028, 0, 1))", "depends on the date"],
+    ["the date, in a program it starts", '  expect(Number(execFileSync(process.execPath, ["-p", "Date.now()"], { encoding: "utf8" }))).toBeLessThan(Date.UTC(2028, 0, 1))', "depends on the date"],
+    ["git", '  expect(execFileSync("git", ["log", "--oneline"], { encoding: "utf8" })).not.toBe("")', "asks git about this repository"],
+    ["the load", '  expect(fs.readFileSync("/proc/loadavg", "utf8")).not.toBe("")', "reads how busy the machine is (/proc/loadavg)"],
+    ["a file that changes while it runs", '  expect(fs.readFileSync("fixtures/in.txt", "utf8")).toBe("7\\n")\n  fs.writeFileSync("fixtures/in.txt", "7\\n")', "fixtures/in.txt changed while it ran"],
+    ["a folder that changes while it runs", '  expect(fs.readdirSync("fixtures")).toHaveLength(2)\n  fs.writeFileSync("fixtures/new.txt", "7\\n")\n  fs.rmSync("fixtures/new.txt")', "fixtures changed while it ran"],
+  ])("no key for a test that depends on %s", async (_, body, reason) => {
+    test("no-key", body)
+    expect(await measured("tests/no-key.test.ts")).toMatchObject({ none: reason, key: null })
+  })
+
+  it("the other date keeps the class, the text of a given time and the measured times", async () => {
+    test("dates", `  const now = new Date()
+  expect(now).toBeInstanceOf(Date)
+  expect(now.constructor).toBe(Date)
+  expect(Math.abs(now.getTime() - Date.now())).toBeLessThan(5000)
+  expect(typeof Date()).toBe("string")
+  expect(new Date(0).toISOString()).toBe("1970-01-01T00:00:00.000Z")
+  expect(new Date(2020, 1, 3).getMonth()).toBe(1)
+  expect(Date.UTC(1970, 0, 2)).toBe(86400000)
+  expect(new (class extends Date {})(5).getTime()).toBe(5)`)
+    expect(await measured("tests/dates.test.ts")).toMatchObject({ none: null })
+  })
+
+  it("the temporary folder and the caches of a run are its own and empty", async () => {
+    test("own", '  const [t, c] = [process.env.TMPDIR!, process.env.XDG_CACHE_HOME!]\n  expect(fs.readdirSync(c)).toEqual([])\n  expect(t).toContain("/.tmp/test-record-")\n  fs.writeFileSync(`${c}/left`, "")')
+    for (const _ of [1, 2]) expect((await runAlone({ root, file: "tests/own.test.ts", settings })).green).toBe(true)
+  })
+
+  const environment = () => {
+    const { NODE_OPTIONS: _, GITHUB_ACTIONS: __, TSL_LAKE: ___, ...env } = process.env
+    return { ...env, TSL_CHECK_PROFILE: "ci" }
+  }
+  const cli = (...args: string[]) => {
+    const result = spawnSync(process.execPath, [CLI, ...args, "--records", path.join(dir, "store")], { cwd: root, encoding: "utf8", env: environment() })
+    return { status: result.status, text: `${result.stdout}${result.stderr}` }
+  }
+  /** The commands read the installed packages; here they are a small folder of their own, with vitest behind a link of its own. */
+  const install = () => {
+    rmSync(path.join(root, "node_modules"))
+    mkdirSync(path.join(root, "node_modules/.pnpm"), { recursive: true })
+    writeFileSync(path.join(root, "node_modules/.pnpm/lock.yaml"), "")
+    mkdirSync(path.join(root, "node_modules/vitest"))
+    writeFileSync(path.join(root, "node_modules/vitest/package.json"), '{ "name": "vitest", "type": "module", "exports": "./index.js" }')
+    writeFileSync(path.join(root, "node_modules/vitest/index.js"), `export * from ${JSON.stringify(path.join(REPO, "node_modules/vitest/dist/index.js"))}\n`)
+    put("packages/p/package.json", "{}\n")
+    put("lean-toolchain", readFileSync(path.join(REPO, "lean-toolchain"), "utf8"))
+    put("lakefile.toml", 'name = "t"\n')
+    put("lake-manifest.json", '{"version": "1.2.0", "packagesDir": ".lake/packages", "packages": [], "name": "t", "lakeDir": ".lake"}\n')
+    put(".gitignore", "node_modules\n.tmp/\n.lake/\n")
+    test("alone", "  expect(1).toBe(1)")
+    git("add", "-A")
+    git("commit", "-qm", "installed")
+  }
+
+  it("measure, keys and shadow: a change skips the test files that do not read it, and a red one that was skipped is named", () => {
+    install()
+    const from = git("rev-parse", "HEAD")
+    const first = cli("measure", "--jobs", "2")
+    expect(first, first.text).toMatchObject({ status: 0 })
+    expect(cli("keys").text).toContain("2 files")
+    expect(cli("measure").text).toContain("0 of 2 test files to measure")
+    put("fixtures/in.txt", "9\n")
+    git("commit", "-qam", "2")
+    expect(cli("keys").text).toMatch(/1 files, .*: would be reused\n(?:.*\n)*.*1 files, .*: changed|1 files, .*: changed\n(?:.*\n)*.*1 files, .*: would be reused/)
+    writeFileSync(path.join(dir, "log"), " ❯ |unit| tests/reads.test.ts (1 test | 1 failed) 30ms\n ✓ |unit| tests/alone.test.ts (1 test) 10ms\n")
+    const right = cli("shadow", from, "HEAD", "--log", path.join(dir, "log"))
+    expect(right, right.text).toMatchObject({ status: 0 })
+    expect(right.text).toContain("1 of 2 files would be skipped, 25.0 % of the test time; 0 wrong")
+    writeFileSync(path.join(dir, "log"), " ❯ |unit| tests/alone.test.ts (1 test | 1 failed) 10ms\n")
+    const wrong = cli("shadow", from, "HEAD", "--log", path.join(dir, "log"))
+    expect(wrong, wrong.text).toMatchObject({ status: 1 })
+    expect(wrong.text).toContain("WRONG SKIP tests/alone.test.ts")
+    // The red file loses its record.
+    expect(cli("measure")).toMatchObject({ status: 1 })
+    expect(existsSync(path.join(dir, "store/tests__reads.test.ts.json"))).toBe(false)
+  })
+
+  it.runIf(overlays)("prove: a complete list is the same with everything else spoiled; a path taken off a list is found", () => {
+    install()
+    expect(cli("measure")).toMatchObject({ status: 0 })
+    writeFileSync(path.join(dir, "edits.json"), JSON.stringify([{ file: "fixtures/other.txt", from: "8", to: "80" }, { file: "src/b.ts", from: "7", to: "70" }]))
+    const whole = cli("prove", "--edits", path.join(dir, "edits.json"))
+    expect(whole, whole.text).toMatchObject({ status: 0 })
+    expect(whole.text).toContain("2 test files with everything else spoiled, 0 not the same; 3 skips of a listed edit proved")
+    expect(git("status", "--porcelain")).toBe("")
+
+    const store = path.join(dir, "store")
+    const record = readRecord(store, "tests/reads.test.ts")!
+    const short = { ...record, looks: record.looks.filter((name: string) => name !== "src/b.ts") }
+    writeRecord(store, short)
+    expect(cli("prove", "tests/reads.test.ts")).toMatchObject({ status: 1, text: expect.stringContaining("1 records are not of this tree") })
+    writeRecord(store, { ...short, key: keyMaker(worktree(root), sharedPart(root, environment()))(short) })
+    const found = cli("prove", "tests/reads.test.ts")
+    expect(found, found.text).toMatchObject({ status: 1 })
+    expect(found.text).toContain("MISSED tests/reads.test.ts")
+  })
+})
