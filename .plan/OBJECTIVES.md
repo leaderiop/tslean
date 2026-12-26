@@ -166,6 +166,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 
 - `lackedField` and `#heldAt` of `translate/src/held-types.ts` keep only the records on the path (`open`), so records that a type predicate claims, each of which mentions the next twice, are compared again on every path. The same walk as `claimsTag` (T-P6-388).
 - Of T-P6-382 the second half stays once T-P6-380 is in: the front end maps a tuple or a function type once, but TSIR and Lean still write out the tree (13 levels: 1.9 MB of TSIR).
+- A chain over an instantiation with an argument that does not map and that no field reads (`interface P<T> { readonly n: number }`, `P<any>` or `P<symbol>` under 12 levels of `type N<T> = readonly [M<T>, M<T>]`) is still mapped once per path: 69 629 reads of a type (57 342 before T-P6-380), where `P<number>` takes 136 (36 867 before). It should be mapped once: the name of `P<any>` drops a refusal, and `mappedOnce` keeps no answer whose mapping met one, whatever caused it.
 
 ## O8 — Built-ins, calls and callbacks
 
