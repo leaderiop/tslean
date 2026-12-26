@@ -3,7 +3,7 @@ id: T-P6-293
 title: "An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf202-impl-T-P6-293
 claimed_at: 2026-12-26T10:45Z
 size: M
