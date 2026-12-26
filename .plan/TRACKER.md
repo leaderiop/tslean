@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 229 |
-| `claimed` | 14 |
+| `claimed` | 13 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
 | `review` | 0 |
-| `done` | 641 |
+| `done` | 642 |
 | `dropped` | 20 |
 | **total** | **920** |
 
@@ -835,7 +835,7 @@ Sizes: S = 417, M = 361, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-359](phases/P6-generality/tasks/T-P6-359-line-break-in-a-doc-comment.md) | A line break in the tag of a union moves the source map of every declaration below it: the doc comment of the record holds the break as it is | translate | S |  | T-P6-340 |  | `todo` | — |
 | [T-P6-360](phases/P6-generality/tasks/T-P6-360-split-translate-expr.md) | Split `translate/src/expr.ts` (4,350 lines) into one module per kind of expression, without changing one byte of output | translate | L | ★ | T-P6-293 |  | `todo` | — |
 | [T-P6-361](phases/P6-generality/tasks/T-P6-361-split-front-expr.md) | Split `front/src/lower/expr.ts` (5,334 lines) into one module per kind of expression, without changing one byte of output | front | L | ★ | T-P6-218, T-P6-263, T-P6-293 |  | `todo` | — |
-| [T-P6-362](phases/P6-generality/tasks/T-P6-362-split-model-run.md) | Split `translate/src/model-run.ts` (2,724 lines, class `Run` 1,123) into modules, without changing one result | translate | L | ★ | — |  | `claimed` | wf198-impl-T-P6-362 |
+| [T-P6-362](phases/P6-generality/tasks/T-P6-362-split-model-run.md) | Split `translate/src/model-run.ts` (2,724 lines, class `Run` 1,123) into modules, without changing one result | translate | L | ★ | — |  | `done` | wf198-impl-T-P6-362 |
 | [T-P6-363](phases/P6-generality/tasks/T-P6-363-recorded-tsir.md) | Translator tests read a recorded TSIR document instead of starting the TypeScript front end | translate | L | ★ | — |  | `done` | wf198-impl-T-P6-363 |
 | [T-P6-364](phases/P6-generality/tasks/T-P6-364-recorded-tsir-batch-1.md) | Move translator tests onto recorded TSIR, batch 1 of 6 | translate | M | ★ | T-P6-363 |  | `done` | wf198-impl-T-P6-364 |
 | [T-P6-365](phases/P6-generality/tasks/T-P6-365-recorded-tsir-batch-2.md) | Move translator tests onto recorded TSIR, batch 2 of 6 | translate | M | ★ | T-P6-363 |  | `done` | wf198-impl-T-P6-365 |
