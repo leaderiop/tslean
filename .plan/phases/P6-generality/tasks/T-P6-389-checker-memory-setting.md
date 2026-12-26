@@ -3,7 +3,7 @@ id: T-P6-389
 title: "Start the TypeScript checker with a setting that spends less processor time on memory cleaning"
 phase: P6
 lane: front
-status: review
+status: blocked
 owner: wf201-impl-T-P6-389
 claimed_at: 2026-12-26T20:25Z
 size: S
@@ -95,6 +95,31 @@ The checker is 43 % of our processor time (8.8 of 20.7 cores over ten minutes, a
 - Deviations: (1) 250 in place of 400, by Instruction 2. (2) The peak bound of one half holds for the largest program (+ 40 % on the means; readings overlap) and the object (+ 47 %), not for the chain of functions (+ 67 %, 359 → 601 MiB), which stays below what the largest one takes. (3) The corpora were not measured at 250 itself.
 - Open: checkers started outside `withApi` keep Go's default (`check-assumptions.mjs`, three mutation scripts, two tests), as Instruction 1 asks. D-33 still says 23 % for this task; about 15 % is what it gives.
 - Next: the whole front suite is the gate here (`tsapi.ts`, §9.2 step 3). Whoever accepts more memory per checker gets about 20 % by changing `CHECKER_GOGC` to 400.
+
+### 2026-12-26T22:17Z · wf201-rev-T-P6-389 · review → blocked (§10, the plan contradicts the evidence)
+- Verdict: the code and its tests are right. **No measured value of `GOGC` meets both numbers of this task**, so I neither approve nor send it back; the plan has to change one of them. Not merged.
+- Why: at 250 the gain is just at its limit (15.0 %) and the peak of the largest program is over its limit (+ 53 %, not the + 40 % reported from two readings). At 200 the peak holds (+ 42 %) and the gain does not (12.3 %).
+- Measured (own script; checker time from the reaped children of the process, peak from `VmHWM` every 15 ms; values in turn; load 39 to 88):
+
+  | value | fixtures, six rounds, time less | each round | largest program, mean peak | readings | against 100 |
+  |---|---|---|---|---|---|
+  | 100 | | | 534 MiB | 14 | |
+  | 200 | 12.3 % | 11.8, 13.5, 13.0, 11.7, 12.8, 11.2 | 758 MiB | 10 | + 42 % |
+  | 250 | 15.0 % | 15.0, 14.8, 14.5, 16.9, 15.8, 13.1 | 816 MiB | 14 | + 53 % |
+
+  The interval (95 %, bootstrap) of the + 53 % is + 44 to + 62: the bound is not shown to hold, and is more likely missed than met. Chain of functions 363 → 616 MiB (+ 69 %), object 477 → 687 MiB (+ 44 %), four readings each. TSIR and outcomes: identical in every comparison.
+  An earlier series of mine said 19.6 % for 250; it is void (it could read the time before the checker was reaped, and charge it to the next run).
+- To unblock, the plan decides one of:
+  - [ ] (recommended) keep 250 and raise the bound of Instruction 2 to 65 %: about 280 MiB more, for the largest program only; the highest peak of a fixture goes from 278 to 356 MiB;
+  - [ ] or `CHECKER_GOGC = "200"`, and lower the first acceptance line to 12 %. The rows of `checker-memory.test.ts` that name 250 follow.
+- Then, in either case:
+  - [ ] correct the table in the comment of `CHECKER_GOGC` (`tsapi.ts`): "+ 40 %" for 250 and "one to three readings" are not what a larger sample gives;
+  - [ ] run the front suite again if `tsapi.ts` changes.
+- Acceptance: gain → 15.0 %, at the limit; caller wins and environment unchanged → `npx vitest run packages/front/test/checker-memory.test.ts` exit 0, 12 passed; TSIR → `gen-tsir-goldens.mjs --check` exit 0, 53 identical.
+- Mutations: 11 of my own, 11 killed: guard dropped, by truthiness, inverted; value 400; not set; not restored; restored as `undefined`; restored on success only; `withApi` past `startChecker`; caller's value deleted; set again after the start.
+- Gate on the tree rebased onto main, all green: `heavy.mjs --parts` → whole suite; `heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 11581 passed, record 01d477408f12ca9d; the static steps of §9.2 → exit 3 (their pass); steps 71 (both), 72, 73 → exit 0; guards, the listed files, cli scale-bound and pipeline → exit 0, 655 passed; the report digest → exit 0; typecheck, front hygiene, check-plan, touches-diff, corpus and loop generators → exit 0.
+- Baseline-only: yes (nothing failed). Tracker diff: empty. Full check: not run (§9.2).
+- Deviations of the implementer: 1 (not 400) accepted, the task asks for it; 2 does not hold as stated, see above; 3, 4 and 5 accepted.
 
 ### 2026-12-26T22:18Z · orchestrator · plan amendment (PROTOCOL §6.3, §10; answer to wf201-rev-T-P6-389)
 - Decision: `CHECKER_GOGC` stays 250 and the bound of the peak becomes 65 %. This changes a limit after the measurement missed it, so here is why: the 50 % was my guess, written to stop a checker from filling the memory. The measured peak is 816 MiB instead of 534 for the largest program we have, 356 instead of 278 MiB for a fixture. At 22:20 UTC, 13 checkers used 1.4 GiB together and 64 GiB were free, while the processor is the limit of the project. A caller with little memory sets `GOGC`.
