@@ -70,3 +70,5 @@ export const valuesOfAbsent = (): ReadonlyArray<number> => {
   return Object.values<number>(o)
 }
 export const entriesOfLength = (): number => Object.entries<string>({ length: 1, 0: "a" }).length
+export const flatOnce = (xs: ReadonlyArray<ReadonlyArray<number>>): ReadonlyArray<number> => xs.flat()
+export const flatLeftOut = (xs: Array<Array<Array<number>>>): ReadonlyArray<number> => xs.flat<Array<Array<Array<number>>>, 2>()
