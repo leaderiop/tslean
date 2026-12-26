@@ -3,16 +3,14 @@ id: T-P6-369
 title: "Move translator tests onto recorded TSIR, batch 6 of 6"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf198-impl-T-P6-369
+claimed_at: 2026-12-26T22:28Z
 size: M
 priority: critical-path
 depends_on: [T-P6-363]
 human_gate: null
 touches:
-  - "packages/translate/test/flatmap-result.test.ts"
-  - "packages/translate/test/uncalled-local-function.test.ts"
   - "packages/translate/test/unchecked-element-as-unknown.test.ts"
   - "packages/translate/test/unchecked-index-names.test.ts"
   - "packages/translate/test/unchecked-index-uses.test.ts"
@@ -36,7 +34,6 @@ touches:
   - "packages/translate/test/unknown-passthrough-params.test.ts"
   - "packages/translate/test/unknown-record-entries.test.ts"
   - "packages/translate/test/unknown-tuple-member-narrowing.test.ts"
-  - "packages/translate/test/unnamed-union-across-modules.test.ts"
   - "packages/translate/test/untagged-presence-test.test.ts"
   - "packages/translate/test/untagged-record-union.test.ts"
   - "packages/translate/test/untyped-chain-in-nullish.test.ts"
@@ -49,17 +46,7 @@ touches:
   - "packages/translate/test/void-element-reads.test.ts"
   - "packages/translate/test/zero-arg-call.test.ts"
   - "packages/translate/test/array-of-nils-into-unknown.test.ts"
-  - "packages/translate/test/array-sort.test.ts"
-  - "packages/translate/test/array-to-sorted.test.ts"
-  - "packages/translate/test/claimed-element-types.test.ts"
-  - "packages/translate/test/container-of-a-claimed-record.test.ts"
-  - "packages/translate/test/library-callback-flows.test.ts"
   - "packages/translate/test/literal-at-a-record.test.ts"
-  - "packages/translate/test/loud-emission-failures.test.ts"
-  - "packages/translate/test/nonnull-in-chain.test.ts"
-  - "packages/translate/test/optional-chain-calls.test.ts"
-  - "packages/translate/test/literal-node-text.test.ts"
-  - "scripts/check-extract-callers.mjs"
   - "packages/translate/test/recorded/**"
   - "tests/translate-front-free.json"
 kpis: []
