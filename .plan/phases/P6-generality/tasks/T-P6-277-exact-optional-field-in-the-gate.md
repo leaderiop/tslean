@@ -8,7 +8,7 @@ owner: wf188-impl-T-P6-277
 claimed_at: 2026-12-26T07:16Z
 size: S
 priority: critical-path
-depends_on: [T-P6-208]
+depends_on: [T-P6-208, T-P6-293, T-P6-295]
 human_gate: null
 touches:
   - "packages/drt/src/arbitrary.ts"
@@ -37,6 +37,9 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/drt/mutation.json"
+  - ".reports/tsl/verify/report.json"
+  - "proof/TsLeanProofs/SchemaStructWidening.lean"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
@@ -93,3 +96,7 @@ Under `exactOptionalPropertyTypes` the gate calls it with `[{ rec: 0 }, { rec: u
 
 ### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
 - `priority` normal → critical-path: T-P6-298, T-P6-313 and T-P6-316 wait for it. T-P6-208, the task it was blocked on, is done.
+
+### 2026-12-26T14:07Z · wf189-impl-T-P6-277 · blocked (still): waits for T-P6-293 and T-P6-295
+- T-P6-208 and T-P6-212 are done and the branch is rebased onto them, the front part included. One corpus record holds a field that admits a present `undefined` (`signerRole` of `apps/schema-struct-widening.ts`), so its anonymous name changes, and with it the corpus text, one proof that names it (check-step 76 red until it is edited), the verify report and the DRT pin.
+- `node scripts/drt-mutation.mjs --check-fresh` exits 1 on the branch and 0 on `main` (D-22 M1), so `mutation.json` is regenerated here. T-P6-295 holds it and `verify/report.json`; T-P6-293 holds `drt/pr.json` (PROTOCOL §6.3 c). Unblocking condition: both `done`; then rebase, run the generators in order (goldens, corpus, digest and verify report, DRT pin, mutation report) and hand off.
