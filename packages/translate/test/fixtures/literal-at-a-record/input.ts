@@ -105,6 +105,8 @@ export const optionalHolder = (n: number): Holder | undefined => (n > 0 ? { id: 
 export const optionalList = (n: number): readonly Record<string, number>[] | undefined => [{ k: n }]
 export const spreadList = (rs: readonly Record<string, number>[], n: number): readonly Record<string, number>[] => [...rs, { k: n }]
 export const spreadHolder = (h: Holder, n: number): Holder => ({ ...h, m: { k: n } })
+// The value spread has a key the position does not name (T-P6-218): the record is the one of the position.
+export const spreadOther = (h: { readonly id: number; readonly m: Record<string, number>; readonly z: number }, n: number): Holder => ({ ...h, m: { k: n } })
 export const spreadHolderEmpty = (h: Holder): Holder => ({ ...h, m: {} })
 export const nestedCond = (n: number): Record<string, number> | null => (n > 0 ? { k: n } : n === 0 ? null : { l: n })
 export const viaFunction = (n: number): Record<string, number> => {

@@ -117,6 +117,12 @@ describe("a holder record moved by `Array#map` is admitted since T-P6-74 (it was
   })
 })
 
+describe("a list literal that stores or copies `unknown` values is extracted since T-P6-218 (it was TSL-E101)", () => {
+  it("holderSpread is extracted", async () => {
+    expect(outcomeOf(await extracted(), "refused.ts", "holderSpread")).toEqual({ status: "extracted", codes: [] })
+  })
+})
+
 describe("a holder record stored or used otherwise, or another stored `unknown`, stays refused (T-P0-79, T-P0-46)", () => {
   it.each([
     ["holderConst", "TSL-E101", 9, "the module constant `holderConst` holds an `unknown` value"],
@@ -124,7 +130,6 @@ describe("a holder record stored or used otherwise, or another stored `unknown`,
     ["holderCompared", "TSL-E303", 25, "identity comparison on non-primitive operand(s)"],
     ["holderOptional", "TSL-E101", 35, "a read of the optional `unknown` field `.value`"],
     ["holderAssigned", "TSL-E101", 47, "the value of an assignment (a stored `unknown` value)"],
-    ["holderSpread", "TSL-E101", 58, "an element of an array literal (a stored `unknown` value)"],
     ["holderTruthy", "TSL-E101", 69, "a condition (truthiness)"],
     ["stackFromParameter", "TSL-E313", 73, "`Array#pop` mutates its receiver, the parameter `frames`"],
     ["popReturned", "TSL-E313", 79, "`Array#pop` mutates its receiver, the local `stack`"],

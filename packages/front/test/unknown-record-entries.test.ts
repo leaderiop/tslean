@@ -11,9 +11,9 @@ import { extractProgram, type ExtractResult } from "../src/extract.ts"
  * to `object` stored in an `unknown` slot of a tuple literal or a conditional (the carrier, never the narrowed record); and
  * an `unknown` value narrowed to `Record<string, unknown>` by a user predicate read at a slot of that type (the plain
  * object, which the translator extracts by `TsLean.Unknown.asObj`).
- * What stays refused: a list literal of bare `unknown` values, a library call that is no passthrough form, a callback
+ * What stays refused: a library call that is no passthrough form, a callback
  * that inspects an `unknown` value by truthiness or identity, a `filter` whose type predicate narrows the element (the
- * result's element must be the receiver's, or its present payload: `unknown-uses.ts#keepsElement`), `Object.fromEntries([])` with no `unknown` context, a spread in a list literal of pairs, a narrowed
+ * result's element must be the receiver's, or its present payload: `unknown-uses.ts#keepsElement`), `Object.fromEntries([])` with no `unknown` context, a narrowed
  * `object` in a slot typed `object`, and a `map` result that is no passthrough shape. Tested at `extractProgram`. */
 
 function repositoryRoot(): string {
@@ -125,16 +125,20 @@ describe("an `unknown` value narrowed to `Record<string, unknown>` by a user pre
   })
 })
 
+describe("a list literal that stores or copies `unknown` values is extracted since T-P6-218 (it was TSL-E101)", () => {
+  it.each(["listed", "copied"])("%s is extracted", async (name) => {
+    expect(outcomeOf(await extracted(), "refused.ts", name)).toEqual({ status: "extracted", codes: [] })
+  })
+})
+
 describe("every other use stays refused (T-P6-74)", () => {
   it.each([
-    ["listed", "TSL-E101", 5, "an element of an array literal (a stored `unknown` value)"],
     ["firstPair", "TSL-E101", 8, "an argument of the library call `lib:es/ReadonlyArray#prototype.find`"],
     ["truthyKeys", "TSL-E101", 11, "a condition (truthiness)"],
     ["sameAs", "TSL-E303", 14, "identity comparison on non-primitive operand(s)"],
     ["bare", "TSL-E116", 18, "`never` is unresolvable in v0"],
     ["objectSlot", "TSL-E305", 23, "structural flow of l:c into"],
     ["toSets", "TSL-E101", 26, "the result holds an `unknown` value inside a array type"],
-    ["copied", "TSL-E101", 29, "an element of an array literal (a stored `unknown` value)"],
     ["keysOfEmpty", "TSL-E116", 32, "`never` is unresolvable in v0"],
     // A type predicate that narrows the element (`filterM` keeps the receiver's elements): TSL-E101 at the call.
     ["onlyStrings", "TSL-E101", 35, "an argument of the library call `lib:es/Array#prototype.filter`"],

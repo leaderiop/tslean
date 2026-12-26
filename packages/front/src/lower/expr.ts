@@ -3738,9 +3738,12 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
   if (widerSpread !== undefined) return widerSpread
   const fieldsOf = (source: ObjectSource): readonly ExprField[] => (source.k === "props" ? source.fields : [])
   const valueSources = sources.filter((source) => source.k !== "props")
-  if (valueSources.length === 0 && sources.length <= 1) {
-    const fields = sources.length === 0 ? [] : fieldsOf(sources[0]!)
-    return stringKeyedLiteral(ctx, node, fields) ?? plainObject(ctx, node, fields)
+  if (valueSources.length === 0) {
+    // The properties of a literal spread into this one are defined in their turn, as its own are.
+    const fields = sources.flatMap(fieldsOf)
+    const keyed = stringKeyedLiteral(ctx, node, fields)
+    if (keyed !== undefined) return keyed
+    if (sources.length <= 1) return plainObject(ctx, node, fields)
   }
   // `spreadUpdate` (one base, then the explicit fields over it) is exact for
   // one spread source whose value is not overridden by an earlier property
@@ -4220,16 +4223,12 @@ const OBJECT_FROM_ENTRIES = canonicalModelId({ owner: "Object", member: "fromEnt
  * two build one object: each property is defined in order by CreateDataPropertyOrThrow (ECMA-262 §13.2.5.5, §20.1.2.7), so
  * the values are evaluated in source order, the last value of a repeated key stays at the key's first place, and the own keys
  * are in [[OwnPropertyKeys]] order. A `__proto__: v`, which defines no property, is refused before (`collectSources`).
+ * At a place typed `unknown` it is the plain object of `unknown` values, the carrier's own `obj` (T-P6-218): the keys of a literal
+ * are those the program writes, which the type of a record held by a name does not promise.
  * `undefined` when the position demands no such object, or keeps the literal's own type: the literal is a record there. */
 function stringKeyedLiteral(ctx: LowerContext, node: Node, fields: readonly ExprField[]): Lowered | undefined {
-  const site = demandingSite(ctx, node)
-  // Asked of the checker first: mapping any other demanded type here would name its declarations at this literal.
-  const checker = site === undefined ? undefined : checkerContextualType(ctx, site)
-  const keyed = checker !== undefined && unionMembers(ctx.adapter, checker).some((part) => indexSignaturesOf(ctx, part).some((info) => info.key === "string"))
-  const demanded = keyed ? contextualType(ctx, site!) : undefined
-  if (demanded === undefined) return undefined
-  const held = presentType(ctx, demanded)
-  if (held.k !== "map" || held.plain !== true) return undefined
+  const held = landsThere(ctx, unknownPlaceOf(ctx, node)) ? UNKNOWN_OBJECT_TYPE : demandedPlainObject(ctx, node)
+  if (held === undefined) return undefined
   const span = ctxSpan(ctx, node)
   const pair: TsirType = { k: "tuple", elems: [{ k: "str" }, held.value], readonly: false }
   const pairs: TsirType = { k: "array", elem: pair, readonly: false }
@@ -4243,6 +4242,21 @@ function stringKeyedLiteral(ctx: LowerContext, node: Node, fields: readonly Expr
   const map = lowerOpaqueCall(ctx, flow, { libCall: { model: OBJECT_FROM_ENTRIES, form: selected.form.id, receiver: null, args: [{ k: "array", items, type: pairs, span }], type: held } }, node, "an object literal")
   return isDiagnostic(map) ? map : landsIf(true, map)
 }
+
+/** The string-keyed plain object the position of the literal `node` demands, if it demands one. */
+function demandedPlainObject(ctx: LowerContext, node: Node): Extract<TsirType, { readonly k: "map" }> | undefined {
+  const site = demandingSite(ctx, node)
+  // Asked of the checker first: mapping any other demanded type here would name its declarations at this literal.
+  const checker = site === undefined ? undefined : checkerContextualType(ctx, site)
+  const keyed = checker !== undefined && unionMembers(ctx.adapter, checker).some((part) => indexSignaturesOf(ctx, part).some((info) => info.key === "string"))
+  const demanded = keyed ? contextualType(ctx, site!) : undefined
+  if (demanded === undefined) return undefined
+  const held = presentType(ctx, demanded)
+  return held.k === "map" && held.plain === true ? held : undefined
+}
+
+/** The plain object of `unknown` values: the carrier's own `obj` payload. */
+const UNKNOWN_OBJECT_TYPE: Extract<TsirType, { readonly k: "map" }> = { k: "map", key: { k: "str" }, value: UNKNOWN_TYPE, plain: true }
 
 /** The read `read` of `node` at the type of the place it lands at, when it reads an `unknown` value and that place takes one
  * (T-P6-204): `{ v: xs[0] }` at `{ readonly v: unknown }` after `xs[0] !== null`. The checker types the read by the test
@@ -4269,14 +4283,66 @@ function readsUnknownPlace(ctx: LowerContext, arr: TsirExpr, index: TsirExpr): b
   return member !== undefined && isUnknownType(member)
 }
 
-/** Does the value of `node` land at a place of type `unknown` (T-P6-204)? It is what the checker's context gives a position
- * that takes the value as it is ({@link takesTheValue}). */
-function landsAtUnknown(ctx: LowerContext, node: Node): boolean {
-  const { site, parent } = useOf(ctx, node)
-  if (!takesTheValue(parent, site)) return false
+/** Does the value of `node` land at a place of type `unknown` (T-P6-204)? */
+const landsAtUnknown = (ctx: LowerContext, node: Node): boolean => unknownPlaceOf(ctx, node) !== undefined
+
+/** The value whose place makes the place of `node` one of type `unknown`: `node`, when the checker's context gives its position that
+ * type and the position takes the value as it is ({@link takesTheValue}), or the literal or conditional around it that lands at such
+ * a place. A member of a literal at an `unknown` place is itself at one (T-P6-218), where the checker, which gives a member of
+ * `unknown` no contextual type, says nothing. `undefined` when `node` lands at no `unknown` place. */
+function unknownPlaceOf(ctx: LowerContext, node: Node): Node | undefined {
+  const { site, parent } = valueUseOf(ctx, node)
+  const holder = holderOf(parent, site)
+  const around = holder === undefined ? undefined : (unknownPlaceOf(ctx, holder) ?? (holder.kind === SyntaxKind.ArrayLiteralExpression ? unknownListPlaceOf(ctx, holder) : undefined))
+  if (around !== undefined) return around
+  if (!takesTheValue(parent, site)) return undefined
   const contextual = checkerContextualType(ctx, site)
-  return contextual !== undefined && ctx.adapter.typeFacts(contextual).has("unknown")
+  return contextual !== undefined && ctx.adapter.typeFacts(contextual).has("unknown") ? site : undefined
 }
+
+/** {@link unknownPlaceOf} for a list of `unknown` values: the place of a list whose elements each land at an `unknown` place. A list
+ * spread into a literal, or into the arguments of a rest parameter, lands where its elements do. */
+function unknownListPlaceOf(ctx: LowerContext, node: Node): Node | undefined {
+  const { site, parent } = valueUseOf(ctx, node)
+  if (parent?.kind === SyntaxKind.SpreadElement) return unknownPlaceOf(ctx, parent)
+  const around = parent?.kind === SyntaxKind.ConditionalExpression && holderOf(parent, site) !== undefined ? unknownListPlaceOf(ctx, parent) : undefined
+  if (around !== undefined) return around
+  if (!takesTheValue(parent, site)) return undefined
+  const contextual = checkerContextualType(ctx, site)
+  const present = contextual === undefined ? [] : unionMembers(ctx.adapter, contextual).filter((part) => !ctx.adapter.typeFacts(part).has("undefined") && !ctx.adapter.typeFacts(part).has("null"))
+  const element = present.length === 1 ? arrayElementType(ctx, present[0]!) : undefined
+  return element !== undefined && ctx.adapter.typeFacts(element).has("unknown") ? site : undefined
+}
+
+/** The use of the value of `node`, the parentheses, the `satisfies` and the `as const` around it looked through: each gives the
+ * value as it is, and only checks or types it. */
+function valueUseOf(ctx: LowerContext, node: Node): { readonly site: Node; readonly parent: Node | undefined } {
+  let use = useOf(ctx, node)
+  while (use.parent !== undefined && (use.parent.kind === SyntaxKind.SatisfiesExpression || isConstAssertion(ctx, use.parent))) use = useOf(ctx, use.parent)
+  return use
+}
+
+/** The literal that `parent` makes its child `site` a member of, or the conditional `site` is an arm of. An object literal spread into
+ * another gives it its members. */
+function holderOf(parent: Node | undefined, site: Node): Node | undefined {
+  switch (parent?.kind) {
+    case SyntaxKind.ArrayLiteralExpression:
+      return parent
+    case PROPERTY_ASSIGNMENT:
+    case SHORTHAND_PROPERTY_ASSIGNMENT:
+      return parent.parent
+    case SPREAD_ASSIGNMENT:
+      return site.kind === OBJECT_LITERAL_EXPRESSION ? parent.parent : undefined
+    case SyntaxKind.ConditionalExpression:
+      return sameNode((parent as unknown as { readonly condition: Node }).condition, site) ? undefined : parent
+    default:
+      return undefined
+  }
+}
+
+/** Is `place`, the place of a literal ({@link unknownPlaceOf}), the one it lands at? Not where the value that holds it keeps the type the
+ * checker gives it: `const o = { a: { k: 1 } } satisfies { a: unknown }` is typed `{ a: { k: number } }`. */
+const landsThere = (ctx: LowerContext, place: Node | undefined): boolean => place !== undefined && demandingSite(ctx, place) !== undefined
 
 /** Does `parent` take the value of its child `site` as it is: a `return`, an argument, the body of an arrow function, a
  * declaration (whose contextual type is its annotation), or an expression that holds it, a property or an item of a literal, or a conditional (of whose children only the arms have a
@@ -4343,7 +4409,7 @@ function landsIf(lands: boolean, expr: TsirExpr): TsirExpr {
 
 /** The type the position of `node` demands, when a part of it is landed ({@link LANDED}); else `undefined`. */
 function landedType(ctx: LowerContext, node: Node, parts: readonly TsirExpr[]): TsirType | undefined {
-  const demanded = holdsLanded(parts) ? contextualType(ctx, node) : undefined
+  const demanded = !holdsLanded(parts) ? undefined : landsAtUnknown(ctx, node) ? UNKNOWN_TYPE : unknownListPlaceOf(ctx, node) !== undefined ? UNKNOWN_LIST_TYPE : contextualType(ctx, node)
   return demanded === undefined || findEmbeddedDiagnostic(demanded) !== undefined ? undefined : demanded
 }
 
@@ -4360,6 +4426,12 @@ function landedListType(ctx: LowerContext, node: Node, items: readonly ArrayItem
   const demanded = landedType(ctx, node, items.map((item) => item.value))
   const present = demanded === undefined ? undefined : presentType(ctx, demanded)
   return present?.k === "array" || (present?.k === "tuple" && present.elems.length === items.length) ? present : undefined
+}
+
+/** The list of `unknown` values the array literal `node` is, where it lands at an `unknown` place or at a list of them: each item is
+ * converted to the carrier where it stands. The checker's own type of the literal is the union of its items' kinds. */
+function unknownListType(ctx: LowerContext, node: Node): TsirType | undefined {
+  return landsThere(ctx, unknownPlaceOf(ctx, node) ?? unknownListPlaceOf(ctx, node)) ? UNKNOWN_LIST_TYPE : undefined
 }
 
 /** The type of a function that returns a landed value: its parameters as they are lowered, which are those of its signature,
@@ -4400,10 +4472,18 @@ function demandingSite(ctx: LowerContext, node: Node): Node | undefined {
       while (parent !== undefined && parent.kind !== SyntaxKind.ArrowFunction && parent.kind !== SyntaxKind.FunctionExpression) parent = parentOf(parent)
       if (parent === undefined) return site
     }
-    if (parent.kind === SyntaxKind.SatisfiesExpression || isConstAssertion(ctx, parent)) return undefined
+    if ((parent.kind === SyntaxKind.SatisfiesExpression && !satisfiesItsPlace(ctx, parent)) || isConstAssertion(ctx, parent)) return undefined
     if (!isPartOfValue(parent)) return site
   }
   return site
+}
+
+/** Does the `satisfies` expression `node` name the type of the place it lands at (`box({ v: { n: 1 } } satisfies Box)`)? The
+ * contextual types below it are then those of the place. */
+function satisfiesItsPlace(ctx: LowerContext, node: Node): boolean {
+  const demanded = checkerContextualType(ctx, node)
+  const named = checkerContextualType(ctx, childOf(node, 0))
+  return demanded !== undefined && named !== undefined && ctx.adapter.typeId(demanded) === ctx.adapter.typeId(named)
 }
 
 /** `x as const`, `<const>x`: `x` does not land at the type the assertion names (for `x as T`, `x` lands at `T`). */
@@ -4420,11 +4500,13 @@ function isConstAssertion(ctx: LowerContext, node: Node): boolean {
 function isPartOfValue(node: Node): boolean {
   switch (node.kind) {
     case SyntaxKind.ParenthesizedExpression:
+    case SyntaxKind.SatisfiesExpression:
     case OBJECT_LITERAL_EXPRESSION:
     case PROPERTY_ASSIGNMENT:
     case SHORTHAND_PROPERTY_ASSIGNMENT:
     case SPREAD_ASSIGNMENT:
     case SyntaxKind.ArrayLiteralExpression:
+    case SyntaxKind.SpreadElement:
     case SyntaxKind.ConditionalExpression:
     case SyntaxKind.BinaryExpression:
       return true
@@ -4900,7 +4982,7 @@ function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
   // `Pt[]`): the literal, typed by its spreads, is judged as one value.
   const widerSpread = items.some((item) => item.k === "spread") ? widerRecordClassValue(ctx, node) : undefined
   if (widerSpread !== undefined) return widerSpread
-  const landed = landedListType(ctx, node, items)
+  const landed = unknownListType(ctx, node) ?? landedListType(ctx, node, items)
   if (landed !== undefined) return landsIf(true, { k: "array", items, type: landed, span: ctxSpan(ctx, node) })
   const typed = builtTypeAt(ctx, node, literalListContext)
   // `[]` is typed `never[]`, which has no TSIR type: the element type is
@@ -5322,6 +5404,9 @@ function lowerAsCast(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; type: Node }
   const inner = lowerExpr(ctx, view.expression)
   if (isDiagnostic(inner)) return inner
+  // `[x] as const`, `x` an `unknown` value: the literal has the type of the place it lands at, which does not read the one the
+  // assertion names (T-P6-218).
+  if (LANDED.has(inner) && isConstAssertion(ctx, node)) return inner
   const declaredCast = certain(() => ctx.adapter.typeAt(view.type))
   if (declaredCast === undefined) {
     return refuseExpr(ctx, "TSL-E214", view.type, "cast target has no checker type")

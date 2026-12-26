@@ -1180,9 +1180,9 @@
     {
       "source": "FieldPath.ts",
       "declared": 17,
-      "extracted": 9,
+      "extracted": 10,
       "typeOnly": 3,
-      "refused": 5,
+      "refused": 4,
       "advisory": 0,
       "loc": 377,
       "refusals": [
@@ -1196,12 +1196,6 @@
           "decl": "v:packages/core/src/FieldPath.ts#makeFrame",
           "codes": [
             "TSL-E305"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/FieldPath.ts#starOneView",
-          "codes": [
-            "TSL-E214"
           ]
         },
         {
@@ -4075,7 +4069,7 @@
       },
       {
         "code": "TSL-E214",
-        "count": 15
+        "count": 14
       },
       {
         "code": "TSL-E230",
@@ -4401,10 +4395,9 @@
       {
         "source": "FieldPath.ts",
         "legacyExtracted": 11,
-        "newExtracted": 9,
+        "newExtracted": 10,
         "newRefusedCodes": [
           "TSL-E213",
-          "TSL-E214",
           "TSL-E217",
           "TSL-E305"
         ]

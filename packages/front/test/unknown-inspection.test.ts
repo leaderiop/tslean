@@ -157,6 +157,12 @@ describe("an inspected `unknown` value is accepted (T-P0-45)", () => {
   })
 })
 
+describe("a list literal that stores or copies `unknown` values is extracted since T-P6-218 (it was TSL-E101)", () => {
+  it("wrapped is extracted", async () => {
+    expect(outcomeOf(await extracted(), "refused.ts", "wrapped")).toEqual({ status: "extracted", codes: [] })
+  })
+})
+
 describe("every other use of an `unknown` value is refused, naming the use (T-P0-45)", () => {
   it.each([
     ["refused.ts", "stored", "TSL-E101", 3, "the module constant `stored` holds an `unknown` value"],
@@ -165,7 +171,6 @@ describe("every other use of an `unknown` value is refused, naming the use (T-P0
     ["refused.ts", "same", "TSL-E303", 13, "identity comparison on non-primitive operand(s)"],
     ["refused.ts", "shown", "TSL-E101", 15, "an `unknown` value used as the operand of an implicit ToString"],
     ["refused.ts", "asString", "TSL-E101", 17, "an `unknown` value used as the argument of `String(…)`"],
-    ["refused.ts", "wrapped", "TSL-E101", 19, "an `unknown` value used as an element of an array literal (a stored `unknown` value)"],
     ["refused.ts", "cast", "TSL-E101", 21, "an `unknown` value used as the operand of a cast or a non-null assertion"],
     ["refused.ts", "caught", "TSL-E101", 28, "a caught value is `unknown`: the thrown-value boundary is not an inspected `unknown`"],
     ["refused.ts", "recordHasA", "TSL-E201", 34, "`in` operator"],

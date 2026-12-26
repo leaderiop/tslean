@@ -101,12 +101,15 @@ describe("a constant whose initialiser reads elements of `unknown[]` (T-P6-107)"
     }
   })
 
-  it("the run reads a plain object at a record type, though no conversion emits one as the carrier", async () => {
+  it("the run reads a record held by a name, though no conversion emits one as the carrier", async () => {
     const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === `${DIR}/objects.ts`) as TsirModule
-    const object = mod.constants.find(({ name }) => name === "OBJECT")!
-    expect(translate([mod]).declarations.get(object.id as string)).toMatchObject({ status: "refused", detail: expect.stringMatching(/has no conversion/) })
-    expect(runConstant(object, indexProgram([mod]))).toMatchObject({ verdict: { k: "completes" }, value: { k: "int", v: 3n } })
+    const [object, named] = ["OBJECT", "NAMED"].map((constant) => mod.constants.find(({ name }) => name === constant)!)
+    const outcomes = translate([mod]).declarations
+    expect(outcomes.get(mod.functions.find(({ name }) => name === "named")!.id as string)).toMatchObject({ status: "refused", detail: expect.stringMatching(/has no conversion/) })
+    expect(runConstant(named!, indexProgram([mod]))).toMatchObject({ verdict: { k: "completes" }, value: { k: "int", v: 3n } })
+    // A literal at the place is a plain object of `unknown` values (T-P6-218), which the run does not extract from the carrier yet (T-P6-284).
+    expect(outcomes.get(object!.id as string)).toMatchObject({ status: "refused", code: "TSL-E502", detail: expect.stringMatching(VIOLATION) })
   })
 
   it("every emitted constant holds Node's value in the real Lean compiler", { timeout: 900000 }, async () => {

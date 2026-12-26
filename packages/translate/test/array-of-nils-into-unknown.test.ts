@@ -21,7 +21,7 @@ const moduleAt = async (path: string): Promise<TsirModule> => (await extracted).
 const term = (v: unknown): string => (typeof v === "string" ? `TsLean.JsString.ofUtf16 ${JSON.stringify(v)}` : String(v))
 
 /** The functions of one index, each called at every index up to one past the end of its list. */
-const INDEXED = ["both", "swapped", "nul", "und", "empty", "bound", "returned", "spread", "chosen", "field"]
+const INDEXED = ["both", "swapped", "nul", "und", "empty", "bound", "returned", "spread", "chosen", "field", "nested"]
 const INDICES = [0, 1, 2, 3]
 
 describe("an array literal of nils as an `unknown` value (T-P6-112)", () => {
@@ -52,9 +52,9 @@ describe("an array literal of nils as an `unknown` value (T-P6-112)", () => {
     expect(outcome.status).toBe(0)
   })
 
-  it("a list with no type or no conversion is a located refusal", async () => {
+  it("a list with no conversion is a located refusal", async () => {
     const { outcomes } = await extracted
-    expect(outcomes.filter((o) => o.decl.startsWith(`v:${REFUSED}#`) && o.status === "refused").map((o) => [o.decl.split("#")[1], o.codes])).toEqual([["nested", ["TSL-E103"]]])
+    expect(outcomes.filter((o) => o.decl.startsWith(`v:${REFUSED}#`) && o.status === "refused")).toEqual([])
     const refused = [...translate([await moduleAt(REFUSED)]).declarations].flatMap(([id, o]) => (o.status === "refused" ? [[id.split("#")[1], o.code]] : []))
     expect(refused).toEqual([["held", "TSL-E512"]])
   })

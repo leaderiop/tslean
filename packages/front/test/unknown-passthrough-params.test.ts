@@ -11,8 +11,8 @@ import { extractProgram, type ExtractResult } from "../src/extract.ts"
  * (`params?: unknown` stored in `CustomPolicy.params?: unknown`) is the case that filed the task. What stays refused: the
  * read of an OPTIONAL `unknown` field, a field the ES library declares (`Error`'s `cause`), a property no declaration
  * spells (a mapped type's), a generic instance or a data class holding `unknown`, a set (an option or a union holding one
- * included), a module constant, a read of the bag, an array literal of bare
- * `unknown` values, identity and truthiness. Tested at `extractProgram`. */
+ * included), a module constant, a read of the bag,
+ * identity and truthiness. Tested at `extractProgram`. */
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -90,6 +90,12 @@ describe("an `unknown` value passed through is extracted (T-P0-46)", () => {
   })
 })
 
+describe("a list literal that stores or copies `unknown` values is extracted since T-P6-218 (it was TSL-E101)", () => {
+  it("listed is extracted", async () => {
+    expect(outcomeOf(await extracted(), "refused.ts", "listed")).toEqual({ status: "extracted", codes: [] })
+  })
+})
+
 describe("every other use of a passed-through `unknown` value stays refused (T-P0-46)", () => {
   it.each([
     ["paramsOf", "TSL-E101", 5, "a read of the optional `unknown` field `.params`"],
@@ -102,7 +108,6 @@ describe("every other use of a passed-through `unknown` value stays refused (T-P
     // A read of a `Record` bag is a modelled own-property read (T-P2-158; T-P2-143 refused it TSL-E214 at the read), so its
     // `unknown` value is judged by its use again: the object of an element read.
     ["attribute", "TSL-E101", 33, "the object of an element read"],
-    ["listed", "TSL-E101", 36, "an element of an array literal (a stored `unknown` value)"],
     ["sameEnvelope", "TSL-E303", 39, "identity comparison on non-primitive operand(s)"],
     ["payloadTruthy", "TSL-E101", 42, "a condition (truthiness)"],
     ["unboxEnvelope", "TSL-E101", 45, "`unknown` in field `value` of a generic instance, a class, a built-in or a mapped type"],

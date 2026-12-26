@@ -50,6 +50,7 @@ const ROWS: readonly Row[] = [
   { fn: "spreadInList", args: [HOLDER, 2] },
   { fn: "spreadHolder", args: [HOLDER, 2] },
   { fn: "spreadHolderEmpty", args: [HOLDER] },
+  { fn: "spreadOther", args: [{ ...HOLDER, z: 5 }, 2] },
 ]
 
 interface Emitted {

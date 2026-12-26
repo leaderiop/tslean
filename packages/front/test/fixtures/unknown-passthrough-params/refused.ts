@@ -32,7 +32,7 @@ export const defaultEnvelope: Envelope = { id: 0, payload: 1 }
 // A read of the bag.
 export const attribute = (bag: Readonly<Record<string, unknown>>): unknown => bag["k"]
 
-// An array literal of bare `unknown` values.
+// An array literal of bare `unknown` values: extracted since T-P6-218.
 export const listed = (v: unknown): readonly unknown[] => [v]
 
 // Two records holding `unknown` compared by identity.

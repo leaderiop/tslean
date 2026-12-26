@@ -30,9 +30,10 @@ import type { Diagnostic, LocalId, SourceSpan, TsirExpr, TsirParam, TsirStmt, Ts
  * `o.x` is `undefined` for an absent key and for a key present with `undefined` alike, which the option keeps apart, and
  * no read is modelled on it yet.
  *
- * Every other use is refused TSL-E101, naming the use: an element of an array literal of bare `unknown` values, an
- * argument of a library call that is no `:unknown` form (a Map's or a Set's update or read included), comparing two
- * values by `===` (identity, R-Identity), truthiness, a ToString, a numeric operand, a property read of an unnarrowed
+ * A list literal stores its `unknown` values as items of the list, and a spread in it copies a list's (T-P6-218).
+ *
+ * Every other use is refused TSL-E101, naming the use: an argument of a library call that is no `:unknown` form (a Map's or a
+ * Set's update or read included), comparing two values by `===` (identity, R-Identity), truthiness, a ToString, a numeric operand, a property read of an unnarrowed
  * value, a cast, an assignment, a thrown or a caught value (the thrown-value boundary: T-P0-18/T-P0-33), and a binding
  * whose type holds `unknown` in a shape that is no passthrough (a set, a library type). A module constant holding an
  * `unknown` value is refused by `module.ts` (`typeHoldsUnknown`).
@@ -403,10 +404,10 @@ function expr(e: TsirExpr, position: Position, w: Walk): void {
       return
     }
     case "array": {
-      // The holder records of a list literal of them (T-P0-79), a passthrough tuple or a list of passthrough tuples or
-      // records (T-P6-74); a spread copies a list, which is not admitted.
-      const stored = isHolderList(e.type, w) || storesInLiteral(e.type, w)
-      for (const item of e.items) sub(item.value, stored && item.k === "item" ? ADMITTED : refused("an element of an array literal (a stored `unknown` value)"))
+      // A list or a tuple of passthrough shapes stores them, `unknown` values themselves (T-P6-218), pairs or records (T-P6-74,
+      // T-P0-79); a spread copies the items of a list, which is another list from then on.
+      const stored = admittedShape(e.type, w)
+      for (const item of e.items) sub(item.value, stored ? ADMITTED : refused("an element of an array literal (a stored `unknown` value)"))
       return
     }
     case "lambda":
@@ -500,16 +501,6 @@ function sameType(a: TsirType, b: TsirType, w: Walk): boolean {
     default:
       return JSON.stringify(x) === JSON.stringify(y)
   }
-}
-
-/** Does an array literal of type `type` store its `unknown` values in a passthrough shape (T-P6-74)? A tuple of
- * passthrough shapes (`readonly [string, unknown]`), or a list of passthrough shapes whose element is no bare `unknown`
- * (a list of such tuples or records). A list literal of bare `unknown` values (`[v]` as `unknown[]`) stays refused: an
- * element of an array literal of bare `unknown` values is not modelled (spec 008 TSL-E101). */
-function storesInLiteral(type: TsirType, w: Walk): boolean {
-  const t = unaliased(type, w.decls)
-  if (t.k === "tuple") return admittedShape(t, w)
-  return t.k === "array" && !isUnknownType(t.elem) && admittedShape(t, w)
 }
 
 /** The located TSL-E101 of a use of an `unknown` value that does not inspect it (T-P0-45), recorded in the module's

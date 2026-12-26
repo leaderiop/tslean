@@ -43,3 +43,10 @@ export function returned(i: number): string { return kindAt(make(), i) }
 export function spread(i: number): string { return kindAt([...NULLS, undefined], i) }
 export function chosen(i: number): string { return kindAt(i > 0 ? [undefined, null] : [null, undefined], i) }
 export function field(i: number): string { const b: Box = { held: [undefined, null] }; return kindAt(b.held, i) }
+/** The inner literals have no context of their own (T-P6-218): each is the list of `unknown` values at its place. */
+export function nested(i: number): string { return elementOf([[undefined, null], [null], []], 0, i) + elementOf([[undefined, null], [null], []], 1, i) + elementOf([[undefined, null], [null], []], 2, i) }
+function elementOf(v: unknown, at: number, i: number): string {
+  if (!Array.isArray(v)) return "no list"
+  const list: readonly unknown[] = v
+  return kindAt(list[at], i)
+}
