@@ -3,7 +3,7 @@ id: T-P6-225
 title: "A list, an object or a function made of a record that a type predicate adds a field to is refused where nothing reads the field"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf186-impl-T-P6-225
 claimed_at: 2026-12-25T22:36:43Z
 size: M
@@ -140,3 +140,19 @@ T-P6-223 gives a name, a conditional and an assignment the record the value is s
 - Deviations: `touches` +effect.ts, amended on `main` before the edit. An annotated `let x: boolean | Extra = b` stays refused although nothing reads `z`: a declared type is kept, as the task's design says.
 - Baseline-only: no full check (§9.2). Regenerated artifacts: unchanged. Flakes: none.
 - Next: the reviewer runs the pre-merge gate of §9.2.
+
+### 2026-12-26T00:14Z · wf183-rev-T-P6-225 · review → in-progress (changes requested)
+- Verdict: changes requested. One defect in the code, a part of F1 that is still open. F2 and F3 are closed. Reviewed at 590933a13, not rebased, no pre-merge gate run.
+- [ ] **F4, `#handed` gives no type for a source that is neither a list, a set nor a map, and an unknown type is taken as "asks for nothing".** With `optZ` and `Opt` of `refused.ts`, each of these is emitted under `isExtra(b)`; the `expr.ts`, `effect.ts` and `translation.ts` of `main` refuse the first four (`TSL-E500`, the field `.z`; the others were not run there), and the branch refuses the same call on the list `[b, b]` (`takesFrom`):
+  - `Array.from([b, b] as const, optZ)`: a tuple;
+  - `Array.from({ length: 1, 0: b }, optZ)`: an array-like object;
+  - `Map.groupBy([b, b] as const, optZ).size` (with `lib` es2024 or later);
+  - `Array.from([b, b] as const, (x) => x.v ?? 1)` is emitted too, and rightly: `main` refused it, so it is a row for `input.ts`;
+  - `Array.from([b, d] as const, optZ)` with `d: Extra`, `Array.from([b, 1] as const, (x: Opt | number) => …)`, a tuple claimed by a predicate (`y is readonly [Extra, Extra]`), one that may be absent (`isExtra(b) ? ([b, b] as const) : undefined`, narrowed), and one an outer callback is given (`[[b, b] as const].map((x) => Array.from(x, optZ)[0] ?? 0)`).
+
+  Node gives another result for `{ v: 2 }` and for `{ v: 2, z: 7 }` (0 and 7), and both are one value in the model. The external is opaque, so no false value is computed, but no model of it gives Node's result: this is what `takesFrom` is refused for. The cause is `iterated`, which answers `undefined` for a tuple and a record, and `#lackedByCallback`, which passes over an `undefined`. Give every member of a tuple, and every element of an array-like object, the check against the parameter. And make the default safe: where the source is held at another type than it was claimed at and what it hands over is not known, the call is refused if its callback declares a field that only the claim gives, or refused outright. A receiver whose element the catalogue does not type falls through at the same place (a tuple with members of different types): it is refused today only because a tuple receiver has no emission.
+- [ ] A row for a mutant that survives the three test files: `places` of `lackedField` cut to its first record. The landing is a union whose variant with the field is not the first: `[{ _tag: "X" as const, e: b }].map((w: { readonly _tag: "Y"; readonly n: number } | { readonly _tag: "X"; readonly e: Opt }) => (w._tag === "X" ? w.e.z ?? 0 : 1))`. It is refused now, and emitted with the mutant.
+- Reviewer mutations: 23, 17 killed. The 6 survivors: the one above; `set` in `iterated` (no source reaches it: the front end refuses a set of records, `TSL-E304`); `Tag` in the test of the failure channel (`Effect.catchTag` that narrows the error has no emission in v0; the row is still right to keep); `present` around the source and around the type of the callback, and the short cut `typed === expr` (no reachable input found that tells them apart).
+- Probes: about 220 throwaway functions against Node in Lean: callbacks in every position (named, local, cast, returned by a function, second and rest parameters, receiver, accumulator, start value), landings after a call, unions of kinds, recursive records, changed fields, constants, Effect rows with a declared result, `gen`, nested rows. Beside F4 every use of a field that is not there is refused, and no emitted function that calls no opaque external gives another value than Node.
+- To note, not for this task: `Effect.map(Effect.succeed(b), (x: { readonly v: number | undefined; readonly w?: number }) => …)` does not elaborate; it is T-P6-258.
+- Verified, each exit 0: `npx vitest run` of `container-of-a-claimed-record`, `field-added-by-predicate` and `array-claimed-nils` (12 passed); `gen-corpus-lean.mjs --check` (158 byte-identical); `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-225` (17 paths); `pnpm typecheck:packages`. Tracker diff empty. The deviations are accepted.
