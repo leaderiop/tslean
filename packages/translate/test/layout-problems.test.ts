@@ -72,7 +72,10 @@ describe("TSL-E510 through translate()", () => {
       id: `v:${path}#${name}`, name, exported: true, typeParams: [], params: [], result: { k: "num" }, throws: null,
       effects: { mutatesParams: [], mutatesGlobals: false, throws: false, io: false, async: false }, ownership: null, body: [], specs: null,
     })
-    const constant = (path: string, name: string): unknown => ({ id: `v:${path}#${name}`, name })
+    const constant = (path: string, name: string): unknown => {
+      const span = { file: path, start: 0, end: 0, line: 1, column: 1 }
+      return { id: `v:${path}#${name}`, name, exported: true, type: { k: "num" }, value: { k: "lit", value: 0, type: { k: "num" }, span }, span }
+    }
     const make = (path: string, parts: { types?: unknown[]; functions?: unknown[]; constants?: unknown[] } = {}): TsirModule =>
       ({ ...mod(path), types: parts.types ?? [], functions: parts.functions ?? [], constants: parts.constants ?? [] }) as unknown as TsirModule
     const run = (modules: readonly TsirModule[]): string[] => translate(modules, { root: DEFAULT_LEAN_ROOT }).projectRefusals.map((r) => `${r.module}: ${r.code}: ${r.message}`)

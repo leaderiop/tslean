@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-007 |
-> | Revision | 1.4 |
+> | Revision | 1.5 |
 > | Effective Date | 2026-12-17 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.5 (2026-12-26): CCR-EL-405 — T-P6-225: BEH-EL-025's closed list of core seams gains `packages/translate/src/held-types.ts` (the pass that gives each value the type it is held at, where a type predicate claims a field the value lacks, asks the translator adapter for the channels of a computation and for the value a row hands to its callback, `channelsIn`, `effectRowOf`, `handedByRow`), twenty-two seams. |
 > | Change History | 1.4 (2026-12-18): CCR-EL-341 — T-P5-17 (ADR-EL-016; EL-COMP-011 revision 1.13 §7): BEH-EL-027's sequential-only statement is kept: its gap paragraph becomes the enforced statement (every extracted declaration that builds or returns an Effect computation carries the located `realm` assumption `a:effect.sequential.<name>` whose note is EL-COMP-011 §7's statement verbatim, collected by the extraction beside the async adapter's `a:realm.4.<name>`). BEH-EL-025's closed list of core seams gains `packages/front/src/extract.ts` (it collects the adapter's assumption, `effectAssumptions`). |
 > | Change History | 1.3 (2026-12-18): CCR-EL-337 — T-P5-12 (ADR-EL-016, ADR-EL-014): BEH-EL-025's closed list of core seams gains the front end's package barrel `packages/front/src/index.ts`, which re-exports the adapter's `schemaInputDomains` (the parameters declared with an Effect Schema's decoded type, read from syntax) so that the CLI records each schema input domain in the TSIR manifest and the DRT run draws that parameter from its schema (twenty seams). |
 > | Change History | 1.2 (2026-12-18): CCR-EL-336 — T-P5-15: BEH-EL-026's third requirement (recognition scoped to the governed version range of EL-COMP-001) is kept: the gap paragraph is replaced by the enforced statement (the range is the `packageRange` of the Effect registry entries, read from those entries and compared with the version recorded by the `package.json` at the root of the `effect` package the declaration lies in, whatever its layout; a reference to a declaration outside it is refused `TSL-E408`, located, and nothing of it lowers as an adapter row), with its test `packages/front/test/t-p5-15-effect-version-policy.test.ts`. |
@@ -95,7 +96,11 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   `packages/translate/src/stmt.ts` (`throw` and `try` in an Effect scope are
   refused `TSL-E500`, `isEffectScope`), `packages/translate/src/convert.ts`
   (a conversion between Effect types is asked of the adapter,
-  `effectConversion`), `packages/translate/src/types.ts` (the adapter's
+  `effectConversion`), `packages/translate/src/held-types.ts` (the pass that
+  gives each value the type it is held at asks the adapter for the channels
+  of a computation and for the value a row hands to its callback,
+  `channelsIn`, `effectRowOf`, `handedByRow`, T-P6-225),
+  `packages/translate/src/types.ts` (the adapter's
   types map to `TsLean.Lib.Effect`, `effectLeanType`, and have no
   `tsl-value/0` codec, `EFFECT_NO_CODEC`), `packages/translate/src/codec.ts`
   and `packages/translate/src/oracle.ts` (an Effect-typed field, parameter or

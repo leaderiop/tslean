@@ -1,5 +1,5 @@
 import { recordOf, restSplit, unaliased } from "@ts-lean/tsir"
-import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
+import type { TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { DeclarationScope } from "./scope.ts"
 import type { Emission } from "./expr.ts"
 import { emitExpr, indentBlock, tyOf } from "./expr.ts"
@@ -70,15 +70,25 @@ function channel(t: TsirType, never: string, ctx: DeclarationScope): string {
   return isNeverType(t) ? never : tyOf(t, ctx)
 }
 
+/** The channels of an Effect type: what it succeeds with, fails with and requires (EL-COMP-011 §2). */
+interface Channels {
+  readonly A: TsirType
+  readonly E: TsirType
+  readonly R: TsirType
+}
+
 /** The channels of an Effect type (through aliases), or `undefined`. */
-export function effectChannels(type: TsirType, ctx: DeclarationScope): { readonly A: TsirType; readonly E: TsirType; readonly R: TsirType } | undefined {
-  const t = unaliased(type, ctx.program.facts.types)
+export const effectChannels = (type: TsirType, ctx: DeclarationScope): Channels | undefined => channelsIn(type, ctx.program.facts.types)
+
+/** {@link effectChannels} over the declarations `decls`, before the program is indexed (`held-types.ts`). */
+export function channelsIn(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): Channels | undefined {
+  const t = unaliased(type, decls)
   if (t.k !== "lib" || t.model !== EFFECT_MODEL || t.args.length !== 3) return undefined
   const [A, E, R] = t.args as readonly [TsirType, TsirType, TsirType]
   return { A, E, R }
 }
 
-function channelsOf(type: TsirType, what: string, ctx: DeclarationScope): { readonly A: TsirType; readonly E: TsirType; readonly R: TsirType } {
+function channelsOf(type: TsirType, what: string, ctx: DeclarationScope): Channels {
   return effectChannels(type, ctx) ?? refuse("TSL-E500", `${what} is not typed as an \`Effect<A, E, R>\` (EL-COMP-011 §10)`)
 }
 
@@ -304,6 +314,30 @@ function operationArguments(args: readonly TsirExpr[], type: TsirType, ctx: Decl
   const list = elem === undefined ? [] : [`[${given.slice(fixed.length).map((e) => print(e.doc)).join(", ")}]`]
   const terms = [...passed, ...omitted, ...list]
   return { bindings: given.flatMap((e) => e.bindings), terms: terms.length === 0 ? ["()"] : terms }
+}
+
+/** The channel of its first argument, the computation it is given, whose value each row that takes a callback hands to it
+ * (EL-COMP-011 §4): what the computation succeeds with, or what it fails with (`catchTag` hands on a variant of that). */
+const HANDS: ReadonlyMap<string, "A" | "E"> = new Map([
+  ["map", "A"],
+  ["flatMap", "A"],
+  ["catch", "E"],
+  ["catchTag", "E"],
+])
+
+/** The row of `Effect` that `expr` is a call of (`map`), or `undefined`. Each is generic in the channels of the computations it is
+ * given; a port read or a port operation is no such row: it takes its arguments at the types the port declares. */
+export function effectRowOf(expr: TsirExpr): string | undefined {
+  const prefix = "pkg:effect/Effect#"
+  return expr.k === "libCall" && expr.model.startsWith(prefix) ? expr.model.slice(prefix.length) : undefined
+}
+
+/** The type of the value the call `expr` of a row of `Effect` hands to its callback: `undefined` where the row is not known to take one,
+ * or its first argument is no computation. */
+export function handedByRow(expr: Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType | undefined {
+  const channel = HANDS.get(effectRowOf(expr) ?? "")
+  const given = expr.args[0]
+  return channel === undefined || given === undefined ? undefined : channelsIn(given.type, decls)?.[channel]
 }
 
 /** Every Effect row of EL-COMP-011 §4, §5, §7 the front-end lowers to a `pkg:effect/…` library call (§10). */

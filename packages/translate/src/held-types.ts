@@ -2,6 +2,8 @@ import { fieldValueType, recordOf, recordsOf, restSplit, unaliased } from "@ts-l
 import type { ArrayItem, ExprField, ObjectSource, Place, TsirExpr, TsirFunction, TsirModule, TsirParam, TsirStmt, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import type { BuiltinFacts } from "@ts-lean/tsir/builtins"
+import { channelsIn, effectRowOf, handedByRow } from "./effect.ts"
+import { assertNever } from "./refusal.ts"
 import { memberOfTag, typeofUnionOf } from "./typeof-unions.ts"
 import { isNilType } from "./types.ts"
 import { unionOf, variantOf } from "./unions.ts"
@@ -35,7 +37,7 @@ type LibraryCall = Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>
 type Changes = ReadonlyMap<string, TsirType>
 const NONE: Changes = new Map()
 
-/** The rows of the Effect adapter (EL-COMP-011 §4): each is generic in the channels of the computations it is given. */
+/** The facts of a row of the Effect adapter (`effect.ts#effectRowOf`), which answers for its callback itself. */
 const EFFECT_FACTS = { callbacks: [] as BuiltinFacts["callbacks"] } as const
 
 /** A part of an object literal: the fields it writes, or a record it spreads; `sometimes` for one under a condition. */
@@ -534,8 +536,7 @@ class Holder {
         return same(keep(expr, { arg: plain(expr.arg) }))
       case "yieldStar": {
         const arg = go(expr.arg)
-        const effect = present(arg.held, this.#decls)
-        return this.#read(keep(expr, { arg: arg.expr }), recorded, effect.k === "lib" ? effect.args[0] : undefined, false)
+        return this.#read(keep(expr, { arg: arg.expr }), recorded, channelsIn(arg.held, this.#decls)?.A, false)
       }
       case "logic": {
         const [l, r] = [go(expr.l), go(expr.r)]
@@ -596,6 +597,8 @@ class Holder {
       }
       case "lambda":
         return this.#lambda(expr, env)
+      default:
+        return assertNever(expr, "TSIR expression")
     }
   }
 
@@ -622,6 +625,7 @@ class Holder {
         const own = how.pinned === true ? this.#pinned(value) : value.expr
         return own === source.value ? source : { ...source, value: own }
       }
+      if (source.k !== "when") return assertNever(source, "object source")
       const test = this.expr(source.test, env).expr
       const [then, other] = [this.#sources(source.then, env, given, { ...how, sometimes: true }), this.#sources(source.else, env, given, { ...how, sometimes: true })]
       return test === source.test && then === source.then && other === source.else ? source : { ...source, test, then, else: other }
@@ -705,7 +709,7 @@ class Holder {
    * ({@link #lackedByCall}). Any other library says nothing: it takes what is recorded. */
   #libraryCall(expr: LibraryCall, env: ReadonlyMap<string, TsirType>): Held {
     const recorded = expr.type
-    const facts = builtinCallOf(expr)?.row.facts ?? (expr.k === "libCall" && expr.model.startsWith("pkg:effect/Effect#") ? EFFECT_FACTS : undefined)
+    const facts = builtinCallOf(expr)?.row.facts ?? (effectRowOf(expr) === undefined ? undefined : EFFECT_FACTS)
     const receiver = expr.receiver === null || expr.receiver === undefined ? undefined : this.expr(expr.receiver, env)
     const parts = (own: TsirExpr | undefined, args: readonly TsirExpr[]): LibraryCall => ((own === undefined || own === expr.receiver) && args === expr.args ? expr : ({ ...expr, ...(own === undefined ? {} : { receiver: own }), args } as LibraryCall))
     if (facts === undefined) {
@@ -741,8 +745,8 @@ class Holder {
   #handed(claimed: LibraryCall, held: LibraryCall, arg: number, facts: Partial<BuiltinFacts>): readonly (readonly Member[])[] | undefined {
     const [says, holds] = [claimed.args[0]?.type, held.args[0]?.type]
     if (facts === EFFECT_FACTS) {
-      const channel = held.k === "libCall" && /#catch(Tag)?$/.test(held.model) ? 1 : 0
-      return says?.k === "lib" && holds?.k === "lib" ? [[{ name: "0", claimed: says.args[channel]!, held: holds.args[channel] }]] : undefined
+      const [given, own] = [handedByRow(claimed, this.#decls), handedByRow(held, this.#decls)]
+      return given === undefined || own === undefined ? undefined : [[{ name: "0", claimed: given, held: own }]]
     }
     const flow = facts.callbacks?.find((f) => f.arg === arg)
     if (flow === undefined) return facts.valueArgs?.some((f) => f.arg === arg || (f.rest && arg > f.arg)) === true ? [] : undefined
@@ -789,11 +793,20 @@ class Holder {
   }
 
   #place(place: Place, env: ReadonlyMap<string, TsirType>): Place {
-    if (place.k === "local") return place
-    const base = this.#place(place.base, env)
-    if (place.k === "field") return base === place.base ? place : { ...place, base }
-    const index = this.expr(place.index, env).expr
-    return base === place.base && index === place.index ? place : { ...place, base, index }
+    switch (place.k) {
+      case "local":
+        return place
+      case "field": {
+        const base = this.#place(place.base, env)
+        return base === place.base ? place : { ...place, base }
+      }
+      case "index": {
+        const [base, index] = [this.#place(place.base, env), this.expr(place.index, env).expr]
+        return base === place.base && index === place.index ? place : { ...place, base, index }
+      }
+      default:
+        return assertNever(place, "assignment place")
+    }
   }
 
   #stmt(s: TsirStmt, env: Map<string, TsirType>, returned: Held[]): TsirStmt {
@@ -855,6 +868,8 @@ class Holder {
         return keep(s, { body: block(s.body), handler: s.handler === null ? null : block(s.handler), finalizer: s.finalizer === null ? null : block(s.finalizer) })
       case "genBlock":
         return keep(s, { body: block(s.body) })
+      default:
+        return assertNever(s, "TSIR statement")
     }
   }
 }
