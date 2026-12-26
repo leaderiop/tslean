@@ -99,7 +99,7 @@ describe("a literal of `unknown` values at an `unknown` place (T-P6-218)", () =>
 
   it("with the flag off, an element that may be absent lands at no place but the one of its literal", async () => {
     const { front } = await outcomesOf(`${DIR}/unchecked`, "refused.ts")
-    expect(front.sort()).toEqual(["arm", "armOfTexts", "condition", "held", "spreadValue"].map((name) => [name, "TSL-E246"]))
+    expect(front.sort()).toEqual(["arm", "armOfTexts", "condition", "conditionOfList", "held", "spreadValue"].map((name) => [name, "TSL-E246"]))
   })
 
   it("the literal is one the program writes: its members land one by one, each at the carrier", async () => {

@@ -10,3 +10,4 @@ export function condition(b: boolean, ss: readonly string[]): string { return sh
 export function spreadValue(rs: readonly Record<string, unknown>[]): string { return show({ ...rs[0], n: 1 }) }
 // The list keeps the type the checker gives it from the element.
 export function held(ss: readonly string[]): string { const o = [...[ss[0]]] satisfies readonly unknown[]; let t = ""; for (const x of o) t = `${t}${x.length}`; return t }
+export function conditionOfList(b: boolean, ss: readonly string[]): string { return list((b ? [ss[0]] : undefined) ? [1] : [2]) }
