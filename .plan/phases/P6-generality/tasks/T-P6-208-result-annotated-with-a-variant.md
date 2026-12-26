@@ -4,7 +4,7 @@ title: "A function whose result is annotated with a type alias that is a variant
 phase: P6
 lane: front
 status: claimed
-owner: wf180-impl-T-P6-208
+owner: wf189-impl-T-P6-208
 claimed_at: 2026-12-26T04:08Z
 size: S
 priority: normal
