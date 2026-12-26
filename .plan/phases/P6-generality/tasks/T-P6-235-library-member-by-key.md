@@ -4,7 +4,7 @@ title: "`xs[\"length\"]`, `s[\"length\"]` and `set[\"size\"]` are extracted as i
 phase: P6
 lane: front
 status: claimed
-owner: wf188-impl-T-P6-235
+owner: wf190-impl-T-P6-235
 claimed_at: 2026-12-26T07:16Z
 size: S
 priority: normal
@@ -16,6 +16,9 @@ touches:
   - "packages/front/src/origin.ts"
   - "packages/front/test/fixtures/branded-string-intersection/input.ts"
   - "packages/front/test/error-constructors.test.ts"
+  - "packages/front/test/unknown-element-is-array.test.ts"
+  - "packages/front/test/fixtures/unknown-element-is-array/input.ts"
+  - "packages/front/test/fixtures/unknown-element-is-array/refused.ts"
   - "packages/translate/test/field-added-by-predicate.test.ts"
   - "packages/front/test/fixtures/library-member-by-key/**"
   - "packages/translate/test/library-member-by-key.test.ts"
