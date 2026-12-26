@@ -4,7 +4,7 @@ title: "An external is applied to values the model has already simplified (every
 phase: P6
 lane: front
 status: claimed
-owner: wf191-impl-T-P6-293
+owner: wf202-impl-T-P6-293
 claimed_at: 2026-12-26T10:45Z
 size: M
 priority: critical-path
