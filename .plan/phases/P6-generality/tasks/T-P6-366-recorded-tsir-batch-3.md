@@ -3,9 +3,9 @@ id: T-P6-366
 title: "Move translator tests onto recorded TSIR, batch 3 of 6"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf198-impl-T-P6-366
+claimed_at: 2026-12-26T21:12Z
 size: M
 priority: critical-path
 depends_on: [T-P6-363]
@@ -16,10 +16,8 @@ touches:
   - "packages/translate/test/lambda-builders.test.ts"
   - "packages/translate/test/lambda-result-exactness.test.ts"
   - "packages/translate/test/lean-reserved-names.test.ts"
-  - "packages/translate/test/library-callback-flows.test.ts"
   - "packages/translate/test/library-member-by-key.test.ts"
   - "packages/translate/test/literal-alias-text.test.ts"
-  - "packages/translate/test/literal-at-a-record.test.ts"
   - "packages/translate/test/literal-keyed-collections.test.ts"
   - "packages/translate/test/literal-keyed-lookups.test.ts"
   - "packages/translate/test/literal-node-text.test.ts"
@@ -32,7 +30,6 @@ touches:
   - "packages/translate/test/long-function-body.test.ts"
   - "packages/translate/test/loops.test.ts"
   - "packages/translate/test/loose-equality-same-type.test.ts"
-  - "packages/translate/test/loud-emission-failures.test.ts"
   - "packages/translate/test/map-get-interpreted.test.ts"
   - "packages/translate/test/map-size-write-back.test.ts"
   - "packages/translate/test/math-computed-member.test.ts"
