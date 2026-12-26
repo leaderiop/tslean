@@ -269,6 +269,14 @@ describe("heavy.mjs --parts: may the change merge on the first part (T-P6-376)",
     expect(parts("base").status).toBe(0)
     expect(parts("nowhere").status).toBe(2)
   })
+  it("the base is main when none is named, and a second one is refused, not left out", () => {
+    git("checkout", "-q", "-B", "work", "base") // first: main may be checked out, and git does not move that branch
+    git("branch", "-f", "main", "base")
+    put(inRoot("packages/front/src/lower/stmt.ts"), "certain(() => a)\n")
+    commit()
+    expect(parts().status).toBe(3)
+    expect(parts("base", "main").status).toBe(2)
+  })
 })
 
 describe("heavy.mjs --kind suite: a change makes it run, and a fault is found", () => {
