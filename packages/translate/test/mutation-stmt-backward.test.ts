@@ -69,7 +69,7 @@ const programOf = (decls: Record<string, TsirFunction | "constant">, throwing: r
       if (d === undefined) return undefined
       return d === "constant" ? { kind: "constant", id, module: "m.ts", node: {} } : { kind: "function", id, module: "m.ts", node: d }
     },
-    throws: (id: string) => throwing.includes(id),
+    fixedError: (id: string) => throwing.includes(id),
   }) as unknown as ProgramIndex
 
 const refusal = (run: () => unknown): TranslatorRefusal => {
@@ -254,7 +254,7 @@ describe("refuseLateWriteLambdas: a throwing lambda built before a write to a mu
   const p = at("l:p")
   const program = programOf(
     { "v:m.ts#bump": fn({ id: "v:m.ts#bump", params: ["x"], writes: ["x"], owned: ["x"] }) },
-    ["v:m.ts#boom", "l:local"],
+    ["v:m.ts#boom"],
   )
   const host = (body: readonly TsirStmt[], params: readonly string[] = ["p", "q"]): TsirFunction => fn({ params, body })
   const check = (body: readonly TsirStmt[], mutated: readonly string[] = ["l:p"], params?: readonly string[]) => () =>
