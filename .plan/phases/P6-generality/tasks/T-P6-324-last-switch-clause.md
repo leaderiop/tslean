@@ -3,7 +3,7 @@ id: T-P6-324
 title: "The last clause of a `switch` with no `break`, and `case 2: default:`, are refused as fall-through (TSL-E235)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf196-impl-T-P6-324
 claimed_at: 2026-12-26T17:18Z
 size: S
@@ -56,7 +56,7 @@ The last clause is tested like the others.
 - [x] `npx vitest run packages/front/test/last-switch-clause.test.ts packages/translate/test/last-switch-clause.test.ts` → exit 0, red before the change
 - [x] Hand-applied mutants of each changed rule are killed
 - [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
@@ -93,3 +93,20 @@ The last clause is tested like the others.
 - Deviations: `touches` extended in the claim commit (pinned tests, spec, `diagnostics.ts`).
 - Open: `return s.len` where two variants are left (`case "bar": case "box":`, or a `default` for both) is refused `TSL-E500`, before and after this change; added to T-P9-19 on `main` (102d200f5). `let r: number` set in every clause stays `TSL-E508` (T-P9-07). The title of `TSL-E235` still says "fall-through" for a label that is no literal (T-P6-330).
 - Next: real fall-through, and labels that are no literals, are T-P9-02.
+
+### 2026-12-26T18:20Z · wf196-rev-T-P6-324 · review → done (approved, merge first, §9.2)
+- Diff: matches the task; no path outside `touches` on `main`, no tracker edit. The rule is general (reach the end, and a body below), not a case for the examples. Deviations accepted: the extended `touches` are the pins the change moves; an empty block or `;` as "no body" is JavaScript's meaning. `completesNormally` of a nested `switch` whose last clause completes says "completes", and the SMT encoder and the evaluators take a case body that completes, so no reader relied on a jump at its end.
+- Defect found and fixed here (test only): `packages/front/test/last-switch-clause.test.ts` extracted in a `beforeAll`, which `packages/front/test/memo-in-tests.test.ts` refuses (red in the front suite). The sweep is now read inside the tests through `extractCached`; the hook only writes the files.
+- Rows added: two layouts of four and five clauses. They kill "only the first label grouped with `default` is recorded", which survived every front test, and "a case is dropped when one of its labels is taken", which only the Lean rows could kill.
+- Acceptance: the two test files → exit 0; with the `stmt.ts` of `main` → 5 failed, 1 passed. `unsound-programs`, `false-theorems` → exit 0.
+- Mutations: 11 of `lowerSwitchCases`, 11 killed (after the two rows). Not in the implementer's list: a fall seen only from the adjacent clause; a refused body below not counted; only `default` falls; only a `case` falls; the default's labels also kept as a case; labels before `default` dropped; a last `default` without a body forgets its slot; a last run without a body dropped; a body not scoped (killed by `scope.test.ts`).
+- Probes: 24 throwaway functions, 19 extracted and 5 refused (`-0`/`0` repeated, `null` with `default`, narrowing after a switch whose `default` returns or is empty, `typeof`, an optional tag, labelled `break`/`continue`, a `try`, a lambda, a scrutinee assigned in a case), 114 rows equal to Node in the real Lean compiler; `case 1: switch (y) { … default: r = 2 } case 2: …` stays refused `TSL-E235`.
+- Pre-merge gate on the rebased tree:
+  - `heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 11096 passed (record 85972e056d238f57), before the rebase onto T-P6-340; after it, `last-switch-clause`, `memo-in-tests`, `switch-default-fallthrough`, `mutation-stmt` and the front files that name the built-ins → exit 0
+  - `heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4604 passed (record fb79282fc839c21d)
+  - static steps of §9.2 rule 3 → exit 3 (their pass); source guards; `verify.test.ts` digest; `scale-bound`, `pipeline`; the eight pinned files of the wave → exit 0
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff`, `gen-tsir-goldens`/`gen-corpus-lean`/`gen-loop-examples --check` → exit 0
+  - check-steps 53, 71 (both), 72, 73, 75, 88-census, 89-unsound-programs → exit 0; `check-registries`, `check-links`, `check-ccr` → exit 0
+- Rebase: `spec/README.md` (entry kept above the others, revision bumped again) and `fixtures/README.md` (both rows kept), append-only.
+- R4: no regenerated artifact listed; none changed.
+- Baseline-only: yes (no failing test). Full check: deferred to the sentinel (§9.2).
