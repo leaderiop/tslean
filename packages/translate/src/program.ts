@@ -1,10 +1,12 @@
 import type { TsirConst, TsirExpr, TsirFunction, TsirModule, TsirType, TsirTypeDecl, ValueCodec } from "@ts-lean/tsir"
 import type { TypeDecls } from "./types.ts"
 import type { TranslatorCode } from "./refusal.ts"
+import type { FixedDetails } from "./externals.ts"
+import { fixedDetails } from "./external-operands.ts"
 import { libraryArgTypes } from "./library-args.ts"
 import { localBuilderRebindings } from "./builders.ts"
 import { idModule, idName, typeTable, valueCodec } from "@ts-lean/tsir"
-import { formOfValue } from "@ts-lean/tsir/builtins"
+import { externalOperands, formOfValue } from "@ts-lean/tsir/builtins"
 import type { CallForm } from "@ts-lean/tsir/builtins"
 
 /** The program reference graph (T-REF-01, D-05 Decision 3).
@@ -70,6 +72,8 @@ export interface ExternalUse {
   readonly args: readonly TsirType[]
   readonly type: TsirType
   readonly receiver?: TsirType
+  /** What the call fixes of the details its operands' encodings drop (T-P6-293); absent: nothing. */
+  readonly fixed?: FixedDetails
 }
 
 export type IndexedDeclaration =
@@ -494,9 +498,11 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
       walkIds([m.functions, m.constants], m.path, (_id, edge, node) => {
         if (edge !== "external" || rebound.has(node)) return
         // The program's declaration table, as the emitter's `extCall` reads it: both declare the same calling type (T-FLOW-31).
-        const args = libraryArgTypes(node as unknown as Extract<TsirExpr, { readonly k: "extCall" }>, table)
+        const call = node as unknown as Extract<TsirExpr, { readonly k: "extCall" }>
+        const args = libraryArgTypes(call, table)
+        const fixed = fixedDetails(externalOperands(call, table))
         const receiver = node.receiver as { readonly type: TsirType } | undefined
-        out.push({ ext: String(node.ext), args, type: node.type as TsirType, ...(receiver === undefined ? {} : { receiver: receiver.type }) })
+        out.push({ ext: String(node.ext), args, type: node.type as TsirType, ...(receiver === undefined ? {} : { receiver: receiver.type }), ...(fixed === undefined ? {} : { fixed }) })
       })
     }
     usesMemo.set(path, out)

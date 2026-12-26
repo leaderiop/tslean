@@ -1,4 +1,4 @@
-/** Calls whose result the program does not fix (T-P6-89; EL-COMP-013 §3).
+/** Calls whose result the program does not fix (T-P6-89, T-P6-293; EL-COMP-013 §3).
  *
  * An `extCall` is emitted as one `opaque` Lean constant applied to its operands (`packages/translate/src/externals.ts`), so
  * two calls with equal operands are equal by `rfl`: `Math.random() - Math.random() = 0` had a proof, and so had
@@ -8,42 +8,79 @@
  * sits: one call is enough, because two calls of the declaration are then equal too. A clock read has a model and is no
  * external (`clock.ts`); randomness and the rest have none.
  *
+ * It must be a function of its ENCODED operands too (T-P6-293): `JSON.stringify(p) === JSON.stringify(q)` had a proof for two
+ * records that differ in the order of their keys, which no Lean record has. `externalOperands` (the built-in catalogue) judges
+ * each operand; one that lost a detail the member reads, which the program does not fix and a run does not see, is refused
+ * here. A fraction, or a zero whose sign counts, stops the run instead: the translator emits that check.
+ *
  * A function the program is GIVEN is no external (T-P6-91): it is an input of the theorem, a Lean function, so
  * `f() - f()` is 0 or NaN for every `f`, and `viaFn(Math.random)` is not. One call of it is modelled well, so it is not
  * refused: each such call relies on the function answering equal calls equally, a located `external` assumption
- * ({@link functionInputAssumptions}). */
-import { idName, pushAll, typeTable, walkExpr, walkStmts, type Assumption, type DeclId, type LibModelId, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor } from "@ts-lean/tsir"
-import { builtinCallOf, externalFixity } from "@ts-lean/tsir/builtins"
+ * ({@link functionInputAssumptions}). Equal is equal in the model there too, so the assumption also says that the function
+ * tells apart no two values the model holds as one (T-P6-293): `f(0.25) - f(0.75)` is 0 for every Lean `f`. */
+import { idName, programTypeTable, pushAll, typeTable, walkExpr, walkStmts, type Assumption, type DeclId, type LibModelId, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type TypeTable } from "@ts-lean/tsir"
+import { builtinCallOf, externalFixity, externalOperands, type OperandLoss } from "@ts-lean/tsir/builtins"
 import type { LateRefusal } from "./lower/module.ts"
+import { listExactConstantReflection } from "./ownership/exact.ts"
 import { spanKey, type HandOffReliance } from "./ownership/external.ts"
 import type { LibraryRegistry } from "./registry/index.ts"
 
 type ExternalCall = Extract<TsirExpr, { readonly k: "extCall" }>
 
-/** Why the call has no value in the model, or `null` when its operands fix its result. */
-function problem(call: ExternalCall, registry: LibraryRegistry): string | null {
-  const fixity = externalFixity(call.ext)
-  const name = call.ext.replace(/^x:/, "")
-  if (fixity === "fixed" || registry.get(`pkg:${name}` as LibModelId)?.deterministic === true) return null
-  const why = fixity === "varies" ? "gives a result its arguments do not determine" : "is an external the model knows nothing about: its result may differ between two calls with the same arguments"
-  return `\`${name}\` ${why}, and the model would hold it as one fixed function of them, so two calls would be provably equal (T-P6-89)`
+/** What each loss is, in a message. */
+const LOSSES: Readonly<Record<OperandLoss, string>> = {
+  zeroSign: "is a zero whose sign the program does not show, and the model has one zero",
+  keys: "holds an object with declared keys, and the model does not know which keys it has at run time nor their order",
+  object: "holds an object whose identity or state (frozen, sealed) the model does not have",
+  code: "holds a function, and the model does not have its text nor tell apart two functions it cannot run",
+  uninterpreted: "holds a value the model does not look into",
 }
 
-/** The declarations that call an external whose result its operands do not fix, each refused `TSL-E214` at its first such call. */
+/** Is the call the update of a local builder (`out.push(x)`), which the translator emits as an assignment and never as a
+ * constant (T-P2-31)? An update of any other local is refused before (`TSL-E313`), and by the translator. */
+function isRebinding(call: ExternalCall): boolean {
+  const receiver = call.receiver
+  return builtinCallOf(call)?.row.facts.rebinds != null && receiver?.k === "var" && receiver.ref.startsWith("l:")
+}
+
+/** Why the call has no value in the model, or `null` when its operands, as the model holds them, fix its result. */
+function problem(call: ExternalCall, registry: LibraryRegistry, types: TypeTable): string | null {
+  const fixity = externalFixity(call.ext)
+  const name = call.ext.replace(/^x:/, "")
+  if (fixity !== "fixed" && registry.get(`pkg:${name}` as LibModelId)?.deterministic !== true) {
+    const why = fixity === "varies" ? "gives a result its arguments do not determine" : "is an external the model knows nothing about: its result may differ between two calls with the same arguments"
+    return `\`${name}\` ${why}, and the model would hold it as one fixed function of them, so two calls would be provably equal (T-P6-89)`
+  }
+  if (isRebinding(call)) return null
+  const operands = externalOperands(call, types)
+  const judged = [...(operands.receiver === undefined ? [] : [{ what: "its receiver", operand: operands.receiver }]), ...operands.args.map((operand, i) => ({ what: `argument ${i + 1}`, operand }))]
+  for (const { what, operand } of judged) {
+    if ("lost" in operand) return `\`${name}\` may read what the model drops from its operands: ${what} ${LOSSES[operand.lost]}, so two calls with different results would be provably equal (T-P6-293)`
+  }
+  return null
+}
+
+/** The declarations that call an external whose result its operands, as the model holds them, do not fix, each refused
+ * `TSL-E214` at its first such call. */
 export function externalReadRefusals(program: TsirProgram, registry: LibraryRegistry): readonly LateRefusal[] {
+  // `Object.keys` and the like of an exact module constant become the list they return at the end of the extraction
+  // (T-P6-24), so they are judged as that list. The rewrite replaces the modules of the program it is given: a copy here.
+  const listed: TsirProgram = { ...program }
+  listExactConstantReflection(listed)
+  const types = programTypeTable(listed.modules)
   const out: LateRefusal[] = []
   const judge = (decl: DeclId, walk: (visitor: TsirVisitor) => void): void => {
     let first: { readonly why: string; readonly span: SourceSpan } | undefined
     walk({
       expr: (e) => {
         if (first !== undefined || e.k !== "extCall") return
-        const why = problem(e, registry)
+        const why = problem(e, registry, types)
         if (why !== null) first = { why, span: e.span }
       },
     })
     if (first !== undefined) out.push({ decl, code: "TSL-E214", message: `line ${first.span.line}: ${first.why}`, span: first.span })
   }
-  for (const module of program.modules) {
+  for (const module of listed.modules) {
     for (const constant of module.constants) judge(constant.id, (visitor) => walkExpr(constant.value, visitor))
     for (const fn of module.functions) judge(fn.id, (visitor) => walkStmts(fn.body, visitor))
   }
@@ -233,7 +270,7 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
         n += 1
         const key = callKey(scope.owner, span)
         stated.add(key)
-        found.push({ id: `${FUNCTION_INPUT_PREFIX}${name}.${n}`, k: "external", span, note: `function input (EL-COMP-013 §3, ASSUMED): ${what}, as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call${relied.has(key) ? HAND_OFF_CLAUSE : ""}` })
+        found.push({ id: `${FUNCTION_INPUT_PREFIX}${name}.${n}`, k: "external", span, note: `function input (EL-COMP-013 §3, ASSUMED): ${what}, as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the key order, the identity or the frozen state of an object, the text of a function), breaks every claim about this call${relied.has(key) ? HAND_OFF_CLAUSE : ""}` })
       }
       const label = (e: TsirExpr): string => (e.k === "var" ? ` \`${idName(e.ref)}\`` : e.k === "field" ? ` \`${e.name}\`` : "")
       /** The operands `by` calls or runs, judged one by one; with `runs`, `by` also runs the computation a function operand

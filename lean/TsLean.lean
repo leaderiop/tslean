@@ -24,6 +24,7 @@ import TsLean.Lib.DateZone
 import TsLean.Lib.DateParse
 import TsLean.Lib.Clock
 import TsLean.Nullish
+import TsLean.External
 
 /-!
 The root module for the TsLean foundational library.

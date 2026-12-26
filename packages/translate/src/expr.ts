@@ -3,6 +3,7 @@ import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
 import { externalSignature } from "./externals.ts"
+import { checkedOperands, fixedDetails } from "./external-operands.ts"
 import { libraryArgTypes } from "./library-args.ts"
 import { assignPlace, emitStmts, unreachableEnd } from "./stmt.ts"
 import { isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType, tupleReadNarrows } from "./types.ts"
@@ -25,7 +26,7 @@ import { localWriteOf, rebindingRow, rebindStatements, takenElementFn, takenRead
 import { carrierGuard, matchedRead, readsNarrowed, unknownExtractor, withMatched } from "./unknown-match.ts"
 import type { CarrierGuard } from "./unknown-match.ts"
 import type { Rebinding } from "./builders.ts"
-import { builtinConstant, builtinRef, declResolver, isDateValueType, isErrorValueType, isRegExpValueType, memberResultOf } from "@ts-lean/tsir/builtins"
+import { builtinConstant, builtinRef, declResolver, externalOperands, isDateValueType, isErrorValueType, isRegExpValueType, memberResultOf } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirConst, TsirExpr, TsirFunction, TsirStmt, TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
@@ -1354,7 +1355,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // `externalSignature` takes the chain's payload as the receiver (`externals.ts`): the external is called only
       // when the chain is present, so it is declared on the value, with the chain's own type as its result.
       // The calling types are read with the program's declaration table, as `externalUses` reads them (T-FLOW-31).
-      const sig = externalSignature(expr.ext, libraryArgTypes(expr, typeTable(declsOf(ctx))), expr.type, expr.receiver?.type)
+      const table = typeTable(declsOf(ctx))
+      const operands = externalOperands(expr, table)
+      const sig = externalSignature(expr.ext, libraryArgTypes(expr, table), expr.type, expr.receiver?.type, fixedDetails(operands))
       const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
       const external = `${ctx.lean.external}.${sig.name}`
       if (chain !== undefined) {
@@ -1366,11 +1369,13 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         }
         refuseChainOfBothNils(resultType, `the external call \`${expr.ext}\``)
         const payload = ctx.names.fresh("v")
-        return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), bindings, { fn: external, monadic: true, args: [payload, ...argDocs.map(arg)] }, payload, resultType.k === "option" ? "flatten" : "unit", ctx)
+        const checked = checkedOperands(expr.ext, operands, { receiver: payload, args: argDocs.map(arg) }, ctx)
+        return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), [...bindings, ...checked.bindings], { fn: external, monadic: true, args: [checked.receiver!, ...checked.args] }, payload, resultType.k === "option" ? "flatten" : "unit", ctx)
       }
-      const applied = [external, ...(receiver === null ? [] : [arg(receiver.doc)]), ...argDocs.map(arg)].join(" ")
+      const checked = checkedOperands(expr.ext, operands, { receiver: receiver === null ? null : arg(receiver.doc), args: argDocs.map(arg) }, ctx)
+      const applied = [external, ...(checked.receiver === null ? [] : [checked.receiver]), ...checked.args].join(" ")
       const bound = bindMonadic(sig.name.replace(/_[0-9a-f]{8}$/, "").replace(/^ext_/, ""), applied, ctx)
-      return { bindings: [...(receiver?.bindings ?? []), ...bindings, bound.binding], doc: ident(bound.name) }
+      return { bindings: [...(receiver?.bindings ?? []), ...bindings, ...checked.bindings, bound.binding], doc: ident(bound.name) }
     }
     case "object": {
       const declared = recordDecl({ k: "ref", decl: expr.decl }, ctx)?.fields

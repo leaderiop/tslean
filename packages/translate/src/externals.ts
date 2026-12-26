@@ -25,6 +25,13 @@ import { indexProgram } from "./program.ts"
  * part of the hash (T-P6-131). `undefined` is unmarked, and so is
  * `TsLean.Nilable`, whose values keep the two nils apart.
  *
+ * The same holds of what the encoding of an operand drops and the call site
+ * fixes (T-P6-293): `(0.25).toFixed(2)` and `(0.75).toFixed(2)` are applied to
+ * the one `JsNum.frac`, and two object literals with another key order to one
+ * record. The written detail (`externalOperands`, `fixed`) is a comment after
+ * the parameter's type, so it is part of the hash and those calls call two
+ * constants. `external-operands.ts` has the operands whose value decides.
+ *
  * External.lean is imported by every corpus module, so it cannot mention
  * module-local record types: every `ref`/`opaque`/`lib` type in a signature
  * is generalised to a universe-`Type` variable (`α0`, `α1`, … by first
@@ -47,6 +54,17 @@ export interface ExternalSignature {
   /** The extern id (`x:es/ReadonlyArray#prototype.find`). */
   readonly id: string
 }
+
+/** What a call site fixes of the details its operands' encodings drop: a text per operand, `undefined` for none. */
+export interface FixedDetails {
+  readonly receiver?: string | undefined
+  readonly args: readonly (string | undefined)[]
+}
+
+/** `text` as a Lean comment after a type: every character but a plain one escaped, so it neither ends the comment nor opens
+ * another, and two texts stay two. */
+const fixedMark = (text: string | undefined): string =>
+  text === undefined || text === "" ? "" : ` /- ${text.replaceAll(/[^A-Za-z0-9.,:{}[\]"_+-]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)} -/`
 
 /** Marks the `Unit` or the `Option` whose nil is `null` in a signature's text: a Lean comment, so the type is unchanged. */
 const NULL_MARK = "/- null -/"
@@ -94,16 +112,19 @@ function generalisedType(type: TsirType, vars: Map<string, string>): string {
  * the external runs only when the chain is present, so its parameter is the
  * payload and its result is the type of the whole chain (`result`, already
  * `T | undefined`). The emitter and `collectExternalSignatures` both call this,
- * so the name a module calls is still the name `External.lean` declares. */
+ * so the name a module calls is still the name `External.lean` declares. `fixed` is what the call site fixes of what the
+ * operands' encodings drop (T-P6-293). */
 export function externalSignature(
   id: string,
   args: readonly TsirType[],
   result: TsirType,
   receiver?: TsirType,
+  fixed: FixedDetails = { args: [] },
 ): ExternalSignature {
   const vars = new Map<string, string>()
   const member = receiver !== undefined && receiver.k === "option" ? receiver.some : receiver
-  const params = (member === undefined ? args : [member, ...args]).map((a, i) => `(p${i} : ${generalisedType(a, vars)})`)
+  const marks = member === undefined ? fixed.args : [fixed.receiver, ...fixed.args]
+  const params = (member === undefined ? args : [member, ...args]).map((a, i) => `(p${i} : ${generalisedType(a, vars)}${fixedMark(marks[i])})`)
   const resultText = `TsLean.JsResult ε ${generalisedType(result, vars)}`
   const signature = `${params.join(" ")} : ${resultText}`.trim()
   const hash = createHash("sha256").update(signature).digest("hex").slice(0, 8)
@@ -122,7 +143,7 @@ export function collectExternalSignatures(modules: readonly TsirModule[]): reado
   const found = new Map<string, ExternalSignature>()
   for (const module of modules) {
     for (const call of index.externalUses(module.path)) {
-      const sig = externalSignature(call.ext, call.args, call.type, call.receiver)
+      const sig = externalSignature(call.ext, call.args, call.type, call.receiver, call.fixed)
       if (!found.has(sig.name)) found.set(sig.name, sig)
     }
   }
