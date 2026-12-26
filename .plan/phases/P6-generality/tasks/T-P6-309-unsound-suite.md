@@ -3,7 +3,7 @@ id: T-P6-309
 title: "The 27 unsound TypeScript programs with 387 variants, and every S1 to S13 program, are a permanent test"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: wf194-impl-T-P6-309
 claimed_at: 2026-12-26T12:31Z
 size: L
@@ -52,8 +52,8 @@ The false results of the study sit beside the classic unsound programs, not in t
 - [x] the expected-failure list names only open tasks
 - [x] `npx vitest run packages/translate/test/unsound-programs.test.ts` → exit 0, red before the change
 - [x] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass (reviewer: the diff holds no source of a package and the unsound suite passes; the false-theorems suite is T-P6-310, still `todo`, so there is none to run)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
@@ -115,3 +115,18 @@ The false results of the study sit beside the classic unsound programs, not in t
 - Deviations: the fifth criterion stays unticked: no source of a package changes, so nothing more is accepted, and the unsound suite passes; no false-theorems suite was run.
 - Open: T-P6-345 (filed): `packages/cli/src/pipeline/locate.ts` cannot find a quoted name in a proof, so such a failure has no TypeScript location; the verdict is right.
 - Next: the review of `name-capture.test.ts`, then the gate once. T-P6-243 meets the same defect with its own fixture and gave the file back (eafb8cd3e): it needs this merge first.
+
+### 2026-12-26T15:31Z · wf194-rev-T-P6-309 · review → done (approved)
+- Verdict: approved. The finding is fixed at its cause: `codeOf` reads emitted Lean once, `tokens()`, `binders()` and the declared names use it, no fixture is exempt, `h19.ts` is unchanged. Over the 168 `.lean` files of `lean/`, the old and the new reader differ in no file of `TsLeanCorpus` (the emitted text), only in hand-written ones with block comments, where the new one is right.
+- Added by the reviewer (test rows only, `name-capture.test.ts`), each kills a mutant that survived the 22 rows:
+  - the block comment read to the last `-/` → "two block comments, with a name between them"
+  - a comment that leaves no space → "a comment between two names, with no space"
+  - `tokens()` without the dotted tail → "a qualified name with a quoted component: its head, once"
+  - a wrong binder not reported → the wrong binder in "over a generic instance whose type argument is a hard text"
+- Mutations: 15 of the reader and the validator, 15 killed on the final rows (11 by the rows of the implementer). List: a row dropped and a right program listed, both reported by name.
+- Rebase: on 92b264b9e. T-P6-243 and T-P6-301 merged meanwhile; the suite turned red on exactly their 12 and 12 rows, which are off the list now (73 rows left: T-P6-293, 296, 297, 298, 302, 303, 308). `spec/README.md`: append-only conflict with CCR-EL-411, both entries kept, this one is revision 1.417.
+- Gate on that tree: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-309`, the three spec checks → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 89-unsound-programs` → exit 0, 17 passed; the static steps of §9.2 rule 3 → exit 3 (their pass); the source guards → exit 0, 267 passed; the 8 named files with `test-tree-purity`, `check-dod-table` and `step-record` → exit 0, 487 passed; `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4561 passed. `pnpm check`: deferred to the sentinel (§9.2).
+- Deviations judged: criterion 5 stays unticked, because the false-theorems suite does not exist yet (T-P6-310); the other parts hold. `support/core-heads.ts` not reused: accepted, it is held by T-P6-295 and drops the names this reader needs.
+- Regenerated artifacts: none listed (R4 has nothing to run); 74-corpus-lean and 77-regeneration pass
+- Baseline-only: no failure seen
+- Open: the open tasks named in `expected-failures.json` do not list that file in their `touches`; whoever closes one amends them and takes its rows out in the same merge. The rows T-P6-243 keeps in a program of their own "until T-P6-309 mends the name validator" may now join its fixture. The local branch `tmp-309-try` is a leftover of the implementer.
