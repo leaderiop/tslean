@@ -1,26 +1,4 @@
 {
-  "T-P6-293": [
-    "r6.ts#k8",
-    "r6.ts#k9",
-    "s06.ts#toFixedEq",
-    "s06.ts#toStringEq",
-    "s06.ts#joinEq",
-    "s06.ts#jsonFractionEq",
-    "s06.ts#localeZeroEq",
-    "s06.ts#jsonOrderEq",
-    "s06.ts#jsonIndentOrderEq",
-    "s06.ts#keysOrderEq",
-    "s06.ts#functionTextEq",
-    "s06.ts#frozenEq",
-    "s06.ts#log2Eq",
-    "s06.ts#clz32Eq",
-    "s06.ts#lastIndexOfEq",
-    "s06.ts#atan2Eq",
-    "s06.ts#namesOrderEq",
-    "s06.ts#valuesOrderEq",
-    "s06.ts#hasOwnUndefinedEq",
-    "s06.ts#keysUndefinedEq"
-  ],
   "T-P6-241": [
     "h27.ts#h27a2"
   ],
