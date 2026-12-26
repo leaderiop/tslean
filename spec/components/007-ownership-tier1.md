@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.48 |
+> | Revision | 1.49 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.49 (2026-12-26): CCR-EL-424 — T-P6-296 (TSL-C3; EL-COMP-008 revision 1.130) states in §4a, R-InteriorAssignment, which field write is carried and how: the write into the one record a `let` is known to hold, which for a `let` of a union is the rebuild of that record. |
 > | Change History | 1.48 (2026-12-26): CCR-EL-423 — T-P6-337 (TSL-C3; EL-COMP-018 revision 1.16) states in §6 *Widening* that the tag of a variant is not a missing field: the value has it, and the translation writes it. A list of variants, or a function over one, is no longer refused `TSL-E305` where a record with an optional tag is asked. A record whose tag may be absent, or is any text, may land in any variant. |
 > | Change History | 1.47 (2026-12-26): CCR-EL-410 — T-P6-297 (TSL-S2) adds *A key without a value* to §6: a record that may hold a key with `undefined` or `null` is refused `TSL-E305` where it flows into records with no tag, or is built at them, unless every member requires the field or what the program writes there shows a value. It was accepted and its key lost, so `"b" in u` was `false` where Node answers `true`, and a read that throws in Node returned. *The presence test* no longer says that verified code makes no such value because of exactness alone. |
 > | Change History | 1.46 (2026-12-26): CCR-EL-412 — T-P6-300 (TSL-S2) adds *A tuple is no list* to §1 and asks for it in §4a: a member of `Array` that writes its receiver is refused `TSL-E313` on a tuple (a local builder, the element it takes, an entry of a map, a temporary), optional or not; an optional array stays one. The write-back of a map entry needs an entry known to be there. It was emitted as a list update that the length and the members, read from the type, did not see. |
@@ -415,6 +416,16 @@ with the stale value in every alias (`let p = o; o.f = 2; p.f`; `const b = a; a[
 `const g = () => o.f; o.f = 5; g()`; a `let` initialised from a parameter). Proving a place
 unaliased is the escape analysis of T-P3-02/T-P3-08; the refusal is the sound minimum until
 it is wired. Rebuild the value (`o = { ...o, f: v }`) instead.
+
+One form is carried: `o.f = v` (plain or compound) where `o` is a `let` initialised by a plain record
+allocation that no other name, element, closure or callee ever holds. It writes ONE record, which has the
+field `f`. Where `o` is declared at that record, the emission is its update (`o := { o with f := v }`).
+Where `o` is declared at a union, whose Lean value is no structure, the record is the member the checker
+narrows `o` to at the write, by the initialiser or a test, and the write is the rebuild of that member
+(`o = { ...o, f: v }`). The rebuild is made on the final program: every rule of this document judges the
+write in place, as the source makes it (`try { return o } finally { o.f = 9 }` stays `TSL-E300`). Where no
+single member is known (a field the members share), or the record has no field `f` (`o.toString = g`), the
+write is `TSL-E314`.
 
 > Counterexample (the builder that vanished): JS returns `Map {a => [[x],[z]], b => [[y]]}`;
 > the emitted Lean returned the empty map.

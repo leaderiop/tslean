@@ -773,6 +773,15 @@ describe("T-P6-296 rebuildUnionWrites", () => {
       expect(uncarriedWriteRefusal(body, decls)?.message).toContain("`s.r` is assigned in place")
     }
   })
+
+  it("the refusal is at the first of the writes, and counts the others", () => {
+    const [declaration, , write] = bodyOf("t:U") as unknown as [TsirStmt, TsirStmt, { readonly value: TsirExpr }]
+    const later = { ...write, value: { ...write.value, span: { ...span, line: 2 } } } as unknown as TsirStmt
+    const refused = uncarriedWriteRefusal([declaration, write as unknown as TsirStmt, later], decls)
+    expect(refused?.span).toEqual(span)
+    expect(refused?.message).toContain("(and 1 more in this declaration)")
+  })
+
   it("the test-only extraction that keeps what is refused keeps these writes, in place", async () => {
     const dir = "packages/translate/test/fixtures/accepted-then-rejected"
     const writes = async (file: string, name: string) => {
