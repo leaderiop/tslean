@@ -3,7 +3,7 @@ id: T-P6-226
 title: "A union written in place in a field of an alias is declared under the field's name, and takes the declaration of an alias or of another field with that name"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf180-impl-T-P6-226
 claimed_at: 2026-12-26T02:11Z
 size: S
@@ -57,7 +57,7 @@ A name hint is a declaration's name only for the statement of the alias that dec
 - [x] `npx vitest run packages/front/test/field-named-union.test.ts packages/translate/test/field-named-union.test.ts` → exit 0, red before the fix: the TSIR declarations, and Node-vs-Lean rows
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The text mapper of a Schema union (T-P6-212).
@@ -89,3 +89,19 @@ A name hint is a declaration's name only for the statement of the alias that dec
   3. `vitest.config.ts` left `touches`: only a `SPAWNING_TESTS` entry is added (§8).
 - Open: T-P6-272 filed: the alias of a union that names a member twice (`Xy | Yz`, both with `Y`) is refused `TSL-E103` while its uses are extracted. Another cause (the members are read node by node), older than this task. Unchanged: an unnamed union is the declared one with the same variants only when that one is mapped before it, so an alias before the declaration has a structural union of its own; the values convert, and the three orders probed elaborate.
 - Next: a reviewer may probe a field of an intersection's type literal and an imported alias with such fields.
+
+### 2026-12-26T04:08Z · wf180-rev-T-P6-226 · review → done
+- Verdict: approved, merged under PROTOCOL §9.2. The rule is general: no caller of `mapUnion` is left that passes anything but the declaring alias. Tracker diff empty; `--touches-diff T-P6-226` → exit 0. The five deviations are accepted.
+- Finding, fixed here: `field-named-union.test.ts` extracted in a `beforeAll`, which `memo-in-tests.test.ts` ("every front test file extracts inside its tests") refuses. The front suite found it; the handoff's file list had not. The file reads the fixture through `memoInTests` now, with the same assertions. After the change both files → exit 0, 21 passed, and the five mutants the file owns (M1, M2, M4, M8, M10) are still killed.
+- Acceptance: the two test files and `generic-nil-alias` → exit 0, 25 passed; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check` → exit 0, no file changed.
+- Probes, 12 modules on this branch and on main af8113fb4 (TSIR, then the emitted Lean elaborated): a field whose members are some of a declared union's, in both orders; an intersection's type literal; imported aliases; containers, tuples, literal and function fields; generic record aliases; recursive aliases; `typeof X.Type` of a Schema union; an indexed access and `Partial`; parenthesized members; a namespace. No declaration is refused that main extracts. Two modules Lean rejects on main elaborate here (`I["R"]` and the parenthesized alias, each beside an alias `R`), and an imported alias keeps its own members.
+- Mutants, 11 of 11 killed: M1 the field names its union, M2 every union node declares, M4 a field mapped without `mapPropertyField`, M8 no structural name, M10 the optional flag dropped → `field-named-union`; M3 every node kind declares, M5 the name lost beside a nil, M6 lost when flattened, M9 a named union mapped without its name, M11 the member nodes dropped → `generic-nil-alias`; M7 a Schema union without its alias → `union-capability`.
+- Pre-merge gate, on the tree rebased onto af8113fb4 (main has moved since by plan commits only):
+  - `heavy.mjs --kind suite -- npx vitest run packages/front` → exit 1, 10705 passed, 9 failed: the finding above, and 8 files that timed out at 30 s (1-minute load between 84 and 221). Each of the 8 passed alone, at a load of 80 to 109: `library-container-names`, `lower-expr`, `refused-enum-member-names`, `sibling-declarators`, `spec-libcall-guard`, `this-parameter-generic`, `t-p5-17-effect-sequential-assumption`, `tuple-types`. The suite was not repeated after the fix, which changes one test file.
+  - `heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4259 passed. A first run was stopped and discarded: the mutants of the changed test had overlapped it.
+  - Source guards and the listed boundary tests → exit 0, 579 passed; the digest test of `verify.test.ts` → exit 0.
+  - Static steps of §9.2 → exit 3 (their pass). Steps 71 (both), 72, 73 → exit 0. Step 88 failed once (`luxon: extract exited 2`, at a load of up to 209), and alone → exit 0, at load 72.
+  - `typecheck:packages`, front hygiene, `check-plan`, the three spec checks → exit 0.
+- R4: no regenerated artifact listed or changed.
+- Full gate: deferred to the sentinel (§9.2). Baseline-only: not applicable.
+- Hubs: none held.
