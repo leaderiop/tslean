@@ -3,7 +3,7 @@ id: T-P6-326
 title: "`// @ts-ignore` is read as a specification comment, and `(s.match(/a/g) ?? []).length` stops at a panic of the checker"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf196-impl-T-P6-326
 claimed_at: 2026-12-26T17:04:10Z
 size: S
@@ -62,7 +62,7 @@ A comment that is no specification is ignored, and a panic of the checker is con
 - [x] `npx vitest run packages/front/test/comments-and-checker-panic.test.ts` → exit 0, red before the change
 - [x] Hand-applied mutants of each changed rule are killed
 - [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Pitfalls
 - The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
@@ -133,3 +133,22 @@ A comment that is no specification is ignored, and a panic of the checker is con
 - `pnpm check` exits 0: deferred to the sentinel (§9.2).
 - Not rebased. `git merge-tree` with `main` conflicts in `fixtures/README.md`, `spec/README.md`, `008-tsl-diagnostics.md` and the `SPAWNING_TESTS` of `vitest.config.ts`: keep both entries (§8).
 - Open: none. / Next: review.
+
+### 2026-12-26T20:17Z · wf196-rev-T-P6-326 · review → done (approved)
+- Verdict: approved, merged under §9.2. The four findings are closed; no path outside the touches on `main`, no tracker edit.
+- Read: every caller of `tupleElements` with the answer `[]` for the empty tuple: none needs `undefined` there; the mapper refuses it `TSL-E115` before it asks. The extra test change (`result-annotated-variant`) is accepted: it makes the test see more reads and it passes on them.
+- Rebase onto 72722d424: append-only conflicts in `fixtures/README.md`, `spec/README.md` (1.425), `008-tsl-diagnostics.md` (1.129) and `SPAWNING_TESTS`, every entry kept. The generality census is regenerated: against `main` it loses the three `TSL-E260` and three `TSL-E261` of tempo, nothing else.
+- Reviewer mutations → killing test (6, 5 killed):
+  - `decodeTuple` answers `undefined` for the empty tuple → `externals-params.test.ts` (2 rows)
+  - a refused member counts as an array → "adds nothing to the array…", "the union is the array itself"
+  - `wholeStack` keeps ten frames → `lower-expr.test.ts` "an alias that hides `undefined`…"
+  - `unionParts` without the widened type → 3 rows of the task's test
+  - the name decides after a space too → `//@ pre x > 0`, `//@ ts-ignore`
+  - survivor, equivalent: any mapped candidate counts as an array. A candidate is an array or an ES match array, which map to an array or are refused.
+- Pre-merge gate on the rebased tree:
+  - `heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 11555 passed · `packages/translate` → exit 0, 4611 passed (record 74cfa6d599662496)
+  - guards and the wave's list of tests → exit 0, 579 passed · digest of the corpus report → exit 0 · `scale-bound`, `pipeline` → exit 0, 70 passed · the task's two files and `throw-values` → exit 0, 65 passed
+  - the static steps of §9.2 → exit 3 (their pass) · steps `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `88-census-generality-fresh`, `89-unsound-programs` → exit 0
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-326`, the `--check` of the goldens, corpus and loop generators, the three `spec/scripts` checks → exit 0
+- After that `main` moved by plan commits only; the last rebase changes no source.
+- `pnpm check` exits 0: deferred to the sentinel (§9.2). baseline-only: no failure was seen.
