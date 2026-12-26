@@ -44,9 +44,13 @@ const CASES = new Map<string, readonly Args[]>([
   ["mapped", [[[]], [[f, { kids: [], n: 1 }]]]],
   ["tagSpread", [[{ tag: "a", n: 7 }]]],
   ...each("tagOfVariant tagReplaced", [{ tag: "a", ...f }]),
+  ...each("tagNarrowed tagIntoField", [{ tag: "a", ...f }], [{ tag: "b", kids: [1] }]),
+  ["tagOfOtherUnion", [[{ tag: "a", ...f }], [{ tag: "c", c: "x" }]]],
+  ["undefinedToOptional", [[{ n: 7 }], [{ n: undefined }]]],
+  ...each("nothing nothingUnderNil", []),
   ["tagOnBothSides", [[{ n: 7 }, true], [{ n: 7 }, false]]],
   ...each("table wideTable tableInRecord", [{ n: 7 }, 4]),
-  ...each("tableExtraKey tableMerged", [7, 4], [7, 0]),
+  ...each("tableExtraKey tableMerged tableBothSides tableMergedInRecord", [7, 4], [7, 0]),
 ])
 
 interface Emitted {

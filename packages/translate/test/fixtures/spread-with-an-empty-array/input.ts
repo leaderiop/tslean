@@ -19,6 +19,7 @@ export interface TagA { readonly tag: "a"; readonly n: number }
 export interface VA { readonly tag: "a"; readonly kids: readonly number[]; readonly n: number }
 export interface VB { readonly tag: "b"; readonly kids: readonly number[] }
 export type U = VA | VB
+export type V = { readonly tag: "a"; readonly kids: readonly number[]; readonly n: number } | { readonly tag: "c"; readonly c: string }
 export type Flag = { readonly ok: true; readonly kids: readonly number[] } | { readonly ok: false; readonly n: number }
 export type Alias = F
 
@@ -36,6 +37,9 @@ export const alias = (q: Alias): Alias => ({ ...q, kids: [] })
 export const toWide = (q: F): Wide => ({ ...q, kids: [] })
 export const toOptional = (q: F): Opt => ({ ...q, kids: [] })
 export const optionalKept = (q: Opt): Opt => ({ ...q, kids: [] })
+export const undefinedToOptional = (q: { readonly n: number | undefined }): { readonly kids: readonly number[]; readonly n?: number | undefined } => ({ ...q, kids: [] })
+export const nothing = (): Partial<F> => ({})
+export const nothingUnderNil = (): Partial<F> | undefined => ({})
 export const optionalList = (q: OptKids): OptKids => ({ ...q, kids: [] })
 export const undefinedKept = (q: Und): Und => ({ ...q, kids: [] })
 export const undefinedWider = (q: Und): UndWide => ({ ...q, kids: [] })
@@ -76,6 +80,9 @@ export const tagSpread = (a: TagA): U => ({ ...a, kids: [] })
 export const tagOfVariant = (a: VA): U => ({ ...a, kids: [] })
 export const tagReplaced = (a: VA): U => ({ ...a, tag: "b", kids: [] })
 export const tagOnBothSides = (r: Rest, c: boolean): U => ({ ...r, kids: [], ...(c ? { tag: "a" } : { tag: "a" }) })
+export const tagNarrowed = (u: U): U => (u.tag === "a" ? { ...u, kids: [] } : u)
+export const tagOfOtherUnion = (v: V): U => (v.tag === "a" ? { ...v, kids: [] } : { tag: "b", kids: [] })
+export const tagIntoField = (u: U): VA => (u.tag === "a" ? { ...u, kids: [] } : { tag: "a", kids: [], n: 0 })
 export const tagUnderNil = (r: Rest): U | undefined => ({ ...r, tag: "a", kids: [] })
 export const tagBoolean = (r: Rest): Flag => ({ ok: true, kids: [], ...(r.n > 0 ? {} : {}) })
 
@@ -85,3 +92,5 @@ export const wideTable = (r: Rest, k: number): WideTable => ({ ...r, m: { k } })
 export const tableInRecord = (r: Rest, k: number): Box => ({ p: { ...r, m: { k } } })
 export const tableExtraKey = (n: number, k: number): Table => { const r: { readonly n: number; readonly t: string } = { n, t: "x" }; return { ...r, m: { k } } }
 export const tableMerged = (n: number, k: number): Table => { const r: Rest = { n }; return { ...r, ...(k > 0 ? { m: { k } } : { m: {} }) } }
+export const tableBothSides = (n: number, k: number): Table => { const r: Rest = { n }; return { ...r, ...(k > 0 ? { m: { k } } : { m: { k: 1 } }) } }
+export const tableMergedInRecord = (n: number, k: number): Box => { const r: Rest = { n }; return { p: { ...r, ...(k > 0 ? { m: { k } } : { m: { k: 1 } }) } } }

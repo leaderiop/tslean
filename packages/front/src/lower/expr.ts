@@ -3771,14 +3771,14 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
 }
 
 /** The record an object literal is lowered at, with a spread or without (T-P6-263): the checker's own type of it, unless that
- * is not the type of the record built. It is not when it has no TSIR type (`{ ...r, kids: [] }` has a `never[]` member), when it
+ * is not the type of the record built. It is not when it has no TSIR type (`{ ...r, kids: [] }` has a `never[]` member) or one that names no record (`{}`), when it
  * holds records with no tag that only inference wrote (T-P6-160), or when a part of the literal is lowered at the type its
  * position demands ({@link LANDED}). The literal is then the record its own position demands, `demanded`; `undefined` where
  * the position demands none that these sources make. `lands`: what holds the literal is typed by its position too. */
 function literalRecordType(ctx: LowerContext, node: Node, sources: readonly ObjectSource[]): { readonly typed: TypeAt; readonly demanded: TsirType | undefined; readonly lands: boolean } {
   const typed = typeAt(ctx, node)
   const landed = holdsLanded(writtenValues(sources))
-  const built = "type" in typed && !landed && !holdsOpenRecord(typed.type, declarations(ctx.types))
+  const built = "type" in typed && typed.type.k === "ref" && !landed && !holdsOpenRecord(typed.type, declarations(ctx.types))
   const demanded = built ? undefined : demandedRecord(ctx, contextualType(ctx, node), sources)
   return { typed, demanded, lands: landed && demanded !== undefined }
 }
@@ -3787,7 +3787,7 @@ function literalRecordType(ctx: LowerContext, node: Node, sources: readonly Obje
  * the record member of a union of kinds (T-P6-108), or the variant its tag names. It declares every key the literal writes (a
  * cast may name one that does not, T-P6-160), and the literal gives each of its required fields. */
 function demandedRecord(ctx: LowerContext, context: TsirType | undefined, sources: readonly ObjectSource[]): TsirType | undefined {
-  if (context === undefined || findEmbeddedDiagnostic(context) !== undefined) return undefined
+  if (context === undefined) return undefined
   const decls = declarations(ctx.types)
   const present = presentType(ctx, context)
   const decl = present.k === "ref" ? decls.get(present.decl) : undefined
@@ -3814,22 +3814,24 @@ function demandedRecord(ctx: LowerContext, context: TsirType | undefined, source
  * not fix it: a value that is no literal, a spread of a value that may not have it, or of a conditional whose sides differ.
  * `undefined` when none of them has it. */
 function writtenTag(ctx: LowerContext, sources: readonly ObjectSource[], union: Extract<TsirTypeDecl, { readonly k: "union" }>): TsirTag | null | undefined {
-  const tagIn = (literal: TsirExpr | TsirType): TsirTag | null => ("k" in literal && literal.k === "lit" && (typeof literal.value === "string" || typeof literal.value === "boolean") ? literal.value : null)
+  const literalOf = (type: TsirType): TsirTag | null => (!isTypeDiagnostic(type) && type.k === "lit" && typeof type.value !== "number" ? type.value : null)
   const tagOf = (source: ObjectSource): TsirTag | null | undefined => {
     if (source.k === "when") {
       const [then, other] = [writtenTag(ctx, source.then, union), writtenTag(ctx, source.else, union)]
       return then === other ? then : null
     }
     if (source.k === "props") {
-      const value = source.fields.findLast((field) => field.name === union.tagField)?.value
-      return value === undefined ? undefined : tagIn(value.k === "lit" ? value : value.type)
+      const written = source.fields.findLast((field) => field.name === union.tagField)
+      return written === undefined ? undefined : literalOf(written.value.type)
     }
     const record = recordOf(source.value.type, declarations(ctx.types))
-    if (record === undefined) return null
-    // The record of a variant leaves its tag out.
-    const variant = union.variants.find((each) => each.record === record.id)
+    if (record === undefined) return undefined
     const field = record.fields.find((each) => each.name === union.tagField)
-    return variant?.tag ?? (field === undefined ? undefined : field.optional ? null : tagIn(field.type))
+    if (field !== undefined) return field.optional ? null : literalOf(field.type)
+    // The record of a variant, of this union or of another, leaves its tag out.
+    if (!variantTagFields(ctx.types, record.id).has(union.tagField)) return undefined
+    const tags = [...declarations(ctx.types).values()].flatMap((decl) => (decl.k === "union" && decl.tagField === union.tagField ? decl.variants.filter((variant) => variant.record === record.id).map((variant) => variant.tag) : []))
+    return tags.every((tag) => tag === tags[0]) ? tags[0] : null
   }
   return sources.map(tagOf).findLast((tag) => tag !== undefined)
 }
@@ -3861,15 +3863,12 @@ function writtenValues(sources: readonly ObjectSource[]): TsirExpr[] {
 /** Is a value of type `from` with `fields` written over it the record `into`, each other field copied as it is? The two then
  * have the same keys beside `fields`: a key `into` does not declare is seen by the merge, whose value is not exact. */
 function copiesInto(ctx: LowerContext, from: TsirType, into: TsirType, fields: readonly ExprField[]): boolean {
-  const decls = declarations(ctx.types)
-  const [source, target] = [recordOf(from, decls), recordOf(into, decls)]
-  if (source === undefined || target === undefined) return false
-  if (source.id === target.id) return true
-  const written = new Set(fields.map((field) => field.name))
-  const copied = (record: typeof source): string[] =>
-    record.fields.flatMap((field) => (written.has(field.name) ? [] : [JSON.stringify([field.name, typeKey(fieldValueType(field)), field.optional])])).sort()
-  const tagsKept = [...variantTagFields(ctx.types, target.id)].every((tag) => written.has(tag))
-  return tagsKept && JSON.stringify(copied(source)) === JSON.stringify(copied(target))
+  const copied = (type: TsirType): string[] =>
+    (recordOf(type, declarations(ctx.types))?.fields ?? [])
+      .filter((field) => !fields.some((written) => written.name === field.name))
+      .map((field) => JSON.stringify([field.name, typeKey(fieldValueType(field))]))
+      .sort()
+  return JSON.stringify(copied(from)) === JSON.stringify(copied(into))
 }
 
 /** T-P6-62: an object literal at the type of an admitted record class (T-P6-05, T-P6-09) whose own property is a member of
@@ -4433,9 +4432,7 @@ function isPartOfValue(node: Node): boolean {
 function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]): Lowered {
   const sources: readonly ObjectSource[] = [{ k: "props", fields }]
   const { typed, demanded } = literalRecordType(ctx, node, sources)
-  // `{}` has no properties, so its own type names no record: it is the one the context demands.
-  const own = "type" in typed ? typed.type : undefined
-  const type = demanded ?? (own?.k === "ref" ? own : demandedRecord(ctx, contextualType(ctx, node), sources))
+  const type = demanded ?? ("type" in typed ? typed.type : undefined)
   const decl = type?.k === "ref" ? type.decl : undefined
   if (decl === undefined) {
     // A literal whose record type stores an `unknown` value (T-P0-45) is refused with that type's own reason.
