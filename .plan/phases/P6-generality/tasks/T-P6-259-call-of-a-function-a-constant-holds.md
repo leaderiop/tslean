@@ -112,3 +112,4 @@ export function inFunction(): number { return held() + 1 }
   - `tests/vitest-projects.test.ts` → 1, rule (d) on `tests/unsound-programs-open-tasks.test.ts` (464e4f6f1, T-P6-309). The same failure on `main` alone: the sentinel's.
 - hub packages/translate/src/expr.ts: clean against T-P6-293 (conflicts only in the append-only `spec/README.md` and EL-COMP-008).
 - Regenerated artifacts: unchanged. Baseline-only: not measured (no full check, §9.2). Flakes: none.
+- `main` moved before the merge (ca61e5df6): plan commits, and ecaad0951, which mends rule (d). Rebased; `npx vitest run tests/vitest-projects.test.ts tests/unsound-programs-open-tasks.test.ts packages/translate/test/constant-held-function-call.test.ts` → 0; `check-registries`, `check-ccr` → 0. No commit of `main` touches a package's `src`.
