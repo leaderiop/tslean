@@ -3,7 +3,7 @@ id: T-P6-254
 title: "A record field named like a constant Lean derives (`rec`, `casesOn`) is declared twice: Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf188-impl-T-P6-254
 claimed_at: 2026-12-26T07:16Z
 size: S
@@ -72,7 +72,7 @@ The tags of a union have this rule since T-P2-93: `unions.ts#isLeanDerivedName`.
 - [x] `npx vitest run packages/translate/test/derived-field-names.test.ts` → exit 0, red before the fix, with rows that run in Node and in Lean
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The constructors of a union (T-P2-93) and the declarations of a module (T-P6-245).
@@ -123,3 +123,12 @@ The tags of a union have this rule since T-P2-93: `unions.ts#isLeanDerivedName`.
 - Cheap gates, each exit 0: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `gen-loop-examples.mjs --check`; `check-plan.mjs` and `check-plan.mjs --touches-diff T-P6-254` on the commit of this entry.
 - Not repeated, since no code changed: the 111 affected files and the 49 mutants of the entry above.
 - Next: a fresh review from §9 step 1; the pre-merge gate runs the suites of `packages/translate` and `packages/cli`.
+
+### 2026-12-26T10:56Z · wf189-rev-T-P6-254 · review → done (approved)
+- Diff read against the task: one owner of the spelling (`names.ts#projName`), no place left that spells a field without it (`rg` over `packages/*/src` and `scripts`), one list of derived names checked against Lean's environment. No tracker on the branch; `check-plan.mjs --touches-diff T-P6-254` → exit 0, 24 paths. Deviations accepted: the `owner` field keeps wf188 (the handoff names wf189); the second rebase was made here, `git range-diff` shows the four commits unchanged.
+- Acceptance, re-run on the rebased tree: the four task test files and `tests/vitest-projects.test.ts` → exit 0, 22 passed; `gen-corpus-lean.mjs --check` → exit 0; `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Reviewer mutants, 30 by hand: 30 killed, 0 survived. 6 of the rule and the list, 4 of `structureFields`, 20 places that call `projName` (print 1, codec 1, oracle 3, effect 3, convert 3, stmt 2, expr 7).
+- Probe (scratch, removed): about 40 more functions through `runDrt` in the compiled oracle: inheritance, `Pick`/`Partial`, a boolean tag named `mk`, methods and a getter named `rec`/`below` on a class (translated, not run: its caller is refused), functions stored in such fields, `Map` values, tuples, mutable records, a type and a value of one name, mutually recursive records and unions with `rec_1`/`below_1`/`_sizeOf_3`, keys `""`, `"'"`, `"rec!"`, `"_root_.x"`, `"«mk»'"`. No divergence of this task; three functions have no oracle (an option whose none is `null`) and were only compiled. Two findings, both filed already and both independent of the spelling: a local named `rec` is T-P6-276; `"aa" in u` diverges when the gate draws a present `undefined`, the same with plain field names, the cause of T-P6-277.
+- Pre-merge gate on the rebased tree, each exit 0: `heavy.mjs --kind suite -- npx vitest run packages/translate` (4286 passed), the same for `packages/cli` (995 passed); `typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-tsir-goldens --check`, `gen-loop-examples --check`, `drt-mutation --check-fresh`; the static steps of §9.2 rule 3 (exit 3, their pass); check-steps 71-census-freshness, 75, 88, 89; the source guards; the test files the wave names; the report digest; `scale-bound` and `pipeline`.
+- Check-step 88 was first cut off by the reviewer's own 540 s limit on the command and printed FAILED; run again to its end → exit 0. Not a finding.
+- R4: the task lists no regenerated artifact. baseline-only: not applicable (no full check, §9.2).
