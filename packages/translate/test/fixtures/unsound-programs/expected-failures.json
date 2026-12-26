@@ -24,16 +24,6 @@
   "T-P6-296": [
     "h27.ts#h27a2"
   ],
-  "T-P6-297": [
-    "s03.ts#hasB",
-    "s03.ts#lenBD",
-    "s03.ts#lenBpD",
-    "s03.ts#hasBnull",
-    "s03.ts#hasBlist",
-    "s03.ts#hasBwideD",
-    "s03.ts#hasBcast",
-    "s03.ts#hasBwait"
-  ],
   "T-P6-298": [
     "s03.ts#hasC called"
   ],
