@@ -16,6 +16,8 @@ touches:
   - "packages/translate/test/fixtures/concatenation-of-many-parts/**"
   - "packages/translate/src/stmt.ts"
   - "packages/translate/src/convert.ts"
+  - "packages/translate/test/expression-chain-depth.test.ts"
+  - "packages/translate/test/fixtures/expression-chain-depth/input.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
