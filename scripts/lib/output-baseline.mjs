@@ -6,7 +6,7 @@
  * TSIR) and `translate` (TSIR → Lean), and each result is kept under a key made of the content of everything that made it:
  *
  * - `front`: the sources of the front end and of the packages it depends on, the installed packages, Node, and the program: its
- *   fixture directory, every directory a path in one of those files names, and each `package.json`;
+ *   fixture directory, every directory a path in one of those files names, and the `package.json` and `node_modules` above them;
  * - `translate`: the sources of the translator and of the packages it depends on, Node, and the TSIR document.
  *
  * So there is no question which programs a change can reach: a program whose keys are the same is not run, and a change of
@@ -53,9 +53,9 @@ const AREAS = ["packages", "fixtures", "patches", "package.json", "pnpm-lock.yam
 const LINK = "link "
 
 /** The output of git. The caller's GIT_* variables could name another tree. */
-function git(root, args, encoding = "utf8") {
+function git(root, args, options = {}) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")))
-  const result = spawnSync("git", args, { cwd: root, encoding, env, maxBuffer: 1 << 28 })
+  const result = spawnSync("git", args, { cwd: root, encoding: "utf8", env, maxBuffer: 1 << 28, ...options })
   if (result.error !== undefined || result.status !== 0) throw new CannotCompare(`git ${args.join(" ")}: ${String(result.stderr ?? result.error).trim()}`)
   return result.stdout
 }
@@ -67,6 +67,23 @@ function filesOfCommit(root, commit) {
     if (file !== undefined) files.set(file, (mode === "120000" ? LINK : "") + id)
   }
   return files
+}
+
+/** The files whose text is part of a decision: which directories a program leads to, which packages code depends on. */
+const IS_READ = /\.(?:[cm]?[jt]sx?|json)$/
+
+/** The texts of files of a commit, `[path, id]` each, from one git process. */
+function textsOfCommit(root, files) {
+  const out = git(root, ["cat-file", "--batch"], { encoding: "buffer", input: Buffer.from(files.map(([, id]) => `${id.replace(LINK, "")}\n`).join("")) })
+  const texts = new Map()
+  let at = 0
+  for (const [file] of files) {
+    const start = out.indexOf(10, at) + 1
+    const size = Number(out.toString("latin1", at, start - 1).split(" ")[2])
+    texts.set(file, out.toString("utf8", start, start + size))
+    at = start + size + 1
+  }
+  return texts
 }
 
 /** Every file on the disk, tracked or not: an ignored one is read by a program like any other. */
@@ -109,7 +126,7 @@ function worktree(root) {
   side.installed = once(() => installedPackages(root))
   side.unchanged = () => {
     const now = filesOnDisk(root, algorithm)
-    return sameFiles(files, now.files) && sameFiles(times, now.times)
+    return sameFiles(files, now.files) && sameFiles(times, now.times) && installedPackages(root) === side.installed()
   }
   return side
 }
@@ -118,7 +135,8 @@ function worktree(root) {
 function commitSide(commit, here, root, scratch) {
   const files = filesOfCommit(root, commit)
   const side = { label: commit.slice(0, 9), files, unchanged: () => true }
-  side.read = (file) => (here.files.get(file) === files.get(file) ? here.read(file) : git(root, ["cat-file", "blob", files.get(file).replace(LINK, "")]))
+  const texts = once(() => textsOfCommit(root, [...files].filter(([file]) => IS_READ.test(file))))
+  side.read = (file) => texts().get(file)
   const sameInstallation = once(() => installationOf(side) === installationOf(here))
   side.checkout = once(() => {
     const dir = mkdtempSync(path.join(scratch(), `${commit.slice(0, 9)}-`))
@@ -132,6 +150,7 @@ function commitSide(commit, here, root, scratch) {
     if (sameInstallation()) {
       const modules = ["node_modules", ...readdirSync(path.join(dir, "packages")).map((name) => `packages/${name}/node_modules`)]
       for (const name of modules) if (existsSync(path.join(root, name))) run("cp", ["-a", "--reflink=auto", path.join(root, name), path.join(dir, name)])
+      if (installedPackages(dir) !== here.installed()) throw new CannotCompare("the installed packages changed during the run: start it again")
     } else run("pnpm", ["install", "--offline", "--frozen-lockfile", "--ignore-scripts"])
     return dir
   })
@@ -188,7 +207,7 @@ function keysOf(side, limits) {
   const sorted = [...side.files].sort(([a], [b]) => (a < b ? -1 : 1))
   const filesIn = memo((dir) => sorted.filter(([file]) => isUnder(file, dir)))
   const hashOf = memo((dir) => sha256(JSON.stringify(filesIn(dir))))
-  const named = memo((unit) => filesIn(unit).filter(([file]) => /\.(?:[cm]?[jt]sx?|json)$/.test(file)).flatMap(([file]) => [...unitsNamedIn(file, side.read(file))]))
+  const named = memo((unit) => filesIn(unit).filter(([file]) => IS_READ.test(file)).flatMap(([file]) => [...unitsNamedIn(file, side.read(file))]))
   /** The directories a program reads: its own, and all they lead to. */
   const unitsOf = memo((program) => {
     const units = new Set([unitOf(path.posix.dirname(program))])
@@ -206,7 +225,11 @@ function keysOf(side, limits) {
   })
   const isTest = (file) => /^packages\/[^/]+\/test\//.test(file)
   const code = memo((name) => sha256(JSON.stringify([...packagesOf(name)].sort().map((each) => filesIn(`packages/${each}`).filter(([file]) => !isTest(file))))))
-  const manifests = once(() => sorted.filter(([file]) => /^(?:packages\/[^/]+\/)?package\.json$/.test(file)))
+  /** What TypeScript finds on its way up from a directory. The `node_modules` of the repository and of a package are in `installed`. */
+  const above = memo((unit) => {
+    const dirs = unit.split("/").map((_, index, names) => names.slice(0, index).join("/"))
+    return dirs.map((dir) => [side.files.get(path.posix.join(dir, "package.json")), filesIn(path.posix.join(dir, "node_modules"))])
+  })
   const common = once(() => [CODE, limits, process.version, process.arch, os.platform(), side.installed()])
   const key = (...parts) => sha256(JSON.stringify([common(), ...parts]))
   return {
@@ -215,7 +238,7 @@ function keysOf(side, limits) {
     isKnownCode: (name, file) => INSTALLED.test(file) || ([...packagesOf(name)].some((each) => isUnder(file, `packages/${each}`)) && !isTest(file)),
     isKnownSource: (program, file) => INSTALLED.test(file) || [...unitsOf(program)].some((unit) => isUnder(file, unit)),
     code: () => key(code("front"), code("translate")),
-    front: (program) => key("front", code("front"), manifests(), program, [...unitsOf(program)].sort().map((unit) => [unit, hashOf(unit)])),
+    front: (program) => key("front", code("front"), program, [...unitsOf(program)].sort().map((unit) => [unit, hashOf(unit), above(unit)])),
     translate: (tsir) => key("translate", code("translate"), tsir),
   }
 }

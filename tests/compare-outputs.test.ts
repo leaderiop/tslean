@@ -260,6 +260,35 @@ describe("a result is used again only when nothing that made it changed", () => 
     expect(await ran()).toEqual([0, 1])
   })
 
+  it.each(["packages/front/test/package.json", "packages/front/test/fixtures/node_modules/p/index.js"])("%s, above a program, is found by TypeScript", async (file) => {
+    await compare()
+    put(file, "{}")
+    expect(await ran()).toEqual([0, 1])
+  })
+
+  it("the installed packages change while the programs run", async () => {
+    const change = (when: string) => (line: string) => {
+      if (line.startsWith(when)) put("node_modules/dep/index.js", when)
+    }
+    await expect(compare({ log: change("HEAD") })).rejects.toThrow("installed packages changed")
+    await compare()
+    edit(`${A}/input.ts`, "a cat", "a cow")
+    await expect(compare({ log: change("the worktree") })).rejects.toThrow("changed during the run")
+  })
+
+  it("the worktree's text of a file is never read for a commit", async () => {
+    const base = git("rev-parse", "HEAD")
+    put("fixtures/shared/one.ts", "one ünï\n")
+    fixture(A, 'import "../../../../../fixtures/shared/one.ts"\n')
+    const head = commit()
+    fixture(A, "a cat\n")
+    await compare({ base, head })
+    put("fixtures/shared/one.ts", "two\n")
+    const next = commit()
+    fixture(A, 'import "../../../../../fixtures/shared/one.ts"\n')
+    expect((await compare({ base: head, head: next })).changed).toMatchObject([{ program: `${A}/tsconfig.json` }])
+  })
+
   it("a program is made again when a fixture it leads to changes, however long the way", async () => {
     fixture(A, 'import "../../../../../fixtures/shared/one.ts"\n')
     put("fixtures/shared/one.ts", 'const next = "../far/two.ts"\n')
