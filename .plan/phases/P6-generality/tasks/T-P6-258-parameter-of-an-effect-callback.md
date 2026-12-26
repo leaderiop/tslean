@@ -15,10 +15,13 @@ touches:
   - "packages/translate/test/effect-callback-parameter.test.ts"
   - "packages/translate/test/fixtures/effect-callback-parameter/**"
   - "fixtures/README.md"
+  - "packages/translate/test/effect-gen-emission.test.ts"
+  - "packages/translate/test/fixtures/effect-gen-emission/refused.ts"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-417                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-258 — parameter of an Effect callback
