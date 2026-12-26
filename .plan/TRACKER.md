@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 64 |
-| `claimed` | 9 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 597 |
+| `done` | 598 |
 | `dropped` | 20 |
 | **total** | **699** |
 
@@ -690,7 +690,7 @@ Sizes: S = 341, M = 275, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-214](phases/P6-generality/tasks/T-P6-214-unknown-field-by-a-literal-key.md) | `e["v"]` of a field declared `unknown` is refused after a test where `e.v` is accepted | front | S |  | — |  | `done` | wf177-impl-T-P6-214 |
 | [T-P6-215](phases/P6-generality/tasks/T-P6-215-element-of-a-narrowed-unknown-in-place.md) | `Array.isArray(v) ? show(v[0]) : ""` is refused TSL-E100: an element of a narrowed `unknown` value is no `unknown` value | front | S |  | T-P6-206 |  | `blocked` | wf177-impl-T-P6-215 |
 | [T-P6-216](phases/P6-generality/tasks/T-P6-216-reads-of-an-absent-tuple.md) | Reads of a tuple that are refused: `t?.[1]`, `t?.length`, and `t.length` where a member is `unknown` | translate | S |  | — |  | `done` | wf177-impl-T-P6-216 |
-| [T-P6-217](phases/P6-generality/tasks/T-P6-217-unchecked-element-returned-as-unknown.md) | With `noUncheckedIndexedAccess` off, `return xs[0]` from a function that returns `unknown` is refused TSL-E246 | front | S |  | — |  | `claimed` | wf177-impl-T-P6-217 |
+| [T-P6-217](phases/P6-generality/tasks/T-P6-217-unchecked-element-returned-as-unknown.md) | With `noUncheckedIndexedAccess` off, `return xs[0]` from a function that returns `unknown` is refused TSL-E246 | front | S |  | — |  | `done` | wf177-impl-T-P6-217 |
 | [T-P6-218](phases/P6-generality/tasks/T-P6-218-literal-of-unknown-values-at-unknown.md) | A list or object literal that holds an `unknown` value is refused at a place typed `unknown` or `unknown[]` | front | M |  | T-P6-204 |  | `todo` | — |
 | [T-P6-219](phases/P6-generality/tasks/T-P6-219-operators-over-an-unknown-value.md) | `x ?? y`, `b && x` and `xs[0]!` over an `unknown` value are refused at a place typed `unknown` | front | M |  | T-P6-204 |  | `todo` | — |
 | [T-P6-220](phases/P6-generality/tasks/T-P6-220-constant-of-a-field-that-holds-undefined.md) | A constant whose initialiser reads an `unknown` field that holds `undefined` is refused TSL-E502 as an absent field | translate | M |  | T-P6-204 |  | `done` | wf177-impl-T-P6-220 |
