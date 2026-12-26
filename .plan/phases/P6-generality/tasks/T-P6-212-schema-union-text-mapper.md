@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: critical-path
-depends_on: [T-P6-154, T-P6-206, T-P6-237]
+depends_on: [T-P6-154, T-P6-206, T-P6-208, T-P6-215, T-P6-237]
 human_gate: null
 touches:
   - "packages/front/src/types/schema.ts"
@@ -79,3 +79,11 @@ Since T-P6-154 `type V = typeof V.Type` is mapped by the members the checker giv
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T06:35Z · wf186-impl-T-P6-212 · todo, not claimed (waits on T-P6-208)
+- Did: waited two hours for T-P6-208, which holds `types/{map-type,collect,naming,structural}.ts`; its review of 06:33Z asked for changes in the same functions. The draft is rebased on its commit 75ba6e503: `/home/yopu/.local/state/tslean-drafts/T-P6-212/on-208.patch` (code and tests), `spec-T-P6-212.py <root> <CCR>` (EL-COMP-018 1.14, the Change History and the provenance row), `mutants-T-P6-212.py`, `affected-tests.sh`, `claim.sh`.
+- Measured on that tree: `schema-union-text-mapper.test.ts` 16 passed; `lower-panic.test.ts` 150 passed; 25 affected files, 293 tests passed; `pnpm typecheck:packages` exit 0. The qadi census is the one of T-P6-208 alone, so `qadi.json` needs no place in `touches`. Both differ from the committed file by one code (`DecisionLog.ts#presented`, `TSL-E102` to `TSL-E310`); step 71 was red on T-P6-208's commit 4e0f7c838 for it.
+- Mutants on that tree: 13 of 14 killed. The survivor, `=== name` to `!== undefined` in `declaresUnion`, is equivalent there: only the alias that declares a union is ever asked for.
+- Changed from the first draft: `isObjectUnionTarget` is `declaresUnion`, on the rule of T-P6-208 (the alias that declares the union). New fixture `same-shape.ts`: without it a mutant of that rule survived, because the second pass of T-P6-208 hides the order.
+- Open: T-P6-288, filed (the outcome of a constant is told by the spelling `Schema.`).
+- Next: when T-P6-208 is done, apply the patch with `git apply --3way`, check whether the fix of its F2 still needs `pendingUnionAliases` (delete `declaresUnion` with it if not), and run the mutants again.
