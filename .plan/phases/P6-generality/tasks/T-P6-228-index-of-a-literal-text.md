@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-222, T-P6-223, T-P6-227]
+depends_on: [T-P6-222, T-P6-223, T-P6-227, T-P6-234]
 human_gate: null
 touches:
   - "packages/tsir/src/decls.ts"
@@ -67,3 +67,12 @@ Both are emitted with `TsLean.Array.getIndex`, and Lean answers `Application typ
 - Drafted rule: `baseTypeOf(type, decls)` and `indexedElementOf(receiver, decls)` in `tsir/src/decls.ts`; every place keeps its `k === "str"` and asks it of that answer. The draft is NOT merged and NOT gated: `/tmp/claude-1002/-home-yopu-Project-Perso-tslean/5961cda1-59b7-4084-82de-ee83dde22b4b/scratchpad/wf181-impl-T-P6-228-fix/T-P6-228-draft.patch` (apply with `git apply --3way`), mutants in `mut.py` beside it. On the tree of bedff4706: corpus text byte-identical, 2296 of 2297 tests of 34 affected files green (the one red row holds the three constants that wait for T-P6-222), 18 of 18 mutants killed. `fixtures/README.md` conflicts on main by position only.
 - Looked at and left: `primitive` in `stmt.ts#usesFixResult` (a literal costs an ascription Lean did not need, the direction its comment allows); the key test of a plain object in `convert.ts` and `unknown-match.ts` (the front maps `Record<"a", V>` to a record, so no program reaches it).
 - Filed: T-P6-229 (the front refuses an index of, and a key of, a union of literals), T-P6-230 (a constant that loops over a text), T-P6-231 (`[...s]`).
+
+### 2026-12-26T03:37Z · wf183-impl-T-P6-228 · todo → todo (plan note: not claimed, draft rebased)
+- Not claimable for 2 h: `model-run.ts` held by T-P6-227 (in `depends_on`, changes requested at 02:04Z), `stmt.ts` by T-P6-234 (in `depends_on` now), the hub `translate/src/expr.ts` full (T-P6-225, T-P6-234).
+- The draft is `/home/yopu/.local/state/tslean-drafts/T-P6-228/T-P6-228-draft-2.patch` (base d8e61cf04, `git apply --3way`), its mutants `mut-2.py` beside it. It replaces `T-P6-228-draft.patch`. NOT merged, NOT reviewed.
+- New since the first draft: `hasProperty` asks `lengthRowOf`; the receiver test of T-P6-244 in `emitIndex` asks `baseTypeOf`; `kindTruthiness` is deleted, because `truthiness` tests a literal as its kind since T-P6-191 (a union of primitives is then tested by the applied `match`). M21 and M22 of `mut-2.py` mutate the deleted function and no longer apply.
+- Run on the draft: `npx vitest run packages/translate/test/index-of-a-literal-text.test.ts packages/tsir/test/base-type.test.ts` → exit 0, 9 passed, the three constants that waited for T-P6-222 included; `pnpm typecheck:packages` → exit 0; 25 files of truthiness, logic and expression rows → 338 passed; 22 of 22 mutants that apply killed, run before `kindTruthiness` was deleted.
+- Trial merge with T-P6-227 at e648d9b29 and T-P6-234 at 8aa0c5be0: 20 files of constants and of the reference run → 990 passed. The conflicts are the import line of `model-run.ts` and appended lines. T-P6-225 conflicts in the import line of `expr.ts`.
+- Left for the claim: the rebase, the affected files again, the generators' `--check`, the check-steps and the source guards. None of these was run.
+- Probed: 34 functions over literals, unions of literals, templates and aliases. Filed: T-P6-271 (a built-in method of a union of literals is an assumed external).
