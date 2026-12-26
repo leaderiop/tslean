@@ -51,6 +51,7 @@ touches:
   - "packages/translate/test/nil-container-local.test.ts"
   - "packages/translate/test/lambda-builders-parity-end-to-end.test.ts"
   - "packages/translate/test/support/builder-frames.ts"
+  - "tests/recorded-tsir-fresh.test.ts"
   - "packages/translate/test/support/recorded-program.ts"
   - "packages/translate/test/recorded-tsir.test.ts"
   - "packages/translate/test/recorded/**"
