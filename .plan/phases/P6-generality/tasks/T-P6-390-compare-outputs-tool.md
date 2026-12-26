@@ -3,9 +3,9 @@ id: T-P6-390
 title: "One shared tool that compares the output of every program before and after a change"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf199-impl-T-P6-390
+claimed_at: 2026-12-26T20:05Z
 size: M
 priority: critical-path
 depends_on: []
@@ -14,7 +14,7 @@ touches:
   - "scripts/compare-outputs.mjs"
   - "scripts/lib/output-baseline.mjs"
   - "tests/compare-outputs.test.ts"
-  - ".plan/PROTOCOL.md"
+  - "scripts/lib/output-worker.mjs"
 kpis: []
 adrs: []
 evidence: []
