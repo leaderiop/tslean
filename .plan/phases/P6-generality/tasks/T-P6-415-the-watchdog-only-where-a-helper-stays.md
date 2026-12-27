@@ -3,7 +3,7 @@ id: T-P6-415
 title: "A change of the watchdog of the Lean helpers makes 356 test files run again: who only starts Lean and reads its answer does not load it"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-27T19:53Z
 size: M
@@ -75,11 +75,34 @@ Ten lines in `helper-watch.ts` (T-P6-404) made 356 test files run again, 8,731 s
 4. A guard that holds the numbers.
 
 ## Acceptance criteria
-- [ ] The numbers of item 1 before and after, for `helper-watch.ts` (356) and for each other module
-- [ ] A row where a Lean process hangs, for each way a test starts Lean: it is ended
-- [ ] The guard is red when a module that only starts Lean loads the watchdog again
+- [x] The numbers of item 1 before and after, for `helper-watch.ts` (356) and for each other module
+- [x] A row where a Lean process hangs, for each way a test starts Lean: it is ended
+- [x] The guard is red when a module that only starts Lean loads the watchdog again
 - [ ] The merge is announced to the coordinator: it makes the same files run once more
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T20:19Z · obj-O2 (first cut: obj-O3-375) · claimed → review
+- Did: the Lean module had one door, `index.ts`, that loaded all of it. It has four now, each with a closed list: `index.ts` runs Lean (watched), `start.ts` starts it once and waits, `judge.ts` has the audit, the scan and the introspection, `recording.ts` the recorded runs. `harnessFiles()` of the probe cache read the whole folder, which alone kept it an input of every probe; it follows the imports of `start.ts` now.
+- **Test files that run again after a change of a module, before → after** (905 test files; the records, and the static imports of the branch; the 29 files that start a program or scan the sources are counted for all):
+
+  | Module | Before | After |
+  |---|---|---|
+  | `helper-watch.ts` | 369, 10,771 s | 93, 3,678 s |
+  | `toolchain.ts`, `version.ts`, `workspace.ts`, `index.ts` | 368 | 93 |
+  | `audit.ts`, `introspect.ts`, `kernel-audit.ts`, `source-scan.ts` | 368 | 53, 2,350 s |
+  | `recorded.ts`, `scenario.ts` | 368 | 32, 784 s |
+  | `adapter.ts` (the start itself, new), `diagnostics.ts`, `discovery.ts` | 368 | 365 |
+  | `lakefile.ts` | 368 | 368 |
+
+- The last two rows stay: every probe starts Lean and reads its answer with these files, and the key of a probe reads the lakefile.
+- **Who ends a Lean that hangs.** `index.ts`: the watchdog, as before. `start.ts`: `setpriv --pdeathsig` and `timeout`: the kernel tells `timeout` when the caller is gone, which ends the whole group; the time limit is not optional and holds without the caller too. Where the two programs are missing (no Linux), only the limit of the caller holds, as before T-P6-391.
+- One difference of `start.ts`: a lake that a signal ended is exit code 128 + n with its output, not an exception without it. Such a run is never recorded as a verdict.
+- Guard: `check-lean-seam.mjs` (step 82) L6: a door loads exactly its list; L7: no test file outside `packages/cli` loads the watchdog at any distance, except four of `packages/drt/test` that need it. L1, that nobody else starts Lean, is unchanged. EL-PROC-02 row 37, CCR-EL-457.
+- Verified: 24 test files → 830 passed, both doors in `helper-ends.test.ts` among them; `lean-scenarios --check` → 12 equal; `check-lean-axioms TsLean` → clean; `tsc`, `check-lean-seam`, the spec checks → exit 0. 16 test files measured under the tracer: the probe users read the five files of `start.ts` and nothing else of the module.
+- Probes: 16 changes, all red.
+- `pnpm check`: not run (PROTOCOL §9.2).
+- **At the merge:** the 369 files run once more, and every probe asks Lean again once, because its key holds the harness files. Announce it, and let it land with others.
+- Next: a review, with a look at `start.ts`.
