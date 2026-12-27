@@ -1,5 +1,5 @@
 import { fromInput } from "effect/unstable/http/Headers"
-import { count, defaults, parse, parseAny } from "tsl-parser"
+import { asked, count, defaults, parse, parseAny } from "tsl-parser"
 
 /* What a package answers, and `"toString" in v` (T-P6-421). The test puts `pkg-src` where `tsl-parser` resolves. */
 const strIn = (v: unknown): boolean => typeof v === "object" && v !== null && "toString" in v
@@ -24,6 +24,7 @@ export const ofParsed = (text: string): boolean => strIn(JSON.parse(text))
 
 // Refused for a reason of its own.
 export const ofDefaults = (): boolean => strIn(defaults)
+export const ofCallback = (text: string): boolean => text === "" || asked((v) => strIn(v))
 export const ofHeaders = (name: string): boolean => {
   const v: unknown = fromInput([[name, "1"]])
   return typeof v === "object" && v !== null && "valueOf" in v

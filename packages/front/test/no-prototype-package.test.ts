@@ -22,7 +22,7 @@ beforeAll(async () => {
   cpSync(FIXTURE, dir, { recursive: true })
   cpSync(join(FIXTURE, "pkg-src"), join(dir, "node_modules/tsl-parser"), { recursive: true })
   symlinkSync(join(ROOT, "node_modules/effect"), join(dir, "node_modules/effect"))
-  const registry = new LibraryRegistry([...(await discoverAreaEntries()), ...["parse", "parseAny", "count"].map(declared)])
+  const registry = new LibraryRegistry([...(await discoverAreaEntries()), ...["asked", "parse", "parseAny", "count"].map(declared)])
   result = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir, registry })
   js = (await import(pathToFileURL(join(dir, "input.ts")).href)) as typeof js
 }, 120_000)
@@ -52,6 +52,8 @@ describe("an object without a prototype that a package answers (T-P6-421)", () =
   })
   it.each([
     ["ofDefaults", "TSL-E213"],
+    // What the package hands to a function it is given has no entry (`#library`): the call itself is refused, whatever its contract says.
+    ["ofCallback", "TSL-E214"],
     // The headers of `effect` as it is installed: the type has a symbol key beside its index signature.
     ["ofHeaders", "TSL-E104"],
   ])("%s: refused before the question, %s", (name, code) => {

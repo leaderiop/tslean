@@ -230,6 +230,8 @@ class Ways {
       const fn = part.k === "var" ? this.#functions.get(part.ref) : undefined
       const runs = !called.has(part) ? undefined : part.k === "lambda" ? this.#lambda(part, within) : fn === undefined ? undefined : this.#runs(fn.id, fn.params, this.#place(fn.id, ""))
       if (runs !== undefined) {
+        // What a package hands to such a function comes from outside and has no entry here: `external-reads.ts` refuses every call of a
+        // package with a function in it (TSL-E214). Whoever admits one must give these parameters their entry (`#given`).
         for (const param of runs.params) inside.to.add(param)
         runs.answer.to.add(inside)
         continue

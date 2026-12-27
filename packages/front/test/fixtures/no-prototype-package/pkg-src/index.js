@@ -7,3 +7,4 @@ export const parse = (text) => {
 export const parseAny = parse
 export const count = (text) => text.length
 export const defaults = Object.create(null)
+export const asked = (f) => f(parse("a=1"))
