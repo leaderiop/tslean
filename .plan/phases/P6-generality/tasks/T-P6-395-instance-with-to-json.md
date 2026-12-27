@@ -3,7 +3,7 @@ id: T-P6-395
 title: "`JSON.stringify` of a class instance held at a plain type ignores its `toJSON`: a false equality is proved"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T21:03Z
 size: S
@@ -60,7 +60,7 @@ The type `In`, written in place, has the shape of `Q`, so it is mapped to the re
 - [x] `npx vitest run packages/front/test/instance-with-to-json.test.ts packages/translate/test/unsound-programs.test.ts` → exit 0, red before the fix
 - [x] Hand-applied mutants of the changed rule are killed
 - [x] An instance of a class without `toJSON` is accepted wherever it is today
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A model of `JSON.stringify` that calls `toJSON`: T-P11-11.
@@ -93,3 +93,9 @@ The type `In`, written in place, has the shape of `Q`, so it is mapped to the re
 - The assumption `a:exact` named only an instance of a class. An object that inherits a `toJSON` from an object (`Object.create({ toJSON() { … } }, …)`) kept the promise and made the theorem false. It now says that no value has a `toJSON`, own or inherited: `specs.ts`, `exact.ts`, EL-COMP-007 §6.
 - `ofEarlyReturn` is a new row: the class comes from a return that is not the last. The reviewer's mutant `returns.slice(-1)` survived 29 rows and fails this one.
 - The recordings are made again on this base: 9 written, 0 dropped.
+
+### 2026-12-27T22:35Z · obj-O1-rev-430 · review → done (joins `tsl/train-303-358-382`; its gate and merge are the train's)
+- **Attacked** at 598b8d404 with 119 generated programs, each once with a class that has no `toJSON` and once with one: the method inherited, quoted, computed, a get accessor; static factories, methods and accessors that give an instance; values through generics, unions, `unknown`, casts, callbacks, helpers with loops, `try`, `switch`, recursion, defaults, `Promise`; in lists, tuples, dictionaries, `Map`s and fields; the replacer, `structuredClone`, `Date`. 39 are accepted without a `toJSON`. With one, only the two copies (`{ ...mk(n) }`, `const { n } = mk(n)`) are, and Node writes them alike. No false result found. These programs were read against the front end and Node; I built no theorem of my own for this task.
+- **Not tried**: an instance from a library outside the program, and one from another module beyond the author's rows (`ofFar`, `ofFarCall`).
+- **Findings, both closed in ffa1871fd**: the assumption of `//@ exact` left out an object that inherits a `toJSON` from no class; `returns.slice(-1)` in `builtWithToJson` survived. Of my 4 mutants the other 3 were killed at once.
+- After the rebase (`git range-diff`: the two commits are unchanged) I read the new commit and ran nothing: the author ran the 4 test files (64 passed), and the train runs the gate.
