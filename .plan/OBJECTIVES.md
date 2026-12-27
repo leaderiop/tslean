@@ -81,6 +81,10 @@ Cases:
 - T-P6-414 — one command takes and releases the lock over `main`; the shell that every agent wrote left one behind
 - T-P6-415 — a change of the watchdog of the Lean helpers makes 356 test files run again: only who keeps a helper loads it
 - T-P6-416 — the tests of our own tools declare what they need, and the run that gives a key proves it
+- T-P6-417 — a reason against a key counts only for the inputs it was found with
+- T-P6-418 — a runner file per scenario of verify, and the gherkin files beside the others
+- T-P6-419 — the kernel audit costs what it audits
+- T-P6-420 — where the tracer spends its time, measured only
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `node scripts/record-tsir.mjs <test file>` left a recording at the old TSIR version in place (`record-narrowing-once`, tsir/0.18 after the rebase over tsir/0.19); only `--check` reported it, and it was made again after the file had been deleted by hand. It should record again what `--check` calls stale.
