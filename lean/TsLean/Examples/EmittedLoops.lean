@@ -68,8 +68,8 @@ abbrev Record_Counter := TsLeanCorpus.Shapes.Shape_n_60eb8162
 abbrev Record_OptN := TsLeanCorpus.Shapes.Shape_n_a70ecfb3
 /-- `SurrogateN`: the canonical shape `Shape_empty_58d01885` (structural identity, T-P2-09-F4). -/
 abbrev Record_SurrogateN := TsLeanCorpus.Shapes.Shape_empty_58d01885
-/-- `Record\u{D800}-ccde9d5c30a8`: the canonical shape `Shape_empty_6a5a35eb` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordᵤD800ᵤ002Dccde9d5c30a8 := TsLeanCorpus.Shapes.Shape_empty_6a5a35eb
+/-- `Record-ccde9d5c30a8`: the canonical shape `Shape_empty_6a5a35eb` (structural identity, T-P2-09-F4). -/
+abbrev Record_Recordᵤ002Dccde9d5c30a8 := TsLeanCorpus.Shapes.Shape_empty_6a5a35eb
 /-- `EnumXY`: a union of string literals (x | y). -/
 abbrev Enum_EnumXY := TsLean.JsString
 end TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input
@@ -77,7 +77,7 @@ end TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input
 namespace TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Codec
   -- codecs of packages/translate/test/fixtures/loops/input.ts's records and unions (T-VAL-05) — do not edit
   -- no codec for SurrogateN: the name "\ud800" contains a lone surrogate
-  -- no codec for Record\u{D800}-ccde9d5c30a8: the name "\ud800" contains a lone surrogate
+  -- no codec for Record-ccde9d5c30a8: the name "\ud800" contains a lone surrogate
   /-- `Zero` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_Zero (x : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)])
@@ -884,9 +884,9 @@ def numOr {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
     return add_175
 def optComputedKeyAssign {ε : Type} (x : TsLean.JsNum) (present : Bool) : TsLean.JsResult ε (List TsLean.JsNum) :=
   do
-    let mut o := (if present then (let x := ({ «⟪D800⟫» := x } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_RecordᵤD800ᵤ002Dccde9d5c30a8); ({ «⟪D800⟫» := (some x.«⟪D800⟫») } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_SurrogateN)) else ({ «⟪D800⟫» := none } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_SurrogateN))
+    let mut o := (if present then (let x := ({ «⟪D800⟫» := x } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Recordᵤ002Dccde9d5c30a8); ({ «⟪D800⟫» := (some x.«⟪D800⟫») } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_SurrogateN)) else ({ «⟪D800⟫» := none } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_SurrogateN))
     o := { o with «⟪D800⟫» := (some (TsLean.Logic.nullish o.«⟪D800⟫» (fun () => (TsLean.JsNum.int 7)))) }
-    let mut p := (if present then (let x := ({ «⟪D800⟫» := x } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_RecordᵤD800ᵤ002Dccde9d5c30a8); ({ «⟪D800⟫» := (some x.«⟪D800⟫») } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_SurrogateN)) else ({ «⟪D800⟫» := none } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_SurrogateN))
+    let mut p := (if present then (let x := ({ «⟪D800⟫» := x } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Recordᵤ002Dccde9d5c30a8); ({ «⟪D800⟫» := (some x.«⟪D800⟫») } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_SurrogateN)) else ({ «⟪D800⟫» := none } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_SurrogateN))
     let or_l_176 := p.«⟪D800⟫»
     let or_178 : TsLean.JsNum ← if (_root_.Option.any (fun (present_177 : TsLean.JsNum) => (match present_177 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true)) or_l_176) then do
         or_l_176.getDM (TsLean.failModel TsLean.ModelError.unsupported)

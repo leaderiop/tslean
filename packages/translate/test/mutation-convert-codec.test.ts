@@ -432,6 +432,14 @@ describe("the block's structure on further shapes (codecBlock)", () => {
     expect(block).toContain(`    | .k r => ${C}.enc_Record_Kept r`)
   })
 
+  it("a record with a constant whose name no codec can write has none, and the program is translated (T-P6-279)", () => {
+    const types = [{ ...rec("Own", [["n", NUM]]), constants: [{ name: "\uDC04", value: "a" }] }, rec("Holds", [["o", R("Own")]]), rec("Ok", [["n", NUM]])] as unknown as TsirTypeDecl[]
+    const { view, mod } = viewOf(types)
+    expect(view.refused.get(id("Own"))).toBe('the name "\\udc04" contains a lone surrogate')
+    expect([...view.structural]).toEqual([])
+    expect(encLines(codecBlock(mod, view)).map((l) => l.split(" ")[1])).toEqual(["enc_Record_Ok", "dec_Record_Ok"])
+  })
+
   it("a refused record that holds a union is not structural (it has no encoder at all)", () => {
     const types = [rec("UA", [["a", NUM]]), union("U", "kind", [["A", "UA"]]), rec("OddU", [["\uD800", NUM], ["u", R("U")]])]
     const { view } = viewOf(types)

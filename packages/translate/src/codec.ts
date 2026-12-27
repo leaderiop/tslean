@@ -288,9 +288,10 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
       const form = f.optional && f.form.k === "option" ? f.form.some : f.form
       return { f, form, c: leanCodec(form, view), local: `f${i}`, name: leanLit(f.name), proj: projName(f.name) }
     })
-    const encOf = (pick: (x: (typeof fields)[number]) => string, constants: readonly VariantTag[]): string => {
-      const written = constants.map(({ field, tag }) => `(${leanLit(field)}, ${O}.${typeof tag === "string" ? "encStr" : "encBool"} ${tagTerm(tag)})`)
-      const parts = [...(written.length === 0 ? [] : [`[${written.join(", ")}]`]), ...fields.map((x) => (x.f.optional ? `${O}.optEnc ${x.name} ${pick(x)} x.${x.proj}` : `[(${x.name}, ${pick(x)} x.${x.proj})]`))]
+    // Rendered for every record, so that a name no codec can write refuses the declaration where a field's does.
+    const constants = constantFields(decl, view).map(({ field, tag }) => `(${leanLit(field)}, ${O}.${typeof tag === "string" ? "encStr" : "encBool"} ${tagTerm(tag)})`)
+    const encOf = (pick: (x: (typeof fields)[number]) => string, first: readonly string[]): string => {
+      const parts = [...(first.length === 0 ? [] : [`[${first.join(", ")}]`]), ...fields.map((x) => (x.f.optional ? `${O}.optEnc ${x.name} ${pick(x)} x.${x.proj}` : `[(${x.name}, ${pick(x)} x.${x.proj})]`))]
       return `TsLean.TslValue.recV (${parts.length === 0 ? "[]" : parts.join(" ++ ")})`
     }
     const lines = [
@@ -307,7 +308,7 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
       lines.push(
         `  /-- \`${docCommentText(decl.name)}\` → the structural \`{rec}\` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/`,
         `  ${keyword} ${encS} (${fields.length === 0 ? "_x" : "x"} : ${lean}) : TsLean.TslValue :=`,
-        `    ${encOf((x) => leanEncoder(x.form, view, "structural"), constantFields(decl, view))}`,
+        `    ${encOf((x) => leanEncoder(x.form, view, "structural"), constants)}`,
       )
     }
     return lines
