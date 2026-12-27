@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.43 |
+> | Revision | 1.44 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.44 (2026-12-27): CCR-EL-454 — T-P6-411 (ADR-EL-014, TSL-S3): §8.6 *What was compared* (new): a run says how many of the exported functions it compared, and has the verdict `nothing-compared` and exit 3 when that is none; the report is `tsl-drt-report/2`. *The ceilings* (new) hold what is not compared to one committed file. §8.7: the summary of the mutation check names every status, and the kill rate is over all mutants; the score, which left out what was not compared, is gone. No encoding changes |
 > | Change History | 1.43 (2026-12-27): CCR-EL-435 — T-P6-262 (ADR-EL-014, TSL-S3; EL-COMP-005 revision 1.47 §4): a `void` may be any value and the model holds none. §7.3: its codec is `TsLean.JsVoid`'s. §8.3: a value there is left out of the comparison, and §8.6 counts the cases (`dropped`) and names the blind spot. Before, a right program whose `void` function gives a value was reported as a divergence. The wire text does not change |
 > | Change History | 1.42 (2026-12-27): CCR-EL-450 — T-P6-405 (ADR-EL-014, D-06 A1): §8.3 *What is observed*: a timer that an earlier call left behind and that blocks a shared worker is a runner fault, also when the next case was sent already or is an `async` case that waits. That case got the timeout, the re-run of §8.5 its answer, and the gate passed with nothing reported. The faults of such a re-run are reported too. No encoding and no report key changes. |
 > | Change History | 1.41 (2026-12-27): CCR-EL-447 — T-P6-408 (ADR-EL-014, TSL-S3): §8.5 *Cases that have no end* (new) and *The time of the oracle* (new). An answer that took more than the short budget counts as none, whenever it is read. The limit on the Lean side is processor time of the oracle, as that on the Node side is; an oracle that stands still is a `harness` failure. Once three cases of a declaration are confirmed to have no end, its other cases get a tenth of the limit and no second try; the report counts those that had none (`cutShort`), and the outside pin fails on a declaration that has more of them than its pin (§8.6). An `unscripted` answer to an Effect request for which Node had no answer in time is `timeout/unscripted` (§8.1), no fault of the model's port call. A report without such a case has the same bytes. |
@@ -993,12 +994,12 @@ have the six-fold budget. `--full-limits` gives every case the full limits.
 Each declaration's inputs are drawn from its own seed, derived from the run
 seed and the declaration id, so they do not depend on which declarations ran,
 in which order or on how many lanes. The report `<profile>.json`
-(`tsl-drt-report/1`) states the TSIR it tested (`modules`, below), the seed,
+(`tsl-drt-report/2`) states the TSIR it tested (`modules`, below), the seed,
 cases per declaration, the per-declaration counts (cases, distinct inputs, agreeing `ok` and `throw`,
 of these the cases where a value at a place of type `void` was not compared, `dropped`, absent for 0,
 outside by reason, the out-of-model ratio, divergences, harness failures),
-the declarations not run, warnings (an out-of-model ratio above 50 %, or no
-agreement at all) and the blind spots (among them: "post-state is compared only
+the declarations not run (each with its reason and whether it is `exported`), warnings (an out-of-model ratio above 50 %, or
+nothing compared) and the blind spots (among them: "post-state is compared only
 for the parameters the effect summary declares mutated; any other argument
 mutation is a shape divergence", since a backward-mode declaration's post-state is
 compared and nothing else of an argument is; "a compiled answer where the model has none", §7.2,
@@ -1021,6 +1022,28 @@ both are byte-identical for one seed and corpus (`--bench` writes timings to
 `bench.json`). The gate passes only with zero divergences, zero flaky
 divergences and zero harness failures; the nightly profile also requires at
 least 10⁶ cases.
+
+**What was compared (T-P6-411).** No divergence in a function that never ran is
+no agreement. A function is **compared** when at least one of its cases has an
+answer on both sides, equal or not. `totals.exported` counts the exported
+functions of the run, those of `notRun` with `exported: true` included, and
+`totals.compared` those that were compared. The last line of a run gives both
+numbers ("compared n of N exported functions"), a line before it names the
+modules in which nothing was compared, and each declaration that did not run is
+printed with its reason. When nothing failed, `exported` is not 0 and `compared`
+is 0, the verdict is `nothing-compared`: the run does not say PASS, and `ts-lean
+drt` exits 3. A failure is a failure whatever was compared (exit 1), and with
+`--zones matrix` it outweighs a zone in which nothing was compared. A program
+without an exported function has nothing to compare: the run says so and passes.
+A declaration that is not exported is compared only where a compared function
+calls it, and its reason in `notRun` says that.
+
+**The ceilings (T-P6-411).** `.reports/tsl/drt/ceilings.json`
+(`tsl-drt-ceilings/1`) holds, for the corpus, the exported functions that are not
+compared, the modules in which nothing is, and the mutants that are not compared
+(§8.7). Check-step 80 holds the first two and check-step 86 the third. A higher
+number fails: something that was compared no longer is. A lower one fails too,
+until the file is lowered in the same commit.
 
 **The outside pin.** An outside case is not compared (§8.1), so a translation
 defect whose only effect is a model failure where the translator used to
@@ -1063,8 +1086,7 @@ reason. A held declaration with more such cases than its pin has is therefore
 numbers and names `--full-limits`, which decides. With no more than the pin has,
 the declaration is held, and a count above the pinned one by more than the cases
 the pin cut is a rise; the run says how many those are.
-The pin is checked by `outsideDrift` (`packages/drt/src/run.ts`); the report
-format is unchanged. Blind spots of the pin: a defect that turns an
+The pin is checked by `outsideDrift` (`packages/drt/src/run.ts`). Blind spots of the pin: a defect that turns an
 outside case of one reason into another reason whose pinned count was
 higher; a defect whose only effect is a timeout; and a defect made in the
 same change that moves its module's TSIR: that change re-pins (the stale pin
@@ -1256,14 +1278,14 @@ model and no held outside count rose: a count fell, or a `div?`/`crash`
 count rose; a model failure where the original answered is outside drift and
 kills; a result of this status or of `survived` whose run cut cases short, §8.5,
 states their number, since the difference may be in one of them), `unreachable` (its target does not occur in the
-corpus) or `stillborn` (it does not compile). A survivor counts against the
-score unless the script's equivalence register gives the argument that no
+corpus) or `stillborn` (it does not compile). A survivor fails the
+run unless the script's equivalence register gives the argument that no
 input distinguishes it; a registered mutant that is killed, or a register
-entry that names no current mutant, fails the run. The score is killed /
-(killed + unregistered survivors) and must be 100 %; the report also
-states the kill rate over every applicable non-equivalent mutant, with
-`uncompared` and `outside-only` counted as missed (they are the gate's
-coverage limits, not generator power).
+entry that names no current mutant, fails the run. The summary
+names every status with its count, which add up to all mutants, and then the
+kill rate over all of them (T-P6-411): a mutant that was not compared was not
+caught. There is no score over the compared ones alone. The number of
+`uncompared` mutants has a ceiling (§8.6).
 
 **What a result holds for (D-35).** Each result has a `key` of three hashes:
 `mutation` (the edit, and the modules and declarations of its run), `program`

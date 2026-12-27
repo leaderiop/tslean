@@ -2755,6 +2755,16 @@
     },
     {
       "decls": [],
+      "id": "b:not-compared",
+      "kind": "model-boundary",
+      "level": "ASSUMED",
+      "modules": [],
+      "scope": "theorem",
+      "source": null,
+      "statement": "no case of these functions was compared with Node, by themselves or through a function that calls them (.reports/tsl/drt/pr.json); a theorem about one holds of its Lean model, and nothing but the translator says that the model answers as the TypeScript does"
+    },
+    {
+      "decls": [],
       "id": "d:fixture.apps/permission-provenance.ts",
       "kind": "fixture-deviation",
       "level": "ASSUMED",
@@ -25696,6 +25706,7 @@
     "extracted": 399,
     "extractionRefused": 8,
     "proven": 956,
+    "provenNotCompared": 191,
     "theorems": 956,
     "theoremsAboutNoDeclaration": 182,
     "theoremsWithExternalHypotheses": 0,
@@ -30014,7 +30025,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30045,7 +30057,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30076,7 +30089,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30107,7 +30121,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30138,7 +30153,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30178,7 +30194,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30218,7 +30235,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30249,7 +30267,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30280,7 +30299,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30320,7 +30340,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30395,7 +30416,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30427,7 +30449,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30460,7 +30483,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30501,7 +30525,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30550,7 +30575,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30582,7 +30608,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30614,7 +30641,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30646,7 +30674,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30678,7 +30707,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30710,7 +30740,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30742,7 +30773,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30774,7 +30806,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30806,7 +30839,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -32741,7 +32775,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -32781,7 +32816,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -32813,7 +32849,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -32850,7 +32887,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -32896,7 +32934,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -32933,7 +32972,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -32987,7 +33027,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33024,7 +33065,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33061,7 +33103,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33107,7 +33150,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33149,7 +33193,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33203,7 +33248,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33242,7 +33288,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33348,7 +33395,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33379,7 +33427,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33409,7 +33458,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33635,7 +33685,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33676,7 +33727,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33733,7 +33785,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33766,7 +33819,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33799,7 +33853,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -33960,7 +34015,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -34094,7 +34150,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -34127,7 +34184,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -34175,7 +34233,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -35491,7 +35550,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -35528,7 +35588,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -35565,7 +35626,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -35602,7 +35664,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -35639,7 +35702,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -35676,7 +35740,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -35731,7 +35796,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -35778,7 +35844,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -35816,7 +35883,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -35854,7 +35922,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -35893,7 +35962,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -35931,7 +36001,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -35986,7 +36057,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -36024,7 +36096,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -36071,7 +36144,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -36109,7 +36183,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -36286,7 +36361,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -36323,7 +36399,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -36369,7 +36446,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -36439,7 +36517,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -36476,7 +36555,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -36513,7 +36593,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -36720,7 +36801,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -36763,7 +36845,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -36806,7 +36889,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -36849,7 +36933,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -36883,7 +36968,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -36918,7 +37004,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -36969,7 +37056,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -37012,7 +37100,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -37063,7 +37152,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -37138,7 +37228,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -37197,7 +37288,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -37248,7 +37340,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -37291,7 +37384,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -37325,7 +37419,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -37359,7 +37454,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -37394,7 +37490,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -37437,7 +37534,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -37471,7 +37569,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -37501,7 +37600,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37531,7 +37631,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37561,7 +37662,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37591,7 +37693,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37621,7 +37724,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37651,7 +37755,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37681,7 +37786,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37711,7 +37817,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37741,7 +37848,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37772,7 +37880,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37802,7 +37911,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37832,7 +37942,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37872,7 +37983,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37902,7 +38014,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37932,7 +38045,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37962,7 +38076,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -37992,7 +38107,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38023,7 +38139,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38053,7 +38170,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38083,7 +38201,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38113,7 +38232,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38143,7 +38263,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38173,7 +38294,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38203,7 +38325,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38234,7 +38357,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38264,7 +38388,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38294,7 +38419,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38324,7 +38450,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38354,7 +38481,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38384,7 +38512,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38414,7 +38543,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38444,7 +38574,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38475,7 +38606,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38505,7 +38637,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38535,7 +38668,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38565,7 +38699,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38595,7 +38730,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -38625,7 +38761,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -43217,7 +43354,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43248,7 +43386,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43311,7 +43450,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43348,7 +43488,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43382,7 +43523,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43416,7 +43558,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43447,7 +43590,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43478,7 +43622,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43514,7 +43659,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43548,7 +43694,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43581,7 +43728,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43615,7 +43763,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43648,7 +43797,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43683,7 +43833,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43717,7 +43868,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43754,7 +43906,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43789,7 +43942,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43824,7 +43978,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43859,7 +44014,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43894,7 +44050,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43928,7 +44085,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -43988,7 +44146,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -44023,7 +44182,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -44096,7 +44256,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -44132,7 +44293,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -44166,7 +44328,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -44199,7 +44362,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -44233,7 +44397,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -44266,7 +44431,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -44297,7 +44463,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -47631,7 +47798,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
@@ -47664,7 +47832,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
@@ -47697,7 +47866,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
@@ -47730,7 +47900,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
@@ -47763,7 +47934,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
@@ -47796,7 +47968,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/PolicyRelationshipSignature.lean",
@@ -52130,7 +52303,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/RecordUnknownWidening.lean",
@@ -52159,7 +52333,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/RecordUnknownWidening.lean",
@@ -52188,7 +52363,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/RecordUnknownWidening.lean",
@@ -52217,7 +52393,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/RecordUnknownWidening.lean",
@@ -52246,7 +52423,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/RecordUnknownWidening.lean",
@@ -53887,7 +54065,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaStructWidening.lean",
@@ -53916,7 +54095,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaStructWidening.lean",
@@ -53946,7 +54126,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaStructWidening.lean",
@@ -53976,7 +54157,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaStructWidening.lean",
@@ -54134,7 +54316,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54167,7 +54350,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54200,7 +54384,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54233,7 +54418,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54266,7 +54452,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54299,7 +54486,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54328,7 +54516,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54360,7 +54549,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54392,7 +54582,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54424,7 +54615,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54456,7 +54648,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54488,7 +54681,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54521,7 +54715,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54554,7 +54749,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54587,7 +54783,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54620,7 +54817,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54653,7 +54851,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54682,7 +54881,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54711,7 +54911,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -54740,7 +54941,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",

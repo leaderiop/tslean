@@ -1815,8 +1815,7 @@
     "errors": 0,
     "wrongEquivalenceClaims": 0,
     "staleEquivalenceClaims": 0,
-    "score": 100,
-    "killRate": 70.27
+    "killRate": 69.33
   },
   "byOperator": {
     "code-point-sort": {

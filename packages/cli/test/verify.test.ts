@@ -5,10 +5,11 @@ import { describe, expect, it } from "vitest"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { moduleHash } from "@ts-lean/tsir"
 import { CLAIM_LEVEL_DEFINITIONS } from "../src/claims.ts"
-import { assembleReport, fixtureDeviations, reportDigest, validateReport } from "../src/commands/verify.ts"
+import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
+import { assembleReport, fixtureDeviations, reportDigest, textSummary, validateReport } from "../src/commands/verify.ts"
 import type { ReportStep } from "../src/commands/verify.ts"
 import { checkToolchainVersion, processToolchain, resolveLake } from "../src/lean/index.ts"
-import { combineTslC3, outcomeDeclarations, reportDeclarations, tslC3, tslC3Line } from "../src/tsl-c3.ts"
+import { combineTslC3, outcomeDeclarations, realmReliance, reportDeclarations, tslC3, tslC3Line } from "../src/tsl-c3.ts"
 import { DOUBLE, REPO, exists, keptElaborations, removeScratch, runCli, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 
@@ -354,6 +355,32 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
       ],
     },
   }
+
+  it("a theorem about a function that was never compared with Node says so and keeps its status (T-P6-411)", () => {
+    const f = `v:${path}#f`
+    const g = `v:${path}#g`
+    const row = (key: string, ok: number) => ({ key, seed: 1, cases: 4, distinctInputs: 4, ok, throw: 0, outOfModel: 4 - ok, outside: {}, outOfModelRatio: 0, divergences: 0, harness: 0 })
+    const of = (rows: readonly object[] | null, tsirHash = moduleHash(mod)) => {
+      const drt = rows === null ? null : { report: "pr.json", doc: { format: DRT_REPORT_FORMAT, modules: [{ path, tsirHash }], functions: rows } }
+      const report = assembleReport({ ...ctx, drt } as Parameters<typeof assembleReport>[0], steps) as { declarations: Parameters<typeof reportDeclarations>[1]; theorems: { boundaries: string[]; status: string }[]; summary: Record<string, number>; assumptions: { id: string; statement: string }[]; verdict: string }
+      expect(validateReport(report)).toEqual([])
+      expect(report.verdict).toBe("pass")
+      expect(report.theorems.map((t) => t.status)).toEqual(["PROVEN", "UNPROVEN"])
+      const counted = reportDeclarations(ctx.manifest as Parameters<typeof reportDeclarations>[0], report.declarations)
+      const text = textSummary(report, false, tslC3(counted), realmReliance(counted, ctx.manifest.realmReliances))
+      expect(text.includes("never compared with Node")).toBe(report.theorems.some((t) => t.boundaries.includes("not-compared")))
+      return { boundaries: report.theorems.map((t) => t.boundaries), proven: report.summary.provenNotCompared, why: report.assumptions.find((a) => a.id === "b:not-compared")?.statement, text }
+    }
+    // f calls g: a comparison of f reaches g, one of g does not reach f
+    expect(of([row(f, 4)])).toMatchObject({ boundaries: [["model-fault"], ["model-fault"]], proven: 0, why: undefined })
+    const onlyG = of([row(f, 0), row(g, 4)])
+    expect(onlyG).toMatchObject({ boundaries: [["model-fault", "not-compared"], ["model-fault"]], proven: 1, why: expect.stringContaining("(pr.json)") })
+    expect(onlyG.text).toContain("1 PROVEN (1 of them about a function that was never compared with Node)")
+    // a report on another TSIR of the module, and none at all, compared nothing
+    const both = [["model-fault", "not-compared"], ["model-fault", "not-compared"]]
+    expect(of([row(f, 4)], "0".repeat(64))).toMatchObject({ boundaries: both, proven: 1 })
+    expect(of(null)).toMatchObject({ boundaries: both, proven: 1, why: expect.stringContaining("this project has no DRT report") })
+  })
 
   it("attributes exact boundaries, realm reliances and trust points to declarations, and follows the dependency closure", () => {
     const report = assembleReport(ctx, steps) as Report

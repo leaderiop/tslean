@@ -1,0 +1,138 @@
+import { readFileSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { DRT_REPORT_FORMAT, mergeReports, modulesNotCompared } from "@ts-lean/drt"
+import type { DrtReport, FunctionReport, NotRun } from "@ts-lean/drt"
+import { describe, expect, it } from "vitest"
+import { NOT_COMPARED_BOUNDARY, claimInvariants, notComparedDeclarations } from "../src/claims.ts"
+import { NOTHING_COMPARED_EXIT, comparedLines, exitOf, exitOfBoth, verdictLine } from "../src/commands/drt.ts"
+import { renderSummary } from "../src/commands/report.ts"
+import { comparedFunctions } from "../src/commands/verify.ts"
+import { combine, plain, resum, world } from "./support/claims-world.ts"
+import type { World } from "./support/claims-world.ts"
+
+/* T-P6-411 (EL-COMP-009 §8.6, EL-COMP-013 §7): nothing compared is no agreement. The DRT says how much it compared with Node
+ * and does not pass when that is nothing; a theorem about a function that no comparison reached says so and stays PROVEN. */
+
+const REPO = resolve(import.meta.dirname, "../../..")
+
+const ran = (key: string, over: Partial<FunctionReport> = {}): FunctionReport =>
+  ({ key, seed: 1, cases: 4, distinctInputs: 4, ok: 4, throw: 0, outOfModel: 0, outside: {}, outOfModelRatio: 0, divergences: 0, harness: 0, ...over })
+const outside = (key: string): FunctionReport => ran(key, { ok: 0, outOfModel: 4, outside: { "fail:unsupported": 4 }, outOfModelRatio: 1 })
+const refused = (key: string): NotRun => ({ key, exported: true, reason: "no oracle: unknown has no tsl-value/0 form" })
+const inner = (key: string): NotRun => ({ key, exported: false, reason: "not exported" })
+/** The report a run of one process gives: `mergeReports` computes the totals and the verdict anew. */
+const report = (functions: readonly FunctionReport[], notRun: readonly NotRun[], over: Partial<DrtReport> = {}): DrtReport =>
+  mergeReports([{
+    format: DRT_REPORT_FORMAT, modules: [], profile: "pr", seed: 7, casesPerFunction: 4, timeoutMs: 100, verdict: "pass",
+    totals: { exported: 0, compared: 0, functions: 0, cases: 0, agree: 0, ok: 0, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
+    functions, notRun, warnings: [], blindSpots: [], divergences: [], harness: [], ...over,
+  }])
+
+describe("the verdict of a run says how much it compared", () => {
+  const A = "v:a.ts#f"
+  const B = "v:b.ts#g"
+  it.each([
+    ["no exported function", [], [inner(A)], "pass", 0, "drt: PASS: no exported function, so nothing to compare (seed 7)", 0, 0],
+    ["all compared", [ran(A), ran(B)], [inner("v:a.ts#k")], "pass", 0, "drt: PASS: compared 2 of 2 exported functions (seed 7)", 2, 2],
+    ["one that only throws is compared", [ran(A, { ok: 0, throw: 4 })], [], "pass", 0, "drt: PASS: compared 1 of 1 exported function (seed 7)", 1, 1],
+    ["some compared", [ran(A)], [refused(B)], "pass", 0, "drt: PASS: compared 1 of 2 exported functions (seed 7)", 2, 1],
+    ["none has a form on the wire", [], [refused(A), refused(B), inner("v:a.ts#k")], "nothing-compared", 3, "drt: NOTHING COMPARED: 0 of 2 exported functions compared with Node, so this run says nothing about the translation (seed 7)", 2, 0],
+    ["every case outside the model", [outside(A)], [], "nothing-compared", 3, "drt: NOTHING COMPARED: 0 of 1 exported function compared with Node, so this run says nothing about the translation (seed 7)", 1, 0],
+  ] as const)("%s", (_, functions, notRun, verdict, code, line, exported, compared) => {
+    const r = report(functions, notRun)
+    expect(r.verdict).toBe(verdict)
+    expect(r.totals).toMatchObject({ exported, compared })
+    expect(exitOf(r, true)).toBe(code)
+    expect(verdictLine(r, true)).toBe(line)
+    expect(exitOf(r, false)).toBe(1)
+    expect(verdictLine(r, false)).toMatch(/^drt: FAIL: /)
+  })
+
+  it("a failure stays a failure when nothing agreed: a divergence, and a harness error", () => {
+    const wrong = report([ran(A, { ok: 0, divergences: 4 })], [])
+    expect([wrong.verdict, wrong.totals.compared, exitOf(wrong, true)]).toEqual(["fail", 1, 1])
+    const broken = report([ran(A, { cases: 1, ok: 0, harness: 1 })], [], { harness: [{ key: A, caseIndex: 0, input: [], detail: "x" }] as unknown as DrtReport["harness"] })
+    expect([broken.verdict, broken.totals.compared, exitOf(broken, true)]).toEqual(["fail", 0, 1])
+    expect(NOTHING_COMPARED_EXIT).toBe(3)
+    // over several zones, in either order
+    expect([[0, 0], [0, 3], [3, 0], [3, 1], [1, 3], [0, 1], [1, 0]].map(([a, b]) => exitOfBoth(a!, b!))).toEqual([0, 3, 3, 1, 1, 1, 1])
+  })
+
+  it("the modules in which nothing was compared are named, unless that is the whole run; one that exports nothing is none", () => {
+    const some = report([ran(A), outside("v:c.ts#h")], [refused(B), refused("v:a.ts#z"), inner("v:d.ts#k")])
+    expect(modulesNotCompared(some)).toEqual(["b.ts", "c.ts"])
+    expect(comparedLines(some)).toEqual(["drt: nothing was compared with Node in 2 modules: b.ts, c.ts"])
+    expect(comparedLines(report([ran(A)], [inner(B)]))).toEqual([])
+    expect(comparedLines(report([], [refused(B)]))).toEqual([])
+  })
+})
+
+describe("a declaration is compared by itself or through a compared one that calls it", () => {
+  it("follows the calls to their end, also round a cycle, and never backwards", () => {
+    const deps = new Map([["f", ["g"]], ["g", ["h", "f"]], ["caller", ["f", "alone"]]])
+    expect([...notComparedDeclarations(["f", "g", "h", "caller", "alone"], ["f"], deps)]).toEqual(["caller", "alone"])
+    expect([...notComparedDeclarations(["f"], [], deps)]).toEqual(["f"])
+  })
+
+  it("verify reads the compared functions of a report of this format that ran on the TSIR it verifies", () => {
+    const now = new Map([["a.ts", "1"], ["b.ts", "2"]])
+    const doc = { format: DRT_REPORT_FORMAT, modules: [{ path: "a.ts", tsirHash: "1" }, { path: "b.ts", tsirHash: "old" }], functions: [ran("v:a.ts#f"), outside("v:a.ts#g"), ran("v:a.ts#d", { ok: 0, divergences: 1 }), ran("v:b.ts#h")] }
+    expect(comparedFunctions(doc, now)).toEqual(["v:a.ts#f", "v:a.ts#d"])
+    expect(comparedFunctions({ ...doc, format: "tsl-drt-report/1" }, now)).toEqual([])
+    expect(comparedFunctions(null, now)).toEqual([])
+    expect(comparedFunctions(undefined, now)).toEqual([])
+  })
+})
+
+describe("a PROVEN theorem about a function that was never compared says so (tsl-claims/1)", () => {
+  /** The world with a theorem about `h`, which the DRT did not run; `change` edits it before the combination. */
+  const withTheorem = (id: string, change: (w: World) => void = () => {}): any => {
+    const w = world()
+    w.verify.declarations.find((d: any) => d.id === id).theorems = [{ name: "thm_x", status: "PROVEN" }]
+    w.verify.theorems.push({ name: "thm_x", status: "PROVEN", kernelChecked: true, axioms: [], about: [id], boundaries: [], assumptions: [], hypotheses: [] })
+    change(w)
+    resum(w)
+    return plain(combine(w))
+  }
+  const theoremOf = (doc: any, id: string): any => doc.declarations.find((d: any) => d.id === id).theorems.find((t: any) => t.name === "thm_x")
+
+  it("it keeps its level, carries the boundary, and the verdict holds; the summary counts it", () => {
+    const doc = withTheorem("v:b.ts#h")
+    const t = theoremOf(doc, "v:b.ts#h")
+    expect(t.headline.level).toBe("PROVEN")
+    expect(t.boundaries).toEqual([NOT_COMPARED_BOUNDARY])
+    expect(doc.verdict).toBe("pass")
+    expect(claimInvariants(doc)).toEqual([])
+    expect(renderSummary(doc).filter((l) => l.includes(NOT_COMPARED_BOUNDARY))).toEqual([expect.stringContaining("1 PROVEN theorem(s) are about a function that was never compared with Node")])
+  })
+
+  it("a function that a compared one calls carries none, and verify's own judgement is replaced", () => {
+    const stale = (w: World): void => void (w.verify.theorems.at(-1).boundaries = [NOT_COMPARED_BOUNDARY])
+    const called = withTheorem("v:b.ts#h", (w) => {
+      stale(w)
+      w.verify.declarations.find((d: any) => d.id === "v:a.ts#f").deps = ["v:a.ts#g", "v:b.ts#h"]
+    })
+    expect(theoremOf(called, "v:b.ts#h").boundaries).toEqual([])
+    const own = withTheorem("v:a.ts#g", stale)
+    expect(theoremOf(own, "v:a.ts#g").boundaries).toEqual([])
+    expect(renderSummary(own).filter((l) => l.includes(NOT_COMPARED_BOUNDARY))).toEqual([])
+  })
+
+  it("the gate judges the boundary again: one left out and one invented are violations", () => {
+    const without = withTheorem("v:b.ts#h")
+    theoremOf(without, "v:b.ts#h").boundaries = []
+    expect(claimInvariants(without).join("\n")).toContain(`boundaries: missing ${NOT_COMPARED_BOUNDARY}`)
+    const invented = withTheorem("v:a.ts#g")
+    theoremOf(invented, "v:a.ts#g").boundaries = [NOT_COMPARED_BOUNDARY]
+    expect(claimInvariants(invented).join("\n")).toContain(`boundaries: carries ${NOT_COMPARED_BOUNDARY}`)
+  })
+})
+
+describe("the committed PR report of the corpus", () => {
+  it("has the numbers of its own rows, and passes", () => {
+    const pin = JSON.parse(readFileSync(join(REPO, ".reports/tsl/drt/pr.json"), "utf8")) as DrtReport
+    expect(pin.format).toBe(DRT_REPORT_FORMAT)
+    expect(pin.verdict).toBe("pass")
+    expect(mergeReports([pin]).totals).toEqual(pin.totals)
+  })
+})

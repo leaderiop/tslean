@@ -192,7 +192,7 @@ describe("ts-lean drt --zones matrix (T-P6-77)", { timeout: 3600000 }, () => {
       expect(reportAt(join(r.out, zone)), zone).toMatchObject({ zone, verdict: "pass", divergences: [], harness: [] })
       expect(existsSync(join(r.out, zone, "divergences.json"))).toBe(true)
     }
-    expect([...r.stdout.matchAll(/^drt: PASS \(seed \d+, zone (.*)\)$/gm)].map((m) => m[1])).toEqual(SPEC_ZONES)
+    expect([...r.stdout.matchAll(/^drt: PASS: compared \d+ of \d+ exported functions? \(seed \d+, zone (.*)\)$/gm)].map((m) => m[1])).toEqual(SPEC_ZONES)
     expect(existsSync(join(r.out, "pr.json"))).toBe(false)
   })
 

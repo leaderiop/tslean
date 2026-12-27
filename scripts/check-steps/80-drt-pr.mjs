@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { TSLEAN_FILES, TSLEAN_OPTIONAL, TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
@@ -22,13 +22,16 @@ export const title = "ts-lean drt --profile pr (DRT gate: Node vs the Lean oracl
  * has fails too: a rise could be hidden in one (T-P6-408, `--full-limits`
  * decides). A change that legitimately raises an outside count
  * re-pins by regenerating the report (`ts-lean drt --profile pr`, then commit
- * `.reports/tsl/drt/pr.json`) and justifies the rise in its handoff. */
+ * `.reports/tsl/drt/pr.json`) and justifies the rise in its handoff.
+ *
+ * T-P6-411: a run that passes is held to the committed ceilings of what was never compared with Node
+ * (`scripts/lib/drt-ceilings.mjs`), in both directions. */
 /** The committed PR report the run is held to (the outside pin). */
 export const PIN = ".reports/tsl/drt/pr.json"
 
 /** What the result depends on (scripts/lib/step-record.mjs). */
 export const inputs = {
-  files: [...TS_LEAN_FILES, ...TSLEAN_FILES, "lean/TsLeanCorpus.lean", "lean/TsLeanCorpus", "fixtures/apps", "fixtures/golden/tsir", PIN],
+  files: [...TS_LEAN_FILES, ...TSLEAN_FILES, "lean/TsLeanCorpus.lean", "lean/TsLeanCorpus", "fixtures/apps", "fixtures/golden/tsir", PIN, ".reports/tsl/drt/ceilings.json", "scripts/lib/drt-ceilings.mjs"],
   optional: [...TS_LEAN_OPTIONAL, ...TSLEAN_OPTIONAL],
   tools: ["lean"],
 }
@@ -39,12 +42,14 @@ export function drtArgv(out) {
 }
 
 /** `spawn` is injectable for tests/check-step-80-pin.test.ts (the default is the real `spawnSync`). */
-export function run({ spawn = spawnSync } = {}) {
+export async function run({ spawn = spawnSync, root = process.cwd() } = {}) {
   const out = mkdtempSync(path.join(tmpdir(), "tsl-drt-pr-"))
   try {
     const result = spawn(process.execPath, drtArgv(out), { stdio: ["ignore", "inherit", "inherit"] })
     if (result.error !== undefined) throw result.error
-    return result.status ?? 1
+    if (result.status !== 0) return result.status ?? 1
+    const { countsOfDrt, reportCeilings } = await import("../lib/drt-ceilings.mjs")
+    return reportCeilings(root, countsOfDrt(JSON.parse(readFileSync(path.join(out, "pr.json"), "utf8"))))
   } finally {
     rmSync(out, { recursive: true, force: true })
   }

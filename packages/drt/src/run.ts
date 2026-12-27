@@ -945,16 +945,48 @@ export interface HarnessRecord {
   readonly detail: string
 }
 
+/** `/2` (T-P6-411): the verdict `nothing-compared`, `totals.exported` and `totals.compared`, and `exported` of an entry of
+ * `notRun`. */
+export const DRT_REPORT_FORMAT = "tsl-drt-report/2"
+
+/** A declaration that was not run. `exported`: a caller outside the module can call it, so the run owed it a comparison. */
+export interface NotRun {
+  readonly key: string
+  readonly exported: boolean
+  readonly reason: string
+}
+
+/** Whether at least one case of a function was compared with Node: both sides answered, and agreed or did not. */
+export const wasCompared = (f: Pick<FunctionReport, "ok" | "throw" | "divergences">): boolean => f.ok + f.throw + f.divergences > 0
+
+/** The modules that export a function of which none was compared, sorted. */
+export function modulesNotCompared(report: Pick<DrtReport, "functions" | "notRun">): string[] {
+  const compared = new Map<string, boolean>()
+  const see = (key: string, was: boolean): void => {
+    const module = idModule(key) ?? key
+    compared.set(module, (compared.get(module) ?? false) || was)
+  }
+  for (const f of report.functions) see(f.key, wasCompared(f))
+  for (const n of report.notRun) if (n.exported) see(n.key, false)
+  return [...compared].filter(([, was]) => !was).map(([m]) => m).sort()
+}
+
 export interface DrtReport {
-  readonly format: "tsl-drt-report/1"
+  readonly format: typeof DRT_REPORT_FORMAT
   /** The TSIR modules the run read, sorted by path. */
   readonly modules: readonly DrtModuleHash[]
   readonly profile: string
   readonly seed: number
   readonly casesPerFunction: number
   readonly timeoutMs: number
-  readonly verdict: "pass" | "fail"
+  /** `nothing-compared`: nothing failed, and of the exported functions none was compared, so there is no agreement either
+   * (T-P6-411, EL-COMP-009 §8.6). A program without an exported function has nothing to compare and passes. */
+  readonly verdict: "pass" | "fail" | "nothing-compared"
   readonly totals: {
+    /** The exported functions (and constants) of the run, and those of them with a compared case ({@link wasCompared}). */
+    readonly exported: number
+    readonly compared: number
+    /** The declarations that ran. */
     readonly functions: number
     readonly cases: number
     readonly agree: number
@@ -969,7 +1001,7 @@ export interface DrtReport {
     readonly harness: number
   }
   readonly functions: readonly FunctionReport[]
-  readonly notRun: readonly { readonly key: string; readonly reason: string }[]
+  readonly notRun: readonly NotRun[]
   /** One record per schema input domain of a declaration the run read (T-P5-12, EL-COMP-011 §6), sorted by
    * declaration then parameter: raw evidence (how the parameter was drawn, how many arguments were checked against
    * the schema and how many it rejected), never a level; `claims.judgeInputDomain` in the CLI decides whether it
@@ -1554,13 +1586,13 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   // A zone-less run of a program that reads local time is a UTC run (`zonelessProblem` admitted it): the report says so.
   const zone = opts.zone?.name ?? (opts.functions.some((f) => f.readsLocalTime === true) ? "UTC" : undefined)
   const sorted = [...opts.functions].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-  const notRun: { key: string; reason: string }[] = []
+  const notRun: NotRun[] = []
   const runnable: DrtFunction[] = []
   for (const fn of sorted) {
     const member = classMember(fn)
-    if (member !== null) notRun.push({ key: fn.key, reason: `a class member (${member}): Node cannot call it as a module export; it runs through the exported functions that use the class` })
-    else if (!fn.exported) notRun.push({ key: fn.key, reason: "not exported: Node cannot call it (reached through the exported functions)" })
-    else if (fn.refused !== null) notRun.push({ key: fn.key, reason: `no oracle: ${fn.refused}` })
+    if (member !== null) notRun.push({ key: fn.key, exported: false, reason: `a class member (${member}): Node cannot call it as a module export; it is compared only where a compared function uses the class` })
+    else if (!fn.exported) notRun.push({ key: fn.key, exported: false, reason: "not exported: Node cannot call it; it is compared only where a compared function calls it" })
+    else if (fn.refused !== null) notRun.push({ key: fn.key, exported: true, reason: `no oracle: ${fn.refused}` })
     else {
       try {
         if (hasInputs(fn)) sampleArbitrary(fn, opts.codec, opts.literals?.get(fn.module))
@@ -1569,7 +1601,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
         // A parameter type without a form (T-VAL-06): the codec's refusal text, which the
         // translator's oracle entry carries for the same type; the generator's own
         // refusals (a raw position, no finite value) keep their wording.
-        notRun.push({ key: fn.key, reason: failure instanceof TslValueError ? `no oracle: ${failure.reason}` : `no generator: ${failure instanceof Error ? failure.message : String(failure)}` })
+        notRun.push({ key: fn.key, exported: true, reason: failure instanceof TslValueError ? `no oracle: ${failure.reason}` : `no generator: ${failure instanceof Error ? failure.message : String(failure)}` })
       }
     }
   }
@@ -1691,7 +1723,7 @@ export const clockWarning = (key: string, excluded: number, cases: number): stri
 function finalizeReport(
   opts: Pick<DrtOptions, "profile" | "seed" | "casesPerFunction" | "timeoutMs" | "modules">,
   functions: readonly FunctionReport[],
-  notRun: readonly { readonly key: string; readonly reason: string }[],
+  notRun: readonly NotRun[],
   divergences: readonly DivergenceRecord[],
   harness: readonly HarnessRecord[],
   faultWarnings: readonly string[] = [],
@@ -1706,11 +1738,13 @@ function finalizeReport(
     if (clock > 0) warnings.push(clockWarning(f.key, clock, f.cases))
     if (f.outOfModelRatio > 0.5) warnings.push(`${f.key}: ${Math.round(f.outOfModelRatio * 100)} % of the cases are outside the model (${Object.entries(f.outside).map(([r, c]) => `${r} ${c}`).join(", ")}): add preconditions or SMT inputs (T-PS-05)`)
     if (f.cutShort !== undefined) warnings.push(cutShortWarning(f.key, f.cutShort, opts.timeoutMs))
-    if (f.ok + f.throw === 0) warnings.push(`${f.key}: no case agreed on a value (nothing was compared)`)
+    if (!wasCompared(f)) warnings.push(`${f.key}: no case agreed on a value (nothing was compared)`)
   }
   pushAll(warnings, [...faultWarnings].sort())
   const flaky = divergences.filter((d) => d.status === "flaky").length
   const totals = {
+    exported: functions.length + notRun.filter((n) => n.exported).length,
+    compared: functions.filter(wasCompared).length,
     functions: functions.length,
     cases: sum((f) => f.cases),
     agree: sum((f) => f.ok + f.throw),
@@ -1726,13 +1760,13 @@ function finalizeReport(
   // A `fault` divergence belongs to no case, so the case counts stay as they were and the record itself fails the gate.
   const pass = divergences.length === 0 && totals.divergences === 0 && totals.harness === 0 && flaky === 0 && totals.cases === totals.agree + totals.outOfModel + totals.divergences + sum((f) => f.harness)
   return {
-    format: "tsl-drt-report/1",
+    format: DRT_REPORT_FORMAT,
     modules: sortedModules(opts.modules),
     profile: opts.profile,
     seed: opts.seed,
     casesPerFunction: opts.casesPerFunction,
     timeoutMs: opts.timeoutMs,
-    verdict: pass ? "pass" : "fail",
+    verdict: !pass ? "fail" : totals.exported > 0 && totals.compared === 0 ? "nothing-compared" : "pass",
     totals,
     functions,
     notRun,
@@ -1824,7 +1858,7 @@ export interface OutsideDrift {
  * {@link OUTSIDE_PIN_EXEMPT} reasons are not held. A case that was cut short in the pinned run may be one of the higher count
  * now, so a rise is one above both together (`loose`); a declaration with more such cases than the pin has is `undecided`. A pin of other run parameters is refused (the string says why). */
 export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | string {
-  if (pin.format !== "tsl-drt-report/1") return "the pin is not a tsl-drt-report/1 report"
+  if (pin.format !== DRT_REPORT_FORMAT) return `the pin is not a ${DRT_REPORT_FORMAT} report (regenerate it: ts-lean drt --profile pr)`
   for (const field of ["profile", "seed", "casesPerFunction", "timeoutMs"] as const) {
     if (pin[field] !== report[field]) return `the pin is of another run: ${field} ${String(pin[field])}, this run ${String(report[field])}`
   }

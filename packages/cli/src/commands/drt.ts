@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { moduleHash } from "@ts-lean/tsir"
 import type { GoldenSchemaDomain, TsirModule } from "@ts-lean/tsir"
-import { ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, keepCompileCacheIn, mergeReports, outsideDrift, runDrt, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
+import { DRT_REPORT_FORMAT, ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, keepCompileCacheIn, mergeReports, modulesNotCompared, outsideDrift, runDrt, wasCompared, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport, DrtZone, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
@@ -42,7 +42,8 @@ import type { InterruptGuard } from "../pipeline/oracle-build.ts"
  *
  * Exit codes: 0 the gate passes (no divergence, no flaky divergence, no
  * harness error, no outside count above the pin, a fresh pin, and the nightly
- * case floor is met), in every zone run; 1 it fails; 2 usage error, a zone refusal, unreadable TSIR or pin, a pin of other
+ * case floor is met, and an exported function was compared or there is none), in every zone run; 1 it fails; 3 nothing
+ * failed and none of the exported functions was compared (T-P6-411); 2 usage error, a zone refusal, unreadable TSIR or pin, a pin of other
  * run parameters, or the oracle does not build (or its build outlived the
  * bound: `oracle build timed out after <N>s`).
  *
@@ -133,7 +134,7 @@ export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
       args.oracleBuildTimeout = seconds
     } else if (a === "--pin") {
       const v = value()
-      if (v === undefined || v === "") return "--pin needs a report file (a tsl-drt-report/1 of the same run parameters)"
+      if (v === undefined || v === "") return `--pin needs a report file (a ${DRT_REPORT_FORMAT} of the same run parameters)`
       args.pin = v
     } else if (a === "--zone") {
       const v = value()
@@ -225,6 +226,7 @@ Exit codes:
      the --pin, no more cases stopped early than it has, and its TSIR is the run's (nightly: the case floor met);
      with --zones matrix, in every zone
   1  fail
+  3  nothing compared: there are exported functions, none of them was compared with Node, and nothing failed
   2  usage error, a program that reads local time outside UTC with no --zone,
      a --zone for a program that reads none, unreadable TSIR or --pin, a --pin of other run parameters,
      or the oracle does not build (or timed out)
@@ -365,7 +367,7 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     }
     const code = await runAndReport(args, argv, root, options, runnable.length, pin, guard, zone, args.zones ? resolve(root, args.out, name) : resolve(root, args.out))
     if (code === 2) return 2
-    if (code !== 0) exit = 1
+    exit = exitOfBoth(exit, code)
   }
   return exit
 }
@@ -423,8 +425,16 @@ async function runAndReport(args: DrtArgs, argv: readonly string[], root: string
     writeFileSync(join(out, "bench.json"), `${JSON.stringify(bench, null, 2)}\n`)
     console.log(`drt bench: ${bench.casesPerSecondPerProcess} cases/s per process (${bench.processes} process(es))`)
   }
-  return report.verdict === "pass" && floorMet && (drift === null || pinHolds(drift)) ? 0 : 1
+  return exitOf(report, floorMet && (drift === null || pinHolds(drift)))
 }
+
+/** The exit code of a run in which no exported function was compared and nothing failed (T-P6-411): no agreement, no defect. */
+export const NOTHING_COMPARED_EXIT = 3
+/** The exit code of two zones: a failure in one outweighs a zone in which nothing was compared, and that a pass. */
+export const exitOfBoth = (a: number, b: number): number => (a === 1 || b === 1 ? 1 : Math.max(a, b))
+/** The exit code of one run; `held`: the case floor is met and the pin holds. */
+export const exitOf = (report: Pick<DrtReport, "verdict">, held: boolean): number =>
+  report.verdict === "fail" || !held ? 1 : report.verdict === "nothing-compared" ? NOTHING_COMPARED_EXIT : 0
 
 type ShardSpawn = (command: string, args: readonly string[], options: { readonly cwd: string; readonly env: Readonly<Record<string, string | undefined>>; readonly stdio: readonly ["pipe", "pipe", "pipe"] }) => DrtChild
 
@@ -527,7 +537,27 @@ function printSummary(report: DrtReport, floorMet: boolean, pinned: { readonly f
   if (!floorMet) console.log(`drt: FAIL: the nightly profile needs at least ${NIGHTLY_MIN_TOTAL} cases, ran ${t.cases}`)
   if (pinned !== null) for (const line of pinLines(pinned.file, pinned.drift)) console.log(line)
   const drifted = pinned !== null && !pinHolds(pinned.drift)
-  console.log(`drt: ${report.verdict === "pass" && floorMet && !drifted ? "PASS" : "FAIL"} (seed ${report.seed}${report.zone === undefined ? "" : `, zone ${report.zone}`})`)
+  for (const line of comparedLines(report)) console.log(line)
+  console.log(verdictLine(report, floorMet && !drifted))
+}
+
+const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`
+
+/** The modules in which nothing was compared, for a run that compared something elsewhere. */
+export function comparedLines(report: DrtReport): string[] {
+  const none = modulesNotCompared(report)
+  return report.totals.compared === 0 || none.length === 0 ? [] : [`drt: nothing was compared with Node in ${plural(none.length, "module")}: ${none.join(", ")}`]
+}
+
+/** The last word of a run. It says how much was compared, because no divergence in what never ran is no agreement
+ * (T-P6-411). `held`: as in {@link exitOf}. */
+export function verdictLine(report: DrtReport, held: boolean): string {
+  const { exported, compared } = report.totals
+  const run = `(seed ${report.seed}${report.zone === undefined ? "" : `, zone ${report.zone}`})`
+  const share = exported === 0 ? "no exported function, so nothing to compare" : `compared ${compared} of ${plural(exported, "exported function")}`
+  if (report.verdict === "fail" || !held) return `drt: FAIL: ${share} ${run}`
+  if (report.verdict === "nothing-compared") return `drt: NOTHING COMPARED: 0 of ${plural(exported, "exported function")} compared with Node, so this run says nothing about the translation ${run}`
+  return `drt: PASS: ${share} ${run}`
 }
 
 /** Canonical CLI entry point (see main.ts dispatcher). */

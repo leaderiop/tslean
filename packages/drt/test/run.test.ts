@@ -203,9 +203,9 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     expect(report.divergences[0]!.detail).toContain("$.d: undeclared field")
     expect(report.divergences[0]!.detail).not.toContain("an instance of")
     expect(report.notRun).toEqual([
-      { key: "v:fx.ts#Init.constructor", reason: "a class member (the constructor of Init): Node cannot call it as a module export; it runs through the exported functions that use the class" },
-      { key: "v:fx.ts#Init.of", reason: "a class member (Init.of): Node cannot call it as a module export; it runs through the exported functions that use the class" },
-      { key: "v:fx.ts#Init.twice", reason: "a class member (Init.twice): Node cannot call it as a module export; it runs through the exported functions that use the class" },
+      { exported: false, key: "v:fx.ts#Init.constructor", reason: "a class member (the constructor of Init): Node cannot call it as a module export; it is compared only where a compared function uses the class" },
+      { exported: false, key: "v:fx.ts#Init.of", reason: "a class member (Init.of): Node cannot call it as a module export; it is compared only where a compared function uses the class" },
+      { exported: false, key: "v:fx.ts#Init.twice", reason: "a class member (Init.twice): Node cannot call it as a module export; it is compared only where a compared function uses the class" },
     ])
     expect(report.blindSpots.filter((b) => b.startsWith("class members (`Class.constructor`, methods, get accessors, statics) are not run on their own"))).toHaveLength(1)
     expect(report.blindSpots.filter((b) => b.startsWith("an instance of a class admitted as a record is compared by its own enumerable data properties"))).toHaveLength(1)
@@ -333,9 +333,9 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     expect(report.blindSpots.filter((b) => b.startsWith("a compiled answer where the model has none: Lean's compiler drops a call of a recursion that never ends"))).toHaveLength(1)
   }, 120000)
 
-  it("the report is tsl-drt-report/1: it records the modules it read, sorted by path, and names no claim level (T-CLAIM-04)", async () => {
+  it("the report is tsl-drt-report/2: it records the modules it read, sorted by path, and names no claim level (T-CLAIM-04)", async () => {
     const report = await run([fn("quarter", [NUM], NUM)], 5)
-    expect(report.format).toBe("tsl-drt-report/1")
+    expect(report.format).toBe("tsl-drt-report/2")
     expect(report.modules).toEqual([{ path: "apps/alpha.ts", tsirHash: "a".repeat(64) }, { path: "apps/zeta.ts", tsirHash: "b".repeat(64) }])
     expect(Object.keys(report).slice(0, 3)).toEqual(["format", "modules", "profile"])
     expect(MODULES.map((m) => m.path)).toEqual(["apps/zeta.ts", "apps/alpha.ts"])
@@ -628,9 +628,9 @@ describe("outsideDrift: the outside pin (T-P4-13, EL-COMP-009 §8.6)", () => {
     return { key, seed: 1, cases, distinctInputs: cases, ok: cases - out, throw: 0, outOfModel: out, outside, outOfModelRatio: out / cases, divergences: 0, harness: 0 }
   }
   const report = (functions: readonly FunctionReport[], over: Partial<DrtReport> = {}): DrtReport => ({
-    format: "tsl-drt-report/1", modules: [{ path: "apps/a.ts", tsirHash: H("a") }, { path: "apps/b.ts", tsirHash: H("b") }],
+    format: "tsl-drt-report/2", modules: [{ path: "apps/a.ts", tsirHash: H("a") }, { path: "apps/b.ts", tsirHash: H("b") }],
     profile: "pr", seed: 7, casesPerFunction: 10, timeoutMs: 5000, verdict: "pass",
-    totals: { functions: functions.length, cases: 0, agree: 0, ok: 0, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
+    totals: { exported: functions.length, compared: functions.length, functions: functions.length, cases: 0, agree: 0, ok: 0, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
     functions, notRun: [], warnings: [], blindSpots: [], divergences: [], harness: [], ...over,
   })
   const pin = report([fr("v:apps/a.ts#f", {}), fr("v:apps/a.ts#g", { "fail:nonIntegral": 3 }), fr("v:apps/b.ts#h", { "none:external": 10 })])
@@ -728,6 +728,6 @@ describe("outsideDrift: the outside pin (T-P4-13, EL-COMP-009 §8.6)", () => {
     expect(outsideDrift(report([], { profile: "nightly" }), pin)).toBe("the pin is of another run: profile nightly, this run pr")
     expect(outsideDrift(report([], { casesPerFunction: 3 }), pin)).toBe("the pin is of another run: casesPerFunction 3, this run 10")
     expect(outsideDrift(report([], { timeoutMs: 100 }), pin)).toBe("the pin is of another run: timeoutMs 100, this run 5000")
-    expect(outsideDrift({ ...pin, format: "tsl-drt-report/0" } as unknown as DrtReport, pin)).toBe("the pin is not a tsl-drt-report/1 report")
+    expect(outsideDrift({ ...pin, format: "tsl-drt-report/0" } as unknown as DrtReport, pin)).toBe("the pin is not a tsl-drt-report/2 report (regenerate it: ts-lean drt --profile pr)")
   })
 })

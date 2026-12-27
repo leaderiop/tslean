@@ -49,7 +49,8 @@ Feature: Differential random testing gate of the `ts-lean drt` CLI
       When drt runs it with 30 cases against the corpus oracle
       Then the drt exit status is 0
       When drt runs it with 30 cases against that oracle
-      Then the drt exit status is 0
+      Then the drt exit status is 3
+      And stdout says that nothing was compared
       And the drt report counts 30 cases, 0 agreeing and 30 outside the model as "fail:unsupported"
       And the drt report warns that the declaration has no agreeing case
       And the drt report warns that 100 % of the declaration's cases are outside the model

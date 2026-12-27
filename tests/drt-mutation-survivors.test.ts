@@ -83,8 +83,8 @@ describe("declarationReachers and the declaration-level uncompared judgement (T-
     return { key, seed: 1, cases: ok + out, distinctInputs: ok + out, ok, throw: 0, outOfModel: out, outside, outOfModelRatio: 0, divergences: 0, harness: 0 }
   }
   const report = (functions: FunctionReport[], notRun: DrtReport["notRun"] = []): DrtReport => ({
-    format: "tsl-drt-report/1", modules: [{ path: "apps/s.ts", tsirHash: "a".repeat(64) }], profile: "pr", seed: 7, casesPerFunction: 10, timeoutMs: 5000, verdict: "pass",
-    totals: { functions: functions.length, cases: 10, agree: 10, ok: 10, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
+    format: "tsl-drt-report/2", modules: [{ path: "apps/s.ts", tsirHash: "a".repeat(64) }], profile: "pr", seed: 7, casesPerFunction: 10, timeoutMs: 5000, verdict: "pass",
+    totals: { exported: functions.length, compared: functions.length, functions: functions.length, cases: 10, agree: 10, ok: 10, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
     functions, notRun, warnings: [], blindSpots: [], divergences: [], harness: [],
   })
   const M = ["apps/s.ts"]

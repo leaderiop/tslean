@@ -100,7 +100,7 @@ export function world(): World {
   }
   const smt = { reportVersion: "smt-analyze/4", modules, summary: {}, functions: smtRows }
   const drt = {
-    format: "tsl-drt-report/1",
+    format: "tsl-drt-report/2",
     modules,
     profile: "pr",
     seed: 7,
@@ -109,7 +109,7 @@ export function world(): World {
       { key: "v:a.ts#f", seed: 1, cases: 11, ok: 8, throw: 2, outOfModel: 1, outside: { "none:external": 1 }, divergences: 0, harness: 0 },
       { key: "v:a.ts#g", seed: 2, cases: 4, ok: 4, throw: 0, outOfModel: 0, outside: {}, divergences: 0, harness: 0 },
     ],
-    notRun: [{ key: "v:b.ts#h", reason: "not exported: Node cannot call it" }],
+    notRun: [{ key: "v:b.ts#h", exported: false, reason: "not exported: Node cannot call it" }],
     divergences: [],
     harness: [],
   }
@@ -121,7 +121,7 @@ export function world(): World {
     inputs: {
       verify: { format: "tsl-report/1", sha256: H("1"), verdict: "pass" },
       smt: { format: "smt-analyze/4", sha256: H("2"), modules },
-      drt: { format: "tsl-drt-report/1", sha256: H("3"), profile: "pr", seed: 7, verdict: "pass", modules },
+      drt: { format: "tsl-drt-report/2", sha256: H("3"), profile: "pr", seed: 7, verdict: "pass", modules },
       divergences: { sha256: H("4") },
     },
   }

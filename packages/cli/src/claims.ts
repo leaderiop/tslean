@@ -11,6 +11,7 @@
  * independent evidence for one property is headlined by the strongest sound
  * level (`headline`); ASSUMED is what a property rests on, never a headline.
  */
+import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
 import { idModule, toCanonicalJson } from "@ts-lean/tsir"
 import { ALLOWED_AXIOMS } from "./lean/index.ts"
 
@@ -190,7 +191,7 @@ export function judgeAssumption(e: RegisterEntry): Extract<Claim, { level: "ASSU
 /** The register kind of a schema input domain: a parameter declared with an Effect schema's decoded type. */
 export const INPUT_DOMAIN_KIND = "input-domain"
 
-/** The DRT evidence a schema input domain's discharge rests on, as `verify` reads it from a `tsl-drt-report/1`
+/** The DRT evidence a schema input domain's discharge rests on, as `verify` reads it from a {@link DRT_REPORT_FORMAT}
  * document (the committed PR report for the corpus) and records it beside the register entry. */
 export interface InputDomainEvidence {
   /** The DRT report read (repository-relative). */
@@ -314,6 +315,28 @@ export function theoremBoundaries(
   return []
 }
 
+/** T-P6-411: a theorem about a function that was never compared with Node keeps its level, since it holds of the Lean model,
+ * and gains this boundary: nothing checked that the model answers as the TypeScript does. It does not fail a verdict. */
+export const NOT_COMPARED_BOUNDARY = "not-compared"
+
+/** The declarations of `functions` that no comparison with Node reached: not compared themselves, and called by no
+ * compared one. `deps`: what each declaration calls. */
+export function notComparedDeclarations(functions: Iterable<string>, compared: Iterable<string>, deps: ReadonlyMap<string, readonly string[]>): ReadonlySet<string> {
+  const reached = new Set<string>()
+  const stack = [...compared]
+  while (stack.length > 0) {
+    const id = stack.pop()!
+    if (reached.has(id)) continue
+    reached.add(id)
+    pushAll(stack, deps.get(id) ?? [])
+  }
+  return new Set([...functions].filter((id) => !reached.has(id)))
+}
+
+/** {@link notComparedDeclarations} from the fidelity of each: a comparison ended in TESTED or in REFUTED. */
+const notComparedByFidelity = (fidelity: ReadonlyMap<string, Judgement>, deps: ReadonlyMap<string, readonly string[]>): ReadonlySet<string> =>
+  notComparedDeclarations(fidelity.keys(), [...fidelity].filter(([, j]) => j.level === "TESTED" || j.level === "REFUTED").map(([id]) => id), deps)
+
 /** Freshness: evidence whose module hashes differ from `expected` is stale
  * (never a claim). The reason names the first differing module. */
 export function freshness(expected: ModuleHashes, evidence: ModuleHashes, source: string): NoClaim | null {
@@ -407,9 +430,9 @@ export interface AnalyzeReportView extends ModuleHashes {
   readonly bench?: { readonly set: string; readonly entries: readonly BenchEntryView[]; readonly confirmedCount: number }
 }
 
-/** tsl-drt-report/1 (T-CLAIM-04 produces it): raw evidence, no level words. */
+/** {@link DRT_REPORT_FORMAT} (T-CLAIM-04 produces it): raw evidence, no level words. */
 export interface DrtReportView extends ModuleHashes {
-  readonly format: "tsl-drt-report/1"
+  readonly format: typeof DRT_REPORT_FORMAT
   readonly profile: string
   readonly seed: number
 }
@@ -998,7 +1021,7 @@ function drtViolations(doc: Readonly<Record<string, unknown>>): string[] {
   return out
 }
 
-/* ---------------- tsl-claims/0: the combined per-property report (T-CLAIM-05) ---------------- */
+/* ---------------- tsl-claims/1: the combined per-property report (T-CLAIM-05) ---------------- */
 
 /** One property of one declaration: the headline, the weaker evidence beside it, and the exact evidence judged. */
 export interface PropertyClaim {
@@ -1016,7 +1039,8 @@ export type TheoremClaim = PropertyClaim & {
   readonly name: string
   /** The declarations the theorem is about (verify's attribution, never matched by name). */
   readonly about: readonly string[]
-  /** verify's boundaries plus `fidelity-refuted` when the theorem reaches a declaration whose fidelity is REFUTED. */
+  /** verify's `model-fault`, `fidelity-refuted` when the theorem reaches a declaration whose fidelity is REFUTED, and
+   * `not-compared` when it is about a function that no comparison of this document's DRT report reached. */
   readonly boundaries: readonly string[]
   /** The register ids the theorem rests on. */
   readonly assumed: readonly string[]
@@ -1054,7 +1078,7 @@ export interface ClaimsInputs {
 }
 
 export interface ClaimsDocument {
-  readonly format: "tsl-claims/0"
+  readonly format: "tsl-claims/1"
   readonly inputs: ClaimsInputs
   /** The verified TSIR (verify's `project.modules`). */
   readonly modules: readonly { readonly path: string; readonly tsirHash: string }[]
@@ -1377,6 +1401,7 @@ export function combineClaims(
     depsOf.set(d.id, d.deps)
     if (d.fidelity !== null) fidelityOf.set(d.id, d.fidelity.headline)
   }
+  const notCompared = notComparedByFidelity(fidelityOf, depsOf)
   const rowOf = new Map(decls.map((d) => [d.id, d]))
   const mutable = new Map<string, TheoremClaim[]>()
   const attributed = new Set<string>()
@@ -1388,7 +1413,9 @@ export function combineClaims(
       axioms: strs(t.axioms),
     }
     const fid = theoremBoundaries(about, depsOf, fidelityOf)
-    const boundaries = [...new Set([...strs(t.boundaries), ...fid])].sort(byString)
+    // verify judged `not-compared` from its own DRT report; this document judges it from the one it combines.
+    const own = strs(t.boundaries).filter((b) => b !== NOT_COMPARED_BOUNDARY)
+    const boundaries = [...new Set([...own, ...fid, ...(about.some((id) => notCompared.has(id)) ? [NOT_COMPARED_BOUNDARY] : [])])].sort(byString)
     const j = headline([judgeTheorem(evidence)])
     const claim: TheoremClaim = { ...j, evidence, ref: `verify:theorems[${i}]`, name: evidence.name, about, boundaries, assumed: [...new Set(strs(t.assumptions))].sort(byString) }
     for (const rid of claim.assumed) if (!registerKind.has(rid)) reasons.push(`theorems[${i}]: rests on ${rid}, which is not in the assumption register`)
@@ -1428,7 +1455,7 @@ export function combineClaims(
   pushAll(reasons, divergencesFileViolations(divergences, ddoc))
   const unique = [...new Set(reasons)]
   return {
-    format: "tsl-claims/0",
+    format: "tsl-claims/1",
     inputs,
     modules,
     steps,
@@ -1473,11 +1500,11 @@ function moduleCoverageViolations(
   return out
 }
 
-const TRUST_BOUNDARIES: ReadonlySet<string> = new Set(["model-fault", FIDELITY_REFUTED_BOUNDARY])
+const TRUST_BOUNDARIES: ReadonlySet<string> = new Set(["model-fault", FIDELITY_REFUTED_BOUNDARY, NOT_COMPARED_BOUNDARY])
 
 /** F3: a theorem's trust lists are bound to what the document records. `about` names declarations of the document,
  * the same theorem is identical in every row it appears in and every row it is about lists it, `boundaries` are
- * `model-fault` / `fidelity-refuted` only (`model-fault` iff a declaration the theorem reaches has a modelFault),
+ * `model-fault` / `fidelity-refuted` / `not-compared` only (`model-fault` iff a declaration the theorem reaches has a modelFault),
  * `assumed` is the union of the assumptions of the declarations it reaches plus theorem-scoped
  * `external-hypothesis` register entries. The latter cannot be bound: the document does not embed the Lean
  * hypotheses of a theorem (EL-COMP-013 §7). `declarations` must be structurally valid. */
@@ -1510,7 +1537,7 @@ function theoremBindingViolations(
         if (row === undefined) out.push(`${here}.about: ${id} is not a declaration of this document`)
         else if (!listsTheorem(row, t.name)) out.push(`${here}: about ${id}, whose row does not list theorem ${t.name}`)
       }
-      for (const b of t.boundaries) if (!TRUST_BOUNDARIES.has(b)) out.push(`${here}.boundaries: ${b} is not model-fault or ${FIDELITY_REFUTED_BOUNDARY}`)
+      for (const b of t.boundaries) if (!TRUST_BOUNDARIES.has(b)) out.push(`${here}.boundaries: ${b} is not ${[...TRUST_BOUNDARIES].join(" or ")}`)
       const reach = new Set<string>(t.about)
       for (const id of t.about) for (const dep of rowById.get(id)?.deps ?? []) reach.add(dep)
       const reached = [...reach].map((id) => rowById.get(id)).filter((r): r is DeclarationClaims => r !== undefined)
@@ -1605,7 +1632,7 @@ function contradictionsOf(declarations: readonly DeclarationClaims[]): { id: str
   return out
 }
 
-/* ---- tsl-claims/0 invariants ---- */
+/* ---- tsl-claims/1 invariants ---- */
 
 function queryEvidenceViolations(at: string, e: unknown): string[] {
   if (!obj(e) || (e.query !== "spec" && e.query !== "no-fail")) return [`${at}: not a {query, tier} evidence record`]
@@ -1778,6 +1805,7 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
     }
   })
   // theorems (after every fidelity headline is known)
+  const notCompared = notComparedByFidelity(fidelityHeads, depsOf)
   doc.declarations.forEach((d, i) => {
     if (!obj(d) || typeof d.id !== "string") return
     const at = `declarations[${i}]`
@@ -1801,6 +1829,8 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
       else {
         const want = theoremBoundaries(about, depsOf, fidelityHeads).length > 0
         if (bounds.includes(FIDELITY_REFUTED_BOUNDARY) !== want) out.push(`${here}.boundaries: ${want ? "missing" : "carries"} ${FIDELITY_REFUTED_BOUNDARY} (re-judged from the fidelity of what it reaches)`)
+        const alone = about.some((id) => notCompared.has(id))
+        if (bounds.includes(NOT_COMPARED_BOUNDARY) !== alone) out.push(`${here}.boundaries: ${alone ? "missing" : "carries"} ${NOT_COMPARED_BOUNDARY} (re-judged from the fidelity of the functions that reach what it is about)`)
         if (new Set(bounds).size !== bounds.length || bounds.join("\u0000") !== [...bounds].sort(byString).join("\u0000")) out.push(`${here}.boundaries: not sorted and unique`)
       }
       const assumed = Array.isArray(t.assumed) && t.assumed.every((a) => typeof a === "string") ? (t.assumed as string[]) : undefined
@@ -1858,8 +1888,8 @@ export const CLAIMS_INTERNAL = "claims: internal error while re-judging the docu
 /**
  * Re-judge every level the document records from the evidence it records;
  * each string is a located violation ("theorems[3]: ..."). Recognizes
- * tsl-report/1, smt-analyze/4 and tsl-drt-report/1 by `format` /
- * `reportVersion`, and tsl-claims/0 (the combined report); any other document
+ * tsl-report/1, smt-analyze/4 and {@link DRT_REPORT_FORMAT} by `format` /
+ * `reportVersion`, and tsl-claims/1 (the combined report); any other document
  * is one "unsupported document" violation (a DRT report of another format
  * names the command that regenerates it, C08.9).
  */
@@ -1869,8 +1899,8 @@ export function claimInvariants(doc: unknown): readonly string[] {
   if (obj(doc)) {
     if (doc.format === "tsl-report/1") return verifyViolations(doc)
     if (doc.reportVersion === "smt-analyze/4") return analyzeViolations(doc)
-    if (doc.format === "tsl-drt-report/1") return drtViolations(doc)
-    if (doc.format === "tsl-claims/0") {
+    if (doc.format === DRT_REPORT_FORMAT) return drtViolations(doc)
+    if (doc.format === "tsl-claims/1") {
       try {
         return claimsViolations(doc)
       } catch (e) {

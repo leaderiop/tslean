@@ -3,7 +3,7 @@
  * (REQ-EL-014, BDD-S62..S65; BEH-EL-021..024, ADR-EL-014). Steps invoke the
  * real CLI as a child process on one declaration of the committed corpus and
  * assert on the exit code, stdout and the two documents it writes
- * (`<out>/pr.json`, `tsl-drt-report/1`, and `<out>/divergences.json`).
+ * (`<out>/pr.json`, `tsl-drt-report/2`, and `<out>/divergences.json`).
  * Nothing here compares a value or picks a bucket: every count asserted is the
  * one the CLI wrote.
  *
@@ -265,12 +265,18 @@ export const drtSteps = defineSteps<World>(({ Given, When, Then }) => {
     const f = row()
     assert.deepEqual([f.cases, f.ok + f.throw, f.outOfModel, f.divergences, f.harness], [cases, agree, outside, divergences, harness], JSON.stringify(f))
     assert.deepEqual([r.totals.cases, r.totals.agree, r.totals.outOfModel, r.totals.divergences, r.totals.flaky, r.totals.harness], [cases, agree, outside, divergences, 0, harness], JSON.stringify(r.totals))
-    assert.ok(last().stdout.includes(`drt: PASS (seed ${r.seed})`), last().stdout)
+    assert.ok(last().stdout.includes(`drt: PASS: compared ${r.totals.compared} of ${r.totals.exported} exported function${r.totals.exported === 1 ? "" : "s"} (seed ${r.seed})`), last().stdout)
+  })
+
+  Then("stdout says that nothing was compared", function* () {
+    assert.equal(report().verdict, "nothing-compared")
+    assert.ok(last().stdout.includes("drt: NOTHING COMPARED: 0 of 1 exported function compared with Node"), last().stdout)
+    assert.ok(!last().stdout.includes("PASS"), last().stdout)
   })
 
   Then("the drt report states its seed, {int} cases per function, the TSIR modules it tested and its blind spots", function* (cases: number) {
     const r = report()
-    assert.equal(r.format, "tsl-drt-report/1")
+    assert.equal(r.format, "tsl-drt-report/2")
     assert.equal(r.casesPerFunction, cases)
     assert.ok(Number.isSafeInteger(r.seed), String(r.seed))
     assert.ok(last().stdout.includes(`drt: profile pr, seed ${r.seed} (0x${r.seed.toString(16)}), ${cases} cases per function`), last().stdout)
@@ -298,8 +304,8 @@ export const drtSteps = defineSteps<World>(({ Given, When, Then }) => {
 
   Then("the drt report counts {int} cases, {int} agreeing and {int} outside the model as {string}", function* (cases: number, agree: number, outside: number, reason: string) {
     const r = report()
-    // Outside the model is never a pass and never a failure by itself: the unpinned gate passes on it.
-    assert.equal(r.verdict, "pass")
+    // Outside the model is never a pass and never a failure by itself: with nothing else, nothing was compared (T-P6-411).
+    assert.equal(r.verdict, agree === 0 ? "nothing-compared" : "pass")
     const f = row()
     assert.deepEqual([f.cases, f.ok + f.throw, f.outOfModel, f.divergences, f.harness], [cases, agree, outside, 0, 0], JSON.stringify(f))
     assert.deepEqual(f.outside, { [reason]: outside })

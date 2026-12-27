@@ -19,9 +19,16 @@ export const title = "DRT mutation report .reports/tsl/drt/mutation.json is what
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
 
 export async function run({ root = REPO_ROOT } = {}) {
-  const { checkFresh } = await import("../drt-mutation.mjs")
+  const { DEFAULT_OUT, checkFresh, readReport, summaryOf } = await import("../drt-mutation.mjs")
   const r = checkFresh(root, undefined, undefined, { scope: "program" })
-  if (r.code === 0) console.log(r.message)
-  else console.error(r.message)
-  return r.code
+  if (r.code !== 0) {
+    console.error(r.message)
+    return r.code
+  }
+  console.log(r.message)
+  // T-P6-411: what the report leaves unsaid is said beside it, and held to the committed ceiling.
+  const { report } = readReport(path.join(root, DEFAULT_OUT))
+  console.log(`drt-mutation: ${summaryOf(report.totals)}`)
+  const { countsOfMutation, reportCeilings } = await import("../lib/drt-ceilings.mjs")
+  return reportCeilings(root, countsOfMutation(report))
 }

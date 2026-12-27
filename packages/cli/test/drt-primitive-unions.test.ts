@@ -73,6 +73,6 @@ describe("DRT agrees with Node on unions of primitive members (T-P6-08)", () => 
 
   it("a union with a `bigint` member is not run: the member has no encoding, and the reason names it", { timeout: 900000 }, async () => {
     const report = await run(["isBig"])
-    expect(report.notRun).toEqual([{ key: `v:${REL}#isBig`, reason: "no oracle: type NumberOrBigint has no codec: member bigint: `bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)" }])
+    expect(report.notRun).toEqual([{ key: `v:${REL}#isBig`, exported: true, reason: "no oracle: type NumberOrBigint has no codec: member bigint: `bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)" }])
   })
 })

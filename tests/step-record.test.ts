@@ -577,7 +577,7 @@ describe("the steps that declare their inputs", () => {
       files: ["package.json", ...["front", "tsir"].flatMap((name) => ["package.json", "src", "node_modules"].map((part) => `packages/${name}/${part}`)), ...PARSER, "src", ".reports/tsl/census/qadi.json", "scripts/qadi-pin.json", "scripts/tsl-census.mjs", "scripts/lib/qadi-snapshot.mjs", "<qadi>/node_modules/.pnpm/effect@1"],
       optional: NODE_LOOKUPS, tools: ["git"], values: ["archive", "installed"],
     },
-    "80-drt-pr": { files: [...TS_LEAN, ...TSLEAN, ...CORPUS, "fixtures/apps", "fixtures/golden/tsir", ".reports/tsl/drt/pr.json"], optional: LOOKUPS, tools: ["lean"] },
+    "80-drt-pr": { files: [...TS_LEAN, ...TSLEAN, ...CORPUS, "fixtures/apps", "fixtures/golden/tsir", ".reports/tsl/drt/pr.json", ".reports/tsl/drt/ceilings.json", "scripts/lib/drt-ceilings.mjs"], optional: LOOKUPS, tools: ["lean"] },
     "81-lean-scenarios": { files: [...TS_LEAN, ...TSLEAN, ...CORPUS, "packages/cli/test/fixtures/lean", "scripts/lean-scenarios.mjs"], optional: [...LOOKUPS, "packages/cli/test/package.json", "packages/cli/test/fixtures/package.json"], tools: ["lean"] },
     "88-census-generality-fresh": {
       files: [...TS_LEAN, ...TSLEAN, "fixtures/generality", ".reports/tsl/census/generality", ...["tsl-census", "tsl-census-generality", "lib/census-generality", "lib/qadi-snapshot"].map((name) => `scripts/${name}.mjs`)],

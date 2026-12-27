@@ -7,8 +7,10 @@ import type { SourceSpan, TsirModule, TsirVisitor } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, idModule, idName, moduleHash, toCanonicalJson, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
-import { CLAIM_LEVEL_DEFINITIONS, INPUT_DOMAIN_KIND, claimInvariants, judgeAssumption, judgeInputDomain, judgeTheorem } from "../claims.ts"
+import { CLAIM_LEVEL_DEFINITIONS, INPUT_DOMAIN_KIND, NOT_COMPARED_BOUNDARY, claimInvariants, judgeAssumption, judgeInputDomain, judgeTheorem, notComparedDeclarations } from "../claims.ts"
 import type { InputDomainEvidence } from "../claims.ts"
+import { DRT_REPORT_FORMAT, wasCompared } from "@ts-lean/drt"
+import type { FunctionReport } from "@ts-lean/drt"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersionAsync, readLakefile, toolchainHint } from "../lean/index.ts"
 import type { Introspection, IntrospectedTheorem, LeanToolchain } from "../lean/index.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../pipeline/layout.ts"
@@ -241,12 +243,12 @@ interface InputDomainDischargeRecord {
  * check-step 80 holds the gate's run to and the drt-gate test holds fresh (EL-COMP-009 §8.6). */
 export const DRT_EVIDENCE = ".reports/tsl/drt/pr.json"
 
-/** The DRT evidence of one schema input domain in a `tsl-drt-report/1` document: its run parameters and verdict,
+/** The DRT evidence of one schema input domain in a document of {@link DRT_REPORT_FORMAT}: its run parameters and verdict,
  * whether it tested the verified TSIR of the module (`tsirHash`), its record of the parameter's domain and the
  * declaration's divergence and harness counts. `null` when the document is not a DRT report. */
 export function inputDomainEvidence(report: string, doc: unknown, domain: { readonly decl: string; readonly param: number }, module: { readonly path: string; readonly tsirHash: string }): InputDomainEvidence | null {
   const o = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === "object" && v !== null && !Array.isArray(v)
-  if (!o(doc) || doc.format !== "tsl-drt-report/1" || !Array.isArray(doc.modules) || !Array.isArray(doc.functions)) return null
+  if (!o(doc) || doc.format !== DRT_REPORT_FORMAT || !Array.isArray(doc.modules) || !Array.isArray(doc.functions)) return null
   const list = (v: unknown): readonly Readonly<Record<string, unknown>>[] => (Array.isArray(v) ? v.filter(o) : [])
   const fresh = list(doc.modules).some((m) => m.path === module.path && m.tsirHash === module.tsirHash)
   const record = list(doc.inputDomains).find((d) => d.decl === domain.decl && d.param === domain.param)
@@ -265,6 +267,15 @@ export function inputDomainEvidence(report: string, doc: unknown, domain: { read
     divergences: num(fn?.divergences),
     harness: num(fn?.harness),
   }
+}
+
+/** The functions that a DRT report compared with Node (T-P6-411): each has a case with an answer on both sides, and ran on the
+ * TSIR that is verified now. None without a report, or with one of another format. */
+export function comparedFunctions(doc: unknown, modules: ReadonlyMap<string, string>): readonly string[] {
+  const o = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === "object" && v !== null && !Array.isArray(v)
+  if (!o(doc) || doc.format !== DRT_REPORT_FORMAT || !Array.isArray(doc.modules) || !Array.isArray(doc.functions)) return []
+  const fresh = new Set(doc.modules.filter(o).filter((m) => typeof m.path === "string" && modules.get(m.path) === m.tsirHash).map((m) => m.path))
+  return (doc.functions as readonly FunctionReport[]).filter((f) => o(f) && fresh.has(moduleOf(f.key)) && wasCompared(f)).map((f) => f.key)
 }
 
 /* ---------------- the report ---------------- */
@@ -526,6 +537,12 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
 
   // Theorems: only what exists in the built environment.
   const kernelChecked = ctx.intro?.kernel.ok === true
+  const compared = comparedFunctions(ctx.drt?.doc, new Map(ctx.modules.map((m) => [m.path as string, moduleHash(m)])))
+  const notCompared = notComparedDeclarations(
+    rows.filter((r) => (r.kind === "function" || r.kind === "constant") && r.translation.status === "translated").map((r) => r.id),
+    compared,
+    new Map(rows.map((r) => [r.id, r.deps])),
+  )
   const theorems = (ctx.intro?.theorems ?? []).map((t: IntrospectedTheorem) => {
     const about = [...new Set(t.about.map((l) => entryOf(index, l)?.tsirId).filter((x): x is string => x !== undefined))].sort(byString)
     const externals = [...new Set([...t.about.filter((l) => l.startsWith(EXTERNAL_PREFIX)), ...t.hypotheses.flatMap((h) => h.externals)])].sort(byString)
@@ -568,15 +585,24 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       externals,
       hypotheses,
       assumptions: [...assumptions].sort(byString),
-      boundaries: fault ? ["model-fault"] : [],
+      boundaries: [...(fault ? ["model-fault"] : []), ...(about.some((id) => notCompared.has(id)) ? [NOT_COMPARED_BOUNDARY] : [])],
       statement: t.statement,
     }
   })
-  if (theorems.some((t) => t.boundaries.length > 0)) {
+  if (theorems.some((t) => t.boundaries.includes("model-fault"))) {
     addRegister({
       id: "b:model-fault",
       kind: "model-boundary",
       statement: "the Lean model stops with a model fault (TsLean.JsFault.model: unsafeNumber, nonIntegral, signOfZero, unsupported) where JavaScript computes outside it, and an opaque external may return anything; a theorem speaks about the JavaScript behaviour on such inputs only as far as its statement says",
+      scope: "theorem",
+      source: null,
+    }, null, [])
+  }
+  if (theorems.some((t) => t.boundaries.includes(NOT_COMPARED_BOUNDARY))) {
+    addRegister({
+      id: "b:not-compared",
+      kind: "model-boundary",
+      statement: `no case of these functions was compared with Node${ctx.drt === undefined || ctx.drt === null ? " (this project has no DRT report)" : `, by themselves or through a function that calls them (${ctx.drt.report})`}; a theorem about one holds of its Lean model, and nothing but the translator says that the model answers as the TypeScript does`,
       scope: "theorem",
       source: null,
     }, null, [])
@@ -624,6 +650,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       theorems: theorems.length,
       proven: count(theorems, (t) => t.status === "PROVEN"),
       unproven: count(theorems, (t) => t.status !== "PROVEN"),
+      provenNotCompared: count(theorems, (t) => t.status === "PROVEN" && t.boundaries.includes(NOT_COMPARED_BOUNDARY)),
       theoremsAboutNoDeclaration: count(theorems, (t) => t.about.length === 0),
       theoremsWithExternalHypotheses: count(theorems, (t) => t.hypotheses.some((h) => h.kind === "external")),
     },
@@ -712,7 +739,7 @@ export function validateReport(report: unknown): string[] {
     const allPass = report.steps.every((s) => obj(s) && s.status === "pass")
     if ((report.verdict === "pass") !== allPass) problems.push("report.verdict: must be pass exactly when every step passed")
   }
-  const summaryKeys = ["declarations", "extracted", "extractionRefused", "translated", "translationRefused", "built", "declarationsWithProvenTheorems", "theorems", "proven", "unproven", "theoremsAboutNoDeclaration", "theoremsWithExternalHypotheses"]
+  const summaryKeys = ["declarations", "extracted", "extractionRefused", "translated", "translationRefused", "built", "declarationsWithProvenTheorems", "theorems", "proven", "unproven", "provenNotCompared", "theoremsAboutNoDeclaration", "theoremsWithExternalHypotheses"]
   if (keys("report.summary", report.summary, summaryKeys)) {
     for (const k of summaryKeys) if (typeof report.summary[k] !== "number") problems.push(`report.summary.${k}: not a number`)
   }
@@ -790,11 +817,12 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     }
   }
   if (!gate) {
+    const alone = new Set((report.theorems as readonly { readonly about: readonly string[]; readonly boundaries: readonly string[] }[]).filter((t) => t.boundaries.includes(NOT_COMPARED_BOUNDARY)).flatMap((t) => t.about))
     for (const d of (report.declarations as readonly DeclRow[])) {
       const ex = d.extraction.status === "refused" ? `refused ${d.extraction.codes.join(",")}` : "extracted"
       const tr = d.translation.status === "refused" ? `translator refused ${d.translation.codes.join(",")}` : d.translation.status
       const proven = d.theorems.filter((t) => t.status === "PROVEN").length
-      lines.push(`  ${d.id}: ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
+      lines.push(`  ${d.id}: ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${alone.has(d.id) ? " (never compared with Node)" : ""}${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
     }
   }
   // The schema input domains and their discharges (T-P5-12), in gate mode too: `ASSUMED → validated` is the claim.
@@ -807,7 +835,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     lines.push(`verify: input domain ${a.id}: ${d.before} → ${d.after} (${detail})`)
   }
   const s = report.summary as Record<string, number>
-  lines.push(`verify: ${s.declarations} declarations: ${s.extracted} extracted, ${s.extractionRefused} refused by the front end; ${s.translated} translated, ${s.translationRefused} refused by the translator; ${s.built} built; ${s.theorems} theorems: ${s.proven} PROVEN, ${s.unproven} UNPROVEN (${s.theoremsWithExternalHypotheses} under external hypotheses, ${s.theoremsAboutNoDeclaration} lemmas about no declaration); ${s.declarationsWithProvenTheorems} declarations have PROVEN theorems`)
+  lines.push(`verify: ${s.declarations} declarations: ${s.extracted} extracted, ${s.extractionRefused} refused by the front end; ${s.translated} translated, ${s.translationRefused} refused by the translator; ${s.built} built; ${s.theorems} theorems: ${s.proven} PROVEN${s.provenNotCompared === 0 ? "" : ` (${s.provenNotCompared} of them about a function that was never compared with Node)`}, ${s.unproven} UNPROVEN (${s.theoremsWithExternalHypotheses} under external hypotheses, ${s.theoremsAboutNoDeclaration} lemmas about no declaration); ${s.declarationsWithProvenTheorems} declarations have PROVEN theorems`)
   // TSL-C3 counted the one way the generality census counts it (T-P6-33, H-15).
   lines.push(`verify: ${tslC3Line(c3)}`)
   // Next to the score, what it rests on (T-P6-59, D-17): the located realm reliances, never the module-wide block.

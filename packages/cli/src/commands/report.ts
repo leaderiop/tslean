@@ -1,13 +1,14 @@
 import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
+import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
 import { toCanonicalJson } from "@ts-lean/tsir"
-import { MAX_DOCUMENT_ARRAY, MAX_DOCUMENT_DEPTH, combineClaims, claimInvariants, excessiveDepth, oversizedArray, unsupportedDocument } from "../claims.ts"
+import { MAX_DOCUMENT_ARRAY, MAX_DOCUMENT_DEPTH, NOT_COMPARED_BOUNDARY, combineClaims, claimInvariants, excessiveDepth, oversizedArray, unsupportedDocument } from "../claims.ts"
 import type { AnalyzeReportView, ClaimsDocument, ClaimsInputs, DrtReportView, VerifyReportView } from "../claims.ts"
 
 /** `ts-lean report` (T-CLAIM-05, D-08 Decisions 3, 6, 7, 8; EL-COMP-013 §7): the combined per-property claims
  * report. It reads the three evidence documents, judges every property of every declaration through `claims`
- * (this file produces no level), and writes the canonical `tsl-claims/0`.
+ * (this file produces no level), and writes the canonical `tsl-claims/1`.
  *
  * Exit codes: 0 the combined verdict is pass; 1 it is fail (the document is still written) or the report's own
  * self-check found a violation (an internal error: nothing is written); 2 usage, an unreadable input or a
@@ -45,19 +46,19 @@ export function parseReportArgs(argv: readonly string[]): ReportArgs | string {
   return args
 }
 
-export const REPORT_HELP = `ts-lean report — the combined per-property claims report (tsl-claims/0)
+export const REPORT_HELP = `ts-lean report — the combined per-property claims report (tsl-claims/1)
 
-Usage: ts-lean report --verify <tsl-report/1> --smt <smt-analyze/4> --drt <tsl-drt-report/1> [--divergences <file>] --out <file>
+Usage: ts-lean report --verify <tsl-report/1> --smt <smt-analyze/4> --drt <${DRT_REPORT_FORMAT}> [--divergences <file>] --out <file>
 
 Judges, per declaration, the spec (BOUNDED(N) / REFUTED), the fidelity (TESTED(K, seed) / REFUTED), the theorems
 (PROVEN) and the trust points (ASSUMED) from the three evidence documents, refuses evidence about another TSIR
 (stale), flags contradictions and the fidelity-refuted boundary, embeds the evidence it judged and writes canonical
-tsl-claims/0 (no timestamps: identical inputs give identical bytes).
+tsl-claims/1 (no timestamps: identical inputs give identical bytes).
 
 Options:
   --verify <file>       tsl-report/1 (ts-lean verify --gate --report <file>)
   --smt <file>          smt-analyze/4 (ts-lean analyze --out <file>)
-  --drt <file>          tsl-drt-report/1 (ts-lean drt --profile pr --out <dir>; the file is <dir>/pr.json)
+  --drt <file>          ${DRT_REPORT_FORMAT} (ts-lean drt --profile pr --out <dir>; the file is <dir>/pr.json)
   --divergences <file>  the DRT run's divergences.json (must be the one of the DRT report)
   --out <file>          where the combined report is written (required)
   --help, -h            Show this help
@@ -111,6 +112,8 @@ function expectFormat(flag: keyof typeof REGENERATE, path: string, doc: unknown,
 export function renderSummary(doc: ClaimsDocument): string[] {
   const lines = [`report: ${doc.declarations.length} declarations; ${doc.modules.length} TSIR modules`]
   for (const level of Object.keys(doc.summary) as (keyof ClaimsDocument["summary"])[]) lines.push(`report:   ${level}: ${doc.summary[level]}`)
+  const alone = new Map(doc.declarations.flatMap((d) => d.theorems.filter((t) => t.headline.level === "PROVEN" && t.boundaries.includes(NOT_COMPARED_BOUNDARY)).map((t) => [t.name, t] as const))).size
+  if (alone > 0) lines.push(`report: ${alone} PROVEN theorem(s) are about a function that was never compared with Node (boundary ${NOT_COMPARED_BOUNDARY}): they hold of the Lean model, which nothing checked against the TypeScript there`)
   lines.push(`report: ${doc.contradictions.length} contradictions, ${doc.stale.length} stale evidence entries, ${doc.findings.length} replay findings`)
   for (const r of doc.verdictReasons) lines.push(`report: FAIL: ${r}`)
   lines.push(`report: verdict ${doc.verdict}`)
@@ -137,7 +140,7 @@ export async function runReport(argv: readonly string[], combine: typeof combine
     const div = args.divergences === null ? null : readJson("--divergences", args.divergences)
     expectFormat("--verify", args.verify, verify.doc, "tsl-report/1")
     expectFormat("--smt", args.smt, smt.doc, "smt-analyze/4")
-    expectFormat("--drt", args.drt, drt.doc, "tsl-drt-report/1")
+    expectFormat("--drt", args.drt, drt.doc, DRT_REPORT_FORMAT)
     const v = verify.doc as VerifyReportView
     const s = smt.doc as AnalyzeReportView
     const d = drt.doc as DrtReportView & { readonly functions: readonly unknown[]; readonly verdict?: string }

@@ -1,5 +1,5 @@
 {
-  "format": "tsl-drt-report/1",
+  "format": "tsl-drt-report/2",
   "profile": "pr",
   "seed": 1592606800,
   "casesPerFunction": 200,

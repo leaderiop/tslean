@@ -324,7 +324,7 @@ export async function runMutants({ mutants: selected, repo, root, prog, mutantLe
       }
       const baselineModules = [...new Set(corpusSelected.flatMap((m) => scope(m).modules))].sort()
       baseline = baselineModules.length === 0 ? null : await drt(repo, root, base, baselineModules, args)
-      if (baseline !== null && (baseline.report === null || baseline.report.verdict !== "pass")) {
+      if (baseline !== null && (baseline.report === null || baseline.report.verdict === "fail")) {
         console.error(`drt-mutation: the UNMUTATED oracle fails the gate; mutants cannot be scored:\n${baseline.log.slice(-3000)}`)
         return null
       }

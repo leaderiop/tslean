@@ -112,15 +112,15 @@ describe("caseArbitrary draws a loaded schema domain from its schema (T-P5-12)",
 })
 
 describe("the report records one evidence record per domain (DrtReport.inputDomains)", () => {
-  const base = (key: string, domains: readonly DrtInputDomain[], notRun: readonly { key: string; reason: string }[] = []): DrtReport => ({
-    format: "tsl-drt-report/1",
+  const base = (key: string, domains: readonly DrtInputDomain[], notRun: DrtReport["notRun"] = []): DrtReport => ({
+    format: "tsl-drt-report/2",
     modules: [{ path: MODULE, tsirHash: "h" }],
     profile: "pr",
     seed: 1,
     casesPerFunction: 2,
     timeoutMs: 5000,
     verdict: "pass",
-    totals: { functions: 1, cases: 2, agree: 2, ok: 2, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
+    totals: { exported: 1, compared: 1, functions: 1, cases: 2, agree: 2, ok: 2, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
     functions: [{ key, seed: 1, cases: 2, distinctInputs: 2, ok: 2, throw: 0, outOfModel: 0, outside: {}, outOfModelRatio: 0, divergences: 0, harness: 0 }],
     notRun,
     inputDomains: domains,
@@ -132,7 +132,7 @@ describe("the report records one evidence record per domain (DrtReport.inputDoma
   const dis = (decl: string, param: number, ran: "run" | "not-run"): DrtInputDomain => ({ decl, param, schemaId: "m#S", drawn: "schema", cases: ran === "run" ? 2 : 0, outside: 0 })
 
   it("merging shard reports keeps every run domain once, a not-run one (listed by every shard) once, sorted by declaration then parameter", () => {
-    const notRun = [{ key: "v:m#z", reason: "not exported" }]
+    const notRun = [{ key: "v:m#z", exported: false, reason: "not exported" }]
     const a = base("v:m#b", [dis("v:m#b", 1, "run"), dis("v:m#b", 0, "run"), dis("v:m#z", 0, "not-run")], notRun)
     const b = base("v:m#a", [dis("v:m#a", 0, "run"), dis("v:m#z", 0, "not-run")], notRun)
     expect(mergeReports([a, b]).inputDomains).toEqual([dis("v:m#a", 0, "run"), dis("v:m#b", 0, "run"), dis("v:m#b", 1, "run"), dis("v:m#z", 0, "not-run")])
@@ -169,7 +169,7 @@ describe("the report records one evidence record per domain (DrtReport.inputDoma
 
     it("the report records the run's evidence: every case drawn from the schema and accepted by its validator", async () => {
       const report = await runDrt({ functions: [describeRole([roleName])], modules: [{ path: MODULE, tsirHash: "h" }], codec, oracle: { command: process.execPath, args: [join(dir, "oracle.mjs")], cwd: dir }, seed: SEED, casesPerFunction: 12, timeoutMs: 5000, profile: "test" })
-      expect(report.verdict).toBe("pass")
+      expect(report.verdict).toBe("nothing-compared")
       expect(report.functions.map((f) => [f.key, f.cases, f.outOfModel])).toEqual([[DECL, 12, 12]])
       expect(report.inputDomains).toEqual([{ decl: DECL, param: 0, schemaId: SCHEMA_ID, drawn: "schema", cases: 12, outside: 0 }])
     }, 60_000)

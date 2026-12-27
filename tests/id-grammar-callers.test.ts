@@ -35,7 +35,7 @@ describe("outsideDrift: a declaration key that names no module", () => {
   const fr = (key: string, unsupported: number): FunctionReport =>
     ({ key, seed: 1, cases: 10, distinctInputs: 10, ok: 10 - unsupported, throw: 0, outOfModel: unsupported, outside: { "fail:unsupported": unsupported }, outOfModelRatio: unsupported / 10, divergences: 0, harness: 0 })
   const report = (key: string, unsupported: number): DrtReport =>
-    ({ format: "tsl-drt-report/1", modules: [{ path: "a.ts", tsirHash: H("a") }], profile: "pr", seed: 7, casesPerFunction: 10, timeoutMs: 5000, functions: [fr(key, unsupported)] }) as unknown as DrtReport
+    ({ format: "tsl-drt-report/2", modules: [{ path: "a.ts", tsirHash: H("a") }], profile: "pr", seed: 7, casesPerFunction: 10, timeoutMs: 5000, functions: [fr(key, unsupported)] }) as unknown as DrtReport
 
   it("is unpinned, never compared; a well-formed key is compared", () => {
     expect(outsideDrift(report("v:a.ts#f", 0), report("v:a.ts#f", 3))).toMatchObject({ compared: 1, rises: [{ key: "v:a.ts#f" }], unpinned: [] })

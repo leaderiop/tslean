@@ -222,9 +222,9 @@ describe("the real oracle behind a mutating proxy (T-P4-05)", () => {
     }
   }, 300000)
 
-  it("model failures are outside the model: counted, not passed, not failed", async () => {
+  it("model failures are outside the model: counted, not passed, not failed; a run of nothing else compared nothing", async () => {
     const report = await runDrt(baseOptions(pick(LOOKUP), proxied("fail", LOOKUP)))
-    expect(report.verdict).toBe("pass")
+    expect(report.verdict).toBe("nothing-compared")
     expect(report.totals.agree).toBe(0)
     expect(report.functions[0]).toMatchObject({ outOfModel: 30, outside: { "fail:unsupported": 30 }, outOfModelRatio: 1 })
     expect(report.warnings.some((w) => w.includes(LOOKUP) && w.includes("100 %"))).toBe(true)
@@ -341,7 +341,7 @@ describe("determinism", () => {
     expect(parts.reduce((n, p) => n + p.functions.length, 0)).toBe(a.functions.length)
     expect(JSON.stringify(mergeReports(parts))).toBe(JSON.stringify(a))
     // T-CLAIM-04: the recorded modules are the same across lane counts and shards, and are the whole `apps/` scope.
-    expect(a.format).toBe("tsl-drt-report/1")
+    expect(a.format).toBe("tsl-drt-report/2")
     expect(a.modules.length).toBe(scopeModules.length)
     expect(a.modules.every((m) => m.path.startsWith(CORPUS.scopePrefix) && /^[0-9a-f]{64}$/.test(m.tsirHash))).toBe(true)
     expect(b.modules).toEqual(a.modules)
@@ -365,7 +365,7 @@ describe("ts-lean drt writes the modules it read (T-CLAIM-04)", () => {
       return JSON.parse(readFileSync(join(out, "pr.json"), "utf8")) as DrtReport
     }
     const whole = await runWith("cli-whole", ["--only", EVAL_TREE, "--only", RULE_COUNT])
-    expect(whole.format).toBe("tsl-drt-report/1")
+    expect(whole.format).toBe("tsl-drt-report/2")
     expect(whole.modules).toEqual([...MODULES].sort((a, b) => (a.path < b.path ? -1 : 1)))
     // `--only` narrows the declarations, never the recorded scope; `--jobs` shards record the same list.
     const replay = await runWith("cli-only", ["--only", EVAL_TREE])
@@ -623,16 +623,18 @@ process.stdin.on("data", (chunk) => {
   it("a run whose outside count rises above the pin fails (exit 1, OUTSIDE DRIFT named), the same run against its own report passes", async () => {
     const dir = temp()
     const first = await run(dir, [])
-    // Every case is outside the model: §8.1 counts them, so without a pin the gate passes, which is the hole.
-    expect(first.code).toBe(0)
+    // Every case is outside the model: §8.1 counts them and none fails, so only the pin finds a rise. Nothing was compared
+    // either, so the run does not pass (T-P6-411).
+    expect(first.code).toBe(3)
     const report = JSON.parse(readFileSync(join(first.out, "pr.json"), "utf8"))
     expect(report.functions[0]).toMatchObject({ key: KEY, outside: { "fail:unsupported": 4 } })
     const same = join(dir, "same.json")
     writeFileSync(same, JSON.stringify(report))
     const held = await run(dir, ["--pin", same])
-    expect(held.code).toBe(0)
+    expect(held.code).toBe(3)
     expect(held.stdout).toContain(`drt: outside pin ${same}: 1 declaration(s) held to their pinned outside counts, 0 rise(s), 0 stale module(s), 0 unpinned`)
-    expect(held.stdout).toMatch(/drt: PASS/)
+    expect(held.stdout).toMatch(/drt: NOTHING COMPARED: 0 of 1 exported function compared with Node/)
+    expect(held.stdout).not.toMatch(/PASS/)
     // The pinned run answered every case: the translator change under test turned the answers into model failures.
     const answered = join(dir, "answered.json")
     writeFileSync(answered, JSON.stringify({ ...report, functions: report.functions.map((f: { cases: number }) => ({ ...f, ok: f.cases, outOfModel: 0, outside: {}, outOfModelRatio: 0 })) }))
@@ -647,7 +649,7 @@ process.stdin.on("data", (chunk) => {
     // An oracle that loops for every case: three have their second try, the other two are cut.
     const endless = (extra: string[]) => run(dir, ["--timeout", "100", "--cases", "5", ...extra], loopingOracle(dir))
     const first = await endless([])
-    expect(first.code).toBe(0)
+    expect(first.code).toBe(3)
     const report = JSON.parse(readFileSync(join(first.out, "pr.json"), "utf8"))
     expect(report.functions[0]).toMatchObject({ key: KEY, outside: { "div?": 5 }, cutShort: 2 })
     const pinned = (cutShort: number | undefined): string => {
@@ -656,13 +658,13 @@ process.stdin.on("data", (chunk) => {
       return file
     }
     const [none, fewer, same, full] = [await endless(["--pin", pinned(undefined)]), await endless(["--pin", pinned(1)]), await endless(["--pin", pinned(2)]), await endless(["--pin", pinned(undefined), "--full-limits"])]
-    expect([none.code, fewer.code, same.code, full.code]).toEqual([1, 1, 0, 0])
+    expect([none.code, fewer.code, same.code, full.code]).toEqual([1, 1, 3, 3])
     expect(none.stdout).toContain(`drt: PIN NOT DECIDED ${KEY}: 2 case(s) had no end and were stopped early, 0 in the pinned run;`)
     expect(none.stdout).toContain(`--only ${KEY} --full-limits`)
     expect(none.stdout).toMatch(/drt: FAIL/)
     expect(fewer.stdout).toContain(`drt: PIN NOT DECIDED ${KEY}: 2 case(s) had no end and were stopped early, 1 in the pinned run;`)
     expect(same.stdout).toContain(`drt: pin ${KEY}: 2 case(s) of the pinned run were stopped early (2 now)`)
-    expect(same.stdout).toMatch(/drt: PASS/)
+    expect(same.stdout).toMatch(/drt: NOTHING COMPARED/)
     expect(full.stdout).not.toContain("PIN NOT DECIDED")
   })
 
@@ -695,7 +697,9 @@ process.stdin.on("data", (chunk) => {
     // `--only` never makes a pin stale: the report's modules are the corpus scope (§8.6), so the own report holds.
     const same = join(dir, "same.json")
     writeFileSync(same, JSON.stringify(report))
-    expect((await run(dir, ["--pin", same])).code).toBe(0)
+    const own = await run(dir, ["--pin", same])
+    expect(own.stdout).toContain(", 0 rise(s), 0 stale module(s), 0 unpinned")
+    expect(own.code).toBe(3) // nothing was compared (T-P6-411), and the pin holds
   })
 
   it("a pin of other run parameters, an unreadable pin, and a pin the run would overwrite are refused (exit 2)", async () => {
@@ -733,7 +737,7 @@ process.stdin.on("data", (chunk) => {
   })
 })
 
-type Step80 = { PIN: string; run: (options?: { spawn?: (command: string, args: string[]) => { status: number | null; error?: Error } }) => number }
+type Step80 = { PIN: string; run: (options?: { root?: string; spawn?: (command: string, args: string[]) => { status: number | null; error?: Error } }) => Promise<number> }
 const step80 = (await import(new URL("../../../scripts/check-steps/80-drt-pr.mjs", import.meta.url).href)) as Step80
 const { PIN } = step80
 const runStep80 = step80.run
@@ -749,7 +753,15 @@ const pathExists = (p: string): boolean => {
 type SpawnCall = { command: string; args: string[] }
 function recording(status: number | null, error?: Error): { calls: SpawnCall[]; spawn: (command: string, args: string[]) => { status: number | null; error?: Error } } {
   const calls: SpawnCall[] = []
-  return { calls, spawn: (command, args) => (calls.push({ command, args: [...args] }), error === undefined ? { status } : { status, error }) }
+  return {
+    calls,
+    spawn: (command, args) => {
+      calls.push({ command, args: [...args] })
+      // A passing run leaves its report, which the step holds to the ceilings (T-P6-411).
+      if (status === 0) writeFileSync(join(args[args.indexOf("--out") + 1]!, "pr.json"), readFileSync(join(REPO, PIN), "utf8"))
+      return error === undefined ? { status } : { status, error }
+    },
+  }
 }
 
 describe("check-step 80 holds the PR run to the committed outside pin", () => {
@@ -765,9 +777,9 @@ describe("check-step 80 holds the PR run to the committed outside pin", () => {
     expect(pin.modules, `${PIN} is stale: a change moved the corpus TSIR without re-pinning; run \`pnpm ts-lean drt --profile pr\` and commit ${PIN} (EL-COMP-009 §8.6)`).toEqual(MODULES)
   })
 
-  it("runs `ts-lean drt --profile pr --pin <PIN> --out <temp dir>` once, and the temp dir is removed afterwards", () => {
+  it("runs `ts-lean drt --profile pr --pin <PIN> --out <temp dir>` once, and the temp dir is removed afterwards", async () => {
     const r = recording(0)
-    expect(runStep80({ spawn: r.spawn })).toBe(0)
+    expect(await runStep80({ spawn: r.spawn })).toBe(0)
     expect(r.calls).toHaveLength(1)
     const { command, args } = r.calls[0] as SpawnCall
     expect(command).toBe(process.execPath)
@@ -781,9 +793,27 @@ describe("check-step 80 holds the PR run to the committed outside pin", () => {
     expect(pathExists(out)).toBe(false)
   })
 
-  it("the drt exit code is the step's: an outside drift (exit 1) or a refused pin (exit 2) fails the step", () => {
-    for (const status of [1, 2]) expect(runStep80({ spawn: recording(status).spawn })).toBe(status)
-    expect(runStep80({ spawn: recording(null).spawn })).toBe(1)
-    expect(() => runStep80({ spawn: recording(null, new Error("spawn failed")).spawn })).toThrow("spawn failed")
+  it("a passing run is held to the ceilings of what was not compared (T-P6-411)", async () => {
+    const { totals } = JSON.parse(readFileSync(join(REPO, PIN), "utf8")) as DrtReport
+    const committed = JSON.parse(readFileSync(join(REPO, ".reports/tsl/drt/ceilings.json"), "utf8")) as { exportedFunctionsNotCompared: number }
+    expect(committed.exportedFunctionsNotCompared).toBe(totals.exported - totals.compared)
+    const root = mkdtempSync(join(tmpdir(), "tsl-step80-"))
+    try {
+      execFileSync("mkdir", ["-p", join(root, ".reports/tsl/drt")])
+      const at = async (exportedFunctionsNotCompared: number): Promise<number> => {
+        writeFileSync(join(root, ".reports/tsl/drt/ceilings.json"), JSON.stringify({ ...committed, exportedFunctionsNotCompared }))
+        return runStep80({ root, spawn: recording(0).spawn })
+      }
+      const n = committed.exportedFunctionsNotCompared
+      expect([await at(n), await at(n + 1), await at(n - 1)]).toEqual([0, 1, 1])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it("the drt exit code is the step's: an outside drift (exit 1) or a refused pin (exit 2) or nothing compared (exit 3) fails the step", async () => {
+    for (const status of [1, 2, 3]) expect(await runStep80({ spawn: recording(status).spawn })).toBe(status)
+    expect(await runStep80({ spawn: recording(null).spawn })).toBe(1)
+    await expect(runStep80({ spawn: recording(null, new Error("spawn failed")).spawn })).rejects.toThrow("spawn failed")
   })
 })

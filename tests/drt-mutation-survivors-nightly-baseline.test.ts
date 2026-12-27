@@ -47,8 +47,8 @@ interface Call { readonly profile: string; readonly dir: string; readonly builtF
 /** A passing DRT report of `profile` over the declaration keys `keys`: each has compared cases and nothing diverges. */
 function passing(profile: string, modules: readonly string[], keys: readonly string[]): unknown {
   return {
-    format: "tsl-drt-report/1", modules: modules.map((path) => ({ path, tsirHash: "a".repeat(64) })), profile, seed: 7, casesPerFunction: 10, timeoutMs: 5000, verdict: "pass",
-    totals: { functions: keys.length, cases: 10 * keys.length, agree: 10 * keys.length, ok: 10 * keys.length, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
+    format: "tsl-drt-report/2", modules: modules.map((path) => ({ path, tsirHash: "a".repeat(64) })), profile, seed: 7, casesPerFunction: 10, timeoutMs: 5000, verdict: "pass",
+    totals: { exported: keys.length, compared: keys.length, functions: keys.length, cases: 10 * keys.length, agree: 10 * keys.length, ok: 10 * keys.length, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
     functions: keys.map((key) => ({ key, seed: 1, cases: 10, distinctInputs: 10, ok: 10, throw: 0, outOfModel: 0, outside: {}, outOfModelRatio: 0, divergences: 0, harness: 0 })),
     notRun: [], warnings: [], blindSpots: [], divergences: [], harness: [],
   }
@@ -59,9 +59,9 @@ function passing(profile: string, modules: readonly string[], keys: readonly str
 type NightlyBaseline = "pass" | "fail" | "null"
 
 /** `main(argv)` on a light root with stubbed seams; `failBuild` (1-based) makes that build fail, and `nightlyBaseline`
- * chooses the answer to the unmutated nightly baseline. Resolves to the exit code, every DRT call in order, and what was
+ * chooses the answer to the unmutated nightly baseline, `prBaseline` the verdict of the PR one. Resolves to the exit code, every DRT call in order, and what was
  * printed on stderr. */
-async function runWithStubs(argv: readonly string[], failBuild: number | null = null, nightlyBaseline: NightlyBaseline = "pass"): Promise<{ code: number; calls: Call[]; stderr: string }> {
+async function runWithStubs(argv: readonly string[], failBuild: number | null = null, nightlyBaseline: NightlyBaseline = "pass", prBaseline = "pass"): Promise<{ code: number; calls: Call[]; stderr: string }> {
   const root = lightRoot()
   const built = new Map<string, string>()
   const calls: Call[] = []
@@ -80,7 +80,7 @@ async function runWithStubs(argv: readonly string[], failBuild: number | null = 
     const first = args.profile === "nightly" && calls.filter((c) => c.profile === "nightly").length === 1
     if (first && nightlyBaseline === "null") return { code: 2, report: null, log: "stub: no nightly report" }
     if (first && nightlyBaseline === "fail") return { code: 1, report: { ...report, verdict: "fail" }, log: "stub: nightly baseline fails" }
-    return { code: 0, report, log: "" }
+    return { code: 0, report: calls.length === 1 ? { ...report, verdict: prBaseline } : report, log: "" }
   }
   const out = join(mkdtempSync(join(tmpdir(), "tsl-drt-nightly-out-")), "report.json")
   scratch.push(dirname(out))
@@ -141,6 +141,15 @@ describe("main(): the nightly baseline runs against the unmutated oracle (T-P4-2
     expect(nightlyBaseline.dir).toBe(prBaseline.dir)
     expect(nightlyBaseline.builtFrom).toBe(prBaseline.builtFrom)
     expect(at(nightlyBaseline)).not.toBe(at(inBase!))
+  })
+
+  it("an unmutated PR baseline in which nothing was compared is no failure of the oracle, one that fails stops the run (T-P6-411)", async () => {
+    const of = (verdict: string) => runWithStubs(["--only", "apps/backward.ts#bump:const+1:0", "--jobs", "1"], null, "pass", verdict)
+    expect((await of("nothing-compared")).stderr).not.toContain("the UNMUTATED oracle fails the gate")
+    const failed = await of("fail")
+    expect(failed.code).toBe(2)
+    expect(failed.stderr).toContain("the UNMUTATED oracle fails the gate")
+    expect(failed.calls).toHaveLength(1)
   })
 
   it.each(["fail", "null"] as const)("an unmutated nightly baseline that does not pass (report: %s) stops the run (exit 2) before any nightly mutant run", async (answer) => {

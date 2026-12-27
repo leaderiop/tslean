@@ -19,10 +19,10 @@ const refuted = (over: Record<string, unknown> = {}) => ({ module: "a.ts", fn: "
 const decl = (doc: any, id: string): any => doc.declarations.find((d: any) => d.id === id)
 
 describe("ts-lean report", () => {
-  it("writes the canonical tsl-claims/0 of clean evidence (exit 0) and prints a summary per level", async () => {
+  it("writes the canonical tsl-claims/1 of clean evidence (exit 0) and prints a summary per level", async () => {
     expect(await report(world())).toBe(0)
     const doc = written()
-    expect(doc.format).toBe("tsl-claims/0")
+    expect(doc.format).toBe("tsl-claims/1")
     expect(doc.verdict).toBe("pass")
     expect(doc.inputs.verify.sha256).toMatch(/^[0-9a-f]{64}$/)
     expect(doc.inputs.divergences.sha256).toMatch(/^[0-9a-f]{64}$/)
@@ -245,7 +245,7 @@ describe("scripts/check-report-claims.mjs <document>", () => {
     expect(checkFile({ format: "tsl-drt-report/0" })).toBe(1)
     expect(err.join("\n")).toContain("regenerate the report: ts-lean drt --profile pr --out <dir>")
     expect(checkFile({ format: "tsl-report/1" })).toBe(1) // a verify report is not a claims document
-    expect(err.join("\n")).toContain("not a tsl-claims/0 document")
+    expect(err.join("\n")).toContain("not a tsl-claims/1 document")
     expect(gate.main([join(dir, "nope.json")])).toBe(1)
     expect(gate.main([put("bad.json", "{")])).toBe(1)
     expect(gate.main(["--what"])).toBe(2)
@@ -315,7 +315,7 @@ describe("scripts/check-report-claims.mjs without an argument: the hashes and ro
     const thm = (d: any): any => decl(d, "v:a.ts#f").theorems[0]
     expect(edit((d) => (thm(d).about = ["v:a.ts#f", "v:a.ts#g"]))).toEqual(["declarations[1].theorems[0]: thm_f about differs from the verify report's"])
     expect(edit((d) => (thm(d).assumed = []))).toEqual(["declarations[1].theorems[0]: thm_f assumed differs from the verify report's assumptions"])
-    expect(edit((d) => (thm(d).boundaries = []))).toEqual(["declarations[1].theorems[0]: thm_f boundaries differ from the verify report's (apart from the derived fidelity-refuted)"])
+    expect(edit((d) => (thm(d).boundaries = []))).toEqual(["declarations[1].theorems[0]: thm_f boundaries differ from the verify report's (apart from the derived fidelity-refuted and not-compared)"])
     expect(edit((d) => (thm(d).boundaries = ["fidelity-refuted", "model-fault"]))).toEqual([])
     expect(edit((d) => (thm(d).evidence.axioms = ["Classical.choice"]))).toEqual(["declarations[1].theorems[0]: thm_f kernelChecked or axioms differ from the verify report's"])
     expect(edit((d) => (thm(d).evidence.kernelChecked = false))).toEqual(["declarations[1].theorems[0]: thm_f kernelChecked or axioms differ from the verify report's"])
@@ -591,7 +591,7 @@ describe("T-CLAIM-10 (C08.13): the corpus module fixtures/apps/spec-claims.ts en
     expect(smt.summary).toMatchObject({ functions: 2, refuted: 1, bounded: 1, unconfirmed: 0, unknown: 0, translationDivergences: 0 })
   })
 
-  it("report: BOUNDED(N) and a REFUTED whose replay is confirmed (TS and Lean agree) in tsl-claims/0; summary BOUNDED >= 1, REFUTED >= 1; the verdict records the refuted spec as its only reason", () => {
+  it("report: BOUNDED(N) and a REFUTED whose replay is confirmed (TS and Lean agree) in tsl-claims/1; summary BOUNDED >= 1, REFUTED >= 1; the verdict records the refuted spec as its only reason", () => {
     const bounded = declOf(claims, BOUNDED_FN)
     expect(bounded.spec.headline.level).toBe("BOUNDED")
     expect(bounded.spec.headline.depth).toBeGreaterThanOrEqual(1)

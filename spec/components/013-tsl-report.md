@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.32 |
+> | Revision | 1.33 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.33 (2026-12-27): CCR-EL-454 — T-P6-411 (ADR-EL-014, ADR-EL-015): §3 and §7: a PROVEN theorem about a function that no comparison with Node reached gains the boundary `not-compared`, in its line and in the summary, and stays PROVEN. The combined report is `tsl-claims/1`, since its gate asks for the new boundary; the DRT report it reads is `tsl-drt-report/2` |
 > | Change History | 1.32 (2026-12-27): CCR-EL-431 — T-P6-322 (realm.9, EL-COMP-007 §10): the `realm` register rows run `a:realm.1` … `a:realm.9`. The ninth, like the fifth, has no located reliance. |
 > | Change History | 1.31 (2026-12-27): CCR-EL-435 — T-P6-262 (soundness; EL-COMP-008 revision 1.133): §3 *An external is applied to encodings*: every `void` is one term, whatever value it is |
 > | Change History | 1.30 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2; EL-COMP-007 revision 1.52): §3 *A value is as it was when it is read again* and §4 have the entry `a:unwritten.<name>.<n>`, an `external` assumption of the declaration or the module constant `<name>`. |
@@ -247,7 +248,7 @@ serialized):
   "steps": [ { "step": "extract", "status": "pass", "detail": "…", "failures": [] } ],
   "summary": { "declarations": 323, "extracted": 248, "extractionRefused": 75, "translated": 248,
                "translationRefused": 0, "built": 248, "declarationsWithProvenTheorems": 155,
-               "theorems": 595, "proven": 595, "unproven": 0,
+               "theorems": 595, "proven": 595, "unproven": 0, "provenNotCompared": 188,
                "theoremsAboutNoDeclaration": 125, "theoremsWithExternalHypotheses": 49 },
   "assumptions": [ { "id": "a:realm.6.simplify.1", "kind": "realm-reliance", "level": "ASSUMED", "statement": "…",
                      "scope": "declaration", "modules": ["apps/simplify-policy.ts"],
@@ -506,6 +507,17 @@ stops with a model fault where JavaScript computes outside it, and an opaque
 external may return anything, so the theorem speaks about JavaScript behaviour on
 such inputs only as far as its statement says.
 
+`boundaries` holds `not-compared` (T-P6-411) when a function or constant the
+theorem is about was compared with Node neither by itself nor through a compared
+function that reaches it over `deps`. The theorem holds of the Lean model, and
+nothing but the translator says that the model answers as the TypeScript does. It
+stays PROVEN and the verdict does not change. The evidence is the committed PR
+report of the DRT for the corpus (a module whose TSIR it did not test counts as
+not compared); a project has none, so each of its theorems about a function has
+the boundary. The text line of the declaration says "never compared with Node",
+the summary line counts such theorems (`summary.provenNotCompared`), and the
+register entry `b:not-compared` gives the reason.
+
 ## 4. The assumption register
 
 | Kind | Id | Scope | Source |
@@ -517,7 +529,7 @@ such inputs only as far as its statement says.
 | `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`), else each whose TSIR holds its `assumeCast` node, else each with the smallest span that contains it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
 | `fixture-deviation` | `d:fixture.<module>` | the module | a `fixtures/README.md` provenance row saying the fixture **Deviates from** its origin, with its human gate (e.g. H-11); the row is cited by the module in the id, and `source` is the file (`line: 1, column: 1`), never a line of the README (T-TRK-19) |
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
-| `model-boundary` | `b:model-fault` | the theorems it bounds | §3 |
+| `model-boundary` | `b:model-fault`, `b:not-compared` | the theorems it bounds | §3 |
 
 Each entry has `level`, `statement`, `modules`, `decls` and `source`
 (repository location or `null`). Every entry's `level` is `ASSUMED`
@@ -570,7 +582,7 @@ the declaration's module with the `tsirHash` of the verified TSIR; the
 report's `inputDomains` record of the parameter (`drawn`: `schema`, `type`, or
 `null` when it has none; `cases`, `outside`); and the declaration's divergence
 and harness counts in that run (0 when it was not run). A document that is not
-a `tsl-drt-report/1` report gives `null`. The judgement is `validated` only
+a `tsl-drt-report/2` report gives `null`. The judgement is `validated` only
 when the evidence exists, is fresh, the run passed, the parameter was drawn
 from the schema, at least one case was checked, none was outside the domain,
 and the declaration had no divergence and no harness failure. `validated` is
@@ -657,21 +669,21 @@ that `translate` reads `extract --out` under a root namespace of its own,
 removes what it no longer generates and refuses to touch a file it does not
 generate; and that modules the layout cannot hold are refused (`TSL-E510`).
 
-## 7. The combined claims report (`tsl-claims/0`)
+## 7. The combined claims report (`tsl-claims/1`)
 
-`ts-lean report --verify <tsl-report/1> --smt <smt-analyze/4> --drt <tsl-drt-report/1> [--divergences <file>] --out <file>`
+`ts-lean report --verify <tsl-report/1> --smt <smt-analyze/4> --drt <tsl-drt-report/2> [--divergences <file>] --out <file>`
 (`packages/cli/src/commands/report.ts`; the pure combination is `combineClaims`,
 `packages/cli/src/claims.ts`) is the one place where the levels of one property
 meet (ADR-EL-015, D-08 Decisions 3, 6, 7, 8 and 9). It reads the three evidence
 documents, judges every property of every declaration through `claims`, and
-writes the canonical `tsl-claims/0` (sorted keys, no timestamp: identical
+writes the canonical `tsl-claims/1` (sorted keys, no timestamp: identical
 inputs give identical bytes).
 
 **Inputs and freshness.** Each input is refused unless its format is the
 expected one: a `tsl-report/0`, an `smt-analyze/2`, an `smt-analyze/3` or a `tsl-drt-report/0`
 document is answered with `unsupported document: <format> (regenerate the
 report: <command>)`, and a DRT report of any format other than
-`tsl-drt-report/1` is answered with `unsupported document: tsl-drt-report/0
+`tsl-drt-report/2` is answered with `unsupported document: tsl-drt-report/0
 (regenerate the report: ts-lean drt --profile pr --out <dir>)` (spelled for
 the format it was given): `report` exits 2 and the gate (below) exits 1. The
 TSIR that was verified is `project.modules` of the verify report. The smt and
@@ -691,7 +703,7 @@ run was in; the report of any other program has no such key. `ts-lean drt
 writes its own, `<out>/<profile>.json`. `ts-lean drt --zones matrix` writes one
 report per zone of the pinned matrix, `<out>/<zone>/<profile>.json` (with its
 `divergences.json`), and none over them: a zone's report is an ordinary
-`tsl-drt-report/1`, so every reader takes one, and its verdict is about that
+`tsl-drt-report/2`, so every reader takes one, and its verdict is about that
 zone only. The command exits 0 only when every zone passes, and runs the
 remaining zones after one fails. `--pin` holds a run to a report of the same
 zone (another `zone`, or a pin with none, is a pin of another run: exit 2) and
@@ -768,19 +780,23 @@ id, the smt row's `v:<module>#<fn>`, the DRT `key`) carries:
   UNPROVEN) with the register ids they rest on and their boundaries; a
   theorem about a declaration that reaches (through verify's `deps`) a
   declaration whose fidelity is REFUTED keeps PROVEN and gains the boundary
-  `fidelity-refuted`, and the verdict fails (ARCHITECTURE §6);
+  `fidelity-refuted`, and the verdict fails (ARCHITECTURE §6); a theorem about
+  a function that no comparison of the combined DRT report reached keeps PROVEN
+  and gains `not-compared` (§3), and the verdict does not fail;
 - `assumed[]`: the trust points the declaration rests on, each ASSUMED
   (`judgeAssumption`), never a headline.
 
 **The trust lists are bound.** A theorem is copied into the row of every
 declaration it is about and must be IDENTICAL in each of them; its `about`
 (sorted, unique) names only declarations of the document and each such row
-lists it. Its `boundaries` are `model-fault` and `fidelity-refuted` only:
+lists it. Its `boundaries` are `model-fault`, `fidelity-refuted` and `not-compared` only:
 `model-fault` is present iff a declaration it reaches (its `about` and their
 direct `deps`, verify's rule) has a `modelFault` other than `none` (every
 declaration row records verify's `modelFault`), and the register then holds the
 `model-boundary` entry `b:model-fault`; `fidelity-refuted` is re-derived from
-the fidelity headlines of what it reaches. Its `assumed` (sorted, unique, all
+the fidelity headlines of what it reaches, and `not-compared` from the fidelity
+of the functions that reach what it is about (verify's own judgement of it is
+replaced: it read another DRT report). Its `assumed` (sorted, unique, all
 in the register) is exactly the union of the `assumed` register ids of the
 declarations it reaches plus theorem-scoped `external-hypothesis` entries.
 `combineClaims` applies the same checks to what verify recorded (an
@@ -794,7 +810,7 @@ detection by the path mode; the no-argument gate compares them with verify's
 row list are as recorded; only the gate's no-argument mode compares them with
 the freshly produced verify report (`rowViolations`: statuses, `modelFault`,
 `deps`, assumptions, and per theorem `status`, `about`, `assumptions`,
-`boundaries` apart from the derived `fidelity-refuted`, `kernelChecked` and
+`boundaries` apart from the derived `fidelity-refuted` and `not-compared`, `kernelChecked` and
 `axioms`); (3) the confirmation of an smt row's replay
 for a `spec` query whose replay returned (T-PS-25, CCR-EL-286, INV-EL-011's
 stated limit): an `smt-analyze/4` row records it only as its verdict word,

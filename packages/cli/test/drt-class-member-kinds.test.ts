@@ -82,7 +82,7 @@ describe("DRT agrees with Node on class member kinds in real Lean (T-P6-09)", ()
       expect(reason).toContain(key === "constructor" ? `the constructor of ${cls}` : member)
     }
     // The rest of notRun is the module constant `k`, which is not exported.
-    expect(report.notRun.filter((n) => !n.key.slice(n.key.indexOf("#") + 1).includes(".")).map((n) => [n.key.slice(n.key.indexOf("#") + 1), n.reason])).toEqual([["k", "not exported: Node cannot call it (reached through the exported functions)"]])
+    expect(report.notRun.filter((n) => !n.key.slice(n.key.indexOf("#") + 1).includes(".")).map((n) => [n.key.slice(n.key.indexOf("#") + 1), n.reason])).toEqual([["k", "not exported: Node cannot call it; it is compared only where a compared function calls it"]])
     for (const f of report.functions) expect(f.ok, f.key).toBeGreaterThan(0)
     // The throwing constructor is exercised on both outcomes.
     expect(report.functions.find((f) => f.key.endsWith("#positiveDoubled"))?.throw).toBeGreaterThan(0)

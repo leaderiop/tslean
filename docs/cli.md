@@ -256,21 +256,32 @@ process it starts, so `--oracle` may name a script. An oracle that has its work
 done elsewhere (a container, a service) shows no processor time: a case without
 an answer then ends the wait after 60 s, as a harness failure that says so.
 
+The last line says how much was compared: `drt: PASS: compared 142 of 173
+exported functions`. A function is compared when at least one of its cases has an
+answer in Node and in Lean. Each one that did not run is listed with its reason,
+and so are the modules in which nothing was compared. When no exported function
+was compared and nothing failed, the run prints `NOTHING COMPARED` and exits 3:
+it says nothing about the translation. A program without an exported function has
+nothing to compare, says so and exits 0.
+
 ## `ts-lean report`: the combined per-property claims report
 
 ```
-ts-lean report --verify <tsl-report/1> --smt <smt-analyze/4> --drt <tsl-drt-report/1> [--divergences <file>] --out <file>
+ts-lean report --verify <tsl-report/1> --smt <smt-analyze/4> --drt <tsl-drt-report/2> [--divergences <file>] --out <file>
 ```
 
 Reads the three evidence documents (`ts-lean verify --gate --report <file>`,
 `ts-lean analyze --out <file>`, `ts-lean drt --profile pr --out <dir>` whose
 report is `<dir>/pr.json` and whose `divergences.json` is the optional fourth)
-and writes the canonical `tsl-claims/0` (EL-COMP-013 section 7). For every
+and writes the canonical `tsl-claims/1` (EL-COMP-013 section 7). For every
 declaration it prints the spec (BOUNDED(N) or REFUTED), the fidelity
 (TESTED(K, seed) or REFUTED), the theorems (PROVEN) and the trust points
 (ASSUMED), each with the evidence it was judged from. It refuses evidence
 produced for another TSIR (stale, per module), lists contradictions and the
-`fidelity-refuted` boundary, and fails its verdict on any of them. Two runs on
+`fidelity-refuted` boundary, and fails its verdict on any of them. A theorem
+about a function that was never compared with Node stays PROVEN and gets the
+boundary `not-compared`: it holds of the Lean model, which nothing checked
+against your TypeScript there. Two runs on
 the same inputs write identical bytes. The `bench.entries` of an smt report made
 with `--bench` are checked (a forged entry fails the verdict) but not listed: the
 seeded functions are not declarations of the verified program (EL-COMP-013

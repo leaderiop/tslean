@@ -175,7 +175,7 @@ GAP-EXTRACT-PROJECT-ERRORS (T-P0-16, 2026-09-28) is closed by T-P2-43
 ## INV-EL-011: Every recorded claim level is re-derivable from its evidence
 
 Every claim level an evidence document records (`tsl-report/1`,
-`smt-analyze/4`, `tsl-drt-report/1`, `tsl-claims/0`) equals the level the
+`smt-analyze/4`, `tsl-drt-report/2`, `tsl-claims/1`) equals the level the
 judges of `packages/cli/src/claims.ts` derive from the evidence the document
 records; PROVEN is derived only from a kernel-checked theorem whose axioms are
 within {propext, Classical.choice, Quot.sound}, and no level is derived from a

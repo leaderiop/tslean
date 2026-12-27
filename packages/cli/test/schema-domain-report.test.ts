@@ -260,7 +260,7 @@ describe("ts-lean drt wires the manifest's domains into the run", () => {
       ].join("\n"))
       execFileSync("chmod", ["755", oracle])
       const out = join(dir, "out")
-      expect(await runDrtCommand(["--profile", "pr", "--only", DECL, "--cases", "12", "--oracle", oracle, "--root", REPO, "--out", out])).toBe(0)
+      expect(await runDrtCommand(["--profile", "pr", "--only", DECL, "--cases", "12", "--oracle", oracle, "--root", REPO, "--out", out])).toBe(3) // the stub answers no case, so nothing was compared (T-P6-411)
       const written = JSON.parse(readFileSync(join(out, "pr.json"), "utf8")) as { inputDomains: unknown[] }
       expect(written.inputDomains).toEqual([{ decl: DECL, param: 0, schemaId: "apps/schema-alias-widening.ts#RoleName", drawn: "schema", cases: 12, outside: 0 }])
     } finally {

@@ -87,8 +87,9 @@
  * DRT gate can only see the corpus); one that does not compile is
  * `stillborn`. A surviving mutant is either listed in `EQUIVALENT` below with
  * the argument that no input distinguishes it (a listed mutant that is
- * killed is an error: the argument was wrong), or it counts against the
- * score. The score is killed / (killed + surviving non-equivalent).
+ * killed is an error: the argument was wrong), or it fails the run. The
+ * summary names every status, and the kill rate is over all mutants: one that
+ * was not compared was not caught (T-P6-411).
  *
  * What applies a mutant, runs the gate on it and judges the result is in
  * `scripts/lib/drt-mutant-run.mjs`; what a result depends on is in
@@ -122,7 +123,7 @@
  *   corpus. A directory without `lean/TsLeanCorpus/Apps` is refused (exit 2). The
  *   `EQUIVALENT` claims below are arguments about this repository's corpus, so
  *   another root has none: its survivors all count, and no claim can be stale.
- * Exit: 0 score 100 % (every applicable non-equivalent mutant killed, no
+ * Exit: 0 (no non-equivalent survivor, no error, no
  * wrong equivalence claim, every post class has a target); 1 otherwise; 2 usage /
  * build / baseline error.
  *
@@ -929,11 +930,16 @@ export function totalsOf(mutants, staleEquivalenceClaims) {
     errors: status("error"),
     wrongEquivalenceClaims: count((m) => m.status === "killed" && m.equivalence !== null),
     staleEquivalenceClaims,
-    score: killed + survived === 0 ? null : Math.round((killed / (killed + survived)) * 10000) / 100,
-    // Every applicable mutant (not unreachable or stillborn), the
-    // uncompared and outside-only ones counted as missed.
-    killRate: Math.round((killed / Math.max(1, mutants.length - status("unreachable") - status("stillborn") - equivalent)) * 10000) / 100,
+    // Over all mutants: one that was not compared was not caught (T-P6-411).
+    killRate: Math.round((killed / Math.max(1, mutants.length)) * 10000) / 100,
   }
+}
+
+/** The one line of a report's totals (a run and step 86 print it): every status, which together are all mutants, then the kill
+ * rate over all of them (T-P6-411). */
+export function summaryOf(t) {
+  const nightly = t.killedNightly === 0 ? "" : ` (${t.killedNightly} by the nightly profile)`
+  return `${t.mutants} mutants: ${t.killed} killed${nightly}, ${t.survived} survived, ${t.uncompared} not compared, ${t.equivalent} equivalent, ${t.outsideOnly} outside only, ${t.unreachable} unreachable, ${t.stillborn} stillborn, ${t.errors} errors; kill rate ${t.killRate} % over all`
 }
 
 /** The totals that must be 0 for a run to pass (and for {@link checkFresh} to accept its report). */
@@ -982,7 +988,7 @@ const REASONS = { new: "without an earlier result", mutation: "whose edit or rea
 const orderedSets = (inputs) => Object.fromEntries(Object.entries(inputs).map(([part, sets]) => [part, Object.fromEntries(Object.entries(sets).sort(([a], [b]) => (a < b ? -1 : 1)))]))
 
 /** The report at `file`: `{ report }`, or `{ problem }` when it is missing or not of the shape a run writes. */
-function readReport(file) {
+export function readReport(file) {
   if (!existsSync(file)) return { problem: "is missing" }
   let report
   try {
@@ -1261,7 +1267,7 @@ export async function main(argv, deps = {}) {
   mkdirSync(dirname(out), { recursive: true })
   writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`)
   const t = report.totals
-  console.log(`drt-mutation: ${t.mutants} mutants: killed ${t.killed} (${t.killedNightly} by the nightly profile), survived ${t.survived}, equivalent ${t.equivalent}, uncompared ${t.uncompared}, outside-only ${t.outsideOnly}, unreachable ${t.unreachable}, stillborn ${t.stillborn}, errors ${t.errors}; score ${t.score} %, kill rate ${t.killRate} % (${relative(root, out)})`)
+  console.log(`drt-mutation: ${summaryOf(t)} (${relative(root, out)})`)
   if (older.mutants.length > 0) console.log(`drt-mutation: ${older.mutants.length} result(s) are older than an input all results share (olderThanShared in the report): ${some(report.olderThanShared.changed)}`)
   for (const s of report.survivors) console.log(`drt-mutation: SURVIVED ${s.id}${s.equivalence === null ? "" : " (equivalent)"}`)
   for (const id of wrongClaims) console.log(`drt-mutation: WRONG EQUIVALENCE CLAIM: ${id} was killed`)

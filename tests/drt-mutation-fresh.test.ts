@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_SEED } from "../packages/cli/src/commands/drt.ts"
 import { PR_CASES } from "../packages/cli/src/pipeline/drt-corpus.ts"
-import { DEFAULT_OUT, REGENERATE, MUTANT_LEAN, checkFresh, corpusFiles, enumerateMutants, leanCorpus, main, scopeOf, totalsOf } from "../scripts/drt-mutation.mjs"
+import { DEFAULT_OUT, REGENERATE, MUTANT_LEAN, checkFresh, corpusFiles, enumerateMutants, leanCorpus, main, scopeOf, summaryOf, totalsOf } from "../scripts/drt-mutation.mjs"
 import { mutantKeys } from "../scripts/lib/drt-mutation-key.mjs"
 import * as program from "../packages/cli/test/support/drt-post-state-program.ts"
 import { PROGRAM_SOURCES } from "../packages/cli/test/support/drt-post-state-program.ts"
@@ -32,7 +32,7 @@ type Entry = { id: string; key: { mutation: string; program: string; shared: str
 type Report = { profile: string; seed: number; casesPerFunction: number; format: string; claim: string; olderThanShared: object; inputs: Record<"program" | "shared", Record<string, object>>; selection: string[]; totals: Record<string, number | null>; mutants: Entry[] }
 type Program = Parameters<typeof corpusFiles>[1]
 
-const TOTALS = { killedNightly: 0, survived: 0, equivalent: 0, uncompared: 0, outsideOnly: 0, unreachable: 0, stillborn: 0, errors: 0, wrongEquivalenceClaims: 0, staleEquivalenceClaims: 0, score: 100, killRate: 100 }
+const TOTALS = { killedNightly: 0, survived: 0, equivalent: 0, uncompared: 0, outsideOnly: 0, unreachable: 0, stillborn: 0, errors: 0, wrongEquivalenceClaims: 0, staleEquivalenceClaims: 0, killRate: 100 }
 
 /** What a complete, passing, default run over `root` writes, as far as the gate reads it: every mutant killed, each with
  * its key. The totals are written out here, not computed by the script. */
@@ -304,6 +304,8 @@ describe("drt-mutation --check-fresh refuses a report that is not one complete, 
       Object.assign(r.mutants[0]!, { status: "survived", equivalence: "no input distinguishes it" })
       r.totals.killed = r.mutants.length - 1
       r.totals.equivalent = 1
+      // over all mutants, an equivalent one too (T-P6-411)
+      r.totals.killRate = Math.round((1 - 1 / r.mutants.length) * 10000) / 100
     }, (r) => ({ [r.mutants[0]!.id]: "no input distinguishes it" })).code).toBe(0)
   })
 
@@ -362,8 +364,12 @@ describe("drt-mutation --check-fresh refuses a report that is not one complete, 
       .map((status, i) => ({ id: `m${i}`, status, ...(i === 0 ? { profile: "nightly" } : {}), ...(i === 1 || i === 3 ? { equivalence: "claim" } : i < 5 ? { equivalence: null } : {}) }))
     expect(totalsOf(entries, 2)).toEqual({
       mutants: 10, killed: 3, killedNightly: 1, survived: 1, equivalent: 1, uncompared: 1, outsideOnly: 1, unreachable: 1, stillborn: 1, errors: 1,
-      wrongEquivalenceClaims: 1, staleEquivalenceClaims: 2, score: 75, killRate: 42.86,
+      wrongEquivalenceClaims: 1, staleEquivalenceClaims: 2, killRate: 30,
     })
+    // T-P6-411: the summary names every status, and together they are all mutants
+    const line = summaryOf(totalsOf(entries, 2))
+    expect(line).toBe("10 mutants: 3 killed (1 by the nightly profile), 1 survived, 1 not compared, 1 equivalent, 1 outside only, 1 unreachable, 1 stillborn, 1 errors; kill rate 30 % over all")
+    expect([...line.matchAll(/(?<=[:,] )\d+/g)].reduce((sum, [n]) => sum + Number(n), 0)).toBe(10)
   })
 })
 

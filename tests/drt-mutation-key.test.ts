@@ -347,8 +347,8 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
       const seen = mutated && (args.profile === "nightly" || modules.includes(APP_PATH) || at % 2 === 0)
       const divergences = seen ? keys.flatMap((key) => ["ok/ok", "post/ok", "post/throw"].map((kind) => ({ key, kind, status: "confirmed", caseIndex: at, occurrences: 1, input: [], minimal: null, detail: kind }))) : []
       const report = {
-        format: "tsl-drt-report/1", modules: [], profile: args.profile, seed: 1592606800, casesPerFunction: 200, timeoutMs: 5000, verdict: seen ? "fail" : "pass",
-        totals: { functions: keys.length, cases: 10, agree: 10, ok: 10, throw: 0, outOfModel: 0, outside: {}, divergences: divergences.length, flaky: 0, harness: 0 },
+        format: "tsl-drt-report/2", modules: [], profile: args.profile, seed: 1592606800, casesPerFunction: 200, timeoutMs: 5000, verdict: seen ? "fail" : "pass",
+        totals: { exported: keys.length, compared: keys.length, functions: keys.length, cases: 10, agree: 10, ok: 10, throw: 0, outOfModel: 0, outside: {}, divergences: divergences.length, flaky: 0, harness: 0 },
         functions: keys.map((key) => ({ key, seed: 1, cases: 10, distinctInputs: 10, ok: 10, throw: 0, outOfModel: 0, outside: {}, outOfModelRatio: 0, divergences: 0, harness: 0 })),
         notRun: [], warnings: [], blindSpots: [], divergences, harness: seen ? keys.map((key) => ({ key, caseIndex: at, input: [], detail: "short" })) : [],
       }
@@ -423,8 +423,18 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
     expect(lenient.message).not.toContain("is fresh")
     expect(lenient.message).toContain(`${old.mutants.length} of ${old.mutants.length} results were measured before a change`)
     const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    // The step says every status of the report and holds what was not compared to the ceiling (T-P6-411).
+    const uncompared = old.mutants.filter((m) => m.status === "uncompared").length
+    const ceiling = (n: number) => write(root, ".reports/tsl/drt/ceilings.json", JSON.stringify({ format: "tsl-drt-ceilings/1", exportedFunctionsNotCompared: 0, modulesWithNothingCompared: 0, mutantsNotCompared: n }))
+    ceiling(uncompared)
     expect(await step86({ root })).toBe(0)
     expect(log.mock.calls.join("\n")).toContain("changed since: lean/TsLean.lean")
+    expect(log.mock.calls.join("\n")).toMatch(new RegExp(`drt-mutation: ${old.mutants.length} mutants: \\d+ killed.*, ${uncompared} not compared, .* over all`))
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    ceiling(uncompared + 1)
+    expect(await step86({ root })).toBe(1)
+    expect(error.mock.calls.join("\n")).toContain(`${uncompared} mutants not compared, fewer than the ${uncompared + 1}`)
+    error.mockRestore()
     log.mockRestore()
 
     // One module changes too: only its results are repeated, and the report says for each what it was measured with.

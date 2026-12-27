@@ -36,7 +36,7 @@ const txt = (x) => (typeof x === "string" ? x : recorded(x))
 export function checkClaims(doc) {
   const violations = []
   pushAll(violations, claimInvariants(doc))
-  if (doc === null || typeof doc !== "object" || doc.format !== "tsl-claims/0") violations.push("not a tsl-claims/0 document")
+  if (doc === null || typeof doc !== "object" || doc.format !== "tsl-claims/1") violations.push("not a tsl-claims/1 document")
   else if (doc.verdict !== "pass") {
     violations.push(`verdict is ${recorded(doc.verdict)}, not pass`)
     for (const r of Array.isArray(doc.verdictReasons) ? doc.verdictReasons : []) violations.push(`  because: ${txt(r)}`)
@@ -73,8 +73,8 @@ function confirmedByBoth(spec) {
 export function checkCorpusClaims(doc, intended = CORPUS_INTENDED_REFUTATIONS) {
   const violations = []
   pushAll(violations, claimInvariants(doc))
-  if (doc === null || typeof doc !== "object" || doc.format !== "tsl-claims/0") {
-    violations.push("not a tsl-claims/0 document")
+  if (doc === null || typeof doc !== "object" || doc.format !== "tsl-claims/1") {
+    violations.push("not a tsl-claims/1 document")
     return violations
   }
   const byId = new Map()
@@ -120,7 +120,7 @@ const sortedUnique = (v) => [...new Set(list(v))].sort((a, b) => (txt(a) < txt(b
 
 /** Every declaration row of the document equals the verify report's row (extraction, translation, build,
  * modelFault, deps, assumptions) and every theorem of the document equals the verify report's theorem
- * (status, about, assumptions, boundaries other than the derived `fidelity-refuted`, kernelChecked, axioms):
+ * (status, about, assumptions, boundaries other than the two derived from the fidelity, `fidelity-refuted` and `not-compared`, kernelChecked, axioms):
  * a dropped, added or edited theorem or trust list fails. Total on any JSON value (never throws). */
 export function rowViolations(doc, verify) {
   const out = []
@@ -154,8 +154,8 @@ export function rowViolations(doc, verify) {
       const sort = (x) => recorded(sortedUnique(x))
       if (sort(vt.about) !== recorded(list(t.about))) out.push(`${here}: ${vt.name} about differs from the verify report's`)
       if (sort(vt.assumptions) !== recorded(list(t.assumed))) out.push(`${here}: ${vt.name} assumed differs from the verify report's assumptions`)
-      const bounds = list(t.boundaries).filter((b) => b !== "fidelity-refuted")
-      if (sort(vt.boundaries) !== recorded(bounds)) out.push(`${here}: ${vt.name} boundaries differ from the verify report's (apart from the derived fidelity-refuted)`)
+      const kept = (boundaries) => list(boundaries).filter((b) => b !== "fidelity-refuted" && b !== "not-compared")
+      if (sort(kept(vt.boundaries)) !== recorded(kept(t.boundaries))) out.push(`${here}: ${vt.name} boundaries differ from the verify report's (apart from the derived fidelity-refuted and not-compared)`)
       if (vt.kernelChecked !== t.evidence?.kernelChecked || recorded(vt.axioms) !== recorded(t.evidence?.axioms)) out.push(`${here}: ${vt.name} kernelChecked or axioms differ from the verify report's`)
       if (vt.status !== t.headline?.level) out.push(`${here}: ${vt.name} status ${recorded(t.headline?.level)} is not the verify report's ${recorded(vt.status)}`)
     }

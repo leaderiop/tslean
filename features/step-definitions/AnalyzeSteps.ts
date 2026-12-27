@@ -2,7 +2,7 @@
  * Step vocabulary for the claim levels of `ts-lean analyze` and `ts-lean report`
  * (REQ-EL-013, BDD-S46..S51; BEH-EL-010, BEH-EL-011). Steps invoke the real CLI
  * as a child process on `fixtures/analyze-claims/` and assert on the exit code,
- * the text summary and the documents it writes (`smt-analyze/4`, `tsl-claims/0`).
+ * the text summary and the documents it writes (`smt-analyze/4`, `tsl-claims/1`).
  * Nothing here judges a level: every level asserted is the one the CLI wrote.
  * The judged per-function level (`judgeSpec` in `packages/cli/src/claims.ts`)
  * is asserted where the user sees it: the analyze summary counts and the

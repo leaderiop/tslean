@@ -810,9 +810,9 @@ describe("claimInvariants: smt-analyze/4", () => {
   })
 })
 
-describe("claimInvariants: tsl-drt-report/1", () => {
+describe("claimInvariants: tsl-drt-report/2", () => {
   const drt = (over: Record<string, unknown> = {}) => ({
-    format: "tsl-drt-report/1",
+    format: "tsl-drt-report/2",
     profile: "pr",
     seed: 1,
     modules: [{ path: "a.ts", tsirHash: H("a") }],
@@ -843,7 +843,7 @@ describe("claimInvariants: unsupported documents", () => {
   })
 })
 
-/* ---------------- tsl-claims/0 (T-CLAIM-05) ---------------- */
+/* ---------------- tsl-claims/1 (T-CLAIM-05) ---------------- */
 
 const has = (violations: readonly string[], text: string): boolean => violations.some((v) => v.includes(text))
 const refutedRow = (over: Record<string, unknown> = {}) => ({ module: "a.ts", fn: "f", verdict: "REFUTED", query: "spec", input: { x: { int: "1" } }, result: { k: "ok" }, lean: LEAN, replayStatus: "ok", ...over })
@@ -1057,7 +1057,7 @@ describe("combineClaims: contradictions, freshness, the cross-property boundary,
   })
 })
 
-describe("tsl-claims/0 invariants refuse forged documents", () => {
+describe("tsl-claims/1 invariants refuse forged documents", () => {
   const forge = (mutate: (d: any) => void, base: World | undefined = undefined): readonly string[] => {
     const d = plain(base === undefined ? combine(world()) : combine(base))
     mutate(d)
@@ -1353,7 +1353,7 @@ describe("F4: the boundaries check detects duplicates, and `not about declaratio
   })
 })
 
-describe("F1: a malformed tsl-claims/0 document is a located violation, never an exception", () => {
+describe("F1: a malformed tsl-claims/1 document is a located violation, never an exception", () => {
   const cleanDoc = (): any => plain(combine(world()))
   it("the reviewer's reproductions are located violations", () => {
     const cases: [string, (d: any) => void, string][] = [
