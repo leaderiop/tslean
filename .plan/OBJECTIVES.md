@@ -99,6 +99,7 @@ Cases:
 - T-P6-422 — a run never meets an oracle that is being linked
 - T-P6-431 — the recordings of the front end are checked in shares, one file each
 - T-P6-433 — the idle processor and the memory decide how many suites run, not a fixed count
+- T-P6-443 — one gate judges several approved branches together and lands them
 - T-P6-439 — the rows of the fixtures that deviate from their origin have a file of their own
 - T-P6-437 — the gate rebases over new code of main by itself, judges again and merges
 - T-P6-436 — the tracer does not look again at a call it has recorded
@@ -111,6 +112,8 @@ Found on the way (one line each: the program, what happens, what should happen):
 - 36 test files can have no key and always run: 16.5 % of the test time (records of T-P6-375 at 9a0308ee4). The most is lost by "lists the processes of the machine" (791 s) and "reads how busy the machine is" (193 s); the longest are `analyze-lean-replay` (246 s), `analyze` (187 s) and `tsrunner` (154 s). Give the tests that do not need it no view of the other processes.
 - DECIDED, NOT TO DO: choose tests by the FUNCTIONS they ran (V8 coverage). Measured on 58 test files drawn by time and 302 landings that change `src`: by files read a landing asks for 68 % of the test time (95 % range 63 to 74), by functions 65 % (59 to 70), in the most generous form 62 % (57 to 67). A landing changes about 17 functions, and a test that runs the pipeline runs half of the front end's. A run with coverage is 19 % slower, and there are ten traps. Method and traps: `/home/yopu/.local/state/tslean-drafts/split-373/functions.md` on the owner's machine.
 - DECIDED, NOT TO DO: keep the oracle programs that tests build, keyed by their Lean text (T-P6-403, part B). Measured on ten test files and 302 landings that change `src`: it saves 43 % of their Lean time (mean landing 35 %, median 11 %; the rule asked for half) and 16 % of their whole time. Most of their time is not Lean. Trial: local branch `tsl/T-P6-403-trial`; numbers in the log of T-P6-403.
+- `scripts/drt-mutation.mjs` writes its report only at the end, so a run that is stopped or killed loses everything (61 of 156 mutants in the night of 2026-12-27). It should record each finished mutant under its key at once, so that the next run goes on from there and a long run can step aside for a landing. An interrupted mutant must never count as finished, and the report must still say which mutants it is complete for.
+- Two runs of the same suite on the same tree can run side by side in the queue of `scripts/heavy.mjs`: both look for a record before either has one (two of `packages/drt` at 29bdd253a in the night of 2026-12-27). The second should wait for the first and take its record.
 - `childFields` of `packages/tsir/src/flows.ts` filters the table of roles for each node of a walk. Read once from the table it saves about 10 % of an extraction (T-P6-410, one measurement). It was left out: a test of `flows.test.ts` changes the table while it runs, and must stay red for a field without a shape.
 
 ## O4 — Values of type unknown

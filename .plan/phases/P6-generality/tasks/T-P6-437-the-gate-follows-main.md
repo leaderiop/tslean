@@ -14,6 +14,7 @@ touches:
   - "scripts/gate.mjs"
   - "tests/gate.test.ts"
   - "scripts/lib/gate-rules.mjs"
+  - "scripts/lib/gate-rebase.mjs"
   - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
