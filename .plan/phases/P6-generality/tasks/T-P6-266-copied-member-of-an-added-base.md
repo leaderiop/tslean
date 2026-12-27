@@ -3,7 +3,7 @@ id: T-P6-266
 title: "A member that comes to a type by an added `extends`, copied by a mapped type (`Readonly<G>` after another file writes `interface G extends Added {}`), is taken for a member of the copy"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T17:32Z
 size: S
@@ -55,7 +55,7 @@ The same for `T & Pick<String, "w">` after `interface String extends Added {}`. 
 - [x] The question of the amendment of 2026-12-26T12:28Z (is a value wrong?) is decided by runs in Node against Lean, with the names that Lean's own types have (`isEmpty`, `head`, `length`, `reverse`, `fst`)
 - [x] `npx vitest run packages/translate/test/copied-added-member.test.ts` → exit 0: no read of a copied added member is emitted, at each kind of value the model holds
 - [x] Hand-applied mutants of the translator's refusal are killed by it
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A record whose declared type is the copy (`x: Readonly<G<number>>`): the model holds its fields.
@@ -85,3 +85,8 @@ The same for `T & Pick<String, "w">` after `interface String extends Added {}`. 
 - Mutants by hand of `packages/translate/src/expr/field.ts`: 5 (the check of the stored value's fields gone, for a list, for a text, for the others; the tuple's refusal), each fails the test.
 - Evidence: `npx tsc -p packages/tsconfig.json` → exit 0. `npx vitest run packages/translate/test/copied-added-member.test.ts` → 28 passed. The one recording is new; no other changed. `compare-outputs` was not run, as no source is changed.
 - Deferred: `pnpm check` (§9.2).
+
+### 2026-12-27T17:42Z · obj-O1-rev-266 · review, approved, status done
+- The claim holds beyond the list of the author. 143 more functions, extracted and translated: each read of a member that the value is made without is refused, by the front end or by `TSL-E500`. Names of Lean's own (`toList`, `data`, `toNat`, `size`, `length` of a number, a set); copies made optional, required, mutable, renamed, widened by `undefined` or `null`; an index by a literal and by a constant; destructuring; a method call and a method as a value; a copy of a copy; generics; and a record claimed, then read through a loop, `filter`, `find`, `every`, a tuple, a list, an object, a closure, a spread, an assertion function, an argument and a result.
+- What is emitted reads a member the value has. Five such functions (`trim` and `at` of a text, `length` and an element of a list, `length` of a text) give in Lean what they give in Node; the emitted record reads were judged by reading the Lean text.
+- Mutants of `field.ts` and `held.ts`: 17, 16 killed. `field.ts` emitting at one kind of value only (list, text, number, boolean, set), for one name only (6 names), for optional reads only, for `fst` or `snd` of a pair, and the check of the stored record: each turns a row red. The survivor takes away the refusal of a union for `hint`; the check of the stored value's fields after it refuses the same read, so no output changes.
