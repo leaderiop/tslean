@@ -3,7 +3,7 @@ id: T-P6-317
 title: "One module that Lean rejects sets its whole library to 0 in the score and fails `verify`"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf200-impl-T-P6-317
 claimed_at: 2026-12-27T00:49Z
 size: M
@@ -56,10 +56,10 @@ std-semver, rewritten by hand into supported forms, extracted 77 values and then
 3. The score counts the declarations of the built modules and lists the rejected ones.
 
 ## Acceptance criteria
-- [ ] a fixture library with one bad module reports the other modules as built, and the importers of the bad one as not built
-- [ ] `npx vitest run packages/cli/test/module-isolation.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] a fixture library with one bad module reports the other modules as built, and the importers of the bad one as not built
+- [x] `npx vitest run packages/cli/test/module-isolation.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -71,3 +71,32 @@ std-semver, rewritten by hand into supported forms, extracted 77 values and then
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T01:01Z · wf200-impl-T-P6-317 · in-progress → review
+- Did: the change drafted by wf194, applied to main at 8c5b9d42a, after T-P6-293 released EL-COMP-013.
+  - `pipeline/module-builds.ts` (new): after a failed `lake build` of the library, the modules Lean rejected and their importers are taken out and `lake build` is asked for exactly the rest, until it exits 0. `built` is always that answer: never the absence of an error, never an old `.olean`. No answer: `not-determined`, as before.
+  - `pipeline/verify.ts`, `lean/introspect.ts`: the declarations of the built modules are read from the environment of those modules only. The step and the verdict still fail, audit and theorems stay skipped, no theorem is claimed.
+  - `pipeline/locate.ts`: a target `lake` lists as failed with no located error (Lean crashed) is a failure by name; the errors of another module hid it.
+  - `commands/verify.ts`, `claims.ts`: the row value `not-built`, and the invariants of a document that has it. `tsl-c3.ts`: the score lists the modules not built.
+  - EL-COMP-013 1.29, `spec/README.md` 1.430, KPI-GATES (CCR-EL-426).
+- Acceptance:
+  - `npx vitest run --maxWorkers=4` on 28 files (`module-isolation`, the other CLI tests that reach a changed module, `unsound-programs`, `false-theorems`, `census-generality`, `tsl-census-e2e`, `id-grammar-callers`, `vitest-projects`, `suite-record`) → exit 1: 25 files passed, 3 failed; 847 tests passed, 2 failed, 45 skipped. `module-isolation`, `unsound-programs` and `false-theorems` are among the passed. The failures:
+    - `drt-gate` (suite setup) and `verify-project` (first row): the `.lake` copied from the primary checkout was older than main, and the tests built the library at the same time (`clang` exit 135, `TsLean.Map: no such file`). After one `lake build TsLean TsLeanCorpus TsLeanProofs tsl-oracle`, both files → exit 0, 53 passed.
+    - `suite-record`, "no source, test or fixture of a package names .plan/": two lines of `packages/front/test/type-arguments-inferred-once.test.ts` (`short!.plan`, `long!.plan`), a file of main this branch does not touch.
+  - Red before: the test file on the sources of main (with `module-builds.ts` beside them, its two imports from `locate.ts` stubbed, so that it loads) → exit 1, 17 failed, 3 passed.
+  - exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-317`, `check-registries`, `check-links`, `check-ccr`, `tsl-census --corpus generality --check`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`.
+  - `run-check.mjs --step` 10, 11, 12, 60, 70, 74, 82, 83, 84, 85 → exit 3 (its pass).
+  - `pnpm check`: deferred to the sentinel (§9.2). Package suites: the reviewer's.
+- Tree: 27749f9fe288517705a3f8d2731ea1fa925546a6 (before this entry); base 8c5b9d42a
+- Baseline-only: no
+- Probes: 51 mutants of the changed rules, all killed.
+  - 15 run here: every one of `pipeline/verify.ts` and `commands/verify.ts`. They include the 5 that survived in wf194's first run, now killed by rows added since: `v dedupe`, `v other library`, `v names filter` → "a passing build of the proofs does not make a rejected module built"; `r status undefined`, `r pass` → "the assembler calls nothing built on a failed build without an answer per module".
+  - 36 of the other files were killed in wf194's run on the draft and not run again: `git diff` shows the same code, and those files are older than the end of that run.
+- Neighbours checked: a proof that fails leaves the modules built; a crash without a position; a rejected shared module (`External`, `Shapes`); a failure outside the program; an old `.olean`; an import cycle never reaches the build (`TSL-E511`), so the walk over the imports ends.
+- Regenerated artifacts: unchanged. In the committed generality census every translated declaration is built, so no number moves.
+- Flakes: none by load; see the stale `.lake` above.
+- Deviations:
+  1. `touches` narrowed and extended in the claim commit: `lean/workspace.ts` and the fixture files are not needed (the test writes its program); the report, its invariants and the introspection are.
+  2. No fixture directory, so no row in `fixtures/README.md`.
+- Open: main fails `suite-record` as said above; it belongs to the sentinel (§9.2 rule 5).
+- Next: before the CLI suite in a worktree with a copied `.lake`, build the library once.
