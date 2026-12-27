@@ -123,3 +123,8 @@ The differential test reports the difference (27 of 60 cases of program `mp`), s
 - **At its type** a dictionary and a `Map` stay one Lean type (`JsMap`): two functions that return one of each can be stated equal, and the TypeScript type says which is meant.
 - **Mutants of the reviewer** (`codec.ts`, `thrown-dictionary.test.ts`): the case `list` of `holdsPlain` is `false`; a `Map` of dictionaries is not looked into; every map is written by `encDict`: all 3 killed. 19 `{rec}` documents with odd names read alike by `fromJson` and by Lean.
 - **Added by the reviewer**: the two new test files are in `SPAWNING_TESTS` (`vitest.config.ts`); the gate was red on it (`tests/vitest-projects.test.ts`).
+
+### 2026-12-27T23:15Z · obj-O9-rev-411 · landing, one gate with T-P6-411, 414, 417, 418 and the split of T-P6-409
+- **Numbers**: `spec/README.md` 1.451 and EL-COMP-009 1.45, since 1.44 is T-P6-411. The code is that of the review.
+- **Corpus report**: one line moves, `kernel replay of` 2876 → 2877 declarations. The new one is `TsLean.TslValue.dictV`, on which each theorem about a `TslValue` rests. The golden follows in a commit of its own.
+- **`outcomes`, step 71, two runs on b083d39d6**: the first was red. Its first replay lost `EvaluationId.ts`, its second `Matcher.ts`, both `extraction-failed`; the counts were short by those of `Matcher.ts` alone (986 → 914 declarations, 98 → 76 extracted). The second run was green, 98 of 986 as committed: its first replay lost `PortAccess.ts`, its second none. Another module each time and no other count: it is the known fault of `scripts/tsl-census.mjs`, which takes a worker for failed when TypeScript writes `context canceled` at the end of a good run (repair with obj-O1-rev-430), and not this task.
