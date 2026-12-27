@@ -534,6 +534,20 @@ arrays, tuples and unions of kinds. The types of the fields are compared by the 
 `JSON.stringify` the record of a class is the same only as itself: it does not hold the methods, and a `toJSON` of the instance would
 be called where the other record shows none.
 
+*A key claimed absent or valued (T-P6-401).* A type predicate or an assertion function may read a name at a type that leaves a key out
+(`x is { k: 1 }` of `x: { n?: number; k: number }`). The value may have the key, and nothing checks the claim: `{ ...a, ...x }` takes `n`
+from `x` in JavaScript and from `a` in the model, and `JSON.stringify(x)` writes it. Or it may read the name at a type whose key is `n?: T`,
+of a value declared with `n?: T | undefined`, or with `n?: unknown`: it claims that the key is not there with `undefined`. The model has
+one absent value for both, so it cannot check the claim, and a spread shows the difference: `{ ...a, ...x }` takes `undefined` from such an
+`x` in JavaScript and the key of `a` in the model. So a name read at a type that takes this marker from a key is not exact where a read
+asks which keys the value has, or at one that leaves a key out, and neither is what is made from it: the reflective read is refused
+`TSL-E305`, `//@ exact` or not. In a union the claim is judged against the record of the same tag. `JSON.stringify` asks for a key that
+is left out, inside the value too; it leaves out a key with `undefined` and does not ask for that. An exact local that lands in a place
+itself loses nothing: the model converts it from the record it is stored as, and so it does a local that is given nothing but that one,
+at the type it is read at (`const y = x`). A record inside it is converted from the type it is read at, so a place that declares a key
+which that type leaves out refuses it, unless the place is of the type the name is declared at. Every other use of the narrowed value is
+left as it is, and a claim that the key is there with a value is checked where it is read.
+
 *Listed reflection (T-P6-24).* On the final program (after every ownership and module-state
 refusal, so the constant is still extracted and R-Exact's judgement of it stands), `Object.keys`,
 `Object.values` and `Object.entries` of an exact module constant become the list they return,
@@ -845,7 +859,7 @@ object, which stay opaque externals, and every other reflective read keep the ru
 
 *Declared exact boundary.* `//@ exact <param>` directly above an extracted function (the
 spec-annotation syntax, EL-COMP-008 `TSL-E260`–`TSL-E263`) declares that the argument's runtime
-own-key set is exactly its declared type's: a reflective read of that parameter itself is
+own-key set is exactly its declared type's, a key `n?: T` there only with a value of `T`: a reflective read of that parameter itself is
 accepted, and the module records the ASSUMED boundary as `a:exact.<fn>.<param>` (kind `exact`, `tsir/0.4`: an
 unchecked assertion about the argument, a caller obligation) at the annotation. A name that is no
 parameter of the function is `TSL-E262`.

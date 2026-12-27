@@ -190,6 +190,9 @@ interface Members<T> {
   readonly has: (value: T) => boolean
 }
 
+/** The type each name of a set of locals or constants is declared at. */
+type DeclaredAt = ReadonlyMap<string, TsirType>
+
 const typeOf = (expr: TsirExpr): TsirType | undefined => (expr as { readonly type?: TsirType }).type
 
 /** Same static type (canonical encoding). A value that is not a fresh literal
@@ -235,10 +238,11 @@ function sameKeys(from: TsirType | undefined, to: TsirType | undefined, ctx: Pic
  * reading (own keys of the value itself) or the deep one (own keys of every
  * nested value, `JSON.stringify`). */
 interface Exactness {
-  readonly locals: Members<LocalId>
+  /** The exact locals, each with the type it is declared at. */
+  readonly locals: DeclaredAt
   readonly fns: Members<string>
-  /** The exact module constants (`exactConstants`, T-P6-24). */
-  readonly consts: Members<string>
+  /** The exact module constants (`exactConstants`, T-P6-24), each with its type. */
+  readonly consts: DeclaredAt
   readonly deep: boolean
   readonly decls: ReadonlyMap<string, TsirTypeDecl>
   /** The records of the program's classes (`classRecords`). */
@@ -364,8 +368,8 @@ function flowExact(expr: TsirExpr, given: TsirType | undefined, ctx: Exactness):
       return spreadInto(expr, target, ctx) && sourcesExact(expr.sources, landing(target, expr.type), ctx)
     case "var": {
       const ref = String(expr.ref)
-      const exact = ref.startsWith("l:") ? ctx.locals.has(ref as LocalId) : ref.startsWith("v:") && ctx.consts.has(ref)
-      return exact && (target === undefined || sameKeys(typeOf(expr), target, ctx))
+      const declared = ref.startsWith("l:") ? ctx.locals.get(ref) : ref.startsWith("v:") ? ctx.consts.get(ref) : undefined
+      return declared !== undefined && keyClaim(declared, expr.type, ctx.decls, ctx.deep) === undefined && (target === undefined || sameKeys(typeOf(expr), target, ctx))
     }
     case "call":
       return ctx.fns.has(String(expr.callee)) && (target === undefined || sameKeys(typeOf(expr), target, ctx))
@@ -463,20 +467,28 @@ function writesObjects(fn: TsirFunction, mutators: ReadonlySet<string>, deep: bo
   return writes
 }
 
+/** The name whose value is the only one of a local of type `type`, read there as that type (`const y = x` after `isK1(x)`). The local
+ * holds the record that name is stored as (T-P6-401), as it does in the model; a record inside it is converted, so the deep reading does
+ * not ask. */
+function renamedValue(defs: readonly TsirExpr[], type: TsirType): string | undefined {
+  const [def] = defs
+  return defs.length === 1 && def?.k === "var" && typeKey(def.type) === typeKey(type) ? String(def.ref) : undefined
+}
+
+const isExactName = (expr: TsirExpr, ctx: Exactness): boolean => expr.k === "var" && ctx.locals.has(String(expr.ref))
+
 /** The exact locals of one function: the greatest fixpoint of "every
  * definition (the `let` initializer and every whole-local assignment) is
  * exact at the local's declared type". Flow-insensitive, and a fixpoint rather
  * than one pass in source order, so an alias taken before a later rebinding
  * (in a loop) is not exact either. Parameters, `for…of` bindings and lambda
  * parameters have no definition here: never exact. */
-function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>, classes: ReadonlySet<string>, consts: Members<string>): readonly LocalId[] {
-  const order: LocalId[] = []
+function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>, classes: ReadonlySet<string>, consts: DeclaredAt): ReadonlyMap<LocalId, TsirType> {
   const types = new Map<LocalId, TsirType>()
   const defs = new Map<LocalId, TsirExpr[]>()
   walkStmts(fn.body, {
     stmt: (statement) => {
       if (statement.k === "let") {
-        if (!types.has(statement.id)) order.push(statement.id)
         types.set(statement.id, statement.type)
         if (statement.init !== null) defs.set(statement.id, [...(defs.get(statement.id) ?? []), statement.init])
         return
@@ -487,19 +499,28 @@ function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mu
       }
     },
   })
-  if (writesObjects(fn, mutators, deep)) return []
-  const exact = new Set(order.filter((l) => defs.has(l)))
+  if (writesObjects(fn, mutators, deep)) return new Map()
+  const exact = new Map([...types].filter(([local]) => defs.has(local)))
   const ctx: Exactness = { locals: exact, fns, consts, deep, decls, classes }
+  const renamed = new Set<LocalId>()
+  for (const local of deep ? [] : exact.keys()) {
+    const source = renamedValue(defs.get(local)!, types.get(local)!)
+    const stored = source === undefined ? undefined : exact.get(source as LocalId)
+    if (stored === undefined || keyClaim(stored, types.get(local)!, decls, deep) === undefined) continue
+    exact.set(local, stored)
+    renamed.add(local)
+  }
   for (let changed = true; changed; ) {
     changed = false
-    for (const local of [...exact]) {
-      if (!(defs.get(local) ?? []).every((def) => flowExact(def, types.get(local), ctx))) {
+    for (const [local, type] of [...exact]) {
+      const defined = defs.get(local) ?? []
+      if (renamed.has(local) ? !isExactName(defined[0]!, ctx) : !defined.every((def) => flowExact(def, type, ctx))) {
         exact.delete(local)
         changed = true
       }
     }
   }
-  return order.filter((l) => exact.has(l))
+  return exact
 }
 
 /** The module constants that are exact origins (T-P6-24, spec 007 §6): a `const` whose initializer is an object
@@ -516,7 +537,7 @@ function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mu
  * program that writes objects (`writesObjects`, or a constant initializer with a write call) mentions it, directly or
  * through the declarations it mentions (a callee, a function value, another constant): the analysis stays sound on a
  * program that keeps such a body (the test-only extraction option that keeps what `TSL-E313`/`TSL-E314` refuse, a hand-built TSIR). */
-function exactConstants(functions: readonly TsirFunction[], constants: readonly TsirConst[], deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>): Set<string> {
+function exactConstants(functions: readonly TsirFunction[], constants: readonly TsirConst[], deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlyMap<string, TsirType> {
   const mentions = new Map<string, readonly string[]>()
   const writers: string[] = []
   for (const fn of functions) {
@@ -547,13 +568,13 @@ function exactConstants(functions: readonly TsirFunction[], constants: readonly 
   const none: Members<string> = { has: () => false }
   // Only a literal is exact here: no local, call or constant is, so none is asked at another record (`classes`).
   const classes: ReadonlySet<string> = new Set()
-  const out = new Set<string>()
+  const out = new Map<string, TsirType>()
   for (const constant of constants) {
     const value = constant.value
     if (value.k !== "object" || reached.has(constant.id) || !sameType(constant.type, value.type)) continue
     if (value.fields.some((f) => f.name === "__proto__")) continue
-    if (!flowExact(value, undefined, { locals: { has: () => false }, fns: none, consts: none, deep, decls, classes })) continue
-    out.add(constant.id)
+    if (!flowExact(value, undefined, { locals: new Map(), fns: none, consts: new Map(), deep, decls, classes })) continue
+    out.set(constant.id, constant.type)
   }
   return out
 }
@@ -563,13 +584,13 @@ function exactConstants(functions: readonly TsirFunction[], constants: readonly 
  * with a non-exact return until nothing changes. Sound because a returned
  * value is built by a finite chain of returns that ends at a non-call
  * expression. */
-function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>, classes: ReadonlySet<string>, consts: Members<string>): Set<string> {
+function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>, classes: ReadonlySet<string>, consts: DeclaredAt): Set<string> {
   const fns = new Set<string>(functions.map((fn) => fn.id))
   for (let changed = true; changed; ) {
     changed = false
     for (const fn of functions) {
       if (!fns.has(fn.id)) continue
-      const locals = new Set(exactLocalsOf(fn, fns, deep, mutators, decls, classes, consts))
+      const locals = exactLocalsOf(fn, fns, deep, mutators, decls, classes, consts)
       const returns: TsirExpr[] = []
       returnValues(fn.body, returns)
       if (!returns.every((value) => flowExact(value, fn.result, { locals, fns, consts, deep, decls, classes }))) {
@@ -1428,6 +1449,76 @@ function presentPart(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): 
   return at.k === "option" ? unaliased(at.some, decls) : at
 }
 
+/** What a value declared at `stored` may hold of a key, and the type `read` it is narrowed to denies (T-P6-401). Nothing checks what a
+ * predicate says of a key that may be absent, and the narrowed type does not say which keys the value has:
+ *
+ *  - the narrowed type leaves the key out (`x is { k: 1 }` of `x: { n?: number; k: number }`), and the value may have it;
+ *  - it says that the key is absent or has a value (`x is { n?: number }` of `x: { n?: number | undefined }`), and the value may hold
+ *    `undefined` there, which the model has as an absent key. A field typed `unknown` admits `undefined` with no marker.
+ *
+ * A record of a union is compared with the one of its tag. The deep reading (`JSON.stringify`) asks the first inside the value too, and
+ * not the second, since it leaves out a key with `undefined`. */
+interface KeyClaim {
+  readonly key: string
+  readonly says: "left out" | "valued"
+}
+
+function keyClaim(stored: TsirType, read: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, deep: boolean, pairs: RelatedPairs = new RelatedPairs()): KeyClaim | undefined {
+  const own = recordMemberType(stored, decls) ?? presentPart(stored, decls)
+  const to = recordMemberType(read, decls) ?? presentPart(read, decls)
+  if (typeKey(own) === typeKey(to) || !pairs.firstVisit(own, to)) return undefined
+  const inside = (parts: readonly (readonly [TsirType, TsirType | undefined])[]): KeyClaim | undefined => {
+    for (const [a, b] of deep ? parts : []) {
+      const found = b === undefined ? undefined : keyClaim(a, b, decls, deep, pairs)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  if (own.k !== "ref" || to.k !== "ref") {
+    if (own.k === "array" && to.k === "tuple") return inside(to.elems.map((elem) => [own.elem, elem]))
+    const into = own.k === to.k ? partsOf(to, decls) : []
+    return inside(own.k === to.k ? partsOf(own, decls).map((part, i) => [part, into[i]]) : [])
+  }
+  const union = decls.get(own.decl)
+  const held = recordsOf(own, decls)
+  for (const record of recordsOf(to, decls)) {
+    const tag = union?.k === "union" ? tagOfRecord(record, union.tagField) : undefined
+    const from = held.filter((other) => tag === undefined || union?.k !== "union" || tagOfRecord(other, union.tagField) === tag)
+    const fields = allFields(record)
+    for (const slot of from.flatMap((other) => allFields(other))) {
+      const field = fields.find((f) => f.name === slot.name)
+      if (field === undefined) return { key: slot.name, says: "left out" }
+      if (!deep && field.optional && field.admitsUndefined !== true && (slot.admitsUndefined === true || isUnknownType(slot.type))) return { key: slot.name, says: "valued" }
+      const found = inside([[fieldValueType(slot), fieldValueType(field)]])
+      if (found !== undefined) return found
+    }
+  }
+  return undefined
+}
+
+/** {@link keyClaim} of the names `expr` may be: the arms of a choice, the operands of `??`. */
+function keyClaimOf(expr: TsirExpr, types: Pick<ReadonlyMap<string, TsirType>, "get">, decls: ReadonlyMap<string, TsirTypeDecl>, deep: boolean): KeyClaim | undefined {
+  for (const leaf of identitySources(expr, { acrossRetyping: false })) {
+    const stored = leaf.k === "var" ? types.get(String(leaf.ref)) : undefined
+    const claim = stored === undefined ? undefined : keyClaim(stored, leaf.type, decls, deep)
+    if (claim !== undefined) return claim
+  }
+  return undefined
+}
+
+const claimReason = ({ key, says }: KeyClaim): string =>
+  says === "left out"
+    ? `; the type it is read at leaves out \`${key}\`, which the type it is declared at has, and nothing checks that the value has no such key`
+    : `; the type it is read at says that \`${key}\` is absent or has a value, where the type it is declared at admits a present \`undefined\`, and nothing checks the claim`
+
+/** Does `expr`, an exact local that a predicate may have narrowed, keep its keys where it lands at `to` (`isK1(x) ? f(x) : 0`, `f` taking
+ * what `x` is)? The model converts it from the record it is stored as. A record inside it is converted from the type it is read at, so
+ * for the deep reading `to` is the type the name is declared at, where nothing is converted. */
+function keepsItsKeys(expr: TsirExpr, to: TsirType, ctx: Exactness): boolean {
+  const declared = expr.k === "var" ? ctx.locals.get(String(expr.ref)) : undefined
+  return declared !== undefined && (!ctx.deep || typeKey(presentPart(declared, ctx.decls)) === typeKey(presentPart(to, ctx.decls)))
+}
+
 /** `narrowedOpenRecord` for one pair of its walk: the type a place is declared at, and the type it is read at. */
 function narrowedPart(stored: TsirType, read: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs): RecordTypeDecl | undefined {
   const own = presentPart(stored, decls)
@@ -1575,7 +1666,8 @@ export function analyzeExactness(
       // An `unknown` value (T-P0-45) is no declared type a runtime key set could exceed: its carrier `TsLean.Unknown`
       // holds the value's own keys themselves (the `obj` payload), so a reflective read of it reads them, nothing static.
       if (isUnknownType(value.type)) return
-      if (value.k === "var" && declaredExact.has(String(value.ref) as LocalId)) {
+      const claimed = keyClaimOf(value, { get: (id) => (deep ? deepCtx : shallowCtx).locals.get(id) ?? locals.get(id) }, decls, deep)
+      if (claimed === undefined && value.k === "var" && declaredExact.has(String(value.ref) as LocalId)) {
         assumptions.push({
           decl,
           param: String(value.ref) as LocalId,
@@ -1596,7 +1688,7 @@ export function analyzeExactness(
       violations.push({
         decl,
         code: "TSL-E305",
-        message: `${what} on ${describeValue(value)}, whose runtime key set${deep ? " (nested values included)" : ""} is not provably the static type (spec 007 R-Exact)${gap === undefined ? "" : `; realm assumption 6 does not admit it: ${gap}`}`,
+        message: `${what} on ${describeValue(value)}, whose runtime key set${deep ? " (nested values included)" : ""} is not provably the static type (spec 007 R-Exact)${claimed === undefined ? "" : claimReason(claimed)}${gap === undefined ? "" : `; realm assumption 6 does not admit it: ${gap}`}`,
       })
     }
     // A value whose runtime kind is not an object record, in a place typed at
@@ -1630,7 +1722,7 @@ export function analyzeExactness(
         report(`widening of ${describeValue(site.value)} to ${describeType(site.to, decls)} reads \`${inherited}\`, which the record of the value's class does not hold: a method or a get accessor of the class supplies it from the prototype (spec 007 R-Exact, T-P6-141)`)
         continue
       }
-      const open = unexcusedGap(missing, (nested) => flowExact(site.value, undefined, nested ? deepCtx : shallowCtx))
+      const open = unexcusedGap(missing, (nested) => flowExact(site.value, undefined, nested ? deepCtx : shallowCtx) || keepsItsKeys(site.value, site.to, nested ? deepCtx : shallowCtx))
       const gap = open === undefined ? undefined : lambdaResultGap(site.value, site.to, open, shallowCtx, deepCtx)
       if (gap === undefined) continue
       const target = describeType(site.to, decls)
@@ -1684,15 +1776,15 @@ export function analyzeExactness(
       if (id !== undefined) declaredExact.add(id)
     }
     const shallow = exactLocalsOf(fn, shallowFns, false, mutators, decls, classes, shallowConsts)
-    const shallowCtx: Exactness = { locals: new Set(shallow), fns: shallowFns, consts: shallowConsts, deep: false, decls, classes }
-    const deepCtx: Exactness = { locals: new Set(exactLocalsOf(fn, deepFns, true, mutators, decls, classes, deepConsts)), fns: deepFns, consts: deepConsts, deep: true, decls, classes }
+    const shallowCtx: Exactness = { locals: shallow, fns: shallowFns, consts: shallowConsts, deep: false, decls, classes }
+    const deepCtx: Exactness = { locals: exactLocalsOf(fn, deepFns, true, mutators, decls, classes, deepConsts), fns: deepFns, consts: deepConsts, deep: true, decls, classes }
     checkBody(fn.id, (visitor) => walkStmts(fn.body, visitor), shallowCtx, deepCtx, declaredExact, fn.params)
-    exactLocalsByFn.set(fn.id, shallow)
+    exactLocalsByFn.set(fn.id, [...shallow.keys()])
   }
   // A module constant's initializer reflects too (`const K = Object.keys(X)`):
   // it has no locals, only the exact-result functions.
   for (const constant of constants) {
-    const none: Members<LocalId> = { has: () => false }
+    const none: DeclaredAt = new Map()
     checkBody(constant.id, (visitor) => walkExpr(constant.value, visitor), { locals: none, fns: shallowFns, consts: shallowConsts, deep: false, decls, classes }, { locals: none, fns: deepFns, consts: deepConsts, deep: true, decls, classes }, new Set(), [])
   }
 

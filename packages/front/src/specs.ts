@@ -448,7 +448,7 @@ export function collectExactBoundaries(program: TsirProgram, repoRoot: string): 
           // producer recorded it as a `cast`.
           k: "exact",
           span: line.span,
-          note: `\`//@ exact ${line.param}\` on \`${fn.name}\`: the argument's runtime own-key set is ASSUMED to be exactly its declared type's (a caller obligation the verifier does not check; spec 007 §6)`,
+          note: `\`//@ exact ${line.param}\` on \`${fn.name}\`: the argument's runtime own-key set is ASSUMED to be exactly its declared type's, an optional key there only with a value of its type (a caller obligation the verifier does not check; spec 007 §6)`,
         }])
       }
     }
