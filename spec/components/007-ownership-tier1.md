@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.59 |
+> | Revision | 1.60 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.60 (2026-12-27): CCR-EL-468 — T-P6-432 (soundness; TSL-S2; EL-COMP-013 revision 1.35) §10 *The prototype of a value from outside*: a read by key of a dictionary (`d[k]`, `d.x`) counts beside the `in`, in the same entry `a:prototype.<name>.<n>`. `d["x"] ?? 0` was proven `0` of a dictionary without the own key `x`, with no entry, and Node answers `1` for `Object.create({ x: 1 })`. Nothing more is refused. |
 > | Change History | 1.59 (2026-12-27): CCR-EL-460 — T-P6-421 (soundness; TSL-S2; EL-COMP-013 revision 1.34) adds to §10 *The prototype of a value from outside*: each value that comes into the program and can get to an `in` of an `unknown` value is a located `external` assumption, `a:prototype.<name>.<n>`. The report named none, and `Object.create(null)` broke the claim. Nothing more is refused. |
 > | Change History | 1.58 (2026-12-28): CCR-EL-478 — T-P6-451 (soundness; TSL-S2) §6 *One absence for the other*: only the left operand of `??` and `\|\|` is not asked for its absences, and the flow site says so by its node. It was read from the end of the path of the site, which holds the names of fields, so a field named `l` was taken for one, and `{ ...x, l: null }.l === undefined` of `x: T` was `true` in Lean and is `false` in Node. |
 > | Change History | 1.57 (2026-12-27): CCR-EL-471 — T-P6-440 (soundness; TSL-S2) §10 *An object without a prototype*: a function handed to a built-in counts as kept, and as called from anywhere, unless the catalogue says that the built-in only calls it. `fs.push(() => Object.groupBy(xs, k))` was taken for a callback of that call, and `"toString" in v` of what `fs[0]()` answers was proven never `false`, where Node answers `false`. |
@@ -1302,11 +1303,26 @@ admitted. The other ways to such an object in a program are refused before this 
 
 *The prototype of a value from outside* (T-P6-421). What comes into the program can have any prototype:
 `"toString" in Object.create(null)` is `false`, and `"x" in Object.create({ x: 1 })` is `true`, where the model answers for the
-own keys and those of `Object.prototype`. So each value from outside that can get to an `in` of an `unknown`
-value, on the ways above, has one `external` assumption, `a:prototype.<name>.<n>`, of the declaration
-`<name>` it comes into. The note names the value and every `in` it can get to, and says what is assumed:
-every plain object in the value, however deep, has exactly `Object.prototype` as its prototype, and
-`Object.prototype` has its standard members only. A value comes from outside as
+own keys and those of `Object.prototype`. A read by key of a dictionary, `d[k]` or `d.x`, goes on to the prototype too
+(T-P6-432): `d["x"]` is `1` for `Object.create({ x: 1 })`, where the model reads the own keys and answers `undefined`. So each
+value from outside that can get to an `in` of an `unknown` value or to a read by key of a dictionary, on the ways
+above, has one `external` assumption, `a:prototype.<name>.<n>`, of the declaration `<name>` it comes into: one entry
+for the value, however many questions it gets to. The note names the value and each question, and says what is assumed of
+every plain object in the value, however deep:
+
+- for an `in`, that it has exactly `Object.prototype` as its prototype, and that `Object.prototype` has its standard members
+  only. An object without a prototype breaks it, and so does one whose prototype has keys;
+- for a read by key, that it gets no key from its prototype. A prototype with keys breaks it. An object without a
+  prototype does not: a key it does not own is `undefined` in Node as in the model.
+
+A read by key asks nothing of the prototype, and does not count, where
+
+- the key is written in the program and is a name of `Object.prototype` (`d["toString"]`): Node gives the inherited member of
+  every ordinary object, and the model stops, so that nothing is proven of it;
+- the key is an own key of the same dictionary: the key of an entry of `Object.entries(d)`, in a `for…of` over it or in the
+  callback of an array method on it, where neither `d` nor the entry is given another value.
+
+A value comes from outside as
 
 - a parameter of a function that code outside the program can reach by its name, or of one that the program
   holds as a value. The parameter of a callback of a built-in that only calls it (`facts.onlyCalls`, above) is not
@@ -1332,6 +1348,13 @@ spread, `==`, `String(v)`, a template literal, `instanceof` and `JSON.stringify`
 >   return typeof v === "object" && v !== null && "toString" in v
 > }
 > console.log(g(Object.create(null))) // JS: false; the caller breaks a:prototype.g.1
+> ```
+
+> Counterexample: JS prints `1`; the model proves `0` of a dictionary without own keys.
+>
+> ```ts
+> const h = (d: Readonly<Record<string, number>>): number => d["x"] ?? 0
+> console.log(h(Object.create({ x: 1 }))) // JS: 1; the caller breaks a:prototype.h.1
 > ```
 
 Every TSIR module carries the nine as `realm` assumptions `a:realm.1`…`a:realm.9` (T-P3-08,

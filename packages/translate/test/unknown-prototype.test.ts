@@ -42,6 +42,8 @@ interface Case {
   readonly call: (o: object) => unknown
   /** The object that breaks it. */
   readonly breaks: () => object
+  /** The line of the read by key, when that is all the value gets to. */
+  readonly key?: number
 }
 const OBJ = "(TsLean.Unknown.obj [])"
 const CASES: Readonly<Record<string, Case>> = {
@@ -53,9 +55,15 @@ const CASES: Readonly<Record<string, Case>> = {
   ofElements: { term: `ofElements [${OBJ}]`, proved: true, entry: /^the parameter `xs` can/, call: (o) => js["ofElements"]!([o]), breaks: NONE },
   ofFunction: { term: `ofFunction (fun _ => pure ${OBJ})`, proved: true, entry: /^what a function that the program does not show answers can/, call: (o) => js["ofFunction"]!(() => o), breaks: NONE },
   closure: { term: `(closure (TsLean.JsNum.int 1) >>= fun f => f ${OBJ})`, proved: true, entry: /^the parameter `v` can/, call: (o) => (js["closure"]!(1) as Fn)(o), breaks: NONE },
+  lacksKey: { term: "lacksKey TsLean.JsMap.empty", proved: true, entry: /^the parameter `d` can/, call: (o) => js["lacksKey"]!(o), breaks: FROM, key: 13 },
+  lacksName: { term: "lacksName TsLean.JsMap.empty", proved: true, entry: /^the parameter `d` can/, call: (o) => js["lacksName"]!(o), breaks: FROM, key: 14 },
+  lacksGiven: { term: 'lacksGiven TsLean.JsMap.empty (TsLean.JsString.ofString "x")', proved: true, entry: /^the parameter `d` can/, call: (o) => js["lacksGiven"]!(o, "x"), breaks: FROM, key: 15 },
+  both: { term: "both TsLean.JsMap.empty", proved: true, entry: /^the parameter `d` can/, call: (o) => js["both"]!(o), breaks: NONE },
   ofHelper: { term: `ofHelper ${OBJ}`, proved: true, entry: /^the parameter `v` can/, call: (o) => js["ofHelper"]!(o), breaks: NONE },
 }
 
+const BY_IN = "every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only"
+const BY_KEY = "every plain object in it, however deep, is assumed to get no key from its prototype"
 const notes = (name: string): readonly string[] => mod.assumptions.filter((a) => a.id.startsWith(`${PREFIX}${name}.`)).map((a) => a.note.replace("prototype of a value from outside (EL-COMP-007 §10, ASSUMED): ", ""))
 
 describe("the prototype of a value from outside (T-P6-421)", () => {
@@ -66,13 +74,26 @@ describe("the prototype of a value from outside (T-P6-421)", () => {
     expect(outcome.status).toBe(0)
   })
 
-  it.each(Object.entries(CASES))("%s: Node agrees for `{}`, not for an object with another prototype, and one entry says so", (name, { proved, entry, call, breaks }) => {
+  it.each(Object.entries(CASES))("%s: Node agrees for `{}`, not for an object with another prototype, and one entry says so", (name, { proved, entry, call, breaks, key }) => {
     expect(call(plain())).toBe(proved)
     expect(call(breaks())).toBe(!proved)
     expect(notes(name)).toHaveLength(1)
     expect(notes(name)[0]).toMatch(entry)
-    expect(notes(name)[0]).toMatch(new RegExp(`can get to the \`in\` at ${REL}:${name === "hasX" ? 3 : 2};`))
-    expect(notes(name)[0]).toContain("every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only")
+    if (key !== undefined) {
+      expect(call(NONE())).toBe(proved)
+      expect(notes(name)[0]).toContain(`can get to the read by key at ${REL}:${key}; ${BY_KEY}`)
+      expect(notes(name)[0]).not.toContain(BY_IN)
+      return
+    }
+    expect(notes(name)[0]).toMatch(new RegExp(`can get to the \`in\` at ${REL}:${name === "hasX" ? 3 : 2}(;| and to the read by key at ${REL}:16;)`))
+    expect(notes(name)[0]).toContain(BY_IN)
+    expect(notes(name)[0]!.includes(BY_KEY)).toBe(name === "both")
+  })
+
+  it("a value that gets to both questions has one entry, which each prototype breaks for its own reason", () => {
+    expect(js["both"]!(FROM())).toBe(false)
+    expect(notes("both")).toHaveLength(1)
+    expect(notes("both")[0]).toContain(`can get to the \`in\` at ${REL}:2 and to the read by key at ${REL}:16; ${BY_IN}`)
   })
 
   it("no other declaration has an entry, and each is of its declaration", () => {

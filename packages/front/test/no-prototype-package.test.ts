@@ -42,13 +42,19 @@ describe("an object without a prototype that a package answers (T-P6-421)", () =
     expect(notes(name)[0]).toContain(`what a library function answers can get to the \`in\` at input.ts:${line};`)
     expect([js[name]!("a=1"), js["ofParsed"]!("{}")]).toEqual([false, true])
   })
-  it.each(["byKey", "owned", "kind", "ofCount", "ofParsed"])("%s: no entry", (name) => {
+  it.each(["owned", "kind", "ofCount", "ofParsed"])("%s: no entry", (name) => {
     expect(outcome(name)).toEqual(["extracted", []])
     expect(notes(name)).toEqual([])
   })
+  it("byKey: one entry for the read by key, which no object without a prototype breaks (T-P6-432)", () => {
+    expect(outcome("byKey")).toEqual(["extracted", []])
+    expect(notes("byKey")).toHaveLength(1)
+    expect(notes("byKey")[0]).toContain("what a library function answers can get to the read by key at input.ts:16; ")
+    expect([js["byKey"]!("a=1"), js["byKey"]!("b=1")]).toEqual(["1", ""])
+  })
   it("no other declaration has one but `strIn`, which a refused caller can hand something to", () => {
     const ids = result.program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith(PROTOTYPE_PREFIX)).map((a) => a.id)
-    expect(ids).toEqual(["a:prototype.inConst.1", "a:prototype.ofAny.1", "a:prototype.ofText.1", "a:prototype.strIn.1"])
+    expect(ids).toEqual(["a:prototype.byKey.1", "a:prototype.inConst.1", "a:prototype.ofAny.1", "a:prototype.ofText.1", "a:prototype.strIn.1"])
   })
   it.each([
     ["ofDefaults", "TSL-E213"],

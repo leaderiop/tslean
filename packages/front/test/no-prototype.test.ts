@@ -206,6 +206,21 @@ describe("the ways of such an object, on hand-made TSIR", () => {
     expect(entries([["f", [ask(both)]]])).toEqual([["a:prototype.f.1", 3, "what a library function answers"], ["a:prototype.f.2", 5, "what a library function answers"]])
     expect(entries([["g", [ask(v("v:m.ts#K"))]]], [], [["K", LINE(6, pkg([]))]])).toEqual([["a:prototype.K.1", 6, "what a library function answers"]])
   })
+  it("a read by key of a named dictionary type, and by the first part of what another built-in answers (T-P6-432)", () => {
+    const T = { k: "ref", decl: "t:m.ts#T" } as TsirType
+    const NUM = { k: "num" } as TsirType
+    const DICT = { k: "map", key: { k: "str" }, value: NUM, plain: true } as TsirType
+    const read = (type: TsirType, key: TsirExpr): TsirStmt => ({ k: "return", value: at({ k: "index", arr: v("l:p", type), index: key }, NUM, 9) }) as TsirStmt
+    const count = (type: TsirType, body: readonly TsirStmt[]): number => {
+      const module = { path: "m.ts", types: [{ k: "alias", id: "t:m.ts#T", target: DICT }], constants: [], functions: [{ id: "v:m.ts#f", name: "f", span, params: [{ id: "l:p", name: "p", type }], body }] } as unknown as TsirModule
+      return [...prototypeAssumptions({ modules: [module] } as unknown as TsirProgram, () => "x").values()].flat().length
+    }
+    const text = at({ k: "lit", value: "x" }, { k: "str" })
+    expect([count(T, [read(T, text)]), count(DICT, [read(DICT, text)]), count(T, [])]).toEqual([1, 1, 0])
+    const loop = (form: string): TsirStmt =>
+      ({ k: "forOf", binding: "l:e", iterable: at({ k: "libCall", model: "lib:es/ObjectConstructor#x", form, receiver: null, args: [v("l:p", DICT)] }, UNKNOWN), body: [read(DICT, at({ k: "index", arr: v("l:e"), index: at({ k: "lit", value: 0 }, NUM) }, { k: "str" }))], label: null }) as unknown as TsirStmt
+    expect([count(DICT, [loop("Object.entries:record")]), count(DICT, [loop("Object.values:record")])]).toEqual([0, 1])
+  })
   it("names each `in` it can get to", () => {
     const module = { path: "m.ts", types: [], constants: [], functions: [{ id: "v:m.ts#f", name: "f", span, params: [{ id: "l:p", name: "p", type: UNKNOWN }], body: [{ ...ask(v("l:p")), value: LINE(12, (ask(v("l:p")) as unknown as { value: TsirExpr }).value) }, ask(v("l:p"))] }] } as unknown as TsirModule
     const [note] = [...prototypeAssumptions({ modules: [module] } as unknown as TsirProgram, () => "x").values()].flat().map((a) => a.note)

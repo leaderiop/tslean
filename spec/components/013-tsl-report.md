@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.34 |
+> | Revision | 1.35 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.35 (2026-12-27): CCR-EL-468 — T-P6-432 (soundness; TSL-S2; EL-COMP-007 revision 1.60): §3 *What the prototype of a value decides*: the entry `a:prototype.<name>.<n>` covers a read by key of a dictionary too. |
 > | Change History | 1.34 (2026-12-27): CCR-EL-460 — T-P6-421 (soundness; TSL-S2; EL-COMP-007 revision 1.59): §3 *What the prototype of a value decides* and §4 have the entry `a:prototype.<name>.<n>`, an `external` assumption of the declaration `<name>`. |
 > | Change History | 1.33 (2026-12-27): CCR-EL-454 — T-P6-411 (ADR-EL-014, ADR-EL-015): §3 and §7: a PROVEN theorem about a function that no comparison with Node reached gains the boundary `not-compared`, in its line and in the summary, and stays PROVEN. The combined report is `tsl-claims/1`, since its gate asks for the new boundary; the DRT report it reads is `tsl-drt-report/2` |
 > | Change History | 1.32 (2026-12-27): CCR-EL-431 — T-P6-322 (realm.9, EL-COMP-007 §10): the `realm` register rows run `a:realm.1` … `a:realm.9`. The ninth, like the fifth, has no located reliance. |
@@ -500,9 +501,9 @@ have run, and one for each module constant such code can write; EL-COMP-007 §9
 ran before the read, and what must not happen. Differential testing cannot test
 it: no case writes a value while the function runs.
 
-**What the prototype of a value decides (T-P6-421).** `k in v` of a value typed `unknown` finds what the prototype
-of `v` has, and the model knows one prototype, `Object.prototype`. The front end records one `external`
-assumption, `a:prototype.<name>.<n>`, for each value from outside that can get to such an `in`; EL-COMP-007 §10
+**What the prototype of a value decides (T-P6-421, T-P6-432).** `k in v` of a value typed `unknown` finds what the prototype
+of `v` has, and the model knows one prototype, `Object.prototype`. `d[k]` of a dictionary finds what its prototype has as well, and the model reads its own keys. The front end records one `external`
+assumption, `a:prototype.<name>.<n>`, for each value from outside that can get to such an `in` or such a read; EL-COMP-007 §10
 (*The prototype of a value from outside*) has the rule. Differential testing cannot test it: every object the
 generator makes has `Object.prototype`.
 

@@ -12,8 +12,10 @@ export const inConst = (text: string): boolean => {
   return typeof v === "object" && v !== null && "toString" in v
 }
 
-// It does not.
+// It gets to a read by key.
 export const byKey = (text: string): string => parse(text)["a"] ?? ""
+
+// It gets to neither.
 export const owned = (text: string): boolean => {
   const v: unknown = parse(text)
   return typeof v === "object" && v !== null && Object.hasOwn(v, "a")

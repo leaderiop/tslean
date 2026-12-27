@@ -9,6 +9,11 @@ export const ofFunction = (f: () => unknown): boolean => hasText(f())
 export const closure = (n: number): ((v: unknown) => boolean) => (v) => n > 0 && hasText(v)
 const helper = (v: unknown): boolean => hasText(v)
 export const ofHelper = (v: unknown): boolean => helper(v)
+/* A dictionary read by key (T-P6-432), and one value that gets to both questions. */
+export const lacksKey = (d: Readonly<Record<string, number>>): boolean => d["x"] === undefined
+export const lacksName = (d: Readonly<Record<string, number>>): boolean => d.x === undefined
+export const lacksGiven = (d: Readonly<Record<string, number>>, k: string): boolean => d[k] === undefined
+export const both = (d: Readonly<Record<string, number>>): boolean => d["x"] === undefined && hasText(d)
 
 // No entry: nothing from outside gets to an `in`, or no `in` is asked.
 export const ofParsed = (text: string): boolean => hasText(JSON.parse(text))
