@@ -24,7 +24,7 @@ const extracted = async (): Promise<ReadonlyMap<string, TsirModule>> => {
 
 /** The recursive function each refused constant calls. */
 const CALLS: Readonly<Record<string, string>> = {
-  cDown: "down", cEven: "isEven", cElsewhere: "down", cAgain: "down", cMaybe: "down", cRuns: "down", cApplied: "down", cThrough: "down",
+  cDown: "down", cEven: "isEven", cEvenZero: "isEven", cOddZero: "isOdd", cElsewhere: "down", cAgain: "down", cMaybe: "down", cRuns: "down", cApplied: "down", cThrough: "down",
   cReduced: "down", cGuarded: "down", cDirect: "down",
 }
 

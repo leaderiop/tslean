@@ -45,6 +45,9 @@ const through = (n: number): number => heldDown(n)
 // The recursion runs.
 export const cDown: number = heldDown(3) + 1
 export const cEven: number = heldEven(4) ? 1 : 0
+// Each member of a cycle, at an argument it answers without a call of the other.
+export const cEvenZero: number = isEven(0) ? 1 : 0
+export const cOddZero: number = isOdd(0) ? 1 : 0
 export const cElsewhere: number = heldElsewhere(2) + 1
 export const cAgain: number = again(3) + 1
 export const cBox: number = apply(box.step, 3) + 1
