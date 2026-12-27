@@ -183,6 +183,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 - `Object.assign({ k: "a" }, x)` with a literal that has a constant (T-P6-279, on `main` before it too): the Lean text does not compile. It should be the spread `{ k: "a", ...x }`, or refused.
 - `function made(o: C): () => C { return () => o }`, `export function g(o: C): { readonly get: () => C } { return { get: made(o) } }`: Lean rejects the module (`Unit → JsResult ε C` against `Unit → JsResult TslValue C`). `g` is emitted for every error type `ε`, and the field of the record holds functions of the error type `TslValue` only. With the result bound to a local first (`const h = made(o); return { get: h }`) `g` is emitted at `TslValue` and Lean accepts it, so a call in a field should fix the error type as a local does.
 - `Object.entries({ x: r }).length` with a record `r` gives Lean text that does not elaborate, on main too.
+- A recursive function of some 100 statements with loops and `try` (2 of 800 random ones of T-P6-358) is emitted, and Lean stops the proof that it is monotone at `maxHeartbeats`, with its own `monotonicity` too; with 20 times the budget it is accepted. It should be accepted, or refused by its size.
 
 ## O7 — No slow programs
 
