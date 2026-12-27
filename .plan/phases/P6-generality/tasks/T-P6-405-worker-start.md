@@ -16,11 +16,15 @@ touches:
   - "packages/drt/test/compile-cache.test.ts"
   - "packages/drt/test/worker-isolation.test.ts"
   - "docs/cli.md"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/test/not-begun.test.ts"
+  - "packages/drt/test/tsrunner.test.ts"
+  - "spec/components/009-drt-encoding.md"
   - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-450
 ---
 
 # T-P6-405 — The start of a worker costs what a thread costs
