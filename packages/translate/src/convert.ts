@@ -1,8 +1,8 @@
 import { isUnknownType, pushAll, UNKNOWN_TYPE, metAgain } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import { effectConversion } from "./effect-types.ts"
-import { declarationGroups, declEdges, fieldValueType, mentionedFirst, restSplit, sharedTypeName, typeKey, unaliased } from "@ts-lean/tsir"
-import type { DeclFlows, FlowRule, FlowSite, FunctionType, TsirExpr, TsirField, TsirTag, TsirType, TsirTypeDecl, MemberKind } from "@ts-lean/tsir"
+import { declarationGroups, deeper, fieldValueType, restSplit, sharedTypeName, typeKey, unaliased, walked } from "@ts-lean/tsir"
+import type { DeclFlows, FlowRule, FlowSite, FunctionType, TsirExpr, TsirField, TsirTag, TsirType, TsirTypeDecl, MemberKind, Walk } from "@ts-lean/tsir"
 import { leanKey, resolveTraced } from "./lean-key.ts"
 import { ident, paren, raw } from "./leandoc.ts"
 import { projName } from "./names.ts"
@@ -668,7 +668,7 @@ function etaRestFunction(src: FnType, dst: FnType, scope: DeclarationScope, dept
  *
  * The marks of a declaration are found once for the program and written once ({@link declarationMarks}, T-P6-335): written out on
  * every path to it, they were as long as the paths are many, which is exponential in the depth of types that mention another twice. */
-export const restMarks = (type: TsirType, scope: DeclarationScope): string => marksOf(type, programMarks(scope.program.facts.types), undefined)
+export const restMarks = (type: TsirType, scope: DeclarationScope): string => walked(marksOf(type, programMarks(scope.program.facts.types), undefined))
 
 /** The marks of the declarations of one program. */
 interface ProgramMarks {
@@ -702,43 +702,48 @@ const WRITTEN_MARKS = 100
 const digested = (marks: string): string => (marks.length > WRITTEN_MARKS ? `#${createHash("sha256").update(marks).digest("hex")}` : marks)
 
 /** `met`: the marks of the tuples, the function types and the references read so far under the same open declarations. */
-function marksOf(type: TsirType, program: ProgramMarks, within: GroupMarks | undefined, met: Map<TsirType | string, string> = new Map()): string {
+function* marksOf(type: TsirType, program: ProgramMarks, within: GroupMarks | undefined, met: Map<TsirType | string, string> = new Map()): Walk<string> {
   const key = type.k === "ref" ? type.decl : type.k === "tuple" || type.k === "fn" ? type : undefined
-  if (key === undefined) return partMarks(type, program, within, met)
+  if (key === undefined) return yield* partMarks(type, program, within, met)
   const known = met.get(key)
   if (known !== undefined) return known
-  const marks = type.k === "ref" ? partMarks(type, program, within, met) : digested(partMarks(type, program, within, met))
+  const written = yield* partMarks(type, program, within, met)
+  const marks = type.k === "ref" ? written : digested(written)
   met.set(key, marks)
   return marks
 }
 
-function partMarks(type: TsirType, program: ProgramMarks, within: GroupMarks | undefined, met: Map<TsirType | string, string>): string {
-  const marks = (t: TsirType): string => marksOf(t, program, within, met)
+function* partMarks(type: TsirType, program: ProgramMarks, within: GroupMarks | undefined, met: Map<TsirType | string, string>): Walk<string> {
+  const marks = function* (types: readonly TsirType[]): Walk<string> {
+    let text = ""
+    for (const t of types) text += yield* marksOf(t, program, within, met)
+    return text
+  }
   switch (type.k) {
     case "fn":
-      return `(${type.rest === true ? "r" : "f"}${type.params.map(marks).join("")}${marks(type.result)})`
+      return `(${type.rest === true ? "r" : "f"}${yield* marks([...type.params, type.result])})`
     case "array":
-      return marks(type.elem)
+      return yield* marks([type.elem])
     case "set":
-      return marks(type.elem)
+      return yield* marks([type.elem])
     case "option":
-      return marks(type.some)
+      return yield* marks([type.some])
     case "map":
-      return marks(type.key) + marks(type.value)
+      return yield* marks([type.key, type.value])
     case "tuple":
-      return type.elems.map(marks).join("")
+      return yield* marks(type.elems)
     // What a library value holds (`Effect<(...xs: number[]) => void>`, T-P6-255).
     case "lib":
-      return type.args.map(marks).join("")
+      return yield* marks(type.args)
     case "ref": {
       const { resolved, chain } = resolveTraced(program.decls, type.decl)
       if (resolved.k === "unresolved") return ""
-      if (resolved.k === "decl") return declarationMarks(resolved.decl, program, within)
+      if (resolved.k === "decl") return yield* deeper(declarationMarks(resolved.decl, program, within))
       // An alias of no declaration has no name of its own: it is its target.
       const reading = within ?? { group: undefined, open: new Set<string>(), met: new Map<string, string>() }
       if (chain.some((alias) => reading.open.has(alias))) return ""
       for (const alias of chain) reading.open.add(alias)
-      const target = marksOf(resolved.ty, program, reading)
+      const target = yield* deeper(marksOf(resolved.ty, program, reading))
       for (const alias of chain) reading.open.delete(alias)
       return target
     }
@@ -749,7 +754,7 @@ function partMarks(type: TsirType, program: ProgramMarks, within: GroupMarks | u
 
 /** The marks of a record or a union. Outside its group they depend on the declaration alone. Inside, where each member leads to
  * every other, they depend on what is being read, so what a member was first read as holds for this reading alone. */
-function declarationMarks(decl: Exclude<TsirTypeDecl, { readonly k: "alias" }>, program: ProgramMarks, within: GroupMarks | undefined): string {
+function* declarationMarks(decl: Exclude<TsirTypeDecl, { readonly k: "alias" }>, program: ProgramMarks, within: GroupMarks | undefined): Walk<string> {
   const group = program.groups.get(decl.id)
   const inside = within !== undefined && within.group === group
   if (inside && within.open.has(decl.id)) return ""
@@ -757,40 +762,33 @@ function declarationMarks(decl: Exclude<TsirTypeDecl, { readonly k: "alias" }>, 
   const answers = inside ? within.met : program.byId
   const known = answers.get(decl.id)
   if (known !== undefined) return known
-  if (!inside) for (const other of enteredFrom(decl, program)) declarationMarks(other, program, undefined)
   reading.open.add(decl.id)
   const met = new Map<TsirType | string, string>()
-  const text = memberMarks(decl, (type) => marksOf(type, program, reading, met))
+  const text = yield* memberMarks(decl, (type) => marksOf(type, program, reading, met))
   reading.open.delete(decl.id)
   const marks = digested(text)
   answers.set(decl.id, marks)
   return marks
 }
 
-/** The declarations without marks yet that `decl` reaches and that another group than their own mentions, each after what it reaches: a chain
- * of them can be longer than the stack is deep. Those of the group of `decl` are read from it. */
-function enteredFrom(decl: TsirTypeDecl, { decls, groups, byId }: ProgramMarks): readonly Exclude<TsirTypeDecl, { readonly k: "alias" }>[] {
-  const entered = new Set<string>()
-  const reached = mentionedFirst([decl.id], (id) => {
-    const others = declEdges(decls.get(id)!).map((edge) => edge.id).filter((other) => decls.has(other) && !byId.has(other))
-    for (const other of others) if (groups.get(other) !== groups.get(id)) entered.add(other)
-    return others
-  })
-  return reached.filter((id) => entered.has(id)).map((id) => decls.get(id)!).filter((other) => other.k !== "alias")
-}
-
 /** The marks of the members of a declaration, in the order of their names: the order they are declared in is no part of a type. */
-function memberMarks(decl: Exclude<TsirTypeDecl, { readonly k: "alias" }>, marks: (type: TsirType) => string): string {
-  const named = (members: readonly (readonly [string, TsirType])[]): readonly string[] =>
-    members.map(([name, type]) => [`${name}:`, type] as const).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([name, type]) => `${name}${marks(type)}`)
+function* memberMarks(decl: Exclude<TsirTypeDecl, { readonly k: "alias" }>, marks: (type: TsirType) => Walk<string>): Walk<string> {
+  const named = function* (members: readonly (readonly [string, TsirType])[]): Walk<readonly string[]> {
+    const texts: string[] = []
+    for (const [name, type] of members.map(([name, type]) => [`${name}:`, type] as const).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) texts.push(`${name}${yield* marks(type)}`)
+    return texts
+  }
   switch (decl.k) {
     case "record":
-      return named(decl.fields.map((f) => [f.name, f.type])).join(",")
+      return (yield* named(decl.fields.map((f) => [f.name, f.type]))).join(",")
     case "union":
-      return named(decl.variants.map((v) => [String(v.tag), { k: "ref", decl: v.record }])).join("|")
+      return (yield* named(decl.variants.map((v) => [String(v.tag), { k: "ref", decl: v.record }]))).join("|")
     // At most one member, the record, holds a function.
-    case "typeofUnion":
-      return decl.members.map(marks).sort().join("|")
+    case "typeofUnion": {
+      const texts: string[] = []
+      for (const member of decl.members) texts.push(yield* marks(member))
+      return texts.sort().join("|")
+    }
     case "enum":
       return ""
   }

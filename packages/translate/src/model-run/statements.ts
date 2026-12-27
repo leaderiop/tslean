@@ -1,5 +1,5 @@
 import { UNKNOWN_TYPE } from "@ts-lean/tsir"
-import type { Place, TsirExpr, TsirStmt } from "@ts-lean/tsir"
+import type { Place, TsirExpr, TsirStmt, Walk } from "@ts-lean/tsir"
 import { namedType, namesCarrier, tagOfPlace } from "../expr.ts"
 import { isOptionType } from "../types.ts"
 import { BLOCK_DEPTH, NODE_COST } from "./costs.ts"
@@ -41,23 +41,23 @@ function labelledJumpFromNestedLoop(body: readonly TsirStmt[], label: string, ne
   })
 }
 
-export function block(run: Run, stmts: readonly TsirStmt[], scope: Scope, fr: Frame): Completion {
+export function* block(run: Run, stmts: readonly TsirStmt[], scope: Scope, fr: Frame): Walk<Completion> {
   const inner = scope.inner()
   for (const s of stmts) {
-    const done = stmt(run, s, inner, fr)
+    const done = yield* stmt(run, s, inner, fr)
     if (done.k !== "normal") return done
   }
   return NORMAL
 }
 
 /** A nested block (a branch, a loop body). */
-function nested(run: Run, stmts: readonly TsirStmt[], scope: Scope, fr: Frame): Completion {
+function* nested(run: Run, stmts: readonly TsirStmt[], scope: Scope, fr: Frame): Walk<Completion> {
   const inner: Frame = { depth: fr.depth + BLOCK_DEPTH }
   run.note(inner.depth)
-  return block(run, stmts, scope, inner)
+  return yield* block(run, stmts, scope, inner)
 }
 
-function stmt(run: Run, s: TsirStmt, scope: Scope, fr: Frame): Completion {
+function* stmt(run: Run, s: TsirStmt, scope: Scope, fr: Frame): Walk<Completion> {
   run.spend(NODE_COST)
   run.hold(NOTHING)
   switch (s.k) {
@@ -66,7 +66,7 @@ function stmt(run: Run, s: TsirStmt, scope: Scope, fr: Frame): Completion {
       // (`declaredIndexKeepsOption`): an element of `unknown` values (T-P6-100) and a member of a tuple (T-P6-111) keep none.
       // Nor at a declared type that is itself an option: the present element converts to it (T-P6-129, `stmt.ts`).
       const keeps = s.init !== null && run.evaluators.declaredIndexKeepsOption(s.init, run.program.facts.types) && !isOptionType(s.type)
-      const v = s.init === null ? undefined : keeps ? indexRead(run, s.init as Extract<TsirExpr, { readonly k: "index" }>, scope, fr, false) : ev(run, s.init, scope, fr, { named: true })
+      const v = s.init === null ? undefined : keeps ? yield* indexRead(run, s.init as Extract<TsirExpr, { readonly k: "index" }>, scope, fr, false) : yield* ev(run, s.init, scope, fr, { named: true })
       // A name of an `unknown` element a nil test left at `{}` holds the carrier (`expr/fallible.ts#namesCarrier`): a read at a kind is checked.
       // A name of a record a type predicate claims is another holds the record as it is stored (`expr/claims.ts#namedType`).
       const init = s.init
@@ -75,23 +75,23 @@ function stmt(run: Run, s: TsirStmt, scope: Scope, fr: Frame): Completion {
       return NORMAL
     }
     case "assign": {
-      const v = ev(run, s.value, scope, fr, s.target.k === "local" ? { local: String(s.target.local) } : {})
+      const v = yield* ev(run, s.value, scope, fr, s.target.k === "local" ? { local: String(s.target.local) } : {})
       const tag = s.target.k === "field" ? asked(run, scope, (ctx) => tagOfPlace(s.target, ctx), undefined) : undefined
       if (tag !== undefined && v !== tag) return fail("unsupported", `the assignment at ${at(s.value)} (a tag that is not the one its type says)`)
       assign(run, s.target, v, scope)
       return NORMAL
     }
     case "expr":
-      ev(run, s.expr, scope, fr, { lands: false })
+      yield* ev(run, s.expr, scope, fr, { lands: false })
       return NORMAL
     case "if": {
-      const test = run.test(ev(run, s.cond, scope, fr, { held: true }))
-      const done = nested(run, test ? s.then : s.else, scope, fr)
+      const test = run.test(yield* ev(run, s.cond, scope, fr, { held: true }))
+      const done = yield* nested(run, test ? s.then : s.else, scope, fr)
       run.bind()
       return done
     }
     case "switch": {
-      const subject = ev(run, s.scrutinee, scope, fr)
+      const subject = yield* ev(run, s.scrutinee, scope, fr)
       let chosen: readonly TsirStmt[] | null = null
       for (const c of s.cases) {
         if (c.match.values.some((label) => {
@@ -106,7 +106,7 @@ function stmt(run: Run, s: TsirStmt, scope: Scope, fr: Frame): Completion {
       chosen ??= s.default
       let done: Completion = NORMAL
       if (chosen !== null) {
-        done = nested(run, chosen, scope, fr)
+        done = yield* nested(run, chosen, scope, fr)
         // An unlabeled `break` leaves the `switch` (`stripSwitchBreaks`).
         if (done.k === "break" && done.label === null) done = NORMAL
       }
@@ -114,7 +114,7 @@ function stmt(run: Run, s: TsirStmt, scope: Scope, fr: Frame): Completion {
       return done
     }
     case "forOf": {
-      const iterable = ev(run, s.iterable, scope, fr)
+      const iterable = yield* ev(run, s.iterable, scope, fr)
       const items = isArr(iterable) ? iterable.a : isSet(iterable) ? iterable.a : undefined
       if (isSet(iterable)) run.keyed(iterable)
       if (items === undefined) throw new Undecided("`for…of` over a value that is neither an array nor a set")
@@ -130,7 +130,7 @@ function stmt(run: Run, s: TsirStmt, scope: Scope, fr: Frame): Completion {
         run.spend(NODE_COST)
         const inner = scope.inner()
         inner.cells.set(String(s.binding), { v: items[i], t: elem, held })
-        const done = nested(run, s.body, inner, fr)
+        const done = yield* nested(run, s.body, inner, fr)
         if (done.k === "break") {
           if (done.label === null || done.label === s.label) break
           result = done
@@ -156,26 +156,26 @@ function stmt(run: Run, s: TsirStmt, scope: Scope, fr: Frame): Completion {
     case "continue":
       return { k: "continue", label: s.label }
     case "return":
-      return { k: "return", v: s.value === null ? undefined : ev(run, s.value, scope, fr) }
+      return { k: "return", v: s.value === null ? undefined : yield* ev(run, s.value, scope, fr) }
     case "throw":
-      throw new Thrown(ev(run, s.value, scope, fr))
+      throw new Thrown(yield* ev(run, s.value, scope, fr))
     case "try": {
       let done: Completion
       try {
-        done = nested(run, s.body, scope, fr)
+        done = yield* nested(run, s.body, scope, fr)
       } catch (error) {
         // Anything but a throw of the program ends the run where it is: a finalizer that ran after it could throw something else.
         if (!(error instanceof Thrown)) throw error
         if (s.handler === null) {
-          if (s.finalizer !== null) nested(run, s.finalizer, scope, fr)
+          if (s.finalizer !== null) yield* nested(run, s.finalizer, scope, fr)
           throw error
         }
         const inner = scope.inner()
         if (s.catchBinding !== null) inner.cells.set(String(s.catchBinding), { v: error.value, t: undefined, held: run.held() })
-        done = nested(run, s.handler, inner, fr)
+        done = yield* nested(run, s.handler, inner, fr)
       }
       if (s.finalizer !== null) {
-        const fin = nested(run, s.finalizer, scope, fr)
+        const fin = yield* nested(run, s.finalizer, scope, fr)
         if (fin.k !== "normal") return fin
       }
       run.bind()

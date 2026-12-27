@@ -1,5 +1,5 @@
 import { idName } from "@ts-lean/tsir"
-import type { TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
+import type { TsirExpr, TsirFunction, TsirStmt, Walk } from "@ts-lean/tsir"
 import { isUnitType, isOptionType } from "../types.ts"
 import { FRAME_DEPTH, NODE_COST } from "./costs.ts"
 import { ev } from "./evaluation.ts"
@@ -21,7 +21,7 @@ export function blockedBy(error: unknown): { readonly reads: readonly string[]; 
   throw error
 }
 
-export function constantValue(run: Run, id: string): Value {
+export function* constantValue(run: Run, id: string): Walk<Value> {
   const known = run.constants.get(id)
   if (known !== undefined) {
     if (known.state === "done") {
@@ -48,7 +48,7 @@ export function constantValue(run: Run, id: string): Value {
   run.joined = new Map()
   run.counted = new Set()
   try {
-    const [value, { deferred }] = run.apart(() => ev(run, decl.node.value, new Scope(null, decl.node), { depth: 0 }))
+    const [value, { deferred }] = yield* run.apart(ev(run, decl.node.value, new Scope(null, decl.node), { depth: 0 }))
     run.constants.set(id, { state: "done", value, work: run.work, text: run.text, depth: run.peak, deferred, joined: run.joined })
   } catch (error) {
     const blocked = blockedBy(error)
@@ -61,7 +61,7 @@ export function constantValue(run: Run, id: string): Value {
     run.counted = counted
     run.joined = joined
   }
-  return constantValue(run, id)
+  return yield* constantValue(run, id)
 }
 
 export function functionValue(run: Run, fn: TsirFunction): Fn {
@@ -69,7 +69,7 @@ export function functionValue(run: Run, fn: TsirFunction): Fn {
 }
 
 /** The call of `f`, `held` saying how deep the kernel nests on each argument. */
-export function callFunction(run: Run, f: Fn, args: readonly Value[], fr: Frame, held: readonly Held[]): Value {
+export function* callFunction(run: Run, f: Fn, args: readonly Value[], fr: Frame, held: readonly Held[]): Walk<Value> {
   run.spend(NODE_COST)
   const inner: Frame = { depth: fr.depth + FRAME_DEPTH }
   run.note(inner.depth)
@@ -78,12 +78,12 @@ export function callFunction(run: Run, f: Fn, args: readonly Value[], fr: Frame,
   let result: Value
   if (Array.isArray(f.body)) {
     const body = f.body as readonly TsirStmt[]
-    const done = block(run, body, scope, inner)
+    const done = yield* block(run, body, scope, inner)
     if (done.k === "return") result = done.v
     else if (f.result === undefined || isUnitType(f.result) || isOptionType(f.result)) result = undefined
     else return fail("unsupported", "a function that ends without returning a value")
   } else {
-    result = ev(run, f.body as TsirExpr, scope, inner)
+    result = yield* ev(run, f.body as TsirExpr, scope, inner)
   }
   run.bind()
   run.within()

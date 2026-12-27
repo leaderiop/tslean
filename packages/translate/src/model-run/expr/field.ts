@@ -1,4 +1,4 @@
-import type { TsirExpr } from "@ts-lean/tsir"
+import type { TsirExpr, Walk } from "@ts-lean/tsir"
 import { isUnitType, isOptionType } from "../../types.ts"
 import { narrowed } from "../claims.ts"
 import { FIELD_DEPTH, LENGTH_DEPTH, READ_DEPTH } from "../costs.ts"
@@ -24,8 +24,8 @@ function sizeRead(run: Run, held: MapV | SetV): Value {
   return int(BigInt(entries))
 }
 
-export function evalField(run: Run, e: Extract<TsirExpr, { readonly k: "field" }>, scope: Scope, fr: Frame, use: ConversionOverride): Value {
-  const obj = tagged(run, e.obj, e.name, scope, fr)
+export function* evalField(run: Run, e: Extract<TsirExpr, { readonly k: "field" }>, scope: Scope, fr: Frame, use: ConversionOverride): Walk<Value> {
+  const obj = yield* tagged(run, e.obj, e.name, scope, fr)
   if (isNil(obj)) {
     if (e.optionalChain || run.types.resolve(e.obj.type).k === "option") return undefined
     return fail("unsupported", `reading \`.${e.name}\` of an absent value at ${at(e)}`)

@@ -15,3 +15,10 @@ declare module "node:inspector" {
     post(method: string, params: object, answer: (error: Error | null, result: unknown) => void): void
   }
 }
+declare module "node:worker_threads" {
+  interface WorkerOptions {
+    readonly resourceLimits?: { readonly stackSizeMb: number }
+  }
+  export const parentPort: { postMessage(value: unknown): void } | null
+  export const workerData: unknown
+}

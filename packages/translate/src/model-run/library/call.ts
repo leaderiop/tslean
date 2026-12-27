@@ -1,4 +1,4 @@
-import type { TsirType } from "@ts-lean/tsir"
+import type { TsirType, Walk } from "@ts-lean/tsir"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import { NODE_COST } from "../costs.ts"
 import type { Nesting } from "../costs.ts"
@@ -53,7 +53,7 @@ export class ReferenceCall {
 
   /** Run the callback over the list. `build`: how deep an element nests behind those after it. `extra` gives the arguments before
    * the index, the element last; the first of two is what the callback answered before. */
-  each(f: Fn, xs: readonly Value[], build: number, withIndex: boolean, extra: (x: Value) => readonly Value[], visit: (result: Value, x: Value) => boolean): void {
+  *each(f: Fn, xs: readonly Value[], build: number, withIndex: boolean, extra: (x: Value) => readonly Value[], visit: (result: Value, x: Value) => boolean): Walk<void> {
     const listed = this.run.deferred
     let answered = listed
     let all = listed
@@ -61,7 +61,7 @@ export class ReferenceCall {
       this.run.spend(NODE_COST)
       const args = extra(xs[i])
       const held = [...(args.length > 1 ? [answered] : []), listed].map((deferred) => ({ deferred, unread: 0 }))
-      const result = this.run.call(f, [...args, ...(withIndex ? [int(BigInt(i))] : [])], { depth: this.fr.depth + build * (i + 1) }, held)
+      const result = yield* this.run.call(f, [...args, ...(withIndex ? [int(BigInt(i))] : [])], { depth: this.fr.depth + build * (i + 1) }, held)
       answered = this.run.deferred
       all = Math.max(all, answered)
       this.run.deferred = all
@@ -92,17 +92,20 @@ export class ReferenceCall {
 }
 
 export type Answer = (call: ReferenceCall) => Value
+/** The answer of a form that calls a function it is given. */
+export type Calling = (call: ReferenceCall) => Walk<Value>
 
 /** The reference evaluation of one call form: what it answers, and how deep the form nests on what it is given, beside what `answer`
  * itself puts off where that depends on the arguments. */
-export interface ReferenceRow {
-  readonly answer: Answer
+interface RowFacts {
   readonly nests: Nesting
   /** What the form looks at to answer: the list it goes through, or the kind of each number. */
   readonly looks?: "receiver" | "arguments"
 }
+export type ReferenceRow = RowFacts & ({ readonly answer: Answer } | { readonly calls: Calling })
 
 export const row = (answer: Answer, nests: Nesting, looks?: ReferenceRow["looks"]): ReferenceRow => ({ answer, nests, ...(looks === undefined ? {} : { looks }) })
+export const callingRow = (calls: Calling, nests: Nesting, looks?: ReferenceRow["looks"]): ReferenceRow => ({ calls, nests, ...(looks === undefined ? {} : { looks }) })
 
 /** A call form with no reference evaluation: the run that calls it stops undecided, with this reason. */
 export interface Undecidable {

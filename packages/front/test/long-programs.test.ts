@@ -6,6 +6,7 @@ import type { TsirProgram } from "@ts-lean/tsir"
 import { translate } from "../../translate/src/index.ts"
 import { extractProgram } from "../src/extract.ts"
 import { callsMade } from "./support/calls-made.ts"
+import { outcomesOnOneMegabyte } from "./support/program-worker.ts"
 
 /** T-P6-410: a program twice as long costs twice as much, and no walk over it needs a stack as deep as it is long. */
 const dirs: string[] = []
@@ -13,11 +14,16 @@ afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
 })
 
-async function programOf(source: string): Promise<TsirProgram> {
+/** A directory with the program `source`. */
+function written(source: string): string {
   const dir = mkdtempSync(join(tmpdir(), "tslean-long-"))
   dirs.push(dir)
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
   writeFileSync(join(dir, "index.ts"), source)
+  return dir
+}
+async function programOf(source: string): Promise<TsirProgram> {
+  const dir = written(source)
   return (await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })).program
 }
 const emittedOf = (modules: TsirProgram["modules"]): number => [...translate(modules).declarations.values()].filter((d) => d.status === "emitted").length
@@ -50,7 +56,40 @@ const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; read
   "members of a class": { of: (n) => `export class C { readonly a: number = 1\n${lines(n, (i) => `m${i}(): number { return this.a + ${i} }`)}}`, emits: (n) => n + 2 },
 }
 
+/** Function literals in one body, each of which calls the one before; `first` is what the first one answers, `last` what the body does with the last. */
+const literals = (n: number, params: string, type: string, first: string, last: string, result = "number"): string =>
+  `${V}export function all(o: V, g: () => void): ${result} {\n${lines(n, (i) => `const a${i} = (${params}: ${type}): ${type} => ${i === 0 ? first : `a${i - 1}(${params})`}`)}${last.replaceAll("LAST", `a${n - 1}`)} }\nexport const one = 1\n`
+const TOO_DEEP = /^TSL-E500 .*its `do` block nests \d+ elaboration steps deep/
+/** Programs whose declarations lead to each other so deep that a walk on the stack overflows, and what is refused in them. */
+const DEEP: Readonly<Record<string, { readonly of: string; readonly refused: Readonly<Record<string, RegExp>> }>> = {
+  "function literals that call the one before": { of: literals(1000, "x", "number", "x + o.v", "return LAST(1)"), refused: { all: TOO_DEEP } },
+  "function literals that answer the object the one before answers": { of: literals(600, "x", "V", "x", "const r = LAST(o); g(); return r.v"), refused: { all: TOO_DEEP } },
+  "function literals whose last one is handed out": { of: literals(1000, "x", "number", "x + o.v", "return LAST", "(x: number) => number"), refused: { all: TOO_DEEP } },
+  "a constant of 4,000 records in each other, claimed whole": {
+    of: `interface N { readonly next: N | null; readonly v: number }
+const xs: readonly number[] = [${Array.from({ length: 4000 }, (_, i) => i).join()}]
+function list(ys: readonly number[]): N | null { let l: N | null = null; for (const y of ys) l = { next: l, v: y }; return l }
+const all: N | null = list(xs)
+export const some = [all].filter((x): x is N => x !== null).length`,
+    refused: {},
+  },
+  "a constant of 60 records, each of which holds the one before twice, claimed whole": {
+    of: `interface N { readonly l: N | null; readonly r: N | null }
+const xs: readonly number[] = [${Array.from({ length: 60 }, (_, i) => i).join()}]
+function twice(ys: readonly number[]): N | null { let l: N | null = null; for (const _y of ys) l = { l, r: l }; return l }
+const all: N | null = twice(xs)
+export const some = [all].filter((x): x is N => x !== null).length`,
+    refused: {},
+  },
+}
+
 describe("long programs", () => {
+  it.each(Object.entries(DEEP))("%s: the run ends, and what Lean cannot take is refused at its name", async (_, { of, refused }) => {
+    const outcomes = await outcomesOnOneMegabyte(written(of))
+    expect(outcomes.length).toBeGreaterThan(1)
+    expect(Object.fromEntries(outcomes.flatMap((d) => (d.status === "refused" ? [[d.id.replace(/^.*#/, ""), `${d.code} ${d.detail}`]] : [])))).toEqual(Object.fromEntries(Object.entries(refused).map(([name, why]) => [name, expect.stringMatching(why)])))
+  }, 60_000)
+
   it.each(Object.entries(SHAPES))("%s: four times as many take four times the steps", async (_, { of, emits }) => {
     const [short, long] = [60, 240]
     // The first run reads what every program needs.

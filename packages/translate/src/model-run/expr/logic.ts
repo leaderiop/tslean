@@ -1,5 +1,5 @@
 import { logicLeftFlows, recordOf } from "@ts-lean/tsir"
-import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import type { TsirExpr, TsirType, Walk } from "@ts-lean/tsir"
 import { consumedAt } from "../../expr.ts"
 import { memberTagOf, typeofUnionOf } from "../../typeof-unions.ts"
 import { constantsOf, unionOf } from "../../unions.ts"
@@ -81,13 +81,13 @@ function logicLands(run: Run, e: Extract<TsirExpr, { readonly k: "logic" }>): bo
   return heldAt(from, to) || (at.k === "option" && heldAt(from, at.some))
 }
 
-export function evalLogic(run: Run, e: Extract<TsirExpr, { readonly k: "logic" }>, scope: Scope, fr: Frame, use: ConversionOverride): Value {
+export function* evalLogic(run: Run, e: Extract<TsirExpr, { readonly k: "logic" }>, scope: Scope, fr: Frame, use: ConversionOverride): Walk<Value> {
   const tested = use.held === true && e.op !== "nullish" && testsHeld(run, e, scope)
   const to = consumedAt(e, run.types)
-  const [l, own] = run.apart(() => ev(run, e.l, scope, fr, { held: tested, lands: false, ...(to === undefined ? {} : { to }) }))
+  const [l, own] = yield* run.apart(ev(run, e.l, scope, fr, { held: tested, lands: false, ...(to === undefined ? {} : { to }) }))
   run.hold(own)
   const evaluateRight = e.op === "and" ? run.test(l) : e.op === "or" ? !run.test(l) : isNil(l)
-  if (evaluateRight) return branch(run, e.r, scope, fr, operates(e.r), { held: tested })
+  if (evaluateRight) return yield* branch(run, e.r, scope, fr, operates(e.r), { held: tested })
   choose(run, own, operates(e.r))
   return l
 }

@@ -151,3 +151,34 @@ class Queue {
     return least
   }
 }
+
+/** A walk written as a recursion that does not use the stack for it: where it goes deeper than the program may be long, it says so with
+ * {@link deeper}, and {@link walked} keeps what waits in a list. */
+export type Walk<T> = Generator<Walk<unknown>, T, unknown>
+
+/** What `walk` answers, which nests in this one without a frame of the stack. */
+export function* deeper<T>(walk: Walk<T>): Walk<T> {
+  return (yield walk) as T
+}
+
+/** What `walk` answers, or what it throws. */
+export function walked<T>(walk: Walk<T>): T {
+  const open: Walk<unknown>[] = [walk]
+  let answer: unknown
+  let failure: { readonly error: unknown } | undefined
+  for (let top = open.at(-1); top !== undefined; top = open.at(-1)) {
+    try {
+      const step: IteratorResult<Walk<unknown>, unknown> = failure === undefined ? top.next(answer) : top.throw(failure.error)
+      failure = undefined
+      if (step.done === true) {
+        open.pop()
+        answer = step.value
+      } else open.push(step.value)
+    } catch (error) {
+      open.pop()
+      failure = { error }
+    }
+  }
+  if (failure !== undefined) throw failure.error
+  return answer as T
+}

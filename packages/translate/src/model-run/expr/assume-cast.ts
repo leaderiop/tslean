@@ -1,4 +1,4 @@
-import type { TsirExpr } from "@ts-lean/tsir"
+import type { TsirExpr, Walk } from "@ts-lean/tsir"
 import { assertsInChain, linkOf } from "../../chain-link.ts"
 import { claims, judged } from "../claims.ts"
 import { unjudged } from "../evaluation.ts"
@@ -12,12 +12,12 @@ import type { ConversionOverride } from "../../emission.ts"
 
 /** A cast, or a `!`, whose claim is an assumption. */
 
-export function evalAssumeCast(run: Run, e: Extract<TsirExpr, { readonly k: "assumeCast" }>, scope: Scope, fr: Frame): Value {
+export function* evalAssumeCast(run: Run, e: Extract<TsirExpr, { readonly k: "assumeCast" }>, scope: Scope, fr: Frame): Walk<Value> {
   const assumed: ConversionOverride = { assumed: String(e.assumption) }
   const to = run.types.resolve(e.to)
   const link = assertsInChain(e, to) ? linkOf<{ readonly value: Value }>(e.arg) : undefined
   run.link = link
-  const v = unjudged(run, e.arg, scope, fr, assumed)
+  const v = yield* unjudged(run, e.arg, scope, fr, assumed)
   if (isNil(v) && (link === undefined ? !takesNil(run, to) : !isNil(link.held!.value))) {
     run.bind()
     return fail("unsupported", `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is absent`)

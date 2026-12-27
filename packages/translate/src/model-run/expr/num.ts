@@ -1,7 +1,7 @@
-import type { TsirExpr } from "@ts-lean/tsir"
+import type { TsirExpr, Walk } from "@ts-lean/tsir"
 import { SETTLED } from "../costs.ts"
 import type { Nesting } from "../costs.ts"
-import { ev } from "../evaluation.ts"
+import { values } from "../evaluation.ts"
 import { add, div, flip, floorDiv, mod, mul, order, showNum, strictEq, sub } from "../numbers.ts"
 import type { Num } from "../numbers.ts"
 import { at } from "../run.ts"
@@ -19,8 +19,8 @@ const NUM_DEPTH: Readonly<Record<Extract<TsirExpr, { readonly k: "num" }>["op"],
   mod: 2, neg: 2, lt: 3, le: 3, gt: 3, ge: 3, eq: 3, ne: 5,
 }
 
-export function evalNum(run: Run, e: Extract<TsirExpr, { readonly k: "num" }>, scope: Scope, fr: Frame): Value {
-  const args = e.args.map((a) => ev(run, a, scope, fr))
+export function* evalNum(run: Run, e: Extract<TsirExpr, { readonly k: "num" }>, scope: Scope, fr: Frame): Walk<Value> {
+  const args = yield* values(run, e.args, scope, fr)
   const nums = args.map((a) => (isNum(a) ? a : undefined))
   if (nums.some((n) => n === undefined)) throw new Undecided(`the \`${e.op}\` operation on a value that is not a number`)
   const [a, b] = nums as [Num, Num]

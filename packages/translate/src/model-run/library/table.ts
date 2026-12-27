@@ -1,7 +1,7 @@
 import type { FormId } from "@ts-lean/tsir/builtins"
 import { DEFER_DEPTH, INDEX_DEPTH, KEEP_DEPTH, KIND_DEPTH, READ_DEPTH, SETTLED, SLICE_DEPTH } from "../costs.ts"
 import { arrayAtRow, everyRow, filterRow, findRow, mapRow, reduceRow, searchNumber, sliceRow, someRow, sortCompareRow, sortDefaultRow, spliced } from "./arrays.ts"
-import { noReference, row } from "./call.ts"
+import { callingRow, noReference, row } from "./call.ts"
 import type { ReferenceRow, Undecidable } from "./call.ts"
 import { extremumRow, isFiniteRow, isNaNRow, parseFloatRow, parseIntRow, powRow, toBooleanRow, toNumberRow, toStringRow } from "./globals.ts"
 import { fromEntriesRow, mapCopyRow, mapGetRow, mapOfEntriesRow, ownEntriesRow, setCopyRow, setHasRow, setOfArrayRow } from "./keyed.ts"
@@ -15,18 +15,18 @@ import { Undecided } from "../stops.ts"
  * `FORM_IDS` fails `tsc` here until it is decided: a row, or `noReference` (never a row that answers `undefined` for a
  * form nobody modelled, which would be a `completes` verdict for a constant whose proof Lean cannot finish). */
 export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable } = {
-  "Array.map": row(mapRow(false), DEFER_DEPTH, "receiver"),
-  "Array.map:idx": row(mapRow(true), DEFER_DEPTH, "receiver"),
-  "Array.filter": row(filterRow(false), DEFER_DEPTH, "receiver"),
-  "Array.filter:idx": row(filterRow(true), DEFER_DEPTH, "receiver"),
-  "Array.find": row(findRow(false), DEFER_DEPTH, "receiver"),
-  "Array.find:idx": row(findRow(true), DEFER_DEPTH, "receiver"),
-  "Array.some": row(someRow(false), SETTLED, "receiver"),
-  "Array.some:idx": row(someRow(true), SETTLED, "receiver"),
-  "Array.every": row(everyRow(false), SETTLED, "receiver"),
-  "Array.every:idx": row(everyRow(true), SETTLED, "receiver"),
-  "Array.reduce": row(reduceRow(false), DEFER_DEPTH, "receiver"),
-  "Array.reduce:idx": row(reduceRow(true), DEFER_DEPTH, "receiver"),
+  "Array.map": callingRow(mapRow(false), DEFER_DEPTH, "receiver"),
+  "Array.map:idx": callingRow(mapRow(true), DEFER_DEPTH, "receiver"),
+  "Array.filter": callingRow(filterRow(false), DEFER_DEPTH, "receiver"),
+  "Array.filter:idx": callingRow(filterRow(true), DEFER_DEPTH, "receiver"),
+  "Array.find": callingRow(findRow(false), DEFER_DEPTH, "receiver"),
+  "Array.find:idx": callingRow(findRow(true), DEFER_DEPTH, "receiver"),
+  "Array.some": callingRow(someRow(false), SETTLED, "receiver"),
+  "Array.some:idx": callingRow(someRow(true), SETTLED, "receiver"),
+  "Array.every": callingRow(everyRow(false), SETTLED, "receiver"),
+  "Array.every:idx": callingRow(everyRow(true), SETTLED, "receiver"),
+  "Array.reduce": callingRow(reduceRow(false), DEFER_DEPTH, "receiver"),
+  "Array.reduce:idx": callingRow(reduceRow(true), DEFER_DEPTH, "receiver"),
   "Array.flat": row((call) => spliced(call.run, [], call.list()), DEFER_DEPTH),
   "Array.slice": row(sliceRow, SLICE_DEPTH),
   "Array.at": row(arrayAtRow, INDEX_DEPTH),
@@ -35,9 +35,9 @@ export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable } =
   "Array.includes:unknown": noReference("Array.includes:unknown"),
   "Array.indexOf:num": row((call) => int(BigInt(searchNumber(call, strictEq))), SETTLED),
   "Array.sort:default": row(sortDefaultRow, READ_DEPTH),
-  "Array.sort:cmp": row(sortCompareRow, DEFER_DEPTH),
+  "Array.sort:cmp": callingRow(sortCompareRow, DEFER_DEPTH),
   "Array.toSorted:default": row(sortDefaultRow, READ_DEPTH),
-  "Array.toSorted:cmp": row(sortCompareRow, DEFER_DEPTH),
+  "Array.toSorted:cmp": callingRow(sortCompareRow, DEFER_DEPTH),
   // Decided to stop the run, with a reason of its own: not a form without a row.
   "Array.isArray": row(() => { throw new Undecided("`Array.isArray`") }, 0),
   "String.split": row(splitRow, READ_DEPTH),

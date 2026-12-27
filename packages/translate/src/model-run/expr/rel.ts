@@ -1,4 +1,4 @@
-import type { TsirExpr } from "@ts-lean/tsir"
+import type { TsirExpr, Walk } from "@ts-lean/tsir"
 import { PARSE_COST, READ_DEPTH } from "../costs.ts"
 import { ev } from "../evaluation.ts"
 import { stringToNumberM } from "../number-text.ts"
@@ -12,11 +12,11 @@ import type { Frame, Scope, Value } from "../values.ts"
 
 /** A relational comparison with a text. */
 
-export function evalRel(run: Run, e: Extract<TsirExpr, { readonly k: "rel" }>, scope: Scope, fr: Frame): Value {
+export function* evalRel(run: Run, e: Extract<TsirExpr, { readonly k: "rel" }>, scope: Scope, fr: Frame): Walk<Value> {
   // T-P6-20, `emitRel`: two strings by UTF-16 code units (JavaScript's own string `<`), otherwise both through
   // `JsNum.ofJsString` (StringToNumber) and the number order of `JsNum.lt` / `le`.
-  const l = ev(run, e.l, scope, fr)
-  const r = ev(run, e.r, scope, fr)
+  const l = yield* ev(run, e.l, scope, fr)
+  const r = yield* ev(run, e.r, scope, fr)
   const [a, b] = e.op === "gt" || e.op === "ge" ? [r, l] : [l, r]
   const strict = e.op === "lt" || e.op === "gt"
   run.compares(a, b)

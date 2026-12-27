@@ -1,4 +1,4 @@
-import type { TsirExpr } from "@ts-lean/tsir"
+import type { TsirExpr, Walk } from "@ts-lean/tsir"
 import { DEFER_DEPTH, READ_DEPTH } from "../costs.ts"
 import { ev } from "../evaluation.ts"
 import { showNum } from "../numbers.ts"
@@ -10,11 +10,11 @@ import type { Frame, Scope, Value } from "../values.ts"
 
 /** A concatenation of texts. */
 
-export function evalStrConcat(run: Run, e: Extract<TsirExpr, { readonly k: "strConcat" }>, scope: Scope, fr: Frame): Value {
+export function* evalStrConcat(run: Run, e: Extract<TsirExpr, { readonly k: "strConcat" }>, scope: Scope, fr: Frame): Walk<Value> {
   // The emission's own order (`expr.ts`): the parts are appended from the left, each to all of those before it.
   let out = ""
   for (const part of e.parts) {
-    const v = ev(run, part, scope, fr)
+    const v = yield* ev(run, part, scope, fr)
     // Another value is a choice of texts, each read from its Lean literal.
     if (typeof v !== "string" && !isNum(v)) run.defer(READ_DEPTH)
     let text: string

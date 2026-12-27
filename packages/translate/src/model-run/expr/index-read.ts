@@ -1,5 +1,5 @@
 import { isUnknownType } from "@ts-lean/tsir"
-import type { TsirExpr } from "@ts-lean/tsir"
+import type { TsirExpr, Walk } from "@ts-lean/tsir"
 import { isOptionType, readsCarrierElement, tupleOfType, isUnitType } from "../../types.ts"
 import { extracted, narrowed } from "../claims.ts"
 import { DEFER_DEPTH, INDEX_DEPTH, READ_DEPTH } from "../costs.ts"
@@ -19,10 +19,10 @@ import type { ConversionOverride } from "../../emission.ts"
  * is narrowed with `getDM` (`unwrap`), which fails on the absent value. A `const x = a[i]` keeps the option instead. An element
  * of `unknown` values is the carrier, absent or not (T-P6-100). A member of a tuple always exists (`emitTupleRead`): it is read
  * as a place declared at the member's type, so only a member that is an option, or `unknown`, is narrowed (T-P6-111). */
-export function indexRead(run: Run, e: Extract<TsirExpr, { readonly k: "index" }>, scope: Scope, fr: Frame, unwrap: boolean, use: ConversionOverride = {}): Value {
-  const obj = ev(run, e.arr, scope, fr)
+export function* indexRead(run: Run, e: Extract<TsirExpr, { readonly k: "index" }>, scope: Scope, fr: Frame, unwrap: boolean, use: ConversionOverride = {}): Walk<Value> {
+  const obj = yield* ev(run, e.arr, scope, fr)
   if (isNil(obj) && run.types.resolve(e.arr.type).k === "option") return undefined
-  const index = ev(run, e.index, scope, fr)
+  const index = yield* ev(run, e.index, scope, fr)
   const what = `the index read at ${at(e)}`
   run.defer(typeof obj === "string" ? READ_DEPTH : isArr(obj) ? INDEX_DEPTH : DEFER_DEPTH)
   // `v[k]` of an `unknown` value (`TsLean.Unknown.getProp`): no initialiser the translator emits builds a plain object as the carrier.
@@ -60,6 +60,6 @@ export function indexRead(run: Run, e: Extract<TsirExpr, { readonly k: "index" }
   return v === undefined ? v : narrowed(run, v, e, storedType(run, e, scope), what, scope, use)
 }
 
-export function evalIndex(run: Run, e: Extract<TsirExpr, { readonly k: "index" }>, scope: Scope, fr: Frame, use: ConversionOverride): Value {
-  return indexRead(run, e, scope, fr, true, use)
+export function* evalIndex(run: Run, e: Extract<TsirExpr, { readonly k: "index" }>, scope: Scope, fr: Frame, use: ConversionOverride): Walk<Value> {
+  return yield* indexRead(run, e, scope, fr, true, use)
 }

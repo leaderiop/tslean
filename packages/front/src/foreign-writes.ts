@@ -13,7 +13,7 @@
  * A module constant that holds an object is state for every module that can reach it, from the end of the module's load. It has one
  * entry, at the constant, when its module exports it or the program gives it away; every reader's claim lists that entry, as it
  * reaches the constant. */
-import { exprParts, idName, placeExprs, pushAll, typeTable, walkExpr, walkStmts, type Assumption, type Place, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor } from "@ts-lean/tsir"
+import { deeper, exprParts, idName, placeExprs, pushAll, typeTable, walked, walkExpr, walkStmts, type Assumption, type Place, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type Walk } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import { answersOf, calledOperands, functionSources, type Body, type FunctionSources, type LibraryApplications, type Scope, type Source } from "./external-reads.ts"
 import { baseOfPlace, Reach, type Given } from "./foreign-reach.ts"
@@ -579,7 +579,8 @@ class Analysis {
   }
 }
 
-/** Follows one declaration in the order JavaScript runs it. */
+/** Follows one declaration in the order JavaScript runs it. A function literal is followed where it is called, so the ways through a
+ * declaration nest as deep as its literals are many: they are {@link Walk}s. */
 class Reader {
   readonly #all: Analysis
   readonly #decl: Decl
@@ -597,6 +598,10 @@ class Reader {
   readonly #followed = new Map<Body, { readonly from: Set<Point | null>; readonly passes: Set<Point>; open: boolean; again: boolean }>()
   readonly #reads: (Found & { readonly by: Body })[] = []
   #body: Body
+  /** {@link #gotIn}, by literal. */
+  readonly #gotInside = new Map<Body, ReadonlySet<string>>()
+  /** The function literals whose answers are being looked for. */
+  readonly #answering = new Set<Body>()
   /** The computation the `yield*` being followed runs at once. */
   #ranHere: TsirExpr | undefined
 
@@ -608,14 +613,17 @@ class Reader {
   }
 
   run(): Summary {
+    return walked(this.#summary())
+  }
+  *#summary(): Walk<Summary> {
     const body = bodyOf(this.#decl)
-    this.#bindAll(body)
+    yield* this.#bindAll(body)
     if ("params" in this.#decl) for (const p of this.#decl.params) this.#births.set(p.id, START)
     if (isExpr(body)) {
-      this.#expr(body, START)
-      this.#answerLater(body)
+      yield* this.#expr(body, START)
+      yield* this.#answerLater(body)
     } else {
-      this.#stmts(body, START)
+      yield* this.#stmts(body, START)
     }
     const found = new Map<string, Found>()
     for (const read of this.#reads.sort((a, b) => a.span.start - b.span.start || a.span.end - b.span.end)) {
@@ -624,8 +632,15 @@ class Reader {
       if (root.home !== undefined && this.#given(root) !== "late" && (by === root.home || this.#given(root) === undefined)) continue
       if (!found.has(root.id)) found.set(root.id, read)
     }
-    const answers = union(answersOf(body).map((value) => this.#roots(value)))
+    const answers = union(yield* this.#each(answersOf(body), (value) => this.#roots(value)))
     return { found: [...found.values()], answers: rootsOf([...answers.values()].filter((root) => root.home === undefined || this.#given(root) === "late")) }
+  }
+
+  /** What `walk` answers for each of `all`, one after the other. */
+  *#each<T, U>(all: readonly T[], walk: (one: T) => Walk<U>): Walk<readonly U[]> {
+    const answers: U[] = []
+    for (const one of all) answers.push(yield* walk(one))
+    return answers
   }
 
   #given(root: Root): Given | undefined {
@@ -634,9 +649,9 @@ class Reader {
 
   /* ---------------- what each name can be ---------------- */
 
-  #bindAll(body: Body): void {
-    const flows: { readonly id: string; readonly from: () => Roots; readonly kept: boolean }[] = []
-    const flow = (id: string | undefined, from: TsirExpr, kept: boolean): void => void (id !== undefined && flows.push({ id, from: () => this.#roots(from), kept }))
+  *#bindAll(body: Body): Walk<void> {
+    const flows: { readonly id: string; readonly from: TsirExpr; readonly kept: boolean }[] = []
+    const flow = (id: string | undefined, from: TsirExpr, kept: boolean): void => void (id !== undefined && flows.push({ id, from, kept }))
     const literals: Body[] = []
     walkBody(body, {
       expr: (e) => {
@@ -675,7 +690,8 @@ class Reader {
       grown = false
       for (const { id, from, kept: written } of flows) {
         const known = this.#env.get(id) ?? NONE
-        const next = union([known, written ? kept(from()) : from()])
+        const roots = yield* this.#roots(from)
+        const next = union([known, written ? kept(roots) : roots])
         if (next.size === known.size) continue
         this.#env.set(id, next)
         grown = true
@@ -701,26 +717,29 @@ class Reader {
   /* ---------------- where a value comes from ---------------- */
 
   /** What the value of `expr` can be, be a part of, or hold, that a name outside can reach. */
-  #roots(expr: TsirExpr): Roots {
+  #roots(expr: TsirExpr): Walk<Roots> {
+    return deeper(this.#rootsOf(expr))
+  }
+  *#rootsOf(expr: TsirExpr): Walk<Roots> {
     if (!this.#all.writable(expr.type)) return NONE
     if (expr.k === "var" && !expr.ref.startsWith("l:")) {
       const decl = this.#all.decl(expr.ref)
       return decl === undefined || "body" in decl ? NONE : rootsOf([{ id: decl.id, label: `the module constant \`${decl.name}\``, constant: true }])
     }
-    if (expr.k === "call") return this.#answeredBy(expr)
+    if (expr.k === "call") return yield* this.#answeredBy(expr)
     const shape = valueShape(expr)
     // A copy of a list or a record of primitives (`{ ...o }`, `xs.slice()`) shares nothing with it.
     if (shape.allocates && !this.#all.holds(expr.type)) return NONE
     const parts: Roots[] = []
     for (const source of shape.sources) {
       if (source.k === "local" || source.k === "captured") parts.push(this.#env.get(source.local) ?? NONE)
-      else if (source.k !== "opaque") parts.push(this.#roots(source.of))
+      else if (source.k !== "opaque") parts.push(yield* this.#roots(source.of))
     }
     if (expr.k === "yieldStar") parts.push(this.#got(expr))
     if (expr.k === "libCall" || expr.k === "extCall") {
       if (builtinCallOf(expr) === undefined && this.#all.origins.appliedAs(expr.type) !== "computation") parts.push(this.#got(expr))
       // What a callback answers is in the result (`xs.map(f)`).
-      for (const arg of expr.args) if (arg.type.k === "fn" && this.#all.writable(arg.type.result)) for (const source of this.#all.origins.of(arg, this.#scope)) parts.push(this.#answersFrom(source, expr, []))
+      for (const arg of expr.args) if (arg.type.k === "fn" && this.#all.writable(arg.type.result)) parts.push(...(yield* this.#each(this.#all.origins.of(arg, this.#scope), (source) => this.#answersFrom(source, expr, []))))
     }
     return union(parts)
   }
@@ -731,20 +750,21 @@ class Reader {
     return rootsOf([{ id: placeOf(expr), label: `${what} (line ${expr.span.line})` }])
   }
 
-  #answeredBy(expr: Call): Roots {
+  *#answeredBy(expr: Call): Walk<Roots> {
     const decl = this.#all.decl(expr.callee)
-    if (decl !== undefined && "body" in decl) return this.#answersOfDecl(decl, expr, expr.args)
-    return union(this.#all.origins.ofName(expr.callee, this.#scope).map((source) => this.#answersFrom(source, expr, expr.args)))
+    if (decl !== undefined && "body" in decl) return yield* this.#answersOfDecl(decl, expr, expr.args)
+    return union(yield* this.#each(this.#all.origins.ofName(expr.callee, this.#scope), (source) => this.#answersFrom(source, expr, expr.args)))
   }
-  #answersOfDecl(decl: Decl, at: TsirExpr, args: readonly TsirExpr[]): Roots {
+  *#answersOfDecl(decl: Decl, at: TsirExpr, args: readonly TsirExpr[]): Walk<Roots> {
     const summary = this.#all.known(decl)
     // One that calls itself answers what it is handed, or what no one has looked at yet.
-    if (summary === undefined) return union([this.#got(at), ...args.map((arg) => this.#roots(arg))])
-    return union([...summary.answers.values()].map((root): Roots => {
-      if (root.constant === true) return rootsOf([root])
+    if (summary === undefined) return union([this.#got(at), ...(yield* this.#each(args, (arg) => this.#roots(arg)))])
+    const answers: Roots[] = []
+    for (const root of summary.answers.values()) {
       const arg = root.param === undefined ? undefined : args[root.param]
-      return arg === undefined ? this.#got(at) : this.#roots(arg)
-    }))
+      answers.push(root.constant === true ? rootsOf([root]) : arg === undefined ? this.#got(at) : yield* this.#roots(arg))
+    }
+    return union(answers)
   }
   /** The ids of the values that calls in the literal `body` answer ({@link #got}). */
   #gotIn(body: Body): ReadonlySet<string> {
@@ -755,17 +775,15 @@ class Reader {
     this.#gotInside.set(body, inside)
     return inside
   }
-  readonly #gotInside = new Map<Body, ReadonlySet<string>>()
-  readonly #answering = new Set<Body>()
-  #answersFrom(source: Source, at: TsirExpr, args: readonly TsirExpr[]): Roots {
+  *#answersFrom(source: Source, at: TsirExpr, args: readonly TsirExpr[]): Walk<Roots> {
     if (source === "unknown") return this.#got(at)
-    const given = args.map((arg) => this.#roots(arg))
+    const given = yield* this.#each(args, (arg) => this.#roots(arg))
     if (source.scope.owner !== this.#scope.owner) return union([this.#got(at), ...given])
     if (this.#answering.has(source.body)) return NONE
     this.#answering.add(source.body)
     try {
       // What code outside answers in the literal is got anew at each call of it.
-      const answers = union(answersOf(source.body).map((value) => this.#roots(value)))
+      const answers = union(yield* this.#each(answersOf(source.body), (value) => this.#roots(value)))
       const inside = this.#gotIn(source.body)
       // What the literal built, the caller has as what the call answers.
       const others = [...answers.values()].filter((root) => root.home !== source.body || this.#given(root) === "late")
@@ -777,8 +795,8 @@ class Reader {
 
   /* ---------------- what is read, and when ---------------- */
 
-  #read(expr: TsirExpr, state: State): void {
-    for (const root of this.#roots(expr).values()) {
+  *#read(expr: TsirExpr, state: State): Walk<void> {
+    for (const root of (yield* this.#roots(expr)).values()) {
       if (root.constant === true) continue
       const births = root.kept === true ? undefined : this.#births.get(root.id)
       for (const point of state) if (point !== null && births?.has(point) !== true) this.#reads.push({ root, span: expr.span, after: point, by: this.#body })
@@ -802,176 +820,184 @@ class Reader {
     return join([before, new Set(this.#passed.slice(start))])
   }
 
-  #stmts(statements: readonly TsirStmt[], from: State): State {
+  *#stmts(statements: readonly TsirStmt[], from: State): Walk<State> {
     let state = from
-    for (const s of statements) if (state.size > 0) state = this.#stmt(s, state)
+    for (const s of statements) if (state.size > 0) state = yield* this.#stmt(s, state)
     return state
   }
 
   /** A loop: what one turn passes is passed before the next one reads. */
-  #loop(from: State, turn: (from: State) => void): State {
+  *#loop(from: State, turn: (from: State) => Walk<unknown>): Walk<State> {
     const start = this.#passed.length
-    turn(from)
+    yield* turn(from)
     const again = this.#since(start, from)
-    if (again.size > from.size) turn(again)
+    if (again.size > from.size) yield* turn(again)
     return again
   }
 
-  #stmt(s: TsirStmt, state: State): State {
+  /** One turn of a loop. */
+  *#turn(s: Extract<TsirStmt, { readonly k: "forOf" | "loop" }>, from: State): Walk<void> {
+    if (s.k === "forOf") {
+      // Each turn asks the iterable for its next element.
+      yield* this.#read(s.iterable, from)
+      yield* this.#stmts(s.body, from)
+      return
+    }
+    const testedFirst = s.kind !== "doWhile"
+    const tested = s.cond === null || !testedFirst ? from : yield* this.#expr(s.cond, from)
+    yield* this.#stmts(s.body, tested)
+    // What the turn passed before a `continue` is passed when the loop is followed again.
+    const next = yield* this.#stmts(s.update, tested)
+    if (!testedFirst && s.cond !== null) yield* this.#expr(s.cond, next)
+  }
+
+  *#stmt(s: TsirStmt, state: State): Walk<State> {
     switch (s.k) {
       case "let": {
-        const after = s.init === null ? state : this.#expr(s.init, state, true)
+        const after = s.init === null ? state : yield* this.#expr(s.init, state, true)
         this.#births.set(s.id, after)
         return after
       }
       case "assign": {
         let after = state
-        for (const index of placeExprs(s.target)) after = this.#expr(index, after)
-        return this.#expr(s.value, after, true)
+        for (const index of placeExprs(s.target)) after = yield* this.#expr(index, after)
+        return yield* this.#expr(s.value, after, true)
       }
       case "expr":
-        return this.#expr(s.expr, state)
+        return yield* this.#expr(s.expr, state)
       case "if": {
-        const after = this.#expr(s.cond, state)
-        return join([this.#stmts(s.then, after), this.#stmts(s.else, after)])
+        const after = yield* this.#expr(s.cond, state)
+        return join([yield* this.#stmts(s.then, after), yield* this.#stmts(s.else, after)])
       }
       case "switch": {
-        const after = this.#expr(s.scrutinee, state)
+        const after = yield* this.#expr(s.scrutinee, state)
         const start = this.#passed.length
-        for (const one of s.cases) this.#stmts(one.body, after)
-        this.#stmts(s.default ?? [], after)
+        for (const one of s.cases) yield* this.#stmts(one.body, after)
+        yield* this.#stmts(s.default ?? [], after)
         // A `break` leaves from inside.
         return this.#since(start, after)
       }
       case "forOf": {
-        const after = this.#expr(s.iterable, state)
+        const after = yield* this.#expr(s.iterable, state)
         this.#births.set(s.binding, after)
-        return this.#loop(after, (from) => {
-          // Each turn asks the iterable for its next element.
-          this.#read(s.iterable, from)
-          this.#stmts(s.body, from)
-        })
+        return yield* this.#loop(after, (from) => this.#turn(s, from))
       }
       case "loop":
-        return this.#loop(this.#stmts(s.init, state), (from) => {
-          const testedFirst = s.kind !== "doWhile"
-          const tested = s.cond === null || !testedFirst ? from : this.#expr(s.cond, from)
-          this.#stmts(s.body, tested)
-          // What the turn passed before a `continue` is passed when the loop is followed again.
-          const next = this.#stmts(s.update, tested)
-          if (!testedFirst && s.cond !== null) this.#expr(s.cond, next)
-        })
+        return yield* this.#loop(yield* this.#stmts(s.init, state), (from) => this.#turn(s, from))
       case "return":
         if (s.value !== null) {
-          this.#expr(s.value, state)
-          this.#answerLater(s.value)
+          yield* this.#expr(s.value, state)
+          yield* this.#answerLater(s.value)
         }
         return NOWHERE
       case "throw":
-        this.#expr(s.value, state)
-        this.#answerLater(s.value)
+        yield* this.#expr(s.value, state)
+        yield* this.#answerLater(s.value)
         return NOWHERE
       case "break":
       case "continue":
         return NOWHERE
       case "try": {
         const start = this.#passed.length
-        const done = this.#stmts(s.body, state)
+        const done = yield* this.#stmts(s.body, state)
         const caught = this.#since(start, state)
         if (s.catchBinding !== null) this.#births.set(s.catchBinding, caught)
-        const handled = s.handler === null ? NOWHERE : this.#stmts(s.handler, caught)
+        const handled = s.handler === null ? NOWHERE : yield* this.#stmts(s.handler, caught)
         if (s.finalizer === null) return join([done, handled])
-        const ended = this.#stmts(s.finalizer, this.#since(start, state))
+        const ended = yield* this.#stmts(s.finalizer, this.#since(start, state))
         return done.size + handled.size === 0 ? NOWHERE : ended
       }
       case "genBlock":
         // The body is run by whoever runs the computation, once the declaration has answered it.
-        this.#stmts(s.body, this.#reach(this.#decl.span, "the computation was made, which code outside runs when it wants"))
+        yield* this.#stmts(s.body, this.#reach(this.#decl.span, "the computation was made, which code outside runs when it wants"))
         return NOWHERE
     }
   }
 
   /** What an async function answers is read when its promise is awaited, in a later job. */
-  #answerLater(value: TsirExpr): void {
-    if (this.#body === bodyOf(this.#decl) && "effects" in this.#decl && this.#decl.effects.async) this.#later(value, "its promise was settled, whose value is read in a later job")
+  *#answerLater(value: TsirExpr): Walk<void> {
+    if (this.#body === bodyOf(this.#decl) && "effects" in this.#decl && this.#decl.effects.async) yield* this.#later(value, "its promise was settled, whose value is read in a later job")
   }
   /** `value` is read at any later time, by code that then finds it as it is. */
-  #later(value: TsirExpr, what: string): void {
+  *#later(value: TsirExpr, what: string): Walk<void> {
     const start = this.#passed.length
-    this.#read(value, this.#reach(value.span, what))
+    yield* this.#read(value, this.#reach(value.span, what))
     this.#passed.splice(start)
   }
 
   /** Evaluates `expr` from `state`. `named`: a function value it answers is only bound to a name, and judged where the name is used. */
-  #expr(expr: TsirExpr, state: State, named = false): State {
+  #expr(expr: TsirExpr, state: State, named = false): Walk<State> {
+    return deeper(this.#evaluate(expr, state, named))
+  }
+  *#evaluate(expr: TsirExpr, state: State, named: boolean): Walk<State> {
     switch (expr.k) {
       case "lambda":
-        if (!named) this.#hold(expr)
+        if (!named) yield* this.#hold(expr)
         return state
       case "var":
-        if (this.#all.origins.appliedAs(expr.type) !== "function") this.#read(expr, state)
-        else if (!named) this.#hold(expr)
+        if (this.#all.origins.appliedAs(expr.type) !== "function") yield* this.#read(expr, state)
+        else if (!named) yield* this.#hold(expr)
         return state
       case "logic":
       case "cond": {
         const [first, ...rest] = exprParts(expr) as readonly TsirExpr[]
-        const after = this.#expr(first!, state, named)
-        return join([...(expr.k === "logic" ? [after] : []), ...rest.map((part) => this.#expr(part, after, named))])
+        const after = yield* this.#expr(first!, state, named)
+        return join([...(expr.k === "logic" ? [after] : []), ...(yield* this.#each(rest, (part) => this.#expr(part, after, named)))])
       }
       case "assumeCast":
-        return this.#expr(expr.arg, state, named)
+        return yield* this.#expr(expr.arg, state, named)
       case "eq":
-        return this.#operands([expr.l, expr.r].filter((side) => side.k !== "var"), state)
+        return yield* this.#operands([expr.l, expr.r].filter((side) => side.k !== "var"), state)
       case "typeTest":
         // Which object a name holds is nothing another name can change; its tag is.
-        return expr.arg.k === "var" && expr.op !== "tagEq" ? state : this.#expr(expr.arg, state)
+        return expr.arg.k === "var" && expr.op !== "tagEq" ? state : yield* this.#expr(expr.arg, state)
       case "call":
-        return this.#call(expr, state)
+        return yield* this.#call(expr, state)
       case "libCall":
       case "extCall":
-        return this.#libraryCall(expr, state)
+        return yield* this.#libraryCall(expr, state)
       case "yieldStar":
         this.#ranHere = expr.arg
-        this.#operands([expr.arg], state)
+        yield* this.#operands([expr.arg], state)
         return this.#birth(expr, this.#reach(expr.span, "a `yield*`, which runs code the program does not show"))
       default:
-        return this.#operands(exprParts(expr) as readonly TsirExpr[], state)
+        return yield* this.#operands(exprParts(expr) as readonly TsirExpr[], state)
     }
   }
 
   /** Evaluates operands one after the other. What was evaluated before code outside ran is read after it, by what takes them. */
-  #operands(operands: readonly TsirExpr[], state: State): State {
+  *#operands(operands: readonly TsirExpr[], state: State): Walk<State> {
     let after = state
-    operands.forEach((operand, i) => {
+    for (const [i, operand] of operands.entries()) {
       const start = this.#passed.length
-      after = this.#expr(operand, after)
-      if (this.#passed.length > start) for (const earlier of operands.slice(0, i)) this.#read(earlier, after)
-    })
+      after = yield* this.#expr(operand, after)
+      if (this.#passed.length > start) for (const earlier of operands.slice(0, i)) yield* this.#read(earlier, after)
+    }
     return after
   }
 
-  #call(expr: Call, state: State): State {
+  *#call(expr: Call, state: State): Walk<State> {
     const name = idName(expr.callee)
     const callee = this.#all.decl(expr.callee)
     // A function literal that a function of the program only calls runs during this call.
     const during = callee !== undefined && "params" in callee ? expr.args.filter((arg, i) => arg.k === "lambda" && !this.#all.keeps(callee, i)) : []
-    let after = this.#operands(expr.args.filter((arg) => !during.includes(arg)), state)
+    let after = yield* this.#operands(expr.args.filter((arg) => !during.includes(arg)), state)
     const sources = this.#all.origins.ofName(expr.callee, this.#scope)
     if (this.#all.awaited(expr)) after = this.#reach(expr.span, "an `await`, during which any other code can run")
     else if (sources.includes("unknown")) {
       after = this.#reach(expr.span, `\`${name}\`, whose body the program does not show, has run`)
-    } else after = this.#runAll(sources, after, expr, `\`${name}\` has run code the program does not show`)
+    } else after = yield* this.#runAll(sources, after, expr, `\`${name}\` has run code the program does not show`)
     const literals = during.flatMap((arg) => this.#all.origins.of(arg, this.#scope))
-    return this.#birth(expr, this.#loop(after, (from) => void this.#runAll(literals, from, expr, `\`${name}\` has run code the program does not show`)))
+    return this.#birth(expr, yield* this.#loop(after, (from) => this.#runAll(literals, from, expr, `\`${name}\` has run code the program does not show`)))
   }
 
-  #libraryCall(expr: LibraryCall, state: State): State {
+  *#libraryCall(expr: LibraryCall, state: State): Walk<State> {
     const { by, operands: called } = this.#all.applied(expr)
     const operands = [...(expr.receiver === undefined || expr.receiver === null ? [] : [expr.receiver]), ...expr.args].filter((operand) => !called.includes(operand))
     const ranHere = this.#ranHere === expr
-    let after = this.#operands(operands, state)
+    let after = yield* this.#operands(operands, state)
     // A computation holds its operands until it is run.
-    if (!ranHere && this.#all.origins.appliedAs(expr.type) === "computation") for (const operand of operands) this.#later(operand, "the computation that holds it was made, which can be run at any later time")
+    if (!ranHere && this.#all.origins.appliedAs(expr.type) === "computation") for (const operand of operands) yield* this.#later(operand, "the computation that holds it was made, which can be run at any later time")
     const handler = this.#all.handler(expr)
     const unshown = called.some((operand) => this.#all.origins.of(operand, this.#scope).includes("unknown"))
     const foreign = handler !== undefined ? `the handler of the port operation \`${handler}\` has run` : unshown ? `${by} has called a function whose body the program does not show` : undefined
@@ -980,29 +1006,30 @@ class Reader {
       after = join([after, this.#reach(expr.span, foreign)])
     }
     const sources = called.flatMap((operand) => this.#all.origins.of(operand, this.#scope))
-    after = this.#loop(after, (from) => void this.#runAll(sources, from, expr, `${by} has called a function that runs code the program does not show`))
+    after = yield* this.#loop(after, (from) => this.#runAll(sources, from, expr, `${by} has called a function that runs code the program does not show`))
     // The member reads its operands again for each call it makes.
-    if (this.#passed.length > start) for (const operand of operands) this.#read(operand, after)
+    if (this.#passed.length > start) for (const operand of operands) yield* this.#read(operand, after)
     return this.#birth(expr, after)
   }
 
   /** Runs function values of the program: a literal of this declaration where it is called, any other as one step. */
-  #runAll(sources: readonly Source[], state: State, at: Call | LibraryCall, foreign: string): State {
-    return sources.length === 0 ? state : join(sources.map((source) => {
-      if (source === "unknown") return state
-      if (source.scope.owner === this.#scope.owner && source.body !== bodyOf(this.#decl)) {
-        // A place in the literal is passed at each call of it: the next call is another one.
-        const start = this.#passed.length
-        this.#follow(source.body, state)
-        return this.#passed.length > start ? this.#reach(at.span, foreign) : state
-      }
-      const hands = (i: number): boolean => at.k !== "call" || at.args[i] === undefined || this.#all.origins.appliedAs(at.args[i].type) !== "function" || this.#all.canRunForeign(at.args[i], this.#scope)
-      return this.#all.runsForeign(source, hands) ? this.#reach(at.span, foreign) : state
-    }))
+  *#runAll(sources: readonly Source[], state: State, at: Call | LibraryCall, foreign: string): Walk<State> {
+    return sources.length === 0 ? state : join(yield* this.#each(sources, (source) => this.#runOne(source, state, at, foreign)))
+  }
+  *#runOne(source: Source, state: State, at: Call | LibraryCall, foreign: string): Walk<State> {
+    if (source === "unknown") return state
+    if (source.scope.owner === this.#scope.owner && source.body !== bodyOf(this.#decl)) {
+      // A place in the literal is passed at each call of it: the next call is another one.
+      const start = this.#passed.length
+      yield* this.#follow(source.body, state)
+      return this.#passed.length > start ? this.#reach(at.span, foreign) : state
+    }
+    const hands = (i: number): boolean => at.k !== "call" || at.args[i] === undefined || this.#all.origins.appliedAs(at.args[i].type) !== "function" || this.#all.canRunForeign(at.args[i], this.#scope)
+    return this.#all.runsForeign(source, hands) ? this.#reach(at.span, foreign) : state
   }
 
   /** Runs a function literal of this declaration from `state`. */
-  #follow(body: Body, state: State): State {
+  *#follow(body: Body, state: State): Walk<State> {
     const known = this.#followed.get(body) ?? { from: new Set<Point | null>(), passes: new Set<Point>(), open: false, again: false }
     this.#followed.set(body, known)
     // One that calls itself runs again what it passes later.
@@ -1018,8 +1045,8 @@ class Reader {
       for (let before = -1; before < known.from.size + known.passes.size; ) {
         before = known.from.size + known.passes.size
         known.again = false
-        if (isExpr(body)) this.#expr(body, new Set(known.from))
-        else this.#stmts(body, new Set(known.from))
+        if (isExpr(body)) yield* this.#expr(body, new Set(known.from))
+        else yield* this.#stmts(body, new Set(known.from))
         for (const point of this.#passed.splice(start)) known.passes.add(point)
         if (!known.again) break
       }
@@ -1031,11 +1058,11 @@ class Reader {
   }
 
   /** A function value is stored, answered or handed over: it is called later, or by code outside. */
-  #hold(value: TsirExpr): void {
+  *#hold(value: TsirExpr): Walk<void> {
     for (const source of this.#all.origins.of(value, this.#scope)) {
       if (source === "unknown" || source.scope.owner !== this.#scope.owner) continue
       const start = this.#passed.length
-      this.#follow(source.body, this.#reach(value.span, "the function was made, which other code can call at any later time"))
+      yield* this.#follow(source.body, this.#reach(value.span, "the function was made, which other code can call at any later time"))
       this.#passed.splice(start)
     }
   }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { addReaching, mentionedFirst, settle, stronglyConnected } from "../src/graph.ts"
+import { addReaching, deeper, mentionedFirst, settle, stronglyConnected, walked } from "../src/graph.ts"
+import type { Walk } from "../src/graph.ts"
 
 /** T-P6-410: the walks over calls and types answer what the plain ones answer, in the same order, with a step for each edge and
  * without the stack. */
@@ -144,5 +145,36 @@ describe("walks over calls and types", () => {
       return left-- > 0
     })
     expect(visits).toEqual(["a", "b", "a", "a", "a"])
+  })
+})
+
+describe("walked", () => {
+  function* sum(n: number): Walk<number> {
+    return n === 0 ? 0 : n + (yield* deeper(sum(n - 1)))
+  }
+  it("answers what the recursion answers, however deep it is", () => {
+    expect(range(20).map((n) => walked(sum(n)))).toEqual(range(20).map((n) => (n * (n + 1)) / 2))
+    expect(walked(sum(300_000))).toBe(45_000_150_000)
+  })
+  it("an error goes to the walk that waits, as it does up the stack, and the walk goes on when it is caught", () => {
+    const seen: string[] = []
+    function* fails(n: number): Walk<number> {
+      try {
+        if (n === 0) throw new Error("e")
+        return yield* deeper(fails(n - 1))
+      } catch (error) {
+        if (n === 2) return 10 + (yield* deeper(sum(3)))
+        throw error
+      } finally {
+        seen.push(`left ${n}`)
+      }
+    }
+    expect(walked(fails(4))).toBe(16)
+    expect(seen).toEqual(["left 0", "left 1", "left 2", "left 3", "left 4"])
+    expect(() => walked(fails(1))).toThrow(new Error("e"))
+    function* throwsNothing(): Walk<number> {
+      throw undefined
+    }
+    expect(() => walked(deeper(throwsNothing()))).toThrow()
   })
 })

@@ -1,5 +1,6 @@
+import type { Walk } from "@ts-lean/tsir"
 import { BUILD_DEPTH, DIGIT_COST, NUMBER_KEY_COST, SORT_NUMBER_COST, SORT_PAIR_COST, SORT_TEXT_COST, SORT_UNIT_COST } from "../costs.ts"
-import type { Answer, ReferenceCall } from "./call.ts"
+import type { Answer, Calling, ReferenceCall } from "./call.ts"
 import { int, toJsString } from "../numbers.ts"
 import type { Num } from "../numbers.ts"
 import type { Run } from "../run.ts"
@@ -11,15 +12,15 @@ import type { Arr, Value } from "../values.ts"
 
 // A `:idx` form is its plain form with the index passed to the callback: one builder, two rows.
 
-export const mapRow = (withIndex: boolean): Answer => (call) => {
+export const mapRow = (withIndex: boolean): Calling => function* (call) {
   const out: Value[] = []
-  call.each(call.callback(), call.list(), BUILD_DEPTH, withIndex, (x) => [x], (r) => { out.push(r); return false })
+  yield* call.each(call.callback(), call.list(), BUILD_DEPTH, withIndex, (x) => [x], (r) => { out.push(r); return false })
   return arr(out)
 }
 
-export const filterRow = (withIndex: boolean): Answer => (call) => {
+export const filterRow = (withIndex: boolean): Calling => function* (call) {
   const out: Value[] = []
-  call.each(call.callback(), call.list(), BUILD_DEPTH, withIndex, (x) => [x], (r, x) => { if (call.run.test(r)) out.push(x); return false })
+  yield* call.each(call.callback(), call.list(), BUILD_DEPTH, withIndex, (x) => [x], (r, x) => { if (call.run.test(r)) out.push(x); return false })
   const type = call.run.types.resolve(call.type)
   const list = type.k === "option" ? call.run.types.resolve(type.some) : type
   // A discarded `o?.xs.filter(p)` is no list.
@@ -27,27 +28,27 @@ export const filterRow = (withIndex: boolean): Answer => (call) => {
   return arr(out)
 }
 
-export const findRow = (withIndex: boolean): Answer => (call) => {
+export const findRow = (withIndex: boolean): Calling => function* (call) {
   let found: Value = undefined
-  call.each(call.callback(), call.list(), 0, withIndex, (x) => [x], (r, x) => { if (call.run.test(r)) { found = call.claimed(x, call.type); return true } return false })
+  yield* call.each(call.callback(), call.list(), 0, withIndex, (x) => [x], (r, x) => { if (call.run.test(r)) { found = call.claimed(x, call.type); return true } return false })
   return found
 }
 
-export const someRow = (withIndex: boolean): Answer => (call) => {
+export const someRow = (withIndex: boolean): Calling => function* (call) {
   let hit = false
-  call.each(call.callback(), call.list(), 0, withIndex, (x) => [x], (r) => { if (call.run.test(r)) { hit = true; return true } return false })
+  yield* call.each(call.callback(), call.list(), 0, withIndex, (x) => [x], (r) => { if (call.run.test(r)) { hit = true; return true } return false })
   return hit
 }
 
-export const everyRow = (withIndex: boolean): Answer => (call) => {
+export const everyRow = (withIndex: boolean): Calling => function* (call) {
   let all = true
-  call.each(call.callback(), call.list(), 0, withIndex, (x) => [x], (r) => { if (!call.run.test(r)) { all = false; return true } return false })
+  yield* call.each(call.callback(), call.list(), 0, withIndex, (x) => [x], (r) => { if (!call.run.test(r)) { all = false; return true } return false })
   return all
 }
 
-export const reduceRow = (withIndex: boolean): Answer => (call) => {
+export const reduceRow = (withIndex: boolean): Calling => function* (call) {
   let acc: Value = call.args[1]
-  call.each(call.callback(), call.list(), 0, withIndex, (x) => [acc, x], (r) => { acc = r; return false })
+  yield* call.each(call.callback(), call.list(), 0, withIndex, (x) => [acc, x], (r) => { acc = r; return false })
   return acc
 }
 
@@ -160,17 +161,17 @@ export const sortDefaultRow: Answer = (call) => {
 
 /** `sort(compare)` / `toSorted(compare)` (`TsLean.Array.toSorted`): the comparator is called on every ordered pair, an element with
  * itself included, and its signs must be those of an order. */
-export const sortCompareRow: Answer = (call) => {
+export const sortCompareRow: Calling = function* (call) {
   const xs = call.list()
   if (xs.length < 2) return arr(xs)
   const f = call.callback()
   const what = `\`${call.form.replace(/^Array\.|:.*$/g, "")}(compare)\` at ${call.where}`
   const listed = call.run.held()
-  const signs = xs.map((a) => xs.map((b) => {
+  const signOf = function* (a: Value, b: Value): Walk<number> {
     call.run.spend(SORT_PAIR_COST + xs.length)
     let sign: Value
     try {
-      sign = call.run.call(f, [a, b], call.fr, [listed, listed])
+      sign = yield* call.run.call(f, [a, b], call.fr, [listed, listed])
     } catch (error) {
       if (error instanceof Thrown) return fail("unsupported", `${what}, whose comparator throws`)
       throw error
@@ -178,7 +179,13 @@ export const sortCompareRow: Answer = (call) => {
     if (!isNum(sign)) throw new Undecided(`\`${call.form}\` with a comparator that answers no number`)
     if (sign.k === "frac") return fail("nonIntegral", `${what}, whose comparator answers <a non-integral number>`)
     return sign.k === "pinf" ? 1 : sign.k === "ninf" ? -1 : sign.k === "nan" || sign.v === 0n ? 0 : sign.v > 0n ? 1 : -1
-  }))
+  }
+  const signs: number[][] = []
+  for (const a of xs) {
+    const row: number[] = []
+    for (const b of xs) row.push(yield* signOf(a, b))
+    signs.push(row)
+  }
   call.run.hold(listed)
   const order = merged(xs.map((_, i) => i), (i, j) => signs[i]![j]! <= 0, () => {}, false)
   // The rank of each element grows where the comparator puts one strictly before the next (`denseRanks`).

@@ -1,4 +1,4 @@
-import type { TsirConst, TsirExpr, TsirFunction, TsirType } from "@ts-lean/tsir"
+import type { TsirConst, TsirExpr, TsirFunction, TsirType, Walk } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import type { LeanNames } from "../lean-names.ts"
@@ -14,7 +14,7 @@ import type { ConversionOverride } from "../emission.ts"
 export type Constants = Map<string, { readonly state: "running" } | { readonly state: "done"; readonly value: Value; readonly work: number; readonly text: number; readonly depth: number; readonly deferred: number; readonly joined: ReadonlyMap<string, number> } | { readonly state: "blocked"; readonly reads: readonly string[]; readonly why: string }>
 
 /** The evaluation of an expression of one kind. */
-export type Form<E extends TsirExpr> = (run: Run, e: E, scope: Scope, fr: Frame, use: ConversionOverride) => Value
+export type Form<E extends TsirExpr> = (run: Run, e: E, scope: Scope, fr: Frame, use: ConversionOverride) => Walk<Value>
 
 /** One evaluation for each kind of expression: a kind without one is a compile error. */
 export type Forms = { readonly [K in TsirExpr["k"]]: Form<Extract<TsirExpr, { readonly k: K }>> }
@@ -24,7 +24,7 @@ export type Forms = { readonly [K in TsirExpr["k"]]: Form<Extract<TsirExpr, { re
  * conversions (`convert.ts`), which no module of the run imports: the entry alone does (`conversion-point-guard.test.ts`). */
 interface Evaluators {
   readonly forms: Forms
-  readonly call: (run: Run, f: Fn, args: readonly Value[], fr: Frame, held: readonly Held[]) => Value
+  readonly call: (run: Run, f: Fn, args: readonly Value[], fr: Frame, held: readonly Held[]) => Walk<Value>
   readonly holds: (run: Run, v: Value, type: TsirType) => boolean
   readonly converts: (from: TsirType, to: TsirType, home: TsirFunction | TsirConst, program: ProgramIndex, lean: LeanNames) => boolean
   readonly landingOf: (e: TsirExpr, home: TsirFunction | TsirConst, program: ProgramIndex) => TsirType | undefined
@@ -54,7 +54,7 @@ export class Run extends Counters {
   }
 
   /** The call of `f`, `held` saying how deep the kernel nests on each argument (`model-run/calls.ts#callFunction`). */
-  call(f: Fn, args: readonly Value[], fr: Frame, held: readonly Held[]): Value {
+  call(f: Fn, args: readonly Value[], fr: Frame, held: readonly Held[]): Walk<Value> {
     return this.evaluators.call(this, f, args, fr, held)
   }
 

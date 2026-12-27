@@ -1,4 +1,4 @@
-import { walkExpr } from "@ts-lean/tsir"
+import { walked, walkExpr } from "@ts-lean/tsir"
 import type { TsirConst, TsirExpr, TsirFunction, TsirType } from "@ts-lean/tsir"
 import { conversion, declaredIndexKeepsOption, siteOf } from "./convert.ts"
 import type { LeanNames } from "./lean-names.ts"
@@ -105,7 +105,7 @@ export function runConstant(constant: TsirConst, program: ProgramIndex): Evaluat
   const run = new Run(program, constants, { forms: FORMS, call: callFunction, holds, converts, landingOf, declaredIndexKeepsOption })
   constants.set(id, { state: "running" })
   try {
-    const value = ev(run, constant.value, new Scope(null, constant), { depth: 0 })
+    const value = walked(ev(run, constant.value, new Scope(null, constant), { depth: 0 }))
     constants.set(id, { state: "done", value, work: run.work, text: run.text, depth: run.peak, deferred: run.deferred, joined: run.joined })
     let [nodes, operations] = [0, 0]
     walkExpr(constant.value, {

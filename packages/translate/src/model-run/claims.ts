@@ -1,5 +1,5 @@
-import { fieldValueType, isDateMember, isUnknownType } from "@ts-lean/tsir"
-import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import { deeper, fieldValueType, isDateMember, isUnknownType, walked } from "@ts-lean/tsir"
+import type { TsirExpr, TsirType, Walk } from "@ts-lean/tsir"
 import { checkedClaims, ofHeldKind, recordTags } from "../expr.ts"
 import { typeofUnionOf } from "../typeof-unions.ts"
 import { isNilType, isOptionType } from "../types.ts"
@@ -117,12 +117,22 @@ export function extracted(run: Run, v: Value, at_: TsirType, what: string): Valu
  * type that says no more than another of the same Lean type (`"a"` of `"a" | "b"`) is not told apart from it: Lean holds the same
  * value at both. */
 export function holds(run: Run, v: Value, type: TsirType): boolean {
+  return walked(isOf(run, v, type, new Map()))
+}
+
+/** {@link holds}, for a part of a value: a list of records nests as deep as a loop builds it, and one value can be held at many places.
+ * `known`: the answers for the records met so far, by the declaration they are read at. */
+function* isOf(run: Run, v: Value, type: TsirType, known: Map<Value, Map<string, boolean>>): Walk<boolean> {
+  const all = function* (parts: Iterable<readonly [Value, TsirType]>): Walk<boolean> {
+    for (const [part, at_] of parts) if (!(yield* deeper(isOf(run, part, at_, known)))) return false
+    return true
+  }
   const t = run.types.resolve(type)
   switch (t.k) {
     case "option":
       if (v === undefined) return t.none !== "null"
       if (v === null) return t.none !== "undef"
-      return holds(run, v, t.some)
+      return yield* deeper(isOf(run, v, t.some, known))
     case "undef":
     case "void": return v === undefined
     case "null": return v === null
@@ -135,18 +145,28 @@ export function holds(run: Run, v: Value, type: TsirType): boolean {
     // The kind only: a literal type has the Lean type of its kind.
     case "lit": return typeof t.value === "number" ? isNum(v) : typeof v === typeof t.value
     // A container by what it holds: a type predicate may claim another type of its contents only (T-P6-197).
-    case "array": return isArr(v) && v.a.every((x) => holds(run, x, t.elem))
-    case "map": return isMap(v) ? v.e.every(([, x]) => holds(run, x, t.value)) : isRec(v) && [...v.f.values()].every((x) => holds(run, x, t.value))
-    case "tuple": return isArr(v) && v.a.length === t.elems.length && t.elems.every((elem, i) => holds(run, v.a[i], elem))
+    case "array": return isArr(v) && (yield* all(v.a.map((x) => [x, t.elem])))
+    case "map": return (isMap(v) || isRec(v)) && (yield* all((isMap(v) ? v.e.map(([, x]) => x) : [...v.f.values()]).map((x) => [x, t.value])))
+    case "tuple": return isArr(v) && v.a.length === t.elems.length && (yield* all(t.elems.map((elem, i) => [v.a[i], elem])))
     case "ref": {
       const decl = run.program.facts.types.get(t.decl)
-      if (decl?.k === "typeofUnion") return decl.members.some((m) => holds(run, v, m))
+      if (decl?.k === "typeofUnion") {
+        for (const member of decl.members) if (yield* deeper(isOf(run, v, member, known))) return true
+        return false
+      }
       // Every constant its variant says, not only the one that tells this union apart: the emission finds the variant by the tag of the
       // union the value is held at (T-P6-398).
       if (decl?.k === "union") return isRec(v) && decl.variants.some((variant) => saysTags(run, v, { k: "ref", decl: variant.record }))
       if (decl?.k === "enum") return typeof v === "string"
       if (decl?.k !== "record") return !isNil(v)
-      return isRec(v) && saysTags(run, v, t) && decl.fields.every((f) => !v.f.has(f.name) || holds(run, v.f.get(f.name), fieldValueType(f)))
+      if (!isRec(v)) return false
+      const read = known.get(v) ?? new Map<string, boolean>()
+      known.set(v, read)
+      const before = read.get(decl.id)
+      if (before !== undefined) return before
+      const answer = saysTags(run, v, t) && (yield* all(decl.fields.filter((f) => v.f.has(f.name)).map((f) => [v.f.get(f.name), fieldValueType(f)])))
+      read.set(decl.id, answer)
+      return answer
     }
     default: return !isNil(v)
   }

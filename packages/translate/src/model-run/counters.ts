@@ -1,3 +1,4 @@
+import type { Walk } from "@ts-lean/tsir"
 import { utf8Length } from "../print.ts"
 import { BIND_COST, BYTE_COST, DIGIT_COST, ELEMENT_COST, KEY_COST, KIND_DEPTH, NUMBER_KEY_COST, PARSE_COST, READ_DEPTH, reference, SETTLED, TEST_DEPTH, TEXT_KEY_COST } from "./costs.ts"
 import type { Nesting } from "./costs.ts"
@@ -56,11 +57,11 @@ export class Counters {
     this.unread = held.unread
   }
 
-  /** What `run` answers, and how deep the kernel nests on it; the value in hand stays the one before. */
-  apart<T>(run: () => T): readonly [T, Held] {
+  /** What `walk` answers, and how deep the kernel nests on it; the value in hand stays the one before. */
+  *apart<T>(walk: Walk<T>): Walk<readonly [T, Held]> {
     const before = this.held()
     this.hold(NOTHING)
-    const v = run()
+    const v = yield* walk
     const own = this.held()
     this.hold(before)
     return [v, own]

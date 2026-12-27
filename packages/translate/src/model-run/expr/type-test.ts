@@ -1,4 +1,4 @@
-import type { TsirExpr } from "@ts-lean/tsir"
+import type { TsirExpr, Walk } from "@ts-lean/tsir"
 import { READ_DEPTH, TEST_DEPTH } from "../costs.ts"
 import { ev, tagged } from "../evaluation.ts"
 import type { Run } from "../run.ts"
@@ -7,8 +7,8 @@ import type { Frame, Scope, Value } from "../values.ts"
 
 /** A test of the type of a value. */
 
-export function evalTypeTest(run: Run, e: Extract<TsirExpr, { readonly k: "typeTest" }>, scope: Scope, fr: Frame): Value {
-  const v = e.op === "tagEq" ? tagged(run, e.arg, "_tag", scope, fr) : ev(run, e.arg, scope, fr, { held: true })
+export function* evalTypeTest(run: Run, e: Extract<TsirExpr, { readonly k: "typeTest" }>, scope: Scope, fr: Frame): Walk<Value> {
+  const v = e.op === "tagEq" ? yield* tagged(run, e.arg, "_tag", scope, fr) : yield* ev(run, e.arg, scope, fr, { held: true })
   // A tag, the one `typeof` answers included, is a text, compared with the literal.
   run.defer(e.op === "tagEq" || e.op === "typeof" ? READ_DEPTH : TEST_DEPTH)
   switch (e.op) {

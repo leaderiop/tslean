@@ -272,7 +272,7 @@ describe("the marks of a declaration are found once, however many paths lead to 
     }
     marks(60)
     expect((await callsMade(() => marks(240))) / (await callsMade(() => marks(60)))).toBeLessThan(5)
-    if (last === undefined) expect(marks(20_000)).toMatch(/^(next:)+#/)
+    expect(marks(20_000)).toMatch(/^(next:)*#/)
   })
 
   /** `n` unions, each with a variant of two fields of the next one, the last with a field of the type `end`. */
