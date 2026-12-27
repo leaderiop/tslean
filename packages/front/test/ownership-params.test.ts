@@ -244,7 +244,10 @@ describe("param ownership analysis (T-P3-05)", () => {
     ])
     const first = analyzeParamOwnership(program)
     const second = analyzeParamOwnership(program)
-    expect(JSON.stringify(first)).toBe(JSON.stringify(second))
+    // The entries of the map: its JSON text is `{}`, whatever it holds.
+    const text = (result: typeof first): string => JSON.stringify([[...result.backwardFns], result.violations, result.assumedContracts])
+    expect(first.backwardFns.size + first.violations.length).toBeGreaterThan(0)
+    expect(text(second)).toBe(text(first))
   })
 })
 

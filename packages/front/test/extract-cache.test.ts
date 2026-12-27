@@ -161,6 +161,40 @@ describe("a project that reads files beside it", () => {
   })
 })
 
+describe("a project whose key would not say what it read is refused", () => {
+  const beside = (use: (other: string) => Promise<void>) => async (): Promise<void> => {
+    const other = mkdtempSync(join(tmpdir(), "tslean-extract-cache-"))
+    try {
+      await use(other)
+    } finally {
+      rmSync(other, { recursive: true, force: true })
+    }
+  }
+
+  it("one that names a file of another temporary directory by its path", beside(async (other) => {
+    writeFileSync(join(other, "b.ts"), "export const p: number = 1\n")
+    write("tsconfig.json", JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: [join(other, "b.ts")] }))
+    await expect(extractCached(config, tmpdir())).rejects.toThrow(/b\.ts, outside its own temporary directory/)
+  }))
+
+  it.each([["a path", (base: string) => base], ["a path from here", (base: string) => `../${base.split("/").slice(-2).join("/")}`], ["a list", (base: string) => ["./own.json", base]]])("one that extends a configuration of another one, given as %s", (_, given) => beside(async (other) => {
+    write("own.json", "{}")
+    writeFileSync(join(other, "base.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] } }))
+    write("tsconfig.json", JSON.stringify({ extends: given(join(other, "base.json")), include: ["*.ts"] }))
+    await expect(extractCached(config, dir)).rejects.toThrow(/tsconfig\.json extends, outside its own temporary directory/)
+    write("tsconfig.json", JSON.stringify({ extends: "./own.json", compilerOptions: { strict: true, noEmit: true, types: [] }, include: ["*.ts"] }))
+    expect(await names(extractCached(config, dir))).toEqual(["f"])
+  })())
+
+  it("one that was changed before it was read, and it is not kept", async () => {
+    const early = extractCached(config, dir)
+    write("a.ts", "export function h(x: number): number { return x }\n")
+    await expect(early).rejects.toThrow(/changed while it was extracted/)
+    write("a.ts", "export function f(x: number): number { return x }\n")
+    expect(await names(extractCached(config, dir))).toEqual(["f"])
+  })
+})
+
 describe("a shared extraction cannot be changed", () => {
   it("neither the lists nor the program, at any depth", async () => {
     const { program, outcomes } = await extractCached(config, dir)
@@ -179,7 +213,7 @@ describe("a shared extraction cannot be changed", () => {
     expect([cycle, inner, inner.list, inner.list[0]].every((value) => Object.isFrozen(value))).toBe(true)
   })
 
-  it.each([["a map", new Map()], ["a set", new Set()], ["a class", new LibraryRegistry([])], ["a function", () => undefined]])("`frozen` refuses %s, which freezing does not protect", (_, value) => {
+  it.each([["a map", new Map()], ["a set", new Set()], ["a class", new LibraryRegistry([])], ["a function", () => undefined], ["a getter", { get n() { return {} } }]])("`frozen` refuses %s, which freezing does not protect", (_, value) => {
     expect(() => frozen({ list: [value] })).toThrow(/is not plain data/)
   })
 })

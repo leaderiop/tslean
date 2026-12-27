@@ -78,6 +78,13 @@ describe("trust annotator (TSL-S4)", () => {
     expect(tsIgnore).toHaveLength(1)
   })
 
+  it("a second extraction gives the same result, the assumptions included", async () => {
+    // The tests of this file read one shared extraction, so only this one sees what an extraction leaves behind for the next.
+    const first = await extractEffectsFixture()
+    expect(first.program.modules.flatMap((m) => m.assumptions).length).toBeGreaterThan(0)
+    expect(await extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot() })).toEqual(first)
+  })
+
   it("number-input assumptions are recorded once per function (default policy)", async () => {
     const { program } = await extractCached(EFFECTS_TSCONFIG, repositoryRoot())
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
@@ -164,6 +171,13 @@ describe("parameter mutation in every TSIR position (T-P0-40)", () => {
     expect(direct([{ k: "expr", expr: mk(push) }])).toEqual([P])
     expect(direct([{ k: "expr", expr: mk(assign) }])).toEqual([P])
     expect(transitive([{ k: "expr", expr: mk(callInner) }])).toEqual([P])
+  })
+
+  it("the parameters are named in the order they are declared, whichever is written first", () => {
+    // `q` is written here, and `p` by the callee, which is found later.
+    const write: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:f_q" as never }, name: "n" }, value: lit(1) }
+    const program = refineMutationEffects(syntheticProgram([{ name: "f", params: [{ name: "p" }, { name: "read" }, { name: "q" }], body: [write, { k: "expr", expr: callInner }] }, innerFn]))
+    expect(program.modules[0]!.functions.find((f) => f.name === "f")!.effects.mutatesParams).toEqual(["l:f_p", "l:f_q"])
   })
 
   it("the thrown value may be a parameter: a write through the catch binding mutates it", () => {

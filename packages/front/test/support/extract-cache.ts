@@ -2,6 +2,7 @@ import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { extractProgram, type FrontExtractOptions } from "../../src/extract.ts"
+import type { Program } from "../../src/tsapi.ts"
 import { reuse } from "./reuse.ts"
 
 /** What `extractProgram` resolves to. */
@@ -109,11 +110,25 @@ function keyOf(options: KeyedOptions): readonly (readonly [string, unknown])[] {
   return given.sort(([a], [b]) => (a < b ? -1 : 1))
 }
 
+const writtenRoot = (): string => `${realpathSync(tmpdir())}/`
+
+/** The key of a project that a test wrote must say all that the extraction read. So a file of the program that `files` does not hold
+ * (one of another temporary directory that a path names, not a link) is refused, and a configuration that extends one by such a path:
+ * a later call would get the answer from before that file changed. */
+function assertHeld(program: Program, files: ReturnType<typeof writtenFiles>): void {
+  const [written, held] = [writtenRoot(), new Set(files.map(([path]) => path))]
+  const paths = program.getSourceFileNames().filter((name) => name.startsWith(written) || name.startsWith(`${resolve(tmpdir())}/`))
+  const missed = paths.map((name) => realpathSync(name)).find((path) => path.startsWith(written) && !held.has(path))
+  const extending = files.find(([path, text]) => path.endsWith(".json") && /"extends"\s*:\s*(\[[^\]]*)?"(\.\.|\/)/.test(text))?.[0]
+  if (missed !== undefined || extending !== undefined)
+    throw new Error(`extractCached: the project reads ${missed ?? `what ${extending} extends`}, outside its own temporary directory; call extractProgram`)
+}
+
 /** What a project that a test wrote holds now: every file of the temporary directory the test made for it, with its text, and what a
  * link of it names there. Tests write below `tmpdir()` only (`tests/test-tree-purity.test.ts`), so every other file, a linked one
  * too, stays as it is for the whole run and needs no reading. */
 export function writtenFiles(tsconfig: string, repoRoot: string): readonly (readonly [string, string])[] {
-  const written = `${realpathSync(tmpdir())}/`
+  const written = writtenRoot()
   const files: (readonly [string, string])[] = []
   const seen = new Set<string>()
   const add = (path: string): void => {
@@ -141,8 +156,16 @@ export function writtenFiles(tsconfig: string, repoRoot: string): readonly (read
 const cache = new Map<string, () => Promise<Extraction>>()
 
 export function extractCached(tsconfig: string, repoRoot: string, options: KeyedOptions = {}): Promise<Extraction> {
-  const key = JSON.stringify([repoRoot, tsconfig, keyOf(options), writtenFiles(tsconfig, repoRoot)])
-  const compute = async (): Promise<Extraction> => frozen(await extractProgram(tsconfig, { ...options, repoRoot }))
+  const given = keyOf(options)
+  const files = writtenFiles(tsconfig, repoRoot)
+  const key = JSON.stringify([repoRoot, tsconfig, given, files])
+  const compute = async (): Promise<Extraction> => {
+    const result = await extractProgram(tsconfig, { ...options, repoRoot, onLoaded: ({ program }) => assertHeld(program, files) })
+    // The project is opened after this call returned: what was changed in between is in the result and not in the key.
+    if (files.length > 0 && JSON.stringify(writtenFiles(tsconfig, repoRoot)) !== JSON.stringify(files))
+      throw new Error("extractCached: a file of the project was changed while it was extracted; wait for the extraction first")
+    return frozen(result)
+  }
   if (!reuse()) return compute()
   let memo = cache.get(key)
   if (memo === undefined) {
@@ -152,8 +175,8 @@ export function extractCached(tsconfig: string, repoRoot: string, options: Keyed
   return memo()
 }
 
-/** `value`, which nobody can change any more. It must be plain data: an object with a state of its own (a `Map`, a class) can be
- * changed while it is frozen, so it is refused instead of shared. */
+/** `value`, which nobody can change any more. It must be plain data: an object with a state of its own (a `Map`, a class, a getter)
+ * can be changed while it is frozen, so it is refused instead of shared. */
 export function frozen<A>(value: A): A {
   const seen = new Set<object>()
   const work: unknown[] = [value]
@@ -165,7 +188,10 @@ export function frozen<A>(value: A): A {
     if (!Array.isArray(at) && prototype !== Object.prototype && prototype !== null)
       throw new Error(`frozen: ${Object.prototype.toString.call(at)} is not plain data`)
     seen.add(Object.freeze(at))
-    for (const key of Reflect.ownKeys(at)) work.push((at as Record<PropertyKey, unknown>)[key])
+    for (const key of Reflect.ownKeys(at)) {
+      if (Object.getOwnPropertyDescriptor(at, key)!.get !== undefined) throw new Error(`frozen: the getter \`${String(key)}\` is not plain data`)
+      work.push((at as Record<PropertyKey, unknown>)[key])
+    }
   }
   return value
 }
