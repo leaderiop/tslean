@@ -3,7 +3,7 @@ id: T-P6-433
 title: "Six suites waited while 58 % of the processor was idle, because one suite only may run beside a full check: the idle processor and the memory decide, up to the number of runs the idle rule can carry"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-27T21:25Z
 size: S
@@ -46,10 +46,20 @@ On 2026-12-27 at 22:23:50 one full check and one suite ran, 58 % of the processo
 4. Say in the usage and in PROTOCOL §14 how a run of a gate that is about to merge goes first.
 
 ## Acceptance criteria
-- [ ] Rows with a simulated clock, processor and memory; hand mutants
-- [ ] A rule for going back, with what is read for it
+- [x] Rows with a simulated clock, processor and memory; hand mutants
+- [x] A rule for going back, with what is read for it
 - [ ] The waiting time before and after, from the same sampler, and whether the full check got slower
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T21:33Z — obj-O3-375 — claimed → review
+- **Measured:** the queue, the processor and the memory every 30 s from 22:12 to 22:33 on 2026-12-27. In 39 of 43 readings a run waited. The count alone held the head back in 29 of them, and in 26 of those a quarter or more of the processor was idle; two of the 26 were a full check that waits for all suites but one, which stays so. 43 GiB of memory or more were available. The queue keeps no records of its own, so there is no number for the whole evening.
+- **Did:** `RUN_LIMITS` is four runs together, at most one of them a full check, which starts beside at most one suite and holds back what is behind it, as before. Four is what the idle rule can let start on a machine that does nothing else. A suite needs 4.2 GiB more for each live suite, the measured peak of a package suite.
+- **A count is still needed:** the guard reads the last 20 s. A full check that starts its tests after three suites were let in takes the processor they had. No measurement here says how many suites it bears; the trial of T-P6-167 had 2 red of 5 with two, from two causes repaired since. So the count stays as a bound, with a rule for going back in `scripts/check-steps/README.md`.
+- **A gate goes first:** `--train` did that for suites already, and no waiting run of that evening's readings had it. The usage, the header of `heavy.mjs` and PROTOCOL §14 say now that every run a merge waits for has it. It passes waiting runs; it stops none that runs.
+- **Not known:** whether the full check gets slower. That needs the sentinel runs after the merge: criterion 3 stays open.
+- **Effect:** a waiting run keeps the rule of its own copy of the script, so it comes with the rebase of each branch. Two equal suites that start at once both run; the second finds the record of the first only when it waited.
+- **Tests:** heavy-guards, heavy-queue, suite-record, check-slots, check-plan: 448 passed. Nine mutants made by hand, all killed. The whole check was not run.
+- **Cost:** `check-slots.mjs` is in the records of 24 test files, 995 s of run time by an earlier count, once.
