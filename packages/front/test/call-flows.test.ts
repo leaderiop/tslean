@@ -254,6 +254,9 @@ describe("relateArgument: the rule table (T-FLOW-11, spec 007 §6)", () => {
     ["R4", "fromLiteral", 0, "[]", "a string"],
     ["R4", "arrayLikeArgument", 0, "[]", "an array"],
     ["R4", "enumArgument", 0, "[]", "a string"],
+    ["R4", "constantItem", 0, "[]", "a string"],
+    ["R7", "constantIndexed", 0, "a", "a string"],
+    ["R7", "constantBesideIdx", 0, "a", "a string"],
   ] as const)("%s refuses %s (argument %#) as a flow at `%s`", async (_rule, name, index, path, kind) => {
     await callFlowsFixture(({ relationOf }) => {
       const found = relationOf(name, index)
@@ -987,6 +990,8 @@ describe("a parameter that mentions a constrained type parameter is related thro
     // A property-less shape that mentions a constrained `T` (`Empty<T>`, a phantom type parameter): no record shape, so the array is no
     // flow (the callee reads nothing where `T` occurs), as in the non-generic `Empty<number>` (T-FLOW-34 review F1).
     ["emptyBox", "takesEmptyBox", "xs", 1, undefined, []],
+    // A constant of a type is a key of its value as a field is (EL-COMP-018).
+    ["constantInBox", "takesNestedBox", "x", 1, `(RecordAb-<digest>) into its parameter type Len${through("T")} at \`value\`: the value there is a string`, ["ab"]],
   ]
 
   it.each(rows)("%s: Node and the relation agree", async (name, callee, argument, number, flow, value) => {

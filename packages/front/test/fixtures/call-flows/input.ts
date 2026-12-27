@@ -832,3 +832,10 @@ export const handledBesideIdx = (h: Handle<Len>): void => takesHandledBesideIdx(
 // so the property's `Len` member does not refuse it.
 declare function takesLenOrArrayBesideIdx(x: { readonly a?: Len | ReadonlyArray<number>; readonly [k: string]: unknown }): void
 export const lenOrArrayBesideIdx = (): void => takesLenOrArrayBesideIdx({ a: [1, 2] })
+
+// A property of one text is a constant of its type, which the record of the type leaves out (EL-COMP-018): it flows as a field does.
+export const constantItem = (x: { readonly 0: "ab"; readonly length: number }): void => takesArrayLike(x)
+export const constantIndexed = (x: { readonly a: "ab"; readonly n: Len }): void => takesIndexed(x)
+declare function takesLenBesideIdx(x: { readonly a?: Len; readonly [k: string]: unknown }): void
+export const constantBesideIdx = (x: { readonly a: "ab" }): void => takesLenBesideIdx(x)
+export const constantInBox = (x: { readonly value: "ab" }): void => takesNestedBox(x)

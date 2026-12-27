@@ -1691,29 +1691,13 @@ describe("the key of a constant that a record leaves out", () => {
     expect(listed.k === "array" ? listed.items.map((item) => (item.value.k === "lit" ? item.value.value : item.value.k)) : listed.k).toEqual(["k", "n"])
   })
 
-  it("is related to the parameter of a declared function, and to what is claimed of a call's result, as a field is", async () => {
-    const source = [
-      "interface Len { readonly length: number }",
-      "declare function items(x: ArrayLike<Len>): number",
-      "declare function table(x: { readonly [k: string]: Len }): number",
-      "declare function named(x: { readonly a?: Len; readonly [k: string]: unknown }): number",
-      "interface Box<T> { readonly a: Len; readonly w: T }",
-      "declare function boxed<T>(x: Box<T>): number",
-      'type Item = { readonly 0: "xy"; readonly length: number }',
-      'type Named = { readonly a: "xy" }',
-      'type Boxed = { readonly a: "xy"; readonly w: number }',
-      "export const toItems = (x: Item): number => items(x)",
-      "export const toTable = (x: Named): number => table(x)",
-      "export const toNamed = (x: Named): number => named(x)",
-      "export const toBoxed = (x: Boxed): number => boxed(x)",
+  it("is a key of what a call claims of its result, as a field is", async () => {
+    const { codes, messages } = await extractedSource([
       'type A = { readonly k: "a"; readonly n: number }',
       'interface I { readonly k: "a"; readonly n: number }',
       "export const assigned = (n: number): number => { const t: A = { k: 'a', n }; const s: A = { k: 'a', n: 2 }; return Object.assign(t, s).n }",
       "export const found = (xs: readonly I[]): number => xs.findLast((x): x is { readonly k: 'a'; readonly n: number; readonly z: number } => x.n > 1) === undefined ? 1 : 2",
-    ].join("\n")
-    const { codes, messages } = await extractedSource(source)
-    // Text where a record is declared, whichever way the parameter names its key.
-    expect(codes).toMatchObject({ toItems: "TSL-E305", toTable: "TSL-E305", toNamed: "TSL-E305", toBoxed: "TSL-E305" })
+    ].join("\n"))
     // The key is one of the result's, so the write is what is refused; a claim that keeps `k` adds a field only, so the order of the keys is.
     expect(codes).toMatchObject({ assigned: "TSL-E313", found: "TSL-E214" })
     expect(messages).toContain("which keys it has at run time nor their order")
