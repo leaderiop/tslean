@@ -8,13 +8,15 @@ owner: obj-O3-375
 claimed_at: 2026-12-27T20:47Z
 size: S
 priority: normal
-depends_on: []
+depends_on: [T-P6-415]
 human_gate: null
 touches:
   - "features/step-definitions/DrtSteps.ts"
-  - "packages/cli/src/commands/drt.ts"
-  - "packages/cli/src/pipeline/oracle-build.ts"
-  - "packages/cli/test/oracle-build.test.ts"
+  - "features/ts_lean_drt.steps.test.ts"
+  - "packages/cli/src/lean/adapter.ts"
+  - "packages/cli/src/lean/start.ts"
+  - "packages/cli/test/helper-ends.test.ts"
+  - "packages/cli/test/lean-toolchain.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -32,6 +34,8 @@ A run that asks the oracle never meets a half written one, whoever builds it at 
 In a trial of T-P6-418 two runner files of drt were red once and green when tried again; `.lake/build/bin/tsl-oracle` was linked again during that trial, as the base had moved. That the link was the cause is a guess: it was not reproduced. Two checks in one worktree could meet the same.
 
 Measured since: Lake removes the oracle and links it again. In 4 of 4 rounds it was not there for 1.4 to 1.8 s, and in no poll (one each ms or so) was it there and not whole. So a run can miss it, but nothing says it can meet a half written one. The red run is better explained by something else: the base had moved, so the first scenario had to build the whole corpus at a load near 90, with 30 s for a test. That was not reproduced either.
+
+Reproduced since: of two `drt` runs that start at once and both find the oracle stale, one is red now and then, because lake has no lock and the two builds overwrite each other's files. The limit of 30 s is not the cause: a scenario that took 60.8 s with the build of the corpus passed.
 
 ## Read first
 - `packages/cli/src/pipeline/oracle-build.ts`, `withProxy` in `features/step-definitions/DrtSteps.ts`, T-P6-418.
