@@ -25,7 +25,6 @@ touches:
   - "scripts/check-steps/README.md"
   - "tests/test-reuse.test.ts"
   - "tests/suite-record.test.ts"
-  - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
 evidence: []
@@ -85,3 +84,6 @@ In three days agents ran test files 11,774 times by name, 893 different files.
 
 ### 2026-12-27T09:53Z · obj-O3-375 · claimed → claimed
 - Did: takeover. obj-O3-375 owns this task from here; wf198-impl-T-P6-375 was stopped by a usage limit and left its work committed at 7b545fbbe on `tsl/T-P6-375-*`.
+
+### 2026-12-27T10:00Z · obj-O3-375 · plan amendment (PROTOCOL §6.3)
+- The two paragraphs of this task in PROTOCOL §9 and §9.2 are on `main` ("from the merge of T-P6-375 on"), so `touches` lets go of `.plan/PROTOCOL.md`: T-P6-392 may take it.
