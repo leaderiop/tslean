@@ -381,11 +381,11 @@ describe.runIf(linux)("what runs, and what is reused", () => {
   })
 
   /** Runs LEAF, which reads `read`, and calls `edit` when it has started and `undo` before it ends. */
-  const during = async (body: string, edit: () => void, undo: () => void) => {
+  const during = async (body: string, edit: () => void, undo: () => void, first = "") => {
     // The signals are in the folder of the run itself, which is no input.
     const wait = (name: string) => `  while (!fs.existsSync(\`\${process.env.TMPDIR}/${name}\`)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10)\n`
     const say = (name: string) => `  fs.writeFileSync(\`\${process.env.TMPDIR}/${name}\`, "")\n`
-    test(LEAF, `${say("started")}${wait("edited")}${body}\n${say("read")}${wait("undone")}`)
+    test(LEAF, `${first}${say("started")}${wait("edited")}${body}\n${say("read")}${wait("undone")}`)
     let over = false
     const until = async (name: string) => {
       // Where the tracer cannot run (under another one) the file is red at once, and this row must be too.
@@ -419,6 +419,11 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     symlinkSync("deep.ts", path.join(root, "packages/p/src/link"))
     expect(await during(body, edit, undo)).toContain(`${name} changed while it ran`)
     expect(readRecord(store, LEAF)).toMatchObject({ key: null })
+  })
+  it("no key for a run that found a file, and did not while its folder was away: only the two answers say so", async () => {
+    const [here, away] = [path.join(root, "packages/p/src"), path.join(dir, "away")]
+    const asks = `  fs.existsSync(${DEEP})\n`
+    expect(await during(asks, () => renameSync(here, away), () => renameSync(away, here), asks)).toContain("packages/p/src/deep.ts changed while it ran")
   })
   it("settings that change during the run are not in its key: the run had the old ones", async () => {
     const text = readFileSync(path.join(root, "vitest.config.ts"), "utf8")
