@@ -8,6 +8,7 @@ import { ident, raw } from "../leandoc.ts"
 import { projName } from "../names.ts"
 import { holdsFunction } from "../open-functions.ts"
 import { TranslatorRefusal, refuse } from "../refusal.ts"
+import { errorTypeOfDeclaration, errorTypeText } from "../scope.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { typeofNarrowing } from "../typeof-unions.ts"
 import { isNilType, isOptionType } from "../types.ts"
@@ -28,7 +29,8 @@ import { heldTag, sameShape, sameTypeText } from "./type-relations.ts"
 export function optionRef(id: string, ctx: DeclarationScope): string {
   const declared = id.startsWith("v:") ? ctx.program.facts.constants.get(id) : undefined
   if (declared === undefined || !holdsFunction(declared, ctx)) return ctx.lean.ref(id)
-  return `(${ctx.lean.ref(id)} : ${tyOf(declared, ctx.program.fixedError(id) ? { ...ctx, errName: "TsLean.TslValue" } : ctx)})`
+  const own = errorTypeText(errorTypeOfDeclaration(id, ctx.program), ctx.program, ctx.lean)
+  return `(${ctx.lean.ref(id)} : ${tyOf(declared, own === null ? ctx : { ...ctx, errName: own })})`
 }
 
 /** Local variables narrowed from an option: `x : Option T` used at `T`. */

@@ -1,8 +1,9 @@
 import { OperationLog } from "./operations.ts"
-import { constantFlows, functionFlows } from "@ts-lean/tsir"
+import { constantFlows, functionFlows, walkExpr } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { DeclarationNames, LeanNames } from "./lean-names.ts"
+import { mentionsFunction } from "./program.ts"
 import type { ProgramIndex } from "./program.ts"
 import { backwardModeOf, callsOf, placeRootId, writeBacksOf } from "./backward-mode.ts"
 import type { BackwardState } from "./backward-mode.ts"
@@ -124,8 +125,69 @@ export function errorTypeOf(fn: TsirFunction, fixed: boolean, meetsField = false
   return "opaque"
 }
 
+/** Does the constant `id` give a record a function? A record shape is a plain `structure` with no `ε`, so its function field is
+ * `_ → JsResult TslValue _` (T-OUT-11). */
+function fillsFunctionField(id: string, program: ProgramIndex): boolean {
+  const decl = program.declaration(id)
+  let found = false
+  if (decl?.kind === "constant") {
+    walkExpr(decl.node.value, {
+      expr: (e) => {
+        if ("fields" in e && e.fields.some(({ value }) => mentionsFunction(value.type, program.facts.types))) found = true
+      },
+    })
+  }
+  return found
+}
+
+/** One error type a constant holds a function at, and the function that has it (`null`: a function-typed field of a record). */
+interface HeldErrorType {
+  readonly by: string | null
+  readonly kind: ErrorType
+}
+
+/** The error types of the functions that the constant `id` names, itself or through other constants, each with the first that has it. */
+function heldErrorTypes(id: string, program: ProgramIndex): readonly HeldErrorType[] {
+  const found = new Map<string, HeldErrorType>()
+  if (program.meetsFunctionField(id) || fillsFunctionField(id, program)) found.set("opaque", { by: null, kind: "opaque" })
+  const seen = new Set<string>([id])
+  const queue = [id]
+  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+    for (const { edge, target } of program.references(next)) {
+      if ((edge !== "call" && edge !== "value") || seen.has(target)) continue
+      seen.add(target)
+      const decl = program.declaration(target)
+      if (decl?.kind === "constant") queue.push(target)
+      if (decl?.kind !== "function") continue
+      const kind = errorTypeOf(decl.node, program.fixedError(target), program.meetsFunctionField(target))
+      const key = typeof kind === "string" ? kind : JSON.stringify(kind.declared)
+      if (kind !== "generic" && !found.has(key)) found.set(key, { by: target, kind })
+    }
+  }
+  return [...found.values()]
+}
+
+/** The error type of a declaration of the program: of a function, {@link errorTypeOf}; of a constant, the one of the functions it holds
+ * (T-P6-351). A constant that holds functions of two error types has none: `emitConstant` refuses it ({@link mixedErrorTypes}). */
+export function errorTypeOfDeclaration(id: string, program: ProgramIndex): ErrorType {
+  const fixed = program.fixedError(id)
+  const decl = program.declaration(id)
+  if (decl?.kind === "function") return errorTypeOf(decl.node, fixed, program.meetsFunctionField(id))
+  if (!fixed) return "generic"
+  const held = heldErrorTypes(id, program)
+  return held.length === 1 ? held[0]!.kind : "opaque"
+}
+
+/** Two error types the constant `id` holds functions at, each with the first that has it; `undefined`: it holds none, or all at one. */
+export function mixedErrorTypes(id: string, program: ProgramIndex): readonly HeldErrorType[] | undefined {
+  const type = program.facts.constants.get(id)
+  if (type === undefined || !(mentionsFunction(type, program.facts.types) || fillsFunctionField(id, program))) return undefined
+  const held = heldErrorTypes(id, program)
+  return held.length > 1 ? held.slice(0, 2) : undefined
+}
+
 /** The Lean text of an error type (`null`: generic). */
-function errorTypeText(kind: ErrorType, program: ProgramIndex, lean: LeanNames): string | null {
+export function errorTypeText(kind: ErrorType, program: ProgramIndex, lean: LeanNames): string | null {
   if (kind === "generic") return null
   if (kind === "opaque") return "TsLean.TslValue"
   return typeText(kind.declared, { program: program.facts.types, names: lean })
@@ -151,8 +213,8 @@ const NO_ERROR = "_root_.Empty"
  * - A function: its error type (`errorTypeOf` over the program's closure), its mode (`backwardModeOf`: in backward
  *   mode the throw channel carries the mutated parameters' post-state, `E × P`), the locals its backward calls write
  *   back to, its declared thrown type, its result type and its flow sites.
- * - A module constant: `ε` (`Empty` when its type holds no function, T-P6-190), or `TsLean.TslValue` when it meets a
- *   function-typed record field (T-OUT-11); forward; a `void` result (a constant has no enclosing function to `return`
+ * - A module constant: `ε` (`Empty` when its type holds no function, T-P6-190), or the error type of the throwing functions it
+ *   holds, `TsLean.TslValue` when it meets a function-typed record field (T-OUT-11, T-P6-351); forward; a `void` result (a constant has no enclosing function to `return`
  *   from); its flow sites.
  *
  * It hands out a fresh name only for the clock parameter of a function that reads the clock (T-P6-60); building any other
@@ -165,7 +227,7 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
     // Lean binds `ε` where the constant's own type names it. A constant that holds no function has no error type to bind: it
     // is a value, and a function its initialiser holds in place (`[(n) => n].length`) runs at the empty one (T-P6-190).
     const typed = (err: string): string => typeText(constant.type, { program: program.facts.types, names: lean, err })
-    const errName = program.fixedError(constant.id as string) ? "TsLean.TslValue" : typed("ε") === typed(NO_ERROR) ? NO_ERROR : "ε"
+    const errName = errorTypeText(errorTypeOfDeclaration(constant.id as string, program), program, lean) ?? (typed("ε") === typed(NO_ERROR) ? NO_ERROR : "ε")
     return { program, emit, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map(), unread: new Set(), chosenByStep: new Set(), clock: null, operations: new OperationLog() }
   }
   const fn = source as TsirFunction

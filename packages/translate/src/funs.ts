@@ -12,7 +12,7 @@ import type { DeclRefusal, ProgramIndex } from "./program.ts"
 import { assignedOuterLocals } from "./loops.ts"
 import { asksHolder, withoutDeadFunctions } from "./dead-functions.ts"
 import type { DeclarationNames, LeanNames } from "./lean-names.ts"
-import { declarationScope, errorTypeOf, writtenBackOf } from "./scope.ts"
+import { declarationScope, errorTypeOf, errorTypeText, mixedErrorTypes, writtenBackOf } from "./scope.ts"
 import type { ErrorType } from "./scope.ts"
 import { TranslatorRefusal, refuse } from "./refusal.ts"
 import { backwardModeOf, postTerm, refuseLateWriteLambdas, writeBacksOf } from "./backward-mode.ts"
@@ -459,6 +459,11 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   const clockUse = clockUses(value, program.clockReaders)[0]
   if (clockUse !== undefined) refuse("TSL-E502", clockConstantProblem(clockUse))
   const scope = declarationScope(names, program, lean, flowContext, EMITTERS)
+  const mixed = mixedErrorTypes(constant.id as string, program)
+  if (mixed !== undefined) {
+    const thrown = mixed.map(({ by, kind }) => `${by === null ? "a record field" : `\`${idName(by)}\``} at \`${errorTypeText(kind, program, lean)}\``).join(" and ")
+    refuse("TSL-E500", `holds functions that throw at two types, ${thrown}: a function value of the model has one error type`)
+  }
   refuseVoidReads(source, program.facts.types)
   const emitted = emitExpr(value, scope)
   const name = lean.site(constant.id as string)
@@ -469,7 +474,7 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   const refusal = (why: string): never => refuse("TSL-E502", `has a fallible initialiser (not a pure term): ${why}`)
   const blocker = evaluationBlocker(source, program)
   if (blocker !== null) refusal(blocker)
-  if (fixed) refusal("its error type is fixed to TslValue (it meets a function-typed record field)")
+  if (fixed) refusal(program.meetsFunctionField(constant.id as string) ? "its error type is fixed to TslValue (it meets a function-typed record field)" : "it uses a function that may throw (JavaScript fails to load the module when an initialiser throws)")
   const type = tyOf(constant.type, scope)
   // The computation runs in `JsResult Empty`: a function that never throws is generic in `ε`, so the calls unify with it.
   // A name of `ε` in the type or the emission (a function-typed value) would be unbound there.

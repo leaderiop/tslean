@@ -209,6 +209,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/constant-from-plain-object.test.ts",
   "packages/translate/test/constant-undefined-field.test.ts",
   "packages/translate/test/constant-held-function-call.test.ts",
+  "packages/translate/test/constant-holding-a-declared-thrower.test.ts",
   "packages/translate/test/constant-initialiser-16.test.ts",
   "packages/translate/test/constant-initialiser-17.test.ts",
   "packages/translate/test/constant-record-lambda-field.test.ts",
