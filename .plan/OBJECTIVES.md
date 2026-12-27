@@ -121,6 +121,8 @@ Cases:
 
 Found on the way (one line each: the program, what happens, what should happen):
 
+- `"toString" in v` of an `unknown` value `v` that a test leaves an object (T-P6-412): a caller may pass `Object.create(null)`, Node answers `false`, the model `true`, since `TsLean.Unknown.obj` holds an object without a prototype as one with `Object.prototype`. The DRT cannot see it: a decoded object has `Object.prototype`. The answer should be a stated assumption of the entry, or a model that knows the prototype.
+
 ## O5 — Unions, records and literals
 
 **Done when:** One TypeScript type has one Lean type, however a union, a record or a literal is written.

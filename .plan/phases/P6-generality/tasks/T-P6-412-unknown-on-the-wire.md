@@ -41,6 +41,7 @@ touches:
   - "spec/README.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/009-drt-encoding.md"
+  - "tests/drt-mutation-survivors.test.ts"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
