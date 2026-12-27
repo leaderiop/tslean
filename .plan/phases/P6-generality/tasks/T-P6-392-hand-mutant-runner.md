@@ -3,7 +3,7 @@ id: T-P6-392
 title: "One shared runner for hand-made mutants that keeps the test process warm"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-27T01:24Z
 size: M
@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "scripts/hand-mutants.mjs"
   - "tests/hand-mutants.test.ts"
+  - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
 evidence: []
@@ -42,7 +43,7 @@ Agents ran 695 scripts of this kind in a day, each written again, with a new tes
 ## Acceptance criteria
 - [x] 30 old mutants: same verdicts, with the processor time of both ways
 - [x] Kill the runner in the middle: the tree is unchanged
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Pitfalls
 - Less processor time never costs truth: no test is removed, weakened or run less often, unless nothing it reads has changed.
@@ -120,3 +121,14 @@ Agents ran 695 scripts of this kind in a day, each written again, with a new tes
 - Flakes: none.
 - Open: 1. State outside the worktree, or in installed packages, is seen only by the green run at the end; when a later mutant heals it before that, a kill between the two may be wrong. 2. Limits of time a test makes itself (`expect.poll`, a timeout of a child process) look like failures of the code. 3. PROTOCOL §7 does not name the runner: T-P6-375 is still `claimed` and holds the file; the sentence is in my first entry.
 - Next: the second look of obj-O3-rev-392.
+
+### 2026-12-27T10:53Z · obj-O3-rev-392 · review → done
+- Did: second look, **approved**. My old cases again, with the answers now: state in an ignored folder → stopped, the kill is named as not counting; a child of 45 s → `SURVIVED`, bound 452 s; a dead worker in a forks pool, a timeout of a busy machine, an `await import` that does not load, "Timeout calling" of vitest → `ERROR`; "aa" in "aaa" → `ERROR`. SIGKILL at the 8 chosen points with and without the guard and 10 kills at random moments: the file came back at once or at the next run.
+- New tries for a wrong `KILLED` with a mutant in a comment that still succeed, all inside the two limits that are accepted: `expect.poll` and `vi.waitFor` that ran out; a child process that ran into its timeout or was killed from outside; ENOENT, EADDRINUSE or a wrapped ENOSPC of the environment; a state in node_modules that a later mutant undoes.
+- Repaired here: `--help` names both limits, and each answer with a kill has a line before the last one that says which kills to run again alone; asserted by every table of the test and by the test of `--help`.
+- Probes: 10 faults planted with the runner itself (load up to 104), 10 killed: `note-always`, `own-time-only`, `not-green-after-ignored`, `no-last-green`, `last-green-forgets-ids`, `worker-is-kill`, `machine-is-kill`, `timeout-is-kill`, `mode-lost`, `snapshots-written`.
+- Acceptance: `npx vitest run tests/hand-mutants.test.ts` → exit 0, 35 passed, 41 s. The gate of §9.2 for a diff of scripts/ and tests/ ran on the tree rebased onto main before the merge. `pnpm check`: deferred to the sentinel (§9.2).
+- Regenerated artifacts: none.
+- Flakes: none.
+- Open: the sentence of PROTOCOL §7 follows in a plan commit after the merge.
+- Next: nothing.
