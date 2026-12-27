@@ -11,7 +11,7 @@ def entry_0 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decUnknown a0
       let x1 ← TsLean.Oracle.decNum a1
-      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth x0 x1))
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty true (TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/iterative-json-depth-guard.ts#isPlainObject`. -/
 def entry_1 : TsLean.Oracle.Entry

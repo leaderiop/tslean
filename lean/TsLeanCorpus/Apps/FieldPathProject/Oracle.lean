@@ -29,14 +29,14 @@ def entry_3 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decMap TsLean.Oracle.KeyKind.str TsLean.Oracle.decUnknown) a0
       let x1 ← (TsLean.Oracle.decList TsLean.Oracle.decStr) a1
-      pure (TsLean.Oracle.observe (TsLean.Oracle.encMap TsLean.Oracle.encUnknown) TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.FieldPathProject.project x0 x1))
+      pure (TsLean.Oracle.observe (TsLean.Oracle.encMap TsLean.Oracle.encUnknown) TsLean.Oracle.encEmpty true (TsLeanCorpus.Apps.FieldPathProject.project (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/field-path-project.ts#projectRec`. -/
 def entry_4 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decMap TsLean.Oracle.KeyKind.str TsLean.Oracle.decUnknown) a0
       let x1 ← (TsLean.Oracle.decList (TsLean.Oracle.decList TsLean.Oracle.decStr)) a1
-      pure (TsLean.Oracle.observe (TsLean.Oracle.encOption (TsLean.Oracle.encMap TsLean.Oracle.encUnknown)) TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.FieldPathProject.projectRec x0 x1))
+      pure (TsLean.Oracle.observe (TsLean.Oracle.encOption (TsLean.Oracle.encMap TsLean.Oracle.encUnknown)) TsLean.Oracle.encEmpty true (TsLeanCorpus.Apps.FieldPathProject.projectRec (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
