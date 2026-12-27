@@ -231,6 +231,38 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     expect(readRecord(store, DATA)).toMatchObject({ key: null, none: expect.stringContaining("changed while it ran") })
   })
 
+  it("a test that is green only at a later try leaves no key", async () => {
+    test(DATA, "  expect(1).toBe(1)", 'let tries = 0\nit("again", { retry: 1 }, () => { expect(++tries).toBe(2) })')
+    expect(shape(await start(at(DATA, list(FIXTURES)))).alone).toEqual([DATA])
+    expect(readRecord(store, DATA)).toMatchObject({ key: null, none: "a test was green only at a later try" })
+  })
+
+  it("a test that is red under another date has no key, but where the declaration says that this is no reason", async () => {
+    test(DATA, `  expect(new Date().getFullYear()).toBe(${new Date().getFullYear()})`)
+    expect(shape(await start(at(DATA, list(FIXTURES)))).alone).toEqual([DATA])
+    expect(readRecord(store, DATA)).toMatchObject({ key: null, none: "depends on the date" })
+    test(DATA, `  expect(new Date().getFullYear()).toBe(${new Date().getFullYear()}) // changed`)
+    expect(shape(await start(at(DATA, { ...list(FIXTURES), clock: true }))).alone).toEqual([DATA])
+    expect(readRecord(store, DATA)).toMatchObject({ none: null })
+  })
+
+  it("a file that comes into the root while it runs leaves no key", async () => {
+    // Not by its path in the view, which is laid over the root.
+    const outside = path.join(path.dirname(root), "outside")
+    symlinkSync(root, outside)
+    const begun = path.join(path.dirname(root), "begun")
+    test(DATA, `  fs.writeFileSync(${JSON.stringify(begun)}, "")`)
+    const come = setInterval(() => {
+      if (existsSync(begun)) writeFileSync(path.join(outside, "come.txt"), "")
+    }, 20)
+    try {
+      expect(shape(await start(at(DATA, list(FIXTURES)))).alone).toEqual([DATA])
+    } finally {
+      clearInterval(come)
+    }
+    expect(readRecord(store, DATA)).toMatchObject({ key: null, none: "the names in the root changed while it ran" })
+  })
+
   it("leaves nothing behind: no view among the records, also not that of a killed run, and the worktree as it was", async () => {
     put("../cache/tslean/test-record/prove-999999999/1/x", "")
     await start(at(DATA, list(FIXTURES)))

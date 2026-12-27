@@ -296,7 +296,10 @@ static void peer(pid_t tid, const uint64_t *args, int at, char *to, size_t size)
   size_t length = args[at + 1] < sizeof address ? args[at + 1] : sizeof address;
   struct iovec local = {&address, length}, remote = {(void *)args[at], length};
   if (process_vm_readv(tid, &local, 1, &remote, 1, 0) < (ssize_t)sizeof address.sun_family) return;
-  if (address.sun_family == AF_UNIX) snprintf(to, size, "unix:%.100s", address.sun_path[0] ? address.sun_path : address.sun_path + 1);
+  if (address.sun_family == AF_UNIX) {
+    int hidden = address.sun_path[0] == 0; /* A name of no file begins with a zero. The longest one has no end. */
+    snprintf(to, size, "unix:%.*s", (int)sizeof address.sun_path - hidden, address.sun_path + hidden);
+  }
   else if (address.sun_family != AF_UNSPEC && address.sun_family != AF_NETLINK) snprintf(to, size, "family:%d", address.sun_family);
 }
 

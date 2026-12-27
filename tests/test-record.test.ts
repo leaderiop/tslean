@@ -168,7 +168,11 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     writeFileSync(path.join(dir, "netlink.c"), "#include <linux/netlink.h>\n#include <sys/socket.h>\nint main(void) { struct sockaddr_nl a = {.nl_family = AF_NETLINK}; return connect(socket(AF_NETLINK, SOCK_RAW, 0), (struct sockaddr *)&a, sizeof a); }\n")
     expect(spawnSync("cc", ["-o", path.join(dir, "netlink"), path.join(dir, "netlink.c")]).status).toBe(0)
     expect(trace(path.join(dir, "netlink")), "asks this kernel").toMatchObject({ none: null, status: 0 })
-    expect(trace(connect('process.env.OWN + "/s.sock"')).none).toBeNull()
+    // The longest name the kernel takes, whole: a cut one could be that of a folder of the run.
+    const longest = `/run/${"n".repeat(102)}`
+    expect(trace(connect(`"${longest}"`)).none).toBe(`connects (unix:${longest})`)
+    // Short, for a long temporary folder.
+    expect(trace(connect('process.env.OWN + "/s"')).none).toBeNull()
   })
 
   it("the code of the program is passed on, and a signal as 128 and its number", () => {
