@@ -34,7 +34,7 @@ import { existsSync, globSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, r
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
-import { resolveLake } from "../../packages/cli/src/lean/index.ts"
+import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
 import { environment, git, installedPackages, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
 
 export { git, MAX_AGE_MS }
@@ -646,7 +646,7 @@ export function completeList(root, tree, file, { looks, lists }, known = { impor
  * Is what a run read under `.lake/build` made from the sources as they are? A list names the sources in its place, so a test that
  * starts an old program, or imports an old module, without a build of its own says nothing about them. Lake itself answers.
  */
-function builtFromSources(root, tree, looks, env) {
+async function builtFromSources(root, tree, looks, env, signal) {
   const targets = new Set()
   for (const name of looks) {
     if (!name.startsWith(".lake/build/") || [ABSENT, FOLDER].includes(tree.state(name))) continue
@@ -657,7 +657,13 @@ function builtFromSources(root, tree, looks, env) {
     else if (module === undefined || LEAN_ROOTS.every((dir) => tree.text(`${dir}/${module}.lean`) === null)) return false
     else targets.add(`+${module.replaceAll("/", ".")}`)
   }
-  return targets.size === 0 || spawnSync(resolveLake(runEnvironment(env)).path, ["build", "--no-build", ...targets], { cwd: root, env: runEnvironment(env), stdio: "ignore" }).status === 0
+  if (targets.size === 0) return true
+  try {
+    // The option goes before the targets: Lake then only says whether it would have to build.
+    return (await processToolchain(resolveLake(env)).buildAsync(root, ["--no-build", ...targets], { signal })).exit === 0
+  } catch {
+    return false
+  }
 }
 
 /** The commit of a worktree, with a mark when its files are not those of the commit; null where there is none. */
@@ -686,7 +692,7 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
   const { looks, lists } = completeList(root, tree, file, log)
   // First the texts, then whether one of them changed after the start, also when it was put back: a change in between is seen.
   const key = keyMaker(tree, shared, texts)({ file, looks, lists })
-  const built = builtFromSources(root, tree, log.looks, env)
+  const built = await builtFromSources(root, tree, log.looks, env, signal)
   const listed = new Set(lists)
   const changed =
     [...looks, ...lists, ...log.installed].find((name) => changedSince(path.resolve(root, name), run.startedAt, listed.has(name))) ??

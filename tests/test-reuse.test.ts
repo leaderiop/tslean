@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { greenCounts } from "../scripts/lib/suite-record.mjs"
-import { resolveLake } from "../packages/cli/src/lean/index.ts"
+import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { keyMaker, readRecord, sharedPart, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { DAILY_MS, isOfMain, offReason, resultsOf, startReuse, turnOn } from "../scripts/lib/test-reuse.mjs"
 
@@ -152,9 +152,10 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     /** What the run after the plant says about the file, when it is not red. */
     readonly says?: string
   }
-  const tool = (name: string, version: string) => {
+  /** A program that says its version, at a place below `tools/bin`. */
+  const tool = (place: string, version: string) => {
     mkdirSync(path.join(dir, "tools/bin"), { recursive: true })
-    writeFileSync(path.join(dir, "tools/bin", name), `#!/bin/sh\necho '${version}'\n`, { mode: 0o755 })
+    writeFileSync(path.join(dir, place), `#!/bin/sh\necho '${version}'\n`, { mode: 0o755 })
   }
   const withTools = (): Options => ({ env: environment({ PATH: `${dir}/tools/bin:${process.env.PATH}`, ELAN_HOME: `${dir}/tools` }) })
   const LEAN_VERSION = (version: string) => `Lean (version ${version}, x86_64-unknown-linux-gnu, commit 0000000000000000000000000000000000000000, Release)`
@@ -246,8 +247,8 @@ describe.runIf(linux)("what runs, and what is reused", () => {
       before: () => put("packages/p/src/some/x/a.txt", "") ?? test(LEAF, '  expect(fs.globSync("packages/p/src/some/**/*.txt")).toHaveLength(1)'),
       plant: () => put("packages/p/src/some/x/b.txt", ""),
     },
-    { name: "the version of Lean, for a test that starts none", file: LEAF, before: () => tool("lake", LEAN_VERSION("4.0.0")), plant: () => tool("lake", LEAN_VERSION("4.0.1")), options: withTools, says: "alone" },
-    { name: "the version of Node on the path", file: LEAF, before: () => tool("node", '{"node":"1"}'), plant: () => tool("node", '{"node":"2"}'), options: withTools, says: "alone" },
+    { name: "the version of Lean, for a test that starts none", file: LEAF, before: () => tool("tools/bin/lake", LEAN_VERSION("4.0.0")), plant: () => tool("tools/bin/lake", LEAN_VERSION("4.0.1")), options: withTools, says: "alone" },
+    { name: "the version of Node on the path", file: LEAF, before: () => tool("tools/bin/node", '{"node":"1"}'), plant: () => tool("tools/bin/node", '{"node":"2"}'), options: withTools, says: "alone" },
     { name: "the program of an installed package, as tsgo is one", file: LEAF, before: () => put("node_modules/.pnpm/tsgo/lib/tsgo", "1"), plant: () => put("node_modules/.pnpm/tsgo/lib/tsgo", "2"), says: "alone" },
     { name: "the lockfile, although nobody installed it", file: LEAF, before: () => put("pnpm-lock.yaml", "a: 1\n"), plant: () => put("pnpm-lock.yaml", "a: 2\n"), says: "alone" },
     { name: "vitest.config.ts", file: LEAF, plant: () => put("vitest.config.ts", readFileSync(path.join(root, "vitest.config.ts"), "utf8").replace("testTimeout: 30000", "testTimeout: 30001")), says: "alone" },
@@ -347,8 +348,8 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     test(LEAF, '  expect(execFileSync(".lake/build/bin/say", { encoding: "utf8" })).toBe("7\\n")')
     const select = (file: string) => file === LEAF
     const build = () => {
-      const { status, stderr } = spawnSync(resolveLake().path, ["build", "say"], { cwd: root, encoding: "utf8" })
-      expect(status, stderr).toBe(0)
+      const { exit, lines } = processToolchain(resolveLake()).build(root, ["say"])
+      expect(exit, lines.join("\n")).toBe(0)
     }
     build()
     await start({ select })
