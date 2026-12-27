@@ -41,10 +41,13 @@ function skipWhenAsked(what: string): void {
 }
 
 /** `lake build <targets…>` in `workspace` through the Lean port (D-12: no spawn of this file's own). Never recorded: its callers
- * use what the build leaves on disk. */
+ * use what the build leaves on disk. Builds of one workspace wait for one another (T-P6-422), and nearly every probe finds
+ * everything built, so it asks for that first, which waits for nobody. */
 export function leanBuild(workspace: string, targets: readonly string[], timeoutMs = 240000): LeanOutcome {
   skipWhenAsked(`lake build ${targets.join(" ")}`)
-  const run = boundedToolchain(resolveLake(), { timeoutMs }).build(workspace, targets)
+  const tools = boundedToolchain(resolveLake(), { timeoutMs })
+  const ready = tools.build(workspace, ["--no-build", ...targets])
+  const run = ready.exit === 0 ? ready : tools.build(workspace, targets)
   return { status: run.exit, output: renderRun(run) }
 }
 

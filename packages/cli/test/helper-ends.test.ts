@@ -1,9 +1,8 @@
-import { execFileSync, spawn as nodeSpawn } from "node:child_process"
+import { execFileSync, spawn as nodeSpawn, spawnSync } from "node:child_process"
 import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
-import { findProgram } from "../src/lean/adapter.ts"
 import { LeanToolchainError, processToolchain } from "../src/lean/index.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { boundedToolchain } from "../src/lean/start.ts"
@@ -175,8 +174,9 @@ console.error(JSON.stringify(lean.build(cwd, [])))`)])
 
 /** Lines of a fake lake: what its descriptors 3 to 9 are. */
 const DESCRIPTORS = 'for n in 3 4 5 6 7 8 9; do readlink "/proc/$$/fd/$n"; done\n'
+const HAS_FLOCK = spawnSync("flock", ["--version"]).status === 0
 /** A build holds a lock on the folder of its workspace (T-P6-422), where there is a `flock`. */
-const lockOf = (workspace: string): readonly string[] => (findProgram("flock") === null ? [] : [realpathSync(workspace)])
+const lockOf = (workspace: string): readonly string[] => (HAS_FLOCK ? [realpathSync(workspace)] : [])
 
 describe.each(DOORS)("lake itself notices nothing ($door)", { timeout: 60_000 }, ({ door, over }) => {
   const call = (lake: string, cwd = dir): readonly (readonly [string, () => Promise<Awaited<ReturnType<LeanToolchain["build"]>>>])[] => {

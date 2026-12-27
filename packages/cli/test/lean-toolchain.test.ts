@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, mkdtempSync, readdirSync, rmSync, w
 import { tmpdir } from "node:os"
 import { pathToFileURL } from "node:url"
 import { join, resolve } from "node:path"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vitest"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, parseLeanDiagnostics, processToolchain, resolveLake, toolchainHint, toolchainVersion } from "../src/lean/index.ts"
 import { boundedToolchain } from "../src/lean/start.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
@@ -629,6 +629,33 @@ describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
     stop.abort()
     expect(await ended).toBeInstanceOf(LeanToolchainError)
     expect((await second).exit).toBe(0)
+  })
+
+  it("a build that builds nothing does not wait", async () => {
+    const [lake, workspace] = [jealous(), temp()]
+    const tools = processToolchain({ path: lake, source: "PATH" })
+    const first = tools.buildAsync!(workspace, ["1"])
+    await until(() => existsSync(join(workspace, "busy")))
+    expect(tools.build(workspace, ["--no-build"]).exit, "it met the other one").toBe(1)
+    expect((await first).exit).toBe(0)
+  })
+
+  it("where the lock cannot be taken, lake runs without it", async () => {
+    // A file system that refuses it, a flock that does not know an option, and one that says `held` for that.
+    for (const ends of ["echo 'flock: .: No locks available' >&2; exit 71", "exit 64", "exit 1"]) {
+      const [bin, workspace] = [temp(), temp()]
+      exe(join(bin, "flock"), ends)
+      vi.stubEnv("PATH", `${bin}:${(globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string>> } }).process.env.PATH}`)
+      try {
+        const lake = exe(join(temp(), "lake"), "echo ran")
+        for (const tools of [processToolchain({ path: lake, source: "PATH" }), boundedToolchain({ path: lake, source: "PATH" }, { timeoutMs: 60_000 })]) {
+          expect(tools.build(workspace, ["x"]), ends).toEqual({ exit: 0, diagnostics: [], lines: ["ran"] })
+          expect((await tools.buildAsync!(workspace, ["x"])).lines, ends).toEqual(["ran"])
+        }
+      } finally {
+        vi.unstubAllEnvs()
+      }
+    }
   })
 
   it("a lake that is not there is named, not the lock", () => {

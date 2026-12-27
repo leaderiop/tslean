@@ -101,6 +101,9 @@ const spawnSyncWith = spawnSync as unknown as (
 /** The grace a timed-out `lake` gets to exit on SIGTERM before it is killed with SIGKILL (async adapter). */
 const KILL_GRACE_MS = 2000
 
+/** What the trial of the lock ends with when somebody holds it: no exit code of `flock` itself. */
+const HELD = 75
+
 const DEFAULT_MAX_BUFFER = 256 * 1024 * 1024
 
 /** The longest bound a `lake` call can have: 2^31 - 1 ms (about 24.8 days), the largest delay `setTimeout` honours.
@@ -159,14 +162,17 @@ export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptio
   /** What stands in front of a build. Lake has no lock, and two builds of one workspace overwrite each other's files: one fails, or
    * removes the oracle that the other has just built (T-P6-422). So a build holds a lock on the folder of the workspace, where it
    * runs, and the next one waits; that time counts for its limit. The lock ends with the last process of the build, however it
-   * ends. It binds only builds that come through here, and there is none where `flock` is missing. */
-  const oneAtATime = (): readonly string[] => {
-    const flock = host.platform === "linux" ? findProgram("flock") : null
-    return flock === null ? [] : [flock, "--no-fork", "."]
+   * ends. It binds only builds that come through here. Where `flock` is missing or cannot take the lock (some network file systems
+   * refuse it, an older `flock` lacks an option), lake starts without one, as before. `--no-build` builds nothing and does not wait. */
+  const oneAtATime = (args: readonly string[], cwd: string): readonly string[] => {
+    const flock = host.platform === "linux" && args[0] === "build" && !args.includes("--no-build") ? findProgram("flock") : null
+    if (flock === null) return []
+    const { status } = spawnSyncWith(flock, ["--nonblock", "--conflict-exit-code", String(HELD), "--no-fork", ".", "true"], { cwd, encoding: "utf8" })
+    return status === 0 || status === HELD ? [flock, "--no-fork", "."] : []
   }
   /** How a call is started: under the guard before lake's first instruction (T-P6-391). */
-  const starting = (args: readonly string[]): { readonly command: string; readonly args: readonly string[]; readonly fds: readonly number[] } => {
-    const [command, ...rest] = [...(args[0] === "build" ? oneAtATime() : []), lake.path, ...args] as [string, ...string[]]
+  const starting = (args: readonly string[], cwd: string): { readonly command: string; readonly args: readonly string[]; readonly fds: readonly number[] } => {
+    const [command, ...rest] = [...oneAtATime(args, cwd), lake.path, ...args] as [string, ...string[]]
     const guarded = guard.start(command, rest)
     return guarded === null ? { command, args: rest, fds: [] } : { command: guarded.command, args: guarded.args, fds: guarded.fd === undefined ? [] : [guarded.fd] }
   }
@@ -185,7 +191,7 @@ export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptio
     // would otherwise never let `spawnSync` return); the group is then killed too, so no `lean` child outlives it.
     const bounded = timeoutMs === undefined ? {} : { timeout: timeoutMs, killSignal: "SIGKILL" as const, detached: true as const }
     // Without a bound it stays in the group of this process, so a Ctrl-C still reaches it while `spawnSync` blocks.
-    const start = starting(args)
+    const start = starting(args, cwd)
     const r = spawnSyncWith(start.command, start.args, { cwd, encoding: "utf8", maxBuffer, ...bounded, stdio: ["pipe", "pipe", "pipe", ...start.fds] })
     guard.ended(r.pid)
     if (timeoutMs !== undefined && (r.error as { readonly code?: string } | undefined)?.code === "ETIMEDOUT") throw new LeanToolchainTimeout(timeoutMs, command)
@@ -210,7 +216,7 @@ export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptio
         reject(new LeanToolchainError("lake was interrupted before it started", command))
         return
       }
-      const start = starting(args)
+      const start = starting(args, cwd)
       const child = spawn(start.command, start.args, { cwd, detached: true, stdio: ["ignore", "pipe", "pipe", ...start.fds] })
       // stdout then stderr, as the synchronous adapter returns them (a version line comes first, whatever lake printed to stderr)
       const out: string[] = []
