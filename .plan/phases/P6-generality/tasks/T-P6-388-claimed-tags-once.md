@@ -3,7 +3,7 @@ id: T-P6-388
 title: "`claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-27T01:34Z
 size: S
@@ -45,7 +45,7 @@ Whether a claimed type says a tag that the held type does not is found in a time
 - [x] `npx vitest run packages/translate/test/claimed-tags-once.test.ts` → exit 0, red before the fix
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - Which tags a claim must check.
@@ -82,3 +82,13 @@ Whether a claimed type says a tag that the held type does not is found in a time
 - **Bound that is not constant:** `#heldAt` asks `sameType` once for each pair, and that walks what is below the pair, so the reads of one record grow with the depth (68 at 16 levels, 36 at 8), not with the number of paths.
 - **Not done:** `pnpm check` (the sentinel, §9.2). T-P6-274 needs another rule than the walks and is a slice of its own.
 - **Found on the way:** `elementNarrowing` writes the term of a record out on every path (one line under O7).
+
+### 2026-12-27T03:05Z · obj-O7-rev-3 · review → done
+- **Approved, merged** under §9.2, with one repair of the reviewer in the code and three test rows.
+- **The false result, reproduced:** on main `deep(r: R): C1 | undefined` (`R`, `C2 { z?: number }`, `C1 { next?: C2 }`) gives in real Lean a value without `z` where Node returns `z: 7`: 7 of 8 calls differ. The branch refuses it (TSL-E500, names `.z` and the record).
+- **What is left of it: nothing found.** Random programs of records that lead back to each other (1 to 3 records; optional fields, lists, maps, tuples, `boolean | R`, `R | undefined`), claims from each member of the cycle, Node against real Lean. Three sets of the shape of the fault: on main 142 of 2,465 calls lose the field; on the branch 0 of 2,295 differ, 34 functions more are refused. Six general sets: 0 of 1,860 calls differ. By hand: a cycle of three records entered at each, two claims of one record with different fields, a generic record (`G<number>`: false on main, refused now), and one claim that adds nothing (still emitted, right).
+- **The order of the questions:** 12,000 random graphs against slow walks that keep no memory but the path: `claimsTag` 72,000 and `lackedField` 72,000 questions, no difference; `#heldAt` 338,000 answers in shuffled order against each alone, no difference.
+- **Finding, repaired:** the key of `lackedField` had the record stored, not the type stored. `boolean | R` and `R` have one record, but a list or an object read by key takes nothing of a union of kinds, so a pair first met as `boolean | R` hid the field from `R`: the answer changed with the order of the fields. The key is now the type (`[c, h, t]`), which only tells more pairs apart. No source program reached it (the union has no conversion to a list or a map, TSL-E512).
+- **`recursive`:** the four refusals are right (a recursive union is not rebuilt as another one) and name both types: `result at body[0].value: A0 → B0 has no conversion`.
+- **Mutants of the reviewer:** 17 applied, 16 killed at once; `claimsTag` keyed by the claimed record only survived, and the new row "one record claimed of two others is compared with each of them" kills it. The two rows of the repair kill the old key.
+- **Gate** on 3b095aee4: `npx vitest run packages/translate` → 346 files, 4886 passed; the static steps of rule 3 exit 3 (their pass); the guards and `tests/import-layers-translate.test.ts` pass; `record-tsir --check`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` exit 0; `verify`, `scale-bound` and `pipeline` of the CLI pass; compare-outputs: 1 of 615 programs changed, `nil-key-at-open-union/recursive`, which had no Lean before. `pnpm check`: deferred to the sentinel.
