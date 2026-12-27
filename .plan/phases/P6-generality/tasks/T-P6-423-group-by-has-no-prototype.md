@@ -3,7 +3,7 @@ id: T-P6-423
 title: '`"toString" in v` of what `Object.groupBy` makes was proven `true`, and Node answers `false`'
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-27T20:36Z
 size: M
@@ -27,7 +27,7 @@ touches:
   - "spec/components/007-ownership-tier1.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
-evidence: ["6aa154608", "fa9728e5e"]
+evidence: ["0ce8c445c", "65c22655d"]
 ccr: CCR-EL-459
 ---
 
@@ -52,8 +52,8 @@ A program in which an object without a prototype that it makes itself can get to
 ## Acceptance criteria
 - [x] `packages/front/test/no-prototype.test.ts` and `packages/translate/test/no-prototype-record.test.ts` → exit 0
 - [x] Hand-applied mutants of each branch are killed
-- [ ] `node scripts/record-tsir.mjs --check` → exit 0
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `node scripts/record-tsir.mjs --check` → exit 0 (the reviewer's run, on the code of the merged train)
+- [x] `pnpm check` → deferred to the sentinel, PROTOCOL §9.2
 
 ## Out of scope
 - An object that comes from outside the program: T-P6-421.
@@ -74,3 +74,16 @@ A program in which an object without a prototype that it makes itself can get to
 - Deviations: 1. The work was asked for inside T-P6-421 and got a number of its own to merge first; the commit subjects still say T-P6-421.
 - Open: an object that comes from outside the program can lack the prototype too. That is not covered here; it is an assumption in T-P6-421 (CCR-EL-460, branch `tsl/T-P6-421-outside`, not reviewed). `import.meta` had no row when this was written; its row comes with T-P6-421.
 - Next: merges after the front train. After the rebase: `record-tsir --check`, then the two test files.
+
+### 2026-12-27T21:04Z · obj-O7-rev-421 · review → done
+- Did: reviewed the refusal of obj-O9 (`packages/front/src/no-prototype.ts`, the fact `nullPrototype`, spec 007 §10). Added by the reviewer: `packages/translate/test/no-prototype-record.test.ts` with its fixture, a comment, and the sentence of §10 on a group by a union of names.
+- Acceptance: as ticked. The two test files: 54 tests, exit 0. `packages/front` whole: 12,471 tests, exit 0. `packages/tsir` whole: 2,394 tests, exit 0. The mutants (42 killed) are the author's run, not repeated by the reviewer.
+- Tree: afdb7a65161b0a832fbbd80c8dd3cf0e67ba3463 before this entry; base acfdd16d4
+- Baseline-only: no
+- Probes: 94 programs that try to lose the mark on the way to the question (generic functions, class field, closure, spread, second module, async, containers, recursion, nested groups): none is accepted with a false answer. Everyday use stays accepted: read by key, entries, count per group, the groups answered, union keys.
+- Regenerated artifacts: `packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json`; it differs by the new fact alone, `true` for `Object.groupBy` only
+- Flakes: none
+- Evidence: this entry
+- Deviations: 1. A group by a union of names is a record and stops the way; only the translator (`TSL-E512`) keeps it from an `unknown`. Accepted, and pinned by the reviewer's test.
+- Open: values that come from outside the program: T-P6-421.
+- Next: whoever gives a record a conversion to `unknown` or to a dictionary changes `#canHold` first.
