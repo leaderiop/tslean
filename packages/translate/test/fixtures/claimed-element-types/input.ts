@@ -25,6 +25,9 @@ export function allGiven(): readonly string[] { return Array.from({ length: 2, 0
 // Refused: the list may hold an object with the key that the predicate adds (T-P6-293).
 export function lastAdded(xs: readonly Stored[]): number { return xs.findLast((x): x is Added => true)?.v ?? 1 }
 export function replaced(s: string): string { return s.replace("a", (m: string, at: number, all: string) => m + all) }
+// Refused: the type of the parameter says the depth, and nothing checks it (T-P6-407).
 export function flattened(xs: readonly (readonly number[])[], d?: 1): readonly number[] { return xs.flat(d) }
+const ONE = 1
+export function flattenedNamed(xs: readonly (readonly number[])[]): readonly number[] { return xs.flat(ONE) }
 export function flattenedOnce(xs: number[][]): readonly number[] { return xs.flat<number[][], 1>() }
 export function replacedEither(s: string, x: "a" | "b"): string { return s.replace(x, (m: string, at: number) => m + String(at)) }

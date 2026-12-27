@@ -127,6 +127,25 @@ describe("an external over an operand whose encoding dropped what the member rea
     expect(outcome.status).toBe(0)
   })
 
+  it("a number that a constant of the module holds is in the name of the external that is called, and in that of the one declared (T-P6-407)", async () => {
+    const { mod } = await fixture()
+    const fn = mod.functions.find((f) => f.name === "sameFixed")!
+    const [quarter, ...rest] = fn.body
+    if (quarter?.k !== "let" || quarter.init === null) throw new Error("sameFixed starts with `const a = 0.25`")
+    // `const a = 0.25` moved out of the function.
+    const id = `v:${REL}#QUARTER`
+    const body = JSON.parse(JSON.stringify(rest).replaceAll(JSON.stringify(String(quarter.id)), JSON.stringify(id))) as typeof rest
+    const constant = { ...mod.constants[0], id, name: "QUARTER", type: quarter.type, value: quarter.init, span: quarter.init.span } as unknown as TsirModule["constants"][number]
+    const namesOf = (module: TsirModule): readonly (readonly string[])[] => [
+      constantsOf(moduleText(module).join("\n"), "sameFixed"),
+      collectExternalSignatures([module]).map((sig) => sig.name).filter((name) => name.includes("toFixed")).sort(),
+    ]
+    const [called, declared] = namesOf({ ...mod, constants: [], functions: [fn] })
+    expect(new Set(called)).toEqual(new Set(declared))
+    expect(called).toHaveLength(2)
+    expect(namesOf({ ...mod, constants: [constant], functions: [{ ...fn, body }] })).toEqual([called, declared])
+  })
+
   it("no two calls with different results are provably equal: each false theorem fails, and holds once the two constants are made one", { timeout: 900000 }, async () => {
     const [e, js] = [await fixture(), await node()]
     for (const name of new Set([...DIFFERENT, ...PROVABLE])) {
@@ -267,7 +286,7 @@ describe("an external over an operand whose encoding dropped what the member rea
     const [str, num] = [{ k: "str" }, { k: "num" }] as never[]
     const variable = (ref: string, type: never) => ({ k: "var", ref, type, span })
     const call = { k: "extCall", ext: "x:es/String#prototype.replace", receiver: variable("l:s", str!), args: [variable("l:p", str!), variable("l:f", { k: "fn", params: [str], result: num, throws: null } as never)], type: str, span } as unknown as ExternalCall
-    const { bindings, args } = checkedOperands(call, externalOperands(call, programTypeTable([])), { receiver: "s", args: ["p", "f"] }, { names: { fresh: (base: string) => base } } as never)
+    const { bindings, args } = checkedOperands(call, externalOperands(call, programTypeTable([]), () => undefined), { receiver: "s", args: ["p", "f"] }, { names: { fresh: (base: string) => base } } as never)
     expect({ bindings, args }).toEqual({ bindings: ["let callback ← TsLean.External.called (TsLean.External.positions false s p) f (fun f _ _ => f p) TsLean.External.whole"], args: ["p", "callback"] })
   })
 
@@ -288,11 +307,11 @@ describe("an external over an operand whose encoding dropped what the member rea
     const span = { file: "a.ts", start: 0, end: 0, line: 1, col: 1 } as never
     const fn = { k: "fn", params: [], result: { k: "num" } } as never
     const call = { k: "extCall", ext: "x:es/Array#prototype.join", receiver: { k: "var", ref: "l:fs", type: { k: "array", elem: fn, readonly: false }, span }, args: [], type: { k: "str" }, span } as unknown as ExternalCall
-    const operands = externalOperands(call, programTypeTable([]))
+    const operands = externalOperands(call, programTypeTable([]), () => undefined)
     expect(operands).toEqual({ receiver: { lost: "code" }, args: [] })
     expect(() => checkedOperands(call, operands, { receiver: "fs", args: [] }, {} as never)).toThrow(/`x:es\/Array#prototype\.join` has no emission: it may read the text of a function/)
     // Nor has one whose result is of a type nothing is known of.
     const from = { ...call, receiver: undefined, ext: "x:es/Array#of", type: { k: "ref", decl: "t:a.ts#Missing" } } as unknown as ExternalCall
-    expect(() => checkedOperands(from, externalOperands(from, programTypeTable([])), { receiver: null, args: [] }, {} as never)).toThrow(/`x:es\/Array#of` has no emission: it may read a value the model does not look into/)
+    expect(() => checkedOperands(from, externalOperands(from, programTypeTable([]), () => undefined), { receiver: null, args: [] }, {} as never)).toThrow(/`x:es\/Array#of` has no emission: it may read a value the model does not look into/)
   })
 })

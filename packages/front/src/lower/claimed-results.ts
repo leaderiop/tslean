@@ -4,6 +4,7 @@ import { certain, SyntaxKind, type Node, type SignatureRef, type SymbolRef, type
 import { resolveOrigin } from "../origin.ts"
 import { declarations } from "../types.ts"
 import { literalValue } from "../types/naming.ts"
+import { knownValues, type KnownValue } from "./expr/constant-value.ts"
 import { unionMembers } from "../types/substitution.ts"
 import { findEmbeddedDiagnostic, refuseExpr, type LowerContext } from "./context.ts"
 
@@ -235,9 +236,10 @@ function mergedValues(call: ClaimedCall): Broken | undefined {
 const COUNTED_DEPTH = 21
 
 /** `xs.flat(depth)`: the declared `FlatArray<A, D>` counts the type parameter `D` down, not the argument. A `D` that takes every
- * `number` is the union of every depth, so it holds whatever is given. Any other one counts right only from a whole number of 0 to
- * {@link COUNTED_DEPTH} (`[[1]].flat(-1)` is typed `number[][][]` and copies the list). An absent depth and `undefined` are the depth
- * 1 (ECMA-262 §23.1.3.13 step 3), whatever `D` says: `d?: 2` gives `D` the type `2`. */
+ * `number` is the union of every depth, so it holds whatever is given. Any other one counts right only when the depth is one it names,
+ * and a whole number of 0 to {@link COUNTED_DEPTH} (`[[1]].flat(-1)` is typed `number[][][]` and copies the list). The depth is what
+ * the program writes, never what its type says: `flat(n as 2)`, and a parameter `d: 2`, may be given any number (T-P6-407). An absent
+ * depth and `undefined` are the depth 1 (ECMA-262 §23.1.3.13 step 3), whatever `D` says: `d?: 2` gives `D` the type `2`. */
 function countedDepth(call: ClaimedCall): Broken | undefined {
   const { adapter, types } = call.ctx
   const node = call.argNodes[0]
@@ -248,17 +250,20 @@ function countedDepth(call: ClaimedCall): Broken | undefined {
   const parameter = certain(() => adapter.parameterType(call.signature, 0))
   const counted = membersOf(parameter).filter((part) => !isUndefined(part))
   if (counted.some((part) => adapter.typeFacts(part).has("number"))) return undefined
+  const depths = counted.map((part) => literalValue(types, part))
+  const names = counted.map((part) => textOf(call, part)).join(" | ")
   const type = node === undefined ? undefined : typeOf(call.ctx, node)
-  const given = membersOf(type)
-  if ((node === undefined || given.some(isUndefined)) && !counted.some((part) => literalValue(types, part) === 1)) {
-    return { at, why: `a depth that is absent or \`undefined\` flattens one level, and the declared result counts ${counted.map((part) => textOf(call, part)).join(" | ")}: write the depth, or give the parameter the default 1` }
+  if ((node === undefined || membersOf(type).some(isUndefined)) && !depths.includes(1)) {
+    return { at, why: `a depth that is absent or \`undefined\` flattens one level, and the declared result counts ${names}: write the depth, or give the parameter the default 1` }
   }
-  const isDepth = (part: TypeRef): boolean => {
-    const value = literalValue(types, part)
-    return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= COUNTED_DEPTH
-  }
-  if (node === undefined || (given.length > 0 && given.every((part) => isUndefined(part) || isDepth(part)))) return undefined
-  return { at, why: `the declared result counts the depth down from a whole number of 0 to ${COUNTED_DEPTH}, and ${textOf(call, type)} is not one` }
+  if (node === undefined) return undefined
+  const given = knownValues(call.ctx, node)
+  if ("why" in given) return { at, why: `the declared result counts the depth ${names} that the type of the argument says, and the program does not fix its value: ${given.why}: write the depth as a number` }
+  const isDepth = (value: KnownValue): boolean => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= COUNTED_DEPTH
+  const wrong = given.find((value) => value !== undefined && !isDepth(value))
+  if (wrong !== undefined) return { at, why: `the declared result counts the depth down from a whole number of 0 to ${COUNTED_DEPTH}, and \`${String(wrong)}\` is not one` }
+  const others = given.filter((value) => !depths.includes(value ?? 1))
+  return others.length === 0 ? undefined : { at, why: `the declared result counts the depth ${names}, and the depth given ${given.length === 1 ? "is" : "may be"} ${others.map((value) => (value === undefined ? "`undefined`, which flattens one level" : `\`${String(value)}\``)).join(" or ")}` }
 }
 
 /** Did the checker itself prove what the predicate `node` claims: a function of the program that writes no result type (TypeScript

@@ -1,9 +1,8 @@
-import { fieldValueType, recordOf } from "@ts-lean/tsir"
+import { fieldValueType, recordOf, writtenValues } from "@ts-lean/tsir"
 import type { Place, TsirExpr, TsirField, TsirTag, TsirType } from "@ts-lean/tsir"
 import { NARROW_FAIL } from "../convert.ts"
 import { arg, declsOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
-import { valueBranches } from "../held-types.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import { projName } from "../names.ts"
 import type { DeclarationScope } from "../scope.ts"
@@ -71,20 +70,9 @@ function placeType(place: Place, ctx: DeclarationScope): TsirType | undefined {
   return held === undefined ? undefined : presentType(held, ctx)
 }
 
-/** Is the value of `expr` the literal `tag`, by what is written and not by its type: the literal itself, a constant or a `const` it
- * initialises, or a conditional, an `&&`, `||`, `??` or a cast of such values? `judged` holds the answer for each name met so far. A name
- * met again inside its own initialiser (two modules that import a constant from each other) writes no literal. */
-function writesTag(expr: TsirExpr, tag: TsirTag, ctx: DeclarationScope, judged = new Map<string, boolean>()): boolean {
-  if (expr.k === "lit") return expr.value === tag
-  if (expr.k !== "var") return valueBranches(expr)?.every((branch) => writesTag(branch, tag, ctx, judged)) === true
-  const id = String(expr.ref)
-  const known = judged.get(id)
-  if (known !== undefined) return known
-  judged.set(id, false)
-  const init = initialiserOf(id, ctx)
-  const writes = init !== undefined && writesTag(init, tag, ctx, judged)
-  judged.set(id, writes)
-  return writes
+/** Is the value of `expr` the literal `tag`, by what is written and not by its type ({@link writtenValues})? */
+function writesTag(expr: TsirExpr, tag: TsirTag, ctx: DeclarationScope): boolean {
+  return writtenValues(expr, (use) => initialiserOf(String(use.ref), ctx))?.every((value) => value === tag) === true
 }
 
 /** What the spread of `value` gives the field `name` of the record it is copied into: the field that is read, and its read out of the term

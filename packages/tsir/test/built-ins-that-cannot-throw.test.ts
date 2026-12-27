@@ -317,6 +317,9 @@ describe("what a built-in can throw by itself (T-P6-322)", () => {
     expect(["l:minus", "l:sum", "l:param", "v:a"].map((ref) => of(name(ref)))).toEqual(Array(4).fill(["RangeError"]))
     expect(of(negated(name("l:minus")))).toEqual([])
     expect(of(negated(exprOf(literal("-2"))))).toEqual(["RangeError"])
+    // One of two values: the second is out of range.
+    const choice = (then: TsirExpr, other: TsirExpr): TsirExpr => ({ k: "cond", test: name("l:param"), then, else: other, type: NUM, span }) as TsirExpr
+    expect([of(choice(exprOf(literal(2)), exprOf(literal(200)))), of(choice(exprOf(literal(2)), exprOf(literal(2))))]).toEqual([["RangeError"], []])
     expect(of({ k: "libConst", model: "lib:es/NaN#value", type: NUM, span } as unknown as TsirExpr)).toEqual(["RangeError"])
   })
 

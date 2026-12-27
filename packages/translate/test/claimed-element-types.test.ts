@@ -40,7 +40,7 @@ describe("a test of an element that only the library's declaration types (T-P6-3
     for (const name of CLAIMED) expect(input[name](), name).toBe(false)
     const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     const own = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`))
-    expect(own.filter((o) => o.status !== "extracted").map((o) => [o.decl.split("#")[1], o.codes.map(String)])).toEqual([...CLAIMED, "lastAdded"].map((name) => [name, ["TSL-E214"]]))
+    expect(own.filter((o) => o.status !== "extracted").map((o) => [o.decl.split("#")[1], o.codes.map(String)])).toEqual([...CLAIMED, "lastAdded", "flattened"].map((name) => [name, ["TSL-E214"]]))
     const mod = program.modules.find((m) => m.path === REL) as TsirModule
     expect([...translate([mod]).declarations].filter(([, d]) => d.status !== "emitted")).toEqual([])
     const body = moduleText(mod).join("\n")

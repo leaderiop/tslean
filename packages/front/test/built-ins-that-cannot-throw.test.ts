@@ -123,6 +123,18 @@ describe("what a built-in without a model can throw (T-P6-322)", () => {
     expect([inBody, inConstant, elsewhere].map(context.writable)).toEqual([false, false, true])
   })
 
+  it("a name read in a function and one read in a constant have what the constant they name was given", () => {
+    const num: TsirType = { k: "num" }
+    const digits = (): Extract<TsirExpr, { k: "var" }> => ({ k: "var", ref: "v:input.ts#DIGITS" as never, type: num, span })
+    const [inBody, inConstant] = [digits(), digits()]
+    const two: TsirExpr = { k: "lit", value: 2, type: num, span }
+    const constant = (name: string, value: TsirExpr) => ({ id: `v:input.ts#${name}`, name, exported: false, value, type: num, span })
+    const program = syntheticProgram([{ name: "f", body: [{ k: "expr", expr: inBody }] }])
+    const [module] = program.modules
+    const context = programThrowContext({ ...program, modules: [{ ...module!, constants: [constant("DIGITS", two), constant("OTHER", inConstant)] as never }] })
+    expect([inBody, inConstant].map(context.initialiser)).toEqual([two, two])
+  })
+
   it("a refusal of another rule is not touched: the texts of a date have no model", async () => {
     for (const name of ["utcText", "isoInTry", "isoAlone"] as const) expect(await fnOf(name), name).toBeUndefined()
     expect((await extraction()).program.diagnostics.filter((d) => /Date#to(UTC|ISO)String/.test(d.message)).map((d) => d.code)).toEqual(["TSL-E214", "TSL-E214", "TSL-E214"])

@@ -4,7 +4,7 @@ import type { TranslatorCode } from "./refusal.ts"
 import type { FixedDetails } from "./externals.ts"
 import { fixedDetails, libraryArgTypes } from "./library-args.ts"
 import { localBuilderRebindings } from "./builders.ts"
-import { idModule, idName, typeTable, valueCodec } from "@ts-lean/tsir"
+import { idModule, idName, initialisersIn, typeTable, valueCodec } from "@ts-lean/tsir"
 import { externalOperands, formOfValue } from "@ts-lean/tsir/builtins"
 import type { CallForm } from "@ts-lean/tsir/builtins"
 
@@ -501,6 +501,10 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   }
 
   const usesMemo = new Map<string, readonly ExternalUse[]>()
+  const constantValue = (id: string): TsirExpr | undefined => {
+    const declaration = declarations.get(id)
+    return declaration?.kind === "constant" ? declaration.node.value : undefined
+  }
   const table = typeTable(types)
   const externalUses = (path: string): readonly ExternalUse[] => {
     const cached = usesMemo.get(path)
@@ -509,12 +513,12 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     const out: ExternalUse[] = []
     if (m !== undefined) {
       // Functions first, then constants; the whole node (specs included), not only the emitted parts.
-      walkIds([m.functions, m.constants], m.path, (_id, edge, node) => {
+      for (const owner of [...m.functions, ...m.constants]) walkIds(owner, m.path, (_id, edge, node) => {
         if (edge !== "external" || rebound.has(node)) return
         // The program's declaration table, as the emitter's `extCall` reads it: both declare the same calling type (T-FLOW-31).
         const call = node as unknown as Extract<TsirExpr, { readonly k: "extCall" }>
         const args = libraryArgTypes(call, table)
-        const fixed = fixedDetails(externalOperands(call, table))
+        const fixed = fixedDetails(externalOperands(call, table, initialisersIn(owner, constantValue)))
         const receiver = node.receiver as { readonly type: TsirType } | undefined
         out.push({ ext: String(node.ext), args, type: node.type as TsirType, ...(receiver === undefined ? {} : { receiver: receiver.type }), ...(fixed === undefined ? {} : { fixed }) })
       })

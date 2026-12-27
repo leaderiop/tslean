@@ -23,6 +23,13 @@ export function toFixedSame(): boolean { const a = 1; const b = 1; return a.toFi
 export function toStringSame(): boolean { const a = 1; const b = 1; return a.toString() === b.toString() }
 export function joinSame(): boolean { return [1].join() === [1].join() }
 export function jsonIndentSame(): boolean { return JSON.stringify({ a: 1 }, null, 2) === JSON.stringify({ a: 1 }, null, 2) }
+function isHalf(x: number): x is 0.5 { return x !== 0 }
+function isOne(x: number): x is 1 { return x !== 0 }
+const sine = (x: number): boolean => isHalf(x) && Math.sin(x) < Math.sin(x)
+const sameText = (x: number, y: number): boolean => (isOne(x) && isOne(y) ? [x].join() === [y].join() : true)
+export function sineSame(): boolean { return Math.sin(1) < Math.sin(1) }
+export function sinePredicate(): boolean { return sine(200 / 7) }
+export function joinPredicate(): boolean { return sameText(0.25, 0.25) }
 export function localeSame(): boolean { const a = 1; const b = 1; return a.toLocaleString() === b.toLocaleString() }
 export function jsonSame(): boolean { const p: P = { a: 1, b: 2 }; const q: P = { a: 1, b: 2 }; return JSON.stringify(p) === JSON.stringify(q) }
 export function jsonIndentRecordSame(): boolean { const p: P = { a: 1, b: 2 }; const q: P = { a: 1, b: 2 }; return JSON.stringify(p, null, 2) === JSON.stringify(q, null, 2) }

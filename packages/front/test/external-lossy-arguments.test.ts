@@ -11,13 +11,10 @@ const ROOT = decodeURIComponent(new URL("../../..", import.meta.url).pathname.re
 const DIR = "packages/front/test/fixtures/external-lossy-arguments"
 const FILE = `${DIR}/input.ts`
 
-const ZERO = "is a zero whose sign the program does not show, and the model has one zero"
 const KEYS = "holds an object with declared keys, and the model does not know which keys it has at run time nor their order"
 const OBJECT = "holds an object whose identity or state (frozen, sealed) the model does not have"
 const CODE = "holds a function, and the model does not have its text nor tell apart two functions it cannot run"
 const REFUSED: readonly (readonly [name: string, external: string, operand: string, loss: string])[] = [
-  ["zeroSign", "es/Number#prototype.toLocaleString", "its receiver", ZERO],
-  ["zeroSignOfArgument", "es/Math#atan2", "argument 1", ZERO],
   ["keyOrder", "es/JSON#stringify", "argument 1", KEYS],
   ["keyOrderIndented", "es/JSON#stringify", "argument 1", KEYS],
   ["keyList", "es/ObjectConstructor#keys", "argument 1", KEYS],
@@ -55,6 +52,8 @@ const ACCEPTED = [
   "groupedByNumber", "groupedByChoice", "entriesOfMap", "writtenTag", "writtenTags", "writtenOrNull", "onlyTag", "ownTag", "mergedTag",
   "countedFrom", "indexesFrom", "absentFrom", "defaultFrom", "voidFrom", "replacedAt", "replacedAllAt", "replacerOfNumber", "replacerConstant", "absentReplacer", "restFrom", "restReplacer", "restComparator", "restUnread", "paddedReplacer", "eachOfPair",
   "seenList", "seenFewer", "seenPairs", "seenFields", "seenWritten", "seenWrittenOne", "seenWrittenValues", "seenWrittenPairs", "seenMerged", "seenAnswers", "seenFold", "seenScalars",
+  // The sign of a zero is the one its `const` was given (T-P6-407).
+  "zeroSign", "zeroSignOfArgument",
 ]
 
 describe("an external over an operand whose encoding drops what it may read (T-P6-293)", () => {

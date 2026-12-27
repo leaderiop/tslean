@@ -25,6 +25,7 @@ import { allFields, fieldValueType, recordsOf, unaliased, type RecordDecl, type 
 import { alignFunctionParams } from "../flows.ts"
 import type { TsirExpr, TsirTag, TsirType, TsirTypeDecl, TypeId } from "../schema.ts"
 import { isUnknownType } from "../unknown.ts"
+import { writtenValues, type Initialiser } from "../written-value.ts"
 import { builtinCallOf } from "./catalogue.ts"
 import { isDateValueType } from "./forms.ts"
 import { arrayLikeOf, BUILTIN_FLOW_FACTS, functionOperand, givenLength, indexKey, isJsonScalar, isText } from "./flow-facts.ts"
@@ -33,7 +34,7 @@ import { isRegExpValueType } from "./regex.ts"
 export type ExternalCall = Extract<TsirExpr, { readonly k: "extCall" }>
 
 /** A detail the encoding of an operand drops and a run does not see. */
-export type OperandLoss = "zeroSign" | "keys" | "object" | "code" | "uninterpreted" | "void"
+export type OperandLoss = "keys" | "object" | "code" | "uninterpreted" | "void"
 
 /** How a member reads an operand. What the type of the operand says is in the constant's name for each of them, so a value that is
  * moved to a place of another type (`U` for the variant `X`) keeps it:
@@ -209,12 +210,10 @@ const NONE: OperandCheck = { k: "none" }
 const KEPT: JudgedOperand = { check: NONE }
 const isLost = (o: JudgedOperand): o is { readonly lost: OperandLoss } => "lost" in o
 
-/** The number an expression is, as the program writes it: a literal or its negation, or a value of a literal type.
- * `signed`: the sign of a zero is known; a literal type does not have it (`const z = -0` has the type `0`). */
-function writtenNumber(expr: TsirExpr, type: TsirType): { readonly value: number; readonly signed: boolean } | undefined {
-  if (expr.k === "lit" && typeof expr.value === "number") return { value: expr.value, signed: true }
-  if (expr.k === "num" && expr.op === "neg" && expr.args[0]?.k === "lit" && typeof expr.args[0].value === "number") return { value: -expr.args[0].value, signed: true }
-  return type.k === "lit" && typeof type.value === "number" ? { value: type.value, signed: false } : undefined
+/** The one number `expr` is, by what the program writes ({@link writtenValues}). */
+function writtenNumber(expr: TsirExpr, initialiser: Initialiser): number | undefined {
+  const [value, ...others] = writtenValues(expr, initialiser) ?? []
+  return typeof value === "number" && others.length === 0 ? value : undefined
 }
 
 /** What is fixed of a value, from what is fixed of its parts: nothing when nothing is. */
@@ -265,8 +264,8 @@ function judgeType(type: TsirType, use: Operand, held: boolean, types: TypeTable
     case "num":
       return { check: { k: "num", sign: full === "all" } }
     case "lit":
-      if (typeof t.value !== "number" || (Number.isInteger(t.value) && (t.value !== 0 || full !== "all"))) return KEPT
-      return { check: { k: "num", sign: full === "all" } }
+      // A number of a literal type is any number: a cast or a predicate may claim the type (T-P6-407).
+      return typeof t.value === "number" ? { check: { k: "num", sign: full === "all" } } : KEPT
     case "str":
     case "bool":
     case "bigint":
@@ -440,30 +439,29 @@ function judgeRecord(record: RecordDecl, use: OperandUse, types: TypeTable, open
 }
 
 /** The operand `expr`, which lands at `target` (the calling type of its position, or its own type), read as `use`. */
-function judge(expr: TsirExpr, target: TsirType, use: Operand, held: boolean, types: TypeTable): JudgedOperand {
+function judge(expr: TsirExpr, target: TsirType, use: Operand, held: boolean, types: TypeTable, initialiser: Initialiser): JudgedOperand {
   const items = typeof use === "string" ? use : use.items
   if (use === "carry") return KEPT
-  const own = unaliased(expr.type, { resolve: (id) => types.decl(id) })
-  const written = writtenNumber(expr, own)
+  const written = writtenNumber(expr, initialiser)
   if (written !== undefined) {
-    if (!Number.isInteger(written.value)) return { check: NONE, fixed: String(written.value) }
-    if (written.value !== 0 || items === "value" || items === "text" || items === "json") return KEPT
-    return written.signed ? { check: NONE, fixed: Object.is(written.value, -0) ? "-0" : "0" } : { lost: "zeroSign" }
+    if (!Number.isInteger(written)) return { check: NONE, fixed: String(written) }
+    if (written !== 0 || items === "value" || items === "text" || items === "json") return KEPT
+    return { check: NONE, fixed: Object.is(written, -0) ? "-0" : "0" }
   }
   const landing = types.resolve(target)
   if (landing.k === "type" && landing.ty.k === "option" && (expr.k === "array" || expr.k === "object")) {
     const { some, none } = landing.ty
-    return within(judge(expr, some, use, held, types), (check) => ({ k: "option", some: check, none }))
+    return within(judge(expr, some, use, held, types, initialiser), (check) => ({ k: "option", some: check, none }))
   }
   if (landing.k === "decl" && landing.decl.k === "union" && expr.k === "object") {
     const union = landing.decl
     const variant = union.variants.find((v) => v.record === expr.decl)
-    if (variant !== undefined) return within(judge(expr, { k: "ref", decl: variant.record }, use, held, types), (check) => ({ k: "variant", union: union.id, tag: variant.tag, check }))
+    if (variant !== undefined) return within(judge(expr, { k: "ref", decl: variant.record }, use, held, types, initialiser), (check) => ({ k: "variant", union: union.id, tag: variant.tag, check }))
   }
   if (expr.k === "array" && items !== "iterate" && items !== "entries" && landing.k === "type" && (landing.ty.k === "array" || landing.ty.k === "tuple") && expr.items.every((item) => item.k === "item")) {
     // A list written here: nobody holds or froze it, and each element is judged as it is written.
     const at = landing.ty
-    const parts = expr.items.map((item, i) => judge(item.value, at.k === "array" ? at.elem : (at.elems[i] ?? item.value.type), items, true, types))
+    const parts = expr.items.map((item, i) => judge(item.value, at.k === "array" ? at.elem : (at.elems[i] ?? item.value.type), items, true, types, initialiser))
     return joined(parts, (checks) => ({ k: at.k === "array" ? "items" : "tuple", items: checks }))
   }
   const reads = items === "json" || items === "text" || items === "value" ? items : items === "own" || items === "members" ? "carry" : "all"
@@ -475,8 +473,8 @@ function judge(expr: TsirExpr, target: TsirType, use: Operand, held: boolean, ty
     if (expr.fields.some((f) => !fields.has(f.name) && !tags.has(f.name))) return { lost: "keys" }
     // Read by index (§23.1.2.1 step 7): ToLength of its `length` (§7.1.20), and the values at the indices below it, moved. The order of
     // the keys is not seen, and an index it does not have and one that holds `undefined` give one element.
-    if (items === "iterate" && fields.has("length")) return joined(expr.fields.map((f) => (f.name === "length" ? judge(f.value, f.value.type, "value", true, types) : KEPT)), (checks) => ({ k: "fields", fields: expr.fields.map((f, i) => ({ name: f.name, check: checks[i]! })) }))
-    const parts = expr.fields.map((f) => (fields.has(f.name) ? judge(f.value, fieldValueType(fields.get(f.name)!), reads, true, types) : KEPT))
+    if (items === "iterate" && fields.has("length")) return joined(expr.fields.map((f) => (f.name === "length" ? judge(f.value, f.value.type, "value", true, types, initialiser) : KEPT)), (checks) => ({ k: "fields", fields: expr.fields.map((f, i) => ({ name: f.name, check: checks[i]! })) }))
+    const parts = expr.fields.map((f) => (fields.has(f.name) ? judge(f.value, fieldValueType(fields.get(f.name)!), reads, true, types, initialiser) : KEPT))
     return joined(parts, (checks) => ({ k: "fields", fields: expr.fields.map((f, i) => ({ name: f.name, check: checks[i]! })) }), (texts) => `{${expr.fields.map((f, i) => (fields.has(f.name) ? `${JSON.stringify(f.name)}:${texts[i]!}` : tagText(tags.get(f.name)!))).join(",")}}`)
   }
   const kept = judgeType(expr.type, use, held, types)
@@ -738,8 +736,9 @@ function movedUnseen(call: ExternalCall, operand: Given, use: OperandUse, types:
 /** The operands of an external call, each judged: the receiver (at the payload of an optional chain) and the arguments at
  * the types they land at. Every one goes through {@link told}, whatever its member reads: what its type says is in the constant's
  * name, and what the type of the result says is, when it says something (`result`; a list of functions may be moved to a type whose
- * parameters say more than those of the operand). */
-export function externalOperands(call: ExternalCall, types: TypeTable): { readonly receiver?: JudgedOperand; readonly args: readonly JudgedOperand[]; readonly result?: JudgedOperand } {
+ * parameters say more than those of the operand). `initialiser` gives the constants behind the names of the call: a number they write is
+ * known as one written in the call is. */
+export function externalOperands(call: ExternalCall, types: TypeTable, initialiser: Initialiser): { readonly receiver?: JudgedOperand; readonly args: readonly JudgedOperand[]; readonly result?: JudgedOperand } {
   const builtin = builtinCallOf(call)
   const instance = builtin?.ref.placement === "instance"
   const row = builtin === undefined ? undefined : ROWS.get(`${builtin.ref.owner}#${instance ? "prototype." : ""}${builtin.ref.member}`)
@@ -763,7 +762,7 @@ export function externalOperands(call: ExternalCall, types: TypeTable): { readon
   const receiverType = call.receiver?.type
   const payload = receiverType?.k === "option" ? receiverType.some : receiverType
   const receives = reads?.receiver ?? "all"
-  const receiver = call.receiver === undefined || payload === undefined ? undefined : moved(call.receiver.type === payload ? judge(call.receiver, payload, receives, held, types) : judgeType(payload, receives, held, types), { type: payload, expr: call.receiver }, receives)
+  const receiver = call.receiver === undefined || payload === undefined ? undefined : moved(call.receiver.type === payload ? judge(call.receiver, payload, receives, held, types, initialiser) : judgeType(payload, receives, held, types), { type: payload, expr: call.receiver }, receives)
   const argument = (arg: TsirExpr, i: number): JudgedOperand => {
     if (functionOperand(arg.type, { resolve: (id) => types.decl(id) }) !== undefined) {
       const check = callbackCheck(call, i, targets?.[i], types)
@@ -772,7 +771,7 @@ export function externalOperands(call: ExternalCall, types: TypeTable): { readon
       if (builtin === undefined || builtin.row.facts.callbacks.some((flow) => flow.arg === i)) return { lost: "code" }
     }
     const [target, use] = [targets?.[i] ?? arg.type, argumentUse(i)]
-    return moved(judge(arg, target, use, held, types), { type: target, expr: arg }, use)
+    return moved(judge(arg, target, use, held, types, initialiser), { type: target, expr: arg }, use)
   }
   const args = call.args.map((arg, i) => told(argument(arg, i), targets?.[i] ?? arg.type, types))
   const result = told(KEPT, call.type, types)
@@ -797,6 +796,7 @@ export function readsVoid(call: Extract<TsirExpr, { readonly k: "libCall" | "ext
   const spread = facts?.valueArgs.some((flow) => flow.spread !== undefined && call.args.some((arg, i) => (flow.rest ? i >= flow.arg : i === flow.arg) && isVoid(arg.type)))
   if (answers || spread === true) return true
   if (facts === undefined && call.k === "libCall") return false
-  const { receiver, args } = externalOperands(call as unknown as ExternalCall, types)
+  // What a name was given does not matter here: a `void` is told by its type.
+  const { receiver, args } = externalOperands(call as unknown as ExternalCall, types, () => undefined)
   return [...(receiver === undefined ? [] : [receiver]), ...args].some((operand) => isLost(operand) && operand.lost === "void")
 }

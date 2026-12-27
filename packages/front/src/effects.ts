@@ -1,4 +1,4 @@
-import { clockConstantProblem, clockReaders, clockUseProblem, clockUses, exprParts, isPrimitiveType, programTypeTable, unaliased, walkExpr, walkStmts, type DeclId, type LocalId, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirVisitor } from "@ts-lean/tsir"
+import { clockConstantProblem, clockReaders, clockUseProblem, clockUses, exprParts, initialisersIn, isPrimitiveType, programTypeTable, unaliased, walkExpr, walkStmts, type DeclId, type LocalId, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirVisitor } from "@ts-lean/tsir"
 import { builtinCallThrows, builtinRef, type ThrowContext, type TypeResolver } from "@ts-lean/tsir/builtins"
 import { findReceiverMutations } from "./lower/receiver-mutation.ts"
 import { programFreshResults } from "./ownership/local.ts"
@@ -30,37 +30,27 @@ export function programThrowContext(program: TsirProgram): ThrowContext {
   return {
     types: programTypeResolver(program),
     writable: (call) => !(unwritable ??= refusedWrites()).has(call),
-    initialiser: (use) => (initialisers ??= constInitialisers(program, roots())).get(use),
+    initialiser: (use) => (initialisers ??= constInitialisers(program)).get(use),
   }
 }
 
-/** The initialiser behind each use of a `const`, of a declaration or of a module. The id of a local is unique inside its
- * declaration only, so the uses are found one declaration at a time. */
-function constInitialisers(program: TsirProgram, roots: readonly (readonly TsirStmt[] | TsirExpr)[]): ReadonlyMap<TsirExpr, TsirExpr> {
+/** The initialiser behind each use of a `const`, of a declaration or of a module. */
+function constInitialisers(program: TsirProgram): ReadonlyMap<TsirExpr, TsirExpr> {
   const constants = new Map(program.modules.flatMap((m) => m.constants).map((constant) => [String(constant.id), constant.value]))
   const found = new Map<TsirExpr, TsirExpr>()
-  for (const root of roots) {
-    const locals = new Map<string, TsirExpr>()
-    const uses: Extract<TsirExpr, { readonly k: "var" }>[] = []
+  for (const owner of program.modules.flatMap((m) => [...m.functions, ...m.constants])) {
+    const initialiser = initialisersIn(owner, (id) => constants.get(id))
     const visitor: TsirVisitor = {
-      stmt: (s) => {
-        if (s.k === "let" && !s.mutable && s.init !== null) locals.set(String(s.id), s.init)
-      },
       expr: (e) => {
-        if (e.k === "var") uses.push(e)
+        const init = e.k === "var" ? initialiser(e) : undefined
+        if (init !== undefined) found.set(e, init)
       },
     }
-    if (isBody(root)) walkStmts(root, visitor)
-    else walkExpr(root, visitor)
-    for (const use of uses) {
-      const init = locals.get(String(use.ref)) ?? constants.get(String(use.ref))
-      if (init !== undefined) found.set(use, init)
-    }
+    if ("body" in owner) walkStmts(owner.body, visitor)
+    else walkExpr(owner.value, visitor)
   }
   return found
 }
-
-const isBody = (root: readonly TsirStmt[] | TsirExpr): root is readonly TsirStmt[] => Array.isArray(root)
 
 /** Refine every function's `EffectSummary.throws` to a fixpoint over the
  * module-local call graph (T-P0-10): a function throws if its body throws,

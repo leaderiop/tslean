@@ -18,7 +18,7 @@
  * refused: each such call relies on the function answering equal calls equally, a located `external` assumption
  * ({@link functionInputAssumptions}). Equal is equal in the model there too, so the assumption also says that the function
  * tells apart no two values the model holds as one (T-P6-293): `f(0.25) - f(0.75)` is 0 for every Lean `f`. */
-import { idName, programTypeTable, pushAll, typeTable, walkExpr, walkStmts, type Assumption, type DeclId, type LibModelId, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type TypeTable } from "@ts-lean/tsir"
+import { idName, initialisersIn, programTypeTable, pushAll, typeTable, walkExpr, walkStmts, type Assumption, type DeclId, type Initialiser, type LibModelId, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type TypeTable } from "@ts-lean/tsir"
 import { builtinCallOf, externalFixity, externalOperands, type OperandLoss } from "@ts-lean/tsir/builtins"
 import type { LateRefusal } from "./lower/module.ts"
 import { listExactConstantReflection } from "./ownership/exact.ts"
@@ -29,7 +29,6 @@ type ExternalCall = Extract<TsirExpr, { readonly k: "extCall" }>
 
 /** What each loss is, in a message. */
 const LOSSES: Readonly<Record<OperandLoss, string>> = {
-  zeroSign: "is a zero whose sign the program does not show, and the model has one zero",
   keys: "holds an object with declared keys, and the model does not know which keys it has at run time nor their order",
   object: "holds an object whose identity or state (frozen, sealed) the model does not have",
   code: "holds a function, and the model does not have its text nor tell apart two functions it cannot run",
@@ -38,14 +37,14 @@ const LOSSES: Readonly<Record<OperandLoss, string>> = {
 }
 
 /** Why the call has no value in the model, or `null` when its operands, as the model holds them, fix its result. */
-function problem(call: ExternalCall, registry: LibraryRegistry, types: TypeTable): string | null {
+function problem(call: ExternalCall, registry: LibraryRegistry, types: TypeTable, initialiser: Initialiser): string | null {
   const fixity = externalFixity(call.ext)
   const name = call.ext.replace(/^x:/, "")
   if (fixity !== "fixed" && registry.get(`pkg:${name}` as LibModelId)?.deterministic !== true) {
     const why = fixity === "varies" ? "gives a result its arguments do not determine" : "is an external the model knows nothing about: its result may differ between two calls with the same arguments"
     return `\`${name}\` ${why}, and the model would hold it as one fixed function of them, so two calls would be provably equal (T-P6-89)`
   }
-  const operands = externalOperands(call, types)
+  const operands = externalOperands(call, types, initialiser)
   const judged = [...(operands.receiver === undefined ? [] : [{ what: "its receiver", operand: operands.receiver }]), ...operands.args.map((operand, i) => ({ what: `argument ${i + 1}`, operand })), ...(operands.result === undefined ? [] : [{ what: "its result", operand: operands.result }])]
   for (const { what, operand } of judged) {
     // Which `void` is known to be `undefined` is seen by the translator, which refuses the read of any other (`void-values.ts`).
@@ -63,20 +62,22 @@ export function externalReadRefusals(program: TsirProgram, registry: LibraryRegi
   listExactConstantReflection(listed)
   const types = programTypeTable(listed.modules)
   const out: LateRefusal[] = []
-  const judge = (decl: DeclId, walk: (visitor: TsirVisitor) => void): void => {
+  const constants = new Map(listed.modules.flatMap((module) => module.constants).map((constant) => [String(constant.id), constant.value]))
+  const judge = (decl: TsirFunction | TsirConst, walk: (visitor: TsirVisitor) => void): void => {
+    const initialiser = initialisersIn(decl, (id) => constants.get(id))
     let first: { readonly why: string; readonly span: SourceSpan } | undefined
     walk({
       expr: (e) => {
         if (first !== undefined || e.k !== "extCall") return
-        const why = problem(e, registry, types)
+        const why = problem(e, registry, types, initialiser)
         if (why !== null) first = { why, span: e.span }
       },
     })
-    if (first !== undefined) out.push({ decl, code: "TSL-E214", message: `line ${first.span.line}: ${first.why}`, span: first.span })
+    if (first !== undefined) out.push({ decl: decl.id, code: "TSL-E214", message: `line ${first.span.line}: ${first.why}`, span: first.span })
   }
   for (const module of listed.modules) {
-    for (const constant of module.constants) judge(constant.id, (visitor) => walkExpr(constant.value, visitor))
-    for (const fn of module.functions) judge(fn.id, (visitor) => walkStmts(fn.body, visitor))
+    for (const constant of module.constants) judge(constant, (visitor) => walkExpr(constant.value, visitor))
+    for (const fn of module.functions) judge(fn, (visitor) => walkStmts(fn.body, visitor))
   }
   return out
 }

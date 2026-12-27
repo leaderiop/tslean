@@ -1,5 +1,6 @@
 import { PRIMITIVE_KINDS } from "../decls.ts"
 import type { TsirExpr, TsirType } from "../schema.ts"
+import { writtenValues, type Initialiser } from "../written-value.ts"
 import { builtinCallOf, GREATEST_TEXT_LENGTH, type BuiltinError, type ThrowArgKind, type ThrowCondition } from "./catalogue.ts"
 import { libCallThrows, type TypeResolver } from "./forms.ts"
 import { isRegExpValueType } from "./regex.ts"
@@ -15,9 +16,7 @@ export interface ThrowContext {
   /** Whether the storage `call` writes is known to take the write: no `Object.freeze` or `seal` can have reached it. Asked only
    * of a call that writes. */
   readonly writable: (call: TsirExpr) => boolean
-  /** The expression that gave a `const` its value, for a use of its name. `undefined` for any other name: a parameter, a `let`
-   * that may be written, a name bound by a pattern. */
-  readonly initialiser: (use: Extract<TsirExpr, { readonly k: "var" }>) => TsirExpr | undefined
+  readonly initialiser: Initialiser
 }
 
 /** The errors `call` can throw by itself, in the order of its row; `"anything"` for one the catalogue does not name. A
@@ -39,29 +38,10 @@ interface Known {
   readonly value: unknown
 }
 
-/** The value the program computes for `expr`, where it is written: a literal, its negation, `undefined`, or a `const` that is
- * initialised with one. A cast is transparent (`2 as const` is 2). A type is no evidence: `dyn() as 2`, a predicate
- * `n is 2` and a parameter `d: 2` give the type `2` to any number, and nothing tests it. */
-function known(expr: TsirExpr, context: ThrowContext, seen: ReadonlySet<TsirExpr> = new Set()): Known | undefined {
-  switch (expr.k) {
-    case "lit":
-      return { value: expr.value }
-    case "libConst":
-      return expr.model === "lib:es/undefined#value" ? { value: undefined } : undefined
-    case "num": {
-      const operand = expr.op === "neg" && expr.args[0] !== undefined ? known(expr.args[0], context, seen) : undefined
-      return typeof operand?.value === "number" ? { value: -operand.value } : undefined
-    }
-    case "assumeCast":
-      return known(expr.arg, context, seen)
-    case "var": {
-      const init = context.initialiser(expr)
-      // Two modules that import each other can initialise two constants with each other.
-      return init === undefined || seen.has(init) ? undefined : known(init, context, new Set([...seen, init]))
-    }
-    default:
-      return undefined
-  }
+/** The one value the program writes for `expr`: {@link writtenValues}, never what its type says. */
+function known(expr: TsirExpr, context: ThrowContext): Known | undefined {
+  const values = writtenValues(expr, context.initialiser)
+  return values?.length === 1 ? { value: values[0] } : undefined
 }
 
 /** The value of argument `i`: `undefined` where there is none, as JavaScript passes it. */

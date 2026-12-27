@@ -1,5 +1,5 @@
-import { baseTypeOf, fieldValueType, recordOf, recordsOf, resolveDecl, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
-import type { TsirConst, TsirExpr, TsirFunction, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { baseTypeOf, fieldValueType, onceGivenLocals, recordOf, recordsOf, resolveDecl, unaliased } from "@ts-lean/tsir"
+import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { declResolver, isDateValueType, isErrorValueType, isRegExpValueType } from "@ts-lean/tsir/builtins"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import { declsOf } from "../emission.ts"
@@ -214,23 +214,9 @@ export function moduleFunctionSig(id: string, ctx: DeclarationScope): { readonly
   return ctx.program.facts.functions.get(id)
 }
 
-const constLocalIndex = new WeakMap<TsirFunction | TsirConst, ReadonlyMap<string, TsirExpr>>()
-
-/** What each `const` local of the declaration `source` is initialised with, by its id. */
-function constLocals(source: TsirFunction | TsirConst): ReadonlyMap<string, TsirExpr> {
-  const known = constLocalIndex.get(source)
-  if (known !== undefined) return known
-  const inits = new Map<string, TsirExpr>()
-  const visitor = { stmt: (s: TsirStmt): void => { if (s.k === "let" && !s.mutable && s.init !== null) inits.set(String(s.id), s.init) } }
-  if ("body" in source) walkStmts(source.body, visitor)
-  else walkExpr(source.value, visitor)
-  constLocalIndex.set(source, inits)
-  return inits
-}
-
 /** What the module constant or the `const` local `id` is initialised with. */
 export function initialiserOf(id: string, ctx: DeclarationScope): TsirExpr | undefined {
-  if (id.startsWith("l:")) return constLocals(ctx.names.source).get(id)
+  if (id.startsWith("l:")) return onceGivenLocals(ctx.names.source).get(id)
   const declaration = ctx.program.declaration(id)
   return declaration?.kind === "constant" ? declaration.node.value : undefined
 }

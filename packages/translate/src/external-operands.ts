@@ -16,7 +16,6 @@ import { tyOf } from "./emission.ts"
 type Operands = ReturnType<typeof externalOperands>
 
 const LOST: Readonly<Record<OperandLoss, string>> = {
-  zeroSign: "the sign of a zero",
   keys: "the keys of an object",
   object: "the identity and the state of an object",
   code: "the text of a function and what it does outside the model",

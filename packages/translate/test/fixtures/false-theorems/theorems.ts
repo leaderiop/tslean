@@ -41,6 +41,12 @@ const equalCalls = (by = ""): string => `by
   simp_all${by}`
 const EQUAL_CALLS = equalCalls()
 
+/** The same where the operands are computed, and by functions of the module of `$f`. */
+const equalNumbers = (...through: readonly string[]): string => `by
+  simp only [$f, ${through.map((name) => `$module.${name}, `).join("")}frac_of_div, frac_ne_zero, pure_bind, bind_pure, Bool.not_false, ite_true]
+  repeat refine ne_ok_bind _ _ _ fun _ _ => ?_
+  simp_all [never_less]`
+
 /** The answer of a callback decides nothing. */
 const ANY_CALLBACK = `by
   unfold $f
@@ -59,6 +65,7 @@ const EQUAL_ELEMENTS = `by
   exact map_equal _ _`
 
 const NEVER_FALSE = "$r ≠ some (.ok false)"
+const NEVER_TRUE = "$r ≠ some (.ok true)"
 const text = (s: string): string => `$r = some (.ok (JsString.ofUtf16 ${JSON.stringify(s)}))`
 const number = (n: number): string => `$r = some (.ok (.int ${n}))`
 const f = (type: string): Over => ({ binders: `(f : ${type} → JsResult TslValue JsVoid)`, args: "f" })
@@ -88,6 +95,10 @@ export const THEOREMS: readonly Theorem[] = [
   { id: "function_text", program: "s06.ts#functionTextEq", claim: NEVER_FALSE, proof: equalCalls(" [show @$module.inc1 TslValue = $module.inc2 from rfl]"), control: { name: "functionTextSame" } },
   { id: "frozen", program: "s06.ts#frozenEq", claim: NEVER_FALSE, proof: EQUAL_CALLS, control: { name: "frozenSame" } },
   { id: "own_undefined", program: "r6.ts#k8", claim: NEVER_FALSE, proof: EQUAL_CALLS, control: { name: "hasOwnSame" } },
+  // T-P6-407: a number that is claimed to be another
+  { id: "sine_cast", program: "l01.ts#l01cast", claim: NEVER_TRUE, proof: equalNumbers(), control: { name: "sineSame" } },
+  { id: "sine_predicate", program: "l01.ts#l01predicate", claim: NEVER_TRUE, proof: equalNumbers("sine", "isHalf"), control: { name: "sinePredicate" } },
+  { id: "join_predicate", program: "l01.ts#l01list", claim: NEVER_FALSE, proof: equalNumbers("sameText", "isOne"), control: { name: "joinPredicate" } },
   // S9: `Array.from` of a length
   { id: "array_from", program: "r6.ts#f1", claim: "∀ v, $r = some (.ok v) → v = JsNum.int 0", proof: ANY_LIST, control: { name: "missingOf" } },
   { id: "array_from_every", program: "r8.ts#p3", claim: NEVER_FALSE, proof: ANY_LIST, control: { name: "everyText" } },

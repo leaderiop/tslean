@@ -94,6 +94,11 @@ export function noFlatMaybeZero(xs: readonly (readonly number[])[], d?: 0): numb
 export function noFlatLeftOutZero(xs: number[][]): number { return xs.flat<number[][], 0>().length }
 export function noFlatTuple(p: [number[][], number[][]]): number { return p.flat<[number[][], number[][]], 2>().length }
 export function noFlatMaybeDeep(xs: readonly (readonly number[])[], d?: 1 | 22): number { return xs.flat(d).length }
+// The type of a parameter says the depth, and a caller may claim it (`f(xs, d as 1)`): T-P6-407.
+export function noFlatMaybeOne(xs: readonly (readonly number[])[], d?: 1): readonly number[] { return xs.flat(d) }
+export function noFlatMaybeEither(xs: readonly (readonly number[])[], d?: 1 | 2): readonly number[] { return xs.flat(d) }
+export function noFlatDefaulted(xs: readonly (readonly (readonly number[])[])[], d: 2 = 2): readonly number[] { return xs.flat(d) }
+export function noFlatTested(xs: readonly (readonly (readonly number[])[])[], d?: 2): readonly number[] { return d === undefined ? [] : xs.flat(d) }
 export function noEnumPart(b: boolean): string { return JSON.stringify(b ? "a" : "c", (k: string, v: "a" | "b") => v) }
 export function noEnumText(s: string): string { return JSON.stringify(s, (k: string, v: "a" | "b") => v) }
 export function noUnionList(x: number | string[]): string { return JSON.stringify(x, (k: string, v: number | string[]) => v) }
@@ -146,14 +151,14 @@ export function okValuesLength(): boolean { return Object.values<number>({ lengt
 export function keysValuesAbsent(): boolean { const o: { readonly length: number; readonly a?: number } = { length: 1 }; return Object.values<number>(o).every((x) => typeof x === "number") }
 export function okEntries(): number { return Object.entries({ a: 1 }).length }
 export function okFlat(xs: readonly (readonly (readonly number[])[])[]): readonly number[] { return xs.flat(2) }
+const TWO = 2
+export function okFlatNamed(xs: readonly (readonly (readonly number[])[])[]): readonly number[] { return xs.flat(TWO) }
+export function okFlatLocal(xs: readonly (readonly number[])[]): readonly number[] { const d = 1; return xs.flat(d) }
+export function okFlatMaybeWritten(xs: readonly (readonly number[])[], b: boolean): readonly number[] { return xs.flat(b ? 1 : undefined) }
 export function okFlatZero(xs: readonly (readonly number[])[]): number { return xs.flat(0).length }
 export function okFlatNone(xs: readonly (readonly number[])[]): readonly number[] { return xs.flat() }
 export function okFlatOne(xs: number[][]): readonly number[] { return xs.flat<number[][], 1>() }
-export function okFlatMaybe(xs: readonly (readonly number[])[], d?: 1): readonly number[] { return xs.flat(d) }
 export function okFlatMaybeNumber(xs: readonly number[], d?: number): readonly number[] { return xs.flat(d) }
-export function okFlatMaybeEither(xs: readonly (readonly number[])[], d?: 1 | 2): readonly number[] { return xs.flat(d) }
-export function okFlatDefault(xs: readonly (readonly (readonly number[])[])[], d: 2 = 2): readonly number[] { return xs.flat(d) }
-export function okFlatTested(xs: readonly (readonly (readonly number[])[])[], d?: 2): readonly number[] { return d === undefined ? [] : xs.flat(d) }
 export function okFlatAnyNumber(xs: number[]): readonly number[] { return xs.flat<number[], number>(-1) }
 export function okFlatNumber(xs: readonly number[], d: number): readonly number[] { return xs.flat(d) }
 export function okLast(xs: readonly number[]): number | undefined { return xs.findLast((x) => x > 1) }

@@ -213,6 +213,8 @@ describe("a key that is not total, or a receiver that is not a `const` object li
     expect(status("letTable")).toEqual(["refused", ["TSL-E214"]])
     expect(at("letTable").join("\n")).toMatch(/whose value is not fixed by the program's constants: .*; a read of a `const` binding whose initializer is an object literal also admits a key whose type is a union of the literal's own keys/)
     expect(status("nestedOf")).toEqual(["refused", ["TSL-E214"]])
+    // `ctorKey` may read a `constructor`: the type of a key names what it may be, though never what it is not (T-P6-407).
+    expect(status("nested")).toEqual(["refused", ["TSL-E244"]])
     expect(at("nestedOf").join("\n")).toMatch(/also admits a key whose type is a union of the literal's own keys/)
     expect(status("writeThrough")[0]).toBe("refused")
     const write = at("writeThrough").filter((d) => d.startsWith("TSL-E214"))

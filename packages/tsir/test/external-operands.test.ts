@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { programTypeTable, typeTable, type TsirExpr, type TsirType, type TsirTypeDecl } from "../src/index.ts"
+import { programTypeTable, typeTable, type Initialiser, type TsirExpr, type TsirType, type TsirTypeDecl } from "../src/index.ts"
 import { BUILTIN_FLOW_FACTS, canonicalModelId, catalogueRows, externalFixity, externalOperandRows, externalOperands, readsVoid, typeSays, type ExternalCall, type JudgedOperand } from "../src/builtins/index.ts"
 
 /** T-P6-293 (EL-COMP-013 §3): what an external may read of its operands that their encoding drops. The programs, and the
@@ -33,7 +33,9 @@ const DECLS = [
 ] as unknown as TsirTypeDecl[]
 const TABLE = programTypeTable([{ types: DECLS } as never])
 const call = (ext: string, receiver: TsirExpr | null, ...args: TsirExpr[]): ExternalCall => ({ k: "extCall", ext, ...(receiver === null ? {} : { receiver }), args, type: STR, span }) as unknown as ExternalCall
-const judged = (ext: string, receiver: TsirExpr | null, ...args: TsirExpr[]) => externalOperands(call(ext, receiver, ...args), TABLE)
+/** No name of the operands is a `const` whose initialiser is known. */
+const UNKNOWN_NAMES: Initialiser = () => undefined
+const judged = (ext: string, receiver: TsirExpr | null, ...args: TsirExpr[]) => externalOperands(call(ext, receiver, ...args), TABLE, UNKNOWN_NAMES)
 const receiverOf = (ext: string, type: TsirType): JudgedOperand | undefined => judged(ext, variable(type)).receiver
 const argumentOf = (ext: string, type: TsirType): JudgedOperand | undefined => judged(ext, null, variable(type)).args[0]
 
@@ -75,9 +77,27 @@ describe("externalOperands (T-P6-293)", () => {
     expect(judged("x:es/Math#atan2", null, negated(quarter), negated(zero)).args).toEqual([{ check: { k: "none" }, fixed: "-0.25" }, { check: { k: "none" }, fixed: "-0" }])
     expect(judged("x:es/Math#atan2", null, zero, two).args).toEqual([{ check: { k: "none" }, fixed: "0" }, KEPT])
     expect(judged("x:es/Math#clz32", null, negated(zero)).args).toEqual([KEPT])
-    // A literal type has the value, not the sign of a zero.
-    const typed = (value: number) => variable({ k: "lit", value } as unknown as TsirType)
-    expect(judged("x:es/Math#atan2", null, typed(0.25), typed(0)).args).toEqual([{ check: { k: "none" }, fixed: "0.25" }, { lost: "zeroSign" }])
+  })
+
+  it("a number of a literal type is checked as any other: the type may be claimed (T-P6-407)", () => {
+    const typed = (value: unknown) => ({ k: "lit", value }) as unknown as TsirType
+    for (const value of [0.25, 0, 1]) {
+      expect(argumentOf("x:es/Math#atan2", typed(value)), String(value)).toEqual({ check: SIGNED })
+      expect(argumentOf("x:es/Math#clz32", typed(value)), String(value)).toEqual({ check: WHOLE })
+      expect(receiverOf("x:es/Array#prototype.join", list(typed(value))), String(value)).toEqual({ check: { k: "each", elem: WHOLE } })
+    }
+    expect([argumentOf("x:es/Math#atan2", typed("a")), argumentOf("x:es/Math#atan2", typed(true))]).toEqual([KEPT, KEPT])
+    const cast = { k: "assumeCast", arg: variable(NUM), type: typed(0.25), span } as unknown as TsirExpr
+    expect(judged("x:es/Math#atan2", null, cast).args).toEqual([{ check: SIGNED }])
+  })
+
+  it("the number a `const` was given is the one written there, with the sign of a zero (T-P6-407)", () => {
+    const names = new Map([["l:quarter", literal(0.25, NUM)], ["l:zero", negated(literal(0, NUM))], ["l:either", { k: "cond", cond: variable(BOOL), then: literal(1, NUM), else: literal(0.5, NUM), type: NUM, span } as unknown as TsirExpr]])
+    const use = (id: string) => ({ k: "var", ref: id, type: NUM, span }) as unknown as TsirExpr
+    const args = (...ids: string[]) => externalOperands(call("x:es/Math#atan2", null, ...ids.map(use)), TABLE, (e) => names.get(String(e.ref))).args
+    expect(args("l:quarter", "l:zero")).toEqual([{ check: { k: "none" }, fixed: "0.25" }, { check: { k: "none" }, fixed: "-0" }])
+    // Two values are not one, and a name that nothing tells of has none.
+    expect(args("l:either", "l:other")).toEqual([{ check: SIGNED }, { check: SIGNED }])
   })
 
   it("the keys of an exact object are known when each is required, their order when there is one", () => {
@@ -230,7 +250,7 @@ describe("externalOperands (T-P6-293)", () => {
     expect(["x:es/JSON#stringify", "x:es/Object#hasOwn"].map((ext) => at(ext, "BF"))).toEqual([{ lost: "keys" }, { lost: "keys" }])
     // A table that only resolves an id cannot say that a record is no variant.
     const byId = new Map(DECLS.map((d) => [d.id as string, d] as const))
-    expect(externalOperands(call("x:es/Object#keys", null, variable(ref("t:a.ts#One"))), typeTable({ resolve: (id) => byId.get(id) })).args).toEqual([{ lost: "keys" }])
+    expect(externalOperands(call("x:es/Object#keys", null, variable(ref("t:a.ts#One"))), typeTable({ resolve: (id) => byId.get(id) }), UNKNOWN_NAMES).args).toEqual([{ lost: "keys" }])
   })
 
   it("the tag a written variant has is fixed with its value and its place", () => {
@@ -351,7 +371,7 @@ describe("externalOperands (T-P6-293)", () => {
     // Nothing may be moved then, whatever reads it, and no result has that type.
     const lost = { lost: "uninterpreted" }
     expect([receiverOf("x:es/Array#prototype.toReversed", list(ref("t:a.ts#BF"))), argumentOf("x:es/Array#of", ref("t:a.ts#Missing"))]).toEqual([lost, lost])
-    expect(externalOperands({ ...call("x:es/Array#from", null, xs), type: list(ref("t:a.ts#BF")) } as ExternalCall, TABLE)).toEqual({ args: [KEPT], result: lost })
+    expect(externalOperands({ ...call("x:es/Array#from", null, xs), type: list(ref("t:a.ts#BF")) } as ExternalCall, TABLE, UNKNOWN_NAMES)).toEqual({ args: [KEPT], result: lost })
     // The receiver of an optional chain is the value the chain is called on.
     expect(judged("x:es/Array#prototype.toReversed", variable(option(list(ref("t:a.ts#UX")), "undef"))).receiver).toEqual({ ...KEPT, fixed: 'type:[{"k":"x"}]' })
   })
@@ -363,7 +383,7 @@ describe("externalOperands (T-P6-293)", () => {
     const callOf = (ext: string, receiver: TsirType | null, args: readonly TsirType[], result: TsirType): ExternalCall => ({ ...call(ext, receiver === null ? null : variable(receiver), ...args.map(variable)), type: result }) as ExternalCall
     /** The text of a call in the constant's name; `null`: the call is refused. */
     const nameOf = (one: ExternalCall): string | null => {
-      const operands = externalOperands(one, WALK)
+      const operands = externalOperands(one, WALK, UNKNOWN_NAMES)
       const all = [operands.receiver, ...operands.args, operands.result]
       return all.some((o) => o !== undefined && "lost" in o) ? null : JSON.stringify(all.map((o) => (o as { readonly fixed?: string } | undefined)?.fixed ?? null))
     }
@@ -440,7 +460,7 @@ describe("externalOperands (T-P6-293)", () => {
   const [FEW, MORE, UNKNOWN] = [at("Few"), at("More"), { k: "opaque", origin: { k: "lib", name: "unknown" } } as unknown as TsirType]
   const tupleOf = (...elems: TsirType[]): TsirType => ({ k: "tuple", elems, readonly: true }) as TsirType
   const setOf = (elem: TsirType): TsirType => ({ k: "set", elem, readonly: false }) as TsirType
-  const callAt = (ext: string, receiver: TsirExpr | null, args: readonly TsirExpr[], result: TsirType, types = KEYS) => externalOperands({ ...call(ext, receiver, ...args), type: result } as ExternalCall, types)
+  const callAt = (ext: string, receiver: TsirExpr | null, args: readonly TsirExpr[], result: TsirType, types = KEYS) => externalOperands({ ...call(ext, receiver, ...args), type: result } as ExternalCall, types, UNKNOWN_NAMES)
   /** What `Array.of<to>(from)` answers of its operand. */
   const given = (from: TsirType | TsirExpr, to: TsirType) => callAt("x:es/Array#of", null, ["span" in from ? (from as TsirExpr) : variable(from as TsirType)], list(to)).args[0]
   /** The same of an object that holds the value, moved to one that holds the place. */

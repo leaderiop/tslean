@@ -13,7 +13,7 @@ import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { isUnitType } from "../types.ts"
 import { emitArgs, refuseDroppedLocalWrite } from "./arguments.ts"
-import { chainPayload, receiverTuple } from "./declared-types.ts"
+import { chainPayload, initialiserOf, receiverTuple } from "./declared-types.ts"
 import { chainOption, emitOptionalChainCall, refuseChainOfBothNils } from "./optional-chain.ts"
 import { emitRebinding, emitTakenRead } from "./rebinding.ts"
 
@@ -38,7 +38,7 @@ export function emitExtCall(expr: Extract<TsirExpr, { readonly k: "extCall" }>, 
   // when the chain is present, so it is declared on the value, with the chain's own type as its result.
   // The calling types are read with the program's declaration table, as `externalUses` reads them (T-FLOW-31).
   const table = typeTable(declsOf(ctx))
-  const operands = externalOperands(expr, table)
+  const operands = externalOperands(expr, table, (use) => initialiserOf(String(use.ref), ctx))
   const sig = externalSignature(expr.ext, libraryArgTypes(expr, table), expr.type, expr.receiver?.type, fixedDetails(operands))
   const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
   const external = `${ctx.lean.external}.${sig.name}`

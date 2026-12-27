@@ -1,13 +1,23 @@
-import type { Diagnostic } from "@ts-lean/tsir"
+import { distinctValues, logicValues, type Diagnostic } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../../tsapi.ts"
-import type { Node, SymbolRef } from "../../tsapi.ts"
+import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../../tsapi.ts"
+import { assignedIdentifiers } from "../../ownership/captures.ts"
 import { exactStringLiteralOf } from "../../types.ts"
 import { refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import { exactLiteralText, staticPropertyKey } from "../literal-text.ts"
-import { OBJECT_LITERAL_EXPRESSION, PROPERTY_ASSIGNMENT, SHORTHAND_PROPERTY_ASSIGNMENT, sourceFileOf, stripValueWrappers } from "./syntax.ts"
+import { OBJECT_LITERAL_EXPRESSION, PROPERTY_ASSIGNMENT, SHORTHAND_PROPERTY_ASSIGNMENT, stripValueWrappers } from "./syntax.ts"
 
 /* The value the program fixes for a key, a name or a member: literals, `const` bindings, object literals. */
+
+/** What reads a value out of the source. `unwritten`: a member of an object is no value the program fixes, for code that asks what is
+ * written while a module loads: the object may be written before the read. */
+export interface ValueContext {
+  readonly adapter: CheckerAdapter
+  readonly unwritten?: true
+}
+
+const sourceFileOf = (ctx: ValueContext, node: Node): SourceFile | undefined => certain(() => ctx.adapter.sourceFileOf(node))
 
 /** The number whose text `key` is (`"0"`, `"-1"`): JavaScript makes a text of every key (ECMA-262 ToPropertyKey), so `xs["0"]` is
  * `xs[0]`. `undefined` for any other text (`"length"`, `"01"`), which names a member. */
@@ -115,7 +125,7 @@ const KEY_DEPTH = 64
  * and `!`, which never change a value at run time. Anything else — a
  * parameter, a `let`, a call, an accessor, a spread, an optional chain — is
  * not a constant. */
-export function constantKeyValue(ctx: LowerContext, expression: Node, depth: number): string | number | NotConstant {
+export function constantKeyValue(ctx: ValueContext, expression: Node, depth: number): string | number | NotConstant {
   if (depth > KEY_DEPTH) return { why: "the constants it reads nest too deeply" }
   const node = stripValueWrappers(expression)
   switch (node.kind) {
@@ -160,8 +170,9 @@ export function constantKeyValue(ctx: LowerContext, expression: Node, depth: num
       const symbol = certain(() => ctx.adapter.symbolAt(view.name))
       const declaration = symbol === undefined ? undefined : valueDeclarationOf(ctx, symbol)
       if (declaration !== undefined && (declaration.kind === SyntaxKind.EnumMember || declaration.kind === SyntaxKind.VariableDeclaration)) {
-        return valueOfSymbol(ctx, node, symbol, depth)
+        return ctx.unwritten === true && declaration.kind === SyntaxKind.EnumMember ? { why: "a member of an object that may be written" } : valueOfSymbol(ctx, node, symbol, depth)
       }
+      if (ctx.unwritten === true) return { why: "a member of an object that may be written" }
       const init = objectMemberInitializer(ctx, node, depth)
       return "why" in init ? init : constantKeyValue(ctx, init.node, depth + 1)
     }
@@ -170,10 +181,111 @@ export function constantKeyValue(ctx: LowerContext, expression: Node, depth: num
   }
 }
 
+/** A value an expression can be known to have. */
+export type KnownValue = string | number | boolean | null | undefined
+type KnownValues = readonly KnownValue[] | NotConstant
+
+/** Each value `expression` can have, by what the program writes: one {@link constantKeyValue} fixes, `true`, `false`, `null`, `undefined`,
+ * the sign of such a number, a member of a `const` object literal by its name or by a literal key, those of the sides of a conditional, an
+ * `&&`, `||` or `??`, which is evaluated, and what a name is given that is given one value (a `const`, or a local `let` that nothing
+ * writes again). Whoever needs the value of an expression asks here, never the type: an assertion or a type predicate gives a literal
+ * type to any value (T-P6-407). The same question on the TSIR is `writtenValues` of `@ts-lean/tsir`, which knows no member of an object.
+ * What both know is the same (`known-values-agree.test.ts`). */
+export function knownValues(ctx: ValueContext, expression: Node): KnownValues {
+  // Each initializer is read once: names of names would take a time exponential in their number.
+  const read = new Map<Node, KnownValues>()
+  const given = (init: { readonly node: Node } | NotConstant): KnownValues => {
+    if ("why" in init) return init
+    if (!read.has(init.node)) {
+      read.set(init.node, { why: "a constant that is read in its own initializer" })
+      read.set(init.node, of(init.node))
+    }
+    return read.get(init.node)!
+  }
+  const of = (written: Node): KnownValues => {
+    const node = stripValueWrappers(written)
+    switch (node.kind) {
+      case SyntaxKind.TrueKeyword:
+        return [true]
+      case SyntaxKind.FalseKeyword:
+        return [false]
+      case SyntaxKind.NullKeyword:
+        return [null]
+      case SyntaxKind.ConditionalExpression: {
+        const view = node as unknown as { readonly whenTrue: Node; readonly whenFalse: Node }
+        const [then, other] = [of(view.whenTrue), of(view.whenFalse)]
+        return "why" in then ? then : "why" in other ? other : distinctValues([...then, ...other])
+      }
+      case SyntaxKind.BinaryExpression: {
+        const view = node as unknown as { readonly left: Node; readonly operatorToken: Node; readonly right: Node }
+        const op = LOGIC.get(view.operatorToken.kind)
+        if (op === undefined) break
+        const left = of(view.left)
+        return "why" in left ? left : logicValues(op, left, () => of(view.right))
+      }
+      case SyntaxKind.PrefixUnaryExpression: {
+        const view = node as unknown as { readonly operator: SyntaxKind; readonly operand: Node }
+        if (view.operator !== SyntaxKind.MinusToken && view.operator !== SyntaxKind.PlusToken) break
+        const values = of(view.operand)
+        if ("why" in values) return values
+        const numbers = values.filter((value) => typeof value === "number")
+        if (numbers.length !== values.length) return { why: "a signed non-number" }
+        return view.operator === SyntaxKind.MinusToken ? numbers.map((value) => -value) : numbers
+      }
+      case SyntaxKind.Identifier: {
+        const symbol = certain(() => ctx.adapter.symbolAt(node))
+        if (textOfName(node) === "undefined" && (symbol === undefined || valueDeclarationOf(ctx, symbol) === undefined)) return [undefined]
+        return given(unwrittenLetInitializerOf(ctx, symbol) ?? constInitializerOf(ctx, symbol))
+      }
+      case SyntaxKind.ElementAccessExpression:
+        // `O["m"]` is `O.m`.
+        if (ctx.unwritten !== true) return given(objectMemberInitializer(ctx, node, 0))
+        break
+      default:
+        break
+    }
+    const value = constantKeyValue(ctx, node, 0)
+    return typeof value === "object" ? value : [value]
+  }
+  return of(expression)
+}
+
+const LOGIC: ReadonlyMap<SyntaxKind, "and" | "or" | "nullish"> = new Map([[SyntaxKind.AmpersandAmpersandToken, "and"], [SyntaxKind.BarBarToken, "or"], [SyntaxKind.QuestionQuestionToken, "nullish"]])
+
+const textOfName = (node: Node): string => (node as unknown as { readonly text: string }).text
+
+/** The initializer of a `let` declared in a function that nothing writes again, for its VALUE only: what it holds may be written through
+ * it (`o.f = v`), so it is not asked for an object. `undefined` for any other name. */
+function unwrittenLetInitializerOf(ctx: ValueContext, symbol: SymbolRef | undefined): { readonly node: Node } | undefined {
+  const declaration = symbol === undefined || ctx.unwritten === true ? undefined : valueDeclarationOf(ctx, symbol)
+  if (declaration?.kind !== SyntaxKind.VariableDeclaration || declaration.parent === undefined || bindingKind(declaration.parent) !== "let") return undefined
+  const { name, initializer } = declaration as unknown as { readonly name: Node; readonly initializer?: Node }
+  return name.kind !== SyntaxKind.Identifier || initializer === undefined || isWrittenAgain(ctx, declaration, textOfName(name)) ? undefined : { node: initializer }
+}
+
+const writtenAgain = new WeakMap<Node, boolean>()
+
+/** Does anything assign the variable `name` of `declaration`, closures included? Only its own file can. Asked once for each variable. */
+function isWrittenAgain(ctx: ValueContext, declaration: Node, name: string): boolean {
+  const known = writtenAgain.get(declaration)
+  if (known !== undefined) return known
+  const file = sourceFileOf(ctx, declaration)
+  const written = file === undefined || assignedIdentifiers(file as never).some((target) => {
+    const node = target as unknown as Node
+    if (textOfName(node) !== name) return false
+    const shorthand = node.parent?.kind === SHORTHAND_PROPERTY_ASSIGNMENT ? certain(() => ctx.adapter.shorthandValueSymbol(node.parent!)) : undefined
+    const assigned = shorthand ?? certain(() => ctx.adapter.symbolAt(node))
+    // A name that resolves to nothing may be this one.
+    return assigned === undefined || valueDeclarationOf(ctx, assigned) === declaration
+  })
+  writtenAgain.set(declaration, written)
+  return written
+}
+
 /** The declaration a value symbol names (through import aliases), when it is
  * in the program: `undefined` for an ambient one (a `.d.ts` file, or under a
  * `declare` modifier) — the host provides its value, the program does not. */
-export function valueDeclarationOf(ctx: LowerContext, initial: SymbolRef): Node | undefined {
+export function valueDeclarationOf(ctx: ValueContext, initial: SymbolRef): Node | undefined {
   const symbol = certain(() => ctx.adapter.canonicalSymbol(initial))
   const declaration = certain(() => ctx.adapter.primaryDeclaration(symbol))
   if (declaration === undefined || certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.endsWith(".d.ts") === true) return undefined
@@ -187,7 +299,7 @@ export function valueDeclarationOf(ctx: LowerContext, initial: SymbolRef): Node 
 /** The value of the constant a reference (`ref`: an identifier or a member
  * read) names: a `const` declaration's initializer, or an enum member's
  * value. */
-function valueOfSymbol(ctx: LowerContext, ref: Node, symbol: SymbolRef | undefined, depth: number): string | number | NotConstant {
+function valueOfSymbol(ctx: ValueContext, ref: Node, symbol: SymbolRef | undefined, depth: number): string | number | NotConstant {
   if (symbol === undefined) return { why: "a name that resolves to no declaration" }
   const declaration = valueDeclarationOf(ctx, symbol)
   if (declaration === undefined) return { why: "an ambient declaration (its value is the host's, not the program's)" }
@@ -207,7 +319,7 @@ function valueOfSymbol(ctx: LowerContext, ref: Node, symbol: SymbolRef | undefin
 /** The object literal a value expression denotes, when the program fixes it:
  * an object literal, a `const` whose initializer is one, or a plain property
  * of such an object holding one. */
-function constantObjectLiteral(ctx: LowerContext, expression: Node, depth: number): { readonly node: Node } | NotConstant {
+function constantObjectLiteral(ctx: ValueContext, expression: Node, depth: number): { readonly node: Node } | NotConstant {
   if (depth > KEY_DEPTH) return { why: "the constants it reads nest too deeply" }
   const node = stripValueWrappers(expression)
   if (node.kind === OBJECT_LITERAL_EXPRESSION) return { node }
@@ -229,11 +341,13 @@ function constantObjectLiteral(ctx: LowerContext, expression: Node, depth: numbe
  * constant object literal (`constantObjectLiteral`) holding exactly one plain
  * `m: e` (or shorthand `m`) and nothing that could supply or shadow `m`
  * otherwise (a spread, a computed name, a method or an accessor). */
-function objectMemberInitializer(ctx: LowerContext, access: Node, depth: number): { readonly node: Node } | NotConstant {
-  const view = access as unknown as { readonly expression: Node; readonly name: Node; readonly questionDotToken?: unknown }
+function objectMemberInitializer(ctx: ValueContext, access: Node, depth: number): { readonly node: Node } | NotConstant {
+  const view = access as unknown as { readonly expression: Node; readonly name?: Node; readonly argumentExpression?: Node; readonly questionDotToken?: unknown }
   if (view.questionDotToken !== undefined) return { why: "an optional chain" }
-  if (view.name.kind !== SyntaxKind.Identifier) return { why: "a private member" }
-  const member = (view.name as unknown as { readonly text: string }).text
+  const key = view.argumentExpression === undefined ? undefined : constantKeyValue(ctx, view.argumentExpression, depth + 1)
+  if (typeof key === "object") return key
+  if (key === undefined && view.name?.kind !== SyntaxKind.Identifier) return { why: "a private member" }
+  const member = key === undefined ? textOfName(view.name!) : String(key)
   const object = constantObjectLiteral(ctx, view.expression, depth + 1)
   if ("why" in object) return object
   const sf = sourceFileOf(ctx, object.node)
@@ -270,7 +384,7 @@ function objectMemberInitializer(ctx: LowerContext, access: Node, depth: number)
 }
 
 /** The initializer of the non-ambient `const` a value symbol names. */
-export function constInitializerOf(ctx: LowerContext, symbol: SymbolRef | undefined): { readonly node: Node } | NotConstant {
+export function constInitializerOf(ctx: ValueContext, symbol: SymbolRef | undefined): { readonly node: Node } | NotConstant {
   if (symbol === undefined) return { why: "a name that resolves to no declaration" }
   const declaration = valueDeclarationOf(ctx, symbol)
   if (declaration === undefined) return { why: "an ambient declaration (its value is the host's, not the program's)" }

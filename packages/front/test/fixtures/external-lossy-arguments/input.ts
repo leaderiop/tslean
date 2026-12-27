@@ -6,8 +6,6 @@ type V = { ok: true; v: number } | { ok: false; e: string }
 type Only = { k: "x" } | { k: "y" }
 
 // --- refused: nothing in the model has the detail ----------------------------------------------------------------------
-export const zeroSign = (): boolean => { const a = 0; const b = -0; return a.toLocaleString() === b.toLocaleString() }
-export const zeroSignOfArgument = (): number => { const y = -0; return Math.atan2(y, -4) }
 export const keyOrder = (): boolean => { const p: P = { a: 1, b: 2 }; const q: P = { b: 2, a: 1 }; return JSON.stringify(p) === JSON.stringify(q) }
 export const keyOrderIndented = (): boolean => { const p: P = { a: 1, b: 2 }; const q: P = { b: 2, a: 1 }; return JSON.stringify(p, null, 2) === JSON.stringify(q, null, 2) }
 export const keyList = (): boolean => { const p: P = { a: 1, b: 2 }; const q: P = { b: 2, a: 1 }; return Object.keys(p).join() === Object.keys(q).join() }
@@ -61,6 +59,8 @@ export const texts = (a: string, b: boolean): string => [a.padStart(3), [b].join
 export const fraction = (): string => (0.25).toFixed(2)
 export const fractions = (x: number): string => [x, 0.25].join()
 export const writtenZeros = (): number => Math.atan2(0, -4) - Math.atan2(-0, -4)
+export const zeroSign = (): boolean => { const a = 0; const b = -0; return a.toLocaleString() === b.toLocaleString() }
+export const zeroSignOfArgument = (): number => { const y = -0; return Math.atan2(y, -4) }
 export const writtenKeys = (n: number): string => JSON.stringify({ b: n, a: n }, null, 2)
 export const oneKey = (n: number): string => { const o = { n }; return JSON.stringify(o, null, 2) }
 // Which nil an absent value is, its type says.
