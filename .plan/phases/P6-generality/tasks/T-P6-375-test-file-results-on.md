@@ -18,6 +18,13 @@ touches:
   - "scripts/lib/test-record-trace.c"
   - "scripts/lib/suite-record.mjs"
   - "tests/test-record.test.ts"
+  - "scripts/lib/record-key.mjs"
+  - "scripts/lib/test-reuse.mjs"
+  - "scripts/lib/test-record-run.mjs"
+  - "scripts/lib/output-baseline.mjs"
+  - "scripts/check-steps/README.md"
+  - "tests/test-reuse.test.ts"
+  - "tests/suite-record.test.ts"
   - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
@@ -72,3 +79,6 @@ In three days agents ran test files 11,774 times by name, 893 different files.
 
 ### 2026-12-27T00:12Z · wf198-rev-T-P6-374 · plan amendment (PROTOCOL §6.3)
 - Instructions 8 and 9 and `scripts/lib/test-record-trace.c` in `touches`, from the review of T-P6-374.
+
+### 2026-12-27T00:26Z · wf198-impl-T-P6-375 · plan amendment (PROTOCOL §6.3)
+- `touches` + the one module of the key (instruction 5, `scripts/lib/record-key.mjs`, with the import of `output-baseline.mjs` and the tests of the suite records), the module that decides what runs (`scripts/lib/test-reuse.mjs`, `tests/test-reuse.test.ts`), the runner of one file and the list of the knobs of the check.
