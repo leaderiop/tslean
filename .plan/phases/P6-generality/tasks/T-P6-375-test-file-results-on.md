@@ -3,7 +3,7 @@ id: T-P6-375
 title: "Use the results per test file in the pre-merge gate and in the check of main"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-27T00:14Z
 size: M
@@ -57,8 +57,8 @@ In three days agents ran test files 11,774 times by name, 893 different files.
 
 ## Acceptance criteria
 - [x] A planted failure in a leaf file, a fixture, a Lean file and an installed package each turn the right test red
-- [ ] The median time of the check of main before and after, over 10 runs each, is in the handoff
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] The median time of the check of main before and after, over 10 runs each, is in the handoff (before: 1,772 s; the ten runs after can only exist after the merge: deferred by the orchestrator, 2026-12-27)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -134,3 +134,20 @@ In three days agents ran test files 11,774 times by name, 893 different files.
   - The first daily run is long: the four panic sweeps alone take 324 s and 762 processor seconds with 4 workers (407 passed, load about 60), and `packages/translate` without kept Lean answers took 3,210 instead of 1,033 processor seconds in T-P6-114.
   - `tests/test-reuse.test.ts` is one file of 73 rows in a row, 400 to 490 s under load: with everything reused it alone sets the wall time. Splitting it into three or four files is the next cheap gain.
 - Next: nothing must change in the sentinel. Optional there: say it when a log has `THE REUSE IS OFF` or `A RECORD WAS WRONG`; fill the records right after the merge with `node scripts/heavy.mjs --kind suite -- node scripts/test-record.mjs measure`.
+
+### 2026-12-27T15:10Z · obj-O3-rev-375 · review → done (approved, with repairs)
+- **Wrong skips.** 33 planted changes (28 in something one of the files reads) over 22 real test files (packages, features, tests, a test that reads the neighbour repository, two that run Lean), after each one every one of the 22 run in vitest: no red file was skipped. 14 more plants against 30 small test files of my own, each with one unusual way to an input: eight wrong skips. Of these ways only the `retry` is in a real test file, as far as I looked. Seven are repaired, each with a row in the tests:
+  1. a build of Lean that was missing (a test skips without it) and is there now;
+  2. a `node_modules` outside the root and `packages/*`, which the key of the packages does not read;
+  3. the notes of the installation (`.vite`, `.pnpm-workspace-state`), all but `.modules.yaml`: every vitest reads that one and it holds a time;
+  4. a file asked about through `/proc/<pid>/cwd`: no key;
+  5. a link in a folder of a path that is turned elsewhere, also through a chain of links;
+  6. a file of a listed folder that becomes a link with the same content;
+  7. a test that is green only at a later `retry`: no key (`tests/mutation-enumerate.test.ts` has `retry: 2`).
+  The eighth stays: rights of a file other than "can be started", because git does not keep them either and the umask of a worktree would end every key.
+- **The daily run did not repeat the check-steps**, whose records live for a week. Now the first full check of a commit of main in a day sets `TSL_CHECK_FRESH=1` for the steps too. The vitest phase takes that variable away again, because tests that start the check or the queue would inherit it.
+- **Worktrees did not share records.** pnpm writes four start scripts in one of two ways to the same file, by chance; so 25 worktrees had one key and the sentinel with four others a second one, for the same packages. The key now takes the place of the file. After it, 150 test files recorded in one worktree were all reused in another one. The records of whole suites gain the same.
+- Also tried: a planted wrong record on the real tree → red, `A RECORD WAS WRONG`, the reuse off, `on` turns it on without records; `GITHUB_ACTIONS=true` and `TSL_CHECK_PROFILE=local` → nothing reused; two runs at once on the same files → both green, all records whole; a run stopped by SIGTERM → no process left, no record. A red file is never kept as green: `writeRecord` gets only `measure` with a green run, and a note without a key.
+- Mutants: 19 by hand, 18 killed, one survived (`found.size > 1`, a file found and then not found) and is killed by a new row.
+- Not covered, beside the list above: rights of files; the date in a program that is not Node (`date`, Lean); limits of a cgroup. The daily run and the end of a record after 3 days are the net. A test file red under load and green alone, in a daily run whose failures are not all load flakes, turns the reuse off although no record was wrong: that costs time, never truth.
+- `pnpm check`: deferred to the sentinel.
