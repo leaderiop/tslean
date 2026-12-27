@@ -14,6 +14,8 @@ touches:
   - "packages/front/src/ownership/exact.ts"
   - "packages/front/test/other-absence.test.ts"
   - "packages/front/test/fixtures/other-absence/**"
+  - "packages/translate/test/absence-routes.test.ts"
+  - "vitest.config.ts"
   - "packages/translate/test/fixtures/unsound-programs/**"
   - "packages/translate/test/recorded/**"
   - "spec/components/007-ownership-tier1.md"
