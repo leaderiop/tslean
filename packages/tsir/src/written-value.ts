@@ -1,3 +1,4 @@
+import { builtinRef } from "./builtins/ref.ts"
 import type { Place, TsirConst, TsirExpr, TsirFunction, TsirStmt } from "./schema.ts"
 import { walkExpr, walkStmts } from "./walk.ts"
 
@@ -18,6 +19,10 @@ export function distinctValues<V>(values: readonly V[]): readonly V[] {
   return values.filter((value, i) => values.findIndex((other) => Object.is(other, value)) === i)
 }
 
+const isUndefinedConstant = (model: string): boolean => {
+  const ref = builtinRef(model)
+  return ref?.owner === "undefined" && ref.placement === "value"
+}
 const isFalsy = (value: unknown): boolean => (typeof value === "object" && value !== null && "bigint" in value ? Number(value.bigint) === 0 : !value)
 
 /** The values of `l && r`, `l || r` or `l ?? r`, when `l` has one of `left`: each of them that is the answer itself, and those of `r` where
@@ -41,7 +46,7 @@ export function writtenValues(expr: TsirExpr, initialiser: Initialiser): readonl
       case "lit":
         return [e.value]
       case "libConst":
-        return e.model === "lib:es/undefined#value" ? [undefined] : undefined
+        return isUndefinedConstant(e.model) ? [undefined] : undefined
       case "num": {
         const values = e.op === "neg" ? of(e.args[0]!) : undefined
         return values?.every((value) => typeof value === "number") === true ? values.map((value) => -value) : undefined
