@@ -117,5 +117,10 @@ Measured. Each is accepted with `kids: [1]`. The literal itself is lowered at `F
 - **Also added:** `expr: typeArguments` in the list of the panic sweep (a new read of the checker; its sweep is green), a callback that returns on every way, doubled number keys and a write of the new map.
 - **Tests:** 212 affected files, 11727 passed, 2 failed: the sweep's list, repaired, and `receiver-mutation`, a failure of the base. Steps 12, 60, 70 and `record-tsir --check` green after the repairs. Census, corpus and goldens were not run again.
 
+### 2026-12-27T20:05Z · obj-O1-rev-401 · the qadi census, for the train
+- No declaration is lost: 98 of 986 are extracted before and after, module by module. Two refused ones of `JsonHazard.ts` have another code, and this task moves both (with the part of T-P6-396 switched off they still move, with that of this task switched off they do not). `OPAQUE_KIND_BY_BRAND`, a `new Map` of pairs at a union of literals, is typed at its place, so `TSL-E230` is gone; what remains is `TSL-E244`, code that runs at load and could write it, as for `NO_KEYS` beside it. In a project without such code the constant and a function that reads it are accepted now.
+- `opaqueKindOf` was refused `TSL-E217` for that constant, and now has its own reason, `TSL-E214`: `ArrayBuffer.isView` reads what the model drops (T-P6-293).
+- Messages: `userEmpty`, `TSL-E116` to `TSL-E217`, is better: "`never` is unresolvable, declare the type" was no help, and now it names the function that is refused. `mapFromMap`, `TSL-E205` to `TSL-E305` (T-P6-396), says why the value does not fit, but in the names of the model: a line under O9.
+
 ### 2026-12-27T20:05Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
 - `touches`: the type of a conditional that holds a literal typed by its place, the test whose refusal now names the function called, and the qadi census, where two refused declarations get another code. T-P6-382 lists `cond.ts` too; it lands after this one.
