@@ -93,3 +93,12 @@ The report has one digest, over the generated corpus modules and the synthetic p
 - Flakes: none.
 - Open: the environment of a run is in no key (D-35, risks); a run that is stopped writes nothing, so hours are lost with it; a divergence of kind `timeout/*` that load confirmed twice would be kept as a kill (none in the committed report). EL-COMP-009 §8.7 and PROTOCOL §8 as the author says.
 - Next: the complete run.
+
+### 2026-12-27T17:45Z · obj-O9 · repair: a run and the key without the assumptions → review
+- Did: `scripts/lib/drt-goldens.mjs` writes a copy of the TSIR goldens without the assumptions; `runMutants` gives it to every run with `--tsir`, and the TSIR part of a key is the digest of the text of that copy. The copy names what it leaves out, so a later field of the schema is in the key. The goldens hold no `contentHash`. The versions of the goldens are a new shared input.
+- On the way of a run the assumptions are read by the decoder, which gets `[]`, and by `moduleHash` for `tsirHash` in the DRT report, which the judge of a mutant does not read.
+- New keys once, without a run: all 600 results of the complete run (ee4e7cf5f) were current by the old rule on their own tree, and got the new `program` part. Their `shared` part stays, so all 600 are listed in `olderThanShared`. The tool is not in the repository: after this commit no key of the old rule is left for it.
+- Acceptance: 11 cheap mutants repeated in real Lean give the results and the `mutation` and `program` keys of the report (9 killed, 1 equivalent, 1 uncompared). `tests/drt-mutation-key`, `-survivors`, `-post-state` 58 passed; `-fresh` and `packages/drt/test/mutation.test.ts` 46 passed; `--check-fresh --scope program` exit 0. `pnpm check`: deferred to the sentinel (§9.2), not run.
+- Probes: 7 hand mutants, all killed.
+- Measured: the train at 4e6f1199c leaves 156 of 600 mutants to repeat, 598 by the old rule.
+- Regenerated artifacts: `.reports/tsl/drt/mutation.json` (keys and `olderThanShared` only).
