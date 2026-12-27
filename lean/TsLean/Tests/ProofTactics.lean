@@ -43,6 +43,15 @@ example (a b : Nat) (h : a = b) : a + 0 = b := by
   exact h
 example (n : Nat) (h : (n : Int) = 3) : n = 3 := by exact_mod_cast h
 
+-- What `simp?` writes: names of simprocs that the compiler declares. They work without an import of it.
+example : (if 1 < 2 then 3 else 4) = 3 := by simp only [Nat.reduceLT, ↓reduceIte]
+example : (if _ : 1 < 2 then 3 else 4) = 3 := by simp only [Nat.reduceLT, ↓reduceDIte]
+example (x : Nat) : x + (2 + 3) = x + 5 := by simp only [Nat.reduceAdd]
+example (x : Nat) (h : x + 2 = 5) : x = 3 := by simp only [Nat.reduceEqDiff] at h; exact h
+example : ¬ (none = some 1) := by simp only [reduceCtorEq, not_false_eq_true]
+example : "a" ++ "b" = "ab" := by simp only [String.reduceAppend]
+example : (3 : Int) + 4 = 7 := by simp only [Int.reduceAdd]
+
 macro "close" : tactic => `(tactic| first | assumption | simp_all | omega)
 example (a b : Nat) (h : a < b) : a ≤ b := by close
 syntax "by_term " term : tactic

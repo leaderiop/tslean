@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
@@ -28,6 +28,19 @@ describe("wholeLeanImports", () => {
     const other = "import Lean.Data.Json\nimport LeanX\n-- import Lean\nimport Std\n"
     expect(wholeLeanImports(tree({ "lean/TsLean/B.lean": other, "lean/TsLean/Tests/T.lean": "import Lean\n", "lean/TsLean/Examples/E.lean": "import Lean\n", "lean/Other.lean": "import Lean\n" }))).toEqual([])
     expect(wholeLeanImports(tree({ "lean/TsLean/TestsOf.lean": "import Lean\n" }))).toEqual(["lean/TsLean/TestsOf.lean:1"])
+  })
+  it("`import TsLean` loads every file of the library but its tests and examples, so the count of check step 50 sees each", () => {
+    const root = path.resolve(import.meta.dirname, "..")
+    const seen = new Set<string>()
+    const visit = (module: string): void => {
+      const file = path.join(root, "lean", `${module.replaceAll(".", "/")}.lean`)
+      if (seen.has(module) || !existsSync(file)) return
+      seen.add(module)
+      for (const [, next] of readFileSync(file, "utf8").matchAll(/^import (TsLean\b[\w.]*)/gm)) visit(next!)
+    }
+    visit("TsLean")
+    const files = globSync("lean/TsLean/**/*.lean", { cwd: root }).map((file) => file.slice("lean/".length, -".lean".length).replaceAll("/", "."))
+    expect(files.filter((module) => !/^TsLean\.(?:Tests|Examples)\b/.test(module) && !seen.has(module))).toEqual([])
   })
   it("the library itself has none", () => {
     expect(wholeLeanImports(path.resolve(import.meta.dirname, ".."))).toEqual([])
