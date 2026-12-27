@@ -84,6 +84,10 @@ const buildTree = async (dir) => {
   }
 }
 
+/** Did Lean itself refuse a file of the tree (an error at a line of it)? A build can also fail for a reason of the machine: lake
+ * or a `lean` was killed, the disk is full. That says nothing about the mutant. */
+const refusedByLean = (log) => /^error: \S+\.lean:\d+:\d+: /m.test(log)
+
 /** Run the real gate (this repository's `packages/cli`) on `modules` of the corpus under `root` against the oracle of `dir`. */
 function drtRun(repo, root, dir, modules, args) {
   return new Promise((done) => {
@@ -258,6 +262,8 @@ async function runMutant(tools, repo, root, dir, mutant, byFile, scope, args, ba
       const error = buildErrors(b.log, dir)
       // A post-state mutant that does not compile is a defect of its enumeration, not an inapplicable mutant.
       if (mutant.kind === "post-state") return { status: "error", modules, detail: `the mutant does not compile: ${error}` }
+      // Only an error of Lean says that the mutant has no program. Any other is repeated by the next run (D-35 K2).
+      if (!refusedByLean(b.log)) return { status: "error", modules, detail: `the build failed, but not on an error of Lean in a file: ${error || b.log.slice(-600)}` }
       return { status: "stillborn", modules, detail: error }
     }
     const r = await drt(repo, root, dir, modules, args)

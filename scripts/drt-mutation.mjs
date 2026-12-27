@@ -950,6 +950,7 @@ function malformed(report) {
   if (!object(report)) return "is not a JSON object"
   if (hasKeys(report)) {
     if (!object(report.inputs) || !object(report.inputs.program) || !object(report.inputs.shared)) return 'has no "inputs" object with the sets "program" and "shared"'
+    if (typeof report.claim !== "string" || !Array.isArray(report.olderThanShared?.mutants) || !Array.isArray(report.olderThanShared.changed)) return 'does not say which results are older than the inputs all share ("claim", "olderThanShared")'
   } else if (typeof report.corpus !== "string" || !/^[0-9a-f]{16}$/.test(report.corpus)) return 'has no 16-hex-digit "corpus" field'
   if (!Array.isArray(report.selection)) return 'has no "selection" array'
   if (!object(report.totals)) return 'has no "totals" object'
@@ -998,6 +999,9 @@ function readReport(file) {
   const problem = malformed(report)
   return problem === null ? { report } : { problem }
 }
+
+/** What a report says of itself to a reader who opens it (D-35 K3): a file cannot know what changed after it was written. */
+const CLAIM = "Each result is what the default run gives its mutant under the inputs its key names, not under those of the commit that holds this file. olderThanShared: the results that were already older than an input all results share when this file was written. `node scripts/drt-mutation.mjs --check-fresh` says which are older now."
 
 /** At most three of `ids`, for a message. */
 const some = (ids) => `${ids.slice(0, 3).join(", ")}${ids.length > 3 ? `, ... (${ids.length})` : ""}`
@@ -1189,13 +1193,21 @@ export async function main(argv, deps = {}) {
     earlier = r.report ?? null
   }
   const kept = new Map()
+  /** The kept results that are older than a shared input (`--scope program`), and the inputs that changed. */
+  const older = { mutants: [], changed: new Set() }
   const reasons = { new: 0, mutation: 0, program: 0, shared: 0, failed: 0 }
   const before = new Map((hasKeys(earlier) ? earlier.mutants : []).map((m) => [m.id, m]))
   for (const m of selected) {
     const old = before.get(m.id)
     // An error is not a result: it is always repeated.
     const stale = old === undefined ? "new" : old.status === "error" ? "failed" : staleness(m, old, keys, process.version)
-    if (stale === null || (stale === "shared" && args.scope === "program")) kept.set(m.id, old)
+    if (stale === null || (stale === "shared" && args.scope === "program")) {
+      kept.set(m.id, old)
+      if (stale === null) continue
+      older.mutants.push(m.id)
+      const { shared } = keys.keyOf(m, { escalated: isEscalated(old), node: process.version })
+      for (const name of changedInputs(earlier.inputs.shared[old.key.shared], keys.inputs.shared[shared])) older.changed.add(name)
+    }
     else reasons[stale] += 1
   }
   const repeated = selected.filter((m) => !kept.has(m.id))
@@ -1203,7 +1215,8 @@ export async function main(argv, deps = {}) {
   console.log(`drt-mutation: ${selected.length} mutant(s) (${all.length} enumerated), profile ${args.profile}, ${args.jobs} scratch tree(s); post-state targets: ${post.program}`)
   if (before.size > 0) console.log(`drt-mutation: ${kept.size} result(s) of ${relative(root, from)} kept, ${repeated.length} mutant(s) repeated${why === "" ? "" : ` (${why})`}`)
   // The keys are taken before the run, from the text it starts on.
-  const planned = new Map(repeated.map((m) => [m.id, keys.keyOf(m, { escalated: false, node: process.version })]))
+  const keysOf = (of) => new Map(repeated.map((m) => [m.id, [false, true].map((escalated) => of.keyOf(m, { escalated, node: process.version }))]))
+  const planned = keysOf(keys)
   let ran = null
   if (repeated.length > 0) {
     ran = await runMutants({ mutants: repeated, repo, root, prog, mutantLean: MUTANT_LEAN, byFile, scope, args, tools: { build: deps.build, drt: deps.drt } })
@@ -1212,8 +1225,10 @@ export async function main(argv, deps = {}) {
   const inputs = { program: {}, shared: {} }
   // The run read its inputs again for each mutant, over hours. A key states one text of each.
   const now = mutantKeys(keyed)
+  const ended = ran === null ? null : keysOf(now)
   const moved = ran === null ? [] : [...new Set(repeated.flatMap((m) => {
-    const [a, b] = [planned.get(m.id), now.keyOf(m, { escalated: false, node: process.version })]
+    const at = isEscalated(ran.results.get(m.id)) ? 1 : 0
+    const [a, b] = [planned.get(m.id)[at], ended.get(m.id)[at]]
     return ["program", "shared"].flatMap((part) => (a[part] === b[part] ? [] : changedInputs(keys.inputs[part][a[part]], now.inputs[part][b[part]])))
   }))].sort()
   if (moved.length > 0) {
@@ -1239,6 +1254,8 @@ export async function main(argv, deps = {}) {
   const staleClaims = Object.keys(claims).filter((id) => !enumerated.has(id))
   const report = {
     format: KEYED_FORMAT,
+    claim: CLAIM,
+    olderThanShared: { results: older.mutants.length, changed: [...older.changed].sort(), mutants: older.mutants },
     profile: args.profile,
     seed: settled?.seed ?? null,
     casesPerFunction: settled?.casesPerFunction ?? null,
@@ -1260,6 +1277,7 @@ export async function main(argv, deps = {}) {
   writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`)
   const t = report.totals
   console.log(`drt-mutation: ${t.mutants} mutants: killed ${t.killed} (${t.killedNightly} by the nightly profile), survived ${t.survived}, equivalent ${t.equivalent}, uncompared ${t.uncompared}, outside-only ${t.outsideOnly}, unreachable ${t.unreachable}, stillborn ${t.stillborn}, errors ${t.errors}; score ${t.score} %, kill rate ${t.killRate} % (${relative(root, out)})`)
+  if (older.mutants.length > 0) console.log(`drt-mutation: ${older.mutants.length} result(s) are older than an input all results share (olderThanShared in the report): ${some(report.olderThanShared.changed)}`)
   for (const s of report.survivors) console.log(`drt-mutation: SURVIVED ${s.id}${s.equivalence === null ? "" : " (equivalent)"}`)
   for (const id of wrongClaims) console.log(`drt-mutation: WRONG EQUIVALENCE CLAIM: ${id} was killed`)
   for (const id of staleClaims) console.log(`drt-mutation: STALE EQUIVALENCE CLAIM: ${id} is not a mutant of the current corpus`)

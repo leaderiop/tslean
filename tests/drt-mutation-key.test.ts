@@ -115,6 +115,8 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
     const line = plant("lean/TsLeanCorpus/Oracle.lean", (s) => s.replace("  ++ TsLeanCorpus.Oracle.Apps.LabelLattice.table\n", ""))
     expect(staleIds(line, "program")).toEqual(covering("LabelLattice"))
     expect(line.size).toBe(covering("LabelLattice").length)
+    const other = plant("lean/TsLeanCorpus/Oracle.lean", (s) => s.replace("Apps.LabelLattice.table\n", "Apps.LabelLattice.table.reverse\n"))
+    expect(staleIds(other, "program")).toEqual(covering("LabelLattice"))
     const frame = plant("lean/TsLeanCorpus/Oracle.lean", (s) => s.replace("table.lookup fn", "(table.lookup fn)"))
     expect(staleIds(frame, "shared")).toEqual(ids((m) => !synthetic(m)))
   })
@@ -385,9 +387,20 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
     }
     expect(checkFresh(root, DEFAULT_OUT, undefined, { scope: "program" }).code).toBe(0)
     expect(checkFresh(root).code).toBe(1)
+    // The report itself names the older ones, for a reader who opens it.
+    const olderIds = mixed.mutants.filter((m) => !repeated.includes(m)).map((m) => m.id)
+    expect(old.olderThanShared).toEqual({ results: 0, changed: [], mutants: [] })
+    expect(mixed.olderThanShared).toEqual({ results: olderIds.length, changed: ["lean/TsLean.lean"], mutants: olderIds })
+    expect(mixed.claim).toContain("not under those of the commit that holds this file")
+    expect(partial.text).toContain(`${olderIds.length} result(s) are older than an input all results share`)
+    const { olderThanShared: _older, ...silent } = mixed
+    save(root, silent as KeyedReport)
+    expect(checkFresh(root, DEFAULT_OUT, undefined, { scope: "program" }).code).toBe(2)
+    save(root, mixed)
 
     const all = await runMain(root, [])
     expect(all.runs).toBe(reachable(mixed) - repeated.length)
+    expect(reportOf(root).olderThanShared.results).toBe(0)
     expect(checkFresh(root).code).toBe(0)
   })
 
@@ -416,12 +429,43 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
     expect(reportOf(root)).toEqual(r)
   })
 
+  it("a mutant whose build failed for a reason of the machine is an error, which the next run repeats; one that Lean refuses has no program and is kept", async () => {
+    const root = lightRoot()
+    const plain = sources(root).join("\0")
+    const failing = (log: string) => ({ ...gate(root).deps, build: async (dir: string) => (sources(dir).join("\0") === plain ? { ok: true, log: "" } : { ok: false, log }) })
+    const run = async (log: string): Promise<KeyedReport["mutants"]> => {
+      vi.spyOn(console, "log").mockImplementation(() => {})
+      await main(["--root", root, "--jobs", "2", "--all"], failing(log))
+      vi.restoreAllMocks()
+      return reportOf(root).mutants.filter((m) => m.id.startsWith("apps/other.ts#"))
+    }
+    for (const log of ["LeanToolchainError: lake was terminated by SIGKILL (lake build tsl-oracle)", "error: Lean exited with code 137", "error: no space left on device"]) {
+      const mutants = await run(log)
+      expect(mutants.length).toBeGreaterThan(0)
+      expect(new Set(mutants.map((m) => m.status))).toEqual(new Set(["error"]))
+    }
+    expect((await runMain(root, [])).runs).toBeGreaterThan(0)
+    expect(reportOf(root).mutants.some((m) => m.status === "error")).toBe(false)
+    expect(new Set((await run(`warning: x\nerror: ${OTHER}:3:7: type mismatch`)).map((m) => m.status))).toEqual(new Set(["stillborn"]))
+  })
+
   it("an input that changes while the run is under way: exit 2, the input is named and nothing is written", async () => {
     const root = lightRoot()
     const ran = await runMain(root, [], () => write(root, `fixtures/${APP_PATH}`, "// changed under the run\n"))
     expect(ran.code).toBe(2)
     expect(ran.text).toContain(`fixtures/${APP_PATH}`)
     expect(existsSync(join(root, DEFAULT_OUT))).toBe(false)
+  })
+
+  it("the nightly case count that changes during the run stops it when a result was judged under it", async () => {
+    const root = lightRoot()
+    const golden = Object.keys(appCorpus().goldens).find((f) => f !== "manifest.json")!
+    const fewer = appCorpus((name) => name === "bump").goldens[golden]!
+    const sample = ["--only", "apps/other.ts#", "--out", "sample.json"]
+    const ran = await runMain(root, sample, () => write(root, `fixtures/golden/tsir/${golden}`, fewer))
+    expect(ran.text).toContain("nightly case count")
+    expect(ran.code).toBe(2)
+    expect(existsSync(join(root, "sample.json"))).toBe(false)
   })
 
   it("a report whose keys and inputs do not belong together is refused", async () => {

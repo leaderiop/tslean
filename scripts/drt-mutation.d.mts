@@ -158,6 +158,9 @@ export function scopeOf(lean: readonly CorpusFile[]): (mutant: Mutant) => { read
 /** A report whose results carry their keys (`tsl-drt-mutation/1`, T-P6-402), as far as the tests read it. */
 export interface KeyedReport {
   readonly format: string
+  /** What the report says of itself, and the results that were older than a shared input when it was written. */
+  readonly claim: string
+  readonly olderThanShared: { readonly results: number; readonly changed: readonly string[]; readonly mutants: readonly string[] }
   readonly inputs: { readonly program: Readonly<Record<string, Readonly<Record<string, string>>>>; readonly shared: Readonly<Record<string, Readonly<Record<string, string>>>> }
   readonly mutants: readonly { readonly id: string; readonly status: string; readonly profile?: string; readonly modules?: readonly string[]; readonly equivalence?: string | null; readonly key: { readonly mutation: string; readonly program: string; readonly shared: string } }[]
   readonly [field: string]: unknown
