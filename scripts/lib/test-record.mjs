@@ -252,8 +252,11 @@ const LOAD = /^\/proc\/(?:loadavg|stat|uptime|vmstat|pressure(?:\/.*)?)$/
 /** A file of the disk by a way through a process, which the tracer writes down as it is. */
 const THROUGH_PROC = /^\/proc\/[^/]+\/(?:task\/[^/]+\/)?(?:cwd|root|fd\/\d+)\/./
 
-/** The parts of the machine every key names already (`shared`), or that belong to the process itself. */
-const MACHINE = /^\/(?:proc|sys|dev)(?:\/|$)/
+/**
+ * The parts of the machine every key names already (`shared`), or that belong to the process itself. Not `/dev/shm`: files like all
+ * others are there.
+ */
+const MACHINE = /^\/(?:proc|sys|dev(?!\/shm(?:\/|$)))(?:\/|$)/
 
 /**
  * Where vitest notes, at the end of every run of its own, how long each file took and whether it failed, to choose the order of the next

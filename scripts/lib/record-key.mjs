@@ -113,8 +113,11 @@ export function toolVersions(root, env) {
   return { node: ask("node", ["-p", "JSON.stringify(process.versions)"]), lean: compiler(), z3: ask("z3", ["--version"]) }
 }
 
-/** The machine: its name, its kernel, its time zone. */
-export const machine = () => [os.hostname(), os.release(), os.arch(), Intl.DateTimeFormat().resolvedOptions().timeZone]
+/**
+ * The machine: its name, its kernel, its processor cores (all, and those this process may use, which what it starts inherits), its
+ * time zone.
+ */
+export const machine = () => [os.hostname(), os.release(), os.arch(), os.cpus().length, os.availableParallelism(), Intl.DateTimeFormat().resolvedOptions().timeZone]
 
 /** The text of this module, for the keys. */
 export const keyScript = () => sha256(readFileSync(import.meta.filename))

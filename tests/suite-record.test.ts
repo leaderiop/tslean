@@ -437,6 +437,17 @@ describe("the key", () => {
     expect(elsewhere).toMatch(/^[0-9a-f]{64}$/)
     expect(elsewhere).not.toBe(before)
   })
+  it("changes with the number of processor cores: of the machine, and of those this process may use", () => {
+    const before = key().key
+    for (const [name, value] of [["cpus", os.cpus().slice(1)], ["availableParallelism", os.availableParallelism() + 1]] as const) {
+      const spy = vi.spyOn(os, name).mockReturnValue(value as never)
+      const elsewhere = key().key
+      spy.mockRestore()
+      expect(elsewhere, name).toMatch(/^[0-9a-f]{64}$/)
+      expect(elsewhere, name).not.toBe(before)
+    }
+    expect(key().key).toBe(before)
+  })
   it("changes with the script that computes it: another checkout's copy may be called", async () => {
     const lib = (name: string) => readFileSync(path.resolve("scripts/lib", name), "utf8").replace("../../packages/", `${path.resolve("packages")}/`).replace("./stress-lane.mjs", path.resolve("scripts/lib/stress-lane.mjs"))
     const source = lib("suite-record.mjs")

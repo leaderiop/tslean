@@ -371,6 +371,22 @@ static void enter(pid_t tid, const struct user_regs_struct *regs) {
   if (t->call->kind == 'x') put('x', 0, t->path, end);
 }
 
+/*
+ * fstatfs answers two questions at once: which kind of file system it is, and how full. Which of them a program reads cannot
+ * be seen, so it counts as the second one. But not for these programs of coreutils: they walk a tree with fts, which asks for the
+ * kind alone, to choose the order of its calls, and they print nothing of it. fts asks only when a folder has more than one link:
+ * never on btrfs, often on tmpfs. The program is known by its file, which the run looked at when it started it; one of the same
+ * name in another place is not one of these.
+ */
+static int asks_only_the_kind(pid_t tid) {
+  static const char *const WALKERS[] = {"/usr/bin/rm", "/usr/bin/chown", "/usr/bin/chgrp"};
+  char program[PATH_MAX];
+  link_target(program, sizeof program, "/proc/%d/exe", tid, 0);
+  for (size_t i = 0; i < sizeof WALKERS / sizeof *WALKERS; i++)
+    if (strcmp(program, WALKERS[i]) == 0) return 1;
+  return 0;
+}
+
 static void leave(pid_t tid, const struct user_regs_struct *regs) {
   struct thread *t = thread_of(tid);
   if (t->call == NULL || t->call->kind == 'x') return;
@@ -378,6 +394,7 @@ static void leave(pid_t tid, const struct user_regs_struct *regs) {
   int error = result < 0 ? (int)-result : 0;
   char kind = t->call->kind;
   if (strchr("Osif", kind) != NULL) resolve(t->path, t->second);
+  if (t->call->number == SYS_fstatfs && asks_only_the_kind(tid)) kind = 's';
   if (kind == 'O') {
     if (error != 0) kind = 'r';
     else {

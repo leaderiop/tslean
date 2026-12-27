@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -271,6 +271,39 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
 
   it("how full a file system of the kernel is says nothing: every program that knows SELinux asks", () => {
     expect(calling('SYS_statfs, "/sys", b').none).toBeNull()
+  })
+
+  describe("on a tmpfs, where a folder has more than one link", () => {
+    let memory: string
+    beforeEach(() => {
+      memory = realpathSync(mkdtempSync("/dev/shm/tsl-test-record-"))
+      expect(statfsSync(memory).type, "/dev/shm is a tmpfs").toBe(0x01021994)
+    })
+    afterEach(() => rmSync(memory, { recursive: true, force: true }))
+    const made = (script: string) => trace(`mkdir -p "$MEMORY/t/c"; echo x > "$MEMORY/t/c/f"; ${script}`, { env: { MEMORY: memory } })
+
+    it.each(['rm -r "$MEMORY/t"', 'chown -R "$(id -u)" "$MEMORY/t"', 'chgrp -R "$(id -g)" "$MEMORY/t"'])("%s asks which kind of file system it is, and that is no input", (script) => {
+      const { status, none, looks } = made(script)
+      expect({ status, none }).toEqual({ status: 0, none: null })
+      expect(looks.filter((name: string) => name.startsWith(`${memory}/`))).toEqual([])
+    })
+
+    it("a program that asks how full it is has no key, also about a folder the run made", () => {
+      expect(made('stat -f -c %a "$MEMORY/t"').none).toBe("asks how full a disk is")
+      expect(made('df "$MEMORY/t"').none).toContain("asks how full a disk is")
+      expect(calling(`SYS_fstatfs, open(${JSON.stringify(memory)}, O_RDONLY), b`).none).toBe("asks how full a disk is")
+    })
+
+    it("a file there is an input like all others", () => {
+      writeFileSync(path.join(memory, "given"), "1\n")
+      expect(trace('cat "$MEMORY/given"; test -e "$MEMORY/none"', { env: { MEMORY: memory } }).looks).toEqual(expect.arrayContaining([`${memory}/given`, `${memory}/none`]))
+    })
+
+    it("a program that is only called rm is not known: it could read the free space", () => {
+      copyFileSync("/usr/bin/rm", path.join(dir, "rm"))
+      chmodSync(path.join(dir, "rm"), 0o755)
+      expect(made(`${path.join(dir, "rm")} -r "$MEMORY/t"`)).toMatchObject({ status: 0, none: "asks how full a disk is" })
+    })
   })
 
   it("a call that is newer than the table is not there", () => {
