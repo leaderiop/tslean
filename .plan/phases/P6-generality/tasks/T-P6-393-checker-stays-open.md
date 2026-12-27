@@ -24,6 +24,7 @@ touches:
   - "packages/front/test/mutation-ownership-params-captures.test.ts"
   - "packages/front/test/ownership-exact.test.ts"
   - "packages/front/test/ownership-local.test.ts"
+  - "packages/front/test/ownership-params.test.ts"
   - "packages/front/test/schema-union-text-mapper.test.ts"
   - "packages/front/test/sibling-declarators.test.ts"
   - "packages/front/test/support/extract-cache.ts"
