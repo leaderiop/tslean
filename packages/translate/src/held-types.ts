@@ -445,7 +445,7 @@ class Holder {
     })
     this.#comparing.pop()
     if (own.back < at) {
-      outer!.for (const pair of own.group) group.push(pair)
+      for (const compared of own.group) outer!.group.push(compared)
       this.#unsettled.set(pair, own.back)
       return leadsBack(own.back)
     }
