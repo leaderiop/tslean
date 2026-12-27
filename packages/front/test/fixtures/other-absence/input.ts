@@ -28,6 +28,7 @@ export function castOfAlias(s: M | null): M { return s as M }
 export function castToNull(s: string | undefined): boolean { const y = s as string | null; return y === null }
 export function castToUndefined(s: string | null): boolean { const y = s as string | undefined; return y === undefined }
 export function castOfBoth(s: string | null | undefined): boolean { const y = s as string | undefined; return y === undefined }
+export function castOfBothToNull(s: string | null | undefined): boolean { const y = s as string | null; return y === null }
 export function castToUnion(s: string | undefined): boolean { const y = s as string | number | null; return y === null }
 export function castOfField(x: { readonly z: string | undefined }): boolean { const y = x as { readonly z: string | null }; return y.z === null }
 export function castOfOptional(x: E): boolean { const y = x as N; return y.z === null }

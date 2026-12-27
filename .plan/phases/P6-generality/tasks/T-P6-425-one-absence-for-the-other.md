@@ -67,3 +67,10 @@ The model holds `undefined` and `null` as one absent value wherever a type has o
 - The recordings of `unsound-programs` and `false-theorems` (it reads the same sources) are made again, and no other.
 - **Not run, by the coordinator's hold on load**: `record-tsir.mjs --check` over all recordings, and `compare-outputs`. Both ran for the same rule on the branch of T-P6-298: no program lost among 643, but on another base. `pnpm check` is deferred (§9.2).
 - **For the rebase of T-P6-298**: this rule replaces its copy (`OTHER_NIL`, the test in `nonRecordPart`, the left operand). T-P6-298 keeps `pairs.keysOnly` in that test, and its own wider `nilsOf`.
+
+### 2026-12-27T22:15Z · obj-O6-rev-382 · review, approved at cb39f3a98
+- **Routes**: every way I found to bring one absence to a place that says the other, with every question a program can ask of it, is now a generated test, `packages/translate/test/absence-routes.test.ts` (102 routes, 28 s): Node and the emitted Lean agree. With the old `exact.ts` 571 of its runs give a wrong value. It includes 50 routes that are new against the review of T-P6-298: types with both absences, one absence below the other (`?: string | null`), lists, maps, records in records, assignments, closures.
+- **Kept**: 75 everyday functions that move between `null` and `undefined`, and 26 with records with no tag, have the same outcome as on `83e52ed82`. The functions of the first 52 routes that are extracted are those of the head approved for T-P6-298.
+- **The two parts left out** (a nested option, the site beside its path): right. `l` is the name of a field of the expression, so a field of the user named `l` is not taken for a left operand; a program shows it.
+- **Mutants**: 8 of 9 failed. The ninth, a value with both absences at a place for `null`, had no row in the front test: `castOfBothToNull`.
+- **Owed before the merge**: `record-tsir.mjs --check` and `compare-outputs`, on the head rebased on T-P6-423.

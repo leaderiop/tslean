@@ -13,7 +13,7 @@ const outcomeOf = async (name: string) => (await extracted()).outcomes.find((o) 
 
 /** The casts: what follows the type in the finding. */
 const CASTS: Readonly<Record<string, string>> = {
-  castToNull: ": the value there may be `undefined`", castToUndefined: ": the value there may be `null`", castOfBoth: ": the value there may be `null`", castOfAlias: ": the value there may be `null`", castToUnion: ": the value there may be `undefined`",
+  castToNull: ": the value there may be `undefined`", castToUndefined: ": the value there may be `null`", castOfBoth: ": the value there may be `null`", castOfBothToNull: ": the value there may be `undefined`", castOfAlias: ": the value there may be `null`", castToUnion: ": the value there may be `undefined`",
   castOfField: " at `z`: the value there may be `undefined`", castOfOptional: " at `z`: the value there may be `undefined`", castOfList: " at `[]`: the value there may be `undefined`",
   castOfTuple: " at `[]`: the value there may be `undefined`", castOfResult: " at `(result)`: the value there may be `undefined`", castOfParameter: ": the value there may be `undefined`",
 }
