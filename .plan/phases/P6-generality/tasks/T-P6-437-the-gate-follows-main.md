@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "scripts/gate.mjs"
   - "tests/gate.test.ts"
+  - "scripts/lib/gate-rules.mjs"
   - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
