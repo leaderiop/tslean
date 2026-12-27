@@ -18,7 +18,7 @@ touches:
   - "fixtures/README.md"
   - "packages/front/test/ownership-exact.test.ts"
   - "spec/README.md"
-  - ""
+  - "spec/components/009-discriminated-unions.md"
   - "vitest.config.ts"
   - "packages/translate/test/recorded/**"
 kpis: [TSL-C3]
