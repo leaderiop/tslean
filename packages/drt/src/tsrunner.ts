@@ -411,7 +411,7 @@ async function drain() {
     // One macrotask before the end of the call: a rejection raised by this call's synchronous or microtask part is reported (as a fault) before it, so the position of the fault among the replies does not depend on thread scheduling.
     // A per-call worker ends with its reply, so it settles first (workerData.settleMs); a per-module worker settles on request, once, after its last call (a \`settle\` call).
     // The outcome of a call never depends on its own settle (T-RUN-03 review F6): a per-call worker posts the finished reply FIRST, marked \`held\`, then settles, then posts \`settled\`; whatever the module's timers do while it settles (exit, spin, throw) cannot destroy the reply, which the runner already holds.
-    // The macrotask is part of that: a due timer runs in it. So a per-module worker does the same when the module holds something (T-P6-405), and settles for that one macrotask only.
+    // The macrotask is part of that: what the module queued with setImmediate runs before it. So a per-module worker does the same when the module holds something (T-P6-405), and settles for that one macrotask only.
     const kept = pending()
     store(workerData.ledger, ${LEDGER.left}, toBig(kept))
     const holds = call.kind !== "settle" && (workerData.settleMs > 0 || kept > 0)

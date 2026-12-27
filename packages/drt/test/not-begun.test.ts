@@ -17,7 +17,7 @@ const block = (): void => { for (;;) { /* uses the processor */ } }
 export function later(ms: number, how: string): number { setTimeout(() => { if (how === "blocks") block(); if (how === "exits") process.exit(3) }, ms); return 7 }
 export async function waits(ms: number): Promise<number> { await wait(ms); return 8 }
 export async function hangs(ms: number): Promise<number> { await wait(ms); block(); return 8 }
-export function atOnce(how: string): number { setTimeout(() => { if (how === "blocks") block(); process.exit(3) }, 0); const end = Date.now() + 5; while (Date.now() < end) { /* the timer is due when the call returns */ } return 7 }
+export function atOnce(how: string): number { setImmediate(() => { if (how === "blocks") block(); process.exit(3) }); return 7 }
 `
 describe("a call that was sent and not begun (T-P6-405)", () => {
   let dir = ""
@@ -56,7 +56,7 @@ describe("a call that was sent and not begun (T-P6-405)", () => {
       runner.close()
     }
   })
-  it.each([["per-call", "blocks"], ["per-call", "exits"], ["per-module", "blocks"], ["per-module", "exits"]] as const)("a timer that is due when its call returns takes no answer from it (%s, %s)", { timeout: 60000 }, async (isolation, how) => {
+  it.each([["per-call", "blocks"], ["per-call", "exits"], ["per-module", "blocks"], ["per-module", "exits"]] as const)("what runs as soon as its call has returned takes no answer from it (%s, %s)", { timeout: 60000 }, async (isolation, how) => {
     const runner = openTsRunner(join(dir, "p.ts"), { timeoutMs: 400, isolation })
     try {
       expect(await runner.run([call("atOnce", how), call("value", 1)])).toMatchObject([{ k: "returned", value: 7 }, { k: "returned", value: 1 }])
@@ -91,16 +91,20 @@ describe("a call that was sent and not begun (T-P6-405)", () => {
       runner.close()
     }
   })
-  it("a program that then ends every worker while it loads is not started for ever", { timeout: 20000 }, async () => {
+  it.each<[string, string, object]>([
+    ["ends every worker while it loads", "process.exit(3)", { k: "runner", cause: "died" }],
+    ["blocks every worker before its first call", "setImmediate(() => { for (;;) { /* uses the processor */ } })", { k: "timeout", ms: 400 }],
+  ])("a program that then %s is not started for ever", { timeout: 20000 }, async (_, action, outcome) => {
+    rmSync(join(dir, "mark"), { force: true })
     writeFileSync(join(dir, "once.ts"), `import { existsSync, writeFileSync } from "node:fs"
 const mark = ${JSON.stringify(join(dir, "mark"))}
-if (existsSync(mark)) process.exit(3)
+if (existsSync(mark)) ${action}
 ${PROGRAM.replace("return 7", 'writeFileSync(mark, ""); return 7')}`)
     const runner = openTsRunner(join(dir, "once.ts"), { timeoutMs: 400, isolation: "per-module" })
     try {
       await runner.run([call("leaves", "exits")])
       await new Promise((resolve) => setTimeout(resolve, 50))
-      expect(await runner.run([call("value", 1)])).toMatchObject([{ k: "runner", cause: "died" }])
+      expect(await runner.run([call("value", 1)])).toMatchObject([outcome])
       expect(runner.faults()).toHaveLength(1)
     } finally {
       runner.close()
