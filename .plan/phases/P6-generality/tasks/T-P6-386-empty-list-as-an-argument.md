@@ -11,6 +11,9 @@ priority: normal
 depends_on: [T-P6-263]
 human_gate: null
 touches:
+  - ".reports/tsl/census/qadi.json"
+  - "packages/front/src/lower/expr/cond.ts"
+  - "packages/front/test/object-entries-records.test.ts"
   - "packages/front/src/lower/call-flows.ts"
   - "packages/front/test/empty-list-as-an-argument.test.ts"
   - "packages/translate/test/empty-list-as-an-argument.test.ts"
@@ -76,3 +79,6 @@ Measured. Each is accepted with `kids: [1]`. The literal itself is lowered at `F
 
 ### 2026-12-27T15:46Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the position of an argument of `concat`, `flatMap` or `new Map` is `T | ConcatArray<T>` or `Iterable<T>`, which has no TSIR type: a literal there took none from it (TSL-E116, TSL-E214). `primChoice` of `flatmap-result` is the same case and is accepted now, against Node.
+
+### 2026-12-27T20:05Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
+- `touches`: the type of a conditional that holds a literal typed by its place, the test whose refusal now names the function called, and the qadi census, where two refused declarations get another code. T-P6-382 lists `cond.ts` too; it lands after this one.

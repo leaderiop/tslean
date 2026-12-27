@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-277]
 human_gate: null
 touches:
+  - "packages/front/test/lower-panic.test.ts"
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/translate/src/facade.ts"
   - "packages/front/test/map-of-converted-values.test.ts"
@@ -73,3 +74,6 @@ Measured. The forms `Map.new:entries` and `Map.new:copy` ask for one type (`same
 
 ### 2026-12-27T15:46Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the tests of the forms and EL-COMP-015 state the rule that changes.
+
+### 2026-12-27T20:05Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
+- `touches`: the test of `new Map<string, Len>(m)` with a map of lists, refused `TSL-E305` where its values land and no longer `TSL-E205`.
