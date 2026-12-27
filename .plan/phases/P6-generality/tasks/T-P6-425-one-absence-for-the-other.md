@@ -3,7 +3,7 @@ id: T-P6-425
 title: '`(s as string | null) === null` of a `string | undefined` was proven `true`, and Node answers `false`'
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T20:44Z
 size: S
@@ -46,10 +46,10 @@ The model holds `undefined` and `null` as one absent value wherever a type has o
 2. The left operand of `??` and `||` is not asked: its absences choose the other operand.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/other-absence.test.ts packages/translate/test/unsound-programs.test.ts` → exit 0, red before
-- [ ] Hand-applied mutants of each branch are killed
-- [ ] `node scripts/record-tsir.mjs --check` → exit 0
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `npx vitest run packages/front/test/other-absence.test.ts packages/translate/test/unsound-programs.test.ts` → exit 0, red before (the review, on the tree rebased on T-P6-423)
+- [x] Hand-applied mutants of each branch are killed — 9 of 9, one after a row of the review
+- [x] `node scripts/record-tsir.mjs --check` → exit 0 — 426 recordings, on 64b5ba0c4
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A key claimed to have a value: T-P6-298.
@@ -74,3 +74,9 @@ The model holds `undefined` and `null` as one absent value wherever a type has o
 - **The two parts left out** (a nested option, the site beside its path): right. `l` is the name of a field of the expression, so a field of the user named `l` is not taken for a left operand; a program shows it.
 - **Mutants**: 8 of 9 failed. The ninth, a value with both absences at a place for `null`, had no row in the front test: `castOfBothToNull`.
 - **Owed before the merge**: `record-tsir.mjs --check` and `compare-outputs`, on the head rebased on T-P6-423.
+
+### 2026-12-27T22:22Z · obj-O6-rev-382 · review → done, rebased on T-P6-423
+- **What the author could not run**: `record-tsir.mjs --check` → 426 recordings are what the front end gives. `compare-outputs.mjs --base 3d67a052d` → 1 of 642 programs changed, `unsound-programs`, which has the new `t425.ts`; 1 new (`other-absence`), 0 gone.
+- `npx vitest run` of `other-absence`, `unsound-programs`, `absence-routes` and `mutation-scope` → 4 files, 56 passed.
+- **Rebase**: the numbers of the revisions only (`spec/README.md` 1.448, EL-COMP-007 1.56).
+- The gate is `node scripts/gate.mjs`; `pnpm check` is deferred to the sentinel (§9.2).
