@@ -13,11 +13,13 @@ human_gate: null
 touches:
   - "scripts/heavy.mjs"
   - "scripts/run-check.mjs"
-  - "scripts/gate.mjs"
   - "scripts/lib/check-slots.mjs"
   - "scripts/lib/memory-scope.mjs"
   - "scripts/lib/test-record.mjs"
-  - "scripts/lib/test-record-run.mjs"
+  - "scripts/test-record.mjs"
+  - "scripts/lib/test-reuse.mjs"
+  - "scripts/lib/known-failures.mjs"
+  - "scripts/lib/live-reporter.mjs"
   - "scripts/check-steps/README.md"
   - "tests/memory-scope.test.ts"
   - "tests/heavy-queue.test.ts"
@@ -46,7 +48,7 @@ On 2026-12-27 at 23:20:27 the kernel killed one node process that held 56.8 GiB 
 1. Measure the peak of each kind of run first. `heavy.mjs` starts each run in a scope of its own (`systemd-run --user --scope`) with a limit on memory and on swap above that peak. Where no scope can be made, a watch on the memory of the process group does it, and the run says which of the two it has.
 2. A run that dies this way is red with one plain line: the limit, the peak and the test files that were live. It is never green, never recorded, and never "no result".
 3. The peak of memory of each test file goes into its record.
-4. Single steps of a gate are labelled with the step and the gate. A stopped gate takes its children with it, the stress part too, and a waiting run whose worktree has another head says so. (Two findings from the gate of T-P6-430; a slice of its own when it grows.)
+4. The findings on single steps and on a stopped gate moved to T-P6-447.
 5. The README names what still has no limit.
 
 ## Acceptance criteria

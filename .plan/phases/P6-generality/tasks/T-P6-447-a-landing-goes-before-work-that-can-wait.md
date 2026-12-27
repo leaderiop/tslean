@@ -1,0 +1,59 @@
+---
+id: T-P6-447
+title: "Work that can wait holds back a landing: suites outside the queue and without --train run at a low priority, and the queue counts their processor time as free for a landing"
+phase: P6
+lane: process
+status: claimed
+owner: obj-O3-375
+claimed_at: 2026-12-27T22:52Z
+size: M
+priority: normal
+depends_on: [T-P6-444]
+human_gate: null
+touches:
+  - "scripts/heavy.mjs"
+  - "scripts/run-check.mjs"
+  - "scripts/gate.mjs"
+  - "scripts/lib/check-slots.mjs"
+  - "scripts/lib/memory-scope.mjs"
+  - "scripts/check-steps/README.md"
+  - "tests/heavy-queue.test.ts"
+  - "tests/heavy-guards.test.ts"
+  - "tests/check-slots.test.ts"
+  - "tests/memory-scope.test.ts"
+  - "tests/gate.test.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-447 — A landing takes the processor from work that can wait
+
+> **Filed 2026-12-27T22:52Z under PROTOCOL §16** by obj-O3-375, on the coordinator's order.
+
+## Goal
+A run that a landing waits for starts at once when what fills the processor is our own work that can wait.
+
+## Why
+Measured by the coordinator on 2026-12-27 at 23:52: the two suites of the joint gate were first in the queue and could not start, because 8 % of the processor was idle and the guard asks for 25 %. About 12 of our 18 busy processors went to targeted runs outside the queue, 4 of them to tests that a gate repeats anyway.
+
+## Read first
+- The parts "Guard" and "Limits" of `scripts/check-steps/README.md`; T-P6-433; T-P6-444, whose scopes this uses.
+
+## Instructions
+1. Measure first: how much of the processor goes to runs of a landing, to our other runs in the queue, to our runs outside it, and to others.
+2. Suites without `--train` and runs outside the queue get a low priority: nice 19 or a low `CPUWeight` of their scope, whichever the measurement favours. Runs of a landing keep the normal one. Say what still starts outside without it.
+3. For a run of a landing the guard counts the processor time of our own low-priority runs as free. The limits on memory stay as they are. Today the guard counts all niced work as idle for every run: with this change a run that can wait must not start on top of others that can wait.
+4. A test with a time limit must not be red only because its run has a low priority. Compare the time of each test file in both ways under load, and say how that is judged.
+5. Single steps of a gate (`run-check.mjs --step`) take slots without a kind, which the queue does not count. Give them a label with the step and the gate, and a place that fits what they use: one took 10.6 GiB on 2026-12-27.
+6. A gate that is stopped takes its stress part with it. A waiting run whose worktree has moved to another head says so.
+
+## Acceptance criteria
+- [ ] The measurement of 1, and the wait of runs of a landing before and after
+- [ ] Rows for 2, 3, 5 and 6; hand mutants
+- [ ] No test file red from priority alone in the comparison of 4
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
