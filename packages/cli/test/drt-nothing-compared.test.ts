@@ -166,11 +166,11 @@ describe("a PROVEN theorem about a function that was never compared says so (tsl
   })
 
   it("a function that differs from Node was compared", () => {
-    const doc = withTheorem("v:a.ts#g", (w) => {
-      Object.assign(w.drt.functions.find((f: any) => f.key === "v:a.ts#g"), { ok: 0, divergences: 4 })
-      w.drt.divergences = [{ key: "v:a.ts#g", kind: "value", status: "confirmed", input: [], replay: "x" }]
+    const doc = withTheorem("v:a.ts#f", (w) => {
+      Object.assign(w.drt.functions.find((f: any) => f.key === "v:a.ts#f"), { ok: 0, divergences: 4 })
+      w.drt.divergences = [{ key: "v:a.ts#f", kind: "value", status: "confirmed", input: [], replay: "x" }]
     })
-    expect(theoremOf(doc, "v:a.ts#g").boundaries).toEqual(["fidelity-refuted"])
+    expect(theoremOf(doc, "v:a.ts#f").boundaries).toEqual(["fidelity-refuted"])
   })
 
   it("the gate judges the boundary again: one left out and one invented are violations", () => {
