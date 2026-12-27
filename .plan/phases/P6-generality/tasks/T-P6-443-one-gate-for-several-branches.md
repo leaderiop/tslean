@@ -14,6 +14,7 @@ touches:
   - "scripts/gate-together.mjs"
   - "scripts/gate.mjs"
   - "scripts/lib/gate-paths.mjs"
+  - "scripts/lib/gate-rules.mjs"
   - "tests/gate-together.test.ts"
   - "tests/gate.test.ts"
   - "tests/support/gate-world.ts"
@@ -44,9 +45,10 @@ Replayed over 161 pairs of landings since 2026-12-24, 922 of 1,139 seconds of th
 3. main receives exactly the tree that was judged. Each task keeps its own commits, next to each other, and can be reverted alone. Each rebase has the proof of T-P6-437.
 4. A repair of a wrong result on main lands alone and at once when it is ready first.
 5. PROTOCOL §9.2 says what changes for a reviewer.
+6. (Amended 2026-12-28, on the coordinator's order, after five branches were stacked by hand and a golden that had moved cost one round.) The files that commands write are made again on the joined tree before it is judged. A line of them that no task explains stops the landing, and a branch whose own files do not have the lines goes out with them, unless a person says that they have been read.
 
 ## Acceptance criteria
-- [ ] Rows in repositories of their own for 1 to 4; hand mutants
+- [ ] Rows in repositories of their own for 1 to 4 and 6; hand mutants
 - [ ] The replay of the same 161 pairs: seconds asked for and time to land, before and after
 - [ ] `tests/check-plan.test.ts` before and after the text of PROTOCOL
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
