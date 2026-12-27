@@ -159,6 +159,6 @@ export function scopeOf(lean: readonly CorpusFile[]): (mutant: Mutant) => { read
 export interface KeyedReport {
   readonly format: string
   readonly inputs: { readonly program: Readonly<Record<string, Readonly<Record<string, string>>>>; readonly shared: Readonly<Record<string, Readonly<Record<string, string>>>> }
-  readonly mutants: readonly { readonly id: string; readonly status: string; readonly modules?: readonly string[]; readonly equivalence?: string | null; readonly key: { readonly mutation: string; readonly program: string; readonly shared: string } }[]
+  readonly mutants: readonly { readonly id: string; readonly status: string; readonly profile?: string; readonly modules?: readonly string[]; readonly equivalence?: string | null; readonly key: { readonly mutation: string; readonly program: string; readonly shared: string } }[]
   readonly [field: string]: unknown
 }

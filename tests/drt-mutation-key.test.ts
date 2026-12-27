@@ -6,7 +6,7 @@ import { APP_PATH, MODULE, PROGRAM_SOURCES, appCorpus } from "../packages/cli/te
 import * as program from "../packages/cli/test/support/drt-post-state-program.ts"
 import { DEFAULT_OUT, MUTANT_LEAN, checkFresh, corpusFiles, enumerateMutants, leanCorpus, main, scopeOf } from "../scripts/drt-mutation.mjs"
 import type { KeyedReport, Mutant } from "../scripts/drt-mutation.mjs"
-import { HARNESS_ENTRIES, codeClosure, mutantKeys } from "../scripts/lib/drt-mutation-key.mjs"
+import { HARNESS_ENTRIES, codeClosure, mutantKeys, setHash } from "../scripts/lib/drt-mutation-key.mjs"
 import type { MutantKey } from "../scripts/lib/drt-mutation-key.mjs"
 import { run as step86 } from "../scripts/check-steps/86-drt-mutation-fresh.mjs"
 
@@ -176,6 +176,26 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
     expect(staleIds(stale, "program")).toEqual(covering("LabelLattice"))
     expect(stale.size).toBe(covering("LabelLattice").length)
     expect(plant(golden, append("\n\n")).size).toBe(0)
+    // A module whose declarations another one names.
+    const named = plant("fixtures/golden/tsir/apps__permission-support.tsir.json", (s) => s.replace(/"line":(\s*)(\d+)/, (_, gap: string, n: string) => `"line":${gap}${Number(n) + 1}`))
+    expect([...named.keys()].some((id) => id.startsWith("apps/iterative-role-names.ts#"))).toBe(true)
+  })
+
+  it("the declarations of a module as the gate sees them, here the schema an argument is drawn from: its mutants", () => {
+    const stale = plant("fixtures/golden/tsir/manifest.json", (s) => {
+      const manifest = JSON.parse(s) as { schemaDomains: { decl: string }[] }
+      return JSON.stringify({ ...manifest, schemaDomains: manifest.schemaDomains.filter((d) => !d.decl.startsWith("v:apps/schema-union-widening.ts#")) })
+    })
+    const expected = covering("SchemaUnionWidening")
+    expect(expected.length).toBeGreaterThan(0)
+    expect([...stale.keys()].sort()).toEqual(expected)
+  })
+
+  it("two mutants have one edit in their keys only when they change the same place to the same text", () => {
+    const edited = mutants.filter((m) => !(m.kind === "model" && m.edits.length === 0))
+    const edits = new Set(edited.map((m) => (m.kind === "translator" ? `${m.file}:${m.line} ${m.mutated}` : JSON.stringify(m.edits))))
+    expect(edits.size).toBeGreaterThan(500)
+    expect(new Set(edited.map((m) => before.get(m.id)!.mutation)).size).toBe(edits.size)
   })
 
   it("the edit of a mutant: the module of buggy definitions reaches the mutants that import it", () => {
@@ -256,7 +276,7 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
     return walk(join(dir, "lean/TsLeanCorpus/Apps")).filter((text) => modules.some((m) => text.includes(m)))
   }
   /** A gate whose answer depends on the text its modules were built from: a run on changed sources diverges, at a case that
-   * the text decides. `runs`: the runs on a changed tree. `during`: called at each of them. */
+   * the text decides. Some mutants of the second module are seen only by the nightly profile. `runs`: the PR runs on a changed tree. `during`: called at each of them. */
   const gate = (root: string, during: () => void = () => {}) => {
     const plain = (modules: readonly string[]): string => sources(root, modules).join("\0")
     const state = { runs: 0 }
@@ -264,17 +284,18 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
       const text = sources(dir, modules).join("\0")
       const mutated = text !== plain(modules)
       if (mutated) {
-        state.runs += 1
+        if (args.profile === "pr") state.runs += 1
         during()
       }
       const at = [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7)
       const keys = modules.flatMap((m) => (m === APP_PATH ? MODULE.functions.map((f) => `v:${APP_PATH}#${f.name}`) : [`v:${m}#other`]))
-      const divergences = mutated ? keys.flatMap((key) => ["ok/ok", "post/ok", "post/throw"].map((kind) => ({ key, kind, status: "confirmed", caseIndex: at, occurrences: 1, input: [], minimal: null, detail: kind }))) : []
+      const seen = mutated && (args.profile === "nightly" || modules.includes(APP_PATH) || at % 2 === 0)
+      const divergences = seen ? keys.flatMap((key) => ["ok/ok", "post/ok", "post/throw"].map((kind) => ({ key, kind, status: "confirmed", caseIndex: at, occurrences: 1, input: [], minimal: null, detail: kind }))) : []
       const report = {
-        format: "tsl-drt-report/1", modules: [], profile: args.profile, seed: 1592606800, casesPerFunction: 200, timeoutMs: 5000, verdict: mutated ? "fail" : "pass",
+        format: "tsl-drt-report/1", modules: [], profile: args.profile, seed: 1592606800, casesPerFunction: 200, timeoutMs: 5000, verdict: seen ? "fail" : "pass",
         totals: { functions: keys.length, cases: 10, agree: 10, ok: 10, throw: 0, outOfModel: 0, outside: {}, divergences: divergences.length, flaky: 0, harness: 0 },
         functions: keys.map((key) => ({ key, seed: 1, cases: 10, distinctInputs: 10, ok: 10, throw: 0, outOfModel: 0, outside: {}, outOfModelRatio: 0, divergences: 0, harness: 0 })),
-        notRun: [], warnings: [], blindSpots: [], divergences, harness: mutated ? keys.map((key) => ({ key, caseIndex: at, input: [], detail: "short" })) : [],
+        notRun: [], warnings: [], blindSpots: [], divergences, harness: seen ? keys.map((key) => ({ key, caseIndex: at, input: [], detail: "short" })) : [],
       }
       return { code: 0, report, log: "" }
     }
@@ -302,6 +323,10 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
     expect(first.code).toBe(0)
     const r = reportOf(root)
     expect(first.runs).toBe(reachable(r))
+    // A result of the nightly profile depends on the nightly case count, and says so.
+    const nightly = r.mutants.filter((m) => m.profile === "nightly")
+    expect(nightly.length).toBeGreaterThan(0)
+    for (const m of r.mutants) expect("nightly case count" in r.inputs.program[m.key.program]!).toBe(nightly.includes(m))
     expect(checkFresh(root).code).toBe(0)
 
     const again = await runMain(root, [])
@@ -320,6 +345,8 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
     expect(partial.runs).toBeLessThan(first.runs)
     const all = await runMain(root, ["--all", "--out", "all.json"])
     expect(all.runs).toBe(first.runs)
+    expect(read(root, "all.json")).toBe(read(root))
+    expect((await runMain(root, ["--all"])).runs).toBe(first.runs)
     expect(read(root, "all.json")).toBe(read(root))
     expect(read(root)).not.toBe(`${JSON.stringify(r, null, 2)}\n`)
     expect(checkFresh(root).code).toBe(0)
@@ -405,6 +432,9 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
     save(root, { ...r, inputs: { ...r.inputs, shared: { ...r.inputs.shared, [hash]: { ...inputs, "lean/TsLean.lean": "0".repeat(16) } } } })
     expect(checkFresh(root).message).toContain("inputs.shared is not what the keys were made of")
     expect(checkFresh(root).code).toBe(1)
+    const orphan = { "lean/TsLean.lean": "0".repeat(16) }
+    save(root, { ...r, inputs: { ...r.inputs, shared: { ...r.inputs.shared, [setHash(orphan)]: orphan } } })
+    expect(checkFresh(root).message).toContain("inputs.shared is not what the keys were made of")
     const { key: _key, ...bare } = r.mutants[0]!
     save(root, { ...r, mutants: [bare as KeyedReport["mutants"][number], ...r.mutants.slice(1)] })
     expect(checkFresh(root).code).toBe(2)
@@ -416,6 +446,7 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
     const r = reportOf(root)
     const id = r.mutants.find((m) => m.status === "killed")!.id
     expect(checkFresh(root, DEFAULT_OUT, undefined, { claims: { [id]: "no input tells them apart" } }).message).toContain("1 equivalence claim(s) are not those of the register")
+    expect(checkFresh(root, DEFAULT_OUT, undefined, { claims: { "no such mutant": "x" } }).message).toContain("the register gives 1")
     save(root, { ...r, mutants: r.mutants.map((m) => (m.id === id ? { ...m, equivalence: "gone from the register" } : m)) })
     expect(checkFresh(root).code).toBe(1)
     expect((await runMain(root, [])).runs).toBe(0)

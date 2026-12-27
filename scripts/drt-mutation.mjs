@@ -1176,8 +1176,9 @@ export async function main(argv, deps = {}) {
   const keyed = { repo, root, corpus: lean, scope, prog, mutantLean: MUTANT_LEAN, settings: settingsOf(args) }
   const keys = mutantKeys(keyed)
   // The results of an earlier report that still hold. A run of a selection, or with other settings, keeps none unless
-  // `--from` names the report: it is a sample, and a sample that copied the report would show nothing.
-  const from = args.all ? null : args.from !== null ? resolve(root, args.from) : nonDefault.length === 0 && sameFile(resolve(root, args.out), resolve(root, DEFAULT_OUT)) ? resolve(root, DEFAULT_OUT) : null
+  // `--from` names the report: it is a sample, and a sample that copied the report would show nothing. (Such a run
+  // cannot write the committed report, above.)
+  const from = args.all ? null : args.from !== null ? resolve(root, args.from) : sameFile(resolve(root, args.out), resolve(root, DEFAULT_OUT)) ? resolve(root, DEFAULT_OUT) : null
   let earlier = null
   if (from !== null && (args.from !== null || existsSync(from))) {
     const r = readReport(from)
