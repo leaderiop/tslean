@@ -156,6 +156,23 @@ describe("a PROVEN theorem about a function that was never compared says so (tsl
     expect(claimInvariants(doc).join("\n")).toContain(`boundaries: missing ${NOT_COMPARED_BOUNDARY}`)
   })
 
+  it("a theorem about two functions of which one was compared carries it, and the check of the document agrees", () => {
+    const doc = withTheorem("v:b.ts#h", (w) => {
+      w.verify.theorems.at(-1).about = ["v:a.ts#g", "v:b.ts#h"]
+      w.verify.declarations.find((d: any) => d.id === "v:a.ts#g").theorems = [{ name: "thm_x", status: "PROVEN" }]
+    })
+    for (const id of ["v:a.ts#g", "v:b.ts#h"]) expect(theoremOf(doc, id).boundaries, id).toEqual([NOT_COMPARED_BOUNDARY])
+    expect(claimInvariants(doc)).toEqual([])
+  })
+
+  it("a function that differs from Node was compared", () => {
+    const doc = withTheorem("v:a.ts#g", (w) => {
+      Object.assign(w.drt.functions.find((f: any) => f.key === "v:a.ts#g"), { ok: 0, divergences: 4 })
+      w.drt.divergences = [{ key: "v:a.ts#g", kind: "value", status: "confirmed", input: [], replay: "x" }]
+    })
+    expect(theoremOf(doc, "v:a.ts#g").boundaries).toEqual(["fidelity-refuted"])
+  })
+
   it("the gate judges the boundary again: one left out and one invented are violations", () => {
     const without = withTheorem("v:b.ts#h")
     theoremOf(without, "v:b.ts#h").boundaries = []

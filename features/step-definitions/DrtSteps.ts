@@ -270,7 +270,7 @@ export const drtSteps = defineSteps<World>(({ Given, When, Then }) => {
 
   Then("stdout says that nothing was compared", function* () {
     assert.equal(report().verdict, "nothing-compared")
-    assert.ok(last().stdout.includes("drt: NOTHING COMPARED: 0 of 1 exported function compared with Node"), last().stdout)
+    assert.ok(last().stdout.includes("drt: NOTHING COMPARED: 0 of 1 extracted exported function compared with Node"), last().stdout)
     assert.ok(!last().stdout.includes("PASS"), last().stdout)
   })
 

@@ -633,7 +633,7 @@ process.stdin.on("data", (chunk) => {
     const held = await run(dir, ["--pin", same])
     expect(held.code).toBe(3)
     expect(held.stdout).toContain(`drt: outside pin ${same}: 1 declaration(s) held to their pinned outside counts, 0 rise(s), 0 stale module(s), 0 unpinned`)
-    expect(held.stdout).toMatch(/drt: NOTHING COMPARED: 0 of 1 exported function compared with Node/)
+    expect(held.stdout).toMatch(/drt: NOTHING COMPARED: 0 of 1 extracted exported function compared with Node/)
     expect(held.stdout).not.toMatch(/PASS/)
     // The pinned run answered every case: the translator change under test turned the answers into model failures.
     const answered = join(dir, "answered.json")
