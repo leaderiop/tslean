@@ -7,7 +7,9 @@
  * The built-ins are the ones the catalogue marks (`facts.nullPrototype`), never a name written here. The way of the object is
  * over-approximated: an expression has what any part of it has, what is stored in a value is in all of it, and a call that shows no body
  * hands its operands to every function used as a value and to every other such call. Only a TYPE stops it, one that can hold neither a
- * plain object with string keys nor an `unknown` value: these are the two types such an object has in a program. */
+ * plain object with string keys nor an `unknown` value. A group by a union of names (`"a" | "b"`) is a record, which stops the way too:
+ * no record becomes one of the two again, since the translator has no conversion (TSL-E512; `no-prototype-record.test.ts` in `translate`).
+ * Whoever adds that conversion must let a record hold such an object here. */
 import { exprParts, programTypeTable, stmtParts, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { builtinCallOf, canonicalModelId } from "@ts-lean/tsir/builtins"
 import type { LateRefusal } from "./lower/module.ts"

@@ -1253,7 +1253,8 @@ A built-in whose catalogue row has `facts.nullPrototype` makes an object without
 at the call, where that object can get to an `in` of an `unknown` value anywhere in the program
 (`packages/front/src/no-prototype.ts`). The ways are over-approximated: a value has what any part of it
 has, and what is given to a call that shows no body can come back from any other. A value whose type can
-hold neither such an object nor an `unknown` value stops the way. So the result read by key or through
+hold neither such an object nor an `unknown` value stops the way. A group by a union of names is a record: it
+stops the way, and the translator refuses to make a plain object or an `unknown` of it (`TSL-E512`). So the result read by key or through
 `Object.entries`, answered, asked with `Object.hasOwn` or copied by `Object.fromEntries(Object.entries(g))` is
 admitted. The other ways to such an object in a program are refused before this rule: `Object.create`
 (`TSL-E100`), `Object.setPrototypeOf` (`TSL-E310`), `{ __proto__: null }` (`TSL-E214`), the groups of a match
