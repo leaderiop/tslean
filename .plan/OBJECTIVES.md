@@ -86,6 +86,7 @@ Cases:
 - T-P6-417 — a reason against a key counts only for the inputs it was found with
 - T-P6-418 — a runner file per scenario of verify, and the gherkin files beside the others
 - T-P6-419 — the kernel audit costs what it audits
+- T-P6-424 — every audit replays `TsLean` through the kernel again; the audited library is taken over (not started)
 - T-P6-420 — where the tracer spends its time, measured only
 - T-P6-422 — a run never meets an oracle that is being linked
 
@@ -285,3 +286,4 @@ Found on the way (one line each: the program, what happens, what should happen):
 - In work as a repair of T-P6-402 (obj-O9, branch `tsl/T-P6-402-projection`, CCR-EL-449): the key of a DRT mutant holds the assumptions of its module, which no run evaluates, so a reworded assumption makes nearly all 600 results stale. A run gets a copy of the goldens without them, and the key is the digest of the copy.
 - `if (n === 5e-323) setTimeout(() => { for (;;) {} }, 20).unref(); await wait(8); return 7`: `ts-lean drt` passes in 11 of 12 runs, though the timer blocks the shared worker while the next `async` case waits (T-P6-405). Node does not list an `unref()`ed timer, so the runner does not make the case again. The docs say it. To see it, the runner could make every `async` case again that used up its limit in a worker that had answered before; the price is one more limit for each case that never ends.
 - `new Map<string, { readonly length: number }>(m)` with `m: ReadonlyMap<string, readonly number[]>` is refused `TSL-E305` (T-P6-396), and the message is hard to read: it names the target `RecordLength-02c2b9c25673`, the place `[].[]`, and says to "narrow to an exact record", which does not help here. It should name the type as the program writes it, say "a value of the map is a list", and advise to build each record (`{ length: v.length }`).
+- The audit trusts the Lean toolchain by its folder: every module under the running `lean`'s `lib/lean` is believed, and no hash is compared. If an `.olean` there was changed, by accident or on purpose, a false or altered theorem of `Init`, `Std` or `Lean` is neither replayed nor reported, and a proof that uses it is shown as `PROVEN`; an axiom of its own would still be found. The report names the toolchain by its version only (`leanToolchain`), and the audit says "clean". It should say that the toolchain is believed as installed, or compare a digest. The decision belongs to the record of T-P6-424.

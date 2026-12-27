@@ -11,12 +11,28 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "docs/getting-started.md"
+  - "lean/TsLean.lean"
+  - "lean/TsLean/Object.lean"
+  - "lean/TsLean/Tests.lean"
+  - "lean/TsLean/Tests/ProofTactics.lean"
+  - "lean/TsLean/Value.lean"
   - "packages/cli/src/lean/kernel-audit.ts"
+  - "packages/cli/src/pipeline/locate.ts"
   - "packages/cli/test/lean-audit.test.ts"
+  - "packages/cli/test/missing-lean-import.test.ts"
+  - "proof/TsLeanProofs/SimplifyPolicy.lean"
+  - "scripts/check-steps/50-lake-tslean.mjs"
+  - "scripts/lib/tslean-imports.mjs"
+  - "spec/README.md"
+  - "spec/components/013-tsl-report.md"
+  - "spec/process/definitions-of-done.md"
+  - "tests/pipe-11-lean-run.test.ts"
+  - "tests/tslean-imports.test.ts"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-461
 ---
 
 # T-P6-419 — The audit costs what it audits
@@ -28,6 +44,13 @@ ccr: null
 
 ## Why
 Measured on a project with one function: of 7.8 s for the audit 5.9 s are the interpretation of the audit program, with 0 declarations replayed. Every verify pays it, in tests, check steps and for users.
+
+Measured before a change (obj-O2): the time is not the interpretation of the audit program. It is two imports of 2,384 modules, half of them Lean's compiler, because two files of `TsLean` say `import Lean`, and the kernel replay of the 3,756 declarations of `TsLean`.
+
+## Decision (coordinator, 2026-12-27)
+- A, this task: `TsLean` imports the two parts of Lean it needs. No rule of the audit is touched. All libraries, the corpus, the foreign projects and the examples build; what a user's proof may lose is listed, documented and named by `verify`; a guard with the number of modules as a ceiling.
+- B, T-P6-424, not started: the kernel replay of `TsLean` is not made again by every project.
+- C, the audit as a compiled program: no.
 
 ## Read first
 - `packages/cli/src/lean/kernel-audit.ts`, ADR-EL-013.
