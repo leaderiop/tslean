@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 226 |
-| `claimed` | 7 |
+| `todo` | 223 |
+| `claimed` | 10 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -752,7 +752,7 @@ Sizes: S = 417, M = 362, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-276](phases/P6-generality/tasks/T-P6-276-local-named-rec.md) | A local named `rec` (`const rec = r.n`) is emitted `let rec := …`, which Lean reads as a recursive definition: Lean rejects the module | translate | S |  | T-P6-254 |  | `todo` | — |
 | [T-P6-277](phases/P6-generality/tasks/T-P6-277-exact-optional-field-in-the-gate.md) | The DRT gate gives a spread source an explicit `undefined` in an optional field, which its type does not allow: a false divergence | drt | S | ★ | T-P6-208, T-P6-293, T-P6-295 |  | `blocked` | wf188-impl-T-P6-277 |
 | [T-P6-278](phases/P6-generality/tasks/T-P6-278-generic-instance-of-unknown.md) | An instance of a generic interface that holds an `unknown` (`Box<unknown>`, a port `Repo<unknown>`) is refused TSL-E101 | front | S |  | T-P6-250, T-P6-226, T-P13-03 |  | `todo` | — |
-| [T-P6-279](phases/P6-generality/tasks/T-P6-279-member-of-an-undeclared-union.md) | A member of a union that no alias of the module declares (written in place, or imported) has one record before the union is first read and another after: Lean rejects the module | front | S |  | T-P6-208, T-P6-212 |  | `todo` | — |
+| [T-P6-279](phases/P6-generality/tasks/T-P6-279-member-of-an-undeclared-union.md) | A member of a union that no alias of the module declares (written in place, or imported) has one record before the union is first read and another after: Lean rejects the module | front | S |  | T-P6-208, T-P6-212 |  | `claimed` | obj-O5 |
 | [T-P6-280](phases/P6-generality/tasks/T-P6-280-intersection-member-of-a-union.md) | A union with a member that is an intersection of object types (`type A = { k: "a" } & { n: number }`) is refused TSL-E103 | front | S |  | T-P6-208, T-P6-212, T-P11-16 |  | `todo` | — |
 | [T-P6-281](phases/P6-generality/tasks/T-P6-281-starved-worker-is-no-fault.md) | The DRT gate reports a machine that gives the worker no processor time as a fault of the program: a false divergence | drt | S |  | — |  | `done` | wf190-impl-T-P6-281 |
 | [T-P6-282](phases/P6-generality/tasks/T-P6-282-queue-reads-memory-pressure.md) | The heavy-run queue starts a run while the machine waits for its swap: tests fail on their time limits | process | S |  | — |  | `done` | wf187-impl-T-P6-282 |
@@ -778,7 +778,7 @@ Sizes: S = 417, M = 362, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-302](phases/P6-generality/tasks/T-P6-302-reads-across-foreign-code.md) | A mutable place read before and after code the model does not see (an `await`, a callback, another module) is held to be unchanged, and the assumption that covers it says such code is refused | front | M | ★ | — |  | `todo` | — |
 | [T-P6-303](phases/P6-generality/tasks/T-P6-303-callback-with-another-signature.md) | A callback whose type has fewer parameters or returns `void` is applied as if its value had that signature: `f() === undefined` is proved for `() => 5`, and `xs.map(g)` ignores the index `g` reads | front | M | ★ | T-P6-361 |  | `todo` | — |
 | [T-P6-304](phases/P6-generality/tasks/T-P6-304-claimed-tag-through-chain.md) | The translator throws a `TypeError` on `xs.find(isA)?._tag === "A"` where the predicate `isA` claims a `_tag` the record does not have | translate | S |  | T-P6-360 |  | `todo` | — |
-| [T-P6-305](phases/P6-generality/tasks/T-P6-305-two-tag-fields.md) | Two unions with different tag fields whose variants are otherwise equal end the extraction: `record slot k not found` | front | S |  | — |  | `todo` | — |
+| [T-P6-305](phases/P6-generality/tasks/T-P6-305-two-tag-fields.md) | Two unions with different tag fields whose variants are otherwise equal end the extraction: `record slot k not found` | front | S |  | — |  | `claimed` | obj-O5 |
 | [T-P6-306](phases/P6-generality/tasks/T-P6-306-empty-list-at-a-union.md) | `[]` at a place typed `string \| string[]` is typed as the union: Lean rejects the module, or it is refused TSL-E512 in an arm | front | S |  | T-P6-361 |  | `todo` | — |
 | [T-P6-307](phases/P6-generality/tasks/T-P6-307-record-or-tuple-as-unknown.md) | A record, a tuple and a union of tagged records are refused TSL-E512 at a place typed `unknown` | translate | S |  | T-P13-03 |  | `todo` | — |
 | [T-P6-308](phases/P6-generality/tasks/T-P6-308-nonnull-in-chain.md) | A false `!` inside an optional chain gives `undefined` in Lean where Node throws: `o?.a[0]!.b`, `o?.a.find(p)!.toString()` | front | S | ★ | T-P6-360, T-P6-361 |  | `todo` | — |
@@ -822,7 +822,7 @@ Sizes: S = 417, M = 362, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-346](phases/P6-generality/tasks/T-P6-346-tag-decided-in-order.md) | A literal whose tag a conditional spread decides after a property that may fail (`{ n: f(m), ...(x ? { k: "a" } : { k: "b" }) }`) is refused TSL-E214 | translate | M |  | T-P6-287, T-P6-360, T-P6-361, T-P6-362 |  | `todo` | — |
 | [T-P6-347](phases/P6-generality/tasks/T-P6-347-field-of-both-sides.md) | A field that both sides of a conditional spread give does not count as set after an earlier spread (`{ ...o, ...(x ? { ok: x } : { ok: false }) }`, TSL-E305) | front | S |  | T-P6-287, T-P6-297 |  | `todo` | — |
 | [T-P6-348](phases/P6-generality/tasks/T-P6-348-search-for-an-unknown-once.md) | `holdsUnknown` walks a declaration again on every path to it: the extraction takes a time exponential in the depth of types that mention others twice | front | S |  | — |  | `done` | wf196-impl-T-P6-348 |
-| [T-P6-349](phases/P6-generality/tasks/T-P6-349-subset-of-a-named-union.md) | An unnamed union whose variants are some of a named union's is the named one in its module and its own type in another: Lean rejects the caller | front | M |  | T-P6-279, T-P6-295 |  | `todo` | — |
+| [T-P6-349](phases/P6-generality/tasks/T-P6-349-subset-of-a-named-union.md) | An unnamed union whose variants are some of a named union's is the named one in its module and its own type in another: Lean rejects the caller | front | M |  | T-P6-279, T-P6-295 |  | `claimed` | obj-O5 |
 | [T-P6-350](phases/P6-generality/tasks/T-P6-350-recursive-function-through-a-constant.md) | A constant that calls a recursive function through another constant (`const held = down; const n = held(3)`) is emitted, and Lean rejects the module | translate | S |  | T-P6-259 |  | `todo` | — |
 | [T-P6-351](phases/P6-generality/tasks/T-P6-351-constant-holding-a-declared-thrower.md) | A constant that holds a function which throws a declared type (`const held = strict`) is emitted at another error type, and Lean rejects the module | translate | S |  | T-P6-259, T-P6-360 |  | `todo` | — |
 | [T-P6-352](phases/P6-generality/tasks/T-P6-352-tag-of-an-encoded-variant.md) | The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement | drt | S | ★ | T-P6-340 |  | `todo` | — |

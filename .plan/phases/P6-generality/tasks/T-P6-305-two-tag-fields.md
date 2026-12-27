@@ -3,17 +3,18 @@ id: T-P6-305
 title: "Two unions with different tag fields whose variants are otherwise equal end the extraction: `record slot k not found`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-27
 size: S
 priority: normal
 depends_on: []
 human_gate: null
 touches:
-  - "packages/tsir/src/flows.ts"
-  - "packages/front/test/two-tag-fields.test.ts"
-  - "packages/front/test/fixtures/two-tag-fields/**"
+  - "packages/front/src/types/naming.ts"
+  - "packages/front/test/member-of-an-undeclared-union.test.ts"
+  - "packages/translate/test/member-of-an-undeclared-union.test.ts"
+  - "packages/translate/test/fixtures/member-of-an-undeclared-union/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []

@@ -3,9 +3,9 @@ id: T-P6-279
 title: "A member of a union that no alias of the module declares (written in place, or imported) has one record before the union is first read and another after: Lean rejects the module"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-27
 size: S
 priority: normal
 depends_on: [T-P6-208, T-P6-212]
@@ -13,19 +13,35 @@ human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/structural.ts"
-  - "packages/front/src/types/collect.ts"
+  - "packages/front/src/types/program-unions.ts"
+  - "packages/front/src/types/context.ts"
+  - "packages/front/src/types/naming.ts"
+  - "packages/front/src/types.ts"
   - "packages/front/src/lower/module.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/convert.ts"
   - "packages/front/test/member-of-an-undeclared-union.test.ts"
-  - "packages/front/test/fixtures/member-of-an-undeclared-union/**"
+  - "packages/front/test/result-annotated-variant.test.ts"
+  - "packages/front/test/type-parameters-in-bodies.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/translate/test/member-of-an-undeclared-union.test.ts"
   - "packages/translate/test/fixtures/member-of-an-undeclared-union/**"
+  - "packages/translate/test/support/runs-as-node.ts"
+  - "packages/translate/test/alias-variant-order.test.ts"
+  - "packages/translate/test/record-claimed-as-text.test.ts"
+  - "packages/translate/test/unnamed-union-across-modules.test.ts"
+  - "packages/translate/test/fixtures/text-cast-to-a-tag/no-union.ts"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/golden/tsir/**"
+  - "tests/translate-front-free-guard.test.ts"
+  - "vitest.config.ts"
   - "fixtures/README.md"
   - "spec/components/009-discriminated-unions.md"
   - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-425
 ---
 
 # T-P6-279 — a member of a union that no alias declares

@@ -3,9 +3,9 @@ id: T-P6-349
 title: "An unnamed union whose variants are some of a named union's is the named one in its module and its own type in another: Lean rejects the caller"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-27
 size: M
 priority: normal
 depends_on: [T-P6-279, T-P6-295]
@@ -13,9 +13,12 @@ human_gate: null
 touches:
   - "packages/front/src/types/structural.ts"
   - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/program-unions.ts"
   - "packages/front/test/subset-of-a-named-union.test.ts"
-  - "packages/front/test/fixtures/subset-of-a-named-union/**"
+  - "packages/front/test/unknown-field-by-union-key.test.ts"
+  - "packages/front/test/fixtures/unknown-field-by-union-key/input.ts"
   - "packages/translate/test/subset-of-a-named-union.test.ts"
+  - "packages/translate/test/fixtures/subset-of-a-named-union/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-024]
