@@ -839,3 +839,76 @@ export const constantIndexed = (x: { readonly a: "ab"; readonly n: Len }): void 
 declare function takesLenBesideIdx(x: { readonly a?: Len; readonly [k: string]: unknown }): void
 export const constantBesideIdx = (x: { readonly a: "ab" }): void => takesLenBesideIdx(x)
 export const constantInBox = (x: { readonly value: "ab" }): void => takesNestedBox(x)
+
+// T-P6-406: `object` in the constraint of a type parameter says nothing a value could lose. Beside a record shape it does not hide it.
+declare function boundField<T extends { readonly a: object }>(x: T): T
+declare function boundDeep<T extends { readonly a: { readonly b: object } }>(x: T): T
+declare function boundIndex<T extends Record<string, object>>(x: T): T
+declare function boundList<T extends readonly object[]>(x: T): T
+declare function boundPair<T extends { readonly a: readonly [object, number] }>(x: T): T
+declare function boundMap<T extends { readonly m: ReadonlyMap<string, object> }>(x: T): T
+declare function boundBelow<T extends object>(xs: readonly T[]): T
+declare function boundResult<T extends { readonly f: () => object }>(x: T): T
+declare function boundOption<T extends { readonly a: object | undefined }>(x: T): T
+declare function boundEither<T extends Len | object>(x: T): T
+declare function boundFieldEither<T extends { readonly a: Len | object }>(x: T): T
+declare function boundShapes<T extends { readonly a: object } | { readonly a: Len }>(x: T): T
+declare function boundBoth<T extends { readonly a: object; readonly b: Len }>(x: T): T
+declare function boundIndexEither<T extends Record<string, Len | object>>(x: T): T
+declare function boundChain<T extends { readonly a: object; readonly next?: T }>(x: T): T
+declare function boundChainEither<T extends { readonly a: Len | object; readonly next?: T }>(x: T): T
+declare function boundNumbered<T extends Readonly<Record<number, object>>>(x: T): T
+declare function boundNumberedEither<T extends Readonly<Record<number, Len | object>>>(x: T): T
+declare function boundNumberedShapes<T extends Readonly<Record<number, object>> | Readonly<Record<number, Len>>>(x: T): T
+declare function boundNumberedBelow<T extends object>(x: { readonly [n: number]: T }): void
+declare function boundNumberedLens<T extends Readonly<Record<number, Len>> | undefined>(x: T): T
+declare function boundTextOr<T extends { readonly a: string | object }>(x: T): T
+declare function boundTagged<T extends { readonly k: "a"; readonly v: object } | { readonly k: "b"; readonly v: number }>(x: T): T
+declare function boundAnyTag<T extends { readonly v: object }>(x: T): T
+declare function boundFunction<T extends Function>(f: T): T
+declare function boundBothWays<T extends { readonly a: object; readonly f: (xs: Nums) => void }>(x: T): T
+declare function boundGiven<U, T extends { readonly a: U; readonly next?: T }>(x: T, u: U): T
+declare function boundListed<T extends Readonly<Record<number, object>>>(xs: readonly T[]): T
+declare function unboundRefusedShape(x: { readonly a: Nums; readonly b: Len; readonly tags?: Readonly<Record<number, any>> }): number
+declare function boundTaken<T extends { readonly f: (xs: number[]) => void }>(x: T): T
+declare function unboundField(x: { readonly a: object }): number
+declare function unboundBeside<T extends object>(x: T, y: { readonly a: object }): T
+type Nums = readonly number[]
+type Numbered = Readonly<Record<number, Nums>>
+export const boundFieldList = (a: Nums): number => boundField({ a }).a.length
+export const boundFieldMap = (a: ReadonlyMap<string, Len>): number => boundField({ a }).a.size
+export const boundFieldDate = (a: Date): number => boundField({ a }).a.getTime()
+export const boundFieldFunction = (a: () => number): unknown => boundField({ a })
+export const boundDeepList = (b: Nums): number => boundDeep({ a: { b } }).a.b.length
+export const boundIndexList = (a: Nums): number => boundIndex({ a }).a.length
+export const boundListList = (a: Nums): number => boundList([a]).length
+export const boundPairList = (a: Nums): number => boundPair({ a: [a, 1] }).a.length
+export const boundMapList = (m: ReadonlyMap<string, Nums>): number => boundMap({ m }).m.size
+export const boundBelowList = (a: Nums): number => boundBelow([a]).length
+export const boundResultList = (a: Nums): unknown => boundResult({ f: () => a })
+export const boundOptionList = (a: Nums | undefined): unknown => boundOption({ a })
+export const boundEitherLen = (a: { readonly length: number; readonly z: number }): number => boundEither(a).length
+export const boundEitherList = (a: Nums): number => boundEither(a).length
+export const boundFieldEitherList = (a: Nums): number => boundFieldEither({ a }).a.length
+export const boundShapesList = (a: Nums): number => boundShapes({ a }).a.length
+export const boundBothList = (a: Nums): number => boundBoth({ a, b: a }).b.length
+export const boundIndexEitherList = (a: Nums): number => boundIndexEither({ a }).a.length
+export const boundChainList = (a: Nums): number => boundChain({ a }).a.length
+export const boundChainEitherList = (a: Nums): number => boundChainEither({ a }).a.length
+export const boundNumberedLists = (r: Numbered): unknown => boundNumbered(r)
+export const boundNumberedEitherLists = (r: Numbered): unknown => boundNumberedEither(r)
+export const boundNumberedShapesLists = (r: Numbered): unknown => boundNumberedShapes(r)
+export const boundNumberedBelowLists = (r: Numbered): unknown => boundNumberedBelow(r)
+export const boundNumberedLensLens = (r: Readonly<Record<number, Len>>): unknown => boundNumberedLens(r)
+export const boundTextOrList = (a: Nums): unknown => boundTextOr({ a })
+export const boundTaggedList = (x: { readonly k: "a"; readonly v: Nums } | { readonly k: "b"; readonly v: number }): unknown => boundTagged(x)
+export const boundAnyTagList = (x: { readonly k: "a"; readonly v: Nums } | { readonly k: "b"; readonly v: Nums }): unknown => boundAnyTag(x)
+export const boundFunctionItself = (f: () => number): unknown => boundFunction(f)
+export const boundBothWaysList = (a: Nums, f: (o: object) => void): unknown => boundBothWays({ a, f })
+export const boundGivenObject = (a: Nums, u: object): unknown => boundGiven<object, { readonly a: Nums }>({ a }, u)
+export const boundListedNumbered = (rs: readonly Numbered[]): unknown => boundListed(rs)
+export const boundFieldDateOr = (a: Date | Len): unknown => boundField({ a })
+export const unboundRefusedShapeList = (a: Nums, b: Len): unknown => unboundRefusedShape({ a, b })
+export const boundTakenObject = (f: (o: object) => void): unknown => boundTaken({ f })
+export const unboundFieldList = (a: Nums): number => unboundField({ a })
+export const unboundBesideList = (a: Nums): number => unboundBeside(a, { a }).length

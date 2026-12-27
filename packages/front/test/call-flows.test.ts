@@ -898,6 +898,55 @@ describe("a parameter that is a type parameter is related through its constraint
   })
 })
 
+/** T-P6-406: `object` in the constraint of a type parameter names no property, so nothing the value holds there is lost, whatever the
+ * value is; what the constraint says beside it is asked as before, and the instantiated parameter type decides last. `object-in-a-constraint` in
+ * `packages/translate/test` runs the programs that are admitted. */
+describe("`object` in the constraint of a type parameter finds nothing (T-P6-406)", () => {
+  it.each([
+    "boundFieldList", "boundFieldMap", "boundFieldDate", "boundFieldFunction", "boundDeepList", "boundIndexList", "boundListList", "boundPairList", "boundMapList", "boundBelowList",
+    "boundResultList", "boundOptionList", "boundEitherLen", "boundChainList", "boundNumberedLists", "boundNumberedBelowLists", "boundNumberedLensLens",
+    "boundTextOrList", "boundTaggedList", "boundAnyTagList", "boundFunctionItself", "boundListedNumbered", "boundFieldDateOr",
+  ])("%s is accepted", async (name) => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      expect(libraryCallFlowRefusal(ctx, callOf(name), "callee")).toBeUndefined()
+      expect(ctx.diagnostics).toEqual([])
+    })
+  })
+
+  it("a parameter type that the mapper refuses is taken apart field by field only in a constraint: elsewhere it stays a residual", async () => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      expect(libraryCallFlowRefusal(ctx, callOf("unboundRefusedShapeList"), "callee")?.message).toContain("(a object type the mapper refuses) cannot be related to argument 1")
+    })
+  })
+
+  const through = " (the constraint of its type parameter `T`)"
+  it.each([
+    // A record shape beside `object`.
+    ["boundEitherList", `argument 1 of callee (number[]) into its parameter type Len${through}: `],
+    ["boundFieldEitherList", `argument 1 of callee (RecordA) into its parameter type Len${through} at \`a\`: `],
+    ["boundIndexEitherList", `argument 1 of callee (RecordA) into its parameter type Len${through} at \`a\`: `],
+    ["boundChainEitherList", `argument 1 of callee (RecordA) into its parameter type Len${through} at \`a\`: `],
+    ["boundShapesList", `argument 1 of callee (RecordA) into its parameter type RecordA${through} at \`a\`: `],
+    ["boundBothList", `argument 1 of callee (RecordAB) into its parameter type RecordAB${through} at \`b\`: `],
+    ["boundNumberedEitherLists", `argument 1 of callee (Readonly<Record<number, Nums>>) into its parameter type Len${through} at \`(value)\`: `],
+    ["boundNumberedShapesLists", `argument 1 of callee (Readonly<Record<number, Nums>>) into its parameter type Len${through} at \`(value)\`: `],
+    // The function of the argument takes `object`: the list the callee passes is converted to it.
+    ["boundTakenObject", `argument 1 of callee (RecordF) into its parameter type RecordF${through} at \`f.(param 1)\`: `],
+    ["boundBothWaysList", `argument 1 of callee (RecordAF) into its parameter type RecordAF${through} at \`f.(param 1)\`: `],
+    // What the call gives for another type parameter is no knowledge of a constraint.
+    ["boundGivenObject", `argument 1 of callee (RecordA) into its parameter type Record${through} at \`a\`: `],
+    // `object` is the type of the parameter.
+    ["unboundFieldList", "argument 1 of callee (RecordA) into its parameter type RecordA at `a`: "],
+    ["unboundBesideList", "argument 2 of callee (RecordA) into its parameter type RecordA at `a`: "],
+  ])("%s is refused TSL-E305", async (name, flow) => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      const found = libraryCallFlowRefusal(ctx, callOf(name), "callee")
+      expect(found?.code).toBe("TSL-E305")
+      expect(found?.message.replaceAll(/-[0-9a-f]{12}/g, "")).toContain(`structural flow of ${flow}the value there is an array, not an object record`)
+    })
+  })
+})
+
 /** T-FLOW-29 (C01.23): a callee parameter that MENTIONS a constrained type parameter of the callee's own below its top
  * (`ReadonlyArray<T>`, `T[]`, `ReadonlySet<T>`, `readonly [T, T]`, `T | undefined`, `() => T`, `Box<T>`) is related through the declared
  * parameter with a substitution: a constrained type parameter becomes its base constraint, an unconstrained one its instantiation. As at

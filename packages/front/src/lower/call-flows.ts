@@ -97,6 +97,9 @@ interface Walk {
   readonly at: Node
   /** The declared reading (T-FLOW-29): what each own type parameter of the callee stands for, by type id; `undefined` elsewhere. */
   readonly substitution: Substitution | undefined
+  /** Is the parameter type the constraint of a type parameter (T-P6-406)? It is then what the callee knows of a value that keeps its
+   * own type, so a type that names no property (`object`) finds nothing there. */
+  readonly bound: boolean
 }
 
 /** What an own type parameter of the callee stands for where the declared parameter type mentions it (T-FLOW-29, C01.23):
@@ -207,7 +210,7 @@ function relate(walk: Walk, site: Site, declared: CheckerType, depth: number): S
   if (substitute !== undefined) {
     if (substitute.k === "unanswered") return residualOf(walk, param, UNANSWERED)
     const recursive = substitute.k === "constraint" && mentionsSubstituted(walk, substitute.type)
-    const verdict = relate({ ...walk, substitution: recursive ? walk.substitution : undefined }, site, substitute.type, depth + 1)
+    const verdict = relate({ ...walk, substitution: recursive ? walk.substitution : undefined, bound: substitute.k === "constraint" }, site, substitute.type, depth + 1)
     return substitute.k === "constraint" && verdict.k === "flow" ? { ...verdict, through: substitute.name } : verdict
   }
   for (const rule of [mappedRule, unionRule, intersectionRule, libContainerRule, tupleRule, signatureRule, indexRule, keyedRule, fieldRule, inertRule]) {
@@ -242,7 +245,7 @@ function mappedRule(walk: Walk, site: Site, param: CheckerType, depth: number): 
   if (mentionsSubstituted(walk, param)) return NOT_APPLICABLE
   const mapped = walk.scratch.map(param, walk.at)
   if (mapped === undefined) return NOT_APPLICABLE
-  const found = nonRecordFlow(site.mapped, mapped, decls(walk), site.origins)
+  const found = nonRecordFlow(site.mapped, mapped, decls(walk), site.origins, walk.bound)
   if (found !== undefined) return { k: "flow", to: mapped, ...found }
   const viaIndex = indexRule(walk, site, param, depth)
   if (viaIndex !== NOT_APPLICABLE) return viaIndex.k === "flow" ? viaIndex : related("R1")
@@ -257,6 +260,8 @@ function mappedRule(walk: Walk, site: Site, param: CheckerType, depth: number): 
  * with no checker type (an element, a function result or a field the argument's type does not name) or assignable
  * to none leaves every parameter constituent a candidate, and then ALL must be related: a vacuous constituent
  * (`undefined`, `number`) the value cannot be assigned to must not absorb the flow of the record-bearing one (F2).
+ * In a constraint (T-P6-406) a constituent that finds nothing only because it names no property (`object`) says nothing about the
+ * others: `Len | object` is a flow of an array into `Len`.
  * A checker panic is loud (`certain`): a candidate wrongly kept would lose the refusal. */
 function unionRule(walk: Walk, site: Site, param: CheckerType, depth: number): Verdict {
   if (!walk.adapter.typeFacts(param).has("union")) return NOT_APPLICABLE
@@ -290,7 +295,7 @@ function relateToUnion(walk: Walk, site: Site, parts: readonly CheckerType[], de
   let residual: Settled | undefined
   for (const part of assignable.length > 0 ? assignable : parts) {
     const verdict = relate(walk, site, part, depth + 1)
-    if (verdict.k === "related" && assignable.length > 0) return related("R2")
+    if (verdict.k === "related" && assignable.length > 0 && (!walk.bound || relate({ ...walk, bound: false }, site, part, depth + 1).k === "related")) return related("R2")
     if (verdict.k === "flow") flow ??= verdict
     else if (verdict.k === "residual") residual ??= verdict
   }
@@ -552,10 +557,13 @@ function indexRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
 /** R1 in the declared reading (T-FLOW-29): an object type that mentions a substituted type parameter (`Box<T>`), which the mapper
  * therefore does not read, is related as R1 relates a mapped record: each field of the record argument against the parameter's property
  * of that name. A non-record argument there is a flow when the parameter is a record shape (`recordShape`, T-FLOW-34, C01.28: a
- * spread of `[1, 2]` where `Sized<T>` is declared loses `length`). */
+ * spread of `[1, 2]` where `Sized<T>` is declared loses `length`). A constraint the mapper refuses (`{ a: Len | object }`) is related
+ * field-wise too (T-P6-406). */
 function fieldRule(walk: Walk, site: Site, param: CheckerType, depth: number): Verdict {
-  if (!mentionsSubstituted(walk, param)) return NOT_APPLICABLE
+  const substituted = mentionsSubstituted(walk, param)
+  if (!substituted && !walk.bound) return NOT_APPLICABLE
   const records = recordsOf(unaliased(site.mapped, decls(walk)), decls(walk))
+  if (records.length === 0 && !substituted) return NOT_APPLICABLE
   if (records.length === 0) return recordShape(walk, param) ? shapeFlow(walk, site, param) : NOT_APPLICABLE
   const properties = certain(() => walk.adapter.properties(param))
   let residual: Settled | undefined
@@ -761,7 +769,7 @@ function relateUnmapped(walk: Walk, arg: CheckerType, declared: CheckerType, dep
   const substitute = walk.substitution?.get(walk.adapter.typeId(param))
   if (substitute !== undefined) {
     if (substitute.k === "unanswered") return residualOf(walk, param, UNANSWERED)
-    const verdict = relateUnmapped({ ...walk, substitution: undefined }, arg, substitute.type, depth + 1)
+    const verdict = relateUnmapped({ ...walk, substitution: undefined, bound: substitute.k === "constraint" }, arg, substitute.type, depth + 1)
     return substitute.k === "constraint" && verdict.k === "flow" ? { ...verdict, through: substitute.name } : verdict
   }
   if (walk.substitution === undefined && walk.adapter.typeId(arg) === walk.adapter.typeId(param)) return related("R1")
@@ -770,7 +778,9 @@ function relateUnmapped(walk: Walk, arg: CheckerType, declared: CheckerType, dep
     const parts = certain(() => walk.adapter.unionParts(param))
     const assignable = parts.filter((part) => certain(() => walk.adapter.isAssignable(arg, standsFor(walk, part))) !== false)
     const verdicts = (assignable.length > 0 ? assignable : parts).map((part) => relateUnmapped(walk, arg, part, depth + 1))
-    return assignable.length > 0 && verdicts.some((verdict) => verdict.k === "related") ? related("R2") : firstOf(verdicts, "R2", true)
+    const says = (part: CheckerType, verdict: Settled | undefined): boolean =>
+      verdict?.k === "related" && (!walk.bound || relateUnmapped({ ...walk, bound: false }, arg, part, depth + 1).k === "related")
+    return assignable.some((part, i) => says(part, verdicts[i])) ? related("R2") : firstOf(verdicts, "R2", true)
   }
   const given = keyedArgument(walk, arg)
   const taken = given === undefined || given.map !== isMapReference(walk, param) ? undefined : keyedSides(walk, param)
@@ -872,9 +882,10 @@ function keyedArgument(walk: Walk, arg: CheckerType): { readonly map: boolean; r
  * An argument the mapper does not map (`argMapped` undefined) is related by its checker type (`relateUnmapped`, T-FLOW-33).
  * `scratch` is the open detached-mapper session `argMapped` was mapped in. With a `substitution`, `param` is a DECLARED parameter type
  * and each own type parameter it mentions is related as what the substitution says it stands for (T-FLOW-29). The
- * answer is total: a parameter is never silently unrelated. `value` is the lowered argument, where the caller has it. */
-export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, scratch: DetachedMapper, arg: CheckerType, argMapped: TsirType | undefined, param: CheckerType, at: Node, substitution?: Substitution, value?: TsirExpr): Relation {
-  const walk: Walk = { adapter, types, scratch, at, substitution }
+ * answer is total: a parameter is never silently unrelated. `value` is the lowered argument, where the caller has it.
+ * With `bound`, `param` is the constraint of the callee's type parameter (`Walk.bound`). */
+export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, scratch: DetachedMapper, arg: CheckerType, argMapped: TsirType | undefined, param: CheckerType, at: Node, substitution?: Substitution, value?: TsirExpr, bound = false): Relation {
+  const walk: Walk = { adapter, types, scratch, at, substitution, bound }
   return argMapped === undefined ? relateUnmapped(walk, arg, param, 0) : relateSite(walk, { mapped: argMapped, source: arg, origins: value === undefined ? undefined : originsOf(value, declarations(types)) }, param, 0)
 }
 
@@ -978,7 +989,7 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string, l
       const place = spanOf(loweredNode(at), ctx.sf, ctx.repoRoot)
       const value = lowered.find((operand) => operand.span.start === place.start && operand.span.end === place.end)
       const through: Through = signature === undefined ? { k: "instantiated", param: paramType } : parameterThrough(ctx.adapter, node, signature, i, paramType)
-      let relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, through.param, at, through.k === "substituted" ? through.substitution : through.k === "constraint" && signature !== undefined ? recursionOf(ctx.adapter, node, signature, through.param) : undefined, value)
+      let relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, through.param, at, through.k === "substituted" ? through.substitution : through.k === "constraint" && signature !== undefined ? recursionOf(ctx.adapter, node, signature, through.param) : undefined, value, through.k === "constraint")
       const named = through.k === "constraint" ? through.typeParameter : relation.k === "flow" ? relation.through : undefined
       let via = named === undefined ? "" : ` (the constraint of its type parameter \`${named}\`)`
       // An unanswered constraint is related by the type parameter itself: its residual decides (at the top, or where the declared type mentions it).

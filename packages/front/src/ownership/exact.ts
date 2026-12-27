@@ -691,9 +691,9 @@ export class RelatedPairs {
    * new. What a walk finds for a value of several origins is what it finds for one of them, so each is a visit of its own, never
    * their set: the visits are at most the pairs times the origins. Those are finite too: a type is a part of the type of an
    * expression or of a declaration, and a build is an expression written in the value the walk began at. */
-  unasked(from: TsirType, to: TsirType, origins: readonly Origin[]): readonly Origin[] | undefined {
-    const met = !this.firstVisit(from, to)
-    const left = origins.filter((origin) => this.firstVisit(from, to, this.originKey(origin)))
+  unasked(from: TsirType, to: TsirType, origins: readonly Origin[], position?: string): readonly Origin[] | undefined {
+    const met = !this.firstVisit(from, to, position)
+    const left = origins.filter((origin) => this.firstVisit(from, to, `${position ?? ""}${this.originKey(origin)}`))
     return met && left.length === 0 ? undefined : left
   }
 
@@ -968,22 +968,24 @@ function nilsOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): { rea
  * arguments. A walk relates a pair of types once for what is excused there (T-P6-82). A record flowing
  * into records with no tag is found too where it may hold a key without a value
  * (`nilKey`): `origins`, what the expression that flows shows of it (`originsOf`), say more of that than its
- * type, at the value and at each place below it that the expression builds. */
-export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, origins: readonly Origin[] = [typeOrigin(from, decls)]): { readonly path: string; readonly kind: string } | undefined {
-  return nonRecordPart(from, to, decls, new RelatedPairs(), origins)
+ * type, at the value and at each place below it that the expression builds.
+ * With `bound`, `to` is only what a callee knows of the value, whose type stays its own (the constraint of a type parameter, T-P6-406):
+ * a record that declares no field (`object`) then says nothing that a list, a function or a `Date` there could lose. */
+export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, origins: readonly Origin[] = [typeOrigin(from, decls)], bound = false): { readonly path: string; readonly kind: string } | undefined {
+  return nonRecordPart(from, to, decls, new RelatedPairs(), origins, bound)
 }
 
 /** `nonRecordFlow` for one pair of its walk. The walk goes down `origins`, what is known of the value, together with its type.
  * Each is a visit of the pair of its own: a recursive record met again below the value can hold there a key that the build above
  * excludes (T-P6-297). The walk ends, since each origin is asked of a pair once (`RelatedPairs.unasked`). */
-function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, given: readonly Origin[]): { readonly path: string; readonly kind: string } | undefined {
+function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, given: readonly Origin[], bound: boolean): { readonly path: string; readonly kind: string } | undefined {
   if (typeKey(from) === typeKey(to)) return undefined
   const src = unaliased(from, decls)
   const dst = unaliased(to, decls)
-  const origins = pairs.unasked(src, dst, given)
+  const origins = pairs.unasked(src, dst, given, bound ? "bound" : undefined)
   if (origins === undefined) return undefined
-  const inner = (a: TsirType, b: TsirType, step: string, below: readonly Origin[] = [typeOrigin(a, decls)]): { readonly path: string; readonly kind: string } | undefined => {
-    const found = nonRecordPart(a, b, decls, pairs, below)
+  const inner = (a: TsirType, b: TsirType, step: string, below: readonly Origin[] = [typeOrigin(a, decls)], known = bound): { readonly path: string; readonly kind: string } | undefined => {
+    const found = nonRecordPart(a, b, decls, pairs, below, known)
     return found === undefined ? undefined : { path: found.path === "" ? step : `${step}.${found.path}`, kind: found.kind }
   }
   // One absence taken for the other: a cast (`x as S | null`) and a literal that spreads a value of a type parameter
@@ -995,10 +997,10 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
   }
   if (dst.k === "option") {
     if (NIL_KINDS.has(src.k)) return undefined
-    return nonRecordPart(src.k === "option" ? src.some : src, dst.some, decls, pairs, origins)
+    return nonRecordPart(src.k === "option" ? src.some : src, dst.some, decls, pairs, origins, bound)
   }
   // An option narrowed away (`r!`, a checked `r !== undefined`): its payload.
-  if (src.k === "option") return nonRecordPart(src.some, dst, decls, pairs, origins)
+  if (src.k === "option") return nonRecordPart(src.some, dst, decls, pairs, origins, bound)
   const targetDecl = dst.k === "ref" ? decls.get(dst.decl) : undefined
   const sourceUnion = src.k === "ref" ? decls.get(src.decl) : undefined
   if (targetDecl?.k === "typeofUnion") {
@@ -1010,7 +1012,7 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     for (const member of sourceUnion?.k === "typeofUnion" ? sourceUnion.members : [src]) {
       const kind = memberKindOf(member, kindOf)
       if (kind !== "record" && targetDecl.members.some((m) => memberKindOf(m, kindOf) === kind && isDateMember(m) === isDateMember(member))) continue
-      const found = nonRecordPart(member, { k: "ref", decl: record.id }, decls, pairs, origins)
+      const found = nonRecordPart(member, { k: "ref", decl: record.id }, decls, pairs, origins, bound)
       if (found !== undefined) return found
     }
     return undefined
@@ -1020,11 +1022,12 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     // `mapRecordMember`): the ASSUMED projection of `x as Options`, as `x as string` is one, a wrong one a model failure.
     if (recordMemberOf(sourceUnion, decls)?.id === targetDecl.id) return undefined
     for (const member of sourceUnion.members) {
-      const found = nonRecordPart(member, dst, decls, pairs, origins)
+      const found = nonRecordPart(member, dst, decls, pairs, origins, bound)
       if (found !== undefined) return found
     }
     return undefined
   }
+  if (bound && targetDecl?.k === "record" && allFields(targetDecl).length === 0) return undefined
   if (targetDecl?.k === "record" || targetDecl?.k === "union") {
     const kind = nonRecordKind(src, decls)
     if (kind !== undefined) return { path: "", kind }
@@ -1032,14 +1035,14 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     const sourceDecl = decls.get(src.decl)
     if (targetDecl.k === "union") {
       for (const [record, into] of sourceDecl === undefined ? [] : variantInjections(sourceDecl, targetDecl, decls)) {
-        const found = nonRecordPart({ k: "ref", decl: record.id }, { k: "ref", decl: into.id }, decls, pairs, variantOrigins(origins, sourceDecl, record, decls))
+        const found = nonRecordPart({ k: "ref", decl: record.id }, { k: "ref", decl: into.id }, decls, pairs, variantOrigins(origins, sourceDecl, record, decls), bound)
         if (found !== undefined) return found
       }
       return undefined
     }
     if (sourceDecl?.k === "union") {
       for (const variant of sourceDecl.variants) {
-        const found = nonRecordPart({ k: "ref", decl: variant.record }, dst, decls, pairs, variantOrigins(origins, sourceDecl, decls.get(variant.record), decls))
+        const found = nonRecordPart({ k: "ref", decl: variant.record }, dst, decls, pairs, variantOrigins(origins, sourceDecl, decls.get(variant.record), decls), bound)
         if (found !== undefined) return found
       }
       return undefined
@@ -1075,8 +1078,9 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
   if (src.k === "set" && dst.k === "set") return inner(src.elem, dst.elem, "(element)")
   if (src.k === "fn" && dst.k === "fn") {
     // The place's caller passes its arguments to the value's parameters (a rest parameter aligned by element, T-CHK-25).
+    // Those are the types of the value's own function, which reads the argument at them.
     for (const pair of alignFunctionParams(src, dst)) {
-      const found = inner(pair.dst, pair.src, pair.label)
+      const found = inner(pair.dst, pair.src, pair.label, undefined, false)
       if (found !== undefined) return found
     }
     return inner(src.result, dst.result, "(result)", resultOrigins(origins, src.result, decls))

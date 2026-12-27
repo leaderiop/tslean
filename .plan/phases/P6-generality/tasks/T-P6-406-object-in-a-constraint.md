@@ -3,7 +3,7 @@ id: T-P6-406
 title: "`Object.freeze` of a literal that holds a list, a `Map` or a `Date` is refused TSL-E305"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-27T14:46Z
 size: S
@@ -50,10 +50,10 @@ For a literal TypeScript takes the overload `freeze<T extends { [idx: string]: U
 4. Say what generic functions of the program with `T extends object` and `T extends Record<string, object>` do.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/object-in-a-constraint.test.ts packages/translate/test/object-in-a-constraint.test.ts packages/front/test/call-flows.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each kind of field
-- [ ] Refused as before: `object` as a parameter type, a record shape beside `object`, a write into a frozen list
-- [ ] `node scripts/record-tsir.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/object-in-a-constraint.test.ts packages/translate/test/object-in-a-constraint.test.ts packages/front/test/call-flows.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each kind of field
+- [x] Refused as before: `object` as a parameter type, a record shape beside `object`, a write into a frozen list
+- [x] `node scripts/record-tsir.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -61,3 +61,21 @@ For a literal TypeScript takes the overload `freeze<T extends { [idx: string]: U
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T15:34Z · obj-O5 · handoff (claimed → review)
+- **Branch** `tsl/O5-object-in-a-constraint`, worktree `../tsl-O5-object-in-a-constraint`, code commit 64781719f, tree 3d55e42d902e8d1f8f4d02a8506281d9c0ddca8f; on top of slice 3 of O5 (7bcc29db7: T-P6-344, T-P6-299). The first commit of the branch only adds this file as it is on `main`.
+- **Rule:** the constraint of a type parameter is what a callee knows of a value that keeps its own type. A type that names no property there (`object`, an interface with no member) finds nothing, at any depth; the instantiated parameter type decides last, as before. `Walk.bound` in `call-flows.ts` says that the relation reads a constraint, and `nonRecordFlow(…, bound)` in `ownership/exact.ts` reads it.
+  - Only there: `object` as the type of a parameter, as a parameter of a function in the argument, or as what the call gives for another type parameter is refused as before.
+  - Beside a record shape it hides nothing: a member of a union that is related only because it names no property does not decide for the union. An array at `Len | object` is a flow into `Len`.
+- **Nothing is converted:** the external of the call is `freeze {α} (p0 : α) : JsResult ε α`. `packages/translate/test/object-in-a-constraint.test.ts` runs 16 functions in Node and in real Lean at 0, 1, 2 and 30 with that external defined as its operand: list, `Map`, `Set`, `Date`, lists of lists, the program of the review, a spread of the result, and generic functions of the program with `T extends object`, `Record<string, object>`, `{ a: { b: object } }` and `Len | object`. One changed answer is rejected.
+- **Generic functions of the program** needed no change: each is extracted per instance at the type of its argument, and its body is judged there. `function f<T extends Len>(x: T) { return { ...x }.length }` with a list is refused `TSL-E305` in the instance.
+- **Frozen and written stays refused** (`refused.ts`, each with what Node does): a field of the frozen record (`TSL-E314`), a frozen list inside it (`TSL-E313`), and, as `Object.freeze` is shallow, a list, a `Map` or a `Date` inside it that is written through either name (`TSL-E313`).
+- **New refusal, one form:** an external whose constraint is a type the mapper refuses, with a record shape beside `object` in a field (`T extends { a: Len | object }`, a list at `a`), was accepted and is refused. `Len | object` itself and `Record<string, Len | object>` were refused already.
+- **Outputs:** `node scripts/record-tsir.mjs --check`: 420 recordings are what the front end gives; none was made again, one is new. No program recorded before changes.
+- **Red first:** 14 accepted rows of `call-flows.test.ts` were run on the code before, and each was `TSL-E305`; the rows added later (`boundTextOrList`, `boundTaggedList`, `boundAnyTagList`, `boundListedNumbered`, `boundFieldDateOr`) were not, but mutants of the rule fail four of them. Six frozen literals with a list, a `Map` or a `Date` were `TSL-E305` too.
+- **Mutants** (`scripts/hand-mutants.mjs`, 23, green before and after): 19 killed. Four live and are equivalent: c8 and c11 (a type that stands for another type parameter, or the rest of a declared parameter, read as a constraint) change only the first reading, and the instantiated one refuses the same flow; x6 and x7 (`bound` not passed below an option that goes to no option, and into a union with a record member) need types that TypeScript does not assign or that the mapper refuses.
+- **Checks:** steps 12, 60, 70, 71 (census), 72 and 85, and the three spec checks are green. 92 affected test files: 4046 passed, 7 failed. Five of them, in `nil-key-at-open-union.test.ts`, count the visits of a walk by whether a visit has a position; the walk now passes none outside a constraint, and that file, `call-flows`, `object-in-a-constraint` and the `recursive*` files of front pass (746). The other two are red on the base (7bcc29db7) and repaired below it, by 1f2a5fe9f of `tsl/O5-one-type-of-a-union` and a line of T-P6-352: `vitest-projects` (d) and `receiver-mutation`. The 92 files, the steps other than 60 and `record-tsir --check` were not repeated after that last edit, which changes only the text of a key.
+- **Not run:** `pnpm check`, a whole suite, the DRT mutation run.
+- **Not changed:** `T extends Len | {}` with a list is accepted by the relation, as before: `{}` is an opaque library type to the mapper, not a record.
+- **Flakes:** none.
+- **Reviewer:** agent a16a6959638695214, who found it.
