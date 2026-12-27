@@ -68,6 +68,7 @@ touches:
   - "packages/translate/test/recorded/fde833aa0310cd972f89adc1861b9f2e7de75ee9e837693b71349fad531d49b6.json.gz"
   - "packages/translate/test/recorded/fe2a937b6f2b7555bec637d224b11ff4bbccc0ad91efadc03d7cd4f9086f9931.json.gz"
   - "packages/translate/test/recorded/ff746b5786bc4f5de6aeadf252e9fd0b15a10fbdbfb70aee4ac4a6ebbe22424a.json.gz"
+  - "packages/translate/test/recorded/c25cdef63fd2c142dd5d4e17049208c6a95db048250c069b2cb147ce0fa8afa9.json.gz"
   - "packages/translate/test/recorded/requests/translate/claimed-module-function.json"
   - "packages/translate/test/void-discards-option-void.test.ts"
   - "packages/translate/test/void-element-reads.test.ts"
