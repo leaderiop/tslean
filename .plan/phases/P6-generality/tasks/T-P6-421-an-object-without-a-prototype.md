@@ -15,6 +15,8 @@ touches:
   - "packages/cli/test/function-input-register.test.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/src/no-prototype.ts"
+  - "packages/front/test/fixtures/kept-functions/**"
+  - "packages/front/test/kept-functions.test.ts"
   - "packages/front/test/fixtures/no-prototype-package/**"
   - "packages/front/test/fixtures/no-prototype/**"
   - "packages/front/test/no-prototype-package.test.ts"
@@ -90,3 +92,15 @@ Instruction 6, a corpus module with one function per question, is T-P6-434 since
 
 ### 2026-12-27T21:57Z · obj-O9 · plan amendment (PROTOCOL §6.3)
 - `depends_on` += T-P6-440: a function that a built-in keeps can ask too, and had no entry (`fs.push((d) => …)`). The same rule goes on this branch.
+
+### 2026-12-27T22:55Z · obj-O9 · claimed → claimed (ready for review; the reviewer sets `done`)
+- Did: one commit more, f20b0506b: the parameters of a function that a built-in keeps come from outside. `fs.push((d) => strIn(d)); return fs` had no entry, and Node breaks it. What a function written in the call answers comes from where its body says, so the call has no entry for it.
+- Acceptance: branch `tsl/T-P6-421-kept`, f20b0506b, on 19ac7f271 (the review head of T-P6-440): `node scripts/record-tsir.mjs --all` writes nothing; goldens 53 and corpus 158 byte-identical; the seven test files of the task pass. Before that rebase, on the same code: 263 related test files, 12,797 tests passed, and the setup of `oracle.test.ts` failed.
+- Baseline-only: no
+- Probes: 6 mutants by hand, all killed
+- Regenerated artifacts: recorded TSIR
+- Flakes: `packages/translate/test/oracle.test.ts`, setup, reason not kept, at load 66 to 92; alone it passed, 7 of 7
+- Evidence: f20b0506b
+- Deviations: none
+- Open: T-P6-432
+- Next: T-P6-440 lands first.
