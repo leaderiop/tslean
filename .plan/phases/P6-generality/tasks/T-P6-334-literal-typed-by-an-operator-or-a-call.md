@@ -3,9 +3,9 @@ id: T-P6-334
 title: "A literal with an empty list as the right side of `&&`, or returned by a callback without a result type, is refused TSL-E116"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-27T17:38Z
 size: S
 priority: normal
 depends_on: [T-P6-263, T-P6-361]
@@ -19,10 +19,19 @@ touches:
   - "packages/translate/test/fixtures/spread-with-an-empty-array/refused.ts"
   - "packages/front/test/spread-with-an-empty-array.test.ts"
   - "fixtures/README.md"
+  - "packages/front/src/lower/expr/callback-place.ts"
+  - "packages/front/src/lower/expr/demanded-type.ts"
+  - "packages/front/src/lower/expr/binary.ts"
+  - "packages/front/src/lower/expr/lib-call.ts"
+  - "packages/front/src/lower/call-flows.ts"
+  - "spec/README.md"
+  - "spec/components/007-ownership-tier1.md"
+  - "vitest.config.ts"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-452
 ---
 
 # T-P6-334 — an empty list below `&&`, or in the result of a callback

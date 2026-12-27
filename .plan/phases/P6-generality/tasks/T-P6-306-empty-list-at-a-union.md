@@ -3,9 +3,9 @@ id: T-P6-306
 title: "`[]` at a place typed `string | string[]` is typed as the union: Lean rejects the module, or it is refused TSL-E512 in an arm"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-27T17:38Z
 size: S
 priority: normal
 depends_on: [T-P6-361]
@@ -16,10 +16,15 @@ touches:
   - "packages/translate/test/empty-list-at-a-union.test.ts"
   - "packages/translate/test/fixtures/empty-list-at-a-union/**"
   - "fixtures/README.md"
+  - "packages/front/test/ownership-exact.test.ts"
+  - "spec/README.md"
+  - ""
+  - "vitest.config.ts"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-451
 ---
 
 # T-P6-306 — an empty list at a union that holds a list

@@ -156,6 +156,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 - A contained panic while an alias of a union is read makes the front end give the union the name of another alias, without a refusal: `unionAliases` of `front/src/types/map-type.ts` skips an alias that was set aside. The sweep passes only because an earlier target takes these lines: `PANIC_FIXTURES=panic-survivors npx vitest run packages/front/test/lower-panic-classes.test.ts -t "unionParts|typeAt"` fails on `bothGone`, whose type is then `BothNil` and not `Both` (main of 2026-12-27, found by T-P6-383).
 - A file whose path has a `#` (`src/a#b.ts`) stops the extraction of the whole project with a schema error: `#` separates the path and the name of an id. It should be written another way in the id, or the file refused with its path.
 - `Object.freeze({ us: texts.map(…), one: { a: n } })` at a declared record type is refused (TSL-E305); the same record without the freeze is accepted. The overload of `freeze` for a literal has `object` in the constraint of its type parameter, which is read as a record with no fields, and a list is refused there: T-P6-406.
+- `new Map<K, V>([...m])` with `m` a map whose values are of another type is refused TSL-E512; `new Map<K, V>(m)` converts them (T-P6-396). The entries a spread of a map gives should be converted as those of a list are.
 
 ## O6 — Lean accepts what we accept
 

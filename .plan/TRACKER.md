@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 194 |
-| `claimed` | 32 |
+| `todo` | 192 |
+| `claimed` | 34 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -779,7 +779,7 @@ Sizes: S = 419, M = 372, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-303](phases/P6-generality/tasks/T-P6-303-callback-with-another-signature.md) | A callback whose type has fewer parameters or returns `void` is applied as if its value had that signature: `f() === undefined` is proved for `() => 5`, and `xs.map(g)` ignores the index `g` reads | front | M | ★ | T-P6-361 |  | `claimed` | obj-O1 |
 | [T-P6-304](phases/P6-generality/tasks/T-P6-304-claimed-tag-through-chain.md) | The translator throws a `TypeError` on `xs.find(isA)?._tag === "A"` where the predicate `isA` claims a `_tag` the record does not have | translate | S |  | T-P6-360 |  | `todo` | — |
 | [T-P6-305](phases/P6-generality/tasks/T-P6-305-two-tag-fields.md) | Two unions with different tag fields whose variants are otherwise equal end the extraction: `record slot k not found` | front | S | ★ | — |  | `claimed` | obj-O5 |
-| [T-P6-306](phases/P6-generality/tasks/T-P6-306-empty-list-at-a-union.md) | `[]` at a place typed `string \| string[]` is typed as the union: Lean rejects the module, or it is refused TSL-E512 in an arm | front | S |  | T-P6-361 |  | `todo` | — |
+| [T-P6-306](phases/P6-generality/tasks/T-P6-306-empty-list-at-a-union.md) | `[]` at a place typed `string \| string[]` is typed as the union: Lean rejects the module, or it is refused TSL-E512 in an arm | front | S |  | T-P6-361 |  | `claimed` | obj-O5 |
 | [T-P6-307](phases/P6-generality/tasks/T-P6-307-record-or-tuple-as-unknown.md) | A record, a tuple and a union of tagged records are refused TSL-E512 at a place typed `unknown` | translate | S |  | T-P13-03 |  | `todo` | — |
 | [T-P6-308](phases/P6-generality/tasks/T-P6-308-nonnull-in-chain.md) | A false `!` inside an optional chain gives `undefined` in Lean where Node throws: `o?.a[0]!.b`, `o?.a.find(p)!.toString()` | front | S | ★ | T-P6-360, T-P6-361 |  | `claimed` | obj-O1 |
 | [T-P6-309](phases/P6-generality/tasks/T-P6-309-unsound-suite.md) | The 27 unsound TypeScript programs with 387 variants, and every S1 to S13 program, are a permanent test | evidence | L | ★ | — |  | `done` | wf194-impl-T-P6-309 |
@@ -807,7 +807,7 @@ Sizes: S = 419, M = 372, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-331](phases/P6-generality/tasks/T-P6-331-adrs-of-the-coverage-programme.md) | Author ADR-EL-018 to 024: checked `any`, real doubles, state and heap by type, classes as a closed sum, yield points, contracts with a witness, one Lean type per type | process | M | ★ | — |  | `done` | wf194-impl-T-P6-331 |
 | [T-P6-332](phases/P6-generality/tasks/T-P6-332-ground-gate.md) | Gate 1: one Lean type per type, no accepted program that Lean rejects, honest levels | process | S | ★ | T-P6-316, T-P6-331, T-P6-317, T-P6-318, T-P6-319, T-P6-320, T-P6-321, T-P6-322, T-P6-323, T-P6-324, T-P6-325, T-P6-326, T-P6-327, T-P6-328, T-P6-329, T-P6-330, T-P6-314, T-P6-208, T-P6-228, T-P6-235, T-P6-241, T-P6-251, T-P6-252, T-P6-256, T-P6-258, T-P6-259, T-P6-262, T-P6-267, T-P6-273, T-P6-274, T-P6-276, T-P6-279, T-P6-281, T-P6-283, T-P6-287, T-P6-291, T-P6-292, T-P6-295, T-P6-296, T-P6-299, T-P6-304, T-P6-305, T-P6-312, T-P6-315, T-P6-333, T-P6-306, T-P6-341, T-P6-349, T-P6-399 |  | `todo` | — |
 | [T-P6-333](phases/P6-generality/tasks/T-P6-333-one-lean-type-invariant.md) | An invariant test: one TypeScript type has one Lean type in the whole project (D8) | translate | M | ★ | T-P6-208, T-P6-279, T-P6-283, T-P6-295, T-P6-349 |  | `todo` | — |
-| [T-P6-334](phases/P6-generality/tasks/T-P6-334-literal-typed-by-an-operator-or-a-call.md) | A literal with an empty list as the right side of `&&`, or returned by a callback without a result type, is refused TSL-E116 | front | S |  | T-P6-263, T-P6-361 |  | `todo` | — |
+| [T-P6-334](phases/P6-generality/tasks/T-P6-334-literal-typed-by-an-operator-or-a-call.md) | A literal with an empty list as the right side of `&&`, or returned by a callback without a result type, is refused TSL-E116 | front | S |  | T-P6-263, T-P6-361 |  | `claimed` | obj-O5 |
 | [T-P6-335](phases/P6-generality/tasks/T-P6-335-rest-marks-once.md) | `restMarks` writes the marks of a declaration again on every path to it: the translation takes a time exponential in the depth of types that mention another twice | translate | S |  | T-P6-295 |  | `done` | obj-O7 |
 | [T-P6-336](phases/P6-generality/tasks/T-P6-336-call-of-a-claimed-function.md) | A call, with an argument, of a value that a type predicate claims is a function ends the extraction: `call of local l:x, which is not a function value` | front | S |  | T-P6-251 |  | `todo` | — |
 | [T-P6-337](phases/P6-generality/tasks/T-P6-337-optional-tag-is-no-variant.md) | A record whose tag is optional (`{ _tag?: "A"; v: number }` written in place, or a spread of one) is taken for the variant `A` of a union: its tag is always `"A"` in Lean, a silent wrong value | front | S | ★ | T-P6-243 |  | `done` | wf196-impl-T-P6-337 |
