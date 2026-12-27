@@ -26,6 +26,9 @@ Cases:
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `export function f(): void { return log(1) }` with `const log: (n: number) => void = (n) => n + 1` gives 2 in Node and `()` in Lean, and the gate that compares the two reports a divergence of a right program (T-P6-262). A `void` may be any value, so the comparison should leave out every place of type `void` in a result (also in `{ v: void }`, `void[]`, `Promise<void>`), and compare the rest, the effects and the faults.
+- A value is read off a literal type, which a cast or a predicate can claim (audit of T-P6-322, three places, each a false statement). `Math.sin((200 / 7) as 0.5) === Math.sin(0.5)` is false in Node and proved in Lean: `writtenNumber` of `packages/tsir/src/builtins/external-operands.ts` names the external constant by the fraction the type says. It should read the literal, or the `const` behind the name, as `known` of `packages/tsir/src/builtins/throws.ts` does.
+- `const r = xs.flat((one() + 1) as 1); typeof r[0]` on a list three levels deep is `"number"` in Node, and in Lean it can only be `"object"` or `"undefined"`: `countedDepth` of `packages/front/src/lower/claimed-results.ts` takes the depth from the type of the argument. With `(one() - 1) as 1` on `[[1, 2], [3]]` it is the other way round. The depth should be one the program computes, else the call is refused.
+- `const PUSH = str("push") as "at"; const did = LIST[PUSH](7)` at the top of a module: `LIST.length` is 2 in Node and 1 in Lean. `computedKey` of `packages/front/src/lower/module-init.ts` takes the name of the member from the type of the key, so the write while the module loads is not seen. The same with `M[str("clear") as "keys"]()` on a `Map`.
 
 ## O2 — Smaller parts
 

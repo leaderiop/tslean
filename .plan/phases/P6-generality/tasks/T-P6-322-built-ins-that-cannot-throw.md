@@ -11,6 +11,20 @@ priority: normal
 depends_on: [T-P6-277]
 human_gate: null
 touches:
+  - "fixtures/golden/tsir/**"
+  - "packages/front/src/ownership/realm.ts"
+  - "packages/front/test/ownership-realm.test.ts"
+  - "packages/front/test/ownership-integration.test.ts"
+  - "packages/front/test/mutation-ownership-params-realm.test.ts"
+  - "packages/front/test/date-local-time.test.ts"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/rest-migration.test.ts"
+  - "packages/translate/test/support/unsound-programs.ts"
+  - "packages/translate/test/unsound-programs.test.ts"
+  - "packages/translate/test/fixtures/unsound-programs/src/t322.ts"
+  - "spec/behaviors/004-tier1-ownership.md"
+  - "spec/components/013-tsl-report.md"
+  - "spec/invariants.md"
   - "packages/cli/test/fixtures/lean/project-external-hypothesis.scenario.json"
   - "proof/TsLeanProofs/IterativeRoleNames.lean"
   - "proof/TsLeanProofs/IterativeJsonDepthGuard.lean"
@@ -121,3 +135,7 @@ What each built-in can throw is a fact of its catalogue row, taken from the stan
 ### 2026-12-27T11:07Z · obj-O9 · claimed → blocked
 - Why: the Lean text of four corpus modules and the TSIR of five change, so the outside pin `.reports/tsl/drt/pr.json` (check-step 80-drt-pr) and the mutation report `.reports/tsl/drt/mutation.json` (check-step 86, D-22) are stale. T-P6-277 is active, holds both and has them regenerated on its branch (PROTOCOL §6.3 c, D-22 M2).
 - Unblocking condition: T-P6-277 `done`. Then rebase and run the generators. The code is finished and can be reviewed now: the handoff entry is on the branch.
+
+### 2026-12-27T11:40Z · obj-O9 · plan amendment (PROTOCOL §6.3), after the review
+- `touches` += the ninth realm assumption (`realm.ts`, its tests, the goldens, three spec files) and the suite of unsound programs, whose externals can now throw.
+- Shared: `ownership/realm.ts` with T-P6-382 (here only the list `REALM_ASSUMPTIONS` and its comments), `spec/invariants.md` with T-P6-371 (here INV-EL-015), `unsound-programs/**` with T-P6-262 and T-P6-302 (here `answer`, `choices`, `report` and one new file), the goldens and the two migration tests with T-P6-277, which merges first.
