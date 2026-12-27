@@ -22,6 +22,8 @@ touches:
   - "lean/TsLean.lean"
   - "packages/translate/src/monotone.ts"
   - "packages/translate/src/translation.ts"
+  - "packages/translate/src/program.ts"
+  - "packages/translate/test/uncalled-local-function.test.ts"
   - "packages/translate/src/dead-functions.ts"
   - "packages/translate/src/expr/cond.ts"
   - "packages/translate/test/random-recursion.test.ts"
@@ -92,3 +94,6 @@ const down = (n: number): number => (n <= 0 ? 0 : app(down, n - 1))
 
 ### 2026-12-27T16:19Z · obj-O6 · amend
 - `touches`, for the hole of the second review: a function the body holds and never uses is taken out of the body before it is emitted (`dead-functions.ts`, new), `cond.ts` notes a choice that is written as a step, and the random programs are a test.
+
+### 2026-12-27T17:40Z · obj-O6 · amend
+- `touches`: `program.ts`, the one file of the translator that may walk TSIR without its kinds, holds the walk over the blocks of a body; and the test of T-P6-169, two of whose locals hold a function the caller gave and are read by nothing, so that they are not in the text now.
