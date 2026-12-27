@@ -78,7 +78,7 @@ const FORM_TABLE = {
   bool: [["bool", bool, { form: { k: "bool" } }]],
   undef: [["undef", undef, { form: { k: "undef" } }]],
   null: [["null", { k: "null" }, { refused: "`null` is not a tsl-value/0 value (EL-COMP-009 §1)" }]],
-  void: [["void", { k: "void" }, { form: { k: "undef" } }]],
+  void: [["void", { k: "void" }, { form: { k: "void" } }]],
   lit: [
     ["string literal", lit("x"), { form: { k: "strIn", members: ["x"] } }],
     ["number literal", lit(3), { form: { k: "numLit", value: 3 } }],

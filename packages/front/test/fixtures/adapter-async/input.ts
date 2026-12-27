@@ -260,3 +260,12 @@ export async function writesAcrossAwait(a: number): Promise<number> {
   counter = x
   return x
 }
+
+/** T-P6-262: a constant whose type does not say that the function gives a promise. */
+export const hiddenVoid: () => void = async () => {}
+export const hiddenUnknown: (n: number) => unknown = async (n) => n
+export const hiddenOptional: (() => void) | undefined = async () => {}
+export const hiddenOverload: { (): Promise<void>; (n: number): void } = async () => {}
+export const hiddenParenthesised: () => void = (async () => {})
+export const saidPromise: () => Promise<number> = async () => 1
+export async function awaitsSaid(): Promise<number> { return await saidPromise() }

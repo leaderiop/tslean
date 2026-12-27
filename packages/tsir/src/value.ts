@@ -351,7 +351,7 @@ export type KeyForm =
   | { readonly k: "boolIn"; readonly members: readonly boolean[] }
 
 export type ValueForm =
-  | { readonly k: "num" } | { readonly k: "str" } | { readonly k: "bool" } | { readonly k: "undef" }
+  | { readonly k: "num" } | { readonly k: "str" } | { readonly k: "bool" } | { readonly k: "undef" } | { readonly k: "void" }
   | { readonly k: "numLit"; readonly value: number } | { readonly k: "strIn"; readonly members: readonly string[] }
   | { readonly k: "boolLit"; readonly value: boolean }
   | { readonly k: "list"; readonly elem: ValueForm } | { readonly k: "tuple"; readonly elems: readonly ValueForm[] }
@@ -381,8 +381,10 @@ export interface ValueCodec {
   unionForm(id: TypeId): FormOutcome & { readonly tagField?: string; readonly variants?: readonly { readonly tag: TsirTag; readonly record: TypeId }[] }
   /** Exact on inhabitants; throws `TslValueError(path)` when `x` has no encoding at `ty`. */
   encode(x: unknown, ty: TsirType): TslValue
-  /** `encode` that never throws (the probe, DRT capture — D-06). */
-  encodeAt(x: unknown, ty: TsirType): EncodeResult
+  /** `encode` that never throws (the probe, DRT capture — D-06). A `void` may be any value and the model holds none of
+   * them (`TsLean.JsVoid`), so a value there that is not `undefined` has no encoding, unless the caller gives `dropped`:
+   * then it is left out as `undefined`, and its path is added to the list (T-P6-262). */
+  encodeAt(x: unknown, ty: TsirType, dropped?: string[]): EncodeResult
   /** Structural; for raw positions only (opaque thrown values, lib values, untyped report fields). */
   encodeUntyped(x: unknown): TslValue
   /** Exact inverse of `encode` on inhabitants; throws `TslValueError` when `v` does not inhabit `ty`. */
@@ -552,7 +554,8 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "num": return { form: { k: "num" } }
       case "str": return { form: { k: "str" } }
       case "bool": return { form: { k: "bool" } }
-      case "undef": case "void": return { form: { k: "undef" } }
+      case "undef": return { form: { k: "undef" } }
+      case "void": return { form: { k: "void" } }
       case "null": return { refused: FORM_REFUSALS.null }
       case "bigint": return { refused: FORM_REFUSALS.bigint }
       case "fn": return { refused: FORM_REFUSALS.fn }
@@ -851,7 +854,11 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "bool":
         if (typeof x !== "boolean") return fail(`expected a boolean, got ${describeJs(x)}`, path)
         return { k: "bool", value: x }
-      case "undef": case "void":
+      case "void":
+        if (x !== undefined && dropping === undefined) return fail(`a \`void\` holds ${describeJs(x)}: the model has no value for it`, path)
+        if (x !== undefined) dropping!.push(path)
+        return { k: "undef" }
+      case "undef":
         if (x !== undefined) return fail(`expected undefined, got ${describeJs(x)}`, path)
         return { k: "undef" }
       case "null": return fail(FORM_REFUSALS.null, path)
@@ -1165,6 +1172,8 @@ export function valueCodec(types: TypeTable): ValueCodec {
 
   /* ---------------- the interface ---------------- */
 
+  /** Where `encodeAt` lists the `void` places that hold a value; `undefined`: such a value has no encoding. */
+  let dropping: string[] | undefined
   const encode = (x: unknown, ty: TsirType): TslValue => encodeAtPath(x, ty, "$", EMPTY_TYPES)
 
   return {
@@ -1173,12 +1182,15 @@ export function valueCodec(types: TypeTable): ValueCodec {
     recordForm,
     unionForm,
     encode,
-    encodeAt(x, ty) {
+    encodeAt(x, ty, dropped) {
+      dropping = dropped
       try {
         return { ok: true, value: encode(x, ty) }
       } catch (e) {
         if (e instanceof TslValueError) return { ok: false, path: e.path, reason: e.reason }
         return { ok: false, path: "$", reason: e instanceof Error ? e.message : String(e) }
+      } finally {
+        dropping = undefined
       }
     },
     encodeUntyped: (x) => encodeUntypedAt(x, "$", new Set()),

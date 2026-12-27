@@ -2,8 +2,8 @@
 
 type Nothing = undefined
 
-// `x?: void`, `x?: undefined` and an alias of it: omitted, and given.
-function tail(n: number, x?: void): number { return x === undefined ? n : 9 }
+// `x?: undefined` and an alias of it: omitted, and given.
+function tail(n: number, x?: undefined): number { return x === undefined ? n : 9 }
 export function omitted(): number { return tail(4) }
 export function given(): number { return tail(4, undefined) }
 function only(x?: undefined): number { return x === undefined ? 1 : 9 }
@@ -13,7 +13,6 @@ export function aliased(n: number): number { return named(n) }
 
 // The type parameter is bound to a type that holds only `undefined`, or to one that does not.
 function maybe<T>(x?: T): number { return x === undefined ? 1 : 9 }
-export function generic(): number { return maybe<void>() }
 export function genericUndef(): number { return maybe<undefined>() }
 export function genericNumber(): number { return maybe<number>() + maybe<number>(3) }
 
@@ -47,32 +46,35 @@ function checked(n: number, x?: undefined): number {
 }
 export function throwing(n: number): number { return checked(n) }
 
-// T-P6-199: TypeScript also lets a call omit a trailing required parameter of type `void`.
+// T-P6-199: TypeScript also lets a call omit a trailing required parameter of type `void`. The callee holds it and does not read it: a
+// reader of it is refused (`void-read.ts`, T-P6-262).
 type Empty = void
-function required(n: number, x: void): number { return x === undefined ? n : 9 }
+function required(n: number, x: void): number { return [x].length + n }
 export function omittedVoid(): number { return required(4) }
 export function givenVoid(): number { return required(4, undefined) }
-function alone(x: void): number { return x === undefined ? 1 : 9 }
+function alone(x: void): number { return [x].length }
 export function onlyVoid(): number { return alone() }
-function alias(n: number, x: Empty): number { return x === undefined ? n : 9 }
+function alias(n: number, x: Empty): number { return [x].length + n }
 export function aliasedVoid(n: number): number { return alias(n) }
-function two(n: number, x: void, y: void): number { return x === undefined && y === undefined ? n : 9 }
+function two(n: number, x: void, y: void): number { return [x, y].length + n }
 export function bothVoid(n: number): number { return two(n) }
 export function lastVoid(n: number): number { return two(n, undefined) }
-function voidFirst(n: number, x: void, a?: number, y?: undefined): number { return x === undefined && y === undefined ? (a === undefined ? n : n + a) : 9 }
+function voidFirst(n: number, x: void, a?: number, y?: undefined): number { return y === undefined ? [x].length + (a === undefined ? n : n + a) : 9 }
 export function voidThenOptional(n: number): number { return voidFirst(n) + voidFirst(n, undefined, 10) }
 export function innerVoid(n: number): number {
-  const f = (x: void): number => (x === undefined ? n : 9)
+  const f = (x: void): number => [x].length + n
   return f() + f(undefined)
 }
 function appliedVoid(g: (n: number, x: void) => number, n: number): number { return g(n) }
-export function parameterVoid(n: number): number { return appliedVoid((m, x) => (x === undefined ? m + 1 : 9), n) }
-export function countdownVoid(n: number, x: void): number { return n <= 0 ? (x === undefined ? 0 : 9) : 1 + countdownVoid(n - 1) }
+export function parameterVoid(n: number): number { return appliedVoid((m, x) => [x].length + m, n) }
+export function countdownVoid(n: number, x: void): number { return n <= 0 ? [x].length : 1 + countdownVoid(n - 1) }
 function checkedVoid(n: number, x: void): number {
   if (n > 5) throw n
-  return x === undefined ? n : 9
+  return [x].length + n
 }
 export function throwingVoid(n: number): number { return checkedVoid(n) }
+function many<T>(x?: T): number { return [x].length }
+export function genericVoid(): number { return many<void>() }
 
 // Every argument given: the test cuts the last one from the TSIR, which no type-checked call can omit.
 function nulled(n: number, x: null): number { return x === null ? n : 9 }

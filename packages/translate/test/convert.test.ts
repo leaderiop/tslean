@@ -112,8 +112,6 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     { name: "void | undefined into a number", from: option(VOID), to: NUM, detail: /void \| undefined → num has no conversion/ },
     { name: "void | undefined into a string", from: option(VOID), to: STR, detail: /void \| undefined → str has no conversion/ },
     { name: "void | undefined into an option of a number", from: option(VOID), to: option(NUM), detail: /void \| undefined → num \| undefined has no conversion/ },
-    { name: "number | undefined into void (only a void payload is discarded)", from: option(NUM), to: VOID, detail: /num \| undefined → void has no conversion/ },
-    { name: "void | null into void (only the undefined option of a void call)", from: { k: "option", some: VOID, none: "null" }, to: VOID, detail: /void \| null → void has no conversion/ },
     { name: "fn: a result void | undefined at a number calling result", from: fn([], option(VOID)), to: fn([], NUM), detail: /\(\) => void \| undefined → \(\) => num has no conversion/ },
   ]
 

@@ -8,7 +8,7 @@ import { ident, paren, raw } from "./leandoc.ts"
 import { projName } from "./names.ts"
 import { print } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
-import { isNeverType, isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType } from "./types.ts"
+import { isNeverType, isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType, isUnitType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { asFnName, constantsOf, ctorName, literalTag, tagOfRecord, tagTerm, unionOf, variantIn } from "./unions.ts"
 import { memberOfTag, memberTagOf, memberTags, typeofCtorName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
@@ -91,7 +91,7 @@ export function declaredIndexKeepsOption(init: TsirExpr, decls: ReadonlyMap<stri
   if (init.k === "index" && tupleOfType(init.arr.type, decls) !== undefined) return false
   // An `unknown` element: the carrier holds `undefined` itself, so the local is the carrier (T-P6-100).
   if (init.k === "index" && readsCarrierElement(init, decls)) return false
-  return init.k === "index" && !isOptionType(init.type) && !isNilType(init.type)
+  return init.k === "index" && !isOptionType(init.type) && !isUnitType(init.type)
 }
 
 // ---------------------------------------------------------------------------
@@ -188,7 +188,6 @@ function intoUnknown(src: TsirType, scope: DeclarationScope, depth: number, call
   const ctor = (name: string): Planned => ({ apply: (term) => `(TsLean.Unknown.${name} ${term})`, absent: [] })
   switch (src.k) {
     case "undef":
-    case "void":
       return { apply: () => "TsLean.Unknown.undef", absent: [] }
     case "null":
       return { apply: () => "TsLean.Unknown.null", absent: [] }
@@ -266,11 +265,10 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   }, (a, b) => total(plan(a, b, scope, depth + 1, calling)))
   if (effect !== undefined) return effect === "identity" ? "identity" : { apply: effect, absent: [] }
 
-  // `void | undefined` → `void` (T-FLOW-28): the value of an optional void call (`cb?.()`) returned where the target is
-  // `void` (a declared result, a callback's result). No caller reads a `void` value, so it is discarded; the effect of
-  // the call is in the bindings, which stay. A `void` target only: into anything else the option is refused below.
-  if (dst.k === "void" && src.k === "option" && src.none === "undef" && unaliased(src.some, decls).k === "void") {
-    return { apply: (term) => `(_root_.Function.const _ () ${term})`, absent: [] }
+  // Into `void` (T-FLOW-28, T-P6-262): what a function gives where a `void` is asked for (`() => n` at `() => void`). No reader of a
+  // `void` takes it for `undefined` (`void-values.ts`), so it is discarded; its effect is in the bindings, which stay.
+  if (dst.k === "void") {
+    return { apply: (term) => (term === "()" ? "TsLean.JsVoid.dropped" : `(_root_.Function.const _ TsLean.JsVoid.dropped ${term})`), absent: [] }
   }
 
   // Into an `unknown` (T-P0-45): a value of a kind the carrier `TsLean.Unknown` holds is that kind's constructor (an
@@ -829,7 +827,10 @@ export function conversion(from: TsirType, to: TsirType, site: ConversionSite, s
     const member = typeofNarrowing(from, to, decls, scope.lean)
     if (member !== undefined) return { k: "project", asFn: member, then: { k: "identity" }, absent: [] }
   }
-  return new TranslatorRefusal("TSL-E512", `${site.rule} at ${site.path}: ${describe(from, scope)} → ${describe(to, scope)} has no conversion`)
+  const step = `${describe(from, scope)} → ${describe(to, scope)}`
+  // Why a `void` does not go where an `undefined` does (`void-values.ts`).
+  const why = /\bvoid\b/.test(step) ? ": a `void` may be any value" : ""
+  return new TranslatorRefusal("TSL-E512", `${site.rule} at ${site.path}: ${step} has no conversion${why}`)
 }
 
 /** The tag a value of a union with this tag field has when it is a `target`: the one the target holds, or the only one its optional

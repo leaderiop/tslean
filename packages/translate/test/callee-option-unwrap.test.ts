@@ -261,9 +261,10 @@ describe("a call whose callee has an Option type unwraps it with the narrowing u
     const emitted = moduleText(mod).join("\n")
     // The test, the `none` arm, then the present arm that evaluates the argument, unwraps and applies.
     expect(bodyOf(emitted, "optArgThrows")).toMatch(/if \(f\)\.isNone then do\n\s+pure none\n\s+else do\n\s+let thrower_\d+ ← [\w.]*thrower n\n\s+let f_some_\d+ ← f\.getDM[^\n]*\n\s+let f_\d+ ← f_some_\d+ thrower_\d+\n\s+pure \(some f_\d+\)/)
-    // A callback that returns `void`: both arms are the one value `undefined` (T-P6-155), and the present arm still runs the callback.
-    for (const name of ["voidArg", "voidNone", "voidKept"]) {
-      expect(bodyOf(emitted, name), name).toMatch(/if \(cb\)\.isNone then do\n\s+pure \(\)\n\s+else do\n\s+let cb_some_\d+ ← cb\.getDM[^\n]*\n\s+let (cb_\d+) ← cb_some_\d+ [^\n]*\n\s+pure \1\n/)
+    // A callback that returns `void`: both arms are the one value of its type (T-P6-155, T-P6-262), and the present arm still runs the callback.
+    for (const [name, absent] of [["voidArg", "TsLean.JsVoid.dropped"], ["voidNone", "TsLean.JsVoid.dropped"], ["voidKept", "()"]] as const) {
+      expect(bodyOf(emitted, name), name).toMatch(/if \(cb\)\.isNone then do\n\s+pure \S+\n\s+else do\n\s+let cb_some_\d+ ← cb\.getDM[^\n]*\n\s+let (cb_\d+) ← cb_some_\d+ [^\n]*\n\s+pure \1\n/)
+      expect(bodyOf(emitted, name), name).toContain(`isNone then do\n        pure ${absent}\n`)
     }
     // A `?.` on a callee that cannot be nullish (a module function, a non-optional parameter, an already narrowed one) is the plain call.
     expect(bodyOf(emitted, "optPlain")).not.toContain("isNone")

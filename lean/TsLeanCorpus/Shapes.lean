@@ -292,8 +292,8 @@ structure Shape_reason_subjectId_58705b84 where
   subjectId : TsLean.JsString
   deriving Repr, BEq
 
-structure Shape_record_c8ea4b9f where
-  record : (TsLean.JsString → TsLean.JsResult TsLean.TslValue Unit)
+structure Shape_record_1e550060 where
+  record : (TsLean.JsString → TsLean.JsResult TsLean.TslValue TsLean.JsVoid)
 
 structure Shape_value_b0489c83 where
   value : TsLean.Unknown

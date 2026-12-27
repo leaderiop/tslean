@@ -6,7 +6,7 @@ import type { Emission } from "../emission.ts"
 import { ident, raw } from "../leandoc.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
-import { isNilType, isOptionType, readsCarrierElement } from "../types.ts"
+import { isOptionType, readsCarrierElement, isUnitType } from "../types.ts"
 import { unknownExtractor } from "../unknown-match.ts"
 import { claimedContainer } from "./claims.ts"
 import { optionOfNarrowed, presentNarrowed, presentNarrowing } from "./narrowing.ts"
@@ -19,7 +19,7 @@ export function emitAbsentableRead(expr: Extract<TsirExpr, { readonly k: "index"
   // An `unknown` element or member (T-P6-100): `undefined` is a value of the carrier, so one that is not there is
   // that value, never an option.
   if (readsCarrierElement(expr, declsOf(ctx))) return carrierAt({ bindings, doc: raw(`(${arg(read)}.getD TsLean.Unknown.undef)`) }, expr.type, ctx)
-  if (isOptionType(expr.type) || isNilType(expr.type)) return { bindings, doc: read }
+  if (isOptionType(expr.type) || isUnitType(expr.type)) return { bindings, doc: read }
   if (!unwrap) {
     // The kept option holds the kinds, or the variant, the checker narrowed the element to (T-P6-104, T-P6-113).
     const narrow = presentNarrowing(expr, "kind", ctx)

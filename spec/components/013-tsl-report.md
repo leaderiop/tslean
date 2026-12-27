@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.30 |
+> | Revision | 1.31 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.31 (2026-12-27): CCR-EL-435 — T-P6-262 (soundness; EL-COMP-008 revision 1.133): §3 *An external is applied to encodings*: every `void` is one term, whatever value it is |
 > | Change History | 1.30 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2; EL-COMP-007 revision 1.52): §3 *A value is as it was when it is read again* and §4 have the entry `a:unwritten.<name>.<n>`, an `external` assumption of the declaration or the module constant `<name>`. |
 > | Change History | 1.29 (2026-12-27): CCR-EL-426 — T-P6-317 (D-31; TSL-C3): §1.2 *A build that fails says what it built*: a generated module Lean rejects, and those that import it, are `not-built` (a new value of a row's `build`, §2.1); every other module is asked of `lake` again and keeps its rows. Before, one Lean error made every declaration of the library `not-determined`, so its score was 0. The step still fails, names the rejected module and claims no theorem. §6 and §7: the invariants a document with such rows is held to. No byte of a report whose build passes changes |
 > | Change History | 1.28 (2026-12-26): CCR-EL-408 — T-P6-293 (soundness; EL-COMP-008 revision 1.132): §3 *An external is applied to encodings*: two operands the model holds as one (two fractions, the two zeros, two key orders, two tags of a variant, two functions it cannot run) no longer give one Lean term where the member tells them apart. The detail is part of the constant's name, or ends the run in a model fault, or the call is refused `TSL-E214`. What only a type says of an operand or of the result (a tag, which nil) is in the name for every member. An operand that may hold a key its type does not declare is refused where the result declares it. Before, `(0.25).toFixed(2) === (0.75).toFixed(2)` was provably `true` whenever it answers. The entry `a:function-input.<name>.<n>` states the same reliance of a function the program is given. No key, kind or id of the report changes. |
@@ -404,7 +405,8 @@ fraction is `JsNum.frac` and both zeros are `int 0` (ADR-EL-008), an object
 has no identity, no frozen state and no key order, and an absent key is one
 that holds `undefined` (ADR-EL-012), the record of a variant of a tagged union
 has no tag, neither the key nor its value, a function has no text, and all functions
-that leave the model at an argument are one there.
+that leave the model at an argument are one there. A `void` is one term whatever value it is
+(`TsLean.JsVoid`, T-P6-262), so a member that does more with one than move it is refused.
 
 What the TYPE of a value says and its encoding does not is in the constant's
 name for every external, whatever its member reads: the tag of a variant, which

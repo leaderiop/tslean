@@ -337,6 +337,8 @@ export function narrowedPayload(expr: TsirExpr, read: Emission, held: boolean, c
   if (stored === undefined) return read
   const to = declResolver(declsOf(ctx)).resolve(expr.type)
   const base = expr.k === "var" ? ctx.lean.local(String(expr.ref)) : expr.k === "field" ? expr.name : "elem"
+  // A `void`, there or not, says nothing of the value (`void-values.ts`).
+  if (to.k === "void") return { bindings: read.bindings, doc: raw("TsLean.JsVoid.dropped") }
   if (to.k === "null" || to.k === "undef") return narrowedNil(expr, stored, read, to.k, base, ctx)
   if (held || to.k !== "option") return read
   const narrow = presentNarrowing({ ...expr, type: to.some }, "kind", ctx)

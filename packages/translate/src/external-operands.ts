@@ -21,6 +21,7 @@ const LOST: Readonly<Record<OperandLoss, string>> = {
   object: "the identity and the state of an object",
   code: "the text of a function and what it does outside the model",
   uninterpreted: "a value the model does not look into",
+  void: "what a `void` is",
 }
 
 const paren = (type: string): string => (/\s/.test(type) && !type.startsWith("(") ? `(${type})` : type)

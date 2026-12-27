@@ -6,6 +6,7 @@ import { collectExternalSignatures, renderExternalsFile } from "./externals.ts"
 import { emitConstant, emitFunction } from "./funs.ts"
 import type { ConstantEmission, ErrorType, FunctionEmission } from "./funs.ts"
 import { atHeldTypes } from "./held-types.ts"
+import { atKnownVoids } from "./void-values.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { renderProgramOracle } from "./oracle.ts"
@@ -233,7 +234,7 @@ const refusedTranslation = (root: string, projectRefusals: readonly ProjectRefus
 export function translate(modules: readonly TsirModule[], options: TranslateOptions = {}): Translation {
   const root = options.root ?? DEFAULT_LEAN_ROOT
   // What is made of a record that a type predicate claims has more fields is typed by the record (T-P6-225).
-  const held = atHeldTypes(modules)
+  const held = atHeldTypes(atKnownVoids(modules))
   const program = indexProgram(held.modules)
   // Throws when `root` cannot be a root namespace.
   const lean = leanNames(program, root)

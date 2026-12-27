@@ -15,7 +15,7 @@ import type { DeclarationScope } from "../scope.ts"
 import { emitArray } from "./array.ts"
 import { emitAssumeCast } from "./assume-cast.ts"
 import { emitCall } from "./call.ts"
-import { claimedRead } from "./claims.ts"
+import { claimedRead, widening } from "./claims.ts"
 import { emitCond } from "./cond.ts"
 import { assertNoNestedOption, presentType } from "./declared-types.ts"
 import { emitEq } from "./eq.ts"
@@ -94,7 +94,9 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   if (handed !== undefined) refuseField(handed.name, handed.record, ctx)
   // A record claimed of a place that holds a union of kinds is read out of the union first (T-P6-223).
   const place = ofHeldKind(expr, ctx)
-  const read = emitExprInner(place, ctx)
+  const inner = emitExprInner(place, ctx)
+  // What a function of the module is, or gives, is of the type it declares, and is taken to the one it is read or called at first.
+  const read = widening(expr, ctx)?.(inner) ?? inner
   const { claim, asStored, landing, own, converts, asserted } = landingClaims(expr, site, override, ctx)
   if (asStored) return read
   const held = claim === undefined ? narrowedPayload(place, read, override.held === true, ctx) : claim.narrow(read)

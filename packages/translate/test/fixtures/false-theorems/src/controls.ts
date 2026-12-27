@@ -40,3 +40,7 @@ export function readZero(): number { return zero }
 export function voidDropped(f: () => void): boolean { f(); return true }
 export function mapSame(): readonly number[] { return [5, 5].map((x) => x + 1) }
 export function chainNil(): string | undefined { return chainFind(undefined) }
+const noop = (): void => {}
+export function voidKnown(): boolean { return noop() === undefined }
+const nothing = (): number | undefined => undefined
+export function undefinedOr(): number { return nothing() ?? 3 }

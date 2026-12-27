@@ -1,5 +1,5 @@
 import { fieldValueType, isUnknownType, recordOf, recordsOf } from "@ts-lean/tsir"
-import type { TsirExpr, TsirTag, TsirType, TypeId } from "@ts-lean/tsir"
+import type { FunctionType, TsirTag, TsirType, TypeId } from "@ts-lean/tsir"
 import { restMarks } from "../convert.ts"
 import { declsOf, tyOf } from "../emission.ts"
 import { functionType } from "../held-types.ts"
@@ -155,14 +155,10 @@ export function claimsAnotherKind(held: TsirType, claimed: TsirType, ctx: Declar
   return kind !== undefined && kind !== valueKind(claimed, ctx)
 }
 
-/** The type the function of the module that `expr` names is declared with, where it is read at one called in another way: a type
- * predicate claims it, or the constant the function initialises has a type of its own (`const f: (...xs: number[]) => number = (x) => …`).
- * `undefined` for any other expression. */
-export function claimedFunction(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined {
-  const declared = expr.k === "var" ? ctx.program.declaration(String(expr.ref)) : undefined
-  if (declared?.kind !== "function") return undefined
-  const type = functionType(declared.node)
-  return sameCalls(type, expr.type, ctx) ? undefined : type
+/** The type of the function of the module `id` names, as it is declared. */
+export function moduleFunction(id: string, ctx: DeclarationScope): FunctionType | undefined {
+  const declared = ctx.program.declaration(id)
+  return declared?.kind === "function" ? functionType(declared.node) : undefined
 }
 
 /** Refuses a read, at `claimed`, of a value stored at `held` ({@link claimsAnotherKind}). */

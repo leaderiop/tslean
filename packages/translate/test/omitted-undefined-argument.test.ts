@@ -27,7 +27,7 @@ interface Row {
 }
 
 const ROWS: readonly Row[] = [
-  ...["omitted", "given", "undef", "generic", "genericUndef", "genericNumber", "returned", "omittedVoid", "givenVoid", "onlyVoid", "givenNull", "givenNumber"].map((fn) => ({ fn, args: [] })),
+  ...["omitted", "given", "undef", "genericVoid", "genericUndef", "genericNumber", "returned", "omittedVoid", "givenVoid", "onlyVoid", "givenNull", "givenNumber"].map((fn) => ({ fn, args: [] })),
   ...["aliased", "afterBoth", "afterOne", "beforeBoth", "beforeOne", "inner", "parameter", "optional", "aliasedVoid", "bothVoid", "lastVoid", "voidThenOptional", "innerVoid", "parameterVoid"].flatMap((fn) => [0, 3, -7].map((n) => ({ fn, args: [n] }))),
   // (an entry point called from Lean passes every parameter)
   ...["countdown", "countdownVoid"].flatMap((fn) => [0, 1, 3].map((n) => ({ fn, args: [n, undefined] }))),
@@ -86,7 +86,7 @@ describe("a call that omits a parameter which holds only `undefined` passes `und
   it("every row agrees with Node in the real Lean compiler", { timeout: 900000 }, async () => {
     const { mod, exports } = await fixture()
     // The headline facts are Node's.
-    expect(["omitted", "generic", "undef", "omittedVoid", "onlyVoid"].map((fn) => exports[fn]!())).toEqual([4, 1, 1, 4, 1])
+    expect(["omitted", "genericUndef", "undef", "omittedVoid", "onlyVoid"].map((fn) => exports[fn]!())).toEqual([4, 1, 1, 5, 1])
     const outcomes = ROWS.map((row) => ({ row, node: run(exports[row.fn]!, row.args) }))
     expect(outcomes.filter((o) => o.node.threw).map((o) => o.row)).toEqual([{ fn: "throwing", args: [6] }, { fn: "throwingVoid", args: [6] }])
     const outcome = await lean(probe(mod, outcomes.map((o) => guardFor(o.row, o.node, mod))), { name: "OmittedUndefinedArgumentProbe" })
@@ -96,10 +96,23 @@ describe("a call that omits a parameter which holds only `undefined` passes `und
 
   it("control: guards with another value, or without the throw, are rejected by the same probe", { timeout: 900000 }, async () => {
     const { mod } = await fixture()
-    const wrong = [...["omitted", "generic", "undef", "omittedVoid"].map((fn) => guardFor({ fn, args: [] }, { value: 9 }, mod)), guardFor({ fn: "throwing", args: [6] }, { value: 6 }, mod)]
+    const wrong = [...["omitted", "genericUndef", "undef", "omittedVoid"].map((fn) => guardFor({ fn, args: [] }, { value: 9 }, mod)), guardFor({ fn: "throwing", args: [6] }, { value: 6 }, mod)]
     const outcome = await lean(probe(mod, wrong), { name: "OmittedUndefinedArgumentControl" })
     expect(outcome.status).not.toBe(0)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(wrong.length)
+  })
+
+  it("a function that reads its `void` parameter is refused, and each caller of it (T-P6-262)", async () => {
+    const { program } = await recorded(`${DIR}/tsconfig.json`)
+    const mod = program.modules.find((m) => m.path === `${DIR}/void-read.ts`) as TsirModule
+    const { declarations } = translate([mod])
+    // `f` and the literal of `parameterVoid` are read inside their function.
+    const own = ["innerVoid", "parameterVoid", "countdownVoid"]
+    expect(mod.functions).toHaveLength(23)
+    for (const f of mod.functions.filter((one) => one.name !== "appliedVoid")) {
+      const cascade = f.exported && !own.includes(f.name)
+      expect(declarations.get(f.id as string), f.name).toMatchObject({ status: "refused", code: cascade ? "TSL-E507" : "TSL-E500", detail: expect.stringContaining(cascade ? "TSL-E500" : "a value of type `void` is read") })
+    }
   })
 
   // Hand-built TSIR: type-checked TypeScript omits no such argument.

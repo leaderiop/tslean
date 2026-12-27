@@ -6,7 +6,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { libraryArgTypes } from "../src/library-args.ts"
 import { indexProgram } from "../src/program.ts"
 import { assertNever, refusalLine, refuse, TRANSLATOR_CODES, TranslatorRefusal } from "../src/refusal.ts"
-import { isNilType, isOptionType, leanType, tupleOfType, tupleReadNarrows } from "../src/types.ts"
+import { isNilType, isUnitType, isOptionType, leanType, tupleOfType, tupleReadNarrows } from "../src/types.ts"
 import type { TypeDecls } from "../src/types.ts"
 import { asFnName, ctorName, tagFnName, UNION_SITE_LINE, unionHelperLines, unionInductiveLines, unionOf, constantsOf } from "../src/unions.ts"
 import { moduleOf } from "./support/translate-one.ts"
@@ -52,7 +52,7 @@ describe("leanType: one Lean text per TSIR type", () => {
     [BOOL, "Bool"],
     [{ k: "undef" }, "Unit"],
     [{ k: "null" }, "Unit"],
-    [{ k: "void" }, "Unit"],
+    [{ k: "void" }, "TsLean.JsVoid"],
     [{ k: "lit", value: "s" }, "TsLean.JsString"],
     [{ k: "lit", value: 1 }, "TsLean.JsNum"],
     [{ k: "lit", value: true }, "Bool"],
@@ -101,10 +101,11 @@ describe("leanType: one Lean text per TSIR type", () => {
 })
 
 describe("type predicates", () => {
-  it("an option is an Option; undefined, null and void are nil", () => {
+  it("an option is an Option; undefined and null are nil, a void is none and has one value all the same (T-P6-262)", () => {
     expect(isOptionType(option(NUM))).toBe(true)
     expect(isOptionType(NUM)).toBe(false)
-    for (const k of ["undef", "null", "void"]) expect(isNilType({ k } as TsirType)).toBe(true)
+    for (const k of ["undef", "null"]) expect([isNilType({ k } as TsirType), isUnitType({ k } as TsirType)]).toEqual([true, true])
+    expect([isNilType({ k: "void" }), isUnitType({ k: "void" }), isUnitType({ k: "bool" })]).toEqual([false, true, false])
     for (const t of [NUM, option(NUM), { k: "lit", value: "undefined" } as TsirType]) expect(isNilType(t)).toBe(false)
   })
   it("tupleOfType looks through aliases, and an option of a tuple is not one", () => {

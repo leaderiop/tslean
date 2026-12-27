@@ -64,6 +64,9 @@ export interface TsCall {
    * (`target(...fixed, ...list)`), as the source's own callers do, not with the list as one value. The reply keeps `args`
    * as given (the list), so the post-state of the arguments is read from the same shape the oracle answers in. */
   readonly rest?: boolean
+  /** The result is a `void` (T-P6-262): a value there, which may be one that cannot be copied out of the worker (a function,
+   * a promise), stays in the worker, and the outcome says that there was one (`dropped`). */
+  readonly drops?: boolean
   /** This call's budget in place of `TsRunnerOptions.timeoutMs` (measured the same way). A function is asked when the call
    * comes to the head of the queue, so it can depend on how the calls before it ended (T-P6-408). */
   readonly timeoutMs?: number | (() => number)
@@ -89,7 +92,8 @@ interface ClockFact {
 }
 
 export type TsOutcome =
-  | ({ readonly k: "returned"; readonly value: unknown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] } & ClockFact)
+  /** `dropped`: the call gave a value where its type says `void` (`TsCall.drops`); `value` is `undefined`. */
+  | ({ readonly k: "returned"; readonly dropped?: true; readonly value: unknown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] } & ClockFact)
   | ({ readonly k: "threw"; readonly thrown: Thrown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] } & ClockFact)
   /** The engine's own call-stack limit: not ECMAScript semantics. */
   | ({ readonly k: "stack" } & ClockFact)
@@ -411,6 +415,7 @@ async function drain() {
           else outcome = { ok: false, value: thrown }
         }
         if (clockRead) outcome.clockRead = true
+        if (call.drops === true && outcome.ok === true && outcome.value !== undefined) outcome = { ...outcome, value: undefined, dropped: true }
         const erased = []
         if (outcome.ok === true || (outcome.ok === false && outcome.error === undefined)) walk(outcome.value, outcome.ok ? "$" : "$<thrown>", erased)
         call.args.forEach((a, i) => walk(a, "$arg" + i, erased))
@@ -475,6 +480,7 @@ interface WorkerReply {
   readonly args?: readonly unknown[]
   readonly erased?: readonly Erased[]
   readonly clockRead?: boolean
+  readonly dropped?: boolean
   /** An Effect run's Exit (T-P5-03c), its further reasons and its recorded port calls. */
   readonly exit?: EffectExit
   readonly others?: number
@@ -534,7 +540,7 @@ function outcomeOf(reply: WorkerReply): AnyOutcome {
   const argsAfter = reply.args ?? []
   const erased = reply.erased ?? []
   if (reply.exit !== undefined) return { k: "exit", exit: reply.exit, others: reply.others ?? 0, portCalls: reply.portCalls ?? [], argsAfter, erased }
-  if (reply.ok === true) return { k: "returned", value: reply.value, argsAfter, erased, ...clock }
+  if (reply.ok === true) return { k: "returned", value: reply.value, argsAfter, erased, ...clock, ...(reply.dropped === true ? { dropped: true } : {}) }
   if (reply.error !== undefined) return { k: "threw", thrown: { k: "error", error: reply.error }, argsAfter, erased, ...clock }
   if (reply.ok === false) return { k: "threw", thrown: { k: "value", value: reply.value }, argsAfter, erased, ...clock }
   return { k: "runner", cause: "died", message: "the worker sent a reply the runner does not know" }

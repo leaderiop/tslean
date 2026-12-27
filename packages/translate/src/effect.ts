@@ -206,7 +206,8 @@ const ascribed = (term: string, type: TsirType, ctx: DeclarationScope): string =
  * (`expr/call.ts#omittedArguments`): it is at no flow site, so it is no conversion. `undefined` for a type that has none. */
 function absentArgument(type: TsirType, ctx: DeclarationScope): string | undefined {
   const at = unaliased(type, ctx.program.facts.types)
-  if (at.k === "undef" || at.k === "void") return "()"
+  if (at.k === "undef") return "()"
+  if (at.k === "void") return "TsLean.JsVoid.dropped"
   return at.k !== "option" ? undefined : at.none === "both" ? "TsLean.Nilable.undef" : "none"
 }
 

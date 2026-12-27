@@ -15,7 +15,9 @@ import { describe, expect, it } from "vitest"
  *    `applyConversion(` call in `expr/`, the first inside `expr/landing.ts#landingClaims`, which says how a value lands (T-P6-232), the second
  *    inside `expr/emit.ts#emitExpr`, which asks it once, and one `conversion(` in `model-run.ts#converts`: the
  *    reference run emits nothing, it asks whether an operand of a tested `||` or `&&` has a conversion, as the emission
- *    then tests each operand where it is held (T-P6-203);
+ *    then tests each operand where it is held (T-P6-203). One pair more is in `expr/claims.ts#widening` (T-P6-262): what a function of the
+ *    module is, or gives, is taken from the type its declaration says to the one it is read or called at, before it lands. That step
+ *    is no flow site, so nothing checks its exactness: it takes no conversion that fills a field with `none`;
  *  - R3: the flow-site lookup `siteOf(` (the translator's only read of a site's target type) is called only from
  *    `expr/emit.ts#emitExpr` and `stmt.ts#emitKeptIndex` (the declared-index keep-option identity case), and from
  *    `expr/landing.ts#checkedClaims` and `model-run.ts#landingOf`. `checkedClaims` emits nothing: it gives the reference run the answer of
@@ -137,8 +139,8 @@ const R1_ALLOWED: readonly string[] = [CONVERT]
  * no flow site and `emitExpr` never meets it; the one catalogue still says how it converts. `external-operands.ts#checkedOperands`
  * (T-P6-293): an element of a tuple, or a value at an index, that a library member hands to its callback is none either. */
 const R2_EXTERNAL: Readonly<Record<string, readonly string[]>> = {
-  "conversion(": ["effect.ts#parameterOf", "expr/landing.ts#landingClaims", "external-operands.ts#checkedOperands", "model-run.ts#converts"],
-  "applyConversion(": ["expr/emit.ts#emitExpr"],
+  "conversion(": ["effect.ts#parameterOf", "expr/claims.ts#widening", "expr/landing.ts#landingClaims", "external-operands.ts#checkedOperands", "model-run.ts#converts"],
+  "applyConversion(": ["expr/claims.ts#widening", "expr/emit.ts#emitExpr"],
 }
 const R2_BANNED_OUTSIDE = ["coerceValue", "coerceTo", "rebuildRecord"] as const
 const R3_EXTERNAL: readonly string[] = ["expr/emit.ts#emitExpr", "expr/landing.ts#checkedClaims", "expr/landing.ts#landsUnchanged", "stmt.ts#emitKeptIndex", "model-run.ts#landingOf"]
@@ -265,6 +267,8 @@ const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   "expr/type-relations.ts": ["restMarks"],
   "expr/absentable.ts": ["NARROW_FAIL"],
   "expr/call.ts": ["NARROW_FAIL"],
+  // T-P6-262: a function of the module, from the type it declares to the one it is read at (`widening`).
+  "expr/claims.ts": ["applyConversion", "conversion"],
   "expr/element-narrowing.ts": ["NARROW_FAIL"],
   "expr/emit.ts": ["applyConversion", "siteOf"],
   "expr/field.ts": ["NARROW_FAIL"],
@@ -345,9 +349,10 @@ describe("one conversion point (T-FLOW-07, D-02 Decision 8c)", () => {
     expect(occurrences(stripped, "function conversion(").length + occurrences(stripped, "conversion(").length).toBeGreaterThan(0)
     expect(/export function conversion\(/.test(stripped) && /export function applyConversion\(/.test(stripped)).toBe(true)
     // landingClaims is where the conversion is asked for, and emitExpr where it is applied: the enclosing-function parser finds it.
-    const [landing, emit] = ["expr/landing.ts", "expr/emit.ts"].map((file) => withoutComments(readFileSync(path.join(srcRoot, file), "utf8"))) as [string, string]
+    const [landing, emit, claims] = ["expr/landing.ts", "expr/emit.ts", "expr/claims.ts"].map((file) => withoutComments(readFileSync(path.join(srcRoot, file), "utf8"))) as [string, string, string]
     expect(occurrences(landing, "conversion(").map((at) => enclosingFunction(landing, at))).toEqual(["landingClaims"])
     expect(occurrences(emit, "applyConversion(").map((at) => enclosingFunction(emit, at))).toEqual(["emitExpr"])
+    for (const call of ["conversion(", "applyConversion("]) expect(occurrences(claims, call).map((at) => enclosingFunction(claims, at))).toEqual(["widening"])
   })
 
   it("the detector flags a second rebuild and a second `conversion(` call (guard is live)", () => {

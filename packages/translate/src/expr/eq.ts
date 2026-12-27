@@ -62,7 +62,7 @@ export function emitEq(expr: Extract<TsirExpr, { readonly k: "eq" }>, ctx: Decla
     }
     // Not an option: a value that is itself `undefined`/`null`, or a value
     // of a type that can never be nullish, decides statically.
-    if (otherExpr.type.k === "undef" || otherExpr.type.k === "null" || otherExpr.type.k === "void") {
+    if (otherExpr.type.k === "undef" || otherExpr.type.k === "null") {
       return truth((otherExpr.type.k === "null" ? "null" : "undef") === nil)
     }
     if (neverNullish(otherExpr.type, ctx)) return truth(false)

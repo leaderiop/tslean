@@ -351,11 +351,12 @@ describe("a string concatenation part is its ToString", () => {
     ])
   })
 
-  it("`undefined`, `void` and `null` are their names", () => {
+  it("`undefined` and `null` are their names, and a `void` may be any value (T-P6-262)", () => {
     const params = { ...PARAMS, u: { k: "undef" }, vd: { k: "void" }, nl: { k: "null" } } as Record<string, TsirType>
-    expect(term(concat(v("s", STR), v("u", { k: "undef" }), v("vd", { k: "void" }), v("nl", { k: "null" })), params)).toBe(
-      `(TsLean.JsString.append (TsLean.JsString.append (TsLean.JsString.append s ${JS("undefined")}) ${JS("undefined")}) ${JS("null")})`,
+    expect(term(concat(v("s", STR), v("u", { k: "undef" }), v("nl", { k: "null" })), params)).toBe(
+      `(TsLean.JsString.append (TsLean.JsString.append s ${JS("undefined")}) ${JS("null")})`,
     )
+    expect(translated(concat(v("s", STR), v("vd", { k: "void" })), params).outcome).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringMatching(/^at 1:1: a value of type `void` is read, and it may be any value/) })
   })
 
   it("an option is its payload's string when present, else its own absent value's name", () => {

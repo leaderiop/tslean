@@ -263,10 +263,10 @@ const asThrown = (erased: readonly Erased[], from: string): Erased[] => erased.m
  * it (T-P5-18, EL-COMP-009 §7.6): an Effect `Option`/`Result` the runner captured as its tagged record is encoded with
  * its payload at the payload's own type (a tagged error inside a `Result` failure is the declared variant, not the
  * record of its fields plus `_tag`); any other type is `codec.encodeAt`'s. */
-export function encodeChannelAt(codec: ValueCodec): (x: unknown, ty: TsirType) => EncodeResult {
-  return (x, ty) => {
+export function encodeChannelAt(codec: ValueCodec): (x: unknown, ty: TsirType, dropped?: string[]) => EncodeResult {
+  return (x, ty, dropped) => {
     try {
-      return { ok: true, value: encodeEffectChannel(codec, x, ty) }
+      return { ok: true, value: encodeEffectChannel(codec, x, ty, "$", dropped) }
     } catch (e) {
       if (e instanceof TslValueError) return { ok: false, path: e.path, reason: e.reason }
       return { ok: false, path: "$", reason: e instanceof Error ? e.message : String(e) }
@@ -404,7 +404,7 @@ const leanChannel = (a: LeanAnswer): "throw" | EffectChannel | null => (a.k === 
 /** Rename a verdict the plain comparator gave on a channel value (`ok/ok`, `throw/throw`, `error/throw`, `shape`) to the
  * Effect channel it compared, so a report names the channel (`success/success`, `defect/defect`). */
 function onChannel(v: Verdict, channel: EffectChannel): Verdict {
-  if (v.bucket === "agree") return { bucket: "agree", outcome: channel }
+  if (v.bucket === "agree") return { ...v, outcome: channel }
   if (v.bucket !== "divergence" || v.kind === "shape") return v
   return { bucket: "divergence", kind: `${channel}/${channel}`, detail: `${channel}: ${v.detail}` }
 }

@@ -16,7 +16,7 @@ const codec = valueCodec(typeTable([]))
 /** T-FLOW-28 (C01.22, D-02 Decision 6): a function whose declared result is `void` may return the value of an optional
  * void call (`(cb?: () => void): void => cb?.()`, `{ return cb?.() }`). TypeScript accepts it, and no caller can read
  * the value of a `void` result, so the catalogue converts `void | undefined` to `void` by discarding it. The rule is for
- * a `void` TARGET only: `void | undefined` into a number (or an option of one) stays refused `TSL-E512`.
+ * a `void` TARGET only: `void | undefined` into a number (or an option of one) stays refused, `TSL-E512`.
  *
  * Every entry point is extracted, translated and run in the real Lean compiler against a fresh Node run of the same
  * TypeScript, with the callee present (it runs: its throw is compared) and absent (nothing runs). */
@@ -109,7 +109,7 @@ function withResult(mod: TsirModule, name: string, result: TsirType): TsirModule
 }
 
 describe("a function declared void discards the value of an optional void call (T-FLOW-28)", () => {
-  it("every declaration of the fixture is extracted and emitted, the two shapes of the finding with the result Unit", async () => {
+  it("every declaration of the fixture is extracted and emitted, the two shapes of the finding with the result JsVoid", async () => {
     const { mod, outcomes } = await extracted()
     const translation = translate([mod])
     for (const o of outcomes.filter((x) => x.decl.startsWith(`v:${REL}#`))) {
@@ -120,10 +120,10 @@ describe("a function declared void discards the value of an optional void call (
     }
     const emitted = moduleText(mod).join("\n")
     for (const name of ["exprBody", "blockBody", "unionParam", "returnInLoop", "returnInTry"]) {
-      // The declared result is `Unit`.
-      expect(bodyOf(emitted, name), name).toMatch(/\) : TsLean\.JsResult \S+ Unit :=/)
-      // The value of the optional call is `undefined`, the callee absent or not (T-P6-155); the call itself is a binding, and stays.
-      expect(bodyOf(emitted, name), name).toMatch(/if \(cb\)\.isNone then do\s+pure \(\)\s+else do\s+let cb_some_\d+ ← [^\n]*\s+let cb_\d+ ← cb_some_\d+ \(\)/)
+      // What the callback gives may be any value (T-P6-262).
+      expect(bodyOf(emitted, name), name).toMatch(/\) : TsLean\.JsResult \S+ TsLean\.JsVoid :=/)
+      // The value of the optional call is dropped, the callee absent or not (T-P6-155); the call itself is a binding, and stays.
+      expect(bodyOf(emitted, name), name).toMatch(/if \(cb\)\.isNone then do\s+pure TsLean\.JsVoid\.dropped\s+else do\s+let cb_some_\d+ ← [^\n]*\s+let cb_\d+ ← cb_some_\d+ \(\)/)
     }
   })
 
@@ -157,14 +157,11 @@ describe("a function declared void discards the value of an optional void call (
 
   it("the rule is for a void target only: the same body at a number or a string result is refused TSL-E512", async () => {
     const { mod } = await extracted()
-    for (const [result, shown] of [
-      [{ k: "num" }, "undef → num"],
-      [{ k: "str" }, "undef → str"],
-    ] as const) {
+    for (const result of [{ k: "num" }, { k: "str" }] as const) {
       for (const name of ["exprBody", "blockBody"]) {
         const t = translate([withResult(mod, name, result as TsirType)]).declarations.get(id(name)) as { status: string; code?: string; detail?: string }
         expect({ name, status: t.status, code: t.code }).toEqual({ name, status: "refused", code: "TSL-E512" })
-        expect(t.detail, name).toMatch(new RegExp(`result at body\\[0\\]\\.value: ${shown} has no conversion`))
+        expect(t.detail, name).toMatch(/ at body\[0\]\.value(\.else)?: void → (num|str) has no conversion: a `void` may be any value$/)
       }
     }
     // ... and at `void` it is emitted (the same module, unchanged).

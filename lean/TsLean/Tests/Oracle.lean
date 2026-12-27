@@ -117,6 +117,10 @@ def bwEntry : Entry
 #guard ((decLitNum (.int 1)) (.int 2)).toOption == none
 #guard (decUnit .undef).toOption == some ()
 #guard (decUnit (.bool true)).toOption == none
+-- A `void` is dropped on both sides (T-P6-262).
+#guard (encVoid .dropped).toJson.compress == (encUnit ()).toJson.compress
+#guard match decVoid .undef with | .ok .dropped => true | _ => false
+#guard match decVoid (.bool true) with | .ok _ => false | _ => true
 
 -- Map/Set keys arrive distinct; two `frac` keys cannot be told apart by the model.
 #guard match (decSet .num) (.setV [.num .frac, .num .frac]) with

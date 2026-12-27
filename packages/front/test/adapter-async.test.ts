@@ -44,7 +44,7 @@ function diagnosticsAt(result: ExtractResult, code: string): readonly { readonly
   return result.program.diagnostics.filter((d) => d.code === code).map((d) => ({ line: d.span.line, message: d.message }))
 }
 
-const ADMITTED = ["addOne", "double", "chain", "arrowChain", "unannotated", "both", "rejecting", "awaitsRejection", "localState", "fee", "catches", "bothArgs", "boomA", "boomB", "tick", "pair"]
+const ADMITTED = ["addOne", "double", "chain", "arrowChain", "unannotated", "both", "rejecting", "awaitsRejection", "localState", "fee", "catches", "bothArgs", "boomA", "boomB", "tick", "pair", "saidPromise", "awaitsSaid"]
 
 describe("async functions are extracted with sequential semantics (await = bind)", () => {
   it.each(ADMITTED)("%s is extracted, marked async, with no diagnostic", async (name) => {
@@ -136,6 +136,12 @@ describe("a Promise outside await is refused (TSL-E406)", () => {
     ["pending", "is not awaited"],
     ["asyncLambda", "async lambda"],
     ["forAwait", "for await"],
+    // T-P6-262: the promise is no `undefined`, and no caller awaits it.
+    ["hiddenVoid", "whose declared type does not say that it gives a promise"],
+    ["hiddenUnknown", "whose declared type does not say that it gives a promise"],
+    ["hiddenOptional", "whose declared type does not say that it gives a promise"],
+    ["hiddenOverload", "whose declared type does not say that it gives a promise"],
+    ["hiddenParenthesised", "async"],
   ])("%s is refused with a located TSL-E406 (%s)", async (name, detail) => {
     const result = await extracted()
     expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: ["TSL-E406"] })

@@ -1,3 +1,4 @@
+import TsLean.Void
 import Lean.Data.Json
 import TsLean.Result
 import TsLean.Value
@@ -103,11 +104,18 @@ def decBool : Dec Bool
   | .bool b => .ok b
   | v => malformed "a boolean" v
 
-/-- `undefined`/`void` are the unit carrier (`undef`, §1). -/
+/-- `undefined` is the unit carrier (`undef`, §1). -/
 def encUnit (_ : Unit) : TslValue := .undef
 
 def decUnit : Dec Unit
   | .undef => .ok ()
+  | v => malformed "undefined" v
+
+/-- A `void` is dropped whatever it is, on both sides. -/
+def encVoid (_ : JsVoid) : TslValue := .undef
+
+def decVoid : Dec JsVoid
+  | .undef => .ok .dropped
   | v => malformed "undefined" v
 
 /-- A string-literal-union (`Enum_*` = `JsString`): only a declared member

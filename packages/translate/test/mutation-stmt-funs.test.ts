@@ -109,6 +109,14 @@ describe("emitFunction", () => {
     ])
   })
 
+  it("a backward body that gives a `void` on one way completes on the other one (T-P6-262)", () => {
+    const VOIDS: TsirType = { k: "void" }
+    const body = { k: "if", cond: lit(true), then: [{ k: "return", value: local("x", VOIDS) }], else: [] } as unknown as TsirStmt
+    const lines = declOf([fn("touch", [...C, ["x", VOIDS] as const], VOIDS, [body], { mutates: ["c"] })], "touch")
+    expect(lines[0]).toContain("(TsLean.JsVoid × P.Record_Counter)")
+    expect(lines.at(-1)).toBe("    pure ((), c)")
+  })
+
   it("a mutated parameter whose type has spaces is parenthesised in the post type", () => {
     const nums: TsirType = { k: "array", elem: NUM, readonly: false } as TsirType
     expect(declOf([fn("keep", [["xs", nums]], VOID, [run(lit(0))], { mutates: ["xs"] })], "keep")[0]).toBe(

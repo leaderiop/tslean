@@ -75,12 +75,12 @@ function taggedRecord(x: unknown, tags: Readonly<Record<string, string | null>>,
  * §7.6): an Effect `Option`/`Result` (through aliases, and nested directly in one another), as the runner captured it,
  * is `{rec: [["_tag", tag], [payload, v]]}` with the payload at its own type; any other type is `codec.encode`'s.
  * Throws `TslValueError` when `x` is not the tagged record the type needs. */
-export function encodeEffectChannel(codec: ValueCodec, x: unknown, ty: TsirType, path = "$"): TslValue {
+export function encodeEffectChannel(codec: ValueCodec, x: unknown, ty: TsirType, path = "$", dropped?: string[]): TslValue {
   const resolved = codec.types.resolve(ty)
   const t = resolved.k === "type" ? resolved.ty : ty
   const at = (tag: string, payload: string | null, payloadType: TsirType | undefined): TslValue => ({
     k: "rec",
-    fields: [["_tag", { k: "str", value: tag }], ...(payload === null ? [] : [[payload, encodeEffectChannel(codec, (x as Record<string, unknown>)[payload], payloadType!, `${path}.${payload}`)] as const])],
+    fields: [["_tag", { k: "str", value: tag }], ...(payload === null ? [] : [[payload, encodeEffectChannel(codec, (x as Record<string, unknown>)[payload], payloadType!, `${path}.${payload}`, dropped)] as const])],
   })
   if (t.k === "lib" && t.model === EFFECT_OPTION_MODEL && t.args.length === 1) {
     const { tag, payload } = taggedRecord(x, { None: null, Some: "value" }, "Option", path)
@@ -90,7 +90,12 @@ export function encodeEffectChannel(codec: ValueCodec, x: unknown, ty: TsirType,
     const { tag, payload } = taggedRecord(x, { Success: "success", Failure: "failure" }, "Result", path)
     return at(tag, payload, tag === "Success" ? t.args[0] : t.args[1])
   }
-  return codec.encode(x, ty)
+  if (dropped === undefined) return codec.encode(x, ty)
+  const paths: string[] = []
+  const encoded = codec.encodeAt(x, ty, paths)
+  if (!encoded.ok) throw new TslValueError(encoded.reason, encoded.path)
+  for (const p of paths) dropped.push(p.replace(/^\$/, () => path))
+  return encoded.value
 }
 
 /** A `Layer` the module exports: a constant (`args` absent) or a builder function called with `args`. */

@@ -1,6 +1,5 @@
 /** T-P6-232: module constants that call a function of a declared result `void`, whose value JavaScript drops. Nothing is claimed of the
- * result. `dropped…`: the function gives a value, which the translator refuses where the function lands (`TSL-E512`), and the constant
- * for that. `void…`: it gives none.
+ * result. `dropped…`: the function gives a value, which no one reads (T-P6-262). `void…`: it gives none.
  * `unread…`: a claim of the result the translator has no check for, refused where the call is (`TSL-E500`). */
 
 interface V { readonly v: number }

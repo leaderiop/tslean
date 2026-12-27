@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.42 |
+> | Revision | 1.43 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.43 (2026-12-27): CCR-EL-435 — T-P6-262 (ADR-EL-014, TSL-S3; EL-COMP-005 revision 1.47 §4): a `void` may be any value and the model holds none. §7.3: its codec is `TsLean.JsVoid`'s. §8.3: a value there is left out of the comparison, and §8.6 counts the cases (`dropped`) and names the blind spot. Before, a right program whose `void` function gives a value was reported as a divergence. The wire text does not change |
 > | Change History | 1.42 (2026-12-27): CCR-EL-450 — T-P6-405 (ADR-EL-014, D-06 A1): §8.3 *What is observed*: a timer that an earlier call left behind and that blocks a shared worker is a runner fault, also when the next case was sent already or is an `async` case that waits. That case got the timeout, the re-run of §8.5 its answer, and the gate passed with nothing reported. The faults of such a re-run are reported too. No encoding and no report key changes. |
 > | Change History | 1.41 (2026-12-27): CCR-EL-447 — T-P6-408 (ADR-EL-014, TSL-S3): §8.5 *Cases that have no end* (new) and *The time of the oracle* (new). An answer that took more than the short budget counts as none, whenever it is read. The limit on the Lean side is processor time of the oracle, as that on the Node side is; an oracle that stands still is a `harness` failure. Once three cases of a declaration are confirmed to have no end, its other cases get a tenth of the limit and no second try; the report counts those that had none (`cutShort`), and the outside pin fails on a declaration that has more of them than its pin (§8.6). An `unscripted` answer to an Effect request for which Node had no answer in time is `timeout/unscripted` (§8.1), no fault of the model's port call. A report without such a case has the same bytes. |
 > | Change History | 1.40 (2026-12-27): CCR-EL-449 — T-P6-402 (ADR-EL-014, TSL-S3; D-35): §8.7 *What a result holds for*: a run of the mutation check gets a copy of the TSIR goldens without the assumptions, and the key is made of that copy, so a change of an assumption alone leaves every result as it is. No encoding, no verdict and no format changes |
@@ -325,7 +326,8 @@ and the guide is the type's **value form** (`@ts-lean/tsir` `ValueCodec.form`,
 the one place that decides whether a type has a `tsl-value/0` encoding): the
 translator does not decide encodability, it renders the form. Numbers,
 strings, booleans and `undefined` decode into `JsNum`, `JsString`, `Bool` and
-`Unit`; arrays, tuples, `T | undefined`, `Map` and `Set` into `List`,
+`Unit`; a `void` decodes from `undefined` into `TsLean.JsVoid`, which holds no value, and
+`JsVoid` encodes as `undefined`; arrays, tuples, `T | undefined`, `Map` and `Set` into `List`,
 products, `Option`, `JsMap` and `JsSet`; string-literal unions and literal
 types accept only their members; a record decodes from `{rec}` with declared
 fields only, each at most once and every required field present; a
@@ -788,7 +790,14 @@ non-record or opaque type, or not guided by the type) is still a `shape`
 divergence. The front end maps a class type to a record exactly when it
 admits the class, and translated code builds an instance only through an
 admitted class's constructor, so the model's value at such a position is that
-record. Every argument the effect summary does **not** declare
+record. A place of type `void` may hold any value in Node, and the model holds none
+of them (`TsLean.JsVoid`, EL-COMP-005 §4, T-P6-262). Such a value has no encoding: the
+gate leaves it out of the comparison, with every fact at or inside it (a class instance, a
+`bigint`, a function that cannot be copied out of the worker), in the result, the thrown value, an Effect channel
+and the post-state, and compares everything beside it. An agreeing case in which one was left out is
+counted (`dropped`, §8.6), so an agreement never stands for a value that nobody compared.
+A value inside a larger result that cannot be copied out of the worker is still `unencodable`, a
+`divergence`. Every argument the effect summary does **not** declare
 mutated must be unchanged by the call (compared kind-exactly): the model has no
 post-state for it, so a mutation of it is a `shape` divergence, as it always
 was. A parameter the summary declares mutated is not unchanged by design: its
@@ -986,6 +995,7 @@ seed and the declaration id, so they do not depend on which declarations ran,
 in which order or on how many lanes. The report `<profile>.json`
 (`tsl-drt-report/1`) states the TSIR it tested (`modules`, below), the seed,
 cases per declaration, the per-declaration counts (cases, distinct inputs, agreeing `ok` and `throw`,
+of these the cases where a value at a place of type `void` was not compared, `dropped`, absent for 0,
 outside by reason, the out-of-model ratio, divergences, harness failures),
 the declarations not run, warnings (an out-of-model ratio above 50 %, or no
 agreement at all) and the blind spots (among them: "post-state is compared only
@@ -1002,7 +1012,7 @@ stubs, never the module's own Layers; each port operation answers one reply per 
 arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node
 made that the model does not make, are not compared", §8.1 and §7.6 Decisions 1 and 2, T-P5-11; and "a function or a port
 operation that answers two equal calls differently", since a declaration with a function-typed parameter is not run and a
-port stub answers one reply: no run tests the reliance `a:function-input.<name>.<n>` of EL-COMP-013 §3, T-P6-91); `divergences.json` lists each
+port stub answers one reply: no run tests the reliance `a:function-input.<name>.<n>` of EL-COMP-013 §3, T-P6-91; and "a value at a place of type void", §8.3, T-P6-262); `divergences.json` lists each
 divergence with its kind, status, occurrences, first input, minimal input,
 both sides' outcomes and a replay command (the run seed, the cases per
 declaration and the declaration: a declaration's cases per profile are

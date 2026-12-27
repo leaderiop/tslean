@@ -4,13 +4,15 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
 
-/** T-P6-155: `void | undefined` has one absent value. The model of `void` holds `undefined` alone, so an option of it held
- * `undefined` twice, and an element read out of a `void[]` tested as present. Every row runs the fixture function in Node and
+/** T-P6-155: `undefined | undefined` has one absent value. The model of `undefined` holds it alone, so an option of it held
+ * `undefined` twice, and an element read out of an `undefined[]` tested as present. A `void` is one value too, and not known to be
+ * `undefined`: the same reads of a `void[]` are refused (T-P6-262). Every row runs the fixture function in Node and
  * becomes a `#guard` on the emitted Lean, through the real compiler. */
 
 const DIR = "packages/translate/test/fixtures/void-element-reads"
@@ -33,6 +35,8 @@ const ROWS: readonly Row[] = [
   ...over(["chained", "foundChained", "foundChainedUndef"], [undefined, ...VOIDS]),
   ...over(["elements", "aliased", "passed", "passedOptional", "field", "optionalField", "chainedField", "genericField"], VOIDS),
   ...over(["firstOfVoids", "firstOfUndefs", "absentOfVoids", "absentOfUndefs"], VOIDS),
+  ...over(["heldIndex", "heldDeclared", "heldInPlace", "heldPopped", "heldFound", "heldAssigned", "heldUnset", "heldDestructured"], VOIDS),
+  ...over(["heldChained", "heldFoundChained"], [undefined, ...VOIDS]),
   // the callee absent, run, and run to its throw
   ...over(["called", "calledInPlace"], [0, 1, 6]),
   ...["indexRuns", "callbackRuns"].flatMap((fn) => [[], [undefined]].flatMap((ys) => [0, 1, 6].map((n) => ({ fn, args: [ys, n] })))),
@@ -48,8 +52,9 @@ function term(v: unknown, type: TsirType): string {
     case "bool":
       return String(v)
     case "undef":
-    case "void":
       return "()"
+    case "void":
+      return "TsLean.JsVoid.dropped"
     case "array":
       return `[${(v as unknown[]).map((x) => term(x, type.elem)).join(", ")}]`
     case "option":
@@ -85,7 +90,7 @@ function run(f: Fn, args: readonly unknown[]): { readonly value: unknown; readon
   }
 }
 
-describe("a `void` element and the absent one are one value (T-P6-155)", () => {
+describe("an `undefined` element and the absent one are one value (T-P6-155)", () => {
   it("every row agrees with Node in the real Lean compiler, and every export of the fixture has a row", { timeout: 900000 }, async () => {
     const { mod, exports } = await fixture()
     expect(new Set(ROWS.map((r) => r.fn))).toEqual(new Set(Object.keys(exports)))
@@ -123,6 +128,20 @@ describe("a `void` element and the absent one are one value (T-P6-155)", () => {
     for (const name of ["last", "held"]) {
       expect(new RegExp(`^def ${name} [\\s\\S]*?(?=\\n(?:def |end ))`, "m").exec(text)![0], name).toContain("return (if true then (TsLean.JsNum.int 1) else (TsLean.JsNum.int 9))")
     }
+  })
+
+  it("a read of a `void` element is refused, and one that is held, counted or dropped is not (T-P6-262)", async () => {
+    const { modules } = await fixture()
+    const mod = at(modules, "void.ts")
+    const declarations = translate(modules).declarations
+    const outcomes = Object.fromEntries(mod.functions.map((f) => [f.name, declarations.get(f.id as string)!]))
+    const READS = "a value of type `void` is read"
+    // What a caller of one that is refused is refused for, and what only holds the value.
+    const emitted = Object.keys(outcomes).filter((name) => outcomes[name]!.status === "emitted")
+    expect(emitted.sort()).toEqual(["boom", "checked", "first__void", "held2", "keptCopy", "keptCount", "keptDropped", "keptPassed", "keptResult", "result"])
+    const cascades = Object.keys(outcomes).filter((name) => (outcomes[name] as { readonly code?: string }).code === "TSL-E507")
+    expect(cascades.sort()).toEqual(["absentOfVoids", "called", "calledInPlace", "optionalField", "passed", "passedOptional"])
+    for (const [name, d] of Object.entries(outcomes)) if (d.status !== "emitted" && !cascades.includes(name)) expect(d, name).toMatchObject({ code: "TSL-E500", detail: expect.stringContaining(READS) })
   })
 
   it("a `void` beside anything but `undefined` stays refused", async () => {

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
+import { atKnownVoids } from "../src/void-values.ts"
 import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -218,7 +219,7 @@ describe("method calls on an optional chain, in the real Lean compiler against f
   it("every extractor-recorded call agrees with Node (extCall rows, the members' models as externals)", { timeout: 900000 }, async () => {
     const mod = await fixture()
     const guards = await guardsOf(mod)
-    const externals = collectExternalSignatures([mod]).map(standIn)
+    const externals = collectExternalSignatures(atKnownVoids([mod])).map(standIn)
     const emitted = moduleText(mod).join("\n")
     const text = [
       withoutOpaques(mod),
@@ -259,7 +260,7 @@ describe("method calls on an optional chain, in the real Lean compiler against f
 
   it("control: a guard that contradicts Node is rejected by the same probe", { timeout: 900000 }, async () => {
     const mod = await fixture()
-    const externals = collectExternalSignatures([mod]).map(standIn)
+    const externals = collectExternalSignatures(atKnownVoids([mod])).map(standIn)
     const mapped = mod.functions.find((f) => f.name === "mapped")!
     // `mapped({a: [1]})` is `some [2]`, not `none`.
     const wrong = `#guard (match (mapped ${term({ a: [1] }, mapped.params[0]!.type, mod)}).run with | some (.ok v) => decide (v = none) | _ => false)`
@@ -537,7 +538,7 @@ describe("calls on an optional chain's payload are libCalls with rows, in the re
   it("every row agrees with Node, the `lean: error` rows included; no nested option is emitted", { timeout: 900000 }, async () => {
     const mod = await fixture(BROAD)
     const guards = await guardsOf(mod, BROAD_ROWS, BROAD)
-    const externals = collectExternalSignatures([mod]).map(standIn)
+    const externals = collectExternalSignatures(atKnownVoids([mod])).map(standIn)
     const emitted = moduleText(mod).join("\n")
     const translation = translate([mod])
     expect(translation.projectRefusals).toEqual([])
@@ -553,7 +554,7 @@ describe("calls on an optional chain's payload are libCalls with rows, in the re
 
   it("control: a guard that contradicts Node on a libCall row is rejected by the same probe", { timeout: 900000 }, async () => {
     const mod = await fixture(BROAD)
-    const externals = collectExternalSignatures([mod]).map(standIn)
+    const externals = collectExternalSignatures(atKnownVoids([mod])).map(standIn)
     const fn = mod.functions.find((f) => f.name === "reduceOpt")!
     // `reduceOpt({a: [1, 2, 3]})` is `some 6`, not `none`.
     const wrong = `#guard (match (reduceOpt ${term(A1, fn.params[0]!.type, mod)}).run with | some (.ok v) => decide (v = none) | _ => false)`

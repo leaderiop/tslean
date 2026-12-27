@@ -1,4 +1,5 @@
 import TsLean.Result
+import TsLean.Void
 import TsLean.Spec
 import TsLean.Num
 import TsLean.String

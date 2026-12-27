@@ -1,6 +1,6 @@
 import { fieldValueType, indexedElementOf, isUnknownType, recordOf } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
-import { isNilType, isOptionType } from "../types.ts"
+import { isOptionType, isUnitType } from "../types.ts"
 import { constantsOf } from "../unions.ts"
 import type { unionOf } from "../unions.ts"
 import type { Run } from "./run.ts"
@@ -33,7 +33,7 @@ export function tagHeld(run: Run, type: TsirType, name: string): string | boolea
 /** Is a nil a value of `type`? Of an option, of a nil and of the `unknown` carrier, which holds both, and of no other type. */
 export function takesNil(run: Run, type: TsirType): boolean {
   const resolved = run.types.resolve(type)
-  return isOptionType(resolved) || isNilType(resolved) || isUnknownType(resolved)
+  return isOptionType(resolved) || isUnitType(resolved) || isUnknownType(resolved)
 }
 
 /** `type` without its nils, aliases followed. */

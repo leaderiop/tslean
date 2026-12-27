@@ -90,12 +90,12 @@ describe("a constant that takes a record to a type that says a tag (T-P6-232)", 
     const mod = await fixture(DROPPED)
     const node = await nodeValues(DROPPED)
     const names = Object.keys(node)
-    const none = names.filter((n) => n.startsWith("void"))
-    expect([names.length, none.length]).toEqual([10, 2])
+    const none = names.filter((n) => !n.startsWith("unread"))
+    expect([names.length, none.length]).toEqual([10, 9])
     const declarations = declarationsOf(mod)
     for (const n of names.filter((name) => !none.includes(name))) {
       const user = n.replace(/^[a-z]+/, "of")
-      const code = n.startsWith("unread") ? "TSL-E500" : "TSL-E512"
+      const code = "TSL-E500"
       expect(declarations.get(`v:${DROPPED}#${user}`), user).toMatchObject({ status: "refused", code })
       expect(declarations.get(`v:${DROPPED}#${n}`), n).toMatchObject({ status: "refused", code: "TSL-E507", detail: expect.stringMatching(new RegExp(`\\b${user}\\b.*${code}`)) })
     }

@@ -55,11 +55,11 @@ describe("a function claimed to take its arguments in another way than it is dec
     const [CALL, OMITS, USE, LIBRARY, CONVERSION] = ["they have no place in the parameters it declares", "omits its parameter", "a function that a type predicate or a cast takes to a type", "a type predicate that narrows the elements", "has no conversion"]
     const MEMBER = "an intersection of its `A` member with a record the union does not hold"
     const details: Readonly<Record<string, string>> = {
-      ...Object.fromEntries(["local", "listAndMore", "spread", "option", "chained", "constant", "asserted", "closure", "pairTwo", "oneGivenTwo", "noneGiven"].map((name) => [name, CALL])),
+      ...Object.fromEntries(["spread"].map((name) => [name, CALL])),
       ...Object.fromEntries(["none", "pairOne"].map((name) => [name, OMITS])),
       ...Object.fromEntries(["effectMapped", "effectRun", "effectReturned", "effects"].map((name) => [name, LIBRARY])),
       ...Object.fromEntries(["union", "unionMember", "unionRecord", "unionRecordPassed", "unionAdded"].map((name) => [name, MEMBER])),
-      ...Object.fromEntries(["parameter", "cast"].map((name) => [name, CONVERSION])),
+      ...Object.fromEntries(["local", "option", "chained", "constant", "asserted", "closure", "pairTwo", "parameter", "cast"].map((name) => [name, CONVERSION])),
     }
     for (const [name, d] of refused) expect(d, name).toMatchObject({ code: details[name] === CONVERSION ? "TSL-E512" : "TSL-E500", detail: expect.stringContaining(details[name] ?? USE) })
     const outcome = await lean([HEADER([mod]), moduleText(mod).join("\n")].join("\n"), { name: "ClaimedRestRefused", runTimeoutMs: 600000 })
@@ -99,10 +99,12 @@ describe("a function claimed to take its arguments in another way than it is dec
     expect(call(REST, [lit(1), spread(packed)])).toContain("← f (([1]) ++ ys)")
     expect(call(AFTER, [spread(packed)])).toContain(NO_PLACE)
     expect(call({ params: [list] }, [spread(packed)])).toContain(NO_PLACE)
-    // No argument for a parameter before the list, and more arguments than parameters.
+    // No argument for a parameter before the list, and a list that is spread where no list is taken.
     expect(call(AFTER, [array(packed)])).toContain(NO_PLACE)
-    expect(call({ params: [num] }, [lit(1), lit(2)])).toContain(NO_PLACE)
-    expect(call({ params: [num] }, [array(packed, lit(1), lit(2))])).toContain(NO_PLACE)
+    expect(call({ params: [num] }, [lit(1), spread(packed)])).toContain(NO_PLACE)
+    // An argument past the last parameter is dropped (T-P6-262).
+    expect(call({ params: [num] }, [lit(1), lit(2)])).toContain("← f 1\n")
+    expect(call({ params: [num] }, [array(packed, lit(1), lit(2))])).toContain("← f 1\n")
     // An argument has not the whole place of the call: the receiver of a method starts where the call does.
     for (const at of [span(10, 15), span(15, 20)]) expect(call({ params: [{ k: "array", elem: list, readonly: true }], rest: true }, [array(at, lit(1))])).toContain("← f ([([1])])")
     // A list written as an argument is one argument; so is one with no place in the source, as in a program that has none.

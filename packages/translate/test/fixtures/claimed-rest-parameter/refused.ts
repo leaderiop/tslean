@@ -33,12 +33,10 @@ const takesTagged = (a: { readonly _tag: "A"; readonly h: ZR }): number => takes
 const topList: L = (xs) => xs.length
 const topZ: ZL = (xs) => xs.length
 const topOne: R = (x) => (typeof x === "number" ? 1 : 2)
-const topNone: L = () => 3
 export function kept(n: number): number { const f: L = (xs) => xs.length; if (n > 1) return f([1, 2]); return 0 }
 // The function itself, called with other arguments than one list.
 export function local(n: number): number { const f: L = (xs) => xs.length; if (isR(f, n)) return f(1, 2); return 0 }
 export function none(n: number): number { const f: L = (xs) => xs.length; if (isR(f, n)) return f(); return 0 }
-export function listAndMore(n: number): number { const f: L = (xs) => xs.length; if (isR(f, n)) return f([1, 2, 3], 4); return 0 }
 export function spread(n: number, ys: readonly number[]): number { const f: L = (xs) => xs.length; if (isR(f, n)) return f(...ys); return 0 }
 export function option(n: number, some: boolean): number { const f: L | undefined = some ? (xs) => xs.length : undefined; const is = (a: L | undefined): a is R | undefined => n > 1; if (is(f)) return f === undefined ? 0 : f(1, 2); return 0 }
 export function chained(n: number, f: L | undefined): number { const is = (a: L | undefined): a is R | undefined => n > 1; if (is(f)) return f?.(1, 2) ?? 0; return 0 }
@@ -92,6 +90,4 @@ export function parameterNamed(n: number): number { const k: (f: R) => number = 
 // A cast.
 export function cast(): number { const f: ZL = (xs) => xs.length; const g = f as ZR; return g({ length: 5 }, { length: 6 }) }
 // A constant whose initialiser takes other parameters than its type says.
-export function oneGivenTwo(n: number): number { return topOne(1, 2) + n }
 export function onePassed(n: number): number { return takesR(topOne) + n }
-export function noneGiven(n: number): number { return topNone([1, 2]) + n }

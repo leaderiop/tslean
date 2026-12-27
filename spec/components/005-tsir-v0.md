@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.46 |
+> | Revision | 1.47 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.47 (2026-12-27): CCR-EL-435 — T-P6-262 (TSL-S2; ADR-EL-001) corrects in §4 what a `void` is: any value, not `undefined`, so `void \| undefined` is `void`. No change of the format |
 > | Change History | 1.46 (2026-12-27): CCR-EL-425 — T-P6-279 (TSL-C3, TSL-S2; ADR-EL-024; EL-COMP-018 revision 1.17), `tsir/0.20`: a `record` says in `constants` each property that every value of its type has with one string or boolean and that the record leaves out (§3, §8.1, §8.2) |
 > | Change History | 1.45 (2026-12-26): CCR-EL-406 — T-P6-277 (TSL-S3; ADR-EL-014; EL-COMP-009 revision 1.37), `tsir/0.19`: an optional field of a `record` carries `admitsUndefined: true` when the key may be there and hold `undefined` (§3, §8.1, §8.2) |
 > | Change History | 1.44 (2026-12-25): CCR-EL-399 — T-P6-240 (TSL-C3; D-02; EL-COMP-011 revision 1.17) gives an argument of a port operation (`libCall pkg:effect/Context#Service.op`) a `parameter` site in §6.1: the parameter of the operation, whose type is that of the call's receiver. No change of the format |
@@ -326,7 +327,7 @@ them, not the tag of the union at hand only. The decoder refuses a list that bre
 | `bool` | — | Boolean. <!-- k:bool --> |
 | `undef` | — | Undefined. <!-- k:undef --> |
 | `null` | — | Null. <!-- k:null --> |
-| `void` | — | Void result. Its one value is `undefined`, so `void \| undefined` is `undef` and never an `option` of `void`, which would hold `undefined` twice; the same holds for `T \| undefined` with `T` bound to `void` or `undefined`. <!-- k:void --> |
+| `void` | — | Void result. TypeScript lets a function that gives any value stand where one of result `void` is asked for (`const log: (n: number) => void = (n) => n + 1`), so a `void` MAY be any value: a consumer MUST NOT take it for `undefined`, and may drop it or hand it on as a `void` (T-P6-262). Only the body of a function shows that its `void` is `undefined` (each `return` of it gives nothing, or such a value; an `async` function gives a promise): a declared type, a type predicate and an assertion show nothing. In Lean it is `TsLean.JsVoid`, into which any value converts and which converts into nothing else. `void \| undefined` is `void`, and never an `option` of `void`; `undefined \| undefined` is `undef`. The same holds for `T \| undefined` with `T` bound to `void` or `undefined`. <!-- k:void --> |
 | `lit` | `value` | One finite number, string, or boolean literal. <!-- k:lit --> |
 | `ref` | `decl: TypeId` | Named type. <!-- k:ref --> |
 | `array` | `elem`, `readonly` | Homogeneous array. <!-- k:array --> |

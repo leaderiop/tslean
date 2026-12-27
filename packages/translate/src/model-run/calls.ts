@@ -1,6 +1,6 @@
 import { idName } from "@ts-lean/tsir"
 import type { TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
-import { isNilType, isOptionType } from "../types.ts"
+import { isUnitType, isOptionType } from "../types.ts"
 import { FRAME_DEPTH, NODE_COST } from "./costs.ts"
 import { ev } from "./evaluation.ts"
 import type { Run } from "./run.ts"
@@ -80,7 +80,7 @@ export function callFunction(run: Run, f: Fn, args: readonly Value[], fr: Frame,
     const body = f.body as readonly TsirStmt[]
     const done = block(run, body, scope, inner)
     if (done.k === "return") result = done.v
-    else if (f.result === undefined || isNilType(f.result) || isOptionType(f.result)) result = undefined
+    else if (f.result === undefined || isUnitType(f.result) || isOptionType(f.result)) result = undefined
     else return fail("unsupported", "a function that ends without returning a value")
   } else {
     result = ev(run, f.body as TsirExpr, scope, inner)

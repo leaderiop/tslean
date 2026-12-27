@@ -76,8 +76,8 @@ Both callers are type-valid with no cast: TypeScript lets a function return more
 3. The common use, `xs.map(f)` with an `f` of the program that takes one parameter, must stay accepted without a new assumption.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/callback-signatures.test.ts packages/translate/test/callback-signatures.test.ts` → exit 0, red before the fix
-- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `npx vitest run packages/front/test/callback-signatures.test.ts packages/translate/test/callback-signatures.test.ts` → exit 0, red before the fix (the index half; the `void` half is T-P6-262)
+- [ ] Hand-applied mutants of the changed rule are killed (the index half)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope

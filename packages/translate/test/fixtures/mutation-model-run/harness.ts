@@ -93,7 +93,7 @@ export function outcome(value: TsirExpr, parts: Parts = {}): string {
 
 /** The run of a function `f` holding `body`, called with no arguments. */
 export const body = (stmts: readonly TsirStmt[], result: TsirType = NUM, parts: Parts = {}): string =>
-  outcome(call("f"), { ...parts, functions: [fnOf("f", stmts, {}, result), ...(parts.functions ?? [])] })
+  outcome({ ...call("f"), type: result } as TsirExpr, { ...parts, functions: [fnOf("f", stmts, {}, result), ...(parts.functions ?? [])] })
 
 export const REASON = {
   unsafeNumber: "an integer beyond the safe range ±(2^53 - 1), where JavaScript would round",

@@ -34,6 +34,7 @@ const LOSSES: Readonly<Record<OperandLoss, string>> = {
   object: "holds an object whose identity or state (frozen, sealed) the model does not have",
   code: "holds a function, and the model does not have its text nor tell apart two functions it cannot run",
   uninterpreted: "holds a value the model does not look into",
+  void: "holds a value of type `void`, which may be any value",
 }
 
 /** Why the call has no value in the model, or `null` when its operands, as the model holds them, fix its result. */
@@ -47,7 +48,8 @@ function problem(call: ExternalCall, registry: LibraryRegistry, types: TypeTable
   const operands = externalOperands(call, types)
   const judged = [...(operands.receiver === undefined ? [] : [{ what: "its receiver", operand: operands.receiver }]), ...operands.args.map((operand, i) => ({ what: `argument ${i + 1}`, operand })), ...(operands.result === undefined ? [] : [{ what: "its result", operand: operands.result }])]
   for (const { what, operand } of judged) {
-    if ("lost" in operand) return `\`${name}\` may read what the model drops from its operands: ${what} ${LOSSES[operand.lost]}, so two calls with different results would be provably equal (T-P6-293)`
+    // Which `void` is known to be `undefined` is seen by the translator, which refuses the read of any other (`void-values.ts`).
+    if ("lost" in operand && operand.lost !== "void") return `\`${name}\` may read what the model drops from its operands: ${what} ${LOSSES[operand.lost]}, so two calls with different results would be provably equal (T-P6-293)`
   }
   return null
 }

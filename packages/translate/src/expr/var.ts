@@ -12,9 +12,9 @@ export function emitVar(expr: Extract<TsirExpr, { readonly k: "var" }>, ctx: Dec
   if (name === ctx.lean.specResult) return pure(ident(ctx.lean.specResult))
   // A module function of no parameter is a `def` with no binder (a
   // `JsResult` value); as a function VALUE it is the thunk `Unit → …`
-  // every other function of no parameter is (T-P2-38).
+  // every other function of no parameter is (T-P2-38), whatever type it is read at: that one is taken from the thunk (`claims.ts#widening`).
   const ref = String(expr.ref)
-  if (expr.type.k === "fn" && expr.type.params.length === 0 && moduleFunctionSig(ref, ctx)?.params.length === 0) {
+  if (moduleFunctionSig(ref, ctx)?.params.length === 0) {
     return pure(raw(`(fun () => ${ctx.lean.ref(ref)})`))
   }
   return narrow(ref, expr.type, ctx) ?? pure(raw(ctx.lean.ref(ref)))

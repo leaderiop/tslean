@@ -226,7 +226,7 @@ export const optRecord = (g: ((r: Rec) => number) | undefined, n: number, m: num
 export const optRecPresent = (n: number, m: number): number => optRecord(recN, n, m)
 export const optRecAbsent = (n: number, m: number): number => optRecord(undefined, n, m)
 
-// A callback that returns `void`: the optional call's value is always `undefined`, both arms of the conditional are the
+// A callback that returns `void`, whose result is dropped, or `undefined`: both arms of the conditional are the
 // absent value, and Lean has nothing to infer the payload type of the `Option` from (it is ascribed).
 const boom = (n: number): void => {
   if (n > 0) throw 3
@@ -243,11 +243,11 @@ export const voidNone = (cb: (() => void) | undefined): number => {
 }
 export const voidNonePresent = (n: number): number => voidNone(() => {})
 export const voidNoneAbsent = (n: number): number => voidNone(undefined)
-export const voidKept = (cb: (() => void) | undefined): number => {
+export const voidKept = (cb: (() => undefined) | undefined): number => {
   const r = cb?.()
   return r === undefined ? 1 : 2
 }
-export const voidKeptPresent = (n: number): number => voidKept(() => {})
+export const voidKeptPresent = (n: number): number => voidKept(() => undefined)
 export const voidKeptAbsent = (n: number): number => voidKept(undefined)
 
 // ---- the model failure: a user type guard that lies narrows what is not there --------------------------------------------------

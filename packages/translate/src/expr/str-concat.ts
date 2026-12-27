@@ -59,7 +59,6 @@ export function stringPart(term: string, type: TsirType, ctx: DeclarationScope, 
     case "lit":
       return typeof type.value === "string" ? { pure: term } : typeof type.value === "number" ? { monadic: `TsLean.JsNum.toJsString ${term}` } : stringPart(term, { k: "bool" }, ctx, entered)
     case "undef":
-    case "void":
       return { pure: str("undefined") }
     case "null":
       return { pure: str("null") }

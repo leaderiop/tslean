@@ -77,7 +77,7 @@ const NULL_MARK = "/- null -/"
 
 function generalisedType(type: TsirType, vars: Map<string, string>): string {
   const scalar: Record<string, string> = {
-    num: "TsLean.JsNum", bigint: "Int", str: "TsLean.JsString", bool: "Bool", undef: "Unit", null: `Unit ${NULL_MARK}`, void: "Unit",
+    num: "TsLean.JsNum", bigint: "Int", str: "TsLean.JsString", bool: "Bool", undef: "Unit", null: `Unit ${NULL_MARK}`, void: "TsLean.JsVoid",
   }
   const known = scalar[type.k]
   if (known !== undefined) return known

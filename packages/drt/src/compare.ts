@@ -89,13 +89,14 @@ export interface JsErrorInfo {
 
 /** The Node side of one case (the real TypeScript function). `post` is the post-state of each parameter the
  * effect summary declares mutated, encoded at that parameter's type, in parameter order (empty when none is). */
+/** `dropped`: the paths of the `void` places that held a value, which the model has none for (T-P6-262); absent: none. */
 export type NodeCapture =
-  | { readonly k: "ok"; readonly value: TslValue; readonly post: readonly TslValue[]; readonly violations: readonly string[] }
-  | { readonly k: "throw"; readonly value: TslValue; readonly post: readonly TslValue[]; readonly violations: readonly string[] }
+  | { readonly k: "ok"; readonly value: TslValue; readonly post: readonly TslValue[]; readonly violations: readonly string[]; readonly dropped?: readonly string[] }
+  | { readonly k: "throw"; readonly value: TslValue; readonly post: readonly TslValue[]; readonly violations: readonly string[]; readonly dropped?: readonly string[] }
   /** A thrown JavaScript `Error`. `post` and `violations` are captured exactly as on the `throw` path (a throw preserves
    * a partial mutation, ADR-EL-012), so an Error throw that agrees with the model is still held to its post-state and
    * to the Node-side observations the model has no counterpart for (T-P6-43). */
-  | { readonly k: "error"; readonly error: JsErrorInfo; readonly post: readonly TslValue[]; readonly violations: readonly string[] }
+  | { readonly k: "error"; readonly error: JsErrorInfo; readonly post: readonly TslValue[]; readonly violations: readonly string[]; readonly dropped?: readonly string[] }
   /** The engine's own call-stack limit (`RangeError: Maximum call stack size
    * exceeded`): not ECMAScript semantics (EL-COMP-009 §7.4). */
   | { readonly k: "stack" }
@@ -435,8 +436,9 @@ export type DivergenceKind =
 
 export type Verdict =
   /** `ok` / `throw`: a plain declaration (or an Effect function that threw before its Effect existed); an Effect
-   * channel: an Effect function's run (T-P5-11). The report counts `success` with `ok` and the rest with `throw`. */
-  | { readonly bucket: "agree"; readonly outcome: "ok" | "throw" | EffectChannel }
+   * channel: an Effect function's run (T-P5-11). The report counts `success` with `ok` and the rest with `throw`.
+   * `dropped`: a value at a `void` place was left out of the comparison (T-P6-262). */
+  | { readonly bucket: "agree"; readonly outcome: "ok" | "throw" | EffectChannel; readonly dropped?: true }
   | { readonly bucket: "outside"; readonly reason: OutsideReason }
   | { readonly bucket: "divergence"; readonly kind: DivergenceKind; readonly detail: string }
   | { readonly bucket: "harness"; readonly detail: string }
@@ -519,8 +521,10 @@ function classifyError(node: Extract<NodeCapture, { readonly k: "error" }>, lean
   const post = comparePost(node, lean, sig, types)
   if (post !== null) return post
   if (node.violations.length > 0) return { bucket: "divergence", kind: "shape", detail: node.violations.join("; ") }
-  return { bucket: "agree", outcome: "throw" }
+  return { bucket: "agree", outcome: "throw", ...leftOut(node) }
 }
+
+const leftOut = (node: { readonly dropped?: readonly string[] }): { readonly dropped?: true } => (node.dropped === undefined ? {} : { dropped: true })
 
 /** Put one case in exactly one bucket (EL-COMP-009 §8). */
 export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignature, types: TypeTable): Verdict {
@@ -557,7 +561,7 @@ export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignat
   // 4. Equal values, but Node did something the model has no counterpart for
   //    (an undeclared field, a class instance, an unmodelled argument mutation).
   if (node.violations.length > 0) return { bucket: "divergence", kind: "shape", detail: node.violations.join("; ") }
-  return { bucket: "agree", outcome: node.k }
+  return { bucket: "agree", outcome: node.k, ...leftOut(node) }
 }
 
 /** A stable one-word label for tables: `agree:ok`, `outside:fail:nonIntegral`,

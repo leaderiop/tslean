@@ -11,7 +11,7 @@ import { projName } from "../names.ts"
 import { opensErrorType } from "../open-functions.ts"
 import { TranslatorRefusal, refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
-import { isNilType } from "../types.ts"
+import { isUnitType } from "../types.ts"
 import { atDeclaredError, emitArgs, refuseDroppedLocalWrite } from "./arguments.ts"
 import { chainPayload, receiverTuple, tupleOf } from "./declared-types.ts"
 import { predicateNarrowing } from "./element-narrowing.ts"
@@ -79,7 +79,7 @@ export function emitLibCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, 
     return emitted
   }
   if (chain !== undefined) {
-    if (resultType.k !== "option" && !isNilType(resultType)) {
+    if (resultType.k !== "option" && !isUnitType(resultType)) {
       return refuse("TSL-E500", `the library call \`${expr.model}\` on an optional-chain receiver has a \`${resultType.k}\` result: the chain's value is \`T | undefined\`, an option`)
     }
     refuseChainOfBothNils(resultType, `the library call \`${expr.model}\``)

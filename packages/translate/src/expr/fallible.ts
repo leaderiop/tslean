@@ -5,7 +5,7 @@ import { declsOf } from "../emission.ts"
 import { facadeMonadic } from "../facade.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { memberTagOf } from "../typeof-unions.ts"
-import { isNilType, isOptionType, readsCarrierElement, tupleOfType, tupleReadNarrows } from "../types.ts"
+import { isOptionType, readsCarrierElement, tupleOfType, tupleReadNarrows, isUnitType } from "../types.ts"
 import type { TypeDecls } from "../types.ts"
 import { unknownExtractor } from "../unknown-match.ts"
 import { localType } from "./declared-types.ts"
@@ -61,7 +61,7 @@ export function isMonadic(expr: TsirExpr, decls: TypeDecls = NO_DECLS): boolean 
       // (`getDM`, which can fail) when the node's type is not itself optional. An element of `unknown` values is the
       // carrier: only its narrowing to a kind can fail (at a type that is no kind it is the carrier too, `testedCarrier`).
       if (readsCarrierElement(expr, decls)) return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || unknownExtractor(expr.type) !== undefined
-      return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || !(isOptionType(expr.type) || isNilType(expr.type))
+      return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || !(isOptionType(expr.type) || isUnitType(expr.type))
     case "libCall":
       return facadeMonadic(expr, declResolver(decls))
     case "rel":

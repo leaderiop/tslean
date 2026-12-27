@@ -11,7 +11,7 @@ import { ident } from "../leandoc.ts"
 import { fixedDetails, libraryArgTypes } from "../library-args.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
-import { isNilType } from "../types.ts"
+import { isUnitType } from "../types.ts"
 import { emitArgs, refuseDroppedLocalWrite } from "./arguments.ts"
 import { chainPayload, receiverTuple } from "./declared-types.ts"
 import { chainOption, emitOptionalChainCall, refuseChainOfBothNils } from "./optional-chain.ts"
@@ -46,7 +46,7 @@ export function emitExtCall(expr: Extract<TsirExpr, { readonly k: "extCall" }>, 
     // The external's Lean result is the type TSIR records for the chain (`T | undefined`, or `undefined`): it is
     // the whole chain's value once the receiver is present, so it is not wrapped again.
     const resultType = types.resolve(expr.type)
-    if (resultType.k !== "option" && !isNilType(resultType)) {
+    if (resultType.k !== "option" && !isUnitType(resultType)) {
       return refuse("TSL-E500", `the external call \`${expr.ext}\` on an optional-chain receiver has a \`${resultType.k}\` result: the chain's value is \`T | undefined\``)
     }
     refuseChainOfBothNils(resultType, `the external call \`${expr.ext}\``)

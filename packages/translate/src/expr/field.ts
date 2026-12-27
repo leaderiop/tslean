@@ -9,7 +9,7 @@ import { projName } from "../names.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { typeofNarrowing } from "../typeof-unions.ts"
-import { isNilType, isOptionType } from "../types.ts"
+import { isOptionType, isUnitType } from "../types.ts"
 import { constantsOf, tagTerm, unionOf } from "../unions.ts"
 import { unknownExtractor } from "../unknown-match.ts"
 import { carrierAt } from "./absentable.ts"
@@ -181,7 +181,7 @@ function emitPresentField(expr: Extract<TsirExpr, { readonly k: "field" }>, obj:
   }
   // A field of a union of primitive members read at one of its kinds (`typeof o.f === "string" ? o.f.length : 0`,
   // T-P6-08): narrowed like a local, through the field's option first when it is optional.
-  if (stored !== undefined && !isOptionType(expr.type) && !isNilType(expr.type)) {
+  if (stored !== undefined && !isOptionType(expr.type) && !isUnitType(expr.type)) {
     const optional = stored.k === "option"
     const member = typeofNarrowing(optional ? stored.some : stored, expr.type, declsOf(ctx), ctx.lean)
     if (member !== undefined) {
@@ -191,7 +191,7 @@ function emitPresentField(expr: Extract<TsirExpr, { readonly k: "field" }>, obj:
       return { bindings: [...obj.bindings, ...(some === undefined ? [] : [some.binding]), bound.binding], doc: ident(bound.name) }
     }
   }
-  if (isOptionFieldOf(expr.obj.type, expr.name, ctx) && !isOptionType(expr.type) && !isNilType(expr.type)) {
+  if (isOptionFieldOf(expr.obj.type, expr.name, ctx) && !isOptionType(expr.type) && !isUnitType(expr.type)) {
     // An optional field read at its value type: the checker narrowed it
     // (`o.k === undefined ? … : o.k`), and Lean's `Option` does not follow
     // narrowing. Unwrap it like a narrowed local: a wrong narrowing is a

@@ -6,13 +6,6 @@
     "s03.ts#hasC called"
   ],
   "T-P6-303": [
-    "r3.ts#v3 called",
-    "r3.ts#v4 called",
-    "r3.ts#v9 called",
-    "r8.ts#o4 called",
-    "r8.ts#o5 called",
-    "r8.ts#o6 called",
-    "s11.ts#voidCb called",
     "h23.ts#h23y called",
     "h23.ts#h23p called",
     "h23.ts#h23m2 called",

@@ -673,6 +673,11 @@ export function makeCase(fn: DrtFunction, raw: readonly unknown[], index: number
   return { index, args, request: JSON.stringify({ fn: fn.key, args: args.map(toJson) }), illTyped: illTypedReason !== null, illTypedReason, outside: illTypedReason === null ? outside : null }
 }
 
+const isVoid = (ty: TsirType, codec: ValueCodec): boolean => {
+  const form = codec.form(ty)
+  return "form" in form && form.form.k === "void"
+}
+
 /** The Node call of a case: the arguments decoded from the same tsl-value
  * the oracle's request line serializes. The typed values are decoded
  * directly; the request line and the typed values agree without a type,
@@ -684,6 +689,7 @@ export function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall
     kind: fn.kind,
     async: fn.async,
     ...(fn.rest === true ? { rest: true } : {}),
+    ...(isVoid(fn.result, codec) ? { drops: true } : {}),
     // An ill-typed case is a harness verdict whatever Node does; its placeholder arguments are not decoded.
     args: c.illTyped ? c.args.map(() => undefined) : c.args.map((a, i) => codec.decode(a, fn.params[i]!)),
   }
@@ -765,12 +771,19 @@ function recordClassInstance(e: Erased, fn: DrtFunction, r: { readonly value: un
   return recordClassPaths(value, type, codec.types, root).get(e.path) === e.detail
 }
 
+/** Whether the fact at `path` is at or inside one of the `void` places `dropped` (paths of the codec, which writes the
+ * value of a `Map` entry as `[i].value`; the walks of a value write `<value #i>`). */
+function insideDropped(path: string, dropped: readonly string[]): boolean {
+  const at = path.replace(/<value #(\d+)>/g, "[$1].value")
+  return dropped.some((d) => at.startsWith(d) && /^(?:$|[.[<{])/.test(at.slice(d.length)))
+}
+
 /** Encode what the worker saw into a `NodeCapture` (type-guided), with the
  * Node-side observations the model has no counterpart for as violations. `encodeValue` encodes the result or thrown
  * value at its declared type (default `codec.encodeAt`); the Effect gate passes the encoder of an Effect channel, which
  * reads an Effect `Option`/`Result` as the tagged record the runner captured (T-P5-18, EL-COMP-009 §7.6). The
  * arguments and the post-state are always `codec.encodeAt`'s. */
-export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, codec: ValueCodec, encodeValue: (x: unknown, ty: TsirType) => EncodeResult = (x, ty) => codec.encodeAt(x, ty)): NodeCapture {
+export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, codec: ValueCodec, encodeValue: (x: unknown, ty: TsirType, dropped: string[]) => EncodeResult = (x, ty, dropped) => codec.encodeAt(x, ty, dropped)): NodeCapture {
   // The oracle's clock is not Node's (T-P6-60): nothing such a run gives (a value, a throw, a post-state) is comparable.
   // Read only for a declaration whose translation reads the clock: a read the model does not have is never excused.
   if (fn.readsClock === true && "clockRead" in outcome && outcome.clockRead === true) return { k: "clock" }
@@ -789,11 +802,12 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   const r = { value: outcome.k === "returned" ? outcome.value : outcome.thrown.k === "value" ? outcome.thrown.value : undefined, args: outcome.argsAfter }
   const thrown = outcome.k === "threw"
   const instances = outcome.erased.filter((e) => recordClassInstance(e, fn, r, thrown, codec))
-  const violations = outcome.erased.filter((e) => !instances.includes(e)).map(erasedText)
   const bigints: string[] = []
   if (r.value !== undefined) bigintPaths(r.value, thrown ? "$<thrown>" : "$", bigints, 0)
   r.args.forEach((a, i) => bigintPaths(a, `$arg${i}`, bigints, 0))
-  pushAll(violations, bigints)
+  const violations: string[] = []
+  // The `void` places that hold a value (T-P6-262): the model holds none there, so nothing is compared at or inside them.
+  const dropped: string[] = outcome.k === "returned" && outcome.dropped === true ? ["$"] : []
   const ty = thrown ? (fn.throws === "opaque" || fn.throws === null ? null : fn.throws) : fn.result
   // Typed where the declaration guides; structural exactly where it does not (an opaque or non-throwing
   // `throws`, `ty === null`): forcing a type there would reject a correct translation.
@@ -807,9 +821,11 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
         return { k: "unencodable", what: thrown ? "thrown" : "result", message: failure instanceof Error ? failure.message : String(failure) }
       }
     } else {
-      const encoded = encodeValue(r.value, ty)
+      const paths: string[] = []
+      const encoded = encodeValue(r.value, ty, paths)
       if (!encoded.ok) return { k: "unencodable", what: thrown ? "thrown" : "result", message: `${encoded.path}: ${encoded.reason}` }
       value = encoded.value
+      pushAll(dropped, paths.map((p) => p.replace(/^\$/, () => (thrown ? "$<thrown>" : "$"))))
     }
     // T-P6-69: in the result and the thrown value only an admitted class's instance is held to its record's keys; a plain
     // object at a declared plain record type may hold more (`undeclaredFields`, EL-COMP-009 §8.3). An argument after the
@@ -839,12 +855,19 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   for (const i of [...declared].sort((a, b) => a - b)) {
     const type = fn.params[i]
     if (type === undefined) continue
-    const encoded = codec.encodeAt(r.args?.[i], type)
+    const paths: string[] = []
+    const encoded = codec.encodeAt(r.args?.[i], type, paths)
     if (!encoded.ok) return { k: "unencodable", what: "post", message: `$arg${i}${encoded.path.replace(/^\$/, "")}: ${encoded.reason}` }
     post.push(encoded.value)
+    pushAll(dropped, paths.map((p) => p.replace(/^\$/, () => `$arg${i}`)))
   }
-  if (error !== null) return { k: "error", error, post, violations }
-  return thrown ? { k: "throw", value, post, violations } : { k: "ok", value, post, violations }
+  const facts = [
+    ...outcome.erased.filter((e) => !instances.includes(e) && !insideDropped(e.path, dropped)).map(erasedText),
+    ...bigints.filter((text) => !insideDropped(text.slice(0, text.lastIndexOf(": ")), dropped)),
+  ]
+  const seen = { post, violations: [...facts, ...violations], ...(dropped.length === 0 ? {} : { dropped }) }
+  if (error !== null) return { k: "error", error, ...seen }
+  return { k: thrown ? "throw" : "ok", value, ...seen }
 }
 
 /** What the comparison needs of `fn`: its result and thrown types, and the declared-mutated parameters with their types
@@ -879,6 +902,9 @@ export interface FunctionReport {
   /** Agreeing normal completions and agreeing throws. */
   readonly ok: number
   readonly throw: number
+  /** The agreeing cases in which a place of type `void` held a value in Node (T-P6-262): that value was not compared.
+   * Absent: none. */
+  readonly dropped?: number
   readonly outOfModel: number
   readonly outside: Readonly<Record<string, number>>
   readonly outOfModelRatio: number
@@ -934,6 +960,8 @@ export interface DrtReport {
     readonly agree: number
     readonly ok: number
     readonly throw: number
+    /** The sum of `FunctionReport.dropped`; absent: 0. */
+    readonly dropped?: number
     readonly outOfModel: number
     readonly outside: Readonly<Record<string, number>>
     readonly divergences: number
@@ -969,6 +997,7 @@ export const BLIND_SPOTS: readonly string[] = [
   "fraction magnitudes: the Lean model erases them ({\"frac\": \"\"} agrees with every TS fraction, EL-COMP-009 §7.4)",
   "the sign of zero: -0 and 0 compare equal (EL-COMP-009 §2); sign-observing operations are refused by the translator",
   "an optional record field that is absent and one holding undefined compare equal (EL-COMP-009 §7.4)",
+  "a value at a place of type void: the model drops it (TsLean.JsVoid), so it is not compared, and an agreeing case where Node held one is counted (dropped)",
   "outcomes outside the model (Lean fail/none/timeout/crash, Node call-stack RangeError) are counted, not compared",
   "a compiled answer where the model has none: Lean's compiler drops a call of a recursion that never ends when the call's value is not used (Lean issue 16887), so an agreement says that the model gives this value or none, never that it gives one; a translation defect that only makes the model run for ever may pass (EL-COMP-009 §7.2, T-P6-315)",
   "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
@@ -1198,6 +1227,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
   const faults: PlacedFault[] = []
   let ok = 0
   let thrown = 0
+  let dropped = 0
   let divergences = 0
   let outOfModel = 0
   let cutShort = 0
@@ -1245,6 +1275,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
           // An Effect run's success counts with the normal completions; its failures and defects with the throws.
           if (verdict.outcome === "ok" || verdict.outcome === "success") ok += 1
           else thrown += 1
+          if (verdict.dropped === true) dropped += 1
           break
         case "outside":
           outOfModel += 1
@@ -1270,6 +1301,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     distinctInputs: new Set(cases.map((c) => c.request)).size,
     ok,
     throw: thrown,
+    ...(dropped === 0 ? {} : { dropped }),
     outOfModel,
     outside: sortedRecord(outside),
     outOfModelRatio: cases.length === 0 ? 0 : Math.round((outOfModel / cases.length) * 10000) / 10000,
@@ -1684,6 +1716,7 @@ function finalizeReport(
     agree: sum((f) => f.ok + f.throw),
     ok: sum((f) => f.ok),
     throw: sum((f) => f.throw),
+    ...(functions.some((f) => f.dropped !== undefined) ? { dropped: sum((f) => f.dropped ?? 0) } : {}),
     outOfModel: sum((f) => f.outOfModel),
     outside: sortedRecord(outside),
     divergences: sum((f) => f.divergences),

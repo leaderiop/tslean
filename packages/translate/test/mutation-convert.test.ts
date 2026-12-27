@@ -466,10 +466,10 @@ describe("the variant record of a union rebuilt as a record that holds the tag (
 })
 
 describe("the rest of the catalogue's branches (plan)", () => {
-  it("a `void | undefined` through an alias of void is discarded at a void target", () => {
-    expect(show(option(R("VoidA")), VOID)).toBe("(_root_.Function.const _ () v)")
-    expect(show(option(VOID), R("VoidA"))).toBe("(_root_.Function.const _ () v)")
-    expect(show(option(R("NumA")), VOID)).toBe(refused("NumA | undefined", "void"))
+  it("a `void | undefined` through an alias of void is discarded at a void target, as any other value is", () => {
+    expect(show(option(R("VoidA")), VOID)).toBe("(_root_.Function.const _ TsLean.JsVoid.dropped v)")
+    expect(show(option(VOID), R("VoidA"))).toBe("(_root_.Function.const _ TsLean.JsVoid.dropped v)")
+    expect(show(option(R("NumA")), VOID)).toBe("(_root_.Function.const _ TsLean.JsVoid.dropped v)")
   })
 
   it("`null` into an option is none; an option whose payload has no conversion has none either", () => {

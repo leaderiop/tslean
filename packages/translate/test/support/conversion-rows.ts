@@ -85,8 +85,12 @@ export const TERMS: ReadonlyArray<Row & { readonly lean: string; readonly absent
   { name: "option → option of another declaration maps the payload", from: option(R("Src")), to: option(R("Dst")), lean: `(_root_.Option.map (fun x => (let x := x; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst))) v)`, absent: ["note"] },
   { name: "an optional slot (target Option T) takes some", from: STR, to: option(STR), lean: "(some v)", absent: [] },
   // T-FLOW-28: the value of an optional void call (`void | undefined`) at a `void` target is discarded
-  { name: "void | undefined into void is discarded", from: option(VOID), to: VOID, lean: "(_root_.Function.const _ () v)", absent: [] },
-  { name: "fn: a result void | undefined at a void calling result is discarded", from: fn([], option(VOID)), to: fn([], VOID), lean: "(fun () => v () >>= fun r_1 => pure (_root_.Function.const _ () r_1))", absent: [] },
+  { name: "void | undefined into void is discarded", from: option(VOID), to: VOID, lean: "(_root_.Function.const _ TsLean.JsVoid.dropped v)", absent: [] },
+  // T-P6-262: no reader takes a `void` for `undefined`, so any value is discarded there.
+  { name: "number | undefined into void is discarded", from: option(NUM), to: VOID, lean: "(_root_.Function.const _ TsLean.JsVoid.dropped v)", absent: [] },
+  { name: "void | null into void is discarded", from: { k: "option", some: VOID, none: "null" }, to: VOID, lean: "(_root_.Function.const _ TsLean.JsVoid.dropped v)", absent: [] },
+  { name: "fn: a result number at a void calling result is discarded", from: fn([], NUM), to: fn([], VOID), lean: "(fun () => v () >>= fun r_1 => pure (_root_.Function.const _ TsLean.JsVoid.dropped r_1))", absent: [] },
+  { name: "fn: a result void | undefined at a void calling result is discarded", from: fn([], option(VOID)), to: fn([], VOID), lean: "(fun () => v () >>= fun r_1 => pure (_root_.Function.const _ TsLean.JsVoid.dropped r_1))", absent: [] },
   // arrays
   { name: "array → array element-wise", from: array(R("Src")), to: array(R("Dst")), lean: `(_root_.List.map (fun x => (let x := x; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst))) v)`, absent: ["[].note"] },
   { name: "array of variants into an array of the union", from: array(R("VarA")), to: array(R("Tag")), lean: "(_root_.List.map (fun x => (TsLeanCorpus.Input.Union_Tag.A x)) v)", absent: [] },

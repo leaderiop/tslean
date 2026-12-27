@@ -122,7 +122,7 @@ function typeofTag(type: TsirType, ctx: DeclarationScope): string | undefined {
     case "str": return "string"
     case "bool": return "boolean"
     case "bigint": return "bigint"
-    case "undef": case "void": return "undefined"
+    case "undef": return "undefined"
     case "null": return "object"
     case "lit": return typeof type.value
     case "array": case "tuple": case "map": case "set": return "object"
@@ -228,7 +228,7 @@ function typeTestDecision(op: "isUndef" | "isNull" | "isArray", type: TsirType, 
    * `undefined`, `null` is `null`; a union of kinds is no nil, and every other type whose `typeof` is fixed is none of them. */
   const hit = (t: TsirType): boolean | undefined => {
     if (op === "isArray" && (t.k === "array" || t.k === "tuple")) return true
-    if (op === "isUndef" && (t.k === "undef" || t.k === "void")) return true
+    if (op === "isUndef" && t.k === "undef") return true
     if (op === "isNull" && t.k === "null") return true
     if (op !== "isArray" && typeofUnionOf(t, declsOf(ctx)) !== undefined) return false
     return typeofTag(t, ctx) === undefined ? undefined : false

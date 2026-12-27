@@ -167,7 +167,7 @@ const derivables = new WeakMap<TypeDecls, Map<string, boolean>>()
  * or through an alias and a container) is not derivable from anywhere on its cycle, and neither is an alias-only cycle. */
 export function derivable(type: TsirType, decls: TypeDecls): boolean {
   switch (type.k) {
-    case "num": case "bigint": case "str": case "bool": case "undef": case "null": case "void": case "lit":
+    case "num": case "bigint": case "str": case "bool": case "undef": case "null": case "lit":
       return true
     case "array":
       return derivable(type.elem, decls)

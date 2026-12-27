@@ -167,6 +167,7 @@ export function leanEncoder(form: ValueForm, view: CodecView, mode: "typed" | "s
     case "str": case "strIn": return `${O}.encStr`
     case "bool": case "boolLit": return `${O}.encBool`
     case "undef": return `${O}.encUnit`
+    case "void": return `${O}.encVoid`
     case "list": return `(${O}.encList ${leanEncoder(form.elem, view, mode)})`
     case "option": return `(${O}.encOption ${leanEncoder(form.some, view, mode)})`
     // `T | null | undefined` (`TsLean.Nilable`, T-P6-56): each nil its own tag, the payload by its form.
@@ -216,6 +217,7 @@ export function leanDecoder(form: ValueForm, view: CodecView): string {
     case "str": return `${O}.decStr`
     case "bool": return `${O}.decBool`
     case "undef": return `${O}.decUnit`
+    case "void": return `${O}.decVoid`
     case "numLit": return `(${O}.decLitNum ${leanNumLiteral(form.value)})`
     case "boolLit": return `(${O}.decLitBool ${form.value ? "true" : "false"})`
     case "strIn": return form.members.length === 1 ? `(${O}.decLitStr ${leanLit(form.members[0]!)})` : `(${O}.decEnum [${form.members.map(leanLit).join(", ")}])`

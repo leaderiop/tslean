@@ -61,7 +61,7 @@ const EQUAL_ELEMENTS = `by
 const NEVER_FALSE = "$r ≠ some (.ok false)"
 const text = (s: string): string => `$r = some (.ok (JsString.ofUtf16 ${JSON.stringify(s)}))`
 const number = (n: number): string => `$r = some (.ok (.int ${n}))`
-const f = (type: string): Over => ({ binders: `(f : ${type} → JsResult TslValue Unit)`, args: "f" })
+const f = (type: string): Over => ({ binders: `(f : ${type} → JsResult TslValue JsVoid)`, args: "f" })
 
 export const THEOREMS: readonly Theorem[] = [
   // S1: a write to a tuple
@@ -100,6 +100,9 @@ export const THEOREMS: readonly Theorem[] = [
   // S13: a callback of another signature
   { id: "void_result", program: "r3.ts#v3 called", claim: NEVER_FALSE, over: f("Unit"), proof: ANY_CALLBACK, control: { name: "voidDropped", over: f("Unit"), given: [() => 5] } },
   { id: "map_extra", program: "h23.ts#h23y called", claim: "∀ a b, $r = some (.ok [a, b]) → a = b", over: { binders: "(g : JsNum → JsResult TslValue JsNum)", args: "[.int 5, .int 5] g" }, proof: EQUAL_ELEMENTS, control: { name: "mapSame" } },
+  // T-P6-262: a constant of a result `void` whose function gives a value
+  { id: "void_constant", program: "m01.ts#equal", claim: "$r = some (.ok true)", proof: COMPUTED, control: { name: "voidKnown" } },
+  { id: "void_constant_or", program: "m01.ts#orElse", claim: number(3), proof: COMPUTED, control: { name: "undefinedOr" } },
   // T-P6-308: a `!` that is false inside an optional chain
   { id: "chain_nonnull", program: "n01.ts#chainFindD", claim: "$r = some (.ok none)", proof: COMPUTED, control: { name: "chainNil" } },
 ]

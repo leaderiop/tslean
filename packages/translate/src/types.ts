@@ -10,7 +10,7 @@ import type { LeanNames } from "./lean-names.ts"
  * appears:
  *
  *   num → `TsLean.JsNum`      str → `TsLean.JsString`   bool → `Bool`
- *   bigint → `Int`            undef/null/void → `Unit`
+ *   bigint → `Int`            undef/null → `Unit`, void → `TsLean.JsVoid`
  *   lit "s" / 1 / true → the carrier of the literal (JsString/JsNum/Bool)
  *   array → `List T`          tuple → `T × U`           option → `Option T`
  *   map → `TsLean.JsMap V`    set → `TsLean.JsSet`
@@ -73,7 +73,7 @@ const SCALARS: Readonly<Record<string, string>> = {
   bool: "Bool",
   undef: "Unit",
   null: "Unit",
-  void: "Unit",
+  void: "TsLean.JsVoid",
 }
 
 /** Lean type text for `type`; compound types are parenthesized so the text
@@ -192,9 +192,14 @@ export function isOptionType(type: TsirType): boolean {
   return type.k === "option"
 }
 
-/** Types whose value is the unit (`undefined`/`null`/`void`). */
+/** Types with one Lean value: a nil, and a `void`, dropped. A read at one is that value, wherever it is read from. */
+export function isUnitType(type: TsirType): boolean {
+  return isNilType(type) || type.k === "void"
+}
+
+/** Types whose value is the unit (`undefined`/`null`). A `void` may be any value (`void-values.ts`). */
 export function isNilType(type: TsirType): boolean {
-  return type.k === "undef" || type.k === "null" || type.k === "void"
+  return type.k === "undef" || type.k === "null"
 }
 
 /** The tuple a type is, looking through aliases (`undefined` when it is not one; an option of a tuple is not). */

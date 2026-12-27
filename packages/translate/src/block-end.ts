@@ -22,11 +22,13 @@ export function completesNormally(stmts: readonly TsirStmt[]): boolean {
  * then returns `undefined` (ECMA-262 §10.2.1.4): `pure none` (T-P6-31; the body ended in `if (…) return …` with no
  * terminal element, which Lean rejected as a `Unit` element of an `Option` block while `translate()` reported it
  * emitted); a result `T | null | undefined` returns the carrier's `undefined` (`pure TsLean.Nilable.undef`, T-P6-56).
- * Empty for void/undefined results (the block's value is `()`) and for bodies that always leave through
+ * Empty for results of type `undefined` (the block's value is `()`; at a `void` it is dropped) and for bodies that always leave through
  * `return`/`throw`. */
 export function unreachableEnd(stmts: readonly TsirStmt[], result: TsirType | undefined): readonly string[] {
   if (result === undefined || !completesNormally(stmts)) return []
   if (isNilType(result)) return []
+  // `undefined`, dropped (`TsLean.JsVoid`).
+  if (result.k === "void") return ["pure ()"]
   if (isOptionType(result) && (result as Extract<TsirType, { readonly k: "option" }>).none === "undef") return ["pure none"]
   // `T | null | undefined` (`TsLean.Nilable`, T-P6-56): falling off the end returns `undefined`, the carrier's own.
   if (isOptionType(result) && (result as Extract<TsirType, { readonly k: "option" }>).none === "both") return ["pure TsLean.Nilable.undef"]

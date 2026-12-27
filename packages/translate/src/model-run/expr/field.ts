@@ -1,5 +1,5 @@
 import type { TsirExpr } from "@ts-lean/tsir"
-import { isNilType, isOptionType } from "../../types.ts"
+import { isUnitType, isOptionType } from "../../types.ts"
 import { narrowed } from "../claims.ts"
 import { FIELD_DEPTH, LENGTH_DEPTH, READ_DEPTH } from "../costs.ts"
 import { tagged } from "../evaluation.ts"
@@ -41,7 +41,7 @@ export function evalField(run: Run, e: Extract<TsirExpr, { readonly k: "field" }
   if (!isRec(obj)) throw new Undecided(`the member \`.${e.name}\` of a value that is not a record`)
   // Whether the field is there, not what it holds: a field may hold `undefined`, which its declared type judges (T-P6-220). One
   // that is not there is the `none` of an optional field, which a read at a type with no option unwraps, `unknown` included.
-  if (!obj.f.has(e.name) && !isOptionType(run.types.resolve(e.type)) && !isNilType(run.types.resolve(e.type))) {
+  if (!obj.f.has(e.name) && !isOptionType(run.types.resolve(e.type)) && !isUnitType(run.types.resolve(e.type))) {
     return fail("unsupported", `reading the absent field \`.${e.name}\` at ${at(e)}`)
   }
   return narrowed(run, obj.f.get(e.name), e, storedType(run, e, scope), `reading \`.${e.name}\` at ${at(e)}`, scope, use)

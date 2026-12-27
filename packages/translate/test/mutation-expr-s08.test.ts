@@ -173,7 +173,6 @@ describe("`typeof` of a type that fixes the tag", () => {
       ["b", BOOL, "boolean"],
       ["big", BIGINT, "bigint"],
       ["zu", UNDEF, "undefined"],
-      ["zv", VOID, "undefined"],
       ["zn", NULL, "object"],
       ["zl", litT(1), "number"],
       ["zl", litT("a"), "string"],
@@ -189,6 +188,8 @@ describe("`typeof` of a type that fixes the tag", () => {
       ["an", ref("AN"), "number"],
     ]
     for (const [name, type, tag] of cases) expect([name, type.k, body(typeofOf(v(name, type)))]).toEqual([name, type.k, `return ${str(tag)}`])
+    // A void may be any value (T-P6-262).
+    expect(body(typeofOf(v("zv", VOID)))).toMatch(/^refused TSL-E500: at 1:1: a value of type `void` is read/)
   })
 
   it("of a reference to no declaration is TSL-E500", () => {

@@ -1,6 +1,6 @@
 import { isUnknownType } from "@ts-lean/tsir"
 import type { TsirExpr } from "@ts-lean/tsir"
-import { isNilType, isOptionType, readsCarrierElement, tupleOfType } from "../../types.ts"
+import { isOptionType, readsCarrierElement, tupleOfType, isUnitType } from "../../types.ts"
 import { extracted, narrowed } from "../claims.ts"
 import { DEFER_DEPTH, INDEX_DEPTH, READ_DEPTH } from "../costs.ts"
 import { ev } from "../evaluation.ts"
@@ -52,7 +52,7 @@ export function indexRead(run: Run, e: Extract<TsirExpr, { readonly k: "index" }
     if (member !== undefined) return narrowed(run, v, e, member, what, scope, use)
   }
   const resolved = run.types.resolve(e.type)
-  if (unwrap && v === undefined && !isOptionType(resolved) && !isNilType(resolved)) {
+  if (unwrap && v === undefined && !isOptionType(resolved) && !isUnitType(resolved)) {
     run.bind()
     return fail("unsupported", `${what} is out of range, where its type has no \`undefined\``)
   }

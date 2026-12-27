@@ -33,7 +33,7 @@ import { isRegExpValueType } from "./regex.ts"
 export type ExternalCall = Extract<TsirExpr, { readonly k: "extCall" }>
 
 /** A detail the encoding of an operand drops and a run does not see. */
-export type OperandLoss = "zeroSign" | "keys" | "object" | "code" | "uninterpreted"
+export type OperandLoss = "zeroSign" | "keys" | "object" | "code" | "uninterpreted" | "void"
 
 /** How a member reads an operand. What the type of the operand says is in the constant's name for each of them, so a value that is
  * moved to a place of another type (`U` for the variant `X`) keeps it:
@@ -272,8 +272,10 @@ function judgeType(type: TsirType, use: Operand, held: boolean, types: TypeTable
     case "bigint":
     case "undef":
     case "null":
-    case "void":
       return KEPT
+    // It may be any value (T-P6-262), and `TsLean.JsVoid` has one.
+    case "void":
+      return { lost: "void" }
     case "option":
       return joined([judgeType(t.some, use, held, types, open)], ([some]) => ({ k: "option", some: some!, none: t.none }))
     case "array": {
@@ -775,4 +777,26 @@ export function externalOperands(call: ExternalCall, types: TypeTable): { readon
   const args = call.args.map((arg, i) => told(argument(arg, i), targets?.[i] ?? arg.type, types))
   const result = told(KEPT, call.type, types)
   return { ...(receiver === undefined ? {} : { receiver: told(receiver, payload!, types) }), args, ...(result === KEPT ? {} : { result }) }
+}
+
+/** Does the call `call` of a built-in read a `void`, which may be any value (T-P6-262): an operand the member does more with than move it
+ * ({@link externalOperands}), or the answer of a callback it does not only collect or drop? */
+export function readsVoid(call: Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>, types: TypeTable): boolean {
+  const builtin = builtinCallOf(call)
+  // It gives each item to its callback only, and drops every answer.
+  if (builtin?.ref.member === "forEach") return false
+  const facts = builtin?.row.facts
+  const isVoid = (type: TsirType): boolean => withoutAliases(type, types)?.k === "void"
+  const answers = call.args.some((arg, i) => {
+    const fn = withoutAliases(arg.type, types)
+    if (fn?.k !== "fn" || !isVoid(fn.result)) return false
+    const flow = facts?.callbacks.find((c) => c.arg === i)
+    return flow !== undefined && (flow.spread !== undefined || flow.result === null)
+  })
+  // `concat` asks whether an argument is a list.
+  const spread = facts?.valueArgs.some((flow) => flow.spread !== undefined && call.args.some((arg, i) => (flow.rest ? i >= flow.arg : i === flow.arg) && isVoid(arg.type)))
+  if (answers || spread === true) return true
+  if (facts === undefined && call.k === "libCall") return false
+  const { receiver, args } = externalOperands(call as unknown as ExternalCall, types)
+  return [...(receiver === undefined ? [] : [receiver]), ...args].some((operand) => isLost(operand) && operand.lost === "void")
 }

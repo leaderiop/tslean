@@ -60,9 +60,10 @@ interface Narrowing {
 export function predicateNarrowing(form: FormId, receiverType: TsirType | null, resultType: TsirType, found: TsirType | undefined, ctx: DeclarationScope): NarrowingStep | undefined {
   if (FACADE[form].predicateNarrows !== true || receiverType?.k !== "array") return undefined
   if (FACADE[form].elementResult === true) {
-    // An element `undefined` found and none found are one value (T-P6-155): there is nothing to read out of the row's option.
+    // An element `undefined` found and none found are one value (T-P6-155), and so are a `void` and none: there is nothing to read out of the row's option.
     const element = declResolver(declsOf(ctx)).resolve(receiverType.elem)
-    if (element.k === "undef" || element.k === "void") return () => "pure ()"
+    if (element.k === "undef") return () => "pure ()"
+    if (element.k === "void") return () => "pure TsLean.JsVoid.dropped"
     return elementNarrowing(found ?? { k: "option", some: receiverType.elem, none: "undef" }, resultType, ctx)
   }
   // A discarded value (`o?.xs.filter(p)` as a statement) is no list.
@@ -174,7 +175,7 @@ function narrowingOf(from: TsirType, to: TsirType, ctx: DeclarationScope, all: N
     const variants = variantsNarrowing(union, kept, ctx)
     if (variants !== undefined) return (value) => taken(`(${variants} ${value})`)
   }
-  if (held.k === "fn" && kept.k === "fn") return refuse("TSL-E500", "a function that a type predicate or a cast takes to a type the model has no narrowing to has no emission: it reads its parameters, and gives its result, at the types it declares")
+  if (held.k === "fn" && kept.k === "fn") return refuse("TSL-E500", "a function that a type predicate or a cast takes to a type the model has no narrowing to, or the type of the constant it initialises, has no emission: it reads its parameters, and gives its result, at the types it declares")
   return contentsNarrowing(held, kept, ctx, all) ?? refuseNarrowing()
 }
 

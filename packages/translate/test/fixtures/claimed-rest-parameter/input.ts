@@ -16,6 +16,7 @@ const takesL = (f: L): number => f([1, 2])
 function assertR(f: L, n: number): asserts f is R { if (n < 2) throw new Error("no") }
 const topList: L = (xs) => xs.length
 const topOne: R = (x) => (typeof x === "number" ? 1 : 2)
+const topNone: L = () => 3
 const topOptional: RestOptional = (a, ...xs) => (a ?? 10) + xs.length
 // Called while the module is made: the reference run of a constant gives its arguments in the same way.
 const madeOfOne = topOne(1)
@@ -48,3 +49,9 @@ export function optionalOmitted(n: number): number { return topOptional() + topO
 export function argumentCalls(n: number): number { const f: L = (xs) => xs.length; return isR(f, n) ? f([f([1]), f([2, 3]), n]) : 0 }
 export function plain(n: number): number { const f: L = (xs) => xs.length; if (n > 1) return f([1, 2]); return 0 }
 export function plainRest(n: number): number { const f: R = (...xs) => xs.length; return n > 1 ? f() : f([1, 2]) + f(1, 2) }
+// An argument past the last parameter is evaluated and dropped (T-P6-262).
+export function listAndMore(n: number): number { const f: L = (xs) => xs.length; if (isR(f, n)) return f([1, 2, 3], 4); return 0 }
+export function oneGivenTwo(n: number): number { return topOne(1, 2) + n }
+export function noneGiven(n: number): number { return topNone([1, 2]) + n }
+const failing = (n: number): number => { if (n === 2) throw new Error("two"); return n }
+export function extraRuns(n: number): number { const f: L = (xs) => xs.length; try { return isR(f, n) ? f([1, 2], failing(n)) : 0 } catch { return 9 } }

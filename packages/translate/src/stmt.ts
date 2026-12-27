@@ -7,7 +7,7 @@ import { CodecRefused, codecView, leanEncoder, noCodecReason } from "./codec.ts"
 import { FLAT_CHAIN_MIN, assignedTag, isVariantTag, someHolds, emitExpr, emitTest, flatChains, emitIndex, iterableElem, iterableList, namedType, namesCarrier, thunkList, tupleProjection, writesLocal } from "./expr.ts"
 import { assertedBranchesOf, branchesOf, holdsFunction, libCallSources, onlyThrows, opensErrorType, presentBranchesOf, returnedBy, returnsOf } from "./open-functions.ts"
 import { localWriteOf } from "./builders.ts"
-import { isNilType, isOptionType } from "./types.ts"
+import { isNilType, isOptionType, isUnitType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
 import { mangleIdent } from "./names.ts"
 import { carrierGuard, readsNarrowed, withMatched } from "./unknown-match.ts"
@@ -20,6 +20,7 @@ import { tyOf, declsOf, ifThen, indentBlock, renderDoc } from "./emission.ts"
 import type { Emission, StmtEmission, TestEmission } from "./emission.ts"
 import { completesNormally } from "./block-end.ts"
 import { assignPlace } from "./place-text.ts"
+import { VOID_READ, holdsVoid } from "./void-values.ts"
 
 export { completesNormally, unreachableEnd } from "./block-end.ts"
 export { assignPlace } from "./place-text.ts"
@@ -847,7 +848,7 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
       // A local a backward call writes back to is `let mut` whatever its JavaScript binding is (`ctx.writtenBack`).
       const keyword = stmt.mutable || ctx.writtenBack.has(String(stmt.id)) ? "let mut" : "let"
       if (stmt.init === null) {
-        if (!isOptionType(stmt.type) && !isNilType(stmt.type)) {
+        if (!isOptionType(stmt.type) && !isUnitType(stmt.type)) {
           // TypeScript's definite-assignment check (strict) does not see a read inside a closure, so the translator
           // proves it itself: a placeholder only where every path writes the local before any read (T-P2-36).
           const placeholder = placeholderOf(stmt.type, ctx)
@@ -1064,7 +1065,8 @@ function emitKeptIndex(init: Extract<TsirExpr, { readonly k: "index" }>, declare
  *    `unknown`, a `RegExp`, a `Date` or an Effect value (`noCodecReason`, the
  *    oracle's own check), and a type with no form (`null`, a `bigint`, a function, an option of
  *    `null`, an alias-only cycle, a refused declaration) is `TSL-E509` with
- *    the form's own reason, never an ill-typed `throwJs`.
+ *    the form's own reason, never an ill-typed `throwJs`. A `void` in it is
+ *    `TSL-E500`: the carrier would say `undefined`.
  *  - Under a declared record or union: the value coerced to it (a variant
  *    record thrown where the union is declared takes its constructor). */
 function thrownValue(e: Emission, type: TsirType, ctx: DeclarationScope): Emission {
@@ -1074,6 +1076,8 @@ function thrownValue(e: Emission, type: TsirType, ctx: DeclarationScope): Emissi
     const outcome = ctx.program.facts.codec.form(type)
     if ("refused" in outcome) return refuse("TSL-E509", outcome.refused)
     if (outcome.form.k === "raw") return e
+    // The encoding says `undefined`, and a `void` may be any value (T-P6-262).
+    if (holdsVoid(type, ctx.program.facts.types)) return refuse("TSL-E500", `the thrown value holds a \`void\`: ${VOID_READ}`)
     try {
       return { bindings: e.bindings, doc: raw(`(${leanEncoder(outcome.form, codecView(ctx.program, ctx.lean), "structural")} ${renderDoc(paren(e.doc))})`) }
     } catch (error) {

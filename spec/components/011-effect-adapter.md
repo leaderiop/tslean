@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.23 |
+> | Revision | 1.24 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.24 (2026-12-27): CCR-EL-435 — T-P6-262 (soundness, TSL-S2; EL-COMP-008 revision 1.133): §11 refuses an `async` function held by a constant whose declared type hides the promise. `const f: () => void = async () => {}; f() === undefined` was proved and is false |
 > | Change History | 1.23 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2; EL-COMP-007 revision 1.52) corrects §11: the refusals do not secure that nothing the function reads changes across an `await`, since code outside the program can write the object a parameter or a module constant is. Each such value has the entry `a:unwritten.<name>.<n>`, and the note of `a:realm.4.<name>` says so. |
 > | Change History | 1.22 (2026-12-27): CCR-EL-425 — T-P6-279 (EL-COMP-018 revision 1.17): §4, a failure that is one record goes to another declaration of it (the record of a literal leaves its constants out, the one of an interface holds them); §12, the decoder of `JSON.parse(s) as T` compares every constant of a record, in a union or in none. |
 > | Change History | 1.21 (2026-12-26): CCR-EL-420 — T-P6-340 (soundness; TSL-S2) states in §12 that the decoder of `JSON.parse(s) as T` compares the tag of each record of `T` that is a variant of a tagged union. The Lean record leaves the tag out, and an object with another tag, or none, was the variant. |
@@ -629,6 +630,7 @@ located:
 | `await` of anything but a call of an async function of the program (a plain value, a stored promise, an external's promise) | `TSL-E406` |
 | a `Promise.all` that is not awaited, whose argument is not one array literal, whose elements are not calls of async functions that do not await, or one of whose elements after the first has an argument that is not a local, a parameter or a literal (it could throw or await before an earlier element's rejection) | `TSL-E406` |
 | a function that returns a Promise without being `async` | `TSL-E406` |
+| an `async` function given to a constant of the program whose declared type does not say that a promise comes back (`const f: () => void = async () => {…}`; also `Cb \| undefined`, `unknown`, an overloaded type): who calls it sees no promise (T-P6-262) | `TSL-E406` |
 | an async lambda, an async method (its receiver is shared state), an async generator, `for await`, a top-level `await` | `TSL-E406` |
 | a `Promise` static other than `all` (`race`, `any`, `allSettled`, `resolve`, `reject`, `withResolvers`, `try`), `new Promise`, `then`/`catch`/`finally` | `TSL-E407` |
 | `setTimeout`, `setInterval`, `setImmediate`, `queueMicrotask`, `requestAnimationFrame`, `requestIdleCallback` (a global that is no local and no declaration of the program), `addEventListener`/`removeEventListener`/`dispatchEvent` | `TSL-E407` |

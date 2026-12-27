@@ -1,11 +1,12 @@
 import { recordOf } from "@ts-lean/tsir"
-import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import type { FunctionType, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
+import { applyConversion, conversion } from "../convert.ts"
 import { arg, bindMonadic, declsOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
 import { claimedType, keepsFields, lackedField } from "../held-types.ts"
 import { ident } from "../leandoc.ts"
-import { refuse } from "../refusal.ts"
+import { refuse, TranslatorRefusal } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { typeofUnionOf } from "../typeof-unions.ts"
 import { unionOf } from "../unions.ts"
@@ -14,7 +15,7 @@ import { elementNarrowing } from "./element-narrowing.ts"
 import type { NarrowingStep } from "./element-narrowing.ts"
 import { heldAs, heldKinds, heldRecord, refuseField, storedValue } from "./held.ts"
 import { optionOfNarrowed } from "./narrowing.ts"
-import { claimedFunction, claimsAnotherKind, claimsTag, landingRecords, refuseKind, sameHeldType, sameLeanType } from "./type-relations.ts"
+import { claimsAnotherKind, claimsTag, landingRecords, moduleFunction, refuseKind, sameHeldType, sameLeanType } from "./type-relations.ts"
 
 /* What a type predicate or a cast claims of the value an expression reads, and the checks of it. */
 
@@ -29,8 +30,8 @@ import { claimedFunction, claimsAnotherKind, claimsTag, landingRecords, refuseKi
  * one it does not hold is refused where it is made ({@link heldRecord}). A container claimed to be of another kind of value has no
  * narrowing: a read of the value is refused ({@link claimsAnotherKind}). */
 export function claimedContainer(expr: TsirExpr, ctx: DeclarationScope): { readonly held: TsirType; readonly narrow: (read: Emission) => Emission } | undefined {
-  const stored = storedValue(expr, ctx) ?? claimedFunction(expr, ctx)
-  if (stored === undefined) return undefined
+  const stored = storedValue(expr, ctx) ?? (expr.k === "var" ? moduleFunction(String(expr.ref), ctx) : undefined)
+  if (stored === undefined || widening(expr, ctx) !== undefined) return undefined
   const types = declResolver(declsOf(ctx))
   const at = types.resolve(stored)
   const to = types.resolve(expr.type)
@@ -62,13 +63,41 @@ export function claimedRead(expr: TsirExpr, read: Emission, at: TsirType, ctx: D
  * (`model-run.ts`) judges the result there, and nowhere else (T-P6-232). */
 export const checksResult = (call: Extract<TsirExpr, { readonly k: "call" }>, ctx: DeclarationScope): boolean => claimedResult(call, ctx) !== undefined
 
-/** The step from the result of the function value `call` applies to the type the call has: another one only where a type predicate
- * claimed it of the function (`f is () => null`, T-P6-197). `undefined` where the result is taken as it is, whatever it is: a function
- * value of a declared result `void` may give one. */
-export function claimedResult(call: Extract<TsirExpr, { readonly k: "call" }>, ctx: DeclarationScope): NarrowingStep | undefined {
-  const declared = localType(String(call.callee), ctx)
+/** The type of the Lean value of a read or a call of a function of the module, by the declaration of the function (T-P6-262). The type of
+ * the expression may be another: a type predicate claims it, or the constant the function initialises has a type of its own
+ * (`const f: (a: number, b: number) => number | undefined = (a) => a`). `undefined` for any other expression. */
+function declaredFunctionValue(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined {
+  return expr.k === "var" ? moduleFunction(String(expr.ref), ctx) : expr.k === "call" ? moduleFunction(String(expr.callee), ctx)?.result : undefined
+}
+
+/** The conversion of the value of `expr`, a function of the module or what one gives, from the type the function declares to the one it
+ * is read or called at: the function takes fewer parameters, or gives less, than the type of the constant it initialises says. No flow
+ * site is there, so no analysis asks for a field the value is not known to lack, and a conversion that leaves one out is none.
+ * `undefined` where the value is of the type of `expr` as it is, and where that type says more: what is claimed is checked
+ * ({@link claimedContainer}, {@link claimedResult}). */
+export function widening(expr: TsirExpr, ctx: DeclarationScope): ((value: Emission) => Emission) | undefined {
+  const own = declaredFunctionValue(expr, ctx)
+  if (own === undefined || claimsTag(own, expr.type, ctx)) return undefined
+  const converted = conversion(own, expr.type, { rule: "self", path: "", calling: true }, ctx)
+  return converted instanceof TranslatorRefusal || converted.k === "identity" || converted.absent.length > 0 ? undefined : (value) => applyConversion(value, converted, ctx)
+}
+
+/** The type of the function `id` names, as it is declared, whatever holds it: a function of the module, a local or a constant (the present
+ * value of an optional one). `undefined` where that type is no function the translator can read. */
+export function calleeType(id: string, ctx: DeclarationScope): FunctionType | undefined {
+  const own = moduleFunction(id, ctx)
+  if (own !== undefined) return own
+  const declared = localType(id, ctx)
   const fn = declared === undefined ? undefined : presentType(declared, ctx)
-  return fn?.k === "fn" ? elementNarrowing(fn.result, call.type, ctx) : undefined
+  return fn?.k === "fn" ? fn : undefined
+}
+
+/** The step from the result of the function `call` applies to the type the call has: another one only where a type predicate
+ * claimed it of the function (`f is () => null`, T-P6-197, T-P6-262). `undefined` where the result is taken as it is, or converted
+ * ({@link widening}). */
+export function claimedResult(call: Extract<TsirExpr, { readonly k: "call" }>, ctx: DeclarationScope): NarrowingStep | undefined {
+  const fn = calleeType(String(call.callee), ctx)
+  return fn === undefined || widening(call, ctx) !== undefined ? undefined : elementNarrowing(fn.result, call.type, ctx)
 }
 
 /** How the value `expr` lands at `to` where a type predicate claims it is more than what it is stored as: a record

@@ -20,6 +20,7 @@ import { elaboration, elaborationDepth } from "./elaboration.ts"
 import { EMITTERS } from "./emitters.ts"
 import { tyOf } from "./emission.ts"
 import { completesNormally, unreachableEnd } from "./block-end.ts"
+import { refuseVoidReads } from "./void-values.ts"
 
 export { ELABORATION_BUDGET, LADDER_COMPILE_BUDGET, elaboration, elaborationDepth, flatLadderCost, flatLadderFits } from "./elaboration.ts"
 
@@ -102,6 +103,7 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
   const mutatedNames = mutated.map((id) => names.local(id) || fn.params.find((p) => String(p.id) === id)!.name)
   // Invented names avoid every name of the declaration (T-P2-40): `names.fresh`.
   const scope = declarationScope(names, program, lean, flowContext, EMITTERS)
+  refuseVoidReads(fn, program.facts.types)
   const { backward } = scope
   const kind = errorTypeOf(fn, program.fixedError(fn.id as string), program.meetsFunctionField(fn.id as string))
   const params = fn.params.map((p) => {
@@ -121,7 +123,7 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
   const closing = (): readonly string[] => {
     if (backward === null) return unreachableEnd(fn.body, fn.result)
     if (!completesNormally(fn.body)) return []
-    if (isNilType(fn.result) || isOptionType(fn.result)) return [`pure (${isOptionType(fn.result) ? "none" : "()"}, ${postTerm(backward, scope)})`]
+    if (isNilType(fn.result) || fn.result.k === "void" || isOptionType(fn.result)) return [`pure (${isOptionType(fn.result) ? "none" : "()"}, ${postTerm(backward, scope)})`]
     return ["TsLean.failModel TsLean.ModelError.unsupported"]
   }
   if (fn.body.length === 0 && backward === null) {
@@ -423,6 +425,7 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   const clockUse = clockUses(value, program.clockReaders)[0]
   if (clockUse !== undefined) refuse("TSL-E502", clockConstantProblem(clockUse))
   const scope = declarationScope(names, program, lean, flowContext, EMITTERS)
+  refuseVoidReads(source, program.facts.types)
   const emitted = emitExpr(value, scope)
   const name = lean.site(constant.id as string)
   // Every constant, pure term or not, is read in source order by JavaScript (T-OUT-18): judged here, before the bindings branch.

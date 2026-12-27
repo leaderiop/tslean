@@ -194,8 +194,12 @@ describe("truthiness: ECMA-262 ToBoolean per type", () => {
     expect(negation(BIGINT)).toBe("(!(x != 0))")
   })
 
-  it.each([["undefined", UNDEF], ["null", { k: "null" }], ["void", { k: "void" }]] as const)("%s is always falsy", (_name, type) => {
+  it.each([["undefined", UNDEF], ["null", { k: "null" }]] as const)("%s is always falsy", (_name, type) => {
     expect(negation(type as TsirType)).toBe("(!false)")
+  })
+
+  it("a void may be any value, so its truthiness is refused (T-P6-262)", () => {
+    expect(translated(not({ k: "void" }), { x: { k: "void" } }).outcome).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringMatching(/^at 1:1: a value of type `void` is read, and it may be any value/) })
   })
 
   it.each([

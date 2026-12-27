@@ -290,7 +290,7 @@ describe("derivable: deriving Repr, BEq", () => {
   ]
   const decls = declsOf(types)
   it.each([
-    [NUM, true], [{ k: "bigint" }, true], [STR, true], [BOOL, true], [{ k: "undef" }, true], [{ k: "null" }, true], [{ k: "void" }, true], [{ k: "lit", value: 1 }, true],
+    [NUM, true], [{ k: "bigint" }, true], [STR, true], [BOOL, true], [{ k: "undef" }, true], [{ k: "null" }, true], [{ k: "void" }, false], [{ k: "lit", value: 1 }, true],
     [array(NUM), true], [array(fn([], NUM)), false],
     [option(STR), true], [option(fn([], NUM)), false],
     [{ k: "tuple", elems: [NUM, STR], readonly: true }, true], [{ k: "tuple", elems: [NUM, fn([], NUM)], readonly: true }, false],
@@ -375,7 +375,7 @@ describe("externalSignature", () => {
   const ID = "x:es/ReadonlyArray#prototype.find"
   it("spells the signature with primitives and containers concrete", () => {
     const sig = externalSignature("x:pkg/m#f", [NUM, { k: "bigint" } as TsirType, STR, BOOL, { k: "undef" } as TsirType, { k: "null" } as TsirType, { k: "void" } as TsirType], NUM)
-    const text = "(p0 : TsLean.JsNum) (p1 : Int) (p2 : TsLean.JsString) (p3 : Bool) (p4 : Unit) (p5 : Unit /- null -/) (p6 : Unit) : TsLean.JsResult ε TsLean.JsNum"
+    const text = "(p0 : TsLean.JsNum) (p1 : Int) (p2 : TsLean.JsString) (p3 : Bool) (p4 : Unit) (p5 : Unit /- null -/) (p6 : TsLean.JsVoid) : TsLean.JsResult ε TsLean.JsNum"
     expect(sig).toEqual({ id: "x:pkg/m#f", name: `ext_pkg_m_f_${hash8(text)}`, decl: `opaque ext_pkg_m_f_${hash8(text)} {ε : Type} ${text}` })
   })
   it("spells literals by their carrier, and every container", () => {
@@ -384,7 +384,7 @@ describe("externalSignature", () => {
       array(NUM), { k: "tuple", elems: [], readonly: true } as TsirType, { k: "tuple", elems: [NUM, STR], readonly: true } as TsirType,
       option(STR), { k: "map", key: STR, value: BOOL } as TsirType, { k: "set", elem: NUM } as TsirType, fn([NUM, STR], BOOL), fn([], NUM),
     ], { k: "void" } as TsirType)
-    expect(sig.decl).toBe(`opaque ${sig.name} {ε : Type} (p0 : TsLean.JsString) (p1 : TsLean.JsNum) (p2 : Bool) (p3 : (List TsLean.JsNum)) (p4 : Unit) (p5 : (TsLean.JsNum × TsLean.JsString)) (p6 : (Option TsLean.JsString)) (p7 : (TsLean.JsMap Bool)) (p8 : TsLean.JsSet) (p9 : (TsLean.JsNum → TsLean.JsString → TsLean.JsResult ε Bool)) (p10 : (Unit → TsLean.JsResult ε TsLean.JsNum)) : TsLean.JsResult ε Unit`)
+    expect(sig.decl).toBe(`opaque ${sig.name} {ε : Type} (p0 : TsLean.JsString) (p1 : TsLean.JsNum) (p2 : Bool) (p3 : (List TsLean.JsNum)) (p4 : Unit) (p5 : (TsLean.JsNum × TsLean.JsString)) (p6 : (Option TsLean.JsString)) (p7 : (TsLean.JsMap Bool)) (p8 : TsLean.JsSet) (p9 : (TsLean.JsNum → TsLean.JsString → TsLean.JsResult ε Bool)) (p10 : (Unit → TsLean.JsResult ε TsLean.JsNum)) : TsLean.JsResult ε TsLean.JsVoid`)
   })
   it("generalises every other type to a variable numbered by first occurrence, one per distinct type", () => {
     const a = ref("A")

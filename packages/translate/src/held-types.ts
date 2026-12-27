@@ -6,7 +6,7 @@ import { channelsIn, effectRowOf, handedByRow } from "./effect-types.ts"
 import { assertNever } from "./refusal.ts"
 import { memberOfTag, typeofUnionOf } from "./typeof-unions.ts"
 import { isNilType } from "./types.ts"
-import { constantsOf, unionOf } from "./unions.ts"
+import { constantsOf, tagOfRecord, unionOf } from "./unions.ts"
 
 /* ------------------------------------------------------------------ *
  * The types values are held at (T-P6-225).
@@ -22,6 +22,8 @@ import { constantsOf, unionOf } from "./unions.ts"
  * returns, that of a library call its receiver or what its callback gives, and a read (`xs[0]`, `o.f`, `f()`) what it reads. A name
  * holds what its initialiser is. A type that is declared (a parameter, the result of a function of the module, a constant) is kept:
  * a value that lands there needs every field it names.
+ *
+ * A `void` is held as a `void` whatever is claimed of it: it may be any value, and none is there to check (`void-values.ts`, T-P6-262).
  *
  * A claim that the stored record can answer (each field it says is there) is no business of this pass: the value lands at the type
  * claimed, checked (`expr/claims.ts#checkHeldRecord`). One that adds a field and also changes the type of another holds the record claimed
@@ -86,8 +88,8 @@ const isMade = (arg: TsirExpr, call: CallExpr): boolean => call.span.end > call.
 /** The arguments of `call` for a callee stored as `fn` (T-P6-255). A call names no type for its callee, and the front-end passes the
  * arguments as the type the callee is read at says: one list for its rest parameter, or one for one. JavaScript passes the same values
  * whatever a type predicate claims of the function, so they are taken back one by one, and given as `fn` takes them.
- * `undefined` where that is not known: a spread at a parameter that is no list, more arguments than `fn` has parameters (they are
- * evaluated and dropped), and none for a parameter before the rest list. */
+ * One past the last parameter is evaluated and dropped (`expr/call.ts`). `undefined` where that is not known: a spread at a
+ * parameter that is no list, or past the last one, and none for a parameter before the rest list. */
 function passedTo(fn: FnType, call: CallExpr): readonly TsirExpr[] | undefined {
   const last = call.args.at(-1)
   const packed = last?.k === "array" && isMade(last, call)
@@ -95,8 +97,8 @@ function passedTo(fn: FnType, call: CallExpr): readonly TsirExpr[] | undefined {
   if (packed === (elem !== undefined) && (packed ? call.args.length === fn.params.length : call.args.length <= fn.params.length)) return call.args
   const items = [...call.args.filter((arg) => !isMade(arg, call)).map((value): ArrayItem => ({ k: "item", value })), ...(packed ? last.items : [])]
   const [own, rest] = [items.slice(0, fixed.length), items.slice(fixed.length)]
-  if (own.some((item) => item.k === "spread") || (elem === undefined ? rest.length > 0 : own.length < fixed.length)) return undefined
-  const args = own.map((item) => item.value)
+  if ((elem === undefined ? items : own).some((item) => item.k === "spread") || (elem !== undefined && own.length < fixed.length)) return undefined
+  const args = (elem === undefined ? items : own).map((item) => item.value)
   return elem === undefined ? args : [...args, { k: "array", items: rest, type: fn.params.at(-1)!, span: call.span }]
 }
 
@@ -223,6 +225,15 @@ const iterated = (type: TsirType): TsirType | undefined => (type.k === "array" |
 
 /** The constants of the record `record`, which its Lean record leaves out, as one text. */
 const constantsText = (record: TypeId, decls: ReadonlyMap<string, TsirTypeDecl>): string => JSON.stringify([...constantsOf({ k: "ref", decl: record }, decls)].sort(([a], [b]) => (a < b ? -1 : 1)))
+
+/** Is a value of the record `record` one of the tagged union `union`: does it say the tag of a variant, and have its fields? */
+function isVariant(record: RecordDecl, union: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
+  const target = unionOf(union, decls)
+  if (target === undefined) return false
+  const tag = tagOfRecord(record, target.tagField, decls)
+  const variant = target.variants.find((v) => v.tag === tag)
+  return variant !== undefined && recordOf({ k: "ref", decl: variant.record }, decls)!.fields.every((f) => record.fields.some((g) => g.name === f.name))
+}
 
 /** Is a value of `a` one of `b` with no conversion: the same type, records by their fields and their constants? `met` holds the pairs of
  * records compared: one met again is answered where it was first met, whether it is recursive or mentioned twice (compared again on
@@ -358,6 +369,8 @@ class Holder {
     const [r, s] = [unaliased(read, this.#decls), unaliased(stored, this.#decls)]
     const inside = (a: TsirType, b: TsirType): TsirType => this.#heldAt(a, b)
     const changed = (was: readonly TsirType[], now: readonly TsirType[]): boolean => now.some((t, i) => t !== was[i])
+    // A `void` may be any value, whatever is claimed of it (T-P6-262): no value of the model can answer the claim.
+    if (s.k === "void") return r.k === "void" ? read : stored
     if (r.k === "option" || s.k === "option") {
       if (r.k !== "option") return inside(read, (s as Extract<TsirType, { readonly k: "option" }>).some)
       const some = inside(r.some, s.k === "option" ? s.some : s)
@@ -402,6 +415,8 @@ class Holder {
     const own = namesOf(place, decls)
     const lacks = unionOf(read, decls) !== undefined || [...namesOf(read, decls)].some((name) => !own.has(name))
     const target = recordOf(read, decls)
+    // A function of the module may give one variant where its constant says the union: the value converts (`expr/claims.ts#widening`).
+    if (isVariant(record, read, decls)) return undefined
     // A tagged union claimed of a record: no variant is the value (`expr/claims.ts#checkHeldRecord`).
     if (target === undefined) return lacks ? place : undefined
     const answer = this.#heldPair(target, record, lacks, own, member)
@@ -601,6 +616,11 @@ class Holder {
     return { expr: reads ? expr : this.#as(expr, held), recorded, held }
   }
 
+  /** The type of what `id` names, as it is declared: a local, a constant or a function of the program. */
+  #declared(id: string, env: ReadonlyMap<string, TsirType>): TsirType | undefined {
+    return env.get(id) ?? this.#constants.get(id) ?? this.#functions.get(id)
+  }
+
   /** `expr`, and the type of its Lean value where `env` gives that of each local. */
   expr(expr: TsirExpr, env: ReadonlyMap<string, TsirType>): Held {
     const recorded = expr.type
@@ -613,7 +633,7 @@ class Holder {
       case "libConst":
         return same(expr)
       case "var":
-        return this.#read(expr, recorded, env.get(String(expr.ref)) ?? this.#constants.get(String(expr.ref)))
+        return this.#read(expr, recorded, this.#declared(String(expr.ref), env))
       case "field": {
         const obj = go(expr.obj)
         const field = recordOf(present(obj.held, this.#decls), this.#decls)?.fields.find((f) => f.name === expr.name)
@@ -627,12 +647,11 @@ class Holder {
       }
       case "call": {
         const args = mapped(expr.args, plain)
-        const callee = env.get(String(expr.callee)) ?? this.#constants.get(String(expr.callee))
+        const callee = this.#declared(String(expr.callee), env)
         const fn = callee === undefined ? undefined : present(callee, this.#decls)
         const held = fn?.k === "fn" ? this.#heldAt(recorded, fn.result) : recorded
         const call = keep(expr, { args })
-        const takes = fn?.k === "fn" ? fn : this.#functions.get(String(expr.callee))
-        const passed = takes === undefined ? args : passedTo(takes, call)
+        const passed = fn?.k === "fn" ? passedTo(fn, call) : args
         return { expr: this.#as(passed === undefined ? ({ ...call, unplaced: true } as UnplacedCall) : keep(call, { args: passed }), held), recorded, held }
       }
       case "libCall":
@@ -828,7 +847,8 @@ class Holder {
    * ({@link #lackedByCall}). Any other library says nothing: it takes what is recorded. */
   #libraryCall(expr: LibraryCall, env: ReadonlyMap<string, TsirType>): Held {
     const recorded = expr.type
-    const facts = builtinCallOf(expr)?.row.facts ?? (effectRowOf(expr) === undefined ? undefined : EFFECT_FACTS)
+    const builtin = builtinCallOf(expr)?.row.facts
+    const facts = builtin ?? (effectRowOf(expr) === undefined ? undefined : EFFECT_FACTS)
     const receiver = expr.receiver === null || expr.receiver === undefined ? undefined : this.expr(expr.receiver, env)
     const parts = (own: TsirExpr | undefined, args: readonly TsirExpr[]): LibraryCall => ((own === undefined || own === expr.receiver) && args === expr.args ? expr : ({ ...expr, ...(own === undefined ? {} : { receiver: own }), args } as LibraryCall))
     if (facts === undefined) {
@@ -847,8 +867,8 @@ class Holder {
     const call = parts(receiver?.expr, mapped(expr.args, (_, i) => (callbacks[i] ?? values[i])!.expr))
     const returns = facts.callbacks.some((c) => c.result !== null) ? callbacks.flatMap((c) => c ?? []) : []
     let held = facts === EFFECT_FACTS ? this.#changed(this.#changed(recorded, this.#changesOf(callbacks.flatMap((c) => c ?? []))), given) : this.#changed(recorded, returns.length > 0 && facts.callbacks.some((c) => c.result === "resultElement") ? this.#changesOf(returns) : given)
-    // What a test keeps of a list (`filter`, `find`, `findLast`) is an element of it.
-    if (receiver !== undefined && facts.callbacks.some((c) => c.result === null)) {
+    // What a test keeps of a list (`filter`, `find`, `findLast`) is an element of it, what it counts or answers is not (`findIndex`, `some`).
+    if (receiver !== undefined && builtin !== undefined && builtin.result.k !== "value" && builtin.result.k !== "opaque" && builtin.callbacks.some((c) => c.result === null)) {
       const list = present(receiver.held, this.#decls)
       if (list.k === "array") held = this.#heldAt(held, held.k === "array" ? list : list.elem)
     }

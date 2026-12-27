@@ -486,7 +486,7 @@ export function summaryLine(report: DrtReport): string {
   const t = report.totals
   const runnerFaults = report.divergences.filter((d) => d.kind === "fault").length
   const pendingModules = report.warnings.filter(isObservabilityWarning).filter((w) => !w.startsWith("runner fault: ")).length
-  return `drt: ${t.functions} functions, ${t.cases} cases: agree ${t.agree} (ok ${t.ok}, throw ${t.throw}), outside the model ${t.outOfModel} ${JSON.stringify(t.outside)}, divergences ${t.divergences}${runnerFaults === 0 ? "" : ` (+ ${runnerFaults} runner fault(s): module behaviour that belongs to no case, a record beside the counts)`}, flaky ${t.flaky}, harness ${t.harness}${pendingModules === 0 ? "" : ` (${pendingModules} module(s) still hold pending timers past the settle bound: later faults are not observable)`}`
+  return `drt: ${t.functions} functions, ${t.cases} cases: agree ${t.agree} (ok ${t.ok}, throw ${t.throw}${t.dropped === undefined ? "" : `; in ${t.dropped} of them a value at a void place was not compared`}), outside the model ${t.outOfModel} ${JSON.stringify(t.outside)}, divergences ${t.divergences}${runnerFaults === 0 ? "" : ` (+ ${runnerFaults} runner fault(s): module behaviour that belongs to no case, a record beside the counts)`}, flaky ${t.flaky}, harness ${t.harness}${pendingModules === 0 ? "" : ` (${pendingModules} module(s) still hold pending timers past the settle bound: later faults are not observable)`}`
 }
 
 /** The pin holds: no outside count rose, none may have risen unseen in a case that was cut short (T-P6-408), and the pin

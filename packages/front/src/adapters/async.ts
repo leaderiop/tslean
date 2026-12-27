@@ -204,14 +204,30 @@ function isModuleMutableBinding(ctx: LowerContext, identifier: Node): boolean {
 
 // --- functions --------------------------------------------------------------
 
-/** The refusal of an async function-like node the adapter does not lower: an async generator, or an async method
- * (`self` is the method's receiver). `undefined` for every other node. */
+/** Does the constant that the async function `node` initialises have a type that says it gives something else than a promise
+ * (`const f: () => void = async () => { … }`, T-P6-262)? A call at that type awaits nothing and says so nowhere: the promise is no
+ * `undefined`, and what it throws reaches no caller, while the sequential model runs the body in the call. */
+function hidesPromise(ctx: LowerContext, node: Node): boolean {
+  const { type } = (node.parent ?? {}) as unknown as { readonly type?: Node }
+  const declared = type !== undefined ? certain(() => ctx.adapter.typeAt(type)) : undefined
+  if (declared === undefined) return false
+  const signatures = certain(() => ctx.adapter.callSignatures(declared))
+  // A type with no signature of its own (`unknown`, `Cb | undefined`) says nothing of a promise either.
+  return signatures.length === 0 || signatures.some((signature) => {
+    const result = certain(() => ctx.adapter.signatureShape(signature).returnType)
+    return result === undefined || !isEsPromise(ctx, result)
+  })
+}
+
+/** The refusal of an async function-like node the adapter does not lower: an async generator, an async method
+ * (`self` is the method's receiver), or one whose promise its constant hides ({@link hidesPromise}). `undefined` for every other node. */
 export function asyncFunctionRefusal(ctx: LowerContext, node: Node, name: string, method: boolean): Diagnostic | undefined {
   if (!isAsyncFunction(node)) return undefined
   if ((node as unknown as { asteriskToken?: unknown }).asteriskToken !== undefined) {
     return refuseExpr(ctx, "TSL-E406", node, `${name} is an async generator: its values are produced across awaits on demand, which the sequential model does not run`)
   }
   if (method) return refuseExpr(ctx, "TSL-E406", node, `${name} is an async method: its receiver is shared state across every await of its body`)
+  if (hidesPromise(ctx, node)) return refuseExpr(ctx, "TSL-E406", node, `${name} is an async function whose declared type does not say that it gives a promise, so its callers cannot await it: declare the result as a Promise`)
   return undefined
 }
 

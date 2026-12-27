@@ -86,7 +86,8 @@ function same(lean: string, v: unknown, type: TsirType, mod: TsirModule): string
   switch (type.k) {
     case "num": return `(decide (${lean} = ${num(v)}))`
     case "bool": return `(${lean} == ${String(v)})`
-    case "void":
+    // Any value may be a `void`, so there is nothing to compare.
+    case "void": return "true"
     case "undef": return `(decide (${lean} = ()))`
     case "array": {
       const names = (v as Args).map((_, i) => `e${i}`)

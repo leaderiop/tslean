@@ -66,13 +66,13 @@ describe("isUndef / isNull / isArray: decided by the operand's static type", () 
   const test = (op: string, type: TsirType) => e({ k: "typeTest", op, arg: v("x", type), value: null }, BOOL)
   const decided = (op: string, type: TsirType): readonly string[] => body(test(op, type), { x: type })
 
-  it("a list is an array, `undefined`/`void` is undefined, `null` is null; any other fixed kind is none of them", () => {
+  it("a list is an array, `undefined` is undefined, `null` is null; any other fixed kind is none of them, and a `void` may be any (T-P6-262)", () => {
     expect(decided("isArray", arr(NUM))).toEqual(["return true"])
     expect(decided("isArray", tup(NUM))).toEqual(["return true"])
     expect(decided("isArray", NUM)).toEqual(["return false"])
     expect(decided("isArray", UNDEF)).toEqual(["return false"])
     expect(decided("isUndef", UNDEF)).toEqual(["return true"])
-    expect(decided("isUndef", { k: "void" })).toEqual(["return true"])
+    expect(refusal(test("isUndef", { k: "void" }), { x: { k: "void" } })).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringMatching(/^at 1:1: a value of type `void` is read, and it may be any value/) })
     expect(decided("isUndef", NULL)).toEqual(["return false"])
     expect(decided("isUndef", arr(NUM))).toEqual(["return false"])
     expect(decided("isNull", NULL)).toEqual(["return true"])

@@ -68,8 +68,8 @@ describe("a variable read as a function value", () => {
     expect(value(mod("unary", fnType([NUM])), { functions: [unary] })).not.toContain("fun () =>")
   })
 
-  it("is not a thunk when the read's own function type takes a parameter", () => {
-    expect(value(mod("zero", fnType([NUM])), { functions: [zero] })).not.toContain("fun () =>")
+  it("drops the argument where the read's own function type takes a parameter and the function of the module takes none (T-P6-262)", () => {
+    expect(value(mod("zero", fnType([NUM])), { functions: [zero] })).toMatch(/^\(fun (\w+) => \(fun \(\) => TsLeanCorpus\.Input\.zero\) \(\)\)$/)
   })
 
   it("is the local itself for a parameter of a no-parameter function type (no module signature)", () => {
@@ -151,12 +151,18 @@ describe("strict equality with a nil constant", () => {
   })
 
   it("decides a nil-typed value statically by its own nil", () => {
-    for (const [type, nil] of [[UNDEF, "undef"], [VOID, "undef"], [NULL, "null"]] as const) {
+    for (const [type, nil] of [[UNDEF, "undef"], [NULL, "null"]] as const) {
       const params = { u: type }
       expect(value(eq(v("u", type), und), { params })).toBe(String(nil === "undef"))
       expect(value(eq(v("u", type), nul), { params })).toBe(String(nil === "null"))
       expect(value(eq(nul, v("u", type)), { params })).toBe(String(nil === "null"))
       expect(value(eq(v("u", type), und, true), { params })).toBe(String(nil !== "undef"))
+    }
+  })
+
+  it("decides nothing of a `void`, which may be any value (T-P6-262)", () => {
+    for (const test of [eq(v("u", VOID), und), eq(nul, v("u", VOID)), eq(v("u", VOID), und, true)]) {
+      expect(run(test, { params: { u: VOID } }).outcome).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringContaining("a value of type `void` is read") })
     }
   })
 

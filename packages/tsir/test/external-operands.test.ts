@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { programTypeTable, typeTable, type TsirExpr, type TsirType, type TsirTypeDecl } from "../src/index.ts"
-import { BUILTIN_FLOW_FACTS, canonicalModelId, catalogueRows, externalFixity, externalOperandRows, externalOperands, typeSays, type ExternalCall, type JudgedOperand } from "../src/builtins/index.ts"
+import { BUILTIN_FLOW_FACTS, canonicalModelId, catalogueRows, externalFixity, externalOperandRows, externalOperands, readsVoid, typeSays, type ExternalCall, type JudgedOperand } from "../src/builtins/index.ts"
 
 /** T-P6-293 (EL-COMP-013 §3): what an external may read of its operands that their encoding drops. The programs, and the
  * real Lean, are in the `external-lossy-arguments` tests of the front end and the translator. */
@@ -542,5 +542,22 @@ describe("externalOperands (T-P6-293)", () => {
     }
     expect(calls).toBeGreaterThan(10000)
     expect(new Set(unsafe)).toEqual(new Set())
+  })
+})
+
+describe("readsVoid (T-P6-262)", () => {
+  const VOID: TsirType = { k: "void" }
+  const reads = (k: "extCall" | "libCall", id: string, receiver: TsirExpr | null, ...args: TsirExpr[]): boolean =>
+    readsVoid({ k, [k === "extCall" ? "ext" : "model"]: id, ...(receiver === null ? {} : { receiver }), args, type: NUM, span } as never, TABLE)
+
+  it("an external reads its operands; what an adapter models holds the value at the type the program says", () => {
+    expect(reads("extCall", "x:pkg/source#f", null, variable(VOID))).toBe(true)
+    expect(reads("extCall", "x:pkg/source#f", null, variable(NUM))).toBe(false)
+    expect(reads("libCall", "pkg:effect/Effect#succeed", null, variable(VOID))).toBe(false)
+  })
+
+  it("every argument of `concat` may be a list", () => {
+    expect(reads("extCall", "x:es/Array#concat", variable(list(VOID)), variable(list(VOID)), variable(VOID))).toBe(true)
+    expect(reads("extCall", "x:es/Array#concat", variable(list(VOID)), variable(list(VOID)), variable(list(VOID)))).toBe(false)
   })
 })

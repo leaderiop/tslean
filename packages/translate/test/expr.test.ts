@@ -64,6 +64,8 @@ describe("fallibility classification", () => {
     ]) {
       expect(isMonadic(pure)).toBe(false)
     }
+    // A read at a type with one value cannot fail, whatever is there (T-P6-262).
+    for (const k of ["undef", "null", "void"] as const) expect(isMonadic(expr({ k: "index", arr: X, index: lit(0), type: { k } })), k).toBe(false)
   })
 })
 
@@ -95,7 +97,8 @@ describe("evaluation order (ANF)", () => {
 
   it("keeps short-circuit: a && f() does not evaluate f in the ANF bindings", () => {
     const e = expr({ k: "logic", op: "and", l: XB, r: expr({ k: "call", callee: "v:input.ts#f", args: [], type: { k: "bool" } }), type: { k: "bool" } })
-    const doBody = translated(e, { params: { x: { k: "bool" } } })
+    const f = functionOf("input.ts", "f", { result: { k: "bool" }, body: [{ k: "return", value: expr({ k: "lit", value: true }, { k: "bool" }) } as never] })
+    const doBody = translated(e, { params: { x: { k: "bool" } }, functions: [f] })
     // The fallible right operand is bound INSIDE the branch that reaches it.
     expect(doBody).toMatch(/^let and_\d+ ← if x then do$/m)
     // A module function is referenced by its qualified name (T-P2-55).
@@ -237,12 +240,12 @@ describe("type tests decided by the static type (T-P2-36)", () => {
     return outcome.status === "refused" ? `${outcome.code}: ${outcome.detail}` : bodyLines[bodyLines.length - 1]!
   }
 
-  it("isUndef: an option's absent value when it is `undefined`, a constant otherwise", () => {
+  it("isUndef: an option's absent value when it is `undefined`, a constant otherwise; a void may be any value (T-P6-262)", () => {
     expect(test("isUndef", opt(NUM, "undef"))).toBe("return (x).isNone")
     expect(test("isUndef", opt(NUM, "null"))).toBe("return false")
     expect(test("isUndef", NUM)).toBe("return false")
     expect(test("isUndef", { k: "undef" })).toBe("return true")
-    expect(test("isUndef", { k: "void" })).toBe("return true")
+    expect(test("isUndef", { k: "void" })).toMatch(/^TSL-E500: at 1:1: a value of type `void` is read/)
     expect(test("isUndef", { k: "null" })).toBe("return false")
   })
 

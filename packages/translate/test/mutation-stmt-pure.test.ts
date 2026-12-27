@@ -66,10 +66,9 @@ describe("unreachableEnd", () => {
     expect(unreachableEnd([run(lit(1))], undefined)).toEqual([])
   })
 
-  it("nothing for a void or undefined result (the block's value is `()`)", () => {
-    for (const result of [{ k: "void" }, { k: "undef" }] as TsirType[]) {
-      expect(unreachableEnd([run(lit(1))], result), result.k).toEqual([])
-    }
+  it("nothing for an undefined result (the block's value is `()`), `pure ()` for a void one, whose type is another (T-P6-262)", () => {
+    expect(unreachableEnd([run(lit(1))], { k: "undef" })).toEqual([])
+    expect(unreachableEnd([run(lit(1))], { k: "void" })).toEqual(["pure ()"])
   })
 
   it("`pure none` for a `T | undefined` result: falling off the end returns `undefined` (T-P6-31)", () => {

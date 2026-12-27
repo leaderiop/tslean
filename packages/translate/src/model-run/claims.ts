@@ -34,6 +34,8 @@ const EXTRACTS: Readonly<Record<string, (v: Value) => boolean>> = {
 export function narrowed(run: Run, v: Value, e: TsirExpr, declared: TsirType | undefined, what: string, scope: Scope, use: ConversionOverride): Value {
   const held = use.held === true
   const at_ = e.type
+  // A read at `void` says nothing of the value.
+  if (run.types.resolve(at_).k === "void") return v
   if (declared !== undefined && isUnknownType(declared)) return extracted(run, v, at_, what)
   if (isNil(v) && declared !== undefined && run.types.resolve(declared).k === "option" && !isOptionType(run.types.resolve(at_)) && !isNilType(run.types.resolve(at_))) {
     return fail("unsupported", `${what} (an absent value narrowed to its value type)`)

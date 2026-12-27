@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { collectExternalSignatures, externalSignature } from "../src/externals.ts"
+import { atKnownVoids } from "../src/void-values.ts"
 import type { ExternalSignature } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -134,7 +135,7 @@ function standIn(sig: ExternalSignature): string {
 const header = (mod: TsirModule): string => HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
 
 const probe = (e: Emitted, external: (sig: ExternalSignature) => string, guards: readonly string[]): string =>
-  [header(e.mod), "namespace TsLeanCorpus.External", ...collectExternalSignatures([e.mod]).map(external), "end TsLeanCorpus.External", e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
+  [header(e.mod), "namespace TsLeanCorpus.External", ...collectExternalSignatures(atKnownVoids([e.mod])).map(external), "end TsLeanCorpus.External", e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
 
 const shown = (v: unknown): string => (v instanceof Map ? `Map(${shown([...v])})` : Array.isArray(v) ? `[${v.map(shown).join(", ")}]` : (JSON.stringify(v) ?? "undefined"))
 
@@ -206,7 +207,7 @@ describe("an external whose signature holds `T | null | undefined` (T-P6-131)", 
     const expected = (c: string): string => `opaque f {ε : Type} (p0 : (List (${c} TsLean.JsNum))) (p1 : (${c} TsLean.JsNum)) (p2 : ((${c} TsLean.JsNum) → TsLean.JsResult ε (${c} TsLean.JsNum))) : TsLean.JsResult ε (${c} TsLean.JsNum)`
     expect([signature("undef"), signature("null"), signature("both")]).toEqual([expected("Option"), expected("Option /- null -/"), expected("TsLean.Nilable")])
     const unit = (k: "undef" | "null" | "void"): string => externalSignature("x:t/f", [{ k }], num).decl.replace(/^.*?\(p0/, "(p0")
-    expect([unit("undef"), unit("void"), unit("null")]).toEqual(["Unit", "Unit", "Unit /- null -/"].map((t) => `(p0 : ${t}) : TsLean.JsResult ε TsLean.JsNum`))
+    expect([unit("undef"), unit("void"), unit("null")]).toEqual(["Unit", "TsLean.JsVoid", "Unit /- null -/"].map((t) => `(p0 : ${t}) : TsLean.JsResult ε TsLean.JsNum`))
     // The receiver of a chain is still its payload, whichever nils it may hold.
     const chained = (none: "undef" | "both"): string => externalSignature("x:t/f", [], opt("undef"), { k: "option", some: list(num), none }).decl
     expect(chained("both")).toBe(chained("undef"))

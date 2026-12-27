@@ -35,7 +35,6 @@ export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, 
       return `(${term} != 0)`
     case "undef":
     case "null":
-    case "void":
       return "false"
     case "array":
     case "tuple":
