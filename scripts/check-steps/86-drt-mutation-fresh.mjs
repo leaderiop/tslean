@@ -14,9 +14,6 @@ export const title = "DRT mutation report .reports/tsl/drt/mutation.json is what
  * library, `Shapes.lean`, the harness, a version. Such a change comes several times a day, and each would cost a run of
  * every mutant (D-35). `node scripts/drt-mutation.mjs --check-fresh` without `--scope program` fails on both.
  *
- * A report without keys (`tsl-drt-mutation/0`, before the first run of T-P6-402's generator) is held to the one digest it
- * has: `lean/TsLeanCorpus/Apps/*.lean` and the synthetic backward program.
- *
  * In-process (no child process): `checkFresh` is imported from the script. The
  * `root` option is for the tests (default: this repository). */
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..")

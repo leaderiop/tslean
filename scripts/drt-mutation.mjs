@@ -134,13 +134,11 @@
  *   of the register, there is no survivor, error, or wrong or stale claim, and the
  *   key of every result is the current one. With `--scope program` (check-step 86)
  *   results that are stale only by an input all of them share are counted and named
- *   and do not fail. A report without keys (`tsl-drt-mutation/0`) is held to its one
- *   `corpus` digest instead. It builds nothing and runs no DRT; it takes a few
- *   seconds, most of them to translate the corpus.
+ *   and do not fail. It builds nothing and runs no DRT; it takes a few seconds, most
+ *   of them to translate the corpus.
  *   Exit 0 all of it holds; 1 a well-formed report that fails (each failing field and
  *   the regeneration command printed); 2 a missing or malformed report.
  */
-import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -848,10 +846,10 @@ export function parseArgs(argv) {
   return a
 }
 
-/** What the `corpus` digest of a report without keys covers: the generated corpus (`lean/TsLeanCorpus/Apps/*.lean`) and the synthetic
+/** The files the mutants are found in and made from: the generated corpus (`lean/TsLeanCorpus/Apps/*.lean`) and the synthetic
  * backward program of the post-state class (T-RUN-11): its source files (as read under `root`) and the Lean the
  * translator generates from them, which the post-state mutants edit. A program entry has `program: true`; the corpus
- * enumerations see only {@link leanCorpus}. A change to any of them makes the committed report stale. */
+ * enumerations see only {@link leanCorpus}. */
 export function corpusFiles(root, prog = program) {
   const dir = join(root, APPS)
   const lean = readdirSync(dir)
@@ -897,8 +895,6 @@ export function scopeOf(lean) {
     return known.get(mutant)
   }
 }
-
-export const digest = (files) => createHash("sha256").update(files.map((f) => `${f.file}\n${f.text}`).join("\0")).digest("hex").slice(0, 16)
 
 /** Every mutant of the corpus under `root`, in report order: the one enumeration, which a run executes, `--list` prints
  * and {@link checkFresh} compares a report's ids with. `files` is `corpusFiles(root, prog)`. */
@@ -948,23 +944,21 @@ const FAILURE_TOTALS = ["survived", "errors", "wrongEquivalenceClaims", "staleEq
 function malformed(report) {
   const object = (x) => typeof x === "object" && x !== null && !Array.isArray(x)
   if (!object(report)) return "is not a JSON object"
-  if (hasKeys(report)) {
-    if (!object(report.inputs) || !object(report.inputs.program) || !object(report.inputs.shared)) return 'has no "inputs" object with the sets "program" and "shared"'
-    if (typeof report.claim !== "string" || !Array.isArray(report.olderThanShared?.mutants) || !Array.isArray(report.olderThanShared.changed)) return 'does not say which results are older than the inputs all share ("claim", "olderThanShared")'
-  } else if (typeof report.corpus !== "string" || !/^[0-9a-f]{16}$/.test(report.corpus)) return 'has no 16-hex-digit "corpus" field'
+  if (report.format !== FORMAT) return `is not a report of the format ${FORMAT}`
+  if (!object(report.inputs) || !object(report.inputs.program) || !object(report.inputs.shared)) return 'has no "inputs" object with the sets "program" and "shared"'
+  if (typeof report.claim !== "string" || !Array.isArray(report.olderThanShared?.mutants) || !Array.isArray(report.olderThanShared.changed)) return 'does not say which results are older than the inputs all share ("claim", "olderThanShared")'
   if (!Array.isArray(report.selection)) return 'has no "selection" array'
   if (!object(report.totals)) return 'has no "totals" object'
   if (!Array.isArray(report.mutants)) return 'has no "mutants" array'
   const claim = (m) => m.equivalence === null || typeof m.equivalence === "string"
   const keyed = (m) => object(m.key) && ["mutation", "program", "shared"].every((part) => typeof m.key[part] === "string") && report.inputs.program[m.key.program] !== undefined && report.inputs.shared[m.key.shared] !== undefined
-  const bad = report.mutants.findIndex((m) => !object(m) || (hasKeys(report) && !keyed(m)) || typeof m.id !== "string" || !STATUSES.includes(m.status) || (["killed", "survived"].includes(m.status) && !claim(m)))
-  return bad === -1 ? null : `has a malformed entry mutants[${bad}] (an id, a known status, an equivalence when killed or survived${hasKeys(report) ? ", and a key whose inputs the report lists" : ""})`
+  const bad = report.mutants.findIndex((m) => !object(m) || !keyed(m) || typeof m.id !== "string" || !STATUSES.includes(m.status) || (["killed", "survived"].includes(m.status) && !claim(m)))
+  return bad === -1 ? null : `has a malformed entry mutants[${bad}] (an id, a known status, an equivalence when killed or survived, and a key whose inputs the report lists)`
 }
 
-/** The format of a report whose results carry their keys (T-P6-402, D-35). A report of `tsl-drt-mutation/0` has none: it
- * is judged by the one `corpus` digest it has, and no run keeps a result of it. */
-const KEYED_FORMAT = "tsl-drt-mutation/1"
-const hasKeys = (report) => report?.format === KEYED_FORMAT
+/** The format of a report: each result carries its key (T-P6-402, D-35). One of `tsl-drt-mutation/0`, which had one digest
+ * of the corpus in their place, is malformed. */
+const FORMAT = "tsl-drt-mutation/1"
 
 /** The fields of a mutant's entry that its run gave. The others are read from the corpus and from the register of
  * equivalences each time a report is written, so a changed claim needs no run. */
@@ -1057,34 +1051,25 @@ export function checkFresh(root, out = DEFAULT_OUT, prog = program, { scope = "a
   if (problem !== undefined) return { code: 2, message: `drt-mutation: --check-fresh: ${name} ${problem}; ${problem === "is missing" ? "generate" : "regenerate"} it with \`${REGENERATE}\`` }
 
   const problems = []
-  let notes = []
   const files = corpusFiles(root, prog)
-  const current = digest(files)
-  if (!hasKeys(report) && report.corpus !== current) {
-    problems.push(`it is STALE: its corpus is ${report.corpus}, the current corpus is ${current}`)
-  } else {
-    // A report without keys: only for the same corpus, the mutant ids of another text say no more than the digest does.
-    const { lean, all } = enumerateMutants(root, files, prog)
-    const enumerated = new Set(all.map((m) => m.id))
-    const ids = report.mutants.map((m) => m.id)
-    const reported = new Set(ids)
-    const missing = [...enumerated].filter((id) => !reported.has(id))
-    const extra = [...reported].filter((id) => !enumerated.has(id))
-    const duplicate = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))]
-    if (missing.length > 0) problems.push(`mutants lacks ${missing.length} current mutant(s): ${some(missing)}`)
-    if (extra.length > 0) problems.push(`mutants has ${extra.length} id(s) that --list does not print: ${some(extra)}`)
-    if (duplicate.length > 0) problems.push(`mutants repeats ${duplicate.length} id(s): ${some(duplicate)}`)
-    if (hasKeys(report)) {
-      const settings = settingsOf({ profile: DEFAULT_PROFILE, seed: null, cases: null })
-      const stale = staleResults(report, all, mutantKeys({ repo: REPOSITORY, root: resolve(root), corpus: lean, scope: scopeOf(lean), prog, mutantLean: MUTANT_LEAN, settings }), scope)
-      problems.push(...stale.problems)
-      notes = stale.notes
-      const claim = report.mutants.filter((m) => ["killed", "survived"].includes(m.status) && m.equivalence !== (claims[m.id] ?? null)).map((m) => m.id)
-      if (claim.length > 0) problems.push(`${claim.length} equivalence claim(s) are not those of the register: ${some(claim)}`)
-      const unnamed = Object.keys(claims).filter((id) => !enumerated.has(id))
-      if (unnamed.length !== report.totals.staleEquivalenceClaims) problems.push(`totals.staleEquivalenceClaims is ${JSON.stringify(report.totals.staleEquivalenceClaims)}, but the register gives ${unnamed.length}`)
-    }
-  }
+  const { lean, all } = enumerateMutants(root, files, prog)
+  const enumerated = new Set(all.map((m) => m.id))
+  const ids = report.mutants.map((m) => m.id)
+  const reported = new Set(ids)
+  const missing = [...enumerated].filter((id) => !reported.has(id))
+  const extra = [...reported].filter((id) => !enumerated.has(id))
+  const duplicate = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))]
+  if (missing.length > 0) problems.push(`mutants lacks ${missing.length} current mutant(s): ${some(missing)}`)
+  if (extra.length > 0) problems.push(`mutants has ${extra.length} id(s) that --list does not print: ${some(extra)}`)
+  if (duplicate.length > 0) problems.push(`mutants repeats ${duplicate.length} id(s): ${some(duplicate)}`)
+  const settings = settingsOf({ profile: DEFAULT_PROFILE, seed: null, cases: null })
+  const stale = staleResults(report, all, mutantKeys({ repo: REPOSITORY, root: resolve(root), corpus: lean, scope: scopeOf(lean), prog, mutantLean: MUTANT_LEAN, settings }), scope)
+  problems.push(...stale.problems)
+  const notes = stale.notes
+  const claim = report.mutants.filter((m) => ["killed", "survived"].includes(m.status) && m.equivalence !== (claims[m.id] ?? null)).map((m) => m.id)
+  if (claim.length > 0) problems.push(`${claim.length} equivalence claim(s) are not those of the register: ${some(claim)}`)
+  const unnamed = Object.keys(claims).filter((id) => !enumerated.has(id))
+  if (unnamed.length !== report.totals.staleEquivalenceClaims) problems.push(`totals.staleEquivalenceClaims is ${JSON.stringify(report.totals.staleEquivalenceClaims)}, but the register gives ${unnamed.length}`)
   if (report.selection.length > 0) problems.push(`selection is ${JSON.stringify(report.selection)}, not [] (a partial --only run)`)
   for (const [field, expected] of [["profile", DEFAULT_PROFILE], ["seed", DEFAULT_SEED], ["casesPerFunction", PR_CASES]]) {
     if (report[field] !== expected) problems.push(`${field} is ${JSON.stringify(report[field])}, not the default ${JSON.stringify(expected)}`)
@@ -1095,7 +1080,7 @@ export function checkFresh(root, out = DEFAULT_OUT, prog = program, { scope = "a
     if (FAILURE_TOTALS.includes(field) && expected !== 0) problems.push(`totals.${field} must be 0, not ${JSON.stringify(expected)}`)
   }
   if (problems.length === 0) {
-    const what = hasKeys(report) ? `${report.mutants.length} mutants, each with its key` : `corpus ${current}, ${report.mutants.length} mutants; it has no keys: a change of the library, the oracles or the harness is not seen`
+    const what = `${report.mutants.length} mutants, each with its key`
     if (notes.length === 0) return { code: 0, message: `drt-mutation: --check-fresh: ${name} is fresh (${what})` }
     return { code: 0, message: `drt-mutation: --check-fresh: ${name} holds for the current modules, but not for all inputs (${what}):\n${notes.map((n) => `  - ${n}\n`).join("")}The next complete run repeats them (D-35).` }
   }
@@ -1196,7 +1181,7 @@ export async function main(argv, deps = {}) {
   /** The kept results that are older than a shared input (`--scope program`), and the inputs that changed. */
   const older = { mutants: [], changed: new Set() }
   const reasons = { new: 0, mutation: 0, program: 0, shared: 0, failed: 0 }
-  const before = new Map((hasKeys(earlier) ? earlier.mutants : []).map((m) => [m.id, m]))
+  const before = new Map((earlier?.mutants ?? []).map((m) => [m.id, m]))
   for (const m of selected) {
     const old = before.get(m.id)
     // An error is not a result: it is always repeated.
@@ -1253,7 +1238,7 @@ export async function main(argv, deps = {}) {
   const enumerated = new Set(all.map((m) => m.id))
   const staleClaims = Object.keys(claims).filter((id) => !enumerated.has(id))
   const report = {
-    format: KEYED_FORMAT,
+    format: FORMAT,
     claim: CLAIM,
     olderThanShared: { results: older.mutants.length, changed: [...older.changed].sort(), mutants: older.mutants },
     profile: args.profile,

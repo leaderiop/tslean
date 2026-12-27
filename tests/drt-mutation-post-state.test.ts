@@ -9,7 +9,6 @@ import {
   POST_SHAPES,
   backwardDecls,
   corpusFiles,
-  digest,
   emptyPostClasses,
   emptyPostMessages,
   enumeratePostState,
@@ -357,7 +356,9 @@ describe("an empty post class fails loudly (never a silent pass)", () => {
   })
 })
 
-describe("the report's corpus digest covers the synthetic program", () => {
+describe("the files the report depends on cover the synthetic program", () => {
+  const digest = (files: ReturnType<typeof corpusFiles>): string => JSON.stringify(files)
+
   /** A repository-shaped root: one corpus file and the program's source files. */
   function makeRoot(): string {
     const root = mkdtempSync(join(tmpdir(), "tsl-drt-mutation-digest-"))
@@ -392,7 +393,7 @@ describe("the report's corpus digest covers the synthetic program", () => {
     expect(leanCorpus(files).map((f) => f.file)).toEqual(["lean/TsLeanCorpus/Apps/A.lean"])
   })
 
-  it("a change to a source file of the program changes the digest (the committed report goes stale)", () => {
+  it("a change to a source file of the program changes them (its results go stale)", () => {
     const root = makeRoot()
     const before = digest(corpusFiles(root))
     expect(digest(corpusFiles(root))).toBe(before)
@@ -409,7 +410,7 @@ describe("the report's corpus digest covers the synthetic program", () => {
     expect(digest(corpusFiles(root))).not.toBe(before)
   })
 
-  it("a program source that is missing is a loud error, not a smaller digest", () => {
+  it("a program source that is missing is a loud error, not fewer files", () => {
     const root = makeRoot()
     rmSync(join(root, PROGRAM_SOURCES[0]!))
     expect(() => corpusFiles(root)).toThrow()

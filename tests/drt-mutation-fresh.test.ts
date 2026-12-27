@@ -4,7 +4,9 @@ import { dirname, join, resolve } from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_SEED } from "../packages/cli/src/commands/drt.ts"
 import { PR_CASES } from "../packages/cli/src/pipeline/drt-corpus.ts"
-import { DEFAULT_OUT, REGENERATE, checkFresh, corpusFiles, digest, enumerateMutants, main, totalsOf } from "../scripts/drt-mutation.mjs"
+import { DEFAULT_OUT, REGENERATE, MUTANT_LEAN, checkFresh, corpusFiles, enumerateMutants, leanCorpus, main, scopeOf, totalsOf } from "../scripts/drt-mutation.mjs"
+import { mutantKeys } from "../scripts/lib/drt-mutation-key.mjs"
+import * as program from "../packages/cli/test/support/drt-post-state-program.ts"
 import { PROGRAM_SOURCES } from "../packages/cli/test/support/drt-post-state-program.ts"
 
 /* T-RUN-07, T-TRK-45: the gate of the committed DRT mutation report.
@@ -26,30 +28,34 @@ afterAll(() => {
   for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-type Entry = { id: string; status: string; equivalence?: string | null; profile?: string }
-type Report = { profile: string; seed: number; casesPerFunction: number; corpus: string; selection: string[]; totals: Record<string, number | null>; mutants: Entry[] }
+type Entry = { id: string; key: { mutation: string; program: string; shared: string }; status: string; equivalence?: string | null; profile?: string }
+type Report = { profile: string; seed: number; casesPerFunction: number; format: string; claim: string; olderThanShared: object; inputs: Record<"program" | "shared", Record<string, object>>; selection: string[]; totals: Record<string, number | null>; mutants: Entry[] }
 type Program = Parameters<typeof corpusFiles>[1]
 
 const TOTALS = { killedNightly: 0, survived: 0, equivalent: 0, uncompared: 0, outsideOnly: 0, unreachable: 0, stillborn: 0, errors: 0, wrongEquivalenceClaims: 0, staleEquivalenceClaims: 0, score: 100, killRate: 100 }
 
-/** What a complete, passing, default run over `root` writes, as far as the gate reads it: every mutant killed. The totals
- * are written out here, not computed by the script. */
+/** What a complete, passing, default run over `root` writes, as far as the gate reads it: every mutant killed, each with
+ * its key. The totals are written out here, not computed by the script. */
 function completeReport(root: string, prog?: Program): Report {
   const files = corpusFiles(root, prog)
-  const mutants = (enumerateMutants(root, files, prog) as { all: { id: string }[] }).all.map((m) => ({ id: m.id, status: "killed", equivalence: null }))
-  return { profile: "pr", seed: DEFAULT_SEED, casesPerFunction: PR_CASES, corpus: digest(files), selection: [], totals: { mutants: mutants.length, killed: mutants.length, ...TOTALS }, mutants }
+  const corpus = leanCorpus(files)
+  const keys = mutantKeys({ repo: REPO, root, corpus, scope: scopeOf(corpus), prog: prog ?? program, mutantLean: MUTANT_LEAN, settings: { profile: "pr", seed: DEFAULT_SEED, cases: PR_CASES } })
+  const mutants = enumerateMutants(root, files, prog).all.map((m) => ({ id: m.id, status: "killed", equivalence: null, key: keys.keyOf(m, { escalated: false, node: process.version }) }))
+  return {
+    format: "tsl-drt-mutation/1", claim: "", olderThanShared: { results: 0, changed: [], mutants: [] }, profile: "pr", seed: DEFAULT_SEED, casesPerFunction: PR_CASES, selection: [],
+    inputs: keys.inputs as Report["inputs"], totals: { mutants: mutants.length, killed: mutants.length, ...TOTALS }, mutants,
+  }
 }
 
 const json = (report: unknown): string => `${JSON.stringify(report, null, 2)}\n`
 
-/** A repository-shaped root: two corpus files and the synthetic program's sources, with the complete report of that tree
+/** A repository-shaped root: two corpus files with mutants and the synthetic program's sources, with the complete report of that tree
  * (a fresh report) unless `report` says otherwise (`null`: no report). */
 function makeRoot(report: string | null | "fresh" = "fresh"): string {
   const root = mkdtempSync(join(tmpdir(), "tsl-drt-mutation-fresh-"))
   scratch.push(root)
   mkdirSync(join(root, "lean/TsLeanCorpus/Apps"), { recursive: true })
-  writeFileSync(join(root, "lean/TsLeanCorpus/Apps/A.lean"), "-- generated from apps/a.ts\ndef a : Nat := 1\n")
-  writeFileSync(join(root, "lean/TsLeanCorpus/Apps/B.lean"), "-- generated from apps/b.ts\ndef b : Nat := 2\n")
+  for (const m of ["a", "b"]) writeFileSync(join(root, `lean/TsLeanCorpus/Apps/${m.toUpperCase()}.lean`), `import TsLean\n-- generated from apps/${m}.ts\ndef ${m} (x : TsLean.JsNum) := do\n  let r ← TsLean.JsNum.lt x (TsLean.JsNum.int 5)\n-- end\n`)
   for (const rel of PROGRAM_SOURCES) {
     mkdirSync(dirname(join(root, rel)), { recursive: true })
     cpSync(join(REPO, rel), join(root, rel))
@@ -70,50 +76,44 @@ function flipOneByte(root: string, rel: string): void {
   writeFileSync(file, `${text.slice(0, i)}${text[i] === "x" ? "y" : "x"}${text.slice(i + 1)}`)
 }
 
-const committedCorpus = (root: string): string => (JSON.parse(readFileSync(join(root, DEFAULT_OUT), "utf8")) as { corpus: string }).corpus
+const editOf = (root: string, rel: string, edit: (r: Report) => void): void => {
+  const report = JSON.parse(readFileSync(join(root, rel), "utf8")) as Report
+  edit(report)
+  writeFileSync(join(root, rel), json(report))
+}
 
 describe("drt-mutation --check-fresh (T-RUN-07)", () => {
-  it("the committed report of this repository is fresh: its corpus is the digest of every corpus file (exit 0)", () => {
-    // Since T-P6-402 a run writes a key for each result instead of the one digest; until its first complete run the
-    // committed report has the digest.
-    if ((JSON.parse(readFileSync(join(REPO, DEFAULT_OUT), "utf8")) as { format: string }).format === "tsl-drt-mutation/1") {
-      const keyed = checkFresh(REPO, DEFAULT_OUT, undefined, { scope: "program" })
-      expect({ code: keyed.code, message: keyed.message }).toEqual({ code: 0, message: keyed.message })
-      return
-    }
-    const r = checkFresh(REPO)
-    expect(r.message).toContain(committedCorpus(REPO))
-    expect(r.code).toBe(0)
-    expect(committedCorpus(REPO)).toBe(digest(corpusFiles(REPO)))
+  it("the committed report of this repository holds for the current mutants and modules (exit 0)", () => {
+    const r = checkFresh(REPO, DEFAULT_OUT, undefined, { scope: "program" })
+    expect({ code: r.code, message: r.message }).toEqual({ code: 0, message: r.message })
   })
 
-  it("equal hash passes on a scratch root", () => {
+  it("the current keys pass on a scratch root", () => {
     const root = makeRoot()
     expect(checkFresh(root).code).toBe(0)
   })
 
-  it("a one-byte change to a generated corpus file fails, naming both hashes and the regeneration command", () => {
+  it("a one-byte change to a generated corpus file fails, naming the file, its mutants alone and the regeneration command", () => {
     const root = makeRoot()
-    const before = committedCorpus(root)
     flipOneByte(root, "lean/TsLeanCorpus/Apps/B.lean")
-    const now = digest(corpusFiles(root))
-    expect(now).not.toBe(before)
     const r = checkFresh(root)
     expect(r.code).toBe(1)
-    expect(r.message).toContain(before)
-    expect(r.message).toContain(now)
+    const own = completeReport(root).mutants.filter((m) => m.id.startsWith("apps/b.ts#"))
+    expect(own.length).toBeGreaterThan(0)
+    expect(r.message).toMatch(/results are STALE, their modules changed: apps\/b\.ts#/)
+    expect(r.message).toContain("changed since: lean/TsLeanCorpus/Apps/B.lean\n")
+    expect(r.message).not.toContain("apps/a.ts#")
     expect(r.message).toContain(REGENERATE)
     expect(r.message).toContain(DEFAULT_OUT)
   })
 
-  it("a one-byte change to a source file of the synthetic backward program fails (the digest covers it too)", () => {
+  it("a one-byte change to a source file of the synthetic backward program fails (its mutants depend on it)", () => {
     const root = makeRoot()
-    const before = committedCorpus(root)
     flipOneByte(root, PROGRAM_SOURCES[0]!)
     const r = checkFresh(root)
     expect(r.code).toBe(1)
-    expect(r.message).toContain(before)
-    expect(r.message).toContain(digest(corpusFiles(root)))
+    expect(r.message).toContain(`changed since: ${PROGRAM_SOURCES[0]!}\n`)
+    expect(r.message).toMatch(/their modules changed: post-/)
   })
 
   it("a missing report is exit 2, never fresh", () => {
@@ -123,34 +123,26 @@ describe("drt-mutation --check-fresh (T-RUN-07)", () => {
     expect(r.message).toMatch(/missing/)
   })
 
-  it("a malformed report (not JSON, or no 16-hex corpus field) is exit 2", () => {
-    expect(checkFresh(makeRoot("{ not json\n")).code).toBe(2)
-    const noCorpus: Partial<Report> = completeReport(makeRoot(null))
-    delete noCorpus.corpus
-    expect(checkFresh(makeRoot(json(noCorpus))).code).toBe(2)
-    expect(checkFresh(makeRoot(`${JSON.stringify({ corpus: "XYZ" })}\n`)).code).toBe(2)
-    expect(checkFresh(makeRoot("[]\n")).code).toBe(2)
-    expect(checkFresh(makeRoot("null\n")).code).toBe(2)
+  it("a malformed report (not JSON, or no object) is exit 2", () => {
+    for (const text of ["{ not json\n", "[]\n", "null\n", "{}\n"]) expect(checkFresh(makeRoot(text)).code, text).toBe(2)
   })
 
-  it("a hex corpus of the wrong length (15, 17 or 6 digits) is malformed, exit 2, not stale (review F2)", () => {
-    for (const corpus of ["0123456789abcde", "0123456789abcdef0", "abc123"]) {
-      const r = checkFresh(makeRoot(`${JSON.stringify({ corpus })}\n`))
-      expect(r.code, corpus).toBe(2)
-      expect(r.message, corpus).toMatch(/16-hex-digit/)
-    }
+  it("a report of the old format, whose one corpus digest stood for every key, is malformed, exit 2, not fresh (D-35 K6)", () => {
+    const root = makeRoot()
+    editOf(root, DEFAULT_OUT, (r) => {
+      Object.assign(r, { format: "tsl-drt-mutation/0", corpus: "0123456789abcdef" })
+    })
+    const r = checkFresh(root)
+    expect(r.code).toBe(2)
+    expect(r.message).toContain("is not a report of the format tsl-drt-mutation/1")
+    expect(r.message).toContain(REGENERATE)
   })
 
-  it("the digest is the one of the program passed in, not of the default program (review F3)", async () => {
+  it("the keys are those of the program passed in, not of the default program (review F3)", async () => {
     const custom = { PROGRAM_SOURCES: [PROGRAM_SOURCES[0]!], programLean: () => [{ file: "Custom/Program.lean", text: "def custom : Nat := 7\n" }] }
     const root = makeRoot()
-    const defaultDigest = committedCorpus(root)
-    const customDigest = digest(corpusFiles(root, custom))
-    expect(customDigest).not.toBe(defaultDigest)
     expect(checkFresh(root).code).toBe(0)
-    const r = checkFresh(root, DEFAULT_OUT, custom)
-    expect(r.code).toBe(1)
-    expect(r.message).toContain(customDigest)
+    expect(checkFresh(root, DEFAULT_OUT, custom).code).toBe(1)
     // The mutant ids are the passed program's too: `custom` has no backward function, the default program has some.
     const postIds = (r: Report): string[] => r.mutants.map((m) => m.id).filter((id) => id.startsWith("post-"))
     expect(postIds(completeReport(root)).length).toBeGreaterThan(0)
@@ -186,11 +178,9 @@ describe("drt-mutation --check-fresh (T-RUN-07)", () => {
     const fresh = makeRoot()
     expect(await main(["--check-fresh", "--root", fresh], deps)).toBe(0)
     const stale = makeRoot()
-    const before = committedCorpus(stale)
     flipOneByte(stale, "lean/TsLeanCorpus/Apps/A.lean")
     expect(await main(["--check-fresh", "--root", stale], deps)).toBe(1)
-    expect(error.mock.calls.flat().join("\n")).toContain(before)
-    expect(error.mock.calls.flat().join("\n")).toContain(digest(corpusFiles(stale)))
+    expect(error.mock.calls.flat().join("\n")).toContain("changed since: lean/TsLeanCorpus/Apps/A.lean\n")
     expect(await main(["--check-fresh", "--root", makeRoot(null)], deps)).toBe(2)
     expect(log.mock.calls.flat().join("\n")).toMatch(/fresh/)
   })
@@ -205,7 +195,6 @@ describe("drt-mutation --check-fresh (T-RUN-07)", () => {
     // The default report is missing: only `other/m.json` can make the run fresh.
     const root = makeRoot(null)
     mkdirSync(join(root, "other"), { recursive: true })
-    const current = digest(corpusFiles(root))
     const fresh = json(completeReport(root))
     writeFileSync(join(root, "other/m.json"), fresh)
     expect(await main(["--check-fresh", "--root", root, "--out", "other/m.json"], deps)).toBe(0)
@@ -213,14 +202,14 @@ describe("drt-mutation --check-fresh (T-RUN-07)", () => {
     // A stale `other/m.json` while the default report is fresh: still exit 1, naming other/m.json.
     mkdirSync(dirname(join(root, DEFAULT_OUT)), { recursive: true })
     writeFileSync(join(root, DEFAULT_OUT), fresh)
-    writeFileSync(join(root, "other/m.json"), json({ ...completeReport(root), corpus: "0123456789abcdef" }))
+    writeFileSync(join(root, "other/m.json"), fresh)
+    editOf(root, "other/m.json", (r) => { r.mutants[0]!.key.mutation = "0123456789abcdef" })
     expect(await main(["--check-fresh", "--root", root], deps)).toBe(0)
     error.mockClear()
     expect(await main(["--check-fresh", "--root", root, "--out", "other/m.json"], deps)).toBe(1)
     const text = error.mock.calls.flat().join("\n")
     expect(text).toContain("other/m.json")
-    expect(text).toContain("0123456789abcdef")
-    expect(text).toContain(current)
+    expect(text).toMatch(/1 of \d+ results are STALE, the edit or its reach changed/)
   })
 
   it("check-step 86 runs --check-fresh on this repository and passes on the committed report", async () => {
@@ -246,14 +235,14 @@ describe("drt-mutation --check-fresh (T-RUN-07)", () => {
 })
 
 describe("drt-mutation --check-fresh refuses a report that is not one complete, passing, default run (T-TRK-45, D-22 M5)", () => {
-  /** The gate's answer on the complete report of a scratch root after `edit`. */
-  function check(edit: (report: Report) => void): { code: number; message: string } {
+  /** The gate's answer on the complete report of a scratch root after `edit`; `claims`: the register of equivalences. */
+  function check(edit: (report: Report) => void, claims: (report: Report) => Record<string, string> = () => ({})): { code: number; message: string } {
     const root = makeRoot(null)
     const report = completeReport(root)
     edit(report)
     mkdirSync(dirname(join(root, DEFAULT_OUT)), { recursive: true })
     writeFileSync(join(root, DEFAULT_OUT), json(report))
-    return checkFresh(root)
+    return checkFresh(root, DEFAULT_OUT, undefined, { claims: claims(report) })
   }
   /** Exit 1 with exactly the problem lines matching `fields`, in order, and the regeneration command. */
   function refused(r: { code: number; message: string }, ...fields: RegExp[]): void {
@@ -283,7 +272,7 @@ describe("drt-mutation --check-fresh refuses a report that is not one complete, 
 
   it("an extra id", () => {
     refused(check((r) => {
-      r.mutants.push({ id: "apps/gone.ts#f:if-negate:0", status: "killed", equivalence: null })
+      r.mutants.push({ ...r.mutants[0]!, id: "apps/gone.ts#f:if-negate:0" })
       r.totals.mutants = r.totals.killed = r.mutants.length
     }), /mutants has 1 id\(s\) that --list does not print: apps\/gone\.ts#f:if-negate:0/)
   })
@@ -315,12 +304,12 @@ describe("drt-mutation --check-fresh refuses a report that is not one complete, 
       Object.assign(r.mutants[0]!, { status: "survived", equivalence: "no input distinguishes it" })
       r.totals.killed = r.mutants.length - 1
       r.totals.equivalent = 1
-    }).code).toBe(0)
+    }, (r) => ({ [r.mutants[0]!.id]: "no input distinguishes it" })).code).toBe(0)
   })
 
   it("an error", () => {
     refused(check((r) => {
-      r.mutants[0] = { id: r.mutants[0]!.id, status: "error" }
+      r.mutants[0] = { id: r.mutants[0]!.id, key: r.mutants[0]!.key, status: "error" }
       Object.assign(r.totals, totalsOf(r.mutants, 0))
       expect(r.totals.errors).toBe(1)
     }), /totals\.errors must be 0, not 1/)
@@ -330,9 +319,9 @@ describe("drt-mutation --check-fresh refuses a report that is not one complete, 
     refused(check((r) => {
       r.mutants[0]!.equivalence = "claimed, but killed"
       r.totals.wrongEquivalenceClaims = 1
-    }), /totals\.wrongEquivalenceClaims must be 0, not 1/)
-    refused(check((r) => { r.totals.staleEquivalenceClaims = 1 }), /totals\.staleEquivalenceClaims must be 0, not 1/)
-    refused(check((r) => { delete r.totals.staleEquivalenceClaims }), /totals\.staleEquivalenceClaims must be 0/)
+    }, (r) => ({ [r.mutants[0]!.id]: "claimed, but killed" })), /totals\.wrongEquivalenceClaims must be 0, not 1/)
+    refused(check((r) => { r.totals.staleEquivalenceClaims = 1 }, () => ({ "no such mutant": "a claim" })), /totals\.staleEquivalenceClaims must be 0, not 1/)
+    refused(check((r) => { delete r.totals.staleEquivalenceClaims }), /totals\.staleEquivalenceClaims is undefined, but the register gives 0/, /totals\.staleEquivalenceClaims must be 0/)
   })
 
   it("totals that disagree with the entries: every total is recomputed, and a hidden survivor is named", () => {
@@ -352,10 +341,12 @@ describe("drt-mutation --check-fresh refuses a report that is not one complete, 
       (r) => { r.totals = [] },
       (r) => { delete (r as Partial<typeof r>).mutants },
       (r) => { r.mutants[0] = null },
-      (r) => { r.mutants[0] = { status: "killed", equivalence: null } },
+      (r) => { delete (r.mutants[0] as Partial<Entry>).id },
       (r) => { r.mutants[0] = { ...(r.mutants[0] as Entry), status: "skipped" } },
-      (r) => { r.mutants[0] = { id: (r.mutants[0] as Entry).id, status: "survived" } },
-      (r) => { r.mutants[0] = { id: (r.mutants[0] as Entry).id, status: "killed" } },
+      (r) => { r.mutants[0] = { id: (r.mutants[0] as Entry).id, key: (r.mutants[0] as Entry).key, status: "survived" } },
+      (r) => { r.mutants[0] = { id: (r.mutants[0] as Entry).id, key: (r.mutants[0] as Entry).key, status: "killed" } },
+      (r) => { delete (r.mutants[0] as Partial<Entry>).key },
+      (r) => { delete r.inputs },
     ]
     for (const edit of edits) {
       const r = check(edit as unknown as (r: Report) => void)

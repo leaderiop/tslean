@@ -128,14 +128,12 @@ export function parseArgs(argv: readonly string[]): MutationArgs
  * `deps.program` replaces the synthetic backward program, `deps.equivalent` the equivalence claims of the default root
  * (test seams). */
 export function main(argv: readonly string[], deps?: { readonly program?: SyntheticProgram; readonly equivalent?: Readonly<Record<string, string>>; readonly build?: unknown; readonly drt?: unknown }): Promise<number>
-/** The corpus files the report's digest covers: the generated Lean and the synthetic program (sources and generated Lean). */
+/** The files the mutants are found in and made from: the generated Lean and the synthetic program (sources and generated Lean). */
 export function corpusFiles(root: string, program?: SyntheticProgram): CorpusFile[]
 /** `corpusFiles` without the synthetic program's entries. */
 export function leanCorpus(files: readonly CorpusFile[]): CorpusFile[]
 /** The oracle files of the generated corpus. */
 export function corpusOracleFiles(root: string): CorpusFile[]
-/** The report's `corpus` digest of `files`. */
-export function digest(files: readonly CorpusFile[]): string
 /** The status of a corpus mutant from the DRT report of its run and of the unmutated run (T-P4-13): a confirmed
  * divergence kills; a flaky or harness record is an error; an outside count above the unmutated run's kills
  * (`outside-drift`, the outside pin of EL-COMP-009 §8.6); the rest is uncompared, outside-only or survived. */
