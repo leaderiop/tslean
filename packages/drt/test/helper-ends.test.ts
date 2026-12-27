@@ -212,6 +212,20 @@ ${shell(pids, tree, 3).replace("$SRC/helper-watch.ts", watch)}`, { env: { ...hos
       child.kill("SIGKILL")
     }
   })
+  it("a child that another thread of the helper started is killed: every thread has its own list of children", async () => {
+    const pids = pidFile()
+    const thread = `const c = require("node:child_process").spawn("sleep", ["1000"]); require("node:fs").appendFileSync(${JSON.stringify(pids)}, c.pid + "\\n")`
+    const code = `new (require("node:worker_threads").Worker)(${JSON.stringify(thread)}, { eval: true })`
+    const { ended } = parent(`import { existsSync, readFileSync } from "node:fs"
+import { spawn } from "node:child_process"
+import { helperStarted } from "$SRC/helper-watch.ts"
+helperStarted(spawn(process.execPath, ["-e", ${JSON.stringify(code)}], { stdio: "ignore" }).pid)
+setInterval(() => { if (existsSync(${JSON.stringify(pids)}) && readFileSync(${JSON.stringify(pids)}, "utf8").endsWith("\\n")) process.exit(0) }, 20)
+`)
+    expect(await ended).toEqual({ code: 0, signal: null })
+    expect(pidsOf(pids)).toHaveLength(1)
+    await gone(pidsOf(pids))
+  })
   it("a helper that keeps starting children leaves none: it is stopped before they are listed", async () => {
     const pids = pidFile()
     const { ended } = parent(shell(pids, `while :; do sleep 1000 & echo $! >> ${pids}; sleep 0.01; done`, 10))

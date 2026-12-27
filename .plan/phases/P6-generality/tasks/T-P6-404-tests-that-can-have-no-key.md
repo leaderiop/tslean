@@ -121,3 +121,12 @@ In the records of 9a0308ee4, 39 of 870 test files have no key: 1,734 s of 11,111
   - A green determinism step is reused for up to 7 days on the same inputs, so a difference that shows only now and then is met less often than with a run in every check. `TSL_CHECK_FRESH=1` runs it.
   - A stamp like `utimes(Date.now())` hides nothing on a machine with one clock. It is needed because T-P6-375 moves the clock of Node and not that of the file system.
 - Next: review the watchdog first (`helper-watch.ts`, the only product code), then the inputs of the two check-steps.
+
+### 2026-12-27T15:35Z · obj-O7-rev-404 · review: the code is approved, not merged yet
+- Judged on ecbab99b5 merged with main ac6b0559a (no conflict). The merge waits for O5 with T-P6-352: `codeClosure` of `drt-mutation-key.mjs` finds both copies of `helper-watch.ts` from two of the three entries of the harness, so they are in the `shared` part of every DRT mutation key. Step 86 stays green, it only says that results are older.
+- Watchdog: old and new against each other, the parent killed with SIGKILL 0 to 700 ms after the start (chains, own session, thread, TERM ignored, storms of forks), and real `verify` runs killed at seven moments between 0.7 and 25 s: nothing left by the new one. A descendant whose own parent ended before, outside the helper's group, is left by both; the comment says so now.
+- Keys with main's tracer: 29 files measured, 28 have a key (`gates-on-the-repository` has none, on purpose); `prove`, with everything outside its list spoiled: 28 the same.
+- Steps 14 and 71: no input is missing. Correction of the entry above: what `step-record.mjs` imports is not in the hash (only that file and the step are); no result depends on it. The daily run reaches the check-steps, since main's version of T-P6-375 (`dailyReason` in `run-check.mjs`).
+- 15 mutants: 14 killed. "Only the children of the main thread" survived.
+- Repaired here: a row for a child that another thread of the helper started (it kills that mutant), one line in the comment of both copies of `helper-watch.ts`.
+- Next: the rebase onto main once O5 and T-P6-352 are in, then the gate of §9.2 and the merge.

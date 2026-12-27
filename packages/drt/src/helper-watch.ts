@@ -11,6 +11,7 @@ import { spawn } from "node:child_process"
 
 /** `+ <pid>` puts a helper on the list, `- <pid>` takes it off. At the end every helper is stopped before its children
  * are listed, so that none starts another one meanwhile; what is left of its process group, if it led one, follows.
+ * A descendant whose own parent ended before is no longer in the tree: it ends only when it is in that group.
  * Linux names the children of a stopped process; elsewhere they are looked for among all processes of the machine. */
 const WATCHDOG = `PATH="$PATH:/usr/bin:/bin"
 live=" "
