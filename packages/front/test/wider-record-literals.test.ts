@@ -59,8 +59,10 @@ export const asyncResult: (w: W) => Promise<Pt> = async (w: W): Promise<W> => w
 export const asyncReturned: (w: W) => Promise<Pt> = async (w: W) => w
 export const safeAsync: (w: Same) => Promise<Pt> = async (p: Pt) => p
 export const listFirst: (ws: readonly W[], n: number) => Promise<number> = async (ps: readonly Pt[]) => ps.length
-export const toVoid: (w: W) => void = async (p: Pt) => { return }
-export const toUnknown: (w: W) => unknown = async (p: Pt) => p
+export const toVoid: (w: W) => void = (p: Pt): any => p
+export const toUnknown: (w: W) => unknown = (p: Pt): any => p
+export const asyncToVoid: (w: W) => void = async (p: Pt) => { return }
+export const asyncToUnknown: (w: W) => unknown = async (p: Pt) => p
 export function flat(ws: readonly W[]): readonly Pt[] { return ws.flatMap((p: Pt) => [p]) }
 export function filterThrows(ws: readonly W[]): readonly W[] { return ws.filter((p: Pt) => { if (p.x > 1) throw p; return true }) }
 function throwing(p: Pt): boolean { if (p.x > 1) throw p; return true }
@@ -243,6 +245,10 @@ describe("a type the mapper has no whole TSIR type for, or that holds an `unknow
     ["toVoid", "(param 1)", "Pt"],
     ["toUnknown", "(param 1)", "Pt"],
   ])("%s is refused at %s", T, refusedIn("literals.ts"))
+
+  it.each(["asyncToVoid", "asyncToUnknown"])("%s is refused before that: its constant hides the promise (T-P6-262)", T, async (name) => {
+    expect(await judged("literals.ts", name), name).toMatchObject({ status: "refused", codes: ["TSL-E406"] })
+  })
 
   it.each(["safeFlat", "safeAsync"])("%s, which drops nothing at a class, is extracted", T, extractedIn("literals.ts"))
 })
