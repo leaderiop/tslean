@@ -11,6 +11,10 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
+  - "packages/front/test/fixtures/error-constructors/input.ts"
+  - "packages/front/test/fixtures/throws/input.ts"
+  - "packages/front/test/support/lib-members.ts"
   - "packages/front/src/call-throws.ts"
   - "packages/front/src/throws.ts"
   - "packages/front/src/effects.ts"
