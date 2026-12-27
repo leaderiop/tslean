@@ -13,15 +13,31 @@ human_gate: null
 touches:
   - "packages/tsir/src/builtins/external-operands.ts"
   - "packages/tsir/src/written-value.ts"
+  - "packages/tsir/src/index.ts"
   - "packages/tsir/test/written-value.test.ts"
+  - "packages/tsir/test/external-operands.test.ts"
   - "packages/front/src/lower/claimed-results.ts"
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/expr/constant-value.ts"
+  - "packages/front/src/external-reads.ts"
   - "packages/front/test/value-of-a-claimed-literal.test.ts"
   - "packages/front/test/fixtures/value-of-a-claimed-literal/**"
+  - "packages/front/test/claimed-element-types.test.ts"
+  - "packages/front/test/fixtures/claimed-element-types/**"
+  - "packages/front/test/external-lossy-arguments.test.ts"
+  - "packages/front/test/fixtures/external-lossy-arguments/**"
   - "packages/translate/src/external-operands.ts"
-  - "packages/translate/test/value-of-a-claimed-literal.test.ts"
-  - "packages/translate/test/fixtures/value-of-a-claimed-literal/**"
+  - "packages/translate/src/program.ts"
+  - "packages/translate/src/expr/ext-call.ts"
+  - "packages/translate/src/expr/declared-types.ts"
+  - "packages/translate/src/expr/tags.ts"
+  - "packages/translate/test/claimed-element-types.test.ts"
+  - "packages/translate/test/fixtures/claimed-element-types/**"
+  - "packages/translate/test/external-lossy-arguments.test.ts"
+  - "packages/translate/test/fixtures/unsound-programs/src/l0*.ts"
+  - "packages/translate/test/fixtures/false-theorems/**"
+  - "packages/translate/test/support/false-theorems.ts"
+  - "packages/translate/test/recorded/**"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/011-effect-adapter.md"
   - "spec/components/013-tsl-report.md"
@@ -66,7 +82,7 @@ What a predicate may claim of a record type is T-P6-401 (obj-O1). This task has 
 `touches` overlaps files that other owners hold (`external-operands.ts`, `claimed-results.ts`, `module-init.ts`, `constant-value.ts`). The coordinator gave the slice with these files. On 2026-12-27 no branch of a holder changed the functions named above (branches O5-built-by-calls, O6-slice-3, O7-repeated-types and T-P6-371 compared); it is checked again before the merge.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/value-of-a-claimed-literal.test.ts packages/translate/test/value-of-a-claimed-literal.test.ts packages/tsir/test/written-value.test.ts` → exit 0, red before the fix
+- [ ] `npx vitest run packages/front/test/value-of-a-claimed-literal.test.ts packages/translate/test/unsound-programs.test.ts packages/translate/test/false-theorems.test.ts packages/tsir/test/written-value.test.ts` → exit 0, red before the fix
 - [ ] The programs of *Why* are refused, or give in Lean what Node gives
 - [ ] Hand-applied mutants of the changed rules are killed
 - [ ] The table of instruction 1 and the count of instruction 3 are in the handoff
