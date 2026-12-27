@@ -3,20 +3,26 @@ id: T-P6-302
 title: "A mutable place read before and after code the model does not see (an `await`, a callback, another module) is held to be unchanged, and the assumption that covers it says such code is refused"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-27T03:12Z
 size: M
 priority: critical-path
 depends_on: []
 human_gate: null
 touches:
-  - "packages/front/src/adapters/async.ts"
+  - "packages/front/src/foreign-writes.ts"
   - "packages/front/src/external-reads.ts"
-  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/adapters/async.ts"
+  - "packages/cli/src/commands/verify.ts"
   - "packages/front/test/reads-across-foreign-code.test.ts"
-  - "packages/translate/test/reads-across-foreign-code.test.ts"
-  - "packages/translate/test/fixtures/reads-across-foreign-code/**"
+  - "packages/front/test/fixtures/reads-across-foreign-code/**"
+  - "packages/translate/test/fixtures/unsound-programs/outside/callers.ts"
+  - "packages/translate/test/fixtures/unsound-programs/expected-failures.json"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
+  - "vitest.config.ts"
   - "spec/components/011-effect-adapter.md"
   - "spec/components/013-tsl-report.md"
   - "spec/components/007-ownership-tier1.md"
@@ -25,7 +31,7 @@ touches:
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-436
 ---
 
 # T-P6-302 — reads across foreign code
@@ -69,3 +75,7 @@ export function readCfg(): number { return cfg.n }                              
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T03:12Z · obj-O1 · claimed (slice of O1)
+- The way: a new pass over the finished TSIR finds, for each declaration, the values it reads after code the program does not show can have run and that other code can write, and records one located assumption for each. Nothing is refused.
+- Shared, other sections: `mutation-scope.json`, its test, `vitest.config.ts`, EL-COMP-007 and the READMEs with T-P6-279, T-P6-277, T-P6-299 and T-P6-322. The regenerated artifacts it changes are added when they are known.
