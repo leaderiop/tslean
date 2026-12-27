@@ -133,6 +133,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/function-stored-in-a-written-list.test.ts",
   "packages/translate/test/shadowed-unknown-narrowing.test.ts",
   "packages/translate/test/record-member-codec.test.ts",
+  "packages/translate/test/record-narrowing-once.test.ts",
   "packages/translate/test/record-plain-map-reads.test.ts",
   "packages/translate/test/object-entries-records.test.ts",
   "packages/translate/test/constant-alias-name.test.ts",

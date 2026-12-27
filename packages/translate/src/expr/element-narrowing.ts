@@ -23,6 +23,35 @@ import { claimedTags, sameHeldType, sameLeanType } from "./type-relations.ts"
  * the narrowing does not hold. Its later lines are indented relative to its first. */
 export type NarrowingStep = (value: string) => string
 
+/** From how many record steps written out a narrowing says each pair of records it meets again once, as a function named by a `let`
+ * ({@link sharedRecords}). A `let` is the shorter text from the second mention on, and 127 steps written out are past Lean's recursion depth;
+ * a narrowing with up to eight keeps the text it had only so that no program of the repository changed with the rule, and no proof about
+ * one. */
+const SHARED_RECORDS_MIN = 9
+
+/** The step of a pair of records, made once for every path to it. */
+interface RecordStep {
+  /** The steps of the records inside, one for each mention. */
+  readonly inside: readonly RecordStep[]
+  /** How many record steps its text has, those inside written out. */
+  readonly written: number
+  /** The Lean type of its function. It runs under any error type, as the narrowing runs in a loop or an effect too. */
+  readonly type: string
+  /** The lines that narrow the record of this name, the last one its result. */
+  readonly lines: (record: string) => readonly string[]
+}
+
+/** The pairs of records of one narrowing. */
+interface Narrowing {
+  readonly steps: Map<string, RecordStep>
+  /** The pairs around the type being narrowed: one met again inside itself is recursive, and has no step of finite text. */
+  readonly open: Set<string>
+  /** The records met in the pair being narrowed. */
+  inside: RecordStep[]
+  /** For the text being made, where it says a pair once: the names of the functions, and their definitions, each after those it applies. */
+  shared: { readonly names: ReadonlyMap<RecordStep, string>; readonly defined: Set<RecordStep>; readonly lines: string[] } | undefined
+}
+
 /** A `filter` or a `find` whose callback is a type predicate, inferred (so proved by the checker) or written (the author's
  * claim): the row keeps the receiver's elements and the call is typed at the narrowed ones. The step from the row's value
  * to the call's: every element of the kept list, in order, or the element found when there is one, after the callback ran.
@@ -50,8 +79,31 @@ export function predicateNarrowing(form: FormId, receiverType: TsirType | null, 
  * local is (`narrow`): a nil removed, a kind of a union of primitive members, a variant of a tagged union; the tagged union of
  * some of its variants; a kind of an `unknown` value; and a container whose contents are narrowed, each in turn
  * ({@link contentsNarrowing}). `undefined` when the two are one Lean type; any other narrowing is refused.
- * `open` holds the pairs of records being narrowed: one met again is recursive, and has no step of finite text. */
-export function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope, open: readonly string[] = []): NarrowingStep | undefined {
+ * A pair of records met again in a large step is written once ({@link sharedRecords}). */
+export function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope): NarrowingStep | undefined {
+  const all: Narrowing = { steps: new Map(), open: new Set(), inside: [], shared: undefined }
+  const step = narrowingOf(from, to, ctx, all)
+  return step === undefined || writtenIn(all.inside) < SHARED_RECORDS_MIN ? step : sharedRecords(step, all, ctx)
+}
+
+const writtenIn = (steps: readonly RecordStep[]): number => steps.reduce((sum, step) => sum + step.written, 0)
+
+/** `step` with the step of each pair of records that `all` meets more than once written as a function before it. */
+function sharedRecords(step: NarrowingStep, all: Narrowing, ctx: DeclarationScope): NarrowingStep {
+  const met = new Map<RecordStep, number>()
+  for (const inside of [all.inside, ...[...all.steps.values()].map((of) => of.inside)]) for (const one of inside) met.set(one, (met.get(one) ?? 0) + 1)
+  const again = new Set([...met].filter(([, times]) => times > 1).map(([one]) => one))
+  if (again.size === 0) return step
+  return (value) => {
+    const names = new Map([...again].map((one) => [one, ctx.names.fresh("narrowed")]))
+    const lines: string[] = []
+    all.shared = { names, defined: new Set(), lines }
+    const text = step(value)
+    return narrowingSteps([...lines, text])
+  }
+}
+
+function narrowingOf(from: TsirType, to: TsirType, ctx: DeclarationScope, all: Narrowing): NarrowingStep | undefined {
   if (sameHeldType(from, to, ctx)) return undefined
   const types = declResolver(declsOf(ctx))
   const held = types.resolve(from)
@@ -62,7 +114,7 @@ export function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationS
     const list: TsirType = { k: "array", elem: held, readonly: true }
     const extractor = unknownExtractor(kept) ?? (kept.k === "array" ? unknownExtractor(list) : undefined)
     if (extractor === undefined) return refuseNarrowing()
-    const rest = kept.k === "array" ? elementNarrowing(list, kept, ctx, open) : undefined
+    const rest = kept.k === "array" ? narrowingOf(list, kept, ctx, all) : undefined
     if (rest === undefined) return (value) => taken(`(${extractor} ${value})`)
     return (value) => {
       const bound = bindMonadic("kind", taken(`(${extractor} ${value})`), ctx)
@@ -73,7 +125,7 @@ export function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationS
     const both = held.none === "both"
     if (isNilType(kept)) return (value) => [`match ${value} with`, `  | ${both ? `TsLean.Nilable.${kept.k}` : "none"} => pure ()`, `  | _ => ${NARROW_FAIL}`].join("\n")
     if (kept.k === "option" && kept.none === held.none) {
-      const payload = elementNarrowing(held.some, kept.some, ctx, open)
+      const payload = narrowingOf(held.some, kept.some, ctx, all)
       if (payload === undefined) return undefined
       const [some, nils] = both ? ["TsLean.Nilable.val", ["TsLean.Nilable.undef", "TsLean.Nilable.null"]] : ["some", ["none"]]
       return (value) => {
@@ -85,7 +137,7 @@ export function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationS
     // Every nil removed, or one of `T | null | undefined` (an option of the other).
     const present = kept.k !== "option" ? "val?" : kept.none === "null" ? "notUndef?" : "notNull?"
     const unwrap: NarrowingStep = (value) => taken(both ? `(TsLean.Nilable.${present} ${value})` : value)
-    const rest = elementNarrowing(kept.k === "option" ? { ...held, none: kept.none } : held.some, kept, ctx, open)
+    const rest = narrowingOf(kept.k === "option" ? { ...held, none: kept.none } : held.some, kept, ctx, all)
     if (rest === undefined) return unwrap
     return (value) => {
       const bound = bindMonadic("some", unwrap(value), ctx)
@@ -98,14 +150,14 @@ export function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationS
   const record = recordMember(held, kept, ctx)
   if (record !== undefined) {
     const out = typeofNarrowing(held, record, declsOf(ctx), ctx.lean)!
-    const rest = elementNarrowing(record, kept, ctx, open)
+    const rest = narrowingOf(record, kept, ctx, all)
     return (value) => {
       if (rest === undefined) return taken(`(${out} ${value})`)
       const bound = bindMonadic("kind", taken(`(${out} ${value})`), ctx)
       return steps([bound.binding, rest(bound.name)])
     }
   }
-  const kinds = kindsNarrowing(held, kept, ctx, open)
+  const kinds = kindsNarrowing(held, kept, ctx, all)
   if (kinds !== undefined) return kinds
   const union = unionOf(held, declsOf(ctx))
   if (union !== undefined) {
@@ -123,19 +175,19 @@ export function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationS
     if (variants !== undefined) return (value) => taken(`(${variants} ${value})`)
   }
   if (held.k === "fn" && kept.k === "fn") return refuse("TSL-E500", "a function that a type predicate or a cast takes to a type the model has no narrowing to has no emission: it reads its parameters, and gives its result, at the types it declares")
-  return contentsNarrowing(held, kept, ctx, open) ?? refuseNarrowing()
+  return contentsNarrowing(held, kept, ctx, all) ?? refuseNarrowing()
 }
 
 /** {@link elementNarrowing} of a union of kinds into another one, whose record is not the one `held` holds (T-P6-223): each kind `kept`
  * has takes its constructor there, the record after its own step, and any other is a model failure. `undefined` for any other pair. */
-function kindsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope, open: readonly string[]): NarrowingStep | undefined {
+function kindsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope, all: Narrowing): NarrowingStep | undefined {
   const decls = declsOf(ctx)
   const [from, into] = [typeofUnionOf(held, decls), typeofUnionOf(kept, decls)]
   if (from === undefined || into === undefined) return undefined
   const [own, claimed] = [memberTags(from, decls), memberTags(into, decls)]
   const both = own.filter((tag) => claimed.includes(tag))
   const [record, target] = [memberOfTag(from, "record", decls), memberOfTag(into, "record", decls)]
-  const step = record === undefined || target === undefined ? undefined : elementNarrowing(record, target, ctx, open)
+  const step = record === undefined || target === undefined ? undefined : narrowingOf(record, target, ctx, all)
   return (value) => {
     const kind = ctx.names.fresh("kind")
     const arms = both.flatMap((tag) => {
@@ -160,7 +212,7 @@ function refuseNarrowing(): never {
  * other pair of types: a function, a set, a map of other keys, a tuple of another length, a record with a field the value lacks, a
  * recursive record. A tag claimed of a record is checked where the value holds it, and refused where it does not: the Lean record of a
  * variant leaves its tag out, and its reader answers with the literal claimed (T-P6-223). */
-function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope, open: readonly string[]): NarrowingStep | undefined {
+function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope, all: Narrowing): NarrowingStep | undefined {
   /** The value of each part after its step, the steps' bindings first. */
   const parts = (reads: readonly (readonly [read: string, step: NarrowingStep | undefined])[]): { readonly bindings: readonly string[]; readonly values: readonly string[] } => {
     const bindings: string[] = []
@@ -173,7 +225,7 @@ function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope
     return { bindings, values }
   }
   if (held.k === "array" && kept.k === "array") {
-    const element = elementNarrowing(held.elem, kept.elem, ctx, open)
+    const element = narrowingOf(held.elem, kept.elem, ctx, all)
     if (element === undefined) return undefined
     return (list) => {
       const x = ctx.names.fresh("elem")
@@ -181,7 +233,7 @@ function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope
     }
   }
   if (held.k === "map" && kept.k === "map" && held.plain === kept.plain && sameLeanType(held.key, kept.key, ctx)) {
-    const value = elementNarrowing(held.value, kept.value, ctx, open)
+    const value = narrowingOf(held.value, kept.value, ctx, all)
     if (value === undefined) return undefined
     return (map) => {
       const entry = ctx.names.fresh("entry")
@@ -191,7 +243,7 @@ function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope
     }
   }
   if (held.k === "tuple" && kept.k === "tuple" && held.elems.length === kept.elems.length) {
-    const members = held.elems.map((elem, i) => elementNarrowing(elem, kept.elems[i]!, ctx, open))
+    const members = held.elems.map((elem, i) => narrowingOf(elem, kept.elems[i]!, ctx, all))
     return (tuple) => {
       const names = members.map(() => ctx.names.fresh("member"))
       const { bindings, values } = parts(names.map((name, i) => [name, members[i]]))
@@ -202,18 +254,53 @@ function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope
   const into = recordOf(kept, declsOf(ctx))
   if (from === undefined || into === undefined) return undefined
   const pair = `${from.id} ${into.id}`
-  if (open.includes(pair)) return undefined
-  const fields = into.fields.map((f) => {
-    const own = from.fields.find((g) => g.name === f.name)
-    return own === undefined ? undefined : { name: projName(f.name), step: elementNarrowing(fieldValueType(own), fieldValueType(f), ctx, [...open, pair]) }
-  })
-  if (!fields.every((f) => f !== undefined)) return undefined
-  const tags = [...claimedTags(held, kept, ctx)]
+  if (all.open.has(pair)) return undefined
+  let step = all.steps.get(pair)
+  if (step === undefined) {
+    const around = all.inside
+    all.inside = []
+    all.open.add(pair)
+    const fields = into.fields.map((f) => {
+      const own = from.fields.find((g) => g.name === f.name)
+      return own === undefined ? undefined : { name: projName(f.name), step: narrowingOf(fieldValueType(own), fieldValueType(f), ctx, all) }
+    })
+    if (!fields.every((f) => f !== undefined)) return undefined
+    const tags = [...claimedTags(held, kept, ctx)]
+    step = {
+      inside: all.inside,
+      written: 1 + writtenIn(all.inside),
+      type: `{ε : Type} → ${tyOf(held, ctx)} → TsLean.JsResult ε ${tyOf(kept, ctx)}`,
+      lines: (record) => {
+        const checks = tags.flatMap(([name, tag]) => tagCheck(record, held, name, tag, ctx))
+        const { bindings, values } = parts(fields.map((f) => [`${record}.${f.name}`, f.step]))
+        return [...checks, ...bindings, `pure ${recordTerm(fields.map((f, i) => ({ name: f.name, value: values[i]! })), tyOf(kept, ctx))}`]
+      },
+    }
+    all.steps.set(pair, step)
+    all.open.delete(pair)
+    all.inside = around
+  }
+  all.inside.push(step)
+  return recordStepAt(step, all, ctx)
+}
+
+/** The step of a pair of records at one of its places: its lines, or, where the narrowing writes it once, the function it is. */
+function recordStepAt(step: RecordStep, all: Narrowing, ctx: DeclarationScope): NarrowingStep {
   return (value) => {
-    const record = ctx.names.fresh("record")
-    const checks = tags.flatMap(([name, tag]) => tagCheck(record, held, name, tag, ctx))
-    const { bindings, values } = parts(fields.map((f) => [`${record}.${f.name}`, f.step]))
-    return narrowingSteps([`let ${record} := ${value}`, ...checks, ...bindings, `pure ${recordTerm(fields.map((f, i) => ({ name: f.name, value: values[i]! })), tyOf(kept, ctx))}`])
+    const name = all.shared?.names.get(step)
+    if (all.shared === undefined || name === undefined) {
+      const record = ctx.names.fresh("record")
+      return narrowingSteps([`let ${record} := ${value}`, ...step.lines(record)])
+    }
+    const { defined, lines } = all.shared
+    if (!defined.has(step)) {
+      defined.add(step)
+      const record = ctx.names.fresh("record")
+      // The functions it applies come before it: they are written while its lines are.
+      const own = step.lines(record)
+      lines.push([`let ${name} : ${step.type} := fun ${record} => do`, ...indentBlock(own, 4)].join("\n"))
+    }
+    return `${name} ${value}`
   }
 }
 

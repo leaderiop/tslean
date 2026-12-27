@@ -3,7 +3,7 @@ id: T-P6-400
 title: "The narrowing of a record inside a claimed type is written out on every path to it: the Lean text has a size exponential in the depth of the type"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-27T10:14Z
 size: M
@@ -44,9 +44,9 @@ A list of a record under n levels that each mention the next twice, filtered by 
 5. Measure the size of the text and the time of Lean before and after.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/record-narrowing-once.test.ts` → exit 0, the bound red before the fix
-- [ ] No program of the repository changes (`scripts/compare-outputs.mjs`)
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/record-narrowing-once.test.ts` → exit 0, the bound red before the fix
+- [x] No program of the repository changes (`scripts/compare-outputs.mjs`)
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -59,3 +59,28 @@ A list of a record under n levels that each mention the next twice, filtered by 
 - **Three causes, not one.** Here the same *function* is written at each place that applies it: a local function says it once. In T-P6-382 it is a *type* that has no name in TSIR. For the conditional that gives the tag it is the *rest of the literal* that is written in both branches: the check of the tag has to take the value the conditionals give. No `let` of a term covers the three.
 - This one first: a record that mentions another twice (`start` and `end`, `billing` and `shipping`) is common. The tag changes `emitSpreadMerge`, which `tsl/O5-one-type-of-a-union` changes too, so it waits for that merge.
 - Shared with T-P6-262 (claimed): `element-narrowing.ts`, where that task changes one message of `elementNarrowing`.
+
+### 2026-12-27T11:05Z · obj-O7 · claimed → review
+- **Rule:** a narrowing with nine or more record steps written out says each pair of records it meets again once, as a function named by a `let` before it (`sharedRecords` of `expr/element-narrowing.ts`). A pair met once stays in place, and so does every narrowing with up to eight steps. The step of a pair is also *built* once now, so the translator's own work no longer doubles.
+- **The function takes any error type** (`{ε : Type} → Held → JsResult ε Kept`), because the narrowing also runs in loops and `try` blocks, whose error type carries the state.
+- **Size and Lean's time**, for a list of a record under n levels that mention the next twice (whole module; Lean's time with its start of about 1.5 s; one run each):
+
+  | n | steps written out | text before | after | Lean before | after |
+  |---|---|---|---|---|---|
+  | 4 | 31 | 16 KB | 11 KB | 1.6 s | 1.6 s |
+  | 6 | 127 | 45 KB | 15 KB | **rejected**: maximum recursion depth | 1.6 s |
+  | 8 | 511 | 160 KB | 20 KB | rejected | 1.6 s |
+  | 10 | 2,047 | 657 KB | 24 KB | rejected | 1.6 s |
+  | 14 | 32,767 | 12.3 MB | 33 KB | not run | 2.3 s |
+
+  So it was more than size: at 127 steps Lean did not accept the text. By hand, 40 levels are translated in 0.1 s and accepted by Lean.
+- **Limit:** nine, tested on both sides (`eight`, `nine`). It is there to keep today's text, as in T-P6-274.
+- **Evidence:**
+  - `npx vitest run packages/translate/test/record-narrowing-once.test.ts` → 3 passed. Without the sharing the bound is red (mutants `no-memo`, `no-names`).
+  - Node against real Lean: fields, lists, tuples, options, a claimed tag, `find`, a loop, a `try`. A false claim is a model failure where Node goes on. **Each form forced** (limit 2, and no sharing) over the same rows and theorems: no difference. Every false claim gives the same fault, so the order of the steps cannot be seen there.
+  - Proofs: the same six scripts (`rfl`, `simp`, `tsl_vcgen` with `tsl_finish`) close in both forms.
+  - With the limit at 2, 29 neighbouring claim, predicate and narrowing test files pass (only the test of the limit is red).
+  - compare-outputs: 0 of 617 programs changed (outcome 0, TSIR 0, Lean 0); 1 new, 0 gone; 1 with an error thrown on both sides; 2c5ee0f3d → worktree.
+- **Mutants:** 19 by hand, all killed (two after new rows: a large narrowing without a pair met again, and a pair met only outside a record). One more showed a line without effect, which is removed.
+- **T-P6-262** changes one message of `elementNarrowing`; that code is in `narrowingOf` here, so the second to merge moves the line.
+- **Not done:** `pnpm check` (the sentinel, §9.2). The tag given by a conditional (waits for the merge of `tsl/O5-one-type-of-a-union`) and T-P6-382.
