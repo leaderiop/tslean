@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-277]
 human_gate: null
 touches:
+  - "packages/translate/test/lambda-builders.test.ts"
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/drt/mutation.json"
   - ".reports/tsl/verify/report.json"
