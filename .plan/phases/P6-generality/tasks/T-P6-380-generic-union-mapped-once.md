@@ -3,7 +3,7 @@ id: T-P6-380
 title: "A generic tagged union is mapped again on every path to it: the extraction takes a time exponential in the depth of generic unions that mention another twice"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-26T21:37Z
 size: M
@@ -47,7 +47,7 @@ A chain of generic unions of 4 variants, each variant with two fields of the nex
 - [x] `npx vitest run packages/front/test/generic-union-mapped-once.test.ts` → exit 0, the new case red before the fix (exit 0, 30 passed; 13 chains red on the old source)
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0 (exit 0)
 - [x] Hand-applied mutants of the changed rule are killed (28 of 28)
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - The inference of type arguments (the next task) and tuples (the one after).
@@ -78,3 +78,6 @@ Changes requested: F1 and F2 of the reviewer entry in T-P6-335, each with its pr
 
 ### 2026-12-26T23:45Z · obj-O7 · in-progress → review
 F1, F2 and their cause: the handoff is in T-P6-335, last entry.
+
+### 2026-12-27 · obj-O7-rev-1 · review → done
+- Second review approved; the entry is in the handoff log of T-P6-335.

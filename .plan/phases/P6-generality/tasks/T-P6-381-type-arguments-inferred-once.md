@@ -3,7 +3,7 @@ id: T-P6-381
 title: "`unifyAgainst` compares the same two types again for every member of a union: the inference of type arguments takes a time exponential in the depth of generic unions"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-26T21:37Z
 size: M
@@ -42,7 +42,7 @@ The chain of the task before this one and `function pick<T>(x: A0<T>, d: T): T` 
 - [x] `npx vitest run packages/front/test/type-arguments-inferred-once.test.ts` → exit 0, the new case red before the fix (exit 0, 9 passed; the chains fail on the old source: `a type was read more than 5000 times`)
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0 (exit 0)
 - [x] Hand-applied mutants of the changed rule are killed (10 of 10, listed in the handoff of T-P6-335)
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - The mapping of the unions themselves.
@@ -58,3 +58,6 @@ No finding in this case. It is on the branch of T-P6-380, which goes back; it ca
 
 ### 2026-12-26T23:45Z · obj-O7 · in-progress → review
 Unchanged, with the slice: the handoff is in T-P6-335, last entry.
+
+### 2026-12-27 · obj-O7-rev-1 · review → done
+- Second review approved; the entry is in the handoff log of T-P6-335.

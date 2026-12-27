@@ -3,7 +3,7 @@ id: T-P6-335
 title: "`restMarks` writes the marks of a declaration again on every path to it: the translation takes a time exponential in the depth of types that mention another twice"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-26T21:37Z
 size: S
@@ -43,7 +43,7 @@ A conversion between two types compares their rest functions in a time linear in
 - [x] `npx vitest run packages/translate/test/mutation-convert.test.ts` → exit 0, the new case red before the fix (exit 0, 103 passed; 3 of its new cases fail on the old source: `U5 was read more than 1000 times`)
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (exit 0)
 - [x] Hand-applied mutants of the changed rule are killed (10 of 10, listed in the handoff)
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - What a rest function converts to.
@@ -156,3 +156,16 @@ What was checked:
 - Deviations: none
 - Open: `pnpm check`, deferred to the sentinel
 - Next: the same reviewer
+
+### 2026-12-27 · obj-O7-rev-1 · review → done (second review of T-P6-380; T-P6-335 and T-P6-381 as in the first)
+- F1 and F2 are fixed. The questions about the expansions under way are asked in the state of the one who takes the answer, and asking writes no cache.
+- Source programs of this branch and of main (TSIR, outcomes and Lean text), no difference: the 8 programs of F1, the 24 of F2, 72 new ones near them (aliases at the bound, claimed unions, mutual recursion through another module, types held by the generic that holds them; all orders of three functions) and 200 new random ones.
+- The alias: a source program shows it now (`type L` of 20 levels, `x?: L`, and `L | undefined` 20 levels down). It is a new row. Without the alias in the answer, the deep use is accepted where main refuses it (TSL-E118). It calls `mapType` directly; no extraction was found that differs.
+- `within` and "a type it expanded is being expanded": no source program was found, only the unit rows show them.
+- Mutants: 18 of the new and old dependencies run again on this head, 17 killed. The survivor, "the alias counts at any node", is killed by the new row since its second parameter is called `L`.
+- "The last refactor moves lines only" could not be checked by a diff: the author's kept copies are equal to the head. The mutants run again stand for it.
+- The two rows that now read `refused`: one tests that an answer whose mapping met a refusal is not kept, the other that a type that re-enters itself is counted. Both still test their rule.
+- Found by the gate and corrected: `stryker.config.skip.json` named the panic kill of `structural.ts` by its old read number (34, now 29); check-step 65 failed on it.
+- Slow chains over `P<any>`: numbers measured again (69 629 reads here, 57 342 on main), one line under O7 in `.plan/OBJECTIVES.md`. The plain chain of tuples over `P<any>` also reads more than main (147 454, 122 894).
+- Gate of §9.2 on the rebased tree: `heavy.mjs --parts` exit 3, so both suites whole: `packages/front` 11 664 passed, `packages/translate` 4796 passed; the 17 static steps exit 3 (their pass); guards 273, `scale-bound` and `pipeline` of the CLI 71, the corpus digest 1, tree purity and open unsound programs 38 passed; `record-tsir --check` 400 recordings; `gen-tsir-goldens`, `gen-corpus-lean` and `gen-loop-examples --check` exit 0 (run before the last rebase, which brought no source they read).
+- Also found by the gate and corrected: both new front tests wrote their projects in the repository (`tests/test-tree-purity.test.ts`). They write under the temporary directory now, and the mapper gets the folder of the project as its root. Six mutants run again after it: 6 killed.
