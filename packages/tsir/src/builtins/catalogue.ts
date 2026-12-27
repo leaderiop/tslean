@@ -98,6 +98,9 @@ export interface BuiltinFacts {
    * known by their type alone. */
   readonly elements: readonly ElementSource[]
   readonly callbacksRunSynchronously: boolean
+  /** The argument places whose function the member calls only while its own call runs, and neither keeps nor hands on ({@link ONLY_CALLED}).
+   * A function at any other place is kept for all anybody knows, and can be called later from anywhere (T-P6-440). */
+  readonly onlyCalls: readonly number[]
   readonly realm: "refused" | null
   /** The member's update of an owned local builder is a rebinding of the local (T-P2-31, spec 007 §4a; {@link LOCAL_BUILDER_MEMBERS}).
    * `take`: its result, the element it removes, may be kept too (`const x = xs.pop()`, T-P0-79). `null`: it updates no local. */
@@ -143,6 +146,7 @@ const DEFAULT_FACTS: BuiltinFacts = {
   valueArgs: [],
   elements: [],
   callbacksRunSynchronously: true,
+  onlyCalls: [],
   realm: null,
   rebinds: null,
   readsLocalTime: false,
@@ -554,6 +558,34 @@ for (const owner of ["ReadonlyArray"] as const) CALLBACKS.set(owner, CALLBACKS.g
 for (const owner of ["ReadonlyMap"] as const) CALLBACKS.set(owner, CALLBACKS.get("Map")!)
 for (const owner of ["ReadonlySet"] as const) CALLBACKS.set(owner, CALLBACKS.get("Set")!)
 
+/** The members that only call the function they are given (T-P6-440), each read in ECMA-262: the algorithm calls it (`Call(callback, …)`)
+ * and stores it in no slot, no list and no result. What the function ANSWERS may be kept (`map`, `getOrInsertComputed`): that is a value
+ * like any other. A member that is not here keeps its functions: a store (`push`, `Map#set`), a lazy helper of an iterator (`map`,
+ * `filter`, §27.1.4: the result calls it later), a promise reaction, `bind`. So does every other place of a member that is here: the
+ * seed of a fold is its answer for an empty list, and a `thisArg` is handed to the callback. */
+const ONLY_CALLED_BY_LISTS = ["every", "filter", "find", "findIndex", "findLast", "findLastIndex", "forEach", "map", "reduce", "reduceRight", "some", "sort", "toSorted"] as const
+const ONLY_CALLED: ReadonlyMap<string, readonly number[]> = new Map<string, readonly number[]>([
+  // §23.1.3: `flatMap` (FlattenIntoArray, §23.1.3.13.1) calls its mapper, `sort` and `toSorted` their comparator (CompareArrayElements).
+  ...[...ONLY_CALLED_BY_LISTS, "flatMap"].map((member) => [`Array#prototype.${member}`, [0]] as const),
+  // §23.1.2.1: `Array.from(items, mapper)`. `Array.fromAsync` calls its mapper after it has answered.
+  ["Array#from", [1]],
+  // §24.1.3.5, §24.2.4.8.
+  ["Map#prototype.forEach", [0]],
+  ["Set#prototype.forEach", [0]],
+  // GroupBy (§7.3.35) calls the key selector.
+  ["Object#groupBy", [1]],
+  ["Map#groupBy", [1]],
+  // §22.1.3.19, §22.1.3.20: a replacer that is a function is called for each match.
+  ["String#prototype.replace", [1]],
+  ["String#prototype.replaceAll", [1]],
+])
+/** The same members of a typed array (§23.2.3), and `TypedArray.from` (§23.2.2.1). */
+const onlyCalls = (ref: Pick<BuiltinRef, "owner" | "member" | "placement" | "family">): readonly number[] => {
+  if (ref.family !== "TypedArray") return ONLY_CALLED.get(rowKey(ref.owner.replace(/^Readonly(?=Array$|Map$|Set$)/, ""), ref.placement, ref.member)) ?? []
+  if (ref.placement === "static") return ref.member === "from" ? [1] : []
+  return ref.placement === "instance" && (ONLY_CALLED_BY_LISTS as readonly string[]).includes(ref.member) ? [0] : []
+}
+
 /** Where the elements of a new container come from (ECMA-262 §23.1.3, §23.1.2, §24.1.1.1): the members that build one of the
  * values they are given. A member that changes its receiver in place (`fill`, `sort`, `Map#set`) is none: its result is what
  * the receiver holds after the write. */
@@ -711,7 +743,7 @@ function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
   const realm = REFUSED_REALM_ROWS.has(`${ref.owner}#${ref.member}`) ? "refused" : null
   const rebinds = REBINDS.get(rowKey(ref.owner, ref.placement, ref.member)) ?? null
   const readsLocalTime = ref.owner === "Date" && ref.placement === "instance" && LOCAL_TIME_MEMBERS.has(ref.member)
-  return { writes, indirect, result, retainsArgs, throws, reflects, membership, callbacks, valueArgs, elements, callbacksRunSynchronously: true, realm, rebinds, readsLocalTime, nullPrototype: false }
+  return { writes, indirect, result, retainsArgs, throws, reflects, membership, callbacks, valueArgs, elements, callbacksRunSynchronously: true, onlyCalls: onlyCalls(ref), realm, rebinds, readsLocalTime, nullPrototype: false }
 }
 
 /** Total: an unknown owner or an unlisted member gets the conservative row

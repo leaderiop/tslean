@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.56 |
+> | Revision | 1.57 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.57 (2026-12-27): CCR-EL-471 — T-P6-440 (soundness; TSL-S2) §10 *An object without a prototype*: a function handed to a built-in counts as kept, and as called from anywhere, unless the catalogue says that the built-in only calls it. `fs.push(() => Object.groupBy(xs, k))` was taken for a callback of that call, and `"toString" in v` of what `fs[0]()` answers was proven never `false`, where Node answers `false`. |
 > | Change History | 1.56 (2026-12-27): CCR-EL-462 — T-P6-425 (soundness; TSL-S2) adds to §6 *One absence for the other*: a value whose type admits `null` or `undefined`, where the type of its place admits only the other one, is refused `TSL-E305`. `(s as string \| null) === null` of `s: string \| undefined` was `true` in Lean and is `false` in Node, and so was `{ ...x, b: null }.b === undefined` of `x: T`. |
 > | Change History | 1.55 (2026-12-27): CCR-EL-459 — T-P6-423 (soundness; TSL-S2) adds to §10 *An object without a prototype*: a declaration that calls `Object.groupBy` is refused `TSL-E214` where the object it makes can get to an `in` of an `unknown` value. It was accepted, and `"toString" in v` was proven `true` where Node answers `false`. |
 > | Change History | 1.54 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2) §9 *A value read after code outside*: a function literal calls the parameters of the function it is in, not the operands of its own call. |
@@ -1259,7 +1260,12 @@ A built-in whose catalogue row has `facts.nullPrototype` makes an object without
 (ECMA-262 §20.1.2.11, OrdinaryObjectCreate(null)). The declaration that calls it is refused with `TSL-E214`,
 at the call, where that object can get to an `in` of an `unknown` value anywhere in the program
 (`packages/front/src/no-prototype.ts`). The ways are over-approximated: a value has what any part of it
-has, and what is given to a call that shows no body can come back from any other. A value whose type can
+has, and what is given to a call that shows no body can come back from any other. A function handed to a
+built-in is kept, and can be called later from anywhere (T-P6-440): by `push`, `Map.set`, `concat`, a promise, a
+lazy helper of an iterator, or as the seed of a `reduce`. It is not kept only where the catalogue says that the
+member calls the function at that place while its own call runs, and neither keeps it nor hands it on (`facts.onlyCalls`: `map`,
+`filter`, `some`, `sort`, `Array.from`, …); a member without that mark keeps it. What such a callback answers is a value
+like any other, the functions in it included. A value whose type can
 hold neither such an object nor an `unknown` value stops the way. A group by a union of names is a record: it
 stops the way, and the translator refuses to make a plain object or an `unknown` of it (`TSL-E512`). So the result read by key or through
 `Object.entries`, answered, asked with `Object.hasOwn` or copied by `Object.fromEntries(Object.entries(g))` is
@@ -1275,6 +1281,20 @@ admitted. The other ways to such an object in a program are refused before this 
 >   return typeof v === "object" && v !== null && "toString" in v
 > }
 > console.log(f([1])) // JS: false
+> ```
+
+> Counterexample (T-P6-440): JS prints `false`; the model proves that it is never `false`.
+>
+> ```ts
+> const g = (xs: readonly number[]): boolean => {
+>   const fs: (() => Partial<Record<string, readonly number[]>>)[] = []
+>   fs.push(() => Object.groupBy(xs, () => "a"))
+>   const f = fs[0]
+>   if (f === undefined) return true
+>   const v: unknown = f()
+>   return typeof v === "object" && v !== null && "toString" in v
+> }
+> console.log(g([1])) // JS: false
 > ```
 
 Every TSIR module carries the nine as `realm` assumptions `a:realm.1`…`a:realm.9` (T-P3-08,

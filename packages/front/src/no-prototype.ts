@@ -192,9 +192,12 @@ class Ways {
     const builtin = builtinCallOf(e)
     // What a built-in is given stays in the call: its result, its callbacks and the value it writes.
     const inside = builtin === undefined ? this.#anywhere : new Node()
+    // A function that the call only runs is run with what it is given there, and by nobody else. Any other function is kept for all the
+    // catalogue says (`fs.push(f)`, `m.set("a", f)`, the seed of a `reduce`): it is a function used as a value.
+    const called = new Set((builtin?.row.facts.onlyCalls ?? []).map((place) => e.args[place]))
     for (const part of exprParts(e) as readonly TsirExpr[]) {
       const fn = part.k === "var" ? this.#functions.get(part.ref) : undefined
-      const runs = part.k === "lambda" ? this.#lambda(part, within) : fn === undefined ? undefined : this.#runs(fn.id, fn.params, this.#place(fn.id, ""))
+      const runs = !called.has(part) ? undefined : part.k === "lambda" ? this.#lambda(part, within) : fn === undefined ? undefined : this.#runs(fn.id, fn.params, this.#place(fn.id, ""))
       if (runs !== undefined) {
         for (const param of runs.params) inside.to.add(param)
         runs.answer.to.add(inside)
