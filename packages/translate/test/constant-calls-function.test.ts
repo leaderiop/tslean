@@ -225,7 +225,7 @@ describe("a binding initialiser that is not a total, pure value is refused TSL-E
     }
     for (const name of ["PURE", "LIST", "HOLDER", "callField", "apply", "fact", "sumTo", "floorHalf", "adder", "mayThrow", "viaMayThrow", "later", "isEven", "isOdd"]) expect({ name, status: of(name).status }).toEqual({ name, status: "emitted" })
     const text = translate([mod]).files[translate([mod]).modules.get(`${dir}/input.ts`)!.file]!
-    expect(text).toMatch(/^-- TSL-E502: constant FACT: has a fallible initialiser \(not a pure term\): it calls `fact`/m)
+    expect(text).toMatch(/^-- TSL-E502: constant FACT: has an initialiser that leaves the verified model when the module loads: it calls `fact`/m)
   })
 
   it("Node agrees that these are programs (they load and compute): the refusal is coverage, not a defect of the source", async () => {

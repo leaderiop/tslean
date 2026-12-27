@@ -66,6 +66,7 @@ const DEAD = "TSL-E502: reads a constant declared after it (temporal dead zone):
 const reaches = (name: string, via: string | null = null): string =>
   `${DEAD}it reaches \`${name}\`, declared after it in the module (JavaScript evaluates the initialiser at its place in the load, when \`${name}\` is not yet initialised: a ReferenceError${via === null ? "" : `; reached through \`${via}\``})`
 const FALLIBLE = "TSL-E502: has a fallible initialiser (not a pure term): "
+const LEAVES = "TSL-E502: has an initialiser that leaves the verified model when the module loads: "
 
 describe("the temporal dead zone (T-OUT-18): judged by source position", () => {
   it("a read of a constant declared after it is refused; one declared before is emitted", () => {
@@ -216,14 +217,32 @@ describe("a binding initialiser is a value only when what it reaches is total an
       `${FALLIBLE}it calls \`f\`, which contains a while loop (Lean cannot compute it)`,
     )
     const self = before("f", [{ k: "if", cond: bool(false), then: [ret(callOf("f"))], else: [ret(lit(1))] } as unknown as TsirStmt])
-    expect(outcomeOf("C", { constants: [callerOf("f")], functions: [self] })).toBe(`${FALLIBLE}it calls \`f\`, which is recursive (a \`partial_fixpoint\`, not reduced by Lean)`)
+    expect(outcomeOf("C", { constants: [callerOf("f")], functions: [self] })).toBe(`${LEAVES}it calls \`f\`, which is recursive (a \`partial_fixpoint\`, not reduced by Lean)`)
   })
 
   it("a transitive callee is judged too, and a recursive group found in a later callee of the same module", () => {
     const self = before("g", [{ k: "if", cond: bool(false), then: [ret(callOf("g"))], else: [ret(lit(1))] } as unknown as TsirStmt])
     expect(outcomeOf("C", { constants: [callerOf("f")], functions: [before("f", [ret(callOf("g"))]), self] })).toBe(
-      `${FALLIBLE}it calls \`g\`, which is recursive (a \`partial_fixpoint\`, not reduced by Lean)`,
+      `${LEAVES}it calls \`g\`, which is recursive (a \`partial_fixpoint\`, not reduced by Lean)`,
     )
+  })
+
+  it("the same reasons are judged through a constant that holds the callee (T-P6-350)", () => {
+    const through = (f: TsirFunction, externals: readonly TsirExternal[] = []): string =>
+      outcomeOf("C", { constants: [constOf("held", read("f"), 5, FN_TYPE), constOf("C", add(callOf("held"), lit(1)), 10)], functions: [f], externals })
+    const loop = { k: "loop", kind: "while", init: [], cond: bool(false), update: [], body: [], label: null } as unknown as TsirStmt
+    const random: TsirExternal = { id: "x:Math.random", origin: { k: "lib", name: "Math.random" }, params: [], result: NUM, throws: null } as unknown as TsirExternal
+    const adapter = at(0, { k: "libCall", model: "lib:effect/Effect#runSync", form: null, receiver: null, args: [] })
+    expect(through(before("f", [ret(lit(1))]))).toBe("emitted")
+    const writes = before("f", [{ k: "assign", target: { k: "local", local: "l:c" }, value: lit(1) } as unknown as TsirStmt, ret(lit(1))], { params: { c: NUM }, mutates: ["c"] })
+    for (const [f, why] of [
+      [before("f", [{ k: "if", cond: bool(false), then: [ret(callOf("f"))], else: [ret(lit(1))] } as unknown as TsirStmt]), "which is recursive"],
+      [before("f", [loop, ret(lit(1))]), "loop is a `TsLean.Loop.run`"],
+      [before("f", [ret(at(0, { k: "extCall", ext: "x:Math.random", args: [] }))]), "an external library operation"],
+      [before("f", [ret(adapter)]), "runSync"],
+      [before("f", [ret(lit(1))], { async: true }), "which is asynchronous"],
+      [writes, "uses held, which the translator refused (TSL-E500)"],
+    ] as const) expect(through(f, [random]), why).toContain(why)
   })
 
   it("a constant the callee reads is not followed (it is placed and checked on its own)", () => {

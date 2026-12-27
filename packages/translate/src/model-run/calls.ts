@@ -3,6 +3,7 @@ import type { TsirExpr, TsirFunction, TsirStmt, Walk } from "@ts-lean/tsir"
 import { isUnitType, isOptionType } from "../types.ts"
 import { FRAME_DEPTH, NODE_COST } from "./costs.ts"
 import { ev } from "./evaluation.ts"
+import type { ProgramIndex } from "../program.ts"
 import type { Run } from "./run.ts"
 import { block } from "./statements.ts"
 import { Blocked, Fail, fail, Undecided } from "./stops.ts"
@@ -64,12 +65,24 @@ export function* constantValue(run: Run, id: string): Walk<Value> {
   return yield* constantValue(run, id)
 }
 
+/** Why no call of `fn` has a value Lean can compute, whatever its arguments; `undefined`: one can have one. (A constant that
+ * would hold one that writes its parameters is refused itself.) */
+function uncomputable(fn: TsirFunction, program: ProgramIndex): string | undefined {
+  const id = String(fn.id)
+  if (program.recursive(id)) return `it calls \`${idName(id)}\`, which is recursive (a \`partial_fixpoint\`, not reduced by Lean)`
+  if (fn.effects.async) return `it calls \`${idName(id)}\`, which is asynchronous`
+  return undefined
+}
+
 export function functionValue(run: Run, fn: TsirFunction): Fn {
-  return { k: "fn", params: fn.params, body: fn.body, scope: new Scope(null, fn), result: fn.result }
+  const blocker = uncomputable(fn, run.program)
+  return { k: "fn", params: fn.params, body: fn.body, scope: new Scope(null, fn), result: fn.result, ...(blocker === undefined ? {} : { blocker }) }
 }
 
 /** The call of `f`, `held` saying how deep the kernel nests on each argument. */
 export function* callFunction(run: Run, f: Fn, args: readonly Value[], fr: Frame, held: readonly Held[]): Walk<Value> {
+  // Judged at the call, whatever holds the function (another constant, a record, a parameter): one that is only held has a value.
+  if (f.blocker !== undefined) throw new Fail(f.blocker)
   run.spend(NODE_COST)
   const inner: Frame = { depth: fr.depth + FRAME_DEPTH }
   run.note(inner.depth)

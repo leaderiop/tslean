@@ -91,6 +91,8 @@ export interface ProgramIndex {
   /** Callee-first strongly connected components of the module's functions over call and value edges, ties in
    * source order; `recursive` when the group has more than one member or a self edge. */
   emitOrder(module: string): readonly EmitGroup[]
+  /** The function calls itself, directly or through others: it is defined by a `partial_fixpoint`. */
+  recursive(fn: string): boolean
   /** Declared throws, closed over call and value edges across modules. */
   throws(fn: string): boolean
   /** The function's `JsResult` error type is fixed to `TsLean.TslValue` (it is not generic in `ε`): it throws (`throws`),
@@ -411,6 +413,9 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     return groups
   }
 
+  /** The members of the recursive groups of every module, made on first use. */
+  let fixpoints: ReadonlySet<string> | undefined
+
   const usesMemo = new Map<string, readonly ExternalUse[]>()
   const constantValue = (id: string): TsirExpr | undefined => {
     const declaration = declarations.get(id)
@@ -445,6 +450,10 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     declaration: (id) => declarations.get(id),
     references,
     emitOrder,
+    recursive: (fn) => {
+      fixpoints ??= new Set(sorted.flatMap((m) => emitOrder(m.path).filter((g) => g.recursive).flatMap((g) => g.members)))
+      return fixpoints.has(fn)
+    },
     throws: (fn) => throwers.has(fn),
     fixedError: (fn) => fixed.has(fn),
     meetsFunctionField: (fn) => fieldFixed.has(fn),

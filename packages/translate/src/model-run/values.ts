@@ -19,6 +19,8 @@ export interface Fn {
   readonly body: readonly TsirStmt[] | TsirExpr
   readonly scope: Scope
   readonly result: TsirType | undefined
+  /** Why no call of the function has a value Lean can compute (`calls.ts#uncomputable`). */
+  readonly blocker?: string
 }
 
 export type Value = Num | string | boolean | undefined | null | Big | Arr | Rec | SetV | MapV | Fn

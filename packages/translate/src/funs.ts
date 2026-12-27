@@ -381,9 +381,8 @@ function firstExternal(start: string, program: ProgramIndex): string | null {
  *
  *  - a function that cannot fail or hang the load: no `throws` (a throw fails the load of the module), no opaque
  *    external and no library call without a facade form (no value Lean can hold; a pure facade form such as `Math.floor`
- *    or `reduce` is judged by the reference run, as in the initialiser, T-OUT-19), no write into a parameter, not recursive and loop-free (a
- *    `partial_fixpoint` and a `Loop.run` are not reduced by Lean, which checks that the computation
- *    completes: the proof in the `def`);
+ *    or `reduce` is judged by the reference run, as in the initialiser, T-OUT-19), no write into a parameter and loop-free (a `Loop.run`
+ *    is not reduced by Lean, which checks that the computation completes: the proof in the `def`);
  *  - declared BEFORE the constant, when it is a declaration of the same module: the callee is evaluated at the
  *    constant's place in the load, and a `const` function, or a constant, declared later is still in its temporal dead
  *    zone (a `ReferenceError`), while the translator orders callee-first and would give a value. A hoisted `function`
@@ -392,15 +391,14 @@ function firstExternal(start: string, program: ProgramIndex): string | null {
  *    reaches a constant or an arrow `const` declared after the constant still refuses (that binding is uninitialised
  *    when the call runs at load). A document of `tsir/0.4` or older states no `hoisted`: such a callee stays refused.)
  *
- * Constants it reads are not followed: each is placed, and checked, on its own. The first blocker found, in reference
+ * Constants it reads are not followed: each is placed, and checked, on its own. What a function that a constant holds does is judged by the
+ * reference run ({@link checkConstant}), and so is every call of a recursive function (`model-run/calls.ts#callFunction`). The first blocker found, in reference
  * order, is named. */
 function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string | null {
   const id = constant.id as string
   if (containsStmtKind(constant.value, LOOP_KINDS)) return "its initialiser contains a while loop (Lean cannot compute it)"
   const local = (target: string): string => `\`${idName(target)}\``
   const home = program.declaration(id)?.module
-  const scanned = new Set<string>()
-  const recursive = new Set<string>()
   const seen = new Set<string>([id])
   const queue = [id]
   while (queue.length > 0) {
@@ -433,11 +431,6 @@ function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string |
       if (program.fixedError(ref.target)) return `it calls ${name}, whose error type is fixed to TslValue`
       if (fn.effects.mutatesParams.length > 0) return `it calls ${name}, which writes into its parameters`
       if (containsStmtKind(fn.body, LOOP_KINDS)) return `it calls ${name}, which contains a while loop (Lean cannot compute it)`
-      if (!scanned.has(decl.module)) {
-        scanned.add(decl.module)
-        for (const group of program.emitOrder(decl.module)) if (group.recursive) for (const m of group.members) recursive.add(m)
-      }
-      if (recursive.has(ref.target)) return `it calls ${name}, which is recursive (a \`partial_fixpoint\`, not reduced by Lean)`
       queue.push(ref.target)
     }
   }
