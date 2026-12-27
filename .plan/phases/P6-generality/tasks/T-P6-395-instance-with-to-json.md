@@ -3,7 +3,7 @@ id: T-P6-395
 title: "`JSON.stringify` of a class instance held at a plain type ignores its `toJSON`: a false equality is proved"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-27T21:03Z
 size: S
@@ -57,9 +57,9 @@ The type `In`, written in place, has the shape of `Q`, so it is mapped to the re
 2. One rule, of the VALUE and not of the type at the call: a value built by the constructor of a class with a `toJSON` is not exact for the deep reading. The class's functions are in the program (`Class.toJSON`), a refused one included: decide where that fact comes from so that a refused `toJSON` still counts.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/instance-with-to-json.test.ts packages/translate/test/unsound-programs.test.ts` → exit 0, red before the fix
-- [ ] Hand-applied mutants of the changed rule are killed
-- [ ] An instance of a class without `toJSON` is accepted wherever it is today
+- [x] `npx vitest run packages/front/test/instance-with-to-json.test.ts packages/translate/test/unsound-programs.test.ts` → exit 0, red before the fix
+- [x] Hand-applied mutants of the changed rule are killed
+- [x] An instance of a class without `toJSON` is accepted wherever it is today
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -76,3 +76,15 @@ The type `In`, written in place, has the shape of `Q`, so it is mapped to the re
 
 ### 2026-12-27T21:17Z · obj-O1 · plan amendment (PROTOCOL §6.3)
 - `touches`: `lib-call.ts` is not changed; `specs.ts` is (what `a:exact` says). The programs over Lean are rows of `unsound-programs` (`t395.ts`), which runs them in Node and in Lean, so they have no test file of their own; the first criterion names that test.
+
+### 2026-12-27T21:51Z · obj-O1 · claimed → review (CCR-EL-466)
+- **Base**: `64df73dbe` (`tsl/train-303-358-382`). Rebase when the train lands.
+- **The rule** (`analyzeExactness`, `packages/front/src/ownership/exact.ts`): a deep read (`JSON.stringify`) of an exact value is refused `TSL-E305` when the value may be built by the constructor of a class with a `toJSON`. `builtWithToJson` follows the value through locals, calls and returns to a constructor; the fact is of the class's record (`PROTOTYPE_KEYS`), so a refused `toJSON` counts, and one that is `static` does not. A declared exact boundary cannot be followed: `a:exact` now says that no value there is an instance of a class with a `toJSON`.
+- **False before, over real Lean** (axioms: `propext` only): `theorem neverDifferent (n) : (ofLocal n).run ≠ some (.ok false)` for `const p: Held = new Named(n); return JSON.stringify(p) === JSON.stringify(literal(n))`. Node gives `false`. The three programs of *Why* were refused already on this base (T-P6-293, the order of the keys); the same with one field were not. After: each is refused.
+- **Evidence**: `npx vitest run packages/front/test/instance-with-to-json.test.ts` → 29 passed; with the old `exact.ts` 15 failed, 14 passed. `packages/translate/test/unsound-programs.test.ts` with the old code: 1 failed (`t395.ts` `ofCall`, `ofLocal`, `ofChoice`, "false statement"). Now, with `false-theorems`: 31 passed. `verify`, `reliance-id-collision` and `spec-gate` pass; the 17 front test files on exactness and ownership: 3393 passed, before the rebase. `pnpm typecheck:packages` → 0. `node scripts/record-tsir.mjs --check` → exit 0.
+- **`compare-outputs --base 64df73dbe`**: 12 of 660 programs changed. Eleven change only the note of `a:exact`; the twelfth is `unsound-programs`, which has the new file. No program lost. Their recordings are made again.
+- **Mutants by hand**: 10, all killed by the front test.
+- **Lost**: only a value that may be an instance of a class with a `toJSON`, given to `JSON.stringify`. A copy (`{ ...made(n) }`), a class without one, `Object.keys` and the shallow reads stay.
+- **`PROTOTYPE_KEYS` and `notePrototypeKeys` are not changed**: T-P6-371 moves both to `prototype-keys.ts`, and can.
+- **Beside the task, asked by the coordinator**: `t427.ts` of `unsound-programs`, 39 forms of a predicate that claims what is false at `find`, `filter`, `every` or a call (row `narrowing-find` of T-P6-427). No statement rests on the claim today, since each later place checks the value; a rule that loses that turns a row red. No row is red now, so it had no red run.
+- `pnpm check` is deferred (§9.2).
