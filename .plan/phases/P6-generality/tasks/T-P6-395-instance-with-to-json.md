@@ -3,9 +3,9 @@ id: T-P6-395
 title: "`JSON.stringify` of a class instance held at a plain type ignores its `toJSON`: a false equality is proved"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-27T21:03Z
 size: S
 priority: critical-path
 depends_on: [T-P6-277]
@@ -22,7 +22,7 @@ touches:
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-466
 ---
 
 # T-P6-395 — an instance whose `toJSON` its type does not show
@@ -68,3 +68,6 @@ The type `In`, written in place, has the shape of `Q`, so it is mapped to the re
 
 ### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/lib-call.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.
+
+### 2026-12-27T21:03Z · obj-O1 · claim
+- Branch `tsl/O1-instance-with-to-json`, worktree `../tsl-O1-instance-with-to-json`, on beeb03bc8 (`tsl/train-303-358-382`). `exact.ts` and `lib-call.ts` are held by T-P6-344, 382, 406, 334 (in the trains) and T-P6-371 too: the coordinator orders this task on the head of the second train, before T-P6-371, whose owner agrees; it is rebased when the train lands.

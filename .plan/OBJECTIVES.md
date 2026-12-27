@@ -23,15 +23,16 @@ Cases:
 - T-P6-316 — Gate 0: no known false statement is open
 - T-P6-352 — The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement
 - T-P6-384 — The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws
+- T-P6-395 — `JSON.stringify` of a class instance held at a plain type ignores its `toJSON`: a false equality is proved
 - T-P6-407 — A number, a depth or a member name is read off a literal type, which a cast or a type predicate can claim of any other value
 - T-P6-421 — `"toString" in v` of an `unknown` value is `true` in Lean and `false` in Node for `Object.create(null)`, and no assumption says so
 - T-P6-423 — `"toString" in v` of what `Object.groupBy` makes was proven `true`, and Node answers `false`
 - T-P6-425 — `(s as string | null) === null` of a `string | undefined` was proven `true`, and Node answers `false`
 - T-P6-427 — Tests that compare Lean with Node print two different values as one word: null and undefined both `none`, NaN as a fraction, a throw as a model failure
+- T-P6-430 — A thrown `Record<string, V>` is a `Map` in Lean: `throw { a: 1 }` and `throw new Map([["a", 1]])` are proved to throw the same value
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `export const T: readonly [number, number] = [1, 1]` has an entry `a:unwritten.T.1` it does not need (T-P6-302): the TSIR records `readonly: false` for every tuple (EL-COMP-005), so each counts as one that can be written. Not false, one assumption too many.
-- A thrown dictionary (a value of a type with an index signature, thrown under the opaque carrier) is written as a record on one side of the comparison and as a map on the other: 27 of 60 cases of the DRT diverge, on main too (program `mp` of the reviewer of T-P6-305). Find out whether a false statement about the thrown value can be proved; if not, the comparison should agree.
 - `(xs, d: 1 | 2) => d === 1 ? xs.flat(d) : 0`, and `switch (d) { case 1: … xs.flat(d) }`, are refused (T-P6-407, TSL-E214: the program does not fix the depth). The program tests the value, so it is known in that branch. `knownValues` (`front/src/lower/expr/constant-value.ts`) should read a test by `===` against a written value where the name is not written between the test and the use, with 0 and -0 as two answers of `=== 0`. Nothing false; none of the 630 programs of the repository does it.
 - `export const K = { x: 1 }`, `export const read = (): number => K.x`, `export const w = (o: { x: number }): void => { o.x = 2 }` (from T-P6-321, on main): `w` is refused (TSL-E314), `read` is extracted as 1 with no assumption, and a client that calls `w(K)` makes it 2 in Node. T-P6-302 (in the train of T-P6-303) closes it by the assumption: probed there, `read` has `a:unwritten.K.1`, also where `K` leaves by a result, a member, a callback, `export { K as Z }` or a refused function, and no entry where it cannot leave. The rule of T-P6-321 could refuse such readers at low cost, but it would take away true theorems the assumption keeps. When T-P6-302 is on main: a row with `w`, then this line goes.
 
