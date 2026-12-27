@@ -129,13 +129,12 @@ Cases:
 - T-P6-347 — A field that both sides of a conditional spread give does not count as set after an earlier spread (`{ ...o, ...(x ? { ok: x } : { ok: false }) }`, TSL-E305)
 - T-P6-349 — An unnamed union whose variants are some of a named union's is the named one in its module and its own type in another: Lean rejects the caller
 - T-P6-386 — A literal with an empty list as the argument of `push`, `unshift` or `Map.set` is refused TSL-E305
+- T-P6-398 — The union a value goes to decides its tag: a member with the tags of two unions is refused TSL-E500, and a union told apart by another property TSL-E512
 
 Found on the way (one line each: the program, what happens, what should happen):
 
 - `interface Box<T> { readonly v: T }`, `function wrap<T>(x: T): Box<T> { return { v: x } }`, called with a number and with a string: the instance for `string` has the result `Box__num`, and it and its callers are refused TSL-E512. It should be `Box__str`. The table `instances` of `types/context.ts` is keyed by the type `Box<T>` alone, not by what `T` is bound to.
-- `type F = { ok: false; e: string; kind: "io" }` is a member of `S | F` (told apart by `ok`) and of `F | G` (by `kind`): `v.ok ? v.v : v.e.length` for a `v: S | F` is refused TSL-E500, because the record of `F` leaves `kind` out and holds `ok`. It should read the field: the two records differ by a tag that is known (`variantNarrowing` of the translator).
 - `type Fork = { kind: "fork"; l: Leaf | Fork; r: Leaf | Fork }` with no alias of `Leaf | Fork` is refused TSL-E118, a union that leads back to itself with no name. It should have a declaration, as with `type Tree = Leaf | Fork`.
-- `type C = { code: "1"; kind: "2"; n: number } | { code: "2"; kind: "1" } | { code: "3"; kind: "1" }`, a function with the result `n > 2 ? { code: "3", kind: "1" } : n > 1 ? { code: "2", kind: "1" } : { code: "1", kind: "2", n }` is refused TSL-E512: the inner conditional is told apart by `kind`, the union it goes to by `code`. Its literals should be at the variants of `C`.
 - A contained panic while an alias of a union is read makes the front end give the union the name of another alias, without a refusal: `unionAliases` of `front/src/types/map-type.ts` skips an alias that was set aside. The sweep passes only because an earlier target takes these lines: `PANIC_FIXTURES=panic-survivors npx vitest run packages/front/test/lower-panic-classes.test.ts -t "unionParts|typeAt"` fails on `bothGone`, whose type is then `BothNil` and not `Both` (main of 2026-12-27, found by T-P6-383).
 
 ## O6 — Lean accepts what we accept
