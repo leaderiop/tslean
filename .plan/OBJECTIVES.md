@@ -234,8 +234,8 @@ Cases:
 - T-P6-345 — A failed proof that names a generic instance is reported with no TypeScript declaration
 - T-P6-357 — Text that starts a line with `//@` inside a template literal or a block comment is read as a specification: TSL-E260 or TSL-E261
 - T-P6-359 — A line break in the tag of a union moves the source map of every declaration below it: the doc comment of the record holds the break as it is
+- T-P6-402 — The DRT mutation report has one key for all its results, and the key misses most of what a result depends on
 
 Found on the way (one line each: the program, what happens, what should happen):
 - 14 of the 29 named kills of `packages/front/test/lower-panic.test.ts` fail for no change: with the `certain` they name removed, the test at their read still passes (the read numbers are old). Each should name a read that fails.
 - The translator ends in an internal error (`a Lean String literal cannot hold the lone surrogate`) on `packages/front/test/fixtures/literal-union-keyed-record-access`: the reason of a refusal quotes a key that is a lone surrogate. It should give the refusal.
-- `node scripts/drt-mutation.mjs --check-fresh` says that `.reports/tsl/drt/mutation.json` is fresh after a change of `lean/TsLean/**`, `lean/TsLeanCorpus/Shapes.lean`, the text of a corpus `Oracle.lean`, `packages/drt/src/**` or `packages/tsir/src/value.ts`, although the result of a mutant depends on each (D-22 M1 states part of it). The key should cover all a result depends on, one key for each mutant, so that a small change runs only the mutants it can reach. Next slice of obj-O9 after T-P6-322.
