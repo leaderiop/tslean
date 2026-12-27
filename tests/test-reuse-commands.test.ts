@@ -1,0 +1,213 @@
+import { spawnSync } from "node:child_process"
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { describe, expect, it, vi } from "vitest"
+import { greenCounts } from "../scripts/lib/suite-record.mjs"
+import { readRecord, writeRecord } from "../scripts/lib/test-record.mjs"
+import { turnOn } from "../scripts/lib/test-reuse.mjs"
+import { commit, DATA, dir, environment, GIT, git, LEAF, LEAN, linux, PACKAGE, pathWithTools, put, REPO, root, store, test, useRepository } from "./support/reuse-repository.ts"
+
+/** What the commands reuse (T-P6-375): test-record.mjs, heavy.mjs and run-check.mjs in the small repository. */
+
+/** Many processes per row, on a machine that may be busy with other checks: a bound on a hang only. */
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
+useRepository()
+
+describe.runIf(linux)("the commands", () => {
+  /** The scripts of this repository in the small one, as a checkout has them, and a `npx` that runs the installed vitest. */
+  const install = () => {
+    for (const folder of ["scripts", "packages/cli/src"]) {
+      mkdirSync(path.dirname(path.join(root, folder)), { recursive: true })
+      expect(spawnSync("cp", ["-r", path.join(REPO, folder), path.join(root, folder)]).status).toBe(0)
+    }
+    put("packages/cli/package.json", readFileSync(path.join(REPO, "packages/cli/package.json"), "utf8"))
+    const vitest = `exec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(REPO, "node_modules/vitest/vitest.mjs"))} "$@"\n`
+    put("node_modules/.bin/vitest", `#!/bin/sh\n${vitest}`)
+    chmodSync(path.join(root, "node_modules/.bin/vitest"), 0o755)
+    // The real one may ask the network for its own version.
+    mkdirSync(path.join(dir, "bin"))
+    // npx takes longer to find vitest than vitest to run these tests.
+    writeFileSync(path.join(dir, "bin/npx"), `#!/bin/sh\nshift\n${vitest}`, { mode: 0o755 })
+    writeFileSync(path.join(dir, "bin/pnpm"), `#!/bin/sh\nshift\n${vitest}`, { mode: 0o755 })
+    commit("installed")
+  }
+  const node = (args: string[], extra: Record<string, string> = {}) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env: environment({ PATH: pathWithTools(path.join(dir, "bin")), ...extra }) })
+    return { status, text: `${stdout}${stderr}`.replace(/\u001b\[[\d;]*m/g, "") }
+  }
+  const run = (...args: string[]) => node(["scripts/test-record.mjs", "run", ...args])
+
+  it("run --fresh tells the tests to share no work", () => {
+    install()
+    test(LEAF, '  console.log("FRESH", process.env.TSL_TEST_FRESH, process.env.TSL_LEAN_PROBE_CACHE)')
+    expect(run("--fresh", LEAF).text).toContain("FRESH 1 off")
+  })
+
+  it("run: each file once, then from its record; `--fresh` and TSL_CHECK_FRESH=1 run all; the last lines are those of vitest", () => {
+    install()
+    const one = run("packages/p")
+    expect(one, one.text).toMatchObject({ status: 0 })
+    expect(one.text).toContain("test-reuse: 3 test files: 0 reused, 3 ran alone, 0 run in vitest")
+    const two = run("packages/p/", GIT)
+    expect(two, two.text).toMatchObject({ status: 0 })
+    expect(two.text).toContain("test-reuse: 4 test files: 3 reused, 1 ran alone, 0 run in vitest")
+    expect(greenCounts(two.text)).toEqual({ files: "4 passed (4)", tests: "4 passed (4)" })
+    expect(two.text).toContain("test-record: 3 of the files reused, not run\n")
+    // Now git's file goes to vitest, and its tests are in the sum.
+    const three = run(LEAF, GIT)
+    put("tests/known-failures.json", JSON.stringify([{ id: `${LEAF} > t` }]))
+    expect(run(LEAF).text).toContain("runs in vitest: it is in the list of known failures")
+    expect(three.text).toContain("1 reused, 0 ran alone, 1 run in vitest")
+    expect(greenCounts(three.text)).toEqual({ files: "2 passed (2)", tests: "2 passed (2)" })
+    for (const [args, extra] of [[["--fresh"], {}], [[], { TSL_CHECK_FRESH: "1" }]] as const) {
+      const fresh = node(["scripts/test-record.mjs", "run", ...args, LEAF], extra)
+      expect(fresh, fresh.text).toMatchObject({ status: 0 })
+      expect(fresh.text).toContain("every test file runs in vitest")
+      expect(greenCounts(fresh.text)).toEqual({ files: "1 passed (1)", tests: "1 passed (1)" })
+    }
+  })
+
+  it("run: red in vitest is red, a name without a test file is red, and a project can be left out", () => {
+    install()
+    put("packages/p/src/deep.ts", "export const deep = 8\n")
+    const red = run(LEAF, PACKAGE)
+    expect(red, red.text).toMatchObject({ status: 1 })
+    expect(red.text).toContain("expected 8 to be 7")
+    expect(greenCounts(red.text)).toBeNull()
+    expect(run("packages/p", "packages/none")).toMatchObject({ status: 1, text: "test-record: no test file in packages/none\n" })
+    expect(run()).toMatchObject({ status: 1, text: "test-record: no test file in no argument\n" })
+    expect(run("--project=!unit", LEAF).text).toContain("no test file in")
+    expect(run("--project=stress", LEAF).text).toContain("no test file in")
+    expect(run("--project=unit", PACKAGE)).toMatchObject({ status: 0 })
+    expect(run("--project=!stress", PACKAGE)).toMatchObject({ status: 0 })
+  })
+
+  it("run: other rules of the key end the records, and a run without reuse that finds a wrong record is red", () => {
+    install()
+    run(LEAF)
+    const rules = path.join(root, "scripts/lib/record-key.mjs")
+    const text = readFileSync(rules, "utf8")
+    writeFileSync(rules, `${text}// other rules\n`)
+    expect(run(LEAF).text).toContain("0 reused, 1 ran alone")
+    writeFileSync(rules, text)
+    expect(run(LEAF).text).toContain("1 reused, 0 ran alone")
+    // The newest record is the one of the other rules; this one is of the rules as they are.
+    run("--fresh", LEAF)
+    turnOn(store)
+    run(LEAF)
+    writeRecord(store, { ...readRecord(store, LEAF)!, counts: { passed: 2, failed: 0, skipped: 0 } })
+    const wrong = run("--fresh", LEAF)
+    expect(wrong, wrong.text).toMatchObject({ status: 1 })
+    expect(wrong.text).toContain("test-record: A RECORD WAS WRONG")
+    expect(greenCounts(wrong.text.slice(wrong.text.indexOf("A RECORD WAS WRONG")))).toBeNull()
+  })
+
+  it("on: turns the reuse on and drops the records", () => {
+    install()
+    run(LEAF)
+    writeFileSync(path.join(store, "OFF"), JSON.stringify({ at: "x", commit: "y", differences: ["z"] }))
+    expect(run(LEAF).text).toContain("THE REUSE IS OFF, tell the owner. It was turned off at x by the check of y: z")
+    expect(node(["scripts/test-record.mjs", "on"])).toMatchObject({ status: 0 })
+    expect(run(LEAF).text).toContain("0 reused, 1 ran alone")
+  })
+
+  it("a suite of the heavy-run queue reuses the files that did not change, and `--fresh` none", () => {
+    // The queue keeps no record of a suite that leaves what it does not know, as this small Lake does.
+    rmSync(path.join(root, LEAN))
+    const shares = path.join(dir, "shares")
+    test(LEAF, `  if (process.env.TSL_TEST_FRESH === "1") fs.writeFileSync(${JSON.stringify(shares)}, "no")\n  expect(leaf).toBe(7)`, 'import { leaf } from "../src/leaf.ts"')
+    install()
+    const queue = { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TMPDIR: os.tmpdir() }
+    const suite = (...flags: string[]) => node(["scripts/heavy.mjs", "--kind", "suite", ...flags, "--", "npx", "vitest", "run", "packages/p"], queue)
+    const one = suite()
+    expect(one, one.text).toMatchObject({ status: 0 })
+    expect(one.text).toContain("0 reused, 2 ran alone")
+    expect(one.text).toContain("heavy: RECORDED npx vitest run packages/p → exit 0, 2 passed (2), files 2 passed (2)")
+    expect(suite().text).toContain("heavy: REUSED")
+    put("packages/p/test/fixtures/in.json", "7\n\n")
+    commit("a fixture")
+    const red = suite()
+    expect(red, red.text).toMatchObject({ status: 1 })
+    expect(red.text).toContain("1 reused, 0 ran alone, 1 run in vitest")
+    put("packages/p/test/fixtures/in.json", "7\n")
+    put("packages/p/src/other.ts", "")
+    commit("back")
+    expect(existsSync(shares)).toBe(false)
+    expect(suite("--fresh").text).not.toContain("test-reuse:")
+    expect(existsSync(shares), "the tests share no work").toBe(true)
+    put("packages/p/src/other.ts", "1\n")
+    commit("other")
+    const last = suite()
+    expect(last.text).toContain("2 reused, 0 ran alone, 0 run in vitest")
+    expect(last.text).toContain("heavy: RECORDED")
+  })
+
+  it("the vitest phase of the full check: once a day everything, then the records, and a wrong record makes it red", () => {
+    install()
+    put("tests/known-failures.json", "[]\n")
+    // As TypeScript does, it asks in every folder above; a check has another temporary folder each time.
+    test(GIT, `  fs.appendFileSync(${JSON.stringify(path.join(dir, "fresh"))}, process.env.TSL_TEST_FRESH + ",")\n  execFileSync("git", ["log"])`)
+    test(DATA, `  for (let at = process.env.TMPDIR!; at !== "/"; at = at.slice(0, at.lastIndexOf("/")) || "/") fs.existsSync(\`\${at}/tsconfig.json\`)`)
+    commit("known")
+    const check = (extra: Record<string, string> = {}) => node(["scripts/run-check.mjs", "--tests-only"], { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_MIN_FREE_GB: "0", TSL_PARTIAL_OK: "1", ...extra })
+    const daily = check()
+    expect(daily, daily.text).toMatchObject({ status: 0 })
+    expect(daily.text).toContain("test-reuse: every test file runs in vitest: once a day the check of main reuses nothing")
+    expect(daily.text).toContain("run-check: every check-step runs, none is reused (once a day the check of main reuses nothing)")
+    expect(daily.text).toContain("0 records would have been used, 0 of them wrong")
+    const next = check()
+    expect(next, next.text).toMatchObject({ status: 0 })
+    expect(next.text).toContain("0 reused, 5 ran alone, 0 run in vitest")
+    const third = check()
+    expect(third.text).toContain("4 reused, 0 ran alone, 1 run in vitest")
+    expect(third.text).not.toContain("every check-step runs")
+    expect(third.text, "vitest gets the one file").toMatch(/ Test Files {2}1 passed \(1\)/)
+    expect(readFileSync(path.join(dir, "fresh"), "utf8"), "the daily run, a run alone, one in vitest").toBe("1,undefined,undefined,")
+    // An input no list holds: only the run without reuse can find it.
+    const record = readRecord(store, LEAF)!
+    writeRecord(store, { ...record, counts: { passed: 2, failed: 0, skipped: 0 } })
+    const wrong = check({ TSL_CHECK_FRESH: "1" })
+    expect(wrong, wrong.text).toMatchObject({ status: 1 })
+    expect(wrong.text).toContain(`run-check: A RECORD WAS WRONG, the reuse is now OFF on this machine, tell the owner: ${LEAF}: recorded 2 passed`)
+    expect(check().text).toContain("THE REUSE IS OFF")
+  })
+
+  it("the vitest phase for named files: only these, with the records, never as the daily run, and red for a name nobody has", () => {
+    install()
+    put("tests/known-failures.json", "[]\n")
+    commit("known")
+    const settings = { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_MIN_FREE_GB: "0" }
+    const check = (names: string[], extra: Record<string, string> = {}) => node(["scripts/run-check.mjs", "--tests-only", ...names], { ...settings, TSL_PARTIAL_OK: "1", ...extra })
+    const first = check([LEAF])
+    expect(first, first.text).toMatchObject({ status: 0 })
+    expect(first.text).toContain("1 test files: 0 reused, 1 ran alone, 0 run in vitest")
+    expect(first.text).not.toContain("once a day")
+    expect(node(["scripts/test-record.mjs", "run", LEAF], settings).text, "the record is that of any other check").toContain("1 reused, 0 ran alone")
+    put("packages/p/test/fixtures/in.json", "8\n")
+    const second = check([LEAF, "packages/p/test/d"])
+    expect(second, second.text).toMatchObject({ status: 2 })
+    expect(second.text).toContain("run-check: --tests-only: no test file of this profile is packages/p/test/d")
+    const third = check([LEAF, DATA])
+    expect(third, third.text).toMatchObject({ status: 1 })
+    expect(third.text).toContain("2 test files: 1 reused, 0 ran alone, 1 run in vitest")
+    put("packages/p/test/fixtures/in.json", "7\n")
+    expect(check(["packages/q/"]).text).toContain("2 test files: 0 reused, 2 ran alone, 0 run in vitest")
+    const all = check([LEAF], { TSL_CHECK_FRESH: "1" })
+    expect(all, all.text).toMatchObject({ status: 0 })
+    expect(all.text).toMatch(/ Test Files {2}1 passed \(1\)/)
+    expect(existsSync(path.join(store, "daily.json")), "main is still due").toBe(false)
+  })
+
+  it("the full check hands the known failures to vitest", () => {
+    install()
+    put("tests/known-failures.json", JSON.stringify([{ id: `${LEAF} > t`, reason: "r", owner: "o", retiredBy: "T" }]))
+    put("packages/p/src/deep.ts", "export const deep = 8\n")
+    git("checkout", "-q", "-b", "side")
+    commit("known")
+    const listed = node(["scripts/run-check.mjs", "--tests-only"], { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_MIN_FREE_GB: "0", TSL_PARTIAL_OK: "1" })
+    expect(listed, listed.text).toMatchObject({ status: 0 })
+    expect(listed.text).toContain(`${LEAF} runs in vitest: it is in the list of known failures`)
+    expect(listed.text).toContain(`KNOWN-FAILURE ${LEAF} > t`)
+  })
+})

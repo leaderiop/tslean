@@ -10,6 +10,9 @@ import { afterAll, describe, expect, it, vi } from "vitest"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { evaluateRatchet } from "../scripts/lib/known-failures.mjs"
 import { MAX_RERUN_FILES, editedSince, loadsDuring, readTimes, recordLoadFlakes, rerunLoadFlakes, sampleLoad } from "../scripts/lib/load-flakes.mjs"
+import { useCompileCache } from "./support/compile-cache.ts"
+
+useCompileCache()
 
 const ROOT = process.cwd()
 const scratch = mkdtempSync(path.join(os.tmpdir(), "tsl-load-flakes-"))

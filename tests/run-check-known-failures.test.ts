@@ -5,6 +5,9 @@ import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { evaluateRatchet, formatRatchet, ratchetVitestArgs, testId, validateList } from "../scripts/lib/known-failures.mjs"
 import { acquireSlot } from "../scripts/lib/check-slots.mjs"
+import { useCompileCache } from "./support/compile-cache.ts"
+
+useCompileCache()
 
 type Entry = { id: string; reason: string; owner: string; retiredBy: string }
 const ROOT = process.cwd()

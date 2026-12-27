@@ -71,6 +71,15 @@ function reported(command, args, root, env) {
   return result.stdout.trim()
 }
 
+const hashes = new Map()
+/** The hash of a program of 150 MB: 0.1 s of processor time, for each step twice. Read again when its place, size or times are others. */
+function hashOfProgram(file) {
+  const { dev, ino, size, mtimeNs, ctimeNs } = statSync(file, { bigint: true })
+  const state = [file, dev, ino, size, mtimeNs, ctimeNs].join(" ")
+  if (!hashes.has(state)) hashes.set(state, sha256(readFileSync(file)))
+  return hashes.get(state)
+}
+
 /** What each tool says it is. */
 const TOOLS = {
   lean: (root, env) => processToolchain(resolveLake(env), { timeoutMs: 60_000 }).version(root),
@@ -137,7 +146,7 @@ export function stepHash(step, { root, env = process.env }) {
   return sha256(JSON.stringify({
     step: step.file,
     code: [step.path, fileURLToPath(import.meta.url)].map((file) => sha256(readFileSync(file))),
-    node: [process.version, process.platform, process.arch, sha256(readFileSync(process.execPath))],
+    node: [process.version, process.platform, process.arch, hashOfProgram(process.execPath)],
     zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
     env: Object.entries(env).filter(([name]) => ENVIRONMENT.test(name) && !SCHEDULING.test(name)).sort(([a], [b]) => (a < b ? -1 : 1)),
     tools: tools.map((name) => {

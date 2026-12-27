@@ -4,6 +4,9 @@ import { tmpdir } from "node:os"
 import { delimiter, join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { measureE2e } from "../scripts/tsl-census-e2e.mjs"
+import { useCompileCache } from "./support/compile-cache.ts"
+
+useCompileCache()
 
 /** T-PIPE-12 (D-12 L1): the last three scripts that ran the resolved lake binary themselves go through the
  * LeanToolchain port. A fake lake (`TSL_LAKE`) pins that a failing build is still reported as failing. `run-check.mjs`

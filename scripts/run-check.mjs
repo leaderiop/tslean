@@ -65,7 +65,8 @@
  * Usage: node scripts/run-check.mjs
  *        node scripts/run-check.mjs --ratchet-report <vitest.json> [--errors <file>]   (PARTIAL: judge a saved report only)
  *        node scripts/run-check.mjs --vitest-only [file...]          (PARTIAL: the vitest phase under the ratchet only)
- *        node scripts/run-check.mjs --tests-only                     (PARTIAL: the vitest phase of the full check, with its records)
+ *        node scripts/run-check.mjs --tests-only [file|folder/...]   (PARTIAL: the vitest phase of the full check, with its records,
+ *                                                                      of these test files; the daily run is never one of them)
  *        node scripts/run-check.mjs --step <name>...  (PARTIAL: the named check-step modules only)
  *
  * A PARTIAL run that succeeds exits 3, not 0, and prints a PARTIAL RUN banner: a green partial
@@ -85,7 +86,7 @@ import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
 import { freshReason, openRecord } from "./lib/step-record.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
-import { recordDirectory } from "./lib/test-record.mjs"
+import { recordDirectory, testFiles } from "./lib/test-record.mjs"
 import { dailyReason, isOfMain, listedFiles, resultsOf, startReuse } from "./lib/test-reuse.mjs"
 import { editedSince, readTimes, recordLoadFlakes, rerunLoadFlakes, sampleLoad } from "./lib/load-flakes.mjs"
 
@@ -592,16 +593,26 @@ function judgeVitest(report, vitestStatus, text = "", errorsFile = null, list = 
 const LOAD_FOR_TESTS =
   process.argv.includes("--vitest-only") && process.env.TSL_SLOT_DIR && process.env.TSL_LOAD_FOR_TESTS ? () => Number(process.env.TSL_LOAD_FOR_TESTS) : undefined
 
-/** The vitest phase of a full check: the files that have no current record, then what the reuse has to say about it. */
-async function runTests(runTmp) {
+/** The vitest phase of a full check: the files that have no current record, then what the reuse has to say about it. Only `named` ones, if any. */
+async function runTests(runTmp, named = []) {
+  const isNamed = (file, name) => file === name || (name.endsWith("/") && file.startsWith(name))
+  const files = named.length === 0 ? [] : [...(await testFiles(ROOT)).keys()]
+  // Vitest would leave it out unsaid.
+  const unknown = named.filter((name) => !files.some((file) => isNamed(file, name)))
+  if (unknown.length > 0) {
+    console.error(`run-check: --tests-only: no test file of this profile is ${unknown.join(", ")}`)
+    finish(2)
+  }
   const interrupt = new AbortController()
   cleanups.push(() => interrupt.abort())
+  // How this script ends (`partialOk`) is no business of the tests, and would be in the key of every record.
+  delete process.env.TSL_PARTIAL_OK
   const reuse = await startReuse({
     root: ROOT,
     directory: recordDirectory(),
     jobs: Number(process.env.TSL_VITEST_WORKERS) || 4,
     fresh,
-    ofMain: isOfMain(ROOT),
+    ...(named.length === 0 ? { ofMain: isOfMain(ROOT) } : { select: (file) => named.some((name) => isNamed(file, name)) }),
     // The ratchet has to see that a listed test still fails.
     always: listedFiles(loadKnownFailures(KNOWN_FAILURES_FILE)),
     signal: interrupt.signal,
@@ -611,7 +622,7 @@ async function runTests(runTmp) {
   // Also for the second run of a load flake.
   Object.assign(process.env, reuse.env)
   let last = null
-  const status = reuse.vitest?.length === 0 ? 0 : await runVitest(runTmp, reuse.vitest ?? [], (run) => (last = run))
+  const status = reuse.vitest?.length === 0 ? 0 : await runVitest(runTmp, reuse.vitest ?? named, (run) => (last = run))
   const report = last?.report ?? null
   const problems = await reuse.settle(report === null ? null : resultsOf(report, ROOT), { excused: loadFlakes > 0 })
   for (const problem of problems) console.error(`run-check: ${problem}`)
@@ -751,7 +762,9 @@ if (vitestOnly !== -1) {
   finish(partialCode(0))
 }
 
-if (fresh === null) {
+const testsOnly = process.argv.indexOf("--tests-only")
+const named = testsOnly === -1 ? [] : process.argv.slice(testsOnly + 1)
+if (fresh === null && named.length === 0) {
   // The daily run is the net under every record, so the check-steps run too (scripts/lib/step-record.mjs keeps theirs for a week).
   fresh = dailyReason({ root: ROOT, directory: recordDirectory() })
   if (fresh !== null) {
@@ -760,11 +773,11 @@ if (fresh === null) {
   }
 }
 
-if (process.argv.includes("--tests-only")) {
+if (testsOnly !== -1) {
   // PARTIAL RUN: the vitest phase exactly as the full check runs it, reuse and daily run included. To time and to test it.
   console.log("run-check: PARTIAL RUN (--tests-only): no other gate runs; this is not `pnpm check`")
   await enterHeavyPhase(runTmp, originalTmp, slotDir)
-  await mustPass("vitest", () => runTests(runTmp))
+  await mustPass("vitest", () => runTests(runTmp, named))
   finish(partialCode(0))
 }
 

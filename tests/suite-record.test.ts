@@ -6,6 +6,9 @@ import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { STRESS_TESTS } from "../scripts/lib/stress-lane.mjs"
 import { greenCounts, isPackageSuite, MAX_AGE_MS, readRecord, recordDirectory, suiteKey, writeRecord } from "../scripts/lib/suite-record.mjs"
+import { useCompileCache } from "./support/compile-cache.ts"
+
+useCompileCache()
 
 /**
  * The records of green package suites (T-P6-116): `scripts/heavy.mjs --kind suite` in a small repository of its own, with
@@ -82,6 +85,7 @@ afterEach(async () => {
 const environment = (extra: Record<string, string | undefined> = {}): Record<string, string | undefined> => ({
   HOME: dir,
   PATH: `${bin}:${process.env.PATH}`,
+  NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE,
   ELAN_HOME: path.join(dir, "elan"),
   XDG_CACHE_HOME: path.join(dir, "cache"),
   TMPDIR: inRoot(".tmp"),

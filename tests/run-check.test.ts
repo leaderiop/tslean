@@ -16,6 +16,9 @@ import { CI_EXCLUDED_TESTS, CI_SKIP_REASON, CI_SKIPPED_STEPS, DEFERRED_EXCLUDED_
 import { run as mutationGate } from "../scripts/check-steps/65-mutation.mjs"
 import { ECHO_LINE_MAX, capMarker, lineCapper } from "../scripts/lib/line-cap.mjs"
 import { TEST_INCLUDE } from "../vitest.config.ts"
+import { useCompileCache } from "./support/compile-cache.ts"
+
+useCompileCache()
 
 const ROOT = process.cwd()
 const D21_LINE = "68-test-time-budget: skipped while mutation testing is deferred (D-21; TSL_CHECK_PROFILE=local runs it)"

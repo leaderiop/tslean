@@ -147,7 +147,7 @@ describe("the table (T-P6-385)", () => {
     // Nobody names it; written in two halves, or this file would.
     expect(of(`scripts/${"nob"}ody.mjs`)).toEqual(["tests/check-dod-table.test.ts", "tests/check-step-10-adapter.test.ts", "tests/longest-first-order.test.ts", "tests/pipe-11-lean-run.test.ts"])
     const run = commandsOf("script-tests", "scripts/check-plan.mjs", "tests/mutation-runner.test.ts", "tests/check-slots.test.ts")[0]!
-    expect(run.slice(0, 3)).toEqual(["node", "scripts/run-check.mjs", "--vitest-only"])
+    expect(run.slice(0, 3)).toEqual(["node", "scripts/run-check.mjs", "--tests-only"])
     expect(run).toEqual(expect.arrayContaining(["tests/check-plan.test.ts", "tests/check-slots.test.ts"]))
     expect(run).not.toContain("tests/mutation-runner.test.ts")
     // Without the files of the known failures, run-check.mjs finds these missing and is red.
@@ -202,16 +202,20 @@ const put = (dir: string, file: string, text: string): void => {
   writeFileSync(path.join(dir, file), text)
 }
 
-/** Each fake check notes its name in `ran.txt` beside the repositories, waits, and is red while the file `red-<name>` is there. */
+/**
+ * Each fake check notes its name in `ran.txt` beside the repositories, and is red while the file `red-<name>` is there. Only the rows that
+ * look at the time put the file `slow` there: then `a` and `b` last, `a` leaves a child, and the build uses a second of the processor.
+ */
 const FAKE = `
 import { spawn } from "node:child_process"
 import { appendFileSync, existsSync } from "node:fs"
 const [name, ms] = process.argv.slice(2)
-if (name === "a") spawn(process.execPath, ["-e", "setTimeout(() => fs.appendFileSync(process.env.GATE_NOTES + '/ran.txt', 'child of a\\\\n'), 500)"], { stdio: "ignore" })
+const slow = existsSync(process.env.GATE_NOTES + "/slow")
+if (slow && name === "a") spawn(process.execPath, ["-e", "setTimeout(() => fs.appendFileSync(process.env.GATE_NOTES + '/ran.txt', 'child of a\\\\n'), 500)"], { stdio: "ignore" })
 appendFileSync(process.env.GATE_NOTES + "/ran.txt", "start " + name + "\\n")
 console.log("output of " + name)
-if (name === "lean-build") while (process.cpuUsage().user < 1_200_000);
-await new Promise((done) => setTimeout(done, Number(ms)))
+if (slow && name === "lean-build") while (process.cpuUsage().user < 1_000_000) for (let i = 0; i < 1e6; i++);
+if (slow || !["a", "b", "lean-build"].includes(name)) await new Promise((done) => setTimeout(done, Number(ms)))
 appendFileSync(process.env.GATE_NOTES + "/ran.txt", "end " + name + "\\n")
 process.exit(existsSync(process.env.GATE_NOTES + "/red-" + name) ? 1 : 0)
 `
@@ -329,7 +333,8 @@ const until = async (ready: () => boolean): Promise<void> => {
 
 describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
   it("runs the quick checks, then the build of Lean, then the others side by side, and keeps what it judged", () => {
-    const { gate, ran } = world({ "a/x": "1", "b/x": "1" })
+    const { dir, gate, ran } = world({ "a/x": "1", "b/x": "1" })
+    writeFileSync(path.join(dir, "slow"), "")
     const first = gate()
     expect(first.out).toMatch(/green {2}lean-build {2}\d+ s, [1-9]\d* s of processor time\n/)
     expect(first.out).toMatch(/GREEN: 5 checks on tree [0-9a-f]{9}/)
@@ -450,6 +455,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
 
   it("a check whose files change while it runs has no result", async () => {
     const { dir, work, gate, start } = world()
+    writeFileSync(path.join(dir, "slow"), "")
     const child = start()
     const ended = new Promise((resolve) => child.on("exit", resolve))
     const notes = path.join(dir, "ran.txt")
@@ -463,6 +469,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
 
   it("a gate that is ended ends its checks, leaves no result, and a second one beside it is refused", async () => {
     const { dir, gate, start, ran } = world()
+    writeFileSync(path.join(dir, "slow"), "")
     const child = start()
     const notes = path.join(dir, "ran.txt")
     await until(() => existsSync(notes) && readFileSync(notes, "utf8").includes("start a\n"))
