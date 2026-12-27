@@ -620,7 +620,7 @@ describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
     const ended = first.catch((error: unknown) => error)
     await until(() => existsSync(join(workspace, "busy")))
     const version = exe(join(temp(), "lake"), "echo 4.34.0")
-    expect(processToolchain({ path: version, source: "PATH" }).version(workspace)).toBe("4.34.0")
+    expect(await processToolchain({ path: version, source: "PATH" }).versionAsync!(workspace)).toBe("4.34.0")
     expect(tools.build(temp(), ["0"]).exit).toBe(0)
     const second = tools.buildAsync!(workspace, ["0"])
     await new Promise((done) => setTimeout(done, 300))
