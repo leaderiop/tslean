@@ -21,6 +21,11 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "vitest.config.ts"
   - "packages/translate/test/recorded/**"
+  - "packages/front/src/lower/expr/array.ts"
+  - "packages/front/src/lower/expr/checker-types.ts"
+  - "packages/front/src/lower/expr/landing.ts"
+  - "packages/front/src/lower/expr/object-type.ts"
+  - "packages/translate/test/flatmap-result.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -65,3 +70,6 @@ Measured. Each is accepted with `kids: [1]`. The literal itself is lowered at `F
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T15:46Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the position of an argument of `concat`, `flatMap` or `new Map` is `T | ConcatArray<T>` or `Iterable<T>`, which has no TSIR type: a literal there took none from it (TSL-E116, TSL-E214). `primChoice` of `flatmap-result` is the same case and is accepted now, against Node.

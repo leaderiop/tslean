@@ -23,6 +23,11 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "vitest.config.ts"
   - "packages/translate/test/recorded/**"
+  - "packages/tsir/src/builtins/es/collections.ts"
+  - "packages/tsir/test/mutation-forms.test.ts"
+  - "packages/front/test/collection-constructors.test.ts"
+  - "packages/translate/test/fixtures/collection-constructors/refusals.ts"
+  - "spec/components/015-jscollections-semantics.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -65,3 +70,6 @@ Measured. The forms `Map.new:entries` and `Map.new:copy` ask for one type (`same
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T15:46Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the tests of the forms and EL-COMP-015 state the rule that changes.
