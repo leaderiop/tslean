@@ -88,3 +88,8 @@ The type `In`, written in place, has the shape of `Q`, so it is mapped to the re
 - **`PROTOTYPE_KEYS` and `notePrototypeKeys` are not changed**: T-P6-371 moves both to `prototype-keys.ts`, and can.
 - **Beside the task, asked by the coordinator**: `t427.ts` of `unsound-programs`, 39 forms of a predicate that claims what is false at `find`, `filter`, `every` or a call (row `narrowing-find` of T-P6-427). No statement rests on the claim today, since each later place checks the value; a rule that loses that turns a row red. No row is red now, so it had no red run.
 - `pnpm check` is deferred (§9.2).
+
+### 2026-12-27 · obj-O1 · after the review of obj-O1-rev-430; rebased onto b0f5a054d (`tsl/train-303-358-382`)
+- The assumption `a:exact` named only an instance of a class. An object that inherits a `toJSON` from an object (`Object.create({ toJSON() { … } }, …)`) kept the promise and made the theorem false. It now says that no value has a `toJSON`, own or inherited: `specs.ts`, `exact.ts`, EL-COMP-007 §6.
+- `ofEarlyReturn` is a new row: the class comes from a return that is not the last. The reviewer's mutant `returns.slice(-1)` survived 29 rows and fails this one.
+- The recordings are made again on this base: 9 written, 0 dropped.

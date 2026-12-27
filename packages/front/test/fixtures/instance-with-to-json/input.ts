@@ -5,6 +5,8 @@ type Held = { readonly n: number }
 export class Named { readonly n: number; constructor(n: number) { this.n = n } toJSON(): string { return "named" } }
 const literal = (n: number): Held => ({ n })
 const made = (n: number): Held => new Named(n)
+const early = (n: number): Held => { if (n > 0) return new Named(n); return literal(n) }
+export function ofEarlyReturn(n: number): string { return JSON.stringify(early(n)) }
 
 export function ofCall(n: number): string { return JSON.stringify(made(n)) }
 export function ofLocal(n: number): string { const p: Held = new Named(n); return JSON.stringify(p) }

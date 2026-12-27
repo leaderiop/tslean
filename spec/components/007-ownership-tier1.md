@@ -896,7 +896,7 @@ object, which stay opaque externals, and every other reflective read keep the ru
 *Declared exact boundary.* `//@ exact <param>` directly above an extracted function (the
 spec-annotation syntax, EL-COMP-008 `TSL-E260`–`TSL-E263`) declares that the argument's runtime
 own-key set is exactly its declared type's, a key `n?: T` there only with a value of `T`, in the argument and in every value in it, and that
-no such value is an instance of a class with a `toJSON`: a reflective read of that parameter itself is
+no such value has a `toJSON`, own or inherited (`Object.create({ toJSON() { … } }, …)` has the keys of the type and is an instance of no class): a reflective read of that parameter itself is
 accepted, and the module records the ASSUMED boundary as `a:exact.<fn>.<param>` (kind `exact`, `tsir/0.4`: an
 unchecked assertion about the argument, a caller obligation) at the annotation. A name that is no
 parameter of the function is `TSL-E262`.

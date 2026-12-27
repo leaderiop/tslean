@@ -1877,7 +1877,7 @@ export function analyzeExactness(
         assumptions.push({
           decl,
           param: String(value.ref) as LocalId,
-          note: `${what} on ${String(value.ref)} accepted through the declared exact boundary (ASSUMED exact${deep ? ", nested values included, and with no `toJSON` of a class" : ""}; spec 007 §6)`,
+          note: `${what} on ${String(value.ref)} accepted through the declared exact boundary (ASSUMED exact${deep ? ", nested values included, and with no `toJSON`, own or inherited" : ""}; spec 007 §6)`,
         })
         return
       }

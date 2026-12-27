@@ -13,7 +13,7 @@ const outcomeOf = async (name: string) => (await extracted()).outcomes.find((o) 
 
 /** The class that the finding names. */
 const INSTANCES: Readonly<Record<string, string>> = {
-  ofCall: "Named", ofLocal: "Named", ofChoice: "Named", ofArms: "Named", ofLaterWrite: "Named", ofAlias: "Named", ofSameName: "Named", ofIndented: "Named", ofAwait: "Named", ofRecursion: "Named",
+  ofCall: "Named", ofLocal: "Named", ofChoice: "Named", ofArms: "Named", ofLaterWrite: "Named", ofAlias: "Named", ofSameName: "Named", ofIndented: "Named", ofAwait: "Named", ofRecursion: "Named", ofEarlyReturn: "Named",
   ofFarCall: "Far", ofGetter: "Got", ofRefusedMethod: "Refused", ofNoConstructor: "Bare", ofStatic: "Kept",
 }
 /** Not exact for another reason: a value in a list or a field, a cast, a constant that is no literal, a key the type leaves out, a record of another declaration. */
@@ -38,6 +38,6 @@ describe("JSON.stringify of an instance with a toJSON (T-P6-395)", () => {
 
   it("a declared exact boundary assumes that there is no toJSON", async () => {
     const assumed = (await extracted()).program.modules.flatMap((m) => m.assumptions).find((a) => a.id === "a:exact.declared.p")
-    expect(assumed?.note).toContain("no value in it is an instance of a class with a `toJSON`")
+    expect(assumed?.note).toContain("no value in it has a `toJSON`, own or inherited")
   })
 })
