@@ -3,7 +3,7 @@ id: T-P6-383
 title: "The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-27T00:29Z
 size: M
@@ -58,7 +58,7 @@ Measured on 2026-12-26 with a log line in `withProject` (the eight stress files 
 - [x] The comparison of instruction 1 over every pick, with the number of picks, is in the handoff
 - [x] The same tests, targets, queries and panic positions run as before (the picks per target, before and after)
 - [x] The time of `node scripts/heavy.mjs --kind suite --part stress -- npx vitest run packages/front` before and after
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - Speed never costs truth: when a single pick differs on a reused program, that program is not reused.
@@ -96,3 +96,14 @@ Measured on 2026-12-26 with a log line in `withProject` (the eight stress files 
 - Not kept: a narrowed run fails on main too (`PANIC_FIXTURES=panic-survivors`, `bothGone`): one line under O5 of OBJECTIVES.md.
 - `result-annotated-variant.test.ts` is also held by T-P6-279: four small edits here. T-P6-361 renames sites in three files of this task; it is not merged yet, so who merges second rebases.
 - `pnpm check`: left to the sentinel (PROTOCOL §9.2).
+
+### 2026-12-27 · obj-O7-rev-2 · review → done
+- The sweeps can still fail, and fail as before. 58 `certain` wraps in 16 files of `packages/front/src`, drawn at random, were removed together in both trees: the four `lower-panic` files fail the same 20 tests with the same 132 messages, 45 of them verdicts of a sweep, at 8 of the lines. Nine more defects by hand, one at a time, against the four other files (a set-aside declaration not refused, the enums it may merge with, an unread binding, unit or import edge in the trust analysis, a swallowed defect, two unguarded reads of `memberSources`, settled records that outlive a set-aside): each is caught in both trees, by the same tests with the same messages.
+- No run sees the one before. All 1,133 picks of the unchanged tree, each in a process of its own, against this tree in three other orders (all targets shuffled over two workers, the targets and their picks shuffled over three; the 70 picks of the two packages in a temporary folder shuffled in one worker): 0 differ (`threw`, error, calls, outcomes, items, externals, text of the program). The 70 were compared without their folder's name and the content hash, which includes it.
+- The list of (target, query, position, asking line) is the same in both trees, 1,133, in the same order.
+- The remembered answers of `panic-survivors` are keyed by the method and the one object asked about, for one loaded project; a call with another number of arguments is not remembered, nor one that throws. The fault is injected above them.
+- The hygiene rule: an alias, a re-export, `export *`, a namespace, a dynamic import, a built key and another package are caught. Not caught, for this seam and for `probeNativeReads` alike: a file outside `packages/**`, a unicode escape, and an import of a helper of the tests (`kept-checker.ts`, `lower-panic-sweep.ts`). Nothing does so today; one line under O7 of OBJECTIVES.md.
+- Comments only: the header of `tsapi.ts` names the second seam; the two early returns say that they are for speed.
+- Processor time was not measured again: the machine was fully busy (load 50 to 105 on 32 processors). The author's figures stand.
+- Gate of §9.2 on the rebased tree: `heavy.mjs --parts` exit 3, so the whole suite of `packages/front`: 11,790 passed, 1 failed; the 17 static steps exit 3 (their pass); guards 273, `scale-bound` and `pipeline` 71, the corpus digest 1, tree purity and open unsound programs 38 passed; `record-tsir --check` 401 recordings; `gen-tsir-goldens --check` exit 0.
+- The one failure was real: `src-memo-order.test.ts` lists the module-level state of the front end, and the new `checkerStart` was not on the list. It is a test seam like `nativeReadProbe`, undefined in production, and is listed as such now. That file and three changed ones were run again: 79 passed. The rest of the suite was not run a second time, since only that list changed. After the last rebase the static steps, the guards and the tests of the CLI above were run again, with the same results.
