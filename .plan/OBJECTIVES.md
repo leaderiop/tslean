@@ -99,6 +99,7 @@ Cases:
 - T-P6-422 — a run never meets an oracle that is being linked
 - T-P6-431 — the recordings of the front end are checked in shares, one file each
 - T-P6-433 — the idle processor and the memory decide how many suites run, not a fixed count
+- T-P6-444 — a run has a memory limit of its own and dies alone
 - T-P6-443 — one gate judges several approved branches together and lands them
 - T-P6-439 — the rows of the fixtures that deviate from their origin have a file of their own
 - T-P6-437 — the gate rebases over new code of main by itself, judges again and merges
