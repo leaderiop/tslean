@@ -22,11 +22,13 @@ touches:
   - "packages/translate/src/expr/call.ts"
   - "packages/translate/test/recorded/**"
   - "vitest.config.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-465
 ---
 
 # T-P6-351 — a constant that holds a declared thrower
