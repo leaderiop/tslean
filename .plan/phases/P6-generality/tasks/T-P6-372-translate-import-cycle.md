@@ -3,7 +3,7 @@ id: T-P6-372
 title: "Break the import cycle of 7 files in the translator, and keep it broken"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-27T01:43Z
 size: M
@@ -127,7 +127,7 @@ names and Lean types ← unions and conversions ← expressions ← statements �
 - [x] The graph has no cycle of value imports
 - [x] A planted wrong-way import fails
 - [x] Output is byte-identical: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` then `git diff --exit-code fixtures/golden` → exit 0, and the emitted Lean text of every translator fixture is the same before and after (compare a hash per fixture, made by one script on both trees)
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -186,3 +186,30 @@ names and Lean types ← unions and conversions ← expressions ← statements �
   4. ADR-EL-026 is registered before ADR-EL-025, which T-P6-371 writes for the front end: the numbers have a gap until then.
 - Open: some comments still say `expr.ts#name` or `convert.ts#name` for names that moved.
 - Next: T-P6-373 takes the layers from the table `LAYERS` of the test; the imports of each layer are the dependencies of its package.
+
+### 2026-12-27T02:27Z · obj-O2-rev-372 · review → done
+- Did: independent review; approved and merged. Three repairs (below), none of them in the code of the translator.
+- That it is a move, by a script of my own over the syntax trees: of the 1,262 top-level declarations of `main`, 1,220 have the same text and 35 differ only in `emitExpr` → `ctx.emit.expr` and `emitStmts` → `ctx.emit.stmts`. The other seven were read: `DeclarationScope`, `declarationScope`, `emitFunction`, `emitConstant` and `questionScope` carry the emitters; `emitField` calls itself where it went through the dispatch with a `field` node; `fixedDetails` writes its type alias out. `Emission` and `StmtEmission` have the same text. Every cache and table has one definition, and `index.ts` is unchanged.
+- The table of emitters: a scope is made in two places, `declarationScope` (the table is a required parameter; `funs.ts` twice, and the test scope) and `questionScope`; every other scope is a copy of one. The table is a constant of a module in no cycle, so it is there before any scope. A table that drops the third argument turns `function-value-in-place` or `expr` red.
+- The reference run: my own call graph, with an edge for every identifier that names a declaration, reaches 363 declarations outside the run from it, and none of `emitExpr`, `emitStmts`, `emitOperand`, `EMITTERS` or an access to `.emit`. With the throwing emitter also writing a file, 70 test files (1,416 tests) wrote none.
+- Repairs:
+  1. The layer test did not see an import of the package by its own name (`from "@ts-lean/translate"`), which gives `index.ts` and closes a cycle. It does now, with a planted row.
+  2. The comments `file.ts#name` in the touched files name the module the name is in (37 places).
+  3. The table of ADR-EL-026 says what `types` (library rows and codecs too) and `scope` (`emission.ts`, `block-end.ts`, `place-text.ts` too) hold.
+- Probes, each red and naming the file: `lean-key.ts` → `convert.ts` (a cycle inside one layer); `import type` from `names.ts` to `scope.ts`; `export … from` in `unions.ts` to `expr.ts`; `import("./stmt.ts")` in `loops.ts`; a new file in no layer; `held-types.ts` listed in `text`, `oracle.ts` listed in `statements`; the import by the package's name, after repair 1. `leanKey` in `expr/tags.ts` and `conversion` in `effect-types.ts` → `conversion-point-guard`. `effect-types.ts` from `open-functions.ts` and `effect.ts` from `stmt.ts` → `t-p5-08-adapter-boundary`.
+- Acceptance and gate, on the branch rebased onto 2465a0ec6 (the suite: 32325e1b9):
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4,862 passed in 345 files (record 59d8f1e1a01b13be), on 32325e1b9. It was not run again on 2465a0ec6: of the product, T-P6-317 (`packages/cli`) and T-P6-383 came between, and the second adds to `packages/front/src/tsapi.ts` a seam that only its own tests set. `packages/translate` and `packages/tsir` are the same bytes
+  - the static steps of §9.2 rule 3 → exit 3 (its pass)
+  - `node scripts/compare-outputs.mjs --package translate`, alone → `0 of 615 programs changed`, on both bases; on 32325e1b9 all 615 were run on the side of the change, on 2465a0ec6 all 615 on the side of `main`
+  - all guards, the layer test, the adapter boundary, `spread-calls`, `mutation-scope` → exit 0, 1,035 passed (with `front-hygiene`, `suite-record`, `vitest-projects`)
+  - `scale-bound`, `pipeline`, `module-isolation`, `claims` and `report` of `packages/cli` → exit 0, 311 passed; the report digest of `verify.test.ts` → exit 0
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `check-plan --touches-diff T-P6-372`, `check-registries`, `check-links`, `check-ccr` → exit 0
+  - `test-tree-purity` and `unsound-programs-open-tasks` at status `done` → exit 0, Tests 38 passed (38)
+  - `pnpm check`: deferred to the sentinel (§9.2). `node scripts/record-tsir.mjs --check`, for the front-end change the rebase brought → exit 0, 401 recordings.
+- Baseline-only: not measured (no full run).
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: this entry.
+- Deviations: none of my own; the author's four are accepted.
+- Open: comments in files this task does not touch still say `expr.ts#name` (`facade.ts`, `model-run/{places,values}.ts`, `model-run/expr/plain-objects.ts`, `model-run/library/call.ts`, some tests).
+- Next: T-P6-373. `scope` holds three modules that are there because both `expressions` and a higher layer read them (`block-end.ts`, `place-text.ts`, `emission.ts`); the package needs a name that covers them.
