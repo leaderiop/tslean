@@ -243,6 +243,20 @@ describe("a change of one input runs the step", () => {
     expect(stepHash(step(), { root, env })).toBe(before)
   })
 
+  it("the Node that runs, replaced at the same place by one of the same size", () => {
+    const own = Object.getOwnPropertyDescriptor(process, "execPath")!
+    const program = put("node", "one")
+    Object.defineProperty(process, "execPath", { ...own, value: program })
+    try {
+      const before = stepHash(step(), { root, env })
+      expect(stepHash(step(), { root, env })).toBe(before)
+      writeFileSync(program, "two")
+      expect(stepHash(step(), { root, env })).not.toBe(before)
+    } finally {
+      Object.defineProperty(process, "execPath", own)
+    }
+  })
+
   it("the time zone of the machine, when TZ does not set one", () => {
     const real = new Intl.DateTimeFormat().resolvedOptions()
     const hashes = ["UTC", "Asia/Tokyo"].map((timeZone) => {

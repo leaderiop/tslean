@@ -5,6 +5,9 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { acquireSlot, capTestWorkers, heldAdmission, MAX_START_PRESSURE, ownerProvablyDead, processStart, readAvailableMemory, readMemoryPressure, START_MEMORY, testWorkers } from "../scripts/lib/check-slots.mjs"
+import { useCompileCache } from "./support/compile-cache.ts"
+
+useCompileCache()
 
 /** The heavy-run queue (T-P6-115): `scripts/heavy.mjs` over scripts/lib/check-slots.mjs, with real processes and a private slot directory.
  * When a run may start, read from numbers the test gives: tests/heavy-guards.test.ts. */
