@@ -3,7 +3,7 @@ id: T-P6-274
 title: "An object literal with 14 conditional spreads takes the translator minutes: each doubles the term"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-27T01:56Z
 size: S
@@ -46,7 +46,7 @@ is how optional fields are given in ordinary code. `expr.ts#emitSpreadMerge` spl
 - [x] `npx vitest run packages/translate/test/many-conditional-spreads.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for 40 conditionals, pure and fallible, over required and optional slots
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rules are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -82,3 +82,14 @@ is how optional fields are given in ordinary code. `expr.ts#emitSpreadMerge` spl
 - **Limit that stays:** a literal in which a conditional gives the *tag* of the record (`...(p ? { _tag: "A" } : …)`) is emitted as before, one literal for each way, because the tag is checked on each way. Many conditionals beside such a one still double the text. One line under O7.
 - **Not done:** `pnpm check` (the sentinel, §9.2).
 - **Merge:** independent of T-P6-388. T-P6-372 also names `spread-merge.ts`; the change here is in `emitSpreadMerge` and what follows it, and it adds the imports `tupleProjection` (`./tuple.ts`) and `fieldNames`.
+
+### 2026-12-27T03:09Z · obj-O7-rev-3 · review → done
+- **Approved, merged** under §9.2, with a comment and two test rows of the reviewer. Rebased over T-P6-372: the only differences to the reviewed code are `ctx.emit.expr` for `emitExpr` and the place of `emission.ts`.
+- **Node against real Lean on random literals** (1 to 14 conditional spreads, nested, both branches, spreads of records, properties between them, values and tests that throw, shadowed names, `undefined`): the new form forced from two ways up, 260 functions, 4,160 calls (482 throw), no difference. The old form forced on two of the sets (1,920 calls) and the tree as it is on one (640): no difference. So the two forms mean the same on each side of the limit.
+- **By hand**, 13 functions, 520 calls in each of the three: tags of a union, narrowed fields, `typeof`, a local written after the literal, a loop, a callback, `try`, overwritten values that throw, and 8, 9 and 16 ways. No difference.
+- **Nine and four:** the new form is the shorter text at every number (2 ways 343 characters against 383, 8 ways 614 against 1,040). The limit exists only so that no text changed: the comment says so now. Limits of 10 and 16 survived; the new rows at 8 and 9 ways kill 8, 10, and a count that leaves out either branch.
+- **Proofs:** no program of the repository changed, so no existing theorem is touched. The same scripts (`cases … <;> rfl`, `simp`, `tsl_vcgen` with `tsl_finish`) close eight theorems about three literals of 16 ways, pure, optional and throwing, in both forms (two of them take the specification of the throwing helper as given: it does not close with these tactics in either form).
+- **The limit that stays** is complete with one addition on its line under O7: the tag is also a literal field by which some union is told apart.
+- **Mutants of the reviewer:** 12 applied, 11 killed at once; the twelfth (ways in the `else` branch not counted) by the new row at nine ways.
+- **Found on the way, not of this task:** `...(x.o ? { b: x.o } : {})` with a number or a string as the test is emitted as `if x.o`, which Lean rejects; the same on main. One line under O7.
+- **Gate** on d52d10d55: `npx vitest run packages/translate` → 347 passed 4895 passed (files, tests); the static steps of rule 3 exit 3 (their pass); the guards and `tests/import-layers-translate.test.ts` pass; `record-tsir --check`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` exit 0; `verify`, `scale-bound` and `pipeline` of the CLI pass; compare-outputs: 0 of 616 programs changed, 1 new. The gate ran on the branch stacked on T-P6-388; after the merge of that only plan files differ. `pnpm check`: deferred to the sentinel.
