@@ -24,6 +24,8 @@ touches:
   - "packages/front/test/fixtures/restricted-on-return/**"
   - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
+  - "packages/front/src/ownership/local.ts"
+  - "packages/front/src/value-sources.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -64,3 +66,6 @@ The call hands the local out exactly as `return out` does (a move): no statement
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T14:15Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the move out of the frame is one function (`returnedLocal`), read by the lowering, the ownership analysis and the fact of writable results.

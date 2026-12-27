@@ -28,6 +28,7 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
   - "fixtures/README.md"
+  - "packages/translate/test/support/runs-as-node.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -72,3 +73,6 @@ Both are refused `TSL-E305` (at `[].b` and `(value).b`) and were extracted befor
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T14:15Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: `runs-as-node.ts`: the test gives the opaque externals of its program a definition, so that a call the model does not have runs too.
