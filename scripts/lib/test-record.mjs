@@ -506,19 +506,34 @@ export function pruneRecords(dir, now = Date.now()) {
 /** Why such a run leaves no key. */
 const STALE_BUILD = "read a build of Lean that is not made from the sources"
 
-/** Where each run has a folder of its own: inside the worktree, so that a program written there finds the installed packages. */
-const SCRATCH = ".tmp"
+/**
+ * Calls `work` with the temporary folder for runs of `runAlone`: `.tmp` of the worktree. A program written there finds the installed
+ * packages. And a test looks at the folders above its temporary ones, for a package.json or a tsconfig.json: the folder a check makes for
+ * itself and removes at its end would be on the list of nearly every test, and no later check would find the same.
+ */
+export async function withScratch(root, work) {
+  const before = process.env.TMPDIR
+  process.env.TMPDIR = path.join(root, ".tmp")
+  mkdirSync(process.env.TMPDIR, { recursive: true })
+  try {
+    return await work()
+  } finally {
+    if (before === undefined) delete process.env.TMPDIR
+    else process.env.TMPDIR = before
+  }
+}
+
 const MEASURE = "tsl-measure-"
 
 /** Removes the folders of runs whose process was killed before it could do so. */
-export function pruneRuns(root) {
-  for (const name of namesIn(path.join(root, SCRATCH))) {
+export function pruneRuns(folder) {
+  for (const name of namesIn(folder)) {
     const pid = Number(new RegExp(`^${MEASURE}(\\d+)-`).exec(name)?.[1])
     if (!(pid > 0)) continue
     try {
       process.kill(pid, 0)
     } catch (error) {
-      if (error.code === "ESRCH") rmSync(path.join(root, SCRATCH, name), { recursive: true, force: true })
+      if (error.code === "ESRCH") rmSync(path.join(folder, name), { recursive: true, force: true })
     }
   }
 }
@@ -552,11 +567,7 @@ const finished = (command, args, options) =>
  * command before the run (`prove` of scripts/test-record.mjs); without `tracer` nothing is logged; `signal` ends the run.
  */
 export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [], signal }) {
-  // Not in TMPDIR: a check removes its own at the end, and every test looks at the folders above its temporary ones, for a
-  // package.json or a tsconfig.json. This place is in every worktree, so what is found there is the same the next time.
-  const place = path.join(root, SCRATCH)
-  mkdirSync(place, { recursive: true })
-  const own = realpathSync(mkdtempSync(path.join(place, `${MEASURE}${process.pid}-`)))
+  const own = realpathSync(mkdtempSync(path.join(os.tmpdir(), `${MEASURE}${process.pid}-`)))
   try {
     const log = path.join(own, "trace.log")
     const temporary = path.join(own, "tmp")

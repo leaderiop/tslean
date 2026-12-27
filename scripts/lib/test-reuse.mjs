@@ -21,7 +21,7 @@
 import { spawnSync } from "node:child_process"
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { buildTracer, commitOf, dropRecord, keyMaker, lookUp, measure, pruneRecords, pruneRuns, runAlone, settingsOf, sharedPart, testFiles, worktree, writeRecord } from "./test-record.mjs"
+import { buildTracer, commitOf, dropRecord, keyMaker, lookUp, measure, pruneRecords, pruneRuns, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./test-record.mjs"
 
 /** A little less than a day, so that a check at the same hour is not a minute too early. */
 export const DAILY_MS = 23 * 3_600_000
@@ -115,7 +115,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     files = new Map([...(await testFiles(root))].filter(([file, { project }]) => select(file, project)))
     mkdirSync(directory, { recursive: true })
     pruneRecords(directory, now)
-    pruneRuns(root)
+    pruneRuns(path.join(root, ".tmp"))
     tracer = buildTracer(directory)
     shared = sharedPart(root, env)
     tree = worktree(root)
@@ -141,7 +141,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
           log(`test-reuse: NO DIFFERENCE, red under load and green when it ran again alone: ${what}`)
           continue
         }
-        const again = await runAlone({ root, file, settings: files.get(file), env: { ...env, ...FRESH_TESTS }, clock: false, signal })
+        const again = await withScratch(root, () => runAlone({ root, file, settings: files.get(file), env: { ...env, ...FRESH_TESTS }, clock: false, signal }))
         differences.push(`${what}; again alone ${again.green ? "green" : "red"}${again.counts === null ? "" : ` (${describe(again.counts)})`}`)
         dropRecord(directory, file)
       }
@@ -205,8 +205,10 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   // The longest first, so that none is left running at the end.
   todo.sort((a, b) => (a.ms === b.ms ? 0 : b.ms - a.ms))
   const serial = ({ file }) => files.get(file).project === SERIAL_PROJECT
-  await eachOf(todo.filter((each) => !serial(each)), jobs, run)
-  await eachOf(todo.filter(serial), 1, run)
+  await withScratch(root, async () => {
+    await eachOf(todo.filter((each) => !serial(each)), jobs, run)
+    await eachOf(todo.filter(serial), 1, run)
+  })
   keep()
   log(`test-reuse: ${files.size} test files: ${reused.size} reused, ${alone.size} ran alone, ${vitest.length} run in vitest`)
   return {

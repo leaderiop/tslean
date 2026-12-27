@@ -42,7 +42,7 @@ import path from "node:path"
 import { parseArgs } from "node:util"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import { freshReason } from "./lib/step-record.mjs"
-import { buildTracer, committed, dropRecord, git, judge, keyMaker, lookUp, measure, readCheckLog, readRecord, recordDirectory, runAlone, settingsOf, sharedPart, testFiles, worktree, writeRecord } from "./lib/test-record.mjs"
+import { buildTracer, committed, dropRecord, git, judge, keyMaker, lookUp, measure, readCheckLog, readRecord, recordDirectory, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./lib/test-record.mjs"
 import { eachOf, listedFiles, resultsOf, startReuse, turnOn } from "./lib/test-reuse.mjs"
 
 const { values, positionals } = parseArgs({
@@ -94,7 +94,7 @@ async function measureAll() {
   const todo = chosen(files).filter((file) => values.all === true || rest.length > 0 || !fresh(file))
   console.log(`test-record: ${todo.length} of ${files.size} test files to measure, ${jobs} at a time`)
   const red = []
-  await eachOf(todo, jobs, async (file) => {
+  await withScratch(root, () => eachOf(todo, jobs, async (file) => {
     const record = await measure({ root, file, settings: files.get(file), shared, texts, tracer })
     if (record.red !== undefined) {
       dropRecord(directory, file)
@@ -104,7 +104,7 @@ async function measureAll() {
     }
     writeRecord(directory, record)
     console.log(`  ${record.none === null ? "key  " : "none "} ${file} ${seconds(record.ms)}, ${record.looks.length} paths, ${record.lists.length} folders${record.none === null ? "" : `: ${record.none}`}`)
-  })
+  }))
   console.log(`test-record: ${todo.length - red.length} measured, ${red.length} red (no record)`)
   finish({ red }, red.length === 0 ? 0 : 1)
 }
