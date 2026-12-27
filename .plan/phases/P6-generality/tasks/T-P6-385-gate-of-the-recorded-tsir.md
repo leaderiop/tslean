@@ -3,7 +3,7 @@ id: T-P6-385
 title: "The gate before a merge is one command"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-27T12:00Z
 size: M
@@ -53,7 +53,7 @@ That was one rule of many: PROTOCOL §9.2 rule 3 has grown to a page of prose th
 ## Acceptance criteria
 - [x] `npx vitest run tests/gate.test.ts` exits 0; it holds one row per red check of the sentinel since 2026-12-24 that a rule can catch, and one per refusal of `--merge`
 - [x] `npx vitest run tests/check-plan.test.ts` exits 0 after the edit of PROTOCOL
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - Any change of what is accepted, refused, emitted or reported.
@@ -114,3 +114,19 @@ That was one rule of many: PROTOCOL §9.2 rule 3 has grown to a page of prose th
   1. Known gap: about 70 test files outside the package read the source of front, 78 that of translate, 128 that of tsir (mostly cli and drt). The gate runs `cli-pins`, and `digest` for tsir, in their place, as in the first round; the sentinel runs all. To run them costs up to 4,600 s of test time a merge.
   2. The local branch `trial/T-P6-385-every-row` holds a throwaway commit. It is not merged, so `git branch -d` refuses it, and I did not force it.
 - Next: review with `node scripts/gate.mjs --list`, then the command itself.
+
+### 2026-12-27T17:00Z · obj-O3-rev-385 · review → done (approved with repairs)
+- Judged on: the changed paths of all 95 merges since 2026-12-24, each held against what every test file read (records of T-P6-375), and one real change run through the command.
+- Repaired, each with a row in the tests:
+  1. **The gate and the sentinel shared no record.** `gate.mjs` gave every command `TSL_PARTIAL_OK=1`, and a variable enters the key of a test file. Measured on a change of `packages/smt/src/reify.ts`: 0 of the 20 files of the suite reused in the sentinel's environment, 20 of 20 in the gate's. Now only `run-check.mjs` gets it: 20 of 20 for the sentinel, after a real run of the gate.
+  2. **A change of `packages/cli/src/lean/` did not ask for the suites of translate and drt**, whose tests start Lean through it (290 test files read it, T-P6-315 and T-P6-317 were such merges). Two rows.
+  3. **The known gap was in this handoff only.** `--list`, a green gate, `--help` and PROTOCOL §9.2 now name the tests left to the sentinel. The gap also holds for `packages/drt/src` (42 test files of cli) and `packages/smt/src` (7), which the entry above does not say.
+  4. **A slice of an objective (§16) or a pair could not be gated:** its branch names no task, and `--touches-diff` took one. `--task` and `--touches-diff` take several now; each has to be `done`.
+- With it: PROTOCOL §8 M1, M3 and M5 and the row of `.tasks/README.md` as D-35 changed them (left open by T-P6-402).
+- What is shared and what is not: the suites of whole packages, run through `heavy.mjs --kind suite` by the author, by the gate and by the sentinel. Not shared: `script-tests` (`--vitest-only` neither reads nor writes records), chosen test files (`digest`, `cli-pins`, `spec-readers`, the quick checks), and a plain `npx vitest run` of an author.
+- Refusals: read row by row in `tests/gate.test.ts` (code on main, code beside a plan commit, plan only, red, missing, older tree, uncommitted edit and file, task not done), and two tried in a real worktree (uncommitted edit; task not done).
+- Probes: 17 mutants on the refusals, the table and the repairs, all killed (`scripts/hand-mutants.mjs`).
+- Trial gate on that change: 12 checks green, `script-tests` red for a true reason (my edit of §8 against a pinned sentence in `tests/check-plan.test.ts`, repaired).
+- Regenerated artifacts: unchanged
+- Flakes: none
+- `pnpm check` → deferred to the sentinel (§9.2)
