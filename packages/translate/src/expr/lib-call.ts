@@ -2,6 +2,8 @@ import type { TsirExpr } from "@ts-lean/tsir"
 import { builtinRef, declResolver, memberResultOf } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import { emitEffectCall } from "../effect.ts"
+import { arg, ascribed, bindMonadic, declsOf, pure, render, tyOf } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { FACADE } from "../facade.ts"
 import type { FacadeEmission } from "../facade.ts"
 import { app, ident, raw } from "../leandoc.ts"
@@ -13,9 +15,6 @@ import { isNilType } from "../types.ts"
 import { atDeclaredError, emitArgs, refuseDroppedLocalWrite } from "./arguments.ts"
 import { chainPayload, receiverTuple, tupleOf } from "./declared-types.ts"
 import { predicateNarrowing } from "./element-narrowing.ts"
-import { arg, ascribed, bindMonadic, declsOf, pure, render, tyOf } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr } from "./emit.ts"
 import { chainOption, elementOptionOf, emitOptionalChainCall, flattenOption, refuseChainOfBothNils } from "./optional-chain.ts"
 import { emitRebinding } from "./rebinding.ts"
 import { recordTags } from "./type-relations.ts"
@@ -49,7 +48,7 @@ export function emitLibCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, 
   if (FACADE[form].tupleArgument === "refused" && expr.args.some((a) => tupleOf(a.type, ctx) !== undefined)) {
     return refuse("TSL-E500", `the library call \`${expr.model}\` with a tuple argument has no emission (JavaScript spreads a tuple's members; the row appends a list)`)
   }
-  const receiver = expr.receiver === null ? null : emitExpr(expr.receiver, ctx)
+  const receiver = expr.receiver === null ? null : ctx.emit.expr(expr.receiver, ctx)
   const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
   // An element-reading row (`find`, `at`, `Map#get`) over `(W | undefined)[]` returns `Option (Option W)`: joined (T-BLT-15).
   const elementOption = FACADE[form].elementResult === true && expr.receiver !== null ? elementOptionOf(expr.receiver.type, types, `the library call \`${expr.model}\``) : undefined

@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.23 |
+> | Revision       | 1.24 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.24 (2026-12-27): CCR-EL-430 — T-P6-372 (EL-BEH-007 revision 1.7): INV-EL-021's adapter gains `packages/translate/src/effect-types.ts`: what the translator's adapter says of a type or of a row, with no emission of an expression, moved out of `packages/translate/src/effect.ts` so that the conversions do not import the emission. The twenty-five core seams are the same files; `convert.ts`, `held-types.ts`, `stmt.ts` and `expr/ext-call.ts` reach the new module instead of `effect.ts`. |
 > | Change History | 1.23 (2026-12-27): CCR-EL-427 — T-P6-360 (EL-BEH-007 revision 1.6): INV-EL-021's closed list of core seams names the four modules `packages/translate/src/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/emit.ts`, `expr/ext-call.ts` and `expr/lib-call.ts`, in the place of that file. Nothing else reaches it, and no statement changes: twenty-five seams. |
 > | Change History | 1.22 (2026-12-26): CCR-EL-405 — T-P6-225 (EL-BEH-007 revision 1.5): INV-EL-021's closed list of core seams gains `packages/translate/src/held-types.ts` (the pass that gives each value the type it is held at asks the Effect adapter for the channels of a computation and for the value a row hands to its callback). |
 > | Change History | 1.21 (2026-12-19): CCR-EL-314 — T-P6-54 (H-17 / D-17, realm.8; EL-COMP-007 revision 1.32 §10): INV-EL-015's count becomes eight, `a:realm.1` … `a:realm.8`; the eighth assumption is that a run's local-time operations read one host time-zone offset function, unchanged during the run, with LocalTime and UTC as ECMA-262 §21.4.1.25-26 specify, and a local-time member call of `Date` records a located `a:realm.8.<name>.<n>`. |
@@ -551,7 +552,7 @@ builds it), and it imports only core modules.
 **Source**: `packages/tsir/src/schema.ts` (the node kinds; `genBlock.lib`);
 the adapter: `packages/front/src/adapters/effect.ts`,
 `packages/front/src/registry/effect.ts` (`EFFECT_ROWS`),
-`packages/translate/src/effect.ts`, `packages/drt/src/effect.ts`,
+`packages/translate/src/effect.ts`, `packages/translate/src/effect-types.ts`, `packages/drt/src/effect.ts`,
 `packages/drt/src/effect-gate.ts`, `lean/TsLean/Lib/Effect.lean`; the core seams (BEH-EL-025 gives the reason
 of each): `packages/front/src/lower/expr.ts`, `packages/front/src/lower/gen.ts`,
 `packages/front/src/lower/stmt.ts`, `packages/front/src/lower/module.ts`,

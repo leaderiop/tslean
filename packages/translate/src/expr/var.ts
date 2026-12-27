@@ -1,9 +1,9 @@
 import type { TsirExpr } from "@ts-lean/tsir"
+import { pure } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { ident, raw } from "../leandoc.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { moduleFunctionSig } from "./declared-types.ts"
-import { pure } from "./emission.ts"
-import type { Emission } from "./emission.ts"
 import { narrow } from "./narrowing.ts"
 
 /** A read of a local, a parameter, a constant or a function of the program. */

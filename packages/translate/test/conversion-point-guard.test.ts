@@ -262,7 +262,7 @@ const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   // T-P6-134: `leanKey` tells whether a type predicate narrows the elements of a `filter` to another Lean type (a
   // type-identity query, as in `effect.ts`: the narrowing converts nothing). T-P6-255: `restMarks` is the other half of that query: whether
   // two functions of one Lean type take their arguments in the same way.
-  "expr/type-relations.ts": ["leanKey", "restMarks"],
+  "expr/type-relations.ts": ["restMarks"],
   "expr/absentable.ts": ["NARROW_FAIL"],
   "expr/call.ts": ["NARROW_FAIL"],
   "expr/element-narrowing.ts": ["NARROW_FAIL"],
@@ -276,10 +276,8 @@ const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   "expr/tags.ts": ["NARROW_FAIL"],
   "expr/tuple.ts": ["NARROW_FAIL"],
   "stmt.ts": ["declaredIndexKeepsOption", "keptIndexConversion", "siteOf"],
-  // T-P5-03b: the Effect adapter asks whether two channels are one Lean type (a type-identity query, not the conversion
-  // API: it embeds a channel only when it is the same type or `never`, and the success value converts at its flow site).
-  // T-P6-258: and it converts the value a row hands to its callback (R2).
-  "effect.ts": ["conversion", "leanKey"],
+  // T-P6-258: the Effect adapter converts the value a row hands to its callback (R2).
+  "effect.ts": ["conversion"],
   // T-P6-293: and so is an element of a tuple that a library member hands to its callback (R2).
   "external-operands.ts": ["conversion"],
   // T-P6-111: the reference run asks whether the emitted `let` keeps the option of an index read (a type query on the
@@ -287,6 +285,11 @@ const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   // read narrowed to a nil lands (R3). T-P6-203: and whether an operand has a conversion at all (R2), of which it makes nothing.
   "model-run.ts": ["conversion", "declaredIndexKeepsOption", "siteOf"],
 }
+
+/** The files that may ask whether two types are one Lean type (`lean-key.ts`, a type-identity query, not the conversion API: it moved
+ * out of `convert.ts` with T-P6-372). T-P5-03b: the Effect adapter embeds a channel only when it is the same type or `never`, and the
+ * success value converts at its flow site. */
+const LEAN_KEY_IMPORTS: readonly string[] = ["convert.ts", "effect-types.ts", "expr/type-relations.ts"]
 
 /** Violations of the import closure in one translator source file. */
 export function importViolationsIn(file: string, source: string): string[] {
@@ -372,6 +375,11 @@ describe("one conversion point (T-FLOW-07, D-02 Decision 8c)", () => {
       "const m = keptIndexConversion(k, e, d, s, c)",
     ].join("\n")
     expect(violationsIn("other.ts", clean)).toEqual([])
+  })
+
+  it("only the listed files import from lean-key.ts", () => {
+    const importers = files.map(relative).filter((file) => /\bfrom\s*["'][^"']*\/lean-key\.ts["']/.test(withoutComments(readFileSync(path.join(srcRoot, file), "utf8"))))
+    expect(importers.sort()).toEqual(LEAN_KEY_IMPORTS)
   })
 
   it("only the listed files import from convert.ts, by plain named import, none of the conversion API under an alias (import closure)", () => {

@@ -2,19 +2,18 @@ import { typeTable } from "@ts-lean/tsir"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { declResolver, externalOperands } from "@ts-lean/tsir/builtins"
 import { takenReadOf } from "../builders.ts"
-import { isEffectScope } from "../effect.ts"
-import { checkedOperands, fixedDetails } from "../external-operands.ts"
+import { isEffectScope } from "../effect-types.ts"
+import { arg, bindMonadic, declsOf } from "../emission.ts"
+import type { Emission } from "../emission.ts"
+import { checkedOperands } from "../external-operands.ts"
 import { externalSignature } from "../externals.ts"
 import { ident } from "../leandoc.ts"
-import { libraryArgTypes } from "../library-args.ts"
+import { fixedDetails, libraryArgTypes } from "../library-args.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { isNilType } from "../types.ts"
 import { emitArgs, refuseDroppedLocalWrite } from "./arguments.ts"
 import { chainPayload, receiverTuple } from "./declared-types.ts"
-import { arg, bindMonadic, declsOf } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr } from "./emit.ts"
 import { chainOption, emitOptionalChainCall, refuseChainOfBothNils } from "./optional-chain.ts"
 import { emitRebinding, emitTakenRead } from "./rebinding.ts"
 
@@ -34,7 +33,7 @@ export function emitExtCall(expr: Extract<TsirExpr, { readonly k: "extCall" }>, 
   if (receiverType !== undefined && receiverTuple(receiverType, ctx) !== undefined) {
     return refuse("TSL-E500", `the external call \`${expr.ext}\` on a tuple receiver has no emission (a tuple is a product, not a list)`)
   }
-  const receiver = expr.receiver === undefined ? null : emitExpr(expr.receiver, ctx)
+  const receiver = expr.receiver === undefined ? null : ctx.emit.expr(expr.receiver, ctx)
   // `externalSignature` takes the chain's payload as the receiver (`externals.ts`): the external is called only
   // when the chain is present, so it is declared on the value, with the chain's own type as its result.
   // The calling types are read with the program's declaration table, as `externalUses` reads them (T-FLOW-31).

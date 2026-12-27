@@ -184,7 +184,8 @@ export function mentionsEffect(type: TsirType): boolean {
   }
 }
 
-export { EFFECT_NO_CODEC } from "./codec.ts"
+/** Why an Effect adapter value has no codec (T-P5-03b). */
+export const EFFECT_NO_CODEC = "an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
 
 /** Is this TSIR type modelled as `Option _` (a union with undefined/null)? */
 export function isOptionType(type: TsirType): boolean {

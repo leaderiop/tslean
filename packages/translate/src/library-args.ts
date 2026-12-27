@@ -1,5 +1,7 @@
+import type { FixedDetails } from "./externals.ts"
 import type { TsirExpr, TsirType, TypeTable } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, functionOperand } from "@ts-lean/tsir/builtins"
+import type { externalOperands } from "@ts-lean/tsir/builtins"
 
 /** The types a library call's arguments have AFTER the conversion of their flow sites (T-FLOW-06).
  *
@@ -30,4 +32,11 @@ export function libraryArgTypes(call: Extract<TsirExpr, { readonly k: "extCall" 
     const fn: TsirType = { ...calling.fn, params: calling.fn.params.slice(0, value.fn.params.length) }
     return calling.none === undefined ? fn : { k: "option", some: fn, none: calling.none }
   })
+}
+
+/** The details the call and its types fix, or `undefined` when they fix none. */
+export function fixedDetails(operands: ReturnType<typeof externalOperands>): FixedDetails | undefined {
+  const of = (operand: ReturnType<typeof externalOperands>["args"][number] | undefined): string | undefined => (operand !== undefined && "check" in operand && operand.fixed ? operand.fixed : undefined)
+  const [receiver, args, result] = [of(operands.receiver), operands.args.map(of), of(operands.result)]
+  return [receiver, ...args, result].every((text) => text === undefined) ? undefined : { receiver, args, result }
 }

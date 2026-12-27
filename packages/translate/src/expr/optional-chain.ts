@@ -1,13 +1,13 @@
 import type { TsirType } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
+import { arg, bindMonadic, indentBlock, render } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { app, ident, raw } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { assertNoNestedOption, isBothNils } from "./declared-types.ts"
 import type { NarrowingStep } from "./element-narrowing.ts"
-import { arg, bindMonadic, indentBlock, render } from "./emission.ts"
-import type { Emission } from "./emission.ts"
 
 /* The links of an optional chain: the option a receiver is, and a call on it. */
 

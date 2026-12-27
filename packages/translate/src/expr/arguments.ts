@@ -1,12 +1,11 @@
 import { pushAll } from "@ts-lean/tsir"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { localWriteOf } from "../builders.ts"
+import type { ConversionOverride } from "../emission.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import { handsFunctionOn } from "../open-functions.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
-import type { ConversionOverride } from "./emission.ts"
-import { emitExpr } from "./emit.ts"
 
 /* What every kind of call shares: its arguments, the error type it runs at, the write of a local it may not drop. */
 
@@ -27,7 +26,7 @@ export function emitArgs(
   const bindings: string[] = []
   const argDocs: LeanDoc[] = []
   args.forEach((a) => {
-    const emitted = emitExpr(a, ctx, override)
+    const emitted = ctx.emit.expr(a, ctx, override)
     pushAll(bindings, emitted.bindings)
     argDocs.push(emitted.doc)
   })

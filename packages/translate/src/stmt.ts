@@ -1,23 +1,28 @@
 import { UNKNOWN_TYPE, baseTypeOf, exprParts, maxOf, pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
-import { isEffectScope } from "./effect.ts"
+import { isEffectScope } from "./effect-types.ts"
 import type { LeanDoc } from "./leandoc.ts"
 import { leanDo, paren, raw } from "./leandoc.ts"
-import { print } from "./print.ts"
-import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder, noCodecReason } from "./codec.ts"
-import { FLAT_CHAIN_MIN, assignedTag, isVariantTag, someHolds, emitExpr, emitTest, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, namedType, namesCarrier, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
+import { FLAT_CHAIN_MIN, assignedTag, isVariantTag, someHolds, emitExpr, emitTest, flatChains, emitIndex, iterableElem, iterableList, namedType, namesCarrier, thunkList, tupleProjection, writesLocal } from "./expr.ts"
 import { assertedBranchesOf, branchesOf, holdsFunction, libCallSources, onlyThrows, opensErrorType, presentBranchesOf, returnedBy, returnsOf } from "./open-functions.ts"
 import { localWriteOf } from "./builders.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
-import { mangleIdent, projName } from "./names.ts"
+import { mangleIdent } from "./names.ts"
 import { carrierGuard, readsNarrowed, withMatched } from "./unknown-match.ts"
 import { assignedOuterLocals, declaredName } from "./loops.ts"
 import { assertNever, refuse } from "./refusal.ts"
-import { flatLadderFits } from "./funs.ts"
+import { flatLadderFits } from "./elaboration.ts"
 import { placeRootId, thrownErrName, withPost, writeBacksOf } from "./backward-mode.ts"
-import type { Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
+import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { tyOf, declsOf, indentBlock, renderDoc } from "./emission.ts"
+import type { Emission, StmtEmission } from "./emission.ts"
+import { completesNormally } from "./block-end.ts"
+import { assignPlace } from "./place-text.ts"
+
+export { completesNormally, unreachableEnd } from "./block-end.ts"
+export { assignPlace } from "./place-text.ts"
 
 const NUM: TsirType = { k: "num" }
 const SPAN_LOCAL = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
@@ -82,43 +87,6 @@ const SPAN_LOCAL = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
  * only on the path that reaches them (`expr.ts`). Numeric tests go through the
  * checked `JsNum` relations: a `frac` operand fails `nonIntegral` instead of
  * guessing, NaN compares false. */
-
-export interface StmtEmission {
-  /** `do`-block lines (already rendered text, LeanDoc-ready). */
-  readonly lines: readonly string[]
-}
-
-/** Can control reach the end of this statement list? Conservative: `true`
- * unless the list ends in a `return`/`throw`/`break`/`continue`, or an `if`
- * whose branches both cannot complete. */
-export function completesNormally(stmts: readonly TsirStmt[]): boolean {
-  const last = stmts[stmts.length - 1]
-  if (last === undefined) return true
-  if (last.k === "return" || last.k === "throw" || last.k === "break" || last.k === "continue") return false
-  if (last.k === "if") return completesNormally(last.then) || completesNormally(last.else)
-  return true
-}
-
-/** The terminal element of a value-returning body whose end control flow can
- * reach: TypeScript accepted the program, so a function whose result type has
- * no `undefined` cannot fall off its end (an exhaustive `if`/`switch` chain
- * over a union has no final `else`, a `while (true)` leaves only through
- * `return`); Lean's `do` still needs a term of the result type there. It is
- * unreachable, and a model failure if it is ever reached (never a wrong
- * value). A result `T | undefined` (an option whose absent value is `undefined`) CAN fall off its end, and JavaScript
- * then returns `undefined` (ECMA-262 §10.2.1.4): `pure none` (T-P6-31; the body ended in `if (…) return …` with no
- * terminal element, which Lean rejected as a `Unit` element of an `Option` block while `translate()` reported it
- * emitted); a result `T | null | undefined` returns the carrier's `undefined` (`pure TsLean.Nilable.undef`, T-P6-56).
- * Empty for void/undefined results (the block's value is `()`) and for bodies that always leave through
- * `return`/`throw`. */
-export function unreachableEnd(stmts: readonly TsirStmt[], result: TsirType | undefined): readonly string[] {
-  if (result === undefined || !completesNormally(stmts)) return []
-  if (isNilType(result)) return []
-  if (isOptionType(result) && (result as Extract<TsirType, { readonly k: "option" }>).none === "undef") return ["pure none"]
-  // `T | null | undefined` (`TsLean.Nilable`, T-P6-56): falling off the end returns `undefined`, the carrier's own.
-  if (isOptionType(result) && (result as Extract<TsirType, { readonly k: "option" }>).none === "both") return ["pure TsLean.Nilable.undef"]
-  return ["TsLean.failModel TsLean.ModelError.unsupported"]
-}
 
 /** A well-typed starting value for a local of `type` that is written before it is read (never observed): a number,
  * string, boolean, bigint or literal type takes a literal of it, an array the empty list. `undefined` for any other
@@ -204,10 +172,6 @@ function exprNames(e: TsirExpr, id: string): boolean {
   }
 }
 
-export function renderDoc(doc: LeanDoc): string {
-  return print(doc)
-}
-
 /** The bindings of an expression statement, whose value is discarded (T-P2-42). When the value is a name one of the
  * bindings binds (`let g_1 ← g n`, `let cond_3 ← if …`, `let try_4 : T ← …`) and nothing else reads it, that binder
  * becomes `_`: the binding still runs (its call and its throw are the statement's effect), but Lean's
@@ -239,37 +203,6 @@ const flat = (lines: readonly string[]): readonly string[] => lines.flatMap((l) 
 /** A nested block's lines; an empty block is `pure ()` (a `do` needs an item). */
 function block(lines: readonly string[], by = 2): readonly string[] {
   return indentBlock(lines.length === 0 ? ["pure ()"] : lines, by)
-}
-
-/** Render one assignment place: locals as names, field chains as `.field`. */
-export function placeText(place: Place, ctx: DeclarationScope): string {
-  switch (place.k) {
-    case "local":
-      return mangleIdent(ctx.lean.local(String(place.local)))
-    case "field":
-      return `${placeText(place.base, ctx)}.${projName(place.name)}`
-    case "index":
-      // The front-end refuses an interior index write (TSL-E314); a TSIR that
-      // carries one anyway has no facade operation to emit.
-      return refuse("TSL-E500", "an assignment to an array element (`xs[i] = v`) has no emission")
-    default:
-      return assertNever(place, "assignment place")
-  }
-}
-
-/** The root local of a place. */
-function placeRoot(place: Place, ctx: DeclarationScope): string {
-  return place.k === "local" ? mangleIdent(ctx.lean.local(String(place.local))) : placeRoot(place.base, ctx)
-}
-
-/** `a.b.c := v` as a whole-value update of the root local:
- * `a := { a with b := { a.b with c := v } }`. */
-export function assignPlace(place: Place, value: string, ctx: DeclarationScope): string {
-  if (place.k === "local") return `${placeText(place, ctx)} := ${value}`
-  if (place.k === "index") return placeText(place, ctx)
-  const update = (p: Place, v: string): string =>
-    p.k === "field" ? update(p.base, `{ ${placeText(p.base, ctx)} with ${projName(p.name)} := ${v} }`) : v
-  return `${placeRoot(place, ctx)} := ${update(place, value)}`
 }
 
 /** The locals `stmts` assign or write back to (a call of a backward function) that are declared outside it. */

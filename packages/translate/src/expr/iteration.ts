@@ -1,10 +1,9 @@
 import { baseTypeOf } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import { arg, ascribed, declsOf, render } from "../emission.ts"
 import { setKey } from "../facade.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
-import { arg, ascribed, declsOf, render } from "./emission.ts"
-import { emitExpr } from "./emit.ts"
 
 /* What `for…of`, a spread and the like iterate: the list of the values of an array, a string, a map or a set. */
 
@@ -18,7 +17,7 @@ export function iterableList(expr: TsirExpr, ctx: DeclarationScope, open = false
   if (type.k !== "array" && type.k !== "set" && type.k !== "str" && type.k !== "map") {
     return refuse("TSL-E500", `\`for…of\` over a \`${type.k}\` value has no emission (arrays, sets, strings and maps only)`)
   }
-  const read = emitExpr(expr, ctx)
+  const read = ctx.emit.expr(expr, ctx)
   const e = open ? ascribed(read, expr.type, ctx) : read
   return { bindings: e.bindings, text: type.k === "array" ? render(e.doc) : iteratedList(arg(e.doc), type) }
 }

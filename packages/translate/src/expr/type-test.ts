@@ -1,6 +1,8 @@
 import { isUnknownType, recordOf } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver, isDateValueType } from "@ts-lean/tsir/builtins"
+import { arg, declsOf } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { binop, ident, paren, proj, raw } from "../leandoc.ts"
 import { jsStringTerm } from "../print.ts"
 import { refuse } from "../refusal.ts"
@@ -8,11 +10,9 @@ import type { DeclarationScope } from "../scope.ts"
 import { hasDateMember, hasRecordMember, typeofAsFnName, typeofFnName, typeofUnionOf } from "../typeof-unions.ts"
 import { tagFnName, unionOf, variantOf } from "../unions.ts"
 import { presentType, tupleOf } from "./declared-types.ts"
-import { arg, declsOf } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr, emitOperand } from "./emit.ts"
 import { testedCarrier } from "./fallible.ts"
 import { heldType, refuseField } from "./held.ts"
+import { emitOperand } from "./operand.ts"
 import { emitOptionTag, optionRecordTag, optionTagFn, storedUnionTag, tagFieldComparison } from "./tag-reads.ts"
 import { optionTest } from "./truthiness.ts"
 
@@ -26,14 +26,14 @@ export function emitTypeTest(expr: Extract<TsirExpr, { readonly k: "typeTest" }>
     // `_tag` is a plain field of a union another field discriminates (`kind`), or of the record a value claimed to be a
     // variant is stored as (T-P6-223): the field is read and compared (T-P6-158).
     const compared = tagFieldComparison(expr, wanted, ctx)
-    if (compared !== undefined) return emitExpr(compared, ctx)
+    if (compared !== undefined) return ctx.emit.expr(compared, ctx)
     // Narrowed from a place stored at the union, to one variant or to some (T-P6-164): the tag of the value stored
     // there is compared (T-P6-145).
     const storedTag = expr.arg.type.k === "option" ? undefined : storedUnionTag(expr.arg, "_tag", ctx)
     if (storedTag !== undefined) return { bindings: storedTag.bindings, doc: paren(binop("==", storedTag.doc, literal)) }
     const union = unionOf(expr.arg.type, declsOf(ctx))
     if (union !== undefined) {
-      const subject = emitExpr(expr.arg, ctx)
+      const subject = ctx.emit.expr(expr.arg, ctx)
       return { bindings: subject.bindings, doc: paren(binop("==", raw(`(${tagFnName(ctx.lean, union)} ${arg(subject.doc)})`), literal)) }
     }
     // An option of a union (`u?._tag === "Ok"` on `U | undefined`, T-P2-81): an absent `u` has the tag `undefined`,
@@ -45,12 +45,12 @@ export function emitTypeTest(expr: Extract<TsirExpr, { readonly k: "typeTest" }>
     }
     // Any other value of a variant's type: the answer is static, once the value is evaluated.
     const narrowed = variantOf(expr.arg.type, declsOf(ctx))
-    if (narrowed !== undefined) return { bindings: emitExpr(expr.arg, ctx).bindings, doc: ident(narrowed.tag === wanted ? "true" : "false") }
+    if (narrowed !== undefined) return { bindings: ctx.emit.expr(expr.arg, ctx).bindings, doc: ident(narrowed.tag === wanted ? "true" : "false") }
     if (tupleOf(expr.arg.type, ctx) !== undefined) return refuse("TSL-E500", "a `_tag` test of a tuple has no emission (a tuple is a product, not a record)")
     // A plain record with a `_tag` field: an ordinary string comparison. One without it is claimed to have it (T-P6-225).
     const tagged = recordOf(presentType(expr.arg.type, ctx), declsOf(ctx))
     if (tagged !== undefined && !tagged.fields.some((f) => f.name === "_tag")) refuseField("_tag", expr.arg.type, ctx)
-    const subject = emitExpr(expr.arg, ctx)
+    const subject = ctx.emit.expr(expr.arg, ctx)
     return { bindings: subject.bindings, doc: paren(binop("==", proj(subject.doc, "_tag"), literal)) }
   }
   // A test of a value whose union the checker narrowed (`typeof x` after an earlier `typeof` test) reads the constructor

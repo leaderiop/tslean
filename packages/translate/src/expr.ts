@@ -2,8 +2,8 @@
  * expression, which has the name of the kind (`index-read.ts` for `index`); a new form edits that module, not this file. */
 export { checksResult, namedType } from "./expr/claims.ts"
 export { emitTest } from "./expr/conditions.ts"
-export type { ConversionOverride, Emission } from "./expr/emission.ts"
-export { declsOf, indentBlock, tyOf } from "./expr/emission.ts"
+export type { ConversionOverride, Emission } from "./emission.ts"
+export { declsOf, indentBlock, tyOf } from "./emission.ts"
 export { emitExpr, emitExprDo } from "./expr/emit.ts"
 export { NUM_OPS, NUM_OP_TABLE, allNumOpsCovered, isMonadic, namesCarrier } from "./expr/fallible.ts"
 export { FLAT_CHAIN_MIN, JOIN_RUN, flatChains, someHolds, thunkList, writesLocal } from "./expr/flat-chains.ts"

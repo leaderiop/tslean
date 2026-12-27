@@ -3,7 +3,7 @@ id: T-P6-372
 title: "Break the import cycle of 7 files in the translator, and keep it broken"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: obj-O2
 claimed_at: 2026-12-27T01:43Z
 size: M

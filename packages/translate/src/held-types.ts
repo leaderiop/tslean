@@ -2,7 +2,7 @@ import { fieldValueType, recordOf, recordsOf, restSplit, unaliased } from "@ts-l
 import type { ArrayItem, ExprField, ObjectSource, Place, TsirExpr, TsirFunction, TsirModule, TsirParam, TsirStmt, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import type { BuiltinFacts } from "@ts-lean/tsir/builtins"
-import { channelsIn, effectRowOf, handedByRow } from "./effect.ts"
+import { channelsIn, effectRowOf, handedByRow } from "./effect-types.ts"
 import { assertNever } from "./refusal.ts"
 import { memberOfTag, typeofUnionOf } from "./typeof-unions.ts"
 import { isNilType } from "./types.ts"

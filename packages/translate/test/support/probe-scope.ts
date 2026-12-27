@@ -3,6 +3,7 @@ import type { TsirType } from "@ts-lean/tsir"
 import type { FacadeLean } from "../../src/facade.ts"
 import type { LeanNames } from "../../src/lean-names.ts"
 import type { ProgramIndex } from "../../src/program.ts"
+import { EMITTERS } from "../../src/emitters.ts"
 import { declarationScope } from "../../src/scope.ts"
 import type { DeclarationScope } from "../../src/scope.ts"
 
@@ -11,7 +12,7 @@ import type { DeclarationScope } from "../../src/scope.ts"
  * `funs.ts` derives it before an emission, so a test that reads a scope (a conversion, a lens) never builds one by
  * hand. It takes the declaration's names (`lean.forDeclaration(id)`, once per declaration) and hands out no fresh name. */
 export function probeScope(program: ProgramIndex, lean: LeanNames, id: string): DeclarationScope {
-  return declarationScope(lean.forDeclaration(id), program, lean, programFlowContext(program.modules))
+  return declarationScope(lean.forDeclaration(id), program, lean, programFlowContext(program.modules), EMITTERS)
 }
 
 /** The first name a declaration's fresh supply hands out for `base` (`r` → `r_1`, `fresh-names.ts`). */

@@ -1,14 +1,14 @@
 import { isUnknownType } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { NARROW_FAIL } from "../convert.ts"
+import { arg, bindMonadic, declsOf } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { ident, raw } from "../leandoc.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { isNilType, isOptionType, readsCarrierElement } from "../types.ts"
 import { unknownExtractor } from "../unknown-match.ts"
 import { claimedContainer } from "./claims.ts"
-import { arg, bindMonadic, declsOf } from "./emission.ts"
-import type { Emission } from "./emission.ts"
 import { optionOfNarrowed, presentNarrowed, presentNarrowing } from "./narrowing.ts"
 
 /* A read whose value may be absent, or is the `unknown` carrier, at the type the checker gives it. */

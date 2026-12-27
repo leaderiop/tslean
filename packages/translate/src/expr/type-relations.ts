@@ -1,7 +1,9 @@
 import { fieldValueType, isUnknownType, recordOf, recordsOf } from "@ts-lean/tsir"
 import type { TsirExpr, TsirTag, TsirType, TypeId } from "@ts-lean/tsir"
-import { leanKey, restMarks } from "../convert.ts"
+import { restMarks } from "../convert.ts"
+import { declsOf, tyOf } from "../emission.ts"
 import { functionType } from "../held-types.ts"
+import { leanKey } from "../lean-key.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { shapeOfRecord } from "../shapes.ts"
@@ -10,7 +12,6 @@ import { isNilType } from "../types.ts"
 import type { TypeDecls } from "../types.ts"
 import { variantOf } from "../unions.ts"
 import { presentType, typeName } from "./declared-types.ts"
-import { declsOf, tyOf } from "./emission.ts"
 
 /* Whether two types are one Lean type, and what a type says of a value that its Lean type does not: its tags, its kind, its calls. */
 

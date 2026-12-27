@@ -1,9 +1,9 @@
 import type { TsirExpr } from "@ts-lean/tsir"
+import { arg, bindMonadic } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { ident, raw } from "../leandoc.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { emitArgs } from "./arguments.ts"
-import { arg, bindMonadic } from "./emission.ts"
-import type { Emission } from "./emission.ts"
 import { NUM_OP_TABLE } from "./fallible.ts"
 
 /** A numeric operation: a call of its `TsLean.JsNum` function ({@link NUM_OP_TABLE}). */

@@ -1,12 +1,12 @@
 import type { TsirType } from "@ts-lean/tsir"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
+import { arg, declsOf, tyOf } from "../emission.ts"
 import { raw } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { memberTags } from "../typeof-unions.ts"
 import { isBoolType } from "./declared-types.ts"
-import { arg, declsOf, tyOf } from "./emission.ts"
 
 /* JavaScript `ToBoolean` (ECMA-262 §7.1.2) of a value, as a Lean `Bool` term. */
 

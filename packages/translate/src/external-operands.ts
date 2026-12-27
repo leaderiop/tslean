@@ -5,22 +5,15 @@
 import { unaliased, type TsirType } from "@ts-lean/tsir"
 import type { CallbackArgument, CallsOver, externalOperands, ExternalCall, OperandCheck, OperandIndex, OperandLoss } from "@ts-lean/tsir/builtins"
 import { conversion } from "./convert.ts"
-import { iteratedList, tyOf } from "./expr.ts"
-import type { FixedDetails } from "./externals.ts"
+import { iteratedList } from "./expr/iteration.ts"
 import { mangleIdent } from "./names.ts"
 import { refuse, TranslatorRefusal } from "./refusal.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { memberTagOf, typeofCtorName, typeofUnionOf } from "./typeof-unions.ts"
 import { asFnName, unionOf } from "./unions.ts"
+import { tyOf } from "./emission.ts"
 
 type Operands = ReturnType<typeof externalOperands>
-
-/** The details the call and its types fix, or `undefined` when they fix none. */
-export function fixedDetails(operands: Operands): FixedDetails | undefined {
-  const of = (operand: Operands["args"][number] | undefined): string | undefined => (operand !== undefined && "check" in operand && operand.fixed ? operand.fixed : undefined)
-  const [receiver, args, result] = [of(operands.receiver), operands.args.map(of), of(operands.result)]
-  return [receiver, ...args, result].every((text) => text === undefined) ? undefined : { receiver, args, result }
-}
 
 const LOST: Readonly<Record<OperandLoss, string>> = {
   zeroSign: "the sign of a zero",

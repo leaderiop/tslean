@@ -1,5 +1,5 @@
 import { mentionsUnknown, pushAll } from "@ts-lean/tsir"
-import { mentionsEffect } from "./types.ts"
+import { EFFECT_NO_CODEC, mentionsEffect } from "./types.ts"
 import { declEdges, declarationGroups } from "@ts-lean/tsir"
 import type { KeyForm, MemberKind, TsirModule, TsirType, TsirTypeDecl, ValueCodec, ValueForm } from "@ts-lean/tsir"
 import { FORM_REFUSALS, typeofOfKind, variantName } from "@ts-lean/tsir"
@@ -453,8 +453,7 @@ const UNKNOWN_FIELD = "a value typed `unknown`, which has no tsl-value/0 codec (
  * expression, and Node's capture would not rebuild one. */
 export const REGEXP_NO_CODEC = "a regular expression (`TsLean.RegExp`) has no tsl-value/0 codec (the wire format has no regular-expression value; T-P6-07)"
 
-/** Why an Effect adapter value has no codec (T-P5-03b). */
-export const EFFECT_NO_CODEC = "an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+export { EFFECT_NO_CODEC }
 
 /** Why a `Date` has no codec (T-P6-52): the tsl-value/0 wire format has no `Date` value, and realm.7 is no DRT premise (a
  * generator only produces real Dates, so the assumption cannot be falsified by one; spec 007 §10). */

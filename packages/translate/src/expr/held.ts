@@ -1,13 +1,13 @@
 import { indexedElementOf, recordOf, recordsOf } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
+import { declsOf } from "../emission.ts"
 import { keepsFields, valueBranches } from "../held-types.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { typeofNarrowing, typeofUnionOf } from "../typeof-unions.ts"
 import { isNilType } from "../types.ts"
 import { fieldNames, fieldTypeOf, localType, ofPresent, presentType, receiverTuple, recordMember } from "./declared-types.ts"
-import { declsOf } from "./emission.ts"
 import { claimsAnotherKind, sameHeldType, sameLeanType, sameTypeText } from "./type-relations.ts"
 
 /* What the place an expression reads holds, whatever type the checker gives the read. */

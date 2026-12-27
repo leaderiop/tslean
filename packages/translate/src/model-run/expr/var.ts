@@ -1,12 +1,12 @@
 import { idName } from "@ts-lean/tsir"
 import type { TsirExpr } from "@ts-lean/tsir"
-import type { ConversionOverride } from "../../expr.ts"
 import { constantValue, functionValue } from "../calls.ts"
 import { narrowed } from "../claims.ts"
 import { at } from "../run.ts"
 import type { Run } from "../run.ts"
 import { Undecided } from "../stops.ts"
 import type { Frame, Scope, Value } from "../values.ts"
+import type { ConversionOverride } from "../../emission.ts"
 
 /** The read of a local or of a declaration. */
 

@@ -1,10 +1,10 @@
 import { exprParts } from "@ts-lean/tsir"
 import type { TsirExpr } from "@ts-lean/tsir"
-import type { ConversionOverride } from "../../expr.ts"
 import { BLOCK_DEPTH, BRANCH_DEPTH } from "../costs.ts"
 import { ev } from "../evaluation.ts"
 import type { Run } from "../run.ts"
 import type { Frame, Held, Scope, Value } from "../values.ts"
+import type { ConversionOverride } from "../../emission.ts"
 
 /** The branch a short-circuit form takes, and what its test puts off. */
 

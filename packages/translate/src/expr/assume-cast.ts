@@ -1,11 +1,10 @@
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
+import { declsOf, render, tyOf } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { raw } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import type { DeclarationScope } from "../scope.ts"
-import { declsOf, render, tyOf } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr } from "./emit.ts"
 
 /** A cast or an assertion: `x as T`, `x!`. */
 export function emitAssumeCast(expr: Extract<TsirExpr, { readonly k: "assumeCast" }>, ctx: DeclarationScope): Emission {
@@ -17,7 +16,7 @@ export function emitAssumeCast(expr: Extract<TsirExpr, { readonly k: "assumeCast
   // the model, CCR-EL-225) unwraps the `Option` it asserts away (`a[xs[0]!]`,
   // `a[xs[0] as number]` index with a `JsNum`; `none` is a model failure, the
   // ASSUMED fact violated; T-FLOW-05, T-FLOW-16).
-  const a = emitExpr(expr.arg, ctx, { assumed: String(expr.assumption) })
+  const a = ctx.emit.expr(expr.arg, ctx, { assumed: String(expr.assumption) })
   return { bindings: [...a.bindings, `-- assumeCast ${expr.assumption}`], doc: typedNone(a.doc, expr.type, ctx) }
 }
 

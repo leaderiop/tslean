@@ -1,13 +1,12 @@
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import { arg, bindMonadic, declsOf } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { ident, raw } from "../leandoc.ts"
 import { TranslatorRefusal } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { memberTagOf, memberTags, typeofCtorName, typeofUnionOf } from "../typeof-unions.ts"
 import type { TypeofUnionDecl } from "../typeof-unions.ts"
 import { comparedType } from "./declared-types.ts"
-import { arg, bindMonadic, declsOf } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr } from "./emit.ts"
 
 /* `<`, `<=`, `>` and `>=` (ECMA-262 §7.2.13). */
 
@@ -24,8 +23,8 @@ import { emitExpr } from "./emit.ts"
  * The operands are emitted left to right; a `rel` holds no other operand (the front refuses it, TSL-E212), so any other
  * kind here is an internal refusal. */
 export function emitRel(expr: Extract<TsirExpr, { readonly k: "rel" }>, ctx: DeclarationScope): Emission {
-  const l = emitExpr(expr.l, ctx)
-  const r = emitExpr(expr.r, ctx)
+  const l = ctx.emit.expr(expr.l, ctx)
+  const r = ctx.emit.expr(expr.r, ctx)
   const bindings = [...l.bindings, ...r.bindings]
   const decls = declsOf(ctx)
   const lt = comparedType(expr.l, ctx)

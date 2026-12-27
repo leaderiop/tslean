@@ -1,16 +1,15 @@
 import { pushAll } from "@ts-lean/tsir"
 import type { Place, TsirExpr, TsirStmt } from "@ts-lean/tsir"
 import { writeBacksOf } from "../backward-mode.ts"
+import { unreachableEnd } from "../block-end.ts"
 import { rebindStatements } from "../builders.ts"
+import { arg, indentBlock, pure, tyOf } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { raw } from "../leandoc.ts"
 import { assignedOuterLocals } from "../loops.ts"
 import { mangleIdent } from "../names.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
-import { emitStmts, unreachableEnd } from "../stmt.ts"
-import { arg, indentBlock, pure, tyOf } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr } from "./emit.ts"
 
 /** A function expression. */
 export function emitLambda(expr: Extract<TsirExpr, { readonly k: "lambda" }>, ctx: DeclarationScope): Emission {
@@ -41,11 +40,11 @@ export function emitLambda(expr: Extract<TsirExpr, { readonly k: "lambda" }>, ct
     }
     pushAll(lines, names.filter((n) => reassigned.has(n)).map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`))
     // An owned builder the lambda body declares is rebound in that body (T-P2-140, `localBuilderRebindings`).
-    pushAll(lines, emitStmts(rebindStatements(body, ctx.rebindings), inner).lines)
+    pushAll(lines, ctx.emit.stmts(rebindStatements(body, ctx.rebindings), inner).lines)
     pushAll(lines, unreachableEnd(body, result))
   } else {
     const body = expr.body as TsirExpr
-    const e = emitExpr(body, inner)
+    const e = ctx.emit.expr(body, inner)
     pushAll(lines, e.bindings)
     lines.push(`pure ${arg(e.doc)}`)
   }

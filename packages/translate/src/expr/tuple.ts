@@ -1,6 +1,8 @@
 import type { TsirExpr } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import { NARROW_FAIL } from "../convert.ts"
+import { arg, bindMonadic, declsOf, render } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { ident, raw } from "../leandoc.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
@@ -8,10 +10,8 @@ import { readsCarrierElement, tupleReadNarrows } from "../types.ts"
 import { carrierAt, emitAbsentableRead } from "./absentable.ts"
 import { bothOption, chainPayload, tupleOf } from "./declared-types.ts"
 import type { TupleType } from "./declared-types.ts"
-import { arg, bindMonadic, declsOf, render } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr, emitOperand } from "./emit.ts"
 import { presentNarrowed } from "./narrowing.ts"
+import { emitOperand } from "./operand.ts"
 import { chainOption } from "./optional-chain.ts"
 
 /* Tuples: a tuple is a Lean product. */
@@ -77,7 +77,7 @@ export function emitTupleLiteral(expr: Extract<TsirExpr, { readonly k: "array" }
   if (expr.items.length !== tuple.elems.length || expr.items.length === 0) {
     return refuse("TSL-E500", `a tuple literal of ${expr.items.length} members at a tuple of ${tuple.elems.length} has no emission`)
   }
-  const members = expr.items.map((item) => emitExpr(item.value, ctx))
+  const members = expr.items.map((item) => ctx.emit.expr(item.value, ctx))
   const bindings = members.flatMap((m) => m.bindings)
   return { bindings, doc: raw(members.length === 1 ? arg(members[0]!.doc) : `(${members.map((m) => render(m.doc)).join(", ")})`) }
 }

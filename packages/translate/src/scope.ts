@@ -1,14 +1,24 @@
 import { constantFlows, functionFlows } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
-import type { DeclFlows, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirType } from "@ts-lean/tsir"
+import type { DeclFlows, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { DeclarationNames, LeanNames } from "./lean-names.ts"
 import type { ProgramIndex } from "./program.ts"
 import { backwardModeOf, callsOf, placeRootId, writeBacksOf } from "./backward-mode.ts"
 import type { BackwardState } from "./backward-mode.ts"
 import { localBuilderRebindings } from "./builders.ts"
 import type { Rebinding } from "./builders.ts"
+import type { ConversionOverride, Emission, StmtEmission } from "./emission.ts"
 import type { MatchedCarrier } from "./unknown-match.ts"
 import { leanType } from "./types.ts"
+
+/** How the parts of a declaration are emitted, for the module that meets a part of another kind. A lambda holds statements, statements hold
+ * expressions, and a computation of a library adapter holds both: each asks the scope, so that no two modules import each other
+ * (T-P6-372). There is one table, `emitters.ts#EMITTERS`. */
+export interface Emitters {
+  readonly expr: (expr: TsirExpr, ctx: DeclarationScope, override?: ConversionOverride) => Emission
+  /** The body of a function, a lambda or a generator block: a frame of its own. */
+  readonly stmts: (stmts: readonly TsirStmt[], ctx: DeclarationScope) => StmtEmission
+}
 
 /** Everything the emission of ONE declaration (a function or a module constant) reads (D-05 Decision 6).
  *
@@ -21,6 +31,8 @@ import { leanType } from "./types.ts"
 export interface DeclarationScope {
   /** The reference graph and facts of the whole program (the types, constants and signatures it declares). */
   readonly program: ProgramIndex
+  /** The emitters of the other kinds of parts. */
+  readonly emit: Emitters
   /** The one speller of every qualified reference. */
   readonly lean: LeanNames
   /** The declaration's renamed source, its reserving fresh supply and the names it handed out. */
@@ -134,7 +146,7 @@ const NO_ERROR = "_root_.Empty"
  * It hands out a fresh name only for the clock parameter of a function that reads the clock (T-P6-60); building any other
  * scope does not move the declaration's fresh supply.
  * A function whose mode is refused is the caller's to refuse first (`emitFunction`); here it is read as forward. */
-export function declarationScope(names: DeclarationNames, program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): DeclarationScope {
+export function declarationScope(names: DeclarationNames, program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext, emit: Emitters): DeclarationScope {
   const source = names.source
   if (!("params" in source)) {
     const constant = source as TsirConst
@@ -142,7 +154,7 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
     // is a value, and a function its initialiser holds in place (`[(n) => n].length`) runs at the empty one (T-P6-190).
     const typed = (err: string): string => leanType(constant.type, { decls: program.facts.types, names: lean, err })
     const errName = program.fixedError(constant.id as string) ? "TsLean.TslValue" : typed("ε") === typed(NO_ERROR) ? NO_ERROR : "ε"
-    return { program, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map(), clock: null }
+    return { program, emit, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map(), clock: null }
   }
   const fn = source as TsirFunction
   const mode = backwardModeOf(fn)
@@ -160,6 +172,7 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
   const backward: BackwardState | null = mode.k === "backward" ? { mutated, errBase: errorType ?? "ε", postType, returns: true } : null
   return {
     program,
+    emit,
     lean,
     names,
     errName: backward === null ? (errorType ?? "ε") : `(${errorType ?? "ε"} × ${postType})`,

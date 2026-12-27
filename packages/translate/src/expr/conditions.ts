@@ -1,12 +1,12 @@
 import type { TsirExpr } from "@ts-lean/tsir"
+import { arg, bindMonadic, conditionalBinding, render } from "../emission.ts"
+import type { ConversionOverride, Emission } from "../emission.ts"
 import { binop, ident, paren, raw } from "../leandoc.ts"
 import { TranslatorRefusal } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { isBoolType } from "./declared-types.ts"
-import { arg, bindMonadic, conditionalBinding, render } from "./emission.ts"
-import type { ConversionOverride, Emission } from "./emission.ts"
-import { emitOperand } from "./emit.ts"
 import { heldType, testsHeldUnion } from "./held.ts"
+import { emitOperand } from "./operand.ts"
 import { testDoc } from "./truthiness.ts"
 
 /* A value read only for its truthiness: every tested position. */

@@ -1,6 +1,5 @@
 import { isUnknownType } from "@ts-lean/tsir"
 import type { TsirExpr } from "@ts-lean/tsir"
-import type { ConversionOverride } from "../../expr.ts"
 import { isNilType, isOptionType, readsCarrierElement, tupleOfType } from "../../types.ts"
 import { extracted, narrowed } from "../claims.ts"
 import { DEFER_DEPTH, INDEX_DEPTH, READ_DEPTH } from "../costs.ts"
@@ -12,6 +11,7 @@ import type { Run } from "../run.ts"
 import { fail, Undecided } from "../stops.ts"
 import { isArr, isNil, isNum, isRec } from "../values.ts"
 import type { Frame, Scope, Value } from "../values.ts"
+import type { ConversionOverride } from "../../emission.ts"
 
 /** The read of an element. */
 

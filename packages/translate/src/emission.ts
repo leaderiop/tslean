@@ -1,18 +1,23 @@
 import type { TsirType } from "@ts-lean/tsir"
-import { paren, raw } from "../leandoc.ts"
-import type { LeanDoc } from "../leandoc.ts"
-import { leanNumLiteral, print } from "../print.ts"
-import type { DeclarationScope } from "../scope.ts"
-import { leanType } from "../types.ts"
-import type { TypeDecls } from "../types.ts"
+import { paren, raw } from "./leandoc.ts"
+import type { LeanDoc } from "./leandoc.ts"
+import { leanNumLiteral, print } from "./print.ts"
+import type { DeclarationScope } from "./scope.ts"
+import { leanType } from "./types.ts"
+import type { TypeDecls } from "./types.ts"
 
-/* What an expression emitter returns and how its text is put together: terms, bindings, blocks. */
+/* What the emission of an expression and of statements gives, and how its text is put together: terms, bindings, blocks. */
 
 export interface Emission {
   /** Bindings preceding the value, in evaluation order (`let x ← e`). */
   readonly bindings: readonly string[]
   /** The final term. */
   readonly doc: LeanDoc
+}
+
+export interface StmtEmission {
+  /** `do`-block lines (already rendered text, LeanDoc-ready). */
+  readonly lines: readonly string[]
 }
 
 /** What a consumer that reads a value in a shape of its own says about the conversion of its operand. */
@@ -113,3 +118,7 @@ export function recordTerm(fields: readonly { readonly name: string; readonly va
 
 /** `e` at the Lean type of `type`. */
 export const ascribed = (e: Emission, type: TsirType, ctx: DeclarationScope): Emission => ({ bindings: e.bindings, doc: raw(`(${render(e.doc)} : ${tyOf(type, ctx)})`) })
+
+export function renderDoc(doc: LeanDoc): string {
+  return print(doc)
+}

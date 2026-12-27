@@ -3,6 +3,8 @@ import { declResolver } from "@ts-lean/tsir/builtins"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import { rebindingRow, takenElementFn } from "../builders.ts"
 import type { Rebinding } from "../builders.ts"
+import { arg, bindMonadic, declsOf, indentBlock, render, tyOf } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import type { FacadeEmission } from "../facade.ts"
 import { ident, raw } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
@@ -10,9 +12,6 @@ import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { emitArgs } from "./arguments.ts"
 import { chainPayload, isBothNils, localType } from "./declared-types.ts"
-import { arg, bindMonadic, declsOf, indentBlock, render, tyOf } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr } from "./emit.ts"
 import { chainOption, flattenOption } from "./optional-chain.ts"
 
 /* A call that updates an owned local is that local's rebinding (`builders.ts`). */
@@ -34,7 +33,7 @@ export function emitRebinding(expr: Extract<TsirExpr, { readonly k: "extCall" | 
   const type = payload ?? types.resolve(expr.receiver.type)
   const update = (value: string): FacadeEmission => row({ receiver: value, args: argDocs.map(arg), bareArgs: argDocs.map((d) => render(d)), type, leanType: tyOf(type, ctx) })
   if (payload !== undefined) return emitNilableRebinding(ctx.lean.ref(rebinding.local), bothNils, bindings, update, ctx)
-  const receiver = emitExpr(expr.receiver, ctx)
+  const receiver = ctx.emit.expr(expr.receiver, ctx)
   const emitted = update(arg(receiver.doc))
   const applied = emitted.args.length === 0 ? emitted.fn : `(${[emitted.fn, ...emitted.args].join(" ")})`
   const all = [...receiver.bindings, ...bindings]
@@ -81,7 +80,7 @@ function emitNilableRebinding(local: string, bothNils: boolean, argumentBindings
 export function emitTakenRead(expr: Extract<TsirExpr, { readonly k: "extCall" }>, rebinding: Rebinding, ctx: DeclarationScope): Emission {
   const fn = takenElementFn(rebinding.owner, rebinding.member)
   if (fn === undefined || expr.receiver === undefined || expr.args.length !== 0) return refuse("TSL-E500", `the element \`${rebinding.owner}#${rebinding.member}\` takes out of a local builder has no emission`)
-  const receiver = emitExpr(expr.receiver, ctx)
+  const receiver = ctx.emit.expr(expr.receiver, ctx)
   const types = declResolver(declsOf(ctx))
   if (chainPayload(expr.receiver.type, types) !== undefined) {
     const option = chainOption(receiver, expr.receiver.type, types)

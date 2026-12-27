@@ -5,7 +5,7 @@ import { DEFAULT_LEAN_ROOT, leanNames } from "../lean-names.ts"
 import type { LeanNames } from "../lean-names.ts"
 import type { ProgramIndex } from "../program.ts"
 import { TranslatorRefusal } from "../refusal.ts"
-import type { DeclarationScope } from "../scope.ts"
+import type { DeclarationScope, Emitters } from "../scope.ts"
 import { leanType } from "../types.ts"
 import type { Run } from "./run.ts"
 import type { Scope } from "./values.ts"
@@ -33,11 +33,18 @@ export function flowsOf(home: TsirFunction | TsirConst, program: ProgramIndex): 
   return flows
 }
 
+/** A question is answered without the emission of a part: one that asked for it would be a defect of the translator, never an answer. */
+const noTerm = (): never => {
+  throw new Error("the reference run of a constant asked the emission for a term")
+}
+const NO_EMISSION: Emitters = { expr: noTerm, stmts: noTerm }
+
 /** The scope the run asks the emission a question in (`convert.ts#conversion`, `expr.ts#checkedClaims`, `expr.ts#checksResult`): no term is made of the answer,
  * so the names it hands out are never read. `locals`: the type each local is held at. */
 export function questionScope(home: TsirFunction | TsirConst, program: ProgramIndex, lean: LeanNames, locals: Map<string, TsirType>): DeclarationScope {
   return {
     program,
+    emit: NO_EMISSION,
     lean,
     names: { source: home, local: (id) => id, fresh: (base) => base, invented: new Set() },
     flows: flowsOf(home, program),

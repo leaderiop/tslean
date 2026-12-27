@@ -1,12 +1,12 @@
 import type { TsirConst, TsirExpr, TsirFunction, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
-import type { ConversionOverride } from "../expr.ts"
 import type { LeanNames } from "../lean-names.ts"
 import type { ProgramIndex } from "../program.ts"
 import type { TypeDecls } from "../types.ts"
 import { Counters } from "./counters.ts"
 import type { Fn, Frame, Held, Scope, Value } from "./values.ts"
+import type { ConversionOverride } from "../emission.ts"
 
 /** The state of a run, passed to every module of the evaluation. */
 

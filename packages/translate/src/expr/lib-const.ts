@@ -1,12 +1,12 @@
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { builtinConstant } from "@ts-lean/tsir/builtins"
+import { numLit, pure } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { ident, raw } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { isOptionType } from "../types.ts"
-import { numLit, pure } from "./emission.ts"
-import type { Emission } from "./emission.ts"
 
 /** A constant of the library, `undefined` included. */
 export function emitLibConst(expr: Extract<TsirExpr, { readonly k: "libConst" }>, ctx: DeclarationScope): Emission {

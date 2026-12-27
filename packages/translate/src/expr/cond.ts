@@ -1,14 +1,13 @@
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
-import { flatLadderFits } from "../funs.ts"
+import { flatLadderFits } from "../elaboration.ts"
+import { arg, bindMonadic, conditionalBinding, declsOf, indentBlock, pure, render, tyOf } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { ident, leanIf, paren, raw } from "../leandoc.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { carrierGuard, readsNarrowed, withMatched } from "../unknown-match.ts"
 import type { CarrierGuard } from "../unknown-match.ts"
 import { emitTest } from "./conditions.ts"
-import { arg, bindMonadic, conditionalBinding, declsOf, indentBlock, pure, render, tyOf } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr } from "./emit.ts"
 import { FLAT_CHAIN_MIN, flatChains, thunkList, writesLocal } from "./flat-chains.ts"
 import { heldAs } from "./held.ts"
 import { landsUnchanged } from "./landing.ts"
@@ -23,8 +22,8 @@ export function emitCond(expr: Extract<TsirExpr, { readonly k: "cond" }>, ctx: D
   const guard = chain === undefined ? carrierGuard(expr.test, ctx) : undefined
   if (guard !== undefined && readsNarrowed(expr.then, guard.id, guard.extractor)) return matchedConditional(expr, guard, ctx)
   // Each branch is a value of the conditional's type: its flow site converts it (`emitExpr`).
-  const rungs = (chain ?? [expr]).map((rung) => ({ test: emitTest(rung.test, ctx), then: emitExpr(rung.then, ctx) }))
-  const otherwise = emitExpr((chain?.at(-1) ?? expr).else, ctx)
+  const rungs = (chain ?? [expr]).map((rung) => ({ test: emitTest(rung.test, ctx), then: ctx.emit.expr(rung.then, ctx) }))
+  const otherwise = ctx.emit.expr((chain?.at(-1) ?? expr).else, ctx)
   return (chain === undefined ? undefined : flatConditional(expr, rungs, otherwise, ctx)) ?? rungs.reduceRight((rest, rung) => conditional(rung.test, rung.then, rest, expr.type, ctx), otherwise)
 }
 
@@ -33,8 +32,8 @@ export function emitCond(expr: Extract<TsirExpr, { readonly k: "cond" }>, ctx: D
  * no bindings in either arm it is the term `(match v with | .str s => a | _ => b)`; otherwise a monadic match bound like
  * {@link conditionalBinding}'s `if`. */
 function matchedConditional(expr: Extract<TsirExpr, { readonly k: "cond" }>, guard: CarrierGuard, ctx: DeclarationScope): Emission {
-  const { pattern, value: a } = withMatched(guard, ctx, () => emitExpr(expr.then, ctx))
-  const b = emitExpr(expr.else, ctx)
+  const { pattern, value: a } = withMatched(guard, ctx, () => ctx.emit.expr(expr.then, ctx))
+  const b = ctx.emit.expr(expr.else, ctx)
   const subject = ctx.lean.ref(guard.id)
   if (a.bindings.length === 0 && b.bindings.length === 0) {
     return pure(raw(`(match ${subject} with | ${pattern} => ${arg(a.doc)} | _ => ${arg(b.doc)})`))

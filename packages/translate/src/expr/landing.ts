@@ -1,12 +1,12 @@
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { conversion, siteOf } from "../convert.ts"
 import type { ConversionSite } from "../convert.ts"
+import type { ConversionOverride } from "../emission.ts"
 import { valueBranches } from "../held-types.ts"
 import { TranslatorRefusal } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { checkHeldRecord, claimedContainer } from "./claims.ts"
 import { ofPresent, presentType, recordMember } from "./declared-types.ts"
-import type { ConversionOverride } from "./emission.ts"
 import { assignedType, heldRecord } from "./held.ts"
 import { claimsTag, sameTypeText } from "./type-relations.ts"
 

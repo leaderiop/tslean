@@ -1,6 +1,7 @@
 import { UNKNOWN_TYPE, isUnknownType } from "@ts-lean/tsir"
 import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
+import { declsOf } from "../emission.ts"
 import { facadeMonadic } from "../facade.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { memberTagOf } from "../typeof-unions.ts"
@@ -8,7 +9,6 @@ import { isNilType, isOptionType, readsCarrierElement, tupleOfType, tupleReadNar
 import type { TypeDecls } from "../types.ts"
 import { unknownExtractor } from "../unknown-match.ts"
 import { localType } from "./declared-types.ts"
-import { declsOf } from "./emission.ts"
 
 /* Which expressions bind (`←`), and which read the `unknown` carrier at a type that is no kind of it. */
 

@@ -1,5 +1,4 @@
 import type { TsirExpr } from "@ts-lean/tsir"
-import type { ConversionOverride } from "../../expr.ts"
 import { claims, judged } from "../claims.ts"
 import { unjudged } from "../evaluation.ts"
 import { takesNil } from "../places.ts"
@@ -8,6 +7,7 @@ import type { Run } from "../run.ts"
 import { fail } from "../stops.ts"
 import { isNil } from "../values.ts"
 import type { Frame, Scope, Value } from "../values.ts"
+import type { ConversionOverride } from "../../emission.ts"
 
 /** A cast, or a `!`, whose claim is an assumption. */
 

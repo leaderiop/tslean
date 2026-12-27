@@ -1,6 +1,5 @@
 import { idName } from "@ts-lean/tsir"
 import type { TsirExpr } from "@ts-lean/tsir"
-import type { ConversionOverride } from "../expr.ts"
 import { unionOf } from "../unions.ts"
 import { judged } from "./claims.ts"
 import { NODE_COST } from "./costs.ts"
@@ -8,6 +7,7 @@ import { present, receiver, storedType } from "./places.ts"
 import { at } from "./run.ts"
 import type { Form, Run } from "./run.ts"
 import type { Frame, Scope, Value } from "./values.ts"
+import type { ConversionOverride } from "../emission.ts"
 
 /** The value of an expression: the evaluation of its kind, what the kernel takes for it, and what is claimed of it. */
 

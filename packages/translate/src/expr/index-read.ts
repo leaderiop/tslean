@@ -1,15 +1,14 @@
 import { baseTypeOf, isUnknownType } from "@ts-lean/tsir"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
+import { arg, bindMonadic, declsOf, indentBlock, render } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { app, ident, lambda } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { carrierAt, emitAbsentableRead } from "./absentable.ts"
 import { chainPayload, isNumberPayload, mapReceiver, plainObjectOf, presentType, receiverTuple, typeName } from "./declared-types.ts"
-import { arg, bindMonadic, declsOf, indentBlock, render } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr } from "./emit.ts"
 import { chainOption, elementOptionOf, flattenOption } from "./optional-chain.ts"
 import { emitPlainObjectRead } from "./plain-object.ts"
 import { emitTupleRead } from "./tuple.ts"
@@ -33,8 +32,8 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
     return refuse("TSL-E500", "an element read `[…]` of an ES `Map` value has no emission: a `Map` holds its entries apart from its properties (`get` reads an entry)")
   }
   const types = declResolver(declsOf(ctx))
-  const arr = chainOption(emitExpr(expr.arr, ctx), expr.arr.type, types)
-  const idx = emitExpr(expr.index, ctx)
+  const arr = chainOption(ctx.emit.expr(expr.arr, ctx), expr.arr.type, types)
+  const idx = ctx.emit.expr(expr.index, ctx)
   // `v[k]` of an `unknown` value the checker narrowed to an object, at a string key (T-P0-45): its own property
   // (`TsLean.Unknown.getProp`); a key it does not own reads the prototype chain, a model failure.
   if (isUnknownType(expr.arr.type)) {

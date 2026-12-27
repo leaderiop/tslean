@@ -1,9 +1,9 @@
 import type { TsirExpr } from "@ts-lean/tsir"
+import { numLit, pure } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { ident, raw } from "../leandoc.ts"
 import { jsStringTerm } from "../print.ts"
 import type { DeclarationScope } from "../scope.ts"
-import { numLit, pure } from "./emission.ts"
-import type { Emission } from "./emission.ts"
 
 /** A literal. */
 export function emitLit(expr: Extract<TsirExpr, { readonly k: "lit" }>, ctx: DeclarationScope): Emission {

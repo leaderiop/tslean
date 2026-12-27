@@ -2,6 +2,8 @@ import { isUnknownType } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import { NARROW_FAIL } from "../convert.ts"
+import { arg, bindMonadic, declsOf, numLit, render } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { ident, proj, raw } from "../leandoc.ts"
 import { projName } from "../names.ts"
 import { refuse } from "../refusal.ts"
@@ -12,12 +14,10 @@ import { tagFnName, tagTerm, unionOf, variantOf } from "../unions.ts"
 import { unknownExtractor } from "../unknown-match.ts"
 import { carrierAt } from "./absentable.ts"
 import { bothOption, fieldTypeOf, hasProperty, isOptionFieldOf, lengthRowOf, localType, mapReceiver, plainObjectOf, presentType, tupleOf, typeName } from "./declared-types.ts"
-import { arg, bindMonadic, declsOf, numLit, render } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr, emitExprInner, emitOperand } from "./emit.ts"
 import { presentStored, storedReceiver } from "./held.ts"
 import { emitIndex } from "./index-read.ts"
 import { memberNarrowed, memberNarrowing, narrowedVariant, refuseMemberWhole, someVariants, variantNarrowing } from "./narrowing.ts"
+import { emitOperand } from "./operand.ts"
 import { chainOption } from "./optional-chain.ts"
 import { emitPlainObjectRead } from "./plain-object.ts"
 import { emitOptionTag, optionTagOf, storedUnionTag } from "./tag-reads.ts"
@@ -26,7 +26,7 @@ import { sameTypeText } from "./type-relations.ts"
 /** The read `o.f` or `o?.f`. */
 export function emitField(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: DeclarationScope): Emission {
   const receiver = storedReceiver(expr, ctx)
-  if (receiver !== expr) return emitExprInner(receiver, ctx)
+  if (receiver !== expr) return emitField(receiver, ctx)
   // The tag of a union-typed value is its constructor (`Union_X.tsTag`);
   // on a value declared at a variant it is that variant's literal. A `?.` on
   // either changes nothing: the receiver is present.
@@ -36,13 +36,13 @@ export function emitField(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx:
   if (storedTag !== undefined) return storedTag
   const tagged = unionOf(expr.obj.type, declsOf(ctx))
   if (tagged !== undefined && expr.name === tagged.tagField) {
-    const objTag = emitExpr(expr.obj, ctx)
+    const objTag = ctx.emit.expr(expr.obj, ctx)
     return { bindings: objTag.bindings, doc: raw(`(${tagFnName(ctx.lean, tagged)} ${arg(objTag.doc)})`) }
   }
   const narrowedTag = variantOf(expr.obj.type, declsOf(ctx))
   if (narrowedTag !== undefined && expr.name === narrowedTag.union.tagField) {
     // The receiver is still evaluated: a call may throw, and a cast to the variant may fail.
-    return { bindings: emitExpr(expr.obj, ctx).bindings, doc: raw(tagTerm(narrowedTag.tag)) }
+    return { bindings: ctx.emit.expr(expr.obj, ctx).bindings, doc: raw(tagTerm(narrowedTag.tag)) }
   }
   // The tag of an option of a union read through `?.` (`u?._tag`, `s?.success` on `U | undefined`) is the option of
   // the union's tag: absent when `u` is (T-P2-81). A projection on the `Option` itself does not elaborate.
@@ -224,6 +224,6 @@ function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, c
   if (obj.k === "index") return emitIndex({ ...obj, type: { k: "ref", decl: m.variantRecord.id } }, ctx, true)
   // A field path (`declared` is defined only for a local, an index or a field receiver).
   if (obj.k !== "field") return undefined
-  const holder = emitExpr(storedReceiver(obj, ctx).obj, ctx)
+  const holder = ctx.emit.expr(storedReceiver(obj, ctx).obj, ctx)
   return narrowedVariant(obj.name, arg(proj(holder.doc, obj.name)), m.narrowing, holder.bindings, ctx)
 }

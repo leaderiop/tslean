@@ -1,18 +1,18 @@
 import { fieldValueType, isDateMember, isUnknownType } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { checkedClaims, ofHeldKind, recordTags } from "../expr.ts"
-import type { ConversionOverride } from "../expr.ts"
 import { typeofUnionOf } from "../typeof-unions.ts"
 import { isNilType, isOptionType } from "../types.ts"
 import { unionOf } from "../unions.ts"
 import { unknownExtractor } from "../unknown-match.ts"
-import { asked, leanTypeOf } from "./emission.ts"
+import { asked, leanTypeOf } from "./questions.ts"
 import { present, tagOf } from "./places.ts"
 import { at } from "./run.ts"
 import type { Run } from "./run.ts"
 import { fail } from "./stops.ts"
 import { isArr, isMap, isNil, isNum, isRec } from "./values.ts"
 import type { Rec, Scope, Value } from "./values.ts"
+import type { ConversionOverride } from "../emission.ts"
 
 /** What a read, a type predicate or a cast claims of a value, and whether the value has it. */
 

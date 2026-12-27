@@ -1,12 +1,11 @@
 import { pushAll, typeTable } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import { arg, bindMonadic, declsOf } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { raw } from "../leandoc.ts"
 import { jsStringTerm, leanStringLiteral } from "../print.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
-import { arg, bindMonadic, declsOf } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr } from "./emit.ts"
 import { appended } from "./flat-chains.ts"
 
 /* String concatenation, and the text of one part of it. */
@@ -15,7 +14,7 @@ import { appended } from "./flat-chains.ts"
 export function emitStrConcat(expr: Extract<TsirExpr, { readonly k: "strConcat" }>, ctx: DeclarationScope): Emission {
   const bindings: string[] = []
   const parts = concatenated(expr).map((part) => {
-    const e = emitExpr(part, ctx)
+    const e = ctx.emit.expr(part, ctx)
     pushAll(bindings, e.bindings)
     const s = stringPart(arg(e.doc), part.type, ctx)
     if (s === undefined) return refuse("TSL-E500", `a \`${part.type.k}\` value in a string concatenation has no exact ToString in the model`)

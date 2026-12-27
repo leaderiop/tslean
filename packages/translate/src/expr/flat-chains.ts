@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
+import { indentBlock } from "../emission.ts"
 import { jsStringTerm } from "../print.ts"
-import { indentBlock } from "./emission.ts"
 
 /* Long chains are emitted flat, not one nesting level per link (T-OUT-23, T-P6-234). */
 

@@ -5,6 +5,8 @@ import { thrownErrName } from "../backward-mode.ts"
 import { takenReadOf } from "../builders.ts"
 import { applyConversion, siteOf } from "../convert.ts"
 import { emitYieldStar } from "../effect.ts"
+import { arg, ascribed, declsOf, render, tyOf } from "../emission.ts"
+import type { ConversionOverride, Emission } from "../emission.ts"
 import { lackedByCall } from "../held-types.ts"
 import { ident, raw } from "../leandoc.ts"
 import { holdsFunction, onlyThrows, opensErrorType } from "../open-functions.ts"
@@ -16,8 +18,6 @@ import { emitCall } from "./call.ts"
 import { claimedRead } from "./claims.ts"
 import { emitCond } from "./cond.ts"
 import { assertNoNestedOption, presentType } from "./declared-types.ts"
-import { arg, ascribed, declsOf, render, tyOf } from "./emission.ts"
-import type { ConversionOverride, Emission } from "./emission.ts"
 import { emitEq } from "./eq.ts"
 import { emitExtCall } from "./ext-call.ts"
 import { testedCarrier } from "./fallible.ts"
@@ -115,10 +115,6 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   // The adapter of a function (to the arity of its place) names no type of the place either.
   return typed === emitted || converted.k === "identity" ? landed : ascribed(landed, to, ctx)
 }
-
-/** The value of an operand that is only read: tested, compared, measured, or taken apart (a tuple). No place gives it a type,
- * so one whose functions leave theirs open carries it (T-P6-190, {@link typedFunctions}); any other is as emitted. */
-export const emitOperand = (expr: TsirExpr, ctx: DeclarationScope, override: ConversionOverride = {}): Emission => emitExpr(expr, ctx, { ...override, read: true })
 
 /** The value `e` of `expr`, before any conversion of it, at its own type when that leaves the error type of its functions
  * open. A value with bindings is held by a name of that type: a reader that is decided statically drops the value and keeps

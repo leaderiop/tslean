@@ -2,12 +2,12 @@ import { baseTypeOf, fieldValueType, recordOf, recordsOf, resolveDecl, unaliased
 import type { TsirConst, TsirExpr, TsirFunction, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { declResolver, isDateValueType, isErrorValueType, isRegExpValueType } from "@ts-lean/tsir/builtins"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
+import { declsOf } from "../emission.ts"
 import { namesOf, present } from "../held-types.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { memberOfTag, typeofUnionOf } from "../typeof-unions.ts"
 import { isOptionType, tupleOfType } from "../types.ts"
-import { declsOf } from "./emission.ts"
 
 /* What a type is, asked of the program's declarations: the type a local is declared at, a record's fields, a tuple, a map, an option and its nils. */
 

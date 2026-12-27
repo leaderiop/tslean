@@ -1,13 +1,12 @@
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
+import { arg, declsOf } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { raw } from "../leandoc.ts"
 import { projName } from "../names.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { tagFnName, tagTerm, unionOf, variantOf } from "../unions.ts"
 import { fieldTypeOf } from "./declared-types.ts"
-import { arg, declsOf } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr } from "./emit.ts"
 import { claimedPlace, heldRecord, presentStored } from "./held.ts"
 import { chainOption } from "./optional-chain.ts"
 import { heldTag } from "./type-relations.ts"
@@ -23,7 +22,7 @@ export function storedUnionTag(obj: TsirExpr, name: string, ctx: DeclarationScop
   const stored = presentStored(obj, ctx)
   const union = stored === undefined ? undefined : unionOf(stored, declsOf(ctx))
   if (stored === undefined || union === undefined || name !== union.tagField) return undefined
-  const value = emitExpr({ ...obj, type: stored }, ctx)
+  const value = ctx.emit.expr({ ...obj, type: stored }, ctx)
   return { bindings: value.bindings, doc: raw(`(${tagFnName(ctx.lean, union)} ${arg(value.doc)})`) }
 }
 
@@ -66,7 +65,7 @@ export function optionTagOf(expr: TsirExpr, ctx: DeclarationScope): string | und
 /** The tag of `value`, an option read by `tagFn` ({@link optionTagFn}), as an `Option`: absent for either nil of a
  * `U | null | undefined`, whose carrier is read through {@link chainOption} (T-P6-128). */
 export function emitOptionTag(tagFn: string, value: TsirExpr, ctx: DeclarationScope): Emission {
-  const option = chainOption(emitExpr(value, ctx), value.type, declResolver(declsOf(ctx)))
+  const option = chainOption(ctx.emit.expr(value, ctx), value.type, declResolver(declsOf(ctx)))
   return { bindings: option.bindings, doc: raw(`(_root_.Option.map ${tagFn} ${arg(option.doc)})`) }
 }
 

@@ -1,16 +1,16 @@
 import { logicLeftFlows, recordOf } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { consumedAt } from "../../expr.ts"
-import type { ConversionOverride } from "../../expr.ts"
 import { memberTagOf, typeofUnionOf } from "../../typeof-unions.ts"
 import { unionOf } from "../../unions.ts"
-import { leanTypeOf, namesOf } from "../emission.ts"
+import { leanTypeOf, namesOf } from "../questions.ts"
 import { ev } from "../evaluation.ts"
 import { branch, choose, operates } from "./branches.ts"
 import { present, storedType, tagHeld } from "../places.ts"
 import type { Run } from "../run.ts"
 import { isNil } from "../values.ts"
 import type { Frame, Scope, Value } from "../values.ts"
+import type { ConversionOverride } from "../../emission.ts"
 
 /** `&&`, `||` and `??`. */
 

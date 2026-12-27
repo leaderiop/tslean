@@ -61,6 +61,7 @@ const EFFECT_ADAPTER_MODULES: ReadonlyArray<string> = [
   "packages/front/src/adapters/effect.ts", // the front-end lowering: recognition by origin, rows, refusals
   "packages/front/src/registry/effect.ts", // the registry area: `EFFECT_ROWS`, the one table of admitted rows
   "packages/translate/src/effect.ts", // the translator adapter: emission into `TsLean.Lib.Effect`
+  "packages/translate/src/effect-types.ts", // the translator adapter: what it says of a type or a row, with no emission
 ]
 
 /**
@@ -149,7 +150,8 @@ describe("T-P5-08 INV-EL-021: the core models no library; Effect lives in its ad
     expect(importersOf("packages/front/src/registry/effect.ts")).toEqual(["packages/front/src/adapters/effect.ts", "packages/front/src/ownership/external.ts"])
     expect(importersOf("packages/drt/src/effect.ts")).toEqual(["packages/drt/src/effect-gate.ts", "packages/drt/src/tsrunner.ts"])
     expect(importersOf("packages/drt/src/effect-gate.ts")).toEqual(["packages/drt/src/run.ts"])
-    expect(importersOf("packages/translate/src/effect.ts")).toEqual(["packages/translate/src/convert.ts", "packages/translate/src/expr/call.ts", "packages/translate/src/expr/emit.ts", "packages/translate/src/expr/ext-call.ts", "packages/translate/src/expr/lib-call.ts", "packages/translate/src/held-types.ts", "packages/translate/src/stmt.ts"])
+    expect(importersOf("packages/translate/src/effect.ts")).toEqual(["packages/translate/src/expr/call.ts", "packages/translate/src/expr/emit.ts", "packages/translate/src/expr/lib-call.ts"])
+    expect(importersOf("packages/translate/src/effect-types.ts")).toEqual(["packages/translate/src/convert.ts", "packages/translate/src/effect.ts", "packages/translate/src/expr/call.ts", "packages/translate/src/expr/ext-call.ts", "packages/translate/src/held-types.ts", "packages/translate/src/stmt.ts"])
   })
 
   it("only the closed list of core seams reaches Effect (imports the adapter, spells its ids, codes or name)", () => {

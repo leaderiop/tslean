@@ -2,6 +2,8 @@ import { unaliased } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import { NARROW_FAIL } from "../convert.ts"
+import { arg, bindMonadic, declsOf, indentBlock, render } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { app, ident, raw } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import { jsStringTerm } from "../print.ts"
@@ -9,9 +11,6 @@ import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { chainPayload } from "./declared-types.ts"
 import type { MapType } from "./declared-types.ts"
-import { arg, bindMonadic, declsOf, indentBlock, render } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr } from "./emit.ts"
 import { chainOption } from "./optional-chain.ts"
 
 /** `o[k]`, `o.k`, `o?.[k]`, `o?.k` of a string-keyed plain object (T-P2-158): `TsLean.JsMap.ownGetM`, the own value, a key
@@ -35,8 +34,8 @@ export function emitPlainObjectRead(receiver: TsirExpr, map: MapType, key: { rea
     return refuse("TSL-E500", "a property read of a string-keyed plain object at a type narrowed from its value type has no emission: the own-property read yields the value type")
   }
   const types = declResolver(decls)
-  const obj = chainOption(emitExpr(receiver, ctx), receiver.type, types)
-  const k: Emission = "name" in key ? { bindings: [], doc: raw(jsStringTerm(key.name)) } : emitExpr(key.expr, ctx)
+  const obj = chainOption(ctx.emit.expr(receiver, ctx), receiver.type, types)
+  const k: Emission = "name" in key ? { bindings: [], doc: raw(jsStringTerm(key.name)) } : ctx.emit.expr(key.expr, ctx)
   const lookup = (o: LeanDoc): string => `TsLean.JsMap.ownGetM ${arg(o)} ${arg(k.doc)}`
   let bindings: readonly string[]
   let found: string

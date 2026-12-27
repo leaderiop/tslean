@@ -1,18 +1,21 @@
 import { recordOf, restSplit, unaliased } from "@ts-lean/tsir"
-import type { TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { DeclarationScope } from "./scope.ts"
-import type { Emission } from "./expr.ts"
-import { emitExpr, indentBlock, tyOf } from "./expr.ts"
-import { emitStmts, renderDoc, unreachableEnd } from "./stmt.ts"
-import { conversion, leanKey } from "./convert.ts"
+import { conversion } from "./convert.ts"
+import { channel, channelsOf, embedTerm, EMPTY, isEffectScope, LIB, sameLean } from "./effect-types.ts"
 import { rebindStatements } from "./builders.ts"
 import { ident, paren, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
 import { mangleIdent, projName } from "./names.ts"
 import { refuse, TranslatorRefusal } from "./refusal.ts"
-import { EFFECT_MODEL, isNeverType } from "./types.ts"
+import { isNeverType } from "./types.ts"
 import { asFnName, unionOf } from "./unions.ts"
 import { errorTypeOf } from "./scope.ts"
+import { tyOf, indentBlock, renderDoc } from "./emission.ts"
+import type { Emission } from "./emission.ts"
+import { unreachableEnd } from "./block-end.ts"
+
+export { embedTerm } from "./effect-types.ts"
 
 /** The translator's Effect adapter (T-P5-03b; EL-COMP-011 §2-§5, §10; ADR-EL-016).
  *
@@ -37,11 +40,6 @@ import { errorTypeOf } from "./scope.ts"
  *
  * Anything else Effect-originated refuses with `TSL-E500` (the adapter has no emission for it), never an opaque value. */
 
-/** The Lean namespace of the adapter's model. */
-const LIB = "TsLean.Lib.Effect"
-/** Lean's empty type, spelled from the root (a source local named `Empty` cannot capture it; `types.ts`). */
-const EMPTY = "_root_.Empty"
-
 /** The services record in scope of a `gen` block or a row callback, and the block's channels. */
 interface Frame {
   /** The Lean binder of the services record. */
@@ -59,109 +57,6 @@ const frames = new WeakMap<DeclarationScope, Frame>()
 
 /** The error type of an effect scope's `JsResult` (`EffFault E`). */
 const faultOf = (E: TsirType, ctx: DeclarationScope): string => `(${LIB}.EffFault ${channel(E, EMPTY, ctx)})`
-
-/** Is `ctx` (or the scope it was copied from) an effect scope: does its `do` block run in `JsResult (EffFault E)`? */
-export function isEffectScope(ctx: DeclarationScope): boolean {
-  return ctx.errName.startsWith(`(${LIB}.EffFault `)
-}
-
-/** A channel's Lean type (`never` is `Empty`, or `Unit` as a requirement). */
-function channel(t: TsirType, never: string, ctx: DeclarationScope): string {
-  return isNeverType(t) ? never : tyOf(t, ctx)
-}
-
-/** The channels of an Effect type: what it succeeds with, fails with and requires (EL-COMP-011 §2). */
-interface Channels {
-  readonly A: TsirType
-  readonly E: TsirType
-  readonly R: TsirType
-}
-
-/** The channels of an Effect type (through aliases), or `undefined`. */
-export const effectChannels = (type: TsirType, ctx: DeclarationScope): Channels | undefined => channelsIn(type, ctx.program.facts.types)
-
-/** {@link effectChannels} over the declarations `decls`, before the program is indexed (`held-types.ts`). */
-export function channelsIn(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): Channels | undefined {
-  const t = unaliased(type, decls)
-  if (t.k !== "lib" || t.model !== EFFECT_MODEL || t.args.length !== 3) return undefined
-  const [A, E, R] = t.args as readonly [TsirType, TsirType, TsirType]
-  return { A, E, R }
-}
-
-function channelsOf(type: TsirType, what: string, ctx: DeclarationScope): Channels {
-  return effectChannels(type, ctx) ?? refuse("TSL-E500", `${what} is not typed as an \`Effect<A, E, R>\` (EL-COMP-011 §10)`)
-}
-
-/** Are two TSIR types one Lean type? */
-function sameLean(a: TsirType, b: TsirType, ctx: DeclarationScope): boolean {
-  if (isNeverType(a) || isNeverType(b)) return isNeverType(a) && isNeverType(b)
-  const ka = leanKey(a, ctx)
-  return ka !== undefined && ka === leanKey(b, ctx)
-}
-
-/** The projection `π : R → R1` of the services record (EL-COMP-011 §4): `null` when `R1` is `R`; `fun _ => ()` for a
- * closed effect (`R1 = never`); the sub-record of the ports `R1` names, each read from `R`. Refused when `R1` has a port
- * `R` does not. */
-function projectionOf(R1: TsirType, R: TsirType, ctx: DeclarationScope): string | null {
-  if (sameLean(R1, R, ctx)) return null
-  if (isNeverType(R1)) return "(fun _ => ())"
-  const inner = recordOf(R1, ctx.program.facts.types)
-  const outer = recordOf(R, ctx.program.facts.types)
-  if (inner === undefined || outer === undefined) return refuse("TSL-E500", `the requirement \`${tyOf(R1, ctx)}\` does not embed into \`${channel(R, "Unit", ctx)}\` (EL-COMP-011 §4: a requirement set embeds when it is a subset)`)
-  const fields = inner.fields.map((f) => {
-    const own = outer.fields.find((o) => o.name === f.name)
-    if (own === undefined || own.optional !== f.optional || !sameLean(own.type, f.type, ctx)) {
-      return refuse("TSL-E500", `the requirement \`${tyOf(R1, ctx)}\` does not embed into \`${tyOf(R, ctx)}\`: its port \`${f.name}\` is not one of the enclosing requirement's (EL-COMP-011 §4)`)
-    }
-    const name = projName(f.name)
-    return `${name} := o.${name}`
-  })
-  return `(fun o => ({ ${fields.join(", ")} } : ${tyOf(R1, ctx)}))`
-}
-
-/** The injection `ι : E1 → E` of the typed failure (EL-COMP-011 §4): `null` when `E1` is `E` (one Lean type);
- * `Empty.elim` for `never`. A proper sub-union (`"A"` into `"A" | "B"` as distinct carriers, a record into a union) would
- * re-tag each failure by the union's injection, a value conversion the one conversion point (`convert.ts`) does not
- * enumerate for a channel: refused in v0. */
-function injectionOf(E1: TsirType, E: TsirType, ctx: DeclarationScope): string | null {
-  if (sameLean(E1, E, ctx)) return null
-  if (isNeverType(E1)) return `(fun x => ${EMPTY}.elim x)`
-  return refuse("TSL-E500", `the error type \`${channel(E1, EMPTY, ctx)}\` embeds into \`${channel(E, EMPTY, ctx)}\` only by a union injection, which has no emission in v0 (EL-COMP-011 §4: the channels must be one type, or the embedded one \`never\`)`)
-}
-
-/** `term` (an `EffM R1 E1 A` of TSIR type `from`) at the channels `E`, `R` (EL-COMP-011 §4): unchanged when they are its
- * own, else `TsLean.Lib.Effect.embed π ι term`. */
-export function embedTerm(term: string, from: TsirType, E: TsirType, R: TsirType, ctx: DeclarationScope): string {
-  const own = channelsOf(from, "the embedded value", ctx)
-  const pi = projectionOf(own.R, R, ctx)
-  const iota = injectionOf(own.E, E, ctx)
-  if (pi === null && iota === null) return term
-  return `(${LIB}.embed ${pi ?? "(fun x => x)"} ${iota ?? "(fun x => x)"} ${term})`
-}
-
-/** The conversion of an Effect value between two Effect types (a flow site, `convert.ts`): the channels embed and the
- * success value converts under `mapM`. `undefined` when either type is not an Effect. */
-export function effectConversion(from: TsirType, to: TsirType, ctx: DeclarationScope, success: (from: TsirType, to: TsirType) => ((term: string) => string) | "identity" | undefined): ((term: string) => string) | "identity" | undefined {
-  const src = effectChannels(from, ctx)
-  const dst = effectChannels(to, ctx)
-  if (src === undefined || dst === undefined) return undefined
-  let pi: string | null
-  let iota: string | null
-  try {
-    pi = projectionOf(src.R, dst.R, ctx)
-    iota = injectionOf(src.E, dst.E, ctx)
-  } catch (error) {
-    if (error instanceof TranslatorRefusal) return undefined
-    throw error
-  }
-  const value = isNeverType(src.A) ? ((term: string) => `(${EMPTY}.elim ${term})`) : success(src.A, dst.A)
-  if (value === undefined) return undefined
-  if (pi === null && iota === null && value === "identity") return "identity"
-  return (term) => {
-    const embedded = pi === null && iota === null ? term : `(${LIB}.embed ${pi ?? "(fun x => x)"} ${iota ?? "(fun x => x)"} ${term})`
-    return value === "identity" ? embedded : `(${LIB}.mapM (fun x => ${value("x")}) ${embedded})`
-  }
-}
 
 /** A fresh binder of the services record. */
 const freshRecord = (ctx: DeclarationScope): string => ctx.names.fresh("svc")
@@ -192,7 +87,7 @@ function emitGen(expr: Extract<TsirExpr, { readonly k: "libCall" }>, ctx: Declar
   if (gen === undefined || gen.k !== "genBlock") return refuse("TSL-E500", "an `Effect.gen` call that is not one inline generator block has no emission (EL-COMP-011 §10)")
   const { inner, frame } = effectScope(ctx, A, E, R, new Map(ctx.locals))
   const body = rebindStatements(gen.body, ctx.rebindings)
-  const lines = [...emitStmts(body, inner).lines, ...unreachableEnd(body, A)]
+  const lines = [...ctx.emit.stmts(body, inner).lines, ...unreachableEnd(body, A)]
   return { bindings: [], doc: raw(effectLambda(lines, frame, A, ctx)) }
 }
 
@@ -212,7 +107,7 @@ export function emitYieldStar(expr: Extract<TsirExpr, { readonly k: "yieldStar" 
     }
     return { bindings: [], doc: raw(`${frame.r}.${projName(key)}`) }
   }
-  const e = emitExpr(operand, ctx)
+  const e = ctx.emit.expr(operand, ctx)
   const embedded = embedTerm(print(paren(e.doc)), operand.type, frame.E, frame.R, ctx)
   const name = ctx.names.fresh("yielded")
   return { bindings: [...e.bindings, `let ${name} ← ${embedded} ${frame.r}`], doc: ident(name) }
@@ -286,7 +181,7 @@ function callback(fn: TsirExpr | undefined, what: string, E: TsirType, R: TsirTy
     const { B } = effectful
     const result = channelsOf(given, `${what}'s callback result`, ctx).A
     const { inner, frame } = effectScope(ctx, B, E, R, locals)
-    const e = emitExpr(body, inner)
+    const e = ctx.emit.expr(body, inner)
     const embedded = atSuccess(embedTerm(renderDoc(paren(e.doc)), given, E, R, inner), result, B, E, R, `${what}'s callback`, ctx)
     if (e.bindings.length === 0) return { term: `(fun ${binder} => ${landing}${embedded})`, plain: false }
     frame.used = true
@@ -294,7 +189,7 @@ function callback(fn: TsirExpr | undefined, what: string, E: TsirType, R: TsirTy
   }
   const B = given
   const { inner, frame } = effectScope(ctx, B, E, R, locals)
-  const e = emitExpr(body, inner)
+  const e = ctx.emit.expr(body, inner)
   if (e.bindings.length === 0) return { term: `(fun ${binder} => ${landing}${renderDoc(e.doc)})`, plain: true }
   return { term: `(fun ${binder} => ${landing}${effectLambda([...e.bindings, `pure ${renderDoc(paren(e.doc))}`], frame, B, ctx)})`, plain: false }
 }
@@ -302,7 +197,7 @@ function callback(fn: TsirExpr | undefined, what: string, E: TsirType, R: TsirTy
 /** One argument of a row, emitted in the enclosing scope (a JavaScript argument is evaluated where the row is called). */
 function operand(expr: TsirExpr | undefined, what: string, ctx: DeclarationScope): Emission {
   if (expr === undefined) return refuse("TSL-E500", `${what} is missing an argument (EL-COMP-011 §10)`)
-  return emitExpr(expr, ctx)
+  return ctx.emit.expr(expr, ctx)
 }
 
 const ascribed = (term: string, type: TsirType, ctx: DeclarationScope): string => `(${term} : ${tyOf(type, ctx)})`
@@ -324,36 +219,12 @@ function operationArguments(args: readonly TsirExpr[], type: TsirType, ctx: Decl
   if (fn.k !== "fn") return refuse("TSL-E500", "a port operation whose value is no function has no emission (EL-COMP-011 §10)")
   const { fixed, elem } = restSplit(fn)
   if (elem === undefined && args.length > fixed.length) return refuse("TSL-E500", `a port operation of ${fixed.length} parameters called with ${args.length} arguments has no emission (EL-COMP-011 §10)`)
-  const given = args.map((a) => emitExpr(a, ctx))
+  const given = args.map((a) => ctx.emit.expr(a, ctx))
   const omitted = fixed.slice(args.length).map((to, k) => absentArgument(to, ctx) ?? refuse("TSL-E500", `a port operation called without its parameter ${args.length + k + 1} of ${fixed.length}, which is not optional, has no emission (a non-optional parameter has no absent value to pass)`))
   const passed = given.slice(0, fixed.length).map((e) => print(paren(e.doc)))
   const list = elem === undefined ? [] : [`[${given.slice(fixed.length).map((e) => print(e.doc)).join(", ")}]`]
   const terms = [...passed, ...omitted, ...list]
   return { bindings: given.flatMap((e) => e.bindings), terms: terms.length === 0 ? ["()"] : terms }
-}
-
-/** The channel of its first argument, the computation it is given, whose value each row that takes a callback hands to it
- * (EL-COMP-011 §4): what the computation succeeds with, or what it fails with (`catchTag` hands on a variant of that). */
-const HANDS: ReadonlyMap<string, "A" | "E"> = new Map([
-  ["map", "A"],
-  ["flatMap", "A"],
-  ["catch", "E"],
-  ["catchTag", "E"],
-])
-
-/** The row of `Effect` that `expr` is a call of (`map`), or `undefined`. Each is generic in the channels of the computations it is
- * given; a port read or a port operation is no such row: it takes its arguments at the types the port declares. */
-export function effectRowOf(expr: TsirExpr): string | undefined {
-  const prefix = "pkg:effect/Effect#"
-  return expr.k === "libCall" && expr.model.startsWith(prefix) ? expr.model.slice(prefix.length) : undefined
-}
-
-/** The type of the value the call `expr` of a row of `Effect` hands to its callback: `undefined` where the row is not known to take one,
- * or its first argument is no computation. */
-export function handedByRow(expr: Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType | undefined {
-  const channel = HANDS.get(effectRowOf(expr) ?? "")
-  const given = expr.args[0]
-  return channel === undefined || given === undefined ? undefined : channelsIn(given.type, decls)?.[channel]
 }
 
 /** Every Effect row of EL-COMP-011 §4, §5, §7 the front-end lowers to a `pkg:effect/…` library call (§10). */
@@ -390,7 +261,7 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
       }
       const { inner, frame } = effectScope(ctx, A, E, R, new Map(ctx.locals))
       const before = lifted
-      const e = emitExpr(thunk.body as TsirExpr, inner)
+      const e = ctx.emit.expr(thunk.body as TsirExpr, inner)
       if (lifted !== before) {
         return refuse("TSL-E500", "the thunk of `Effect.sync` may fail (it calls a function that throws): the model's `sync` cannot fail, so the thunk must be a pure, total term (EL-COMP-011 §4 `sync`)")
       }
@@ -483,7 +354,7 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
       // there is a defect (§2): `liftJs`.
       if (!isEffectScope(ctx)) return refuse("TSL-E500", "a port operation outside an `Effect.gen` block or a row's callback has no emission (EL-COMP-011 §3)")
       if (expr.receiver === null) return refuse("TSL-E500", "a port operation without its operation value has no emission (EL-COMP-011 §10)")
-      const receiver = emitExpr(expr.receiver, ctx)
+      const receiver = ctx.emit.expr(expr.receiver, ctx)
       const operands = operationArguments(args, expr.receiver.type, ctx)
       const applied = [print(paren(receiver.doc)), ...operands.terms].join(" ")
       const name = ctx.names.fresh("op")

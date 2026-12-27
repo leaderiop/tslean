@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-007 |
-> | Revision | 1.6 |
+> | Revision | 1.7 |
 > | Effective Date | 2026-12-17 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.7 (2026-12-27): CCR-EL-430 — T-P6-372: BEH-EL-025's closed set of adapter modules gains `packages/translate/src/effect-types.ts`: what the translator's adapter says of a type or of a row, with no emission of an expression, moved out of `packages/translate/src/effect.ts` so that the conversions do not import the emission. The twenty-five core seams are the same files; `convert.ts`, `held-types.ts`, `stmt.ts` and `expr/ext-call.ts` reach the new module instead of `effect.ts`. |
 > | Change History | 1.6 (2026-12-27): CCR-EL-427 — T-P6-360: BEH-EL-025's closed list of core seams names the four modules `packages/translate/src/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/emit.ts`, `expr/ext-call.ts` and `expr/lib-call.ts`, in the place of that file. Nothing else reaches it, and no statement changes: twenty-five seams. |
 > | Change History | 1.5 (2026-12-26): CCR-EL-405 — T-P6-225: BEH-EL-025's closed list of core seams gains `packages/translate/src/held-types.ts` (the pass that gives each value the type it is held at, where a type predicate claims a field the value lacks, asks the translator adapter for the channels of a computation and for the value a row hands to its callback, `channelsIn`, `effectRowOf`, `handedByRow`), twenty-two seams. |
 > | Change History | 1.4 (2026-12-18): CCR-EL-341 — T-P5-17 (ADR-EL-016; EL-COMP-011 revision 1.13 §7): BEH-EL-027's sequential-only statement is kept: its gap paragraph becomes the enforced statement (every extracted declaration that builds or returns an Effect computation carries the located `realm` assumption `a:effect.sequential.<name>` whose note is EL-COMP-011 §7's statement verbatim, collected by the extraction beside the async adapter's `a:realm.4.<name>`). BEH-EL-025's closed list of core seams gains `packages/front/src/extract.ts` (it collects the adapter's assumption, `effectAssumptions`). |
@@ -56,7 +57,9 @@ REQUIREMENT: The TSIR schema SHALL have no node kind specific to a library.
 REQUIREMENT: The Effect adapter SHALL live in its own modules: the front-end
   lowering `packages/front/src/adapters/effect.ts`, the registry area
   `packages/front/src/registry/effect.ts` (`EFFECT_ROWS`: the one table of
-  the admitted rows), the translator `packages/translate/src/effect.ts`, the
+  the admitted rows), the translator `packages/translate/src/effect.ts` and
+  `packages/translate/src/effect-types.ts` (what it says of a type or of a
+  row, with no emission: `effectConversion`, `channelsIn`, `effectRowOf`), the
   Lean model `lean/TsLean/Lib/Effect.lean` (namespace `TsLean.Lib.Effect`)
   the DRT runner `packages/drt/src/effect.ts` and the DRT gate
   `packages/drt/src/effect-gate.ts` (the port replies sampled, the run

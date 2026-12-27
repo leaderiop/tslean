@@ -1,6 +1,8 @@
 import { pushAll } from "@ts-lean/tsir"
 import type { ObjectSource, TsirExpr } from "@ts-lean/tsir"
 import { spreadPresentAt, spreadReadAt } from "../convert.ts"
+import { arg, bindMonadic, conditionalBinding, recordTerm, render, tyOf } from "../emission.ts"
+import type { Emission } from "../emission.ts"
 import { ident, leanIf, paren, raw } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import { projName } from "../names.ts"
@@ -8,9 +10,6 @@ import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { recordDecl, tupleOf } from "./declared-types.ts"
 import type { RecordDecl } from "./declared-types.ts"
-import { arg, bindMonadic, conditionalBinding, recordTerm, render, tyOf } from "./emission.ts"
-import type { Emission } from "./emission.ts"
-import { emitExpr } from "./emit.ts"
 import { FLAT_CHAIN_MIN, JOIN_RUN, flatChains } from "./flat-chains.ts"
 import { requireField } from "./held.ts"
 import { mergedTag } from "./tags.ts"
@@ -94,7 +93,7 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
       if (source.k === "props") {
         const fields = new Map<string, GivenField>()
         for (const f of source.fields) {
-          const e = emitExpr(f.value, ctx)
+          const e = ctx.emit.expr(f.value, ctx)
           pushAll(bindings, e.bindings)
           fields.set(f.name, { ...f, doc: e.doc })
         }
@@ -103,7 +102,7 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
         const decl = recordDecl(source.value.type, ctx)
         if (decl === undefined && tupleOf(source.value.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
         if (decl === undefined) throw new Error("ts-lean internal error: spreadMerge spread of a non-record (the front refuses a spread of anything but a declared record, TSL-E103/E104/E106/E216; a tuple is refused above)")
-        const e = emitExpr(source.value, ctx, { lands: false })
+        const e = ctx.emit.expr(source.value, ctx, { lands: false })
         const term = arg(e.doc)
         pushAll(bindings, e.bindings)
         if (e.doc.k === "ident") {
@@ -117,7 +116,7 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
           items.push({ k: "spread", name, decl, value: source.value, term })
         }
       } else {
-        const test = emitExpr(source.test, ctx)
+        const test = ctx.emit.expr(source.test, ctx)
         pushAll(bindings, test.bindings)
         const rest = sources.slice(index + 1)
         const a = emitFrom([...source.then, ...rest], items, lets)

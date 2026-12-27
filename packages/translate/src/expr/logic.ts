@@ -3,6 +3,8 @@ import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import { NARROW_FAIL } from "../convert.ts"
+import { arg, bindMonadic, conditionalBinding, declsOf, indentBlock, render, tyOf } from "../emission.ts"
+import type { ConversionOverride, Emission } from "../emission.ts"
 import { app, ident, lambda, paren, raw } from "../leandoc.ts"
 import { holdsFunction, opensErrorType } from "../open-functions.ts"
 import { TranslatorRefusal, refuse } from "../refusal.ts"
@@ -11,11 +13,9 @@ import { memberTagOf, memberTags, typeofCtorName, typeofUnionOf } from "../typeo
 import { isNilType, isOptionType } from "../types.ts"
 import { boolLogic } from "./conditions.ts"
 import { bothOption, isBoolType, neverNullish, presentType } from "./declared-types.ts"
-import { arg, bindMonadic, conditionalBinding, declsOf, indentBlock, render, tyOf } from "./emission.ts"
-import type { ConversionOverride, Emission } from "./emission.ts"
-import { emitExpr, emitOperand } from "./emit.ts"
 import { FLAT_CHAIN_MIN, flatChains, thunkList, writesLocal } from "./flat-chains.ts"
 import { heldAs } from "./held.ts"
+import { emitOperand } from "./operand.ts"
 import { optionTest, truthiness } from "./truthiness.ts"
 import { sameLeanType } from "./type-relations.ts"
 
@@ -40,12 +40,12 @@ export function emitLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx:
     // at the left's type (`n ?? xs[i]!`, `(a as number) ?? d` for `n: number`, T-FLOW-25): `b` is dead, so it is
     // never emitted and its model failure (an out-of-range index) cannot surface. Neither `match a with | some v`
     // nor `Logic.nullish a (fun () => b)` elaborates over a non-option `a` (no `Nullish` instance for `JsNum`).
-    if (neverNullish(expr.l.type, ctx)) return emitExpr(expr.l, ctx)
+    if (neverNullish(expr.l.type, ctx)) return ctx.emit.expr(expr.l, ctx)
     // A nil result (`y ?? y`, `y ?? null` with `y` read at its nil, T-P6-133): `a` is a nil too, so the value is `b`
     // and there is no option to match. `a` is still evaluated, for its effects and its check.
     if (isNilType(expr.type)) {
-      const nil = emitExpr(expr.l, ctx)
-      const right = emitExpr(expr.r, ctx)
+      const nil = ctx.emit.expr(expr.l, ctx)
+      const right = ctx.emit.expr(expr.r, ctx)
       return { bindings: [...nil.bindings, ...right.bindings], doc: right.doc }
     }
     // `a ?? b` with an option right operand and an option result: `a` when present, else `b`, ONE option level
@@ -62,7 +62,7 @@ export function emitLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx:
   let r: Emission
   try {
     l = emitLeft(expr, ctx, consumed === undefined ? {} : { to: consumed })
-    r = emitExpr(expr.r, ctx)
+    r = ctx.emit.expr(expr.r, ctx)
   } catch (error) {
     if (valueOperands && error instanceof TranslatorRefusal && error.code === "TSL-E512") {
       return refuse("TSL-E500", `\`${expr.op === "and" ? "&&" : "||"}\` over a \`${expr.l.type.k}\` and a \`${expr.r.type.k}\` value with a \`${expr.type.k}\` result has no single Lean carrier`)
@@ -101,7 +101,7 @@ export function emitLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx:
  * Lean reads the one of a `??` before the right one: where only the right one's functions have their type, a use of the value could
  * give the left one's another first (T-P6-190). */
 function emitLeft(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
-  return (expr.op === "nullish" && !opensErrorType(expr.r, ctx) ? emitOperand : emitExpr)(expr.l, ctx, { ...override, lands: false })
+  return (expr.op === "nullish" && !opensErrorType(expr.r, ctx) ? emitOperand : ctx.emit.expr)(expr.l, ctx, { ...override, lands: false })
 }
 
 /** `a ?? b` with an option `a`, an option (or `undefined`) `b` and an option result (ECMA-262 §13.13.2, T-BLT-34): `a`
@@ -110,7 +110,7 @@ function emitLeft(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Declara
  * element read `xs[i]` over `(W | undefined)[]` is already `Option W`, T-BLT-15): an absent `a` and an absent `b` are
  * one `none`, never `some none`. `b`'s bindings run inside the `none` arm only. */
 function optionNullish(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): Emission {
-  return nullishOf(emitLeft(expr, ctx), emitExpr(expr.r, ctx), expr.type, ctx)
+  return nullishOf(emitLeft(expr, ctx), ctx.emit.expr(expr.r, ctx), expr.type, ctx)
 }
 
 /** The option `a ?? b` and `a || b` take `a` at when they unwrap it themselves ({@link ConversionOverride.to}): of the result's
@@ -134,12 +134,12 @@ function nilableLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Dec
   if (resultBoth !== undefined) return refuse("TSL-E500", `\`${expr.op === "or" ? "||" : "??"}\` whose value is \`T | null | undefined\` has no emission`)
   const consumed = consumedAt(expr, declResolver(declsOf(ctx)))!
   const payload = consumed.some
-  const l = emitExpr(expr.l, ctx, { to: consumed })
+  const l = ctx.emit.expr(expr.l, ctx, { to: consumed })
   const lOption: Emission = { bindings: l.bindings, doc: raw(`(TsLean.Nilable.val? ${arg(l.doc)})`) }
   const asUndef: TsirType = { k: "option", some: payload, none: "undef" }
   if (expr.op === "nullish") {
-    if (expr.type.k === "option") return nullishOf(lOption, emitExpr(expr.r, ctx), expr.type, ctx)
-    const r = emitExpr(expr.r, ctx)
+    if (expr.type.k === "option") return nullishOf(lOption, ctx.emit.expr(expr.r, ctx), expr.type, ctx)
+    const r = ctx.emit.expr(expr.r, ctx)
     const bound = bindMonadic("nullish", "", ctx)
     const present = ctx.names.fresh("present")
     return {
@@ -155,7 +155,7 @@ function nilableLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Dec
   }
   // `a || b`: tested as the option of the result it now is (`valueLogic`'s optional left operand).
   const view = { ...expr, l: { ...expr.l, type: asUndef } } as Extract<TsirExpr, { readonly k: "logic" }>
-  return valueLogic(view, lOption, emitExpr(expr.r, ctx), view.l.type, ctx, (term) => {
+  return valueLogic(view, lOption, ctx.emit.expr(expr.r, ctx), view.l.type, ctx, (term) => {
     const present = ctx.names.fresh("present")
     // The type may say too much: that of `q || 5` with `q: 0 | null | undefined` is `5`, always truthy, and the `0` it holds before
     // the test was yielded (T-P6-184). `truthiness` tests a literal as its kind.
@@ -242,7 +242,7 @@ function chainOperands(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: De
 function flatChain(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): Emission | undefined {
   const operands = chainOperands(expr, ctx)
   if (operands === undefined) return undefined
-  const emitted = operands.map((o) => emitExpr(o, ctx))
+  const emitted = operands.map((o) => ctx.emit.expr(o, ctx))
   const rest = emitted.slice(1)
   const op = expr.op
   if (rest.some((e) => writesLocal(e.bindings))) {
