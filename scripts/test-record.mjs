@@ -1,7 +1,12 @@
 /**
- * The records of what each test file reads, in shadow mode (T-P6-374; the rules are in scripts/lib/test-record.mjs).
- * No check and no gate reads them: every test still runs.
+ * The records of what each test file reads (T-P6-374; the rules are in scripts/lib/test-record.mjs), and the runs that use them
+ * (T-P6-375; scripts/lib/test-reuse.mjs).
  *
+ *   node scripts/test-record.mjs run [--fresh] [--project=stress|!stress] <file or folder…>
+ *       Runs test files as `npx vitest run` does, but not those that were green with exactly the inputs they have now, here or
+ *       in another worktree. The output says for each file whether it ran, or from which commit its result is.
+ *   node scripts/test-record.mjs on
+ *       Turns the reuse on again after a run without reuse found a wrong record, and drops all records.
  *   node scripts/test-record.mjs measure [--jobs N] [--all] [file…]
  *       Runs each test file alone and keeps the list of what it read. Without a file: every one whose key is not that of
  *       its record. Needs a built `.lake` and a clean worktree nobody edits. An hour or more for all; start it through
@@ -10,7 +15,8 @@
  *       Makes the key of every test file and says how many would be reused now, how many have none and why, and the time.
  *   node scripts/test-record.mjs shadow <from> <to> --log <file>
  *       The shadow report of one check: what a check of commit <to> after a green one of <from> could have skipped, and
- *       whether each of those files was green in the log of the check. Exit code 1 when one was not.
+ *       whether each of those files was green in the log of the check. One that was not runs again alone when the worktree is at
+ *       <to>, and the report names it with that result. Exit code 1 when a file is red again, or did not run again.
  *   node scripts/test-record.mjs replay <from>..<to> [--log <file>] [--logs <folder>]
  *       The same for each merge of main in the range ("<id>: regenerate both trackers (done)"), with the times of the log. A
  *       folder holds the logs of the sentinel, `<9 digits of the commit>.log`, and its `history`: every red check in it is judged too.
@@ -28,39 +34,34 @@
  *
  * Every command takes `--records <folder>` in place of `~/.cache/tslean/test-record`, and `--json <file>` for its full result.
  */
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { parseArgs } from "node:util"
-import { buildTracer, committed, dropRecord, git, judge, keyMaker, measure, readCheckLog, readRecord, recordDirectory, runAlone, sharedPart, testFiles, worktree, writeRecord } from "./lib/test-record.mjs"
+import { freshReason } from "./lib/step-record.mjs"
+import { buildTracer, committed, dropRecord, git, judge, keyMaker, lookUp, measure, readCheckLog, readRecord, recordDirectory, runAlone, sharedPart, testFiles, worktree, writeRecord } from "./lib/test-record.mjs"
+import { eachOf, resultsOf, startReuse, turnOn } from "./lib/test-reuse.mjs"
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { all: { type: "boolean" }, edits: { type: "string" }, jobs: { type: "string", default: "4" }, json: { type: "string" }, log: { type: "string" }, logs: { type: "string" }, records: { type: "string" } },
+  options: { all: { type: "boolean" }, fresh: { type: "boolean" }, project: { type: "string" }, edits: { type: "string" }, jobs: { type: "string" }, json: { type: "string" }, log: { type: "string" }, logs: { type: "string" }, records: { type: "string" } },
 })
 const [command, ...rest] = positionals
 const root = process.cwd()
 const directory = values.records ?? recordDirectory()
-if (directory === null) {
+if (directory === null && command !== "run") {
   console.log("test-record: no records on GitHub Actions and under TSL_CHECK_PROFILE=local")
   process.exit(0)
 }
-const jobs = Number(values.jobs)
+const jobs = Number(values.jobs ?? process.env.TSL_VITEST_WORKERS ?? 4)
 if (!Number.isInteger(jobs) || jobs < 1) throw new Error("--jobs must be an integer from 1")
 
 const share = (part, whole) => (whole === 0 ? "0 %" : `${((100 * part) / whole).toFixed(1)} %`)
 const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`
 const total = (rows) => rows.reduce((sum, { ms }) => sum + ms, 0)
 const groupOf = (file) => (file.startsWith("packages/") ? file.split("/").slice(0, 2).join("/") : file.split("/")[0])
-
-/** Runs `work` over `items`, `jobs` at a time. */
-async function eachOf(items, work) {
-  const waiting = [...items]
-  await Promise.all(Array.from({ length: Math.min(jobs, waiting.length) }, async () => {
-    while (waiting.length > 0) await work(waiting.shift())
-  }))
-}
 
 const chosen = (files) => {
   for (const file of rest) if (!files.has(file)) throw new Error(`${file} is not a test file of vitest.config.ts`)
@@ -85,15 +86,13 @@ async function measureAll() {
   const files = await testFiles(root)
   const shared = sharedPart(root)
   const tracer = buildTracer(directory)
-  const keyOf = keyMaker(worktree(root), shared)
-  const fresh = (file) => {
-    const record = readRecord(directory, file)
-    return record !== null && record.none === null && record.key === keyOf(record)
-  }
+  const tree = worktree(root)
+  const keyOf = keyMaker(tree, shared)
+  const fresh = (file) => lookUp(directory, file, tree, keyOf).record !== undefined
   const todo = chosen(files).filter((file) => values.all === true || rest.length > 0 || !fresh(file))
   console.log(`test-record: ${todo.length} of ${files.size} test files to measure, ${jobs} at a time`)
   const red = []
-  await eachOf(todo, async (file) => {
+  await eachOf(todo, jobs, async (file) => {
     const record = await measure({ root, file, settings: files.get(file), shared, tracer })
     if (record.red !== undefined) {
       dropRecord(directory, file)
@@ -111,11 +110,11 @@ async function measureAll() {
 async function keys() {
   const startedAt = Date.now()
   const files = await testFiles(root)
-  const keyOf = keyMaker(worktree(root), sharedPart(root))
+  const tree = worktree(root)
+  const keyOf = keyMaker(tree, sharedPart(root))
   const rows = [...files.keys()].map((file) => {
-    const record = readRecord(directory, file)
-    const why = record === null ? "no record" : record.none ?? (record.key === keyOf(record) ? null : "changed")
-    return { file, ms: record?.ms ?? 0, why }
+    const { record, none, known } = lookUp(directory, file, tree, keyOf)
+    return { file, ms: known?.ms ?? 0, why: record !== undefined ? null : known === undefined ? "no record" : none ?? "changed" }
   })
   const time = Date.now() - startedAt
   const reasons = Map.groupBy(rows, ({ why }) => why ?? "would be reused")
@@ -131,14 +130,21 @@ function show(name, { skipped, ran, wrong }) {
 }
 
 /** A test file of `tests/known-failures.json` is red in every check. It is never skipped: only a green run leaves a record. */
-function shadow() {
+async function shadow() {
   const [from, to] = rest
   if (to === undefined || values.log === undefined) throw new Error("shadow <from> <to> --log <file>")
   const run = readCheckLog(readFileSync(values.log, "utf8"))
   if (run.size === 0) throw new Error(`${values.log} names no test file: the check did not reach vitest`)
   const result = judge(committed(root, from), committed(root, to), loadRecords(run.keys()), run)
   show(`${from}..${to}`, result)
-  finish(result, result.wrong.length === 0 ? 0 : 1)
+  // Red without a change that explains it: the load, or a test that is not steady. Only the same commit can tell.
+  const here = git(root, ["rev-parse", "HEAD"]) === git(root, ["rev-parse", `${to}^{commit}`]) && git(root, ["status", "--porcelain", "--untracked-files=no"]) === ""
+  const files = here && result.wrong.length > 0 ? await testFiles(root) : new Map()
+  for (const each of result.wrong) {
+    each.again = files.has(each.file) ? (await runAlone({ root, file: each.file, settings: files.get(each.file), clock: false })).green : null
+    console.log(`  ${each.file}: ${each.again === null ? `not run again; check out ${to} here and ask again` : each.again ? "green again alone at its commit: no change made it red" : "RED AGAIN ALONE: a wrong skip"}`)
+  }
+  finish(result, result.wrong.every(({ again }) => again === true) ? 0 : 1)
 }
 
 function replay() {
@@ -190,7 +196,12 @@ const SPOILED = "SPOILED: no test that is skipped may read this file )]}\u0000\n
 /** The view of the worktree one test file runs in: every file but those on its list is spoiled. Written over it by an overlay file system. */
 async function prove() {
   const files = await testFiles(root)
-  const records = loadRecords(files.keys())
+  const tree = worktree(root)
+  const keyOf = keyMaker(tree, sharedPart(root))
+  const looked = new Map(chosen(files).map((file) => [file, lookUp(directory, file, tree, keyOf)]))
+  const records = new Map([...looked].flatMap(([file, { record }]) => (record === undefined ? [] : [[file, record]])))
+  const stale = [...looked].filter(([, { record, none, known }]) => record === undefined && none === undefined && known !== undefined && known.none === null).map(([file]) => file)
+  if (stale.length > 0) throw new Error(`${stale.length} records are not of this tree (${stale[0]}): measure first`)
   const edits = new Map((values.edits === undefined ? [] : JSON.parse(readFileSync(values.edits, "utf8"))).map((edit) => [edit.file, edit]))
   const tracked = git(root, ["ls-files", "-z"]).split("\0").filter((file) => file !== "")
   const folders = [...new Set(tracked.flatMap((file) => {
@@ -222,14 +233,11 @@ async function prove() {
     }
   }
   const results = []
-  const todo = chosen(files).filter((file) => records.has(file) && records.get(file).none === null)
-  const keyOf = keyMaker(worktree(root), sharedPart(root))
-  const stale = todo.filter((file) => records.get(file).key !== keyOf(records.get(file)))
-  if (stale.length > 0) throw new Error(`${stale.length} records are not of this tree (${stale[0]}): measure first`)
+  const todo = [...records.keys()]
   console.log(`test-record: ${todo.length} test files to prove, ${jobs} at a time`)
   let number = 0
   try {
-    await eachOf(todo, async (file) => {
+    await eachOf(todo, jobs, async (file) => {
       const { looks, lists } = records.get(file)
       const known = new Set(looks)
       const listed = new Set(lists)
@@ -237,7 +245,7 @@ async function prove() {
       const [real, upper, work] = ["real", "upper", "work"].map((name) => path.join(view, name))
       for (const dir of [real, upper, work]) mkdirSync(dir, { recursive: true })
       // The settings are on every list, and these scripts make the run.
-      const mine = tracked.filter((name) => known.has(name) || name === "vitest.config.ts" || name.startsWith("scripts/lib/test-record"))
+      const mine = tracked.filter((name) => known.has(name) || name === "vitest.config.ts" || name.startsWith("scripts/lib/test-record") || name === "scripts/lib/record-key.mjs")
       for (const name of mine) {
         const stat = statSync(path.join(root, name))
         write(real, name, readFileSync(path.join(root, name)))
@@ -305,9 +313,64 @@ function edits() {
   console.log(JSON.stringify(chosenEdits, null, 1))
 }
 
-const commands = { measure: measureAll, keys, shadow, replay, prove, edits }
+/** `npx vitest run` over what the arguments name, without the files that have a current record. */
+async function run() {
+  const names = rest.map((name) => path.relative(root, path.resolve(root, name)))
+  const project = values.project
+  const select = (file, of) => names.some((name) => file === name || file.startsWith(`${name}/`)) && (project === undefined || (project.startsWith("!") ? of !== project.slice(1) : of === project))
+  const files = [...(await testFiles(root))].filter(([file, settings]) => select(file, settings.project)).map(([file]) => file)
+  // Each name counts: a name that is spelt wrong must not look green.
+  const empty = names.filter((name) => !files.some((file) => file === name || file.startsWith(`${name}/`)))
+  if (files.length === 0 || empty.length > 0) {
+    console.error(`test-record: no test file in ${empty.join(" ") || "no argument"}`)
+    process.exitCode = 1
+    return
+  }
+  const place = mkdtempSync(path.join(os.tmpdir(), "tsl-test-run-"))
+  const interrupt = new AbortController()
+  const stop = (signal) => process.once(signal, () => {
+    interrupt.abort()
+    rmSync(place, { recursive: true, force: true })
+    process.kill(process.pid, signal)
+  })
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) stop(signal)
+  try {
+    const reuse = await startReuse({ root, directory, jobs, select, fresh: values.fresh ? "--fresh" : freshReason(), signal: interrupt.signal })
+    const left = reuse.vitest ?? files
+    let code = 0
+    let results = new Map()
+    if (left.length > 0) {
+      const report = path.join(place, "report.json")
+      const child = spawn("npx", ["vitest", "run", "--reporter=default", "--reporter=json", `--outputFile.json=${report}`, ...left], { cwd: root, stdio: "inherit" })
+      code = await new Promise((resolve, reject) => child.on("error", reject).on("exit", (status) => resolve(status ?? 1)))
+      results = existsSync(report) ? resultsOf(JSON.parse(readFileSync(report, "utf8")), root) : null
+    }
+    for (const problem of await reuse.settle(results)) {
+      console.error(`test-record: ${problem}`)
+      code ||= 1
+    }
+    if (code === 0) {
+      const counts = [...reuse.reused.values(), ...reuse.alone.values(), ...[...results.values()].map((each) => each.counts)]
+      const sum = (state) => counts.reduce((all, each) => all + (each[state] ?? 0), 0)
+      const [passed, skipped] = [sum("passed"), sum("skipped")]
+      // The lines of vitest, for all of it: `greenCounts` of scripts/lib/suite-record.mjs reads the last ones.
+      console.log(`\n Test Files  ${counts.length} passed (${counts.length})\n      Tests  ${passed} passed${skipped > 0 ? ` | ${skipped} skipped` : ""} (${passed + skipped})`)
+      console.log(`test-record: ${reuse.reused.size} of the files reused, not run`)
+    }
+    process.exitCode = code
+  } finally {
+    rmSync(place, { recursive: true, force: true })
+  }
+}
+
+function on() {
+  turnOn(directory)
+  console.log("test-record: the reuse is on again, without any record")
+}
+
+const commands = { run, on, measure: measureAll, keys, shadow, replay, prove, edits }
 if (!Object.hasOwn(commands, command)) {
-  console.error("usage: node scripts/test-record.mjs measure|keys|shadow|replay|prove|edits … (see the head of the file)")
+  console.error("usage: node scripts/test-record.mjs run|on|measure|keys|shadow|replay|prove|edits … (see the head of the file)")
   process.exit(2)
 }
 await commands[command]()

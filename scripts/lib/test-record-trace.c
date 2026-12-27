@@ -5,7 +5,9 @@
  *   operation, result (0 or the error number), path[, second path]
  *
  *   r  opened, content kept          w  opened and emptied, or created by this open
- *   s  asked about (stat, access, readlink, extended attributes, chdir)                 l  listed (a directory)
+ *   s  asked about (stat, access, readlink, extended attributes, chdir), or its rights, owner, times or length changed in place
+ *   l  listed (a directory)          i  watched              f  asked how full its file system is
+ *   v  the view of the file system changed (mount, chroot): paths no longer mean what they meant
  *   x  started as a program          d  created as a directory                          m  put in place (rename, link: second path is the source)
  *   u  removed                       n  a socket of a network (path: `family:` and its number), or a connection to a local
  *                                       one (path: `unix:` and its address)
@@ -19,8 +21,9 @@
  * Each record is written once, at its first time. A second one says nothing new: what was read stays read, and what the
  * command wrote itself stays its own.
  *
- * io_uring is refused (ENOSYS), as many kernels do, because its opens are not system calls. A program of another
- * architecture is killed: its calls have other numbers. In both cases nothing is missed in silence.
+ * io_uring is refused (ENOSYS), as many kernels do, because its opens are not system calls, and so is every call newer than
+ * those this file knows. A program of another architecture is killed: its calls have other numbers. In all these cases
+ * nothing is missed in silence.
  *
  * Linux on x86-64 only. Elsewhere this file does not compile, nothing is measured, and every test file runs.
  */
@@ -52,6 +55,22 @@
 #error "the numbers and registers below are those of x86-64"
 #endif
 
+/* Calls that the headers of an older system do not name. */
+#ifndef SYS_fchmodat2
+#define SYS_fchmodat2 452
+#endif
+#ifndef SYS_setxattrat
+#define SYS_setxattrat 463
+#define SYS_getxattrat 464
+#define SYS_listxattrat 465
+#define SYS_removexattrat 466
+#endif
+#ifndef SYS_file_getattr
+#define SYS_file_getattr 468
+#define SYS_file_setattr 469
+#endif
+#define LAST_KNOWN_CALL 469
+
 static FILE *out;
 
 static void die(const char *what) {
@@ -79,12 +98,23 @@ static const struct call CALLS[] = {
     {SYS_link, 'm', -1, 1, -1, 0},          {SYS_linkat, 'm', 2, 3, 0, 1},          {SYS_symlink, 'm', -1, 1, -1, -1},
     {SYS_symlinkat, 'm', 1, 2, -1, -1},     {SYS_unlink, 'u', -1, 0, -1, -1},       {SYS_unlinkat, 'u', 0, 1, -1, -1},
     {SYS_rmdir, 'u', -1, 0, -1, -1},        {SYS_connect, 'n', -1, 1, -1, -1},      {SYS_sendto, 'n', -1, 4, -1, -1},
-    {SYS_socket, 'n', -1, 0, -1, -1},
+    {SYS_socket, 'n', -1, 0, -1, -1},       {SYS_chmod, 's', -1, 0, -1, -1},        {SYS_fchmodat, 's', 0, 1, -1, -1},
+    {SYS_fchmodat2, 's', 0, 1, -1, -1},     {SYS_chown, 's', -1, 0, -1, -1},        {SYS_lchown, 's', -1, 0, -1, -1},
+    {SYS_fchownat, 's', 0, 1, -1, -1},      {SYS_utime, 's', -1, 0, -1, -1},        {SYS_utimes, 's', -1, 0, -1, -1},
+    {SYS_futimesat, 's', 0, 1, -1, -1},     {SYS_utimensat, 's', 0, 1, -1, -1},     {SYS_truncate, 's', -1, 0, -1, -1},
+    {SYS_setxattr, 's', -1, 0, -1, -1},     {SYS_lsetxattr, 's', -1, 0, -1, -1},    {SYS_removexattr, 's', -1, 0, -1, -1},
+    {SYS_lremovexattr, 's', -1, 0, -1, -1}, {SYS_setxattrat, 's', 0, 1, -1, -1},    {SYS_getxattrat, 's', 0, 1, -1, -1},
+    {SYS_listxattrat, 's', 0, 1, -1, -1},   {SYS_removexattrat, 's', 0, 1, -1, -1}, {SYS_file_getattr, 's', 0, 1, -1, -1},
+    {SYS_file_setattr, 's', 0, 1, -1, -1},  {SYS_name_to_handle_at, 's', 0, 1, -1, -1},
+    {SYS_mknod, 'd', -1, 0, -1, -1},        {SYS_mknodat, 'd', 0, 1, -1, -1},       {SYS_inotify_add_watch, 'i', -1, 1, -1, -1},
+    {SYS_fanotify_mark, 'i', 3, 4, -1, -1}, {SYS_statfs, 'f', -1, 0, -1, -1},       {SYS_fstatfs, 'f', 0, -1, -1, -1},
+    {SYS_mount, 'v', -1, 1, -1, -1},        {SYS_umount2, 'v', -1, 0, -1, -1},      {SYS_move_mount, 'v', 2, 3, -1, -1},
+    {SYS_open_tree, 'v', 0, 1, -1, -1},     {SYS_chroot, 'v', -1, 0, -1, -1},       {SYS_pivot_root, 'v', -1, 0, -1, -1},
 };
 #define COUNT ((int)(sizeof CALLS / sizeof *CALLS))
 
 static void install_filter(void) {
-  struct sock_filter code[2 * COUNT + 16];
+  struct sock_filter code[2 * COUNT + 18];
   int n = 0;
   code[n++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
   code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_X86_64, 1, 0);
@@ -94,6 +124,8 @@ static void install_filter(void) {
   code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, 0x40000000, 0, 1);
   code[n++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS);
   code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_io_uring_setup, 0, 1);
+  code[n++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | ENOSYS);
+  code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGT | BPF_K, LAST_KNOWN_CALL, 0, 1);
   code[n++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | ENOSYS);
   for (int i = 0; i < COUNT; i++) {
     code[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, CALLS[i].number, 0, 1);
@@ -318,7 +350,7 @@ static void leave(pid_t tid, const struct user_regs_struct *regs) {
   long result = (long)regs->rax;
   int error = result < 0 ? (int)-result : 0;
   char kind = t->call->kind;
-  if (kind == 'O' || kind == 's') resolve(t->path, t->second);
+  if (strchr("Osif", kind) != NULL) resolve(t->path, t->second);
   if (kind == 'O') {
     if (error != 0) kind = 'r';
     else {

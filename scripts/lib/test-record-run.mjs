@@ -12,7 +12,7 @@ import path from "node:path"
 import { createVitest } from "vitest/node"
 
 const [file, settings] = process.argv.slice(2)
-const { tags, ...test } = JSON.parse(settings)
+const { tags, project: _project, ...test } = JSON.parse(settings)
 if (tags !== undefined) {
   const { gherkinTags } = await import("@effect-cucumber/vitest")
   test.tags = [...gherkinTags(tags, { cwd: process.cwd() })]

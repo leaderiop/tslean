@@ -19,27 +19,16 @@
  * what no key can hold (the date, system libraries). Deleting the directory (`${XDG_CACHE_HOME:-~/.cache}/tslean/suite-record`)
  * is always safe. The checksum finds a damaged or edited record; it is no defence against a forger.
  */
-import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
-import os from "node:os"
 import path from "node:path"
+import { environment, git, installedPackages, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, sha256, toolVersions, Unknown } from "./record-key.mjs"
 import { PARTS, partArgument, SPLIT_PACKAGE } from "./stress-lane.mjs"
-import { LeanToolchainMissing, processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
 
-export const MAX_AGE_MS = 3 * 24 * 3_600_000
-
-/** Something the result could depend on is not known. */
-class Unknown extends Error {}
-
-const sha256 = (data) => createHash("sha256").update(data).digest("hex")
+export { MAX_AGE_MS }
 
 /** Where records are kept, or null when none may be read or written. */
-export function recordDirectory(env = process.env) {
-  if (env.GITHUB_ACTIONS === "true" || env.TSL_CHECK_PROFILE === "local") return null
-  const xdg = env.XDG_CACHE_HOME ?? ""
-  return path.join(path.isAbsolute(xdg) ? xdg : path.join(os.homedir(), ".cache"), "tslean", "suite-record")
-}
+export const recordDirectory = (env = process.env) => recordDirectoryOf("suite-record", env)
 
 /** Is this command a whole package suite, or one part of the front suite, and nothing else? Every other command always runs, without a record. */
 export function isPackageSuite(command) {
@@ -47,14 +36,6 @@ export function isPackageSuite(command) {
   if (npx !== "npx" || vitest !== "vitest" || run !== "run") return false
   if (PARTS.some((part) => rest.at(-1) === partArgument(part))) return rest.length === 2 && rest[0].replace(/\/$/, "") === SPLIT_PACKAGE
   return rest.length > 0 && rest.every((filter) => /^packages\/[a-z][a-z0-9-]*\/?$/.test(filter))
-}
-
-/** The output of git. The caller's GIT_* variables could name another tree. */
-function git(root, args) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")))
-  const result = spawnSync("git", args, { cwd: root, encoding: "utf8", env, maxBuffer: 1 << 28 })
-  if (result.error !== undefined || result.status !== 0) throw new Unknown(`git ${args[0]} failed`)
-  return result.stdout
 }
 
 /** The documents of the plan. A program there would count: the seam gate, a test of packages/cli, scans every one of the repository. */
@@ -90,66 +71,6 @@ function committedTree(root) {
   return { hash: hash.digest("hex"), files }
 }
 
-/** What pnpm and vitest keep about the installation and earlier runs: times and paths, no code. */
-const NOT_INSTALLED_CODE = new Set([".modules.yaml", ".pnpm-workspace-state-v1.json", ".vite", ".vite-temp"])
-
-/** The content of every installed package, the same in every worktree with the same installation. Also in the keys of `output-baseline.mjs`. */
-export function installedPackages(root) {
-  if (statSync(path.join(root, "node_modules", ".pnpm", "lock.yaml"), { throwIfNoEntry: false }) === undefined) throw new Unknown("no packages are installed")
-  const hash = createHash("sha256")
-  const walk = (dir) => {
-    for (const entry of readdirSync(path.join(root, dir), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-      const file = path.join(dir, entry.name)
-      if (path.basename(dir) === "node_modules" && NOT_INSTALLED_CODE.has(entry.name)) continue
-      if (entry.isDirectory()) walk(file)
-      else if (entry.isSymbolicLink()) {
-        const target = readlinkSync(path.join(root, file))
-        if (path.isAbsolute(target) || path.join(dir, target).startsWith("..")) throw new Unknown(`${file} links out of the worktree`)
-        hash.update(`link ${file}\0${target}\0`)
-      } else {
-        // The start scripts of pnpm name the worktree.
-        const text = readFileSync(path.join(root, file))
-        hash.update(`file ${file}\0${sha256(path.basename(dir) === ".bin" ? text.toString("latin1").replaceAll(root, "<root>") : text)}\0`)
-      }
-    }
-  }
-  walk("node_modules")
-  for (const name of readdirSync(path.join(root, "packages")).sort()) {
-    const modules = path.join("packages", name, "node_modules")
-    if (statSync(path.join(root, modules), { throwIfNoEntry: false }) !== undefined) walk(modules)
-  }
-  return hash.digest("hex")
-}
-
-/** What the tools the suites start say they are. A missing tool is a known state too: its tests fail or skip. */
-function toolVersions(root, env) {
-  const ask = (command, args) => {
-    const result = spawnSync(command, args, { cwd: root, encoding: "utf8", env })
-    if (result.error?.code === "ENOENT") return "absent"
-    if (result.error !== undefined || result.status !== 0) throw new Unknown(`${command} does not report a version`)
-    return result.stdout.trim()
-  }
-  const compiler = () => {
-    try {
-      return processToolchain(resolveLake(env)).version(root)
-    } catch (error) {
-      if (error instanceof LeanToolchainMissing) return "absent"
-      throw error
-    }
-  }
-  return { node: ask("node", ["-p", "JSON.stringify(process.versions)"]), lean: compiler(), z3: ask("z3", ["--version"]) }
-}
-
-/** Variables that name the calling session. Every other variable counts, also one nobody thought of. */
-const SESSION_ENV = /^(?:_|OLDPWD|SHLVL|AI_AGENT|CLAUDECODE|CLAUDE_\w+|HC_\w+|GPG_TTY|LS_COLORS|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_SESSION_\w+|SSH_\w+|MOTD_SHOWN)$/
-
-function environment(root, env) {
-  return Object.entries(env)
-    .filter(([name, value]) => value !== undefined && !SESSION_ENV.test(name))
-    .map(([name, value]) => [name, (name === "PATH" ? [...new Set(value.split(":"))].join(":") : value).replaceAll(root, "<root>")])
-    .sort(([a], [b]) => (a < b ? -1 : 1))
-}
-
 /**
  * The key of a suite run in `cwd`: `{ key, root, tree, tools, files }`, or `{ unknown }` with the reason why the suite
  * has to run and gets no record.
@@ -163,12 +84,12 @@ export function suiteKey(command, cwd = process.cwd(), env = process.env) {
     const { hash: tree, files } = committedTree(root)
     const tools = toolVersions(root, env)
     const key = sha256(JSON.stringify({
-      script: sha256(readFileSync(import.meta.filename)),
+      script: [sha256(readFileSync(import.meta.filename)), keyScript()],
       command,
       tree,
       installed: installedPackages(root),
       tools,
-      machine: [os.hostname(), os.release(), os.arch(), Intl.DateTimeFormat().resolvedOptions().timeZone],
+      machine: machine(),
       env: environment(root, env),
     }))
     return { key, root, tree, tools, files }

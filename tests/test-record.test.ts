@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import {
-  buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, MAX_AGE_MS, measure, readCheckLog, readLog, readRecord, recordDirectory, runAlone, settingsText,
+  buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, lookUp, MAX_AGE_MS, measure, pruneRecords, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
   sharedPart, staticImports, testFiles, worktree, writeRecord,
 } from "../scripts/lib/test-record.mjs"
 
@@ -209,12 +209,65 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     ["unlink", '"a/one.txt"', "a/one.txt"],
     ["unlinkat", 'D, "one.txt", 0', "a/one.txt"],
     ["rmdir", '"a/one.txt"', "a/one.txt"],
+    ["chmod", '"a/one.txt", 0644', "a/one.txt"],
+    ["fchmodat", 'D, "one.txt", 0644', "a/one.txt"],
+    ["fchmodat2", 'D, "one.txt", 0644, 0', "a/one.txt"],
+    ["chown", '"a/one.txt", -1, -1', "a/one.txt"],
+    ["lchown", '"a/one.txt", -1, -1', "a/one.txt"],
+    ["fchownat", 'D, "one.txt", -1, -1, 0', "a/one.txt"],
+    ["utime", '"a/one.txt", 0', "a/one.txt"],
+    ["utimes", '"a/one.txt", 0', "a/one.txt"],
+    ["futimesat", 'D, "one.txt", 0', "a/one.txt"],
+    ["utimensat", 'D, "one.txt", 0, 0', "a/one.txt"],
+    ["truncate", '"a/one.txt", 1L', "a/one.txt"],
+    ["setxattr", '"a/one.txt", "user.x", "v", 1L, 0', "a/one.txt"],
+    ["lsetxattr", '"a/one.txt", "user.x", "v", 1L, 0', "a/one.txt"],
+    ["removexattr", '"a/one.txt", "user.x"', "a/one.txt"],
+    ["lremovexattr", '"a/one.txt", "user.x"', "a/one.txt"],
+    ["setxattrat", 'D, "one.txt", 0, "user.x", b, 16L', "a/one.txt"],
+    ["getxattrat", 'D, "one.txt", 0, "user.x", b, 16L', "a/one.txt"],
+    ["listxattrat", 'D, "one.txt", 0, b, 9L', "a/one.txt"],
+    ["removexattrat", 'D, "one.txt", 0, "user.x"', "a/one.txt"],
+    ["file_getattr", 'D, "one.txt", b, 24L, 0', "a/one.txt"],
+    ["file_setattr", 'D, "one.txt", b, 24L, 0', "a/one.txt"],
+    ["name_to_handle_at", 'D, "one.txt", b, b + 512, 0', "a/one.txt"],
+    ["mknod", '"a/one.txt", 0100644, 0', "a/one.txt"],
+    ["mknodat", 'D, "one.txt", 0100644, 0', "a/one.txt"],
+    ["inotify_add_watch", 'syscall(SYS_inotify_init1, 0), "a/one.txt", 2', "a/one.txt"],
+    ["fanotify_mark", '-1, 1, 2L, D, "one.txt"', "a/one.txt"],
   ])("the call %s, made by its number and alone", (call, args, looked) => {
     expect(calling(`SYS_${call}, ${args}`).looks).toContain(looked)
   })
 
   it.each(["getdents", "getdents64"])("the names in a folder by %s", (call) => {
     expect(calling(`SYS_${call}, open("a", O_RDONLY | O_DIRECTORY), b, sizeof b`)).toMatchObject({ status: 0, lists: expect.arrayContaining(["a"]) })
+  })
+
+  it("a folder that is watched counts as listed: a new name in it is seen", () => {
+    expect(calling('SYS_inotify_add_watch, syscall(SYS_inotify_init1, 0), "a", 256')).toMatchObject({ status: 0, lists: expect.arrayContaining(["a"]) })
+  })
+
+  it.each<readonly [string, string, string]>([
+    ["statfs", '"a/one.txt", b', "asks how full a disk is"],
+    ["fstatfs", 'open("a/one.txt", O_RDONLY), b', "asks how full a disk is"],
+    ["mount", '"none", "a", "tmpfs", 0L, 0L', "changes its view of the files"],
+    ["umount2", '"a", 0', "changes its view of the files"],
+    ["move_mount", 'D, "one.txt", D, "two.txt", 0', "changes its view of the files"],
+    ["open_tree", 'D, "one.txt", 0', "changes its view of the files"],
+    ["chroot", '"a"', "changes its view of the files"],
+    ["pivot_root", '"a", "a"', "changes its view of the files"],
+  ])("no key after the call %s", (call, args, reason) => {
+    expect(calling(`SYS_${call}, ${args}`).none).toContain(reason)
+  })
+
+  it("how full a file system of the kernel is says nothing: every program that knows SELinux asks", () => {
+    expect(calling('SYS_statfs, "/sys", b').none).toBeNull()
+  })
+
+  it("a call that is newer than the table is not there", () => {
+    writeFileSync(path.join(dir, "new.c"), "#include <errno.h>\n#include <unistd.h>\nint main(void) { return syscall(470, 0, 0, 0, 0) == -1 && errno == ENOSYS && syscall(511) == -1 && errno == ENOSYS ? 0 : 1; }\n")
+    expect(spawnSync("cc", ["-o", path.join(dir, "new"), path.join(dir, "new.c")]).status).toBe(0)
+    expect(trace(path.join(dir, "new")).status).toBe(0)
   })
 
   it("io_uring, whose opens nobody would see, is not there", () => {
@@ -406,7 +459,8 @@ describe("the second net and the sources of Lean", () => {
 })
 
 describe("records", () => {
-  const record = { file: "tests/a.test.ts", endedAt: 1000, none: null, key: "k", looks: ["x"], lists: [] }
+  const K = "a".repeat(64)
+  const record = { file: "tests/a.test.ts", endedAt: 1000, none: null, key: K, looks: ["x"], lists: [] }
   it("a record is read back until it is old; a changed, damaged or missing one is none; a red result ends it", () => {
     const store = path.join(dir, "store")
     writeRecord(store, record)
@@ -414,12 +468,89 @@ describe("records", () => {
     expect(readRecord(store, record.file, 1001 + MAX_AGE_MS)).toBeNull()
     expect(readRecord(store, record.file, 999)).toBeNull()
     expect(readRecord(store, "tests/b.test.ts", 1000)).toBeNull()
-    const place = path.join(store, "tests__a.test.ts.json")
-    writeFileSync(place, readFileSync(place, "utf8").replace('"x"', '"y"'))
-    expect(readRecord(store, record.file, 1000)).toBeNull()
-    writeRecord(store, record)
+    const folder = path.join(store, "tests__a.test.ts")
+    expect(readdirSync(folder)).toHaveLength(2)
+    for (const [name, from, to] of [[/^\w+\.json$/, '"x"', '"y"'], [/^\w+\.\w+\.json$/, "1000", "1001"]] as const) {
+      const place = path.join(folder, readdirSync(folder).find((each) => name.test(each))!)
+      writeFileSync(place, readFileSync(place, "utf8").replace(from, to))
+      expect(readRecord(store, record.file, 1001)).toBeNull()
+      writeRecord(store, record)
+      expect(readRecord(store, record.file, 1000)).not.toBeNull()
+    }
     dropRecord(store, record.file)
     expect(readRecord(store, record.file, 1000)).toBeNull()
+  })
+
+  it("runs of several trees and with several lists keep their records beside each other; each is found by its own tree only", () => {
+    const store = path.join(dir, "store")
+    put("vitest.config.ts", "export default 1\n")
+    put("x", "1\n")
+    put("y", "1\n")
+    const file = "tests/a.test.ts"
+    const now = () => {
+      const tree = worktree(root)
+      return { tree, keyOf: keyMaker(tree, "s") }
+    }
+    const keep = (looks: string[], commit: string, endedAt: number) => {
+      const { tree, keyOf } = now()
+      writeRecord(store, { file, looks, lists: [], commit, endedAt, none: null, self: tree.state(file), key: keyOf({ file, looks, lists: [] }) })
+    }
+    const found = (at = 5) => {
+      const { tree, keyOf } = now()
+      return lookUp(store, file, tree, keyOf, at)
+    }
+    expect(found()).toEqual({})
+    keep(["x"], "one", 1)
+    put("x", "2\n")
+    expect(found()).toMatchObject({ known: { commit: "one" } })
+    expect(found()).not.toHaveProperty("record")
+    keep(["x"], "two", 2)
+    keep(["x", "y"], "three", 3)
+    expect(readRecords(store, file, 5).map(({ commit }) => commit)).toEqual(["three", "two"])
+    expect(found().record).toMatchObject({ commit: "three" })
+    put("y", "2\n")
+    expect(found().record, "the list without y still holds").toMatchObject({ commit: "two" })
+    put("x", "1\n")
+    expect(found().record, "a change that is taken back").toMatchObject({ commit: "one" })
+    expect(found(MAX_AGE_MS + 2)).not.toHaveProperty("record")
+  })
+
+  it("why there is no key holds until the test file changes, and hides no green record", () => {
+    const store = path.join(dir, "store")
+    put("vitest.config.ts", "export default 1\n")
+    put("tests/a.test.ts", "a\n")
+    put("x", "1\n")
+    const file = "tests/a.test.ts"
+    const found = () => {
+      const tree = worktree(root)
+      return lookUp(store, file, tree, keyMaker(tree, "s"), 5)
+    }
+    writeRecord(store, { file, looks: [file], lists: [], endedAt: 1, none: "asks git", self: worktree(root).state(file), key: null })
+    put("x", "2\n")
+    expect(found().none).toBe("asks git")
+    put(file, "b\n")
+    expect(found().none).toBeUndefined()
+    writeRecord(store, { file, looks: [file, "x"], lists: [], endedAt: 1, none: null, self: "", key: keyMaker(worktree(root), "s")({ file, looks: [file, "x"], lists: [] }) })
+    writeRecord(store, { file, looks: [file], lists: [], endedAt: 3, none: "asks git", self: worktree(root).state(file), key: null })
+    expect(found().record).toMatchObject({ endedAt: 1 })
+  })
+
+  it("what is too old is removed, the files of the first form of the store too; nothing else is", () => {
+    const store = path.join(dir, "store")
+    writeRecord(store, record)
+    for (const name of ["tests__b.test.ts.json", "OFF", "trace-1"]) writeFileSync(path.join(store, name), "")
+    pruneRecords(store)
+    expect(readdirSync(store).sort()).toEqual(["OFF", "tests__a.test.ts", "tests__b.test.ts.json", "trace-1"])
+    pruneRecords(store, Date.now() + MAX_AGE_MS + 60_000)
+    expect(readdirSync(store).sort()).toEqual(["OFF", "tests__a.test.ts", "trace-1"])
+    expect(readdirSync(path.join(store, "tests__a.test.ts"))).toEqual([])
+    pruneRecords(path.join(dir, "none"))
+  })
+
+  it("a run does not get the variables that are not in its key, and gets every other one", () => {
+    const own = { HOME: "/h", LANG: "C", NEW_VARIABLE: "x", TSL_LEAN_PROBE: "skip", TSL_CHECK_JOBS: "3", NODE_OPTIONS: "--x", XDG_DATA_DIRS: "/d", TSL_VITEST_SERIAL: "0" }
+    const started = { TSL_CHECK_PROFILE: "ci", TSL_CHECK_TRACKERS: "1", TSL_CHECK_FRESH: "", TSL_CHECK_SLOT_HELD: "1", TSL_HEAVY_TOKEN: "t", TSL_VITEST_WORKERS: "8", TSL_VITEST_SPAWN_WORKERS: "2", npm_config_user_agent: "pnpm", npm_lifecycle_event: "check", INIT_CWD: "/", NODE_PATH: "/n", NODE: "/node", PNPM_SCRIPT_SRC_DIR: "/r", COREPACK_ROOT: "/c", NO_COLOR: "1", PWD: "/r", TMPDIR: "/t", CLAUDE_CODE_SESSION_ID: "s", SHLVL: "3", XDG_RUNTIME_DIR: "/run", GONE: undefined }
+    expect(runEnvironment({ ...own, ...started, PATH: "/r/node_modules/.bin:./node_modules/.bin:/n/npm/node_modules/@npmcli/run-script/lib/node-gyp-bin:/usr/bin:/bin:/usr/bin" })).toEqual({ ...own, PATH: "/usr/bin:/bin" })
   })
 
   it("no records on CI and where the mutation runs are local", () => {
@@ -564,8 +695,25 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     expect(await measured("tests/dates.test.ts")).toMatchObject({ none: null })
   })
 
+  it("the recorded answers of Lean are those of the machine, and none of them is an input", async () => {
+    test("probe", '  const dir = `${process.env.XDG_CACHE_HOME}/tslean/lean-probe`\n  const first = !fs.existsSync(`${dir}/k.json`)\n  if (first) fs.writeFileSync(`${dir}/k.json`, "")\n  expect(fs.readdirSync(dir)).toEqual(["k.json"])')
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    const env = { ...process.env, GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: "ci", XDG_CACHE_HOME: path.join(dir, "cache") }
+    const once = async () => measure({ root, file: "tests/probe.test.ts", settings, shared: "tools", tracer, env })
+    const first = await once()
+    expect(first).toMatchObject({ none: null })
+    expect(readdirSync(path.join(dir, "cache/tslean/lean-probe"))).toEqual(["k.json"])
+    expect((await once()).key).toBe(first.key)
+    expect(first.looks.filter((name: string) => name.includes("lean-probe"))).toEqual([])
+  })
+
+  it("a run gets the folder of the repository, and none of the variables that are not in its key", async () => {
+    test("env", '  expect(process.env.PWD).toBe(process.cwd())\n  for (const name of ["TSL_CHECK_PROFILE", "TSL_HEAVY_TOKEN", "CLAUDECODE", "npm_config_x"]) expect(process.env[name]).toBeUndefined()')
+    expect((await runAlone({ root, file: "tests/env.test.ts", settings, env: { ...process.env, TSL_CHECK_PROFILE: "ci", TSL_HEAVY_TOKEN: "1", CLAUDECODE: "1", npm_config_x: "1", PWD: "/" } })).green).toBe(true)
+  })
+
   it("the temporary folder and the caches of a run are its own and empty", async () => {
-    test("own", '  const [t, c] = [process.env.TMPDIR!, process.env.XDG_CACHE_HOME!]\n  expect(fs.readdirSync(c)).toEqual([])\n  expect(t).toMatch(/\\/tsl-measure-\\w+\\/tmp$/)\n  fs.writeFileSync(`${c}/left`, "")')
+    test("own", '  const [t, c] = [process.env.TMPDIR!, process.env.XDG_CACHE_HOME!]\n  expect(fs.readdirSync(c)).toEqual(["tslean"])\n  expect(fs.readdirSync(`${c}/tslean`)).toEqual(["lean-probe"])\n  expect(t).toMatch(/\\/tsl-measure-\\w+\\/tmp$/)\n  fs.writeFileSync(`${c}/left`, "")')
     for (const _ of [1, 2]) expect((await runAlone({ root, file: "tests/own.test.ts", settings })).green).toBe(true)
   })
 
@@ -597,11 +745,11 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
 
   it("the shared part: any variable counts, but not the session's, nor which run of the queue it is", () => {
     install()
-    const of = (extra: Record<string, string>) => sharedPart(root, { ...environment(), TSL_HEAVY_TOKEN: "1", ...extra })
+    const of = (extra: Record<string, string | undefined>) => sharedPart(root, { ...environment(), TSL_HEAVY_TOKEN: "1", ...extra })
     const base = of({})
-    expect(of({ TSL_HEAVY_TOKEN: "2", TMPDIR: "/elsewhere", CLAUDE_SESSION: "x", SHLVL: "9" })).toBe(base)
+    for (const extra of [{ TSL_HEAVY_TOKEN: "2" }, { TSL_HEAVY_TOKEN: undefined }, { TMPDIR: "/elsewhere" }, { CLAUDE_SESSION: "x", SHLVL: "9" }, { TSL_CHECK_PROFILE: undefined }, { TSL_VITEST_WORKERS: "3" }, { npm_config_y: "1" }]) expect(of(extra), JSON.stringify(extra)).toBe(base)
     expect(of({ NEW_VARIABLE: "x" })).not.toBe(base)
-    expect(sharedPart(root, { ...environment(), TSL_HEAVY_TOKEN: undefined })).not.toBe(base)
+    expect(of({ PATH: `/elsewhere:${process.env.PATH}` })).not.toBe(base)
     put("node_modules/vitest/more.js", "")
     expect(of({}), "an installed package").not.toBe(base)
   })
@@ -622,11 +770,23 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     expect(right.text).toContain("1 of 2 files would be skipped, 25.0 % of the test time; 0 wrong")
     writeFileSync(path.join(dir, "log"), " ❯ |unit| tests/alone.test.ts (1 test | 1 failed) 10ms\n")
     const wrong = cli("shadow", from, "HEAD", "--log", path.join(dir, "log"))
-    expect(wrong, wrong.text).toMatchObject({ status: 1 })
-    expect(wrong.text).toContain("WRONG SKIP tests/alone.test.ts")
+    expect(wrong, wrong.text).toMatchObject({ status: 0 })
+    expect(wrong.text).toContain("WRONG SKIP tests/alone.test.ts\n  tests/alone.test.ts: green again alone at its commit: no change made it red")
+    git("commit", "-q", "--allow-empty", "-m", "3")
+    const elsewhere = cli("shadow", from, "HEAD~1", "--log", path.join(dir, "log"))
+    expect(elsewhere, elsewhere.text).toMatchObject({ status: 1 })
+    expect(elsewhere.text).toContain("not run again; check out HEAD~1 here and ask again")
+    // An input the list does not have: the skip is wrong, and it stays red.
+    const alone = readRecord(path.join(dir, "store"), "tests/alone.test.ts")!
+    test("alone", "  expect(1).toBe(2)")
+    git("commit", "-qam", "4")
+    writeRecord(path.join(dir, "store"), { ...alone, endedAt: Date.now(), looks: ["package.json"] })
+    const still = cli("shadow", from, "HEAD", "--log", path.join(dir, "log"))
+    expect(still, still.text).toMatchObject({ status: 1 })
+    expect(still.text).toContain("tests/alone.test.ts: RED AGAIN ALONE: a wrong skip")
     // The red file loses its record.
     expect(cli("measure")).toMatchObject({ status: 1 })
-    expect(existsSync(path.join(dir, "store/tests__reads.test.ts.json"))).toBe(false)
+    expect(existsSync(path.join(dir, "store/tests__reads.test.ts"))).toBe(false)
   })
 
   it.runIf(overlays)("prove: a complete list is the same with everything else spoiled; a path taken off a list is found", () => {
@@ -641,6 +801,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     const store = path.join(dir, "store")
     const record = readRecord(store, "tests/reads.test.ts")!
     const short = { ...record, looks: record.looks.filter((name: string) => name !== "src/b.ts") }
+    dropRecord(store, record.file)
     writeRecord(store, short)
     expect(cli("prove", "tests/reads.test.ts")).toMatchObject({ status: 1, text: expect.stringContaining("1 records are not of this tree") })
     writeRecord(store, { ...short, key: keyMaker(worktree(root), sharedPart(root, environment()))(short) })
@@ -660,6 +821,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     const record = readRecord(store, "tests/names.test.ts")!
     expect(record.lists).toContain("data")
     const short = { ...record, lists: record.lists.filter((name: string) => name !== "data") }
+    dropRecord(store, record.file)
     writeRecord(store, { ...short, key: keyMaker(worktree(root), sharedPart(root, environment()))(short) })
     expect(cli("prove", "tests/names.test.ts")).toMatchObject({ status: 1, text: expect.stringContaining("MISSED tests/names.test.ts") })
   })

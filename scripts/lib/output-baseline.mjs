@@ -29,7 +29,7 @@ import os from "node:os"
 import path from "node:path"
 import { acquireSlot } from "./check-slots.mjs"
 import { prune, readBlob, readResult, sha256, storeDirectory, writeBlob, writeResult } from "./output-store.mjs"
-import { installedPackages } from "./suite-record.mjs"
+import { installedPackages } from "./record-key.mjs"
 
 const WORKER = path.join(import.meta.dirname, "output-worker.mjs")
 /**

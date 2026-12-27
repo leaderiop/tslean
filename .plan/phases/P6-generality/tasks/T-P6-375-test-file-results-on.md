@@ -3,7 +3,7 @@ id: T-P6-375
 title: "Use the results per test file in the pre-merge gate and in the check of main"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: obj-O3-375
 claimed_at: 2026-12-27T00:14Z
 size: M

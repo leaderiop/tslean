@@ -44,6 +44,10 @@
  * alone it is a load flake (scripts/lib/load-flakes.mjs, T-P6-124). A run whose only failures are load flakes exits 0,
  * prints a LOAD-FLAKES block for the handoff and ends with "passed with load flakes". Never on GitHub CI.
  *
+ * A test file that was green with exactly the inputs it has now does not run again (scripts/lib/test-reuse.mjs, T-P6-375);
+ * the output says for each file whether it ran, or from which commit its result is. The first check of a commit of main in
+ * a day reuses nothing and compares; GitHub CI, TSL_CHECK_PROFILE=local and TSL_CHECK_FRESH=1 never reuse, nor does --vitest-only.
+ *
  * TMPDIR of every child is `<worktree>/.reports/tmp/check-<pid>`, removed at
  * the end of the run, green or red. Knobs: scripts/check-steps/README.md.
  *
@@ -61,6 +65,7 @@
  * Usage: node scripts/run-check.mjs
  *        node scripts/run-check.mjs --ratchet-report <vitest.json> [--errors <file>]   (PARTIAL: judge a saved report only)
  *        node scripts/run-check.mjs --vitest-only [file...]          (PARTIAL: the vitest phase under the ratchet only)
+ *        node scripts/run-check.mjs --tests-only                     (PARTIAL: the vitest phase of the full check, with its records)
  *        node scripts/run-check.mjs --step <name>...  (PARTIAL: the named check-step modules only)
  *
  * A PARTIAL run that succeeds exits 3, not 0, and prints a PARTIAL RUN banner: a green partial
@@ -80,6 +85,8 @@ import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
 import { freshReason, openRecord } from "./lib/step-record.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
+import { recordDirectory } from "./lib/test-record.mjs"
+import { isOfMain, resultsOf, startReuse } from "./lib/test-reuse.mjs"
 import { editedSince, readTimes, recordLoadFlakes, rerunLoadFlakes, sampleLoad } from "./lib/load-flakes.mjs"
 
 
@@ -585,7 +592,29 @@ function judgeVitest(report, vitestStatus, text = "", errorsFile = null, list = 
 const LOAD_FOR_TESTS =
   process.argv.includes("--vitest-only") && process.env.TSL_SLOT_DIR && process.env.TSL_LOAD_FOR_TESTS ? () => Number(process.env.TSL_LOAD_FOR_TESTS) : undefined
 
-async function runVitest(runTmp, extraArgs = []) {
+/** The vitest phase of a full check: the files that have no current record, then what the reuse has to say about it. */
+async function runTests(runTmp) {
+  const interrupt = new AbortController()
+  cleanups.push(() => interrupt.abort())
+  const reuse = await startReuse({
+    root: ROOT,
+    directory: recordDirectory(),
+    jobs: Number(process.env.TSL_VITEST_WORKERS) || 4,
+    fresh,
+    ofMain: isOfMain(ROOT),
+    // The ratchet has to see that a listed test still fails.
+    always: new Set(loadKnownFailures(KNOWN_FAILURES_FILE).map(({ id }) => id.split(" > ")[0])),
+    signal: interrupt.signal,
+  })
+  let last = null
+  const status = reuse.vitest?.length === 0 ? 0 : await runVitest(runTmp, reuse.vitest ?? [], (run) => (last = run))
+  const report = last?.report ?? null
+  const problems = await reuse.settle(report === null ? null : resultsOf(report, ROOT), { excused: loadFlakes > 0 })
+  for (const problem of problems) console.error(`run-check: ${problem}`)
+  return status !== 0 ? status : problems.length > 0 ? 1 : 0
+}
+
+async function runVitest(runTmp, extraArgs = [], onFirst = () => {}) {
   // vitest.config.ts applies the exclusion (same environment, same profile); this names each file once.
   for (const file of excludedTests(profile)) {
     console.log(skipLine(file, profile))
@@ -595,6 +624,7 @@ async function runVitest(runTmp, extraArgs = []) {
   const load = sampleLoad(LOAD_FOR_TESTS)
   try {
     const first = await vitestRun(runTmp, extraArgs, loadKnownFailures(KNOWN_FAILURES_FILE))
+    onFirst(first)
     if (first.ok) return 0
     loadFlakes = await rerunLoadFlakes({
       first,
@@ -717,6 +747,14 @@ if (vitestOnly !== -1) {
   finish(partialCode(0))
 }
 
+if (process.argv.includes("--tests-only")) {
+  // PARTIAL RUN: the vitest phase exactly as the full check runs it, reuse and daily run included. To time and to test it.
+  console.log("run-check: PARTIAL RUN (--tests-only): no other gate runs; this is not `pnpm check`")
+  await enterHeavyPhase(runTmp, originalTmp, slotDir)
+  await mustPass("vitest", () => runTests(runTmp))
+  finish(partialCode(0))
+}
+
 if (admission !== null && admission.kind !== "full") {
   console.error(`run-check: refusing to run the full check in ${admission.name}: start it with \`node scripts/heavy.mjs --kind full -- pnpm check\``)
   finish(6)
@@ -743,6 +781,6 @@ for (const step of EARLY_STEPS.filter((s) => s.kind === "script")) {
 await enterHeavyPhase(runTmp, originalTmp, slotDir, "full")
 await mustPass("lake-build:EffectLean", () => lakeBuild(["EffectLean"]))
 for (const step of heavySteps) await runCheckStep(step)
-await mustPass("vitest", () => runVitest(runTmp))
+await mustPass("vitest", () => runTests(runTmp))
 
 finish(0)

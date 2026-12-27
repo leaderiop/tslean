@@ -1,0 +1,194 @@
+/**
+ * What a check runs of its test files, and what it takes from a record (T-P6-375, D-33). Used by the full check
+ * (`scripts/run-check.mjs`) and by the package suites of the pre-merge gate (`scripts/test-record.mjs run`, which
+ * `scripts/heavy.mjs --kind suite` starts). Each test file goes one of three ways, and the output says which:
+ *
+ * - **reused**: it was green, here or in another worktree, with exactly the inputs it has now (`test-record.mjs`). It does not run.
+ * - **alone**: it runs in a process of its own under the tracer. That one run is the test, and the measurement that lets the
+ *   next check reuse it.
+ * - **vitest**: it runs in the ordinary vitest run, with the others that can have no key (they ask git, the load, the date, a
+ *   network), those `tests/known-failures.json` names, and every file that was red alone. So only vitest, with the rules
+ *   of the caller for known failures and load flakes, ever calls a file red.
+ *
+ * NOTHING IS REUSED on GitHub Actions, under `TSL_CHECK_PROFILE=local`, with `TSL_CHECK_FRESH=1` or `--fresh`, and in the first full
+ * check of a commit of main after `DAILY_MS`. That run is the test of the reuse itself: it finds what no list holds, as what one test
+ * file leaves for another in the memory of a shared worker (`isolate: false`; T-P6-379 removed the cases that were known). Every
+ * file whose record would have been used must be green with the same number of tests. When one is not, the reuse is
+ * turned off for the machine (`<records>/OFF`) and the check is red, until somebody has looked:
+ * `node scripts/test-record.mjs on` turns it on again and drops the records.
+ */
+import { spawnSync } from "node:child_process"
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { buildTracer, commitOf, dropRecord, keyMaker, lookUp, measure, pruneRecords, runAlone, sharedPart, testFiles, worktree, writeRecord } from "./test-record.mjs"
+
+/** A little less than a day, so that a check at the same hour is not a minute too early. */
+export const DAILY_MS = 23 * 3_600_000
+
+const OFF = "OFF"
+const DAILY = "daily.json"
+/** Its files run one at a time, after all others, as vitest.config.ts has it. */
+const SERIAL_PROJECT = "gherkin"
+
+const readJson = (place) => {
+  try {
+    return JSON.parse(readFileSync(place, "utf8"))
+  } catch (error) {
+    // A file that is there and says nothing readable is not the same as none.
+    return error.code === "ENOENT" ? null : { unreadable: true }
+  }
+}
+
+/** Why the reuse is off on this machine, or null. */
+export function offReason(directory) {
+  const off = readJson(path.join(directory, OFF))
+  if (off === null) return null
+  return off.unreadable ? `${path.join(directory, OFF)} is there` : `turned off at ${off.at} by the check of ${off.commit}: ${off.differences.join("; ")}`
+}
+
+/** Turns the reuse on again. The records are dropped: one of them was wrong. */
+export function turnOn(directory) {
+  for (const name of readdirSync(directory)) if (/\.test\.ts$/.test(name)) rmSync(path.join(directory, name), { recursive: true, force: true })
+  rmSync(path.join(directory, OFF), { force: true })
+}
+
+const isDue = (directory, now) => {
+  const last = readJson(path.join(directory, DAILY))
+  return !(Number.isFinite(last?.at) && now - last.at >= 0 && now - last.at < DAILY_MS)
+}
+
+/** Is the commit of this worktree one of main? */
+export const isOfMain = (root) => spawnSync("git", ["merge-base", "--is-ancestor", "HEAD", "main"], { cwd: root }).status === 0
+
+/** The files of a vitest JSON report: `Map<file, { green, counts }>`. */
+export function resultsOf(report, root) {
+  return new Map(report.testResults.map(({ name, status, assertionResults }) => {
+    const counts = { passed: 0, failed: 0, skipped: 0 }
+    for (const { status: each } of assertionResults) counts[each === "passed" || each === "failed" ? each : "skipped"] += 1
+    return [path.relative(root, name), { green: status === "passed" && counts.failed === 0, counts }]
+  }))
+}
+
+const describe = ({ passed, failed, skipped }) => [`${passed} passed`, ...(failed > 0 ? [`${failed} failed`] : []), ...(skipped > 0 ? [`${skipped} skipped`] : [])].join(", ")
+const sameCounts = (a, b) => ["passed", "failed", "skipped"].every((state) => (a[state] ?? 0) === (b[state] ?? 0))
+const testsIn = (counts) => Object.values(counts).reduce((sum, count) => sum + count, 0)
+
+/** Runs `work` over `items`, `jobs` at a time. */
+export async function eachOf(items, jobs, work) {
+  const waiting = [...items]
+  await Promise.all(Array.from({ length: Math.min(jobs, waiting.length) }, async () => {
+    while (waiting.length > 0) await work(waiting.shift())
+  }))
+}
+
+/**
+ * Decides over the test files of `root` that `select(file, project)` takes, and runs those that go alone. Resolves to
+ *
+ * - `vitest`: the files for the ordinary run of vitest, or null for all of them, without a list;
+ * - `reused`, `alone`: `Map<file, counts>` of the green files that vitest does not have to run;
+ * - `settle(results, { excused })`: to call with what vitest did (`resultsOf`, or null when it left no report). `excused` says that
+ *   every failure was a load flake. Resolves to the reasons why the check is red although its tests may be green.
+ *
+ * `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
+ */
+export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log }) {
+  const everything = (reason, settle = async () => []) => {
+    log(`test-reuse: every test file runs in vitest: ${reason}`)
+    return { vitest: null, reused: new Map(), alone: new Map(), settle }
+  }
+  if (directory === null) return everything("there are no records on GitHub Actions and under TSL_CHECK_PROFILE=local")
+  if (env.TSL_VITEST_SERIAL === "1") return everything("TSL_VITEST_SERIAL=1 asks for their order")
+  const off = offReason(directory)
+  if (off !== null) return everything(`THE REUSE IS OFF, tell the owner. It was ${off}`)
+  let files, tree, shared, keyOf, tracer
+  try {
+    files = new Map([...(await testFiles(root))].filter(([file, { project }]) => select(file, project)))
+    mkdirSync(directory, { recursive: true })
+    pruneRecords(directory, now)
+    tracer = buildTracer(directory)
+    shared = sharedPart(root, env)
+    tree = worktree(root)
+    keyOf = keyMaker(tree, shared)
+  } catch (error) {
+    return everything(`no key can be made: ${error.message}`)
+  }
+  const found = new Map([...files.keys()].map((file) => [file, always.has(file) ? { none: "it is in the list of known failures" } : lookUp(directory, file, tree, keyOf, now)]))
+  const known = [...found].filter(([, { record }]) => record !== undefined)
+
+  const daily = ofMain && isDue(directory, now)
+  if (fresh !== null || daily) {
+    return everything(fresh ?? "once a day the check of main reuses nothing", async (results, { excused = false } = {}) => {
+      if (results === null) return []
+      const differences = []
+      for (const [file, { record }] of known) {
+        const result = results.get(file)
+        const is = result === undefined ? "did not run" : describe(result.counts)
+        if (result?.green === true && sameCounts(result.counts, record.counts)) continue
+        const what = `${file}: recorded ${describe(record.counts)} at ${record.commit}, now ${is}`
+        if (result !== undefined && !result.green && excused) {
+          log(`test-reuse: NO DIFFERENCE, red under load and green when it ran again alone: ${what}`)
+          continue
+        }
+        const again = await runAlone({ root, file, settings: files.get(file), env, clock: false, signal })
+        differences.push(`${what}; again alone ${again.green ? "green" : "red"}${again.counts === null ? "" : ` (${describe(again.counts)})`}`)
+        dropRecord(directory, file)
+      }
+      log(`test-reuse: ${known.length} records would have been used, ${differences.length} of them wrong`)
+      if (differences.length > 0) {
+        writeFileSync(path.join(directory, OFF), JSON.stringify({ at: new Date().toISOString(), commit: commitOf(root), differences }))
+        return differences.map((what) => `A RECORD WAS WRONG, the reuse is now OFF on this machine, tell the owner: ${what}`)
+      }
+      if (daily) writeFileSync(path.join(directory, DAILY), JSON.stringify({ at: now, commit: commitOf(root) }))
+      return []
+    })
+  }
+
+  const reused = new Map()
+  const alone = new Map()
+  const vitest = []
+  const todo = []
+  const line = (file, counts, how) => log(` ${how.startsWith("reused") ? "=" : "✓"} |${files.get(file).project}| ${file} (${testsIn(counts)} tests) ${how}`)
+  for (const [file, { record, none, known: newest }] of found) {
+    if (record !== undefined) {
+      reused.set(file, record.counts)
+      line(file, record.counts, `reused from ${record.commit}`)
+    } else if (none !== undefined) {
+      vitest.push(file)
+      log(` > |${files.get(file).project}| ${file} runs in vitest: ${none}`)
+    } else todo.push({ file, ms: newest?.ms ?? Infinity })
+  }
+  const redAlone = []
+  const run = async ({ file }) => {
+    const record = await measure({ root, file, settings: files.get(file), shared, tracer, env, signal }).catch((error) => ({ red: error.message }))
+    signal?.throwIfAborted()
+    if (record.red !== undefined) {
+      // It says nothing about the green runs on record: those had other inputs, or this one would not have run.
+      redAlone.push(file)
+      vitest.push(file)
+      log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone`)
+      return
+    }
+    writeRecord(directory, record)
+    alone.set(file, record.counts)
+    line(file, record.counts, `${Math.round(record.ms)}ms alone${record.none === null ? "" : `, no key: ${record.none}`}`)
+  }
+  // The longest first, so that none is left running at the end.
+  todo.sort((a, b) => (a.ms === b.ms ? 0 : b.ms - a.ms))
+  const serial = ({ file }) => files.get(file).project === SERIAL_PROJECT
+  await eachOf(todo.filter((each) => !serial(each)), jobs, run)
+  await eachOf(todo.filter(serial), 1, run)
+  log(`test-reuse: ${files.size} test files: ${reused.size} reused, ${alone.size} ran alone, ${vitest.length} run in vitest`)
+  return {
+    vitest,
+    reused,
+    alone,
+    settle: async (results) => {
+      // Not red twice: a run alone is no measure for this file until it changes.
+      for (const file of redAlone) {
+        if (results?.get(file)?.green !== true) continue
+        writeRecord(directory, { file, counts: results.get(file).counts, ms: 0, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: "red alone, green in vitest", key: null, looks: [file], lists: [] })
+      }
+      return []
+    },
+  }
+}

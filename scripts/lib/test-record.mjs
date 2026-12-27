@@ -1,6 +1,6 @@
 /**
- * What each test file reads, and so which test files a change can affect (T-P6-374, D-33). SHADOW MODE: nothing is skipped
- * because of this file. `scripts/test-record.mjs` measures, says what could have been skipped, and checks whether that was right.
+ * What each test file reads, and so which test files a change can affect (T-P6-374, D-33). `test-reuse.mjs` decides with it
+ * what a check runs (T-P6-375); `scripts/test-record.mjs` measures, and checks whether what was skipped was right.
  *
  * `measure` runs one test file in a process of its own under a tracer (`test-record-trace.c`), which sees every file the
  * run looks at, in whatever process: the TypeScript compiler, Lean and git too. The list is the test file's record. The
@@ -22,50 +22,46 @@
  *
  * What a build of Lean leaves in `.lake/build` counts as the sources it is made from. What the run itself wrote is no input.
  *
+ * The environment in the key is the one the run gets (`runEnvironment`): what only says who started it, and how, is not
+ * handed on, so no test can see it and the gate and the check of main have the same key for the same tree.
+ *
  * Not in the key, because no list can hold it: what another test file leaves behind in the memory of a shared vitest worker
  * (`isolate: false`). A test file that depends on it is wrong in itself; the run without reuse, once a day, finds it (D-33).
  */
 import { execFile, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, globSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, globSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
-import { LeanToolchainMissing, processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
+import { environment, git, installedPackages, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
 
-export const MAX_AGE_MS = 3 * 24 * 3_600_000
+export { git, MAX_AGE_MS }
 
 const HERE = import.meta.dirname
-const sha256 = (data) => createHash("sha256").update(data).digest("hex")
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
 /** Where records are kept, or null when none may be read or written. */
-export function recordDirectory(env = process.env) {
-  if (env.GITHUB_ACTIONS === "true" || env.TSL_CHECK_PROFILE === "local") return null
-  const xdg = env.XDG_CACHE_HOME ?? ""
-  return path.join(path.isAbsolute(xdg) ? xdg : path.join(os.homedir(), ".cache"), "tslean", "test-record")
-}
-
-/** The output of git. The caller's GIT_* variables could name another tree. */
-export function git(root, args) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")))
-  const result = spawnSync("git", args, { cwd: root, encoding: "utf8", env, maxBuffer: 1 << 28 })
-  if (result.error !== undefined || result.status !== 0) throw new Error(`git ${args[0]} failed: ${result.stderr}`)
-  return result.stdout
-}
+export const recordDirectory = (env = process.env) => recordDirectoryOf("test-record", env)
 
 // --- the test files and their settings --------------------------------------
 
-/** Every test file with the settings of its vitest project, from `vitest.config.ts` of `root`: `Map<file, settings>`. */
+const isGlob = (pattern) => /[*?[\]{}()!]/.test(pattern)
+
+/** Every test file with the settings of its vitest project, whose name is `project`, from `vitest.config.ts` of `root`: `Map<file, settings>`. */
 export async function testFiles(root) {
   const { default: config } = await import(pathToFileURL(path.join(root, "vitest.config.ts")).href)
   const files = new Map()
   for (const { test } of config.test.projects) {
     const { name, include, exclude, sequence, maxWorkers, fileParallelism, tags, ...rest } = test
     // The tags of a gherkin project come from its feature files: the run reads them itself, so that they are on the list.
-    const settings = { isolate: config.test.isolate, pool: config.test.pool, ...rest, ...(tags === undefined ? {} : { tags: "features/**/*.feature" }) }
-    for (const file of include.flatMap((pattern) => globSync(pattern, { cwd: root }))) {
-      if (exclude.some((pattern) => path.matchesGlob(file, pattern)) || file.includes("node_modules")) continue
+    const settings = { project: name, isolate: config.test.isolate, pool: config.test.pool, ...rest, ...(tags === undefined ? {} : { tags: "features/**/*.feature" }) }
+    // Most patterns are the names of single files, and a search for each of them takes seconds in all.
+    const found = include.flatMap((pattern) => (isGlob(pattern) ? globSync(pattern, { cwd: root }) : existsSync(path.join(root, pattern)) ? [pattern] : []))
+    const excluded = new Set(exclude)
+    const patterns = exclude.filter(isGlob)
+    for (const file of found) {
+      if (excluded.has(file) || patterns.some((pattern) => path.matchesGlob(file, pattern)) || file.includes("node_modules")) continue
       if (files.has(file)) throw new Error(`${file} is in two vitest projects`)
       files.set(file, settings)
     }
@@ -306,6 +302,10 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
     }
     const file = path.normalize(first).replace(/(.)\/$/, "$1")
     const end = second === "" ? null : path.normalize(second)
+    // The state of a path says neither how full its disk is, nor what a path means after a mount.
+    if (operation === "f" && !MACHINE.test(file)) reasons.add(`asks how full a disk is (${file})`)
+    if (operation === "v") reasons.add(`changes its view of the files (${file})`)
+    if (operation === "i") look(file, lists)
     if (operation === "l") look(file, lists)
     else if (error === "0" && (operation === "w" || operation === "d" || operation === "m")) {
       if (operation === "m" && end !== null) {
@@ -327,70 +327,22 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
 
 // --- keys -------------------------------------------------------------------
 
-/** What pnpm and vitest keep about the installation and earlier runs: times and paths, no code. */
-const NOT_INSTALLED_CODE = new Set([".modules.yaml", ".pnpm-workspace-state-v1.json", ".vite", ".vite-temp"])
+/** What the package managers, the heavy-run queue and the check tell their children about a run: which one it is and how it is scheduled. */
+const RUN_ENV = /^(?:PWD|TMPDIR|XDG_CACHE_HOME|INIT_CWD|NODE|NODE_PATH|COLOR|NO_COLOR|FORCE_COLOR|npm_\w+|pnpm_\w+|PNPM_(?:SCRIPT_SRC_DIR|PACKAGE_NAME)|COREPACK_\w+|TSL_HEAVY_TOKEN|TSL_CHECK_(?:SLOT_HELD|PROFILE|TRACKERS|FRESH)|TSL_VITEST_(?:WORKERS|SPAWN_WORKERS|ERRORS_FILE|TIMES_FILE))$/
 
-/** The content of every installed package, the same in every worktree with the same installation. */
-function installedPackages(root) {
-  if (!existsSync(path.join(root, "node_modules", ".pnpm", "lock.yaml"))) throw new Error("no packages are installed")
-  const hash = createHash("sha256")
-  const walk = (dir) => {
-    for (const entry of readdirSync(path.join(root, dir), { withFileTypes: true }).sort((a, b) => compare(a.name, b.name))) {
-      const file = path.join(dir, entry.name)
-      if (path.basename(dir) === "node_modules" && NOT_INSTALLED_CODE.has(entry.name)) continue
-      if (entry.isDirectory()) walk(file)
-      else if (entry.isSymbolicLink()) {
-        const target = readlinkSync(path.join(root, file))
-        if (path.isAbsolute(target) || path.join(dir, target).startsWith("..")) throw new Error(`${file} links out of the worktree`)
-        hash.update(`link ${file}\0${target}\0`)
-      } else {
-        // The start scripts of pnpm name the worktree.
-        const text = readFileSync(path.join(root, file))
-        hash.update(`file ${file}\0${sha256(path.basename(dir) === ".bin" ? text.toString("latin1").replaceAll(root, "<root>") : text)}\0`)
-      }
-    }
-  }
-  walk("node_modules")
-  for (const name of readdirSync(path.join(root, "packages")).sort()) {
-    const modules = path.join("packages", name, "node_modules")
-    if (existsSync(path.join(root, modules))) walk(modules)
-  }
-  return hash.digest("hex")
-}
-
-/** What the tools the tests start say they are. A missing tool is a known state too: its tests fail or skip. */
-function toolVersions(root, env) {
-  const ask = (command, args) => {
-    const result = spawnSync(command, args, { cwd: root, encoding: "utf8", env })
-    if (result.error?.code === "ENOENT") return "absent"
-    if (result.error !== undefined || result.status !== 0) throw new Error(`${command} does not report a version`)
-    return result.stdout.trim()
-  }
-  const compiler = () => {
-    try {
-      return processToolchain(resolveLake(env)).version(root)
-    } catch (error) {
-      if (error instanceof LeanToolchainMissing) return "absent"
-      throw error
-    }
-  }
-  return { node: ask("node", ["-p", "JSON.stringify(process.versions)"]), lean: compiler(), z3: ask("z3", ["--version"]) }
-}
-
-/** Variables that name the calling session. Every other variable counts, also one nobody thought of. */
-const SESSION_ENV = /^(?:_|OLDPWD|SHLVL|AI_AGENT|CLAUDECODE|CLAUDE_\w+|HC_\w+|GPG_TTY|LS_COLORS|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_SESSION_\w+|SSH_\w+|MOTD_SHOWN)$/
+/** The folders `npx`, `npm` and `pnpm` put before a PATH. */
+const ADDED_TO_PATH = /(?:^|\/)(?:node_modules\/\.bin|node-gyp-bin)\/?$/
 
 /**
- * Variables that name one run of the heavy-run queue or of the check, or a folder made for it, another value each time: that
- * they are set counts. A measurement has a temporary folder of its own whatever TMPDIR says.
+ * The environment a test file gets when it runs alone. A variable is left out here, and so out of the key, only because
+ * the run does not get it: that is the reason why no test can see it. These are the ones that name the session (`SESSION_ENV`)
+ * and the run (`RUN_ENV`); the check, the pre-merge gate and an agent differ in nothing else. Every other variable is
+ * handed on and counts, also one nobody thought of.
  */
-const RUN_ENV = new Set(["TMPDIR", "TSL_HEAVY_TOKEN", "TSL_CHECK_SLOT_HELD", "TSL_VITEST_ERRORS_FILE", "TSL_VITEST_TIMES_FILE"])
-
-const environment = (root, env) =>
-  Object.entries(env)
-    .filter(([name, value]) => value !== undefined && !SESSION_ENV.test(name))
-    .map(([name, value]) => [name, RUN_ENV.has(name) ? "<run>" : (name === "PATH" ? [...new Set(value.split(":"))].join(":") : value).replaceAll(root, "<root>")])
-    .sort(([a], [b]) => compare(a, b))
+export function runEnvironment(env = process.env) {
+  const kept = Object.entries(env).filter(([name, value]) => value !== undefined && !SESSION_ENV.test(name) && !RUN_ENV.test(name))
+  return Object.fromEntries(kept.map(([name, value]) => [name, name === "PATH" ? [...new Set(value.split(":"))].filter((dir) => !ADDED_TO_PATH.test(dir)).join(":") : value]))
+}
 
 /** The settings files every test shares, with what they import. */
 function sharedSettings(tree) {
@@ -404,11 +356,11 @@ function sharedSettings(tree) {
 export function sharedPart(root, env = process.env) {
   if (env.TSL_LAKE) throw new Error("TSL_LAKE names another lake")
   return sha256(JSON.stringify({
-    scripts: ["test-record.mjs", "test-record-run.mjs", "test-record-clock.mjs", "test-record-trace.c"].map((name) => sha256(readFileSync(path.join(HERE, name)))),
+    scripts: [keyScript(), ...["test-record.mjs", "test-record-run.mjs", "test-record-clock.mjs", "test-record-trace.c"].map((name) => sha256(readFileSync(path.join(HERE, name))))],
     installed: installedPackages(root),
-    tools: toolVersions(root, env),
-    machine: [os.hostname(), os.release(), os.arch(), Intl.DateTimeFormat().resolvedOptions().timeZone],
-    env: environment(root, env),
+    tools: toolVersions(root, runEnvironment(env)),
+    machine: machine(),
+    env: environment(root, runEnvironment(env)),
   }))
 }
 
@@ -437,30 +389,102 @@ export function differences(before, after, { file, looks, lists }) {
 
 // --- records ----------------------------------------------------------------
 
+/*
+ * `<records>/<test file>/<list>.json` is a list, `<list>.<key>.json` a green run with that list. A run on another branch, or before
+ * a change that is taken back, keeps its own record beside the others. A list is written once per content: it is long.
+ */
 const checksum = ({ sum, ...rest }) => sha256(JSON.stringify(rest))
-const recordFile = (dir, file) => path.join(dir, `${file.replaceAll("/", "__")}.json`)
+const folderOf = (dir, file) => path.join(dir, file.replaceAll("/", "__"))
+const NO_KEY = "none"
+/** More lists of one test file than this are not looked at, the newest first. */
+const MAX_LISTS = 12
 
-/** The green record of `file`, or null: none, an old one, or a file that is not exactly what was written. */
-export function readRecord(dir, file, now = Date.now()) {
+function readWhole(place) {
   try {
-    const record = JSON.parse(readFileSync(recordFile(dir, file), "utf8"))
-    const age = now - record.endedAt
-    return record.file === file && record.sum === checksum(record) && age >= 0 && age <= MAX_AGE_MS ? record : null
+    const read = JSON.parse(readFileSync(place, "utf8"))
+    return read.sum === checksum(read) ? read : null
   } catch {
     return null
   }
 }
 
-/** Keeps a green record in place of an earlier one. */
-export function writeRecord(dir, record) {
-  mkdirSync(dir, { recursive: true })
-  const temporary = path.join(dir, `.${process.pid}.${record.file.replaceAll("/", "__")}`)
-  writeFileSync(temporary, JSON.stringify({ ...record, sum: checksum(record) }))
-  renameSync(temporary, recordFile(dir, record.file))
+function writeWhole(place, content) {
+  const temporary = path.join(path.dirname(place), `.${process.pid}.${path.basename(place)}`)
+  writeFileSync(temporary, JSON.stringify({ ...content, sum: checksum(content) }))
+  renameSync(temporary, place)
 }
 
-/** A red result is never kept, and it ends the green one before it. */
-export const dropRecord = (dir, file) => rmSync(recordFile(dir, file), { force: true })
+const namesIn = (folder) => {
+  try {
+    return readdirSync(folder)
+  } catch {
+    return []
+  }
+}
+
+const current = (record, now) => now - record.endedAt >= 0 && now - record.endedAt <= MAX_AGE_MS
+
+/** The current records of `file`, the newest first; of each list only its newest one. A damaged one is none. */
+export function readRecords(dir, file, now = Date.now()) {
+  const folder = folderOf(dir, file)
+  const newest = new Map()
+  for (const name of namesIn(folder)) {
+    const [, list] = /^([0-9a-f]{64})\.(?:[0-9a-f]{64}|none)\.json$/.exec(name) ?? []
+    const record = list === undefined ? null : readWhole(path.join(folder, name))
+    if (record === null || record.file !== file || record.list !== list || !current(record, now)) continue
+    if (!(newest.get(list)?.endedAt >= record.endedAt)) newest.set(list, record)
+  }
+  return [...newest.values()].sort((a, b) => b.endedAt - a.endedAt).slice(0, MAX_LISTS).flatMap((record) => {
+    const list = readWhole(path.join(folder, `${record.list}.json`))
+    return list === null || list.file !== file || listHash(list) !== record.list ? [] : [{ ...record, looks: list.looks, lists: list.lists }]
+  })
+}
+
+const listHash = ({ looks, lists }) => sha256(JSON.stringify([looks, lists]))
+
+/** The newest record of `file`, or null. */
+export const readRecord = (dir, file, now = Date.now()) => readRecords(dir, file, now)[0] ?? null
+
+/**
+ * What is known about `file` in a tree: `{ record }`, a green run with exactly these inputs; or `{ none }`, why it can have no key,
+ * as long as the test file itself is the one that was measured; or `{}`.
+ */
+export function lookUp(dir, file, tree, keyOf, now = Date.now()) {
+  const records = readRecords(dir, file, now)
+  for (const { list, looks, lists } of records) {
+    const key = keyOf({ file, looks, lists })
+    const record = readWhole(path.join(folderOf(dir, file), `${list}.${key}.json`))
+    if (record !== null && record.file === file && record.key === key && record.none === null && current(record, now)) return { record: { ...record, looks, lists }, known: records[0] }
+  }
+  const [newest] = records
+  if (newest === undefined) return {}
+  return newest.none !== null && newest.self === tree.state(file) ? { none: newest.none, known: newest } : { known: newest }
+}
+
+/** Keeps a green record, or one that says why there is no key. */
+export function writeRecord(dir, { looks, lists, ...rest }) {
+  const folder = folderOf(dir, rest.file)
+  mkdirSync(folder, { recursive: true })
+  const list = listHash({ looks, lists })
+  // Written again each time: its age is that of its newest record.
+  writeWhole(path.join(folder, `${list}.json`), { file: rest.file, looks, lists })
+  writeWhole(path.join(folder, `${list}.${rest.key ?? NO_KEY}.json`), { ...rest, list })
+}
+
+/** Ends every record of a file: after a red run that may have had the inputs of one of them. */
+export const dropRecord = (dir, file) => rmSync(folderOf(dir, file), { recursive: true, force: true })
+
+/** Removes what is too old to be used. */
+export function pruneRecords(dir, now = Date.now()) {
+  const old = (place) => now - (statSync(place, { throwIfNoEntry: false })?.mtimeMs ?? now) > MAX_AGE_MS
+  for (const name of namesIn(dir)) {
+    const place = path.join(dir, name)
+    // One file per test file is how T-P6-374 kept them.
+    if (/\.test\.ts\.json$/.test(name) && old(place)) rmSync(place, { force: true })
+    if (!/\.test\.ts$/.test(name)) continue
+    for (const each of namesIn(place)) if (old(path.join(place, each))) rmSync(path.join(place, each), { force: true })
+  }
+}
 
 // --- a measurement ----------------------------------------------------------
 
@@ -487,21 +511,28 @@ const finished = (command, args, options) =>
 
 /**
  * Runs `file` once alone in `root` and returns `{ green, counts, ms, log, own, output }`. The run gets a folder of its own for
- * temporary files and caches, empty: an answer from a cache would hide what it was made from. `wrap` puts a command before
- * the run (`prove` of scripts/test-record.mjs); without `tracer` nothing is logged.
+ * temporary files and caches, empty: an answer from a cache would hide what it was made from. Only the recorded answers of
+ * Lean are there (`packages/translate/test/support/lean-probe-cache.ts`): to find one, the run reads all it was made from,
+ * and without them most of the time of a run is Lean. `wrap` puts a
+ * command before the run (`prove` of scripts/test-record.mjs); without `tracer` nothing is logged; `signal` ends the run.
  */
-export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [] }) {
+export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [], signal }) {
   const own = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-measure-")))
   try {
     const log = path.join(own, "trace.log")
     const temporary = path.join(own, "tmp")
     const cache = path.join(own, "cache")
     mkdirSync(temporary)
-    mkdirSync(cache)
+    mkdirSync(path.join(cache, "tslean"), { recursive: true })
+    const probes = leanAnswers(env)
+    if (probes !== null) {
+      mkdirSync(probes, { recursive: true })
+      symlinkSync(probes, path.join(cache, "tslean", "lean-probe"))
+    }
     const options = clock ? { NODE_OPTIONS: `${env.NODE_OPTIONS ?? ""} --import=${pathToFileURL(path.join(HERE, "test-record-clock.mjs")).href}`.trim() } : {}
     const startedAt = Date.now()
     const command = [...wrap, ...(tracer === null ? [] : [tracer, log]), process.execPath, path.join(HERE, "test-record-run.mjs"), file, JSON.stringify(settings)]
-    const { status, output } = await finished(command[0], command.slice(1), { cwd: root, env: { ...env, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options } })
+    const { status, output } = await finished(command[0], command.slice(1), { cwd: root, signal, env: { ...runEnvironment(env), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options } })
     let counts = null
     try {
       counts = JSON.parse(output.trimEnd().split("\n").findLast((line) => line.startsWith('{"passed"')))
@@ -514,6 +545,9 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
   }
 }
 
+/** The folder of the recorded answers of Lean. Its entries are named by a hash of all they are made from, so none is an input. */
+const leanAnswers = (env) => recordDirectoryOf("lean-probe", env)
+
 /** The folders of git for this repository: that of the worktree and the common one. */
 const gitFoldersOf = (root) => [...new Set(["--absolute-git-dir", "--git-common-dir"].map((name) => path.resolve(root, git(root, ["rev-parse", name]).trimEnd())))]
 
@@ -524,6 +558,7 @@ const gitFoldersOf = (root) => [...new Set(["--absolute-git-dir", "--git-common-
 const toolFolders = (env) => [
   ...["bin", "env", "known-projects", "tmp", "toolchains"].map((name) => path.join(env.ELAN_HOME ?? path.join(os.homedir(), ".elan"), name)),
   realpathSync(process.execPath),
+  ...[leanAnswers(env)].filter((dir) => dir !== null && existsSync(dir)).map((dir) => realpathSync(dir)),
 ]
 
 /** Every folder below `dir` and every file in them, as looks and lists. */
@@ -557,16 +592,25 @@ export function completeList(root, tree, file, { looks, lists }, known = { impor
   return { looks: [...allLooks].sort(compare), lists: [...allLists].sort(compare) }
 }
 
+/** The commit of a worktree, with a mark when its files are not those of the commit; null where there is none. */
+export function commitOf(root) {
+  try {
+    return `${git(root, ["rev-parse", "HEAD"]).trimEnd()}${git(root, ["status", "--porcelain", "--untracked-files=no"]) === "" ? "" : " with changes"}`
+  } catch {
+    return null
+  }
+}
+
 /**
  * Measures `file` and returns its record, or `{ file, red }` with the end of the output. The run is made under another date;
  * when only that makes it red, it is made again under the right one, and the record says that there is no key.
  */
-export async function measure({ root, file, settings, shared, tracer, env = process.env }) {
-  let run = await runAlone({ root, file, settings, env, tracer })
+export async function measure({ root, file, settings, shared, tracer, env = process.env, signal }) {
+  let run = await runAlone({ root, file, settings, env, tracer, signal })
   let dated = null
   if (!run.green) {
     dated = "depends on the date"
-    run = await runAlone({ root, file, settings, env, tracer, clock: false })
+    run = await runAlone({ root, file, settings, env, tracer, clock: false, signal })
   }
   if (!run.green) return { file, red: run.output.slice(-4000), ms: run.ms }
   const log = readLog(run.log, { root, own: [run.own], gitFolders: gitFoldersOf(root), tools: toolFolders(env) })
@@ -574,7 +618,7 @@ export async function measure({ root, file, settings, shared, tracer, env = proc
   const { looks, lists } = completeList(root, tree, file, log)
   const changed = [...looks, ...lists].find((name) => changedSince(path.resolve(root, name), run.startedAt, lists.includes(name)))
   const none = [dated, log.none, changed === undefined ? null : `${changed || "the root"} changed while it ran`].filter((reason) => reason !== null)
-  const record = { file, counts: run.counts, ms: run.ms, startedAt: run.startedAt, endedAt: Date.now(), root, none: none.length === 0 ? null : none.join("; "), looks, lists }
+  const record = { file, counts: run.counts, ms: run.ms, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists }
   return { ...record, key: record.none === null ? keyMaker(tree, shared)(record) : null }
 }
 

@@ -432,20 +432,24 @@ describe("the key", () => {
     expect(elsewhere).not.toBe(before)
   })
   it("changes with the script that computes it: another checkout's copy may be called", async () => {
-    const lib = path.resolve("scripts/lib/suite-record.mjs")
-    const source = readFileSync(lib, "utf8").replace("../../packages/", `${path.resolve("packages")}/`).replace("./stress-lane.mjs", path.resolve("scripts/lib/stress-lane.mjs"))
-    const keyOf = async (name: string, text: string) => {
-      const copy = path.join(dir, name)
+    const lib = (name: string) => readFileSync(path.resolve("scripts/lib", name), "utf8").replace("../../packages/", `${path.resolve("packages")}/`).replace("./stress-lane.mjs", path.resolve("scripts/lib/stress-lane.mjs"))
+    const source = lib("suite-record.mjs")
+    const keyOf = async (name: string, text: string, rules = "") => {
+      const copy = path.join(dir, name, "suite-record.mjs")
       put(copy, text)
+      put(path.join(dir, name, "record-key.mjs"), lib("record-key.mjs") + rules)
       const module = (await import(/* @vite-ignore */ pathToFileURL(copy).href)) as { suiteKey: typeof suiteKey }
       return module.suiteKey(SUITE, root, environment()).key
     }
-    const one = await keyOf("one.mjs", source)
+    const one = await keyOf("one", source)
     expect(one).toMatch(/^[0-9a-f]{64}$/)
-    expect(await keyOf("same.mjs", source)).toBe(one)
-    const edited = await keyOf("edited.mjs", `${source}// edited\n`)
+    expect(await keyOf("same", source)).toBe(one)
+    const edited = await keyOf("edited", `${source}// edited\n`)
     expect(edited).toMatch(/^[0-9a-f]{64}$/)
     expect(edited).not.toBe(one)
+    const rules = await keyOf("rules", source, "// other rules\n")
+    expect(rules).toMatch(/^[0-9a-f]{64}$/)
+    expect(rules, "the module of the environment, the packages and the tools").not.toBe(one)
   })
   it("changes with the command", () => {
     expect(suiteKey([...SUITE, "packages/other"], root, environment()).key).not.toBe(key().key)

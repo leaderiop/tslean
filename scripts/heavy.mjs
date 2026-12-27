@@ -18,6 +18,10 @@
  * same code, tools and environment then prints `REUSED` with that record and exits 0 without a slot; `--fresh` runs it
  * anyway. A full check has no record and always runs.
  *
+ * Without such a record, each test file of the suite that was green with exactly the inputs it has now is reused, and the others
+ * run (T-P6-375, scripts/lib/test-reuse.mjs): the queue then starts `node scripts/test-record.mjs run` in place of vitest, and
+ * the output says for each file whether it ran. `--fresh` and `TSL_CHECK_FRESH=1` run every file.
+ *
  * `--parts` is asked first, and is about the suite of packages/front only (T-P6-376, scripts/lib/stress-lane.mjs, PROTOCOL §9.2 rule 3):
  * exit 3, the merge of the changes since <base> (main) waits for all of that suite, which then runs whole; exit 0, it waits
  * for the first part only. Every other suite runs whole.
@@ -30,10 +34,12 @@
  */
 import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync, realpathSync } from "node:fs"
 import os from "node:os"
+import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY } from "./lib/check-slots.mjs"
+import { freshReason } from "./lib/step-record.mjs"
 import { changesOf, PARTS, partArgument, SPLIT_PACKAGE, waitsForStress } from "./lib/stress-lane.mjs"
 import { describeRecord, greenCounts, isPackageSuite, readRecord, recordDirectory, suiteKey, unchangedSince, writeRecord } from "./lib/suite-record.mjs"
 
@@ -178,12 +184,25 @@ if (outer !== null || (Number.isInteger(checkPid) && checkPid >= 1 && alive(chec
 }
 
 const records = kind === "suite" && isPackageSuite(command) ? recordDirectory() : null
+let everyFile = fresh
+try {
+  everyFile ||= freshReason() !== null
+} catch (error) {
+  fail(2, error.message)
+}
+
+/** What runs for the suite: vitest, or the files of it without a record. Those come from the script of the worktree itself, or not at all. */
+function commandOfSuite() {
+  const script = path.resolve("scripts/test-record.mjs")
+  const own = path.join(import.meta.dirname, "test-record.mjs")
+  return records === null || everyFile || !existsSync(script) || realpathSync(script) !== realpathSync(own) ? command : [process.execPath, script, "run", ...command.slice(3)]
+}
 
 /** The key of this suite now. Ends this process, which frees its slot, when a green record answers for it. */
 function lookUp() {
   if (records === null) return null
   const suite = suiteKey(command)
-  const record = fresh || suite.key === undefined ? null : readRecord(records, suite.key)
+  const record = everyFile || suite.key === undefined ? null : readRecord(records, suite.key)
   if (record === null) return suite
   console.log(`heavy: REUSED ${describeRecord(record)}. Nothing was run; --fresh runs it.`)
   process.exit(0)
@@ -208,7 +227,7 @@ function keep(suite, startedAt, exitCode, output) {
 }
 
 const before = lookUp()
-if (before !== null && !fresh) {
+if (before !== null && !everyFile) {
   console.error(`heavy: nothing to reuse: ${before.unknown ?? `no green record for key ${before.key.slice(0, 16)} (command, code, packages, tools, machine and environment)`}`)
 }
 
@@ -246,7 +265,8 @@ const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token }
 const workers = capTestWorkers(env, kind)
 console.error(`heavy: ${slot.name} after ${Math.round((Date.now() - queued) / 1000)} s (${slot.measure}), load ${os.loadavg()[0].toFixed(1)}, ${workers} vitest workers: ${command.join(" ")}`)
 
-const running = spawn(command[0], command.slice(1), { stdio: ["inherit", suite === null ? "inherit" : "pipe", "inherit"], env, detached: true })
+const [program, ...programArguments] = commandOfSuite()
+const running = spawn(program, programArguments, { stdio: ["inherit", suite === null ? "inherit" : "pipe", "inherit"], env, detached: true })
 let output = ""
 running.stdout?.on("data", (chunk) => {
   process.stdout.write(chunk)
