@@ -11,17 +11,20 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "features/README.md"
   - "features/step-definitions/PartOfFeature.ts"
   - "features/ts_lean_verify*.steps.test.ts"
   - "features/ts_lean_analyze*.steps.test.ts"
   - "features/ts_lean_drt*.steps.test.ts"
   - "scripts/lib/test-reuse.mjs"
+  - "spec/README.md"
+  - "spec/traceability.md"
   - "tests/feature-runners.test.ts"
   - "tests/test-reuse.test.ts"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-458
 ---
 
 # T-P6-418 — A runner file per scenario of verify

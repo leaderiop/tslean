@@ -86,6 +86,7 @@ Cases:
 - T-P6-418 — a runner file per scenario of verify, and the gherkin files beside the others
 - T-P6-419 — the kernel audit costs what it audits
 - T-P6-420 — where the tracer spends its time, measured only
+- T-P6-422 — a run never meets an oracle that is being linked
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `node scripts/record-tsir.mjs <test file>` left a recording at the old TSIR version in place (`record-narrowing-once`, tsir/0.18 after the rebase over tsir/0.19); only `--check` reported it, and it was made again after the file had been deleted by hand. It should record again what `--check` calls stale.
