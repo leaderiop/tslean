@@ -3,7 +3,7 @@ id: T-P6-431
 title: "One test file makes all 425 recordings of the front end again, 150 to 344 s when it runs: the recordings are checked in shares, one file each"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-27T21:17Z
 size: S
@@ -52,7 +52,7 @@ No file of the recordings holds a check for more than about 60 s, and every reco
 - [x] Every recording is checked by exactly one share
 - [x] A changed program, recording, or source of the front end or TSIR runs what it should; hand mutants for each
 - [x] The time per file, side by side, before and after
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
