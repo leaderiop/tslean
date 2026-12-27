@@ -226,8 +226,11 @@ divergence is confirmed on its first case (and once more when that times out);
 and it is then shrunk, which calls the function with smaller inputs until none
 diverges (EL-COMP-009 §8.5). An `async` case that timed out while a timer of an
 earlier call was pending is made once more before that, with the same budget: an
-answer there shows that the timer was the block, which is a runner fault. A module whose functions change its own state gets
-a fresh worker for each call.
+answer there shows that the timer was the block, which is a runner fault. Two
+limits: an `async` function that needs nearly the whole `--timeout` can be
+reported so beside a harmless timer (a longer `--timeout` ends that), and a
+block by an `unref()`ed timer is not seen while an `async` case waits. A module
+whose functions change its own state gets a fresh worker for each call.
 
 `ts-lean drt` fails the gate for a module that leaves a runner fault: a
 divergence of kind `fault` whose reason names the message (EL-COMP-009 §8.3),

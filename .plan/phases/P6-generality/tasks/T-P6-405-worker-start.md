@@ -150,3 +150,10 @@ A call that runs alone (`isolation: "per-call"`) starts a worker thread. The sta
 - Verified: `tsc -p packages/tsconfig.json --noEmit` → no error. On the last code 21 test files of `packages/cli` and `packages/drt` → 990 passed. On 3bdcc8dad also `tsrunner.property`, `starved-worker`, `probe`, `run`, `effect`, `effect-gate`, `error-throws`, `clock-reads` → passed, and row (d) of `vitest-projects` red as on the base. Step 80 with one and with four processes: `pr.json` and `divergences.json` byte-equal to the old runner's. The three spec checks → exit 0.
 - `pnpm check`: not run (PROTOCOL §9.2). The comparison over all fixtures of the entry above was not repeated.
 - With T-P6-408: obj-O7 tried 3bdcc8dad with 560a0de14 (514 passed; red: the signal row that is repaired here, and row (d)) and repeats it on the last code. Both take the same revision numbers of the spec: the second to merge takes the next.
+
+### 2026-12-27 · obj-O2-rev-405 · review of df4a52e34..1c41cd766: approved
+- The gate, 12 runs each: a timer that blocks or ends the worker before the next call, and one that blocks while an async case waits (`setTimeout`, `setInterval`, a promise that was left) → `fail fault` in all. An exit while an async case waits → `fail`, a fault or a `harness` record. A harmless timer → `pass`. A function that hangs once and then answers → `fail fault`; one that then answers wrongly → `fault` and the value.
+- Added: 4 rows in `not-begun.test.ts` for how often a call that never ends is made (2 beside a timer, else 1), and the two limits in `docs/cli.md`. 14 changes by hand: 9 killed at first, 4 by the new rows, 1 by a row of `tsrunner.test.ts`.
+- Signals: 32 runs of three runners with SIGINT or SIGTERM, 16 of them sent twice: ended by the signal within 0.2 s, only the own directory removed.
+- Left as it is: a program that closes the runner's own port while it holds a timer is called twice before it is `died`; the phase `settlePhase(id)` counts as "not begun". It fails, it never passes.
+- 7 files of the runner → 259 passed on 1c41cd766; `tsc` → no error. Not run: the joint trial, step 80, the package suite (the train's gate).

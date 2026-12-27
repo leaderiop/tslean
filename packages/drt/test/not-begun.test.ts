@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Worker } from "node:worker_threads"
@@ -61,6 +61,29 @@ describe("a call that was sent and not begun (T-P6-405)", () => {
     try {
       expect(await runner.run([call("atOnce", how), call("value", 1)])).toMatchObject([{ k: "returned", value: 7 }, { k: "returned", value: 1 }])
       expect(runner.faults()).toHaveLength(1)
+    } finally {
+      runner.close()
+    }
+  })
+  // How often the function runs: a call that never ends is made again only where a timer of before it can be the block, and then once.
+  it.each<[string, string, boolean, number, boolean]>([
+    ["an async call beside a timer that was left behind", "setInterval(() => {}, 60000)", true, 2, true],
+    ["an async call, the first of its worker, beside a timer of the module", "setInterval(() => {}, 60000)", true, 2, false],
+    ["an async call beside nothing", "", true, 1, true],
+    ["a call that is not async, beside a timer", "setInterval(() => {}, 60000)", false, 1, true],
+  ])("a call that never ends is not made for ever: %s", { timeout: 20000 }, async (_, atLoad, async, times, first) => {
+    const file = join(dir, "times")
+    writeFileSync(file, "")
+    writeFileSync(join(dir, "endless.ts"), `import { appendFileSync } from "node:fs"
+${atLoad}
+export function value(n: number): number { return n }
+export ${async ? "async " : ""}function endless(file: string): ${async ? "Promise<number>" : "number"} { appendFileSync(file, "x"); for (;;) { /* uses the processor */ } }`)
+    const runner = openTsRunner(join(dir, "endless.ts"), { timeoutMs: 400, isolation: "per-module" })
+    try {
+      if (first) expect(await runner.run([call("value", 1)])).toMatchObject([{ value: 1 }])
+      expect(await runner.run([{ ...call("endless", file), async } as TsCall, call("value", 2)])).toMatchObject([{ k: "timeout", ms: 400 }, { value: 2 }])
+      expect(readFileSync(file, "utf8")).toBe("x".repeat(times))
+      expect(runner.faults()).toEqual([])
     } finally {
       runner.close()
     }
