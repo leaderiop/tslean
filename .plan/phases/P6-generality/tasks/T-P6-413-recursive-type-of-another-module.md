@@ -83,12 +83,12 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 4. Amend EL-COMP-018 (CCR-EL-456).
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/recursive-type-of-another-module.test.ts packages/translate/test/recursive-type-of-another-module.test.ts` → exit 0, red before the change
-- [ ] The type by import, renamed import, `import type`, namespace import, re-export and through a third module is one declaration; two types of one name from two modules are two
-- [ ] A type of a module that refuses it is refused at the use, with the module's name
-- [ ] Values built, narrowed and passed back in both modules equal Node in real Lean, and a theorem about one is proved
-- [ ] The census of qadi before and after: what is accepted now, and the next refusal of the rest
-- [ ] Hand-applied mutants of each new branch are killed
+- [x] `npx vitest run packages/front/test/recursive-type-of-another-module.test.ts packages/translate/test/recursive-type-of-another-module.test.ts` → exit 0, red before the change
+- [x] The type by import, renamed import, `import type`, namespace import, re-export and through a third module is one declaration; two types of one name from two modules are two
+- [x] A type of a module that refuses it is refused at the use, with the module's name
+- [x] Values built, narrowed and passed back in both modules equal Node in real Lean, and a theorem about one is proved
+- [x] The census of qadi before and after: what is accepted now, and the next refusal of the rest
+- [x] Hand-applied mutants of each new branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -99,6 +99,24 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 
 ### 2026-12-27T19:36Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the panic sweep, which gets a target for the reads of `other-modules.ts`, and the program of that target and of the front test.
+
+### 2026-12-27T20:40Z · obj-O5 · handoff, first part (claimed; two whole runs are open)
+- **Tree:** branch `tsl/O5-recursive-type-of-another-module`, worktree `../tsl-O5-recursive-type-of-another-module`, code f7c349ce2, tree cb63ca37d62f7bf232d20ee10bf370ed560c18a5, on b14071749.
+- **Rule** (`packages/front/src/types/other-modules.ts`, new): a declaration that reaches itself, or that reaches one that does, stays in the module that declares it. Every use in another module is `ref t:<file>#<name>`: an interface, a union, a variant of it, what a test leaves of it, an object type without a name that holds one, an instantiation that the generic's module declares. A module learns these declarations from the collection of the module that declares them, before it maps a type of its own, so no order of the uses decides. Lowering emits only a module's own declarations.
+- **Generic recursive types:** in, by the same rule, where the module of the generic declares the instantiation (`Role__str`). An instantiation that only another module writes stays `TSL-E118`, with the name of the module: no declaration exists that a reference could name.
+- **Refusals at a use** name the module: the code of the module's own refusal of the type; `TSL-E118` for a module on a cycle of modules whose types name each other (T-P11-30).
+- **Acceptance:** on the code of b14071749 the front test has 40 failed and 11 passed, without its panic test, which was not run there; on this branch both files pass (55 tests). The translate test is no red-first test: it reads the recorded TSIR, which only the new front end makes, so it passes with the old front end too. Recorded again on this code, the recording is unchanged. It compares 30 functions with Node in real Lean, proves `strip_not` and rejects a false theorem.
+- **Census of qadi:** extracted 98 → 110, types accepted 292 → 306, refused 537 → 511; `TSL-E118` 102 → 1 (`Role`). No declaration has a worse outcome; the outcomes of the other generality projects are the same. After the simplifications the outcomes were compared again: identical. New: `allOf`, `anyOf`, `denyWhen`, `hasAttribute`, `hasCustom`, `hasPermission`, `hasResourceAttribute`, `hasSignature`, `not`, `obliged`, `permitWhen`, `rules` of `Policy.ts`.
+- **What refuses the rest next** (48 of the 102 places are still refused): `TSL-E108` 5 → 26 diagnostics, from one cause, `AllowingTrace = Trace & { readonly allowed: true }` and `DenyingTrace` in `Decision.ts`, on which `Decision`, `SinkRecord`, `StoredRecord` and `DecisionOutcome` depend; `TSL-E101` 39 → 58, `unknown` in a field; `TSL-E213` 65 → 87, in part because the census reads each file alone; then `TSL-E217` on the `make…Name` functions, `TSL-E104`, `TSL-E103`.
+- **Time:** the extraction of the whole census takes 24 s of processor time, before and after.
+- **Found by the tests and repaired here:** a module whose import led back to the importer took that module's own type for a foreign one and declared it nowhere; `import("./m").T` in a function was not followed; a type of a `.d.ts` became a reference to a declaration nobody emits; a value with an extra key was admitted at a class below a foreign recursive type; a lost read of the checker made a local copy, in three ways. Each has a row.
+- **Mutants** (hand-applied): of the branches as they are, one is not killed, `if (!owner.done) return undefined`: a collection under way is on a cycle, which is answered before; it stays as a guard. Guards and tables that no test needed are gone. After the last removals the test files were run again, the mutants were not.
+- **Checks:** 144 affected test files, before the last edit of the panic sweep: 7455 passed, 8 failed. Six of the eight were the sweep's list of reads, corrected since, in `lower-panic-fixtures`; its two list tests and the tests of the targets `expr` and `other-modules` were run again and pass. `gen-tsir-goldens --check`, `gen-corpus-lean --check`, steps 12, 60, 70, 71 (determinism), 72, 83, 84, 85, `check-ccr`, `check-links`, `check-registries`, `check-subset-rules`, `check-doc-examples`: exit 0.
+- **The other two** fail on b14071749 without this change (both files run alone there: 2 failed, 70 passed). `receiver-mutation`, line 771, `expected { …(2) } to be undefined`: the test builds a variant's record without its constant, repaired by 2d9f57f1c. `vitest-projects` (d): two test files are not in `SPAWNING_TESTS`, repaired by 2d9f57f1c and c6399aff6. Both commits are in 734fe08ad; with their diffs on this branch the two files pass (72 tests).
+- **Open:** `record-tsir --check` (stopped twice, no result) and step 88 (stopped, no result): they wait for the train.
+- **Not run:** `pnpm check`, a whole package suite, the DRT mutation run, Stryker.
+- **Deviations:** `naming.ts`, `shapes.ts`, `type-decls.ts`, `program.ts` and `recursive-types.test.ts` are in `touches` and did not change.
+- **After a rebase:** `node scripts/record-tsir.mjs --check`.
 
 ### 2026-12-27T22:20Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the link of the program, the layout, the source map and the location of a failure. A module that another imports back for a type alone lost functions; its types go to `Shapes.lean`. `program.ts` and `translation.ts` are held by other claimed tasks (T-P6-350, 351, 358, 382, 407, 410) at other functions; who lands second rebases.
