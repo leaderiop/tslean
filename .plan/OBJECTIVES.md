@@ -202,7 +202,8 @@ Found on the way (one line each: the program, what happens, what should happen):
 - `Object.entries({ x: r }).length` with a record `r` gives Lean text that does not elaborate, on main too.
 - A recursive function of some 100 statements with loops and `try` (2 of 800 random ones of T-P6-358) is emitted, and Lean stops the proof that it is monotone at `maxHeartbeats`, with its own `monotonicity` too; with 20 times the budget it is accepted. It should be accepted, or refused by its size. Measured 2026-12-27 on the text of T-P6-358, limit 200,000: of the 15 recursive declarations of the corpus the largest (`simplify`, 89 lines) takes 2,931, and the only one of the generality projects (`diffMonths` of tempo, 46 lines) 1,133.
 - `function app<F extends (a: number) => number>(f: F): number { return f(1) }` at `F = () => number`: the call is emitted as `f` without the unit argument, and Lean rejects the module. It should be `f ()` (review of T-P6-303; the same on 154605e05).
-
+- A constant whose initialiser names a function with a loop and does not run it: `const K = { k: 2 }`, `const count = (n: number): number => { let i = 0; while (i < n) i++; return i }`, `export const c = (K.k > 5 ? count(3) : 4) + 1` is refused (TSL-E502, "contains a while loop"); it is 5. Judge the loop at the call, as T-P6-350 does for recursion.
+- A constant whose initialiser takes a function out of a record field: `const box: { readonly step: (n: number) => number } = { step: (n) => n + 1 }`, `const apply = (f: (n: number) => number, n: number): number => f(n)`, `export const c = apply(box.step, 3) + 1` is refused (TSL-E502, "its error type is fixed to TslValue"); it is 5. The initialiser should run at `TslValue` and be a value when the run completes.
 ## O7 — No slow programs
 
 **Done when:** The time of a translation grows with the size of the program, not with the number of paths through it.

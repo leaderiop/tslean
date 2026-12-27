@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 193 |
-| `claimed` | 38 |
+| `todo` | 192 |
+| `claimed` | 39 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -824,7 +824,7 @@ Sizes: S = 424, M = 381, L = 147 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-348](phases/P6-generality/tasks/T-P6-348-search-for-an-unknown-once.md) | `holdsUnknown` walks a declaration again on every path to it: the extraction takes a time exponential in the depth of types that mention others twice | front | S |  | — |  | `done` | wf196-impl-T-P6-348 |
 | [T-P6-349](phases/P6-generality/tasks/T-P6-349-subset-of-a-named-union.md) | An unnamed union whose variants are some of a named union's is the named one in its module and its own type in another: Lean rejects the caller | front | M |  | T-P6-279, T-P6-295 |  | `done` | obj-O5 |
 | [T-P6-350](phases/P6-generality/tasks/T-P6-350-recursive-function-through-a-constant.md) | A constant that calls a recursive function through another constant (`const held = down; const n = held(3)`) is emitted, and Lean rejects the module | translate | S |  | T-P6-259 |  | `review` | obj-O6 |
-| [T-P6-351](phases/P6-generality/tasks/T-P6-351-constant-holding-a-declared-thrower.md) | A constant that holds a function which throws a declared type (`const held = strict`) is emitted at another error type, and Lean rejects the module | translate | S |  | T-P6-259, T-P6-360 |  | `todo` | — |
+| [T-P6-351](phases/P6-generality/tasks/T-P6-351-constant-holding-a-declared-thrower.md) | A constant that holds a function which throws a declared type (`const held = strict`) is emitted at another error type, and Lean rejects the module | translate | S |  | T-P6-259, T-P6-360 |  | `claimed` | obj-O6 |
 | [T-P6-352](phases/P6-generality/tasks/T-P6-352-tag-of-an-encoded-variant.md) | The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement | drt | S | ★ | T-P6-340, T-P6-277, T-P6-305 |  | `done` | obj-O1 |
 | [T-P6-353](phases/P6-generality/tasks/T-P6-353-optional-constant-of-an-arrow.md) | A constant of an optional function type whose initialiser is an arrow (`const f: F \| undefined = (n) => n + 1`) is emitted as a function, and Lean rejects every test or use of it as an optional value | front | S |  | T-P6-259 |  | `todo` | — |
 | [T-P6-354](phases/P6-generality/tasks/T-P6-354-compiled-recursion-keeps-its-calls.md) | A compiled recursion keeps every call that may never end (Lean issue 16887): the oracle never answers for a run the model gives no value | translate | M |  | T-P6-315 |  | `todo` | — |

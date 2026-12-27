@@ -3,9 +3,9 @@ id: T-P6-351
 title: "A constant that holds a function which throws a declared type (`const held = strict`) is emitted at another error type, and Lean rejects the module"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-27T20:55Z
 size: S
 priority: normal
 depends_on: [T-P6-259, T-P6-360]
@@ -17,6 +17,11 @@ touches:
   - "packages/translate/src/effect.ts"
   - "packages/translate/test/constant-holding-a-declared-thrower.test.ts"
   - "packages/translate/test/fixtures/constant-holding-a-declared-thrower/**"
+  - "packages/translate/src/program.ts"
+  - "packages/translate/src/expr/narrowing.ts"
+  - "packages/translate/src/expr/call.ts"
+  - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
