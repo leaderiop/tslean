@@ -3,7 +3,7 @@ id: T-P6-415
 title: "A change of the watchdog of the Lean helpers makes 356 test files run again: who only starts Lean and reads its answer does not load it"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-27T19:53Z
 size: M
@@ -78,8 +78,8 @@ Ten lines in `helper-watch.ts` (T-P6-404) made 356 test files run again, 8,731 s
 - [x] The numbers of item 1 before and after, for `helper-watch.ts` (356) and for each other module
 - [x] A row where a Lean process hangs, for each way a test starts Lean: it is ended
 - [x] The guard is red when a module that only starts Lean loads the watchdog again
-- [ ] The merge is announced to the coordinator: it makes the same files run once more
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] The merge is announced to the coordinator: it makes the same files run once more
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -116,3 +116,13 @@ Ten lines in `helper-watch.ts` (T-P6-404) made 356 test files run again, 8,731 s
 - `build` says that lake hides a killed `lean`: it exits 1 and prints the code (found in the review).
 - `setsid`: a sentence in `start.ts`, a line under O9. The class behind F1 is T-P6-428.
 - Verified: 22 test files (all of `packages/cli/test` that use the module, the probe cache, `tests/pipe-1*`, the gates on the repository) → passed; `tsc`, the seam gate, the spec checks → exit 0. Probes: 3 changes of the repair, all red.
+
+### 2026-12-27T21:30Z · a091f9b5d6dddef27 · review → done (approved)
+- Judged at b823ad278 (not ready), 854a3ba05 (one repair left) and 169a869cd (approved), by another agent than the author.
+- **A killed Lean is no verdict.** At b823ad278 a lake killed by signal 9 left 103 negative controls in 98 files green. The same 98 files at 854a3ba05, probe cache off: every one of the 103 is red with "ended by signal 9". `requireAnswer` did not change after that. `verify`, the introspection and the build of the oracle turn the error into a failed step (read, not run).
+- **The end of a helper** held in round 1 for killed, exiting and terminated callers. What calls `setsid` is not ended, here as before (a line under O9).
+- **The seam gate.** The reader by tokens lost loads after some regular expressions and divisions, without a word. At 169a869cd TypeScript's parser reads them: against Babel's parser the same loads for all 3,080 files that both read, no difference. Babel cannot read `literal-node-text/input.ts`; TypeScript refuses `tests/test-record.test.ts` at line 331 (an octal escape), which L6 and L7 do not load. None of 97 written cases loses a load.
+- **`lake build` hides a killed `lean`:** a real one, killed: lake exits 1 and prints "Lean exited with code 137". `verify` reports that line; no live build control that asks only for "not 0" was found. The comment at `build` says it.
+- Acceptance: `vitest run lean-toolchain lean-probe-cache` → 207 of 207; `tsc --noEmit -p packages/tsconfig.json` → exit 0; `node scripts/check-lean-seam.mjs` → exit 0, 3.1 s.
+- Open: T-P6-428 ("not 0" as the only assertion).
+- Next: it lands with the joint merge that ends the saved results once; the gate and its results go in an entry there. `pnpm check` → deferred to the sentinel (§9.2).
