@@ -27,7 +27,7 @@ touches:
   - "spec/components/007-ownership-tier1.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
-evidence: ["0ce8c445c", "65c22655d"]
+evidence: ["2a168d7df", "0dd17df36", "0e079a271"]
 ccr: CCR-EL-459
 ---
 
@@ -70,7 +70,7 @@ A program in which an object without a prototype that it makes itself can get to
 - Probes: 42 mutants by hand; 6 survived at first, 8 rows were added, then all 42 were killed. The reviewer wrote 94 hostile programs and found no false result.
 - Regenerated artifacts: `packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json` (only `nullPrototype` is new); no corpus report and no digest.
 - Flakes: none seen
-- Evidence: 6aa154608, fa9728e5e
+- Evidence: 6aa154608, fa9728e5e (before the rebase)
 - Deviations: 1. The work was asked for inside T-P6-421 and got a number of its own to merge first; the commit subjects still say T-P6-421.
 - Open: an object that comes from outside the program can lack the prototype too. That is not covered here; it is an assumption in T-P6-421 (CCR-EL-460, branch `tsl/T-P6-421-outside`, not reviewed). `import.meta` had no row when this was written; its row comes with T-P6-421.
 - Next: merges after the front train. After the rebase: `record-tsir --check`, then the two test files.
