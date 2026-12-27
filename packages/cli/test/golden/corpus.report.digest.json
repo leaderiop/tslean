@@ -121,6 +121,15 @@
     "a:trust-7": "any",
     "a:trust-8": "any",
     "a:trust-9": "any",
+    "a:unwritten.ERROR_CODES.1": "external",
+    "a:unwritten.SignatureHistory.signaturesFor.1": "external",
+    "a:unwritten.activate.1": "external",
+    "a:unwritten.authorize.1": "external",
+    "a:unwritten.checkout.1": "external",
+    "a:unwritten.initialPaymentState.1": "external",
+    "a:unwritten.processPayment.1": "external",
+    "a:unwritten.signatureCount.1": "external",
+    "a:unwritten.transfer.1": "external",
     "b:model-fault": "model-boundary",
     "d:fixture.apps/permission-provenance.ts": "fixture-deviation",
     "s:apps/matcher-union.ts#eq.ref": "input-domain",
@@ -132,9 +141,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 1716849,
+    "bytes": 1726501,
     "format": "tsl-report/1",
-    "sha256": "3850a7086774cd57eae9af745cf619de91e0698189783b5848348d81f4353aa5"
+    "sha256": "781bb81eaeff15913c2ee56acd30b9332771d98ca9166355f4e0af1a5b466956"
   },
   "steps": {
     "audit": "pass",

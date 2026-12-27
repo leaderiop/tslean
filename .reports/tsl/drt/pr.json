@@ -3,7 +3,7 @@
   "modules": [
     {
       "path": "apps/authorization-service.ts",
-      "tsirHash": "1ddd5c0ee453cc131e3b0bb5ce95b531edb991afc5bbada83cc7f4db60ad8b1a"
+      "tsirHash": "72904adb7736686115cff29bdf8950be43d335813ae001b3c00d4c342860ab9e"
     },
     {
       "path": "apps/class-service-port.ts",
@@ -27,7 +27,7 @@
     },
     {
       "path": "apps/evaluator-kernels.ts",
-      "tsirHash": "efa0aa9c73258b2f2d0589d0f681aba0265b31f63219a7201a08c2d15be1ed1d"
+      "tsirHash": "6f65e65637b3543c9b1cdd8aced8e327638bb54e1bd72658214188e5561b13d7"
     },
     {
       "path": "apps/field-path-project.ts",
@@ -83,7 +83,7 @@
     },
     {
       "path": "apps/ledger-service.ts",
-      "tsirHash": "2bb5c5f01d0f3a68b54cca38aff3b274ca1e7d49b5a47b763ea1977a123d44eb"
+      "tsirHash": "2c081b3c70f778db55cb9c673d0577c60b570a440c54ae8e8a5d323b99a0bd7f"
     },
     {
       "path": "apps/matcher-eval.ts",
@@ -103,11 +103,11 @@
     },
     {
       "path": "apps/payment-port.ts",
-      "tsirHash": "aea2d577ad36513dace2a792eb2331fbe3cd39ac9e9b87a1287c923d60c1fd50"
+      "tsirHash": "1ec38b9d3b02ffcb4f85dd2e5b14f4342aa5c47d7b641a7b7e0dccb1276bbe8e"
     },
     {
       "path": "apps/payment-service.ts",
-      "tsirHash": "c9e2da7b77e33fbca197e3c32af5e502cb182d1adf3b8cfc09701884621dfae3"
+      "tsirHash": "adc106ac881e5ef731c131f1448db4c4de3fd5aa216967ce9d7d4def5ff22ea6"
     },
     {
       "path": "apps/permission-key.ts",
@@ -175,11 +175,11 @@
     },
     {
       "path": "apps/service-port.ts",
-      "tsirHash": "537d1035a8676d85002aa89fd937ff7462cde84f36e6d89c5adc3f6f07d77467"
+      "tsirHash": "c8d93160a8e70604ac277ce898a4c5629df1777d69e00b58dae7f8ab71468c3e"
     },
     {
       "path": "apps/signature-history.ts",
-      "tsirHash": "3b5b53e3050a0d7312ad2e9e3b8eacf13450686421bc4a4016890a217c85276b"
+      "tsirHash": "fffbd78dcca11c80ba0e3029c460ac6e66d15c635e571482dd3fc5035e08ddc8"
     },
     {
       "path": "apps/simplify-policy.ts",
@@ -203,7 +203,7 @@
     },
     {
       "path": "apps/volume-quote.ts",
-      "tsirHash": "1b303cfae428c5a64bec4a25574bcce108d1ceeea756137c28f2353f674d152b"
+      "tsirHash": "32cb4d597ccdd060b9558ed05f18a3ce08a103aa7d454f62b42481a5f027c5f4"
     },
     {
       "path": "apps/workflow-effect-rows.ts",

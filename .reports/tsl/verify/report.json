@@ -968,7 +968,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 10
       },
-      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
+      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: a module-level `let` or `var` that a function which awaits uses is refused, TSL-E308, and every other value that such a job can write and the function reads after an `await` has an entry of its own, `a:unwritten.<declaration>.<n>`)"
     },
     {
       "decls": [
@@ -986,7 +986,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 36
       },
-      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
+      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: a module-level `let` or `var` that a function which awaits uses is refused, TSL-E308, and every other value that such a job can write and the function reads after an `await` has an entry of its own, `a:unwritten.<declaration>.<n>`)"
     },
     {
       "decls": [
@@ -1004,7 +1004,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 15
       },
-      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
+      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: a module-level `let` or `var` that a function which awaits uses is refused, TSL-E308, and every other value that such a job can write and the function reads after an `await` has an entry of its own, `a:unwritten.<declaration>.<n>`)"
     },
     {
       "decls": [
@@ -1022,7 +1022,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 17
       },
-      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
+      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: a module-level `let` or `var` that a function which awaits uses is refused, TSL-E308, and every other value that such a job can write and the function reads after an `await` has an entry of its own, `a:unwritten.<declaration>.<n>`)"
     },
     {
       "decls": [
@@ -1040,7 +1040,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 22
       },
-      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
+      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: a module-level `let` or `var` that a function which awaits uses is refused, TSL-E308, and every other value that such a job can write and the function reads after an `await` has an entry of its own, `a:unwritten.<declaration>.<n>`)"
     },
     {
       "decls": [
@@ -1058,7 +1058,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 27
       },
-      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
+      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: a module-level `let` or `var` that a function which awaits uses is refused, TSL-E308, and every other value that such a job can write and the function reads after an `await` has an entry of its own, `a:unwritten.<declaration>.<n>`)"
     },
     {
       "decls": [],
@@ -2517,6 +2517,168 @@
         "line": 51
       },
       "statement": "value is typed any — its behavior is unverified"
+    },
+    {
+      "decls": [
+        "v:apps/evaluator-kernels.ts#ERROR_CODES"
+      ],
+      "id": "a:unwritten.ERROR_CODES.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/evaluator-kernels.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 1,
+        "file": "fixtures/apps/evaluator-kernels.ts",
+        "line": 94
+      },
+      "statement": "no write from outside (EL-COMP-007 §9, ASSUMED): the module constant `ERROR_CODES` is an object that can be written, and another module can import it: no code outside the program is assumed to write it, or an object it holds, at any time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about a declaration that reads it"
+    },
+    {
+      "decls": [
+        "v:apps/signature-history.ts#SignatureHistory.signaturesFor"
+      ],
+      "id": "a:unwritten.SignatureHistory.signaturesFor.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/signature-history.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 49,
+        "file": "fixtures/apps/signature-history.ts",
+        "line": 41
+      },
+      "statement": "no write from outside (EL-COMP-007 §9, ASSUMED): the parameter `query` is read here after the function was made, which other code can call at any later time (line 41); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about this declaration"
+    },
+    {
+      "decls": [
+        "v:apps/service-port.ts#activate"
+      ],
+      "id": "a:unwritten.activate.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/service-port.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 54,
+        "file": "fixtures/apps/service-port.ts",
+        "line": 54
+      },
+      "statement": "no write from outside (EL-COMP-007 §9, ASSUMED): the value this `yield*` answers (line 49) is read here after a `yield*`, which runs code the program does not show (line 53); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about this declaration"
+    },
+    {
+      "decls": [
+        "v:apps/authorization-service.ts#authorize"
+      ],
+      "id": "a:unwritten.authorize.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/authorization-service.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 17,
+        "file": "fixtures/apps/authorization-service.ts",
+        "line": 37
+      },
+      "statement": "no write from outside (EL-COMP-007 §9, ASSUMED): the parameter `grants` is read here after the computation was made, which code outside runs when it wants (line 31); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about this declaration"
+    },
+    {
+      "decls": [
+        "v:apps/payment-port.ts#checkout"
+      ],
+      "id": "a:unwritten.checkout.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/payment-port.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 34,
+        "file": "fixtures/apps/payment-port.ts",
+        "line": 65
+      },
+      "statement": "no write from outside (EL-COMP-007 §9, ASSUMED): the parameter `state` is read here after the computation was made, which code outside runs when it wants (line 63); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about this declaration"
+    },
+    {
+      "decls": [
+        "v:apps/payment-service.ts#initialPaymentState"
+      ],
+      "id": "a:unwritten.initialPaymentState.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/payment-service.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 1,
+        "file": "fixtures/apps/payment-service.ts",
+        "line": 42
+      },
+      "statement": "no write from outside (EL-COMP-007 §9, ASSUMED): the module constant `initialPaymentState` is an object that can be written, and another module can import it: no code outside the program is assumed to write it, or an object it holds, at any time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about a declaration that reads it"
+    },
+    {
+      "decls": [
+        "v:apps/payment-service.ts#processPayment"
+      ],
+      "id": "a:unwritten.processPayment.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/payment-service.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 34,
+        "file": "fixtures/apps/payment-service.ts",
+        "line": 63
+      },
+      "statement": "no write from outside (EL-COMP-007 §9, ASSUMED): the parameter `state` is read here after the computation was made, which code outside runs when it wants (line 61); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about this declaration"
+    },
+    {
+      "decls": [
+        "v:apps/signature-history.ts#signatureCount"
+      ],
+      "id": "a:unwritten.signatureCount.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/signature-history.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 62,
+        "file": "fixtures/apps/signature-history.ts",
+        "line": 86
+      },
+      "statement": "no write from outside (EL-COMP-007 §9, ASSUMED): the parameter `query` is read here after the computation was made, which code outside runs when it wants (line 82); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about this declaration"
+    },
+    {
+      "decls": [
+        "v:apps/ledger-service.ts#transfer"
+      ],
+      "id": "a:unwritten.transfer.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/ledger-service.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 32,
+        "file": "fixtures/apps/ledger-service.ts",
+        "line": 56
+      },
+      "statement": "no write from outside (EL-COMP-007 §9, ASSUMED): the parameter `accounts` is read here after the computation was made, which code outside runs when it wants (line 48); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about this declaration"
     },
     {
       "decls": [],
@@ -13221,7 +13383,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.authorize.1"
       ],
       "build": "built",
       "deps": [
@@ -14045,7 +14208,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.ERROR_CODES.1"
       ],
       "build": "built",
       "deps": [
@@ -17536,7 +17700,8 @@
         "a:realm.6",
         "a:realm.7",
         "a:realm.8",
-        "a:trust-28"
+        "a:trust-28",
+        "a:unwritten.transfer.1"
       ],
       "build": "built",
       "deps": [
@@ -18886,7 +19051,8 @@
         "a:realm.6",
         "a:realm.7",
         "a:realm.8",
-        "a:trust-35"
+        "a:trust-35",
+        "a:unwritten.checkout.1"
       ],
       "build": "built",
       "deps": [
@@ -19041,7 +19207,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.initialPaymentState.1"
       ],
       "build": "built",
       "deps": [
@@ -19119,7 +19286,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.processPayment.1"
       ],
       "build": "built",
       "deps": [
@@ -22875,7 +23043,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.activate.1"
       ],
       "build": "built",
       "deps": [
@@ -22971,7 +23140,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.SignatureHistory.signaturesFor.1"
       ],
       "build": "built",
       "deps": [
@@ -23050,7 +23220,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.signatureCount.1"
       ],
       "build": "built",
       "deps": [
@@ -24802,7 +24973,7 @@
     "modules": [
       {
         "path": "apps/authorization-service.ts",
-        "tsirHash": "1ddd5c0ee453cc131e3b0bb5ce95b531edb991afc5bbada83cc7f4db60ad8b1a"
+        "tsirHash": "72904adb7736686115cff29bdf8950be43d335813ae001b3c00d4c342860ab9e"
       },
       {
         "path": "apps/class-service-port.ts",
@@ -24826,7 +24997,7 @@
       },
       {
         "path": "apps/evaluator-kernels.ts",
-        "tsirHash": "efa0aa9c73258b2f2d0589d0f681aba0265b31f63219a7201a08c2d15be1ed1d"
+        "tsirHash": "6f65e65637b3543c9b1cdd8aced8e327638bb54e1bd72658214188e5561b13d7"
       },
       {
         "path": "apps/field-path-project.ts",
@@ -24882,7 +25053,7 @@
       },
       {
         "path": "apps/ledger-service.ts",
-        "tsirHash": "2bb5c5f01d0f3a68b54cca38aff3b274ca1e7d49b5a47b763ea1977a123d44eb"
+        "tsirHash": "2c081b3c70f778db55cb9c673d0577c60b570a440c54ae8e8a5d323b99a0bd7f"
       },
       {
         "path": "apps/matcher-eval.ts",
@@ -24902,11 +25073,11 @@
       },
       {
         "path": "apps/payment-port.ts",
-        "tsirHash": "aea2d577ad36513dace2a792eb2331fbe3cd39ac9e9b87a1287c923d60c1fd50"
+        "tsirHash": "1ec38b9d3b02ffcb4f85dd2e5b14f4342aa5c47d7b641a7b7e0dccb1276bbe8e"
       },
       {
         "path": "apps/payment-service.ts",
-        "tsirHash": "c9e2da7b77e33fbca197e3c32af5e502cb182d1adf3b8cfc09701884621dfae3"
+        "tsirHash": "adc106ac881e5ef731c131f1448db4c4de3fd5aa216967ce9d7d4def5ff22ea6"
       },
       {
         "path": "apps/permission-key.ts",
@@ -24974,11 +25145,11 @@
       },
       {
         "path": "apps/service-port.ts",
-        "tsirHash": "537d1035a8676d85002aa89fd937ff7462cde84f36e6d89c5adc3f6f07d77467"
+        "tsirHash": "c8d93160a8e70604ac277ce898a4c5629df1777d69e00b58dae7f8ab71468c3e"
       },
       {
         "path": "apps/signature-history.ts",
-        "tsirHash": "3b5b53e3050a0d7312ad2e9e3b8eacf13450686421bc4a4016890a217c85276b"
+        "tsirHash": "fffbd78dcca11c80ba0e3029c460ac6e66d15c635e571482dd3fc5035e08ddc8"
       },
       {
         "path": "apps/simplify-policy.ts",
@@ -25002,7 +25173,7 @@
       },
       {
         "path": "apps/volume-quote.ts",
-        "tsirHash": "1b303cfae428c5a64bec4a25574bcce108d1ceeea756137c28f2353f674d152b"
+        "tsirHash": "32cb4d597ccdd060b9558ed05f18a3ce08a103aa7d454f62b42481a5f027c5f4"
       },
       {
         "path": "apps/workflow-effect-rows.ts",
@@ -25078,7 +25249,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.authorize.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -25128,7 +25300,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.authorize.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -25171,7 +25344,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.authorize.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -25204,7 +25378,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.authorize.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -29053,7 +29228,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.ERROR_CODES.1"
       ],
       "axioms": [],
       "boundaries": [],
@@ -29079,7 +29255,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.ERROR_CODES.1"
       ],
       "axioms": [
         "propext"
@@ -40517,7 +40694,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:trust-27",
-        "a:trust-28"
+        "a:trust-28",
+        "a:unwritten.transfer.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -40593,7 +40771,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:trust-27",
-        "a:trust-28"
+        "a:trust-28",
+        "a:unwritten.transfer.1"
       ],
       "axioms": [
         "Classical.choice",
@@ -43960,7 +44139,8 @@
         "a:realm.6",
         "a:realm.7",
         "a:realm.8",
-        "a:trust-36"
+        "a:trust-36",
+        "a:unwritten.processPayment.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -44003,7 +44183,8 @@
         "a:realm.6",
         "a:realm.7",
         "a:realm.8",
-        "a:trust-36"
+        "a:trust-36",
+        "a:unwritten.processPayment.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -44046,7 +44227,8 @@
         "a:realm.6",
         "a:realm.7",
         "a:realm.8",
-        "a:trust-36"
+        "a:trust-36",
+        "a:unwritten.processPayment.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -44091,7 +44273,8 @@
         "a:realm.6",
         "a:realm.7",
         "a:realm.8",
-        "a:trust-35"
+        "a:trust-35",
+        "a:unwritten.checkout.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -44136,7 +44319,8 @@
         "a:realm.6",
         "a:realm.7",
         "a:realm.8",
-        "a:trust-35"
+        "a:trust-35",
+        "a:unwritten.checkout.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -44189,7 +44373,8 @@
         "a:realm.6",
         "a:realm.7",
         "a:realm.8",
-        "a:trust-35"
+        "a:trust-35",
+        "a:unwritten.checkout.1"
       ],
       "axioms": [
         "propext"
@@ -44225,7 +44410,8 @@
         "a:realm.6",
         "a:realm.7",
         "a:realm.8",
-        "a:trust-35"
+        "a:trust-35",
+        "a:unwritten.checkout.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -44287,7 +44473,8 @@
         "a:realm.6",
         "a:realm.7",
         "a:realm.8",
-        "a:trust-35"
+        "a:trust-35",
+        "a:unwritten.checkout.1"
       ],
       "axioms": [
         "propext"
@@ -54354,7 +54541,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.activate.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -54408,7 +54596,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.activate.1"
       ],
       "axioms": [
         "propext"
@@ -54444,7 +54633,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.activate.1"
       ],
       "axioms": [
         "propext"
@@ -54480,7 +54670,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.activate.1"
       ],
       "axioms": [
         "propext"
@@ -54706,7 +54897,9 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.SignatureHistory.signaturesFor.1",
+        "a:unwritten.signatureCount.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -54752,7 +54945,9 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.7",
-        "a:realm.8"
+        "a:realm.8",
+        "a:unwritten.SignatureHistory.signaturesFor.1",
+        "a:unwritten.signatureCount.1"
       ],
       "axioms": [],
       "boundaries": [
@@ -56423,7 +56618,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:trust-27",
-        "a:trust-28"
+        "a:trust-28",
+        "a:unwritten.transfer.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -56467,7 +56663,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:trust-27",
-        "a:trust-28"
+        "a:trust-28",
+        "a:unwritten.transfer.1"
       ],
       "axioms": [
         "Quot.sound",
@@ -56511,7 +56708,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:trust-27",
-        "a:trust-28"
+        "a:trust-28",
+        "a:unwritten.transfer.1"
       ],
       "axioms": [
         "Classical.choice",
@@ -56556,7 +56754,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:trust-27",
-        "a:trust-28"
+        "a:trust-28",
+        "a:unwritten.transfer.1"
       ],
       "axioms": [
         "Classical.choice",
@@ -56633,7 +56832,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:trust-27",
-        "a:trust-28"
+        "a:trust-28",
+        "a:unwritten.transfer.1"
       ],
       "axioms": [
         "Classical.choice",
@@ -56669,7 +56869,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:trust-27",
-        "a:trust-28"
+        "a:trust-28",
+        "a:unwritten.transfer.1"
       ],
       "axioms": [
         "Classical.choice",
@@ -56714,7 +56915,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:trust-27",
-        "a:trust-28"
+        "a:trust-28",
+        "a:unwritten.transfer.1"
       ],
       "axioms": [
         "Classical.choice",
