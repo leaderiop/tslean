@@ -209,6 +209,7 @@ Cases:
 Found on the way (one line each: the program, what happens, what should happen):
 
 - `Array.from<{ f(v: V): string }>(xs)` with `xs: { f(z: Z): string }[]`, `V = { v: number }`, `Z` a union told apart by a tag `k`: accepted, although the method reads a tag that `V` does not declare (TypeScript compares the parameters of a method both ways). `mayGainKey` (`packages/tsir/src/builtins/external-operands.ts`) asks for the fields of a variant, not for its tag; the same program with an optional key in place of the tag is refused TSL-E214. No false result today: a call of a method a value holds is refused (TSL-E213, TSL-E309). It must be refused, or asked at a flow site, before such a call is translated (found in the review of T-P6-293)
+- `if (n < 0) throw new Error("negative"); return Object.assign({ a: 1 }, { a: n }).a`: refused TSL-E240, because `Object.assign`, `Object.groupBy`, an opaque `Object.fromEntries` and the members of `WeakMap` and the typed arrays have no entry in the table of throws (`THROWS`, `packages/tsir/src/builtins/catalogue.ts`), so each can throw anything. No false result. `Object.assign` of plain records into a fresh plain record throws nothing; its row needs a condition on the target (no setter, no list whose `length` is written) and one on each source (left by T-P6-322).
 
 ## O9 — Honest reports
 
