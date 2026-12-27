@@ -277,6 +277,63 @@ export const EQUIVALENT = {
     "`a.level >= b.level ? b.level : a.level`: as `joinLabel` — the operators differ only on model-equal operands, where both branches yield the same number.",
   "apps/security-label.ts#covers:const-1:0":
     "`narrower.length === 0` becomes `narrower.length === -1`, which never holds (a length is >= 0); the guarded branch returns true, which is also what the `every` below returns for the empty `narrower` (vacuous), and a non-empty `narrower` never took the branch.",
+  // T-P6-412: the functions that take an `unknown` run. TypeScript narrows a value only by a test it can read, so these modules test twice.
+  "apps/field-path-project.ts#isPlainObject:drop-left-and:0":
+    "`isPlainObject` is not exported and has one call, in `projectRec`, behind `if (!(typeof child === \"object\" && child !== null && !Array.isArray(child))) return`: each value it gets passes all three tests, so it answers true with any two of them as with three.",
+  "apps/field-path-project.ts#isPlainObject:drop-right-and:0":
+    "`isPlainObject` is not exported and has one call, in `projectRec`, behind `if (!(typeof child === \"object\" && child !== null && !Array.isArray(child))) return`: each value it gets passes all three tests, so it answers true with any two of them as with three.",
+  "apps/field-path-project.ts#isPlainObject:drop-left-and:1":
+    "`isPlainObject` is not exported and has one call, in `projectRec`, behind `if (!(typeof child === \"object\" && child !== null && !Array.isArray(child))) return`: each value it gets passes all three tests, so it answers true with any two of them as with three.",
+  "apps/field-path-project.ts#isPlainObject:drop-right-and:1":
+    "`isPlainObject` is not exported and has one call, in `projectRec`, behind `if (!(typeof child === \"object\" && child !== null && !Array.isArray(child))) return`: each value it gets passes all three tests, so it answers true with any two of them as with three.",
+  "apps/field-path-project.ts#projectRec:drop-left-and:0":
+    "The guard on `value`, a dictionary, is emitted as `(true && true) && !false`: the type decides each test, and each operand is true. Without one of them the condition is still true.",
+  "apps/field-path-project.ts#projectRec:drop-right-and:0":
+    "The guard on `value`, a dictionary, is emitted as `(true && true) && !false`: the type decides each test, and each operand is true. Without one of them the condition is still true.",
+  "apps/field-path-project.ts#projectRec:drop-left-and:1":
+    "The guard on `value`, a dictionary, is emitted as `(true && true) && !false`: the type decides each test, and each operand is true. Without one of them the condition is still true.",
+  "apps/field-path-project.ts#projectRec:drop-right-and:1":
+    "The guard on `value`, a dictionary, is emitted as `(true && true) && !false`: the type decides each test, and each operand is true. Without one of them the condition is still true.",
+  "apps/field-path-project.ts#projectRec:const-1:2":
+    "In the filter for `deeper`, the length test of the second operand becomes `t.length === 0`. `grantsWhole(tails)` answered false, so no tail is empty and none is `[\"**\"]`: the operand is true for each tail as it was (`t[0] !== \"**\"` for a tail of one part, the constant for a longer one), and the constant that the mutant compares is not `\"**\"` either.",
+  "apps/field-path-project.ts#projectRec:const+1:3":
+    "In the filter for `deeper`, the second operand reads `t[1]` for a tail of one part, which is absent and so not `\"**\"`. `t[0]` is not `\"**\"` there either, since `grantsWhole(tails)` answered false: the operand is true both ways.",
+  "apps/field-path-project.ts#projectRec:const-1:3":
+    "In the filter for `deeper`, the second operand reads `t[-1]` for a tail of one part, which is absent and so not `\"**\"`. `t[0]` is not `\"**\"` there either, since `grantsWhole(tails)` answered false: the operand is true both ways.",
+  "apps/field-path-project.ts#projectRec:drop-left-and:4":
+    "A child that is no plain object and passes the weaker guard goes on to `if (isPlainObject(child))`, which is false, and then to the last line of the callback: `starOne ? [key, child] : undefined`, the value the guard returns.",
+  "apps/field-path-project.ts#projectRec:drop-right-and:4":
+    "A child that is no plain object and passes the weaker guard goes on to `if (isPlainObject(child))`, which is false, and then to the last line of the callback: `starOne ? [key, child] : undefined`, the value the guard returns.",
+  "apps/field-path-project.ts#projectRec:drop-left-and:5":
+    "A child that is no plain object and passes the weaker guard goes on to `if (isPlainObject(child))`, which is false, and then to the last line of the callback: `starOne ? [key, child] : undefined`, the value the guard returns.",
+  "apps/field-path-project.ts#projectRec:drop-right-and:5":
+    "A child that is no plain object and passes the weaker guard goes on to `if (isPlainObject(child))`, which is false, and then to the last line of the callback: `starOne ? [key, child] : undefined`, the value the guard returns.",
+  "apps/field-path-project.ts#projectRec:if-negate:15":
+    "The last line of the callback is reached by no child: one that is no plain object returned at the guard, and any other enters `if (isPlainObject(child))`, whose two paths return.",
+  "apps/iterative-json-depth-guard.ts#isPlainObject:drop-right-and:1":
+    "`isPlainObject` is not exported and has one call, in the `else` of `Array.isArray(frame.value)`: it never gets an array, so `!Array.isArray(value)` is true there.",
+  "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:rel-flip:gt->ge:0":
+    "`stack.length > 0` becomes `>= 0`, which holds for the empty stack too. `pop` then gives `undefined` and the next line breaks out of the loop, to the same `return false`.",
+  "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:const-1:1":
+    "`stack.length > 0` becomes `> -1`: as `rel-flip:gt->ge:0`, the empty stack enters the loop once and `frame === undefined` breaks.",
+  "apps/json-depth-guard.ts#exceedsJsonDepthRec:drop-right-and:1":
+    "The third operand is `!Array.isArray(value)`, after `if (Array.isArray(value)) return`: it is true for each value that gets there.",
+  "apps/json-get-by-path.ts#isPlainObject:drop-left-and:0":
+    "`isPlainObject` is not exported and has one call, in `getByPathAt`, whose first line inside repeats the same three tests. A value that passes the weaker function fails that repetition and returns `undefined`, as after the call.",
+  "apps/json-get-by-path.ts#isPlainObject:drop-right-and:0":
+    "`isPlainObject` is not exported and has one call, in `getByPathAt`, whose first line inside repeats the same three tests. A value that passes the weaker function fails that repetition and returns `undefined`, as after the call.",
+  "apps/json-get-by-path.ts#isPlainObject:drop-left-and:1":
+    "`isPlainObject` is not exported and has one call, in `getByPathAt`, whose first line inside repeats the same three tests. A value that passes the weaker function fails that repetition and returns `undefined`, as after the call.",
+  "apps/json-get-by-path.ts#isPlainObject:drop-right-and:1":
+    "`isPlainObject` is not exported and has one call, in `getByPathAt`, whose first line inside repeats the same three tests. A value that passes the weaker function fails that repetition and returns `undefined`, as after the call.",
+  "apps/json-get-by-path.ts#getByPathAt:drop-left-and:0":
+    "The inner condition repeats what `isPlainObject(current)` just answered true for: each operand is true for each value that gets there.",
+  "apps/json-get-by-path.ts#getByPathAt:drop-right-and:0":
+    "The inner condition repeats what `isPlainObject(current)` just answered true for: each operand is true for each value that gets there.",
+  "apps/json-get-by-path.ts#getByPathAt:drop-left-and:1":
+    "The inner condition repeats what `isPlainObject(current)` just answered true for: each operand is true for each value that gets there.",
+  "apps/json-get-by-path.ts#getByPathAt:drop-right-and:1":
+    "The inner condition repeats what `isPlainObject(current)` just answered true for: each operand is true for each value that gets there.",
   // T-P4-28 (after T-P5-11 made the gate run Effect functions): `genRow`'s guard reads `n = lookup(key)`, and `lookup`
   // answers `key * 10` for a key above 0. `model:nat-sub` was registered here while `transfer` was not run; T-P5-11's
   // run of `transfer` kills it (a debit that makes a later account of the same name negative), so it is a kill, not a claim.

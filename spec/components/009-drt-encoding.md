@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.45 |
+> | Revision | 1.46 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.46 (2026-12-27): CCR-EL-455 — T-P6-412 (ADR-EL-014, TSL-S3): §4 *A value typed `unknown`* (new): such a value has a form, where it had none and no function with one was ever compared with Node. The encodings are the ones of §1; which of them says what is new, and no encoding that was written before changes its meaning. §1: `null` inhabits `unknown` too. §7.3 says where it still has no codec (an element of a set, a key of a map, a function or library type, a thrown value). §8.7: how the generator draws one, and ties a string to a key |
 > | Change History | 1.45 (2026-12-27): CCR-EL-467 — T-P6-430 (soundness; TSL-S2; ADR-EL-014): §7.3, a string-keyed plain object that is thrown under the opaque carrier is written as the object it is, `{rec}`, and no longer as a `Map`: `throw { a: 1 }` of a `Record<string, number>` and `throw new Map([["a", 1]])` were proved to throw one value. §1, §4: a name of a `{rec}` row that holds a lone surrogate, which only such an object can have, is written `{utf16}`. Every other encoding is as it was |
 > | Change History | 1.44 (2026-12-27): CCR-EL-454 — T-P6-411 (ADR-EL-014, TSL-S3): §8.6 *What was compared* (new): a run says how many of the exported functions it compared, and has the verdict `nothing-compared` and exit 3 when that is none; the report is `tsl-drt-report/2`. *The ceilings* (new) hold what is not compared to one committed file. §8.7: the summary of the mutation check names every status, and the kill rate is over all mutants; the score, which left out what was not compared, is gone. No encoding changes |
 > | Change History | 1.43 (2026-12-27): CCR-EL-435 — T-P6-262 (ADR-EL-014, TSL-S3; EL-COMP-005 revision 1.47 §4): a `void` may be any value and the model holds none. §7.3: its codec is `TsLean.JsVoid`'s. §8.3: a value there is left out of the comparison, and §8.6 counts the cases (`dropped`) and names the blind spot. Before, a right program whose `void` function gives a value was reported as a divergence. The wire text does not change |
@@ -66,7 +67,7 @@ A canonical encoding is exactly one of:
 | `"NaN"`, `"+Inf"`, `"-Inf"` | the IEEE sentinels |
 | `true`, `false` | booleans |
 | `{ "undef": true }` | `undefined` (the payload is exactly `true`) |
-| `{ "null": true }` | `null` (the payload is exactly `true`), a value only as a nil of a `T \| null \| undefined` value (the TSIR option whose `none` is `both`, rev 1.25, T-P6-56) |
+| `{ "null": true }` | `null` (the payload is exactly `true`), a value only as a nil of a `T \| null \| undefined` value (the TSIR option whose `none` is `both`, rev 1.25, T-P6-56), or a value typed `unknown` (§4) |
 | a JSON string | a string with no lone surrogate, not spelled `"NaN"`, `"+Inf"` or `"-Inf"` |
 | `{ "utf16": [units…] }` | a string containing a lone surrogate, or spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` (§3 rev 1.3), as UTF-16 code units — a wire form of a string, not a separate value (§3) |
 | `{ "arr": [v…] }` | an array / list |
@@ -79,8 +80,8 @@ A canonical encoding is exactly one of:
 
 JSON `null`, bare JSON numbers, and bare JSON arrays are not modeled values and
 MUST be rejected by both decoders. The value `null` travels as `{ "null": true }`
-and inhabits only an option whose `none` is `both` (a `T | null | undefined`);
-at any other type it has no encoding. JSON numbers occur only for UTF-16 code
+and inhabits only an option whose `none` is `both` (a `T | null | undefined`)
+and the type `unknown`; at any other type it has no encoding. JSON numbers occur only for UTF-16 code
 units and slot indices — never for modeled values — so no encoding depends on
 float precision. A tagged object MUST hold exactly one key; an unknown tag is
 rejected.
@@ -161,6 +162,36 @@ the variant. The encoding has no place for the others, nor for any at the record
 
 So a result or a thrown value of Node with another constant than its type says is `unencodable`, a divergence (§8.1), and never agreement with
 the variant the model answers; an argument whose constant the call changed is a mutation (§8.3).
+
+**A value typed `unknown` (T-P6-412).** Its form is read from the value, for no
+type says more (`encodeUnknownAt` in `packages/tsir/src/value.ts`, `encUnknown`
+and `decUnknown` in `lean/TsLean/Oracle.lean`; the carrier is
+`TsLean.Unknown`):
+
+| Value | Encoding |
+| --- | --- |
+| `undefined`, `null`, a boolean, a number, a string | as in §1 |
+| an array | `{arr}`, each element a value typed `unknown` |
+| a plain object, one whose prototype is `Object.prototype` or `null` | `{map}`: a string key and a value typed `unknown` for each own property, in the order of `Object.keys` |
+| any other: a function, a symbol, a `bigint`, a `Date`, a `Map`, a `Set`, an instance of a class | none; the refusal names what it is |
+
+- An object MUST have the own properties that its form says and no others: a
+  symbol key, a property that is not enumerable, an accessor and a hole of an
+  array are refused by name. An array has its elements only.
+- `__proto__` and `constructor` are keys like others, and a decoder makes own
+  properties of them. Two equal keys are refused.
+- Key order is part of the value, integer keys first, since `Object.keys`
+  shows it.
+- The model holds an object without a prototype and one with
+  `Object.prototype` as one value; a decoded object has `Object.prototype`.
+- The carrier has a value `other`, of which it knows the `typeof` tag only. No
+  decoder makes one. The encoder writes
+  `{variant: ["TsLean.Unknown.other", tag]}`, which Node never writes, so a
+  model that answers with one diverges.
+
+So `{map}` stands for an object at `unknown` and at a dictionary type, and for a
+`Map` at the type `Map`. The type at the position says which. Where no type
+does, no value typed `unknown` is encoded (§7.3).
 
 ## 5. Shared references
 
@@ -370,8 +401,11 @@ call, on the return and on the throw path alike) at the same type.
 
 A declaration whose type has no `tsl-value/0` form (`null`, `bigint`, a union of primitive members with a `bigint` or a `Date` member,
 function values, an option whose `none` is `null` (an option whose `none` is `both` has the form `nilable`), an alias-only cycle, a
-refused declaration) has no oracle: its entry answers `{"error": "no oracle
-for <id>: <reason>"}`, and the generated dispatch table reports the reason.
+refused declaration, `unknown` where no codec reaches it) has no oracle: its entry answers `{"error": "no oracle
+for <id>: <reason>"}`, and the generated dispatch table reports the reason. `unknown` has a
+codec alone, in a list, a tuple, an option, a record and a union, and as the
+value of a map. It has none as an element of a `Set` or a key of a `Map`, where
+the identity of an object would count, nor in a function or a library type.
 
 A value thrown under the opaque error carrier `TsLean.TslValue` is encoded by
 the same terms (a thrown record, a union, or a list, tuple, option or map of
@@ -384,7 +418,8 @@ as the object it is, `{rec}` of its own entries (`TsLean.Oracle.encDict`), at ev
 at its type both are `{map}`. Lean holds a name with a lone surrogate in `TslValue.dictV`, as a field name of `recV` is a `String`; an
 object with no such name is always a `recV`, so one value has one term. The typed encoder and the decoder have the fields only: the type says the
 constants. Where two unions give one record two tags in one field, the union puts its own back
-(`TsLean.Oracle.encTagged`, `encTaggedWith` for a boolean). A type with no form is `TSL-E509`.
+(`TsLean.Oracle.encTagged`, `encTaggedWith` for a boolean). A type with no form is `TSL-E509`,
+and so is one that holds an `unknown`: `TsLean.Oracle.encUnknown` writes a plain object as `{map}`, and Node's encoder without a type as `{rec}`.
 
 ### 7.4 What the model cannot represent
 
@@ -1208,6 +1243,19 @@ failure, §8.1):
   equally often; at the depth bound, only a member other than the record, so a
   record that holds the union has a smallest value. A record member with no
   finite value is never drawn.
+- **A value typed `unknown` (T-P6-412).** What a caller may pass and the wire can
+  carry (§4), JSON or not: `undefined`, `null`, booleans, the numbers and strings
+  above with `NaN`, the infinities and `-0`, and lists and objects of them,
+  empty ones included, to the depth bound. The keys of an object are short
+  names, the names the module reads, `__proto__`, `constructor` and the other
+  members of `Object.prototype`, integer keys, and random strings. A function, a
+  symbol, a `bigint` and an instance of a class are not drawn: they have no
+  form, and no run compares them.
+- **Strings that name a key (T-P6-412).** A function that reads an object at a
+  string from its caller almost never finds the key. In most cases of a
+  declaration with both a value typed `unknown` and strings, a string outside
+  that value takes the name of a key in it, or, where the module has a separator
+  as a literal, a path of such names.
 - **Correlated values (ties).** In 75 % of the cases, one to four ties are
   applied to a copy of the drawn arguments: a tie picks a group of
   positions of one type across all parameters, fields and elements (numbers
