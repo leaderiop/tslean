@@ -3,7 +3,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import os from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { lostBetween } from "../scripts/lib/gate-rebase.mjs"
+import { lostBetween, rebaseOnto } from "../scripts/lib/gate-rebase.mjs"
 import { REGENERATED } from "../scripts/check-plan.mjs"
 import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, leftToTheSentinel, pick, testsNaming, unjudged, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 
@@ -970,6 +970,15 @@ describe("the proof that a rebase lost nothing (scripts/lib/gate-rebase.mjs, T-P
   }
   const pick = ({ work }: World, ...commits: string[]) => commits.forEach((commit) => git(work, "cherry-pick", commit))
 
+  it("the rebase itself refuses one that somebody else began, which can happen while the checks run", () => {
+    const { primary, work, commit } = world({ "a/x": "1" })
+    const main = commit(primary, { "b/x": "1" })
+    spawnSync("git", ["-c", "sequence.editor=echo break >", "rebase", "-q", "-i", "main"], { cwd: work })
+    const todo = () => readFileSync(path.resolve(work, git(work, "rev-parse", "--git-path", "rebase-merge/orig-head")), "utf8")
+    const theirs = todo()
+    expect(rebaseOnto(work, main).refused).toMatch(/not finished in this worktree \(rebase-merge\)/)
+    expect(todo()).toBe(theirs)
+  })
   it("is content with the same commits, also when their lines moved", () => {
     expect(proof((made, commits) => pick(made, ...commits))).toBe(null)
     const { primary, work, commit } = world()
