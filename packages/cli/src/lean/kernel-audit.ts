@@ -29,6 +29,11 @@
  * - `reserved`: a constant outside the toolchain whose name lies under
  *   `_tslAuditCopy`, the prefix the replay reserves for the fresh names of
  *   theorem copies (it could collide with one and replace it);
+ * - `toolchain-name`: a constant outside the toolchain whose name Lean's
+ *   compiler also declares, in a module the library does not import. Lean
+ *   refuses to import the two together, and the introspection does. A theorem
+ *   with the same statement is accepted, as in `Outside`. The names are those
+ *   of the environment this program is elaborated in (`import Lean`);
  * - `replay`: the declaration the kernel rejected on replay, with its module;
  * - `axiom`: an axiom declared outside the toolchain (any name);
  * - `uses-axiom`: a declaration outside the toolchain that depends,
@@ -276,8 +281,8 @@ open Lean
 def allowedAxioms : NameSet := [${ALLOWED_AXIOMS.map((a) => `\`${a}`).join(", ")}].foldl (·.insert ·) {}
 def forbiddenExtensions : Array (Name × String) := #[${FORBIDDEN_EXTENSIONS.map(([e, why]) => `(${lit(e)}.toName, ${lit(why)})`).join(", ")}]
 
-def finding (kind : String) (decl : Option Name) (module : Option Name) (detail : String) : IO Unit :=
-  IO.println s!"TSL_AUDIT {(Json.mkObj [("kind", Json.str kind),
+def finding (kind : String) (decl : Option Name) (module : Option Name) (detail : String) (line : Option Nat := none) : IO Unit :=
+  IO.println s!"TSL_AUDIT {(Json.mkObj <| (line.map fun l => ("line", toJson l)).toList ++ [("kind", Json.str kind),
     ("decl", match decl with | some d => Json.str d.toString | none => Json.null),
     ("module", match module with | some m => Json.str m.toString | none => Json.null),
     ("detail", Json.str detail)]).compress}"
@@ -289,7 +294,24 @@ def edges (ci : ConstantInfo) : List Name :=
   | .inductInfo i => i.ctors ++ used
   | _ => used
 
-def audit (lib : Name) : IO Unit := do
+/-- The constants the library's modules declare under a name that \`full\`, the
+environment of this program, imports: (constant, its module there, its line in
+the library, that of its parent for a generated name). Without the library's
+own import of that module Lean accepts the name; loading both is refused. A
+name that both environments attribute to the toolchain is in \`redeclared\`. -/
+def toolchainNames (full env : Environment) (out : Outside) (names : Array Name) : Array (Name × Name × Option Nat) := Id.run do
+  let line (n : Name) : Option Nat :=
+    (declRangeExt.find? (level := .exported) env n <|> declRangeExt.find? (level := .server) env n).map (·.range.pos.line)
+  let mut found := #[]
+  for n in names do
+    let some ci := out.consts[n]? | continue
+    let some j := full.getModuleIdxFor? n | continue
+    let some theirs := full.find? n | continue
+    if sameTheorem ci theirs then continue
+    found := found.push (n, full.header.moduleNames[j.toNat]!, line n <|> line n.getPrefix)
+  return found
+
+def audit (full : Environment) (lib : Name) : IO Unit := do
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := lib }] {} (loadExts := false)
   let trusted ← toolchainModules env
@@ -309,6 +331,8 @@ def audit (lib : Name) : IO Unit := do
     | some ci => some ci
     | none => env.find? n
   let names := sortNames (consts.toList.map (·.1)).toArray
+  for (n, theirs, line) in toolchainNames full env out names do
+    finding "toolchain-name" n (declModule n) s!"Lean's compiler declares this name too (module {theirs}), and Lean cannot import the two together; put the declaration in a namespace" line
   -- Axioms declared, and unsafe constants, outside the toolchain. A
   -- \`partial def f\` adds \`f\` as a safe \`opaque\` and its body as the
   -- \`partial\` (not \`unsafe\`) \`f._unsafe_rec\`, so no legitimate source of
@@ -381,15 +405,17 @@ def audit (lib : Name) : IO Unit := do
 
 end TslKernelAudit
 
-#eval TslKernelAudit.audit ${lit(library)}.toName
+#eval show Lean.Elab.Command.CommandElabM Unit from do TslKernelAudit.audit (← Lean.getEnv) ${lit(library)}.toName
 `
 }
 
 export interface AuditFinding {
-  readonly kind: "shadow" | "redeclare" | "reserved" | "replay" | "axiom" | "uses-axiom" | "unsafe" | "extension"
+  readonly kind: "shadow" | "redeclare" | "reserved" | "toolchain-name" | "replay" | "axiom" | "uses-axiom" | "unsafe" | "extension"
   readonly decl: string | null
   readonly module: string | null
   readonly detail: string
+  /** Of a `toolchain-name`: the line of the declaration, when Lean recorded one. */
+  readonly line?: number
 }
 
 export interface AuditSummary {

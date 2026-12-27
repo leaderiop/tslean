@@ -141,7 +141,9 @@ Until December 2026 the library brought the whole compiler in, so a proof
 written before may have used it without that line. It then fails with an
 error such as ``Unknown identifier `Lean.RBMap.find?` `` or a mismatch of two
 kinds of `Lean.TSyntax`, and `verify` names the line to add. Elaborators and
-simprocs of your own are refused by the audit, with that line and without it.
+simprocs of your own are refused by the audit, with that line and without it. So is
+a declaration under a name that Lean's compiler uses itself, such as
+`reduceIte`: put your declarations in a namespace.
 
 ## 5. When code is outside the subset
 

@@ -23,7 +23,8 @@ import type { LeanDiagnostic, LeanRun, LeanToolchain } from "./toolchain.ts"
  *      own files, then one `incomplete` finding. */
 
 export type LeanAuditFinding =
-  | AuditFinding
+  /** `file`: the source of `module`, when the finding has a line. */
+  | (AuditFinding & { readonly file?: string })
   | SourceFinding
   | WorkspaceFinding
   | { readonly kind: "incomplete"; readonly detail: string }
@@ -53,6 +54,8 @@ export function formatAuditFinding(finding: LeanAuditFinding): string {
     case "redeclare":
     case "reserved":
       return `${named(finding)}: ${finding.detail}`
+    case "toolchain-name":
+      return `${finding.file === undefined ? "" : `${finding.file}:${finding.line}: `}${named(finding)}: ${finding.detail}`
     case "shadow":
     case "extension":
       return `module ${finding.module}: ${finding.detail}`
@@ -121,7 +124,10 @@ export function auditLibrary(tc: LeanToolchain, workspace: string, library: stri
     findings.push(incomplete(failure ?? `the kernel audit of ${library} did not complete`))
     return result(findings, null, libraryFiles.length)
   }
-  for (const item of kernelFindings) findings.push(item)
+  for (const item of kernelFindings) {
+    const file = item.line === undefined || item.module === null ? undefined : moduleSources([item.module], packages.packages, workspace).files[0]
+    findings.push(file === undefined ? item : { ...item, file })
+  }
   // The library's own files and every module outside the toolchain it
   // imports (the environment says which; the scan reads their sources).
   const modules = moduleSources(summary.moduleNames, packages.packages, workspace)

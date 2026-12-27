@@ -173,6 +173,20 @@ const LIBS: Readonly<Record<string, string>> = {
   // A constant under the prefix the replay reserves for renamed theorem
   // copies: it could collide with a copy and replace it in the replay set.
   Reserved: "def _tslAuditCopy.x : Nat := 0",
+  // Names that only Lean's compiler has: without its import Lean accepts them,
+  // and refuses to load the two together (T-P6-419).
+  CompilerNames: [
+    "namespace CompilerNames",
+    "def reduceIte : Nat := 0",
+    "end CompilerNames",
+    "def reduceIte : Nat := 0",
+    "theorem Lean.Level.param.sizeOf_spec : (1 : Nat) = 1 := rfl",
+    "inductive Lean.Elab.Command.State where",
+    "  | a",
+  ].join("\n"),
+  // A second copy of a theorem of the compiler: Lean makes the equation lemma
+  // of `Lean.RArray.size` (of `Init`) in each module that needs it.
+  CompilerCopy: ["import Init.Data.RArray", "theorem CompilerCopy.t : (Lean.RArray.leaf 0).size = 1 := by rw [Lean.RArray.size]"].join("\n"),
 }
 
 /** Libraries built only as dependencies of an audited one. */
@@ -333,6 +347,31 @@ describe("check-lean-axioms: every known bypass fails the gate (T-P2-45)", () =>
 
   it("a constant under the replay's reserved copy prefix _tslAuditCopy is refused", () => {
     red("Reserved", /_tslAuditCopy\.x \(module Reserved\): a constant under the prefix _tslAuditCopy, which the kernel replay reserves/)
+  })
+})
+
+describe("check-lean-axioms: a name that only Lean's compiler has (T-P6-419)", () => {
+  it("a definition, a theorem with another statement and an inductive are refused, each with its name, file and line", () => {
+    const r = results.get("CompilerNames")!
+    const at = r.findings.flatMap((f) => (f.kind === "toolchain-name" ? [[f.decl, f.module, f.file, f.line]] : []))
+    expect(at, r.stderr).toContainEqual(["reduceIte", "CompilerNames", "CompilerNames.lean", 4])
+    expect(at, r.stderr).toContainEqual(["Lean.Level.param.sizeOf_spec", "CompilerNames", "CompilerNames.lean", 5])
+    expect(at, r.stderr).toContainEqual(["Lean.Elab.Command.State", "CompilerNames", "CompilerNames.lean", 6])
+    expect(at.map(([decl]) => decl)).not.toContain("CompilerNames.reduceIte")
+    // Names that Lean makes for the inductive are those of the compiler too; they lie on its line.
+    expect(at.filter(([, , file, line]) => file === undefined || line === undefined)).toEqual([])
+    expect(r.findings.every((f) => f.kind === "toolchain-name")).toBe(true)
+    red("CompilerNames", /CompilerNames\.lean:4: reduceIte \(module CompilerNames\): Lean's compiler declares this name too \(module Lean\.Meta\.Tactic\.Simp\.BuiltinSimprocs\.Core\)/)
+  })
+
+  it("a second copy of the same theorem is accepted: the library holds it, and it is replayed", () => {
+    const name = "Lean.RArray.size.eq_1"
+    const run = TOOLCHAIN.elaborate(libsDir, { name: "copy", file: "Copy.lean", text: `import Lean\nopen Lean\n#eval show IO Unit from do\n  let env ← importModules #[{ module := \`CompilerCopy }] {}\n  IO.println s!"{(env.getModuleIdxFor? \`${name}).map (env.header.moduleNames[·.toNat]!)}"\n#print axioms ${name}\n` })
+    expect(run.lines.join("\n")).toContain("(some CompilerCopy)")
+    expect(run.lines.concat(run.diagnostics.map((d) => d.message)).join("\n")).toContain(`'${name}' `)
+    const r = results.get("CompilerCopy")!
+    expect(r.findings, r.stderr).toEqual([])
+    expect(r.clean).toBe(true)
   })
 })
 

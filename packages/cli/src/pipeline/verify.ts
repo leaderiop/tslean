@@ -188,6 +188,10 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
           } else if (f.kind === "uses-axiom") {
             const t = intro?.theorems.find((x) => x.name === f.decl)
             failures.push({ message: formatAuditFinding(f), lean: null, theorem: f.decl, ts: tsOf(t?.about ?? []) })
+          } else if (f.kind === "toolchain-name" && f.file !== undefined && f.line !== undefined) {
+            const lean = { file: toPosix(f.file), line: f.line, column: 1 }
+            const at = locateLean(index, a.cwd, lean, layout)
+            failures.push({ message: `${f.decl}: ${f.detail}`, lean, theorem: at.theorem, ts: at.ts })
           } else failures.push({ message: formatAuditFinding(f), lean: null, theorem: null, ts: [] })
         }
       }

@@ -188,6 +188,12 @@ each other without case:
    `packages/cli/src/lean/audit.ts`; `scripts/check-lean-axioms.mjs` runs the
    same audit and prints its findings) on `<Root>` and the proof library, in
    the workspace (the repository is audited through the `[[require]]`).
+   `TsLean` does not import Lean's compiler, so Lean accepts a declaration
+   under a name that only the compiler has (`reduceIte`), and refuses to load
+   it together with the compiler, which the **theorems** step does. The audit
+   names each such constant, with its file and line (`toolchain-name`). A
+   second copy of the same theorem is accepted, as between two modules: Lean
+   makes an equation lemma in each module that needs it.
 5. **theorems** — as on the corpus (§3). Without a proof library there is
    no theorem and nothing is claimed; the step still requires every
    translated declaration in the built environment.
