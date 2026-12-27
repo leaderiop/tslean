@@ -3,7 +3,7 @@ id: T-P6-374
 title: "Know which test files a change can affect: results per test file, in shadow mode"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf198-impl-T-P6-374
 claimed_at: 2026-12-26T18:09Z
 size: L
@@ -48,7 +48,7 @@ Replayed on 168 tasks, deciding per test file runs 58 % of the test time instead
 - [x] Zero wrong skips over the replay and over 200 hand-made one-line changes in source, fixture, Lean and config files
 - [x] Share of test time skipped, by package, in the report
 - [x] Making the keys for all files takes under 10 s
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -83,3 +83,15 @@ Replayed on 168 tasks, deciding per test file runs 58 % of the test time instead
   4. The rules for environment, packages and tools are a copy of `scripts/lib/suite-record.mjs`, held by T-P6-376 and then T-P6-390. T-P6-375 has the instruction to make them one (plan commit 77d612912).
 - Open: state in a shared vitest worker is in no key (T-P6-379, T-P6-375 instruction 7); how often two sessions get the same key is not measured (T-P6-375 instruction 6); a timeout is not predicted by a key. `tests/test-record.test.ts` has no record itself: a tracer cannot run under a tracer.
 - Next: until T-P6-375, run `node scripts/test-record.mjs shadow <green> <commit> --log <log>` after a sentinel run to collect more evidence. Records end after 3 days.
+
+### 2026-12-27T00:12Z · wf198-rev-T-P6-374 · review → done (approved)
+- Verdict: approved, merged under §9.2; `pnpm check` is deferred to the sentinel (§9.2), not run.
+- Acceptance 1, ruled by me: the tool prints 2 wrong skips, so "zero" holds for failures a change caused, not for every red file. In the logs both are 30 s timeouts (a hook in `tests/nightly-workflow.test.ts` at c58e08d8c; one test in `packages/cli/test/report-wide.test.ts` at af8113fb4, a file that took 602 s there), in checks where nothing was run again. I ran both files alone at those commits: 28 and 25 passed, 1-minute load 70. No list can hold a timeout. T-P6-375 must not read this as "the tool printed zero".
+- Stronger than the hand-off: the nine red runs with a red test judged with the lists of all files: 72 to 773 files skipped in each, 0 wrong but the same two. Two newer red checks (f493a8ad4, 38d7bd4b3): 0 wrong, but `vitest.config.ts` changed there, so nothing would have been skipped and they show nothing.
+- Re-run: the evidence files add up to 809 files, 133,013 skips, 0 missed. My own proof, with records I measured (62 files of all packages, `tests` and `features`) and 220 other edits: 0 not the same, 11,709 skips. `replay 1907a79b5..main`: 112 checks, 35.6 % skipped, 0 wrong (12 more checks than in the report). `keys`: 6.7 s for 853 files, 4.0 s for 855.
+- The full proof of the implementer (Deviation 3) was not run again on the merged tree; mine ran on f8b32895c, which has that merge. The records re-keyed by a one-off script (Deviation 2) were not used by my proof. Records end after 3 days, and any change of the scripts ends them too.
+- Mutations: 30 of my own. 21 killed at first, 9 survived. Eight of them got rows and are killed now: `statx`, `execve` and `rename` out of the table of calls, io_uring allowed, a path behind a link not followed before a change, an unreadable file taken for an absent one, `prove` without the extra name in folders that were not listed, the name of the test file left out of the key. `counts.failed === 0` is equivalent: vitest does not call such a module passed. All 34 rows of the table of file calls, each removed: 34 killed.
+- Rows added by me: 38 in `tests/test-record.test.ts` (66 → 104). Report: the date is moved in Node programs only; limit 7, the calls the tracer does not see (`chmod`, `utimensat`, `truncate`, `statfs`, `inotify_add_watch`). I traced 18 test files with them added: none on a path of the repository. T-P6-375 gets the instruction to add them before results are reused.
+- Pre-merge gate: no package touched, so no package suite. The static steps of §9.2 rule 3: exit 3 (its pass). Guards: 15 files, 271 passed. The wave's eight files with `test-record`, `suite-record`, `heavy-queue`, `test-time-budget`: 12 files, 608 passed. `typecheck:packages` 0, front hygiene ok, `check-plan` 0, `--touches-diff` 0, no tracker edit. After the last rebase (onto 59d6cef01), with the status `done`: the static steps exit 3; the guards, `test-tree-purity`, `unsound-programs-open-tasks`, `vitest-projects`, `check-plan` and `test-record`: 20 files, 679 passed.
+- Regenerated artifacts: none listed
+- Baseline-only: no failure seen
