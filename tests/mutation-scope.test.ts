@@ -20,7 +20,8 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * `types/brand.ts` (T-P6-71, new code, not part of the `types.ts` split), `types/substitution.ts` (T-P6-65, new code),
  * `external-reads.ts` (T-P6-89, new code), `ownership/callers.ts` (T-P6-110, new code), `lower/claimed-results.ts`
  * (T-P6-301, new code), `foreign-writes.ts`, `foreign-reach.ts` and `object-names.ts` (T-P6-302, new code),
- * `no-prototype.ts` (T-P6-423, new code), `builtin-at.ts` (T-P6-321, new code), `types/other-modules.ts` (T-P6-413, new code). */
+ * `no-prototype.ts` (T-P6-423, new code), `builtin-at.ts` (T-P6-321, new code), `types/other-modules.ts` (T-P6-413, new code),
+ * `lower/expr/callback-place.ts` (T-P6-334, new code). */
 const FRONT_CORE = front([
   "adapters/effect.ts",
   "builtin-at.ts",
@@ -77,6 +78,7 @@ const FRONT_REST = front([
   "lower/expr/binary.ts",
   "lower/expr/call-claims.ts",
   "lower/expr/call.ts",
+  "lower/expr/callback-place.ts",
   "lower/expr/checker-types.ts",
   "lower/expr/class-members.ts",
   "lower/expr/compound-assignment.ts",

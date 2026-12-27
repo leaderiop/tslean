@@ -51,6 +51,7 @@
     "packages/front/src/lower/expr/binary.ts",
     "packages/front/src/lower/expr/call-claims.ts",
     "packages/front/src/lower/expr/call.ts",
+    "packages/front/src/lower/expr/callback-place.ts",
     "packages/front/src/lower/expr/checker-types.ts",
     "packages/front/src/lower/expr/class-members.ts",
     "packages/front/src/lower/expr/compound-assignment.ts",
