@@ -12,7 +12,10 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/foreign-writes.ts"
+  - "packages/front/src/foreign-reach.ts"
   - "packages/front/src/external-reads.ts"
+  - "packages/front/test/ways-out-of-a-program.test.ts"
+  - "packages/front/test/fixtures/ways-out-of-a-program/**"
   - "packages/front/src/extract.ts"
   - "packages/front/src/adapters/async.ts"
   - "packages/cli/src/commands/verify.ts"
