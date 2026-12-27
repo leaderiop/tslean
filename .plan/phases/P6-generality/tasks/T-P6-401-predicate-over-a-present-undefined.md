@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-277]
 human_gate: null
 touches:
+  - ".plan/OBJECTIVES.md"
   - "packages/front/src/ownership/exact.ts"
   - "packages/front/src/specs.ts"
   - "packages/front/test/predicate-over-a-present-undefined.test.ts"
@@ -71,3 +72,6 @@ Since `tsir/0.19` the two types are two records, and the field of `O` has the ma
 
 ### 2026-12-27T15:03Z · obj-O1 · claimed (slice of O1)
 - The way: only a read of which keys a value has can tell the two types apart, and each needs an exact value. So a name read at a type that takes the marker from a key of its declared type is not exact there. `claimed-results.ts` is not touched: no value it admits is exact. The dependency on T-P6-262 is dropped: a result such a function claims is not exact either.
+
+### 2026-12-27T18:05Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
+- `touches` += `.plan/OBJECTIVES.md`: the line under O1 on a spread after `isK1(x)`, which the task adds.
