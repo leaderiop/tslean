@@ -3,7 +3,7 @@ id: T-P6-413
 title: "A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-27T18:50Z
 size: L
@@ -117,6 +117,23 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 - **Not run:** `pnpm check`, a whole package suite, the DRT mutation run, Stryker.
 - **Deviations:** `naming.ts`, `shapes.ts`, `type-decls.ts`, `program.ts` and `recursive-types.test.ts` are in `touches` and did not change.
 - **After a rebase:** `node scripts/record-tsir.mjs --check`.
+
+### 2026-12-27T21:47Z · obj-O5 · handoff, second part (review)
+- **Tree:** the same branch, code 6f9bfc443, tree 5b2ad079a72957c485df6feb0cf67a35734b3248, rebased onto main 70b9315de, which has the train of 37494589a. The branch no longer stands on T-P6-306, 334, 386, 396 and 406. EL-COMP-018 is 1.18 here and `spec/README.md` 1.447.
+- **Corrects the first part:** `if (!owner.done) return undefined` is no dead guard. A type that a module declares with `declare global` leads back to its module by no import, so no cycle is found before the collection. It has a comment and a row (`a-before.ts`, `m-*.ts`, `use-global.ts`) that fails without it. A loud error there would have ended the extraction of such a program.
+- **Added since the first part:** types named through a namespace or an `import x = N.T` are followed. A class of another module is read by the imports of its types: a module that needs another only for a value, which holds its type, was refused without the `"types"` reach of `ownerCollection` (`use-value-back.ts`).
+- **Mutants**, repeated on the final sources (`packages/*/src` is the same since 8936b3009): 51, all killed. One survived the first run, the reach of `ownerCollection`; the row above kills it.
+- **`record-tsir --check`:** one recording was stale, that of this task: it gained the ninth realm assumption of T-P6-322. It was made again, and its test passes.
+- **Step 88:** was stale by this change and is regenerated. No count of the generality census changes; two messages of zod name the module that refuses `Primitive`, and two rows of the report trade their text. **Step 71** (qadi): stale by this change and regenerated.
+- **Census of qadi against main 70b9315de:** extracted 98 → 110, types 292 → 306, refused 537 → 511. 26 declarations are better, none is worse, none is missing. `TSL-E118` 102 → 1.
+- **The codes that rise:** each declaration that has a code it did not have on main is refused there with `TSL-E118`, but five, which had `TSL-E116` or `TSL-E214`. So each is the next reason, not a new refusal:
+  - `TSL-E108` 5 → 26: one cause. `AllowingTrace = Trace & { readonly allowed: true }` and `DenyingTrace` in `Decision.ts` are no merge of records, and `Decision`, `DecisionOutcome`, `SinkRecord`, `StoredRecord` and what holds them name that refusal.
+  - `TSL-E101` 39 → 58: a stored `unknown` in a class or a generic instance (`EvaluationError`, `AllOf`, `DecisionRecord`), in a module constant (`NO_CHILDREN`, `DENIAL_TEXT`), or used in an expression.
+  - `TSL-E213` 65 → 87: calls of functions of other modules (`evaluate`, `foldPolicyCases`, `mergeFields`). This comparison reads each file alone, so their modules are not there; the functions that call them were not reached before.
+  - By one to three: `TSL-E104`, `TSL-E103`, `TSL-E115`, `TSL-E205`; `TSL-E217` and `TSL-E401` behind the `make…Name` functions.
+- **Checks on this tree:** 137 affected test files: 7352 passed, 2 failed, both the sweep's list of reads (one pair too many since the rebase), corrected, and the list tests and the target `expr` run again: 12 passed. Steps 12, 60, 70, 71 (determinism), 72, 74, 83, 84, 85, `check-ccr`, `check-links`, `check-registries`, `check-subset-rules`, `check-doc-examples`: exit 0.
+- **Found, the same on b14071749 without this change, not repaired here (T-P11-30):** in two modules that import each other's types, a record that holds a class of the cycle (`interface I { c: C | null }`, `class C { i: I | null }`) is accepted, and Lean rejects a call that passes one from a third module.
+- **Not run:** `pnpm check`, a whole package suite, the DRT mutation run, Stryker.
 
 ### 2026-12-27T22:20Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the link of the program, the layout, the source map and the location of a failure. A module that another imports back for a type alone lost functions; its types go to `Shapes.lean`. `program.ts` and `translation.ts` are held by other claimed tasks (T-P6-350, 351, 358, 382, 407, 410) at other functions; who lands second rebases.
