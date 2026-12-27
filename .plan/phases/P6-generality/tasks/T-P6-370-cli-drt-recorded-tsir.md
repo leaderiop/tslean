@@ -3,7 +3,7 @@ id: T-P6-370
 title: "CLI and DRT tests that only need TSIR read the recording"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: wf198-impl-T-P6-370
 claimed_at: 2026-12-26T22:49Z
 size: M
@@ -72,7 +72,7 @@ The CLI tests use 1,710 processor seconds of a full check, and about two thirds 
 ## Acceptance criteria
 - [x] The table is in the report, with seconds before and after
 - [x] No test about the pipeline as a whole was moved
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -109,3 +109,19 @@ The CLI tests use 1,710 processor seconds of a full check, and about two thirds 
   5. The guard's sample text named `../src/report.ts`, which exists at the root and starts processes, so `vitest-projects` (d) took the guard for a spawning test. The sample has another name now.
 - Open: the gain is in what a change of the front end makes run again. The seconds of a full run hardly change: 53 starts of the checker less, about 16 s elapsed of 2,899 processor seconds; the rest is Lean and Node.
 - Next: a reviewer may start with `KEEP_FRONT` and the "stays" reasons of the table
+
+### 2026-12-27T00:05Z · wf198-rev-T-P6-370 · review → done
+- Verdict: **approved**, merged under PROTOCOL §9.2 (no full check before the merge). Rebased onto `main` without a conflict; the commands below ran on the tree rebased on a4232e13c. `main` then moved by plan commits only, so nothing but the plan check and the two tests of the last line ran again.
+- Added by the reviewer: the guard did not see the CLI's door when a test reaches it through a helper of the tests (`test/support/*.ts`); it judged the test file's own text only. The door now counts as the front end in every file of the test tree, with a row for it. Mutants: the replacement removed, the pattern of the door broken, and `support/verify-run.ts` importing the door: all three killed.
+- Acceptance: the table has the 86 files that exist, with "before" for each and "after" for the 40 measured again. The seconds themselves were not measured again by the reviewer. In the 28 moved files the number of `expect` and of `it` equals `main`'s (`pipeline` has one more); the files that start a command on a project keep it.
+- Runs:
+  - `heavy.mjs --kind suite -- npx vitest run packages/cli` exit 0 (54 files, 1045 tests, the corpus digest among them); `packages/drt` exit 0 (32, 573); `packages/translate` exit 0 (342, 4786)
+  - `node scripts/record-tsir.mjs --check` exit 0: 400 recordings are what the front end gives
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff`, and `--check` of the goldens, the corpus and the loop examples: exit 0
+  - `run-check.mjs --step` with the 17 static steps: exit 3, its pass
+  - every `*guard*` test, the eight named files of the wave and `check-extract-callers`: exit 0 (24 files, 597 tests)
+- Probes: loading `verify`, `drt`, `report`, `analyze`, `target`, `drt-corpus` or the door itself in a fresh Node loads no file of the front end (`commands/extract.ts` loads `write.ts` alone).
+- Mutations: 13 run, 13 killed. Besides the three above: the front end re-exported at the top of the door; `verify` importing the front end statically, by a destructured and by a plain `await import`; the mapping of `ProjectErrors`; the schema domains dropped (the tests of `extract` and `pipeline` let it live, `gen-tsir-goldens --check` kills it, as before this task); `analyze` ignoring the extraction it is given; its rethrow of `ProjectRefused`; a fixture edited without a new recording; an entry taken off a list of recordings.
+- Deviations 1 to 5 of the implementer: accepted. T-P6-397 on `main` depends on this task and lists `reliance-id-collision`.
+- Baseline-only: no failure at all. Full check: deferred to the sentinel.
+- After the status: `npx vitest run tests/test-tree-purity.test.ts tests/unsound-programs-open-tasks.test.ts`, exit 0
