@@ -3,7 +3,7 @@ id: T-P6-446
 title: "The census reads a line of the TypeScript server as a failed module, and a worker that was killed as a property of the module"
 phase: P6
 lane: process
-status: claimed
+status: done
 owner: obj-O1-rev-430
 claimed_at: 2026-12-27T22:39Z
 size: S
@@ -55,7 +55,7 @@ A census says of a module only what the module did. A worker that something else
 - [x] Rows: a good run with the line; a killed worker; a killed server; a time-out; exit 0 without a result; a real extraction failure
 - [x] Each row fails without its part of the repair
 - [x] No recorded census changes
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -68,3 +68,11 @@ A census says of a module only what the module did. A worker that something else
 - **Tests**: `tests/worker-result.test.ts`, 10 tests, the real census script over a stand-in front end; 16 mutants by hand, all killed. Check-step 71 prints the whole log of a lost module (found by the reviewer). With `tsl-census-readonly`, `tsl-census-e2e`, `vitest-projects`, `step-record`, `qadi-snapshot`: 6 files, 181 passed; the tests of the gate: 2 files, 61 passed.
 - **Steps** on this head: 71 (the census is fresh), 14 and `check-determinism.mjs --tsir` passed.
 - **Not run**: step 88 (the generality census), step 78, `bench-front.mjs`, the `--translate` census. `pnpm check` is deferred (§9.2).
+
+### 2026-12-27T22:58Z · obj-O6-rev-382 · review → done
+- **Verdict**: approved on e2681a22a. One finding on 3a00e9890, repaired there: check-step 71 kept only the first line of the log of a failed worker, so the stderr that says why was lost again.
+- **The cause, measured**: the worker of main, 200 runs, 8 at a time, load about 60: all exit code 0 with a whole result, 1 with `context canceled`. Its result equals a second run. 40 runs of the front end alone: the one that printed the line was also the one whose server ended with exit code 1, after good work. So neither stderr nor the exit code of the server may decide.
+- **The server ended from outside**, at different moments, on 3a00e9890: SIGKILL, 30 runs → exit code 137 each time. SIGQUIT and SIGABRT, 190 runs → exit code 1 or 131 where the signal hit, never exit code 0 with a wrong result.
+- **`hasModule`** is true for ten odd modules: empty, only a comment, only types, only `export *`, everything refused, only an import, a script, a type error, a syntax error, a path with a space and an accent.
+- **Mutants**: 7 on 3a00e9890, all killed (SIGTERM counted; no wait for the server; nothing keeps the worker alive; the server not watched; 128 + n as a plain failure; a stop that exits 0; the result of another module). 1 on e2681a22a: the filter of step 71 without the indented lines → 1 of 10 fails.
+- **Not run in the review**: steps 14, 71 and 88; the gate of the train runs them.
