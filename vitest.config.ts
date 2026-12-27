@@ -353,6 +353,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/many-conditional-spreads.test.ts",
   "packages/translate/test/every-test-is-a-boolean.test.ts",
   "packages/translate/test/json-parse-of-a-tag.test.ts",
+  "packages/translate/test/kept-functions.test.ts",
   "packages/translate/test/text-cast-to-a-tag.test.ts",
   "packages/translate/test/optional-tag-is-no-variant.test.ts",
   "packages/translate/test/tag-test-of-another-discriminant.test.ts",
