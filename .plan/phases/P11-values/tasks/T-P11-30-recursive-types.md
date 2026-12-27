@@ -50,7 +50,7 @@ Lean accepts a recursive type only where it can see that the recursion is positi
 ## Instructions
 1. A `Map` of the type: a nested inductive over a list of pairs, with the map operations over it. Test first what Lean accepts.
 2. A function that returns the type is fine; one that takes it is not positive: an opaque handle or a refusal with that reason.
-3. Types that are recursive between modules go in one shared module, as the cyclic-module task does for functions.
+3. Taken out: types that are recursive between modules are T-P6-445.
 
 4. Withdrawn by obj-O5: a class on a cycle of modules (`interface I { c: C | null }`, `class C { i: I | null }`) builds in Lean on main 70b9315de and equals Node, also in a list and in a field. It was seen on b14071749 alone.
 5. From the review of T-P6-413, refused before it too: two modules each give an alias to the same union of imported interfaces (`type E = Lit | Neg`, `type F = Neg | Lit`); in a third module both are one of the two declarations, and a call with the other is refused `TSL-E512`.

@@ -91,5 +91,5 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 ### 2026-12-27T19:36Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the panic sweep, which gets a target for the reads of `other-modules.ts`, and the program of that target and of the front test.
 
-### 2026-12-28 · obj-O5 · plan amendment (PROTOCOL §6.3)
+### 2026-12-27T22:20Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the link of the program, the layout, the source map and the location of a failure. A module that another imports back for a type alone lost functions; its types go to `Shapes.lean`. `program.ts` and `translation.ts` are held by other claimed tasks (T-P6-350, 351, 358, 382, 407, 410) at other functions; who lands second rebases.

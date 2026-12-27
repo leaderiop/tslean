@@ -180,6 +180,7 @@ Cases:
 - T-P6-413 — A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration
 - T-P6-426 — The operand of a spread in a list or in the arguments of a call has no place: a literal with an empty list there is refused TSL-E116, and the entries of a spread map TSL-E512
 - T-P6-438 — An intersection that narrows a field of a record is refused TSL-E108: `Trace & { readonly allowed: true }`
+- T-P6-445 — Modules whose recursive types name each other are refused TSL-E118: their types are collected together
 - T-P6-406 — `Object.freeze` of a literal that holds a list, a `Map` or a `Date` is refused TSL-E305
 
 Found on the way (one line each: the program, what happens, what should happen):
