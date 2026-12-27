@@ -4,6 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { describeDeath, liveFiles, memoryOfTree, noteLive, reportsLive, scoped, watchTree } from "../scripts/lib/memory-scope.mjs"
+import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
 import { hasGrown } from "../scripts/lib/test-reuse.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
 
@@ -72,16 +73,19 @@ describe.each(WAYS)("a run that needs more than its limit, %s", (_way, way) => {
     expect(await big.ended).toBe(137)
     expect(big.out()).toMatch(/heavy: RED, ended for its memory: the limit is 0\.4 GiB, its peak was (?:0\.[3-9]|1\.\d) GiB\. No test file is known to have been live\. Nothing of this run counts as green\./)
     expect(readdirSync(path.join(dir, "slots")).filter((name) => name.startsWith("slot-"))).toHaveLength(1)
+    const unit = /tsl-run-\S+\.scope/.exec(big.out())?.[0]
+    expect(unit === undefined, "the two ways").toBe(!HAS_SYSTEMD || "TSL_HEAVY_NO_SCOPE" in way)
+    if (unit !== undefined) expect(spawnSync("systemctl", ["--user", "show", unit, "-p", "ActiveState", "--value"], { encoding: "utf8" }).stdout.trim(), "the dead scope is not left behind as failed").toBe("inactive")
     writeFileSync(path.join(dir, "go"), "")
     expect(await beside.ended).toBe(0)
     expect(beside.out()).toContain("done")
     expect(beside.out()).not.toContain("RED")
   })
   it("is red also when only a child took it and the command says that all is well", async () => {
-    const both = run(["sh", "-c", `sleep 30 & echo $! > "${dir}/other"; "${process.execPath}" -e '${EATS}'; echo fine; exit 0`], way)
+    const both = run(["sh", "-c", `sleep 30 & echo $! > "${dir}/other"; (sleep 30 & echo $! > "${dir}/orphan"); "${process.execPath}" -e '${EATS}'; echo fine; exit 0`], way)
     expect(await both.ended).toBe(137)
     expect(both.out()).toContain("RED, ended for its memory")
-    await vi.waitFor(() => expect(alive(Number(readFileSync(path.join(dir, "other"), "utf8")))).toBe(false), { timeout: 5000 })
+    for (const left of ["other", "orphan"]) await vi.waitFor(() => expect(alive(Number(readFileSync(path.join(dir, left), "utf8"))), left).toBe(false), { timeout: 5000 })
   })
   it("a child with a group of its own dies with it", async () => {
     const child = `const { spawn } = require("node:child_process"); const one = spawn(process.execPath, ["-e", ${JSON.stringify(`${EATS}; setInterval(() => {}, 1000)`)}], { detached: true, stdio: "ignore" }); require("node:fs").writeFileSync(${JSON.stringify(path.join(dir, "eater"))}, String(one.pid)); setTimeout(() => {}, 15000)`
@@ -127,10 +131,13 @@ describe.each(WAYS)("a run that needs more than its limit, %s", (_way, way) => {
     writeFileSync(path.join(dir, "vitest.config.mjs"), `export default { test: { fileParallelism: false, pool: "threads" } }\n`)
     test("quick.test.mjs", `/* the larger file runs first: ${"x".repeat(5000)} */`)
     test("big.test.mjs", "const all = []; for (let i = 0; i < 80; i++) { all.push(Buffer.alloc(5e7, 1)); await new Promise((r) => setTimeout(r, 20)) }")
-    const both = run(["npx", "vitest", "run"], { ...way, TSL_HEAVY_MEMORY_LIMIT: "1.5" }, { cwd: dir })
-    expect(await both.ended).toBe(137)
-    expect(both.out()).toMatch(/✓ quick\.test\.mjs/)
-    expect(both.out()).toContain("Live test files: big.test.mjs. Nothing")
+    symlinkSync(path.resolve("scripts"), path.join(dir, "scripts"))
+    for (const command of [["npx", "vitest", "run"], ["npx", ...ratchetVitestArgs(path.join(dir, "report.json"))]]) {
+      const both = run(command, { ...way, TSL_HEAVY_MEMORY_LIMIT: "1.5" }, { cwd: dir })
+      expect(await both.ended).toBe(137)
+      expect(both.out()).toMatch(/✓ quick\.test\.mjs/)
+      expect(both.out(), command.length === 3 ? "a suite" : "as the full check starts it").toContain("Live test files: big.test.mjs. Nothing")
+    }
   })
 })
 
@@ -186,5 +193,25 @@ describe("a check nobody put into a scope", () => {
       console.log(JSON.stringify([before, signal, scope.kills(), scope.inside, scope.stop().peak > 0.3]))`
     const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 30_000 })
     expect(JSON.parse(result.stdout)).toEqual([0, "SIGKILL", 1, true, true])
+  })
+  it.skipIf(!HAS_SYSTEMD)("is red also when its step overlooks the death of a child, and that step has no record", () => {
+    const steps = path.join(dir, "steps")
+    mkdirSync(steps)
+    writeFileSync(path.join(steps, "70-eats.mjs"), `
+      import { spawnSync } from "node:child_process"
+      export const title = "eats"
+      export const inputs = { files: ["package.json"] }
+      export function run() { console.log("RAN", spawnSync(process.execPath, ["-e", ${JSON.stringify(EATS)}]).signal); return 0 }`)
+    const check = () => {
+      const { status, stdout, stderr } = spawnSync(process.execPath, ["scripts/run-check.mjs", "--step", "70-eats"], { encoding: "utf8", timeout: 60_000, env: environment({ TSL_CHECK_STEPS_DIR: steps, TSL_PARTIAL_OK: "1", TSL_CHECK_FRESH: "", GITHUB_ACTIONS: "", XDG_CACHE_HOME: path.join(dir, "cache") }) })
+      return { status, out: `${stdout}${stderr}` }
+    }
+    for (const _ of [1, 2]) {
+      const { status, out } = check()
+      expect(out).toContain("RAN SIGKILL")
+      expect(out).toContain("run-check: RED, ended for its memory: the limit is 0.4 GiB")
+      expect(out).not.toContain("all steps passed")
+      expect(status).toBe(137)
+    }
   })
 })

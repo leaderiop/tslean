@@ -286,6 +286,8 @@ let finished = false
 /** The scope of this check with its limit on memory (T-P6-444), or null: heavy.mjs has made one around it, or the user has no systemd. */
 let memoryScope = null
 let liveDir = null
+/** Another limit is read only with a private slot directory, as the knobs of heavy.mjs are. */
+const memoryLimit = (process.env.TSL_SLOT_DIR && Number(process.env.TSL_HEAVY_MEMORY_LIMIT)) || MEMORY_LIMITS.full
 /** Exit code of a check a process of which the kernel ended for its memory, as after a SIGKILL. */
 const OUT_OF_MEMORY = 137
 
@@ -308,9 +310,9 @@ function finish(code) {
   finished = true
   const kills = memoryScope?.kills() ?? 0
   const use = memoryScope?.stop() ?? null
-  if (use !== null) console.error(`run-check: ${describeUse(use, MEMORY_LIMITS.full)}`)
+  if (use !== null) console.error(`run-check: ${describeUse(use, memoryLimit)}`)
   if (kills > 0) {
-    console.error(`run-check: ${describeDeath({ limit: MEMORY_LIMITS.full, peak: null, live: liveFiles(liveDir) })} The kernel ended ${kills} of its processes.`)
+    console.error(`run-check: ${describeDeath({ limit: memoryLimit, peak: null, live: liveFiles(liveDir) })} The kernel ended ${kills} of its processes.`)
     code = OUT_OF_MEMORY
   }
   printSummary()
@@ -407,7 +409,8 @@ async function runCheckStep(step, { reuse = true } = {}) {
   let returned
   const status = await timed(name, async () => (returned = await step.run()))
   // Only an explicit 0 is recorded: a step that threw, returned nothing or set an exit code is not known to be green.
-  record.settle(returned === 0 && !process.exitCode)
+  // A step may overlook that the kernel ended its child: then its green is no record.
+  record.settle(returned === 0 && !process.exitCode && (memoryScope?.kills() ?? 0) === 0)
   if (status !== 0) finish(status)
 }
 
@@ -533,7 +536,7 @@ async function enterHeavyPhase(runTmp, originalTmp, slotDir, kind = null) {
   if (kind !== null) capTestWorkers(process.env, kind)
   liveDir = path.join(runTmp, "live")
   process.env[LIVE_DIR] = liveDir
-  memoryScope = enterScope(MEMORY_LIMITS.full)
+  memoryScope = enterScope(memoryLimit)
   if (memoryScope === null) console.error("run-check: no scope of systemd here: nothing limits the memory of this check")
   else if (!memoryScope.inside) console.error("run-check: systemd has not moved this check into its scope in 10 s: what starts before that has no limit on its memory")
   console.log(`run-check: heavy phase holds ${slot.name}${kind === null ? ` of ${slots}` : ""} in ${slotDir}`)

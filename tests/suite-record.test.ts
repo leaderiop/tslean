@@ -316,6 +316,22 @@ describe("heavy.mjs --kind suite: a change makes it run, and a fault is found", 
 })
 
 describe("heavy.mjs --kind suite: what is not recorded", () => {
+  it.each([["the user's systemd", ""], ["the watch", "1"]])("a run that dies of its memory after a green summary, with %s (T-P6-444)", (_title, noScope) => {
+    const eats = "const all = []; const more = () => { all.push(Buffer.alloc(5e7, 1)); if (all.length < 60) setTimeout(more, 10) }; more()"
+    put(path.join(bin, "npx"), `#!/bin/sh\necho "$*" >> "${dir}/runs"\ncat "${dir}/summary"\n[ -e "${dir}/calm" ] || "${process.execPath}" -e '${eats}'\nexit 0\n`, 0o755)
+    const session = { XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS: process.env.DBUS_SESSION_BUS_ADDRESS }
+    const limited = () => suite({ ...session, TSL_HEAVY_MEMORY_LIMIT: "0.4", TSL_HEAVY_NO_SCOPE: noScope })
+    for (const count of [1, 2]) {
+      const dead = limited()
+      expect([dead.status, dead.stdout]).toEqual([137, SUMMARY])
+      expect(dead.stderr).toContain("heavy: RED, ended for its memory")
+      expect(dead.stderr).not.toContain("RECORDED")
+      expect(runs()).toBe(count)
+    }
+    writeFileSync(path.join(dir, "calm"), "")
+    expect(limited().stderr).toContain("RECORDED")
+    expect(limited().stdout).toContain("REUSED")
+  })
   it("a red run is never reused", () => {
     put(inRoot("packages/demo/src/a.ts"), "BUG\n")
     commit()
