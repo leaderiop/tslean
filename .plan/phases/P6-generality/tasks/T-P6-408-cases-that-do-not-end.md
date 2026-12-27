@@ -3,7 +3,7 @@ id: T-P6-408
 title: "A case that does not end waits 5 s and then 30 s, at every case: five DRT mutants hold a complete run for hours, and a user whose function does not end waits as long"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-27T15:01Z
 size: M
@@ -65,7 +65,7 @@ A case with no answer waits the limit (5 s) and is tried again on fresh processe
 - [x] The five mutants measured before and after, the whole run by calculation
 - [x] `.reports/tsl/drt/pr.json` as step 80 writes it is byte-identical
 - [x] Hand-applied mutants of each new branch are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 → deferred to the sentinel (PROTOCOL §9.2)
 
 ## Out of scope
 - The keys of the DRT mutation results (T-P6-402); the start of a worker (T-P6-405).
@@ -184,3 +184,10 @@ A case with no answer waits the limit (5 s) and is tried again on fresh processe
 - Probes: 14 changes, all red. They ran before the last change of the test file (whole runs, fixture names, side by side), which touches none of the rows that caught them.
 - `pnpm check`: not run (PROTOCOL §9.2). Not rebased.
 - Next: the reviewer reads the difference to cd1744a01.
+
+### 2026-12-27T20:30Z · obj-O7-rev-408 · third review → done, merged with T-P6-405
+- Read: `8a2d7786c..20544dae7`. The fault of the joint trial is gone: a request that takes 200 ms with a short limit of 30 ms is `timeout` on both sides, with this process held up for 0, 60, 150, 400, 700 and 1,000 ms. The row of lanes and shards, free and held up for 30 ms, 200 ms and 1 s at a time: 8 of 8 runs on cd1744a01 at a load of 45 to 62.
+- Can a case still get two verdicts by the load? In three places, all in EL-COMP-009 §8.5: work very near the limit; an `async` call that waits about as long as the short limit or longer; a side that crashes between the short limit and the full one, which is stopped before or reported as a crash. The last errs towards the finding.
+- Can a case without an end count as agreeing? No: over the limit it is `timeout`, so `div?` or a divergence, and it never adds to the cases that agree.
+- Two oracles that end in one turn, found in this review: a crash is a crash whatever time was read. Rows with real processes in both orders.
+- The gate of §9.2 judges the rebased tree of both tasks (`node scripts/gate.mjs --task T-P6-405 --task T-P6-408`).

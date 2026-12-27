@@ -3,7 +3,7 @@ id: T-P6-405
 title: "The start of a worker of the TypeScript runner costs what a thread costs"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-27T14:28Z
 size: M
@@ -54,7 +54,7 @@ A call that runs alone (`isolation: "per-call"`) starts a worker thread. The sta
 - [x] The handoff has the parts of a start, the counts, the ceiling, and the time a user waits for `ts-lean drt --profile pr`, old and new
 - [x] `npx vitest run packages/drt/test/worker-isolation.test.ts` → exit 0, with a row for each property
 - [x] The reports of step 80 by the old and the new runner are equal
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 → deferred to the sentinel (PROTOCOL §9.2)
 
 ## Out of scope
 - Which modules need a worker for each call (`mutatesCaptures`), and how many cases are run.
@@ -157,3 +157,8 @@ A call that runs alone (`isolation: "per-call"`) starts a worker thread. The sta
 - Signals: 32 runs of three runners with SIGINT or SIGTERM, 16 of them sent twice: ended by the signal within 0.2 s, only the own directory removed.
 - Left as it is: a program that closes the runner's own port while it holds a timer is called twice before it is `died`; the phase `settlePhase(id)` counts as "not begun". It fails, it never passes.
 - 7 files of the runner → 259 passed on 1c41cd766; `tsc` → no error. Not run: the joint trial, step 80, the package suite (the train's gate).
+
+### 2026-12-27T20:30Z · obj-O7-rev-408 · review → done, merged with T-P6-408
+- The approval is that of obj-O2-rev-405 above. This entry is the train: T-P6-405 and T-P6-408 rebased onto main after T-P6-402 and T-P6-404, with the rows of the review (aaa130651). No conflict; EL-COMP-009 1.42, spec/README 1.441.
+- T-P6-408 changes the ledger of the worker on top of this task: `left` is what a call leaves, `before` what was there when an async call began, `total` what it was given; the phase `settlePhase(id)` counts as begun. All rows of `not-begun`, `worker-isolation` and `compile-cache` stand.
+- The gate of §9.2 for both: in the entry of T-P6-408.
