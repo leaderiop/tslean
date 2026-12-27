@@ -927,9 +927,9 @@ class Reader {
 
   /** Evaluates `expr` from `state`. `named`: a function value it answers is only bound to a name, and judged where the name is used. */
   #expr(expr: TsirExpr, state: State, named = false): Walk<State> {
-    return deeper(this.#evaluate(expr, state, named))
+    return deeper(this.#pass(expr, state, named))
   }
-  *#evaluate(expr: TsirExpr, state: State, named: boolean): Walk<State> {
+  *#pass(expr: TsirExpr, state: State, named: boolean): Walk<State> {
     switch (expr.k) {
       case "lambda":
         if (!named) yield* this.#hold(expr)

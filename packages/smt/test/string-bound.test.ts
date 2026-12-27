@@ -313,3 +313,29 @@ describe("stringBound (T-RUN-10)", () => {
     expect(stringBound(fnOf(tsir), undefined, 3, types).bound).toBe(6)
   })
 })
+
+describe("the walk for the bound (T-P6-435)", () => {
+  const boundOf = (type: TsirType, body: readonly TsirStmt[] = []): number => {
+    const module = moduleOf("f", [{ name: "a", type }], body, [])
+    return stringBound(module.functions[0]!, undefined, 3, programTypeTable([module])).bound
+  }
+
+  it("enters a type that is held twice once, however many ways lead to it", () => {
+    let reads = 0
+    const leaf = Object.defineProperty({ k: "lit" }, "value", { enumerable: true, get: () => (reads++, "FLASH") })
+    let type = x<TsirType>(leaf)
+    for (let i = 0; i < 18; i++) type = x({ k: "tuple", elems: [type, type], readonly: true })
+    expect(boundOf(type)).toBe(5)
+    expect(reads).toBeLessThan(10)
+  })
+
+  it("does not use the stack for the depth of a type or of an expression", () => {
+    let type = litType("FLASH")
+    let sum = op("add", len(v("a", STR)), n(1))
+    for (let i = 0; i < 50_000; i++) {
+      type = x({ k: "array", elem: type, readonly: true })
+      sum = op("add", sum, n(1))
+    }
+    expect(boundOf(type, [ret(sum)])).toBe(5)
+  })
+})
