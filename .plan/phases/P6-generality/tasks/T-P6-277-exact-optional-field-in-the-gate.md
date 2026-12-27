@@ -3,7 +3,7 @@ id: T-P6-277
 title: "The DRT gate gives a spread source an explicit `undefined` in an optional field, which its type does not allow: a false divergence"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O1-277
 claimed_at: 2026-12-27T02:50Z
 size: S
@@ -81,8 +81,8 @@ Under `exactOptionalPropertyTypes` the gate calls it with `[{ rec: 0 }, { rec: u
 2. Find out what the TSIR says of a field that admits `undefined` when present, and draw a present `undefined` only there. Where the flag is off, `rec?: number` does admit it: say what the gate does then.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/drt/test/exact-optional-field.test.ts` → exit 0, red before the fix
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/drt/test/exact-optional-field.test.ts` → exit 0, red before the fix (exit 0, 6 passed; without the generator's part of the fix 4 of the 6 fail)
+- [x] Hand-applied mutants of the changed rule are killed (48 mutants: 43 killed, 3 equivalent, 2 guard one thing and are killed together; list in the handoff)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -135,3 +135,17 @@ Under `exactOptionalPropertyTypes` the gate calls it with `[{ rec: 0 }, { rec: u
 ### 2026-12-27T02:50Z · obj-O1-277 · blocked → claimed
 - By a decision of the orchestrator this task goes before the slice of `obj-O5`, which is being rebuilt: T-P6-279, T-P6-305 and T-P6-349 leave `depends_on`, and give up `types/map-type.ts`, `types/naming.ts`, `types/structural.ts` and `lower-panic-sweep.ts` for now.
 - Shared, by the same decision: `packages/drt/src/arbitrary.ts` with T-P6-352, the function `buildRecordAt` included (this task merges first, T-P6-352 rebases over it); `packages/front/src/ownership/exact.ts` with T-P6-344 and T-P6-398, `spec/components/007-ownership-tier1.md` with T-P6-299, T-P6-322 and T-P6-344, and `spec/components/009-drt-encoding.md` with T-P6-352, in other functions and sections.
+
+### 2026-12-27T10:14Z · obj-O1-277 · claimed → review
+- **Rebase:** on `main` at 2c5ee0f3d. Conflicts in `spec/README.md` only (revision 1.434). The branch changes nothing in `packages/front/src/lower` or `packages/translate/src`, so no old copy of a moved function came back; `moved.cjs` finds 0 declarations in another file. The recordings that T-P6-388 and T-P6-274 brought are made again at `tsir/0.19`.
+- **Changed since 67c8a8089:** `packages/cli/test/drt-exact-optional-field.test.ts` reads recordings and starts no front end. The guard of T-P6-370 (`translate-front-free-guard`) asks for it and was red. Same assertions.
+- **Reports, claims part against `main`** (`jq '{verdict, steps, summary, register, theorems}'`), two differences: the step detail says `tsir/0.19`, and the record `RecordMeaningSignedAtSignerIdSignerRole` has another hash in its name, because `signerRole` admits a present `undefined`. Verdict pass, 956 of 956 theorems PROVEN, no status and no register id changed. The verify report was made again after `drt/pr.json`, which it reads; the digest follows it.
+- **`drt/pr.json`:** PASS, 0 divergences. Two TSIR hashes. `describeSignature`: ok 124 → 112, outside the model 76 → 88 (`nonIntegral` 39 → 52, `unsafeNumber` 37 → 36), a rise of the outside pin: its cases are other random draws, since an optional field is drawn in another way, and its Lean text changes by the name of the record alone. `distinctInputs` of six functions. One more line in `blindSpots`, which T-P6-315 added to the source without making this report again.
+- `drt/mutation.json`: `--check-fresh` → exit 0 (corpus 4d7384eaa4f1ba4d, 600 mutants), no new run.
+- **Tests:** `npx vitest run --maxWorkers=8` over 172 affected files, all guards and source readers included → exit 0, 5933 passed. It ran at 5000495af; after it `main` brought plan files, `scripts/check-plan.mjs` and `tests/check-plan.test.ts` only.
+- **Check-steps**, each alone, exit 0: 10, 11, 12, 13, 53, 60, 65, 66, 67, 70, 71 (both), 72, 73, 74, 75, 76, 77, 79, 80 (both), 81, 82, 83, 84, 85, 86, 88. After the last rebase, 10 again (exit 3, its pass). `record-tsir.mjs --all` wrote what is committed; the three spec checks → 0; `check-plan.mjs --touches-diff T-P6-277` → all inside.
+- **Outputs:** "compare-outputs: 616 of 621 programs changed (outcome 21, TSIR 616, Lean 21); 5 new, 0 gone; 1 with an error thrown on both sides; 7ed4e85be → worktree". Every TSIR has the new version. The 21 were read at full width: no declaration is refused that was accepted. They are records with another name, records that are now two (7 fixtures), and in `panic` and `spread-with-an-empty-array` a result at another declared record of the same shape.
+- **Mutants:** the 48 of the entries above ran on earlier trees; the code they change is the same. Run again now: `true ? fc.oneof(` in place of `field.admitsUndefined ? fc.oneof(` → 4 tests of `exact-optional-field` and the end-to-end test fail.
+- **Lost programs:** `new Map<K, V>(entries)` and `new Map<K, V>(m)` whose two value types differ by the marker. The refusal is located at the call and says why: "new Map: a mismatched element type: the entries' key or value type differs from the constructed Map's" (T-P6-396). 32 functions that bring such a value into a place in other ways (`concat`, `push`, `Array.from`, spreads, `flat`, `splice`, `Object.entries`, a callback, a conditional, and others) were compared on this branch and on `main` at 900896740: these two are the only difference (8 others are refused on both sides, with the same codes), and what is extracted builds in Lean.
+- **For who rebases over this:** `obj-O5` conflicts in `types/map-type.ts`, `types/naming.ts`, `types/structural.ts` and `spec/README.md`, and shares `ownership/exact.ts`, `support/lower-panic-sweep.ts`, `fixtures/README.md`, `vitest.config.ts` and EL-COMP-005 without a conflict. `recordKey` must keep both parts, the marker of a field and the tag of a variant. Recordings are made again, never merged. T-P6-371 lists all six front files of this task.
+- **Deviations:** `pnpm check` deferred to the sentinel (§9.2). No whole package suite was run: it is the reviewer's gate.
