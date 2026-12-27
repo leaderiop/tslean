@@ -838,6 +838,80 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(message) })
     expect([git(work, "rev-parse", "HEAD"), git(work, "status", "--porcelain"), git(primary, "rev-parse", "main"), ran()]).toEqual([head, "", theirs, []])
   })
+  /** A landing under `subject` with its trackers, what `then` does to main, and a branch that goes on from the landing. */
+  const landedBefore = (subject: string, then: (made: World) => void) => {
+    const made = world({ ...DONE })
+    const { primary, work, commit, gate, ran } = made
+    commit(primary, { "a/list": "1\n2\n3\n4\n5\n6\n" })
+    commit(primary, { "a/x": "1", "a/list": "1\nmine\n2\n3\n4\n5\n6\n" })
+    git(primary, "commit", "-q", "--amend", "-m", subject)
+    const landing = git(primary, "rev-parse", "--short", "HEAD")
+    commit(primary, { ".plan/TRACKER.md": "new" })
+    git(primary, "commit", "-q", "--amend", "-m", "T-P0-01: regenerate both trackers (done)")
+    git(work, "rebase", "-q", "main")
+    commit(work, { "a/more": "1" })
+    const before = git(primary, "rev-parse", "main")
+    then(made)
+    const theirs = git(primary, "rev-parse", "main")
+    git(primary, "reset", "-q", "--hard", before)
+    expect(gate().status).toBe(0)
+    git(primary, "reset", "-q", "--hard", theirs)
+    ran()
+    return { ...made, landing, theirs, head: git(work, "rev-parse", "HEAD") }
+  }
+  const named = ({ primary, commit }: World, subject: string, files: Record<string, string>) => {
+    commit(primary, files)
+    git(primary, "commit", "-q", "--amend", "-m", subject)
+  }
+  const revert = ({ primary }: World) => void git(primary, "revert", "--no-edit", "HEAD~1")
+  const byHand = ({ primary, commit }: World) => void commit(primary, { "a/x": "0", "b/z": "1" })
+  it.each<[string, (made: World) => void, RegExp]>([
+    ["by git revert", revert, /T-P0-01 landed before[^]*T-P0-01: the repair: taken back or changed since in a\/list, a\/x\nWas it taken back/],
+    ["by hand, in part and among other changes", byHand, /taken back or changed since in a\/x\n/],
+    ["or not: the same line was changed again", ({ primary, commit }) => void commit(primary, { "a/x": "2" }), /other commits changed the same lines since, so nobody can tell/],
+    ["before the task landed again", (made) => {
+      revert(made)
+      named(made, "T-P0-01: more", { "a/second": "1" })
+      named(made, "T-P0-01: regenerate both trackers (done)", { ".plan/TRACKER.md": "newer" })
+    }, /T-P0-01: the repair: taken back or changed since in a\/list, a\/x\nWas/],
+  ])("stops when an earlier landing of the task was taken back %s", (_title, then, message) => {
+    const { primary, work, gate, head, theirs, landing } = landedBefore("T-P0-01: the repair", then)
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(message) })
+    expect([git(work, "rev-parse", "HEAD"), git(primary, "rev-parse", "main")]).toEqual([head, theirs])
+    // A person who rebases loses the landing the same way.
+    git(work, "rebase", "-q", "main")
+    expect(gate().status).toBe(0)
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(message) })
+    expect(gate("--merge", "--without", git(primary, "rev-parse", "--short", "main")).out, "another commit").toMatch(message)
+    expect(gate("--merge", "--without", landing).out).toContain("MERGED")
+  })
+  it("goes on after what the message says: the landing is applied again before the new commits", () => {
+    const { primary, work, gate, landing, head } = landedBefore("T-P0-01: the repair", revert)
+    git(work, "reset", "-q", "--hard", "main")
+    git(work, "cherry-pick", landing, `${head}~1`, head)
+    expect(gate().status).toBe(0)
+    expect(gate("--merge").out).toContain("MERGED")
+    expect(["a/x", "a/more"].map((file) => readFileSync(path.join(primary, file), "utf8"))).toEqual(["1", "1"])
+  })
+  it.each<[string, string, (made: World) => void]>([
+    ["it is still there, and other lines of its files changed", "T-P0-01: the repair", ({ primary, commit }) => void commit(primary, { "a/list": "1\nmine\n2\n3\n4\n5\n6\nother\n" })],
+    ["main applied it again", "T-P0-01: the repair", (made) => {
+      revert(made)
+      git(made.primary, "revert", "--no-edit", "HEAD")
+    }],
+    ["it was the landing of another task", "T-P0-011: other", revert],
+    ["the change of another task was taken back that stood between a note and a repair of this one", "T-P0-01: the repair", (made) => {
+      named(made, "T-P0-01: a note", { ".plan/note.md": "1" })
+      named(made, "T-P0-02: other", { "b/x": "1" })
+      named(made, "T-P0-01: more", { "a/second": "1", ".plan/note.md": "3" })
+      named(made, "T-P0-01: regenerate both trackers (done)", { ".plan/TRACKER.md": "newer" })
+      named(made, "T-P0-02: taken back", { "b/x": "0", ".plan/note.md": "2" })
+    }],
+  ])("an earlier landing does not stop the gate when %s", (_title, subject, then) => {
+    const { primary, gate } = landedBefore(subject, then)
+    expect(gate("--merge").out).toContain("MERGED")
+    expect(readFileSync(path.join(primary, "a/more"), "utf8")).toBe("1")
+  })
   it("the settings of a user do not change the commits or move another branch", () => {
     const { primary, work, gate } = stacked(({ work, commit }) => {
       git(work, "config", "rebase.missingCommitsCheck", "error")
@@ -861,7 +935,7 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     expect(existsSync(begun)).toBe(true)
     git(work, "rebase", "--abort")
     git(work, "switch", "-q", "--detach")
-    expect(gate("--merge", "--task", "T-P0-01")).toEqual({ status: 3, out: expect.stringContaining("no branch is checked out") })
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringContaining("no branch is checked out") })
     expect([git(work, "rev-parse", "HEAD"), git(primary, "rev-parse", "main")]).toEqual([head, theirs])
   })
   it.each([

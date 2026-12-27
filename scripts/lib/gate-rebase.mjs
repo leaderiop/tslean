@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { isPlan } from "./gate-rules.mjs"
 
 function run(root, ...args) {
   return spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 })
@@ -45,6 +46,47 @@ export function onMain(root, { base, before, main }) {
     .map(({ commit }) => commit)
 }
 
+/** What says nothing about a landing that was taken back: the plan and the reports change with every landing. */
+const isKept = (file) => file !== "" && !isPlan(file) && !file.startsWith(".reports/")
+
+/**
+ * The earlier landings of `tasks` on `main` that are not, or not surely, whole in the files that would land: `{ last, files, unsure }`. A landing that main
+ * took back lies before the merge base, so no rebase and no merge brings it again, and what was built on it would land without it. How it was taken back
+ * does not matter: each landing is put onto the files again, and what is still there changes nothing. Where both touched the same lines nobody can tell
+ * (`unsure`). A landing is what main has between two commits of the trackers under the name of the task; a commit without that name is not seen.
+ */
+export function goneLandings(root, { main, tasks }) {
+  const files = joinedTree(root, main)
+  if (files === null) return [] // a conflict: the rebase says so
+  const named = new RegExp(`^(?:${tasks.join("|")})(?!\\d)`)
+  const landings = [[]]
+  for (const line of git(root, "log", "--first-parent", "--reverse", "--no-show-signature", "--format=%H %s", main).split("\n")) {
+    const [commit, subject] = [line.slice(0, 40), line.slice(41)]
+    if (subject.includes(": regenerate both trackers")) landings.push([])
+    else if (named.test(subject) && git(root, "diff-tree", "-r", "--name-only", "--no-commit-id", "--root", commit).split("\n").some(isKept)) landings.at(-1).push(commit)
+  }
+  return landings.filter((commits) => commits.length > 0).flatMap((commits) => {
+    const last = commits.at(-1)
+    const again = (...options) => {
+      const result = run(root, "merge-tree", "--write-tree", "--name-only", "--no-messages", ...options, `--merge-base=${commits[0]}^`, files, last)
+      if (result.status !== 0 && result.status !== 1) throw new Error(`git merge-tree failed: ${result.stderr.trim()}`)
+      const [tree, ...conflicts] = result.stdout.split("\n")
+      return { conflicts: conflicts.some(isKept), tree }
+    }
+    // With `ours` every conflict is settled for the files as they are, so what differs then was put back to what it was before the landing.
+    const gone = git(root, "diff", "--name-only", files, again("-X", "ours").tree).split("\n").filter(isKept)
+    const unsure = gone.length === 0 && again().conflicts
+    return gone.length > 0 || unsure ? [{ last: describe(root, last), files: gone, unsure }] : []
+  })
+}
+
+/** The files that `main` and the branch give together, as a tree, or null when they are in conflict. */
+function joinedTree(root, main) {
+  const { status, stdout, stderr } = run(root, "merge-tree", "--write-tree", "--name-only", "--no-messages", main, "HEAD")
+  if (status !== 0 && status !== 1) throw new Error(`git merge-tree failed: ${stderr.trim()}`)
+  return status === 0 ? stdout.split("\n")[0] : null
+}
+
 /** Why the commits after `main` up to `after` are not those after `base` up to `before` but for `left`, one for one and in their order; null when they are. */
 export function lostBetween(root, { base, before, main, after, left = [] }) {
   const [old, made] = [commitsOf(root, base, before).filter(({ commit }) => !left.includes(commit)), commitsOf(root, main, after)]
@@ -65,7 +107,7 @@ export function notReady(root) {
  * Rebases the branch of the worktree `root`, which has no edit, onto `main`. Resolves nothing and drops nothing but what `main` holds already, as a
  * branch that stood on another one does when that one has landed. Returns `left`, the commits left out for that, or `refused`, why it did not: then the
  * branch is where it was. The proof has two parts. Each other commit has its counterpart. And the tree is the one that a merge of the two sides gives:
- * a commit that main took back is still in the merge, so it cannot be left out unseen.
+ * a commit that main took back is still in the merge, so it cannot be left out unseen. A landing before the merge base is the matter of `goneLandings`.
  */
 export function rebaseOnto(root, main) {
   const unready = notReady(root)

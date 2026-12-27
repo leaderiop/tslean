@@ -3,7 +3,7 @@
  *
  *   node scripts/gate.mjs [--task <id>]... [--whole-front]   run the checks the change waits for
  *   node scripts/gate.mjs --list                          say which they are, why, and what is known of them; run nothing
- *   node scripts/gate.mjs --merge [--task <id>]...         merge into main what the gate has judged
+ *   node scripts/gate.mjs --merge [--task <id>]... [--without <commit>]...   merge into main what the gate has judged
  *   node scripts/gate.mjs --wait                          wait for the check no merge waits for, and say how it ended
  *
  * The table is scripts/lib/gate-rules.mjs. The quick checks run first, and a red one stops the gate. Then Lean's libraries are
@@ -17,7 +17,7 @@
  * rebases over them and runs again what they can affect: the quick checks that read the plan, or after code the gate on the merged
  * tree (T-P6-437), with exit code 1 when that is red. What lands is always a tree the gate has judged. A rebase that loses a change stops
  * it, with the branch as it was (scripts/lib/gate-rebase.mjs); a commit that `main` holds already is left out and named. A person rebases when the branch
- * has a merge commit, when `main` took back a commit the branch holds, when there is a conflict, when `main` changed the packages to install, and when both sides changed files no rule knows, or one generated file that no
+ * has a merge commit, when an earlier landing of the task is no longer whole (`--without` names one that is right as it is), when `main` took back a commit the branch holds, when there is a conflict, when `main` changed the packages to install, and when both sides changed files no rule knows, or one generated file that no
  * check of the change makes again (`GENERATED`). Then, under the lock of
  * PROTOCOL §5: the merge (fast-forward only), both trackers, their commit, `--check-trackers`.
  *
@@ -40,7 +40,7 @@ import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
 import { affecting, ALWAYS, CHECKS, CONFIG_ROWS, FRONT_SUITE, isPlan, leftToTheSentinel, pick, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
 import { processStart } from "./lib/check-slots.mjs"
-import { notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
+import { goneLandings, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { LockRefused, primaryCheckout, withMainLock } from "./lib/main-lock.mjs"
 import { changesOf, waitsForStress } from "./lib/stress-lane.mjs"
 
@@ -54,7 +54,7 @@ const seconds = (ms) => `${Math.round(ms / 1000)} s`
 function options() {
   const flag = { type: "boolean", default: false }
   try {
-    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, round: { type: "string" }, for: { type: "string" }, help: flag } })
+    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, round: { type: "string" }, for: { type: "string" }, without: { type: "string", multiple: true }, help: flag } })
     if ([values.list, values.merge, values.wait, values.stress].filter(Boolean).length > 1) throw new Error("--list, --merge and --wait are three commands")
     if (values.round !== undefined && !(values.merge && /^[1-5]$/.test(values.round))) throw new Error("--round is what --merge gives its next round")
     return values
@@ -342,7 +342,7 @@ async function followMain(main, gained, tasks, values, round) {
   await requireGreen(base, tasks, values)
   follow(main)
   say(`main has gained ${gained.length} file(s) outside the plan (${gained.slice(0, 3).join(", ")}${gained.length > 3 ? "…" : ""}): rebased, and the gate runs again on what they can affect`)
-  const args = [...tasks.flatMap((task) => ["--task", task]), ...(values["whole-front"] ? ["--whole-front"] : [])]
+  const args = [...tasks.flatMap((task) => ["--task", task]), ...(values.without ?? []).flatMap((id) => ["--without", id]), ...(values["whole-front"] ? ["--whole-front"] : [])]
   const child = spawn(process.execPath, [import.meta.filename, "--merge", "--round", String(round + 1), "--for", values.for ?? `${process.pid}:${processStart(process.pid)}`, ...args], { cwd: root, stdio: ["ignore", "inherit", "inherit"], detached: true })
   running.add(child)
   return new Promise((resolve, reject) => child.on("error", reject).on("exit", (code) => resolve(code ?? 1)))
@@ -354,13 +354,21 @@ function follow(main) {
   if (left.length > 0) say(`left out, main holds the same change already:\n${left.map((commit) => `  ${commit}`).join("\n")}`)
 }
 
+/** Refuses when an earlier landing of the task is no longer whole in what would land, unless `--without` names it. */
+function requireLandings(main, tasks, values) {
+  const without = values.without ?? []
+  const gone = goneLandings(root, { main, tasks }).filter(({ last }) => !without.some((id) => /^[0-9a-f]{7,}$/.test(id) && git(root, "rev-parse", "--short", id) === last.split(" ")[0]))
+  if (gone.length === 0) return
+  refuse(`${tasks.join(", ")} landed before, and what would land now does not have all of it:\n${gone.map(({ last, files, unsure }) => `  ${last}: ${unsure ? "other commits changed the same lines since, so nobody can tell" : `taken back or changed since in ${files.join(", ")}`}`).join("\n")}\nWas it taken back? Then make a new branch from main, apply its commits again with git cherry-pick, and the new ones after them. Is it as it should be? Then name it: ${gone.map(({ last }) => `--without ${last.split(" ")[0]}`).join(" ")}, and say why in the handoff`)
+}
+
 async function merge(values) {
+  const unready = notReady(root)
+  if (unready !== null) refuse(unready)
   const tasks = tasksOf(values)
   const task = tasks.join(", ")
   const primary = primaryCheckout(root)
   if (path.resolve(primary) === path.resolve(root)) refuse("this is the primary checkout: run it in the worktree of the branch")
-  const unready = notReady(root)
-  if (unready !== null) refuse(unready)
   const first = Number(values.round ?? 1)
   if (first > 1 && !(await judge(values))) {
     say(`NOT MERGED: red on top of ${git(root, "merge-base", "main", "HEAD").slice(0, 9)}, the branch is rebased onto it`)
@@ -371,6 +379,7 @@ async function merge(values) {
     requireCommitted()
     tasks.forEach(requireDone)
     const main = git(root, "rev-parse", "main")
+    requireLandings(main, tasks, values)
     const gained = codeOnMain(main)
     if (gained.length > 0) {
       process.exitCode = await followMain(main, gained, tasks, values, round)
