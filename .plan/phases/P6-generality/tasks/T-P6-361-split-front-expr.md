@@ -3,9 +3,9 @@ id: T-P6-361
 title: "Split `front/src/lower/expr.ts` (5,334 lines) into one module per kind of expression, without changing one byte of output"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf198-impl-T-P6-361
+claimed_at: 2026-12-27T01:23Z
 size: L
 priority: critical-path
 depends_on: [T-P6-218, T-P6-263, T-P6-293]
@@ -15,18 +15,20 @@ touches:
   - "packages/front/src/lower/expr/**"
   - ".plan/mutation-scope.json"
   - "packages/front/test/lower-panic.test.ts"
-  - "packages/front/test/panic-survivors.test.ts"
-  - "packages/front/test/support/lower-panic-sweep.ts"
   - "stryker.config.skip.json"
   - "tests/mutation-scope.test.ts"
   - "tests/t-p5-08-adapter-boundary.test.ts"
   - "tests/builtin-facts-guard.test.ts"
   - "tests/id-grammar-guard.test.ts"
+  - "spec/README.md"
+  - "spec/behaviors/007-p5-library-adapters.md"
+  - "spec/invariants.md"
+  - "spec/traceability.md"
 hub_exclusive: ["packages/front/src/lower/expr.ts"]
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-428
 ---
 
 # T-P6-361 — Split `front/src/lower/expr.ts` (5,334 lines) into one module per kind of expression, without changing one byte of output
