@@ -35,7 +35,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
-import { environment, git, installedPackages, keyScript, machine, MAX_AGE_MS, NOT_INSTALLED_CODE, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
+import { environment, git, installedPackages, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
 
 export { git, MAX_AGE_MS }
 
@@ -252,6 +252,13 @@ const LOAD = /^\/proc\/(?:loadavg|stat|uptime|vmstat|pressure(?:\/.*)?)$/
 /** The parts of the machine every key names already (`shared`), or that belong to the process itself. */
 const MACHINE = /^\/(?:proc|sys|dev)(?:\/|$)/
 
+/**
+ * Where vitest notes, at the end of every run of its own, how long each file took and whether it failed, to choose the order of the next
+ * run. A test that starts vitest reads it, and the other tests of the worktree write it at any time. Only this file: whatever
+ * else changes among the installed packages during a run ends its key.
+ */
+const VITEST_TIMES = /^node_modules\/\.vite\/vitest\/[0-9a-f]{40}\/results\.json$/
+
 const under = (file, dir) => file === dir || file.startsWith(dir === "/" ? dir : `${dir}/`)
 
 /**
@@ -294,11 +301,9 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
     }
     const inside = file.slice(root.length + 1)
     // The installed packages are a part of every key.
-    const parts = inside.split("/")
-    const modules = parts.indexOf("node_modules")
-    // What vitest notes there about its runs is no code; the other tests write it all the time.
-    if (modules !== -1 && !NOT_INSTALLED_CODE.has(parts[modules + 1])) installed.add(inside)
-    if (modules !== -1 || inside === ".git" || inside === ".lake") return
+    const isInstalled = inside.split("/").includes("node_modules")
+    if (isInstalled && !VITEST_TIMES.test(inside)) installed.add(inside)
+    if (isInstalled || inside === ".git" || inside === ".lake") return
     into.add(inside)
   }
   if ((fields.length - 1) % 4 !== 0) return { looks: [], lists: [], none: "the log of the run is not whole", installed: new Set(), seen: new Map() }
