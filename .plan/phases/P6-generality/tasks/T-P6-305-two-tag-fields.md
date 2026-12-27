@@ -7,7 +7,7 @@ status: claimed
 owner: obj-O5
 claimed_at: 2026-12-27
 size: S
-priority: normal
+priority: critical-path
 depends_on: []
 human_gate: null
 touches:
@@ -40,6 +40,8 @@ export function byKindOf(v: { readonly t: { readonly kind: "a"; readonly n: numb
 ```
 
 `extractTypeValid` throws `ts-lean internal error: record slot k not found in {"k":"ref","decl":"…#RecordA-c0673b76f27a"}` (`Enumeration.slotOf`, `packages/tsir/src/flows.ts`). A variant record holds no tag field, so both unions have the record `RecordA-c0673b76f27a`. `programFlowContext` keeps ONE tag field per record (`tags.set(variant.record, decl.tagField)`): the last union wins, and the tag of the other one is looked up as a field. The exception takes the whole program with it.
+
+The same cause gives a **false result** (obj-O5, 2026-12-27): the record says no tag, so the tags `"a"` and `"A"` of one union share a record too. With `const v = { k: "A" as const, n }; const u: { k: "a"; n: number } | { k: "A"; n: number } = v`, `v.k === "A"` is `true` in Node and `false` in Lean. Hence `critical-path` and the edge of T-P6-316.
 
 ## Read first
 - `packages/tsir/src/flows.ts`: `variantTag`, `slotOf`, `programFlowContext`
