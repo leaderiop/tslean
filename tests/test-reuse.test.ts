@@ -411,6 +411,14 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     expect(record.key).toBe(keyNow())
   })
 
+  it("what vitest notes about its runs beside the packages is no change of them", async () => {
+    put("node_modules/.vite/results.json", "1")
+    test(LEAF, '  expect(fs.readFileSync("node_modules/.vite/results.json", "utf8")).not.toBe("")\n  fs.writeFileSync("node_modules/.vite/results.json", "2")')
+    const select = (file: string) => file === LEAF
+    await start({ select })
+    expect((await start({ select })).reused.size).toBe(1)
+  })
+
   it("a module of Lean without a source leaves no key: only an old build has it", async () => {
     put(".lake/build/lib/lean/Gone.olean", "old")
     test(LEAF, '  expect(fs.readFileSync(".lake/build/lib/lean/Gone.olean", "utf8")).toBe("old")')

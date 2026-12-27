@@ -35,7 +35,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
-import { environment, git, installedPackages, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
+import { environment, git, installedPackages, keyScript, machine, MAX_AGE_MS, NOT_INSTALLED_CODE, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
 
 export { git, MAX_AGE_MS }
 
@@ -294,8 +294,11 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
     }
     const inside = file.slice(root.length + 1)
     // The installed packages are a part of every key.
-    if (inside.split("/").includes("node_modules")) installed.add(inside)
-    if (inside.split("/").includes("node_modules") || inside === ".git" || inside === ".lake") return
+    const parts = inside.split("/")
+    const modules = parts.indexOf("node_modules")
+    // What vitest notes there about its runs is no code; the other tests write it all the time.
+    if (modules !== -1 && !NOT_INSTALLED_CODE.has(parts[modules + 1])) installed.add(inside)
+    if (modules !== -1 || inside === ".git" || inside === ".lake") return
     into.add(inside)
   }
   if ((fields.length - 1) % 4 !== 0) return { looks: [], lists: [], none: "the log of the run is not whole", installed: new Set(), seen: new Map() }

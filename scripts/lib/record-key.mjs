@@ -37,7 +37,7 @@ export function git(root, args) {
 }
 
 /** What pnpm and vitest keep about the installation and earlier runs: times and paths, no code. */
-const NOT_INSTALLED_CODE = new Set([".modules.yaml", ".pnpm-workspace-state-v1.json", ".vite", ".vite-temp"])
+export const NOT_INSTALLED_CODE = new Set([".modules.yaml", ".pnpm-workspace-state-v1.json", ".vite", ".vite-temp"])
 
 /** The content of every installed package, the same in every worktree with the same installation. */
 export function installedPackages(root) {
