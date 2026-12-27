@@ -15,7 +15,7 @@ import { EQUIVALENT, corpusFiles, declarationReachers, enumerateFile, escalated,
  * - Three are the `groupByHead` sites that stood behind the opaque `Map#get` external. T-P2-138 interprets `Map#get`, so the
  *   gate compares every case that reaches them: they are killed, and `EQUIVALENT` holds no claim for them any more.
  * - An eighth appeared on main after the finding: `policy-relationship-signature.ts#hasCustom:if-negate:0`, in a
- *   declaration the gate does not run (its `unknown` parameter has no codec) and nothing calls. A translator mutant is now
+ *   declaration the gate did not run (its `unknown` parameter had no codec until T-P6-412; it is killed now) and nothing calls. A translator mutant is now
  *   `uncompared` when no compared case can reach its declaration (`declarationReachers`), as one whose modules have none.
  *
  * - After T-P5-11 the gate runs Effect functions. `model:nat-sub`, registered while `transfer` was not run, is killed at
@@ -24,7 +24,7 @@ import { EQUIVALENT, corpusFiles, declarationReachers, enumerateFile, escalated,
  *
  * Pure: nothing is built or spawned (the script is imported for its exports only). */
 
-const UNCOMPARED = ["apps/policy-relationship-signature.ts#hasCustom:if-negate:0"] as const
+const UNCOMPARED_ONCE = ["apps/policy-relationship-signature.ts#hasCustom:if-negate:0"] as const
 const KILLED = [
   "apps/json-parse.ts#entryCount:drop-right-and:0",
   "apps/json-parse.ts#scoreOf:const+1:0",
@@ -190,7 +190,8 @@ describe("the seven survivors in the register and the committed report (T-P4-28)
     }
     const byId = new Map(report.mutants.map((m) => [m.id, m]))
     for (const id of [...KILLED, ...GROUP_BY_HEAD]) expect(byId.get(id)?.status, id).toBe("killed")
-    for (const id of UNCOMPARED) expect(byId.get(id)?.status, id).toBe("uncompared")
+    for (const id of UNCOMPARED_ONCE) expect(byId.get(id)?.status, id).toBe("killed")
+    expect(report.mutants.filter((m) => m.status === "uncompared")).toEqual([])
     expect(report.totals).toMatchObject({ survived: 0, wrongEquivalenceClaims: 0, staleEquivalenceClaims: 0, errors: 0 })
   })
 })
