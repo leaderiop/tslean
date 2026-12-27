@@ -3,15 +3,17 @@ id: T-P6-388
 title: "`claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-27T01:34Z
 size: S
 priority: normal
 depends_on: [T-P6-360]
 human_gate: null
 touches:
   - "packages/translate/src/expr/type-relations.ts"
+  - "packages/translate/src/held-types.ts"
+  - "packages/translate/test/held-types-compared-once.test.ts"
   - "packages/translate/test/claimed-tags-once.test.ts"
 kpis: [TSL-C3]
 adrs: []
@@ -52,3 +54,6 @@ Whether a claimed type says a tag that the held type does not is found in a time
 
 ### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/type-relations.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
+
+### 2026-12-27T01:34Z · obj-O7 · todo → claimed
+- Touches: `packages/translate/src/held-types.ts` and its test, for `lackedField` and `#heldAt`, the same walk (the line under O7 "Found on the way").
