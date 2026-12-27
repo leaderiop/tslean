@@ -187,3 +187,8 @@ Judged at bcd13f3d5. The findings of 13:12Z are answered, finding 4 and its sent
 - An entry that is not needed: `const c = ap(() => ({ v: 1 })); f(); return c.v`. What `ap` answers was just built and no code outside holds it. The entry assumes more than it must, and no value is wrong.
 - `divergences.json` is not in the commit: the pr run wrote its profile over the nightly one, which is the file that is kept (4edc4afa9).
 - Next: the merge after O5, T-P6-352 and slice 3 of O5. The gate then runs the whole suites of front, tsir and translate, since lists of single files missed the three.
+
+### 2026-12-27T18:20Z · obj-O7 · the cost of the walk over calls, and an entry that was missing; status review
+- What a function runs and what it keeps is the least answer that agrees with every call, found once for each body (`#foreignOf`, `keeps`). A chain of functions that answer one another no longer needs a stack of its length (`summary`), and the rounds of `Reach` alternate. No answer changed: `compare-outputs --base 6237a273e` → 0 of 638 programs, `record-tsir --check` → equal, random call graphs with cycles old against new → 0 differences.
+- A false result, repaired: the parameters a function literal calls are those of the declaration it is in, and were looked up in the operands of the literal's own call. `own = (f) => { const g = (n) => { f() }; g(1) }` was held to run nothing outside. A literal made in the same call has the caller's parameters; one that another call made (`const g = make(f)`) is taken to be given code outside, so `make(nop)` gives an entry that is not needed.
+- Tests: `foreign-calls-in-cycles.test.ts`; 15 rows and one without an entry in `packages/translate/test/reads-across-foreign-code.test.ts`, each in Lean against Node.

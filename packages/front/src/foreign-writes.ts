@@ -298,10 +298,11 @@ class Analysis {
   }
 
   /** Whether running a body can run code the program does not show, in it or in a function of the program it calls. `given`: which of
-   * the parameters of its declaration hold such code; any other function is judged where the caller has it. */
+   * the operands of a call of it hold such code; any other function is judged where the caller has it. A function literal calls the
+   * parameters of its declaration, which no operand of its own call is: they are taken to hold such code. */
   runsForeign(source: Known, given: (param: number) => boolean = () => true): boolean {
     const { foreign, params } = this.#foreignOf(source)
-    return foreign || [...params].some(given)
+    return foreign || (source.literal === undefined ? [...params].some(given) : params.size > 0)
   }
   /** Whether a function value can be, or run, code the program does not show. */
   canRunForeign(value: TsirExpr, scope: Scope): boolean {
@@ -345,7 +346,11 @@ class Analysis {
       const callee = this.#foreign.get(step.call.of.body)!
       const before = caller.params.size + Number(caller.foreign)
       if (callee.foreign) caller.foreign = true
-      for (const i of [...callee.params]) {
+      const { literal } = step.call.of
+      // A literal made in this call of the caller's declaration has the parameters the caller has.
+      if (literal === "here") for (const i of [...callee.params]) caller.params.add(i)
+      else if (literal === "elsewhere") caller.foreign ||= callee.params.size > 0
+      else for (const i of [...callee.params]) {
         const arg = step.args[i]
         if (typeof arg === "number") caller.params.add(arg)
         else if (arg === undefined || arg.some(canRun)) caller.foreign = true

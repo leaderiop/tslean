@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.53 |
+> | Revision | 1.54 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.54 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2) §9 *A value read after code outside*: a function literal calls the parameters of the function it is in, not the operands of its own call. |
 > | Change History | 1.53 (2026-12-27): CCR-EL-431 — T-P6-322 (TSL-C3) §8: whether a built-in called after a mutation is a throw site is judged on the call (`n.toFixed(2)` throws nothing, `n.toFixed(d)` can throw a `RangeError`), by the same answer as the thrown types of the function. §10 states the ninth realm assumption: no text, list, `Map`, `Set` or `bigint` grows past the greatest size the engine allows. |
 > | Change History | 1.52 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2; EL-COMP-011 revision 1.23, EL-COMP-013 revision 1.30) adds to §9 *A value read after code outside*: a value that a declaration reads after code the program does not show can have run, and that a name outside the declaration can reach, is a located `external` assumption `a:unwritten.<name>.<n>`, and so is each module constant such code can write. `twice = (o, f) => { const a = o.v; f(); return o.v - a }` was 0 for every `f`, with no entry that says what `f` must not do. §10 and `TSL-E308` no longer say that every shared mutable value live across an `await` is refused: a module-level `let` or `var` is, the rest is assumed. Nothing more is refused. |
 > | Change History | 1.51 (2026-12-27): CCR-EL-433 — T-P6-344 (TSL-C3): §6 *A key without a value*, what a library call builds of its receiver, its arguments and what its callback returns is known as if it were written in place (`BuiltinFacts.elements`), so `bs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))` is admitted at `readonly U[]`. CCR-EL-434 — T-P6-299 (TSL-C3): §4a *The owned local builder*, `return Object.freeze(out)`, `Object.seal(out)` and `Object.preventExtensions(out)` move the builder out as `return out` does, and the result is restricted storage for the caller. |
@@ -1164,6 +1165,9 @@ read it for the last time. To answer the value, to pass it on and to iterate ove
 
 A call of a function literal is one such point, at the call: what `const g = () => f()` answers at one call is read after the point
 when `g()` was called again since.
+A literal calls the parameters of the function it is in, not the operands of its own call: a call of
+`h = (f) => { const g = (n) => { f() }; g(1) }` is such a point when `h` is given code outside. Of a literal that another call made
+(`const g = make(f)`), the parameters are taken to be code outside.
 
 *A module constant.* The object of a module constant can be written from the end of the module's load on, so every read of it is one
 after such a point. It has one entry, `a:unwritten.<constant>.<n>` at the constant, when code outside the program can reach it: its

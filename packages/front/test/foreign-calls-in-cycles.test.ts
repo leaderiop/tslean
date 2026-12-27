@@ -103,7 +103,38 @@ function opt(p?: () => void): void { if (p !== undefined) p() }
 function left(): void { opt() }
 ${ask("Own", "own()")}${ask("Harmless", "harmless()")}${ask("Left", "left()")}`,
     })
-    expect(withEntry(program)).toEqual({ two: ["ask0", "ask1", "ask2"], value: ["askA", "askC"], handed: ["askLeft", "askOwn"] })
+    // Also with those that ask looked at before what they call.
+    const asksFirst = { ...program, modules: program.modules.map((m) => ({ ...m, functions: [...m.functions].sort((f, g) => Number(g.name.startsWith("ask")) - Number(f.name.startsWith("ask"))) })) }
+    for (const each of [program, asksFirst]) expect(withEntry(each)).toEqual({ two: ["ask0", "ask1", "ask2"], value: ["askA", "askC"], handed: ["askLeft", "askOwn"] })
+  }, 120_000)
+})
+
+describe("a function literal calls the parameters of the declaration it is in, not its own operands", () => {
+  const helper = `${TYPES}function make(f: () => void): (h: () => void) => void { return (h: () => void): void => { f() } }\n`
+  const given = (name: string, body: string): string => `export function ${name}(o: V, f: () => void): number { const x = o.v; ${body}; return o.v - x }\n`
+
+  it("made in the same call: what that call was given counts, whatever the operands of the literal are", async () => {
+    const program = await programOf({
+      same: `${helper}function own(f: () => void, q: () => void): void { const g = (h: () => void): void => { f() }; g(q) }
+function two(f: () => void): void { const g = (n: number, h: () => void): void => { const k = (m: number, l: number): void => { f() }; k(1, 2) }; g(1, nop) }
+function twice(f: () => void): void { const g = (n: number): (() => void) => () => { f() }; const k = g(1); k() }
+${given("askTwice", "twice(f)")}${given("askTwiceKnown", "twice(nop)")}${given("askOwn", "own(f, nop)")}${given("askOwnKnown", "own(nop, f)")}${given("askTwo", "two(f)")}${given("askTwoKnown", "two(nop)")}`,
+    })
+    expect(withEntry(program)).toEqual({ same: ["askOwn", "askTwice", "askTwo"] })
+  }, 120_000)
+
+  it("made in another call: it is taken to be given code outside, also when that is a call of the same function", async () => {
+    const program = await programOf({
+      other: `${helper}function runs(q: () => void, f: () => void): void { const g = make(f); g(q) }
+${given("askDirect", "const g = make(f); g(nop)")}${given("askThrough", "runs(nop, f)")}`,
+      again: `${TYPES}function turn(f: () => void, k: number, c: () => void): (n: number, h: () => void) => void {
+  if (k > 0) { const g = again(c); g(1, nop) }
+  return (n: number, h: () => void): void => { f() }
+}
+function again(c: () => void): (n: number, h: () => void) => void { return turn(c, 0, nop) }
+${given("ask", "turn(nop, 1, f)")}`,
+    })
+    expect(withEntry(program)).toEqual({ other: ["askDirect", "askThrough"], again: ["ask"] })
   }, 120_000)
 })
 

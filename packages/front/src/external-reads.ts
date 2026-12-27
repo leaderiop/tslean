@@ -151,7 +151,15 @@ export function answersOf(body: Body): readonly TsirExpr[] {
 
 /** Where a function or a computation can come from: a function of the program, by its body, or code the program does not
  * show. A computation a judged call answers has no source: what is assumed of it is assumed at that call. */
-export type Source = "unknown" | { readonly body: Body; readonly scope: Scope }
+export type Source = "unknown" | {
+  readonly body: Body
+  readonly scope: Scope
+  /** It is a function literal. It reads the parameters its declaration has in the call that made it: `"here"`, the one that asks where the
+   * value comes from, or `"elsewhere"`, any other call. */
+  readonly literal?: "here" | "elsewhere"
+}
+const madeElsewhere = (sources: readonly Source[]): readonly Source[] =>
+  sources.map((source) => (source === "unknown" || source.literal !== "here" ? source : { ...source, literal: "elsewhere" }))
 
 /** Where the function values and the computations of a program come from. */
 export interface FunctionSources {
@@ -200,7 +208,7 @@ export function functionSources(program: TsirProgram, library: LibraryApplicatio
   const sourcesOf = (e: TsirExpr, scope: Scope, seen: Set<unknown>): readonly Source[] => {
     switch (e.k) {
       case "lambda":
-        return [{ body: e.body, scope }]
+        return [{ body: e.body, scope, literal: "here" }]
       case "lit":
       case "libConst":
         // `null` and `undefined`; no constant of either kind is a function.
@@ -231,7 +239,8 @@ export function functionSources(program: TsirProgram, library: LibraryApplicatio
     if (source === "unknown") return ["unknown"]
     if (seen.has(source.body)) return []
     seen.add(source.body)
-    return answersOf(source.body).flatMap((value) => sourcesOf(value, source.scope, seen))
+    const answers = answersOf(source.body).flatMap((value) => sourcesOf(value, source.scope, seen))
+    return source.literal === "here" ? answers : madeElsewhere(answers)
   }
   const sourcesOfName = (ref: string, scope: Scope, seen: Set<unknown>): readonly Source[] => {
     const fn = functions.get(ref)

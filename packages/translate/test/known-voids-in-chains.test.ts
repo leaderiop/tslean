@@ -33,7 +33,7 @@ describe("functions that return calls of one another", () => {
   })
 
   it("a value is one of every function that reaches it, by whichever way it was found first", () => {
-    const functions = [f("top", gives("a", "b")), f("a", gives("shared")), f("b", gives("shared")), f("shared", gives("any"))]
+    const functions = [f("asks", gives("top")), f("top", gives("a", "b")), f("a", gives("shared")), f("b", gives("shared")), f("shared", gives("any"))]
     for (const order of [functions, [...functions].reverse()]) expect(known(order)).toEqual([])
   })
 

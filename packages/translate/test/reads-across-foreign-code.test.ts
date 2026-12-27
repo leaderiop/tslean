@@ -16,7 +16,8 @@ const DIR = "packages/translate/test/fixtures/reads-across-foreign-code"
 const REL = `${DIR}/input.ts`
 
 interface C { v: number }
-interface Input {
+interface Input extends Record<`${(typeof LITERALS)[number]}Given`, (o: C, f: () => void) => number> {
+  ownParamKnown(o: C, f: () => void): number
   twice(o: C, f: () => void): number
   throughHelper(o: C, f: () => void): number
   afterMap(o: C, xs: readonly number[], f: (n: number) => number): number
@@ -83,7 +84,16 @@ const meanwhile = async <T>(result: Promise<T>, write: () => void): Promise<T> =
   return await result
 }
 
+/** A helper calls, in a function literal, the function it is given: one row for each way such a literal is made, held and called. */
+const LITERALS = ["ownParam", "inTwo", "aliased", "chosen", "onward", "swapped", "innerDefault", "shadowed", "copied", "stored", "handed", "returned", "destructured", "defaulted", "made"] as const
+const byLiterals = Object.fromEntries(LITERALS.map((name): [string, Case] => [`${name}Given`, {
+  entry: [`${name}Given`, new RegExp(`^the parameter \`o\` is read here after \`${name === "made" ? "g" : name}\` has run code the program does not show`)],
+  term: `${name}Given ${ONE} ${PURE}`, proved: int(0), claimed: 0, written: 4,
+  node: (m, w) => { const o = { v: 1 }; return m[`${name}Given`](o, () => w(() => { o.v = 5 })) },
+}]))
+
 const CASES: Readonly<Record<string, Case>> = {
+  ...byLiterals,
   twice: { entry: ["twice", /^the parameter `o` is read here after `f`, whose body the program does not show, has run/], term: `twice ${ONE} ${PURE}`, proved: int(0), claimed: 0, written: 4, node: (m, w) => { const o = { v: 1 }; return m.twice(o, () => w(() => { o.v = 5 })) } },
   throughHelper: { entry: ["throughHelper", /^the parameter `o` is read here after `run` has run code the program does not show/], term: `throughHelper ${ONE} ${PURE}`, proved: int(0), claimed: 0, written: 4, node: (m, w) => { const o = { v: 1 }; return m.throughHelper(o, () => w(() => { o.v = 5 })) } },
   afterMap: { entry: ["afterMap", /^the parameter `o` is read here after `ReadonlyArray#map` has called a function whose body the program does not show/], term: `afterMap ${ONE} [.int 1] (fun x => pure x)`, proved: int(0), claimed: 0, written: 4, node: (m, w) => { const o = { v: 1 }; return m.afterMap(o, [1], (x) => { w(() => { o.v = 5 }); return x }) } },
@@ -112,6 +122,7 @@ const CASES: Readonly<Record<string, Case>> = {
   leftInLoop: { entry: ["leftInLoop", /^the local `c` is read here after the function was made, which other code can call at any later time/], term: `leftInLoop ${PURE} ${PURE}`, proved: int(1), claimed: 1, written: 9, node: (m, w) => { let get = (): C => ({ v: 0 }); return m.leftInLoop((g) => { get = g }, () => w(() => { get().v = 9 })) } },
   builtInReduce: { entry: ["builtInReduce", /^the local `c` is read here after the function was made, which other code can call at any later time/], term: `builtInReduce ${PURE} ${PURE}`, proved: int(1), claimed: 1, written: 9, node: (m, w) => { let get = (): C => ({ v: 0 }); return m.builtInReduce((g) => { get = g }, () => w(() => { get().v = 9 })) } },
   // No entry: whatever the caller does, the statement holds.
+  ownParamKnown: { term: `ownParamKnown ${ONE} ${PURE}`, proved: int(0), claimed: 0, written: 0, node: (m, w) => { const o = { v: 1 }; return m.ownParamKnown(o, () => w(() => { o.v = 5 })) } },
   own: { term: `own ${ONE} ${PURE}`, proved: int(1), claimed: 1, written: 1, node: (m, w) => { const o = { v: 1 }; return m.own(o, () => w(() => { o.v = 5 })) } },
   madeByLiteral: { term: `madeByLiteral ${PURE}`, proved: int(1), claimed: 1, written: 1, node: (m) => m.madeByLiteral(() => {}) },
   before: { term: `before ${ONE} ${PURE}`, proved: int(1), claimed: 1, written: 1, node: (m, w) => { const o = { v: 1 }; return m.before(o, () => w(() => { o.v = 5 })) } },

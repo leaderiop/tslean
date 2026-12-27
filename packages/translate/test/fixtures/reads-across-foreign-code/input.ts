@@ -70,3 +70,38 @@ export async function ownAcross(o: C): Promise<number> { const c = { v: o.v }; a
 const priv: C = { v: 0 }
 export function readPrivate(f: () => void): number { f(); return priv.v }
 export function madeByLiteral(f: () => void): number { const mk = (): C => { const c: C = { v: 1 }; return c }; const d = mk(); f(); return d.v }
+
+// A function literal that calls a parameter of the function it is in: its own operands say nothing of that one.
+function nothing(): void {}
+function takes(g: (n: number) => void): void { g(1) }
+function make(f: () => void): (n: number) => void { return (n: number): void => { f() } }
+function ownParam(f: () => void): void { const g = (n: number): void => { f() }; g(1) }
+export function ownParamGiven(o: C, f: () => void): number { const x = o.v; ownParam(f); return o.v - x }
+function inTwo(f: () => void): void { const g = (n: number): void => { const h = (m: number, k: number): void => { f() }; h(n, 2) }; g(1) }
+export function inTwoGiven(o: C, f: () => void): number { const x = o.v; inTwo(f); return o.v - x }
+function aliased(f: () => void): void { const g = (n: number): void => { f() }; const k = g; k(1) }
+export function aliasedGiven(o: C, f: () => void): number { const x = o.v; aliased(f); return o.v - x }
+function chosen(f: () => void): void { const g = 1 < 2 ? (n: number): void => { f() } : (n: number): void => {}; g(1) }
+export function chosenGiven(o: C, f: () => void): number { const x = o.v; chosen(f); return o.v - x }
+function onward(f: () => void): void { const g = (n: number): void => { ownParam(f) }; g(1) }
+export function onwardGiven(o: C, f: () => void): number { const x = o.v; onward(f); return o.v - x }
+function swapped(f: () => void): void { const g = (h: () => void, n: number): void => { f() }; g(nothing, 1) }
+export function swappedGiven(o: C, f: () => void): number { const x = o.v; swapped(f); return o.v - x }
+function innerDefault(f: () => void): void { const g = (n: number = 1): void => { f() }; g() }
+export function innerDefaultGiven(o: C, f: () => void): number { const x = o.v; innerDefault(f); return o.v - x }
+function shadowed(f: () => void): void { const g = (f: () => void): void => { f() }; g(f) }
+export function shadowedGiven(o: C, f: () => void): number { const x = o.v; shadowed(f); return o.v - x }
+function copied(f: () => void): void { const h = f; const g = (n: number): void => { h() }; g(1) }
+export function copiedGiven(o: C, f: () => void): number { const x = o.v; copied(f); return o.v - x }
+function stored(f: () => void): void { const gs = [(n: number): void => { f() }]; for (const g of gs) g(1) }
+export function storedGiven(o: C, f: () => void): number { const x = o.v; stored(f); return o.v - x }
+function handed(f: () => void): void { takes((n: number): void => { f() }) }
+export function handedGiven(o: C, f: () => void): number { const x = o.v; handed(f); return o.v - x }
+function returned(f: () => void): void { const g = make(f); g(1) }
+export function returnedGiven(o: C, f: () => void): number { const x = o.v; returned(f); return o.v - x }
+function destructured({ run }: { readonly run: () => void }): void { const g = (n: number): void => { run() }; g(1) }
+export function destructuredGiven(o: C, f: () => void): number { const x = o.v; destructured({ run: f }); return o.v - x }
+function defaulted(f: () => void = nothing): void { const g = (n: number): void => { f() }; g(1) }
+export function defaultedGiven(o: C, f: () => void): number { const x = o.v; defaulted(f); return o.v - x }
+export function madeGiven(o: C, f: () => void): number { const x = o.v; const g = make(f); g(1); return o.v - x }
+export function ownParamKnown(o: C, f: () => void): number { const x = o.v; ownParam(nothing); inTwo(nothing); swapped(nothing); return o.v - x }
