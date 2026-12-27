@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome, Translation } from "../src/translation.ts"
 import { holdsVoid } from "../src/void-values.ts"
+import { provedNames } from "./support/false-theorems.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
@@ -100,7 +101,7 @@ describe("a function of the module, read or called at another type than it is de
     const { functions, constants } = modules.find((m) => m.path === VOIDS)!
     const names = [...functions, ...constants].map((d) => d.name).filter((name) => /^(read|kept)/.test(name))
     const reads = names.filter((name) => name.startsWith("read"))
-    expect([reads.length, names.length - reads.length]).toEqual([70, 52])
+    expect([reads.length, names.length - reads.length]).toEqual([73, 52])
     expect([...refused.keys()].sort()).toEqual([...reads, "isTrue__void"].sort())
     for (const [name, d] of refused) {
       if (name === "readTested") continue // it calls `isTrue` of a `void`
@@ -111,5 +112,18 @@ describe("a function of the module, read or called at another type than it is de
     const outcome = await lean(textOf(modules, translation), { name: "ClaimedModuleFunctionVoid", runTimeoutMs: 600000 })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
+  })
+
+  it("two `void`s are not provably equal, whatever a function that the program is given reads of them", { timeout: 900000 }, async () => {
+    const modules = await fixture(OTHER, VOIDS)
+    const asked = (await import(pathToFileURL(join(REPO, VOIDS)).href)) as Record<string, (f: (x: unknown) => string) => boolean>
+    const text = [textOf(modules, translate(modules)), `open ${namespacePrefix(VOIDS, DEFAULT_LEAN_ROOT)}`].join("\n")
+    const proofs = ["askedTwo", "askedKnown", "askedField", "askedItem", "askedOne"].map((name) => ({ name, theorem: `theorem always_${name} (g : _ → TsLean.JsString) : ${name} (ε := TsLean.TslValue) (fun x => pure (g x)) = pure true := by simp [${name}, say]\n#print axioms always_${name}` }))
+    const outcome = await lean([text, ...proofs.map((p) => p.theorem)].join("\n"), { name: "ClaimedModuleFunctionAsked", runTimeoutMs: 600000 })
+    const names = provedNames(outcome.output)
+    const proved = proofs.map((p) => p.name).filter((name) => names.has(`always_${name}`))
+    // What is proved is what Node does.
+    expect(proved).toEqual(proofs.map((p) => p.name).filter((name) => asked[name]!((x) => JSON.stringify(x) ?? "undefined")))
+    expect(proved).toEqual(["askedOne"])
   })
 })

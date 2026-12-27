@@ -273,7 +273,7 @@ function judgeType(type: TsirType, use: Operand, held: boolean, types: TypeTable
     case "undef":
     case "null":
       return KEPT
-    // It may be any value (T-P6-262), and `TsLean.JsVoid` has one.
+    // It may be any value (T-P6-262), and `TsLean.JsVoid` does not say which.
     case "void":
       return { lost: "void" }
     case "option":

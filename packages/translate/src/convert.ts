@@ -268,7 +268,7 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   // Into `void` (T-FLOW-28, T-P6-262): what a function gives where a `void` is asked for (`() => n` at `() => void`). No reader of a
   // `void` takes it for `undefined` (`void-values.ts`), so it is discarded; its effect is in the bindings, which stay.
   if (dst.k === "void") {
-    return { apply: (term) => (term === "()" ? "TsLean.JsVoid.dropped" : `(_root_.Function.const _ TsLean.JsVoid.dropped ${term})`), absent: [] }
+    return { apply: (term) => (term === "()" ? "TsLean.JsVoid.dropped" : `(TsLean.JsVoid.of ${term})`), absent: [] }
   }
 
   // Into an `unknown` (T-P0-45): a value of a kind the carrier `TsLean.Unknown` holds is that kind's constructor (an

@@ -405,7 +405,7 @@ fraction is `JsNum.frac` and both zeros are `int 0` (ADR-EL-008), an object
 has no identity, no frozen state and no key order, and an absent key is one
 that holds `undefined` (ADR-EL-012), the record of a variant of a tagged union
 has no tag, neither the key nor its value, a function has no text, and all functions
-that leave the model at an argument are one there. A `void` is one term whatever value it is
+that leave the model at an argument are one there. A `void` says nothing of its value
 (`TsLean.JsVoid`, T-P6-262), so a member that does more with one than move it is refused.
 
 What the TYPE of a value says and its encoding does not is in the constant's

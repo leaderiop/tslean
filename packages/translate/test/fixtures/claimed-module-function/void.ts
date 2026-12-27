@@ -179,3 +179,14 @@ export const keptElement: number = heldIn([log(1)])
 export const keptMixed: number = callsMixed(3)
 export const keptCastTo: number = castTo([])
 export function keptGot(): number { const x = new Map<string, void>().get("b"); return [x].length }
+// A function that the program is given may read what a `void` is (`(x: unknown) => String(x)`), so its answers for two of them may differ.
+const say: (s: string) => void = (s) => s
+export function askedTwo(f: (x: void) => string): boolean { return f(say("a")) === f(say("b")) }
+export function askedKnown(f: (x: void) => string): boolean { return f(undefined) === f(say("b")) }
+export function askedField(f: (h: { readonly v: void }) => string): boolean { return f({ v: say("a") }) === f({ v: say("b") }) }
+export function askedItem(f: (xs: readonly void[]) => string): boolean { return f([say("a")]) === f([say("b")]) }
+export function askedOne(f: (x: void) => string): boolean { const v = say("a"); return f(v) === f(v) }
+// What a name was first given says nothing of a later value, and a function that comes out of a record is not known.
+export function readReassigned(n: number): boolean { let v: void = noop(); if (n > 0) v = log(1); return v === undefined }
+export function readReassignedFunction(n: number): boolean { let f: () => void = noop; if (n > 0) f = () => 5; return f() === undefined }
+export function readFromRecord(r: { readonly cb: () => void }): boolean { const f = r.cb; return f() === undefined }

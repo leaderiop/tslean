@@ -326,7 +326,7 @@ and the guide is the type's **value form** (`@ts-lean/tsir` `ValueCodec.form`,
 the one place that decides whether a type has a `tsl-value/0` encoding): the
 translator does not decide encodability, it renders the form. Numbers,
 strings, booleans and `undefined` decode into `JsNum`, `JsString`, `Bool` and
-`Unit`; a `void` decodes from `undefined` into `TsLean.JsVoid`, which holds no value, and
+`Unit`; a `void` decodes from `undefined` into `TsLean.JsVoid`, which says nothing of the value, and
 `JsVoid` encodes as `undefined`; arrays, tuples, `T | undefined`, `Map` and `Set` into `List`,
 products, `Option`, `JsMap` and `JsSet`; string-literal unions and literal
 types accept only their members; a record decodes from `{rec}` with declared

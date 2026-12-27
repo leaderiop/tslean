@@ -63,7 +63,7 @@ export function predicateNarrowing(form: FormId, receiverType: TsirType | null, 
     // An element `undefined` found and none found are one value (T-P6-155), and so are a `void` and none: there is nothing to read out of the row's option.
     const element = declResolver(declsOf(ctx)).resolve(receiverType.elem)
     if (element.k === "undef") return () => "pure ()"
-    if (element.k === "void") return () => "pure TsLean.JsVoid.dropped"
+    if (element.k === "void") return (value) => `pure (TsLean.JsVoid.of ${value})`
     return elementNarrowing(found ?? { k: "option", some: receiverType.elem, none: "undef" }, resultType, ctx)
   }
   // A discarded value (`o?.xs.filter(p)` as a statement) is no list.
