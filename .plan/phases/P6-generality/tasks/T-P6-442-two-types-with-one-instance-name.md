@@ -3,7 +3,7 @@ id: T-P6-442
 title: 'Two types that differ only in `Record<string, V>` against `Map<string, V>` give one instance of a generic, and `has(un(m()))` is proved true where Node gives false'
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-27T22:05Z
 size: M
@@ -55,10 +55,10 @@ export const i2 = (): boolean => "a" in (un(d()) as object)
 3. A generic throw of a `Map` and of a dictionary is a row. It is true only with T-P6-430, so T-P6-430 lands first.
 
 ## Acceptance criteria
-- [ ] The programs of the review are rows, red before, in both orders
-- [ ] Generated pairs of types that differ in the TSIR differ in their name, and one type has one name; each difference left out is a named row with its reason
-- [ ] Hand-applied mutants are killed
-- [ ] `node scripts/compare-outputs.mjs --base <base>`: each difference explained
+- [x] The programs of the review are rows, red before, in both orders: `t442.ts`, 14 programs; with the old encoder 5 are wrong, and `t442dictFirstDict`, accepted now, is refused
+- [x] Generated pairs of types that differ in the TSIR differ in their name, and one type has one name; each difference left out is a named row with its reason
+- [x] Hand-applied mutants are killed: 8 of 9, one equivalent
+- [x] `node scripts/compare-outputs.mjs --base f0447b98b --package translate`: `1 of 643 programs changed (outcome 1, TSIR 0, Lean 1); 1 new, 0 gone`, `unsound-programs` with the new file
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -73,3 +73,29 @@ export const i2 = (): boolean => "a" in (un(d()) as object)
 ### 2026-12-27T22:28Z · obj-O1 · plan amendment (PROTOCOL §6.3)
 - `touches`: `structural.ts` joins the arguments of a generic record by the same function (four lines, shared with T-P6-371, T-P6-382, T-P6-413 and T-P6-438); the rule is in EL-COMP-005 §2; no golden moves.
 - A second false statement of one cause is in the task: a generic of a namespace got the instance of the module's own generic of its name (`import g = N.f`).
+
+### 2026-12-27 · obj-O1 · handoff
+- **Rule**: the key of an instance encodes every field of the mapped type arguments. `encodeTypeInstance` dropped one, `plain`: a `Record<string, V>` is `dict(…)` now, and `map(…)` stays the `Map`'s, so no name of an accepted program with a `Map` alone moves. `instanceKey` is the one place that joins the arguments, for `mono.ts` and for the instantiations of generic records (`structural.ts`).
+- **False before, by `rfl`**: `has(un(map())) = true` (Node `false`), when a call with a dictionary is in the module. The other order lost a program: `has(un(dict()))` was refused. So were `Box<Map<…>>` beside `Box<Record<…>>`, and a recursive generic record (TSL-E108); all are accepted now.
+- **A second false statement, found here**: `namespace N { export function f<T>… }`, `import g = N.f` and the module's own `f<T>`: `g(n)` got the module's instance `f__num`, so `g(n).length = 1` was proved where Node gives 2. The id is made of the module and the generic's name, so only a generic that a statement of the module declares has instances now; `g(n)` is refused, TSL-E213. A row of `instance-names.test.ts`, since Node does not run a namespace without a build.
+- **The test**: types are generated from the schema of `TsirType` itself, so a field added later is in it; for each of 3000 lists of one or two types, every list that differs in one choice. Two names are equal only if the canonical JSON is. The one difference left out is `0` and `-0` as a literal: canonical JSON writes both `0`.
+- **What the body of an instance sees**: only the mapped types. `checkerType` of a binding is read in one place, `mapBinding`, which maps it again. A conditional type is asked of each call, and is `ambiguous` when two calls of one instance answer differently.
+- **Other places that turn a type into a key**, each read:
+
+  | Place | Key | Finding |
+  |---|---|---|
+  | `types/naming.ts` (`recordKey`, `structuralName`, `synthesizedIdentity`), `map-type.ts` (enum, union, variant, `Untagged`) | canonical JSON of the fields, or a name with a check of who owns it | all fields |
+  | `mono.ts` (candidates, `allBound`), `throws.ts`, `stmt.ts`, `cond.ts`, `narrowing.ts`, `claimed-results.ts`, `forms.ts` | JSON of the type | all fields |
+  | `structural.ts`, `effect.ts` (`shapeKey`), `exact.ts`, `convert.ts` (`typeKey`) | JSON without `readonly` | on purpose: an array and a readonly array are one value and one Lean type |
+  | `externals.ts`: the name of an external | the Lean signature, where a dictionary and a `Map` are one type | kept apart by the mark `plain[…]` of `typeSays` |
+  | `shapes.ts`: the shared shape of records | the Lean type, one for a dictionary and a `Map` | one value in Lean on purpose; the readers go by the TSIR type, a throw by T-P6-430 |
+  | `convert.ts` (`marksOf`) | what rest functions a type holds | asks one property only |
+  | `codec.ts`, `oracle.ts` | the declaration's id | an id is one type |
+  | `drt/arbitrary.ts` (aliases) | JSON of the type | all fields; decides which cases are drawn, not what is true |
+  | report, `claims.ts`, `smt` | ids of declarations, terms | no type |
+
+- **Order of landing**: T-P6-430 first; this branch is on f0447b98b. `t442throwsDict` and `t442throwsDictInList` need both.
+- **Evidence**: `npx vitest run` of `unsound-programs`, `instance-names`, `mono`, `mono-defaults`, `mono-inference`, `mutation-mono`, `instance-id-schema`, `generic-recursive-interfaces`, `conditional-types`, `call-flows` and `spec-gate` → 11 files, 518 passed. `pnpm typecheck:packages` → 0. `node scripts/record-tsir.mjs --all`: 2 recordings change, those that hold `t442.ts`.
+- **Mutants** (killed by `instance-names.test.ts`): no `dict`; no `r` of a rest function; no `ro` of an array; no nil of an option; `;` or `%` not escaped; a string literal without quotes; the generics of a namespace collected. `join("")` for `join("_")` in `instanceKey` is equivalent: no encoding is the start of another, so the text is injective without the `_`, which is there to be read.
+- **Lost**: a call through `import g = N.f` of a generic in a namespace. No program of the 643 has one.
+- `pnpm check` is deferred (§9.2).
