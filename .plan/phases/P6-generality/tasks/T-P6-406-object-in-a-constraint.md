@@ -79,3 +79,15 @@ For a literal TypeScript takes the overload `freeze<T extends { [idx: string]: U
 - **Not changed:** `T extends Len | {}` with a list is accepted by the relation, as before: `{}` is an opaque library type to the mapper, not a record.
 - **Flakes:** none.
 - **Reviewer:** agent a16a6959638695214, who found it.
+
+### 2026-12-27T19:54Z · obj-O5-rev-406 · approved
+- **Judged** at 49cc34827 (code commit 64781719f and the late edit of the visit keys), in a worktree of my own. No change asked.
+- **Conversion:** none to the constraint's type is emitted. With the refusals switched off, an external at `{ a: Len | object }`, `{ a: Len }` or `Len` is `{α0} (p0 : α0) : JsResult ε α0`.
+- **The new refusal at `Len | object`** is false for a callee that only gives `T` back, and stays all the same. It costs no program: a whole program with a package callee is refused anyway, `TSL-E309` or `TSL-E214` without a `deterministic` registry entry, `TSL-E500` when the external is handed an object. It is a second lock for a value that comes back at the constraint's type, as a result or in a callback's parameter: a list would be a `Len` record in Lean, and `{ ...l }.length` is undefined in Node.
+- **Rule for later:** when a registry entry becomes `deterministic`, refuse at a constraint only if the result or a parameter of a callback names the record shape, and accept a callee that only gives `T` back.
+- **Programs of mine:** 9 generic functions of the program (empty, merged and extended interfaces, `{}`, `unknown`, `U extends object, T extends U`, an all-optional interface, an empty class) and 7 more frozen literals agree with Node in real Lean. 17 programs that write a list, `Map`, `Set`, `Date` or record through either name are refused (`TSL-E313`, `TSL-E314`, `TSL-E217` for the caller). No wrong value found.
+- **Older losses, not from this task:** `const xs = [1]; xs.push(n); const r = { xs }` (`TSL-E313`, with or without the freeze); `JSON.stringify` and `Object.keys` of a frozen literal (`TSL-E305`).
+- **Late edit:** outside a constraint the visit keys are those of the base. `call-flows`, `object-in-a-constraint` (front) and `nil-key-at-open-union`: 735 tests green.
+- **Mutants:** 12 of mine, 11 killed. n1 lives: the visit key of the origin without the position. It can matter only if one pair is met both inside a constraint and in a parameter of a function there; I found no such program, which is no proof that there is none.
+- **T-P6-382:** no conflict of meaning; it changes `typeKey`, `reachesRecord`, `holdsOpenRecord` and `holdsRecord`, not the relation.
+- In the train the change of `call-flows.ts` and `exact.ts` is line for line that of 49cc34827 (obj-O1-rev-401, who assembles it). The gate of the train follows.
