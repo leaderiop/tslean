@@ -58,6 +58,8 @@ export interface DrtArgs {
   only: string[]
   jobs: number
   timeoutMs: number
+  /** `--full-limits`: no case is cut short (EL-COMP-009 §8.5). */
+  fullLimits: boolean
   oracle: string | null
   build: boolean
   out: string
@@ -89,7 +91,7 @@ const parseInteger = (v: string | undefined): number | null => {
 
 export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
   const args: DrtArgs = {
-    profile: "pr", seed: DEFAULT_SEED, cases: null, only: [], jobs: 1, timeoutMs: 5000, oracle: null, build: true,
+    profile: "pr", seed: DEFAULT_SEED, cases: null, only: [], jobs: 1, timeoutMs: 5000, fullLimits: false, oracle: null, build: true,
     out: ".reports/tsl/drt", root: ".", tsir: CORPUS.goldens, bench: false, verbose: false, shard: null, oracleBuildTimeout: null, pin: null, zone: null, zones: false, help: false,
   }
   for (let i = 0; i < argv.length; i += 1) {
@@ -119,7 +121,8 @@ export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
       const v = parseInteger(value())
       if (v === null || v < 100) return "--timeout needs milliseconds (>= 100)"
       args.timeoutMs = v
-    } else if (a === "--oracle") {
+    } else if (a === "--full-limits") args.fullLimits = true
+    else if (a === "--oracle") {
       const v = value()
       if (v === undefined) return "--oracle needs an executable path"
       args.oracle = v
@@ -182,6 +185,9 @@ Options:
   --only <id>           run one declaration (v:<path>#<name>) or module (v:<path>); repeatable
   --jobs <n>            parallel processes (each with its oracle and workers); results do not depend on it
   --timeout <ms>        per-call timeout on each side (default 5000)
+  --full-limits         a case with no answer is tried again with six times the timeout; after
+                        three of one function had none, the others get a tenth of it and
+                        no second try. This gives every case the full time
   --oracle <exe>        oracle executable (default: build the tsl-oracle target, then use .lake/build/bin/tsl-oracle)
   --no-build            do not run lake build first
   --oracle-build-timeout <seconds>
@@ -332,6 +338,7 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     seed: args.seed,
     casesPerFunction,
     timeoutMs: args.timeoutMs,
+    fullLimits: args.fullLimits,
     profile: args.profile,
     ...(args.verbose ? { log: (line: string) => console.error(`drt: ${line}`) } : {}),
   }
@@ -491,6 +498,7 @@ export function pinLines(file: string, drift: OutsideDrift): string[] {
     const what = m.pinned === null ? "a module the pin does not have" : m.now === null ? "the pin has it, the run does not" : `its TSIR changed since the pin (pinned ${m.pinned.slice(0, 12)}, now ${m.now.slice(0, 12)})`
     lines.push(`drt: STALE PIN ${m.path}: ${what}; its declarations are not held: re-pin in this change (ts-lean drt --profile pr, then commit ${file})`)
   }
+  for (const u of drift.undecided) lines.push(`drt: PIN NOT DECIDED ${u.key}: ${u.now} case(s) of this run and ${u.pinned} of the pinned one were stopped early, and one of them might have been outside the model for another reason; run it with --full-limits to decide${u.pinned > 0 ? " and pin such a report" : ""}`)
   for (const u of drift.unpinned) lines.push(`drt: unpinned: ${u.key}: ${u.why}`)
   return lines
 }

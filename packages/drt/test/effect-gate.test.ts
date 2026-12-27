@@ -71,7 +71,7 @@ const FAKE_ORACLE = String.raw`
 const MODE = process.argv[2] ?? "faithful"
 const MARKER = process.argv[3]
 const { existsSync, writeFileSync } = await import("node:fs")
-// \`hang-once\`: the first request is never answered (a machine-load timeout); every later one is.
+// \`hang-once\`: the first request is never answered, and uses the processor as a program that loops does; every later one is.
 const hangOnce = () => { if (MODE !== "hang-once" || existsSync(MARKER)) return false; writeFileSync(MARKER, "1"); return true }
 const str = (v) => typeof v === "string" ? v : String.fromCharCode(...v.utf16)
 const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
@@ -116,14 +116,13 @@ function sizeOf([go, script]) {
   return { success: { int: String(got.value.map.length) } }
 }
 let buf = ""
-let hung = false
 process.stdin.setEncoding("utf8")
 process.stdin.on("data", (chunk) => {
   buf += chunk
   let nl
   while ((nl = buf.indexOf("\n")) >= 0) {
     const req = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1)
-    if (hung || (req.fn === "v:apps/service-port.ts#activate" && hangOnce())) { hung = true; continue }
+    if (req.fn === "v:apps/service-port.ts#activate" && hangOnce()) for (;;) { /* for ever */ }
     const answer = req.fn === "v:apps/service-port.ts#activate" ? activate(req.args) : req.fn === "v:slow.ts#slowOnce" ? { success: req.args[0] } : req.fn === "v:probe-map.ts#sizeOf" ? sizeOf(req.args) : { error: "unknown function " + req.fn }
     process.stdout.write(JSON.stringify(answer) + "\n")
   }

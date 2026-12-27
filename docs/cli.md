@@ -228,6 +228,12 @@ counts such modules; it changes no verdict. `totals.divergences`
 counts cases, so the `drt:` summary line adds `(+ N runner fault(s) ...)` when
 the gate failed through fault records.
 
+A function that does not end is tried with the timeout (5 s) and then with six
+times as much. After three cases of one function had no end, its other cases get
+a tenth of the timeout, and those that still have no answer are counted as
+having no end without a second try. A `drt: warning:` line says how many
+(`cutShort` in the report). `--full-limits` gives every case the full time.
+
 ## `ts-lean report`: the combined per-property claims report
 
 ```

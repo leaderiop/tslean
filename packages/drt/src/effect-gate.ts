@@ -3,7 +3,7 @@ import { TslValueError, toJson } from "@ts-lean/tsir"
 import type { EncodeResult, TslValue, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { arbitraryFor } from "./arbitrary.ts"
 import type { LiteralPools } from "./arbitrary.ts"
-import { classify, recordClassPaths } from "./compare.ts"
+import { classify, recordClassPaths, stuckText } from "./compare.ts"
 import type { CompareSignature, DivergenceKind, EffectChannel, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
 import { encodeEffectChannel } from "./effect.ts"
 import type { EffectCall, EffectOutcome, PortStub, StubReply } from "./effect.ts"
@@ -416,6 +416,7 @@ export function classifyEffect(fn: DrtFunction & { readonly effect: DrtEffect },
   if (c.illTyped) return { bucket: "harness", detail: `the generated sample does not inhabit its declared types (generator defect${c.illTypedReason === null ? "" : `: ${c.illTypedReason}`})` }
   // 1. Nothing comparable ran.
   if (lean.k === "garbled") return { bucket: "harness", detail: `oracle protocol violation (${lean.problem}): ${lean.line.slice(0, 200)}` }
+  if (lean.k === "stuck") return { bucket: "harness", detail: stuckText(lean) }
   if (lean.k === "error") return { bucket: "harness", detail: `oracle request error: ${lean.message}` }
   if (node.k === "other" && node.node.k === "harness") return { bucket: "harness", detail: `node runner: ${node.node.message}` }
   if (lean.k === "ok" || (lean.k === "throw" && lean.post !== undefined)) return { bucket: "harness", detail: `the oracle answered ${lean.k === "ok" ? (lean.post === undefined ? "ok" : "okPost") : "throwPost"} to an Effect function's request: an Effect entry answers its run (EL-COMP-009 §7.6)` }

@@ -8,9 +8,11 @@ import { argumentsArbitrary } from "./arbitrary.ts"
 import { dischargeInputDomain, schemaArgumentsArbitrary } from "./schema.ts"
 import type { SchemaParam } from "./schema.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
-import { DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
+import { DEFAULT_PATIENCE_MS, DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
-import { CLOCK_READ, classify, parseLeanLine, recordClassPaths, undeclaredFields, verdictLabel } from "./compare.ts"
+import { CLOCK_READ, classify, parseLeanLine, recordClassPaths, stuckText, undeclaredFields, verdictLabel } from "./compare.ts"
+import { CONFIRMED_ENDLESS, CaseBudget, processTime, shortLimit, usedMs } from "./given-time.ts"
+import type { ProcessTime } from "./given-time.ts"
 import { helperEnded, helperStarted } from "./helper-watch.ts"
 import { openDifferentialProbe, patienceOf } from "./probe.ts"
 import type { ProbeEnv } from "./probe.ts"
@@ -183,7 +185,10 @@ export interface DrtOptions {
   readonly casesPerFunction: number
   /** Per-call timeout on each side (ms). */
   readonly timeoutMs: number
-  /** How long the TypeScript runner waits beyond a budget for a worker the machine does not run (`TsRunnerOptions.patienceMs`; absent: its default). */
+  /** Give every case the full limits: none is cut short (T-P6-408; absent: false). */
+  readonly fullLimits?: boolean
+  /** How long the TypeScript runner waits beyond a budget for a worker the machine does not run (`TsRunnerOptions.patienceMs`; absent: its
+   * default), and how long the oracle may stand still. */
   readonly patienceMs?: number
   /** Literal pools per module path (`literalPools`). */
   readonly literals?: ReadonlyMap<string, LiteralPools>
@@ -373,7 +378,19 @@ export function inputOf(fn: DrtFunction, c: DrtCase): unknown[] {
 interface Pending {
   readonly line: string
   readonly done: (answer: LeanAnswer) => void
+  /** Whose limits the request has; absent: the process's own. */
+  readonly budget?: CaseBudget
 }
+
+/** The time of the head request: its limit, the processor time of the process when it began (`null`: the system does not
+ * say), and what the process had when the limit first passed on the wall with time left: from there on it may stand still. */
+interface Watch {
+  readonly limit: number
+  readonly base: number | null
+  late: { readonly at: number; readonly time: ProcessTime | null } | null
+}
+/** The least wait (ms) before the time of the process is read again. */
+const RECHECK_MS = 10
 
 /** The text a crash answer starts with when the oracle executable could not be started at all (missing, not
  * executable): the model did not leave its fragment, there was no model to ask (T-RUN-03 review F2). */
@@ -383,8 +400,12 @@ export const ORACLE_START_FAILURE = "oracle could not start: "
 export const oracleStartFailure = (answer: LeanAnswer): string | null => (answer.k === "crash" && answer.detail.startsWith(ORACLE_START_FAILURE) ? answer.detail : null)
 
 /** A long-lived `tsl-oracle` process answering pipelined requests in order.
- * A request with no answer within `timeoutMs` of becoming the head of the
- * queue is `div?`; a process that exits with requests pending answers the
+ * A request at the head of the queue that has used its limit of processor time
+ * (`timeoutMs`, or what its `CaseBudget` says) with no answer is `div?`. The time
+ * is that of all threads of the process, so a busy machine takes nothing from it
+ * (T-P6-408); a system that does not tell it (no `/proc`) leaves the clock on the
+ * wall. A process that stands still for `patienceMs` is `stuck`, a fault of the
+ * machine. A process that exits with requests pending answers the
  * head `crash`. Either way the process is replaced and the requests behind
  * the head are re-sent (answers carry no request id, so a late answer must
  * never be paired with a later request). */
@@ -402,10 +423,14 @@ export class OracleProcess {
 
   private readonly spec: OracleCommand
   private readonly timeoutMs: number
+  private readonly patienceMs: number
+  /** The request whose time is measured; a new one for each head. */
+  private watch: Watch | null = null
 
-  constructor(spec: OracleCommand, timeoutMs: number) {
+  constructor(spec: OracleCommand, timeoutMs: number, patienceMs: number = DEFAULT_PATIENCE_MS) {
     this.spec = spec
     this.timeoutMs = timeoutMs
+    this.patienceMs = patienceMs
   }
 
   private start(): void {
@@ -421,12 +446,14 @@ export class OracleProcess {
       if (gen !== this.generation) return
       this.buffer += chunk
       let nl = this.buffer.indexOf("\n")
+      if (nl < 0) return
       while (nl >= 0) {
         const line = this.buffer.slice(0, nl)
         this.buffer = this.buffer.slice(nl + 1)
         this.answer(parseLeanLine(line))
         nl = this.buffer.indexOf("\n")
       }
+      this.armTimer()
     })
     child.stderr.setEncoding("utf8")
     child.stderr.on("data", (chunk: string) => {
@@ -451,13 +478,39 @@ export class OracleProcess {
   }
 
   private armTimer(): void {
+    this.clearTimer()
+    const head = this.queue[0]
+    if (head === undefined) return
+    const watch: Watch = { limit: head.budget?.next() ?? this.timeoutMs, base: usedMs(this.child?.pid), late: null }
+    this.watch = watch
+    this.timer = setTimeout(() => this.judge(watch), watch.limit)
+  }
+
+  private clearTimer(): void {
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = null
-    if (this.queue.length === 0) return
-    const gen = this.generation
+    this.watch = null
+  }
+
+  /** The head request has had its limit on the wall. An answer that has arrived meanwhile is read first: this process may
+   * itself have been kept waiting. */
+  private judge(watch: Watch): void {
     this.timer = setTimeout(() => {
-      if (gen === this.generation) this.fault({ k: "timeout", ms: this.timeoutMs })
-    }, this.timeoutMs)
+      if (watch !== this.watch) return
+      const now = watch.base === null ? null : processTime(this.child?.pid)
+      // No account of the process: the clock on the wall is the limit (an ended process is answered by its exit).
+      const left = watch.base === null ? 0 : watch.limit - ((now?.used ?? watch.base) - watch.base)
+      if (left <= 0) {
+        this.queue[0]?.budget?.missed()
+        this.fault({ k: "timeout", ms: watch.limit })
+        return
+      }
+      watch.late ??= { at: Date.now(), time: now }
+      const since = Date.now() - watch.late.at
+      const idle = since - ((now?.used ?? 0) - (watch.late.time?.used ?? 0)) - ((now?.queued ?? 0) - (watch.late.time?.queued ?? 0))
+      if (idle >= this.patienceMs) this.fault({ k: "stuck", idleMs: this.patienceMs })
+      else this.timer = setTimeout(() => this.judge(watch), Math.max(RECHECK_MS, Math.min(left, this.patienceMs - idle)))
+    }, 0)
   }
 
   private answer(a: LeanAnswer): void {
@@ -469,7 +522,6 @@ export class OracleProcess {
       return
     }
     head.done(a)
-    this.armTimer()
   }
 
   /** The head request gets `a`; the process is replaced and the rest re-sent. */
@@ -487,8 +539,7 @@ export class OracleProcess {
 
   private kill(): void {
     this.generation += 1
-    if (this.timer !== null) clearTimeout(this.timer)
-    this.timer = null
+    this.clearTimer()
     const child = this.child
     this.child = null
     if (child !== null) {
@@ -498,12 +549,12 @@ export class OracleProcess {
   }
 
   /** Send every request (one JSON line each) and resolve with the answers in
-   * request order. */
-  ask(lines: readonly string[]): Promise<LeanAnswer[]> {
+   * request order. The first `budgeted` of them have the limits of `budget`. */
+  ask(lines: readonly string[], budget?: CaseBudget, budgeted: number = lines.length): Promise<LeanAnswer[]> {
     if (lines.length === 0) return Promise.resolve([])
     if (this.child === null) this.start()
     const wasIdle = this.queue.length === 0
-    const answers = lines.map((line) => new Promise<LeanAnswer>((done) => this.queue.push({ line, done })))
+    const answers = lines.map((line, i) => new Promise<LeanAnswer>((done) => this.queue.push({ line, done, ...(budget !== undefined && i < budgeted ? { budget } : {}) })))
     this.child!.stdin.write(lines.map((l) => `${l}\n`).join(""))
     if (wasIdle) this.armTimer()
     return Promise.all(answers)
@@ -782,6 +833,9 @@ export interface FunctionReport {
   readonly outOfModelRatio: number
   readonly divergences: number
   readonly harness: number
+  /** Of the cases with no answer, how many got no full limit, because {@link CONFIRMED_ENDLESS} others of the declaration had
+   * none within it (T-P6-408, EL-COMP-009 §8.5). They are in `outside` or `divergences` as well. Absent: none. */
+  readonly cutShort?: number
 }
 
 export interface DivergenceRecord {
@@ -923,18 +977,32 @@ function record(lane: Lane, fn: DrtFunction, chunk: readonly DrtCase[]): void {
 }
 
 /** Run a chunk of cases on the module's runner and record which call id each one got. */
-function runChunk(lane: Lane, worker: TsRunner, fn: DrtFunction, chunk: readonly DrtCase[], codec: ValueCodec): Promise<TsOutcome[]> {
+function runChunk(lane: Lane, worker: TsRunner, fn: DrtFunction, chunk: readonly DrtCase[], codec: ValueCodec, budget: CaseBudget): Promise<TsOutcome[]> {
   record(lane, fn, chunk)
-  return worker.run(chunk.map((c) => nodeCall(fn, c, codec)))
+  return callEach(chunk, budget, (c, timeoutMs) => worker.run([{ ...nodeCall(fn, c, codec), timeoutMs }]))
+}
+
+/** The outcomes of `cases` on a runner, in order: one request for each, so that the limit of a call knows how the one before it ended. */
+const callEach = <C, O extends { readonly k: string }>(cases: readonly C[], budget: CaseBudget, call: (c: C, limit: () => number) => Promise<readonly O[]>): Promise<O[]> =>
+  Promise.all(cases.map(async (c) => {
+    const [outcome] = await call(c, budget.next)
+    if (outcome!.k === "timeout") budget.missed()
+    return outcome!
+  }))
+
+/** The limits of a declaration's cases on the two sides. */
+interface CaseBudgets {
+  readonly node: CaseBudget
+  readonly lean: CaseBudget
 }
 
 /** The verdicts of a chunk of a plain declaration: Node and the oracle run in parallel on the same encoded inputs. */
-async function plainChunk(fn: DrtFunction, chunk: readonly DrtCase[], start: number, lane: Lane, worker: TsRunner, opts: DrtOptions): Promise<Verdict[]> {
+async function plainChunk(fn: DrtFunction, chunk: readonly DrtCase[], start: number, lane: Lane, worker: TsRunner, opts: DrtOptions, budgets: CaseBudgets): Promise<Verdict[]> {
   const sig = signatureOf(fn)
   const probe = syncProbe(fn.key, start)
   const [answers, nodes] = await Promise.all([
-    lane.oracle.ask([...chunk.map((c) => c.request), probe.request]),
-    runChunk(lane, worker, fn, chunk, opts.codec),
+    lane.oracle.ask([...chunk.map((c) => c.request), probe.request], budgets.lean, chunk.length),
+    runChunk(lane, worker, fn, chunk, opts.codec, budgets.node),
   ])
   // Answers carry no request id: the self-identifying probe after the
   // chunk proves every answer before it was paired with its own request.
@@ -947,14 +1015,14 @@ const OUT_OF_STEP: Verdict = { bucket: "harness", detail: "the oracle's answers 
 /** The verdicts of a chunk of an Effect function (T-P5-11, `effect-gate.ts`): Node runs first, with the sampled replies
  * as its stubs; the oracle is then asked with the services script built from the port calls Node made, every
  * operation argument-checked (EL-COMP-009 §7.6 Decision 2). */
-async function effectChunk(fn: EffectFunction, chunk: readonly DrtCase[], start: number, lane: Lane, worker: TsRunner, opts: DrtOptions): Promise<Verdict[]> {
+async function effectChunk(fn: EffectFunction, chunk: readonly DrtCase[], start: number, lane: Lane, worker: TsRunner, opts: DrtOptions, budgets: CaseBudgets): Promise<Verdict[]> {
   const cases = chunk as readonly EffectCase[]
   record(lane, fn, cases)
-  const outcomes = await worker.runEffect(cases.map((c) => effectCall(fn, c, opts.codec)))
+  const outcomes = await callEach(cases, budgets.node, (c, timeoutMs) => worker.runEffect([{ ...effectCall(fn, c, opts.codec), timeoutMs }]))
   const nodes = cases.map((c, i) => captureEffect(fn, c, outcomes[i]!, opts.codec))
   const scripts = cases.map((c, i) => argumentCheckedScript(fn.effect, c, nodes[i]!.calls ?? [], opts.codec))
   const probe = syncProbe(fn.key, start)
-  const answers = await lane.oracle.ask([...cases.map((c, i) => effectRequest(fn, c, scripts[i]!.script)), probe.request])
+  const answers = await lane.oracle.ask([...cases.map((c, i) => effectRequest(fn, c, scripts[i]!.script)), probe.request], budgets.lean, cases.length)
   const inStep = probe.matches(answers[cases.length]!)
   return cases.map((c, i) => (inStep ? classifyEffect(fn, c, c.outside ?? scripts[i]!.outside, nodes[i]!, answers[i]!, opts.codec) : OUT_OF_STEP))
 }
@@ -1018,6 +1086,14 @@ export function pendingWarning(module: string, pending: number): string {
   return `${module}: still holds ${pending} pending timer(s)/request(s) after the ${DEFAULT_SETTLE_MS} ms settle bound; a fault they raise later is not observable`
 }
 
+const seconds = (ms: number): string => `${ms / 1000} s`
+
+/** The warning for a declaration with cases that were cut short (T-P6-408). */
+export function cutShortWarning(key: string, cut: number, timeoutMs: number): string {
+  const one = cut === 1
+  return `${key}: ${CONFIRMED_ENDLESS} cases had no end within ${seconds(timeoutMs * RETRY_FACTOR)}, so the others were not given that long: ${cut} more had no end and ${one ? "was" : "were"} stopped early (after ${seconds(shortLimit(timeoutMs))}, or ${seconds(timeoutMs)} at most). ${one ? "It counts" : "They count"} as having no end, though a slow answer is possible. To give every case the full time: ts-lean drt --only ${key} --full-limits`
+}
+
 /** Whether a warning is one of the two observability warnings (a runner fault under FAULT_SEVERITY `warning`, a pending module): `mergeReports` keeps them. */
 export const isObservabilityWarning = (w: string): boolean => w.startsWith(FAULT_WARNING) || / pending timer\(s\)\/request\(s\) after the \d+ ms settle bound;/.test(w)
 
@@ -1054,6 +1130,9 @@ export const RETRY_FACTOR = 6
 const timeSensitive = (v: Verdict): boolean =>
   // A Node timeout against any Lean answer: `timeout/ok`, `timeout/throw`, and an Effect run's `timeout/<channel>`.
   (v.bucket === "outside" && (v.reason === "div?" || v.reason === "crash")) || (v.bucket === "divergence" && v.kind.startsWith("timeout/"))
+/** What a verdict of no answer says, for the count of the confirmed ones; `null` for any other (a crash is none: it needs no
+ * limit to end, so its retry is short). */
+const noAnswer = (v: Verdict): string | null => (v.bucket === "divergence" && v.kind.startsWith("timeout/") ? v.kind : v.bucket === "outside" && v.reason === "div?" ? v.reason : null)
 /** Functions in flight per lane. */
 const WINDOW = 4
 
@@ -1069,22 +1148,36 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
   let thrown = 0
   let divergences = 0
   let outOfModel = 0
+  let cutShort = 0
+  const cut = opts.fullLimits !== true
+  const budgets: CaseBudgets = { node: new CaseBudget(opts.timeoutMs, cut), lean: new CaseBudget(opts.timeoutMs, cut) }
+  /** How many cases were confirmed to have no answer, by what they say. Counted in the order of the cases. */
+  const confirmed = new Map<string, number>()
   for (let start = 0; start < cases.length; start += CHUNK) {
     const chunk = cases.slice(start, start + CHUNK)
-    const verdicts = isEffectFunction(fn) ? await effectChunk(fn, chunk, start, lane, worker, opts) : await plainChunk(fn, chunk, start, lane, worker, opts)
+    const verdicts = isEffectFunction(fn) ? await effectChunk(fn, chunk, start, lane, worker, opts, budgets) : await plainChunk(fn, chunk, start, lane, worker, opts, budgets)
     // A timeout or a crash on either side may be the machine, not the
     // program: such a case is re-run once on fresh processes with a
     // RETRY_FACTOR× longer budget, and that verdict is the case's verdict (a
     // program that really does not terminate times out again). This keeps
-    // the report independent of machine load.
+    // the report independent of machine load. Once CONFIRMED_ENDLESS cases
+    // of the declaration have the same verdict of no answer from a retry,
+    // the next case with that verdict keeps it untried (T-P6-408).
     for (let i = 0; i < chunk.length; i += 1) {
       if (!timeSensitive(verdicts[i]!)) continue
+      const first = noAnswer(verdicts[i]!)
+      if (cut && first !== null && (confirmed.get(first) ?? 0) >= CONFIRMED_ENDLESS) {
+        cutShort += 1
+        continue
+      }
       const fresh = openCaseProbe({ codec: opts.codec, timeoutMs: opts.timeoutMs * RETRY_FACTOR, ...patienceOf(opts), oracle: opts.oracle }, "per-call")
       try {
         verdicts[i] = (await fresh.runCase(fn, chunk[i]!)).verdict!
       } finally {
         fresh.close()
       }
+      const again = noAnswer(verdicts[i]!)
+      if (again !== null) confirmed.set(again, (confirmed.get(again) ?? 0) + 1)
     }
     chunk.forEach((c, i) => {
       const verdict = verdicts[i]!
@@ -1123,6 +1216,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     outOfModelRatio: cases.length === 0 ? 0 : Math.round((outOfModel / cases.length) * 10000) / 10000,
     divergences,
     harness: harness.length,
+    ...(cutShort === 0 ? {} : { cutShort }),
   }
   return { report, inputDomains: inputDomainsOf(fn, cases, opts.codec), divergent, harness, faults: [] }
 }
@@ -1165,6 +1259,7 @@ export const describeLean = (a: LeanAnswer): string => {
     case "none": return `{"none":${JSON.stringify(a.reason)}}`
     case "error": return `{"error":${JSON.stringify(a.message)}}`
     case "timeout": return `(no answer within ${a.ms} ms)`
+    case "stuck": return `(${stuckText(a)})`
     case "crash": return `(crash: ${a.detail})`
     case "garbled": return `(garbled: ${a.problem})`
   }
@@ -1228,7 +1323,7 @@ function openEffectProbe(env: ProbeEnv, isolation: "per-call" | "per-module"): C
         const source = typeof env.oracle === "function" ? await env.oracle() : env.oracle
         if ("unavailable" in source) return { ...unavailable(source.unavailable, describeEffectNode(node)), faults }
         const { script, outside } = argumentCheckedScript(fn.effect, c, node.calls ?? [], env.codec)
-        oracle ??= new OracleProcess(source, env.timeoutMs)
+        oracle ??= new OracleProcess(source, env.timeoutMs, env.patienceMs)
         const [answer] = await oracle.ask([effectRequest(fn, c, script)])
         return { verdict: classifyEffect(fn, c, c.outside ?? outside, node, answer!, env.codec), faults, node: describeEffectNode(node), lean: describeLean(answer!) }
       } catch (failure) {
@@ -1255,7 +1350,9 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
   const sameKind = (r: CaseRun): boolean => (kind === "fault"
     ? r.faults.some((f) => f.message === faultMessage)
     : r.verdict !== null && r.verdict.bucket === "divergence" && r.verdict.kind === kind)
-  const confirmer = openCaseProbe(env(1), "per-call")
+  // That a call has no answer is said of the full limit only, as for a case; the shrink steps in between take the normal one.
+  const full = kind.startsWith("timeout/") ? RETRY_FACTOR : 1
+  const confirmer = openCaseProbe(env(full), "per-call")
   try {
     let again = await confirmer.runCase(fn, first)
     if (!sameKind(again) && again.verdict !== null && timeSensitive(again.verdict)) {
@@ -1298,10 +1395,10 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
     if (!details.failed || details.counterexample === null) return { ...base, status: "confirmed", minimal: null }
     const minimalCase = caseOf(fn, details.counterexample[0], first.index, opts.codec)
     // The reported minimum is re-run once more on fresh processes.
-    const finalRun = openCaseProbe(env(1), "per-call")
+    const finalRun = openCaseProbe(env(full), "per-call")
     try {
       const r = await finalRun.runCase(fn, minimalCase)
-      const confirmed = sameKind(r) ? r : last.v
+      const confirmed = sameKind(r) ? r : full === 1 ? last.v : null
       if (confirmed === null || !sameKind(confirmed)) return { ...base, status: "confirmed", minimal: null }
       return {
         ...base,
@@ -1402,7 +1499,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   for (const [lane, ms] of partitionModules(runnable, jobs)) for (const m of ms) laneOf.set(m, lane)
   const runs = new Map<string, FunctionRun>()
   const pendingWarnings: string[] = []
-  const lanes: Lane[] = Array.from({ length: jobs }, () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs), workers: new Map(), ledgers: new Map() }))
+  const lanes: Lane[] = Array.from({ length: jobs }, () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs, opts.patienceMs), workers: new Map(), ledgers: new Map() }))
   try {
     await Promise.all(lanes.map(async (lane, li) => {
       // A small window of functions in flight keeps both pipes full across
@@ -1517,6 +1614,7 @@ function finalizeReport(
     const clock = f.outside[CLOCK_READ] ?? 0
     if (clock > 0) warnings.push(clockWarning(f.key, clock, f.cases))
     if (f.outOfModelRatio > 0.5) warnings.push(`${f.key}: ${Math.round(f.outOfModelRatio * 100)} % of the cases are outside the model (${Object.entries(f.outside).map(([r, c]) => `${r} ${c}`).join(", ")}): add preconditions or SMT inputs (T-PS-05)`)
+    if (f.cutShort !== undefined) warnings.push(cutShortWarning(f.key, f.cutShort, opts.timeoutMs))
     if (f.ok + f.throw === 0) warnings.push(`${f.key}: no case agreed on a value (nothing was compared)`)
   }
   pushAll(warnings, [...faultWarnings].sort())
@@ -1605,6 +1703,9 @@ export interface OutsideDrift {
   readonly rises: readonly OutsideRise[]
   readonly unpinned: readonly { readonly key: string; readonly why: string }[]
   readonly stale: readonly StaleModule[]
+  /** The held declarations with cases that were cut short, in the pin or now (T-P6-408): such a case might have had an answer
+   * outside the model, so the counts of the declaration are held up to that many cases. */
+  readonly undecided: readonly { readonly key: string; readonly pinned: number; readonly now: number }[]
 }
 
 /** EL-COMP-009 §8.6, the outside pin: a translation defect whose only effect is a model failure where the translator
@@ -1617,7 +1718,8 @@ export interface OutsideDrift {
  * changed, a new module and a removed one are each `stale`, and the gate fails on them, so a change that changes the
  * corpus TSIR re-pins in the same change instead of leaving its declarations unpinned for every later change. (The
  * `modules` are the corpus scope whatever `--only` selects, §8.6, so `--only` never makes a pin stale.) The
- * {@link OUTSIDE_PIN_EXEMPT} reasons are not held. A pin of other run parameters is refused (the string says why). */
+ * {@link OUTSIDE_PIN_EXEMPT} reasons are not held. A case that was cut short in the pinned run may be one of the higher count
+ * now, so a rise is one above both together, and every declaration with such cases is named in `undecided`. A pin of other run parameters is refused (the string says why). */
 export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | string {
   if (pin.format !== "tsl-drt-report/1") return "the pin is not a tsl-drt-report/1 report"
   for (const field of ["profile", "seed", "casesPerFunction", "timeoutMs"] as const) {
@@ -1630,6 +1732,7 @@ export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | 
   const pinned = new Map(pin.functions.map((f) => [f.key, f] as const))
   const rises: OutsideRise[] = []
   const unpinned: { key: string; why: string }[] = []
+  const undecided: { key: string; pinned: number; now: number }[] = []
   let compared = 0
   for (const f of report.functions) {
     const p = pinned.get(f.key)
@@ -1640,10 +1743,11 @@ export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | 
     else if (p.cases !== f.cases) unpinned.push({ key: f.key, why: `${p.cases} cases in the pin, ${f.cases} now` })
     else {
       compared += 1
+      if ((p.cutShort ?? 0) + (f.cutShort ?? 0) > 0) undecided.push({ key: f.key, pinned: p.cutShort ?? 0, now: f.cutShort ?? 0 })
       for (const reason of Object.keys(f.outside).sort()) {
         const now = f.outside[reason]!
         const before = p.outside[reason] ?? 0
-        if (!OUTSIDE_PIN_EXEMPT.has(reason) && now > before) rises.push({ key: f.key, reason, pinned: before, now })
+        if (!OUTSIDE_PIN_EXEMPT.has(reason) && now > before + (p.cutShort ?? 0)) rises.push({ key: f.key, reason, pinned: before, now })
       }
     }
   }
@@ -1653,7 +1757,7 @@ export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | 
     const now = hash.get(path) ?? null
     if (before !== now) stale.push({ path, pinned: before, now })
   }
-  return { compared, rises, unpinned, stale }
+  return { compared, rises, unpinned, stale, undecided }
 }
 
 /** The one-line label of a verdict (re-exported for the CLI table). */

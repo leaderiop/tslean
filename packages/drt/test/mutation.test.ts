@@ -121,6 +121,19 @@ describe("drt-mutation: judging a corpus mutant's run (T-P4-13)", () => {
     expect(j).toMatchObject({ status: "killed", killedBy: { key: "v:apps/s.ts#simplify", kind: "outside-drift", casesToDetect: null, occurrences: 46 }, detail: "v:apps/s.ts#simplify: fail:unsupported 0 -> 46" })
   })
 
+  it("a run with cases that were cut short says so, whether the mutant is outside-only or survived (T-P6-408)", () => {
+    const text = "3 case(s) had no end and were stopped early, after others of the same function: the difference may be in one of them"
+    const other = fr("v:apps/s.ts#other", { "fail:nonIntegral": 2 })
+    const only = judgeCorpusRun(report([{ ...fr("v:apps/s.ts#simplify", { "div?": 6 }), cutShort: 3 }, other]), baseline, M)
+    expect(only).toMatchObject({ status: "outside-only", run: { cutShort: 3 }, detail: `v:apps/s.ts#simplify: outside {} -> {"div?":6}; ${text}` })
+    const looping = { ...fr("v:apps/s.ts#simplify", { "div?": 6 }), cutShort: 3 }
+    expect(judgeCorpusRun(report([looping, other]), report([looping, other]), M)).toMatchObject({ status: "survived", run: { cutShort: 3 }, detail: text })
+    const none = judgeCorpusRun(baseline, baseline, M)
+    expect(none).toMatchObject({ status: "survived" })
+    expect(none.detail).toBeUndefined()
+    expect(none.run).not.toHaveProperty("cutShort")
+  })
+
   it("an outside count that only falls, or rises only for an exempt reason (a timeout), stays outside-only; no change is survived", () => {
     expect(judgeCorpusRun(report([fr("v:apps/s.ts#simplify", {}), fr("v:apps/s.ts#other", { "fail:nonIntegral": 1 })]), baseline, M)).toMatchObject({ status: "outside-only" })
     expect(judgeCorpusRun(report([fr("v:apps/s.ts#simplify", { "div?": 1 }), fr("v:apps/s.ts#other", { "fail:nonIntegral": 2 })]), baseline, M)).toMatchObject({ status: "outside-only" })

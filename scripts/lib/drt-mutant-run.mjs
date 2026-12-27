@@ -184,6 +184,10 @@ function editsOf(mutant, byFile) {
   return [{ file: mutant.file, text: mutant.needsMutantModule ? addImport(text) : text }]
 }
 
+/** What a result says of the cases that were cut short in its run (EL-COMP-009 §8.5): nothing when there were none. The
+ * difference a mutant makes may be in one of them. */
+const cutText = (cut) => `${cut} case(s) had no end and were stopped early, after others of the same function: the difference may be in one of them`
+
 /** The status of a corpus mutant from the DRT report of its run (`report`, on `modules`) and of the unmutated run
  * (`baseline`, the same run parameters; `null` when no corpus mutant needed one). The gate decides, in its order: a
  * confirmed divergence kills; a flaky or harness record is an `error`; an outside count above the unmutated run's is the
@@ -199,7 +203,8 @@ function editsOf(mutant, byFile) {
 export function judgeCorpusRun(report, baseline, modules, declarations = null) {
   const t = report.totals
   const confirmed = report.divergences.filter((d) => d.status === "confirmed")
-  const summary = { cases: t.cases, agree: t.agree, outside: t.outOfModel, divergences: t.divergences, flaky: t.flaky, harness: t.harness }
+  const cut = report.functions.reduce((n, f) => n + (f.cutShort ?? 0), 0)
+  const summary = { cases: t.cases, agree: t.agree, outside: t.outOfModel, divergences: t.divergences, flaky: t.flaky, harness: t.harness, ...(cut === 0 ? {} : { cutShort: cut }) }
   if (confirmed.length > 0) {
     const first = [...confirmed].sort((a, b) => a.caseIndex - b.caseIndex || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))[0]
     return {
@@ -238,9 +243,9 @@ export function judgeCorpusRun(report, baseline, modules, declarations = null) {
   const after = new Map(report.functions.map((f) => [f.key, f]))
   const shifted = before.filter((f) => JSON.stringify(after.get(f.key)?.outside) !== JSON.stringify(f.outside))
   if (shifted.length > 0) {
-    return { status: "outside-only", modules, run: summary, detail: shifted.map((f) => `${f.key}: outside ${JSON.stringify(f.outside)} -> ${JSON.stringify(after.get(f.key)?.outside)}`).join("; ") }
+    return { status: "outside-only", modules, run: summary, detail: shifted.map((f) => `${f.key}: outside ${JSON.stringify(f.outside)} -> ${JSON.stringify(after.get(f.key)?.outside)}`).concat(cut === 0 ? [] : [cutText(cut)]).join("; ") }
   }
-  return { status: "survived", modules, run: summary }
+  return { status: "survived", modules, run: summary, ...(cut === 0 ? {} : { detail: cutText(cut) }) }
 }
 
 /** The record of a PR survivor (`pr`) once its nightly run is judged (`nightly`, {@link judgeCorpusRun} against the

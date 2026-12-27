@@ -54,12 +54,14 @@ process.stdin.on("data", (chunk) => {
   while ((nl = inBuf.indexOf("\\n")) >= 0) { const line = inBuf.slice(0, nl); inBuf = inBuf.slice(nl + 1); onRequest(line) }
 })
 process.stdin.on("end", () => child.stdin.end())
+// A request that has no end uses the processor, as a program that loops does (T-P6-408), once the requests before it are answered.
+const hang = () => { hung = true; if (pending.length > 0) setTimeout(hang, 1); else for (;;) { /* for ever */ } }
 function onRequest(line) {
   if (hung) return
   const isTarget = JSON.parse(line).fn === target
-  if (isTarget && mutation === "hang-once" && once()) { hung = true; return }
+  if (isTarget && mutation === "hang-once" && once()) return hang()
   if (isTarget && mutation === "crash-once" && once()) process.exit(3)
-  if (isTarget && mutation === "hang-always") { hung = true; return }
+  if (isTarget && mutation === "hang-always") return hang()
   if (isTarget && mutation === "crash-always") process.exit(3)
   pending.push(isTarget)
   child.stdin.write(line + "\\n")
@@ -691,12 +693,14 @@ process.stdin.on("data", (chunk) => {
 
   it("pinLines: the summary, each rise, and why a declaration is unpinned", () => {
     const stale = [{ path: "apps/a.ts", pinned: "a".repeat(64), now: "b".repeat(64) }, { path: "apps/b.ts", pinned: null, now: "c".repeat(64) }, { path: "apps/c.ts", pinned: "d".repeat(64), now: null }]
-    expect(pinLines("p.json", { compared: 2, rises: [{ key: "v:apps/a.ts#f", reason: "fail:unsupported", pinned: 1, now: 3 }], unpinned: [{ key: "v:apps/b.ts#g", why: "not in the pin" }], stale })).toEqual([
+    expect(pinLines("p.json", { compared: 2, rises: [{ key: "v:apps/a.ts#f", reason: "fail:unsupported", pinned: 1, now: 3 }], unpinned: [{ key: "v:apps/b.ts#g", why: "not in the pin" }], stale, undecided: [{ key: "v:apps/a.ts#h", pinned: 0, now: 4 }, { key: "v:apps/a.ts#k", pinned: 2, now: 0 }] })).toEqual([
       "drt: outside pin p.json: 2 declaration(s) held to their pinned outside counts, 1 rise(s), 3 stale module(s), 1 unpinned",
       "drt: OUTSIDE DRIFT v:apps/a.ts#f: fail:unsupported pinned 1, now 3 (a model failure where the pinned run answered; re-pin only for a documented model change: regenerate p.json)",
       "drt: STALE PIN apps/a.ts: its TSIR changed since the pin (pinned aaaaaaaaaaaa, now bbbbbbbbbbbb); its declarations are not held: re-pin in this change (ts-lean drt --profile pr, then commit p.json)",
       "drt: STALE PIN apps/b.ts: a module the pin does not have; its declarations are not held: re-pin in this change (ts-lean drt --profile pr, then commit p.json)",
       "drt: STALE PIN apps/c.ts: the pin has it, the run does not; its declarations are not held: re-pin in this change (ts-lean drt --profile pr, then commit p.json)",
+      "drt: PIN NOT DECIDED v:apps/a.ts#h: 4 case(s) of this run and 0 of the pinned one were stopped early, and one of them might have been outside the model for another reason; run it with --full-limits to decide",
+      "drt: PIN NOT DECIDED v:apps/a.ts#k: 0 case(s) of this run and 2 of the pinned one were stopped early, and one of them might have been outside the model for another reason; run it with --full-limits to decide and pin such a report",
       "drt: unpinned: v:apps/b.ts#g: not in the pin",
     ])
   })

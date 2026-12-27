@@ -128,7 +128,7 @@ export interface EffectCall {
   /** As `TsCall.rest`: the last argument is a rest list, spread at the call. */
   readonly rest?: boolean
   /** As `TsCall.timeoutMs`: one budget for the call AND the run of the effect. */
-  readonly timeoutMs?: number
+  readonly timeoutMs?: number | (() => number)
   readonly services: EffectServices
 }
 

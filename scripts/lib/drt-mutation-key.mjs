@@ -20,8 +20,8 @@
  *   table is in `program`. The Lean it writes is there as files.
  * - the list of the mutants (`scripts/drt-mutation.mjs`): what it gives is `mutation`.
  *
- * What a key cannot see: the load of the machine. A case has a time limit, so a slow run can answer `div?` where another
- * answers (D-22, condition 1).
+ * What a key cannot see: the machine. The limit of a case is processor time (T-P6-408), so its load turns no answer into
+ * `div?`, but a slower processor can (D-22, condition 1).
  */
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"

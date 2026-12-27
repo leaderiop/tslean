@@ -40,6 +40,8 @@ describe("ts-lean drt arguments", () => {
     const a = parseDrtArgs(["--profile", "nightly", "--seed", "0x10", "--cases", "7", "--only", "v:apps/x.ts#f", "--only", "v:apps/y.ts", "--jobs", "3", "--timeout", "900", "--oracle", "o", "--no-build", "--out", "d", "--root", "r", "--tsir", "t", "--bench", "--verbose", "--shard", "1/3"])
     expect(a).toMatchObject({ profile: "nightly", seed: 16, cases: 7, only: ["v:apps/x.ts#f", "v:apps/y.ts"], jobs: 3, timeoutMs: 900, oracle: "o", build: false, out: "d", root: "r", tsir: "t", bench: true, verbose: true, shard: { index: 1, count: 3 } })
     expect(parseDrtArgs(["--seed", "42"])).toMatchObject({ seed: 42 })
+    expect(parseDrtArgs([])).toMatchObject({ fullLimits: false })
+    expect(parseDrtArgs(["--full-limits", "--jobs", "2"])).toMatchObject({ fullLimits: true, jobs: 2 })
   })
 
   it("refuses bad input with a message (exit 2 in the command)", () => {

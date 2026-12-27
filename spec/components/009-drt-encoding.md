@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.40 |
+> | Revision | 1.41 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.41 (2026-12-27): CCR-EL-447 — T-P6-408 (ADR-EL-014, TSL-S3): §8.5 *Cases that have no end* (new) and *The time of the oracle* (new). The limit on the Lean side is processor time of the oracle, as that on the Node side is; an oracle that stands still is a `harness` failure. Once three cases of a declaration are confirmed to have no end, its other cases get a tenth of the limit and no second try; the report counts those that had none (`cutShort`), and §8.6 says what the pin holds of them. A report without such a case has the same bytes. |
 > | Change History | 1.40 (2026-12-27): CCR-EL-449 — T-P6-402 (ADR-EL-014, TSL-S3; D-35): §8.7 *What a result holds for*: a run of the mutation check gets a copy of the TSIR goldens without the assumptions, and the key is made of that copy, so a change of an assumption alone leaves every result as it is. No encoding, no verdict and no format changes |
 > | Change History | 1.39 (2026-12-27): CCR-EL-429 — T-P6-352 (ADR-EL-014, TSL-S2): §4 *The constants of a record* (new). The record of a variant leaves its tag out, and so does each record its constants (EL-COMP-018), and the codec did not compare them: `{ _tag: "Q", v: 1 }` read at the variant `A` had the encoding of an `A`, so a model that was wrong in the tag alone agreed with Node, and Node was called with a variant that had no tag. The value now must have every constant, and a decoded or drawn one has them. No encoding of a value of its type changes. §8.7 *What a result holds for* (new; D-35, with the format `tsl-drt-mutation/1` of T-P6-402): the keys of the results of the harness mutation report, what a run repeats and what `--check-fresh` accepts; a report of the format `tsl-drt-mutation/0` is no longer accepted (K6). |
 > | Change History | 1.38 (2026-12-27): CCR-EL-425 — T-P6-279 (soundness; ADR-EL-014; EL-COMP-018 revision 1.17, `tsir/0.20`): §7.3, the encoding of a value thrown under the opaque carrier has each constant that a record's structure leaves out, at every depth. `throw [{ type: "a", v }]` and the same with `"b"` were one value in Lean and are two in Node. The typed encoder, the decoder and the wire form do not change. Tests: `packages/translate/test/throw-values.test.ts`, `packages/cli/test/drt-thrown-constants.test.ts` |
@@ -918,8 +919,33 @@ fails the gate and changes no case and no count of the declaration. Neither is a
 divergence, and neither passes. The reading is `Worker.cpuUsage`, which Node
 has from 24.6; on an older Node the clock on the wall is the only measure and a
 worker the machine does not run is still reported as a timeout or a fault. The
-budgets on the Lean side stay on the clock: an oracle that does not answer in
-time is `outside`, never a divergence.
+budget on the Lean side is measured on the process, as follows.
+
+*The time of the oracle (T-P6-408).* The per-call budget of the oracle is the
+processor time that its process uses from the moment the request is at the head
+of the queue, summed over all its threads (`/proc/<pid>/stat`). So the load of
+the machine takes nothing from it. An oracle that used its budget and gave no
+answer is `div?`: `outside`, never a divergence. An oracle that neither runs nor
+waits for a processor (it was stopped, or waits for the disk or for memory) for
+60 s in all is one the machine failed: the case is a `harness` failure, never
+`div?`. Time spent waiting for a processor does not count towards those 60 s. On
+a system with no `/proc` the clock on the wall is the only measure.
+
+*Cases that have no end (T-P6-408).* A case with no answer costs its budget and
+then six times that. When three cases of one declaration were confirmed by the
+second try to have the same verdict of no answer (`div?`, or one kind of
+`timeout/…`), the declaration's other cases with that verdict keep it with no
+second try, and once three of its cases had no answer on one side at the first
+try, the next ones get a tenth of the budget on that side. A case that ends
+within it is compared as every other. The three are counted in the order of the
+cases, so lanes and `--jobs` change nothing. With fewer than three, every such
+case has its second try. The report gives the number of cases that kept the
+verdict so as `cutShort` of the declaration (absent: none) and says it in a
+warning. They count as `div?` or as a divergence as well: a case that would have
+ended later than the short budget is among them, so the number is part of the
+result. The example of a divergence is always a confirmed case, and the
+confirmation and the last run of the shrunk input of a `timeout/…` divergence
+have the six-fold budget. `--full-limits` gives every case the full limits.
 
 ### 8.6 Seeds, report and verdict
 
@@ -989,6 +1015,10 @@ regenerated artifact (D-11: its outside counts of the exempt reasons depend
 on the machine's load), so a change that re-pins lists it in its `touches`,
 and two changes that re-pin are ordered; on a rebase onto a `main` that
 re-pinned, the pin is regenerated on the rebased tree, never merged by hand.
+A case that was cut short (§8.5) might have been outside the model for a held
+reason. A declaration with such cases, in the pin or in the run, is therefore
+named as **not decided**, with both numbers, and is still held: a count above
+the pinned one by more than the cases the pin cut is a rise, whatever was cut now.
 The pin is checked by `outsideDrift` (`packages/drt/src/run.ts`); the report
 format is unchanged. Blind spots of the pin: a defect that turns an
 outside case of one reason into another reason whose pinned count was
@@ -1180,7 +1210,8 @@ calls leaves its mutants `uncompared`; every other corpus mutant is judged at th
 module level only), `outside-only` (it changed only which cases fall outside the
 model and no held outside count rose: a count fell, or a `div?`/`crash`
 count rose; a model failure where the original answered is outside drift and
-kills), `unreachable` (its target does not occur in the
+kills; a result of this status or of `survived` whose run cut cases short, §8.5,
+states their number, since the difference may be in one of them), `unreachable` (its target does not occur in the
 corpus) or `stillborn` (it does not compile). A survivor counts against the
 score unless the script's equivalence register gives the argument that no
 input distinguishes it; a registered mutant that is killed, or a register

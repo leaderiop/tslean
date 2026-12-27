@@ -30,7 +30,7 @@ export interface ProbeEnv {
   readonly codec: ValueCodec
   /** Per-call budget on each side (ms). */
   readonly timeoutMs: number
-  /** `TsRunnerOptions.patienceMs` (absent: its default). */
+  /** `TsRunnerOptions.patienceMs`, and how long the oracle may stand still (absent: the default). */
   readonly patienceMs?: number
   readonly oracle: OracleSource
 }
@@ -115,7 +115,7 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
     }
     if ("unavailable" in source) return source
     if (closed) return { unavailable: "the probe was closed" }
-    oracle ??= new OracleProcess(source, env.timeoutMs)
+    oracle ??= new OracleProcess(source, env.timeoutMs, env.patienceMs)
     return oracle
   }
 

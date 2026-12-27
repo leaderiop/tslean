@@ -57,8 +57,9 @@ export interface TsCall {
    * (`target(...fixed, ...list)`), as the source's own callers do, not with the list as one value. The reply keeps `args`
    * as given (the list), so the post-state of the arguments is read from the same shape the oracle answers in. */
   readonly rest?: boolean
-  /** This call's budget in place of `TsRunnerOptions.timeoutMs` (measured the same way). */
-  readonly timeoutMs?: number
+  /** This call's budget in place of `TsRunnerOptions.timeoutMs` (measured the same way). A function is asked when the call
+   * comes to the head of the queue, so it can depend on how the calls before it ended (T-P6-408). */
+  readonly timeoutMs?: number | (() => number)
 }
 
 /** A fact the structured clone erased. `path` is `$` (the returned value),
@@ -476,6 +477,8 @@ interface CpuReading {
   cpuUsage?(): Promise<{ readonly user: number; readonly system: number }>
 }
 
+const budgetOf = (budget: number | (() => number)): number => (typeof budget === "function" ? budget() : budget)
+
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
 /** Map one worker reply to an outcome; a malformed reply is a `died`, never a throw. */
@@ -636,7 +639,7 @@ class Runner implements TsRunner {
 
   private send(q: QueuedCall): void {
     try {
-      this.worker!.postMessage({ id: q.id, phase: runPhase(q.id), settlePhase: settlePhase(q.id), ...q.call })
+      this.worker!.postMessage({ id: q.id, phase: runPhase(q.id), settlePhase: settlePhase(q.id), ...q.call, timeoutMs: undefined })
     } catch (failure) {
       // The arguments cannot be copied to the worker: this call alone is lost.
       const at = this.queue.indexOf(q)
@@ -660,7 +663,7 @@ class Runner implements TsRunner {
     if (head === undefined) return
     // Once the call's reply is held, only the settle is running: its budget is the settle bound plus slack, not the call's.
     const settling = this.held !== null
-    const budget = settling ? this.settleMs + SETTLE_SLACK_MS : (head.call.timeoutMs ?? this.timeoutMs)
+    const budget = settling ? this.settleMs + SETTLE_SLACK_MS : budgetOf(head.call.timeoutMs ?? this.timeoutMs)
     const watch: Watch = {
       phase: settling ? settlePhase(head.id) : runPhase(head.id),
       budget,
