@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.41 |
+> | Revision | 1.42 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.42 (2026-12-27): CCR-EL-450 — T-P6-405 (ADR-EL-014, D-06 A1): §8.3 *What is observed*: a timer that an earlier call left behind and that blocks a shared worker is a runner fault, also when the next case was sent already or is an `async` case that waits. That case got the timeout, the re-run of §8.5 its answer, and the gate passed with nothing reported. The faults of such a re-run are reported too. No encoding and no report key changes. |
 > | Change History | 1.41 (2026-12-27): CCR-EL-447 — T-P6-408 (ADR-EL-014, TSL-S3): §8.5 *Cases that have no end* (new) and *The time of the oracle* (new). The limit on the Lean side is processor time of the oracle, as that on the Node side is; an oracle that stands still is a `harness` failure. Once three cases of a declaration are confirmed to have no end, its other cases get a tenth of the limit and no second try; the report counts those that had none (`cutShort`), and the outside pin fails on a declaration that has more of them than its pin (§8.6). An `unscripted` answer to an Effect request for which Node had no answer in time is `timeout/unscripted` (§8.1), no fault of the model's port call. A report without such a case has the same bytes. |
 > | Change History | 1.40 (2026-12-27): CCR-EL-449 — T-P6-402 (ADR-EL-014, TSL-S3; D-35): §8.7 *What a result holds for*: a run of the mutation check gets a copy of the TSIR goldens without the assumptions, and the key is made of that copy, so a change of an assumption alone leaves every result as it is. No encoding, no verdict and no format changes |
 > | Change History | 1.39 (2026-12-27): CCR-EL-429 — T-P6-352 (ADR-EL-014, TSL-S2): §4 *The constants of a record* (new). The record of a variant leaves its tag out, and so does each record its constants (EL-COMP-018), and the codec did not compare them: `{ _tag: "Q", v: 1 }` read at the variant `A` had the encoding of an `A`, so a model that was wrong in the tag alone agreed with Node, and Node was called with a variant that had no tag. The value now must have every constant, and a decoded or drawn one has them. No encoding of a value of its type changes. §8.7 *What a result holds for* (new; D-35, with the format `tsl-drt-mutation/1` of T-P6-402): the keys of the results of the harness mutation report, what a run repeats and what `--check-fresh` accepts; a report of the format `tsl-drt-mutation/0` is no longer accepted (K6). |
@@ -833,7 +834,16 @@ settle, and the death or the block (the module used the processor for a bounded
 time beyond the settle bound, §8.5) is a runner fault, placed like every fault raised
 while that call's worker settles; the same death or block during the one final settle of a shared worker is the same runner fault (placed on the last case), so a module that exits or spins from a timer after its last case fails the gate in both isolations. The gate asks for that final settle once
 the oracle has answered too, so a shared worker can die **idle**, between its last reply and the settle: that death is the same runner fault
-with the same text, placed on the last case before it, whatever the time the oracle took. A worker the runner stops itself (the end of the
+with the same text, placed on the last case before it, whatever the time the oracle took. A shared worker can also **block** then, or end or block after the next case was sent and before it began: that is the same fault,
+and a fresh worker makes the case (T-P6-405). A block while an `async` case waits, in a worker that held a timer or request before that
+case began, may be the work of either. The runner makes the case once more in a fresh worker with the same budget: with an answer there,
+the answer is the case's outcome and the block is a runner fault; without one, the timeout is the case's own. Before, the time-sensitive
+re-run (§8.5) gave such a case its answer and the block was reported nowhere. For the same reason the runner faults of a time-sensitive
+re-run are faults of the declaration. A worker that *ends* while an `async` case waits is still that case's `harness` failure. The text of
+a block names the settle bound, whichever limit found it. Where Node cannot tell a worker's processor time (§8.5), a block found by
+the next case or by the repetition is a `harness` record: it may be the machine. A block by an `unref()`ed timer while an `async` case
+waits stays hidden, as below.
+A worker the runner stops itself (the end of the
 run, a fresh worker per call, a timeout) leaves no fault. The settle waits for what the event loop still holds, so it does not
 depend on scheduling unless a timer's delay is within a few milliseconds of the
 bound. What is **not** observable, and therefore not a failure of the gate: a

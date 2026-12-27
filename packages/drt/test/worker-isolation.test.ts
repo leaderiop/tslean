@@ -224,4 +224,28 @@ describe("a call is made once for each time it is asked", () => {
       else node.env["TSL_MARKS"] = before
     }
   })
+
+  // Both passed before: the re-run of a case with a timeout answers, and hid what had cost it the first answer.
+  it.each<[string, string, boolean, number]>([
+    ["a timer of an earlier call blocks an async case that waits", `const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+      export async function f(n) { if (appendFileSync(MARKS, "x") ?? readFileSync(MARKS, "utf8").length === 1) setTimeout(() => { for (;;) {} }, 60); await wait(40); return 7 }`, false, 3],
+    ["the re-run of a case leaves a timer that blocks", `export async function f(n) { appendFileSync(MARKS, "x"); if (readFileSync(MARKS, "utf8").length === 1) for (;;) {} setTimeout(() => { for (;;) {} }, 0); return 7 }`, true, 1],
+  ])("a block that the re-run does not show fails the gate: %s", { timeout: 60000 }, async (_, source, mutatesCaptures, cases) => {
+    const marks = join(dir, "marks")
+    writeFileSync(join(dir, "gate.mjs"), `import { appendFileSync, readFileSync } from "node:fs"\nconst MARKS = ${JSON.stringify(marks)}\n${source}`)
+    writeFileSync(join(dir, "oracle.mjs"), `
+      import { createInterface } from "node:readline"
+      for await (const line of createInterface({ input: process.stdin })) console.log(JSON.stringify(JSON.parse(line).fn.endsWith("#f") ? { ok: { int: "7" } } : { error: "unknown function " + JSON.parse(line).fn }))
+    `)
+    const report = await runDrt({
+      functions: [{
+        key: "v:gate.mjs#f", module: "gate.mjs", name: "f", kind: "function", exported: true, params: [{ k: "num" }], result: { k: "num" }, throws: null, refused: null,
+        modulePath: join(dir, "gate.mjs"), mutatesParams: [], mutatesCaptures, async: true,
+      }],
+      codec: valueCodec(typeTable([])), oracle: { command: node.execPath, args: [join(dir, "oracle.mjs")], cwd: dir }, modules: [], seed: 1, casesPerFunction: cases, timeoutMs: 1000, profile: "test",
+    })
+    expect(report.verdict).toBe("fail")
+    expect(report.divergences.map((d) => d.kind)).toEqual(["fault"])
+    expect(report.divergences[0]!.detail).toContain("blocked the worker for more than")
+  })
 })

@@ -1149,6 +1149,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
   const outside = new Map<string, number>()
   const divergent = new Map<DivergenceKind, { first: DrtCase; firstVerdict: Verdict; count: number }>()
   const harness: HarnessRecord[] = []
+  const faults: PlacedFault[] = []
   let ok = 0
   let thrown = 0
   let divergences = 0
@@ -1177,7 +1178,14 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
       }
       const fresh = openCaseProbe({ codec: opts.codec, timeoutMs: opts.timeoutMs * RETRY_FACTOR, ...patienceOf(opts), oracle: opts.oracle }, "per-call")
       try {
-        verdicts[i] = (await fresh.runCase(fn, chunk[i]!)).verdict!
+        const again = await fresh.runCase(fn, chunk[i]!)
+        verdicts[i] = again.verdict!
+        // What the module left behind there may be what cost the case its first answer: it is reported like a fault of the first run.
+        for (const { message, undecided } of again.faults) {
+          const afterCall = chunk[i]!.index - 1
+          if (undecided === true) pushHarness(harness, fn, chunk[i]!, describeUndecided(message, afterCall))
+          else faults.push({ fn, first: chunk[i]!, message, afterCall })
+        }
       } finally {
         fresh.close()
       }
@@ -1223,7 +1231,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     harness: harness.length,
     ...(cutShort === 0 ? {} : { cutShort }),
   }
-  return { report, inputDomains: inputDomainsOf(fn, cases, opts.codec), divergent, harness, faults: [] }
+  return { report, inputDomains: inputDomainsOf(fn, cases, opts.codec), divergent, harness, faults }
 }
 
 /** A request no oracle can answer with a value: an unknown declaration id

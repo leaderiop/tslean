@@ -788,7 +788,7 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
         expect(runner.faults()).toHaveLength(1)
         // The bound is settleMs + SETTLE_SLACK_MS (1000 ms, written out here on purpose: it must not move with a changed constant). It is time the loop is
         // given, so a loaded machine takes longer (T-P6-281); a settle that ran on the call budget (60 s) would take a minute, and half of it is the bound.
-        expect(runner.faults()[0]!.message).toContain(`blocked the worker for more than ${scaled(50) + 1000} ms`)
+        expect(runner.faults()[0]!.message).toContain(`blocked the worker for more than ${scaled(50)} ms`)
         expect(took).toBeLessThan(30000)
         expect(runner.restarts).toBe(1)
         runner.close()
@@ -1214,7 +1214,7 @@ describe("a worker that gets no processor time is no fault of the module (T-P6-2
   reads("a settle is charged from its own start, not from when the runner first asks: a timer that uses half as much again as its budget is a fault", async () => {
     const runner = start({ isolation: "per-call" })
     expect(values(await runner.run([call("burnCpuT", 1600)]))).toEqual([7])
-    expect(runner.faults()).toEqual([{ message: "the module's own pending timer or request blocked the worker for more than 1040 ms while the runner waited for it after a call returned", afterCall: -1 }])
+    expect(runner.faults()).toEqual([{ message: "the module's own pending timer or request blocked the worker for more than 40 ms while the runner waited for it after a call returned", afterCall: -1 }])
   })
 
   reads("a call that blocks for ever without the processor ends at the second limit as `starved`, and the next call runs on a fresh worker", async () => {
@@ -1291,11 +1291,12 @@ describe("a worker that gets no processor time is no fault of the module (T-P6-2
     expect(runner.restarts).toBe(5)
   })
 
-  it("a timer that blocks the worker before the next call starts is that call's timeout, as before", async () => {
+  it("a timer that blocks the worker before the next call starts is a fault, and a fresh worker makes the call", async () => {
     const runner = start()
     expect(values(await runner.run([call("spinT", 0)]))).toEqual([7])
     await new Promise((resolve) => setTimeout(resolve, 50)) // the worker spins: the next call never starts
-    expect(await watched(runner.run([call("countCall")]), "a call behind a loop")).toEqual([{ k: "timeout", ms: 300 }])
+    expect(values(await watched(runner.run([call("countCall")]), "a call behind a loop"))).toEqual([1])
+    expect(runner.faults()).toEqual([{ message: "the module's own pending timer or request blocked the worker for more than 40 ms while the runner waited for it after a call returned", afterCall: 0 }])
   })
 
   reads("a call that has not started is not charged for what the worker used before it was asked", async () => {
@@ -1335,7 +1336,7 @@ describe("a worker that gets no processor time is no fault of the module (T-P6-2
       expect(await start().run([call("parked", 1500)])).toEqual([{ k: "timeout", ms: 300 }])
       const settling = start({ isolation: "per-call" })
       expect(values(await settling.run([call("parkedT", 3000)]))).toEqual([7])
-      expect(settling.faults()).toEqual([{ message: "the module's own pending timer or request blocked the worker for more than 1040 ms while the runner waited for it after a call returned", afterCall: -1 }])
+      expect(settling.faults()).toEqual([{ message: "the module's own pending timer or request blocked the worker for more than 40 ms while the runner waited for it after a call returned", afterCall: -1 }])
     })
   })
 })

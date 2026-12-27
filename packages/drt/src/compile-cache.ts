@@ -9,11 +9,12 @@ import { join } from "node:path"
  *
  * - Where: `tsl-runner-<random>` in the system's temporary directory, for this user only. Never in the project, and never one that other runs
  *   share: what it answers for a file is the program under test.
- * - What: Node finds an entry by the content of the file, and compares it with the content again, and with a checksum of its own, when it reads one.
- *   A file that was edited has none, an entry that is damaged is none, and another version of Node looks in another folder. No value and no
- *   state of a program is in it.
- * - Until when: the last runner that uses it is closed, or the process exits. A process that is killed leaves it to the system's own cleaning; nothing
- *   reads it again.
+ * - What: Node takes an entry for a file when the length and the CRC-32 of the source are those of the entry; it does not compare the text. So a
+ *   file edited in place, while this process runs, to a text with both the same would get its old code: by chance once in 4 billion such
+ *   edits, and accepted. An entry that is damaged is none, and another version of Node looks in another folder. No value and no state of a
+ *   program is in it.
+ * - Until when: the last runner that uses it is closed, or the process exits by itself. A signal that ends the process (Ctrl-C, SIGTERM, SIGKILL)
+ *   runs no exit handler: the directory then stays for the system's own cleaning, and nothing reads it again.
  * - When it cannot be made or written, each worker compiles for itself, as without it. */
 
 let directory: string | null = null

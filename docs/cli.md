@@ -223,7 +223,9 @@ once. It is made again on purpose in three places, each on fresh processes: a
 case that timed out or crashed runs once more with six times the budget; a
 divergence is confirmed on its first case (and once more when that times out);
 and it is then shrunk, which calls the function with smaller inputs until none
-diverges (EL-COMP-009 §8.5). A module whose functions change its own state gets
+diverges (EL-COMP-009 §8.5). An `async` case that timed out while a timer of an
+earlier call was pending is made once more before that, with the same budget: an
+answer there shows that the timer was the block, which is a runner fault. A module whose functions change its own state gets
 a fresh worker for each call.
 
 `ts-lean drt` fails the gate for a module that leaves a runner fault: a

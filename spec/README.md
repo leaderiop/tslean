@@ -5,8 +5,9 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-00 |
-> | Revision       | 1.440 |
+> | Revision       | 1.441 |
 > | Effective Date | 2026-10-07 |
+> | Change History | 1.441 (2026-12-27): CCR-EL-450 — T-P6-405 (ADR-EL-014; EL-COMP-009 revision 1.42 §8.3): a block of a shared worker by a timer that an earlier call left behind is a runner fault, also when it costs the next case its first answer. The re-run gave the case an answer and the gate passed. No encoding and no report key changes. |
 > | Change History | 1.440 (2026-12-27): CCR-EL-447 — T-P6-408 (ADR-EL-014, TSL-S3; EL-COMP-009 revision 1.41 §8.5, §8.6; EL-BEH-006 revision 1.6) bounds what a function that never ends costs the DRT gate. Each case without an answer waited 5 s and then 30 s; 200 of them held a process for two hours. After three confirmed ones the others get 0.5 s, and the report counts and explains those that had no answer. The limit of the oracle is processor time, so the load of the machine changes no verdict. The outside pin fails on a declaration with more such cases than it has. `ts-lean drt --full-limits` gives every case the full time. |
 > | Change History | 1.439 (2026-12-27): CCR-EL-449 — T-P6-402 (TSL-S3; ADR-EL-014; D-35; EL-COMP-009 revision 1.40 §8.7): a run of the DRT harness mutation check gets a copy of the TSIR goldens without the assumptions, and the key of a result is made of that copy. A changed assumption made nearly every result stale, and no run evaluates one. |
 > | Change History | 1.438 (2026-12-27): CCR-EL-429 — T-P6-352 (TSL-S2; ADR-EL-014; EL-COMP-009 revision 1.39 §4 and §8.7, EL-PROC-02 revision 1.125): a JavaScript value is encoded at a record, and at a union that has it, only if it has every constant that the record leaves out, and a value decoded, drawn or made from a counterexample there has them. The gate took a result with another tag, or none, for agreement. No encoding of a value of its type changes. The report of the harness mutation run has a key for each result, and one without keys is no longer accepted (D-35 K6). |
