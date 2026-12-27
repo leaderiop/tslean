@@ -16,6 +16,7 @@ touches:
   - "packages/front/src/types/context.ts"
   - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/generic-union-mapped-once.test.ts"
+  - "stryker.config.skip.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
