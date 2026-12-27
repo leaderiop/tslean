@@ -142,6 +142,8 @@ describe("the table (T-P6-385)", () => {
     const of = (...files: string[]): string[] => testsNaming(files)
     expect(of("scripts/check-report-claims.mjs")).toEqual(expect.arrayContaining(["packages/cli/test/report.test.ts", "packages/cli/test/claims.test.ts"]))
     expect(of("scripts/lib/check-slots.mjs")).toEqual(expect.arrayContaining(["tests/check-slots.test.ts", "tests/heavy-queue.test.ts", "tests/gate.test.ts"]))
+    // It is named there in a comment only.
+    expect(of("packages/cli/test/report.test.ts")).not.toContain("packages/cli/test/report-wide.test.ts")
     // run-check.mjs names the reporter; no test does.
     expect(of("scripts/lib/vitest-error-reporter.mjs")).toContain("tests/run-check.test.ts")
     // The census imports a module that imports the pin.
@@ -219,7 +221,7 @@ export const CHECKS = [
   { name: "lean-build", seconds: 5, when: ["lean/"], run: [fake("lean-build", 200)], why: "w" },
   { name: "a", seconds: 30, builds: true, when: ["a/"], reads: ["shared/"], run: () => (existsSync("fake.mjs") ? [fake("a", 700)] : []), why: "the reason of a" },
   { name: "b", seconds: 20, when: ["b/"], reads: ["shared/"], run: [fake("b", 700)], why: "w" },
-  { name: "shared", seconds: 20, when: ["shared/"], run: [fake("shared")], why: "w" },
+  { name: "shared", seconds: 20, when: ["shared/"], run: ({ everything }) => [fake(everything ? "all-shared" : "shared")], why: "w" },
   ...[1, 2, 3, 4].map((n) => ({ name: "queued-" + n, seconds: n, when: ["q/"], run: [[...fake("queued-" + n, 1000), "scripts/heavy.mjs"]], why: "w" })),
   { name: "free", seconds: 50, when: ["q/"], run: [fake("free")], why: "w" },
   { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
@@ -383,12 +385,14 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
   })
 
   it("a path no rule knows runs everything and is named; a row of a list in vitest.config.ts is known, another edit of it is not", () => {
-    const { work, gate, commit } = world({ "vitest.config.ts": 'export const SPAWNING_TESTS = [\n  "tests/a.test.ts",\n]\nexport default {}\n' })
+    const { work, gate, ran, commit } = world({ "vitest.config.ts": 'export const SPAWNING_TESTS = [\n  "tests/a.test.ts",\n]\nexport default {}\n' })
     const listed = (): string[] => gate("--list").out.split("\n").flatMap((line) => /^\w+ +([\w-]+): asked for/.exec(line)?.[1] ?? [])
     expect(listed()).toEqual(["slow-quick", "plan"])
     commit(work, { "vitest.config.ts": "export const SPAWNING_TESTS = [\n]\nexport default { threads: 1 }\n" })
     expect(listed()).toEqual(["slow-quick", "plan", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "free", "front-suite"])
     expect(gate("--list").out).toContain("no rule knows vitest.config.ts: every check runs")
+    expect(gate().status).toBe(0)
+    expect(started(ran())).toContain("all-shared")
   })
 
   it("--list runs nothing and gives the reason and the state of each check", () => {
