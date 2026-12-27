@@ -12,7 +12,7 @@ import { BOOL, C, COUNTER, NUM, REL, STR, TYPES, call, counterOf, e, field, fn, 
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, numberTerm, scalarTerm, stringTerm } from "./support/value-printer.ts"
+import { ENDS, numberTerm, optionTerm, scalarTerm, stringTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -216,7 +216,7 @@ function guards(translation: Translation, rows: readonly Row[]): readonly string
       } catch {
         return `(match ${call} with | ${ENDS.throws()} | _ => false)`
       }
-      return `(match ${call} with | some (.ok r) => r == ${r.result !== "string | undefined" ? scalarTerm(value) : value === undefined ? "none" : `(some ${stringTerm(value as string)})`} | _ => false)`
+      return `(match ${call} with | some (.ok r) => r == ${r.result === "string | undefined" ? optionTerm(value) : scalarTerm(value)} | _ => false)`
     })
     return `#guard [${cases.join(",\n  ")}].all id -- ${r.name}`
   })
@@ -392,7 +392,7 @@ describe("a conditional that writes a local (T-P6-234)", () => {
     const of = (name: string): string => body.slice(body.indexOf(`def ${name} `)).split("\ndef ")[0]!
     expect(["values", "firstTest", "tests"].map((name) => of(name).includes("_root_.List.findSomeM?"))).toEqual([true, true, false])
     const space = lines.find((l) => l.startsWith("namespace "))!.slice("namespace ".length)
-    const guard = (name: string, input: number, value: number): string => `#guard match (${space}.${name} (ε := TsLean.TslValue) (TsLean.JsNum.int ${input})).run with | some (.ok r) => decide (r = TsLean.JsNum.int ${value}) | _ => false`
+    const guard = (name: string, input: number, value: number): string => `#guard match (${space}.${name} (ε := TsLean.TslValue) ${numberTerm(input)}).run with | some (.ok r) => decide (r = ${numberTerm(value)}) | _ => false`
     const guards = [
       // One call, of the value selected.
       guard("values", 0, 1001), guard("values", 8, 1001), guard("values", 9, 51001),

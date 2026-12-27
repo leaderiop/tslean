@@ -33,6 +33,8 @@ interface Row {
   readonly args: readonly unknown[]
   /** `"error"`: the model fails, whatever Node does (its value is not compared). */
   readonly lean?: "error"
+  /** Node throws a RangeError of a member that has no row, and the stand-in of this file fails the model there. */
+  readonly standInFails?: true
 }
 
 const ROWS: readonly Row[] = [
@@ -80,7 +82,7 @@ const ROWS: readonly Row[] = [
   { fn: "guarded", args: [undefined, -1] },
   { fn: "guarded", args: [{ a: [1] }, 0] },
   { fn: "guarded", args: [{ a: [2] }, 1] },
-  { fn: "guarded", args: [{ a: [1] }, -1], lean: "error" },
+  { fn: "guarded", args: [{ a: [1] }, -1], standInFails: true },
   // The same with an argument the model fails on (`x + 0.5` is not an integer) where Node does not: absent, it never
   // runs (`some (.ok none)`); present and on a plain receiver it does run, so the absent row cannot pass vacuously.
   { fn: "lazyArg", args: [undefined, 3] },
@@ -119,7 +121,8 @@ function guardFor(row: Row, node: { readonly value?: unknown; readonly threw: bo
   const fn = mod.functions.find((f) => f.name === row.fn)!
   const call = `${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${fn.params.map((p, i) => leanTerm(row.args[i], p.type, mod)).join(" ")}`
   const head = `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${node.threw ? "throws" : inWords(node.value)}`
-  if (row.lean === "error") return `${head} (the model fails)\n${endGuard(call, ENDS.modelFails())}`
+  if (row.standInFails === true && !node.threw) throw new Error(`${row.fn}: Node does not throw`)
+  if (row.lean === "error" || row.standInFails === true) return `${head} (the model fails)\n${endGuard(call, ENDS.modelFails())}`
   return `${head}\n${node.threw ? endGuard(call, ENDS.throws()) : resultGuard(call, node.value, fn.result, mod)}`
 }
 

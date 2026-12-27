@@ -7,7 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { leanTerm } from "./support/value-printer.ts"
+import { ENDS, endGuard, leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -109,7 +109,7 @@ function guard(e: Emitted, name: string, args: readonly unknown[], node: unknown
 }
 
 /** The model fails: it has no value. */
-const fails = (e: Emitted, name: string, args: readonly unknown[]): string => `-- ${name}(${args.map(shown).join(", ")}) fails\n#guard (match ${call(e, name, args)}.run with | some (.ok _) => false | _ => true)`
+const fails = (e: Emitted, name: string, args: readonly unknown[]): string => `-- ${name}(${args.map(shown).join(", ")}) fails\n${endGuard(call(e, name, args), ENDS.modelFails())}`
 
 const rows = (groups: readonly Rows[]): readonly (readonly [string, readonly unknown[]])[] => groups.flatMap(({ fns, args }) => fns.flatMap((fn) => args.map((a) => [fn, a] as const)))
 

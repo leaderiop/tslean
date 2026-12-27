@@ -28,6 +28,8 @@ interface Row {
   readonly args: readonly unknown[]
   /** The model fails where Node answers (an argument or a callback result that is no integer). */
   readonly fails?: true
+  /** Node throws a RangeError of a member that has no row, and the stand-in of this file fails the model there. */
+  readonly standInFails?: true
 }
 
 const NILS = [null, undefined]
@@ -53,7 +55,8 @@ const ROWS: readonly Row[] = [
   ...[0, 1, 9].flatMap((i) => over(["joined"], [...NILS, [undefined, 4]], i)),
   ...over(["kept"], [...NILS, [], [undefined, 4, undefined, 5]]),
   // `repeat(-1)` throws a RangeError in Node and its stand-in fails the model, only when the receiver is present.
-  ...over(["lazyExternal"], [...NILS, "a"], "a"),
+  ...over(["lazyExternal"], NILS, "a"),
+  { fn: "lazyExternal", args: ["a", "a"], standInFails: true },
   ...over(["each"], [...NILS, [1, 2]], 1),
   ...[true, false].flatMap((c) => over(["bound"], [...NILS, ...DATES], c)),
   ...over(["field"], [...NILS, ...DATES].map((when) => holder({ when }))),
@@ -100,12 +103,12 @@ const header = (mod: TsirModule): string => HEADER([mod]).split("\n").filter((l)
 const probe = (e: Emitted, guards: readonly string[]): string =>
   [header(e.mod), "namespace TsLeanCorpus.External", ...collectExternalSignatures(atKnownVoids([e.mod])).map(standIn), "end TsLeanCorpus.External", e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
 
-/** Every throw of the fixture in Node is a RangeError of a member that has no row, and its stand-in fails the model there. */
 function guardFor(row: Row, node: { readonly value: unknown } | "throws", e: Emitted): string {
   const fn = e.mod.functions.find((f) => f.name === row.fn)!
   const err = e.text.includes(`def ${row.fn} {ε : Type}`) ? "(ε := Empty) " : ""
   const call = `${row.fn} ${err}${fn.params.map((p, i) => leanTerm(row.args[i], p.type, e.mod)).join(" ")}`
-  const guard = node === "throws" || row.fails === true ? endGuard(call, ENDS.modelFails()) : resultGuard(call, node.value, fn.result, e.mod)
+  if (row.standInFails === true && node !== "throws") throw new Error(`${row.fn}: Node does not throw`)
+  const guard = row.fails === true || row.standInFails === true ? endGuard(call, ENDS.modelFails()) : node === "throws" ? endGuard(call, ENDS.throws()) : resultGuard(call, node.value, fn.result, e.mod)
   return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) Node: ${node === "throws" ? node : inWords(node.value)}\n${guard}`
 }
 

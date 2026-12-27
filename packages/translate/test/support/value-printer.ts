@@ -54,6 +54,9 @@ export function scalarTerm(v: unknown): string {
   return typeof v === "boolean" ? String(v) : numberTerm(v)
 }
 
+/** The same of an optional one: `none` is `undefined`, never `null`. */
+export const optionTerm = (v: unknown): string => (v === undefined ? "none" : `(some ${scalarTerm(v)})`)
+
 /** The Lean term of a value typed `unknown` (`TsLean.Unknown`): it holds the value's own kind, so nothing can be of a wrong one. */
 export function unknownTerm(v: unknown): string {
   const as = (word: string): string => `TsLean.Unknown.${word}`

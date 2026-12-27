@@ -11,7 +11,7 @@ import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import { generateSweep } from "../../front/test/fixtures/switch-clause-exits/sweep-generator.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, endGuard, inWords, leanTerm, resultGuard, stringTerm } from "./support/value-printer.ts"
+import { ENDS, endGuard, inWords, leanTerm, numberTerm, resultGuard, stringTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -400,7 +400,7 @@ describe("a switch clause whose every path leaves, against fresh Node runs in th
     const { mod } = await exitsFixture()
     const emitted = moduleText(mod).join("\n")
     const guard = (fn: string, x: number, y: number, answer: number): string =>
-      `#guard (match (${fn} (ε := Empty) (TsLean.JsNum.int ${x}) (TsLean.JsNum.int ${y})).run with | some (.ok v) => decide (v = TsLean.JsNum.int ${answer}) | _ => false)`
+      `#guard (match (${fn} (ε := Empty) ${numberTerm(x)} ${numberTerm(y)}).run with | some (.ok v) => decide (v = ${numberTerm(answer)}) | _ => false)`
     // nestedAllReturn(1, 1) = 11 (the nested `case 1`) and whileTrueReturn(1, 0) = 4; 7020 and 7004 are `case 2`'s marker after a fall
     const rights = [guard("nestedAllReturn", 1, 1, 11), guard("whileTrueReturn", 1, 0, 4)]
     const wrongs = [guard("nestedAllReturn", 1, 1, 7020), guard("nestedAllReturn", 1, 1, 12), guard("whileTrueReturn", 1, 0, 7004)]

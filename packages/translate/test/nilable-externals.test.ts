@@ -24,6 +24,8 @@ const REL = `${DIR}/input.ts`
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
+  /** Node throws a RangeError of a member that has no row, and the stand-in of this file fails the model there. */
+  readonly standInFails?: true
 }
 
 const over = (fns: readonly string[], values: readonly unknown[], ...rest: readonly unknown[]): Row[] => fns.flatMap((fn) => values.map((v) => ({ fn, args: [v, ...rest] })))
@@ -36,7 +38,9 @@ const ROWS: readonly Row[] = [
   ...over(["point"], mapsOf(null, { a: 7 }), "a"),
   ...over(["mget"], mapsOf(null, undefined, new Date(5)), "a"),
   ...[0, 1, 2, 3, -1, -2].flatMap((i) => over(["atBoth"], [LIST], i)),
-  ...over(["reversed", "each"], [[], LIST, [undefined, 4]]),
+  ...over(["reversed"], [[], LIST, [undefined, 4]]),
+  ...over(["each"], [[], [undefined, 4]]),
+  { fn: "each", args: [LIST], standInFails: true },
   ...[null, undefined, 4, 5].flatMap((y) => over(["includes"], [[], [null], [undefined], LIST], y)),
   ...[undefined, 4].flatMap((y) => over(["includesOptional"], [[null], LIST], y)),
   ...[null, 4].flatMap((y) => over(["includesNullable"], [[null], [undefined], LIST], y)),
@@ -46,7 +50,7 @@ const ROWS: readonly Row[] = [
   ...over(["sortedUndefineds"], [[], [undefined, "z", "a"]]),
   ...over(["includesNumber"], [[null, undefined], LIST], 4),
   // `with(0, v)` on the empty array is a RangeError.
-  ...[null, undefined, 5].flatMap((v) => over(["replaced"], [[], LIST], v)),
+  ...[null, undefined, 5].flatMap((v): Row[] => [{ fn: "replaced", args: [[], v], standInFails: true }, { fn: "replaced", args: [LIST, v] }]),
   ...over(["orDefault"], mapsOf(null, "", "x"), "a"),
   ...over(["narrowed"], mapsOf(null, 7), "a"),
   ...over(["onlyUndefined"], mapsOf(7), "a"),
@@ -107,12 +111,12 @@ const header = (mod: TsirModule): string => HEADER([mod]).split("\n").filter((l)
 const probe = (e: Emitted, external: (sig: ExternalSignature) => string, guards: readonly string[]): string =>
   [header(e.mod), "namespace TsLeanCorpus.External", ...collectExternalSignatures(atKnownVoids([e.mod])).map(external), "end TsLeanCorpus.External", e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
 
-/** Every throw of the fixture in Node is a RangeError of a member that has no row, and its stand-in fails the model there. */
 function guardFor(row: Row, node: { readonly value: unknown } | "throws", e: Emitted): string {
   const fn = e.mod.functions.find((f) => f.name === row.fn)!
   const err = e.text.includes(`def ${row.fn} {ε : Type}`) ? "(ε := Empty) " : ""
   const call = `${row.fn} ${err}${fn.params.map((p, i) => leanTerm(row.args[i], p.type, e.mod)).join(" ")}`
-  const guard = node === "throws" ? endGuard(call, ENDS.modelFails()) : resultGuard(call, node.value, fn.result, e.mod)
+  if (row.standInFails === true && node !== "throws") throw new Error(`${row.fn}: Node does not throw`)
+  const guard = row.standInFails === true ? endGuard(call, ENDS.modelFails()) : node === "throws" ? endGuard(call, ENDS.throws()) : resultGuard(call, node.value, fn.result, e.mod)
   return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) Node: ${node === "throws" ? node : inWords(node.value)}\n${guard}`
 }
 
