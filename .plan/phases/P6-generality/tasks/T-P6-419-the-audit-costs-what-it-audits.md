@@ -3,9 +3,9 @@ id: T-P6-419
 title: "The kernel audit takes 6 s for a project with no declarations to replay, paid by every ts-lean verify: it costs what it audits, and finds exactly what it finds today"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O2
+claimed_at: 2026-12-27T20:20Z
 size: M
 priority: normal
 depends_on: []
