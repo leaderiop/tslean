@@ -3,9 +3,9 @@ id: T-P6-420
 title: "A run under the tracer takes about twice as long (28.8 s against 14.9 s for one verify): measure where the time goes, before any repair"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3-375
+claimed_at: 2026-12-27T21:06Z
 size: S
 priority: normal
 depends_on: []
