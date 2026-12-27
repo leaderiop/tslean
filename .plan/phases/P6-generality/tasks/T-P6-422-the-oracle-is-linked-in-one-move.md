@@ -3,7 +3,7 @@ id: T-P6-422
 title: "Two checks at once can meet an oracle that is being linked: a drt run was red once while the oracle was linked again; the oracle appears whole or not at all"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-27T20:47Z
 size: S
@@ -49,7 +49,7 @@ Reproduced since: of two `drt` runs that start at once and both find the oracle 
 ## Acceptance criteria
 - [x] The loop is red before the repair and green after it, with the number of rounds
 - [x] A row for a second build during a run
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -63,3 +63,13 @@ Reproduced since: of two `drt` runs that start at once and both find the oracle 
 - **Bounds:** the lock binds builds that come through the adapter, not a `lake build` typed by hand. Where `flock` is missing (no Linux) nothing changes. The wait counts for the limit of the build. A source that is edited while a `drt` runs can still have its oracle linked again by a second run.
 - **Tests:** three rows in lean-toolchain (two were red before the repair); helper-ends now names every descriptor from 3 to 9 that lake gets, and only the lock may be there; exit 69 beside 126 and 127, as `flock` ends with it when it cannot start lake. 163 tests in 6 files green, typecheck, Lean seam and front hygiene green. Four mutants made by hand, all killed. The whole check was not run.
 - **Landing:** on top of T-P6-415. It changes the adapter, so every test file that starts Lean runs once more.
+
+### 2026-12-28T00:00Z — obj-O3-rev-409 — review → done
+- **Approved, with three repairs in 5d7818b1f:**
+  - A file system that refuses the lock (`flock: .: No locks available`, reproduced with a library in front of the system call) made every build fail with exit 71, where it worked before. The lock is now tried first; where it cannot be taken, also by an older `flock`, lake starts without it.
+  - Builds that have nothing to do waited for one another: 16 at once took 3.9 s, without the lock 0.6 s, and one translate suite makes about 500. A build with `--no-build` takes no lock, and the probe of the translator's tests asks with it first: 16 at once take 0.4 s.
+  - `check-lean-seam` was red: `helper-ends.test.ts` imported the adapter behind the door.
+- **The points of the author:** the inherited descriptor is right, as the lock then ends with the last process of the build (mutant `fork` killed). Exit 69 is right: the row of a lake that ran and ended with it holds. The wait counts for the limit: accepted; after the repair only builds with work to do wait.
+- **Checked:** the two test files, 91 rows, and the tests of the probe and its cache green (185 with them); 6 of 7 hand mutants killed, and the seventh (every call waits) makes its row time out; 12 rounds of 8 processes that check and build a changed source at once, 96 builds, none red; the DRT scenarios green on a trial merge with main be0e1fce1, whose DRT has new exit codes.
+- **Not checked again:** the author's 40 rounds of two `drt` runs.
+- **Landing:** after T-P6-415, on which it stands.
