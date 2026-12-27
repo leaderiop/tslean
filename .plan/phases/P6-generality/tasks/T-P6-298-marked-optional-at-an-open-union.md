@@ -3,27 +3,29 @@ id: T-P6-298
 title: "Records with no tag do not say which optional field may hold `undefined`: a key of one union is lost at another, and an exact optional field is refused where it could flow"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-27T17:46Z
 size: S
 priority: critical-path
 depends_on: [T-P6-277, T-P6-297]
 human_gate: null
 touches:
   - "packages/front/src/ownership/exact.ts"
-  - "packages/front/src/types/map-type.ts"
   - "packages/front/test/marked-optional-at-open-union.test.ts"
   - "packages/front/test/fixtures/marked-optional-at-open-union/**"
+  - "packages/front/test/nil-key-at-open-union.test.ts"
   - "packages/translate/test/marked-optional-at-open-union.test.ts"
   - "packages/translate/test/fixtures/marked-optional-at-open-union/**"
+  - "packages/translate/test/recorded/**"
   - "spec/components/007-ownership-tier1.md"
+  - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
   - "fixtures/README.md"
 kpis: [TSL-S2, TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-453
 ---
 
 # T-P6-298 — which optional field of an open record may hold `undefined`
@@ -64,3 +66,7 @@ export function hasC(v: V): boolean { const t: Three = v; return "c" in t }   //
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T17:46Z · obj-O1 · claimed (slice of O1)
+- Found red first, and with no value from outside: `function is(x: LL): x is U` of `LL = { a?: number; b?: string | undefined }` and `U = { a: number } | { b: string }`; `is(x) ? hasB(x) : false` of `{ a: 0, b: undefined }` is `false` in Lean and `true` in Node. So is `[x].filter(is)`.
+- The way: the marker of T-P6-277 is believed for a key that nothing in the program claims (a cast, a type predicate, the parameter of a method); a flow is refused where the slot of the open record does not say what the key may hold.

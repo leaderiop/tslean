@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 192 |
-| `claimed` | 34 |
+| `todo` | 191 |
+| `claimed` | 35 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -771,7 +771,7 @@ Sizes: S = 419, M = 372, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-295](phases/P6-generality/tasks/T-P6-295-unnamed-union-across-modules.md) | A record with a field of an unnamed union (`(string \| number)[]`) does not cross modules: each module has its own copy, Lean rejects the program and the whole project fails | translate | M |  | — |  | `done` | wf191-impl-T-P6-295 |
 | [T-P6-296](phases/P6-generality/tasks/T-P6-296-accepted-programs-lean-rejects.md) | A field write on a `let` of a tagged union is emitted, and Lean rejects the project | front | S |  | — |  | `done` | wf191-impl-T-P6-296 |
 | [T-P6-297](phases/P6-generality/tasks/T-P6-297-own-key-holding-undefined-at-an-open-union.md) | An own key that holds `undefined` or `null` is lost where a record flows into a union of records with no tag, so the `in` test gives another answer than Node | front | S | ★ | — |  | `done` | wf197-impl-T-P6-297 |
-| [T-P6-298](phases/P6-generality/tasks/T-P6-298-marked-optional-at-an-open-union.md) | Records with no tag do not say which optional field may hold `undefined`: a key of one union is lost at another, and an exact optional field is refused where it could flow | front | S | ★ | T-P6-277, T-P6-297 |  | `todo` | — |
+| [T-P6-298](phases/P6-generality/tasks/T-P6-298-marked-optional-at-an-open-union.md) | Records with no tag do not say which optional field may hold `undefined`: a key of one union is lost at another, and an exact optional field is refused where it could flow | front | S | ★ | T-P6-277, T-P6-297 |  | `claimed` | obj-O1 |
 | [T-P6-299](phases/P6-generality/tasks/T-P6-299-restricted-on-return.md) | A local builder that is frozen or sealed as it is returned is refused: `return Object.freeze(out)` | front | S |  | T-P6-294 |  | `claimed` | obj-O5 |
 | [T-P6-300](phases/P6-generality/tasks/T-P6-300-write-to-a-tuple.md) | `pop`, `push` and other in-place members on a local tuple are emitted as list writes, while its length and members keep the values of the type | front | S | ★ | — |  | `done` | wf193-impl-T-P6-300 |
 | [T-P6-301](phases/P6-generality/tasks/T-P6-301-array-from-a-length.md) | `Array.from<number>({ length: n })` is believed to hold numbers: a `typeof` test on its elements folds to true, and Node has `undefined` there | front | S | ★ | — |  | `done` | wf193-impl-T-P6-301 |
