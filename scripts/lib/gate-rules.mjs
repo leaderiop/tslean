@@ -179,7 +179,7 @@ export const CHECKS = [
     why: "Two tests of packages/cli pin what the front end and the translator make of a source together (red 05ec8e284).",
   },
   ...[
-    ["drt-pr", "80-drt-pr", 80, [...ON_THE_CORPUS, ".reports/tsl/drt/pr.json"], `Node and the Lean oracle agree on the exported functions of the corpus. ${THROUGH_THE_CORPUS}`],
+    ["drt-pr", "80-drt-pr", 80, [...ON_THE_CORPUS, ".reports/tsl/drt/pr.json", ".reports/tsl/drt/ceilings.json", "scripts/lib/drt-ceilings.mjs"], `Node and the Lean oracle agree on the exported functions of the corpus. ${THROUGH_THE_CORPUS}`],
     ["lean-scenarios", "81-lean-scenarios", 75, [...ON_THE_CORPUS, "packages/cli/test/fixtures/lean/", "scripts/lean-scenarios.mjs"], `The runs of Lean that the command line has to survive. ${THROUGH_THE_CORPUS}`],
     ["generality-census", "88-census-generality-fresh", 103, ["fixtures/generality/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-generality.mjs", "scripts/lib/qadi-snapshot.mjs"], `The committed census of the foreign projects is what the pipeline gives now. ${LEFT_TO_THE_SENTINEL}`],
     ["generality-proofs", "89-generality-proofs", 118, ["proof/", "fixtures/generality/"], `The proofs about the foreign projects hold for what the pipeline emits now. ${LEFT_TO_THE_SENTINEL}`],
