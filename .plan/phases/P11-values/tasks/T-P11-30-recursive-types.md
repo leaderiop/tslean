@@ -52,6 +52,8 @@ Lean accepts a recursive type only where it can see that the recursion is positi
 2. A function that returns the type is fine; one that takes it is not positive: an opaque handle or a refusal with that reason.
 3. Types that are recursive between modules go in one shared module, as the cyclic-module task does for functions.
 
+4. Found by T-P6-413, the same before it: in two modules that import each other's types, `interface I { c: C | null }` and `class C { i: I | null }` are accepted, and Lean rejects a call from a third module that passes an `I` ("Application type mismatch"). It must build or be refused.
+
 ## Acceptance criteria
 - [ ] the three forms build, and a recursive function over the `Map` tree equals Node
 - [ ] `npx vitest run packages/front/test/recursive-types.test.ts packages/translate/test/recursive-types.test.ts` → exit 0, red before the change
