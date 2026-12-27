@@ -122,6 +122,9 @@ describe("the table (T-P6-385)", () => {
     expect(old("tsir-suite", "packages/tsir/src/a.ts")).toBe(true)
     expect(old("tsir-suite", "packages/front/test/a.test.ts")).toBe(false)
     expect(old("tsir-suite", "pnpm-lock.yaml")).toBe(true)
+    // A front test reads programs of packages/translate/test/fixtures, none of its test files.
+    expect(old("front-suite", "packages/translate/test/fixtures/a/input.ts")).toBe(true)
+    expect(old("front-suite", "packages/translate/test/a.test.ts")).toBe(false)
     expect(old("guards", ".plan/TRACKER.md")).toBe(false)
     expect(old("guards", "docs/a.md")).toBe(true)
     expect(old("plan-state", ".plan/TRACKER.md")).toBe(true)

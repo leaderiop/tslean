@@ -144,12 +144,12 @@ export const CHECKS = [
     ["report-claims", "90-report-claims", 164, [...ON_THE_CORPUS, "proof/", "fixtures/generality/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], "Each claim of the report survives the check that reads it."],
   ].map(([name, step, seconds, when, why]) => ({ name, seconds, builds: true, when, reads: SOURCES, run: [steps(step)], why })),
   {
-    name: "front-suite", seconds: 600, when: ["packages/front/src/", "packages/front/test/", TSIR], reads: ["packages/tsir/test/", "packages/translate/", CLI, "fixtures/", "spec/"],
+    name: "front-suite", seconds: 600, when: ["packages/front/src/", "packages/front/test/", TSIR], reads: ["packages/tsir/test/", TRANSLATE, "packages/translate/test/fixtures/", CLI, "fixtures/", "spec/"],
     run: FRONT_SUITE.whole,
     why: "The suite of a package the change touches; packages/front is built on packages/tsir. Whole, or its first part when `heavy.mjs --parts` allows it.",
   },
   {
-    name: "translate-suite", seconds: 420, builds: true, when: ["packages/translate/src/", "packages/translate/test/", TSIR, "lean/TsLean/", "lean/TsLean.lean"], reads: ["packages/", "lean/", "proof/", "fixtures/", "spec/", "scripts/grids/", "scripts/gen-lean-tokens.mjs"],
+    name: "translate-suite", seconds: 420, builds: true, when: ["packages/translate/src/", "packages/translate/test/", TSIR, "lean/TsLean/", "lean/TsLean.lean"], reads: [...SOURCES, "packages/front/test/", "packages/drt/test/", "packages/tsir/test/support/", "lean/", "proof/", "fixtures/", "spec/", "scripts/grids/", "scripts/gen-lean-tokens.mjs"],
     run: [suite("translate")],
     why: "The suite of a package the change touches; it is built on packages/tsir and the Lean library. (Red db14dcb31, an import cycle that failed in some load orders only, could be green here.)",
   },
