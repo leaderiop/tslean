@@ -18,13 +18,12 @@
 // (`node scripts/qadi-pin.mjs <rev>`) regenerates it in the bump's diff. Moving or editing qadi never fails this step.
 
 import { spawnSync } from "node:child_process"
-import { createHash } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { EXPORT_PATHS } from "../lib/qadi-snapshot.mjs"
-import { TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
+import { qadiInputs } from "../lib/qadi-snapshot.mjs"
+import { TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "front census qadi.json equals a replay of tsl-census.mjs at its recorded qadi commit (TSL-C1)"
 
@@ -43,33 +42,30 @@ function git(qadi, args, options = {}) {
   return spawnSync("git", ["-C", qadi, ...args], { encoding: "utf8", env: GIT_ENV, ...options })
 }
 
-/** What the result depends on (scripts/lib/step-record.mjs): this repository, the exported bytes of the pinned commit, and what
- * qadi has installed (its `effect` is read), which is not under the pin. Throws where the step skips: a skip is never recorded.
- * Throws under `EL_PARSER` too: src/parseTree.ts reads it, and `go` runs a binary that is not declared. */
+/** What the result depends on (scripts/lib/step-record.mjs): the census, the front end and the TSIR package, the old front end in `src`, and
+ * qadi. The census imports nothing of the other packages: the full trace of a run opens no file of `packages/{drt,smt,translate}`, and of
+ * `packages/cli` only what `step-record.mjs` imports. Throws under `EL_PARSER`: src/parseTree.ts reads it, and `go` runs a binary that is not
+ * declared. */
 export function inputs({ root, env }) {
   if (env.EL_PARSER !== undefined) throw new Error("EL_PARSER is set")
-  const qadi = path.resolve(env.QADI_ROOT ?? path.join(root, "..", "qadi"))
-  const core = path.join(qadi, "packages", "core", "node_modules")
-  const { sha } = JSON.parse(fs.readFileSync(path.join(root, PIN), "utf8"))
-  const archive = git(qadi, ["archive", "--format=tar", sha, "--", ...EXPORT_PATHS], { encoding: "buffer", maxBuffer: 1 << 30 })
-  if (archive.status !== 0) throw new Error("the pinned qadi commit cannot be exported")
-  // Where each installed package leads. The names with a dot are caches of qadi's own tools.
-  const installed = [path.join(qadi, "node_modules"), core].map((dir) =>
-    fs.readdirSync(dir).filter((name) => !name.startsWith(".")).sort().map((name) => [name, path.relative(qadi, fs.realpathSync(path.join(dir, name)))]),
-  )
+  const qadi = qadiInputs({ root, env })
   return {
     files: [
-      ...TS_LEAN_FILES,
+      "package.json",
+      ...["front", "tsir"].flatMap((name) => ["package.json", "src", "node_modules"].map((part) => `packages/${name}/${part}`)),
       "src",
+      "node_modules/effect",
+      "node_modules/typescript",
+      ...["@typescript+*", "effect@*", "typescript@*"].map((name) => `node_modules/.pnpm/${name}`),
       COMMITTED,
       PIN,
       "scripts/tsl-census.mjs",
       "scripts/lib/qadi-snapshot.mjs",
-      path.relative(root, path.resolve(fs.realpathSync(path.join(core, "effect")), "..", "..")),
+      ...qadi.files,
     ],
     optional: TS_LEAN_OPTIONAL,
     tools: ["git"],
-    values: { archive: createHash("sha256").update(archive.stdout).digest("hex"), installed },
+    values: qadi.values,
   }
 }
 

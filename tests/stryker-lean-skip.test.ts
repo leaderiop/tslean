@@ -40,7 +40,7 @@ describe("TSL_LEAN_PROBE switch", () => {
       const report = path.join(dir, "report.json")
       const run = spawnSync(
         process.execPath,
-        [path.join(REPO, "node_modules/vitest/vitest.mjs"), "run", "tests/stryker-lean-skip.test.ts", "-t", "lean probe targets", "--reporter=json", `--outputFile=${report}`],
+        [path.join(REPO, "node_modules/vitest/vitest.mjs"), "run", "tests/stryker-lean-skip.test.ts", "-t", "lean probe targets", "--cache=false", "--reporter=json", `--outputFile=${report}`],
         { cwd: REPO, encoding: "utf8", env: { ...process.env, [LEAN_PROBE_ENV]: "skip" }, timeout: 380_000 },
       )
       expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0)
@@ -197,7 +197,7 @@ describe("the mutation run's test filter (Stryker's per-mutant name pattern appl
 import { createRequire } from "node:module"
 const { createVitest } = await import(createRequire(process.cwd() + "/package.json").resolve("vitest/node"))
 const [file, pattern] = process.argv.slice(1)
-const ctx = await createVitest("test", { config: "stryker.config.vitest.mjs", pool: "threads", maxWorkers: 1, watch: false, coverage: { enabled: false }, maxConcurrency: 1, bail: 1, reporters: [] })
+const ctx = await createVitest("test", { config: "stryker.config.vitest.mjs", pool: "threads", maxWorkers: 1, watch: false, cache: false, coverage: { enabled: false }, maxConcurrency: 1, bail: 1, reporters: [] })
 ctx.state.filesMap.clear()
 ctx.projects.forEach((project) => { project.config.testNamePattern = pattern === "" ? undefined : new RegExp(pattern) })
 await ctx.start([file])

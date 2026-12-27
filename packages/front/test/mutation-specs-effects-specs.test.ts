@@ -385,6 +385,8 @@ describe("the spec directory sweep (in process)", () => {
     nodeFs.symlinkSync(elsewhere, join(dir, ".ts-lean-specs-link02"))
     const old = Date.now() / 1000 - 3600
     for (const name of [".ts-lean-specs-user01", ".ts-lean-specs-user02", ".ts-lean-specs-empty1"]) nodeFs.utimesSync(join(dir, name), old, old)
+    // New by the clock the sweep reads: the file system has its own.
+    nodeFs.utimesSync(join(dir, ".ts-lean-specs-empty2"), Date.now() / 1000, Date.now() / 1000)
     const removed = sweepStaleSpecDirs(dir)
     expect([...removed].sort()).toEqual([".ts-lean-specs-dead01", ".ts-lean-specs-dead02", ".ts-lean-specs-empty1", ".ts-lean-specs-self01"])
     expect(readdirSync(dir).sort()).toEqual([
@@ -400,6 +402,7 @@ describe("the spec directory sweep (in process)", () => {
     const dir = project("export const x = 1\n")
     makeDir(dir, ".ts-lean-specs-empty3", {})
     const now = Date.now()
+    nodeFs.utimesSync(join(dir, ".ts-lean-specs-empty3"), now / 1000, now / 1000)
     expect(sweepStaleSpecDirs(dir, now)).toEqual([])
     expect(sweepStaleSpecDirs(dir, now + 30_000)).toEqual([])
     expect(sweepStaleSpecDirs(dir, now + 61_000)).toEqual([".ts-lean-specs-empty3"])

@@ -5,8 +5,10 @@ import path from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { difference, jsonDifference, lineDifference, report } from "../scripts/compare-outputs.mjs"
+import { childrenOf } from "../packages/drt/test/support/children.ts"
 import { compareOutputs, programsOf, refusePackagesAbove, unitOf, unitsNamedIn } from "../scripts/lib/output-baseline.mjs"
 import { MAX_AGE_MS, prune, readBlob, readResult, sha256, writeBlob, writeResult } from "../scripts/lib/output-store.mjs"
+import { pathWithFixedStartTimes } from "./support/start-times.ts"
 
 /**
  * The comparison of all outputs (T-P6-390) on a small repository with stand-ins for the front end and the translator. The
@@ -95,6 +97,9 @@ const fixture = (at: string, text: string, files = ["input.ts"]) => {
   put(`${at}/input.ts`, text)
 }
 const store = () => path.join(dir, "cache", "tslean", "output-baseline")
+/** The store judges an age by the clock of its process, and a file system has its own: what is new here is new by the first one. So is the
+ * mark of the last cleaning, which says that no comparison of these tests cleans the store. */
+const stampedNow = (file: string): void => utimesSync(file, new Date(), new Date())
 type Options = Partial<Parameters<typeof compareOutputs>[0]>
 const compare = (options: Options = {}) => {
   log.length = 0
@@ -106,8 +111,10 @@ const ran = async (options: Options = {}) => {
 }
 const names = (result: { changed: readonly { program: string }[] }) => result.changed.map(({ program }) => path.dirname(program))
 const kinds = (result: { changed: readonly { parts: readonly { kind: string; name: string }[] }[] }) => result.changed.map(({ parts }) => parts.map(({ kind, name }) => `${kind} ${name}`))
-/** The processes that run programs for this test. */
-const workers = () => spawnSync("ps", ["-eo", "pid=,args="], { encoding: "utf8" }).stdout.split("\n").filter((line) => line.includes("output-worker.mjs") && line.includes(store()))
+/** The processes that run programs for the process `pid`. */
+const workers = (pid = process.pid) => childrenOf(pid).filter(({ args }) => args.includes("output-worker.mjs") && args.includes(store()))
+/** Running: neither gone nor a zombie nobody has waited for yet. Not of a list of all processes: no other one is looked at. */
+const running = ({ pid }: { readonly pid: number }): boolean => /^[^Z]/.test(spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).stdout)
 const stored = (area: string) => {
   const top = path.join(store(), area)
   return existsSync(top) ? readdirSync(top, { recursive: true, encoding: "utf8" }).filter((name) => /\.(?:gz|json)$/.test(name)).map((name) => path.join(top, name)) : []
@@ -117,8 +124,12 @@ beforeEach(() => {
   dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-outputs-")))
   root = path.join(dir, "repo")
   vi.stubEnv("TMPDIR", path.join(dir, "tmp"))
+  vi.stubEnv("PATH", pathWithFixedStartTimes(dir))
   mkdirSync(path.join(dir, "tmp"))
   mkdirSync(root)
+  mkdirSync(store(), { recursive: true })
+  writeFileSync(path.join(store(), "pruned"), "")
+  stampedNow(path.join(store(), "pruned"))
   put(".gitignore", "node_modules/\n")
   put("package.json", JSON.stringify({ name: "demo", scripts: { check: "x" } }))
   put("pnpm-lock.yaml", "one\n")
@@ -668,9 +679,11 @@ describe("the command", () => {
     const child = spawn(process.execPath, [TOOL], { cwd: root, stdio: "ignore", env: { ...process.env, XDG_CACHE_HOME: path.join(dir, "cache") } })
     const ended = new Promise((resolve) => child.on("exit", resolve))
     while (!readdirSync(dir, { recursive: true, encoding: "utf8" }).some((name) => name.endsWith("/loops"))) await sleep(50)
+    const started = workers(child.pid)
+    expect(started.length).toBeGreaterThan(0)
     child.kill(signal)
     await ended
-    while (workers().length > 0) await sleep(50)
+    while (started.some(running)) await sleep(50)
     if (signal === "SIGKILL") await compare({ filters: [B] })
     expect(readdirSync(path.join(dir, "tmp"))).toEqual([])
   })
@@ -735,13 +748,31 @@ describe("its parts", () => {
     const file = (id: string) => path.join(store(), "texts", id.slice(0, 2), `${id}.gz`)
     const long = new Date(Date.now() - 2 * MAX_AGE_MS)
     for (const id of [old, used]) utimesSync(file(id), long, long)
+    stampedNow(file(fresh))
     expect(readResult(store(), sha256("k"))).toEqual({ text: used, outcome: used })
+    prune(store())
+    expect(existsSync(file(old)), "cleaned today").toBe(true)
+    unlinkSync(path.join(store(), "pruned"))
     prune(store())
     expect([old, used, fresh].map((id) => readBlob(store(), id))).toEqual([null, "used", "fresh"])
     utimesSync(file(fresh), long, long)
+    stampedNow(path.join(store(), "pruned"))
     prune(store())
     expect(existsSync(file(fresh))).toBe(true)
+    stampedNow(path.join(store(), "pruned"))
     prune(store(), Date.now() + MAX_AGE_MS / 7 + 1)
     expect(existsSync(file(fresh))).toBe(false)
+  })
+
+  it("a comparison cleans the store", async () => {
+    const old = path.join(store(), "texts", "00", `${"0".repeat(64)}.gz`)
+    mkdirSync(path.dirname(old), { recursive: true })
+    writeFileSync(old, "")
+    utimesSync(old, new Date(0), new Date(0))
+    await compare({ filters: [B] })
+    expect(existsSync(old), "cleaned today").toBe(true)
+    unlinkSync(path.join(store(), "pruned"))
+    await compare({ filters: [B] })
+    expect(existsSync(old)).toBe(false)
   })
 })

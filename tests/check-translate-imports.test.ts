@@ -61,8 +61,7 @@ describe("translator interface gate (scripts/check-translate-imports.mjs, check 
     expect(reachesBehindEntry("../translate/src", "packages/cli/x.ts")).toBe(true)
   })
 
-  it("the repository passes, and a violating tree exits 1 naming file and line", () => {
-    expect(execFileSync(process.execPath, [GATE], { cwd: REPO, encoding: "utf8" })).toContain("ok")
+  it("a violating tree exits 1 naming file and line", () => {
     const root = mkdtempSync(join(tmpdir(), "translate-imports-"))
     const put = (name: string, text: string): void => {
       mkdirSync(dirname(join(root, name)), { recursive: true })

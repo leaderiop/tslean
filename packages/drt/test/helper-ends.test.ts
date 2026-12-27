@@ -1,5 +1,5 @@
 import { execFileSync, spawn as nodeSpawn } from "node:child_process"
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
@@ -15,10 +15,10 @@ interface Parent {
   on(event: "exit", listener: (code: number | null, signal: string | null) => void): void
   kill(signal: "SIGKILL"): boolean
 }
-const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly detached?: boolean; readonly stdio: readonly ["ignore", "ignore", "pipe"] }) => Parent
+const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly detached?: boolean; readonly env?: Readonly<Record<string, string | undefined>>; readonly stdio: readonly ["ignore", "ignore", "pipe"] }) => Parent
 const run = execFileSync as unknown as (command: string, args: readonly string[], options: { readonly encoding: "utf8"; readonly stdio: readonly ["ignore", "pipe", "ignore"] }) => string
 const chmod = chmodSync as unknown as (path: string, mode: number) => void
-const host = (globalThis as unknown as { readonly process: { readonly execPath: string; kill(pid: number, signal: string): void } }).process
+const host = (globalThis as unknown as { readonly process: { readonly execPath: string; readonly platform: string; readonly env: Readonly<Record<string, string | undefined>>; kill(pid: number, signal: string): void } }).process
 
 const SRC = join(import.meta.dirname, "../src")
 const dir = mkdtempSync(join(tmpdir(), "tsl-drt-helper-ends-"))
@@ -57,7 +57,7 @@ function busyHelper(): { readonly path: string; readonly pids: string } {
 }
 
 /** A Node process that runs `body`; `$SRC` is this package's source. */
-function parent(body: string, options: { readonly detached?: boolean } = {}): { readonly child: Parent; readonly ended: Promise<{ readonly code: number | null; readonly signal: string | null }>; readonly errors: () => string } {
+function parent(body: string, options: { readonly detached?: boolean; readonly env?: Readonly<Record<string, string | undefined>> } = {}): { readonly child: Parent; readonly ended: Promise<{ readonly code: number | null; readonly signal: string | null }>; readonly errors: () => string } {
   const file = fresh("parent.mjs")
   writeFileSync(file, body.replaceAll("$SRC", SRC))
   const child = spawn(host.execPath, ["--experimental-strip-types", "--no-warnings", file], { ...options, stdio: ["ignore", "ignore", "pipe"] })
@@ -178,6 +178,40 @@ setInterval(() => { if (existsSync(${JSON.stringify(pids)}) && readFileSync(${JS
     expect(pidsOf(pids)).toHaveLength(3)
     await gone(pidsOf(pids))
   })
+  /** The descendants are found in two ways. Linux names the children of a process, and nobody looks at the processes of the machine:
+   * `ps` is not asked, whose list would be an input of every test that starts a helper (T-P6-404). Elsewhere `ps` lists all; here it
+   * lists those of this test, with a process that is not the helper's, which stays. */
+  it.runIf(host.platform === "linux").each([["/proc", 0], ["ps", 4]])("a descendant of any depth is killed, found by %s", async (way, times) => {
+    const [pids, stranger, asked, bin] = [pidFile(), pidFile(), fresh("asked"), fresh("bin")]
+    mkdirSync(bin)
+    writeFileSync(join(bin, "ps"), `#!/bin/sh
+echo "$*" >> ${asked}
+exec /usr/bin/ps -o pid= -o ppid= -p "$(cat ${pids} ${stranger} | tr '\n' ',')1"
+`)
+    chmod(join(bin, "ps"), 0o755)
+    const watch = fresh("helper-watch.ts")
+    const source = readFileSync(join(SRC, "helper-watch.ts"), "utf8")
+    expect(source).toContain('"/proc/')
+    writeFileSync(watch, way === "ps" ? source.replaceAll('"/proc/', '"/no-such-folder/') : source)
+    const tree = `/bin/sh -c '/bin/sh -c "sleep 1000 & echo \\$! >> ${pids}; wait" & echo $! >> ${pids}; wait' & echo $! >> ${pids}; wait`
+    const { child, ended, errors } = parent(`import { appendFileSync } from "node:fs"
+import { spawn as other } from "node:child_process"
+const sleeper = other("sleep", ["1000"], { stdio: "ignore", detached: true })
+sleeper.unref()
+appendFileSync(${JSON.stringify(stranger)}, sleeper.pid + "\\n")
+${shell(pids, tree, 3).replace("$SRC/helper-watch.ts", watch)}`, { env: { ...host.env, PATH: `${bin}:${host.env["PATH"] ?? ""}` } })
+    try {
+      const end = await ended
+      expect(end, errors()).toEqual({ code: 0, signal: null })
+      expect(pidsOf(pids)).toHaveLength(3)
+      await gone(pidsOf(pids))
+      expect(pidsOf(stranger).filter(running)).toHaveLength(1)
+      // Once for the helper and once for each of the three below it.
+      expect(textOf(asked)).toBe("-A -o pid= -o ppid=\n".repeat(times))
+    } finally {
+      child.kill("SIGKILL")
+    }
+  })
   it("a helper that keeps starting children leaves none: it is stopped before they are listed", async () => {
     const pids = pidFile()
     const { ended } = parent(shell(pids, `while :; do sleep 1000 & echo $! >> ${pids}; sleep 0.01; done`, 10))
@@ -196,8 +230,8 @@ helperEnded(0)`, { detached: true })
     const pids = pidFile()
     const dogs = fresh("dogs")
     const { ended, errors } = parent(`${sleepers(pids, 3)}
-import { execFileSync } from "node:child_process"
-const dogs = () => execFileSync("ps", ["-A", "-o", "pid=", "-o", "ppid=", "-o", "args="], { encoding: "utf8" }).split("\\n").map((l) => l.trim().split(/\\s+/)).filter((l) => l[1] === String(process.pid) && l.at(-1) === "tsl-helper-watch").map((l) => Number(l[0]))
+import { childrenOf } from "$SRC/../test/support/children.ts"
+const dogs = () => childrenOf(process.pid).filter(({ args }) => args.endsWith(" tsl-helper-watch")).map(({ pid }) => pid)
 helperStarted(all[0].pid)
 helperStarted(all[1].pid)
 const first = dogs()

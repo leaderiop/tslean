@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -87,7 +87,8 @@ function runNode(args: string[], qadiRoot: string) {
   return spawnSync(process.execPath, ["--experimental-strip-types", ...args], {
     cwd: REPO,
     encoding: "utf8",
-    env: { ...process.env, TMPDIR: SCRATCH_BASE, QADI_SRC: path.join(qadiRoot, "packages", "core", "src") },
+    // The stand-in is no repository, wherever the folder of temporary files is: git does not look for one above it.
+    env: { ...process.env, GIT_CEILING_DIRECTORIES: scratch, TMPDIR: SCRATCH_BASE, QADI_SRC: path.join(qadiRoot, "packages", "core", "src") },
     timeout: 25_000,
   })
 }
@@ -141,6 +142,8 @@ describe("tsl-census leaves the qadi checkout untouched (T-TRK-16)", () => {
     const live = mkdtempSync(path.join(SCRATCH_BASE, RUN_PREFIX))
     writeFileSync(path.join(live, "owner.pid"), `${process.pid}\n`)
     const fresh = mkdtempSync(path.join(SCRATCH_BASE, RUN_PREFIX))
+    // Just created by the clock the census reads: the file system has its own.
+    utimesSync(fresh, new Date(), new Date())
     try {
       const run = runNode([CENSUS, "--out", path.join(scratch, "d.json")], qadi)
       expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0)

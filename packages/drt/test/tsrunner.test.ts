@@ -1,6 +1,5 @@
 import * as nodeFs from "node:fs"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
-import * as nodeOs from "node:os"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { Worker } from "node:worker_threads"
@@ -9,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { DEFAULT_LOAD_TIMEOUT_MS, DEFAULT_PATIENCE_MS, DEFAULT_SETTLE_MS, openTsRunner } from "../src/tsrunner.ts"
 import type { TsCall, TsOutcome, TsRunnerOptions } from "../src/tsrunner.ts"
 import { FIXTURES } from "./tsrunner.fixtures.ts"
+import { measuredStretch, stretchOf } from "./support/stretch.ts"
 
 // The runner interface (D-06): one table covers every outcome. Fixture
 // modules live in a per-run temp directory; the runner imports the real `.ts`
@@ -20,15 +20,14 @@ const BEHAVIOURS = fixturePath("behaviours.ts")
 
 // The repository's Node typings are a narrow shim; the marker-file tests read through this view.
 const { existsSync, readFileSync } = nodeFs as unknown as { existsSync(p: string): boolean; readFileSync(p: string, encoding: string): string }
-const { loadavg, cpus } = nodeOs as unknown as { loadavg(): number[]; cpus(): unknown[] }
 
 // T-TRK-24: every bound this file puts on the runner's clock (a call budget, a settle bound, a sleep, a timer chain) is
 // stretched by ONE factor, so the ORDER the test depends on survives a loaded machine (a 1-minute load of 200 on 12 cores
-// stalls a worker thread for hundreds of ms). The factor is the load per core at file start, between a generous floor of 4
+// stalls a worker thread for hundreds of ms). The factor is measured at file start (`support/stretch.ts`), between a generous floor of 4
 // and a cap of 16. A runner and its timers are scaled together, never one without the other: a window that is only widened
 // moves the flake to a higher load. Where a test can wait for an event (a fault recorded, a worker's death seen) it waits for
 // the event, with `HANG_BOUND_MS` as the bound on a hang only.
-const LOAD_FACTOR = Math.min(16, Math.max(4, Math.ceil(loadavg()[0]! / cpus().length)))
+const LOAD_FACTOR = await measuredStretch()
 const scaled = (ms: number): number => ms * LOAD_FACTOR
 // T-P6-193: the settle bound is a clock too, and scaling it with the timers was not enough: the second link of a chain is armed only when the worker
 // gets to run the first, so a stall of the worker longer than the rest of the bound cut the chain (the load flakes of the chain and of the nested exit).
@@ -36,6 +35,17 @@ const scaled = (ms: number): number => ms * LOAD_FACTOR
 // A small settle bound stays only where the test is about the bound itself (LIMIT, F7, F8, pendingAtBound, a spinning timer).
 /** The bound on a hang (not a measurement): an event that has not happened by then never will. */
 const HANG_BOUND_MS = scaled(20000)
+
+describe("the factor of the bounds (support/stretch.ts)", () => {
+  it.each([[[13, 20, 15], 4], [[13, 80, 15], 4], [[81, 13, 15], 5], [[13, 15, 300], 15], [[340, 5000, 300], 16]])("workers that answer after %j ms: %i", (answers, factor) => {
+    expect(stretchOf(answers)).toBe(factor)
+  })
+  it("is measured on workers that answer", async () => {
+    const factor = await measuredStretch()
+    expect(factor).toBeGreaterThanOrEqual(4)
+    expect(factor).toBeLessThanOrEqual(16)
+  })
+})
 
 interface Emitter {
   on(event: string, listener: (e: unknown) => void): void

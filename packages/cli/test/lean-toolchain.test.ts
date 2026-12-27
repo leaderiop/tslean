@@ -331,9 +331,7 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
       return { code: e.status ?? -1, stderr: e.stderr ?? "" }
     }
   }
-  it("the repository passes", () => {
-    expect(execFileSync(PROC.execPath, [SEAM], { cwd: REPO, encoding: "utf8" })).toContain("ok")
-  })
+  // That the repository passes: tests/gates-on-the-repository.test.ts.
   it("a clean tree passes", () => {
     expect(gate(tree({ "scripts/ok.mjs": `import { resolveLake } from "../${MOD}/index.ts"\nresolveLake()\n` })).code).toBe(0)
   })

@@ -35,6 +35,7 @@
  * `fs.existsSync`, `fs.readdirSync`, `fs.readFileSync` and as a symlink target.
  */
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -178,6 +179,25 @@ export function readPin(pinPath) {
     throw new Error(`qadi pin ${pinPath}: expected { "sha": <40-hex commit>, "tree": <40-hex tree> }`)
   }
   return { sha: pin.sha, tree: pin.tree }
+}
+
+/** What a check-step that reads the pinned qadi depends on there (`inputs`, scripts/lib/step-record.mjs): the exported bytes of the pinned
+ * commit, and what qadi has installed (its `effect` is read), which is not under the pin. Throws where such a step skips: a skip is never
+ * recorded. */
+export function qadiInputs({ root, env }) {
+  const qadi = path.resolve(env.QADI_ROOT ?? path.join(root, "..", "qadi"))
+  const core = path.join(qadi, "packages", "core", "node_modules")
+  const { sha } = JSON.parse(fs.readFileSync(path.join(root, "scripts", "qadi-pin.json"), "utf8"))
+  const archive = git(qadi, ["archive", "--format=tar", sha, "--", ...EXPORT_PATHS], process.env, { encoding: "buffer", maxBuffer: 1 << 30 })
+  if (archive.status !== 0) throw new Error("the pinned qadi commit cannot be exported")
+  // Where each installed package leads. The names with a dot are caches of qadi's own tools.
+  const installed = [path.join(qadi, "node_modules"), core].map((dir) =>
+    fs.readdirSync(dir).filter((name) => !name.startsWith(".")).sort().map((name) => [name, path.relative(qadi, fs.realpathSync(path.join(dir, name)))]),
+  )
+  return {
+    files: [path.relative(root, path.resolve(fs.realpathSync(path.join(core, "effect")), "..", ".."))],
+    values: { archive: createHash("sha256").update(archive.stdout).digest("hex"), installed },
+  }
 }
 
 /** Explicit mode: the root is the directory above `srcDir` owning `packages/core/tsconfig.src.json` (today's walk). */

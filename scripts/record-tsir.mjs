@@ -303,7 +303,7 @@ async function recordTests(directory, tests, jobs) {
       if (round === ROUNDS) return [`the tests ask for new programs in every one of ${ROUNDS} runs: a program that differs from run to run has no recording`]
       const collect = path.join(scratch, String(round))
       mkdirSync(collect)
-      const run = spawnSync(process.execPath, [path.join(REPO, "node_modules/vitest/vitest.mjs"), "run", "--maxWorkers=4", ...tests], { cwd: REPO, encoding: "utf8", env: { ...process.env, TSL_RECORD_TSIR: collect, TSL_RECORD_TSIR_DIRECTORY: directory }, maxBuffer: 1 << 28 })
+      const run = spawnSync(process.execPath, [path.join(REPO, "node_modules/vitest/vitest.mjs"), "run", "--maxWorkers=4", "--cache=false", ...tests], { cwd: REPO, encoding: "utf8", env: { ...process.env, TSL_RECORD_TSIR: collect, TSL_RECORD_TSIR_DIRECTORY: directory }, maxBuffer: 1 << 28 })
       const requests = new Map(globSync("*.request.json", { cwd: collect }).map((file) => [file.replace(/\.request\.json$/, ""), JSON.parse(readFileSync(path.join(collect, file), "utf8"))]))
       if (requests.size > 0) {
         const { written, failures } = await write(directory, requests, jobs)

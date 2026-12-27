@@ -33,6 +33,9 @@ const stub = (file: string, line: string): string => {
   return full
 }
 
+// The roots of these tests are no repositories, wherever the folder of temporary files is: git does not look for one above them.
+process.env.GIT_CEILING_DIRECTORIES = path.dirname(scratch)
+
 beforeEach(() => {
   root = path.join(scratch, `repo-${count++}`)
   cache = `${root}-cache`
@@ -373,6 +376,8 @@ describe("a record is used only as it was written", () => {
     green()
     const old = path.join(path.dirname(file()), "old.json")
     const recent = path.join(path.dirname(file()), "recent.json")
+    // The record just made is new by the clock that is asked: the file system has its own.
+    utimesSync(file(), new Date(), new Date())
     for (const [name, age] of [[old, MAX_AGE_MS + 60_000], [recent, MAX_AGE_MS - 60_000]] as const) {
       writeFileSync(name, "{}")
       utimesSync(name, new Date(Date.now() - age), new Date(Date.now() - age))
@@ -494,7 +499,7 @@ export function run() {
 })
 
 describe("the steps that declare their inputs", () => {
-  const DECLARING = ["51-lake-tslean-tests", "71-census-freshness", "80-drt-pr", "81-lean-scenarios", "88-census-generality-fresh", "89-generality-proofs", "90-report-claims"]
+  const DECLARING = ["14-determinism", "51-lake-tslean-tests", "71-census-freshness", "80-drt-pr", "81-lean-scenarios", "88-census-generality-fresh", "89-generality-proofs", "90-report-claims"]
   const load = async (name: string) => {
     const file = path.join(ROOT, "scripts/check-steps", `${name}.mjs`)
     return { file: `${name}.mjs`, path: file, inputs: ((await import(file)) as { inputs?: unknown }).inputs }
@@ -535,6 +540,8 @@ describe("the steps that declare their inputs", () => {
     "package.json", "node_modules/effect", "node_modules/typescript", "node_modules/.bin/tsc",
     ...["cli", "drt", "front", "smt", "translate", "tsir"].flatMap((name) => ["package.json", "src", "node_modules"].map((part) => `packages/${name}/${part}`)),
   ]
+  /** What the old and the new front end read without any other package: the TypeScript they start and `effect`. */
+  const PARSER = ["node_modules/effect", "node_modules/typescript"]
   const TSLEAN = ["lakefile.toml", "lake-manifest.json", "lean-toolchain", "lean/TsLean.lean", "lean/TsLean"]
   const CORPUS = ["lean/TsLeanCorpus.lean", "lean/TsLeanCorpus"]
   /** Where Node or TypeScript would find a file that nobody has today, and where Lake would. */
@@ -546,9 +553,14 @@ describe("the steps that declare their inputs", () => {
     .flatMap((name) => (name === "lakefile.lean" ? [name] : [name, `${name}.lean`]))
   const LOOKUPS = [...NODE_LOOKUPS, ...LAKE_LOOKUPS]
   const REQUIRED: Record<string, { files: string[]; optional: string[]; tools: string[]; values?: string[] }> = {
+    "14-determinism": {
+      files: ["package.json", "src", "fixtures/apps", ...PARSER, "scripts/check-determinism.mjs", "scripts/qadi-census.mjs", "scripts/qadi-pin.json", "scripts/lib/check-pool.mjs", "scripts/lib/qadi-snapshot.mjs", "<qadi>/node_modules/.pnpm/effect@1"],
+      optional: ["scripts/package.json", "scripts/lib/package.json", "fixtures/package.json", "scripts/node_modules", "scripts/lib/node_modules", "fixtures/node_modules"],
+      tools: ["git"], values: ["archive", "installed"],
+    },
     "51-lake-tslean-tests": { files: [...TSLEAN, "package.json", "packages/cli/package.json", "packages/cli/src/lean", "scripts/check-lean-axioms.mjs"], optional: [...LOOKUPS, "packages/cli/src/package.json"], tools: ["lean"] },
     "71-census-freshness": {
-      files: [...TS_LEAN, "src", ".reports/tsl/census/qadi.json", "scripts/qadi-pin.json", "scripts/tsl-census.mjs", "scripts/lib/qadi-snapshot.mjs", "<qadi>/node_modules/.pnpm/effect@1"],
+      files: ["package.json", ...["front", "tsir"].flatMap((name) => ["package.json", "src", "node_modules"].map((part) => `packages/${name}/${part}`)), ...PARSER, "src", ".reports/tsl/census/qadi.json", "scripts/qadi-pin.json", "scripts/tsl-census.mjs", "scripts/lib/qadi-snapshot.mjs", "<qadi>/node_modules/.pnpm/effect@1"],
       optional: NODE_LOOKUPS, tools: ["git"], values: ["archive", "installed"],
     },
     "80-drt-pr": { files: [...TS_LEAN, ...TSLEAN, ...CORPUS, "fixtures/apps", "fixtures/golden/tsir", ".reports/tsl/drt/pr.json"], optional: LOOKUPS, tools: ["lean"] },
@@ -604,8 +616,10 @@ describe("the steps that declare their inputs", () => {
 
   /** The variables that declared code reads and no hash has, and why each cannot change a result. */
   const ANSWERED: Record<string, string> = {
-    HOME: "the place of elan, answered by the tool lean (src/cli.ts reads it too, which no declared step runs)",
+    HOME: "the place of elan, answered by the tool lean (src/cli.ts reads it too, for its command `check`, which no declared step runs)",
     PATH: "the place of a tool, answered by the tool",
+    TSL_CHECK_JOBS: "how many programs run side by side, which check-pool.mjs keeps out of the results",
+    SOURCE_DATE_EPOCH: "check-determinism.mjs sets it for the census it starts",
   }
   /** `env.NAME`, `env["NAME"]` and `env[CONSTANT]`, on `process.env` or on a parameter named like it. */
   const READS = /\b(?:env|\w+Env)(?:\?\.|\.|(?=\[))(?:([A-Z][A-Z0-9_]*)\b|\[\s*(?:["'](\w+)["']|([^\]]+?))\s*\])/g
@@ -632,7 +646,7 @@ describe("the steps that declare their inputs", () => {
     const texts = files.map((file) => readFileSync(file, "utf8"))
     const constants = new Map(texts.flatMap((text) => [...text.matchAll(/\bconst (\w+) = "(\w+)"/g)].map(([, constant, value]) => [constant!, value!] as const)))
     const read = [...new Set(texts.flatMap((text) => readsOf(text, constants)))]
-    expect(read).toContain("TSL_LAKE")
+    expect(read).toContain(["14-determinism", "71-census-freshness"].includes(name) ? "EL_PARSER" : "TSL_LAKE")
     const isRefused = (variable: string) => {
       try {
         evaluate(declaring.inputs, { ...given, env: { ...given.env, [variable]: "1" } })
@@ -650,6 +664,12 @@ describe("the steps that declare their inputs", () => {
       if ((await load(file.replace(/\.mjs$/, ""))).inputs !== undefined) found.push(file.replace(/\.mjs$/, ""))
     }
     expect(found).toEqual(DECLARING)
+  })
+
+  it.each(["EL_PARSER", "QADI_SRC", "QADI_PIN"])("the determinism step throws, so nothing is recorded, under %s: it leads to files that are not declared", async (name) => {
+    const { inputs } = await load("14-determinism")
+    const given = qadiCheckout()
+    expect(() => evaluate(inputs, { ...given, env: { ...given.env, [name]: "x" } })).toThrow(`${name} is set`)
   })
 
   it("the census step throws, so nothing is recorded, where it skips: no checkout, or the pin is not in it", async () => {

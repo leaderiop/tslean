@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { openQadi } from "../scripts/lib/qadi-snapshot.mjs"
+import { childrenOf } from "../packages/drt/test/support/children.ts"
 
 /**
  * T-TRK-29 (D-01, finding T29). Every census run reads ONE pinned qadi commit, exported from the checkout's git
@@ -23,7 +24,8 @@ const DETERMINISM = path.join(REPO, "scripts", "check-determinism.mjs")
 const TMP = tmpdir()
 const PREFIX = "qadi-snapshot-"
 
-const scratch = mkdtempSync(path.join(tmpdir(), "qadi-snapshot-test-"))
+/** Not named like an export: the sweep, which this file tests in the same folder, may take those that are old by its clock. */
+const scratch = mkdtempSync(path.join(tmpdir(), "tsl-qadi-snapshot-test-"))
 afterAll(() => {
   setDirMode(scratch, 0o755)
   rmSync(scratch, { recursive: true, force: true })
@@ -333,12 +335,7 @@ type Finished = { code: number | null; signal: NodeJS.Signals | null; stdout: st
 
 /** The census `--worker` children of `pid` (not its short-lived git/tar children). */
 function workersOf(pid: number): number[] {
-  const ps = spawnSync("ps", ["-o", "pid=,args=", "--ppid", String(pid)], { encoding: "utf8" })
-  return ps.stdout
-    .split("\n")
-    .filter((line) => line.includes(" --worker "))
-    .map((line) => Number(line.trim().split(/\s+/)[0]))
-    .filter((n) => Number.isInteger(n) && n > 0)
+  return childrenOf(pid).filter(({ args }) => args.includes(" --worker ")).map((child) => child.pid)
 }
 
 /**

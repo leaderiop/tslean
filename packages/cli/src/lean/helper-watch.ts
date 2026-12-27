@@ -10,7 +10,8 @@ import { spawn } from "node:child_process"
  * process does not kill it. It sleeps in `read`, and a request to a helper never involves it. */
 
 /** `+ <pid>` puts a helper on the list, `- <pid>` takes it off. At the end every helper is stopped before its children
- * are listed, so that none starts another one meanwhile; what is left of its process group, if it led one, follows. */
+ * are listed, so that none starts another one meanwhile; what is left of its process group, if it led one, follows.
+ * Linux names the children of a stopped process; elsewhere they are looked for among all processes of the machine. */
 const WATCHDOG = `PATH="$PATH:/usr/bin:/bin"
 live=" "
 while read -r op pid; do
@@ -20,10 +21,14 @@ while read -r op pid; do
   esac
 done
 tree=""
+children() {
+  if [ -e "/proc/$$/task/$$/children" ]; then cat "/proc/$1/task/"*"/children"
+  else ps -A -o pid= -o ppid= | while read -r pid parent; do [ "$parent" = "$1" ] && echo "$pid"; done; fi
+}
 stop() {
   kill -s STOP "$1" || return 0
   tree="$tree $1"
-  for child in $(ps -A -o pid= -o ppid= | while read -r pid parent; do [ "$parent" = "$1" ] && echo "$pid"; done); do stop "$child"; done
+  for child in $(children "$1"); do stop "$child"; done
 }
 for pid in $live; do stop "$pid"; done
 [ -z "$tree" ] || kill -s KILL $tree

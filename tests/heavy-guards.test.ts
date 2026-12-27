@@ -1,0 +1,503 @@
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { acquireSlot, arrange, defaultSlotDir, idleMeter, idleShare, MAX_START_PRESSURE, memoryMeter, nextInQueue, readAvailableMemory, readCpuTimes, readMemoryPressure, SlotTimeoutError, STRESS_YIELD_MS } from "../scripts/lib/check-slots.mjs"
+import { pathWithFixedStartTimes } from "./support/start-times.ts"
+
+/** Which waiting run of the heavy-run queue is next and when it may start (scripts/lib/check-slots.mjs). Every reading of the processor, the
+ * load and the memory comes from the test, never from the machine, so a green result holds until the code changes (T-P6-404). What reads the
+ * machine, scripts/heavy.mjs above all: tests/heavy-queue.test.ts. */
+
+let dir: string
+let slots: string
+
+beforeEach(() => {
+  dir = mkdtempSync(path.join(os.tmpdir(), "tsl-heavy-guards-"))
+  slots = path.join(dir, "slots")
+  vi.stubEnv("PATH", pathWithFixedStartTimes(dir))
+})
+afterEach(() => {
+  vi.unstubAllEnvs()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const names = (prefix: string) => (existsSync(slots) ? readdirSync(slots).filter((name) => name.startsWith(prefix)).sort() : [])
+const until = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 20 })
+
+/** Why the one waiting run of a test waits, from its ticket; "started" when no ticket is left. */
+const reason = () => {
+  const ticket = names("wait-").find((name) => name !== "wait-train")
+  return ticket === undefined ? "started" : String(JSON.parse(readFileSync(path.join(slots, ticket, "owner.json"), "utf8")).waitsFor)
+}
+/**
+ * Asserts that a run does not start, and that `expected` is why (T-P6-193). The guard can name a reason only once its window is full, and how long
+ * that takes depends on the machine: a run with a time limit of 500 ms ended, on a busy one, while it was still measuring. So the run gets no
+ * limit. This waits until its ticket holds the reason, and fails at once if the run starts. `begin` passes one of the run's readers through
+ * `stoppable`, which then ends the run.
+ */
+const heldBackBy = async (expected: RegExp, begin: (stoppable: <A>(read: () => A) => () => A) => Promise<{ readonly name: string; release(): void }>) => {
+  const end = "the test has seen the reason"
+  let seen = false
+  const run = begin((read) => () => {
+    if (seen) throw new Error(end)
+    return read()
+  })
+  const started = run.then((slot) => {
+    slot.release()
+    throw new Error(`the run started in ${slot.name}; it had to wait: ${expected}`)
+  })
+  await Promise.race([until(() => expect(reason()).toMatch(expected)), started])
+  seen = true
+  await expect(started).rejects.toThrow(end)
+}
+
+describe("which run is next", () => {
+  type Run = { kind: string; train?: boolean; token: string }
+  const full: Run = { kind: "full", token: "full" }
+  const suite: Run = { kind: "suite", token: "suite" }
+  const train: Run = { kind: "full", train: true, token: "train" }
+  const next = (live: string[], waiting: Run[]) => nextInQueue(live, waiting)?.token ?? null
+
+  it("one full check, three suites, one suite beside a live full check", () => {
+    expect(next([], [])).toBe(null)
+    expect(next([], [full])).toBe("full")
+    expect(next(["full"], [full])).toBe(null)
+    expect(next(["suite", "suite"], [suite])).toBe("suite")
+    expect(next(["suite", "suite", "suite"], [suite])).toBe(null)
+    expect(next(["full"], [suite])).toBe("suite")
+    expect(next(["full", "suite"], [suite])).toBe(null)
+  })
+  it("a full check starts beside at most one live suite", () => {
+    expect(next(["suite"], [full])).toBe("full")
+    expect(next(["suite", "suite"], [full])).toBe(null)
+  })
+  it("suites do not pass a full check that waits for suites, so a stream of suites cannot starve it", () => {
+    expect(next(["suite", "suite"], [full, suite])).toBe(null)
+  })
+  it("a suite passes a second full check while the first one runs, and never a waiting train", () => {
+    expect(next(["full"], [full, suite])).toBe("suite")
+    expect(next(["full", "suite"], [full, suite])).toBe(null)
+    expect(next(["full"], [train, suite])).toBe(null)
+    expect(next(["suite", "suite", "suite"], [suite, full])).toBe(null)
+  })
+})
+
+describe("the order of the queue (T-P6-376)", () => {
+  const NOW = 10_000_000_000
+  const ticket = (token: string, minutesAgo: number, extra: object = {}) => ({ token, kind: "suite", train: false, stress: false, startedAt: NOW - minutesAgo * 60_000, ...extra })
+  const order = (...tickets: { token: string }[]) => arrange(tickets, NOW).map((run) => run.token)
+
+  it("trains, then arrival, then the stress parts by arrival", () => {
+    expect(order(ticket("late", 1), ticket("stress2", 8, { stress: true }), ticket("stress1", 9, { stress: true }), ticket("full", 2, { kind: "full" }), ticket("train", 0, { kind: "full", train: true }))).toEqual(["train", "full", "late", "stress1", "stress2"])
+  })
+  it("a stress part that has waited long enough has its place by arrival, so nothing starves it", () => {
+    const minutes = STRESS_YIELD_MS / 60_000
+    expect(order(ticket("early", minutes + 1), ticket("stress", minutes, { stress: true }), ticket("late", minutes - 1))).toEqual(["early", "stress", "late"])
+    expect(order(ticket("stress", minutes - 1, { stress: true }), ticket("late", 1))).toEqual(["late", "stress"])
+  })
+  it("goes by arrival while a waiter does not know the rule: two orders at one time would let two runs wait for each other", () => {
+    expect(order(ticket("stress", 9, { stress: true }), ticket("old", 5, { stress: undefined }), ticket("late", 1))).toEqual(["stress", "old", "late"])
+  })
+})
+
+describe("the load guard", () => {
+  const guarded = (load: () => number, extra = {}) => acquireSlot({ dir: slots, kind: "suite", maxLoad: 24, pollMs: 20, readLoad: load, ...extra })
+
+  it("nothing starts above the limit; a run starts at the limit", async () => {
+    await expect(guarded(() => 24.01, { timeoutMs: 200 })).rejects.toThrow(/the 1-minute load is 24\.0, above 24/)
+    await expect(guarded(() => Number.NaN, { timeoutMs: 200 })).rejects.toThrow(SlotTimeoutError)
+    expect(readdirSync(slots)).toEqual([])
+    let load = 60
+    const queued = Date.now()
+    setTimeout(() => (load = 24), 300)
+    const slot = await guarded(() => load)
+    expect(Date.now() - queued).toBeGreaterThanOrEqual(290)
+    slot.release()
+  })
+  it("the next run waits until the previous start shows in the load", async () => {
+    // From the slot records: this process may be held up between a start and its own look at the clock.
+    const admittedAt = (slot: { name: string }) => JSON.parse(readFileSync(path.join(slots, slot.name, "owner.json"), "utf8")).admittedAt
+    const first = await guarded(() => 0, { settleMs: 1000 })
+    await expect(guarded(() => 0, { settleMs: 60_000, timeoutMs: 100 })).rejects.toThrow(/started less than 60 s ago/)
+    const second = await guarded(() => 0, { settleMs: 1000 })
+    expect(admittedAt(second) - admittedAt(first)).toBeGreaterThanOrEqual(1000)
+    first.release()
+    second.release()
+  })
+  it("with several live runs, the latest start counts", async () => {
+    const live = (name: string, ageMs: number) => {
+      mkdirSync(path.join(slots, name), { recursive: true })
+      writeFileSync(path.join(slots, name, "owner.json"), JSON.stringify({ token: name, pid: process.pid, host: os.hostname(), admittedAt: Date.now() - ageMs }))
+    }
+    const next = () => guarded(() => 0, { settleMs: 60_000, timeoutMs: 200 })
+    for (const [first, second] of [[600_000, 0], [0, 600_000]] as const) {
+      live("slot-suite-0", first)
+      live("slot-suite-1", second)
+      await expect(next(), `ages ${first} and ${second}`).rejects.toThrow(/started less than 60 s ago/)
+    }
+    live("slot-suite-0", 600_000)
+    const slot = await next()
+    expect(slot.name).toBe("slot-suite-2")
+    slot.release()
+  })
+})
+
+/** A processor of 32 cores at 100 ticks per second and core, whose idle share can change while a run waits. */
+const processor = (share: number) => {
+  const state = { share, idle: 0, total: 0, at: performance.now() }
+  const read = () => {
+    const now = performance.now()
+    state.total += (now - state.at) * 3.2
+    state.idle += (now - state.at) * 3.2 * state.share
+    state.at = now
+    return { idle: state.idle, total: state.total }
+  }
+  return { state, read }
+}
+
+describe("the idle guard (T-P6-136)", () => {
+  const guarded = (readCpu: () => { idle: number; total: number } | null, load: number, extra = {}) =>
+    acquireSlot({ dir: slots, kind: "suite", minIdle: 0.25, idleWindowMs: 200, pollMs: 20, readCpu, readLoad: () => load, ...extra })
+
+  it("a high load average with an idle processor: the run starts, after one window", async () => {
+    const queued = Date.now()
+    const slot = await guarded(processor(0.4).read, 60, { maxLoad: 24 })
+    expect(Date.now() - queued).toBeGreaterThanOrEqual(190)
+    expect(slot.measure).toMatch(/^40\.0 % of the processor was idle over the last \d+ s$/)
+    slot.release()
+  })
+  it("a busy processor with a low load average: the run waits, and starts when the window has room", async () => {
+    const cpu = processor(0.2)
+    await expect(guarded(cpu.read, 1, { timeoutMs: 0 })).rejects.toThrow(/next in the queue; measuring how much of the processor is idle/)
+    await heldBackBy(/^20\.0 % of the processor was idle over the last \d+ s, below 25\.0 %$/, (stoppable) => guarded(stoppable(cpu.read), 1, { maxLoad: 24 }))
+    const waiting = guarded(cpu.read, 1, { maxLoad: 24 })
+    setTimeout(() => (cpu.state.share = 0.5), 300)
+    const slot = await waiting
+    expect(Number.parseFloat(slot.measure!)).toBeGreaterThanOrEqual(25)
+    slot.release()
+  })
+  it("a run starts at the bound", async () => {
+    let ticks = 0
+    const slot = await guarded(() => ({ idle: ++ticks, total: ticks * 4 }), 60)
+    slot.release()
+  })
+  it("processor times that cannot be read: the load average decides, with its own pause", async () => {
+    // The load average has no window: the first look names the reason, so a limit of 0 is enough on any machine.
+    const unreadable = () => readCpuTimes(path.join(dir, "no-such-file"))
+    await expect(guarded(unreadable, 24.1, { timeoutMs: 0 })).rejects.toThrow(/the 1-minute load is 24\.1, above 24/)
+    await expect(guarded(unreadable, 10.1, { maxLoad: 10, timeoutMs: 0 })).rejects.toThrow(/above 10/)
+    const slot = await guarded(unreadable, 24)
+    expect(slot.measure).toBe("the 1-minute load is 24.0")
+    await expect(guarded(unreadable, 1, { timeoutMs: 0 })).rejects.toThrow(/started less than 60 s ago/)
+    await heldBackBy(/started less than 40 s ago/, (stoppable) => guarded(stoppable(processor(1).read), 1))
+    slot.release()
+  }, 60_000)
+  it("a run measures while others are ahead of it", async () => {
+    const first = await acquireSlot({ dir: slots, kind: "full" })
+    let readings = 0
+    const cpu = processor(1)
+    const waiting = acquireSlot({ dir: slots, kind: "full", minIdle: 0.25, idleWindowMs: 200, settleMs: 0, pollMs: 20, readCpu: () => (readings++, cpu.read()) })
+    await until(() => expect(readings).toBeGreaterThan(20))
+    first.release()
+    const released = readings
+    const second = await waiting
+    expect(readings - released, "the window was full when the turn came").toBeLessThanOrEqual(3)
+    second.release()
+  })
+  it("reads the first line of /proc/stat; anything else is unreadable", () => {
+    const file = path.join(dir, "stat")
+    const read = (text: string) => {
+      writeFileSync(file, text)
+      return readCpuTimes(file)
+    }
+    expect(read("cpu  1 2 4 8 16 32 64 128 256 512\ncpu0 9 9 9 9 9 9 9 9 9 9\n"), "iowait and niced time are free for a run, guest time is not counted twice").toEqual({ idle: 26, total: 255 })
+    for (const text of ["", "intr 1 2 3 4 5 6 7 8\n", "cpu  1 2 3 4\n", "cpu  1 2 3 x 5 6 7 8\n"]) expect(read(text), text).toBe(null)
+    expect(idleShare({ idle: 1, total: 4 }, { idle: 2, total: 8 })).toBe(0.25)
+    expect(idleShare({ idle: 1, total: 4 }, { idle: 1, total: 4 })).toBe(null)
+  })
+  it("the meter forgets what is older than the window, and starts again after a failed reading", () => {
+    let at = 0
+    let cpu: { idle: number; total: number } | null = { idle: 0, total: 0 }
+    const meter = idleMeter(20, () => cpu, () => at)
+    const after = (ms: number, idle: number, busy: number) => {
+      at += ms
+      cpu = { idle: (cpu?.idle ?? 0) + idle, total: (cpu?.total ?? 0) + idle + busy }
+      return meter()
+    }
+    expect(meter()).toEqual({ share: null, ms: 0 })
+    expect(after(19, 100, 0)).toEqual({ share: null, ms: 19 })
+    expect(after(1, 0, 100)).toEqual({ share: 0.5, ms: 20 })
+    expect(after(19, 0, 100)).toEqual({ share: 0, ms: 20 })
+    expect(after(20, 30, 10)).toEqual({ share: 0.75, ms: 20 })
+    cpu = null
+    expect(meter()).toBe(null)
+    expect(after(5, 1, 0)).toEqual({ share: null, ms: 0 })
+  })
+})
+
+describe("the memory guard (T-P6-157)", () => {
+  /** A suite that needs 10 GiB. `share` is the idle share of the processor, `memory.free` what is available. */
+  const guarded = (share: number, memory: { free: number | null }, extra = {}) =>
+    acquireSlot({ dir: slots, kind: "suite", minIdle: 0.25, idleWindowMs: 200, settleMs: 0, pollMs: 20, readCpu: processor(share).read, minMemory: 10, readMemory: () => memory.free, ...extra })
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+  it("an idle processor and little memory: the run waits, and starts when the memory is there", async () => {
+    await heldBackBy(/^9\.9 GiB of memory available, below 10\.0 GiB \(it waits 15 min for that at most\)$/, (stoppable) => guarded(0.9, { free: 9.9 }, { readCpu: stoppable(processor(0.9).read) }))
+    const memory = { free: 2 }
+    const waiting = guarded(0.9, memory)
+    await until(() => expect(reason()).toMatch(/^2\.0 GiB of memory available, below/))
+    expect(names("slot-")).toEqual([])
+    memory.free = 12
+    const slot = await waiting
+    expect(slot.measure).toMatch(/^90\.0 % of the processor was idle over the last \d+ s, 12\.0 GiB of memory available$/)
+    slot.release()
+  })
+  it("enough of both: the run starts, also at the bound, and its slot record keeps both readings", async () => {
+    const slot = await guarded(0.9, { free: 10 })
+    const owner = JSON.parse(readFileSync(path.join(slots, slot.name, "owner.json"), "utf8"))
+    expect(owner.measure).toMatch(/^90\.0 % of the processor was idle over the last \d+ s, 10\.0 GiB of memory available$/)
+    expect(owner.waitsFor, "the reason of the wait is gone").toBe(null)
+    slot.release()
+  })
+  it("enough of both does not end the pause after the previous start", async () => {
+    const live = await guarded(0.9, { free: 30 })
+    await heldBackBy(/started less than 40 s ago/, (stoppable) => guarded(0.9, { free: 30 }, { settleMs: undefined, readCpu: stoppable(processor(0.9).read) }))
+    live.release()
+  })
+  it("memory does not replace the processor: a busy one holds the run back", async () => {
+    await heldBackBy(/^10\.0 % of the processor was idle over the last \d+ s, below 25\.0 %$/, (stoppable) => guarded(0.1, { free: 60 }, { readCpu: stoppable(processor(0.1).read) }))
+  })
+  it("memory that cannot be read: the processor alone decides", async () => {
+    const readMemory = () => readAvailableMemory(path.join(dir, "no-such-file"))
+    const slot = await guarded(0.9, { free: null }, { readMemory })
+    expect(slot.measure).toMatch(/^90\.0 % of the processor was idle over the last \d+ s$/)
+    slot.release()
+    await heldBackBy(/below 25\.0 %/, (stoppable) => guarded(0.1, { free: null }, { readMemory, readCpu: stoppable(processor(0.1).read) }))
+  })
+  it("where the load average replaces the processor times, memory still counts", async () => {
+    const unreadable = { readCpu: () => null, readLoad: () => 1 }
+    await expect(guarded(0, { free: 3 }, { ...unreadable, timeoutMs: 100 })).rejects.toThrow(/3\.0 GiB of memory available, below/)
+    const slot = await guarded(0, { free: 30 }, unreadable)
+    expect(slot.measure).toBe("the 1-minute load is 1.0, 30.0 GiB of memory available")
+    slot.release()
+  })
+  it("a run reads the memory while others are ahead of it: a low reading counts for a whole window", async () => {
+    const first = await acquireSlot({ dir: slots, kind: "full" })
+    const memory = { free: 1 }
+    const waiting = guarded(0.9, memory, { kind: "full", idleWindowMs: 600 })
+    await pause(800)
+    memory.free = 50
+    first.release()
+    const released = Date.now()
+    const second = await waiting
+    expect(Date.now() - released).toBeGreaterThanOrEqual(500)
+    second.release()
+  })
+  it("memory that never comes back: the run starts after the longest wait, and its readings say so", async () => {
+    const queued = Date.now()
+    const slot = await guarded(0.9, { free: 2 }, { memoryWaitMs: 600 })
+    expect(Date.now() - queued).toBeGreaterThanOrEqual(790) // one window, then the wait
+    expect(slot.measure).toMatch(/, 2\.0 GiB of memory available, below 10\.0 GiB after a wait of 0\.01 min$/)
+    slot.release()
+  })
+  it("only the time in which memory alone holds the run back counts for the longest wait", async () => {
+    const cpu = processor(0)
+    const waiting = guarded(0, { free: 2 }, { readCpu: cpu.read, memoryWaitMs: 600 })
+    await pause(1000)
+    cpu.state.share = 1
+    const idle = Date.now()
+    const slot = await waiting
+    expect(Date.now() - idle).toBeGreaterThanOrEqual(590)
+    slot.release()
+  })
+  const train = () => path.join(slots, "wait-train")
+  /** A live suite whose start was a moment ago. */
+  const justStarted = () => {
+    mkdirSync(path.join(slots, ".started"), { recursive: true })
+    writeFileSync(path.join(slots, ".started", "owner.json"), JSON.stringify({ token: "live", pid: process.pid, host: os.hostname(), admittedAt: Date.now() }))
+    renameSync(path.join(slots, ".started"), path.join(slots, "slot-suite-0"))
+  }
+  it.each([
+    ["the processor is busy", /below 25\.0 %/, (cpu: { share: number }) => (cpu.share = 0), (cpu: { share: number }) => (cpu.share = 1)],
+    ["the processor is busy and the memory is there", /below 25\.0 %/, (cpu: { share: number }, memory: { free: number }) => ([cpu.share, memory.free] = [0, 50]), (cpu: { share: number }, memory: { free: number }) => ([cpu.share, memory.free] = [1, 2])],
+    [
+      "a train is ahead",
+      /^null$/,
+      () => {
+        mkdirSync(path.join(slots, ".train"))
+        writeFileSync(path.join(slots, ".train", "owner.json"), JSON.stringify({ token: "train", kind: "full", train: true, pid: process.pid, host: os.hostname(), startedAt: Date.now() }))
+        renameSync(path.join(slots, ".train"), train())
+      },
+      () => rmSync(train(), { recursive: true }),
+    ],
+    ["the previous run has just started", /started less than 40 s ago/, () => justStarted(), () => rmSync(path.join(slots, "slot-suite-0"), { recursive: true })],
+    ["the load average is above its limit", /above 24/, (cpu: { load: number }) => (cpu.load = 100), (cpu: { load: number }) => (cpu.load = 1)],
+  ])("the longest wait stands still while %s", async (name, other, begin, end) => {
+    const cpu = processor(1)
+    const state = Object.assign(cpu.state, { load: 1 })
+    const readCpu = name.startsWith("the load average") ? () => null : cpu.read
+    const memory = { free: 2 }
+    const queued = Date.now()
+    const waiting = guarded(1, memory, { readCpu, readLoad: () => state.load, settleMs: undefined, memoryWaitMs: 1500 })
+    await until(() => expect(reason()).toMatch(/of memory available/))
+    begin(state, memory)
+    await until(() => expect(reason()).toMatch(other))
+    const before = Date.now() - queued // memory alone held the run back for less than this
+    await pause(2000)
+    end(state, memory)
+    const again = Date.now()
+    const slot = await waiting
+    expect(before + Date.now() - again).toBeGreaterThanOrEqual(1490)
+    slot.release()
+  }, 30_000)
+  it("the longest wait adds up over interruptions, so a processor that is busy now and then cannot make it endless", async () => {
+    let load = 1
+    const waiting = guarded(0, { free: 2 }, { readCpu: () => null, readLoad: () => load, memoryWaitMs: 600, timeoutMs: 15_000 })
+    for (let round = 0; round < 20 && reason() !== "started"; round++) {
+      load = 1
+      await until(() => expect(reason()).toMatch(/of memory available|started/))
+      await pause(150)
+      load = 100
+      await until(() => expect(reason()).toMatch(/above 24|started/))
+    }
+    expect(reason()).toBe("started")
+    const slot = await waiting
+    expect(slot.measure).toMatch(/after a wait of 0\.01 min$/)
+    slot.release()
+  }, 30_000)
+  it("a wait for memory that is used up does not lift the other conditions", async () => {
+    await heldBackBy(/below 25\.0 %/, (stoppable) => guarded(0.1, { free: 2 }, { memoryWaitMs: 0, readCpu: stoppable(processor(0.1).read) }))
+    justStarted()
+    await heldBackBy(/started less than 40 s ago/, (stoppable) => guarded(0.9, { free: 2 }, { memoryWaitMs: 0, settleMs: undefined, readCpu: stoppable(processor(0.9).read) }))
+  })
+  it("reads MemAvailable in GiB; anything else is unreadable", () => {
+    const file = path.join(dir, "meminfo")
+    const read = (text: string) => {
+      writeFileSync(file, text)
+      return readAvailableMemory(file)
+    }
+    expect(read("MemTotal:       65455672 kB\nMemFree:         1048576 kB\nMemAvailable:   25690112 kB\n")).toBe(24.5)
+    for (const text of ["", "MemFree: 1048576 kB\n", "MemAvailable: x kB\n"]) expect(read(text), text).toBe(null)
+  })
+  it("the meter gives the lowest reading of the window, and starts again after a failed reading", () => {
+    let at = 0
+    let free: number | null = 5
+    const meter = memoryMeter(20, () => free, () => at)
+    const after = (ms: number, next: number | null) => {
+      at += ms
+      free = next
+      return meter()
+    }
+    expect([meter(), after(10, 30), after(10, 20), after(1, 25), after(19, 25), after(1, 40)]).toEqual([5, 5, 5, 20, 20, 25])
+    expect([after(1, null), after(1, 60)]).toEqual([null, 60])
+  })
+})
+
+describe("the memory pressure (T-P6-282)", () => {
+  /** A suite on an idle processor that may start while at most a tenth of the last minute was lost; it needs 10 GiB where a row gives the memory. */
+  const guarded = (state: { pressure: number | null }, extra = {}) =>
+    acquireSlot({ dir: slots, kind: "suite", minIdle: 0.25, idleWindowMs: 200, settleMs: 0, pollMs: 20, readCpu: processor(0.9).read, maxPressure: 0.1, readPressure: () => state.pressure, ...extra })
+  const idle = "90\\.0 % of the processor was idle over the last \\d+ s"
+
+  it("an idle processor, enough memory and a machine that waits for its swap: the run waits, and starts when the pressure is gone", async () => {
+    const enough = { minMemory: 10, readMemory: () => 30 }
+    await heldBackBy(/^20\.5 % of the last minute lost to waits for memory, above 10\.0 % \(it waits 15 min for that at most\)$/, (stoppable) => guarded({ pressure: 0.2052 }, { ...enough, readCpu: stoppable(processor(0.9).read) }))
+    const state = { pressure: 0.11 }
+    const waiting = guarded(state, enough)
+    await until(() => expect(reason()).toMatch(/^11\.0 % of the last minute lost/))
+    expect(names("slot-")).toEqual([])
+    state.pressure = 0.02
+    const slot = await waiting
+    expect(slot.measure).toMatch(new RegExp(`^${idle}, 30\\.0 GiB of memory available, 2\\.0 % of the last minute lost to waits for memory$`))
+    slot.release()
+  })
+  it("a run starts at the bound, which is a tenth of the minute", async () => {
+    expect(MAX_START_PRESSURE).toBe(0.1)
+    const slot = await guarded({ pressure: 0.1 })
+    expect(slot.measure).toMatch(new RegExp(`^${idle}, 10\\.0 % of the last minute lost to waits for memory$`))
+    slot.release()
+  })
+  it("a pressure that cannot be read changes nothing: the processor and the memory decide", async () => {
+    const readPressure = () => readMemoryPressure(path.join(dir, "no-such-file"))
+    const slot = await guarded({ pressure: null }, { readPressure, minMemory: 10, readMemory: () => 10 })
+    expect(slot.measure).toMatch(new RegExp(`^${idle}, 10\\.0 GiB of memory available$`))
+    slot.release()
+    await heldBackBy(/^9\.0 GiB of memory available, below 10\.0 GiB \(it waits/, (stoppable) => guarded({ pressure: null }, { readPressure, minMemory: 10, readMemory: stoppable(() => 9) }))
+  })
+  it("memory that cannot be read does not lift the pressure", async () => {
+    await heldBackBy(/^30\.0 % of the last minute lost to waits for memory, above/, (stoppable) => guarded({ pressure: 0.3 }, { minMemory: 10, readMemory: () => null, readCpu: stoppable(processor(0.9).read) }))
+  })
+  it("where the load average replaces the processor times, the pressure still counts", async () => {
+    const unreadable = { readCpu: () => null, readLoad: () => 1 }
+    await expect(guarded({ pressure: 0.3 }, { ...unreadable, timeoutMs: 100 })).rejects.toThrow(/30\.0 % of the last minute lost/)
+    const slot = await guarded({ pressure: 0 }, unreadable)
+    expect(slot.measure).toBe("the 1-minute load is 1.0, 0.0 % of the last minute lost to waits for memory")
+    slot.release()
+  })
+  it("a pressure that does not end: the run starts after the longest wait, and its readings say so", async () => {
+    const queued = Date.now()
+    const slot = await guarded({ pressure: 0.4 }, { memoryWaitMs: 600 })
+    expect(Date.now() - queued).toBeGreaterThanOrEqual(790) // one window, then the wait
+    expect(slot.measure).toMatch(/, 40\.0 % of the last minute lost to waits for memory, above 10\.0 % after a wait of 0\.01 min$/)
+    slot.release()
+  })
+  it("little memory and pressure share one longest wait, and the reason names what is lacking now", async () => {
+    const state = { pressure: 0.4, free: 2 }
+    const waiting = guarded(state, { minMemory: 10, readMemory: () => state.free, memoryWaitMs: 2000 })
+    await until(() => expect(reason()).toMatch(/^2\.0 GiB of memory available, below 10\.0 GiB and 40\.0 % of the last minute lost to waits for memory, above 10\.0 % \(it waits/))
+    const seen = Date.now()
+    state.pressure = 0
+    await until(() => expect(reason()).toMatch(/^2\.0 GiB of memory available, below 10\.0 GiB \(it waits/))
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    Object.assign(state, { pressure: 0.4, free: 30 })
+    const changed = Date.now()
+    const slot = await waiting
+    // A wait of its own for the pressure would begin here and take 2 s.
+    expect(Date.now() - changed).toBeLessThan(1000 + 900)
+    expect(Date.now() - seen).toBeGreaterThanOrEqual(1000)
+    expect(slot.measure).toMatch(/, 40\.0 % of the last minute lost to waits for memory, above 10\.0 % after a wait of/)
+    slot.release()
+  }, 30_000)
+  it("little memory and pressure that both do not end: the run starts after the longest wait, and its readings name both", async () => {
+    const slot = await guarded({ pressure: 0.4 }, { minMemory: 10, readMemory: () => 2, memoryWaitMs: 600, timeoutMs: 15_000 })
+    expect(slot.measure).toMatch(/, 2\.0 GiB of memory available, below 10\.0 GiB, 40\.0 % of the last minute lost to waits for memory, above 10\.0 % after a wait of 0\.01 min$/)
+    slot.release()
+  }, 30_000)
+  it("a wait for the pressure that is used up does not lift the other conditions", async () => {
+    await heldBackBy(/^10\.0 % of the processor was idle .*, below 25\.0 %$/, (stoppable) => guarded({ pressure: 0.4 }, { memoryWaitMs: 0, readCpu: stoppable(processor(0.1).read) }))
+    const live = await acquireSlot({ dir: slots, kind: "suite" })
+    live.update({ admittedAt: Date.now() })
+    await heldBackBy(/started less than 40 s ago/, (stoppable) => guarded({ pressure: 0.4 }, { memoryWaitMs: 0, settleMs: undefined, readCpu: stoppable(processor(0.9).read) }))
+    live.release()
+  })
+  it("a suite does not start beside a live full check while the pressure is high", async () => {
+    const full = await acquireSlot({ dir: slots, kind: "full" })
+    await heldBackBy(/^20\.0 % of the last minute lost/, (stoppable) => guarded({ pressure: 0.2 }, { readCpu: stoppable(processor(0.9).read) }))
+    const suite = await guarded({ pressure: 0.05 })
+    for (const slot of [suite, full]) slot.release()
+  })
+  it("reads the share of the last minute in which nothing went on; anything else is unreadable", () => {
+    const file = path.join(dir, "pressure")
+    const read = (text: string) => {
+      writeFileSync(file, text)
+      return readMemoryPressure(file)
+    }
+    const some = "some avg10=41.00 avg60=42.00 avg300=43.00 total=4\n"
+    expect(read(`${some}full avg10=11.00 avg60=12.50 avg300=13.00 total=1\n`)).toBe(0.125)
+    expect(read(`${some}full avg10=11.00 avg60=0.00 avg300=13.00 total=1\n`)).toBe(0)
+    for (const text of ["", some, "full avg10=1.00 avg300=1.00 total=1\n", "full avg10=1.00 avg60=x avg300=1.00 total=1\n"]) expect(read(text), text).toBe(null)
+  })
+})
+
+describe("one queue for the machine", () => {
+  it("the default directory does not follow TMPDIR, which differs per worktree", () => {
+    expect(defaultSlotDir({ TMPDIR: "/a" })).toBe(path.join(os.homedir(), ".local/state/tsl-check-slots"))
+    expect(defaultSlotDir({ XDG_STATE_HOME: "/state" })).toBe("/state/tsl-check-slots")
+    expect(defaultSlotDir({ XDG_STATE_HOME: "relative" })).toBe(path.join(os.homedir(), ".local/state/tsl-check-slots"))
+    expect(defaultSlotDir({ TSL_SLOT_DIR: "/own", XDG_STATE_HOME: "/state" })).toBe("/own")
+  })
+  it("an unknown kind is refused", async () => {
+    await expect(acquireSlot({ dir: slots, kind: "huge" })).rejects.toThrow(/run kind must be one of full, suite, got "huge"/)
+  })
+})

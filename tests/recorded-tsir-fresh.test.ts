@@ -197,7 +197,7 @@ import { recordings } from ${JSON.stringify(join(REPO, "packages/translate/test/
 recordings(${JSON.stringify(new URL(`../${test}`, import.meta.url).href)}, { directory: ${JSON.stringify(dir)}, collect: undefined })
 it("asks for nothing", () => {})
 `)
-    return spawnSync(process.execPath, [join(REPO, "node_modules/vitest/vitest.mjs"), "run", "--root", dir], { cwd: dir, encoding: "utf8" })
+    return spawnSync(process.execPath, [join(REPO, "node_modules/vitest/vitest.mjs"), "run", "--cache=false", "--root", dir], { cwd: dir, encoding: "utf8" })
   }
   const green = run([])
   expect(green.status, `${green.stdout}${green.stderr}`).toBe(0)
