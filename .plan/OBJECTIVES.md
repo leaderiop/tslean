@@ -199,6 +199,7 @@ Cases:
 - T-P6-382 — A tuple type that mentions another twice is written out at every place: the TSIR type of a chain of tuple aliases has a size exponential in its depth
 - T-P6-388 — `claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end
 - T-P6-400 — The narrowing of a record inside a claimed type is written out on every path to it: the Lean text has a size exponential in the depth of the type
+- T-P6-410 — The cost of a program grows with the square or the cube of its length for chains of functions over an object and for many literals in one function, and a walk over calls overflows the stack
 
 Found on the way (one line each: the program, what happens, what should happen):
 
@@ -208,7 +209,6 @@ Found on the way (one line each: the program, what happens, what should happen):
 - A chain over an instantiation with an argument that does not map and that no field reads (`interface P<T> { readonly n: number }`, `P<any>` or `P<symbol>` under 12 levels of `type N<T> = readonly [M<T>, M<T>]`) is still mapped once per path: 69 629 reads of a type (57 342 before T-P6-380), where `P<number>` takes 136 (36 867 before). It should be mapped once: the name of `P<any>` drops a refusal, and `mappedOnce` keeps no answer whose mapping met one, whatever caused it.
 - `check-front-hygiene` keeps the test seams of `front/src/tsapi.ts` (`probeNativeReads`, `startCheckersWith`) out of the product by name, but a source outside the tests may import a helper of `packages/front/test/support` that uses one (`kept-checker.ts`, `lower-panic-sweep.ts`), and `scripts/**` is not read at all. Nothing does so today. A source that is no test should not import from a test directory (found by the review of T-P6-383).
 - An object literal in which a conditional spread gives the tag of the record (`...(p ? { _tag: "A" as const } : { _tag: "A" as const, b: 1 })`) still has one literal for each way through all its conditionals: `emitSpreadMerge` checks the tag on each way (left by T-P6-274). The check of the tag should be of the value that the conditionals give, as for a slot. The tag is also a literal field by which some union is told apart (`recordTags`), in a record that is no variant itself.
-- Chains of functions over an object cost the square of their length, on main and on the train of O5: 500 / 1000 / 2000 functions that each hand an object on to the next one, callee first, take 1.3 / 4.4 / 14.2 s of processor time in `extractProgram`; that each answer the object the next one answers, 1.1 / 3.3 / 15.9 s, and 2.6 / 10.7 / 47.3 s callee first; a ring, 2.8 / 7.2 / 24.7 s. And 8,000 functions `f<i>(n): void { return f<i+1>(n) }` end `translate` in a stack overflow (`visit` in `packages/translate/src/program.ts`). Each should cost what its size is, and need no stack of its length.
 
 ## O8 — Built-ins, calls and callbacks
 
