@@ -239,6 +239,7 @@ Cases:
 - T-P6-400 — The narrowing of a record inside a claimed type is written out on every path to it: the Lean text has a size exponential in the depth of the type
 - T-P6-410 — The cost of a program grows with the square or the cube of its length for chains of functions over an object and for many literals in one function, and a walk over calls overflows the stack
 - T-P6-435 — Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before
+- T-P6-448 — A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which does not end
 
 Found on the way (one line each: the program, what happens, what should happen):
 
@@ -249,6 +250,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 - `check-front-hygiene` keeps the test seams of `front/src/tsapi.ts` (`probeNativeReads`, `startCheckersWith`) out of the product by name, but a source outside the tests may import a helper of `packages/front/test/support` that uses one (`kept-checker.ts`, `lower-panic-sweep.ts`), and `scripts/**` is not read at all. Nothing does so today. A source that is no test should not import from a test directory (found by the review of T-P6-383).
 - An object literal in which a conditional spread gives the tag of the record (`...(p ? { _tag: "A" as const } : { _tag: "A" as const, b: 1 })`) still has one literal for each way through all its conditionals: `emitSpreadMerge` checks the tag on each way (left by T-P6-274). The check of the tag should be of the value that the conditionals give, as for a slot. The tag is also a literal field by which some union is told apart (`recordTags`), in a record that is no variant itself.
 - The parts and the facts of one large union are asked of the checker again at each use. A `switch` over a union of 800 members takes 4.7 s to extract, and 2.3 s when the adapter keeps the answer of `unionParts` and `indexInfos` (T-P6-410, one measurement each). It was left out: the panic sweep pins the number of each read. The answer should be kept, and the sweep should count the questions of the front end.
+- Types of one generic nested in each other (`interface B<T> { readonly v: T }`, `type A0 = B<A1>`, …) ask the checker again at each level: `repeatedExpansion` and `contain` (`types/structural.ts`, `tsapi.ts`). 50 levels take 2.9 s to extract, 100 take 9.8 s, 200 take 23.5 s, and 400 did not end in 30 s (one measurement each, busy machine). The cost should grow with the length.
 
 ## O8 — Built-ins, calls and callbacks
 

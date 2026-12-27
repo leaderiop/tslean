@@ -35,6 +35,17 @@ touches:
   - "packages/translate/src/model-run/library/call.ts"
   - "packages/translate/src/model-run/statements.ts"
   - "packages/translate/test/constant-depth.test.ts"
+  - "packages/smt/src/encode.ts"
+  - "packages/smt/test/string-bound.test.ts"
+  - "packages/translate/src/model-run/claims.ts"
+  - "packages/translate/src/model-run/expr/lambda.ts"
+  - "packages/translate/src/model-run/expr/lib-const.ts"
+  - "packages/translate/src/model-run/expr/lit.ts"
+  - "packages/translate/src/model-run/expr/undecided.ts"
+  - "packages/translate/src/model-run/expr/var.ts"
+  - "packages/translate/src/model-run/library/table.ts"
+  - "packages/front/test/support/program-worker.ts"
+  - "packages/translate/test/support/translate-worker.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -79,3 +90,7 @@ Not measured yet: a ring of types where each has a function-typed member. `decla
 ### 2026-12-27T21:55Z · obj-O7 · claimed
 - `touches` names only what no other owner holds. The evaluator also needs `evaluation.ts`, `run.ts`, `expr/assume-cast.ts` (T-P6-308), `calls.ts` (T-P6-350) and `expr/array.ts` (T-P6-426), all under `packages/translate/src/model-run/`. They are added by an amendment when those tasks have landed. `convert.ts` (T-P6-426) too, if a ring of types overflows.
 - The branch stands on the second train and on T-P6-410, on which this task depends.
+
+### 2026-12-27T23:55Z · obj-O7 · amended
+- `touches` gains `packages/smt/src/encode.ts` and its test: `stringBound` took every path through a shared type, so `analyze` did not end on `shared-types/deep.ts` (on the coordinator's order). What `drt`, `verify` and `defaultOf` do on such a type is T-P6-448.
+- It also gains the files of the evaluator that nobody else holds and the two workers of the tests. Those named in the entry before this one are still held by others.
