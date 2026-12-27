@@ -61,10 +61,28 @@ export function processTime(pid: number | undefined, proc = "/proc"): ProcessTim
   return { used, queued }
 }
 
-/** The processor time (ms) of all children of this process that have ended and were awaited, with theirs; `null` as above. */
-export function endedChildrenTime(proc = "/proc"): number | null {
-  const stat = readProc(`${proc}/self/stat`)
-  return stat === null ? null : stat.slice(stat.lastIndexOf(")") + 2).split(" ").slice(13, 15).reduce((sum, ticks) => sum + Number(ticks), 0) * TICK_MS
+/** What is known of a case when it is judged. */
+export interface CaseTime {
+  /** The account of its side (ms) when the case began, and now; `null`: the system does not say. */
+  readonly before: number | null
+  readonly now: number | null
+  readonly limit: number
+  /** Whether its answer has been read, its side has ended without one, or neither. `nothing` is asked only when the limit has passed on the wall. */
+  readonly seen: "answer" | "end" | "nothing"
+  /** This process has stopped the side, for its limit. */
+  readonly stopped: boolean
+}
+
+/** The one rule for a case on either side (EL-COMP-009 §8.5). An answer that took the limit is none in time, however late this process
+ * reads it. A side that ended and was not stopped by this process has crashed, whatever time was read: a crash is a finding, and it
+ * has its second try. `wait`: the case has time left. */
+export function judgeCase({ before, now, limit, seen, stopped }: CaseTime): "timeout" | "answer" | "crash" | "wait" {
+  if (stopped) return "timeout"
+  if (seen === "end") return "crash"
+  if (before !== null && now !== null && now - before >= limit) return "timeout"
+  if (seen === "answer") return "answer"
+  // With no account from the beginning the clock on the wall is the limit. An account that is gone belongs to a process that has ended: its exit is on its way.
+  return before === null ? "timeout" : "wait"
 }
 
 /** So many cases of one declaration must have the same confirmed verdict of no answer before another is cut short. */

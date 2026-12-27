@@ -1,11 +1,11 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { CaseBudget, processTime } from "../src/given-time.ts"
-import type { ProcessTime } from "../src/given-time.ts"
+import { CaseBudget, judgeCase, processTime } from "../src/given-time.ts"
+import type { CaseTime, ProcessTime } from "../src/given-time.ts"
 import { OracleProcess, functionSeed, generateCases, mergeReports, runDrt } from "../src/run.ts"
 import type { DrtFunction, DrtOptions, DrtReport } from "../src/run.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
@@ -18,6 +18,8 @@ const LIMIT = 300
 const STR: TsirType = { k: "str" }
 const NUM: TsirType = { k: "num" }
 const codec = valueCodec(typeTable([]))
+// The rows that run side by side mostly wait for a case to reach its limit.
+vi.setConfig({ maxConcurrency: 10 })
 /** What a side does with a case: answer, loop for ever, stop or end its own process, or answer after so many ms of processor time. */
 type Way = "ends" | "endless" | "stops" | "dies" | "pauses" | number
 const chmod = chmodSync as unknown as (path: string, mode: number) => void
@@ -35,9 +37,10 @@ ${ways.filter(([, way]) => way !== "ends").map(([request, way]) => `    ${quote(
     *sleeps*) sleep 1.5; echo "$ok" ;;
     *leaves*) sleep 0.6; exit 3 ;;
     *uses200*) spin 200; echo "$ok" ;;
+    *dozes*) sleep 0.6; exit 3 ;;
     *uses60*) spin 60; echo "$ok" ;;
-    *uses140*) spin 140; echo "$ok" ;;
-    *fails200*) spin 200; exit 3 ;;
+    *uses140*) spin 140; echo "$ok"; : > "$0.done" ;;
+    *fails200*) spin 200; : > "$0.done"; exit 3 ;;
     *tsl-drt-sync*) f="\${line#*\\"fn\\":\\"}"; echo "{\\"error\\":\\"unknown function \${f%%\\"*}\\"}" ;;
     *) echo "$ok" ;;
   esac
@@ -56,9 +59,9 @@ const oracleOf = (ways: readonly (readonly [string, Way])[]): DrtOptions["oracle
   return { command, args: [], cwd: dir }
 }
 
-const fnOf = (module: string): DrtFunction => ({
+const fnOf = (home: string, module: string): DrtFunction => ({
   key: `v:${module}#f`, module, name: "f", kind: "function", exported: true, params: [STR], result: NUM, throws: null, refused: null,
-  modulePath: join(dir, module), mutatesParams: [], mutatesCaptures: false, async: false,
+  modulePath: join(home, module), mutatesParams: [], mutatesCaptures: false, async: false,
 })
 
 interface Plan {
@@ -70,10 +73,15 @@ interface Plan {
 /** One module for each plan, with a case for each of its ways: the first seed that draws a different input for each. */
 function options(plans: readonly Plan[], over: Partial<DrtOptions> = {}): DrtOptions {
   const casesPerFunction = Math.max(...plans.map((p) => (p.lean ?? p.node)!.length))
-  const functions = plans.map(() => fnOf(`m${String(count++).padStart(4, "0")}.ts`)) // the report is in the order of the names
+  // The names decide which inputs are drawn, so they are the same in every run, whatever runs beside it.
+  const home = join(dir, `plans-${count++}`)
+  mkdirSync(home)
+  const functions = plans.map((_, i) => fnOf(home, `m${i}.ts`))
   for (let seed = 1; ; seed += 1) {
     const cases = functions.map((fn) => generateCases(fn, functionSeed(seed, fn.key), casesPerFunction, codec, undefined))
     if (cases.some((cs) => new Set(cs.map((c) => c.request)).size < casesPerFunction)) continue
+    // What the shrinker is to replace is not the smallest input already.
+    if (plans.some((plan, i) => plan.others !== undefined && cases[i]!.some((c) => codec.decode(c.args[0]!, STR) === ""))) continue
     const lean: (readonly [string, Way])[] = []
     plans.forEach((plan, i) => {
       const waysOf = (ways: readonly Way[] | undefined): readonly (readonly [number, Way])[] => (ways ?? []).map((way, at) => [at, way] as const)
@@ -96,10 +104,58 @@ export function f(s: string): number {
 }
 const run = async (plan: Plan, over: Partial<DrtOptions> = {}): Promise<DrtReport> => runDrt(options([plan], over))
 
+const exists = (file: string): boolean => {
+  try {
+    readFileSync(file, "utf8")
+    return true
+  } catch {
+    return false
+  }
+}
+/** The same until the other side says with a file that it ends, and for the time it takes to end. */
+const blockUntil = (file: string): void => {
+  while (!exists(file)) block(10)
+  block(300)
+}
+
+/** Lanes and shards of two declarations: the count follows the order of the cases of each. */
+const lanesAndShards = async (): Promise<void> => {
+  const all = options([{ lean: ["endless", "endless", "endless", 120, "ends"] }, { lean: ["ends", 120, "endless", "ends", "endless"] }])
+  const [one, two, first, second] = await Promise.all([runDrt({ ...all, jobs: 1 }), runDrt({ ...all, jobs: 2 }), runDrt({ ...all, shard: { index: 0, count: 2 } }), runDrt({ ...all, shard: { index: 1, count: 2 } })])
+  expect(one.functions.map((f) => [f.ok, f.outside["div?"], f.cutShort])).toEqual([[1, 4, 1], [3, 2, undefined]])
+  expect(two).toEqual(one)
+  expect(mergeReports([first, second])).toEqual(one)
+}
+
+const bothSides = (): DrtOptions => {
+  const ways: Way[] = ["endless", "endless", "endless", 200, "ends", 200, "ends"]
+  return options([{ lean: ways }, { node: ways }], { maxShrinks: 0, jobs: 2 })
+}
+let free: { readonly all: DrtOptions; readonly report: Promise<DrtReport> } | null = null
+/** What `bothSides` gives when nothing holds this process up; run once. */
+const freeReport = (): Promise<DrtReport> => {
+  if (free === null) {
+    const all = bothSides()
+    free = { all, report: runDrt(all) }
+  }
+  return free.report
+}
+
 /** Keeps this process from its event loop. */
 const block = (ms: number): void => { for (const end = performance.now() + ms; performance.now() < end; ) { /* nothing else runs here */ } }
 
-describe("cases with no end on the Lean side (T-P6-408, EL-COMP-009 §8.5)", () => {
+describe.concurrent("cases with no end on the Lean side (T-P6-408, EL-COMP-009 §8.5)", () => {
+  it("lanes and shards change nothing: the count follows the order of the cases of each declaration", lanesAndShards, 240000)
+
+  it("each side cuts by its own time: two slow cases of an oracle, and two of a worker", async () => {
+    expect((await freeReport()).functions.map((f) => [f.ok, f.cutShort])).toEqual([[2, 2], [2, 2]])
+  }, 120000)
+
+  it("an oracle that is held up instead is given its time: nothing is cut for it", async () => {
+    const report = await run({ lean: ["endless", "endless", "endless", "pauses", "ends", 200, "pauses"] })
+    expect(report.functions[0]).toMatchObject({ ok: 3, outside: { "div?": 4 }, cutShort: 1, harness: 0 })
+  }, 120000)
+
   it("after three confirmed ones the others get the short limit: one that ends within it is compared, a slower one is cut and counted", async () => {
     const report = await run({ lean: ["endless", "ends", "endless", "endless", 120, "ends", "endless", "ends"] })
     expect(report.functions[0]).toMatchObject({ cases: 8, ok: 3, outOfModel: 5, outside: { "div?": 5 }, cutShort: 2, harness: 0, divergences: 0 })
@@ -138,19 +194,28 @@ describe("cases with no end on the Lean side (T-P6-408, EL-COMP-009 §8.5)", () 
     expect(report.functions[0]).toMatchObject({ ok: 1, outside: { "div?": 4 } })
     expect(report.functions[0]).not.toHaveProperty("cutShort")
   }, 120000)
-
-  it.each([["free", 0, 0], ["held up for 30 ms at a time", 30, 40], ["held up for 200 ms at a time", 200, 30], ["held up for a second at a time", 1000, 200]])("lanes and shards change nothing: the count follows the order of the cases of each declaration (this process is %s)", async (_, hold, every) => {
-    const timer = hold === 0 ? null : setInterval(() => block(hold), every)
-    const all = options([{ lean: ["endless", "endless", "endless", 120, "ends"] }, { lean: ["ends", 120, "endless", "ends", "endless"] }])
-    const [one, two, first, second] = await Promise.all([runDrt({ ...all, jobs: 1 }), runDrt({ ...all, jobs: 2 }), runDrt({ ...all, shard: { index: 0, count: 2 } }), runDrt({ ...all, shard: { index: 1, count: 2 } })])
-    if (timer !== null) clearInterval(timer)
-    expect(one.functions.map((f) => [f.ok, f.outside["div?"], f.cutShort])).toEqual([[1, 4, 1], [3, 2, undefined]])
-    expect(two).toEqual(one)
-    expect(mergeReports([first, second])).toEqual(one)
-  }, 240000)
 })
 
 const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
+
+describe.concurrent("cases with no end on the Node side (T-P6-408)", () => {
+  it("the same rule for the divergence `timeout/ok`: the others are cut and counted, the example comes from a full limit", async () => {
+    const report = await run({ node: ["ends", "endless", "endless", "endless", "endless", "ends", 120] })
+    expect(report.functions[0]).toMatchObject({ ok: 2, divergences: 5, cutShort: 2 })
+    expect(report.verdict).toBe("fail")
+    expect(report.divergences).toHaveLength(1)
+    expect(report.divergences[0]).toMatchObject({ kind: "timeout/ok", status: "confirmed", caseIndex: 1, occurrences: 5, detail: "Node did not finish within 1800 ms; Lean answered ok {\"k\":\"int\",\"digits\":\"7\"}" })
+    expect(report.divergences[0]!.minimal).toMatchObject({ detail: "Node did not finish within 1800 ms; Lean answered ok {\"k\":\"int\",\"digits\":\"7\"}", node: "timeout after 1800 ms" })
+  }, 120000)
+})
+
+describe.concurrent("the example of a divergence without an end (T-P6-408)", () => {
+  it("a shrunk input that is only slow is not shown: it ends within the full limit", async () => {
+    const report = await run({ node: ["endless"], others: 700 })
+    expect(report.divergences).toHaveLength(1)
+    expect(report.divergences[0]).toMatchObject({ kind: "timeout/ok", status: "confirmed", caseIndex: 0, minimal: null })
+  }, 120000)
+})
 
 describe("a DRT process that is kept waiting changes no verdict (T-P6-408, EL-COMP-009 §8.5)", () => {
   // The short limit is 100 ms, far from both the 60 and the 140 ms that a case takes, and from the unit of the system's account (10 ms).
@@ -160,42 +225,70 @@ describe("a DRT process that is kept waiting changes no verdict (T-P6-408, EL-CO
     for (let i = 0; i < 3; i += 1) budget.missed()
     return budget
   }
-  const PLACES = ["nowhere", "before the request", "while the answer waits", "all the time"] as const
-  type Place = (typeof PLACES)[number]
-  /** Holds this process up for a second at `place`, around the start of `ask`. */
-  const heldUp = async <T>(place: Place, ask: () => Promise<T>): Promise<T> => {
-    if (place === "before the request") setTimeout(() => block(1000), 0)
-    if (place === "before the request") await pause(0)
-    const answer = ask()
-    if (place === "while the answer waits") {
-      await pause(20)
-      block(1000)
+  type Clock = (pid: number | undefined) => ProcessTime | null
+  /** An account that is read in turn: `took` is what each request has used when its answer is read, however late that is. */
+  const readings = (took: readonly number[]): Clock => {
+    let used = 5000
+    let reads = 0
+    return () => {
+      // The even readings are before a request, the odd ones at its answer.
+      if (reads % 2 === 1) used += took[(reads - 1) / 2]!
+      reads += 1
+      return { used, queued: 0 }
     }
-    const timer = place === "all the time" ? setInterval(() => block(300), 1) : null
+  }
+  const lean = async (oracle: OracleProcess, lines: readonly string[], budgeted = lines.length): Promise<string[]> => {
     try {
-      return await answer
+      return (await oracle.ask(lines, cut(), budgeted)).map((a) => a.k)
     } finally {
-      if (timer !== null) clearInterval(timer)
+      oracle.close()
     }
   }
 
-  it.each(PLACES)("the oracle, held up %s: a request below the short limit is answered, one above it is not, in any order", async (place) => {
-    const oracle = new OracleProcess(oracleOf([]), FULL)
-    try {
-      const answers = await heldUp(place, () => oracle.ask(["uses60 a", "uses140 b", "uses60 c", "uses60 d", "uses140 e", "uses60 f", "uses140 g", "uses140 last"], cut(), 7))
-      expect(answers.map((a) => a.k)).toEqual(["ok", "timeout", "ok", "ok", "timeout", "ok", "timeout", "ok"])
-      expect(answers[1]).toEqual({ k: "timeout", ms: 100 })
-    } finally {
-      oracle.close()
+  it("a request is judged by the account at its answer: at the short limit there is none, just below it there is; a new process is made to answer first", async () => {
+    // Every answer is here long before the limit has passed on the wall. The first reading of each process is of the synchronization request, which may take long.
+    const clock = readings([999, 99, 100, 500, 99, 0, 100, 1, 999])
+    expect(await lean(new OracleProcess(oracleOf([]), FULL, undefined, clock), ["a 99", "b 100", "c 99", "d 0", "e 100", "after 999"], 5)).toEqual(["ok", "timeout", "ok", "ok", "timeout", "ok"])
+  }, 60000)
+
+  it("the oracle, for real: below and above the short limit, answered or ended; each new process starts from nothing", async () => {
+    expect(await lean(new OracleProcess(oracleOf([["at once", "dies"], ["endless", "endless"]]), FULL), ["uses60 a", "uses140 b", "at once", "endless", "uses60 d", "uses140 e", "uses140 after"], 6)).toEqual(["ok", "timeout", "crash", "timeout", "ok", "timeout", "ok"])
+  }, 60000)
+
+  it("this process is held up while an oracle answers late, or ends late: the answer does not count, and the end is a crash", async () => {
+    for (const [line, verdict] of [["uses140 a", "timeout"], ["fails200 a", "crash"]] as const) {
+      const command = oracleOf([])
+      const oracle = new OracleProcess(command, FULL)
+      // It has answered before, so the case is what it does while this process is held up.
+      await oracle.ask(["ready"])
+      const answer = lean(oracle, [line])
+      await pause(5)
+      blockUntil(`${command.command}.done`)
+      expect(await answer).toEqual([verdict])
     }
   }, 60000)
 
-  it.each(PLACES)("an oracle that ends after the short limit without an answer, held up %s: the request has no end within it, one that ends before it is a crash", async (place) => {
-    const oracle = new OracleProcess(oracleOf([["at once", "dies"]]), FULL)
+  it.each([["below", "first"], ["below", "second"], ["above", "first"], ["above", "second"]])("an oracle that ends by itself %s its limit in the turn in which another one is stopped, started %s: it has crashed", async (side, place) => {
+    const command = oracleOf([["endless", "endless"]])
+    const oracles = [0, 1].map(() => new OracleProcess(command, FULL))
+    const [ends, stopped] = place === "first" ? [oracles[0]!, oracles[1]!] : [oracles[1]!, oracles[0]!]
     try {
-      expect((await heldUp(place, () => oracle.ask(["uses60 a", "fails200 b", "at once", "uses60 c", "fails200 d"], cut()))).map((a) => a.k)).toEqual(["ok", "timeout", "crash", "ok", "timeout"])
+      // Both have started, in this order, and have answered.
+      for (const oracle of oracles) await oracle.ask(["ready"])
+      const own = ends.ask([side === "below" ? "dozes" : "fails200"], cut())
+      if (side === "above") await pause(5)
+      const other = stopped.ask(["endless"], cut())
+      if (side === "above") {
+        // The other one is stopped by hand, as the limit does it: this process does not return to its loop before both have ended.
+        ;(stopped as unknown as { kill(): void }).kill()
+        blockUntil(`${command.command}.done`)
+      } else {
+        expect(await other).toEqual([{ k: "timeout", ms: 100 }])
+        block(900)
+      }
+      expect((await own)[0]!.k).toBe("crash")
     } finally {
-      oracle.close()
+      for (const oracle of oracles) oracle.close()
     }
   }, 60000)
 
@@ -222,11 +315,33 @@ export function first(): number { return 1 }
     const runner = openTsRunner(file, { timeoutMs: FULL, isolation: "per-module" })
     try {
       await runner.run([{ exportName: "first", kind: "function", async: false, args: [] }])
-      expect(await heldUp("while the answer waits", () => runner.run([{ exportName: async ? "later" : "now", kind: "function", async, args: [140], timeoutMs: cut().next }]))).toEqual([{ k: "timeout", ms: 100 }])
+      const outcome = runner.run([{ exportName: async ? "later" : "now", kind: "function", async, args: [140], timeoutMs: cut().next }])
+      await pause(5)
+      block(500)
+      expect(await outcome).toEqual([{ k: "timeout", ms: 100 }])
       expect(runner.faults()).toEqual([])
       expect(runner.restarts).toBe(1)
     } finally {
       runner.close()
+    }
+  }, 60000)
+
+  it.each(["per-module", "per-call"] as const)("a call that ends its worker above the limit while this process is held up is a death, not a call without an end (%s)", async (isolation) => {
+    const file = join(dir, `endsLate${count++}.ts`)
+    writeFileSync(file, `import { writeFileSync } from "node:fs"
+export function f(ms: number): number { if (ms > 0) writeFileSync(${JSON.stringify(`${file}.runs`)}, ""); const used = (): number => { const c = process.cpuUsage(); return (c.user + c.system) / 1000 }; for (const end = used() + ms; used() < end; ) { /* uses the processor */ } if (ms > 0) { writeFileSync(${JSON.stringify(`${file}.done`)}, ""); process.exit(3) }; return 7 }
+`)
+    const runner = openTsRunner(file, { isolation, timeoutMs: FULL })
+    try {
+      const call = (ms: number): Promise<readonly TsOutcome[]> => runner.run([{ exportName: "f", kind: "function", async: false, args: [ms], timeoutMs: cut().next }])
+      // The worker has loaded the module.
+      await call(0)
+      const outcome = call(140)
+      while (!exists(`${file}.runs`)) await pause(1)
+      blockUntil(`${file}.done`)
+      expect((await outcome)[0]).toMatchObject({ k: "runner", cause: "died" })
+    } finally {
+      await runner.close()
     }
   }, 60000)
 
@@ -239,7 +354,7 @@ export function first(): number { return 1 }
     }
   }, 60000)
 
-  it.each(PLACES.flatMap((place) => [["per-module", place], ["per-call", place]] as const))("the TypeScript runner (%s), held up %s: the same", async (isolation, place) => {
+  it.each([["per-module", false], ["per-module", true], ["per-call", false], ["per-call", true]] as const)("the TypeScript runner (%s, held up: %s): below and above the short limit, and one that ends its worker", async (isolation, held) => {
     const file = join(dir, `held${count++}.ts`)
     writeFileSync(file, `const used = (): number => { const { user, system } = process.threadCpuUsage(); return (user + system) / 1000 }
 export function f(ms: number, exits: boolean): number { for (const end = used() + ms; used() < end; ) { /* uses the processor */ } if (exits) process.exit(3); return 7 }
@@ -248,8 +363,10 @@ export function f(ms: number, exits: boolean): number { for (const end = used() 
     const budget = cut()
     const call = (ms: number, exits = false): Promise<readonly TsOutcome[]> => runner.run([{ exportName: "f", kind: "function", async: false, args: [ms, exits], timeoutMs: budget.next }])
     try {
-      const outcomes = (await heldUp(place, () => Promise.all([call(60), call(140), call(60), call(140), call(140), call(140, true), call(60), call(1, true)]))).flat()
-      expect(outcomes.map((o) => o.k)).toEqual(["returned", "timeout", "returned", "timeout", "timeout", "timeout", "returned", "runner"])
+      const timer = held ? setInterval(() => block(200), 1) : null
+      const outcomes = (await Promise.all([call(60), call(140), call(60), call(60), call(1, true)])).flat()
+      if (timer !== null) clearInterval(timer)
+      expect(outcomes.map((o) => o.k)).toEqual(["returned", "timeout", "returned", "returned", "runner"])
       expect(outcomes[1]).toEqual({ k: "timeout", ms: 100 })
       expect(runner.faults()).toEqual([])
     } finally {
@@ -257,42 +374,28 @@ export function f(ms: number, exits: boolean): number { for (const end = used() 
     }
   }, 60000)
 
-  it.each(["lean", "node"] as const)("the report of a run that is held up again and again is that of one that is not (%s)", async (side) => {
-    const ways: Way[] = ["endless", "endless", "endless", 200, "ends", 200, "ends"]
-    const all = options([{ [side]: ways }], { maxShrinks: 0 })
-    const free = await runDrt(all)
-    expect(free.functions[0]).toMatchObject({ ok: 2, cutShort: 2 })
-    const timer = setInterval(() => block(150), 50)
+  it("a run that is held up again and again gives the report of one that is not, in lanes and shards too", async () => {
+    const report = await freeReport()
+    const timer = setInterval(() => block(200), 30)
     try {
-      expect(await runDrt(all)).toEqual(free)
+      const [again] = await Promise.all([runDrt(free!.all), lanesAndShards()])
+      expect(again).toEqual(report)
     } finally {
       clearInterval(timer)
     }
   }, 240000)
-
-  it("an oracle that is held up instead is given its time: nothing is cut for it", async () => {
-    const report = await run({ lean: ["endless", "endless", "endless", "pauses", "ends", 200, "pauses"] })
-    expect(report.functions[0]).toMatchObject({ ok: 3, outside: { "div?": 4 }, cutShort: 1, harness: 0 })
-  }, 120000)
 })
 
-describe("cases with no end on the Node side (T-P6-408)", () => {
-  it("the same rule for the divergence `timeout/ok`: the others are cut and counted, the example comes from a full limit", async () => {
-    const report = await run({ node: ["ends", "endless", "endless", "endless", "endless", "ends", 120] })
-    expect(report.functions[0]).toMatchObject({ ok: 2, divergences: 5, cutShort: 2 })
-    expect(report.verdict).toBe("fail")
-    expect(report.divergences).toHaveLength(1)
-    expect(report.divergences[0]).toMatchObject({ kind: "timeout/ok", status: "confirmed", caseIndex: 1, occurrences: 5, detail: "Node did not finish within 1800 ms; Lean answered ok {\"k\":\"int\",\"digits\":\"7\"}" })
-    expect(report.divergences[0]!.minimal).toMatchObject({ detail: "Node did not finish within 1800 ms; Lean answered ok {\"k\":\"int\",\"digits\":\"7\"}", node: "timeout after 1800 ms" })
-  }, 120000)
-})
-
-describe("the example of a divergence without an end (T-P6-408)", () => {
-  it("a shrunk input that is only slow is not shown: it ends within the full limit", async () => {
-    const report = await run({ node: ["endless"], others: 700 })
-    expect(report.divergences).toHaveLength(1)
-    expect(report.divergences[0]).toMatchObject({ kind: "timeout/ok", status: "confirmed", caseIndex: 0, minimal: null })
-  }, 120000)
+describe("judgeCase: the time of a case (T-P6-408)", () => {
+  it.each<[CaseTime["seen"], number | null, number | null, ReturnType<typeof judgeCase>]>([
+    ["answer", 5000, 5099.9, "answer"], ["answer", 5000, 5100, "timeout"], ["answer", 5000, 9000, "timeout"], ["answer", null, 5100, "answer"], ["answer", 5000, null, "answer"], ["answer", null, null, "answer"],
+    // It ended and nobody here stopped it: a crash, below, at and above the limit, and whatever is not known.
+    ["end", 5000, 5099.9, "crash"], ["end", 5000, 5100, "crash"], ["end", 5000, 9000, "crash"], ["end", null, 5100, "crash"], ["end", 5000, null, "crash"], ["end", null, null, "crash"],
+    ["nothing", 5000, 5099.9, "wait"], ["nothing", 5000, 5100, "timeout"], ["nothing", 5000, 9000, "timeout"], ["nothing", 5000, null, "wait"], ["nothing", null, null, "timeout"], ["nothing", null, 5100, "timeout"],
+  ])("%s, account %s before and %s now, limit 100: %s; one that was stopped here had its limit", (seen, before, now, verdict) => {
+    expect(judgeCase({ before, now, limit: 100, seen, stopped: false })).toBe(verdict)
+    expect(judgeCase({ before, now, limit: 100, seen, stopped: true })).toBe("timeout")
+  })
 })
 
 describe("CaseBudget: the limits of the cases of a declaration (T-P6-408)", () => {

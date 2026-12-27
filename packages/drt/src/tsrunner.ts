@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url"
 import { NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
 import type { JsErrorInfo } from "./compare.ts"
 import { holdCompileCache, releaseCompileCache } from "./compile-cache.ts"
+import { judgeCase } from "./given-time.ts"
 import { EFFECT_WORKER_SOURCE } from "./effect.ts"
 import type { EffectCall, EffectExit, EffectOutcome, PortCall } from "./effect.ts"
 
@@ -322,10 +323,8 @@ let given = 0
 let seenAt = 0
 let seenCpu = 0
 const publish = () => { store(workerData.ledger, ${LEDGER.offset}, toBig(round(given - seenCpu))) }
-let ended = true
 function beginPhase(phase) {
   given = 0
-  ended = false
   seenAt = clock()
   if (cpuClock !== null) {
     seenCpu = cpuNow()
@@ -347,15 +346,12 @@ function credit() {
 // The call is over: what it was given, once and for all (T-P6-408). The host judges it by this number, whether it asks before the reply has arrived or reads
 // the reply late, so that it makes no difference how long the host itself was kept waiting.
 function endPhase() {
-  ended = true
   if (cpuClock === null) return undefined
   credit()
   const total = round(given)
   store(workerData.ledger, ${LEDGER.total}, toBig(total + 1))
   return total
 }
-// A call may end its worker itself.
-onProcess("exit", () => { if (!ended) endPhase() })
 // While a call waits the thread uses no processor: the beat counts that time. Unref'd: it holds nothing open, and no settle sees it.
 beatEvery(credit, BEAT_MS).unref()
 // The settle (T-RUN-03 review F1): after the user's code returned, wait until the worker holds no pending timer, immediate or I/O request, or until it was given \`ms\` (the beat counts, so to within BEAT_MS). A fault raised by anything armed in time is then reported before the reply, not lost with the worker. It looks at what is armed, not at the clock: only a timer within the poll granularity of the bound is scheduling-dependent.
@@ -646,7 +642,7 @@ class Runner implements TsRunner {
         }
         const head = this.queue[0]
         if (head === undefined || head.id !== reply.id) return
-        if (typeof reply.given === "number" && this.watch !== null && reply.given / 1000 >= this.watch.budget) {
+        if (typeof reply.given === "number" && this.watch !== null && judgeCase({ before: 0, now: reply.given / 1000, limit: this.watch.budget, seen: "answer", stopped: false }) === "timeout") {
           // The answer took more than the budget. It is here only because this thread did not look in time, which must not decide.
           this.fault({ k: "timeout", ms: this.watch.budget })
           return
@@ -688,9 +684,7 @@ class Runner implements TsRunner {
 
   /** A worker death: during the load nothing can run, so every queued call gets it; later, the head call gets it and the rest re-run on a fresh worker. */
   private died(message: string): void {
-    const total = this.held === null && this.queue[0] !== undefined && this.queue[0].id >= 0 ? this.totalOf(this.watch) : null
-    const over = total !== null && total >= this.watch!.budget
-    const outcome: AnyOutcome = over ? { k: "timeout", ms: this.watch!.budget } : { k: "runner", cause: "died", message }
+    const outcome: AnyOutcome = { k: "runner", cause: "died", message }
     if (this.queue.length === 0) {
       // No call was running, so the module's own timer or request ended the worker after the last reply (T-P6-196). A worker the runner stops
       // itself (`close`, a recycle, a timeout) is of an older generation when its exit arrives, and never comes here.
@@ -764,7 +758,7 @@ class Runner implements TsRunner {
     void this.givenMs(watch).then((given) => {
       if (watch !== this.watch) return // it ended while the question was on its way
       this.guarded(gen, () => {
-        if (given >= watch.budget) this.fault({ k: "timeout", ms: watch.budget })
+        if (judgeCase({ before: 0, now: given, limit: watch.budget, seen: "nothing", stopped: false }) === "timeout") this.fault({ k: "timeout", ms: watch.budget })
         else this.check = this.after(Math.max(RECHECK_MS, watch.budget - given), () => this.judge(watch))
       })
     })

@@ -173,3 +173,14 @@ A case with no answer waits the limit (5 s) and is tried again on fresh processe
 - Fixture: the modules are numbered with leading zeros. The report is in the order of the names, and `m10.ts` came before `m9.ts`.
 - `pnpm check`: not run (PROTOCOL §9.2). Not rebased.
 - Next: the reviewer reads the difference to 8a2d7786c.
+
+### 2026-12-27T19:19Z · obj-O2 (for obj-O7) · review: the rule as one function, a crash is a crash, shorter tests
+- Did: `judgeCase` in `given-time.ts` is the one decision of both sides: the time before, the time now, the limit, what was seen (answer, end, nothing), and whether this process stopped the side.
+- **Changed rule (finding of the reviewer, decision of the coordinator):** an oracle or a worker that ended and was not stopped by the gate has crashed, whatever time was read. Before, an end above the limit was a timeout, and of two oracles that ended in one turn the first got the time of both, so a crash could be hidden. This process's account of its ended children is no longer read, and the worker no longer notes a total when it exits.
+- **What it costs:** a case that would crash between the short limit and the full one is normally stopped before (`div?`). If the gate is kept from looking until after the crash, it reports the crash, with its second try. So this one verdict depends on the load again, towards the finding. EL-COMP-009 §8.5 says it.
+- Tests: `endless-cases.test.ts` went from 226 s to 57, 59 and 63 s on the loaded machine (load 47 to 54). The held-up cases are rows on given numbers and on a given clock. Real: below and above the limit on each side; an answer read late and an end read late, on each side; two oracles that end in one turn, in both orders, below and above the limit; one whole run held up, in lanes and shards and on both sides. Independent rows run side by side.
+- Fixture fault found on the way: the names of the modules, which decide the inputs that are drawn, came from a counter of the rows before. With one row more, the shrink row drew the empty string, which cannot be shrunk, and was red. The names are now the same in every run.
+- Verified: `endless-cases` 60 of 60; its held-up rows five times more; 14 other test files of `packages/drt`, `packages/cli` and `vitest-projects` → 487 passed; `drt --profile pr --pin` with `--jobs` 1 and 4 → the bytes of `pr.json`; `tsc` → no error. The checks of the spec (`check-ccr`, `check-links`, `check-registries`, `check-dod-table`) → exit 0.
+- Probes: 14 changes, all red. They ran before the last change of the test file (whole runs, fixture names, side by side), which touches none of the rows that caught them.
+- `pnpm check`: not run (PROTOCOL §9.2). Not rebased.
+- Next: the reviewer reads the difference to cd1744a01.

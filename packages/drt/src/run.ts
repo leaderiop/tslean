@@ -11,7 +11,7 @@ import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { DEFAULT_PATIENCE_MS, DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import { CLOCK_READ, classify, parseLeanLine, recordClassPaths, stuckText, undeclaredFields, verdictLabel } from "./compare.ts"
-import { CONFIRMED_ENDLESS, CaseBudget, endedChildrenTime, processTime, shortLimit } from "./given-time.ts"
+import { CONFIRMED_ENDLESS, CaseBudget, judgeCase, processTime, shortLimit } from "./given-time.ts"
 import type { ProcessTime } from "./given-time.ts"
 import { helperEnded, helperStarted } from "./helper-watch.ts"
 import { openDifferentialProbe, patienceOf } from "./probe.ts"
@@ -391,16 +391,6 @@ interface Watch {
   /** The process had nothing behind this request when its time began: what it used since then is the request's. */
   readonly alone: boolean
 }
-/** The time of ended children when the last oracle ended (`endedTime`). */
-let endedBefore: number | null = null
-/** The time that the oracle whose exit is being read had in all: the system adds it to its parent's account. Of several that
- * ended before this process could look, the first is given the time of all. */
-function endedTime(): number {
-  const now = endedChildrenTime() ?? 0
-  const time = now - (endedBefore ?? now)
-  endedBefore = now
-  return time
-}
 /** The least wait (ms) before the time of the process is read again. */
 const RECHECK_MS = 10
 
@@ -461,7 +451,6 @@ export class OracleProcess {
 
   private start(): void {
     const gen = ++this.generation
-    endedBefore ??= endedChildrenTime()
     this.sent = 0
     this.warm = false
     const child = (spawn as unknown as DrtSpawn)(this.spec.command, this.spec.args, { cwd: this.spec.cwd, detached: true, stdio: ["pipe", "pipe", "pipe"] })
@@ -490,12 +479,10 @@ export class OracleProcess {
     })
     child.on("exit", (code: number | null, signal: string | null) => {
       helperEnded(child.pid)
-      const used = endedTime()
-      if (gen !== this.generation) return
+      // One that was stopped here was judged then.
+      if (judgeCase({ before: null, now: null, limit: 0, seen: "end", stopped: gen !== this.generation }) === "timeout") return
       this.child = null
-      const watch = this.watch
-      if (watch?.alone === true && watch.base !== null && used - watch.base.used >= watch.limit) this.over(watch)
-      else if (this.queue.length > 0) this.fault({ k: "crash", detail: `oracle exited (code ${code}, signal ${signal})${this.stderrTail === "" ? "" : `: ${this.stderrTail.trim()}`}` })
+      if (this.queue.length > 0) this.fault({ k: "crash", detail: `oracle exited (code ${code}, signal ${signal})${this.stderrTail === "" ? "" : `: ${this.stderrTail.trim()}`}` })
     })
     child.stdin.on("error", () => {
       // EPIPE after a crash: the exit handler classifies the head request.
@@ -550,14 +537,13 @@ export class OracleProcess {
   private judge(watch: Watch): void {
     this.timer = setTimeout(() => {
       if (watch !== this.watch) return
-      // An ended process has no account any more; its exit answers.
-      const now = watch.base === null ? null : this.clock(this.child?.pid) ?? watch.base
-      const left = now === null ? 0 : watch.limit - (now.used - watch.base!.used)
-      // No account from the beginning: the clock on the wall is the limit.
-      if (now === null || left <= 0) {
+      const read = watch.base === null ? null : this.clock(this.child?.pid)
+      if (watch.base === null || judgeCase({ before: watch.base.used, now: read?.used ?? null, limit: watch.limit, seen: "nothing", stopped: false }) === "timeout") {
         this.over(watch)
         return
       }
+      const now = read ?? watch.base
+      const left = watch.limit - (now.used - watch.base.used)
       watch.late ??= { at: performance.now(), time: now }
       const since = performance.now() - watch.late.at
       const idle = since - (now.used - watch.late.time.used) - (now.queued - watch.late.time.queued)
@@ -574,13 +560,10 @@ export class OracleProcess {
 
   private answer(a: LeanAnswer): void {
     const watch = this.watch
-    if (watch?.alone === true && this.sent === 1 && watch.base !== null) {
-      // The answer is here, but it may have taken more than the limit while this process was kept from looking.
-      const now = this.clock(this.child?.pid)
-      if (now !== null && now.used - watch.base.used >= watch.limit) {
-        this.over(watch)
-        return
-      }
+    // The answer is here, but it may have taken more than the limit while this process was kept from looking.
+    if (watch?.alone === true && this.sent === 1 && watch.base !== null && judgeCase({ before: watch.base.used, now: this.clock(this.child?.pid)?.used ?? null, limit: watch.limit, seen: "answer", stopped: false }) === "timeout") {
+      this.over(watch)
+      return
     }
     this.clearTimer()
     this.warm = true

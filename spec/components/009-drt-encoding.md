@@ -962,14 +962,15 @@ cases, so lanes and `--jobs` change nothing. A case with the tenth of the budget
 so that verdict depends on the time the case took and not on when the gate looks: an answer that took the
 budget or more counts as none, also when it has arrived already. For this the oracle gets such a request alone, after it has answered
 another one since its start (its start is not the case's time), and its time is read again with the answer. The
-TypeScript worker states with its reply what the call was given. An oracle or a worker that ends without an answer is judged by the
-same time. *How exact this is.* A verdict can differ between two runs only for a case near the budget. The time of the
+TypeScript worker states with its reply what the call was given. An oracle or a worker that
+ended and was not stopped by the gate has crashed, whatever time was read, and has its second try: no crash is hidden by a time. *How exact this is.* A verdict can differ between two runs only for a case near the budget and in two cases that are said below. The time of the
 same work varies from run to run on any machine. On the Lean side the system counts in units of 10 ms, for user and for system
 time and for each process, so a reading is at most 20 ms off for one process, and what the oracle does right after its answer counts
-as far as it is done when the answer is read. The time of the worker is counted in microseconds. An `async` call that waits is the exception: its waiting
+as far as it is done when the answer is read. The time of the worker is counted in microseconds. The one: an `async` call that waits. Its waiting
 is counted in steps of the worker's clock (above), so under load it counts for less, and a call that waits for about the
-short budget or longer can be compared in one run and cut in another. Of several oracles that end at the same moment the first to be read is given
-the time of all. With fewer than three, every such
+short budget or longer can be compared in one run and cut in another. The other: a side that would crash between
+the short budget and the full one is normally stopped before and has no answer in time; if the gate is kept from looking until
+after the crash, the crash is reported. This errs towards the finding. With fewer than three, every such
 case has its second try. The report gives the number of cases that kept the
 verdict so as `cutShort` of the declaration (absent: none) and says it in a
 warning. They count as `div?` or as a divergence as well: a case that would have
