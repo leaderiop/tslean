@@ -3,29 +3,34 @@ id: T-P6-308
 title: "A false `!` inside an optional chain gives `undefined` in Lean where Node throws: `o?.a[0]!.b`, `o?.a.find(p)!.toString()`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-27T13:02Z
 size: S
 priority: critical-path
 depends_on: [T-P6-360, T-P6-361]
 human_gate: null
 touches:
-  - "packages/front/src/lower/expr/field.ts"
-  - "packages/front/src/lower/expr/index-read.ts"
-  - "packages/front/src/lower/expr/assume-cast.ts"
+  - "packages/translate/src/expr/assume-cast.ts"
   - "packages/translate/src/expr/optional-chain.ts"
-  - "packages/front/test/nonnull-in-chain.test.ts"
-  - "packages/front/test/fixtures/nonnull-in-chain/**"
+  - "packages/translate/src/expr/emit.ts"
+  - "packages/translate/src/expr/fallible.ts"
+  - "packages/translate/src/scope.ts"
+  - "packages/translate/src/model-run/expr/assume-cast.ts"
+  - "packages/translate/src/model-run/evaluation.ts"
+  - "packages/translate/src/model-run/run.ts"
+  - "packages/front/src/lower/expr/assume-cast.ts"
   - "packages/translate/test/nonnull-in-chain.test.ts"
   - "packages/translate/test/fixtures/nonnull-in-chain/**"
+  - "packages/translate/test/recorded/**"
+  - "packages/translate/test/fixtures/unsound-programs/expected-failures.json"
   - "fixtures/README.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-441
 ---
 
 # T-P6-308 — A false `!` inside an optional chain gives `undefined` in Lean where Node throws: `o?.a[0]!.b`, `o?.a.find(p)!.toString()`
@@ -81,3 +86,6 @@ The chain and the `!` share one nil in the emitted term, so a nil of the element
 
 ### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/field.ts`, `expr/index-read.ts`, `expr/assume-cast.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.
+
+### 2026-12-27T13:02Z · obj-O1 · claimed with T-P6-384 (slice of O1)
+- The way: the `!` of a chain takes the receiver of its last link apart. A nil receiver skips the chain, as before; with a receiver that is there, a nil under the `!` is the same model failure as under a `!` outside a chain. A chain with no `!` is not touched. `touches` narrowed to that.

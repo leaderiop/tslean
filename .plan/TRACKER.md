@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 201 |
-| `claimed` | 24 |
+| `todo` | 199 |
+| `claimed` | 26 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -781,7 +781,7 @@ Sizes: S = 418, M = 368, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-305](phases/P6-generality/tasks/T-P6-305-two-tag-fields.md) | Two unions with different tag fields whose variants are otherwise equal end the extraction: `record slot k not found` | front | S | ★ | — |  | `claimed` | obj-O5 |
 | [T-P6-306](phases/P6-generality/tasks/T-P6-306-empty-list-at-a-union.md) | `[]` at a place typed `string \| string[]` is typed as the union: Lean rejects the module, or it is refused TSL-E512 in an arm | front | S |  | T-P6-361 |  | `todo` | — |
 | [T-P6-307](phases/P6-generality/tasks/T-P6-307-record-or-tuple-as-unknown.md) | A record, a tuple and a union of tagged records are refused TSL-E512 at a place typed `unknown` | translate | S |  | T-P13-03 |  | `todo` | — |
-| [T-P6-308](phases/P6-generality/tasks/T-P6-308-nonnull-in-chain.md) | A false `!` inside an optional chain gives `undefined` in Lean where Node throws: `o?.a[0]!.b`, `o?.a.find(p)!.toString()` | front | S | ★ | T-P6-360, T-P6-361 |  | `todo` | — |
+| [T-P6-308](phases/P6-generality/tasks/T-P6-308-nonnull-in-chain.md) | A false `!` inside an optional chain gives `undefined` in Lean where Node throws: `o?.a[0]!.b`, `o?.a.find(p)!.toString()` | front | S | ★ | T-P6-360, T-P6-361 |  | `claimed` | obj-O1 |
 | [T-P6-309](phases/P6-generality/tasks/T-P6-309-unsound-suite.md) | The 27 unsound TypeScript programs with 387 variants, and every S1 to S13 program, are a permanent test | evidence | L | ★ | — |  | `done` | wf194-impl-T-P6-309 |
 | [T-P6-310](phases/P6-generality/tasks/T-P6-310-false-theorems.md) | The false theorems of the study must fail to be proved, on every commit | lean | M | ★ | T-P6-309 |  | `done` | wf196-impl-T-P6-310 |
 | [T-P6-311](phases/P6-generality/tasks/T-P6-311-assumption-texts.md) | Each assumption text has a counterexample test: the text must be false of the program that breaks the claim | evidence | M | ★ | T-P6-302, T-P6-303 |  | `todo` | — |
@@ -857,7 +857,7 @@ Sizes: S = 418, M = 368, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-381](phases/P6-generality/tasks/T-P6-381-type-arguments-inferred-once.md) | `unifyAgainst` compares the same two types again for every member of a union: the inference of type arguments takes a time exponential in the depth of generic unions | front | M |  | — |  | `done` | obj-O7 |
 | [T-P6-382](phases/P6-generality/tasks/T-P6-382-nested-tuples-written-out.md) | A tuple type that mentions another twice is written out at every place: the TSIR type of a chain of tuple aliases has a size exponential in its depth | front | M |  | — |  | `claimed` | obj-O7 |
 | [T-P6-383](phases/P6-generality/tasks/T-P6-383-sweeps-open-a-program-once.md) | The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once | front | M |  | T-P6-376 |  | `done` | obj-O7 |
-| [T-P6-384](phases/P6-generality/tasks/T-P6-384-false-non-null-reached-by-a-literal.md) | The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws | front | S | ★ | T-P6-360, T-P6-361 |  | `todo` | — |
+| [T-P6-384](phases/P6-generality/tasks/T-P6-384-false-non-null-reached-by-a-literal.md) | The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws | front | S | ★ | T-P6-360, T-P6-361 |  | `claimed` | obj-O1 |
 | [T-P6-385](phases/P6-generality/tasks/T-P6-385-gate-of-the-recorded-tsir.md) | The gate before a merge is one command | process | M | ★ | T-P6-363, T-P6-376 |  | `claimed` | obj-O3 |
 | [T-P6-386](phases/P6-generality/tasks/T-P6-386-empty-list-as-an-argument.md) | A literal with an empty list as the argument of `push`, `unshift` or `Map.set` is refused TSL-E305 | front | S |  | T-P6-263 |  | `todo` | — |
 | [T-P6-387](phases/P6-generality/tasks/T-P6-387-paths-base-in-the-content-hash.md) | The content hash of a program with `paths` depends on where the checkout is | front | S |  | T-P6-326 |  | `todo` | — |

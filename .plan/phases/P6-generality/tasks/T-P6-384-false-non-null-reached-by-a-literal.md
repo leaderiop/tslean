@@ -3,9 +3,9 @@ id: T-P6-384
 title: "The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-27T13:02Z
 size: S
 priority: critical-path
 depends_on: [T-P6-360, T-P6-361]
@@ -42,3 +42,6 @@ Measured. `chainIndex` was wrong before, for a caller outside the program (`n01.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T13:02Z · obj-O1 · claimed with T-P6-308 (slice of O1)
+- One branch, one change: see T-P6-308.
