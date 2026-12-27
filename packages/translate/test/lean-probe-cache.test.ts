@@ -3,7 +3,7 @@ import { appendFileSync, chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { LeanToolchainError, LeanToolchainTimeout } from "../../cli/src/lean/index.ts"
+import { LeanToolchainError, LeanToolchainTimeout } from "../../cli/src/lean/start.ts"
 import { HEADER, LEAN_PROBE_ENV, REPO, lean } from "./support/lean-probe.ts"
 import type { LeanOptions } from "./support/lean-probe.ts"
 import { LEAN_PROBE_CACHE_ENV, harnessFiles, probeCacheDirectory, probeKey, readRecorded, record } from "./support/lean-probe-cache.ts"

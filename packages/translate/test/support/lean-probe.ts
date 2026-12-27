@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { TestRunner, expect } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { processToolchain, resolveLake } from "../../../cli/src/lean/index.ts"
-import type { LeanRun } from "../../../cli/src/lean/index.ts"
+import { boundedToolchain, resolveLake } from "../../../cli/src/lean/start.ts"
+import type { LeanRun } from "../../../cli/src/lean/start.ts"
 import { translate } from "../../src/translation.ts"
 import { isVerdict, probeCacheDirectory, probeKey, readRecorded, record } from "./lean-probe-cache.ts"
 
@@ -44,7 +44,7 @@ function skipWhenAsked(what: string): void {
  * use what the build leaves on disk. */
 export function leanBuild(workspace: string, targets: readonly string[], timeoutMs = 240000): LeanOutcome {
   skipWhenAsked(`lake build ${targets.join(" ")}`)
-  const run = processToolchain(resolveLake(), { timeoutMs }).build(workspace, targets)
+  const run = boundedToolchain(resolveLake(), { timeoutMs }).build(workspace, targets)
   return { status: run.exit, output: renderRun(run) }
 }
 
@@ -61,7 +61,7 @@ export interface LeanOptions {
 /** The compiler `lean()` would run, or `null` when it does not say (the run then fails for the reason itself). */
 function compilerVersion(workspace: string): string | null {
   try {
-    return processToolchain(resolveLake(), { timeoutMs: 60000 }).version(workspace)
+    return boundedToolchain(resolveLake(), { timeoutMs: 60000 }).version(workspace)
   } catch {
     return null
   }
@@ -84,7 +84,7 @@ export async function lean(text: string, options: LeanOptions = {}): Promise<Lea
   if (recorded !== null) return recorded
   const built = leanBuild(workspace, buildTargets, buildTimeoutMs)
   expect(built.status, built.output).toBe(0)
-  const run = processToolchain(resolveLake(), { timeoutMs: runTimeoutMs }).elaborate(workspace, { name, file: `${name}.lean`, text })
+  const run = boundedToolchain(resolveLake(), { timeoutMs: runTimeoutMs }).elaborate(workspace, { name, file: `${name}.lean`, text })
   const outcome = { status: run.exit, output: renderRun(run) }
   // The key again: a source edited while Lean ran makes the result nobody's.
   if (cache !== null && key !== null && isVerdict(run, name, workspace) && keyNow() === key) record(cache, key, outcome)

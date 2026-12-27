@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ObjectSource, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
-import type { LeanRun } from "../../cli/src/lean/index.ts"
+import type { LeanRun } from "../../cli/src/lean/start.ts"
 import { lean, moduleText, renderRun } from "./support/lean-probe.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 

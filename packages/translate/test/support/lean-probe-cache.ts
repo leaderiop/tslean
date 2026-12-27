@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
-import { readLakefile } from "../../../cli/src/lean/index.ts"
-import type { LeanRun } from "../../../cli/src/lean/index.ts"
+import { readLakefile } from "../../../cli/src/lean/start.ts"
+import type { LeanRun } from "../../../cli/src/lean/start.ts"
 
 // The Node functions of this file that the workspace's small ambient stubs do not declare.
 declare module "node:fs" {

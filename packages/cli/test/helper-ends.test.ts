@@ -5,6 +5,7 @@ import { join, resolve } from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
 import { LeanToolchainError, processToolchain } from "../src/lean/index.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
+import { boundedToolchain } from "../src/lean/start.ts"
 
 /* T-P6-391: `lake`, the `lean` processes it starts and the shards of `drt --jobs` end with the command that started
  * them, also when that is killed and also while they compute. The parent of each test is a Node process of its own; the
@@ -21,7 +22,12 @@ const chmod = chmodSync as unknown as (path: string, mode: number) => void
 const host = (globalThis as unknown as { readonly process: { readonly execPath: string; readonly pid: number; kill(pid: number, signal: string): void } }).process
 
 const REPO = resolve(import.meta.dirname, "../../..")
-const LEAN = join(import.meta.dirname, "../src/lean/index.ts")
+/** The two doors of the Lean module; each has its own way to end lake with its caller (T-P6-415). */
+const DOORS = [
+  { door: "index.ts", adapter: "processToolchain", unlimited: "{}", over: processToolchain },
+  { door: "start.ts", adapter: "boundedToolchain", unlimited: "{ timeoutMs: 600000 }", over: (lake: Parameters<typeof processToolchain>[0]) => boundedToolchain(lake, { timeoutMs: 600_000 }) },
+] as const
+type Door = (typeof DOORS)[number]
 const dir = mkdtempSync(join(tmpdir(), "tsl-cli-helper-ends-"))
 const pidFiles: string[] = []
 let count = 0
@@ -63,12 +69,12 @@ function parent(args: readonly string[], options: { readonly env?: Readonly<Reco
   child.stderr.on("data", (chunk) => { errors += String(chunk) })
   return { child, ended: new Promise((done) => child.on("exit", (code, signal) => done({ code, signal }))), errors: () => errors }
 }
-function program(lake: string, options: string, body: string): string {
+function programOf({ door, adapter }: Door, lake: string, options: string, body: string): string {
   const file = fresh("parent.mjs")
   writeFileSync(file, `import { existsSync, readFileSync } from "node:fs"
-import { processToolchain } from ${JSON.stringify(LEAN)}
+import { ${adapter} as toolchain } from ${JSON.stringify(join(import.meta.dirname, "../src/lean", door))}
 const cwd = ${JSON.stringify(dir)}
-const lean = processToolchain({ path: ${JSON.stringify(lake)}, source: "TSL_LAKE" }, ${options})
+const lean = toolchain({ path: ${JSON.stringify(lake)}, source: "TSL_LAKE" }, ${options})
 const lines = (file) => existsSync(file) ? readFileSync(file, "utf8").split("\\n").length - 1 : 0
 const busy = async (file) => { while (lines(file) < 2) await new Promise((done) => setTimeout(done, 20)) }
 ${body}`)
@@ -86,7 +92,8 @@ afterEach(() => {
 })
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
-describe("lake and its lean, both in an endless loop, end with the parent", { timeout: 60_000 }, () => {
+describe.each(DOORS)("lake and its lean, both in an endless loop, end with the parent ($door)", { timeout: 60_000 }, (door) => {
+  const program = (lake: string, options: string, body: string): string => programOf(door, lake, options === "{}" ? door.unlimited : options, body)
   const killed = { code: null, signal: "SIGKILL" }
   for (const [name, options, call, end] of [
     ["SIGKILL during a blocking build", "{}", () => `lean.build(cwd, ["X"])`, killed],
@@ -126,7 +133,7 @@ describe("lake and its lean, both in an endless loop, end with the parent", { ti
       }
     })
   }
-  it("SIGKILL when lake itself is gone and its lean still holds the output: the group is killed", async () => {
+  if (door.door === "index.ts") it("SIGKILL when lake itself is gone and its lean still holds the output: the group is killed", async () => {
     const pids = pidFile()
     const lake = fakeLake(`#!/bin/sh\n/bin/sh -c 'echo $$ >> ${pids}; while :; do :; done' &\nexit 0\n`)
     const { child, ended } = parent([program(lake, "{}", `await lean.buildAsync(cwd, [])`)])
@@ -151,7 +158,7 @@ describe("lake and its lean, both in an endless loop, end with the parent", { ti
       child.kill("SIGKILL")
     }
   })
-  it("a build works after the watchdog was killed, before the parent has seen that", async () => {
+  if (door.door === "index.ts") it("a build works after the watchdog was killed, before the parent has seen that", async () => {
     const lake = fakeLake(`#!/bin/sh\necho built\n`)
     const { ended, errors } = parent([program(lake, "{}", `const { execFileSync } = await import("node:child_process")
 lean.build(cwd, [])
@@ -165,14 +172,18 @@ console.error(JSON.stringify(lean.build(cwd, [])))`)])
   })
 })
 
-describe("the watchdog changes nothing for lake itself", { timeout: 60_000 }, () => {
+describe.each(DOORS)("lake itself notices nothing ($door)", { timeout: 60_000 }, ({ door, over }) => {
   const call = (lake: string, cwd = dir): readonly (readonly [string, () => Promise<Awaited<ReturnType<LeanToolchain["build"]>>>])[] => {
-    const lean = processToolchain({ path: lake, source: "TSL_LAKE" })
+    const lean = over({ path: lake, source: "TSL_LAKE" })
     return [["build", async () => lean.build(cwd, ["a b", "$c"])], ["buildAsync", () => lean.buildAsync!(cwd, ["a b", "$c"])]]
   }
-  it("it is a child of this process, no shell between them, with its arguments and without the watchdog's pipe", async () => {
+  if (door === "index.ts") it("it is a child of this process, no shell between them, with its arguments and without the watchdog's pipe", async () => {
     const lake = fakeLake(`#!/bin/sh\necho "parent $PPID"\nprintf '<%s>' "$@"\necho\n( : >&3 ) 2>/dev/null && echo "descriptor 3 is open"\nexit 0\n`)
     for (const [name, build] of call(lake)) expect(await build(), name).toEqual({ exit: 0, diagnostics: [], lines: [`parent ${host.pid}`, "<build><a b><$c>"] })
+  })
+  it("it gets its arguments, and no descriptor of the guard", async () => {
+    const lake = fakeLake(`#!/bin/sh\nprintf '<%s>' "$@"\necho\n( : >&3 ) 2>/dev/null && echo "descriptor 3 is open"\nexit 0\n`)
+    for (const [name, build] of call(lake)) expect(await build(), name).toEqual({ exit: 0, diagnostics: [], lines: ["<build><a b><$c>"] })
   })
   it("a signal still ends it, PIPE included, and the call says which", async () => {
     for (const signal of ["PIPE", "TERM"]) {
@@ -210,11 +221,50 @@ describe("the watchdog changes nothing for lake itself", { timeout: 60_000 }, ()
   it("what lake leaves in its process group when it ends is killed", async () => {
     const pids = pidFile()
     const lake = fakeLake(`#!/bin/sh\nsleep 1000 < /dev/null > /dev/null 2>&1 &\necho $! >> ${pids}\n`)
-    const lean = processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 600_000 })
+    const lean = door === "index.ts" ? processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 600_000 }) : over({ path: lake, source: "TSL_LAKE" })
     expect(lean.build(dir, []).exit).toBe(0)
     expect((await lean.buildAsync!(dir, [])).exit).toBe(0)
     expect(pidsOf(pids)).toHaveLength(2)
     await gone(pidsOf(pids))
+  })
+})
+
+describe("the door for one start (start.ts)", { timeout: 60_000 }, () => {
+  const deaf = (pids: string): string => fakeLake(`#!/bin/sh\ntrap '' TERM\n/bin/sh -c 'echo $$ >> ${pids}; while :; do :; done' &\necho $$ >> ${pids}\nwhile :; do :; done\n`)
+  it("SIGKILL of the parent ends also what ignores SIGTERM", async () => {
+    const pids = pidFile()
+    const { child, ended, errors } = parent([programOf(DOORS[1], deaf(pids), DOORS[1].unlimited, `lean.build(cwd, [])`)])
+    try {
+      await vi.waitFor(() => expect(pidsOf(pids), errors()).toHaveLength(2), { timeout: 30_000, interval: 20 })
+      child.kill("SIGKILL")
+      await ended
+      await gone(pidsOf(pids))
+    } finally {
+      child.kill("SIGKILL")
+    }
+  })
+  it("a lean that holds the output of a lake that is gone ends at once, and lake's answer arrives", async () => {
+    const pids = pidFile()
+    const lake = fakeLake(`#!/bin/sh\n/bin/sh -c 'echo $$ >> ${pids}; while :; do :; done' &\nwhile [ ! -s ${pids} ]; do :; done\necho answer\nexit 3\n`)
+    const lean = DOORS[1].over({ path: lake, source: "TSL_LAKE" })
+    const answer = { exit: 3, diagnostics: [], lines: ["answer"] }
+    expect(lean.build(dir, [])).toEqual(answer)
+    expect(await lean.buildAsync!(dir, [])).toEqual(answer)
+    expect(pidsOf(pids).length).toBeGreaterThan(0)
+    await gone(pidsOf(pids))
+  })
+  it("the limit holds also while the parent is stopped", async () => {
+    const pids = pidFile()
+    const { child, errors } = parent([programOf(DOORS[1], deaf(pids), "{ timeoutMs: 1000 }", `lean.build(cwd, [])`)])
+    try {
+      await vi.waitFor(() => expect(pidsOf(pids), errors()).toHaveLength(2), { timeout: 30_000, interval: 5 })
+      host.kill(child.pid, "SIGSTOP")
+      expect(pidsOf(pids).filter(running)).toHaveLength(2)
+      await vi.waitFor(() => expect(pidsOf(pids).filter(running)).toEqual([]), { timeout: 20_000, interval: 100 })
+      expect(running(child.pid)).toBe(true)
+    } finally {
+      child.kill("SIGKILL")
+    }
   })
 })
 

@@ -13,8 +13,8 @@ import { collectTypeDecls, createTypeMapContext, registerDeclaration, type TypeM
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
 import { NEVER, embedsError, embedsRequirements, mapEffectType, serviceTable } from "../src/adapters/effect.ts"
-import { processToolchain, resolveLake } from "../../cli/src/lean/index.ts"
-import type { LeanRun } from "../../cli/src/lean/index.ts"
+import { boundedToolchain, resolveLake } from "../../cli/src/lean/start.ts"
+import type { LeanRun } from "../../cli/src/lean/start.ts"
 import { extractCached } from "./support/extract-cache.ts"
 
 /** T-P5-02 — the Effect adapter, front-end half (EL-COMP-011, ADR-EL-016).
@@ -659,8 +659,8 @@ async function leanProbe(text: string, target: string): Promise<{ readonly statu
     const rows = [...run.diagnostics.map((d) => `${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`), ...run.lines]
     return rows.length === 0 ? "" : `${rows.join("\n")}\n`
   }
-  const build = processToolchain(resolveLake(), { timeoutMs: 400000 }).build(root, [target])
+  const build = boundedToolchain(resolveLake(), { timeoutMs: 400000 }).build(root, [target])
   expect(build.exit, render(build)).toBe(0)
-  const run = processToolchain(resolveLake(), { timeoutMs: 200000 }).elaborate(root, { name: "Probe", file: "Probe.lean", text })
+  const run = boundedToolchain(resolveLake(), { timeoutMs: 200000 }).elaborate(root, { name: "Probe", file: "Probe.lean", text })
   return { status: run.exit, output: render(run) }
 }

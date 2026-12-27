@@ -1,4 +1,4 @@
-import type { LeanDiagnostic } from "./toolchain.ts"
+import type { LeanDiagnostic } from "./adapter.ts"
 
 /** Parsing what `lake build` and `lake env lean` print (Lean 4.34.0):
  *
