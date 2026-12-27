@@ -211,7 +211,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
   })
 
   it("the files of the gherkin project run beside the others", async () => {
-    const line = (name: string) => `  fs.appendFileSync(${JSON.stringify(path.join(dir, "order"))}, "${name}")\n  for (let turn = 0; turn < 600 && fs.readFileSync(${JSON.stringify(path.join(dir, "order"))}, "utf8").length < 3; turn++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)\n  expect(fs.readFileSync(${JSON.stringify(path.join(dir, "order"))}, "utf8")).toHaveLength(3)`
+    const line = (name: string) => `  fs.appendFileSync(${JSON.stringify(path.join(dir, "order"))}, "${name}")\n  for (let turn = 0; turn < 200 && fs.readFileSync(${JSON.stringify(path.join(dir, "order"))}, "utf8").length < 3; turn++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)\n  expect(fs.readFileSync(${JSON.stringify(path.join(dir, "order"))}, "utf8")).toHaveLength(3)`
     for (const name of ["a", "b"]) test(`features/${name}.test.ts`, line(name))
     test(LEAF, line("u"))
     put("vitest.config.ts", 'const of = (name, include) => ({ test: { name, include: [include], exclude: [], testTimeout: 30000 } })\nexport default { test: { isolate: false, pool: "threads", projects: [of("gherkin", "features/*.test.ts"), of("unit", "packages/p/test/leaf.test.ts")] } }\n')
