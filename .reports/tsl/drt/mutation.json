@@ -2,8 +2,37 @@
   "format": "tsl-drt-mutation/1",
   "claim": "Each result is what the default run gives its mutant under the inputs its key names, not under those of the commit that holds this file. olderThanShared: the results that were already older than an input all results share when this file was written. `node scripts/drt-mutation.mjs --check-fresh` says which are older now.",
   "olderThanShared": {
-    "results": 600,
+    "results": 596,
     "changed": [
+      "lean/TsLean.lean",
+      "lean/TsLean/Oracle.lean",
+      "lean/TsLean/Void.lean",
+      "lean/TsLeanCorpus/Shapes.lean",
+      "packages/cli/src/commands/drt.ts",
+      "packages/cli/src/lean/helper-watch.ts",
+      "packages/cli/src/pipeline/oracle-build.ts",
+      "packages/drt/src/compare.ts",
+      "packages/drt/src/compile-cache.ts",
+      "packages/drt/src/effect-gate.ts",
+      "packages/drt/src/effect.ts",
+      "packages/drt/src/given-time.ts",
+      "packages/drt/src/helper-watch.ts",
+      "packages/drt/src/index.ts",
+      "packages/drt/src/probe.ts",
+      "packages/drt/src/run.ts",
+      "packages/drt/src/tsrunner.ts",
+      "packages/tsir/src/builtins/catalogue.ts",
+      "packages/tsir/src/builtins/es/array.ts",
+      "packages/tsir/src/builtins/es/collections.ts",
+      "packages/tsir/src/builtins/es/globals.ts",
+      "packages/tsir/src/builtins/es/members.ts",
+      "packages/tsir/src/builtins/es/number.ts",
+      "packages/tsir/src/builtins/es/object.ts",
+      "packages/tsir/src/builtins/es/string.ts",
+      "packages/tsir/src/builtins/external-operands.ts",
+      "packages/tsir/src/builtins/index.ts",
+      "packages/tsir/src/builtins/throws.ts",
+      "packages/tsir/src/value.ts",
       "scripts/lib/drt-goldens.mjs",
       "scripts/lib/drt-mutant-run.mjs",
       "the versions of the TSIR"
@@ -185,16 +214,12 @@
       "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:if-negate:4",
       "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:const+1:3",
       "apps/iterative-json-depth-guard.ts#exceedsJsonDepth:const-1:3",
-      "apps/iterative-role-names.ts#flattenPermissions:rel-flip:gt->ge:0",
       "apps/iterative-role-names.ts#flattenPermissions:rel-swap:gt->lt:0",
       "apps/iterative-role-names.ts#flattenPermissions:const+1:0",
-      "apps/iterative-role-names.ts#flattenPermissions:const-1:0",
       "apps/iterative-role-names.ts#flattenPermissions:if-negate:0",
       "apps/iterative-role-names.ts#flattenPermissions:if-negate:1",
-      "apps/iterative-role-names.ts#roleNames:rel-flip:gt->ge:0",
       "apps/iterative-role-names.ts#roleNames:rel-swap:gt->lt:0",
       "apps/iterative-role-names.ts#roleNames:const+1:0",
-      "apps/iterative-role-names.ts#roleNames:const-1:0",
       "apps/iterative-role-names.ts#roleNames:if-negate:0",
       "apps/iterative-role-names.ts#roleNames:if-negate:1",
       "apps/json-depth-guard.ts#exceedsJsonDepthRec:rel-flip:gt->ge:0",
@@ -627,6 +652,14 @@
   "selection": [],
   "inputs": {
     "program": {
+      "08f14cf2c8238b0a": {
+        "TSIR of apps/iterative-json-depth-guard.ts": "61f0b45f95f90312",
+        "declarations of apps/iterative-json-depth-guard.ts": "58f89a17cd0e5c88",
+        "fixtures/apps/iterative-json-depth-guard.ts": "9355dcba8e08b181",
+        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard.lean": "1a91c35ea470feb4",
+        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard/Oracle.lean": "6032b62308ddcf99",
+        "table of apps/iterative-json-depth-guard.ts": "fe36571f11442427"
+      },
       "0a65cefedc0e34ef": {
         "TSIR of apps/number-guard-erasure.ts": "99ae1acd8787569c",
         "declarations of apps/number-guard-erasure.ts": "632155f8e6a86858",
@@ -644,40 +677,6 @@
         "lean/TsLeanCorpus/Apps/SchemaStructWidening/Oracle.lean": "b0b22752dff0a23c",
         "table of apps/schema-struct-widening.ts": "66a28c2499dd4d8e"
       },
-      "0f58ea5046f40ec7": {
-        "TSIR of apps/inline-object-param.ts": "acca175d305df6dd",
-        "TSIR of apps/json-parse.ts": "632d17857b939e00",
-        "TSIR of apps/policy-history-options.ts": "62941d4dfcdd9a3e",
-        "TSIR of apps/policy-relationship-signature.ts": "f4e169154174e8e3",
-        "declarations of apps/inline-object-param.ts": "570828646bdbbed4",
-        "declarations of apps/json-parse.ts": "092a573ff2d83533",
-        "declarations of apps/policy-history-options.ts": "1793cdb1c8d98aad",
-        "declarations of apps/policy-relationship-signature.ts": "265a8178db53de85",
-        "fixtures/apps/inline-object-param.ts": "9d28bc9dd6138f54",
-        "fixtures/apps/json-parse.ts": "11bf1976b8a2c679",
-        "fixtures/apps/policy-history-options.ts": "597d5a8f6ca584fa",
-        "fixtures/apps/policy-relationship-signature.ts": "5a9d776cb728fc76",
-        "lean/TsLeanCorpus/Apps/InlineObjectParam.lean": "c98bcfbf90147a18",
-        "lean/TsLeanCorpus/Apps/InlineObjectParam/Oracle.lean": "e8e442733a79e079",
-        "lean/TsLeanCorpus/Apps/JsonParse.lean": "6f82211848241f77",
-        "lean/TsLeanCorpus/Apps/JsonParse/Oracle.lean": "6549537aa02c176f",
-        "lean/TsLeanCorpus/Apps/PolicyHistoryOptions.lean": "109ce17883a821ab",
-        "lean/TsLeanCorpus/Apps/PolicyHistoryOptions/Oracle.lean": "60b0c9bdc4d4b6bf",
-        "lean/TsLeanCorpus/Apps/PolicyRelationshipSignature.lean": "573c971a6aae7f3d",
-        "lean/TsLeanCorpus/Apps/PolicyRelationshipSignature/Oracle.lean": "233a3567f95e8b19",
-        "table of apps/inline-object-param.ts": "9d3349b73a445116",
-        "table of apps/json-parse.ts": "8c9ee529b0612aef",
-        "table of apps/policy-history-options.ts": "428d071f6626f1b2",
-        "table of apps/policy-relationship-signature.ts": "f1eec3b55bf8a27e"
-      },
-      "173dbcd73639addc": {
-        "TSIR of apps/json-parse.ts": "632d17857b939e00",
-        "declarations of apps/json-parse.ts": "092a573ff2d83533",
-        "fixtures/apps/json-parse.ts": "11bf1976b8a2c679",
-        "lean/TsLeanCorpus/Apps/JsonParse.lean": "6f82211848241f77",
-        "lean/TsLeanCorpus/Apps/JsonParse/Oracle.lean": "6549537aa02c176f",
-        "table of apps/json-parse.ts": "8c9ee529b0612aef"
-      },
       "1c5cf1252e7b7519": {
         "TSIR of apps/combining-algorithms.ts": "fe0840c23f6e30ec",
         "declarations of apps/combining-algorithms.ts": "2447fc64941e23c3",
@@ -693,17 +692,6 @@
         "lean/TsLeanCorpus/Apps/MatcherEval.lean": "674355691ce93ee0",
         "lean/TsLeanCorpus/Apps/MatcherEval/Oracle.lean": "8170db8fa38ee0ae",
         "table of apps/matcher-eval.ts": "88c84036b67d8f4b"
-      },
-      "1f7fa89727a1bf02": {
-        "TSIR of apps/iterative-role-names.ts": "56657547fd945b3d",
-        "TSIR of apps/permission-support.ts": "a7377f6214141d17",
-        "declarations of apps/iterative-role-names.ts": "7d18f57c20f0c184",
-        "fixtures/apps/iterative-role-names.ts": "c4501dd4521f3cbb",
-        "fixtures/apps/permission-support.ts": "4b0bc5bcecb4f3ee",
-        "lean/TsLeanCorpus/Apps/IterativeRoleNames.lean": "2c9f701df7ca37cb",
-        "lean/TsLeanCorpus/Apps/IterativeRoleNames/Oracle.lean": "b8d4f9546bae3c59",
-        "lean/TsLeanCorpus/Apps/PermissionSupport.lean": "c5d6185e7fc6598f",
-        "table of apps/iterative-role-names.ts": "52318fc7685eed82"
       },
       "220c5dab47e1e764": {
         "TSIR of apps/label-lattice.ts": "a2097d43943c87f5",
@@ -722,14 +710,6 @@
         "lean/TsLeanCorpus/Apps/LedgerService/Oracle.lean": "a63769df56c93893",
         "table of apps/ledger-service.ts": "bf2dddeecccc1ed7"
       },
-      "26c47c5aa604231b": {
-        "TSIR of apps/field-path-project.ts": "b62f59e9e7ab5e22",
-        "declarations of apps/field-path-project.ts": "63e15c701474180f",
-        "fixtures/apps/field-path-project.ts": "5f7a3db0e0674517",
-        "lean/TsLeanCorpus/Apps/FieldPathProject.lean": "31f0953ac629567a",
-        "lean/TsLeanCorpus/Apps/FieldPathProject/Oracle.lean": "46ab7e648693d736",
-        "table of apps/field-path-project.ts": "a67d202842668c71"
-      },
       "28014024b401c02e": {
         "TSIR of apps/schema-union-widening.ts": "887c6ca6e55d172e",
         "declarations of apps/schema-union-widening.ts": "918e10fb46538283",
@@ -737,6 +717,14 @@
         "lean/TsLeanCorpus/Apps/SchemaUnionWidening.lean": "f1fd607cc8536c37",
         "lean/TsLeanCorpus/Apps/SchemaUnionWidening/Oracle.lean": "1a39743d95d5a70a",
         "table of apps/schema-union-widening.ts": "525cc2a90a0aaba8"
+      },
+      "28589739f6220dc5": {
+        "TSIR of apps/void-and-return-record.ts": "6c8929b50358cf29",
+        "declarations of apps/void-and-return-record.ts": "525b5970afa99d69",
+        "fixtures/apps/void-and-return-record.ts": "8205a49ad435993f",
+        "lean/TsLeanCorpus/Apps/VoidAndReturnRecord.lean": "3436b760d41ca66e",
+        "lean/TsLeanCorpus/Apps/VoidAndReturnRecord/Oracle.lean": "c2fc14c9c454a57a",
+        "table of apps/void-and-return-record.ts": "86c95c77cdca2753"
       },
       "2a592e7455c308dc": {
         "TSIR of apps/json-get-by-path.ts": "7d0608f9564e4d98",
@@ -762,26 +750,6 @@
         "lean/TsLeanCorpus/Apps/MatcherRefs.lean": "a5982f02ad5ea1bc",
         "lean/TsLeanCorpus/Apps/MatcherRefs/Oracle.lean": "dce5ecd082e2e79d",
         "table of apps/matcher-refs.ts": "70932dc71bf1845f"
-      },
-      "3129e8342cf1fff1": {
-        "TSIR of apps/field-path-project.ts": "b62f59e9e7ab5e22",
-        "TSIR of apps/field-path-shape.ts": "b66bc01aa6e4bf75",
-        "TSIR of apps/group-by-head.ts": "15b9cdd2bf229700",
-        "declarations of apps/field-path-project.ts": "63e15c701474180f",
-        "declarations of apps/field-path-shape.ts": "33ae910860c099d0",
-        "declarations of apps/group-by-head.ts": "12c1bb91fbc33afe",
-        "fixtures/apps/field-path-project.ts": "5f7a3db0e0674517",
-        "fixtures/apps/field-path-shape.ts": "ab7b22a032bc5dc9",
-        "fixtures/apps/group-by-head.ts": "1c76fc05148e34b6",
-        "lean/TsLeanCorpus/Apps/FieldPathProject.lean": "31f0953ac629567a",
-        "lean/TsLeanCorpus/Apps/FieldPathProject/Oracle.lean": "46ab7e648693d736",
-        "lean/TsLeanCorpus/Apps/FieldPathShape.lean": "f3c40f47d871c548",
-        "lean/TsLeanCorpus/Apps/FieldPathShape/Oracle.lean": "c375f550fd05d8c7",
-        "lean/TsLeanCorpus/Apps/GroupByHead.lean": "eafd186b109e2c20",
-        "lean/TsLeanCorpus/Apps/GroupByHead/Oracle.lean": "0e20f4c932400615",
-        "table of apps/field-path-project.ts": "a67d202842668c71",
-        "table of apps/field-path-shape.ts": "b05c394fb4c2ed3b",
-        "table of apps/group-by-head.ts": "aded1290989e3fda"
       },
       "3860cb099737a337": {
         "TSIR of apps/volume-quote.ts": "464b8d847afcae12",
@@ -816,13 +784,26 @@
         "table of apps/authorization-service.ts": "f734ace802b6517c"
       },
       "4f53cda18c2baa0c": {},
-      "59e1e2179a75c7d1": {
-        "TSIR of apps/json-parse.ts": "632d17857b939e00",
+      "59babb961ec8d3e2": {
+        "TSIR of apps/group-by-head.ts": "af5d7fee6954eba8",
+        "declarations of apps/group-by-head.ts": "e9663dc066d7ff73",
+        "fixtures/apps/group-by-head.ts": "1c76fc05148e34b6",
+        "lean/TsLeanCorpus/Apps/GroupByHead.lean": "910996cadbaa3d77",
+        "lean/TsLeanCorpus/Apps/GroupByHead/Oracle.lean": "dfc0d633eaa43e44",
+        "table of apps/group-by-head.ts": "aded1290989e3fda"
+      },
+      "6391ff7a6117bcf8": {
+        "TSIR of apps/field-path-shape.ts": "b66bc01aa6e4bf75",
+        "TSIR of apps/json-parse.ts": "b80390efb3a1e651",
+        "declarations of apps/field-path-shape.ts": "33ae910860c099d0",
         "declarations of apps/json-parse.ts": "092a573ff2d83533",
+        "fixtures/apps/field-path-shape.ts": "ab7b22a032bc5dc9",
         "fixtures/apps/json-parse.ts": "11bf1976b8a2c679",
+        "lean/TsLeanCorpus/Apps/FieldPathShape.lean": "f3c40f47d871c548",
+        "lean/TsLeanCorpus/Apps/FieldPathShape/Oracle.lean": "c375f550fd05d8c7",
         "lean/TsLeanCorpus/Apps/JsonParse.lean": "6f82211848241f77",
         "lean/TsLeanCorpus/Apps/JsonParse/Oracle.lean": "6549537aa02c176f",
-        "nightly case count": "7247",
+        "table of apps/field-path-shape.ts": "b05c394fb4c2ed3b",
         "table of apps/json-parse.ts": "8c9ee529b0612aef"
       },
       "6d95b4e587443b11": {
@@ -841,13 +822,16 @@
         "lean/TsLeanCorpus/Apps/MatcherUnion/Oracle.lean": "6ffa21ad707bfd23",
         "table of apps/matcher-union.ts": "021c1e3e38357035"
       },
-      "74d93295a6370c1b": {
-        "TSIR of apps/group-by-head.ts": "15b9cdd2bf229700",
-        "declarations of apps/group-by-head.ts": "12c1bb91fbc33afe",
-        "fixtures/apps/group-by-head.ts": "1c76fc05148e34b6",
-        "lean/TsLeanCorpus/Apps/GroupByHead.lean": "eafd186b109e2c20",
-        "lean/TsLeanCorpus/Apps/GroupByHead/Oracle.lean": "0e20f4c932400615",
-        "table of apps/group-by-head.ts": "aded1290989e3fda"
+      "74b96bdb5438d76e": {
+        "TSIR of apps/iterative-role-names.ts": "a0a4e0b2d0091b29",
+        "TSIR of apps/permission-support.ts": "a7377f6214141d17",
+        "declarations of apps/iterative-role-names.ts": "b99b20eb2c45721c",
+        "fixtures/apps/iterative-role-names.ts": "c4501dd4521f3cbb",
+        "fixtures/apps/permission-support.ts": "4b0bc5bcecb4f3ee",
+        "lean/TsLeanCorpus/Apps/IterativeRoleNames.lean": "d63c1a4a74539be3",
+        "lean/TsLeanCorpus/Apps/IterativeRoleNames/Oracle.lean": "a56429d9f6fd41ef",
+        "lean/TsLeanCorpus/Apps/PermissionSupport.lean": "c5d6185e7fc6598f",
+        "table of apps/iterative-role-names.ts": "52318fc7685eed82"
       },
       "750d761a6f2f72dc": {
         "TSIR of apps/security-label.ts": "b06546b0da3ea1e8",
@@ -865,62 +849,6 @@
         "lean/TsLeanCorpus/Apps/SpecClaims/Oracle.lean": "96b3466e177d6837",
         "table of apps/spec-claims.ts": "e522f2ae19a2f1c3"
       },
-      "7d66af77d10f00c2": {
-        "TSIR of apps/iterative-json-depth-guard.ts": "1fa09154c201686f",
-        "TSIR of apps/json-depth-guard.ts": "bc04592605a572a2",
-        "TSIR of apps/json-get-by-path.ts": "7d0608f9564e4d98",
-        "TSIR of apps/json-keys.ts": "f5e458c9cb79baf9",
-        "TSIR of apps/ledger-service.ts": "b94214f8d93a003e",
-        "TSIR of apps/matcher-union.ts": "585fe0729f4da221",
-        "TSIR of apps/payment-service.ts": "c4dc5b698f4abe64",
-        "TSIR of apps/volume-quote.ts": "464b8d847afcae12",
-        "TSIR of apps/workflow-effect-rows.ts": "e082a6f327e43f9b",
-        "declarations of apps/iterative-json-depth-guard.ts": "0bd5571572cd9803",
-        "declarations of apps/json-depth-guard.ts": "039a100512ff9029",
-        "declarations of apps/json-get-by-path.ts": "31a5656bbd3d0541",
-        "declarations of apps/json-keys.ts": "ad43bcdfb46cd36d",
-        "declarations of apps/ledger-service.ts": "14a1b6e3bd240598",
-        "declarations of apps/matcher-union.ts": "00bda9ebfaf4287f",
-        "declarations of apps/payment-service.ts": "06f10bd9f60bbe03",
-        "declarations of apps/volume-quote.ts": "e20ae677778b15f4",
-        "declarations of apps/workflow-effect-rows.ts": "55ee326cffcc4768",
-        "fixtures/apps/iterative-json-depth-guard.ts": "9355dcba8e08b181",
-        "fixtures/apps/json-depth-guard.ts": "fbfba7af2ed65dd4",
-        "fixtures/apps/json-get-by-path.ts": "ee6511868006784a",
-        "fixtures/apps/json-keys.ts": "7bf2144141e2b821",
-        "fixtures/apps/ledger-service.ts": "c0d5dfa7d6059ea6",
-        "fixtures/apps/matcher-union.ts": "40e657646647554c",
-        "fixtures/apps/payment-service.ts": "d0c9902cc38875dd",
-        "fixtures/apps/volume-quote.ts": "4c48e46583180beb",
-        "fixtures/apps/workflow-effect-rows.ts": "b4d84b69666b5b58",
-        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard.lean": "89910b38254f10a0",
-        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard/Oracle.lean": "6032b62308ddcf99",
-        "lean/TsLeanCorpus/Apps/JsonDepthGuard.lean": "ee8b5f8a7031b355",
-        "lean/TsLeanCorpus/Apps/JsonDepthGuard/Oracle.lean": "4a5907db473c963b",
-        "lean/TsLeanCorpus/Apps/JsonGetByPath.lean": "aae1486fdc96bf82",
-        "lean/TsLeanCorpus/Apps/JsonGetByPath/Oracle.lean": "5cd2946f23ac7c88",
-        "lean/TsLeanCorpus/Apps/JsonKeys.lean": "db0de3f6f93a3a16",
-        "lean/TsLeanCorpus/Apps/JsonKeys/Oracle.lean": "9f8082021c6f13ce",
-        "lean/TsLeanCorpus/Apps/LedgerService.lean": "4a9ada1863efe358",
-        "lean/TsLeanCorpus/Apps/LedgerService/Oracle.lean": "a63769df56c93893",
-        "lean/TsLeanCorpus/Apps/MatcherUnion.lean": "060ee2a79d830375",
-        "lean/TsLeanCorpus/Apps/MatcherUnion/Oracle.lean": "6ffa21ad707bfd23",
-        "lean/TsLeanCorpus/Apps/PaymentService.lean": "dfbf8ca393f49d75",
-        "lean/TsLeanCorpus/Apps/PaymentService/Oracle.lean": "f60392d57fc34602",
-        "lean/TsLeanCorpus/Apps/VolumeQuote.lean": "987af0ae9c8a0333",
-        "lean/TsLeanCorpus/Apps/VolumeQuote/Oracle.lean": "2f5ecf1bc50aa1a2",
-        "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean": "f9390a842014bfe9",
-        "lean/TsLeanCorpus/Apps/WorkflowEffectRows/Oracle.lean": "c9ea1e8ef374a5b1",
-        "table of apps/iterative-json-depth-guard.ts": "fe36571f11442427",
-        "table of apps/json-depth-guard.ts": "c0fe5c9a8ceda1ed",
-        "table of apps/json-get-by-path.ts": "8055a4a6d6f9d391",
-        "table of apps/json-keys.ts": "31e46755615c5f76",
-        "table of apps/ledger-service.ts": "bf2dddeecccc1ed7",
-        "table of apps/matcher-union.ts": "021c1e3e38357035",
-        "table of apps/payment-service.ts": "0c062a84872d63b9",
-        "table of apps/volume-quote.ts": "62babcfa8b596170",
-        "table of apps/workflow-effect-rows.ts": "6664952683476907"
-      },
       "7e4af7cfd8b1d227": {
         "TSIR of apps/json-depth-guard.ts": "bc04592605a572a2",
         "declarations of apps/json-depth-guard.ts": "039a100512ff9029",
@@ -936,18 +864,6 @@
         "lean/TsLeanCorpus/Apps/EvaluatorKernels.lean": "90fd9f461490ea03",
         "lean/TsLeanCorpus/Apps/EvaluatorKernels/Oracle.lean": "6580e63c0b1572be",
         "table of apps/evaluator-kernels.ts": "53e71ccbb6a87880"
-      },
-      "83842ec6ffb808e0": {
-        "declarations of the synthetic program": "dd8b850b0cb53aa4",
-        "generated:TsLeanProject.lean": "888cc6f1cad0e585",
-        "generated:TsLeanProject/Backward.lean": "c355d19aeffb6dab",
-        "generated:TsLeanProject/Backward/Oracle.lean": "8f1e6e4762456157",
-        "generated:TsLeanProject/External.lean": "5b45793edcc1efc9",
-        "generated:TsLeanProject/Oracle.lean": "24972377ba8dcc68",
-        "generated:TsLeanProject/Shapes.lean": "b29082ea538710af",
-        "packages/cli/test/fixtures/drt-post-state/backward.ts": "d8a9bfb8a66b1191",
-        "packages/cli/test/fixtures/drt-post-state/module.ts": "f641d1b2a4781d4f",
-        "packages/cli/test/fixtures/drt-post-state/tsconfig.json": "608381e825193714"
       },
       "91368c4cf51c3b63": {
         "TSIR of apps/permission-provenance.ts": "dd1a2e8580fd3ed8",
@@ -989,6 +905,18 @@
         "lean/TsLeanCorpus/Apps/LabelLattice/Oracle.lean": "a874bafd333478da",
         "table of apps/label-lattice.ts": "364d8b7b36d93a15"
       },
+      "a643dbf9f7c3fa05": {
+        "declarations of the synthetic program": "8886565a05816377",
+        "generated:TsLeanProject.lean": "888cc6f1cad0e585",
+        "generated:TsLeanProject/Backward.lean": "c355d19aeffb6dab",
+        "generated:TsLeanProject/Backward/Oracle.lean": "8f1e6e4762456157",
+        "generated:TsLeanProject/External.lean": "5b45793edcc1efc9",
+        "generated:TsLeanProject/Oracle.lean": "24972377ba8dcc68",
+        "generated:TsLeanProject/Shapes.lean": "b29082ea538710af",
+        "packages/cli/test/fixtures/drt-post-state/backward.ts": "d8a9bfb8a66b1191",
+        "packages/cli/test/fixtures/drt-post-state/module.ts": "f641d1b2a4781d4f",
+        "packages/cli/test/fixtures/drt-post-state/tsconfig.json": "608381e825193714"
+      },
       "a88bacc0541ef360": {
         "TSIR of apps/field-path-shape.ts": "b66bc01aa6e4bf75",
         "TSIR of apps/ledger-service.ts": "b94214f8d93a003e",
@@ -1011,13 +939,81 @@
         "lean/TsLeanCorpus/Apps/PolicyTrees/Oracle.lean": "1cd1ac8aa6718a5d",
         "table of apps/policy-trees.ts": "9471a1fc582db3f4"
       },
-      "b005556fc7949228": {
-        "TSIR of apps/void-and-return-record.ts": "6c8929b50358cf29",
-        "declarations of apps/void-and-return-record.ts": "525b5970afa99d69",
-        "fixtures/apps/void-and-return-record.ts": "8205a49ad435993f",
-        "lean/TsLeanCorpus/Apps/VoidAndReturnRecord.lean": "74bb64e887ed406d",
-        "lean/TsLeanCorpus/Apps/VoidAndReturnRecord/Oracle.lean": "c2fc14c9c454a57a",
-        "table of apps/void-and-return-record.ts": "86c95c77cdca2753"
+      "acb79e2367b930ad": {
+        "TSIR of apps/iterative-json-depth-guard.ts": "61f0b45f95f90312",
+        "TSIR of apps/json-depth-guard.ts": "bc04592605a572a2",
+        "TSIR of apps/json-get-by-path.ts": "7d0608f9564e4d98",
+        "TSIR of apps/json-keys.ts": "f5e458c9cb79baf9",
+        "TSIR of apps/ledger-service.ts": "b94214f8d93a003e",
+        "TSIR of apps/matcher-union.ts": "585fe0729f4da221",
+        "TSIR of apps/payment-service.ts": "c4dc5b698f4abe64",
+        "TSIR of apps/volume-quote.ts": "464b8d847afcae12",
+        "TSIR of apps/workflow-effect-rows.ts": "e082a6f327e43f9b",
+        "declarations of apps/iterative-json-depth-guard.ts": "58f89a17cd0e5c88",
+        "declarations of apps/json-depth-guard.ts": "039a100512ff9029",
+        "declarations of apps/json-get-by-path.ts": "31a5656bbd3d0541",
+        "declarations of apps/json-keys.ts": "ad43bcdfb46cd36d",
+        "declarations of apps/ledger-service.ts": "14a1b6e3bd240598",
+        "declarations of apps/matcher-union.ts": "00bda9ebfaf4287f",
+        "declarations of apps/payment-service.ts": "06f10bd9f60bbe03",
+        "declarations of apps/volume-quote.ts": "e20ae677778b15f4",
+        "declarations of apps/workflow-effect-rows.ts": "55ee326cffcc4768",
+        "fixtures/apps/iterative-json-depth-guard.ts": "9355dcba8e08b181",
+        "fixtures/apps/json-depth-guard.ts": "fbfba7af2ed65dd4",
+        "fixtures/apps/json-get-by-path.ts": "ee6511868006784a",
+        "fixtures/apps/json-keys.ts": "7bf2144141e2b821",
+        "fixtures/apps/ledger-service.ts": "c0d5dfa7d6059ea6",
+        "fixtures/apps/matcher-union.ts": "40e657646647554c",
+        "fixtures/apps/payment-service.ts": "d0c9902cc38875dd",
+        "fixtures/apps/volume-quote.ts": "4c48e46583180beb",
+        "fixtures/apps/workflow-effect-rows.ts": "b4d84b69666b5b58",
+        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard.lean": "1a91c35ea470feb4",
+        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard/Oracle.lean": "6032b62308ddcf99",
+        "lean/TsLeanCorpus/Apps/JsonDepthGuard.lean": "ee8b5f8a7031b355",
+        "lean/TsLeanCorpus/Apps/JsonDepthGuard/Oracle.lean": "4a5907db473c963b",
+        "lean/TsLeanCorpus/Apps/JsonGetByPath.lean": "aae1486fdc96bf82",
+        "lean/TsLeanCorpus/Apps/JsonGetByPath/Oracle.lean": "5cd2946f23ac7c88",
+        "lean/TsLeanCorpus/Apps/JsonKeys.lean": "db0de3f6f93a3a16",
+        "lean/TsLeanCorpus/Apps/JsonKeys/Oracle.lean": "9f8082021c6f13ce",
+        "lean/TsLeanCorpus/Apps/LedgerService.lean": "4a9ada1863efe358",
+        "lean/TsLeanCorpus/Apps/LedgerService/Oracle.lean": "a63769df56c93893",
+        "lean/TsLeanCorpus/Apps/MatcherUnion.lean": "060ee2a79d830375",
+        "lean/TsLeanCorpus/Apps/MatcherUnion/Oracle.lean": "6ffa21ad707bfd23",
+        "lean/TsLeanCorpus/Apps/PaymentService.lean": "dfbf8ca393f49d75",
+        "lean/TsLeanCorpus/Apps/PaymentService/Oracle.lean": "f60392d57fc34602",
+        "lean/TsLeanCorpus/Apps/VolumeQuote.lean": "987af0ae9c8a0333",
+        "lean/TsLeanCorpus/Apps/VolumeQuote/Oracle.lean": "2f5ecf1bc50aa1a2",
+        "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean": "f9390a842014bfe9",
+        "lean/TsLeanCorpus/Apps/WorkflowEffectRows/Oracle.lean": "c9ea1e8ef374a5b1",
+        "table of apps/iterative-json-depth-guard.ts": "fe36571f11442427",
+        "table of apps/json-depth-guard.ts": "c0fe5c9a8ceda1ed",
+        "table of apps/json-get-by-path.ts": "8055a4a6d6f9d391",
+        "table of apps/json-keys.ts": "31e46755615c5f76",
+        "table of apps/ledger-service.ts": "bf2dddeecccc1ed7",
+        "table of apps/matcher-union.ts": "021c1e3e38357035",
+        "table of apps/payment-service.ts": "0c062a84872d63b9",
+        "table of apps/volume-quote.ts": "62babcfa8b596170",
+        "table of apps/workflow-effect-rows.ts": "6664952683476907"
+      },
+      "b10e790d9da9f6b7": {
+        "TSIR of apps/field-path-project.ts": "cbd14cb0453e148f",
+        "TSIR of apps/field-path-shape.ts": "b66bc01aa6e4bf75",
+        "TSIR of apps/group-by-head.ts": "af5d7fee6954eba8",
+        "declarations of apps/field-path-project.ts": "f466e73b4cb64ef2",
+        "declarations of apps/field-path-shape.ts": "33ae910860c099d0",
+        "declarations of apps/group-by-head.ts": "e9663dc066d7ff73",
+        "fixtures/apps/field-path-project.ts": "5f7a3db0e0674517",
+        "fixtures/apps/field-path-shape.ts": "ab7b22a032bc5dc9",
+        "fixtures/apps/group-by-head.ts": "1c76fc05148e34b6",
+        "lean/TsLeanCorpus/Apps/FieldPathProject.lean": "9b4519169a350ade",
+        "lean/TsLeanCorpus/Apps/FieldPathProject/Oracle.lean": "7e0ab2dece5730cc",
+        "lean/TsLeanCorpus/Apps/FieldPathShape.lean": "f3c40f47d871c548",
+        "lean/TsLeanCorpus/Apps/FieldPathShape/Oracle.lean": "c375f550fd05d8c7",
+        "lean/TsLeanCorpus/Apps/GroupByHead.lean": "910996cadbaa3d77",
+        "lean/TsLeanCorpus/Apps/GroupByHead/Oracle.lean": "dfc0d633eaa43e44",
+        "table of apps/field-path-project.ts": "a67d202842668c71",
+        "table of apps/field-path-shape.ts": "b05c394fb4c2ed3b",
+        "table of apps/group-by-head.ts": "aded1290989e3fda"
       },
       "b2bee38c95924848": {
         "TSIR of apps/workflow-effect-rows.ts": "e082a6f327e43f9b",
@@ -1036,6 +1032,14 @@
         "lean/TsLeanCorpus/Apps/DecisionsFailClosed/Oracle.lean": "92d69599c4294765",
         "table of apps/decisions-fail-closed.ts": "a95ec6ac1dfbe0d8"
       },
+      "b8113447d134a2db": {
+        "TSIR of apps/json-parse.ts": "b80390efb3a1e651",
+        "declarations of apps/json-parse.ts": "092a573ff2d83533",
+        "fixtures/apps/json-parse.ts": "11bf1976b8a2c679",
+        "lean/TsLeanCorpus/Apps/JsonParse.lean": "6f82211848241f77",
+        "lean/TsLeanCorpus/Apps/JsonParse/Oracle.lean": "6549537aa02c176f",
+        "table of apps/json-parse.ts": "8c9ee529b0612aef"
+      },
       "b99660ab9d669df0": {
         "TSIR of apps/visible-fields.ts": "4d15712ae25cbdfd",
         "declarations of apps/visible-fields.ts": "cdf78b6a0194d9e5",
@@ -1044,12 +1048,55 @@
         "lean/TsLeanCorpus/Apps/VisibleFields/Oracle.lean": "e55dade7106750b2",
         "table of apps/visible-fields.ts": "c561c8f9f27928db"
       },
+      "bd86ea4305d08d54": {
+        "TSIR of apps/json-parse.ts": "b80390efb3a1e651",
+        "declarations of apps/json-parse.ts": "092a573ff2d83533",
+        "fixtures/apps/json-parse.ts": "11bf1976b8a2c679",
+        "lean/TsLeanCorpus/Apps/JsonParse.lean": "6f82211848241f77",
+        "lean/TsLeanCorpus/Apps/JsonParse/Oracle.lean": "6549537aa02c176f",
+        "nightly case count": "7247",
+        "table of apps/json-parse.ts": "8c9ee529b0612aef"
+      },
       "c015f8ec85906153": {
         "TSIR of apps/policy-relationship-signature.ts": "f4e169154174e8e3",
         "declarations of apps/policy-relationship-signature.ts": "265a8178db53de85",
         "fixtures/apps/policy-relationship-signature.ts": "5a9d776cb728fc76",
         "lean/TsLeanCorpus/Apps/PolicyRelationshipSignature.lean": "573c971a6aae7f3d",
         "lean/TsLeanCorpus/Apps/PolicyRelationshipSignature/Oracle.lean": "233a3567f95e8b19",
+        "table of apps/policy-relationship-signature.ts": "f1eec3b55bf8a27e"
+      },
+      "d06668c1fa5b9f03": {
+        "TSIR of apps/field-path-project.ts": "cbd14cb0453e148f",
+        "declarations of apps/field-path-project.ts": "f466e73b4cb64ef2",
+        "fixtures/apps/field-path-project.ts": "5f7a3db0e0674517",
+        "lean/TsLeanCorpus/Apps/FieldPathProject.lean": "9b4519169a350ade",
+        "lean/TsLeanCorpus/Apps/FieldPathProject/Oracle.lean": "7e0ab2dece5730cc",
+        "table of apps/field-path-project.ts": "a67d202842668c71"
+      },
+      "d397c99710f4dec3": {
+        "TSIR of apps/inline-object-param.ts": "acca175d305df6dd",
+        "TSIR of apps/json-parse.ts": "b80390efb3a1e651",
+        "TSIR of apps/policy-history-options.ts": "62941d4dfcdd9a3e",
+        "TSIR of apps/policy-relationship-signature.ts": "f4e169154174e8e3",
+        "declarations of apps/inline-object-param.ts": "570828646bdbbed4",
+        "declarations of apps/json-parse.ts": "092a573ff2d83533",
+        "declarations of apps/policy-history-options.ts": "1793cdb1c8d98aad",
+        "declarations of apps/policy-relationship-signature.ts": "265a8178db53de85",
+        "fixtures/apps/inline-object-param.ts": "9d28bc9dd6138f54",
+        "fixtures/apps/json-parse.ts": "11bf1976b8a2c679",
+        "fixtures/apps/policy-history-options.ts": "597d5a8f6ca584fa",
+        "fixtures/apps/policy-relationship-signature.ts": "5a9d776cb728fc76",
+        "lean/TsLeanCorpus/Apps/InlineObjectParam.lean": "c98bcfbf90147a18",
+        "lean/TsLeanCorpus/Apps/InlineObjectParam/Oracle.lean": "e8e442733a79e079",
+        "lean/TsLeanCorpus/Apps/JsonParse.lean": "6f82211848241f77",
+        "lean/TsLeanCorpus/Apps/JsonParse/Oracle.lean": "6549537aa02c176f",
+        "lean/TsLeanCorpus/Apps/PolicyHistoryOptions.lean": "109ce17883a821ab",
+        "lean/TsLeanCorpus/Apps/PolicyHistoryOptions/Oracle.lean": "60b0c9bdc4d4b6bf",
+        "lean/TsLeanCorpus/Apps/PolicyRelationshipSignature.lean": "573c971a6aae7f3d",
+        "lean/TsLeanCorpus/Apps/PolicyRelationshipSignature/Oracle.lean": "233a3567f95e8b19",
+        "table of apps/inline-object-param.ts": "9d3349b73a445116",
+        "table of apps/json-parse.ts": "8c9ee529b0612aef",
+        "table of apps/policy-history-options.ts": "428d071f6626f1b2",
         "table of apps/policy-relationship-signature.ts": "f1eec3b55bf8a27e"
       },
       "d869f63ba8698b3e": {
@@ -1084,20 +1131,6 @@
         "lean/TsLeanCorpus/Apps/PolicyHistoryOptions/Oracle.lean": "60b0c9bdc4d4b6bf",
         "table of apps/policy-history-options.ts": "428d071f6626f1b2"
       },
-      "e2f36454cf3bde20": {
-        "TSIR of apps/field-path-shape.ts": "b66bc01aa6e4bf75",
-        "TSIR of apps/json-parse.ts": "632d17857b939e00",
-        "declarations of apps/field-path-shape.ts": "33ae910860c099d0",
-        "declarations of apps/json-parse.ts": "092a573ff2d83533",
-        "fixtures/apps/field-path-shape.ts": "ab7b22a032bc5dc9",
-        "fixtures/apps/json-parse.ts": "11bf1976b8a2c679",
-        "lean/TsLeanCorpus/Apps/FieldPathShape.lean": "f3c40f47d871c548",
-        "lean/TsLeanCorpus/Apps/FieldPathShape/Oracle.lean": "c375f550fd05d8c7",
-        "lean/TsLeanCorpus/Apps/JsonParse.lean": "6f82211848241f77",
-        "lean/TsLeanCorpus/Apps/JsonParse/Oracle.lean": "6549537aa02c176f",
-        "table of apps/field-path-shape.ts": "b05c394fb4c2ed3b",
-        "table of apps/json-parse.ts": "8c9ee529b0612aef"
-      },
       "eeae5bf572d5253b": {
         "TSIR of apps/service-port.ts": "1381242c35ad27a0",
         "declarations of apps/service-port.ts": "c3df8ab4785680cc",
@@ -1113,14 +1146,6 @@
         "lean/TsLeanCorpus/Apps/PredicateAgreement.lean": "ae48c66e0d5ad389",
         "lean/TsLeanCorpus/Apps/PredicateAgreement/Oracle.lean": "980c280a2cec2075",
         "table of apps/predicate-agreement.ts": "e974b94af05a2e8f"
-      },
-      "f6a32be261b56cfb": {
-        "TSIR of apps/iterative-json-depth-guard.ts": "1fa09154c201686f",
-        "declarations of apps/iterative-json-depth-guard.ts": "0bd5571572cd9803",
-        "fixtures/apps/iterative-json-depth-guard.ts": "9355dcba8e08b181",
-        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard.lean": "89910b38254f10a0",
-        "lean/TsLeanCorpus/Apps/IterativeJsonDepthGuard/Oracle.lean": "6032b62308ddcf99",
-        "table of apps/iterative-json-depth-guard.ts": "fe36571f11442427"
       },
       "f790fce9040824cc": {
         "TSIR of apps/simplify-policy.ts": "1be1cc909e95620f",
@@ -1323,115 +1348,6 @@
         "scripts/lib/lean-run.mjs": "5ea1c3bc8f5d85b5",
         "settings": "{\"profile\":\"pr\",\"seed\":1592606800,\"cases\":200}"
       },
-      "4033b9b417791d31": {
-        "lake-manifest.json": "ae7a4381a07b876c",
-        "lakefile.toml": "5b94783d352c8721",
-        "lean-toolchain": "9a9976764a3a0615",
-        "lean/TsLean.lean": "427150b85106a6c9",
-        "lean/TsLean/Array.lean": "d98674ae0df23d8f",
-        "lean/TsLean/Backward.lean": "38280c4385a9f34e",
-        "lean/TsLean/External.lean": "8ffaf8465470d9ac",
-        "lean/TsLean/Fixpoint.lean": "da15b1b81d5978ce",
-        "lean/TsLean/Global.lean": "a9be9a1fdedc1f00",
-        "lean/TsLean/Lib/Clock.lean": "f547c2c8e11b1338",
-        "lean/TsLean/Lib/Date.lean": "fb0663a6a0989ed0",
-        "lean/TsLean/Lib/DateParse.lean": "31bcf688dfd003ac",
-        "lean/TsLean/Lib/DateZone.lean": "b37603c884a0748b",
-        "lean/TsLean/Lib/Effect.lean": "cbac81e353757837",
-        "lean/TsLean/Lib/EffectOracle.lean": "099e78b9a4dcb056",
-        "lean/TsLean/Lib/Json.lean": "91a5806aad52caf8",
-        "lean/TsLean/List.lean": "cfc81e7c48ec6336",
-        "lean/TsLean/Logic.lean": "8c320ddc046c4ee9",
-        "lean/TsLean/Loop.lean": "eafd245f31d4a09c",
-        "lean/TsLean/Map.lean": "b48562a9382f517e",
-        "lean/TsLean/Math.lean": "223e7d218b1c53fa",
-        "lean/TsLean/Nullish.lean": "c1ce1622a5fc78ff",
-        "lean/TsLean/Num.lean": "6887cad77fc67b62",
-        "lean/TsLean/Object.lean": "50a0355cb340dc4f",
-        "lean/TsLean/Oracle.lean": "e1243fac9a688d42",
-        "lean/TsLean/Regex.lean": "4dae27611fde7a53",
-        "lean/TsLean/Result.lean": "879aa4df15955ffd",
-        "lean/TsLean/Set.lean": "1c458ced952affc3",
-        "lean/TsLean/Spec.lean": "762bfdebfaead0d7",
-        "lean/TsLean/String.lean": "8b3473a32e1568d8",
-        "lean/TsLean/Value.lean": "56fcad414a6b607c",
-        "node": "v26.13.0",
-        "npm:effect@4.0.0-rc.117": "651eefa6a3cc0351",
-        "npm:fast-check@4.10.2": "e3ceda10431fce28",
-        "npm:pure-rand@8.4.2": "19f9dc30463b0716",
-        "packages/cli/src/commands/drt.ts": "4dd74b89a0c7b38d",
-        "packages/cli/src/corpus.ts": "94de164fa471d8bc",
-        "packages/cli/src/lean/audit.ts": "b8a77105320d9632",
-        "packages/cli/src/lean/diagnostics.ts": "b9e5ef336cca6e5a",
-        "packages/cli/src/lean/discovery.ts": "8e7bae887438a2ef",
-        "packages/cli/src/lean/helper-watch.ts": "aa9643dd35f77d3e",
-        "packages/cli/src/lean/index.ts": "84cb70ff1d82b51b",
-        "packages/cli/src/lean/introspect.ts": "05c724444bedf44f",
-        "packages/cli/src/lean/kernel-audit.ts": "a650fe34a7e803bd",
-        "packages/cli/src/lean/lakefile.ts": "2a1d6cef37b5b87f",
-        "packages/cli/src/lean/recorded.ts": "c3fa30617216f8a3",
-        "packages/cli/src/lean/scenario.ts": "97059f8e0a64bb4b",
-        "packages/cli/src/lean/source-scan.ts": "01343a0ec0e1338a",
-        "packages/cli/src/lean/toolchain.ts": "fad5a071e64a732e",
-        "packages/cli/src/lean/version.ts": "863109bcdda4bca7",
-        "packages/cli/src/lean/workspace.ts": "fabcb25b67423db2",
-        "packages/cli/src/main.ts": "ad2bff5753332617",
-        "packages/cli/src/pipeline/drt-corpus.ts": "a59c7027e21b5cf8",
-        "packages/cli/src/pipeline/layout.ts": "e220a68fd98c0429",
-        "packages/cli/src/pipeline/oracle-build.ts": "ea58c3df201b8142",
-        "packages/cli/src/pipeline/steps.ts": "f5e3cb6b6e4d1f3b",
-        "packages/cli/test/fixtures/drt-post-state/module.ts": "f641d1b2a4781d4f",
-        "packages/cli/test/support/drt-post-state-program.ts": "4233ec8ab743168f",
-        "packages/drt/src/arbitrary.ts": "c2d53cc85828c073",
-        "packages/drt/src/compare.ts": "f31d84490e8d4cde",
-        "packages/drt/src/effect-gate.ts": "9edcd4c16e6f2b48",
-        "packages/drt/src/effect.ts": "c07002aa9be65fb3",
-        "packages/drt/src/helper-watch.ts": "aa9643dd35f77d3e",
-        "packages/drt/src/index.ts": "58f75f57989b348b",
-        "packages/drt/src/probe.ts": "e06fa0b6313d5bd9",
-        "packages/drt/src/run.ts": "6993381d67ffe269",
-        "packages/drt/src/schema.ts": "0fceb832ffd1af00",
-        "packages/drt/src/tsrunner.ts": "1ec5a0cfbf4c4524",
-        "packages/drt/src/zones.ts": "22e29d4c951e764e",
-        "packages/tsir/src/builtins/catalogue.ts": "02b39f96d4fe39ac",
-        "packages/tsir/src/builtins/es/array.ts": "531598a908fd1a25",
-        "packages/tsir/src/builtins/es/collections.ts": "af378181e3e8559a",
-        "packages/tsir/src/builtins/es/constants.ts": "b6a4ea0c1dc741da",
-        "packages/tsir/src/builtins/es/date-regexp.ts": "beb5b5d4f819afcc",
-        "packages/tsir/src/builtins/es/globals.ts": "519e5575744988a6",
-        "packages/tsir/src/builtins/es/index.ts": "6eeb18f2360124f7",
-        "packages/tsir/src/builtins/es/iterators.ts": "22dd5280d2181a68",
-        "packages/tsir/src/builtins/es/math.ts": "d9cd9bce80f1fe9f",
-        "packages/tsir/src/builtins/es/members.ts": "6e64d7355ca6dcd6",
-        "packages/tsir/src/builtins/es/misc.ts": "86784cdb4ef65860",
-        "packages/tsir/src/builtins/es/number.ts": "c184f40f9e26cbe5",
-        "packages/tsir/src/builtins/es/object.ts": "e73885853b78a553",
-        "packages/tsir/src/builtins/es/string.ts": "e66abd12dca4bba4",
-        "packages/tsir/src/builtins/es/typed-arrays.ts": "d07f13166e60e784",
-        "packages/tsir/src/builtins/external-operands.ts": "d8d97a87a0aff5cb",
-        "packages/tsir/src/builtins/flow-facts.ts": "bc87afcf0c9154f8",
-        "packages/tsir/src/builtins/forms.ts": "fa0254d8cbd24cb0",
-        "packages/tsir/src/builtins/index.ts": "ed181d16cab68cb6",
-        "packages/tsir/src/builtins/ref.ts": "3f9835a967e55298",
-        "packages/tsir/src/builtins/regex.ts": "303ec41955af3e4c",
-        "packages/tsir/src/bulk.ts": "8ef007ab4be0e4ad",
-        "packages/tsir/src/canonical.ts": "3be427a49db75e67",
-        "packages/tsir/src/clock.ts": "27d0a24879db0059",
-        "packages/tsir/src/decls.ts": "ee3a3b9dcff741a9",
-        "packages/tsir/src/flows.ts": "a1bce0e234975f20",
-        "packages/tsir/src/goldens.ts": "81b1a1634f12fb42",
-        "packages/tsir/src/groups.ts": "12d4e7053c0bad6a",
-        "packages/tsir/src/ids.ts": "e53a5c607f831fbd",
-        "packages/tsir/src/index.ts": "1b51c143b7d6c885",
-        "packages/tsir/src/schema.ts": "4382eccedec6d26b",
-        "packages/tsir/src/unknown.ts": "85f783a42fbc05bb",
-        "packages/tsir/src/value.ts": "748213a6a49291b8",
-        "packages/tsir/src/version.ts": "c3ad67c213acfc97",
-        "packages/tsir/src/walk.ts": "687cfb456d28eb32",
-        "scripts/lib/drt-mutant-run.mjs": "15e4a882d18fcf0f",
-        "scripts/lib/lean-run.mjs": "5ea1c3bc8f5d85b5",
-        "settings": "{\"profile\":\"pr\",\"seed\":1592606800,\"cases\":200}"
-      },
       "73468ec9b10d873a": {
         "lake-manifest.json": "ae7a4381a07b876c",
         "lakefile.toml": "5b94783d352c8721",
@@ -1539,6 +1455,348 @@
         "packages/tsir/src/version.ts": "c3ad67c213acfc97",
         "packages/tsir/src/walk.ts": "687cfb456d28eb32",
         "scripts/lib/drt-mutant-run.mjs": "15e4a882d18fcf0f",
+        "scripts/lib/lean-run.mjs": "5ea1c3bc8f5d85b5",
+        "settings": "{\"profile\":\"pr\",\"seed\":1592606800,\"cases\":200}"
+      },
+      "944458bc6be3ec47": {
+        "lake-manifest.json": "ae7a4381a07b876c",
+        "lakefile.toml": "5b94783d352c8721",
+        "lean-toolchain": "9a9976764a3a0615",
+        "lean/TsLean.lean": "fbd2382a035182b2",
+        "lean/TsLean/Array.lean": "d98674ae0df23d8f",
+        "lean/TsLean/Backward.lean": "38280c4385a9f34e",
+        "lean/TsLean/External.lean": "8ffaf8465470d9ac",
+        "lean/TsLean/Fixpoint.lean": "da15b1b81d5978ce",
+        "lean/TsLean/Global.lean": "a9be9a1fdedc1f00",
+        "lean/TsLean/Lib/Clock.lean": "f547c2c8e11b1338",
+        "lean/TsLean/Lib/Date.lean": "fb0663a6a0989ed0",
+        "lean/TsLean/Lib/DateParse.lean": "31bcf688dfd003ac",
+        "lean/TsLean/Lib/DateZone.lean": "b37603c884a0748b",
+        "lean/TsLean/Lib/Effect.lean": "cbac81e353757837",
+        "lean/TsLean/Lib/EffectOracle.lean": "099e78b9a4dcb056",
+        "lean/TsLean/Lib/Json.lean": "91a5806aad52caf8",
+        "lean/TsLean/List.lean": "cfc81e7c48ec6336",
+        "lean/TsLean/Logic.lean": "8c320ddc046c4ee9",
+        "lean/TsLean/Loop.lean": "eafd245f31d4a09c",
+        "lean/TsLean/Map.lean": "b48562a9382f517e",
+        "lean/TsLean/Math.lean": "223e7d218b1c53fa",
+        "lean/TsLean/Nullish.lean": "c1ce1622a5fc78ff",
+        "lean/TsLean/Num.lean": "6887cad77fc67b62",
+        "lean/TsLean/Object.lean": "50a0355cb340dc4f",
+        "lean/TsLean/Oracle.lean": "0ec56b439f1fed9f",
+        "lean/TsLean/Regex.lean": "4dae27611fde7a53",
+        "lean/TsLean/Result.lean": "879aa4df15955ffd",
+        "lean/TsLean/Set.lean": "1c458ced952affc3",
+        "lean/TsLean/Spec.lean": "762bfdebfaead0d7",
+        "lean/TsLean/String.lean": "8b3473a32e1568d8",
+        "lean/TsLean/Value.lean": "56fcad414a6b607c",
+        "lean/TsLean/Void.lean": "9fdbe98d2421909c",
+        "lean/TsLeanCorpus/External.lean": "766e4d163ab3c1c9",
+        "lean/TsLeanCorpus/Oracle.lean without its modules": "6571c04c2ce5936a",
+        "lean/TsLeanCorpus/Shapes.lean": "21658ce3decd6377",
+        "node": "v26.13.0",
+        "npm:effect@4.0.0-rc.117": "651eefa6a3cc0351",
+        "npm:fast-check@4.10.2": "e3ceda10431fce28",
+        "npm:pure-rand@8.4.2": "19f9dc30463b0716",
+        "packages/cli/src/commands/drt.ts": "db48ce9510c73f3b",
+        "packages/cli/src/corpus.ts": "94de164fa471d8bc",
+        "packages/cli/src/lean/audit.ts": "b8a77105320d9632",
+        "packages/cli/src/lean/diagnostics.ts": "b9e5ef336cca6e5a",
+        "packages/cli/src/lean/discovery.ts": "8e7bae887438a2ef",
+        "packages/cli/src/lean/helper-watch.ts": "ee092940020406f3",
+        "packages/cli/src/lean/index.ts": "84cb70ff1d82b51b",
+        "packages/cli/src/lean/introspect.ts": "05c724444bedf44f",
+        "packages/cli/src/lean/kernel-audit.ts": "a650fe34a7e803bd",
+        "packages/cli/src/lean/lakefile.ts": "2a1d6cef37b5b87f",
+        "packages/cli/src/lean/recorded.ts": "c3fa30617216f8a3",
+        "packages/cli/src/lean/scenario.ts": "97059f8e0a64bb4b",
+        "packages/cli/src/lean/source-scan.ts": "01343a0ec0e1338a",
+        "packages/cli/src/lean/toolchain.ts": "fad5a071e64a732e",
+        "packages/cli/src/lean/version.ts": "863109bcdda4bca7",
+        "packages/cli/src/lean/workspace.ts": "fabcb25b67423db2",
+        "packages/cli/src/main.ts": "ad2bff5753332617",
+        "packages/cli/src/pipeline/drt-corpus.ts": "a59c7027e21b5cf8",
+        "packages/cli/src/pipeline/layout.ts": "e220a68fd98c0429",
+        "packages/cli/src/pipeline/oracle-build.ts": "0518def698ed5e94",
+        "packages/cli/src/pipeline/steps.ts": "f5e3cb6b6e4d1f3b",
+        "packages/drt/src/arbitrary.ts": "c2d53cc85828c073",
+        "packages/drt/src/compare.ts": "668995e9fdf5b1a2",
+        "packages/drt/src/compile-cache.ts": "41bfb8961071c208",
+        "packages/drt/src/effect-gate.ts": "9eea3acf25f3a13e",
+        "packages/drt/src/effect.ts": "72ab913e39b9f722",
+        "packages/drt/src/given-time.ts": "4a42c3155763e22f",
+        "packages/drt/src/helper-watch.ts": "ee092940020406f3",
+        "packages/drt/src/index.ts": "8c036e3279967883",
+        "packages/drt/src/probe.ts": "e4db6ddd0a12bc71",
+        "packages/drt/src/run.ts": "d49c0df8cc78c1cd",
+        "packages/drt/src/schema.ts": "0fceb832ffd1af00",
+        "packages/drt/src/tsrunner.ts": "9bc7330a289f8069",
+        "packages/drt/src/zones.ts": "22e29d4c951e764e",
+        "packages/tsir/src/builtins/catalogue.ts": "5d524201dda917a6",
+        "packages/tsir/src/builtins/es/array.ts": "69e92a986706a9a9",
+        "packages/tsir/src/builtins/es/collections.ts": "8953f9cf73aa2ace",
+        "packages/tsir/src/builtins/es/constants.ts": "b6a4ea0c1dc741da",
+        "packages/tsir/src/builtins/es/date-regexp.ts": "beb5b5d4f819afcc",
+        "packages/tsir/src/builtins/es/globals.ts": "8486be3f90c440c9",
+        "packages/tsir/src/builtins/es/index.ts": "6eeb18f2360124f7",
+        "packages/tsir/src/builtins/es/iterators.ts": "22dd5280d2181a68",
+        "packages/tsir/src/builtins/es/math.ts": "d9cd9bce80f1fe9f",
+        "packages/tsir/src/builtins/es/members.ts": "d1c1ce1a8fcbc7b5",
+        "packages/tsir/src/builtins/es/misc.ts": "86784cdb4ef65860",
+        "packages/tsir/src/builtins/es/number.ts": "5e3e3b357fd3a888",
+        "packages/tsir/src/builtins/es/object.ts": "f0a9ace288216085",
+        "packages/tsir/src/builtins/es/string.ts": "c55cfce49d153b0a",
+        "packages/tsir/src/builtins/es/typed-arrays.ts": "d07f13166e60e784",
+        "packages/tsir/src/builtins/external-operands.ts": "e38bd3e56d33556a",
+        "packages/tsir/src/builtins/flow-facts.ts": "bc87afcf0c9154f8",
+        "packages/tsir/src/builtins/forms.ts": "fa0254d8cbd24cb0",
+        "packages/tsir/src/builtins/index.ts": "245d54cc856ca157",
+        "packages/tsir/src/builtins/ref.ts": "3f9835a967e55298",
+        "packages/tsir/src/builtins/regex.ts": "303ec41955af3e4c",
+        "packages/tsir/src/builtins/throws.ts": "84e62d2541b98197",
+        "packages/tsir/src/bulk.ts": "8ef007ab4be0e4ad",
+        "packages/tsir/src/canonical.ts": "3be427a49db75e67",
+        "packages/tsir/src/clock.ts": "27d0a24879db0059",
+        "packages/tsir/src/decls.ts": "ee3a3b9dcff741a9",
+        "packages/tsir/src/flows.ts": "a1bce0e234975f20",
+        "packages/tsir/src/goldens.ts": "81b1a1634f12fb42",
+        "packages/tsir/src/groups.ts": "12d4e7053c0bad6a",
+        "packages/tsir/src/ids.ts": "e53a5c607f831fbd",
+        "packages/tsir/src/index.ts": "1b51c143b7d6c885",
+        "packages/tsir/src/schema.ts": "4382eccedec6d26b",
+        "packages/tsir/src/unknown.ts": "85f783a42fbc05bb",
+        "packages/tsir/src/value.ts": "7ac8ac1a9cb16ce9",
+        "packages/tsir/src/version.ts": "c3ad67c213acfc97",
+        "packages/tsir/src/walk.ts": "687cfb456d28eb32",
+        "scripts/lib/drt-goldens.mjs": "2003b4e8633d439e",
+        "scripts/lib/drt-mutant-run.mjs": "38f63d86ab4397ce",
+        "scripts/lib/lean-run.mjs": "5ea1c3bc8f5d85b5",
+        "settings": "{\"profile\":\"pr\",\"seed\":1592606800,\"cases\":200}",
+        "the versions of the TSIR": "tsir-goldens/1 tsir/0.20"
+      },
+      "9f8fefbd28b08624": {
+        "lake-manifest.json": "ae7a4381a07b876c",
+        "lakefile.toml": "5b94783d352c8721",
+        "lean-toolchain": "9a9976764a3a0615",
+        "lean/TsLean.lean": "fbd2382a035182b2",
+        "lean/TsLean/Array.lean": "d98674ae0df23d8f",
+        "lean/TsLean/Backward.lean": "38280c4385a9f34e",
+        "lean/TsLean/External.lean": "8ffaf8465470d9ac",
+        "lean/TsLean/Fixpoint.lean": "da15b1b81d5978ce",
+        "lean/TsLean/Global.lean": "a9be9a1fdedc1f00",
+        "lean/TsLean/Lib/Clock.lean": "f547c2c8e11b1338",
+        "lean/TsLean/Lib/Date.lean": "fb0663a6a0989ed0",
+        "lean/TsLean/Lib/DateParse.lean": "31bcf688dfd003ac",
+        "lean/TsLean/Lib/DateZone.lean": "b37603c884a0748b",
+        "lean/TsLean/Lib/Effect.lean": "cbac81e353757837",
+        "lean/TsLean/Lib/EffectOracle.lean": "099e78b9a4dcb056",
+        "lean/TsLean/Lib/Json.lean": "91a5806aad52caf8",
+        "lean/TsLean/List.lean": "cfc81e7c48ec6336",
+        "lean/TsLean/Logic.lean": "8c320ddc046c4ee9",
+        "lean/TsLean/Loop.lean": "eafd245f31d4a09c",
+        "lean/TsLean/Map.lean": "b48562a9382f517e",
+        "lean/TsLean/Math.lean": "223e7d218b1c53fa",
+        "lean/TsLean/Nullish.lean": "c1ce1622a5fc78ff",
+        "lean/TsLean/Num.lean": "6887cad77fc67b62",
+        "lean/TsLean/Object.lean": "50a0355cb340dc4f",
+        "lean/TsLean/Oracle.lean": "0ec56b439f1fed9f",
+        "lean/TsLean/Regex.lean": "4dae27611fde7a53",
+        "lean/TsLean/Result.lean": "879aa4df15955ffd",
+        "lean/TsLean/Set.lean": "1c458ced952affc3",
+        "lean/TsLean/Spec.lean": "762bfdebfaead0d7",
+        "lean/TsLean/String.lean": "8b3473a32e1568d8",
+        "lean/TsLean/Value.lean": "56fcad414a6b607c",
+        "lean/TsLean/Void.lean": "9fdbe98d2421909c",
+        "lean/TsLeanCorpus/External.lean": "766e4d163ab3c1c9",
+        "lean/TsLeanCorpus/Oracle.lean without its modules": "6571c04c2ce5936a",
+        "lean/TsLeanCorpus/Shapes.lean": "21658ce3decd6377",
+        "node": "v26.13.0",
+        "npm:effect@4.0.0-rc.117": "651eefa6a3cc0351",
+        "npm:fast-check@4.10.2": "e3ceda10431fce28",
+        "npm:pure-rand@8.4.2": "19f9dc30463b0716",
+        "packages/cli/src/commands/drt.ts": "dd39e1146cc59f15",
+        "packages/cli/src/corpus.ts": "94de164fa471d8bc",
+        "packages/cli/src/lean/audit.ts": "b8a77105320d9632",
+        "packages/cli/src/lean/diagnostics.ts": "b9e5ef336cca6e5a",
+        "packages/cli/src/lean/discovery.ts": "8e7bae887438a2ef",
+        "packages/cli/src/lean/helper-watch.ts": "aa9643dd35f77d3e",
+        "packages/cli/src/lean/index.ts": "84cb70ff1d82b51b",
+        "packages/cli/src/lean/introspect.ts": "05c724444bedf44f",
+        "packages/cli/src/lean/kernel-audit.ts": "a650fe34a7e803bd",
+        "packages/cli/src/lean/lakefile.ts": "2a1d6cef37b5b87f",
+        "packages/cli/src/lean/recorded.ts": "c3fa30617216f8a3",
+        "packages/cli/src/lean/scenario.ts": "97059f8e0a64bb4b",
+        "packages/cli/src/lean/source-scan.ts": "01343a0ec0e1338a",
+        "packages/cli/src/lean/toolchain.ts": "fad5a071e64a732e",
+        "packages/cli/src/lean/version.ts": "863109bcdda4bca7",
+        "packages/cli/src/lean/workspace.ts": "fabcb25b67423db2",
+        "packages/cli/src/main.ts": "ad2bff5753332617",
+        "packages/cli/src/pipeline/drt-corpus.ts": "a59c7027e21b5cf8",
+        "packages/cli/src/pipeline/layout.ts": "e220a68fd98c0429",
+        "packages/cli/src/pipeline/oracle-build.ts": "ea58c3df201b8142",
+        "packages/cli/src/pipeline/steps.ts": "f5e3cb6b6e4d1f3b",
+        "packages/drt/src/arbitrary.ts": "c2d53cc85828c073",
+        "packages/drt/src/compare.ts": "1e4708d060fda425",
+        "packages/drt/src/effect-gate.ts": "41ad7e62f4e0fe5f",
+        "packages/drt/src/effect.ts": "20960bb15eb64a89",
+        "packages/drt/src/helper-watch.ts": "aa9643dd35f77d3e",
+        "packages/drt/src/index.ts": "58f75f57989b348b",
+        "packages/drt/src/probe.ts": "e06fa0b6313d5bd9",
+        "packages/drt/src/run.ts": "f7a9625088afb74c",
+        "packages/drt/src/schema.ts": "0fceb832ffd1af00",
+        "packages/drt/src/tsrunner.ts": "e18bb08a5441acf8",
+        "packages/drt/src/zones.ts": "22e29d4c951e764e",
+        "packages/tsir/src/builtins/catalogue.ts": "5d524201dda917a6",
+        "packages/tsir/src/builtins/es/array.ts": "69e92a986706a9a9",
+        "packages/tsir/src/builtins/es/collections.ts": "8953f9cf73aa2ace",
+        "packages/tsir/src/builtins/es/constants.ts": "b6a4ea0c1dc741da",
+        "packages/tsir/src/builtins/es/date-regexp.ts": "beb5b5d4f819afcc",
+        "packages/tsir/src/builtins/es/globals.ts": "8486be3f90c440c9",
+        "packages/tsir/src/builtins/es/index.ts": "6eeb18f2360124f7",
+        "packages/tsir/src/builtins/es/iterators.ts": "22dd5280d2181a68",
+        "packages/tsir/src/builtins/es/math.ts": "d9cd9bce80f1fe9f",
+        "packages/tsir/src/builtins/es/members.ts": "d1c1ce1a8fcbc7b5",
+        "packages/tsir/src/builtins/es/misc.ts": "86784cdb4ef65860",
+        "packages/tsir/src/builtins/es/number.ts": "5e3e3b357fd3a888",
+        "packages/tsir/src/builtins/es/object.ts": "f0a9ace288216085",
+        "packages/tsir/src/builtins/es/string.ts": "c55cfce49d153b0a",
+        "packages/tsir/src/builtins/es/typed-arrays.ts": "d07f13166e60e784",
+        "packages/tsir/src/builtins/external-operands.ts": "e38bd3e56d33556a",
+        "packages/tsir/src/builtins/flow-facts.ts": "bc87afcf0c9154f8",
+        "packages/tsir/src/builtins/forms.ts": "fa0254d8cbd24cb0",
+        "packages/tsir/src/builtins/index.ts": "245d54cc856ca157",
+        "packages/tsir/src/builtins/ref.ts": "3f9835a967e55298",
+        "packages/tsir/src/builtins/regex.ts": "303ec41955af3e4c",
+        "packages/tsir/src/builtins/throws.ts": "84e62d2541b98197",
+        "packages/tsir/src/bulk.ts": "8ef007ab4be0e4ad",
+        "packages/tsir/src/canonical.ts": "3be427a49db75e67",
+        "packages/tsir/src/clock.ts": "27d0a24879db0059",
+        "packages/tsir/src/decls.ts": "ee3a3b9dcff741a9",
+        "packages/tsir/src/flows.ts": "a1bce0e234975f20",
+        "packages/tsir/src/goldens.ts": "81b1a1634f12fb42",
+        "packages/tsir/src/groups.ts": "12d4e7053c0bad6a",
+        "packages/tsir/src/ids.ts": "e53a5c607f831fbd",
+        "packages/tsir/src/index.ts": "1b51c143b7d6c885",
+        "packages/tsir/src/schema.ts": "4382eccedec6d26b",
+        "packages/tsir/src/unknown.ts": "85f783a42fbc05bb",
+        "packages/tsir/src/value.ts": "7ac8ac1a9cb16ce9",
+        "packages/tsir/src/version.ts": "c3ad67c213acfc97",
+        "packages/tsir/src/walk.ts": "687cfb456d28eb32",
+        "scripts/lib/drt-goldens.mjs": "2003b4e8633d439e",
+        "scripts/lib/drt-mutant-run.mjs": "5b5fd3fc55ee1b92",
+        "scripts/lib/lean-run.mjs": "5ea1c3bc8f5d85b5",
+        "settings": "{\"profile\":\"pr\",\"seed\":1592606800,\"cases\":200}",
+        "the versions of the TSIR": "tsir-goldens/1 tsir/0.20"
+      },
+      "b028ee0ea0bfaa5a": {
+        "lake-manifest.json": "ae7a4381a07b876c",
+        "lakefile.toml": "5b94783d352c8721",
+        "lean-toolchain": "9a9976764a3a0615",
+        "lean/TsLean.lean": "fbd2382a035182b2",
+        "lean/TsLean/Array.lean": "d98674ae0df23d8f",
+        "lean/TsLean/Backward.lean": "38280c4385a9f34e",
+        "lean/TsLean/External.lean": "8ffaf8465470d9ac",
+        "lean/TsLean/Fixpoint.lean": "da15b1b81d5978ce",
+        "lean/TsLean/Global.lean": "a9be9a1fdedc1f00",
+        "lean/TsLean/Lib/Clock.lean": "f547c2c8e11b1338",
+        "lean/TsLean/Lib/Date.lean": "fb0663a6a0989ed0",
+        "lean/TsLean/Lib/DateParse.lean": "31bcf688dfd003ac",
+        "lean/TsLean/Lib/DateZone.lean": "b37603c884a0748b",
+        "lean/TsLean/Lib/Effect.lean": "cbac81e353757837",
+        "lean/TsLean/Lib/EffectOracle.lean": "099e78b9a4dcb056",
+        "lean/TsLean/Lib/Json.lean": "91a5806aad52caf8",
+        "lean/TsLean/List.lean": "cfc81e7c48ec6336",
+        "lean/TsLean/Logic.lean": "8c320ddc046c4ee9",
+        "lean/TsLean/Loop.lean": "eafd245f31d4a09c",
+        "lean/TsLean/Map.lean": "b48562a9382f517e",
+        "lean/TsLean/Math.lean": "223e7d218b1c53fa",
+        "lean/TsLean/Nullish.lean": "c1ce1622a5fc78ff",
+        "lean/TsLean/Num.lean": "6887cad77fc67b62",
+        "lean/TsLean/Object.lean": "50a0355cb340dc4f",
+        "lean/TsLean/Oracle.lean": "0ec56b439f1fed9f",
+        "lean/TsLean/Regex.lean": "4dae27611fde7a53",
+        "lean/TsLean/Result.lean": "879aa4df15955ffd",
+        "lean/TsLean/Set.lean": "1c458ced952affc3",
+        "lean/TsLean/Spec.lean": "762bfdebfaead0d7",
+        "lean/TsLean/String.lean": "8b3473a32e1568d8",
+        "lean/TsLean/Value.lean": "56fcad414a6b607c",
+        "lean/TsLean/Void.lean": "9fdbe98d2421909c",
+        "node": "v26.13.0",
+        "npm:effect@4.0.0-rc.117": "651eefa6a3cc0351",
+        "npm:fast-check@4.10.2": "e3ceda10431fce28",
+        "npm:pure-rand@8.4.2": "19f9dc30463b0716",
+        "packages/cli/src/commands/drt.ts": "dd39e1146cc59f15",
+        "packages/cli/src/corpus.ts": "94de164fa471d8bc",
+        "packages/cli/src/lean/audit.ts": "b8a77105320d9632",
+        "packages/cli/src/lean/diagnostics.ts": "b9e5ef336cca6e5a",
+        "packages/cli/src/lean/discovery.ts": "8e7bae887438a2ef",
+        "packages/cli/src/lean/helper-watch.ts": "aa9643dd35f77d3e",
+        "packages/cli/src/lean/index.ts": "84cb70ff1d82b51b",
+        "packages/cli/src/lean/introspect.ts": "05c724444bedf44f",
+        "packages/cli/src/lean/kernel-audit.ts": "a650fe34a7e803bd",
+        "packages/cli/src/lean/lakefile.ts": "2a1d6cef37b5b87f",
+        "packages/cli/src/lean/recorded.ts": "c3fa30617216f8a3",
+        "packages/cli/src/lean/scenario.ts": "97059f8e0a64bb4b",
+        "packages/cli/src/lean/source-scan.ts": "01343a0ec0e1338a",
+        "packages/cli/src/lean/toolchain.ts": "fad5a071e64a732e",
+        "packages/cli/src/lean/version.ts": "863109bcdda4bca7",
+        "packages/cli/src/lean/workspace.ts": "fabcb25b67423db2",
+        "packages/cli/src/main.ts": "ad2bff5753332617",
+        "packages/cli/src/pipeline/drt-corpus.ts": "a59c7027e21b5cf8",
+        "packages/cli/src/pipeline/layout.ts": "e220a68fd98c0429",
+        "packages/cli/src/pipeline/oracle-build.ts": "ea58c3df201b8142",
+        "packages/cli/src/pipeline/steps.ts": "f5e3cb6b6e4d1f3b",
+        "packages/cli/test/fixtures/drt-post-state/module.ts": "f641d1b2a4781d4f",
+        "packages/cli/test/support/drt-post-state-program.ts": "4233ec8ab743168f",
+        "packages/drt/src/arbitrary.ts": "c2d53cc85828c073",
+        "packages/drt/src/compare.ts": "1e4708d060fda425",
+        "packages/drt/src/effect-gate.ts": "41ad7e62f4e0fe5f",
+        "packages/drt/src/effect.ts": "20960bb15eb64a89",
+        "packages/drt/src/helper-watch.ts": "aa9643dd35f77d3e",
+        "packages/drt/src/index.ts": "58f75f57989b348b",
+        "packages/drt/src/probe.ts": "e06fa0b6313d5bd9",
+        "packages/drt/src/run.ts": "f7a9625088afb74c",
+        "packages/drt/src/schema.ts": "0fceb832ffd1af00",
+        "packages/drt/src/tsrunner.ts": "e18bb08a5441acf8",
+        "packages/drt/src/zones.ts": "22e29d4c951e764e",
+        "packages/tsir/src/builtins/catalogue.ts": "5d524201dda917a6",
+        "packages/tsir/src/builtins/es/array.ts": "69e92a986706a9a9",
+        "packages/tsir/src/builtins/es/collections.ts": "8953f9cf73aa2ace",
+        "packages/tsir/src/builtins/es/constants.ts": "b6a4ea0c1dc741da",
+        "packages/tsir/src/builtins/es/date-regexp.ts": "beb5b5d4f819afcc",
+        "packages/tsir/src/builtins/es/globals.ts": "8486be3f90c440c9",
+        "packages/tsir/src/builtins/es/index.ts": "6eeb18f2360124f7",
+        "packages/tsir/src/builtins/es/iterators.ts": "22dd5280d2181a68",
+        "packages/tsir/src/builtins/es/math.ts": "d9cd9bce80f1fe9f",
+        "packages/tsir/src/builtins/es/members.ts": "d1c1ce1a8fcbc7b5",
+        "packages/tsir/src/builtins/es/misc.ts": "86784cdb4ef65860",
+        "packages/tsir/src/builtins/es/number.ts": "5e3e3b357fd3a888",
+        "packages/tsir/src/builtins/es/object.ts": "f0a9ace288216085",
+        "packages/tsir/src/builtins/es/string.ts": "c55cfce49d153b0a",
+        "packages/tsir/src/builtins/es/typed-arrays.ts": "d07f13166e60e784",
+        "packages/tsir/src/builtins/external-operands.ts": "e38bd3e56d33556a",
+        "packages/tsir/src/builtins/flow-facts.ts": "bc87afcf0c9154f8",
+        "packages/tsir/src/builtins/forms.ts": "fa0254d8cbd24cb0",
+        "packages/tsir/src/builtins/index.ts": "245d54cc856ca157",
+        "packages/tsir/src/builtins/ref.ts": "3f9835a967e55298",
+        "packages/tsir/src/builtins/regex.ts": "303ec41955af3e4c",
+        "packages/tsir/src/builtins/throws.ts": "84e62d2541b98197",
+        "packages/tsir/src/bulk.ts": "8ef007ab4be0e4ad",
+        "packages/tsir/src/canonical.ts": "3be427a49db75e67",
+        "packages/tsir/src/clock.ts": "27d0a24879db0059",
+        "packages/tsir/src/decls.ts": "ee3a3b9dcff741a9",
+        "packages/tsir/src/flows.ts": "a1bce0e234975f20",
+        "packages/tsir/src/goldens.ts": "81b1a1634f12fb42",
+        "packages/tsir/src/groups.ts": "12d4e7053c0bad6a",
+        "packages/tsir/src/ids.ts": "e53a5c607f831fbd",
+        "packages/tsir/src/index.ts": "1b51c143b7d6c885",
+        "packages/tsir/src/schema.ts": "4382eccedec6d26b",
+        "packages/tsir/src/unknown.ts": "85f783a42fbc05bb",
+        "packages/tsir/src/value.ts": "7ac8ac1a9cb16ce9",
+        "packages/tsir/src/version.ts": "c3ad67c213acfc97",
+        "packages/tsir/src/walk.ts": "687cfb456d28eb32",
+        "scripts/lib/drt-goldens.mjs": "2003b4e8633d439e",
+        "scripts/lib/drt-mutant-run.mjs": "5b5fd3fc55ee1b92",
         "scripts/lib/lean-run.mjs": "5ea1c3bc8f5d85b5",
         "settings": "{\"profile\":\"pr\",\"seed\":1592606800,\"cases\":200}"
       }
@@ -2402,19 +2660,19 @@
   "outsideOnly": [
     {
       "id": "apps/iterative-role-names.ts#flattenPermissions:rel-flip:gt->ge:0",
-      "detail": "v:apps/iterative-role-names.ts#flattenAll: outside {} -> {\"div?\":149}; v:apps/iterative-role-names.ts#flattenPermissions: outside {} -> {\"div?\":200}"
+      "detail": "v:apps/iterative-role-names.ts#flattenAll: outside {} -> {\"div?\":149}; v:apps/iterative-role-names.ts#flattenPermissions: outside {} -> {\"div?\":200}; 343 case(s) had no end and were stopped early, after others of the same function: the difference may be in one of them"
     },
     {
       "id": "apps/iterative-role-names.ts#flattenPermissions:const-1:0",
-      "detail": "v:apps/iterative-role-names.ts#flattenAll: outside {} -> {\"div?\":149}; v:apps/iterative-role-names.ts#flattenPermissions: outside {} -> {\"div?\":200}"
+      "detail": "v:apps/iterative-role-names.ts#flattenAll: outside {} -> {\"div?\":149}; v:apps/iterative-role-names.ts#flattenPermissions: outside {} -> {\"div?\":200}; 343 case(s) had no end and were stopped early, after others of the same function: the difference may be in one of them"
     },
     {
       "id": "apps/iterative-role-names.ts#roleNames:rel-flip:gt->ge:0",
-      "detail": "v:apps/iterative-role-names.ts#roleNames: outside {} -> {\"div?\":200}"
+      "detail": "v:apps/iterative-role-names.ts#roleNames: outside {} -> {\"div?\":200}; 197 case(s) had no end and were stopped early, after others of the same function: the difference may be in one of them"
     },
     {
       "id": "apps/iterative-role-names.ts#roleNames:const-1:0",
-      "detail": "v:apps/iterative-role-names.ts#roleNames: outside {} -> {\"div?\":200}"
+      "detail": "v:apps/iterative-role-names.ts#roleNames: outside {} -> {\"div?\":200}; 197 case(s) had no end and were stopped early, after others of the same function: the difference may be in one of them"
     },
     {
       "id": "apps/volume-quote.ts#bulkTotal:const-1:3",
@@ -7421,8 +7679,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "b6e72d341d8f5783",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7448,8 +7706,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "bbc2c6f5a67e12a9",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7475,8 +7733,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "079d458ad9b9d0f2",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7502,8 +7760,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "17675bd50ecb8c37",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7529,8 +7787,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "1f8061f66668a4ad",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7556,8 +7814,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "1834447f648e6877",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7583,8 +7841,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "5bb0609d7e9130fd",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7610,8 +7868,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "2776d5072fac1797",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7637,8 +7895,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "899f2447d1eff727",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7664,8 +7922,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "86cef2f0174cd79d",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7691,8 +7949,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "48d26af8c2e214cd",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7718,8 +7976,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "b4da9e177f83a7dd",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7745,8 +8003,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "c593bfe03313076b",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7772,8 +8030,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "6b5e7a1770f8c83e",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7799,8 +8057,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "8630f317b81abd50",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7826,8 +8084,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "7ce651ab69ef5464",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7853,8 +8111,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "7f004054ea9f84a9",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7880,8 +8138,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "54d6af12ec1e74d7",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7907,8 +8165,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "242285efd7cfdee2",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7934,8 +8192,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "f4e16f1629cf20bf",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7961,8 +8219,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "00b70cb168281fa8",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -7988,8 +8246,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "f3086ac66666b12f",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8015,8 +8273,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "0fd84e1855143532",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8042,8 +8300,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "9be053fa509e3359",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8069,8 +8327,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "2f4a33f1007092f7",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8096,8 +8354,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "2f4a33f1007092f7",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8123,8 +8381,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "0bfb0d709936b5de",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8150,8 +8408,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "ee75be0a01d8460c",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8177,8 +8435,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "bdc0f8e69cbd6d39",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8204,8 +8462,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "7777fe0e7afdf55e",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8231,8 +8489,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "184d14bef426858b",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8258,8 +8516,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "c3bbc7182593967a",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8285,8 +8543,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "5708652ffbb1fd93",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8312,8 +8570,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "e17be5d6593eba24",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8339,8 +8597,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "bbac10b8179af96e",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8366,8 +8624,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "36b91e2c239c8089",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8393,8 +8651,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "7295ac9ebc02840b",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8420,8 +8678,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "a0bc21c514eaa640",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8447,8 +8705,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "c6635d8aabdc158c",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8474,8 +8732,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "5b1555c43386a78a",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8501,8 +8759,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "cfee55011ec43bd3",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8528,8 +8786,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "1ce6ca0e69f4000f",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8555,8 +8813,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "e35507c1fe7498b2",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8582,8 +8840,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "52e27ba9b5376035",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8609,8 +8867,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "f7d51f3269c7cc7a",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8636,8 +8894,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "5592e56b68c7505c",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8663,8 +8921,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "343ab2aa45702e28",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8690,8 +8948,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "4d7f2654a243720b",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8717,8 +8975,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "286bc9371af80a72",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8744,8 +9002,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "977ddbb94a947485",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8771,8 +9029,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "9b48a2dffcfab97e",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8798,8 +9056,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "28cf4c66d299f07d",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8825,8 +9083,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "68ced623e1adeabe",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8852,8 +9110,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "c70382ad99ab9bb3",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8879,8 +9137,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "36cf820356592b9e",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8906,8 +9164,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "5aa06aa099c32d5e",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8933,8 +9191,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "3d8c2c329f243c74",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8960,8 +9218,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "e1404ce0d2ae6bbc",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -8987,8 +9245,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "68cc424fba1ef2a8",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -9014,8 +9272,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "2a68126dc1f00326",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -9041,8 +9299,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "1ace4f76b3dc47be",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -9068,8 +9326,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "94f1c7f283a24f1b",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -9095,8 +9353,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "0059a6de128c8e12",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -9122,8 +9380,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "feedc56870ed1c47",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -9149,8 +9407,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "c213607eec222026",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -9176,8 +9434,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "d1f03664ee75617d",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -9203,8 +9461,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "5ea7665e8c0b83fa",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -9230,8 +9488,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "2764c3736c088b8f",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -9257,8 +9515,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "49f557fdcbb21842",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -9284,8 +9542,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "65fccceff0313d86",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -9311,8 +9569,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/field-path-project.ts#grantsWhole: not exported; v:apps/field-path-project.ts#groupByHead: not exported; v:apps/field-path-project.ts#isPlainObject: not exported; v:apps/field-path-project.ts#project: no oracle; v:apps/field-path-project.ts#projectRec: not exported)",
       "key": {
         "mutation": "230534aa833485e6",
-        "program": "26c47c5aa604231b",
-        "shared": "73468ec9b10d873a"
+        "program": "d06668c1fa5b9f03",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -10872,8 +11130,8 @@
       "equivalence": null,
       "key": {
         "mutation": "c804c4dbfb4a79f4",
-        "program": "74d93295a6370c1b",
-        "shared": "73468ec9b10d873a"
+        "program": "59babb961ec8d3e2",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -10918,8 +11176,8 @@
       "equivalence": null,
       "key": {
         "mutation": "1d3085de5646994a",
-        "program": "74d93295a6370c1b",
-        "shared": "73468ec9b10d873a"
+        "program": "59babb961ec8d3e2",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -10964,8 +11222,8 @@
       "equivalence": null,
       "key": {
         "mutation": "876180726ae00043",
-        "program": "74d93295a6370c1b",
-        "shared": "73468ec9b10d873a"
+        "program": "59babb961ec8d3e2",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11011,8 +11269,8 @@
       "equivalence": null,
       "key": {
         "mutation": "2b18b83f5b399ae9",
-        "program": "74d93295a6370c1b",
-        "shared": "73468ec9b10d873a"
+        "program": "59babb961ec8d3e2",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11057,8 +11315,8 @@
       "equivalence": null,
       "key": {
         "mutation": "2ecfd624a673000c",
-        "program": "74d93295a6370c1b",
-        "shared": "73468ec9b10d873a"
+        "program": "59babb961ec8d3e2",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11094,8 +11352,8 @@
       "equivalence": null,
       "key": {
         "mutation": "0a1bbd10ec0cb02f",
-        "program": "74d93295a6370c1b",
-        "shared": "73468ec9b10d873a"
+        "program": "59babb961ec8d3e2",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11121,8 +11379,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "a11bb9b69e3c992a",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11148,8 +11406,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "2cbb6fc8a61a5b95",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11175,8 +11433,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "14d836a77e2c3dae",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11202,8 +11460,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "1c4e3f914fa631f2",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11229,8 +11487,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "4e0273c124f74ddc",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11256,8 +11514,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "b7a0a840f96c5cdb",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11283,8 +11541,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "49aede60d6fad8cc",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11310,8 +11568,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "3659e0e26ba9be3d",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11337,8 +11595,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "44e188e2e90e2f91",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11364,8 +11622,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "3783c558dfb95604",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11391,8 +11649,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "779d95f68e9b6ca7",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11418,8 +11676,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "ca422683c8f7e50a",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11445,8 +11703,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "60265c5b2b3d16c6",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11472,8 +11730,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "abd25e53fe2f8ec0",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11499,8 +11757,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "efe645c89b63ac8f",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11526,8 +11784,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "b44cd7f11aef1fe7",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11553,8 +11811,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "c89169cb89b6ffb1",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11580,8 +11838,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "219bb898b5201d7a",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11607,8 +11865,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "0c44d0e7e1bbea69",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11634,8 +11892,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "f00efd8470850a63",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11661,8 +11919,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "467439a4cbe4e149",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11688,8 +11946,8 @@
       "detail": "no case of the modules that can reach it is compared in the unmutated run (v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth: no oracle; v:apps/iterative-json-depth-guard.ts#isPlainObject: not exported)",
       "key": {
         "mutation": "c17096de3aab8afe",
-        "program": "f6a32be261b56cfb",
-        "shared": "73468ec9b10d873a"
+        "program": "08f14cf2c8238b0a",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11710,13 +11968,14 @@
         "outside": 349,
         "divergences": 0,
         "flaky": 0,
-        "harness": 0
+        "harness": 0,
+        "cutShort": 343
       },
-      "detail": "v:apps/iterative-role-names.ts#flattenAll: outside {} -> {\"div?\":149}; v:apps/iterative-role-names.ts#flattenPermissions: outside {} -> {\"div?\":200}",
+      "detail": "v:apps/iterative-role-names.ts#flattenAll: outside {} -> {\"div?\":149}; v:apps/iterative-role-names.ts#flattenPermissions: outside {} -> {\"div?\":200}; 343 case(s) had no end and were stopped early, after others of the same function: the difference may be in one of them",
       "key": {
         "mutation": "29f8449aab6b41f9",
-        "program": "1f7fa89727a1bf02",
-        "shared": "73468ec9b10d873a"
+        "program": "74b96bdb5438d76e",
+        "shared": "944458bc6be3ec47"
       }
     },
     {
@@ -11822,8 +12081,8 @@
       "equivalence": null,
       "key": {
         "mutation": "eef134ea7dafd820",
-        "program": "1f7fa89727a1bf02",
-        "shared": "73468ec9b10d873a"
+        "program": "74b96bdb5438d76e",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11929,8 +12188,8 @@
       "equivalence": null,
       "key": {
         "mutation": "0133bc39fbb5b9a6",
-        "program": "1f7fa89727a1bf02",
-        "shared": "73468ec9b10d873a"
+        "program": "74b96bdb5438d76e",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -11951,13 +12210,14 @@
         "outside": 349,
         "divergences": 0,
         "flaky": 0,
-        "harness": 0
+        "harness": 0,
+        "cutShort": 343
       },
-      "detail": "v:apps/iterative-role-names.ts#flattenAll: outside {} -> {\"div?\":149}; v:apps/iterative-role-names.ts#flattenPermissions: outside {} -> {\"div?\":200}",
+      "detail": "v:apps/iterative-role-names.ts#flattenAll: outside {} -> {\"div?\":149}; v:apps/iterative-role-names.ts#flattenPermissions: outside {} -> {\"div?\":200}; 343 case(s) had no end and were stopped early, after others of the same function: the difference may be in one of them",
       "key": {
         "mutation": "32abf24716cc3aa3",
-        "program": "1f7fa89727a1bf02",
-        "shared": "73468ec9b10d873a"
+        "program": "74b96bdb5438d76e",
+        "shared": "944458bc6be3ec47"
       }
     },
     {
@@ -12063,8 +12323,8 @@
       "equivalence": null,
       "key": {
         "mutation": "5b3488bbba951e14",
-        "program": "1f7fa89727a1bf02",
-        "shared": "73468ec9b10d873a"
+        "program": "74b96bdb5438d76e",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -12170,8 +12430,8 @@
       "equivalence": null,
       "key": {
         "mutation": "6026524ddf9d1bee",
-        "program": "1f7fa89727a1bf02",
-        "shared": "73468ec9b10d873a"
+        "program": "74b96bdb5438d76e",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -12192,13 +12452,14 @@
         "outside": 200,
         "divergences": 0,
         "flaky": 0,
-        "harness": 0
+        "harness": 0,
+        "cutShort": 197
       },
-      "detail": "v:apps/iterative-role-names.ts#roleNames: outside {} -> {\"div?\":200}",
+      "detail": "v:apps/iterative-role-names.ts#roleNames: outside {} -> {\"div?\":200}; 197 case(s) had no end and were stopped early, after others of the same function: the difference may be in one of them",
       "key": {
         "mutation": "9cf1f7094b19c201",
-        "program": "1f7fa89727a1bf02",
-        "shared": "73468ec9b10d873a"
+        "program": "74b96bdb5438d76e",
+        "shared": "944458bc6be3ec47"
       }
     },
     {
@@ -12266,8 +12527,8 @@
       "equivalence": null,
       "key": {
         "mutation": "0a84fa2897bfb1cc",
-        "program": "1f7fa89727a1bf02",
-        "shared": "73468ec9b10d873a"
+        "program": "74b96bdb5438d76e",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -12335,8 +12596,8 @@
       "equivalence": null,
       "key": {
         "mutation": "2f2adb53a968a7a6",
-        "program": "1f7fa89727a1bf02",
-        "shared": "73468ec9b10d873a"
+        "program": "74b96bdb5438d76e",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -12357,13 +12618,14 @@
         "outside": 200,
         "divergences": 0,
         "flaky": 0,
-        "harness": 0
+        "harness": 0,
+        "cutShort": 197
       },
-      "detail": "v:apps/iterative-role-names.ts#roleNames: outside {} -> {\"div?\":200}",
+      "detail": "v:apps/iterative-role-names.ts#roleNames: outside {} -> {\"div?\":200}; 197 case(s) had no end and were stopped early, after others of the same function: the difference may be in one of them",
       "key": {
         "mutation": "b8e703f1cbd1d3d6",
-        "program": "1f7fa89727a1bf02",
-        "shared": "73468ec9b10d873a"
+        "program": "74b96bdb5438d76e",
+        "shared": "944458bc6be3ec47"
       }
     },
     {
@@ -12431,8 +12693,8 @@
       "equivalence": null,
       "key": {
         "mutation": "0280e4f2d60f13ed",
-        "program": "1f7fa89727a1bf02",
-        "shared": "73468ec9b10d873a"
+        "program": "74b96bdb5438d76e",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -12500,8 +12762,8 @@
       "equivalence": null,
       "key": {
         "mutation": "44b2e582bd564a65",
-        "program": "1f7fa89727a1bf02",
-        "shared": "73468ec9b10d873a"
+        "program": "74b96bdb5438d76e",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -13624,8 +13886,8 @@
       "equivalence": null,
       "key": {
         "mutation": "b8f722c879b02362",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -13661,8 +13923,8 @@
       "equivalence": null,
       "key": {
         "mutation": "5f2c3d66aa75eb8c",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -13707,8 +13969,8 @@
       "equivalence": null,
       "key": {
         "mutation": "c640eae63e95d7bb",
-        "program": "59e1e2179a75c7d1",
-        "shared": "73468ec9b10d873a"
+        "program": "bd86ea4305d08d54",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -13745,8 +14007,8 @@
       "equivalence": null,
       "key": {
         "mutation": "a7e9da5e1b15edf6",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -13783,8 +14045,8 @@
       "equivalence": null,
       "key": {
         "mutation": "dd475e7ae29d2843",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -13821,8 +14083,8 @@
       "equivalence": null,
       "key": {
         "mutation": "c0fac43ad35e038a",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -13859,8 +14121,8 @@
       "equivalence": null,
       "key": {
         "mutation": "622542ad0fe727a5",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -13897,8 +14159,8 @@
       "equivalence": null,
       "key": {
         "mutation": "d3e641a38a3a3534",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -13935,8 +14197,8 @@
       "equivalence": null,
       "key": {
         "mutation": "a58b0e92355913b6",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -13973,8 +14235,8 @@
       "equivalence": null,
       "key": {
         "mutation": "84a0ea30342b892f",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14011,8 +14273,8 @@
       "equivalence": null,
       "key": {
         "mutation": "ba09f77c04ef83f1",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14049,8 +14311,8 @@
       "equivalence": null,
       "key": {
         "mutation": "4107e510f62120b7",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14087,8 +14349,8 @@
       "equivalence": null,
       "key": {
         "mutation": "0f9f6402efbab0f0",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14125,8 +14387,8 @@
       "equivalence": null,
       "key": {
         "mutation": "5db2765538fbda9e",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14163,8 +14425,8 @@
       "equivalence": null,
       "key": {
         "mutation": "b66e59334120109c",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14201,8 +14463,8 @@
       "equivalence": null,
       "key": {
         "mutation": "023f98c480c5717e",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14248,8 +14510,8 @@
       "equivalence": null,
       "key": {
         "mutation": "c1d7191f25b43540",
-        "program": "59e1e2179a75c7d1",
-        "shared": "73468ec9b10d873a"
+        "program": "bd86ea4305d08d54",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14295,8 +14557,8 @@
       "equivalence": null,
       "key": {
         "mutation": "fbe21da68e68f5ee",
-        "program": "59e1e2179a75c7d1",
-        "shared": "73468ec9b10d873a"
+        "program": "bd86ea4305d08d54",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14333,8 +14595,8 @@
       "equivalence": null,
       "key": {
         "mutation": "6a8ba6f405eb85d8",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14371,8 +14633,8 @@
       "equivalence": null,
       "key": {
         "mutation": "ef344007cde90c1d",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14409,8 +14671,8 @@
       "equivalence": null,
       "key": {
         "mutation": "5cb416c1ba3f2b77",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14447,8 +14709,8 @@
       "equivalence": null,
       "key": {
         "mutation": "754c51e77a59838b",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14485,8 +14747,8 @@
       "equivalence": null,
       "key": {
         "mutation": "3857d4de273a7855",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14523,8 +14785,8 @@
       "equivalence": null,
       "key": {
         "mutation": "b412f922e8f6426b",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -14561,8 +14823,8 @@
       "equivalence": null,
       "key": {
         "mutation": "973e2bc66b5bfb3b",
-        "program": "173dbcd73639addc",
-        "shared": "73468ec9b10d873a"
+        "program": "b8113447d134a2db",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -30787,8 +31049,8 @@
       "equivalence": null,
       "key": {
         "mutation": "57bf43fc60ae6d0e",
-        "program": "b005556fc7949228",
-        "shared": "73468ec9b10d873a"
+        "program": "28589739f6220dc5",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -33218,9 +33480,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "1d5b978c200276f6",
-        "program": "7d66af77d10f00c2",
-        "shared": "73468ec9b10d873a"
+        "mutation": "ffb01b83a82731b5",
+        "program": "acb79e2367b930ad",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -33266,8 +33528,8 @@
       "equivalence": null,
       "key": {
         "mutation": "52db500249aea5e3",
-        "program": "e2f36454cf3bde20",
-        "shared": "73468ec9b10d873a"
+        "program": "6391ff7a6117bcf8",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -33389,9 +33651,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "91c5839d511cf99d",
-        "program": "3129e8342cf1fff1",
-        "shared": "73468ec9b10d873a"
+        "mutation": "b7772343f7bab47c",
+        "program": "b10e790d9da9f6b7",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -33470,8 +33732,8 @@
       "equivalence": null,
       "key": {
         "mutation": "9d5868cc0e31ca81",
-        "program": "0f58ea5046f40ec7",
-        "shared": "73468ec9b10d873a"
+        "program": "d397c99710f4dec3",
+        "shared": "9f8fefbd28b08624"
       }
     },
     {
@@ -33664,8 +33926,8 @@
       "equivalence": null,
       "key": {
         "mutation": "fb3d06a4e89fe724",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     },
     {
@@ -33724,8 +33986,8 @@
       "equivalence": null,
       "key": {
         "mutation": "8fa40495e8471537",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     },
     {
@@ -33784,8 +34046,8 @@
       "equivalence": null,
       "key": {
         "mutation": "bba93ea05f11adb2",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     },
     {
@@ -33853,8 +34115,8 @@
       "equivalence": null,
       "key": {
         "mutation": "a9197aa87ef49df6",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     },
     {
@@ -33922,8 +34184,8 @@
       "equivalence": null,
       "key": {
         "mutation": "9efe0805129a85c8",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     },
     {
@@ -33985,8 +34247,8 @@
       "equivalence": null,
       "key": {
         "mutation": "511bc3e69c04a77c",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     },
     {
@@ -34048,8 +34310,8 @@
       "equivalence": null,
       "key": {
         "mutation": "e1e2d83339436075",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     },
     {
@@ -34124,8 +34386,8 @@
       "equivalence": null,
       "key": {
         "mutation": "852adede36479de4",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     },
     {
@@ -34200,8 +34462,8 @@
       "equivalence": null,
       "key": {
         "mutation": "ec1b9a07c2a43fca",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     },
     {
@@ -34272,8 +34534,8 @@
       "equivalence": null,
       "key": {
         "mutation": "d712facab8578e7b",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     },
     {
@@ -34343,8 +34605,8 @@
       "equivalence": null,
       "key": {
         "mutation": "abe3dff11e28107e",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     },
     {
@@ -34414,8 +34676,8 @@
       "equivalence": null,
       "key": {
         "mutation": "f7ff6f97360abae7",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     },
     {
@@ -34490,8 +34752,8 @@
       "equivalence": null,
       "key": {
         "mutation": "f0bcee504e3963a9",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     },
     {
@@ -34560,8 +34822,8 @@
       "equivalence": null,
       "key": {
         "mutation": "c7cc40d2e70beaea",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     },
     {
@@ -34630,8 +34892,8 @@
       "equivalence": null,
       "key": {
         "mutation": "479b8a4b880171ba",
-        "program": "83842ec6ffb808e0",
-        "shared": "4033b9b417791d31"
+        "program": "a643dbf9f7c3fa05",
+        "shared": "b028ee0ea0bfaa5a"
       }
     }
   ]
