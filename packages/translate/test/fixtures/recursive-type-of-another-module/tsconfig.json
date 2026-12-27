@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "esnext",
+    "skipLibCheck": true,
+    "types": [],
+    "erasableSyntaxOnly": false
+  },
+  "files": ["again.ts", "cycle-a.ts", "cycle-b.ts", "declines.ts", "formula.ts", "formulas.ts", "input.ts", "matcher.ts", "refused.ts", "same.ts", "third.ts", "tree.ts", "trees.ts"]
+}

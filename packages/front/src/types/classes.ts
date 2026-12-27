@@ -317,7 +317,7 @@ const ownerCollections = new WeakMap<CheckerAdapter, Map<string, OwnerCollection
  * function of the program alone, so it is never rolled back with a module's caches. */
 export const importedRecordClasses = new WeakMap<CheckerAdapter, Map<string, RecordClassMembers>>()
 
-function ownerCollection(ctx: TypeMapContext, file: SourceFile): OwnerCollection {
+export function ownerCollection(ctx: TypeMapContext, file: SourceFile): OwnerCollection {
   let byFile = ownerCollections.get(ctx.adapter)
   if (byFile === undefined) ownerCollections.set(ctx.adapter, (byFile = new Map()))
   const key = `${ctx.repoRoot}\u0000${file.fileName}`
@@ -332,7 +332,7 @@ function ownerCollection(ctx: TypeMapContext, file: SourceFile): OwnerCollection
   const collecting = collectingOf(ctx.adapter)
   collecting.push(owner)
   try {
-    collectTypeDecls(owner.ctx, [file])
+    collectTypeDecls(owner.ctx, [file], "types")
   } catch (error) {
     byFile.delete(key)
     throw error

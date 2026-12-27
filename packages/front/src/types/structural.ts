@@ -485,7 +485,8 @@ function namedRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeI
  * variant, and the remaining fields must be the variant record's own (same
  * names, optionality and types). Undefined when no union claims them. */
 function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], ownUnions: readonly TypeId[] | undefined): TypeId | undefined {
-  const declared = [...caches(ctx).chosenVariants.keys()].flatMap((alias) => caches(ctx).decls.get(caches(ctx).ids.get(alias) ?? "") ?? [])
+  const chosen = [...caches(ctx).chosenVariants.keys()].flatMap((alias) => caches(ctx).ids.get(alias) ?? [])
+  const declared = [...caches(ctx).foreign.unions.values(), ...chosen].flatMap((id) => caches(ctx).decls.get(id) ?? [])
   // The fields' own unions first (T-P2-82): the unions whose member type literal they were mapped from. Only when none of
   // them claims the fields (an instantiation whose fields differ) does every union compete.
   if (ownUnions !== undefined) {

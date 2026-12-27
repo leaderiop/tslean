@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2022",
+    "skipLibCheck": true,
+    "types": [],
+    "erasableSyntaxOnly": false
+  },
+  "files": ["back.ts", "barrel.ts", "holders.ts", "input.ts", "ring-a.ts", "ring-b.ts", "of-values.ts", "types.ts", "values.ts"]
+}

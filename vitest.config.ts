@@ -371,6 +371,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/spread-of-a-variant.test.ts",
   "packages/translate/test/callback-built-list.test.ts",
   "packages/translate/test/restricted-on-return.test.ts",
+  "packages/translate/test/recursive-type-of-another-module.test.ts",
   "packages/translate/test/unknown-elements-in-constants.test.ts",
   "packages/translate/test/typeof-value-in-constants.test.ts",
   "packages/translate/test/unknown-tuple-member-narrowing.test.ts",

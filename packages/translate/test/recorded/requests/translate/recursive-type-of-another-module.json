@@ -1,0 +1,3 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/recursive-type-of-another-module/tsconfig.json"}
+]

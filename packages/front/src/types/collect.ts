@@ -18,15 +18,19 @@ import { callableObjectRefusal, callableShape, inheritedFieldRefusal, unsettledR
 import { isAmbientClass, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./classes.ts"
 import type { RecordClassShape } from "./classes.ts"
 import { chooseVariants } from "./map-type.ts"
+import { knowOtherModules } from "./other-modules.ts"
+import type { Reach } from "./other-modules.ts"
 
 /** Pre-pass: collect the named top-level declarations (interfaces, enums,
  * type aliases, classes) of the mapped files into the context caches, so
  * later `mapType` calls resolve `ref`s. Recursive declarations work: the decl
  * id is registered before the fields map. Only top-level declarations are
- * collected (v0 scope). */
+ * collected (v0 scope). `reach` says which imports lead to the types of other
+ * modules: all, or those of the type declarations when only these are mapped. */
 export function collectTypeDecls(
   ctx: TypeMapContext,
   files?: readonly SourceFile[],
+  reach: Reach = "module",
 ): ReadonlyMap<string, TsirTypeDecl> {
   // A declaration whose type is out of the checker's reach must not end the extraction of the project in an uncaught panic.
   // Two causes are known: it spells a numeric literal past the double range, or names something that does (`type U = T |
@@ -36,6 +40,7 @@ export function collectTypeDecls(
   // for the infinite literal (decided by class) and `TSL-E241` naming the query for any other panic. Each retry sets one more
   // declaration aside, so the loop ends. Only a `CheckerPanicError` is caught here: any other error is a defect and is thrown.
   const aside = new Map<string, SetAside>()
+  knowOtherModules(ctx, reach)
   const checkpoint = checkpointTypeMap(ctx)
   for (;;) {
     const progress: CollectProgress = { current: undefined }

@@ -3,7 +3,7 @@ import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 import { holdsUnknown } from "../unknown-holders.ts"
 import type { TsirField, TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile, TypeRef } from "../tsapi.ts"
-import { SyntaxKind, certain } from "../tsapi.ts"
+import { type CheckerPanicError, SyntaxKind, certain } from "../tsapi.ts"
 import { findEmbeddedDiagnostic } from "../lower/context.ts"
 import { declaredTypeNames, namesAType } from "./naming.ts"
 import { mapType, nameSpelledAt } from "./map-type.ts"
@@ -399,6 +399,14 @@ class TypeMapCaches {
   /** The refusal of each alias that did not map, by its name (T-P6-208). A later use of the union it declares is refused with it,
    * never mapped again: its members have no variant. */
   readonly refusedUnions: Map<string, Diagnostic> = new JournaledMap<string, Diagnostic>(this.#journal)
+  /** The declaration that each object type and union was mapped to, by its checker type id: what other modules are told of the types
+   * that stay in this one (T-P6-413). No mapping of this module reads it. */
+  readonly declared: Map<number, TypeId> = new JournaledMap<number, TypeId>(this.#journal, { unread: true })
+  /** What the module knows of the types that stay in other modules (`knowOtherModules`, T-P6-413). Written once, before the module's
+   * own types are collected, so no rollback concerns it. */
+  readonly foreign: ForeignTypes = {
+    ids: new Set(), named: new Set(), bySymbol: new Map(), byType: new Map(), unions: new Map(), refusedTypes: new Map(), refusedUnions: new Map(), cyclic: new Set(), failed: undefined,
+  }
   /** The records that their fields alone decided, by id. A later declaration may have the same fields (`unsettledRecords`). */
   readonly shapeRecords: Map<TypeId, ShapeRecord> = new JournaledMap(this.#journal)
   /** What an earlier collection pass found for the records of `shapeRecords` once every declaration was mapped (T-P6-208): the
@@ -492,7 +500,7 @@ class TypeMapCaches {
 
   /** True when some name of `ids` maps to `id`. */
   isNamed(id: TypeId): boolean {
-    return this.#namedCount.has(id)
+    return this.#namedCount.has(id) || this.foreign.named.has(id)
   }
 
   /** The registered unions, in no particular order. */
@@ -528,6 +536,29 @@ class TypeMapCaches {
     this.#journal.rollback(cp.mark)
     this.diagnostics.length = cp.atDiagnostics
   }
+}
+
+/** A named type that its module refuses. */
+export interface RefusedType {
+  readonly name: string
+  readonly module: string
+  readonly cause: Diagnostic
+}
+
+/** The types that stay in other modules: the ids of the declarations, those that have a name, and the declaration of a type by its
+ * symbol, by its own checker id or by the members of the union it is. */
+interface ForeignTypes {
+  readonly ids: Set<string>
+  readonly named: Set<TypeId>
+  readonly bySymbol: Map<number, TypeId>
+  readonly byType: Map<number, TypeId>
+  readonly unions: Map<string, TypeId>
+  readonly refusedTypes: Map<number, RefusedType>
+  readonly refusedUnions: Map<string, RefusedType>
+  /** The modules on a cycle of modules whose types name each other: they give nothing. */
+  readonly cyclic: Set<SourceFile>
+  /** The failure of the checker on one of the modules it reaches. */
+  failed: CheckerPanicError | undefined
 }
 
 interface CheckpointData {
@@ -573,6 +604,9 @@ export function createTypeMapContext(input: {
 export function declarations(ctx: TypeMapContext): ReadonlyMap<string, TsirTypeDecl> {
   return caches(ctx).decls
 }
+
+/** Whether a registered declaration is one of another module, which only that module declares (T-P6-413). */
+export const isOfAnotherModule = (ctx: TypeMapContext, id: string): boolean => caches(ctx).foreign.ids.has(id)
 
 /** The span of the registered declaration `id` (T-P0-27, EL-COMP-005 §2): the top-level statement of a named type, and
  * for a synthesized one the earliest site in the module's source at which the mapper mapped a type to it, registering it
@@ -756,7 +790,7 @@ function isNamedDeclaration(ctx: TypeMapContext, decl: TsirTypeDecl): boolean {
  * every synthesized declaration its content refers to, stopping at a named one, as a fresh mapping of the type at `at`
  * notes them. A path of the mapper that answers a type with an already-registered declaration (the instances cache, an
  * unnamed union met again, an alias expansion) calls it, so the earliest site never depends on which site the mapper
- * met first. Every declaration of the mapper is its own module's (the collection reads that file only); a ref to a
+ * met first. The site of a declaration of another module is read there, never here; a ref to a
  * built-in (`lib:`) has no declaration here and is skipped. */
 export function noteReusedSites(ctx: TypeMapContext, type: TsirType, at: Node): void {
   const seen = new Set<string>()

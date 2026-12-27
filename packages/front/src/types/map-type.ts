@@ -8,8 +8,9 @@ import { refuse } from "../diagnostics.ts"
 import { spanOf } from "../span.ts"
 import { accessorRefusal } from "../ownership/realm.ts"
 import { dataClassOfType, effectUnionOf, mapEffectType, mapEffectUnion } from "../adapters/effect.ts"
-import { caches, checkpointTypeMap, declareType, mappedOnce, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
+import { caches, checkpointTypeMap, declareType, isOfAnotherModule, mappedOnce, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
+import { refusedAtUse, typeOfAnotherModule } from "./other-modules.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { CONVENTIONAL_TAGS, absentKinds, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
 import { callableObjectRefusal, callableShape, constantFields, fieldSignature, heldFields, inheritedFieldRefusal, hasOwnRecord, mapObject, mapTuple, namedUnionOf, objectRecordIdentity } from "./structural.ts"
@@ -161,8 +162,18 @@ function mapKind(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number
   return mappedOnce(ctx, "structural", type, at, depth, maxDepth, () => mapStructure(ctx, type, at, depth))
 }
 
-/** The mapping of a type that holds other types: a union, an intersection, a list, a tuple or an object type. */
+/** The mapping of a type that holds other types: a union, an intersection, a list, a tuple or an object type. One that stays in another
+ * module is a reference to its declaration there (T-P6-413). */
 function mapStructure(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic {
+  const known = typeOfAnotherModule(ctx, type)
+  if (known !== undefined) return known
+  const mapped = mapParts(ctx, type, at, depth)
+  if (isDiagnostic(mapped)) return refusedAtUse(ctx, type, at, mapped)
+  if (mapped.k === "ref") caches(ctx).declared.set(ctx.adapter.typeId(type), mapped.decl)
+  return mapped
+}
+
+function mapParts(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic {
   const adapter = ctx.adapter
   const facts = adapter.typeFacts(type)
   if (facts.has("union")) {
@@ -324,7 +335,7 @@ const unionAliasesOf = new WeakMap<TypeMapContext, ReadonlyMap<string, readonly 
 
 /** The identity of a union's members without the nils: their checker type ids, in no order. `undefined` unless there are two or
  * more and each is an object type: no other union has a declaration that an alias names. */
-function membersKey(ctx: TypeMapContext, parts: readonly CheckerType[]): { readonly key: string; readonly nilable: boolean; readonly rest: readonly CheckerType[] } | undefined {
+export function membersKey(ctx: TypeMapContext, parts: readonly CheckerType[]): { readonly key: string; readonly nilable: boolean; readonly rest: readonly CheckerType[] } | undefined {
   const { rest, none } = splitNils(ctx, parts)
   if (rest.length < 2 || !rest.every((part) => ctx.adapter.typeFacts(part).has("object"))) return undefined
   return { key: rest.map((part) => ctx.adapter.typeId(part)).sort((a, b) => a - b).join(), nilable: none !== undefined, rest }
@@ -372,12 +383,20 @@ function spellsMembers(ctx: TypeMapContext, target: Node, key: string): boolean 
  * of them and the union a test leaves have the members of `U`, so all are at the declaration `U`. Among the aliases with these
  * members it is the first in source order that spells them, before one that takes them from another type; and among those,
  * one that adds no nil. The answer is read from the declarations, so it is the same whichever alias is mapped first, and while
- * one of them is in flight. `undefined` when no alias of the module has these members. */
+ * one of them is in flight. A union that stays in another module is its declaration there, given by its id (T-P6-413), whatever alias of
+ * this module takes its members. `undefined` when no alias has these members. */
 export function declaredUnionOf(ctx: TypeMapContext, parts: readonly CheckerType[]): string | undefined {
   const members = membersKey(ctx, parts)
   if (members === undefined) return undefined
-  return declaringAlias(ctx, members.key)?.name
+  return caches(ctx).foreign.unions.get(members.key) ?? declaringAlias(ctx, members.key)?.name
 }
+
+/** The unions that the aliases of the module declare: their members ({@link membersKey}) and the alias that declares each. */
+export const unionsByMembers = (ctx: TypeMapContext): readonly (readonly [members: string, alias: string])[] =>
+  [...(unionAliases(ctx)?.keys() ?? [])].flatMap((key) => {
+    const alias = declaringAlias(ctx, key)?.name
+    return alias === undefined ? [] : [[key, alias] as const]
+  })
 
 /** The alias that declares the union with the members `key` ({@link declaredUnionOf}). */
 function declaringAlias(ctx: TypeMapContext, key: string): UnionAlias | undefined {
@@ -440,7 +459,7 @@ function spelledTags(ctx: TypeMapContext, target: Node, tagOf: ReadonlyMap<numbe
  * value of the type are at one record. `undefined` when no declared union has the member. */
 export function declaredVariantOf(ctx: TypeMapContext, type: CheckerType): TypeId | undefined {
   const variants = caches(ctx).variantRecords.get(ctx.adapter.typeId(type)) ?? []
-  const own = variants.find(({ union }) => caches(ctx).ids.get(idName(union)) === union)
+  const own = variants.find(({ union }) => caches(ctx).ids.get(idName(union)) === union || isOfAnotherModule(ctx, union))
   if (own !== undefined) caches(ctx).claimedUnions.add(own.union)
   return own?.record
 }
@@ -448,7 +467,7 @@ export function declaredVariantOf(ctx: TypeMapContext, type: CheckerType): TypeI
 /** A union, given by its members, whose members without the nils are those of the alias `union`: the declaration of that alias
  * (registered, or mapped here under its name), in an option of the nils when it has any (T-P6-139). */
 export function mapNamedUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: Node, depth: number, union: string): TsirType | Diagnostic {
-  const declared = caches(ctx).ids.get(union)
+  const declared = isOfAnotherModule(ctx, union) ? (union as TypeId) : caches(ctx).ids.get(union)
   if (declared === undefined) {
     // A declaration the collection refused (a field, a cycle through a `Map`, `TSL-E109`) or set aside is not in `ids`: its union is
     // refused with it, never declared again, as its members are at records of their own.
