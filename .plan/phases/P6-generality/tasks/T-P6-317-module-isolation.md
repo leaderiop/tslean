@@ -3,26 +3,34 @@ id: T-P6-317
 title: "One module that Lean rejects sets its whole library to 0 in the score and fails `verify`"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf200-impl-T-P6-317
+claimed_at: 2026-12-27T00:49Z
 size: M
 priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "packages/cli/src/pipeline/module-builds.ts"
   - "packages/cli/src/pipeline/verify.ts"
+  - "packages/cli/src/pipeline/target.ts"
+  - "packages/cli/src/pipeline/locate.ts"
   - "packages/cli/src/tsl-c3.ts"
-  - "packages/cli/src/lean/workspace.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/src/claims.ts"
+  - "packages/cli/src/lean/introspect.ts"
   - "packages/cli/test/module-isolation.test.ts"
-  - "packages/cli/test/fixtures/module-isolation/**"
+  - "packages/cli/test/pipeline.test.ts"
+  - "packages/cli/test/claims.test.ts"
+  - "packages/cli/test/report.test.ts"
+  - "packages/cli/test/fixtures/lean/project-broken-proof.scenario.json"
   - "spec/components/013-tsl-report.md"
-  - "fixtures/README.md"
+  - ".plan/KPI-GATES.md"
   - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-426                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-317 — One module that Lean rejects sets its whole library to 0 in the score and fails `verify`
