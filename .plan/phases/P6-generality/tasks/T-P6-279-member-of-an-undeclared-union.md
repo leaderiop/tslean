@@ -42,7 +42,6 @@ touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/naming.ts"
   - "packages/front/src/types/structural.ts"
-  - "packages/front/src/lower/expr.ts"
   - "packages/front/src/lower/stmt.ts"
   - "packages/tsir/src/flows.ts"
   - "packages/tsir/src/builtins/forms.ts"
@@ -56,6 +55,40 @@ touches:
   - "packages/translate/test/mutation-emit-types.test.ts"
   - "packages/translate/test/constants-of-a-type.test.ts"
   - "packages/translate/test/fixtures/constants-of-a-type/**"
+  - "packages/front/src/lower/expr/index-read.ts"
+  - "packages/front/src/lower/expr/narrowing.ts"
+  - "packages/front/src/lower/expr/object-type.ts"
+  - "packages/front/src/lower/expr/spread-merge.ts"
+  - "packages/front/src/lower/expr/union-key.ts"
+  - "packages/front/src/lower/expr/wider-record.ts"
+  - "packages/cli/test/drt-literal-tag-unions.test.ts"
+  - "packages/front/src/adapters/effect.ts"
+  - "packages/front/src/lower/call-flows.ts"
+  - "packages/front/src/lower/claimed-results.ts"
+  - "packages/front/test/fixtures/literal-tag-unions/input.ts"
+  - "packages/front/test/generic-recursive-interfaces.test.ts"
+  - "packages/front/test/literal-tag-unions.test.ts"
+  - "packages/front/test/schema-union-text-mapper.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/untagged-record-union.test.ts"
+  - "packages/translate/src/effect-types.ts"
+  - "packages/translate/src/expr/declared-types.ts"
+  - "packages/translate/test/checker-string-fidelity.test.ts"
+  - "packages/translate/test/claimed-rest-parameter.test.ts"
+  - "packages/translate/test/constant-false-tag-cast.test.ts"
+  - "packages/translate/test/fixtures/constant-false-tag-cast/input.ts"
+  - "packages/translate/test/field-added-by-predicate.test.ts"
+  - "packages/translate/test/fixtures/field-added-by-predicate/input.ts"
+  - "packages/translate/test/json-parse-of-a-tag.test.ts"
+  - "packages/translate/test/fixtures/json-parse-of-a-tag/**"
+  - "packages/translate/test/literal-tag-unions.test.ts"
+  - "packages/translate/test/narrowed-nilable-variant.test.ts"
+  - "packages/translate/test/fixtures/narrowed-nilable-variant/refused.ts"
+  - "packages/translate/test/nilable-operand-of-or.test.ts"
+  - "packages/translate/test/schema-nested-record.test.ts"
+  - "packages/translate/test/text-cast-to-a-tag.test.ts"
+  - "packages/translate/test/fixtures/text-cast-to-a-tag/input.ts"
+  - "spec/components/005-tsir-v0.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -114,3 +147,6 @@ T-P6-208 decides the record of a member from the unions the module declares, and
 - The rule: an object type that no declaration names leaves every required property whose type is one string or boolean literal out of its record, and says it. The type alone decides; no list of the unions of the program (`program-unions.ts` goes).
 - `types/map-type.ts`, `types/naming.ts`, `types/structural.ts` come back as shared: T-P6-277 is claimed and goes first, this branch rebases over it (message of the orchestrator, 2026-12-27). T-P6-277 changes `recordKey` (the marker of an optional field); this task changes what the key says of the tag.
 - `lower/expr.ts` is split by T-P6-361, which goes first: four functions change here (`kindsOf`, `keptUnion`, `variantsForRecord`, `recordElementKey`), carried to their new modules at the rebase. `expr/type-relations.ts` and `held-types.ts` are shared with T-P6-262, other functions.
+
+### 2026-12-27T10:20Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the modules of the old front `expr.ts` that this task edits (T-P6-361); the files that look up a field of a record by its name and must see its constants too (`call-flows.ts`, `claimed-results.ts`, `adapters/effect.ts`, `effect-types.ts`); the tests whose expectation follows the rule of the constants of a type.
