@@ -3,7 +3,7 @@ id: T-P6-391
 title: "A helper program never outlives the test or command that started it"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: wf199-impl-T-P6-391
 claimed_at: 2026-12-26T23:52Z
 size: M
@@ -55,7 +55,7 @@ On 2026-12-26 a compiled oracle used one full core for 5 h 28 min after its agen
 - [x] Kill the parent with SIGKILL while the helper is in an endless loop: the helper is gone within 5 s, for each kind of helper
 - [x] The same for a normal end, a thrown error and a time-out
 - [x] No extra process per request
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - Less processor time never costs truth: no test is removed, weakened or run less often, unless nothing it reads has changed.
@@ -99,3 +99,22 @@ On 2026-12-26 a compiled oracle used one full core for 5 h 28 min after its agen
 - Deviations: 1. ten paths added to `touches` by two plan commits on main (54a24fbd9 and the one for `packages/drt/src/index.ts`), an estimate miss: the other places that start an oracle, the second copy, two type stubs. 2. `vitest.config.ts`: three rows of `SPAWNING_TESTS` only (§8). 3. The first try of the claim script stopped before its commit and left my own claim edit uncommitted in the primary checkout for a few minutes, lock released; finished under the lock.
 - Open: none
 - Next: reviewer: package suites of cli, drt and translate.
+
+### 2026-12-27T01:19Z · wf199-rev-T-P6-391 · review → done
+- Did: independent review, approved. Two test rows added by the reviewer (§9.2 rule 2), in `packages/drt/test/helper-ends.test.ts`: "a descendant of any depth is killed" and "a helper that keeps starting children leaves none". Their two mutants survived the implementer's tests: `STOP` replaced by signal 0, and the walk of the descendants cut to one level.
+- Diff: inside `touches` plus three `SPAWNING_TESTS` rows (§8); no tracker edit. Every place that starts a program was looked at again: no other one starts an oracle, lake or lean that can run without end.
+- Acceptance:
+  - each kind of helper, each end, bound 5 s: `npx vitest run packages/cli/test/helper-ends.test.ts packages/drt/test/helper-ends.test.ts packages/translate/test/oracle-process.test.ts tests/helper-watch-copy.test.ts tests/vitest-projects.test.ts packages/cli/test/lean-toolchain.test.ts` → exit 0, 86 passed (before the two new rows)
+  - by hand with the real toolchain: `lake env lean` on an endless `#eval`, SIGKILL of the parent: lake and lean (99.5 % of a core) gone at the look 1.5 s later
+  - reviewer sampled 48 runs of the SIGKILL rows and the two new rows of the drt file, 8 at a time, load 33: 48 green
+  - no extra process per request: the two tests the implementer names, read and run
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Mutations, 16 by the reviewer over `helper-watch.ts` (both copies), `toolchain.ts`, `run.ts`, `drt.ts` and the translate support: 12 killed by a failing test; no pid 0 guard → the run is killed (its own group, under `setsid`); a start probe without its limit → the run hangs until its limit; the two survivors above, killed by the new rows.
+- Gate on the tree rebased onto bddb3f475: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/cli packages/drt packages/translate` → exit 0, 432 files, 6447 passed (record e527f4e86b0e318d); static steps of §9.2 rule 3 → exit 3 (its pass); source guards → 273 passed; the listed cross-package files with the copy test → 315 passed; steps 75, 76, 80-lake-oracle, 80-drt-pr, 81 → ok. 81 alone failed twice (3 scenarios) while the corpus library was not built in this worktree; it runs after 75 and 76, and is green after them.
+- Then rebased onto a main that has T-P6-293; what was run again there is in the next line.
+- Baseline-only: yes (no failure)
+- Regenerated artifacts: unchanged (R4: no input of a generator in the diff)
+- Known limit, not a finding: when the watchdog itself is killed, the helpers already on its list are not put on the list of the next one; that takes two kills, and only helpers started before the first one.
+- Deviations of the implementer: 1 to 5 accepted. The claim edit left uncommitted for minutes was its own and is finished on main.
+- Open: none
+- After the rebase onto 8038e9004: the helper, oracle, toolchain and pipeline tests, the source guards, test-tree-purity and unsound-programs-open-tasks (status done) → exit 0, 30 files, 534 passed; the digest of the corpus report → 1 passed; static steps → exit 3 (pass). The three suites were not run again: T-P6-293 changes no start of a process, and this diff changes nothing else.
