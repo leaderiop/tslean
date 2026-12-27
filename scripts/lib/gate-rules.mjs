@@ -183,7 +183,7 @@ export const CHECKS = [
     ["lean-scenarios", "81-lean-scenarios", 75, [...ON_THE_CORPUS, "packages/cli/test/fixtures/lean/", "scripts/lean-scenarios.mjs"], `The runs of Lean that the command line has to survive. ${THROUGH_THE_CORPUS}`],
     ["generality-census", "88-census-generality-fresh", 103, ["fixtures/generality/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-generality.mjs", "scripts/lib/qadi-snapshot.mjs"], `The committed census of the foreign projects is what the pipeline gives now. ${LEFT_TO_THE_SENTINEL}`],
     ["generality-proofs", "89-generality-proofs", 118, ["proof/", "fixtures/generality/"], `The proofs about the foreign projects hold for what the pipeline emits now. ${LEFT_TO_THE_SENTINEL}`],
-    ["report-claims", "90-report-claims", 141, [...ON_THE_CORPUS, "proof/", "fixtures/generality/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], `Each claim of the report survives the check that reads it. ${THROUGH_THE_CORPUS}`],
+    ["report-claims", "90-report-claims", 141, [...ON_THE_CORPUS, "proof/", "fixtures/generality/", "fixtures/analyze-claims/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], `Each claim of the report survives the check that reads it. ${THROUGH_THE_CORPUS}`],
   ].map(([name, step, seconds, when, why]) => ({ name, seconds, builds: true, when, reads: SOURCES, run: [steps(step)], why })),
   {
     name: "foreign-extracts", seconds: 30, when: ["fixtures/generality/"], reads: SOURCES, run: [queued(vitest("packages/cli/test/extract-crash-freedom.test.ts"))],
@@ -209,7 +209,7 @@ export const CHECKS = [
     why: "The suite of a package the change touches; it is built on packages/tsir and the Lean library, and 260 of its test files start Lean through packages/cli/src/lean. (Red db14dcb31, an import cycle that failed in some load orders only, could be green here.)",
   },
   {
-    name: "cli-suite", seconds: 600, builds: true, when: ["packages/cli/src/", "packages/cli/test/"], reads: CODE,
+    name: "cli-suite", seconds: 600, builds: true, when: ["packages/cli/src/", "packages/cli/test/", "fixtures/analyze-claims/"], reads: CODE,
     run: [suite("cli")], why: "The suite of a package the change touches.",
   },
   {
@@ -225,7 +225,7 @@ export const CHECKS = [
     run: [suite("smt")], why: "The suite of a package the change touches.",
   },
   {
-    name: "features", seconds: 360, builds: true, when: ["features/"], reads: ["packages/", "lean/", "proof/", "fixtures/"],
+    name: "features", seconds: 360, builds: true, when: ["features/", "fixtures/analyze-claims/"], reads: ["packages/", "lean/", "proof/", "fixtures/"],
     run: [queued(vitest("features/"))], why: "The scenarios themselves changed.",
   },
   {

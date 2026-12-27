@@ -99,6 +99,14 @@ describe("the table (T-P6-385)", () => {
     expect(commands.flat()).toContain(word)
   })
 
+  it("a document of fixtures/analyze-claims asks for what reads it, not for every check (T-P6-411)", () => {
+    const file = "fixtures/analyze-claims/drt-ran-nothing.json"
+    expect(unknownPaths([file])).toEqual([])
+    const names = pick([file]).filter(({ check }) => check.when !== ALWAYS).map(({ check }) => check.name)
+    expect(names).toEqual(expect.arrayContaining(["cli-suite", "features", "report-claims"]))
+    expect(names).not.toContain("front-suite")
+  })
+
   it("a pattern is the whole path: no other folder, no deeper one, no other character for a dot", () => {
     for (const file of ["old/packages/front/src/a.ts", "stryker.config.d/a.mjs", "tests-old/gate.test.ts", "fixtures/READMEXmd", "packages/front/srcs/a.ts"]) expect(unknownPaths([file]), file).toEqual([file])
   })
