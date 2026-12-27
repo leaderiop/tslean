@@ -15,6 +15,7 @@ touches:
   - "scripts/run-check.mjs"
   - "scripts/lib/test-record.mjs"
   - "scripts/test-record.mjs"
+  - "scripts/lib/test-record-trace.c"
   - "scripts/lib/suite-record.mjs"
   - "tests/test-record.test.ts"
   - ".plan/PROTOCOL.md"
@@ -45,6 +46,8 @@ In three days agents ran test files 11,774 times by name, 893 different files.
 5. `scripts/lib/test-record.mjs` has a copy of the rules of `scripts/lib/suite-record.mjs` for the environment, the installed packages and the versions of the tools (another task held that file during T-P6-374). Make them one module that both use, before anything is reused.
 6. The key holds every variable of the environment but the ones of the session. Measure how often an agent, the pre-merge gate and the check of main get the same key for the same tree, and name the variables that differ. A variable leaves the key only with the reason why no test can see it.
 7. A key says nothing about what another test file leaves in the same vitest worker (`isolate: false`, T-P6-379). Reuse waits for T-P6-379, or the daily run without reuse is the only thing that finds such a difference: say which of the two holds.
+8. The tracer does not see the calls that change the rights, the owner, the times or the length of a file by its path, that watch it, or that ask about its file system (`chmod`, `fchmodat`, `chown`, `utimensat`, `truncate`, `inotify_add_watch`, `statfs` and their other forms). Add them to its table, with a row each in the tests as the other calls have, and measure again.
+9. The shadow report of T-P6-374 printed two skips of red files; both were 30 s timeouts under load. "Zero wrong skips" in instruction 1 means failures that a change caused: a red file that was skipped is run again alone at its commit, and the report names it.
 
 ## Acceptance criteria
 - [ ] A planted failure in a leaf file, a fixture, a Lean file and an installed package each turn the right test red
@@ -66,3 +69,6 @@ In three days agents ran test files 11,774 times by name, 893 different files.
 
 ### 2026-12-26T21:08Z · wf198-impl-T-P6-374 · plan amendment (PROTOCOL §6.3)
 - Instructions 5 to 7 and two `touches` (`scripts/test-record.mjs`, `scripts/lib/suite-record.mjs`), from what T-P6-374 found and could not do inside its own touches.
+
+### 2026-12-27T00:12Z · wf198-rev-T-P6-374 · plan amendment (PROTOCOL §6.3)
+- Instructions 8 and 9 and `scripts/lib/test-record-trace.c` in `touches`, from the review of T-P6-374.
