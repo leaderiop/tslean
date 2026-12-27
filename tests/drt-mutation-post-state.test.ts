@@ -787,7 +787,7 @@ describe("the real runs of the post-state class (T-RUN-12; each builds the oracl
     expect(r.mutants[0]).toMatchObject({ id: "post-ok-stale:apps/backward.ts#bump:c", status: "error" })
     expect(r.mutants[0]!.detail).toContain("the mutant does not compile")
     expect(r.totals).toMatchObject({ mutants: 1, killed: 0, survived: 0, errors: 1, stillborn: 0 })
-    expect(ran.stdout).toContain("errors 1")
+    expect(ran.stdout).toContain(", 0 stillborn, 1 errors; ")
   }, HEAVY)
 
   it("... and on the synthetic path (the generated module of the program does not compile once edited)", async () => {
