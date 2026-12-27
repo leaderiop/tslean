@@ -80,3 +80,6 @@ The model holds `undefined` and `null` as one absent value wherever a type has o
 - `npx vitest run` of `other-absence`, `unsound-programs`, `absence-routes` and `mutation-scope` → 4 files, 56 passed.
 - **Rebase**: the numbers of the revisions only (`spec/README.md` 1.448, EL-COMP-007 1.56).
 - The gate is `node scripts/gate.mjs`; `pnpm check` is deferred to the sentinel (§9.2).
+
+### 2026-12-27T22:35Z · obj-O6-rev-382 · done, the gate
+- The first gate was red on `tests/translate-front-free-guard.test.ts`: my `absence-routes.test.ts` started the front end. It reads a recording now, and Lean compares the values itself; 113 routes, 16 s with that guard. With the recording that the old `exact.ts` gives, the test is red.

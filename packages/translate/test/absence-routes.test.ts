@@ -1,17 +1,19 @@
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
-import { REPO } from "./support/lean-probe.ts"
-import { evaluate, translated, wrongRows } from "./support/unsound-programs.ts"
-import type { NodeOutcome, Row, Run } from "./support/unsound-programs.ts"
+import type { TsirModule } from "@ts-lean/tsir"
+import { type Translation, translate } from "../src/translation.ts"
+import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 
 /** T-P6-425: every way found to bring a value that is `undefined` to a place whose type says `null`, or the reverse, each asked every
  * question a program can ask of an absence. A program is refused, or Lean gives Node's value (or says that the model has none). The
  * programs are generated: one function for each route and question, run for each number of `ARGS`. Without the rule 571 of the runs
  * give a wrong value. */
 
+const recorded = recordings(import.meta.url)
 const ARGS = [0, 1, 2, 3]
 const FILE = "routes.ts"
 
@@ -198,7 +200,7 @@ export function in1(n: number): boolean { const o = { a: n, f: mN(n) } as { read
 export function in2(n: number): boolean { const o: { readonly a: number; readonly f: string | null } = { a: n, f: mN(n) }; const u = o as { readonly a: number; readonly f?: string } as UA; return "f" in u }
 export function in3(n: number): boolean { const u: UA = mkY<{ readonly a: number; readonly f?: string }>({ a: n }, mN(n)); return "f" in u }
 const c0: string | undefined = undefined
-export function castc(): boolean { return (c0 as string | null) === null }
+export function castc(n: number): boolean { void n;  return (c0 as string | null) === null }
 `
 
 const program = (name: string, [before, value]: readonly [string, string], question: string): string =>
@@ -212,7 +214,11 @@ const SOURCE = [
   OTHERS,
 ].join("\n")
 
-let rows: readonly Row[]
+type Functions = Readonly<Record<string, (n: number) => boolean>>
+
+let functions: Functions
+let module: TsirModule
+let translation: Translation
 
 beforeAll(async () => {
   const root = mkdtempSync(join(tmpdir(), "absence-routes-"))
@@ -221,29 +227,47 @@ beforeAll(async () => {
     writeFileSync(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions, files: [FILE] }))
     writeFileSync(join(root, "package.json"), JSON.stringify({ type: "module" }))
     writeFileSync(join(root, FILE), SOURCE)
-    symlinkSync(join(REPO, "node_modules"), join(root, "node_modules"))
-    const functions = (await import(/* @vite-ignore */ pathToFileURL(join(root, FILE)).href)) as Record<string, (n?: number) => boolean>
-    const runs: Run[] = Object.entries(functions).flatMap(([name, f]) =>
-      (f.length === 0 ? [[]] : ARGS.map((n) => [n])).map((args): Run => {
-        const node: NodeOutcome = { k: "ok", value: { k: "bool", value: f(...args) } }
-        return { key: `${name}(${args.join()})`, file: FILE, name, args, node }
-      }))
-    const extracted = await translated(join(root, "tsconfig.json"), root)
-    const answers = await evaluate(extracted, runs, "AbsenceRoutes")
-    rows = runs.map(({ key, node }) => ({ key, node, together: answers.get(key)!, alone: undefined, excused: false }))
+    functions = (await import(/* @vite-ignore */ pathToFileURL(join(root, FILE)).href)) as Functions
+    const { program } = await recorded(join(root, "tsconfig.json"), { root })
+    module = program.modules[0]!
+    translation = translate(program.modules)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
-}, 600_000)
+})
 
-describe("a value that is one absence at a place that says the other", () => {
-  it("is refused, or Lean gives Node's value", () => {
-    expect(wrongRows(rows, {}).unlisted).toEqual([])
+/** The functions both the front end and the translator accept, with what each gives in Node for each number of `ARGS`. */
+const accepted = (): readonly { readonly name: string; readonly ref: string; readonly node: readonly boolean[] }[] =>
+  Object.entries(functions).flatMap(([name, f]) => {
+    const d = translation.declarations.get(`v:${FILE}#${name}`)
+    return d?.status === "emitted" ? [{ name, ref: d.lean, node: ARGS.map((n) => f(n)) }] : []
   })
 
-  it("the routes that convert the absence are run", () => {
-    const answered = rows.filter((r) => r.together.k === "answer" && r.together.answer.k === "ok")
-    expect(answered.length).toBeGreaterThan(300)
-    expect(answered.map((r) => r.node.k === "ok" && r.node.value.k === "bool" && r.node.value.value)).toEqual(expect.arrayContaining([true, false]))
+/** Prints the runs in which Lean gives another value, or throws. A fault that the model declares is no value. */
+const compared = (name: string, ref: string, node: readonly boolean[]): string =>
+  `#eval IO.println (" ".intercalate ("ran" :: [${ARGS.map((n, i) => `("${name}(${n})", match (show TsLean.JsResult TsLean.TslValue Bool from ${ref} (TsLean.JsNum.int ${n})).run with | some (.ok v) => v == ${node[i]!} | some (.error (.thrown _)) => false | _ => true)`).join(", ")}].filterMap fun r => if r.2 then none else some ("WRONG " ++ r.1)))`
+
+const wrongIn = (output: string): readonly string[] => [...output.matchAll(/WRONG (\S+)/g)].map((m) => m[1]!)
+
+describe("a value that is one absence at a place that says the other", () => {
+  it("is refused, or Lean gives Node's value", async () => {
+    const runs = accepted()
+    const text = [HEADER([module]), ...moduleText(module), ...runs.map((r) => compared(r.name, r.ref, r.node))].join("\n")
+    const { status, output } = await lean(`${text}\n`, { name: "AbsenceRoutes" })
+    expect(wrongIn(output)).toEqual([])
+    expect(status, output).toBe(0)
+    expect(output.match(/\bran\b/g)).toHaveLength(runs.length)
+  }, 600_000)
+
+  it("a run that differs is found", async () => {
+    const { name, ref, node } = accepted().find((r) => r.node.includes(true))!
+    const text = [HEADER([module]), ...moduleText(module), compared(name, ref, node.map((value) => !value))].join("\n")
+    expect(wrongIn((await lean(`${text}\n`, { name: "AbsenceRoutesWrong" })).output)).toHaveLength(ARGS.length)
+  }, 600_000)
+
+  it("the routes that convert the absence are run, with both answers", () => {
+    const runs = accepted()
+    expect(runs.length).toBeGreaterThan(100)
+    expect(new Set(runs.flatMap((r) => r.node))).toEqual(new Set([true, false]))
   })
 })
