@@ -829,10 +829,17 @@ because the marker differs in a slot: `{ a: S; c?: S | undefined } | { b: S }` f
 does, and is refused at `c`.
 
 *A claimed key (T-P6-298).* TypeScript checks at an assignment that a field `f?: S` gets no `undefined`, and takes the program's word
-for it in a cast, in a type predicate (a narrowed read, and the result of `filter` and `find`), and in the parameter of a method, which it
-compares in both directions. Where one of these takes a type whose key `f` may hold `undefined`, or a part that may be anything, to one
+for it in a cast, in a type predicate (a narrowed read, and the result of `filter` and `find`), in the parameter of a method, which it
+compares in both directions, and in an object literal that spreads a value of a type parameter: `{ ...x, f: undefined }` is a `T & { f: undefined }`,
+so it is a `T` whatever `T` says of `f`. A record built at a type whose key `f` has a value, of a source that may write `undefined` there, claims
+the key. Where one of the others takes a type whose key `f` may hold `undefined`, or a part that may be anything, to one
 that says it has a value, the key `f` is claimed. A flow keeps the name of a key, so every field `f` of the program is then read as one
 that may hold `undefined`, in every module, and the finding says that a claim is the reason.
+
+*One absence for the other (T-P6-298).* The model holds `undefined` and `null` as one absent value wherever the type has only one of them. A
+cast (`s as string | null` of a `string | undefined`), and the literal above (`{ ...x, f: null }`), give a value the absence that its type does
+not say, and `=== undefined` would answer for the wrong one. A flow, at any depth, of a value whose type admits `undefined` or `null` into a type
+that admits the other and not this one is refused `TSL-E305`. The left operand of `??` and `||` lands with a value, so its absences are not asked.
 
 What the program writes at the flow is known better than its type says: `{ a, ...(b !== undefined ? { b } : {}) }` holds `b` only
 with a value, and is admitted, at the value and at every place below it that the expression shows: a field of a record built

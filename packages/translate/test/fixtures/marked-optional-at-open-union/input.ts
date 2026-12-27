@@ -77,3 +77,30 @@ export function lostFiltered(n: number): boolean {
   const y = ys[0]
   return y !== undefined && hasE(y)
 }
+type E1 = { readonly a: number; readonly g?: string }
+type UG = { readonly a: number } | { readonly g: string }
+function hasG(u: UG): boolean {
+  return "g" in u
+}
+function writesG<T extends { readonly a: number }>(x: T): T {
+  return { ...x, g: undefined }
+}
+export function lostLiteral(n: number): boolean {
+  return hasG(writesG<E1>({ a: n }))
+}
+
+// One absence taken for the other: refused.
+type E2 = { readonly a: number; readonly h?: string }
+function writesH<T extends { readonly a: number }>(x: T): T {
+  return { ...x, h: null }
+}
+export function lostNull(n: number): boolean {
+  return writesH<E2>({ a: n }).h !== undefined
+}
+function textOf(n: number): string | undefined {
+  return n > 0 ? "s" : undefined
+}
+export function lostUndefined(n: number): boolean {
+  const y = textOf(n) as string | null
+  return y !== null
+}

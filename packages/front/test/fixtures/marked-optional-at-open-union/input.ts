@@ -85,3 +85,49 @@ type A = { readonly a: number }
 function isA(u: U): u is A { return "a" in u }
 export function memberFiltered(us: readonly U[]): readonly A[] { return us.filter(isA) }
 export function memberFound(us: readonly U[]): number { const x = us.find(isA); return x === undefined ? 0 : x.a }
+
+// --- A literal that spreads a value of a type parameter is of that type, whatever it writes.
+type A1 = { readonly a: number }
+type E11 = { readonly a: number; readonly q1?: string }
+function writes1<T extends A1>(x: T): T { return { ...x, q1: undefined } }
+export function literal(n: number): { readonly a: number } | { readonly q1: string } { return writes1<E11>({ a: n }) }
+type E12 = { readonly a: number; readonly q2?: string }
+function writes2<T extends A1>(x: T, k: string | undefined): T { const y: T = { ...x, q2: k }; return y }
+export function literalOfMaybe(n: number, k: string | undefined): { readonly a: number } | { readonly q2: string } { return writes2<E12>({ a: n }, k) }
+type E13 = { readonly a: number; readonly q3?: string }
+function writes3<T extends A1>(x: T, k: boolean): T { return { ...x, q3: k ? undefined : "s" } }
+export function literalArm(n: number, k: boolean): { readonly a: number } | { readonly q3: string } { return writes3<E13>({ a: n }, k) }
+type E14 = { readonly a: number; readonly q4?: string }
+function writes4<T extends { readonly a: number; readonly q4?: string | undefined }>(x: T): T { return { ...x, q4: undefined } }
+export function literalOfConstraint(n: number): { readonly a: number } | { readonly q4: string } { return writes4<E14>({ a: n }) }
+type E15 = { readonly a: number; readonly q5?: string }
+function writes5<T extends A1>(x: T): T { return { ...x, q5: "s" } }
+export function literalOfValue(n: number): { readonly a: number } | { readonly q5: string } { return writes5<E15>({ a: n }) }
+
+// --- A literal at the union itself is refused, and claims nothing of the key elsewhere.
+type U17 = { readonly a: number } | { readonly o1: string }
+export function openBuilt(n: number, k: boolean): U17 { return { a: n, ...(k ? { o1: undefined } : {}) } }
+export function besideOpenBuilt(w: { readonly a: number; readonly o1?: string }): U17 { return w }
+
+// --- One absence taken for the other.
+type E16 = { readonly a: number; readonly z?: string }
+export function writesNull<T extends A1>(x: T): T { return { ...x, z: null } }
+export function nullAtOptional(n: number): boolean { return writesNull<E16>({ a: n }).z === undefined }
+export function writesNullArm<T extends A1>(x: T, k: boolean): T { return { ...x, z: k ? null : "s" } }
+export function nullArm(n: number, k: boolean): boolean { return writesNullArm<E16>({ a: n }, k).z === undefined }
+export function nullAtNil(n: number): boolean { return writesNull<{ readonly a: number; readonly z: undefined }>({ a: n, z: undefined }).z === undefined }
+export function castToNull(s: string | undefined): boolean { const y = s as string | null; return y === null }
+export function castToUndefined(s: string | null): boolean { const y = s as string | undefined; return y === undefined }
+export function castOfField(x: { readonly z: string | undefined }): boolean { const y = x as { readonly z: string | null }; return y.z === null }
+export function castOfList(xs: readonly (string | undefined)[]): readonly (string | null)[] { return xs as readonly (string | null)[] }
+export function castOfFunction(f: () => string | undefined): () => string | null { return f as () => string | null }
+
+// --- The absence is the type's own, or it is not what lands there.
+export function sameNull(n: number): boolean { const x: { readonly a: number; readonly z: string | null } = { a: n, z: null }; return { ...x, z: null }.z === null }
+export function otherOperand(s: string | null | undefined, d: string | undefined): string | undefined { return s ?? d }
+export function otherOperandOr(s: string | null, d: string | undefined): string | undefined { return s || d }
+export function nilOperand(s: string | null): undefined { if (s !== null) throw new Error("x"); return s ?? undefined }
+function runs(f: () => void): number { f(); return 1 }
+export function voidResult(s: string | null): number { return runs(() => s) }
+export function narrowedAbsence(s: string | null | undefined): string | undefined { return s !== null ? s : undefined }
+export function heldAsUnknown(s: string | null): { readonly a: number; readonly u?: unknown } { return { a: 1, u: s } }

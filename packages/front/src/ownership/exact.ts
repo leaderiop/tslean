@@ -984,13 +984,6 @@ function nonRecordKind(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>)
   }
 }
 
-/** The absences a value of a type can be. */
-function nilsOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly undef: boolean; readonly nil: boolean } {
-  const at = unaliased(type, decls)
-  if (at.k !== "option") return { undef: at.k === "undef" || at.k === "void", nil: at.k === "null" }
-  return { undef: at.none !== "null", nil: at.none !== "undef" }
-}
-
 /** Where a value of type `from` flowing into a place of type `to` holds a value
  * whose runtime kind is not an object record at a type naming a declared
  * record (T-P3-15): `const v: Len = xs` with `interface Len { length: number }`
@@ -1026,7 +1019,7 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
   }
   // One absence taken for the other: a cast (`x as S | null`) and a literal that spreads a value of a type parameter
   // (`{ ...x, f: null }`) are at a type with a place for one of them, and the model holds both as no value.
-  if ((dst.k === "option" || dst.k === "undef" || dst.k === "null") && !(dst.k === "option" && isUnknownType(unaliased(dst.some, decls)))) {
+  if (!pairs.keysOnly && (dst.k === "option" || dst.k === "undef" || dst.k === "null") && !(dst.k === "option" && isUnknownType(unaliased(dst.some, decls)))) {
     const [held, said] = [nilsOf(src, decls), nilsOf(dst, decls)]
     if (held.nil && !said.nil) return { path: "", kind: OTHER_NIL.null }
     if (held.undef && !said.undef) return { path: "", kind: OTHER_NIL.undefined }
@@ -1144,7 +1137,7 @@ const NIL_KEY_REASON =
   "the key may be there and hold `undefined` or `null`, where the presence test `in` answers `true`: the record of the union has the key only with a value, so it would say that the key is absent: leave the key out instead, `...(v !== undefined ? { f: v } : {})` (records with no tag, spec 007 §6, T-P6-297)"
 
 /** Added to it where the type says that the key has a value, and the program claims so somewhere (`trustedKeys`). */
-const CLAIMED_KEY = " (a cast, a type predicate or the parameter of a method claims elsewhere in the program that a key of this name has a value, and nothing checks it: T-P6-298)"
+const CLAIMED_KEY = " (a cast, a type predicate, the parameter of a method or a literal that spreads a value of a type parameter claims elsewhere in the program that a key of this name has a value, and nothing checks it: T-P6-298)"
 
 /** Why a flow `nonRecordFlow` found is refused, `kind` being what the value is there. */
 export const flowReason = (kind: string): string =>
@@ -1264,7 +1257,9 @@ function keysOfType(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): K
  *
  *  - in a cast (`x as { f?: T }`), whose operand is a flow site;
  *  - where a type predicate narrows a value, at each read of it, and in what a library call gives back (`xs.filter(isT)`);
- *  - in the parameter of a method, which is compared in both directions.
+ *  - in the parameter of a method, which is compared in both directions;
+ *  - in a literal that spreads a value of a type parameter (`{ ...x, f: undefined }`), whose type is the parameter's and more, so it is
+ *    a `T` whatever `T` says of the key.
  *
  * A flow keeps the name of a key, so a claim about a name is a claim about each field of that name wherever the value goes after it. A
  * field that is claimed is read as one that may hold `undefined`. */
@@ -1281,6 +1276,16 @@ function trustedKeys(program: TsirProgram, sites: Iterable<FlowSite>, decls: Rea
     within.set(key, found)
     return found
   }
+  const valued = (field: TsirField): KnownField => (says(field) && !claimed.has(field.name) ? { ...field, valued: true } : field)
+  const annotated = (): ReadonlyMap<string, TsirTypeDecl> => new Map([...decls].map(([id, decl]) => [id, decl.k === "record" ? { ...decl, fields: decl.fields.map(valued) } : decl] as const))
+  // What a record is built of, by the table where no key is claimed: a source that says of its key what the record says claims nothing.
+  const unclaimed = annotated()
+  const claimBuilt = (expr: TsirExpr): void => {
+    const record = isRecordBuild(expr) ? recordOf(expr.type, decls) : undefined
+    // One built at records with no tag is refused itself (`nilKeyBuilt`), so no value of it goes further.
+    if (record?.exact !== true) return
+    for (const field of record.fields) if (says(field) && fieldWriters(originsOf(expr, unclaimed), field.name, unclaimed).some((writer) => writer.nils.undef)) claimed.add(field.name)
+  }
   const claim = (from: TsirType, to: TsirType): void => {
     const [held, said] = [keysOf(from), keysOf(to)]
     if (said.tight.size === 0 || (!held.any && held.loose.size === 0)) return
@@ -1296,6 +1301,7 @@ function trustedKeys(program: TsirProgram, sites: Iterable<FlowSite>, decls: Rea
     const locals = { get: (id: string): TsirType | undefined => own.get(id) ?? constants.get(id) }
     visit({
       expr: (expr) => {
+        claimBuilt(expr)
         for (const stored of storedTypes(expr, locals, decls)) claim(stored, expr.type)
         if (!isCall(expr)) return
         const given = [...(expr.receiver === null || expr.receiver === undefined ? [] : [expr.receiver]), ...expr.args].map((arg) => arg.type)
@@ -1307,8 +1313,7 @@ function trustedKeys(program: TsirProgram, sites: Iterable<FlowSite>, decls: Rea
     for (const fn of module.functions) inBody(fn.params, (visitor) => walkStmts(fn.body, visitor))
     for (const constant of module.constants) inBody([], (visitor) => walkExpr(constant.value, visitor))
   }
-  const annotated = (field: TsirField): KnownField => (says(field) && !claimed.has(field.name) ? { ...field, valued: true } : field)
-  return { known: new Map([...decls].map(([id, decl]) => [id, decl.k === "record" ? { ...decl, fields: decl.fields.map(annotated) } : decl] as const)), claimed }
+  return { known: annotated(), claimed }
 }
 
 /** The types the place that `expr` reads is declared at: a name, a field (of each record its object may be), an element, or the result
@@ -1892,7 +1897,7 @@ export function analyzeExactness(
         const open = narrowedOpenRecord(expr, locals, decls)
         if (open !== undefined) report(`${describeValue(expr)} is read as ${describeType(expr.type, decls)}, narrower than the records with no tag it is declared at (${open.name}): the model does not hold which member a value is (spec 007 §6, T-P6-160)`)
         for (const [from, to] of holdsOpen ? retypedParts(expr, locals, known) : []) {
-          const claimed = nonRecordPart(from, to, known, new RelatedPairs(true), [typeOrigin(from, known)])
+          const claimed = nonRecordPart(from, to, known, new RelatedPairs(true), [typeOrigin(from, known)], false)
           if (claimed !== undefined) report(`${describeValue(expr)} is read as ${describeType(to, decls)}${claimed.path === "" ? "" : ` at \`${claimed.path}\``}: ${NIL_KEY_REASON}; nothing checks that the value has no such key`)
         }
         const nil = nilKeyBuilt(expr, known)

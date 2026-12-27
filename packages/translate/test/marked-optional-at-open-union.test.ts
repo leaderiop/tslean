@@ -12,7 +12,7 @@ const recorded = recordings(import.meta.url)
  * predicate, was `false` in Lean and `true` in Node. `packages/front/test/marked-optional-at-open-union.test.ts` has every form. */
 const DIR = "packages/translate/test/fixtures/marked-optional-at-open-union"
 const RUN = ["exact", "copied", "inField", "ofRecord", "between", "marked", "markedByName"]
-const LOST = ["lostBetween", "lostPredicate", "lostFiltered"]
+const LOST = ["lostBetween", "lostPredicate", "lostFiltered", "lostLiteral", "lostNull", "lostUndefined"]
 
 describe("an optional field at records with no tag (T-P6-298)", () => {
   it("what flows has in Lean the keys it has in Node", { timeout: 300_000 }, async () => {

@@ -7,7 +7,7 @@ CCR-EL-453 — T-P6-298 (soundness; TSL-S2, TSL-C3; EL-COMP-007 revision 1.59 §
 
 ## spec/components/007-ownership-tier1.md
 
-CCR-EL-453 — T-P6-298 (soundness; TSL-S2, TSL-C3) amends §6 *A key without a value*: which key a flow into records with no tag would lose is decided by the marker of the slot and of the field (`admitsUndefined`, `tsir/0.19`), and a value that a type predicate narrows to such a union is refused where it is read. The marker is believed for a key that nothing in the program claims.
+CCR-EL-453 — T-P6-298 (soundness; TSL-S2, TSL-C3) amends §6 *A key without a value*: which key a flow into records with no tag would lose is decided by the marker of the slot and of the field (`admitsUndefined`, `tsir/0.19`), and a value that a type predicate narrows to such a union is refused where it is read. The marker is believed for a key that nothing in the program claims. A value whose type admits `null` where its place admits `undefined` alone, or the reverse, is refused (*One absence for the other*).
 
 ## spec/components/008-tsl-diagnostics.md
 
