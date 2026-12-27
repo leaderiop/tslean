@@ -1,10 +1,9 @@
-import { pushAll } from "@ts-lean/tsir"
+import { pushAll, metAgain } from "@ts-lean/tsir"
 import { docCommentText, lineCommentText } from "./print.ts"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
 import type { LeanNames } from "./lean-names.ts"
-import { canonicalShape, structureFields } from "./shapes.ts"
+import { canonicalShape, structureFields, typeText } from "./shapes.ts"
 import { declEdges, declarationGroups, isRecursive } from "@ts-lean/tsir"
 import { UNION_SITE_LINE, unionHelperLines, unionInductiveLines, unionMemberIdents } from "./unions.ts"
 import { assertNever } from "./refusal.ts"
@@ -55,7 +54,7 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
 
   const structureLines = (decl: Extract<TsirTypeDecl, { k: "record" }>, indent: string): string[] => {
     const out = [`${indent}structure ${names.site(decl.id, "record")} where`]
-    for (const field of structureFields(decl.fields, names.root, (type, captured) => leanType(type, { ...tctx, captured }))) out.push(`${indent}  ${field.line}`)
+    for (const field of structureFields(decl.fields, names.root, (type, captured) => typeText(type, { ...tctx, captured }))) out.push(`${indent}  ${field.line}`)
     if (decl.fields.length === 0) out.push(`${indent}  unit : Unit := ()`)
     return out
   }
@@ -87,7 +86,7 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
         break
       case "alias":
         mark(decl.id)
-        lines.push(`abbrev ${names.site(decl.id, "alias")} := ${leanType(decl.target, tctx)}`)
+        lines.push(`abbrev ${names.site(decl.id, "alias")} := ${typeText(decl.target, tctx)}`)
         break
       case "union":
         if (abbreviated(decl, unionMemberIdents(decl))) break
@@ -175,7 +174,7 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
     for (const a of aliases.values()) {
       if (ordered.includes(a)) {
         mark(a.id)
-        lines.push(`abbrev ${names.site(a.id, "alias")} := ${leanType(a.target, tctx)}`)
+        lines.push(`abbrev ${names.site(a.id, "alias")} := ${typeText(a.target, tctx)}`)
       }
     }
   }
@@ -186,7 +185,8 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
 /** Whether `type` reaches the alias `target` through aliases and containers
  * (`array`/`option`/`tuple`/`map`/`set`/`fn`/`lib`) without passing a record or
  * a union: the alias-only recursion that denotes no inductive family. */
-function reachesAlias(type: TsirType, target: string, aliases: ReadonlyMap<string, Extract<TsirTypeDecl, { k: "alias" }>>, visited: Set<string>): boolean {
+function reachesAlias(type: TsirType, target: string, aliases: ReadonlyMap<string, Extract<TsirTypeDecl, { k: "alias" }>>, visited: Set<string | object>): boolean {
+  if (metAgain(type, visited)) return false
   switch (type.k) {
     case "ref": {
       if (type.decl === target) return true
@@ -210,19 +210,27 @@ function reachesAlias(type: TsirType, target: string, aliases: ReadonlyMap<strin
  * target (recursively): what a member of a `mutual` group mentions in place of
  * an alias it cannot reference by name. The caller excludes the aliases that
  * cycle among themselves, so this terminates. */
-function expandAliases(type: TsirType, aliases: ReadonlyMap<string, Extract<TsirTypeDecl, { k: "alias" }>>): TsirType {
+function expandAliases(type: TsirType, aliases: ReadonlyMap<string, Extract<TsirTypeDecl, { k: "alias" }>>, made: Map<TsirType, TsirType> = new Map()): TsirType {
+  const known = made.get(type)
+  if (known !== undefined) return known
+  const expanded = expandParts(type, aliases, (part) => expandAliases(part, aliases, made))
+  made.set(type, expanded)
+  return expanded
+}
+
+function expandParts(type: TsirType, aliases: ReadonlyMap<string, Extract<TsirTypeDecl, { k: "alias" }>>, expand: (part: TsirType) => TsirType): TsirType {
   switch (type.k) {
     case "ref": {
       const alias = aliases.get(type.decl)
-      return alias === undefined ? type : expandAliases(alias.target, aliases)
+      return alias === undefined ? type : expand(alias.target)
     }
-    case "array": return { ...type, elem: expandAliases(type.elem, aliases) }
-    case "option": return { ...type, some: expandAliases(type.some, aliases) }
-    case "set": return { ...type, elem: expandAliases(type.elem, aliases) }
-    case "tuple": return { ...type, elems: type.elems.map((e) => expandAliases(e, aliases)) }
-    case "map": return { ...type, key: expandAliases(type.key, aliases), value: expandAliases(type.value, aliases) }
-    case "fn": return { ...type, params: type.params.map((p) => expandAliases(p, aliases)), result: expandAliases(type.result, aliases) }
-    case "lib": return { ...type, args: type.args.map((a) => expandAliases(a, aliases)) }
+    case "array": return { ...type, elem: expand(type.elem) }
+    case "option": return { ...type, some: expand(type.some) }
+    case "set": return { ...type, elem: expand(type.elem) }
+    case "tuple": return { ...type, elems: type.elems.map(expand) }
+    case "map": return { ...type, key: expand(type.key), value: expand(type.value) }
+    case "fn": return { ...type, params: type.params.map(expand), result: expand(type.result) }
+    case "lib": return { ...type, args: type.args.map(expand) }
     default: return type
   }
 }

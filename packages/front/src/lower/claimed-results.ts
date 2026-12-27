@@ -1,4 +1,4 @@
-import { allFields, fieldValueType, isUnknownType, recordsOf, typeTable, type Diagnostic, type TsirExpr, type TsirField, type TsirType } from "@ts-lean/tsir"
+import { allFields, fieldValueType, isUnknownType, recordsOf, typeTable, type Diagnostic, type TsirExpr, type TsirField, type TsirType, canonicalJson, typeKey } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, functionOperand, givenLength, handedByOperands, type BuiltinRef, type TypeResolver } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, type Node, type SignatureRef, type SymbolRef, type TypeRef } from "../tsapi.ts"
 import { resolveOrigin } from "../origin.ts"
@@ -74,7 +74,7 @@ function admits(place: TsirType, given: TsirType, call: ClaimedCall): boolean {
   if (to.k === "option") return admits(to.some, from, call)
   if (alternativesOf(to, call)?.some((member) => admits(member, from, call)) === true) return true
   if (from.k === "lit" && to.k !== "lit") return to.k === (typeof from.value === "string" ? "str" : typeof from.value === "number" ? "num" : "bool")
-  return JSON.stringify(to) === JSON.stringify(from)
+  return canonicalJson(to) === canonicalJson(from)
 }
 
 /** The types a value of a union is one of: the members of a union of kinds (`string | number`), the texts of an enum (`"a" | "b"`);
@@ -97,7 +97,7 @@ function functionOf(arg: TsirExpr | undefined, call: ClaimedCall): Extract<TsirT
  * expression, statement and place that names the parameter counts. */
 function unread(callback: TsirExpr, index: number): boolean {
   const param = callback.k === "lambda" ? callback.params[index] : undefined
-  return callback.k === "lambda" && param !== undefined && !JSON.stringify(callback.body).includes(JSON.stringify(param.id))
+  return callback.k === "lambda" && param !== undefined && !canonicalJson(callback.body).includes(JSON.stringify(param.id))
 }
 
 /** What the library hands to the function at argument 1, at each position the types of its values (`handedByOperands`). */
@@ -300,7 +300,7 @@ function addsFieldsOnly(kept: TsirType, elem: TsirType, call: ClaimedCall): bool
   const table = declarations(call.ctx.types)
   const [stored] = elem.k === "ref" && table.get(elem.decl)?.k === "record" ? recordsOf(elem, table) : []
   const claimed = recordsOf(call.types.resolve(kept), table)
-  const same = (a: TsirField, b: TsirField | undefined): boolean => b !== undefined && a.optional === b.optional && JSON.stringify(call.types.resolve(a.type)) === JSON.stringify(call.types.resolve(b.type))
+  const same = (a: TsirField, b: TsirField | undefined): boolean => b !== undefined && a.optional === b.optional && typeKey(call.types.resolve(a.type)) === typeKey(call.types.resolve(b.type))
   return stored !== undefined && claimed.length > 0 && claimed.every((record) => { const own = allFields(record); return allFields(stored).every((field) => same(field, own.find((other) => other.name === field.name))) })
 }
 
@@ -314,7 +314,7 @@ function claimOfPredicate(call: ClaimedCall): Broken | undefined {
   const result = call.types.resolve(call.type)
   const kept = result.k === "array" ? result.elem : result.k === "option" ? result.some : result
   const elem = list?.k === "array" ? call.types.resolve(list.elem) : undefined
-  if (elem !== undefined && JSON.stringify(call.types.resolve(kept)) === JSON.stringify(elem)) return undefined
+  if (elem !== undefined && typeKey(call.types.resolve(kept)) === typeKey(elem)) return undefined
   if (elem !== undefined && addsFieldsOnly(kept, elem, call)) return undefined
   if (provenPredicate(call, node)) return undefined
   return { at: node, why: "the result has the type the predicate claims of an element, and nothing checks the claim: test the element that is found, or call the member in a form that is modelled (`find(p)`, `filter(p)`)" }

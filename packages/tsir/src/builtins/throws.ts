@@ -1,5 +1,6 @@
 import { PRIMITIVE_KINDS } from "../decls.ts"
 import type { TsirExpr, TsirType } from "../schema.ts"
+import { metAgain } from "../shared-types.ts"
 import { writtenValues, type Initialiser } from "../written-value.ts"
 import { builtinCallOf, GREATEST_TEXT_LENGTH, type BuiltinError, type ThrowArgKind, type ThrowCondition } from "./catalogue.ts"
 import { libCallThrows, type TypeResolver } from "./forms.ts"
@@ -52,16 +53,17 @@ const toInteger = (value: number): number => (Number.isNaN(value) ? 0 : Math.tru
 
 /** Whether converting a value of `type` to a text or a number runs no user code: a primitive, an option of one, or a list of
  * such (its `toString` is `join`). */
-function isPrimitiveThrough(type: TsirType | undefined, types: TypeResolver): boolean {
+function isPrimitiveThrough(type: TsirType | undefined, types: TypeResolver, met: Set<object> = new Set()): boolean {
   if (type === undefined) return false
   const resolved = types.resolve(type)
+  if (metAgain(resolved, met)) return true
   switch (resolved.k) {
     case "option":
-      return isPrimitiveThrough(resolved.some, types)
+      return isPrimitiveThrough(resolved.some, types, met)
     case "array":
-      return isPrimitiveThrough(resolved.elem, types)
+      return isPrimitiveThrough(resolved.elem, types, met)
     case "tuple":
-      return resolved.elems.every((elem) => isPrimitiveThrough(elem, types))
+      return resolved.elems.every((elem) => isPrimitiveThrough(elem, types, met))
     default:
       return PRIMITIVE_KINDS.has(resolved.k)
   }

@@ -4,7 +4,7 @@ import type { TranslatorCode } from "./refusal.ts"
 import type { FixedDetails } from "./externals.ts"
 import { fixedDetails, libraryArgTypes } from "./library-args.ts"
 import { localBuilderRebindings } from "./builders.ts"
-import { idModule, idName, initialisersIn, typeTable, valueCodec } from "@ts-lean/tsir"
+import { idModule, idName, initialisersIn, typeTable, valueCodec, findNode, forEachNode, metAgain } from "@ts-lean/tsir"
 import { externalOperands, formOfValue } from "@ts-lean/tsir/builtins"
 import type { CallForm } from "@ts-lean/tsir/builtins"
 
@@ -157,7 +157,7 @@ const TARGET_PREFIX: Readonly<Record<EdgeKind, string>> = { call: "v:", value: "
 const ID_PREFIX = /^[vltx]:/
 
 /** Visit every id a TSIR value mentions, in the pre-order the serializer
- * walks it (every object under `value`, tagged nodes and untagged records
+ * walks it, a type that several paths lead to once (every object under `value`, tagged nodes and untagged records
  * alike, so no child is skipped: the T-P0-38 hazard of kind-filtered walks).
  * Only the keys of {@link ID_FIELDS} are read: a string literal spelled like
  * an id (`"t:x#y"`) is a value, not a reference.
@@ -186,15 +186,12 @@ function walkIds(value: unknown, modulePath: string, visit: (id: string, edge: E
     }
     if (ID_PREFIX.test(field)) visit(field, undefined, node)
   }
-  JSON.stringify(value, (_key, v: unknown) => {
-    if (v === null || typeof v !== "object" || Array.isArray(v)) return v
-    const node = v as Readonly<Record<string, unknown>>
+  forEachNode(value, (node) => {
     for (const key of Object.keys(node)) {
       const spec = ID_FIELDS[key]
       if (spec === undefined || (spec.kinds !== undefined && !spec.kinds.includes(String(node.k)))) continue
       see(node, key, node[key], spec)
     }
-    return v
   })
 }
 
@@ -313,7 +310,8 @@ const typeParts = (decl: TsirTypeDecl): unknown => (decl.k === "record" ? decl.f
 /** Does `type` mention a function type, through the containers a value keeps its elements in and through aliases? A
  * reference to a record, a union or an enum does not: such a value is a plain `structure` whose own fields are the
  * function-typed places. */
-export function mentionsFunction(type: TsirType, types: TypeDecls, seen: Set<string> = new Set()): boolean {
+export function mentionsFunction(type: TsirType, types: TypeDecls, seen: Set<string | object> = new Set()): boolean {
+  if (type.k !== "fn" && metAgain(type, seen)) return false
   switch (type.k) {
     case "fn":
       return true
@@ -340,18 +338,11 @@ export function mentionsFunction(type: TsirType, types: TypeDecls, seen: Set<str
 
 /** Does `value` (an expression) carry a function that is typed under the declaration's own error type: a local or a
  * parameter of a function type, or a call of one? Such a function is `_ → JsResult ε _` when the declaration is generic. */
-function carriesLocalFunction(value: unknown, types: TypeDecls): boolean {
-  let found = false
-  JSON.stringify(value, (_key, v: unknown) => {
-    if (!found && v !== null && typeof v === "object" && !Array.isArray(v)) {
-      const node = v as Readonly<Record<string, unknown>>
-      if (node.k === "var" && String(node.ref).startsWith("l:") && node.type !== undefined && mentionsFunction(node.type as TsirType, types)) found = true
-      if (node.k === "call" && String(node.callee).startsWith("l:")) found = true
-    }
-    return v
-  })
-  return found
-}
+const carriesLocalFunction = (value: unknown, types: TypeDecls): boolean =>
+  findNode(value, (node) =>
+    (node.k === "var" && String(node.ref).startsWith("l:") && node.type !== undefined && mentionsFunction(node.type as TsirType, types)) ||
+    (node.k === "call" && String(node.callee).startsWith("l:")),
+  ) !== undefined
 
 /** Does the declaration meet the `TsLean.TslValue` error type of a record shape's function-typed field (T-OUT-11)? A
  * record shape is a plain `structure` with no `ε`, so such a field is `_ → JsResult TslValue _`, and a function whose own
@@ -361,23 +352,14 @@ function carriesLocalFunction(value: unknown, types: TypeDecls): boolean {
  *  - it WRITES one: a record literal (`{ g: f }`, `{ ...o, g: f }`) whose function-typed field is given a function typed
  *    under `ε` (a parameter or local of a function type, or a lambda that calls one).
  * A module function or a lambda that closes over no such function instantiates `ε` at the field and stays generic. */
-function meetsFunctionField(decl: Declaration, types: TypeDecls): boolean {
-  let found = false
-  JSON.stringify(emittedParts(decl), (_key, v: unknown) => {
-    if (!found && v !== null && typeof v === "object" && !Array.isArray(v)) {
-      const node = v as Readonly<Record<string, unknown>>
-      if (node.k === "field" && typeof node.name === "string" && "obj" in node && node.type !== undefined && mentionsFunction(node.type as TsirType, types)) found = true
-      if (Array.isArray(node.fields)) {
-        for (const field of node.fields as readonly unknown[]) {
-          const value = (field as { readonly value?: { readonly type?: TsirType } } | null)?.value
-          if (value?.type !== undefined && mentionsFunction(value.type, types) && carriesLocalFunction(value, types)) found = true
-        }
-      }
-    }
-    return v
-  })
-  return found
-}
+const meetsFunctionField = (decl: Declaration, types: TypeDecls): boolean =>
+  findNode(emittedParts(decl), (node) =>
+    (node.k === "field" && typeof node.name === "string" && "obj" in node && node.type !== undefined && mentionsFunction(node.type as TsirType, types)) ||
+    (Array.isArray(node.fields) && (node.fields as readonly unknown[]).some((field) => {
+      const value = (field as { readonly value?: { readonly type?: TsirType } } | null)?.value
+      return value?.type !== undefined && mentionsFunction(value.type, types) && carriesLocalFunction(value, types)
+    })),
+  ) !== undefined
 
 /** Index `modules` as ONE program. */
 export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
@@ -686,12 +668,10 @@ export function programReadsLocalTime(modules: readonly TsirModule[]): boolean {
 
 /** Whether a TSIR value holds a library call whose form satisfies `test`, at any depth. */
 function callsForm(value: unknown, test: (form: CallForm) => boolean): boolean {
-  if (value === null || typeof value !== "object") return false
-  if (Array.isArray(value)) return value.some((item) => callsForm(item, test))
-  const node = value as Record<string, unknown>
-  const form = node["k"] === "libCall" ? formOfValue(node["form"]) : undefined
-  if (form !== undefined && test(form)) return true
-  return Object.keys(node).some((key) => callsForm(node[key], test))
+  return findNode(value, (node) => {
+    const form = node["k"] === "libCall" ? formOfValue(node["form"]) : undefined
+    return form !== undefined && test(form)
+  }) !== undefined
 }
 
 const STATEMENTS: ReadonlySet<string> = new Set(["let", "assign", "expr", "if", "switch", "forOf", "loop", "break", "continue", "return", "throw", "try", "genBlock"] satisfies readonly TsirStmt["k"][])

@@ -715,3 +715,20 @@ describe("the form-driven builders keep their positions typed (T-VAL-06 review)"
     expect(keys).toEqual(new Set([true, false]))
   })
 })
+
+describe("the literal pools of a module (T-P6-382)", () => {
+  it("read a type that several paths lead to once: 40 levels of pairs, in a declaration and in a comparison", () => {
+    const deep = Array.from({ length: 40 }).reduce<TsirType>((t) => ({ k: "tuple", elems: [t, t], readonly: true }), { k: "lit", value: "deep" })
+    const literal = { k: "lit", value: 11, type: numTy }
+    const x = { k: "var", ref: "l:x", type: numTy }
+    const body = [{ k: "expr", value: { k: "tuple", items: [{ k: "eq", l: x, r: literal, type: { k: "bool" } }], type: numTy } }]
+    const mod = {
+      path: "p.ts", constants: [], externals: [], assumptions: [],
+      types: [{ k: "alias", id: "t:p.ts#D", name: "D", target: deep }],
+      functions: [{ k: "function", id: "v:p.ts#f", name: "f", params: [{ id: "l:x", name: "x", type: numTy }], result: numTy, body }],
+    } as unknown as TsirModule
+    const pools = literalPools(mod)
+    expect(pools.strings).toContain("deep")
+    expect(pools.numbers).toEqual(expect.arrayContaining([10, 11, 12]))
+  })
+})

@@ -352,6 +352,14 @@ describe("what a built-in can throw by itself (T-P6-322)", () => {
     expect(claims(call("x:es/Number#prototype.toFixed", value(NUM), [exprOf(literal("2"))]))).toEqual(["RangeError"])
   })
 
+  it("a substitution whose type repeats a part at each of 24 levels is asked once for each of them (T-P6-382)", () => {
+    let asked = 0
+    const pair = (elem: TsirType): TsirType => ({ k: "tuple", readonly: true, get elems() { asked++; return [elem, elem] } })
+    const raw = (leaf: TsirType) => claims(call("x:es/StringConstructor#raw", undefined, [value(REF), value(Array.from({ length: 24 }).reduce<TsirType>(pair, leaf))]))
+    expect([raw(NUM), raw(REF)]).toEqual([[], ["anything"]])
+    expect(asked).toBeLessThan(500)
+  })
+
   it("every substitution of `String.raw` counts, and a live iterator of a map is a built-in one", () => {
     const raw = (...substitutions: TsirType[]) => claims(call("x:es/StringConstructor#raw", undefined, [value(REF), ...substitutions.map(value)]))
     expect([raw(), raw(NUM, STR), raw(NUM, REF), raw(REF, NUM)]).toEqual([[], [], ["anything"], ["anything"]])

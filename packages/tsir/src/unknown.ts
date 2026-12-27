@@ -1,4 +1,5 @@
 import type { TsirType } from "./schema.ts"
+import { someType } from "./shared-types.ts"
 
 /** The TSIR spelling of a value typed `unknown` (T-P0-45, H-14): the opaque type of library origin `unknown`, the
  * spelling TSIR already gave a thrown value and a local whose type it cannot know (`throws.ts`, `flows.ts`). No schema
@@ -16,24 +17,4 @@ export function isUnknownType(type: TsirType): boolean {
 
 /** Does `type` mention the `unknown` carrier anywhere inside it (an element, a field of a structural type, a parameter
  * or the result of a function type, a library type argument)? References are not followed. */
-export function mentionsUnknown(type: TsirType): boolean {
-  switch (type.k) {
-    case "opaque":
-      return isUnknownType(type)
-    case "array":
-    case "set":
-      return mentionsUnknown(type.elem)
-    case "tuple":
-      return type.elems.some(mentionsUnknown)
-    case "option":
-      return mentionsUnknown(type.some)
-    case "map":
-      return mentionsUnknown(type.key) || mentionsUnknown(type.value)
-    case "fn":
-      return type.params.some(mentionsUnknown) || mentionsUnknown(type.result) || (type.throws !== null && mentionsUnknown(type.throws))
-    case "lib":
-      return type.args.some(mentionsUnknown)
-    default:
-      return false
-  }
-}
+export const mentionsUnknown = (type: TsirType): boolean => someType(type, isUnknownType)

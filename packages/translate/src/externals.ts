@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { sharedTypeName, typeKey } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
 import { docCommentText } from "./print.ts"
@@ -81,6 +82,18 @@ function generalisedType(type: TsirType, vars: Map<string, string>): string {
   }
   const known = scalar[type.k]
   if (known !== undefined) return known
+  const variableOf = (): string => {
+    const key = typeKey(type)
+    let variable = vars.get(key)
+    if (variable === undefined) {
+      variable = `α${vars.size}`
+      vars.set(key, variable)
+    }
+    return variable
+  }
+  // A type that is written once (T-P6-382) is a variable, as a type of the program is: its name is in `Shapes.lean`, which this file does not
+  // import. What the variable hides of it is in `fixed` (`typeSays`).
+  if (sharedTypeName(type) !== undefined) return variableOf()
   switch (type.k) {
     case "lit":
       return typeof type.value === "string" ? "TsLean.JsString" : typeof type.value === "number" ? "TsLean.JsNum" : "Bool"
@@ -100,15 +113,8 @@ function generalisedType(type: TsirType, vars: Map<string, string>): string {
       const params = type.params.length === 0 ? ["Unit"] : type.params.map((p) => generalisedType(p, vars))
       return `(${[...params, `TsLean.JsResult ε ${generalisedType(type.result, vars)}`].join(" → ")})`
     }
-    default: {
-      const key = JSON.stringify(type)
-      let variable = vars.get(key)
-      if (variable === undefined) {
-        variable = `α${vars.size}`
-        vars.set(key, variable)
-      }
-      return variable
-    }
+    default:
+      return variableOf()
   }
 }
 
@@ -150,7 +156,10 @@ export function collectExternalSignatures(modules: readonly TsirModule[]): reado
   for (const module of modules) {
     for (const call of index.externalUses(module.path)) {
       const sig = externalSignature(call.ext, call.args, call.type, call.receiver, call.fixed)
-      if (!found.has(sig.name)) found.set(sig.name, sig)
+      const known = found.get(sig.name)
+      // Eight digits, and an id without its punctuation: two calls can have one name, and one constant would make them one function.
+      if (known !== undefined && (known.id !== sig.id || known.decl !== sig.decl)) throw new Error(`ts-lean internal error: external name ${sig.name} denotes two different calls: ${known.id}, ${sig.id}`)
+      found.set(sig.name, known ?? sig)
     }
   }
   return [...found.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))

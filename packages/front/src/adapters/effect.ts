@@ -26,7 +26,7 @@
  * gate is gone, and the translator emits each lowered computation or refuses
  * it, located (TSL-E500), never as something else. */
 import type { Assumption, Diagnostic, LibModelId, SourceSpan, TsirConst, TsirExpr, TsirField, TsirFunction, TsirModule, TsirType, TypeId } from "@ts-lean/tsir"
-import { allFields, isPrimitiveType } from "@ts-lean/tsir"
+import { allFields, isPrimitiveType, findNode, typeKey } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { refuse, type DiagnosticCode } from "../diagnostics.ts"
@@ -702,7 +702,7 @@ export function mapEffectType(ctx: TypeMapContext, type: CheckerType, at: Node, 
 
 // --- channel embedding (EL-COMP-011 §4 "Composition widens the channels") ---
 
-const shapeKey = (type: TsirType): string => JSON.stringify(type, (key, value) => (key === "readonly" ? undefined : value))
+const shapeKey = (type: TsirType): string => typeKey(type, true)
 const sameType = (a: TsirType, b: TsirType): boolean => shapeKey(a) === shapeKey(b)
 const isNeverType = (type: TsirType): boolean => type.k === "lib" && type.model === NEVER_TYPE_MODEL
 
@@ -803,13 +803,7 @@ export const EFFECT_SEQUENTIAL_NOTE =
 
 /** Whether a TSIR value (a type, an expression, a body) holds the Effect carrier type anywhere: an Effect computation
  * is built, returned, taken or bound there. Spans and other strings never match: only a `lib` node of `EFFECT_TYPE`. */
-function holdsEffect(value: unknown): boolean {
-  if (value === null || typeof value !== "object") return false
-  const node = value as { readonly k?: unknown; readonly model?: unknown }
-  if (node.k === "lib" && node.model === EFFECT_TYPE) return true
-  // An array's values are its elements.
-  return Object.values(value).some(holdsEffect)
-}
+const holdsEffect = (value: unknown): boolean => findNode(value, (node) => node["k"] === "lib" && node["model"] === EFFECT_TYPE) !== undefined
 
 /** The located sequential-only assumption of every declaration of a module that survived extraction and builds or
  * returns an Effect computation (its type, a parameter or a node of its body holds the carrier type): one per

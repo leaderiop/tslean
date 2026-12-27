@@ -1,3 +1,4 @@
+import { canonicalJson } from "./shared-types.ts"
 import type { TsirField, TsirModule, TsirTag, TsirType, TsirTypeDecl, TypeId } from "./schema.ts"
 
 export type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
@@ -95,7 +96,7 @@ export function programTypeTable(modules: ReadonlyArray<TsirModule>): TypeTable 
   for (const module of modules) {
     for (const decl of module.types) {
       const existing = byId.get(decl.id)
-      if (existing !== undefined && JSON.stringify(existing) !== JSON.stringify(decl)) {
+      if (existing !== undefined && canonicalJson(existing) !== canonicalJson(decl)) {
         throw new Error(`tsir decls: type id ${decl.id} is declared twice with different content`)
       }
       byId.set(decl.id, decl)

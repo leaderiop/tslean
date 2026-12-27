@@ -1,3 +1,4 @@
+import { canonicalJson, typeKey, sharedTypeIdentity } from "@ts-lean/tsir"
 import type { TsirType, DeclId } from "@ts-lean/tsir"
 import type { DiagnosticCode } from "./diagnostics.ts"
 import { certain, CheckerPanicError, SyntaxKind } from "./tsapi.ts"
@@ -136,7 +137,7 @@ function mergeCandidates(candidates: Candidates): Map<string, MonoBinding> | nul
   for (const [name, records] of candidates) {
     const distinct: MonoBinding[] = []
     for (const record of records) {
-      if (!distinct.some((d) => JSON.stringify(d.encoded) === JSON.stringify(record.encoded))) distinct.push(record)
+      if (!distinct.some((d) => typeKey(d.encoded) === typeKey(record.encoded))) distinct.push(record)
     }
     if (distinct.length === 0) return null
     if (distinct.length === 1) {
@@ -152,7 +153,7 @@ function mergeCandidates(candidates: Candidates): Map<string, MonoBinding> | nul
     // T = number): that binding is kept for lowering. Distinct literals alone (`"a"` and `"b"`) have no candidate to keep (TypeScript
     // gives their union, or their primitive), so the tuple is unresolvable, never the first literal (T-CHK-43).
     const widest = distinct.find((record) => record.encoded.k !== "lit")
-    if (widest !== undefined && widened.every((w) => JSON.stringify(w) === JSON.stringify(first))) {
+    if (widest !== undefined && widened.every((w) => typeKey(w) === typeKey(first))) {
       bindings.set(name, widest)
       continue
     }
@@ -304,7 +305,7 @@ function allBound<T>(items: readonly T[], boundOf: (item: T, index: number) => B
     const bound = boundOf(item, i)
     if (bound === undefined) return undefined
     for (const one of bound) {
-      const key = JSON.stringify([one[0], one[1].encoded])
+      const key = `${one[0]}\u0000${typeKey(one[1].encoded)}`
       if (!all.has(key)) all.set(key, one)
     }
   }
@@ -387,8 +388,11 @@ function originAtoms(origin: Extract<TsirType, { k: "opaque" }>["origin"]): stri
 }
 
 /** Canonical, deterministic and injective encoding of a mapped type argument, free of `#` (it ends up after the `#`
- * of the instance `DeclId`). Every field of the type is encoded; free strings go through {@link keyAtom}. */
+ * of the instance `DeclId`). Every field of the type is encoded; free strings go through {@link keyAtom}. A type that is written once
+ * (T-P6-382) is the digest of all its fields. */
 export function encodeTypeInstance(type: TsirType): string {
+  const once = sharedTypeIdentity(type)
+  if (once !== undefined) return `once(${once})`
   switch (type.k) {
     case "num":
     case "bigint":
@@ -780,14 +784,18 @@ function suppliedMentions(call: Node, declaration: Node, defaulted: ReadonlySet<
 }
 
 /** Literal types widened (`1` is a number): the checker widens an inferred literal where the unifier keeps it. */
-function widened(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(widened)
-  if (value !== null && typeof value === "object") {
-    const record = value as Record<string, unknown>
-    if (record.k === "lit") return { k: typeof record.value === "string" ? "str" : typeof record.value === "number" ? "num" : "bool" }
-    return Object.fromEntries(Object.entries(record).map(([key, field]) => [key, widened(field)]))
-  }
-  return value
+function widened(value: unknown, made: Map<object, unknown> = new Map()): unknown {
+  if (value === null || typeof value !== "object") return value
+  const known = made.get(value)
+  if (known !== undefined) return known
+  const record = value as Record<string, unknown>
+  const own = Array.isArray(value)
+    ? value.map((item) => widened(item, made))
+    : record.k === "lit"
+      ? { k: typeof record.value === "string" ? "str" : typeof record.value === "number" ? "num" : "bool" }
+      : Object.fromEntries(Object.entries(record).map(([key, field]) => [key, widened(field, made)]))
+  made.set(value, own)
+  return own
 }
 
 /** Whether the declared return type under the bindings is the type the checker gave the call (literals widened). */
@@ -814,7 +822,7 @@ function returnTypeAgrees(
   }
   const theirs = mapArg(file, callType, call)
   const ours = mapArg(file, declared, call, under)
-  return theirs !== null && ours !== null && JSON.stringify(widened(theirs)) === JSON.stringify(widened(ours))
+  return theirs !== null && ours !== null && canonicalJson(widened(theirs)) === canonicalJson(widened(ours))
 }
 
 function typeParametersOf(declaration: Node): readonly Node[] {

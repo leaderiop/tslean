@@ -1,7 +1,7 @@
 import { logicLeftFlows } from "@ts-lean/tsir"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
-import { answering, arg, bindMonadic, conditionalBinding, declsOf, render, tyOf } from "../emission.ts"
+import { answering, arg, bindMonadic, conditionalBinding, declsOf, render, sameText } from "../emission.ts"
 import type { ConversionOverride, Emission, TestEmission } from "../emission.ts"
 import { binop, decided, ident, paren, raw } from "../leandoc.ts"
 import { TranslatorRefusal } from "../refusal.ts"
@@ -64,7 +64,7 @@ function conditionOf(expr: TsirExpr, ctx: DeclarationScope, override: Conversion
 /** Is `a && b` an `a` of another Lean type than the result, whose one falsy value is its nil, which the result holds as its own
  * (`o && [1]`, of an option of a record, a list or a map; T-P6-334)? */
 export function yieldsNilOnly(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): boolean {
-  if (expr.op !== "and" || logicLeftFlows(expr) || tyOf(expr.l.type, ctx) === tyOf(expr.type, ctx)) return false
+  if (expr.op !== "and" || logicLeftFlows(expr) || sameText(expr.l.type, expr.type, ctx)) return false
   const types = declResolver(declsOf(ctx))
   const [from, into] = [types.resolve(heldAs(expr.l, expr.l.type, ctx)), types.resolve(heldAs(expr, expr.type, ctx))]
   return from.k === "option" && into.k === "option" && from.none === into.none && truthiness("v", from.some, ctx) === "true"

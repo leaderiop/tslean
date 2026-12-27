@@ -1,6 +1,7 @@
 import { allFields, baseTypeOf, recordOf, resolveDecl, unaliased, type DeclTable, type RecordDecl, type TypeTable } from "../decls.ts"
 import { restSplit, type LibraryFlowFacts } from "../flows.ts"
 import type { TsirExpr, TsirType } from "../schema.ts"
+import { typeKey } from "../shared-types.ts"
 import { builtinCallOf } from "./catalogue.ts"
 import { memberResultOf } from "./forms.ts"
 import type { BuiltinRef } from "./ref.ts"
@@ -16,7 +17,6 @@ type FnType = Extract<TsirType, { readonly k: "fn" }>
 type CallExpr = Extract<TsirExpr, { k: "libCall" | "extCall" }>
 
 const typeOf = (expr: TsirExpr): TsirType | undefined => (expr as { readonly type?: TsirType }).type
-const typeKey = (t: TsirType): string => JSON.stringify(t, (key, value) => (key === "readonly" ? undefined : value))
 
 /** What a receiver of an owner gives the callback parameters and the stored items: its element (an array's, a
  * tuple's when they all agree, a Set's, a Map's value), its key (a Map's key, a Set's element) and its value (a
@@ -25,7 +25,7 @@ const typeKey = (t: TsirType): string => JSON.stringify(t, (key, value) => (key 
 function receiverParts(owner: string, self: TsirType): { readonly element: TsirType | undefined; readonly value: TsirType | undefined; readonly key: TsirType | undefined } | undefined {
   if (owner === "Array" && (self.k === "array" || self.k === "tuple")) {
     // A tuple whose elements differ has no single element type: its arguments stay opaque.
-    const element = self.k === "array" ? self.elem : self.elems.every((e) => typeKey(e) === typeKey(self.elems[0] as TsirType)) ? self.elems[0] : undefined
+    const element = self.k === "array" ? self.elem : self.elems.every((e) => typeKey(e, true) === typeKey(self.elems[0] as TsirType, true)) ? self.elems[0] : undefined
     return { element, value: undefined, key: undefined }
   }
   if ((owner === "Map" || owner === "WeakMap") && self.k === "map") return { element: self.value, value: self.value, key: self.key }

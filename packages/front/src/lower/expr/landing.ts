@@ -1,4 +1,4 @@
-import { UNKNOWN_TYPE, stmtParts } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, stmtParts, typeKey } from "@ts-lean/tsir"
 import type { ArrayItem, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
@@ -154,7 +154,7 @@ export function landedFunctionType(ctx: LowerContext, node: Node, params: readon
 /** The one type of all of `values`, when it is mapped. */
 export function commonType([first, ...others]: readonly TsirExpr[]): TsirType | undefined {
   if (first === undefined || findEmbeddedDiagnostic(first.type) !== undefined) return undefined
-  return others.every((value) => JSON.stringify(value.type) === JSON.stringify(first.type)) ? first.type : undefined
+  return others.every((value) => typeKey(value.type) === typeKey(first.type)) ? first.type : undefined
 }
 
 /** The values the statements return, those of a nested function left out; `null` for a `return` alone. */

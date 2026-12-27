@@ -1,4 +1,4 @@
-import { stmtParts, unaliased } from "@ts-lean/tsir"
+import { stmtParts, unaliased, metAgain } from "@ts-lean/tsir"
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { DeclarationScope } from "./scope.ts"
 import { isNilType } from "./types.ts"
@@ -54,20 +54,21 @@ export function onlyThrows(expr: TsirExpr, ctx: DeclarationScope): boolean {
 
 /** Whether a value of the type holds a function in Lean's own types, so that an ascription would name the function's type. A
  * record or a union names the types of its fields. */
-export function holdsFunction(type: TsirType, ctx: DeclarationScope): boolean {
+export function holdsFunction(type: TsirType, ctx: DeclarationScope, met: Set<object> = new Set()): boolean {
   const t = unaliased(type, typesOf(ctx))
+  if (metAgain(t, met)) return false
   switch (t.k) {
     case "fn":
       return true
     case "option":
-      return holdsFunction(t.some, ctx)
+      return holdsFunction(t.some, ctx, met)
     case "array":
     case "set":
-      return holdsFunction(t.elem, ctx)
+      return holdsFunction(t.elem, ctx, met)
     case "tuple":
-      return t.elems.some((elem) => holdsFunction(elem, ctx))
+      return t.elems.some((elem) => holdsFunction(elem, ctx, met))
     case "map":
-      return holdsFunction(t.key, ctx) || holdsFunction(t.value, ctx)
+      return holdsFunction(t.key, ctx, met) || holdsFunction(t.value, ctx, met)
     default:
       return false
   }

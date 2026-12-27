@@ -1,4 +1,4 @@
-import { idName, walkExpr, walkStmts, type DeclId, type TsirFunction, type TsirProgram, type TsirType, type TsirVisitor } from "@ts-lean/tsir"
+import { idName, walkExpr, walkStmts, type DeclId, type TsirFunction, type TsirProgram, type TsirType, type TsirVisitor, typeKey } from "@ts-lean/tsir"
 import { builtinCallThrows, builtinRef, type ThrowContext } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "./diagnostics.ts"
 import { functionValueThrows, programThrowContext, valueDecls, type ValueDecls } from "./effects.ts"
@@ -68,10 +68,6 @@ const isLibraryThrown = (type: TsirType): boolean => type.k === "opaque" && type
 function singleThrown(thrown: readonly TsirType[]): TsirType | null | undefined {
   if (thrown.length <= 1) return thrown[0] ?? null
   return thrown.every(isLibraryThrown) ? UNKNOWN_THROWN : undefined
-}
-
-function typeKey(type: TsirType): string {
-  return JSON.stringify(type)
 }
 
 function mergeThrown(target: TsirType[], addition: readonly TsirType[]): boolean {

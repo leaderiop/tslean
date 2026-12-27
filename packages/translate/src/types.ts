@@ -1,4 +1,4 @@
-import { isUnknownType, unaliased } from "@ts-lean/tsir"
+import { isUnknownType, someType, unaliased } from "@ts-lean/tsir"
 import { isDateValueType, isRegExpValueType } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
@@ -46,6 +46,9 @@ export interface TypeContext {
    * (`shapes.ts#structureFields`, T-P6-242). A name of the type that one of them captures is written so that it does not.
    * Absent: none. */
   readonly captured?: ReadonlySet<string>
+  /** The Lean text of a tuple or a function type that is written once (`shapes.ts#sharedType`): its name, with the error type `err`
+   * where it holds a function. Absent, or `undefined` for a type: it is written here. */
+  readonly shared?: (type: TsirType, err: string, captured: ReadonlySet<string> | undefined) => string | undefined
 }
 
 /** Where the inductive of a union is declared: in its module, or once for the program in `Shapes.lean` (`shapes.ts`, T-P6-295). */
@@ -82,6 +85,9 @@ export function leanType(type: TsirType, ctx: TypeContext): string {
   const global = (name: string): string => globalName(name, ctx.captured)
   const scalar = SCALARS[type.k]
   if (scalar !== undefined) return global(scalar)
+  const err = global(ctx.err ?? "TsLean.TslValue")
+  const once = type.k === "tuple" || type.k === "fn" ? ctx.shared?.(type, err, ctx.captured) : undefined
+  if (once !== undefined) return once
   switch (type.k) {
     case "lit":
       return global(typeof type.value === "string" ? "TsLean.JsString" : typeof type.value === "number" ? "TsLean.JsNum" : "Bool")
@@ -107,7 +113,6 @@ export function leanType(type: TsirType, ctx: TypeContext): string {
     case "set":
       return global("TsLean.JsSet")
     case "fn": {
-      const err = global(ctx.err ?? "TsLean.TslValue")
       // A function of no parameter is a function of `Unit`, like the lambda
       // `fun () => do …` that builds one (T-P2-38): a bare `JsResult` value
       // would be computed where the function is created.
@@ -164,25 +169,7 @@ const EFFECT_ADAPTER_MODELS: ReadonlySet<string> = new Set([EFFECT_MODEL, NEVER_
  * type argument, a function's parameter, result or thrown type)? The positions are those of `mentionsDate`, and
  * references are not followed. Such a value is no `TslValue`, so it has no tsl-value/0 codec (T-P5-03b: the DRT oracle
  * and the record codecs refuse it, as `unknown` and `RegExp`). */
-export function mentionsEffect(type: TsirType): boolean {
-  switch (type.k) {
-    case "lib":
-      return EFFECT_ADAPTER_MODELS.has(type.model) || type.args.some(mentionsEffect)
-    case "array":
-    case "set":
-      return mentionsEffect(type.elem)
-    case "tuple":
-      return type.elems.some(mentionsEffect)
-    case "option":
-      return mentionsEffect(type.some)
-    case "map":
-      return mentionsEffect(type.key) || mentionsEffect(type.value)
-    case "fn":
-      return type.params.some(mentionsEffect) || mentionsEffect(type.result) || (type.throws !== null && mentionsEffect(type.throws))
-    default:
-      return false
-  }
-}
+export const mentionsEffect = (type: TsirType): boolean => someType(type, (part) => part.k === "lib" && EFFECT_ADAPTER_MODELS.has(part.model))
 
 /** Why an Effect adapter value has no codec (T-P5-03b). */
 export const EFFECT_NO_CODEC = "an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"

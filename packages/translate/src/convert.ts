@@ -1,14 +1,15 @@
-import { isUnknownType, pushAll, UNKNOWN_TYPE } from "@ts-lean/tsir"
+import { isUnknownType, pushAll, UNKNOWN_TYPE, metAgain } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import { effectConversion } from "./effect-types.ts"
-import { declarationGroups, fieldValueType, restSplit, unaliased } from "@ts-lean/tsir"
+import { declarationGroups, fieldValueType, restSplit, sharedTypeName, typeKey, unaliased } from "@ts-lean/tsir"
 import type { DeclFlows, FlowRule, FlowSite, FunctionType, TsirExpr, TsirField, TsirTag, TsirType, TsirTypeDecl, MemberKind } from "@ts-lean/tsir"
 import { leanKey, resolveTraced } from "./lean-key.ts"
 import { ident, paren, raw } from "./leandoc.ts"
 import { projName } from "./names.ts"
+import { typeText } from "./shapes.ts"
 import { print } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
-import { isNeverType, isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType, isUnitType } from "./types.ts"
+import { isNeverType, isNilType, isOptionType, readsCarrierElement, tupleOfType, isUnitType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { asFnName, constantsOf, ctorName, literalTag, tagOfRecord, tagTerm, unionOf, variantIn } from "./unions.ts"
 import { memberOfTag, memberTagOf, memberTags, typeofCtorName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
@@ -129,9 +130,7 @@ type Planned = "identity" | Rebuild | undefined
 
 const MAX_DEPTH = 16
 
-const typeKey = (t: TsirType): string => JSON.stringify(t, (name, field) => (name === "readonly" ? undefined : field))
-
-const tyOf = (type: TsirType, scope: DeclarationScope): string => leanType(type, { decls: scope.program.facts.types, names: scope.lean, err: scope.errName })
+const tyOf = (type: TsirType, scope: DeclarationScope): string => typeText(type, { program: scope.program.facts.types, names: scope.lean, err: scope.errName })
 
 /** Can a slot of `type` hold the tag, by its value? A literal and a string enum have the Lean type of every text, so {@link plan}
  * does not ask. */
@@ -243,11 +242,11 @@ function intoUnknown(src: TsirType, scope: DeclarationScope, depth: number, call
 
 function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: number, calling: boolean): Planned {
   if (depth > MAX_DEPTH) return undefined
-  if (typeKey(from) === typeKey(to)) return "identity"
+  if (typeKey(from, true) === typeKey(to, true)) return "identity"
   const decls = scope.program.facts.types
   const src = unaliased(from, decls)
   const dst = unaliased(to, decls)
-  if (typeKey(src) === typeKey(dst)) return "identity"
+  if (typeKey(src, true) === typeKey(dst, true)) return "identity"
   const sameLean = leanKey(src, scope)
   // Two types with one Lean type are one value, unless a function inside them differs in being a REST function: it is called
   // with a packed list at each call site, while the other takes its arguments one for one (`tsir/0.6`, T-CHK-25). A
@@ -368,15 +367,16 @@ type TupleType = Extract<TsirType, { readonly k: "tuple" }>
 /** Whether every Lean term of `type` names its whole type. A bare `none` leaves the payload of an option open, and a lambda
  * its error type; so may a library type (an `Effect`'s channels). A record or a union is named by its constructor.
  * (The front end refuses an alias that is recursive through these types alone, so the walk ends.) */
-function namesItsType(type: TsirType, scope: DeclarationScope): boolean {
+function namesItsType(type: TsirType, scope: DeclarationScope, met: Set<object> = new Set()): boolean {
   const t = unaliased(type, scope.program.facts.types)
+  if (metAgain(t, met)) return true
   switch (t.k) {
     case "array":
-      return namesItsType(t.elem, scope)
+      return namesItsType(t.elem, scope, met)
     case "map":
-      return namesItsType(t.value, scope)
+      return namesItsType(t.value, scope, met)
     case "tuple":
-      return t.elems.every((elem) => namesItsType(elem, scope))
+      return t.elems.every((elem) => namesItsType(elem, scope, met))
     case "option":
     case "fn":
     case "lib":
@@ -696,11 +696,25 @@ function programMarks(decls: ReadonlyMap<string, TsirTypeDecl>): ProgramMarks {
   return marks
 }
 
-/** The longest marks a declaration has written out where it is mentioned; longer ones are named by their digest. */
+/** The longest marks a declaration, a tuple or a function type has written out where it is mentioned; longer ones are named by their
+ * digest, so the marks of a type whose parts are one type do not double with each level (T-P6-382). */
 const WRITTEN_MARKS = 100
 
-function marksOf(type: TsirType, program: ProgramMarks, within: GroupMarks | undefined): string {
-  const marks = (t: TsirType): string => marksOf(t, program, within)
+const digested = (marks: string): string => (marks.length > WRITTEN_MARKS ? `#${createHash("sha256").update(marks).digest("hex")}` : marks)
+
+/** `met`: the marks of the tuples, the function types and the references read so far under the same open declarations. */
+function marksOf(type: TsirType, program: ProgramMarks, within: GroupMarks | undefined, met: Map<TsirType | string, string> = new Map()): string {
+  const key = type.k === "ref" ? type.decl : type.k === "tuple" || type.k === "fn" ? type : undefined
+  if (key === undefined) return partMarks(type, program, within, met)
+  const known = met.get(key)
+  if (known !== undefined) return known
+  const marks = type.k === "ref" ? partMarks(type, program, within, met) : digested(partMarks(type, program, within, met))
+  met.set(key, marks)
+  return marks
+}
+
+function partMarks(type: TsirType, program: ProgramMarks, within: GroupMarks | undefined, met: Map<TsirType | string, string>): string {
+  const marks = (t: TsirType): string => marksOf(t, program, within, met)
   switch (type.k) {
     case "fn":
       return `(${type.rest === true ? "r" : "f"}${type.params.map(marks).join("")}${marks(type.result)})`
@@ -745,9 +759,10 @@ function declarationMarks(decl: Exclude<TsirTypeDecl, { readonly k: "alias" }>, 
   const known = answers.get(decl.id)
   if (known !== undefined) return known
   reading.open.add(decl.id)
-  const text = memberMarks(decl, (type) => marksOf(type, program, reading))
+  const met = new Map<TsirType | string, string>()
+  const text = memberMarks(decl, (type) => marksOf(type, program, reading, met))
   reading.open.delete(decl.id)
-  const marks = text.length > WRITTEN_MARKS ? `#${createHash("sha256").update(text).digest("hex")}` : text
+  const marks = digested(text)
   answers.set(decl.id, marks)
   return marks
 }
@@ -769,27 +784,28 @@ function memberMarks(decl: Exclude<TsirTypeDecl, { readonly k: "alias" }>, marks
   }
 }
 
-/** A short description of a type for a refusal. */
-function describe(type: TsirType, scope: DeclarationScope): string {
+/** A short description of a type for a refusal. A type in it that is written once (T-P6-382) is an ellipsis. */
+function describe(type: TsirType, scope: DeclarationScope, inside = false): string {
+  if (inside && sharedTypeName(type) !== undefined) return "…"
   switch (type.k) {
     case "ref": {
       const name = scope.program.facts.types.get(type.decl)?.name
       return name ?? type.decl
     }
     case "array":
-      return `${describe(type.elem, scope)}[]`
+      return `${describe(type.elem, scope, true)}[]`
     case "tuple":
-      return `[${type.elems.map((e) => describe(e, scope)).join(", ")}]`
+      return `[${type.elems.map((e) => describe(e, scope, true)).join(", ")}]`
     case "option":
-      return `${describe(type.some, scope)} | ${type.none === "null" ? "null" : type.none === "undef" ? "undefined" : "null | undefined"}`
+      return `${describe(type.some, scope, true)} | ${type.none === "null" ? "null" : type.none === "undef" ? "undefined" : "null | undefined"}`
     case "fn":
-      return `(${type.params.map((p) => describe(p, scope)).join(", ")}) => ${describe(type.result, scope)}`
+      return `(${type.params.map((p) => describe(p, scope, true)).join(", ")}) => ${describe(type.result, scope, true)}`
     case "lit":
       return JSON.stringify(type.value)
     case "map":
-      return `Map<${describe(type.key, scope)}, ${describe(type.value, scope)}>`
+      return `Map<${describe(type.key, scope, true)}, ${describe(type.value, scope, true)}>`
     case "set":
-      return `Set<${describe(type.elem, scope)}>`
+      return `Set<${describe(type.elem, scope, true)}>`
     case "lib":
       return type.model
     case "opaque":

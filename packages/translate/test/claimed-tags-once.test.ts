@@ -21,6 +21,13 @@ const STR: TsirType = { k: "str" }
 const ref = (name: string): TsirType => ({ k: "ref", decl: `t:m#${name}` as never })
 const optional = (some: TsirType): TsirType => ({ k: "option", some, none: "undef" })
 
+/** `levels` pairs of pairs around `leaf`; the parts of one pair are read a bounded number of times. */
+const pairsOf = (levels: number, leaf: TsirType): TsirType =>
+  Array.from({ length: levels }).reduce<TsirType>((t) => {
+    let reads = 0
+    return { k: "tuple", readonly: true, get elems() { if (++reads > 100) throw new Error("one tuple was read more than 100 times"); return [t, t] } }
+  }, leaf)
+
 /** Declares records, and counts how often the fields of the one read most were read. */
 function declarations(records: Readonly<Record<string, Readonly<Record<string, TsirType>>>>, more: readonly TsirTypeDecl[] = []) {
   const reads = new Map<string, number>()
@@ -78,6 +85,16 @@ describe("a tag that only the claimed type says (claimsTag)", () => {
     const { ctx } = declarations({ ...SIDES, Says: { side: tag }, Not: { side: STR }, To: { side: tag }, A: { p: ref("Says"), q: ref("Not") }, B: { p: ref("To"), q: ref("To") } }, [SIDE])
     expect(claimsTag(ref("Says"), ref("To"), ctx)).toBe(false)
     expect(claimsTag(ref("A"), ref("B"), ctx)).toBe(true)
+  })
+
+  it("a pair of tuples is compared once, and one met again beside another one with that one (T-P6-382)", () => {
+    const { ctx } = declarations({ ...SIDES, Not: { side: STR }, Nor: { side: STR }, To: { side: { k: "lit", value: "a" } } }, [SIDE])
+    const claims = (held: TsirType, claimed: TsirType): boolean => claimsTag(held, claimed, ctx)
+    expect(claims(pairsOf(20, ref("Not")), pairsOf(20, ref("Nor")))).toBe(false)
+    expect(claims(pairsOf(20, ref("Not")), pairsOf(20, ref("To")))).toBe(true)
+    const tuple = (...elems: readonly TsirType[]): TsirType => ({ k: "tuple", elems, readonly: true })
+    const [not, nor, to] = ["Not", "Nor", "To"].map((name) => tuple(ref(name), NUM)) as [TsirType, TsirType, TsirType]
+    expect([claims(tuple(not, not), tuple(nor, nor)), claims(tuple(not, not), tuple(nor, to))]).toEqual([false, true])
   })
 })
 

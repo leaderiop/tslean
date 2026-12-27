@@ -1,4 +1,4 @@
-import { isUnknownType, mentionsUnknown, recordOf, recordsOf, typeTable, unaliased } from "@ts-lean/tsir"
+import { metAgain, typeKey, isUnknownType, mentionsUnknown, recordOf, recordsOf, typeTable, unaliased } from "@ts-lean/tsir"
 import { builtinCallOf, formOfValue } from "@ts-lean/tsir/builtins"
 import type { BuiltinFacts } from "@ts-lean/tsir/builtins"
 import type { DeclTable } from "@ts-lean/tsir"
@@ -87,7 +87,7 @@ function isHolderList(type: TsirType, w: Walk): boolean {
 /** The declarations one judgement of a type has met ({@link admittedShape}): `admitted` as a passthrough shape, `free` where no
  * `unknown` value may be ({@link holdsUnknown}'s set). */
 interface Met {
-  readonly admitted: Set<string>
+  readonly admitted: Set<string | object>
   readonly free: Set<string>
 }
 
@@ -104,6 +104,7 @@ interface Met {
 function admittedShape(type: TsirType, w: Walk, met: Met = { admitted: new Set(), free: new Set() }): boolean {
   const shape = (t: TsirType): boolean => admittedShape(t, w, met)
   const holdsNone = (t: TsirType): boolean => !holdsUnknown(t, w.decls, met.free)
+  if (metAgain(type, met.admitted)) return true
   switch (type.k) {
     case "array":
       return shape(type.elem)
@@ -482,6 +483,7 @@ function keepsElement(receiver: TsirType, result: TsirType, w: Walk): boolean {
 
 /** Structural equality of two types, aliases resolved at every level (nominal declarations compared by name). */
 function sameType(a: TsirType, b: TsirType, w: Walk): boolean {
+  if (typeKey(a) === typeKey(b)) return true
   const x = unaliased(a, w.decls)
   const y = unaliased(b, w.decls)
   if (x.k !== y.k) return false
@@ -499,7 +501,7 @@ function sameType(a: TsirType, b: TsirType, w: Walk): boolean {
       return x.plain === m.plain && sameType(x.key, m.key, w) && sameType(x.value, m.value, w)
     }
     default:
-      return JSON.stringify(x) === JSON.stringify(y)
+      return typeKey(x) === typeKey(y)
   }
 }
 

@@ -1,6 +1,6 @@
 import { refuse } from "../diagnostics.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
-import { allFields, declarationGroups, idName, unaliased } from "@ts-lean/tsir"
+import { allFields, declarationGroups, idName, unaliased, canonicalJson, typeKey } from "@ts-lean/tsir"
 import type { TsirConstantField, TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type { Node, SignatureRef, SourceFile, SymbolRef } from "../tsapi.ts"
 import type { TupleElementKind } from "../tsapi.ts"
@@ -13,7 +13,7 @@ import { instanceKey } from "../mono.ts"
 import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, ShapeRecord, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { DEFAULT_EXPORT, absentKinds, anonymousRecordIdentity, canonicalJson, declIdOrRefusal, declaredName, declaredTypeNames, exactPropertyName, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, structuralName, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
+import { DEFAULT_EXPORT, absentKinds, anonymousRecordIdentity, declIdOrRefusal, declaredName, declaredTypeNames, exactPropertyName, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, structuralName, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
 import { declaredVariantOf, mapType } from "./map-type.ts"
 
 /** The refusal's phrase for the kind of the first offending tuple member (`required` is never refused). */
@@ -411,7 +411,7 @@ export const objectRecordIdentity = (ctx: TypeMapContext, held: readonly TsirFie
  * `ReadonlyArray<T>` and back through a read), and Lean's `List` is the same
  * carrier either way, so it is ignored (as in the translator's shapes). */
 const sameType = (a: TsirType, b: TsirType): boolean => shapeKey(a) === shapeKey(b)
-const shapeKey = (type: TsirType): string => JSON.stringify(type, (key, value) => (key === "readonly" ? undefined : value))
+const shapeKey = (type: TsirType): string => typeKey(type, true)
 
 /** Whether two fields of one name are one field: the same optionality, the same marker of a present `undefined` (T-P6-277: a type
  * that excludes it is not read as a declared one that admits it) and the same type. */

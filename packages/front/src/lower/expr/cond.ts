@@ -1,3 +1,4 @@
+import { typeKey } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import type { Node } from "../../tsapi.ts"
 import type { LowerContext } from "../context.ts"

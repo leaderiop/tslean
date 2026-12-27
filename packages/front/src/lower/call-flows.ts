@@ -1,4 +1,4 @@
-import { allFields, fieldValueType, recordsOf, unaliased, type Diagnostic, type TsirExpr, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { allFields, fieldValueType, recordsOf, unaliased, type Diagnostic, type TsirExpr, type TsirType, type TsirTypeDecl, metAgain } from "@ts-lean/tsir"
 import { libTypeFacts } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, type CheckerAdapter, type Node, type SignatureRef, type TypeFact } from "../tsapi.ts"
 import { declarations, withDetachedMapper, type CheckerType, type DetachedMapper, type TypeMapContext } from "../types.ts"
@@ -139,24 +139,25 @@ function isInert(walk: Walk, type: CheckerType): boolean {
 
 /** True when a TSIR type can hold a declared record at some depth: a record or union declaration, an
  * element, field, entry, parameter or result of one, an opaque value or a library value (unknown). */
-function reachesRecord(type: TsirType, table: ReadonlyMap<string, TsirTypeDecl>): boolean {
+function reachesRecord(type: TsirType, table: ReadonlyMap<string, TsirTypeDecl>, met: Set<object> = new Set()): boolean {
   const value = unaliased(type, table)
+  if (metAgain(value, met)) return false
   switch (value.k) {
     case "ref": {
       const decl = table.get(value.decl)
-      return decl?.k === "record" || decl?.k === "union" || (decl?.k === "typeofUnion" && decl.members.some((m) => reachesRecord(m, table)))
+      return decl?.k === "record" || decl?.k === "union" || (decl?.k === "typeofUnion" && decl.members.some((m) => reachesRecord(m, table, met)))
     }
     case "array":
     case "set":
-      return reachesRecord(value.elem, table)
+      return reachesRecord(value.elem, table, met)
     case "tuple":
-      return value.elems.some((e) => reachesRecord(e, table))
+      return value.elems.some((e) => reachesRecord(e, table, met))
     case "option":
-      return reachesRecord(value.some, table)
+      return reachesRecord(value.some, table, met)
     case "map":
-      return reachesRecord(value.key, table) || reachesRecord(value.value, table)
+      return reachesRecord(value.key, table, met) || reachesRecord(value.value, table, met)
     case "fn":
-      return value.params.some((p) => reachesRecord(p, table)) || reachesRecord(value.result, table)
+      return value.params.some((p) => reachesRecord(p, table, met)) || reachesRecord(value.result, table, met)
     case "lib":
     case "opaque":
       return true

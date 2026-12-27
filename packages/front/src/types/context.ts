@@ -1,3 +1,4 @@
+import { forEachNode } from "@ts-lean/tsir"
 import { spanOf } from "../span.ts"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 import { holdsUnknown } from "../unknown-holders.ts"
@@ -337,6 +338,9 @@ class TypeMapCaches {
       if (after !== undefined) this.#indexDecl(id, after)
     },
   })
+  /** The key of the tuple or function type that has each name a type is written once under (`withOwnName`). Not journaled: which type a name
+   * was given to is no choice that an undone mapping takes back. */
+  readonly sharedNames: Map<string, string> = new Map()
   /** Declaration symbol name → decl id (recursive types ref their own decl id
    * instead of re-expanding). */
   readonly ids: Map<string, TypeId> = new JournaledMap<string, TypeId>(this.#journal, {
@@ -803,19 +807,10 @@ export function noteReusedSites(ctx: TypeMapContext, type: TsirType, at: Node): 
     if (decl.k === "union") for (const variant of decl.variants) visitDecl(variant.record)
     else visitValue(decl)
   }
-  const visitValue = (value: unknown): void => {
-    if (Array.isArray(value)) {
-      for (const item of value) visitValue(item)
-      return
-    }
-    if (typeof value !== "object" || value === null) return
-    const node = value as { readonly k?: unknown; readonly decl?: unknown }
-    if (node.k === "ref" && typeof node.decl === "string") {
-      visitDecl(node.decl)
-      return
-    }
-    for (const item of Object.values(value)) visitValue(item)
-  }
+  const visitValue = (value: unknown): void =>
+    forEachNode(value, (node) => {
+      if (node["k"] === "ref" && typeof node["decl"] === "string") visitDecl(node["decl"])
+    })
   visitValue(type)
 }
 

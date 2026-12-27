@@ -24,6 +24,7 @@
 import { allFields, fieldValueType, recordsOf, unaliased, type RecordDecl, type TypeTable, type UnionDecl, type VariantTag } from "../decls.ts"
 import { alignFunctionParams } from "../flows.ts"
 import type { TsirExpr, TsirTag, TsirType, TsirTypeDecl, TypeId } from "../schema.ts"
+import { metAgain, partsOfType, sharedTypeIdentity, typeKey } from "../shared-types.ts"
 import { isUnknownType } from "../unknown.ts"
 import { writtenValues, type Initialiser } from "../written-value.ts"
 import { builtinCallOf } from "./catalogue.ts"
@@ -317,6 +318,17 @@ function tagsOf(record: RecordDecl, types: TypeTable, told: string | null = null
 /** A constant as a key and its value, in the text of an object. */
 const tagText = ({ field, tag }: VariantTag): string => `${JSON.stringify(field)}:${JSON.stringify(tag)}`
 
+/** For each table, whether {@link typeSays} has a text for the parts of a type that is written once. */
+const sayables = new WeakMap<TypeTable, Map<TsirType, boolean>>()
+
+function sayable(type: TsirType, types: TypeTable): boolean {
+  let known = sayables.get(types)
+  if (known === undefined) sayables.set(types, (known = new Map()))
+  let answer = known.get(type)
+  if (answer === undefined) known.set(type, (answer = partsOfType(type).every((part) => typeSays(part, types) !== undefined)))
+  return answer
+}
+
 /** What `type` says of its values and their encoding does not have, as a text: which nil an absent value is (`null` and `undefined`
  * are one `Option`), a constant of a record, a plain object where a `Map` has the same encoding, an empty tuple (as `undefined`, a
  * `Unit`), a rest parameter (one list), the class of a library value (one `TslValue`), each at its place in the type, whatever holds
@@ -336,6 +348,13 @@ export function typeSays(type: TsirType, types: TypeTable): string | undefined {
   /** The parts of a holder, nothing when no part says anything. */
   const parts = (texts: readonly string[], text: (joined: string) => string): string => (texts.every((t) => t === "") ? "" : text(texts.join(",")))
   const says = (t: TsirType, shown: boolean): string => {
+    // A type that is written once (T-P6-382) is a variable of the signature, which shows nothing of it: its digest says it all, when each
+    // of its parts can be said.
+    const once = sharedTypeIdentity(t)
+    if (once !== undefined) {
+      if (!sayable(t, types)) throw new Unknown()
+      return JSON.stringify(once)
+    }
     switch (t.k) {
       case "null":
         return shown ? "" : "null"
@@ -591,7 +610,7 @@ function mayGainKey(given: Given, to: TsirType, types: TypeTable, seen: Set<stri
   const written = given.expr?.k === "object" || given.expr?.k === "array" ? given.expr : undefined
   if (written === undefined) {
     if (sameType(src, dst)) return false
-    const pair = JSON.stringify([src, dst, given.without !== undefined])
+    const pair = `${typeText(src)} ${typeText(dst)} ${given.without !== undefined}`
     if (seen.has(pair)) return false
     seen.add(pair)
   }
@@ -648,7 +667,7 @@ function mayGainKey(given: Given, to: TsirType, types: TypeTable, seen: Set<stri
 /** A type with its aliases followed. */
 const withoutAliases = (type: TsirType, types: TypeTable): TsirType | undefined => { const resolved = types.resolve(type); return resolved.k === "unresolved" ? undefined : resolved.ty }
 const sameType = (a: TsirType, b: TsirType): boolean => typeText(a) === typeText(b)
-const typeText = (type: TsirType): string => JSON.stringify(type)
+const typeText = (type: TsirType): string => typeKey(type)
 
 /** A value the model holds by name, which shows whatever keys it has: `unknown`, or a class of the library. */
 const isOpen = (type: TsirType): boolean => type.k === "opaque" && !isDateValueType(type) && !isRegExpValueType(type)
@@ -677,7 +696,8 @@ function tagAt({ record, tags }: TaggedRecord, name: string): VariantTag["tag"] 
 }
 
 /** Does a value of `type` hold an object with keys, one of the type `but` left out? */
-function holdsKeys(type: TsirType, types: TypeTable, but?: TsirType, seen: Set<string> = new Set()): boolean {
+function holdsKeys(type: TsirType, types: TypeTable, but?: TsirType, seen: Set<string | object> = new Set()): boolean {
+  if (metAgain(type, seen)) return false
   if (type.k === "ref") {
     if (seen.has(type.decl)) return false
     seen.add(type.decl)
@@ -705,17 +725,18 @@ function partsOf({ type, expr }: Given, types: TypeTable, fields: boolean): read
 
 /** The places of a value of `type` that a member can put a moved value at: the value itself, and what the containers in it hold, at any
  * depth; nothing inside an object, which the member did not make. `inside`: the member makes the outermost container, an object of
- * groups too, so the value is no place itself. */
-function placesOf(type: TsirType, types: TypeTable, inside: boolean, seen: Set<string> = new Set()): readonly TsirType[] {
+ * groups too, so the value is no place itself. A type met again (`met`) has its places in the answer already. */
+function placesOf(type: TsirType, types: TypeTable, inside: boolean, seen: Set<string> = new Set(), met: Set<object> = new Set()): readonly TsirType[] {
+  if (metAgain(type, met)) return []
   if (type.k === "ref") {
     if (seen.has(type.decl)) return []
     seen = new Set([...seen, type.decl])
   }
   const resolved = types.resolve(type)
   if (resolved.k === "unresolved") return [type]
-  if (resolved.k === "decl") return inside && resolved.decl.k === "record" ? resolved.decl.fields.flatMap((f) => placesOf(fieldValueType(f), types, false, seen)) : [type]
+  if (resolved.k === "decl") return inside && resolved.decl.k === "record" ? resolved.decl.fields.flatMap((f) => placesOf(fieldValueType(f), types, false, seen, met)) : [type]
   const held = heldBy(resolved.ty)
-  return held === undefined ? [type] : [...(inside ? [] : [type]), ...held.flatMap((part) => placesOf(part, types, false, seen))]
+  return held === undefined ? [type] : [...(inside ? [] : [type]), ...held.flatMap((part) => placesOf(part, types, false, seen, met))]
 }
 
 /** Could the member move a value of the operand to a place of the result that declares a key the value may hold unseen? No row says where a
@@ -724,9 +745,10 @@ function movedUnseen(call: ExternalCall, operand: Given, use: OperandUse, types:
   const inside = use === "iterate" || use === "own" || use === "entries"
   const places = placesOf(call.type, types, inside)
   const parts = partsOf(operand, types, inside)
-  /** What the elements hold too, at any depth, for a member that takes them apart. */
+  /** What the elements hold too, at any depth, for a member that takes them apart. Two values no expression writes are one when their types are. */
+  const met = new Set<object>()
   const flattened = (given: readonly Given[], seen: ReadonlySet<string> = new Set()): readonly Given[] =>
-    given.flatMap((part) => (seen.has(typeText(part.type)) ? [] : [part, ...flattened(partsOf(part, types, false), new Set([...seen, typeText(part.type)]))]))
+    given.flatMap((part) => (seen.has(typeText(part.type)) || (part.expr === undefined && metAgain(part.type, met)) ? [] : [part, ...flattened(partsOf(part, types, false), new Set([...seen, typeText(part.type)]))]))
   // An iteration of a map gives its pairs, one of a list the elements, which are pairs.
   const moved = use === "entries" && withoutAliases(operand.type, types)?.k !== "map" ? parts.flatMap((pair) => partsOf(pair, types, false)) : builtinCallOf(call)?.ref.member === "flat" ? flattened(parts) : parts
   const given = [...(inside ? [] : [operand]), ...moved]

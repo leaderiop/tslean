@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { decodeTsirProgram } from "@ts-lean/tsir"
 import type { TsirModule, TsirProgram } from "@ts-lean/tsir"
-import { toCanonicalJson } from "@ts-lean/tsir"
+import { asWritten, toCanonicalJson } from "@ts-lean/tsir"
 
 /** Derive the canonical output file name for a module path.
  *
@@ -14,7 +14,7 @@ export function moduleFileName(modulePath: string): string {
 
 /** Validate a TsirProgram against the schema, throwing on any mismatch. */
 export function validateProgram(program: TsirProgram): void {
-  decodeTsirProgram(program)
+  decodeTsirProgram(asWritten(program))
 }
 
 /** Write one canonical `*.tsir.json` per module plus `program.tsir.json`

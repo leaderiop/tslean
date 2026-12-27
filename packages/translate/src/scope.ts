@@ -11,7 +11,7 @@ import type { Rebinding } from "./builders.ts"
 import type { EmittedLink } from "./chain-link.ts"
 import type { ConversionOverride, Emission, StmtEmission } from "./emission.ts"
 import type { MatchedCarrier } from "./unknown-match.ts"
-import { leanType } from "./types.ts"
+import { typeText } from "./shapes.ts"
 
 /** How the parts of a declaration are emitted, for the module that meets a part of another kind. A lambda holds statements, statements hold
  * expressions, and a computation of a library adapter holds both: each asks the scope, so that no two modules import each other
@@ -128,7 +128,7 @@ export function errorTypeOf(fn: TsirFunction, fixed: boolean, meetsField = false
 function errorTypeText(kind: ErrorType, program: ProgramIndex, lean: LeanNames): string | null {
   if (kind === "generic") return null
   if (kind === "opaque") return "TsLean.TslValue"
-  return leanType(kind.declared, { decls: program.facts.types, names: lean })
+  return typeText(kind.declared, { program: program.facts.types, names: lean })
 }
 
 /** The ids of the locals a call of a backward function writes back to anywhere in `fn` (lambdas included): the
@@ -164,7 +164,7 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
     const constant = source as TsirConst
     // Lean binds `ε` where the constant's own type names it. A constant that holds no function has no error type to bind: it
     // is a value, and a function its initialiser holds in place (`[(n) => n].length`) runs at the empty one (T-P6-190).
-    const typed = (err: string): string => leanType(constant.type, { decls: program.facts.types, names: lean, err })
+    const typed = (err: string): string => typeText(constant.type, { program: program.facts.types, names: lean, err })
     const errName = program.fixedError(constant.id as string) ? "TsLean.TslValue" : typed("ε") === typed(NO_ERROR) ? NO_ERROR : "ε"
     return { program, emit, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map(), unread: new Set(), chosenByStep: new Set(), clock: null, operations: new OperationLog() }
   }
@@ -178,7 +178,7 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
   const errorType = errorTypeText(kind, program, lean)
   // Backward mode: the throw channel carries the parameters' post-state, `E × P`, and the result is `R × P`.
   const postType = mutated
-    .map((id) => leanType(fn.params.find((p) => String(p.id) === id)!.type, { decls: program.facts.types, names: lean, err: errorType ?? "ε" }))
+    .map((id) => typeText(fn.params.find((p) => String(p.id) === id)!.type, { program: program.facts.types, names: lean, err: errorType ?? "ε" }))
     .map((t) => (/\s/.test(t) ? `(${t})` : t))
     .join(" × ")
   const backward: BackwardState | null = mode.k === "backward" ? { mutated, errBase: errorType ?? "ε", postType, returns: true } : null

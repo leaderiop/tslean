@@ -1,4 +1,4 @@
-import { exprParts, typeTable, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { exprParts, metAgain, typeTable, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
 import type { TsirConst, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { builtinCallOf, readsVoid } from "@ts-lean/tsir/builtins"
 import { withChildren } from "./program.ts"
@@ -253,8 +253,9 @@ export function atKnownVoids(modules: readonly TsirModule[]): readonly TsirModul
 }
 
 /** Is there a `void` in a value of type `type`? */
-export function holdsVoid(type: TsirType, decls: Decls, seen: Set<string> = new Set()): boolean {
-  const inside = (t: TsirType): boolean => holdsVoid(t, decls, seen)
+export function holdsVoid(type: TsirType, decls: Decls, seen: Set<string> = new Set(), met: Set<object> = new Set()): boolean {
+  if (metAgain(type, met)) return false
+  const inside = (t: TsirType): boolean => holdsVoid(t, decls, seen, met)
   switch (type.k) {
     case "void":
       return true

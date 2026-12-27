@@ -1,3 +1,4 @@
+import { canonicalJson } from "@ts-lean/tsir"
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { builtinRef } from "@ts-lean/tsir/builtins"
 
@@ -100,7 +101,7 @@ function names(id: string, m: Member): boolean {
 
 /** The first walk of the shape above in the top-level statements `body`, or `undefined`. Exported for the tests. */
 export function findVisitedSetWalk(body: readonly TsirStmt[], params: ReadonlySet<string>): VisitedSetWalk | undefined {
-  const text = JSON.stringify(body)
+  const text = canonicalJson(body)
   for (const [loopAt, loop] of body.entries()) {
     if (loop.k !== "loop") continue
     const walk = matchLoop(body.slice(0, loopAt), loop, text, params)
@@ -199,7 +200,7 @@ function isSubValue(e: TsirExpr, scope: Scope): boolean {
  * generator step. Calls are admitted: a call is a function of its arguments in the model, and the extraction refuses
  * one that writes state the model does not run (T-P2-56). */
 function pure(e: TsirExpr, scope: Scope): boolean {
-  const text = JSON.stringify(e)
+  const text = canonicalJson(e)
   if (text.includes('"k":"yieldStar"')) return false
   for (const match of text.matchAll(/"(l:[^"]*)"/g)) {
     const id = match[1]!

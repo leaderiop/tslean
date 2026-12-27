@@ -134,4 +134,16 @@ describe("External.lean", () => {
     expect(file).not.toMatch(/^axiom\b/m)
     for (const s of sigs) expect(file).toContain(s.decl)
   })
+
+  it("two calls whose constants have one name are an error, never one constant (T-P6-382)", () => {
+    const call = (ext: string, type: TsirType): TsirExpr => ({ k: "extCall", ext, args: [{ k: "var", ref: "l:x", type, span: SPAN }], type: NUM, span: SPAN }) as unknown as TsirExpr
+    const collected = (...calls: readonly TsirExpr[]) => collectExternalSignatures([mod(calls.map((c, i) => fnWith(`f${i}`, c)))])
+    /** Twenty members, a number for each bit of `bits`: found by a search over all of them. */
+    const row = (bits: number): TsirType => ({ k: "tuple", elems: Array.from({ length: 20 }, (_, i) => ((bits >> i) & 1 ? NUM : STR)), readonly: true })
+    const [one, other] = [row(3819), row(74895)]
+    expect([one, other].map((type) => externalSignature("x:pkg:lib#f", [type], NUM).name)).toEqual(["ext_pkg_lib_f_85736d5d", "ext_pkg_lib_f_85736d5d"])
+    expect(() => collected(call("x:pkg:lib#f", one), call("x:pkg:lib#f", other))).toThrow("external name ext_pkg_lib_f_85736d5d denotes two different calls")
+    expect(() => collected(call("x:pkg:a-b#f", STR), call("x:pkg:a_b#f", STR))).toThrow("denotes two different calls: x:pkg:a-b#f, x:pkg:a_b#f")
+    expect(collected(call("x:pkg:lib#f", one), call("x:pkg:lib#f", one))).toHaveLength(1)
+  })
 })

@@ -1,4 +1,4 @@
-import { pushAll, walkExpr } from "@ts-lean/tsir"
+import { pushAll, walkExpr, mentionsText } from "@ts-lean/tsir"
 import * as fs from "node:fs"
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import * as crypto from "node:crypto"
@@ -785,7 +785,7 @@ export async function attachSpecAnnotations(
             const renamed = new Map(assumptions.map((a) => [a.id, `${prefix}${a.id.slice(2)}`]))
             let expr = relocate(lowered.expr, synthetic, w) as TsirExpr
             expr = renameAssumptions(expr, renamed) as TsirExpr
-            if (JSON.stringify(expr).includes(synthetic)) {
+            if (mentionsText(expr, synthetic)) {
               fail(w.fn)
               diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation on \`${w.fn.name}\` refers to a type only the spec wrapper declares: \`${w.annotation.expression}\``, annotationSpan(w), "Restrict specs to numbers, strings, booleans, literals and arrays of them."))
               continue

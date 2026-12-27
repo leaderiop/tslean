@@ -368,6 +368,10 @@ describe("externalOperands (T-P6-293)", () => {
     expect([{ k: "map", key: X, value: NUM }, { k: "map", key: X, value: NUM, plain: true }].map((type) => held(type as unknown as TsirType))).toEqual(['map[{"k":"x"},]', 'plain[{"k":"x"},]'])
     // What is not known: a declaration that is missing, and a record that two unions give two values of one tag.
     expect([typeSays(list(ref("t:a.ts#Missing")), TABLE), typeSays(list(ref("t:a.ts#BF")), TABLE)]).toEqual([undefined, undefined])
+    // A type that is written once (T-P6-382) is said by its name, when each of its parts can be said.
+    const pairs = (leaf: TsirType): TsirType => Array.from({ length: 4 }).reduce<TsirType>((t) => ({ k: "tuple", elems: [t, t], readonly: true }), leaf)
+    expect([typeSays(pairs(ref("t:a.ts#Missing")), TABLE), typeSays(pairs(ref("t:a.ts#BF")), TABLE)]).toEqual([undefined, undefined])
+    expect(typeSays(pairs(STR), TABLE)).toMatch(/^"Tuple-[0-9a-f]{64}"$/)
     // Nothing may be moved then, whatever reads it, and no result has that type.
     const lost = { lost: "uninterpreted" }
     expect([receiverOf("x:es/Array#prototype.toReversed", list(ref("t:a.ts#BF"))), argumentOf("x:es/Array#of", ref("t:a.ts#Missing"))]).toEqual([lost, lost])
@@ -483,6 +487,17 @@ describe("externalOperands (T-P6-293)", () => {
       [lib(FEW), lib(MORE)], [lib(MORE), lib(FEW)], [list(FEW), lib(MORE)], [FEW, lib()], [FEW, lib(MORE)], [at("InFew"), at("InLib")],
     ]
     for (const [from, to] of pairs) expect([given(from, to), heldGiven(from, to)], JSON.stringify([from, to])).toEqual([UNSEEN, UNSEEN])
+  })
+
+  it("a tuple whose parts are one type again and again is asked for keys once (T-P6-382)", () => {
+    const deep = (leaf: TsirType): TsirType =>
+      Array.from({ length: 20 }).reduce<TsirType>((t) => {
+        let reads = 0
+        return { k: "tuple", readonly: true, get elems() { if (++reads > 1000) throw new Error("one tuple was read more than 1000 times"); return [t, t] } } as unknown as TsirType
+      }, leaf)
+    expect([given(UNKNOWN, deep(NUM)), given(deep(NUM), UNKNOWN)]).not.toContainEqual(UNSEEN)
+    expect([given(UNKNOWN, deep(FEW)), given(deep(FEW), UNKNOWN)]).toEqual([UNSEEN, UNSEEN])
+    expect(callAt("x:es/Array#prototype.flat", variable(list(deep(NUM))), [], list(NUM)).receiver).not.toEqual(UNSEEN)
   })
 
   it("a value whose keys the encoding has, or that has none, is moved", () => {

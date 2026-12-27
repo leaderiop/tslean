@@ -65,7 +65,7 @@ function plainObjectSlotRead(ctx: LowerContext, node: Node, t: TsirType): boolea
   if (t.k !== "map" || t.plain !== true || t.key.k !== "str" || !isUnknownType(t.value)) return false
   // The checker's contextual type of a parenthesised read is its parentheses' own (`sizeOf((c))`, row `sizeIfPlainParen`).
   const slot = contextualType(ctx, node)
-  return slot !== undefined && JSON.stringify(typeResolverOf(ctx).resolve(slot)) === JSON.stringify(t)
+  return slot !== undefined && typeKey(typeResolverOf(ctx).resolve(slot)) === typeKey(t)
 }
 
 /** Is the read `node` the operand of an INSPECTION, a use that reads the value at the carrier whatever kind the checker

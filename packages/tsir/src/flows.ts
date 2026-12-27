@@ -1,5 +1,6 @@
 import { baseTypeOf, fieldValueType, iteratedElementOf, programTypeTable, recordsOf } from "./decls.ts"
 import type { RecordDecl, TypeTable } from "./decls.ts"
+import { typeKey } from "./shared-types.ts"
 import type { ArrayItem, ExprField, ExternalId, LibModelId, ObjectSource, Place, SourceSpan, SwitchCase, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirStmt, TsirType } from "./schema.ts"
 
 /** Field roles of TSIR (T-FLOW-02, D-02 Decision 2): the one place that says,
@@ -459,24 +460,6 @@ function callableOf(types: TypeTable, type: TsirType): Extract<TsirType, { reado
  * type, a property of a library or opaque value). */
 const UNKNOWN_LOCAL: TsirType = { k: "opaque", origin: { k: "lib", name: "unknown" } }
 
-/** Canonical key of a type; `readonly` ignored when asked (the `castTo` comparison). */
-function typeKey(type: unknown, ignoreReadonly: boolean): string {
-  const strip = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(strip)
-    if (value !== null && typeof value === "object") {
-      const object = value as Readonly<Record<string, unknown>>
-      return Object.fromEntries(
-        Object.keys(object)
-          .sort()
-          .filter((key) => !(ignoreReadonly && key === "readonly"))
-          .map((key) => [key, strip(object[key])]),
-      )
-    }
-    return value
-  }
-  return JSON.stringify(strip(type))
-}
-
 /** The library model of `Effect<A, E, R>` (`pkg:effect/Effect#Effect`, the Effect adapter's `EFFECT_TYPE`, which this package
  *  cannot import): the type of an `Effect.gen` block's lambda result. */
 const EFFECT_TYPE_MODEL = "pkg:effect/Effect#Effect"
@@ -564,7 +547,7 @@ class Enumeration {
   private addSite(site: FlowSite): void {
     this.sites.push(site)
     if (site.checkOnly) return
-    const key = typeKey(site.to, false)
+    const key = typeKey(site.to)
     const seen = this.targets.get(site.value)
     if (seen === undefined) this.targets.set(site.value, { path: site.path, key, to: site.to })
     else if (seen.path !== site.path && seen.key !== key) internal(`TSIR node reached at two flow positions (${seen.path}, ${site.path})`)
@@ -673,7 +656,7 @@ class Enumeration {
         return site(entry.type as TsirType, false, table === "expr" && kind === "logic" && field === "l" && entry.op !== "and")
       case "castTo": {
         const to = entry.to as TsirType
-        return typeKey(to, true) === typeKey(entry.type, true) ? [] : site(to, true)
+        return typeKey(to, true) === typeKey(entry.type as TsirType, true) ? [] : site(to, true)
       }
       case "slot":
         return site(this.slotOf(owner.slot as TsirType, owner.name as string))
@@ -751,7 +734,7 @@ class Enumeration {
     const first = fields[0]
     if (first === undefined) return internal(`record slot ${name} not found in ${JSON.stringify(record)}`)
     const to = fieldValueType(first)
-    if (fields.some((f) => typeKey(fieldValueType(f), false) !== typeKey(to, false))) {
+    if (fields.some((f) => typeKey(fieldValueType(f)) !== typeKey(to))) {
       return internal(`record slot ${name} has different types in the variants of ${JSON.stringify(record)}`)
     }
     return to
@@ -782,7 +765,7 @@ class Enumeration {
     const shape = baseTypeOf(iterable, decls)
     if (shape.k !== "tuple") return iteratedElementOf(shape, decls) ?? UNKNOWN_LOCAL
     const first = shape.elems[0]
-    return first !== undefined && shape.elems.every((e) => typeKey(e, false) === typeKey(first, false)) ? first : UNKNOWN_LOCAL
+    return first !== undefined && shape.elems.every((e) => typeKey(e) === typeKey(first)) ? first : UNKNOWN_LOCAL
   }
 
   /** The type of a place's base, an option looked through: TypeScript only lets a place be reached below an option
@@ -818,7 +801,7 @@ class Enumeration {
           const at = place.index.k === "lit" && typeof place.index.value === "number" ? base.elems[place.index.value] : undefined
           if (at !== undefined) return at
           const first = base.elems[0]
-          if (first !== undefined && base.elems.every((e) => typeKey(e, false) === typeKey(first, false))) return first
+          if (first !== undefined && base.elems.every((e) => typeKey(e) === typeKey(first))) return first
         }
         // A string, a library or an opaque value has no element type TSIR knows, and neither has a HETEROGENEOUS tuple at an
         // index that is no in-range literal: the front refuses a non-literal tuple index (TSL-E115 family, T-CHK-06) and

@@ -12,6 +12,14 @@ const record = (id: string, ...types: readonly TsirType[]): TsirTypeDecl => ({ k
 const chains = (n: number, ends: readonly [TsirType, TsirType]): ReadonlyMap<string, TsirTypeDecl> =>
   new Map(["a", "b"].flatMap((c, j) => Array.from({ length: n + 1 }, (_, i) => record(`t:${c}${i}`, ...(i === n ? [ends[j]!] : [ref(`t:${c}${i + 1}`), ref(`t:${c}${i + 1}`)])))).map((d) => [String(d.id), d]))
 
+/** `levels` pairs of pairs around `leaf`; the parts of one pair are read a bounded number of times. */
+const pairsOf = (levels: number, leaf: TsirType): TsirType =>
+  Array.from({ length: levels }).reduce<TsirType>((t) => {
+    let reads = 0
+    return { k: "tuple", readonly: true, get elems() { if (++reads > 100) throw new Error("one tuple was read more than 100 times"); return [t, t] } }
+  }, leaf)
+const tuple = (...elems: readonly TsirType[]): TsirType => ({ k: "tuple", elems, readonly: true })
+
 /** `decls`, and how often the one read most was read. */
 function counted(decls: ReadonlyMap<string, TsirTypeDecl>): { readonly decls: ReadonlyMap<string, TsirTypeDecl>; readonly most: () => number } {
   const reads = new Map<string, number>()
@@ -42,6 +50,15 @@ describe("a pair of records is compared once, however many paths lead to it (sam
     const decls = new Map([record("t:a", ref("t:p"), ref("t:p")), record("t:b", ref("t:q"), ref("t:r")), record("t:p", NUM), record("t:q", NUM), record("t:r", { k: "str" })].map((d) => [String(d.id), d]))
     expect(sameType(ref("t:a"), ref("t:b"), decls)).toBe(false)
     expect(sameType(ref("t:b"), ref("t:a"), decls)).toBe(false)
+  })
+
+  it("a pair of tuples is compared once too, and one met again beside another one with that one (T-P6-382)", () => {
+    const decls = new Map([record("t:p", NUM), record("t:q", NUM), record("t:r", { k: "str" })].map((d) => [String(d.id), d]))
+    const same = (a: TsirType, b: TsirType): boolean => sameType(a, b, decls)
+    expect(same(pairsOf(20, ref("t:p")), pairsOf(20, ref("t:q")))).toBe(true)
+    expect(same(pairsOf(20, ref("t:p")), pairsOf(20, ref("t:r")))).toBe(false)
+    const [p, q, r] = ["t:p", "t:q", "t:r"].map((id) => tuple(ref(id), NUM)) as [TsirType, TsirType, TsirType]
+    expect([same(tuple(p, p), tuple(q, q)), same(tuple(p, p), tuple(q, r)), same(tuple(q, r), tuple(p, p))]).toEqual([true, false, false])
   })
 
   it("recursive records are compared where they were first met", () => {

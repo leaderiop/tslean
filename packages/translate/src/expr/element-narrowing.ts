@@ -1,4 +1,4 @@
-import { fieldValueType, isUnknownType, recordOf } from "@ts-lean/tsir"
+import { fieldValueType, isUnknownType, recordOf, typeKey } from "@ts-lean/tsir"
 import type { TsirTag, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
@@ -23,33 +23,35 @@ import { claimedTags, sameHeldType, sameLeanType } from "./type-relations.ts"
  * the narrowing does not hold. Its later lines are indented relative to its first. */
 export type NarrowingStep = (value: string) => string
 
-/** From how many record steps written out a narrowing says each pair of records it meets again once, as a function named by a `let`
- * ({@link sharedRecords}). A `let` is the shorter text from the second mention on, and 127 steps written out are past Lean's recursion depth;
+/** From how many record and tuple steps written out a narrowing says each pair of records, or of tuples, it meets again once, as a function
+ * named by a `let` ({@link sharedParts}). A `let` is the shorter text from the second mention on, and 127 steps written out are past Lean's recursion depth;
  * a narrowing with up to eight keeps the text it had only so that no program of the repository changed with the rule, and no proof about
  * one. */
-const SHARED_RECORDS_MIN = 9
+const SHARED_PARTS_MIN = 9
 
-/** The step of a pair of records, made once for every path to it. */
-interface RecordStep {
-  /** The steps of the records inside, one for each mention. */
-  readonly inside: readonly RecordStep[]
-  /** How many record steps its text has, those inside written out. */
+/** The step of a pair of records or of tuples, made once for every path to it. */
+interface PartStep {
+  /** The steps of the records and the tuples inside, one for each mention. */
+  readonly inside: readonly PartStep[]
+  /** How many such steps its text has, those inside written out. */
   readonly written: number
   /** The Lean type of its function. It runs under any error type, as the narrowing runs in a loop or an effect too. */
   readonly type: string
-  /** The lines that narrow the record of this name, the last one its result. */
-  readonly lines: (record: string) => readonly string[]
+  /** The lines that narrow the value of this name, the last one its result. */
+  readonly lines: (value: string) => readonly string[]
+  /** What its function calls the value. A record written out has this name too, since each field reads it; a tuple is read once. */
+  readonly value: "record" | "tuple"
 }
 
-/** The pairs of records of one narrowing. */
+/** The pairs of records and of tuples of one narrowing. */
 interface Narrowing {
-  readonly steps: Map<string, RecordStep>
+  readonly steps: Map<string, PartStep>
   /** The pairs around the type being narrowed: one met again inside itself is recursive, and has no step of finite text. */
   readonly open: Set<string>
-  /** The records met in the pair being narrowed. */
-  inside: RecordStep[]
+  /** The records and the tuples met in the pair being narrowed. */
+  inside: PartStep[]
   /** For the text being made, where it says a pair once: the names of the functions, and their definitions, each after those it applies. */
-  shared: { readonly names: ReadonlyMap<RecordStep, string>; readonly defined: Set<RecordStep>; readonly lines: string[] } | undefined
+  shared: { readonly names: ReadonlyMap<PartStep, string>; readonly defined: Set<PartStep>; readonly lines: string[] } | undefined
 }
 
 /** A `filter` or a `find` whose callback is a type predicate, inferred (so proved by the checker) or written (the author's
@@ -80,18 +82,18 @@ export function predicateNarrowing(form: FormId, receiverType: TsirType | null, 
  * local is (`narrow`): a nil removed, a kind of a union of primitive members, a variant of a tagged union; the tagged union of
  * some of its variants; a kind of an `unknown` value; and a container whose contents are narrowed, each in turn
  * ({@link contentsNarrowing}). `undefined` when the two are one Lean type; any other narrowing is refused.
- * A pair of records met again in a large step is written once ({@link sharedRecords}). */
+ * A pair of records or of tuples met again in a large step is written once ({@link sharedParts}). */
 export function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope): NarrowingStep | undefined {
   const all: Narrowing = { steps: new Map(), open: new Set(), inside: [], shared: undefined }
   const step = narrowingOf(from, to, ctx, all)
-  return step === undefined || writtenIn(all.inside) < SHARED_RECORDS_MIN ? step : sharedRecords(step, all, ctx)
+  return step === undefined || writtenIn(all.inside) < SHARED_PARTS_MIN ? step : sharedParts(step, all, ctx)
 }
 
-const writtenIn = (steps: readonly RecordStep[]): number => steps.reduce((sum, step) => sum + step.written, 0)
+const writtenIn = (steps: readonly PartStep[]): number => steps.reduce((sum, step) => sum + step.written, 0)
 
-/** `step` with the step of each pair of records that `all` meets more than once written as a function before it. */
-function sharedRecords(step: NarrowingStep, all: Narrowing, ctx: DeclarationScope): NarrowingStep {
-  const met = new Map<RecordStep, number>()
+/** `step` with the step of each pair of records or of tuples that `all` meets more than once written as a function before it. */
+function sharedParts(step: NarrowingStep, all: Narrowing, ctx: DeclarationScope): NarrowingStep {
+  const met = new Map<PartStep, number>()
   for (const inside of [all.inside, ...[...all.steps.values()].map((of) => of.inside)]) for (const one of inside) met.set(one, (met.get(one) ?? 0) + 1)
   const again = new Set([...met].filter(([, times]) => times > 1).map(([one]) => one))
   if (again.size === 0) return step
@@ -243,23 +245,37 @@ function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope
       return narrowingSteps([entries.binding, `pure (TsLean.JsMap.mk ${entries.name})`])
     }
   }
-  if (held.k === "tuple" && kept.k === "tuple" && held.elems.length === kept.elems.length) {
-    const members = held.elems.map((elem, i) => narrowingOf(elem, kept.elems[i]!, ctx, all))
-    return (tuple) => {
-      const names = members.map(() => ctx.names.fresh("member"))
-      const { bindings, values } = parts(names.map((name, i) => [name, members[i]]))
-      return narrowingSteps([`let (${names.join(", ")}) := ${tuple}`, ...bindings, `pure (${values.join(", ")})`])
+  /** The step of `pair`, made by `steps` where it is first met. */
+  const met = (pair: string, value: PartStep["value"], steps: () => PartStep["lines"] | undefined): NarrowingStep | undefined => {
+    let step = all.steps.get(pair)
+    if (step === undefined) {
+      const around = all.inside
+      all.inside = []
+      const lines = steps()
+      if (lines === undefined) return undefined
+      step = { inside: all.inside, written: 1 + writtenIn(all.inside), type: `{ε : Type} → ${tyOf(held, ctx)} → TsLean.JsResult ε ${tyOf(kept, ctx)}`, value, lines }
+      all.steps.set(pair, step)
+      all.inside = around
     }
+    all.inside.push(step)
+    return partStepAt(step, all, ctx)
+  }
+  if (held.k === "tuple" && kept.k === "tuple" && held.elems.length === kept.elems.length) {
+    return met(`${typeKey(held)} ${typeKey(kept)}`, "tuple", () => {
+      const members = held.elems.map((elem, i) => narrowingOf(elem, kept.elems[i]!, ctx, all))
+      return (tuple) => {
+        const names = members.map(() => ctx.names.fresh("member"))
+        const { bindings, values } = parts(names.map((name, i) => [name, members[i]]))
+        return [`let (${names.join(", ")}) := ${tuple}`, ...bindings, `pure (${values.join(", ")})`]
+      }
+    })
   }
   const from = recordOf(held, declsOf(ctx))
   const into = recordOf(kept, declsOf(ctx))
   if (from === undefined || into === undefined) return undefined
   const pair = `${from.id} ${into.id}`
   if (all.open.has(pair)) return undefined
-  let step = all.steps.get(pair)
-  if (step === undefined) {
-    const around = all.inside
-    all.inside = []
+  return met(pair, "record", () => {
     all.open.add(pair)
     const fields = into.fields.map((f) => {
       const own = from.fields.find((g) => g.name === f.name)
@@ -267,39 +283,31 @@ function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope
     })
     if (!fields.every((f) => f !== undefined)) return undefined
     const tags = [...claimedTags(held, kept, ctx)]
-    step = {
-      inside: all.inside,
-      written: 1 + writtenIn(all.inside),
-      type: `{ε : Type} → ${tyOf(held, ctx)} → TsLean.JsResult ε ${tyOf(kept, ctx)}`,
-      lines: (record) => {
-        const checks = tags.flatMap(([name, tag]) => tagCheck(record, held, name, tag, ctx))
-        const { bindings, values } = parts(fields.map((f) => [`${record}.${f.name}`, f.step]))
-        return [...checks, ...bindings, `pure ${recordTerm(fields.map((f, i) => ({ name: f.name, value: values[i]! })), tyOf(kept, ctx))}`]
-      },
-    }
-    all.steps.set(pair, step)
     all.open.delete(pair)
-    all.inside = around
-  }
-  all.inside.push(step)
-  return recordStepAt(step, all, ctx)
+    return (record) => {
+      const checks = tags.flatMap(([name, tag]) => tagCheck(record, held, name, tag, ctx))
+      const { bindings, values } = parts(fields.map((f) => [`${record}.${f.name}`, f.step]))
+      return [...checks, ...bindings, `pure ${recordTerm(fields.map((f, i) => ({ name: f.name, value: values[i]! })), tyOf(kept, ctx))}`]
+    }
+  })
 }
 
-/** The step of a pair of records at one of its places: its lines, or, where the narrowing writes it once, the function it is. */
-function recordStepAt(step: RecordStep, all: Narrowing, ctx: DeclarationScope): NarrowingStep {
+/** The step of a pair at one of its places: its lines, or, where the narrowing writes it once, the function it is. */
+function partStepAt(step: PartStep, all: Narrowing, ctx: DeclarationScope): NarrowingStep {
   return (value) => {
     const name = all.shared?.names.get(step)
     if (all.shared === undefined || name === undefined) {
+      if (step.value === "tuple") return narrowingSteps(step.lines(value))
       const record = ctx.names.fresh("record")
       return narrowingSteps([`let ${record} := ${value}`, ...step.lines(record)])
     }
     const { defined, lines } = all.shared
     if (!defined.has(step)) {
       defined.add(step)
-      const record = ctx.names.fresh("record")
+      const taken = ctx.names.fresh(step.value)
       // The functions it applies come before it: they are written while its lines are.
-      const own = step.lines(record)
-      lines.push([`let ${name} : ${step.type} := fun ${record} => do`, ...indentBlock(own, 4)].join("\n"))
+      const own = step.lines(taken)
+      lines.push([`let ${name} : ${step.type} := fun ${taken} => do`, ...indentBlock(own, 4)].join("\n"))
     }
     return `${name} ${value}`
   }

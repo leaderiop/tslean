@@ -3,7 +3,7 @@ import { decided, paren, raw } from "./leandoc.ts"
 import type { LeanDoc, LeanTest } from "./leandoc.ts"
 import { leanNumLiteral, print } from "./print.ts"
 import type { DeclarationScope } from "./scope.ts"
-import { leanType } from "./types.ts"
+import { typeText, typeTextKey } from "./shapes.ts"
 import type { TypeDecls } from "./types.ts"
 
 /* What the emission of an expression and of statements gives, and how its text is put together: terms, bindings, blocks. */
@@ -59,7 +59,13 @@ export interface ConversionOverride {
 }
 
 /** Lean type text under the enclosing function's error type. */
-export const tyOf = (type: TsirType, ctx: DeclarationScope): string => leanType(type, { decls: declsOf(ctx), names: ctx.lean, err: ctx.errName })
+export const tyOf = (type: TsirType, ctx: DeclarationScope): string => typeText(type, { program: declsOf(ctx), names: ctx.lean, err: ctx.errName })
+
+/** Have two types one Lean type text ({@link tyOf})? */
+export const sameText = (a: TsirType, b: TsirType, ctx: DeclarationScope): boolean => {
+  const key = (type: TsirType): string => typeTextKey(type, { decls: declsOf(ctx), names: ctx.lean, err: ctx.errName })
+  return key(a) === key(b)
+}
 
 /** The type declarations of the whole program, by `t:` id. */
 export const declsOf = (ctx: Pick<DeclarationScope, "program">): TypeDecls => ctx.program.facts.types

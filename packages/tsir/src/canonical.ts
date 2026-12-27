@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 
 import type { TsirModule, TsirProgram } from "./schema.ts"
+import { closeSharedTypes } from "./shared-types.ts"
 
 function sortJson(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortJson)
@@ -11,8 +12,19 @@ function sortJson(value: unknown): unknown {
   return value
 }
 
+const isModule = (value: unknown): value is TsirModule =>
+  typeof value === "object" && value !== null && "path" in value && "types" in value && Array.isArray(value.types) && "functions" in value && "constants" in value
+
+/** A module or a program with its types written once ({@link closeSharedTypes}); any other value as it is. */
+export function asWritten<A>(value: A): A
+export function asWritten(value: unknown): unknown {
+  if (isModule(value)) return closeSharedTypes(value)
+  if (typeof value !== "object" || value === null || !("modules" in value) || !Array.isArray(value.modules)) return value
+  return { ...value, modules: value.modules.map((module: unknown) => asWritten(module)) }
+}
+
 export function toCanonicalJson(value: unknown): string {
-  const json = JSON.stringify(sortJson(value), null, 2)
+  const json = JSON.stringify(sortJson(asWritten(value)), null, 2)
   if (json === undefined) throw new TypeError("ts-lean internal error: canonical JSON value is not serializable")
   return `${json}\n`
 }

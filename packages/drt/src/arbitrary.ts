@@ -1,5 +1,5 @@
 import * as fc from "fast-check"
-import { TslValueError, isUnknownType, memberKindOf, minOf, tagsLeftOut, typeofOfKind } from "@ts-lean/tsir"
+import { TslValueError, isUnknownType, memberKindOf, minOf, tagsLeftOut, typeofOfKind, typeKey } from "@ts-lean/tsir"
 import type { KeyForm, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec, ValueForm } from "@ts-lean/tsir"
 
 /** Arbitrary-derivation options. `maxDepth` bounds how deeply `{ref}` types
@@ -795,7 +795,7 @@ function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec
       case "array":
       case "tuple": {
         if (!Array.isArray(x)) return
-        out.push({ key: JSON.stringify(ty), leaf: false, pinned: false, get, set })
+        out.push({ key: typeKey(ty), leaf: false, pinned: false, get, set })
         x.forEach((_e, i) => visit(x[i], ty.k === "array" ? ty.elem : ty.elems[i]!, () => x[i], (v) => { x[i] = v }, depth + 1))
         return
       }
@@ -804,16 +804,16 @@ function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec
           // A plain object (T-P2-158): its own keys, in [[OwnPropertyKeys]] order; a write defines the own data property.
           if (typeof x !== "object" || x instanceof Map || Array.isArray(x)) return
           const o = x as Record<string, unknown>
-          out.push({ key: JSON.stringify(ty), leaf: false, pinned: false, ...(isUnknownType(ty.value) ? { level: 0 } : {}), get, set })
+          out.push({ key: typeKey(ty), leaf: false, pinned: false, ...(isUnknownType(ty.value) ? { level: 0 } : {}), get, set })
           for (const k of Object.keys(o)) visit(o[k], ty.value, () => o[k], (v) => { Object.defineProperty(o, k, { value: v, writable: true, enumerable: true, configurable: true }) }, depth + 1)
           return
         }
         if (!(x instanceof Map)) return
-        out.push({ key: JSON.stringify(ty), leaf: false, pinned: false, get, set })
+        out.push({ key: typeKey(ty), leaf: false, pinned: false, get, set })
         for (const k of [...x.keys()]) visit(x.get(k), ty.value, () => x.get(k), (v) => { x.set(k, v) }, depth + 1)
         return
       case "set":
-        if (x instanceof Set) out.push({ key: JSON.stringify(ty), leaf: false, pinned: false, get, set })
+        if (x instanceof Set) out.push({ key: typeKey(ty), leaf: false, pinned: false, get, set })
         return
       case "ref": {
         const resolved = types.resolve(ty)

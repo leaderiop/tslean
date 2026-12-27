@@ -49,19 +49,19 @@ export function checkCorpusSourceMaps() {
   const manifest = JSON.parse(readFileSync(resolve(GOLDEN_DIR, "manifest.json"), "utf8"))
   const maps = []
   const seenMapFiles = new Set()
-  const goldens = readdirSync(resolve(GOLDEN_DIR)).filter((f) => f.endsWith(".tsir.json")).sort().map((name) => [name, JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8"))])
-  // Every Lean name, file and line is the translation's (`modules`, `declarations`): this script spells none.
-  const translation = translate(goldens.map(([, mod]) => mod).filter((mod) => mod.path.startsWith("apps/")), { root: CORPUS_ROOT })
-  if (translation.projectRefusals.length > 0) throw new Error(`check-corpus-sourcemaps: the golden modules are refused: ${translation.projectRefusals.map((r) => r.message).join("; ")}`)
-  for (const [name, mod] of goldens) {
-    // Validate against the version the manifest states (EL-COMP-005 §8): an
-    // unknown version or key is refused. The raw JSON is what is compared
-    // below (the decoded value orders keys by schema, not canonically).
+  const goldens = readdirSync(resolve(GOLDEN_DIR)).filter((f) => f.endsWith(".tsir.json")).sort().map((name) => {
+    // Validated against the version the manifest states (EL-COMP-005 §8): an unknown version or key is refused. What is translated and
+    // compared is the decoded module: a type that is written once is no declaration of it.
     try {
-      decodeTsirModule(manifest.schemaVersion, mod)
+      return decodeTsirModule(manifest.schemaVersion, JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8")))
     } catch (e) {
       throw new Error(`check-corpus-sourcemaps: ${GOLDEN_DIR}/${name}: ${e instanceof Error ? e.message : String(e)}`)
     }
+  })
+  // Every Lean name, file and line is the translation's (`modules`, `declarations`): this script spells none.
+  const translation = translate(goldens.filter((mod) => mod.path.startsWith("apps/")), { root: CORPUS_ROOT })
+  if (translation.projectRefusals.length > 0) throw new Error(`check-corpus-sourcemaps: the golden modules are refused: ${translation.projectRefusals.map((r) => r.message).join("; ")}`)
+  for (const mod of goldens) {
     if (!mod.path.startsWith("apps/")) continue
     const identity = translation.modules.get(mod.path)
     const base = `${LEAN_DIR}/${identity.file.replace(/\.lean$/, "")}`

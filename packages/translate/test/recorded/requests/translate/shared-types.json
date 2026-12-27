@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/shared-types/claims/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/shared-types/tsconfig.json"}
+]

@@ -7,7 +7,7 @@ import type { LeanNames } from "../lean-names.ts"
 import type { ProgramIndex } from "../program.ts"
 import { TranslatorRefusal } from "../refusal.ts"
 import type { DeclarationScope, Emitters } from "../scope.ts"
-import { leanType } from "../types.ts"
+import { typeTextKey } from "../shapes.ts"
 import type { Run } from "./run.ts"
 import type { Scope } from "./values.ts"
 
@@ -90,7 +90,7 @@ export function namesOf(run: Run): LeanNames {
   return (run.names ??= leanNames(run.program, DEFAULT_LEAN_ROOT))
 }
 
-/** The Lean type of `type`, as `emission.ts#tyOf` compares it. */
+/** A key of the Lean type of `type`, as `emission.ts#sameText` compares it. */
 export function leanTypeOf(run: Run, type: TsirType): string {
-  return leanType(type, { decls: run.program.facts.types, names: namesOf(run) })
+  return typeTextKey(type, { decls: run.program.facts.types, names: namesOf(run) })
 }

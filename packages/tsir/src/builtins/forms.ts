@@ -1,3 +1,4 @@
+import { typeKey } from "../shared-types.ts"
 import type { BuiltinError, BuiltinRow } from "./catalogue.ts"
 import { builtinRow } from "./catalogue.ts"
 import { builtinRef } from "./ref.ts"
@@ -494,7 +495,7 @@ const reduceForm = (id: FormId, idx: boolean): CallForm => ({
 
 /** Two types are the same constructed type (aliases followed one level at each position the forms compare). */
 function sameType(a: TsirType, b: TsirType, types: TypeResolver): boolean {
-  return JSON.stringify(types.resolve(a)) === JSON.stringify(types.resolve(b))
+  return typeKey(types.resolve(a)) === typeKey(types.resolve(b))
 }
 
 /** Whether a type's Lean carrier is `TsLean.JsString` with nothing around it: `string`, a string literal, or an enum
@@ -958,7 +959,7 @@ const FORMS: Record<FormId, CallForm> = {
       const arg = call.args[0]
       if (arg === undefined) return "`concat` is modelled only for exactly one array argument"
       const elem = call.receiver.k === "array" ? call.receiver.elem : undefined
-      return arg.k === "array" && elem !== undefined && JSON.stringify(arg.elem) === JSON.stringify(elem) ? undefined : "a `concat` argument of a different element type than the receiver"
+      return arg.k === "array" && elem !== undefined && typeKey(arg.elem) === typeKey(elem) ? undefined : "a `concat` argument of a different element type than the receiver"
     },
   },
   "Array.includes:num": {

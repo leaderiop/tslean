@@ -334,6 +334,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/overload-implementations.test.ts",
   "packages/translate/test/shadowing.test.ts",
   "packages/translate/test/shared-member-variants.test.ts",
+  "packages/translate/test/shared-types.test.ts",
   "packages/translate/test/shapes.test.ts",
   "packages/translate/test/spread-merge-optional.test.ts",
   "packages/translate/test/spread-merge.test.ts",

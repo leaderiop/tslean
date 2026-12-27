@@ -1,4 +1,5 @@
 import type { TsirType, TsirTypeDecl, TypeId } from "./schema.ts"
+import { metAgain } from "./shared-types.ts"
 
 /* Recursive groups of type declarations (T-P0-29).
  *
@@ -21,32 +22,40 @@ export interface DeclEdge {
   readonly blocked: boolean
 }
 
-function collectEdges(type: TsirType, blocked: boolean, out: DeclEdge[]): void {
+/** The edges of the types of one declaration. A type that several paths lead to is walked once for either value of `blocked`. */
+interface Edges {
+  readonly found: DeclEdge[]
+  readonly blocked: Set<object>
+  readonly open: Set<object>
+}
+
+function collectEdges(type: TsirType, blocked: boolean, edges: Edges): void {
+  if (metAgain(type, blocked ? edges.blocked : edges.open)) return
   switch (type.k) {
-    case "ref": out.push({ id: type.decl, blocked }); return
-    case "array": collectEdges(type.elem, blocked, out); return
-    case "option": collectEdges(type.some, blocked, out); return
-    case "tuple": for (const e of type.elems) collectEdges(e, blocked, out); return
-    case "map": collectEdges(type.key, true, out); collectEdges(type.value, true, out); return
-    case "set": collectEdges(type.elem, true, out); return
+    case "ref": edges.found.push({ id: type.decl, blocked }); return
+    case "array": collectEdges(type.elem, blocked, edges); return
+    case "option": collectEdges(type.some, blocked, edges); return
+    case "tuple": for (const e of type.elems) collectEdges(e, blocked, edges); return
+    case "map": collectEdges(type.key, true, edges); collectEdges(type.value, true, edges); return
+    case "set": collectEdges(type.elem, true, edges); return
     case "fn":
-      for (const p of type.params) collectEdges(p, true, out)
-      collectEdges(type.result, true, out)
+      for (const p of type.params) collectEdges(p, true, edges)
+      collectEdges(type.result, true, edges)
       return
-    case "lib": for (const a of type.args) collectEdges(a, true, out); return
+    case "lib": for (const a of type.args) collectEdges(a, true, edges); return
     default: return
   }
 }
 
 /** The declarations `decl` mentions, in declaration order. */
 export function declEdges(decl: TsirTypeDecl): readonly DeclEdge[] {
-  const out: DeclEdge[] = []
-  if (decl.k === "record") for (const f of decl.fields) collectEdges(f.type, false, out)
-  else if (decl.k === "union") for (const v of decl.variants) out.push({ id: v.record, blocked: false })
-  else if (decl.k === "alias") collectEdges(decl.target, false, out)
+  const edges: Edges = { found: [], blocked: new Set(), open: new Set() }
+  if (decl.k === "record") for (const f of decl.fields) collectEdges(f.type, false, edges)
+  else if (decl.k === "union") for (const v of decl.variants) edges.found.push({ id: v.record, blocked: false })
+  else if (decl.k === "alias") collectEdges(decl.target, false, edges)
   // A `typeofUnion` member is a primitive, a string enum or a record (T-P6-108): a record that holds the union is a cycle.
-  else if (decl.k === "typeofUnion") for (const m of decl.members) collectEdges(m, false, out)
-  return out
+  else if (decl.k === "typeofUnion") for (const m of decl.members) collectEdges(m, false, edges)
+  return edges.found
 }
 
 /** Strongly connected components (Tarjan; ids visited in sorted order, so the

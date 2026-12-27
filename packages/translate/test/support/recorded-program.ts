@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, readlinkSync, realpathSync, statSync } from 
 import { basename, dirname, join, resolve } from "node:path"
 import { isDeepStrictEqual } from "node:util"
 import { gunzipSync, gzipSync } from "node:zlib"
-import { decodeTsirProgram, withContentHash } from "@ts-lean/tsir"
+import { asWritten, decodeTsirProgram, withContentHash } from "@ts-lean/tsir"
 import type { SourceSpan, TsirProgram } from "@ts-lean/tsir"
 
 /** The recorded TSIR of the programs of the tests: what a request is, what names its recording, and how a recording is
@@ -354,6 +354,9 @@ function cutAtPath(recording: Recording, place: string): string | undefined {
   return messages.find(({ message }) => cut(message))?.message
 }
 
+/** `recording` as it is written: a type that several paths lead to has a declaration (T-P6-382), where the front end has one object. */
+const written = (recording: Recording): Recording => ("refused" in recording ? recording : { result: { ...recording.result, program: asWritten(recording.result.program) } })
+
 /** The text of a recording: one line, its keys as the front end wrote them, so a reader sees what the test saw before.
  * It stands for the front end's own objects in a test: throws when something of them is lost on the way, and when the
  * text would be another one in another place. */
@@ -364,13 +367,14 @@ export function recordingText(request: ProgramRequest, recording: Recording, pla
     if (message !== undefined) throw new Error(`${request.tsconfig}: TypeScript cut a message that names a file by its absolute path, so its text depends on the checkout: ${message}`)
   }
   const neutral = inTexts(recording, (text) => text.replace(naming(root), ROOT).replace(naming(repository), REPOSITORY))
-  const text = `${JSON.stringify({ format: FORMAT, request, ...neutral })}\n`
+  const text = `${JSON.stringify({ format: FORMAT, request, ...written(neutral) })}\n`
   for (const place of [root, repository]) {
     // what is beside the place is of this machine as well
     const beside = dirname(place) === "/" ? undefined : `${dirname(place)}/`
     if (naming(place).test(text) || (beside !== undefined && text.includes(beside))) throw new Error(`${request.tsconfig}: its recording would name ${beside ?? place}, a place of this machine, outside the options and the messages`)
   }
-  if (!isDeepStrictEqual(decodeRecording(text, places), { request, recording })) throw new Error(`${request.tsconfig}: the recording does not read back as what the front end gave`)
+  const again = decodeRecording(text, places)
+  if (!isDeepStrictEqual({ ...again, recording: written(again.recording) }, { request, recording: written(recording) })) throw new Error(`${request.tsconfig}: the recording does not read back as what the front end gave`)
   return text
 }
 

@@ -74,6 +74,7 @@ through a named one. The site is the node the mapper was mapping there: the type
 otherwise the node whose type it maps (a parameter or variable name, an expression, an enclosing statement). The key is
 optional (an older document, a hand-built declaration); the front end writes it on every declaration it emits. A
 span is a location: two declarations that differ by their spans alone are the same type.
+The `alias` of a type written once (§3) has the span of the first declaration in source order that leads to it.
 
 A module contains `path`, `types`, `functions`, `constants`, `externals`, and
 `assumptions`. A function contains an empty `typeParams` tuple in v0,
@@ -355,6 +356,24 @@ them all finds the same writers (a function nothing calls included).
 | `typeofUnion` | `id`, `name`, `members` | From `tsir/0.7`: a union of members of distinct primitive kinds, discriminated by `typeof` at run time (`string \| number`). Each member is `str`, `num`, `bigint` or `bool`, a `lit` of one of them, or a `ref` to a string `enum` (kind `string`); there are at least two, their `typeof` tags (`string`, `number`, `bigint`, `boolean`) are pairwise distinct and the members are in that tag order. A value is a value of exactly one member, the one its `typeof` names. From `tsir/0.16` (T-P6-22, CCR-EL-347) a member may also be an `array` whose element is of kind `string` (or the `undefined` option of one, the match array's `(string \| undefined)[]`), of tag `object`, last: at most one, so `string[]` and `RegExpMatchArray` in one union are one member, the match array; its value is the one `Array.isArray` holds. From `tsir/0.17` (T-P6-57, CCR-EL-360) the member of tag `object` may instead be the ES-lib `Date` (`opaque` of origin `es/Date`, `string \| Date`); its value is the one `x instanceof Date` holds. From `tsir/0.18` (T-P6-108, CCR-EL-376) one member may be a record, a `ref` to a `record`, last: `string \| Options`, `string \| Date \| Options`, and `Date \| Options`, which has no primitive member. Its `typeof` is `object` like the `Date`'s, and `x instanceof Date` tells the two apart; it is never beside an array. The front end maps the union only when no other member's type is assignable to the record (`TSL-E103` otherwise: a `string` is assignable to `{ readonly length: number }`, so `typeof` does not follow the static type). A record that holds the union is a recursive family with it. A union that also admits `null` or `undefined` is an `option` of it (one nil only, `TSL-E123`); a union of string literals alone is an `enum`. <!-- k:typeofUnion --> |
 
 Every kind may also carry `span` (from `tsir/0.10`, §2).
+
+**Types written once (T-P6-382).** A `tuple` and a `fn` type have several parts and no declaration, so a type that
+mentions another one twice would hold its text twice, and a chain of n of them would have 2^n nodes. A document
+therefore writes such a type once. It is the `target` of an `alias` of the module that mentions it, and each mention is
+a `ref` to that alias. This holds for exactly the types that
+
+- repeat a part: the same type, itself with parts, stands at two places in it, at any depth and outside a named type; and
+- have 16 nodes or more, a part that has a declaration (a `ref`, or a type written once itself) counted as one node.
+
+So whether a type is written once is decided by the type alone, never by the number of its mentions. Its name is
+`Tuple-<h>` or `Function-<h>`, with `h` the first 12 hexadecimal digits of the SHA-256 digest of the type's canonical
+text, in which each part written once stands by its name with all 64 digits. No TypeScript identifier has a `-`, so it is
+the name of no declaration of the user. Two types can have one name, so a name is no proof that they are the same type:
+types are compared by the whole digest, a module that would hold two types of one name is refused (`TSL-E108`, as for two
+records), and a document that declares such a name twice is refused. These aliases follow the other `types` of the module. Such an alias is no type of its own: a
+producer adds them when it writes a document, and a consumer replaces each reference by the target when it reads one
+(`closeSharedTypes`, `openSharedTypes`, `packages/tsir/src/shared-types.ts`). One that holds itself is no type, and the
+document is refused. The translator accepts only a decoded module.
 
 Declarations may reference each other, cyclically. A record field, an array element,
 an option payload or a union variant may name a declaration that (transitively) names the

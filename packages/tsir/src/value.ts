@@ -540,6 +540,15 @@ interface Mismatch { readonly path: string; readonly reason: string; readonly ou
 
 export function valueCodec(types: TypeTable): ValueCodec {
   const formMemo = new WeakMap<object, FormOutcome>()
+  const tuples = new Map<TsirType, FormOutcome>()
+  const scanned = new WeakMap<DeclDep[], Map<TsirType, FormOutcome>>()
+  /** The forms of the tuples built so far for the same question. A refusal is not kept: that of an alias under way is of its path only. */
+  const builtIn = (deps: DeclDep[] | null): Map<TsirType, FormOutcome> => {
+    if (deps === null) return tuples
+    let built = scanned.get(deps)
+    if (built === undefined) scanned.set(deps, (built = new Map()))
+    return built
+  }
   const declMemo = new Map<string, DeclOutcome>()
   const recordMemo = new Map<string, ReturnType<ValueCodec["recordForm"]>>()
   const unionMemo = new Map<string, ReturnType<ValueCodec["unionForm"]>>()
@@ -595,13 +604,20 @@ export function valueCodec(types: TypeTable): ValueCodec {
         return "refused" in inner ? inner : { form: { k: "list", elem: inner.form } }
       }
       case "tuple": {
+        // A type that holds a tuple twice holds one object twice (`shared-types.ts`): it is built once for each scan, and the
+        // declarations it depends on are among `deps` already.
+        const built = builtIn(deps)
+        const known = built.get(ty)
+        if (known !== undefined) return known
         const elems: ValueForm[] = []
         for (const e of ty.elems) {
           const inner = build(e, aliases, deps)
           if ("refused" in inner) return inner
           elems.push(inner.form)
         }
-        return { form: { k: "tuple", elems } }
+        const outcome: FormOutcome = { form: { k: "tuple", elems } }
+        built.set(ty, outcome)
+        return outcome
       }
       case "option": {
         if (ty.none === "null") return { refused: FORM_REFUSALS.option(ty.none) }

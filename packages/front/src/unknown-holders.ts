@@ -1,4 +1,4 @@
-import { isUnknownType, typeTable } from "@ts-lean/tsir"
+import { metAgain, isUnknownType, typeTable } from "@ts-lean/tsir"
 import type { DeclTable, TsirType } from "@ts-lean/tsir"
 
 /** Does `type` hold an `unknown` value anywhere inside it, references to declarations followed (a record's field, an
@@ -8,9 +8,10 @@ import type { DeclTable, TsirType } from "@ts-lean/tsir"
  * `met` is the declarations met so far, and one met again adds nothing: it is either on the path, or it was read to its end and
  * holds none, since the first `unknown` value found ends the whole search. So each declaration is read once, however many
  * paths lead to it (T-P6-348). After the answer `false` every declaration of `met` holds none, and a caller that asks about
- * several types may hand the same set to each question until one is answered `true`. */
-export function holdsUnknown(type: TsirType, decls: DeclTable, met: Set<string> = new Set()): boolean {
-  const holds = (t: TsirType): boolean => holdsUnknown(t, decls, met)
+ * several types may hand the same set to each question until one is answered `true`. `types`: the tuples and the function types met. */
+export function holdsUnknown(type: TsirType, decls: DeclTable, met: Set<string> = new Set(), types: Set<object> = new Set()): boolean {
+  if (metAgain(type, types)) return false
+  const holds = (t: TsirType): boolean => holdsUnknown(t, decls, met, types)
   switch (type.k) {
     case "opaque":
       return isUnknownType(type)

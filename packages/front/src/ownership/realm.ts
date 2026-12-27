@@ -1,3 +1,4 @@
+import { forEachNode } from "@ts-lean/tsir"
 // Realm assumptions (T-P3-06, spec/components/007 §10, ADR-EL-012). The
 // model assumes a benign realm: builtins unmodified, no Proxies, no
 // accessors/valueOf on data types, no cross-await shared mutable state,
@@ -80,10 +81,7 @@ export function dateReliances(program: TsirProgram): DateReliance[] {
     ]
     for (const decl of decls) {
       const found: { readonly span: SourceSpan; readonly what: string }[] = []
-      const walk = (value: unknown): void => {
-        if (value === null || typeof value !== "object") return
-        if (Array.isArray(value)) return value.forEach(walk)
-        const node = value as Record<string, unknown>
+      forEachNode(decl.body, (node) => {
         if (node["k"] === "libCall" && typeof node["model"] === "string") {
           const ref = builtinRef(node["model"] as never)
           if (ref !== undefined && ref.owner === "Date" && ref.placement === "instance" && !isFreshDate(node["receiver"])) {
@@ -93,9 +91,7 @@ export function dateReliances(program: TsirProgram): DateReliance[] {
         if (node["k"] === "typeTest" && node["op"] === "instanceof") {
           found.push({ span: node["span"] as SourceSpan, what: "`instanceof Date` is `true` for a value typed `Date`, so %Date.prototype% of this realm is assumed on its prototype chain" })
         }
-        for (const key of Object.keys(node)) walk(node[key])
-      }
-      walk(decl.body)
+      })
       found.sort((a, b) => a.span.start - b.span.start)
       for (const f of found) {
         out.push({
@@ -131,17 +127,12 @@ export function localTimeReliances(program: TsirProgram): DateReliance[] {
     ]
     for (const decl of decls) {
       const found: { readonly span: SourceSpan; readonly call: string }[] = []
-      const walk = (value: unknown): void => {
-        if (value === null || typeof value !== "object") return
-        if (Array.isArray(value)) return value.forEach(walk)
-        const node = value as Record<string, unknown>
+      forEachNode(decl.body, (node) => {
         const reads = node["k"] === "libCall" ? formOfValue(node["form"])?.readsLocalTime : undefined
         if (reads !== undefined && typeof node["model"] === "string") {
           found.push({ span: node["span"] as SourceSpan, call: localTimeCall(reads, node["model"]) })
         }
-        for (const key of Object.keys(node)) walk(node[key])
-      }
-      walk(decl.body)
+      })
       found.sort((a, b) => a.span.start - b.span.start)
       for (const f of found) {
         out.push({

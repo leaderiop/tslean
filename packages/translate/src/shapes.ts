@@ -1,11 +1,11 @@
-import { isDateMember, isUnknownType, MEMBER_KINDS, pushAll, typeTable } from "@ts-lean/tsir"
+import { isDateMember, isShared, isUnknownType, MEMBER_KINDS, namedOnce, ONE_NODE, partsOfType, pushAll, typeTable, unaliased, writtenOf } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
-import type { TsirField, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { TsirField, TsirModule, TsirType, TsirTypeDecl, Written } from "@ts-lean/tsir"
 import { projName } from "./names.ts"
 import { globalName, leanType } from "./types.ts"
 import { DERIVING_CLAUSE } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
-import type { TypeDecls, UnionPlace } from "./types.ts"
+import type { TypeContext, TypeDecls, UnionPlace } from "./types.ts"
 import { memberTagOf, typeofUnionHelperLines, typeofUnionInductiveLines } from "./typeof-unions.ts"
 import { sortedVariants, unionHelperLines, unionInductiveLines } from "./unions.ts"
 
@@ -108,6 +108,8 @@ interface ProgramShapes {
   readonly byName: Map<string, Shape>
   /** The declarations and the aliases that are being shaped. */
   readonly open: Set<string>
+  /** Each type that has parts, asked once ({@link kept}): `undefined` while it is being asked, or when it has no canonical form. */
+  readonly types: Map<TsirType, Kept | undefined>
 }
 
 const programs = new WeakMap<TypeDecls, WeakMap<LeanNames, ProgramShapes>>()
@@ -117,7 +119,7 @@ export function programShapes(decls: TypeDecls, names: LeanNames): ProgramShapes
   let byNames = programs.get(decls)
   if (byNames === undefined) programs.set(decls, (byNames = new WeakMap()))
   let shapes = byNames.get(names)
-  if (shapes === undefined) byNames.set(names, (shapes = { decls, names, byId: new Map(), byName: new Map(), open: new Set() }))
+  if (shapes === undefined) byNames.set(names, (shapes = { decls, names, byId: new Map(), byName: new Map(), open: new Set(), types: new Map() }))
   return shapes
 }
 
@@ -132,13 +134,15 @@ function opened<T>(id: string, shapes: ProgramShapes, find: () => T): T {
   }
 }
 
-function canonicalType(type: TsirType, shapes: ProgramShapes, captured: ReadonlySet<string>): string {
+/** The canonical Lean text of `type`, under the error type `err`. `once`: how a type in it that is written once is spelled. */
+function canonicalType(type: TsirType, shapes: ProgramShapes, captured: ReadonlySet<string>, err = "TsLean.TslValue", once = sharedType(shapes)): string {
   const { decls, names } = shapes
   return leanType(type, {
     decls,
     names,
     captured,
-    err: "TsLean.TslValue",
+    err,
+    shared: once,
     refLean: (id) => {
       const decl = decls.get(id)
       if (decl === undefined) throw new NotCanonical()
@@ -146,7 +150,7 @@ function canonicalType(type: TsirType, shapes: ProgramShapes, captured: Readonly
         case "enum":
           return globalName("TsLean.JsString", captured)
         case "alias":
-          return opened(id, shapes, () => canonicalType(decl.target, shapes, captured))
+          return opened(id, shapes, () => canonicalType(decl.target, shapes, captured, err))
         case "union":
         case "typeofUnion":
         case "record": {
@@ -159,8 +163,85 @@ function canonicalType(type: TsirType, shapes: ProgramShapes, captured: Readonly
   })
 }
 
+/** What the text of a type is, and its name when it is written once. */
+interface Kept {
+  readonly written: Written
+  readonly shape?: Shape
+  /** It holds a function type, whose Lean type names the error type of the declaration it stands in. */
+  readonly holdsFunction: boolean
+}
+
+/** The error type of a function type in the canonical form of a type that is written once: its parameter. */
+const ERROR_PARAMETER = "ε"
+
+/** What `type` is written as in `Shapes.lean`. A tuple and a function type have no declaration, so a type that mentions one twice
+ * writes it out twice: one that is large and repeats a part is an `abbrev` of its own (T-P6-382), by the measure TSIR has for its text
+ * (`@ts-lean/tsir` shared-types.ts), here of the Lean text, so that types that are one Lean type are one here. Reducible: a proof, an
+ * instance search and a projection see the product or the function. */
+function kept(type: TsirType, shapes: ProgramShapes): Kept {
+  const at = unaliased(type, shapes.decls)
+  const parts = partsOfType(at)
+  if (parts.length === 0) return { written: ONE_NODE, holdsFunction: false }
+  const known = shapes.types.get(at)
+  if (known !== undefined) return known
+  if (shapes.types.has(at)) throw new NotCanonical()
+  shapes.types.set(at, undefined)
+  const inner = parts.map((part) => kept(part, shapes))
+  const spell = sharedType(shapes)
+  const text = canonicalType(at, shapes, NO_LOCALS, ERROR_PARAMETER, (part, err, captured) => (part === at ? undefined : spell(part, err, captured)))
+  const written = writtenOf(text, inner.map((part) => part.written))
+  const holdsFunction = at.k === "fn" || inner.some((part) => part.holdsFunction)
+  let found: Kept = { written, holdsFunction }
+  if ((at.k === "tuple" || at.k === "fn") && isShared(written)) {
+    const name = at.k === "tuple" ? shapeName("Tuple", [String(at.elems.length)], text) : shapeName("Function", [String(at.params.length)], text)
+    const lines = [`/-- A ${at.k === "tuple" ? "tuple" : "function"} type that repeats a part, written once (T-P6-382). -/`, `abbrev ${name}${holdsFunction ? ` (${ERROR_PARAMETER} : Type)` : ""} := ${text}`]
+    found = { written: namedOnce(name), holdsFunction, shape: declared(name, lines, [text], shapes) }
+  }
+  shapes.types.set(at, found)
+  return found
+}
+
+/** How a type is spelled that `Shapes.lean` writes once; `undefined` for any other. A type that holds a declaration without a canonical
+ * form (a recursive one) is written out where it is mentioned. */
+export const sharedType = (shapes: ProgramShapes): NonNullable<TypeContext["shared"]> => (type, err, captured) => {
+  try {
+    const { shape, holdsFunction } = kept(type, shapes)
+    if (shape === undefined) return undefined
+    const name = globalName(shape.qualified, captured)
+    return holdsFunction ? `(${name} ${err})` : name
+  } catch (error) {
+    if (error instanceof NotCanonical) return undefined
+    throw error
+  }
+}
+
+/** The Lean type of `type` in a declaration of the program: {@link leanType}, with the types that are written once by their names. */
+export const typeText = (type: TsirType, ctx: { readonly program: TypeDecls; readonly names: LeanNames; readonly decls?: TypeDecls; readonly err?: string; readonly captured?: ReadonlySet<string> }): string =>
+  leanType(type, { decls: ctx.program, ...ctx, shared: sharedType(programShapes(ctx.program, ctx.names)) })
+
+/** A key of the Lean text `type` is written as in a declaration, every type in it written out: equal for two types exactly when the texts
+ * are. Each tuple and each function type in it is a digest, made once. The names of {@link typeText} do not compare so: they are of the
+ * canonical form, where two records with the same fields are one, and what tells them apart (a tag that only one says) is asked of
+ * two types with different texts. */
+export function typeTextKey(type: TsirType, ctx: Pick<TypeContext, "decls" | "names" | "err">): string {
+  const digests = new Map<TsirType, string>()
+  const digested = (part: TsirType): string => {
+    let digest = digests.get(part)
+    if (digest === undefined) digests.set(part, (digest = createHash("sha256").update(textOf(part)).digest("hex")))
+    return digest
+  }
+  const textOf = (of: TsirType): string => leanType(of, { ...ctx, shared: (part) => (part === of ? undefined : digested(part)) })
+  return textOf(type)
+}
+
 /** Whether each declaration of a program derives `Repr` and `BEq` ({@link derivable}). */
-const derivables = new WeakMap<TypeDecls, Map<string, boolean>>()
+const derivables = new WeakMap<TypeDecls, Map<string | TsirType, boolean>>()
+
+function derivablesOf(decls: TypeDecls): Map<string | TsirType, boolean> {
+  let known = derivables.get(decls)
+  if (known === undefined) derivables.set(decls, (known = new Map()))
+  return known
+}
 
 /** Can `deriving Repr, BEq` be applied to a field of this type? An alias is read through the declaration lens
  * (T-VAL-08). A declaration is answered once, and with `false` while it is being read: a recursive type (through a record,
@@ -177,11 +258,14 @@ export function derivable(type: TsirType, decls: TypeDecls): boolean {
       return isUnknownType(type)
     case "option":
       return derivable(type.some, decls)
-    case "tuple":
-      return type.elems.every((t) => derivable(t, decls))
+    case "tuple": {
+      const known = derivablesOf(decls)
+      const answer = known.get(type) ?? type.elems.every((t) => derivable(t, decls))
+      known.set(type, answer)
+      return answer
+    }
     case "ref": {
-      let known = derivables.get(decls)
-      if (known === undefined) derivables.set(decls, (known = new Map()))
+      const known = derivablesOf(decls)
       const before = known.get(type.decl)
       if (before !== undefined) return before
       known.set(type.decl, false)
@@ -194,13 +278,47 @@ export function derivable(type: TsirType, decls: TypeDecls): boolean {
   }
 }
 
+/** The largest instance Lean finds, in instances it is made of (`synthInstance.maxSize`). */
+const LEAN_INSTANCE_MAX = 128
+
+/** Can `deriving Repr, BEq` handle a record with this field? Lean must find the two instances of the field's type, and that of a tuple is
+ * made of one for each member at every depth: past Lean's bound the record derives none, instead of being refused by Lean (T-P6-382). */
+const derivableField = (field: TsirField, decls: TypeDecls): boolean =>
+  derivable(field.type, decls) && (["Repr", "BEq"] as const).every((of) =>
+    instances(field.type, of, decls, new Map()) + Number(field.optional && field.type.k !== "option") <= LEAN_INSTANCE_MAX)
+
+/** The Lean types whose `BEq` is made of their `DecidableEq`, so of two instances: the scalars, `Unit`, and the strings of an enum. */
+const DECIDED: ReadonlySet<TsirType["k"]> = new Set(["num", "bigint", "str", "bool", "undef", "null", "void", "lit"])
+
+/** Of how many instances the instance of a type is made. `made`: those of the tuples counted before. */
+function instances(type: TsirType, of: "Repr" | "BEq", decls: TypeDecls, made: Map<TsirType, number>): number {
+  const at = unaliased(type, decls)
+  const decided = DECIDED.has(at.k) || (at.k === "tuple" && at.elems.length === 0) || (at.k === "ref" && decls.get(at.decl)?.k === "enum")
+  if (decided) return of === "BEq" ? 2 : 1
+  if (at.k !== "tuple") return 1 + partsOfType(at).reduce((sum, part) => sum + instances(part, of, decls, made), 0)
+  const known = made.get(at)
+  if (known !== undefined) return known
+  const members = at.elems.map((elem) => instances(elem, of, decls, made))
+  // `a × b × c` is the `Prod` of `a` and of `b × c`: one instance for each member and one for each pair. `Repr` has one more for the last member
+  // when it is no pair itself (`instReprTupleOfRepr`).
+  const size = members.length === 1 ? members[0]! : members.reduce((sum, own) => sum + own, members.length - 1) + Number(of === "Repr" && !isPair(at.elems.at(-1)!, decls))
+  made.set(at, size)
+  return size
+}
+
+/** Is the Lean type of `type` a product? */
+function isPair(type: TsirType, decls: TypeDecls): boolean {
+  const at = unaliased(type, decls)
+  return at.k === "tuple" && (at.elems.length > 1 || (at.elems.length === 1 && isPair(at.elems[0]!, decls)))
+}
+
 function derivableDecl(type: Extract<TsirType, { k: "ref" }>, decls: TypeDecls): boolean {
   const resolved = typeTable(decls).resolve(type)
   if (resolved.k === "type") return derivable(resolved.ty, decls)
   if (resolved.k === "unresolved" || resolved.decl.k === "union") return false
   // The declaration an alias stands for is the declaration's own answer.
   if (resolved.decl.id !== type.decl) return derivable({ k: "ref", decl: resolved.decl.id }, decls)
-  if (resolved.decl.k === "record") return resolved.decl.fields.every((f) => derivable(f.type, decls))
+  if (resolved.decl.k === "record") return resolved.decl.fields.every((f) => derivableField(f, decls))
   // A union of primitive members derives them when its members do: the `Date`'s cell does (T-P6-57), a record may not
   // (T-P6-108: a field typed as a function, or a record that holds the union).
   if (resolved.decl.k === "typeofUnion") return resolved.decl.members.every((m) => isDateMember(m) || derivable(m, decls))
@@ -235,7 +353,7 @@ function shapeIn(decl: ShapedDecl, shapes: ProgramShapes): Shape | undefined {
 export const shapeOfRecord: (decl: RecordDecl, decls: TypeDecls, names: LeanNames) => Shape | undefined = canonicalShape
 
 /** The name of a shape: its kind, what a reader knows it by, and the hash of its key, which is what identifies it. */
-function shapeName(kind: "Shape" | "Union" | "Sum", parts: readonly string[], key: string): string {
+function shapeName(kind: "Shape" | "Union" | "Sum" | "Tuple" | "Function", parts: readonly string[], key: string): string {
   const hash = createHash("sha256").update(key).digest("hex").slice(0, 8)
   const stem = parts.map((part) => part.replaceAll(/[^a-zA-Z0-9]/g, "")).join("_").slice(0, 40)
   return `${kind}_${stem === "" ? "empty" : stem}_${hash}`
@@ -254,12 +372,15 @@ function declared(name: string, lines: readonly string[], types: readonly string
     return existing
   }
   // Read from the types alone: the name of a field may be any text, the name of a shape too.
-  const reference = new RegExp(`${names.shapes.replaceAll(".", "\\.")}\\.((?:Shape|Union|Sum)_[A-Za-z0-9_]+)`, "g")
-  const deps = types.flatMap((type) => [...type.matchAll(reference)].map((m) => m[1]!))
+  const deps = types.flatMap((type) => mentionedShapes(type, names))
   const shape: Shape = { name, qualified: `${names.shapes}.${name}`, lines, deps: [...new Set(deps)].sort() }
   byName.set(name, shape)
   return shape
 }
+
+/** The names of the shapes `text` mentions. */
+const mentionedShapes = (text: string, names: LeanNames): readonly string[] =>
+  [...text.matchAll(new RegExp(`${names.shapes.replaceAll(".", "\\.")}\\.((?:Shape|Union|Sum|Tuple|Function)_[A-Za-z0-9_]+)`, "g"))].map((m) => m[1]!)
 
 function recordShape(decl: RecordDecl, shapes: ProgramShapes): Shape {
   const fields = [...decl.fields].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
@@ -267,7 +388,7 @@ function recordShape(decl: RecordDecl, shapes: ProgramShapes): Shape {
   const name = shapeName("Shape", fields.map((f) => f.name), rendered.map((f) => `${JSON.stringify(f.name)}:${f.type}`).join(";"))
   const lines = [`structure ${name} where`, ...rendered.map((f) => `  ${f.line}`)]
   if (fields.length === 0) lines.push("  unit : Unit := ()")
-  if (fields.every((f) => derivable(f.type, shapes.decls))) lines.push(`  ${DERIVING_CLAUSE}`)
+  if (fields.every((f) => derivableField(f, shapes.decls))) lines.push(`  ${DERIVING_CLAUSE}`)
   return declared(name, lines, rendered.map((f) => f.type), shapes)
 }
 
@@ -300,13 +421,13 @@ function typeofUnionShape(decl: TypeofUnionDecl, shapes: ProgramShapes): Shape {
   return declared(name, [...typeofUnionInductiveLines(names, canonical, decls, "", place), ...typeofUnionHelperLines(names, canonical, decls, place)], types, shapes)
 }
 
-/** Every shape the given modules declare, dependencies first, then by name. */
-export function collectShapes(modules: readonly TsirModule[], names: LeanNames): readonly Shape[] {
-  const decls: TypeDecls = new Map(modules.flatMap((mod) => mod.types.map((d) => [d.id as string, d] as const)))
+/** Every shape the given modules declare, dependencies first, then by name. A tuple or a function type that is written once is declared
+ * by its mention: in another shape, or in one of `texts`, the emitted files. `decls` is the table they were emitted with. */
+export function collectShapes(modules: readonly TsirModule[], names: LeanNames, decls: TypeDecls = new Map(modules.flatMap((mod) => mod.types.map((d) => [d.id as string, d] as const))), texts: readonly string[] = []): readonly Shape[] {
   for (const mod of modules) {
     for (const decl of mod.types) if (decl.k === "record" || decl.k === "union" || decl.k === "typeofUnion") canonicalShape(decl, decls, names)
   }
-  const { byName } = programShapes(decls, names)
+  const { byName, types: kept } = programShapes(decls, names)
   const ordered: Shape[] = []
   const done = new Set<string>()
   const visit = (name: string): void => {
@@ -316,7 +437,9 @@ export function collectShapes(modules: readonly TsirModule[], names: LeanNames):
     for (const dep of shape.deps) visit(dep)
     ordered.push(shape)
   }
-  for (const name of [...byName.keys()].sort()) visit(name)
+  const types = new Set([...kept.values()].flatMap((type) => (type?.shape === undefined ? [] : [type.shape.name])))
+  const mentioned = new Set(texts.flatMap((text) => mentionedShapes(text, names)))
+  for (const name of [...byName.keys()].sort()) if (!types.has(name) || mentioned.has(name)) visit(name)
   return ordered
 }
 

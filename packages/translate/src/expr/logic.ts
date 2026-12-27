@@ -1,9 +1,9 @@
-import { logicLeftFlows } from "@ts-lean/tsir"
+import { logicLeftFlows, typeKey } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import { NARROW_FAIL } from "../convert.ts"
-import { arg, bindMonadic, conditionalBinding, declsOf, ifThen, indentBlock, render, tyOf } from "../emission.ts"
+import { arg, bindMonadic, conditionalBinding, declsOf, ifThen, indentBlock, render, tyOf, sameText } from "../emission.ts"
 import type { ConversionOverride, Emission, TestEmission } from "../emission.ts"
 import { app, decided, ident, lambda, paren, raw } from "../leandoc.ts"
 import { holdsFunction, opensErrorType } from "../open-functions.ts"
@@ -225,7 +225,7 @@ function chainOperands(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: De
   if (!flatChains.enabled || !joins(expr)) return undefined
   const operands: TsirExpr[] = []
   const collect = (e: TsirExpr, parent: TsirType | null): void => {
-    if (joins(e) && (parent === null || JSON.stringify(e.type) === JSON.stringify(parent))) {
+    if (joins(e) && (parent === null || typeKey(e.type) === typeKey(parent))) {
       collect(e.l, e.type)
       collect(e.r, e.type)
     } else operands.push(e)
@@ -288,7 +288,7 @@ function valueLogic(
   // `a && b` yields `a` itself when it is falsy. Its left operand is a flow site only when that value is `false`
   // (`logicLeftFlows`, T-FLOW-32: `c && p`, converted there to the result); otherwise it must already be a value of
   // the result's Lean type.
-  if (expr.op === "and" && tyOf(landed, ctx) !== tyOf(expr.type, ctx)) {
+  if (expr.op === "and" && !sameText(landed, expr.type, ctx)) {
     if (yieldsNilOnly(expr, ctx)) return falsyLogic(l, heldAs(expr.l, expr.l.type, ctx), r, heldAs(expr, expr.type, ctx), ctx)
     return refuse("TSL-E500", `\`&&\` over a \`${expr.l.type.k}\` and a \`${expr.r.type.k}\` value with a \`${expr.type.k}\` result has no single Lean carrier`)
   }
@@ -402,7 +402,7 @@ function landedTest(expr: Extract<TsirExpr, { readonly k: "logic" }>, landed: Ts
   }
   // The value `own` (of TSIR type `ownType`) held as `carrier`: itself, or the variant of its `typeof` tag of a union.
   const asHeld = (ownType: TsirType, carrier: TsirType): ((term: string) => string | undefined) | undefined => {
-    if (tyOf(carrier, ctx) === tyOf(ownType, ctx)) return (term) => truthiness(term, ownType, ctx)
+    if (sameText(carrier, ownType, ctx)) return (term) => truthiness(term, ownType, ctx)
     const union = typeofUnionOf(carrier, decls)
     const tag = memberTagOf(ownType, decls)
     // A union without a member of the left operand's tag has no conversion into it (`convert.ts#intoTypeofUnion`).

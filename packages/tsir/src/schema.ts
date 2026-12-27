@@ -6,6 +6,7 @@ import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
+import { openSharedTypes } from "./shared-types.ts"
 import { walkExpr, walkStmts } from "./walk.ts"
 
 export { SCHEMA_VERSION } from "./version.ts"
@@ -802,7 +803,8 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   validatePlainMaps(program.modules, program.schemaVersion)
   validateAdmitsUndefined(program.modules, program.schemaVersion)
   validateConstants(program.modules, program.schemaVersion)
-  return program
+  const modules = program.modules.map(openSharedTypes)
+  return modules.every((module, i) => module === program.modules[i]) ? program : { ...program, modules }
 }
 
 /** Decode one module document stored without its envelope (the per-module
@@ -829,7 +831,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   validatePlainMaps([module], schemaVersion)
   validateAdmitsUndefined([module], schemaVersion)
   validateConstants([module], schemaVersion)
-  return module
+  return openSharedTypes(module)
 }
 
 export const encodeTsirProgram = Schema.encodeSync(TsirProgram, STRICT_PARSE_OPTIONS)

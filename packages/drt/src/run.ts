@@ -1,4 +1,4 @@
-import { idModule, pushAll, maxOf, minOf } from "@ts-lean/tsir"
+import { idModule, pushAll, maxOf, minOf, forEachNode } from "@ts-lean/tsir"
 import { spawn } from "node:child_process"
 import type { DrtChild, DrtSpawn } from "node:child_process"
 import * as fc from "fast-check"
@@ -270,18 +270,11 @@ function directedPools(mod: TsirModule): { fields: Map<string, PoolSets>; params
         }
       }
     }
-    const walk = (v: unknown): void => {
-      if (Array.isArray(v)) {
-        v.forEach(walk)
-        return
-      }
-      if (v === null || typeof v !== "object") return
+    forEachNode(fn.body, (v) => {
       const o = v as { k?: unknown; op?: unknown; l?: unknown; r?: unknown; args?: unknown }
       if (o.k === "eq") pair(o.l, o.r)
       if (o.k === "num" && typeof o.op === "string" && COMPARISONS.has(o.op) && Array.isArray(o.args) && o.args.length === 2) pair(o.args[0], o.args[1])
-      for (const x of Object.values(v)) walk(x)
-    }
-    walk(fn.body)
+    })
   }
   return { fields, params, compared }
 }
@@ -296,18 +289,14 @@ export function literalPools(mod: TsirModule): LiteralPools {
   // against "😀" orders differently by code unit and by code point (EV-11).
   const strings = new Set<string>(["", "a", "b", "x.y", "a.b.c", "é", "😀", "～", "\uD800", "NaN", "+Inf", "-Inf", "Infinity"])
   const numbers = new Set<number>([0, -0, 1, -1, 2, 3, 5, 7, 42, -5, 9007199254740991, 9007199254740992, 0.5, -2.5, NaN, Infinity, -Infinity])
-  JSON.stringify([mod.functions, mod.constants, mod.types], (_k, v: unknown) => {
-    if (v !== null && typeof v === "object") {
-      const o = v as { k?: unknown; value?: unknown; members?: unknown }
-      if (o.k === "lit" && typeof o.value === "string") strings.add(o.value)
-      if (o.k === "lit" && typeof o.value === "number") {
-        numbers.add(o.value)
-        numbers.add(o.value + 1)
-        numbers.add(o.value - 1)
-      }
-      if (o.k === "enum" && Array.isArray(o.members)) for (const m of o.members) strings.add(String(m))
+  forEachNode([mod.functions, mod.constants, mod.types], (o) => {
+    if (o["k"] === "lit" && typeof o["value"] === "string") strings.add(o["value"])
+    if (o["k"] === "lit" && typeof o["value"] === "number") {
+      numbers.add(o["value"])
+      numbers.add(o["value"] + 1)
+      numbers.add(o["value"] - 1)
     }
-    return v
+    if (o["k"] === "enum" && Array.isArray(o["members"])) for (const m of o["members"]) strings.add(String(m))
   })
   const directed = directedPools(mod)
   const byName = <T>(m: ReadonlyMap<string, T>): [string, T][] => [...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))

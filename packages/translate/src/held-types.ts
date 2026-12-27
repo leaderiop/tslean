@@ -1,4 +1,4 @@
-import { allFields, fieldValueType, givenArguments, recordOf, recordsOf, restSplit, unaliased } from "@ts-lean/tsir"
+import { allFields, canonicalJson, fieldValueType, givenArguments, recordOf, recordsOf, restSplit, typeKey, unaliased } from "@ts-lean/tsir"
 import type { ArrayItem, ExprField, ObjectSource, Place, TsirExpr, TsirFunction, TsirModule, TsirParam, TsirStmt, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import type { BuiltinFacts } from "@ts-lean/tsir/builtins"
@@ -103,9 +103,9 @@ export function lackedField(claimed: TsirType, held: TsirType, to: TsirType, dec
   const [c, h, t] = [present(claimed, decls), present(held, decls), present(to, decls)]
   const record = recordMemberOf(h, decls)
   const own = recordOf(record, decls)
-  if (own !== undefined) {
+  if (own !== undefined || c.k === "tuple" || c.k === "fn") {
     // A union of kinds is not its record: a list or an object read by key takes the record, and nothing of the union.
-    const pair = JSON.stringify([c, h, t])
+    const pair = `${typeKey(c)} ${typeKey(h)} ${typeKey(t)}`
     if (met.has(pair)) return undefined
     met.add(pair)
   }
@@ -205,7 +205,7 @@ function mapped<T>(list: readonly T[], f: (item: T, index: number) => T): readon
   return out.every((item, i) => item === list[i]) ? list : out
 }
 
-const sameText = (a: TsirType, b: TsirType): boolean => a === b || JSON.stringify(a) === JSON.stringify(b)
+const sameText = (a: TsirType, b: TsirType): boolean => typeKey(a) === typeKey(b)
 
 /** The present value's type of `type`, aliases followed. */
 export function present(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType {
@@ -230,10 +230,16 @@ function isVariant(record: RecordDecl, union: TsirType, decls: ReadonlyMap<strin
 }
 
 /** Is a value of `a` one of `b` with no conversion: the same type, records by their fields and their constants? `met` holds the pairs of
- * records compared: one met again is answered where it was first met, whether it is recursive or mentioned twice (compared again on
+ * records, of tuples and of function types compared: one met again is answered where it was first met, whether it is recursive or mentioned twice (compared again on
  * every path to it, a pair takes a time exponential in the depth of the records). The first difference ends the search. */
 export function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, met: Set<string> = new Set()): boolean {
   const [x, y] = [unaliased(a, decls), unaliased(b, decls)]
+  if (typeKey(x) === typeKey(y)) return true
+  if ((x.k === "tuple" && y.k === "tuple") || (x.k === "fn" && y.k === "fn")) {
+    const pair = `${typeKey(x)} ${typeKey(y)}`
+    if (met.has(pair)) return true
+    met.add(pair)
+  }
   const all = (xs: readonly TsirType[], ys: readonly TsirType[]): boolean => xs.length === ys.length && xs.every((t, i) => sameType(t, ys[i]!, decls, met))
   if (x.k === "ref" && y.k === "ref") {
     if (x.decl === y.decl) return true
@@ -254,7 +260,7 @@ export function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, Ts
   if (x.k === "option" && y.k === "option") return x.none === y.none && all([x.some], [y.some])
   // A function that takes a rest list is called in another way than one that takes a list (T-P6-255).
   if (x.k === "fn" && y.k === "fn") return x.rest === y.rest && all([...x.params, x.result], [...y.params, y.result])
-  return JSON.stringify(x) === JSON.stringify(y)
+  return typeKey(x) === typeKey(y)
 }
 
 /** The names a value of the record or of the tagged union `type` answers a field read for: its fields, those of each variant, and
@@ -301,7 +307,12 @@ interface Comparison {
   readonly leads: string[]
   /** The comparisons that lead back to this one, itself first. */
   readonly group: Comparison[]
+  /** What {@link Holder.#heldAt} said of the tuples and the function types met in its fields: a type that holds one twice holds one object. */
+  readonly types: HeldTypesOf
 }
+
+/** The type of the value of a read, by the type it is read at and the one it is stored at. */
+type HeldTypesOf = Map<TsirType, Map<TsirType, TsirType>>
 
 class Holder {
   readonly #module: TsirModule
@@ -314,6 +325,8 @@ class Holder {
   readonly #heldRecords = new Map<string, HeldRecord>()
   /** The pairs being compared, the outermost first. */
   readonly #comparing: Comparison[] = []
+  /** What {@link #heldAt} says of two tuples or two function types outside every comparison; inside one, {@link Comparison.types}. */
+  readonly #heldTypes: HeldTypesOf = new Map()
   /** The pairs that were compared inside one of {@link #comparing} that they lead back to, with the place of that one there. One that has
    * its answer in {@link #heldRecords} is not looked up here. */
   readonly #unsettled = new Map<string, number>()
@@ -338,7 +351,7 @@ class Holder {
   #declare(like: Extract<TsirTypeDecl, { readonly k: "record" | "typeofUnion" }>, parts: Pick<RecordDecl, "fields"> | { readonly members: readonly TsirType[] }): TsirType {
     // The constants of a record are among the `parts`.
     const { span: _, constants: __, ...decl } = { constants: undefined, ...like, ...parts }
-    const text = (d: TsirTypeDecl): string => JSON.stringify({ ...d, id: "", name: "", span: undefined })
+    const text = (d: TsirTypeDecl): string => canonicalJson({ ...d, id: "", name: "", span: undefined })
     // A record that leaves a constant out is another type: the text has them, but for the tag that a union alone says.
     const known = [...this.#module.types, ...this.added].find((d) => text(d) === text(decl as TsirTypeDecl) && constantsOf({ k: "ref", decl: d.id }, this.#decls).size === 0)
     if (known !== undefined) return { k: "ref", decl: known.id }
@@ -360,6 +373,16 @@ class Holder {
   /** The type of the Lean value of a read at the type `read` of a place that holds `stored`: `read`, with the stored record wherever a
    * type predicate claims that it is another one with a field it lacks. */
   #heldAt(read: TsirType, stored: TsirType): TsirType {
+    if (read.k !== "tuple" && read.k !== "fn") return this.#heldNow(read, stored)
+    const types = this.#comparing.at(-1)?.types ?? this.#heldTypes
+    let known = types.get(read)
+    if (known === undefined) types.set(read, (known = new Map()))
+    const held = known.get(stored) ?? this.#heldNow(read, stored)
+    known.set(stored, held)
+    return held
+  }
+
+  #heldNow(read: TsirType, stored: TsirType): TsirType {
     const [r, s] = [unaliased(read, this.#decls), unaliased(stored, this.#decls)]
     const inside = (a: TsirType, b: TsirType): TsirType => this.#heldAt(a, b)
     const changed = (was: readonly TsirType[], now: readonly TsirType[]): boolean => now.some((t, i) => t !== was[i])
@@ -439,7 +462,7 @@ class Holder {
     const back = open < 0 ? this.#unsettled.get(pair) : open
     if (back !== undefined) return leadsBack(back)
     const at = this.#comparing.length
-    const own: Comparison = { pair, back: at, recursive: false, changes: false, leads: [], group: [] }
+    const own: Comparison = { pair, back: at, recursive: false, changes: false, leads: [], group: [], types: new Map() }
     own.group.push(own)
     this.#comparing.push(own)
     let inner = false
@@ -478,19 +501,24 @@ class Holder {
   }
 
   /** What the parts of `recorded` are where the value is of type `held`: the changes that take the one to the other. */
-  #changes(recorded: TsirType, held: TsirType, into: Map<string, TsirType> = new Map()): Changes {
+  #changes(recorded: TsirType, held: TsirType, into: Map<string, TsirType> = new Map(), met: Set<string> = new Set()): Changes {
     if (recorded === held) return into
     const [r, h] = [unaliased(recorded, this.#decls), unaliased(held, this.#decls)]
-    if (r.k === "option") return this.#changes(r.some, h.k === "option" ? h.some : h, into)
-    if ((r.k === "array" && h.k === "array") || (r.k === "set" && h.k === "set")) return this.#changes(r.elem, h.elem, into)
-    if (r.k === "map" && h.k === "map") return this.#changes(r.value, h.value, into)
-    if (r.k === "tuple" && h.k === "tuple") r.elems.forEach((t, i) => this.#changes(t, h.elems[i] ?? t, into))
-    else if (r.k === "lib" && h.k === "lib") r.args.forEach((t, i) => this.#changes(t, h.args[i] ?? t, into))
-    else if (r.k === "fn" && h.k === "fn") return this.#changes(r.result, h.result, into)
+    if (r.k === "tuple" || r.k === "fn") {
+      const pair = `${typeKey(r)} ${typeKey(h)}`
+      if (met.has(pair)) return into
+      met.add(pair)
+    }
+    if (r.k === "option") return this.#changes(r.some, h.k === "option" ? h.some : h, into, met)
+    if ((r.k === "array" && h.k === "array") || (r.k === "set" && h.k === "set")) return this.#changes(r.elem, h.elem, into, met)
+    if (r.k === "map" && h.k === "map") return this.#changes(r.value, h.value, into, met)
+    if (r.k === "tuple" && h.k === "tuple") r.elems.forEach((t, i) => this.#changes(t, h.elems[i] ?? t, into, met))
+    else if (r.k === "lib" && h.k === "lib") r.args.forEach((t, i) => this.#changes(t, h.args[i] ?? t, into, met))
+    else if (r.k === "fn" && h.k === "fn") return this.#changes(r.result, h.result, into, met)
     else if (r.k === "ref" && h.k === "ref" && r.decl !== h.decl) {
       // Another union of kinds may hold the same record (a field of the type `false | Extra`).
       const [kinds, own] = [typeofUnionOf(r, this.#decls), typeofUnionOf(h, this.#decls)]
-      if (kinds !== undefined && own !== undefined) this.#changes(recordMemberOf(r, this.#decls) ?? r, recordMemberOf(h, this.#decls) ?? r, into)
+      if (kinds !== undefined && own !== undefined) this.#changes(recordMemberOf(r, this.#decls) ?? r, recordMemberOf(h, this.#decls) ?? r, into, met)
       const known = into.get(r.decl)
       // Of two records claimed to be one, the one every value has the fields of.
       if (known === undefined || namesOf(h, this.#decls).size < namesOf(known, this.#decls).size) into.set(r.decl, h)
@@ -498,7 +526,7 @@ class Holder {
       const [from, at] = [recordOf(r, this.#decls), recordOf(h, this.#decls)]
       if (known === undefined) for (const f of from?.fields ?? []) {
         const own = at?.fields.find((g) => g.name === f.name)
-        if (own !== undefined) this.#changes(f.type, own.type, into)
+        if (own !== undefined) this.#changes(f.type, own.type, into, met)
       }
     }
     return into
@@ -519,9 +547,13 @@ class Holder {
   }
 
   /** `type` with each claimed declaration replaced; `type` itself when it names none. */
-  #changed(type: TsirType, changes: Changes): TsirType {
+  #changed(type: TsirType, changes: Changes, made: Map<TsirType, TsirType> = new Map()): TsirType {
     if (changes.size === 0) return type
-    const at = (t: TsirType): TsirType => this.#changed(t, changes)
+    const at = (t: TsirType): TsirType => {
+      const now = made.get(t) ?? this.#changed(t, changes, made)
+      if (t.k === "tuple" || t.k === "fn") made.set(t, now)
+      return now
+    }
     switch (type.k) {
       case "ref": {
         const named = unaliased(type, this.#decls)

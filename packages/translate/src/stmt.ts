@@ -1,4 +1,4 @@
-import { UNKNOWN_TYPE, exprParts, iteratedElementOf, maxOf, pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, exprParts, iteratedElementOf, maxOf, pushAll, stmtParts, unaliased, walkExpr, walkStmts, typeKey } from "@ts-lean/tsir"
 import { isEffectScope } from "./effect-types.ts"
 import type { LeanDoc, LeanTest } from "./leandoc.ts"
 import { decided, leanDo, paren, raw } from "./leandoc.ts"
@@ -484,7 +484,7 @@ function opensInside(expr: TsirExpr, to: TsirType, ctx: DeclarationScope, inner 
 function landsAsIs(from: TsirType, to: TsirType, ctx: DeclarationScope): boolean {
   const src = unaliased(from, declsOf(ctx))
   const dst = unaliased(to, declsOf(ctx))
-  return JSON.stringify(src) === JSON.stringify(dst) || (dst.k === "option" && landsAsIs(src, dst.some, ctx))
+  return typeKey(src) === typeKey(dst) || (dst.k === "option" && landsAsIs(src, dst.some, ctx))
 }
 
 /** What the uses of a local that holds functions say of their types. */
@@ -516,7 +516,7 @@ const OPEN_ERROR = "open"
 
 /** The error type of a block of a `try` that carries `names`. */
 function carriedError(names: readonly string[], ctx: DeclarationScope): string {
-  const types = new Map([...ctx.locals].map(([id, type]) => [mangleIdent(ctx.lean.local(id)), JSON.stringify(type)]))
+  const types = new Map([...ctx.locals].map(([id, type]) => [mangleIdent(ctx.lean.local(id)), typeKey(type)]))
   return names.map((name) => types.get(name) ?? name).join()
 }
 

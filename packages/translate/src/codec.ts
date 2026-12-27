@@ -1,7 +1,7 @@
-import { mentionsUnknown, pushAll } from "@ts-lean/tsir"
+import { isShared, mentionsUnknown, metAgain, namedOnce, ONE_NODE, pushAll, someType, writtenOf } from "@ts-lean/tsir"
 import { EFFECT_NO_CODEC, mentionsEffect } from "./types.ts"
 import { declEdges, declarationGroups } from "@ts-lean/tsir"
-import type { KeyForm, MemberKind, TsirModule, TsirType, TsirTypeDecl, ValueCodec, ValueForm, VariantTag } from "@ts-lean/tsir"
+import type { KeyForm, MemberKind, TsirModule, TsirType, TsirTypeDecl, ValueCodec, ValueForm, VariantTag, Written } from "@ts-lean/tsir"
 import { FORM_REFUSALS, tagsLeftOut, typeofOfKind, variantName } from "@ts-lean/tsir"
 import type { LayoutProblem, LeanNames } from "./lean-names.ts"
 import { moduleNamespace } from "./lean-names.ts"
@@ -137,16 +137,24 @@ function constantFields(decl: Extract<TsirTypeDecl, { k: "record" }>, view: Code
   return tags.filter((tag) => tags.every((other) => other === tag || other.field !== tag.field))
 }
 
-/** The parts of a form that hold no form themselves (a leaf, a record or a union by id), in order. */
+/** The parts of a form that hold no form themselves (a leaf, a record or a union by id), in order, each shared part once (T-P6-382). */
 function formParts(form: ValueForm): readonly ValueForm[] {
-  switch (form.k) {
-    case "list": return formParts(form.elem)
-    case "option": case "nilable": return formParts(form.some)
-    case "tuple": return form.elems.flatMap(formParts)
-    case "typeofUnion": return form.members.flatMap((m) => formParts(m.form))
-    case "map": return formParts(form.value)
-    default: return [form]
+  const parts: ValueForm[] = []
+  const met = new Set<ValueForm>()
+  const visit = (part: ValueForm): void => {
+    if (met.has(part)) return
+    met.add(part)
+    switch (part.k) {
+      case "list": visit(part.elem); return
+      case "option": case "nilable": visit(part.some); return
+      case "tuple": part.elems.forEach(visit); return
+      case "typeofUnion": for (const member of part.members) visit(member.form); return
+      case "map": visit(part.value); return
+      default: parts.push(part)
+    }
   }
+  visit(form)
+  return parts
 }
 
 /** The record and union declarations a form mentions (deep, by id). */
@@ -193,20 +201,56 @@ function holdsPlain(form: ValueForm, met: Set<ValueForm> = new Set()): boolean {
  * (`ValueCodec.encodeUntyped`: a record has its constants, and a union value is its variant's record, no `{variant}` wrapper), for
  * a value thrown under the opaque error carrier, which nothing types on the Node side; `typed` is the guided one.
  * An encoder never spells a literal, so only a reference to a declaration with no codec can refuse it. */
-export function leanEncoder(form: ValueForm, view: CodecView, mode: "typed" | "structural" = "typed"): string {
+export const leanEncoder = (form: ValueForm, view: CodecView, mode: "typed" | "structural" = "typed"): string =>
+  termOnce(form, "enc", (part, inner) => encoderTerm(part, view, mode, inner))
+
+/** The term of `form`, built by `term` from the terms of its parts. A tuple form that is large and repeats a part (T-P6-382, the measure of
+ * `@ts-lean/tsir` shared-types.ts) is bound by a `let` before its first use, so the text does not double with each level of a type
+ * whose parts are the same type. A `let` and not a definition: every module spells the codecs it needs, and a tuple belongs to none. */
+function termOnce(form: ValueForm, prefix: "enc" | "dec", term: (form: ValueForm, inner: (part: ValueForm) => string) => string): string {
+  const known = new Map<ValueForm, { readonly text: string; readonly written: Written }>()
+  const named = new Map<string, string>()
+  const bound: string[] = []
+  const of = (part: ValueForm): { readonly text: string; readonly written: Written } => {
+    const before = known.get(part)
+    if (before !== undefined) return before
+    const inner: Written[] = []
+    const text = term(part, (next) => {
+      const { text, written } = of(next)
+      inner.push(written)
+      return text
+    })
+    const written = inner.length === 0 ? ONE_NODE : writtenOf(text, inner)
+    let made = { text, written }
+    if (part !== form && part.k === "tuple" && isShared(written)) {
+      let name = named.get(text)
+      if (name === undefined) {
+        named.set(text, (name = `${prefix}_${named.size + 1}`))
+        bound.push(`let ${name} := ${text}; `)
+      }
+      made = { text: name, written: namedOnce(name) }
+    }
+    known.set(part, made)
+    return made
+  }
+  const { text } = of(form)
+  return bound.length === 0 ? text : `(${bound.join("")}${text})`
+}
+
+function encoderTerm(form: ValueForm, view: CodecView, mode: "typed" | "structural", inner: (part: ValueForm) => string): string {
   switch (form.k) {
     case "num": case "numLit": return `${O}.encNum`
     case "str": case "strIn": return `${O}.encStr`
     case "bool": case "boolLit": return `${O}.encBool`
     case "undef": return `${O}.encUnit`
     case "void": return `${O}.encVoid`
-    case "list": return `(${O}.encList ${leanEncoder(form.elem, view, mode)})`
-    case "option": return `(${O}.encOption ${leanEncoder(form.some, view, mode)})`
+    case "list": return `(${O}.encList ${inner(form.elem)})`
+    case "option": return `(${O}.encOption ${inner(form.some)})`
     // `T | null | undefined` (`TsLean.Nilable`, T-P6-56): each nil its own tag, the payload by its form.
-    case "nilable": return `(${O}.encNilable ${leanEncoder(form.some, view, mode)})`
-    case "map": return `(${O}.${mode === "structural" && form.plain === true ? "encDict" : "encMap"} ${leanEncoder(form.value, view, mode)})`
+    case "nilable": return `(${O}.encNilable ${inner(form.some)})`
+    case "map": return `(${O}.${mode === "structural" && form.plain === true ? "encDict" : "encMap"} ${inner(form.value)})`
     case "set": return `${O}.encSet`
-    case "tuple": return leanTupleEncoder(form.elems.map((e) => leanEncoder(e, view, mode)))
+    case "tuple": return leanTupleEncoder(form.elems.map(inner))
     case "record":
     case "union": {
       refuseIfNoCodec(form.decl, view)
@@ -216,7 +260,7 @@ export function leanEncoder(form: ValueForm, view: CodecView, mode: "typed" | "s
     case "typeofUnion": {
       // The member's own encoding: of a primitive the same in both modes, of the record member (T-P6-135) the record's.
       const union = typeofUnionDecl(form.decl, view)
-      const arms = form.members.map((m) => `| ${typeofCtorName(view.names, union, m.tag)} v => ${leanEncoder(m.form, view, mode)} v`)
+      const arms = form.members.map((m) => `| ${typeofCtorName(view.names, union, m.tag)} v => ${inner(m.form)} v`)
       return `(fun (x : ${view.names.ref(union.id, "typeofUnion")}) => match x with ${arms.join(" ")})`
     }
     case "unknown":
@@ -247,7 +291,9 @@ const VALUE_PATTERNS: Readonly<Record<MemberKind, string>> = {
 }
 
 /** The decoder term of a form. */
-export function leanDecoder(form: ValueForm, view: CodecView): string {
+export const leanDecoder = (form: ValueForm, view: CodecView): string => termOnce(form, "dec", (part, inner) => decoderTerm(part, view, inner))
+
+function decoderTerm(form: ValueForm, view: CodecView, inner: (part: ValueForm) => string): string {
   switch (form.k) {
     case "num": return `${O}.decNum`
     case "str": return `${O}.decStr`
@@ -257,12 +303,12 @@ export function leanDecoder(form: ValueForm, view: CodecView): string {
     case "numLit": return `(${O}.decLitNum ${leanNumLiteral(form.value)})`
     case "boolLit": return `(${O}.decLitBool ${form.value ? "true" : "false"})`
     case "strIn": return form.members.length === 1 ? `(${O}.decLitStr ${leanLit(form.members[0]!)})` : `(${O}.decEnum [${form.members.map(leanLit).join(", ")}])`
-    case "list": return `(${O}.decList ${leanDecoder(form.elem, view)})`
-    case "option": return `(${O}.decOption ${leanDecoder(form.some, view)})`
-    case "nilable": return `(${O}.decNilable ${leanDecoder(form.some, view)})`
-    case "map": return `(${O}.decMap ${leanKeyKind(form.key)} ${leanDecoder(form.value, view)})`
+    case "list": return `(${O}.decList ${inner(form.elem)})`
+    case "option": return `(${O}.decOption ${inner(form.some)})`
+    case "nilable": return `(${O}.decNilable ${inner(form.some)})`
+    case "map": return `(${O}.decMap ${leanKeyKind(form.key)} ${inner(form.value)})`
     case "set": return `(${O}.decSet ${leanKeyKind(form.key)})`
-    case "tuple": return leanTupleDecoder(form.elems.map((e) => leanDecoder(e, view)))
+    case "tuple": return leanTupleDecoder(form.elems.map(inner))
     case "record":
     case "union":
       refuseIfNoCodec(form.decl, view)
@@ -271,7 +317,7 @@ export function leanDecoder(form: ValueForm, view: CodecView): string {
       // Dispatch on the value's kind (a string, a number, a boolean, a list, a record), then the member's own decoder: exactly
       // `ValueCodec.inhabits`, which checks the value at the member its kind names.
       const union = typeofUnionDecl(form.decl, view)
-      const arms = form.members.map((m) => `| ${VALUE_PATTERNS[m.tag]} => ${typeofCtorName(view.names, union, m.tag)} <$> ${leanDecoder(m.form, view)} v`)
+      const arms = form.members.map((m) => `| ${VALUE_PATTERNS[m.tag]} => ${typeofCtorName(view.names, union, m.tag)} <$> ${inner(m.form)} v`)
       return `(fun (v : TsLean.TslValue) => match v with ${arms.join(" ")} | _ => ${O}.malformed ${leanLit(`a ${form.members.map((m) => typeofOfKind(m.tag)).join(" or ")} (${union.name})`)} v)`
     }
     case "unknown": return `${O}.decUnknown`
@@ -503,13 +549,15 @@ export const UNKNOWN_NO_CODEC = "a value typed `unknown` has no tsl-value/0 code
  * throw is captured (`ValueCodec.encodeUntyped`), so a plain object in it is read as a record there. */
 export const UNKNOWN_THROWN = "a thrown value that holds a value typed `unknown` has no tsl-value/0 codec: no type says how to read it (T-P6-412)"
 
-/** Does `type` hold an `unknown` where no codec reaches it ({@link UNKNOWN_NO_CODEC})? References are not followed. */
-function unknownOutOfReach(type: TsirType): boolean {
+/** Does `type` hold an `unknown` where no codec reaches it ({@link UNKNOWN_NO_CODEC})? References are not followed; a part that
+ * several paths lead to is asked about once (T-P6-382). */
+function unknownOutOfReach(type: TsirType, met: Set<object> = new Set()): boolean {
+  if (metAgain(type, met)) return false
   switch (type.k) {
-    case "array": return unknownOutOfReach(type.elem)
-    case "tuple": return type.elems.some(unknownOutOfReach)
-    case "option": return unknownOutOfReach(type.some)
-    case "map": return mentionsUnknown(type.key) || unknownOutOfReach(type.value)
+    case "array": return unknownOutOfReach(type.elem, met)
+    case "tuple": return type.elems.some((elem) => unknownOutOfReach(elem, met))
+    case "option": return unknownOutOfReach(type.some, met)
+    case "map": return mentionsUnknown(type.key) || unknownOutOfReach(type.value, met)
     case "opaque": return false
     default: return mentionsUnknown(type)
   }
@@ -540,24 +588,4 @@ export function noCodecReason(type: TsirType): string | undefined {
 /** Does `type` mention the `Date` value anywhere inside it (an element, a component, a parameter or the result of a
  * function type, a library type argument)? References are not followed: a declaration's codec is refused on its own
  * field, and the codec closure refuses every declaration that holds it (as for the regular expression, `mentionsRegExp`). */
-export function mentionsDate(type: TsirType): boolean {
-  switch (type.k) {
-    case "opaque":
-      return isDateValueType(type)
-    case "array":
-    case "set":
-      return mentionsDate(type.elem)
-    case "tuple":
-      return type.elems.some(mentionsDate)
-    case "option":
-      return mentionsDate(type.some)
-    case "map":
-      return mentionsDate(type.key) || mentionsDate(type.value)
-    case "fn":
-      return type.params.some(mentionsDate) || mentionsDate(type.result) || (type.throws !== null && mentionsDate(type.throws))
-    case "lib":
-      return type.args.some(mentionsDate)
-    default:
-      return false
-  }
-}
+export const mentionsDate = (type: TsirType): boolean => someType(type, isDateValueType)

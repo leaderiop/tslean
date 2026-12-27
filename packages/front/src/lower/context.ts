@@ -1,4 +1,4 @@
-import { idName, isUnknownType } from "@ts-lean/tsir"
+import { findNode, idName, isUnknownType } from "@ts-lean/tsir"
 import type { Assumption, AssumptionId, DeclId, Diagnostic, LocalId, SourceSpan, TsirType } from "@ts-lean/tsir"
 import { certain, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile } from "../tsapi.ts"
@@ -392,22 +392,5 @@ export function refuseTupleRestCall(ctx: LowerContext, callee: Node, name: strin
  * (`never[]`, an untagged union) can ride into the IR unnoticed. Anything
  * lowered must be free of these: the front-end refuses, it never emits a
  * diagnostic-shaped type (KPI TSL-S1). Returns the first one, in key order. */
-export function findEmbeddedDiagnostic(value: unknown): Diagnostic | undefined {
-  if (value === null || typeof value !== "object") return undefined
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const hit = findEmbeddedDiagnostic(item)
-      if (hit !== undefined) return hit
-    }
-    return undefined
-  }
-  const record = value as Record<string, unknown>
-  if (record["category"] === "error" && typeof record["code"] === "string" && typeof record["message"] === "string") {
-    return record as unknown as Diagnostic
-  }
-  for (const key of Object.keys(record)) {
-    const hit = findEmbeddedDiagnostic(record[key])
-    if (hit !== undefined) return hit
-  }
-  return undefined
-}
+export const findEmbeddedDiagnostic = (value: unknown): Diagnostic | undefined =>
+  findNode(value, (node) => node["category"] === "error" && typeof node["code"] === "string" && typeof node["message"] === "string") as unknown as Diagnostic | undefined

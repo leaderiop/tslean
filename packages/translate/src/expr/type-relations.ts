@@ -1,7 +1,7 @@
-import { fieldValueType, isUnknownType, recordOf, recordsOf } from "@ts-lean/tsir"
+import { fieldValueType, isUnknownType, recordOf, recordsOf, typeKey } from "@ts-lean/tsir"
 import type { FunctionType, TsirTag, TsirType, TypeId } from "@ts-lean/tsir"
 import { restMarks } from "../convert.ts"
-import { declsOf, tyOf } from "../emission.ts"
+import { declsOf, sameText, tyOf } from "../emission.ts"
 import { functionType } from "../held-types.ts"
 import { leanKey } from "../lean-key.ts"
 import { refuse } from "../refusal.ts"
@@ -23,7 +23,7 @@ function sameCalls(a: TsirType, b: TsirType, ctx: DeclarationScope): boolean {
 
 /** {@link sameLeanType} by the text of the types. */
 export function sameTypeText(a: TsirType, b: TsirType, ctx: DeclarationScope): boolean {
-  return tyOf(a, ctx) === tyOf(b, ctx) && sameCalls(a, b, ctx)
+  return sameText(a, b, ctx) && sameCalls(a, b, ctx)
 }
 
 /** Is a Lean value of the one type a value of the other, called in the same way ({@link sameCalls})? */
@@ -77,7 +77,7 @@ function parameterAt(fn: Extract<TsirType, { readonly k: "fn" }>, i: number, ctx
  * reader of `claimed` answers with the tag: `{ v }[]` claimed to be a list of a variant `{ _tag: "A", v }`. A type stands for the
  * records its value can be ({@link landingRecords}): the variants of a tagged union, the record member of a union of kinds
  * (`boolean | { _tag: "A", v }`). A function is given its arguments at the parameters claimed and reads them at its own, so there it is
- * its own that must say no more. `met` holds the pairs of records compared, in the order they are compared: the first tag found ends the
+ * its own that must say no more. `met` holds the pairs of records, of tuples and of function types compared, in the order they are compared: the first tag found ends the
  * search, so one met again is recursive, or has none (compared again on every path to it, a pair takes a time exponential in the depth
  * of the records). */
 export function claimsTag(held: TsirType, claimed: TsirType, ctx: DeclarationScope, met: Set<string> = new Set()): boolean {
@@ -86,6 +86,11 @@ export function claimsTag(held: TsirType, claimed: TsirType, ctx: DeclarationSco
   const inside = (x: TsirType | undefined, y: TsirType | undefined): boolean => x !== undefined && y !== undefined && claimsTag(x, y, ctx, met)
   if (a.k === "array" && b.k === "array") return inside(a.elem, b.elem)
   if (a.k === "map" && b.k === "map") return inside(a.value, b.value)
+  if ((a.k === "tuple" && b.k === "tuple") || (a.k === "fn" && b.k === "fn")) {
+    const pair = `${typeKey(a)} ${typeKey(b)}`
+    if (met.has(pair)) return false
+    met.add(pair)
+  }
   if (a.k === "tuple" && b.k === "tuple") return a.elems.some((elem, i) => inside(elem, b.elems[i]))
   if (a.k === "lib" && b.k === "lib") return a.args.some((arg, i) => inside(arg, b.args[i]))
   if (a.k === "fn" && b.k === "fn") return inside(a.result, b.result) || Array.from({ length: Math.max(a.params.length, b.params.length) }).some((_, i) => inside(parameterAt(b, i, ctx), parameterAt(a, i, ctx)))

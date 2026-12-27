@@ -17,7 +17,7 @@ import type {
   TsirType,
   TsirTypeDecl,
 } from "@ts-lean/tsir"
-import { maxOf, pushAll, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
+import { findNode, forEachNode, maxOf, pushAll, typeKey as mappedTypeKey, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { certain, CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
@@ -401,37 +401,24 @@ export function assertUniqueOutcomeIds(outcomes: readonly DeclarationOutcome[]):
 /** Every `v:` declaration a lowered body mentions (calls and value
  * references), in first-occurrence order. */
 function mentionedDeclarations(value: unknown, out: Set<string>): void {
-  if (value === null || typeof value !== "object") return
-  if (Array.isArray(value)) {
-    for (const item of value) mentionedDeclarations(item, out)
-    return
-  }
-  const node = value as Record<string, unknown>
-  if (node["k"] === "call" && typeof node["callee"] === "string" && node["callee"].startsWith("v:")) out.add(node["callee"])
-  if (node["k"] === "var" && typeof node["ref"] === "string" && node["ref"].startsWith("v:")) out.add(node["ref"])
-  for (const key of Object.keys(node)) mentionedDeclarations(node[key], out)
+  forEachNode(value, (node) => {
+    if (node["k"] === "call" && typeof node["callee"] === "string" && node["callee"].startsWith("v:")) out.add(node["callee"])
+    if (node["k"] === "var" && typeof node["ref"] === "string" && node["ref"].startsWith("v:")) out.add(node["ref"])
+  })
 }
 
 /** The first of the types `lost` that a lowered item mentions: the `decl` of a reference or of an object, the `record` of a
  * union's variant. */
 function mentionedType(value: unknown, lost: ReadonlySet<string>): string | undefined {
-  if (value === null || typeof value !== "object") return undefined
-  for (const [key, child] of Object.entries(value)) {
-    const found = typeof child !== "string" ? mentionedType(child, lost) : (key === "decl" || key === "record") && lost.has(child) ? child : undefined
-    if (found !== undefined) return found
-  }
-  return undefined
+  const lostIn = (node: Readonly<Record<string, unknown>>): string | undefined => [node["decl"], node["record"]].find((id): id is string => typeof id === "string" && lost.has(id))
+  const node = findNode(value, (candidate) => lostIn(candidate) !== undefined)
+  return node === undefined ? undefined : lostIn(node)
 }
 
 function collectExternalIds(value: unknown, out: Set<string>): void {
-  if (value === null || typeof value !== "object") return
-  if (Array.isArray(value)) {
-    for (const item of value) collectExternalIds(item, out)
-    return
-  }
-  const node = value as Record<string, unknown>
-  if (node["k"] === "extCall" && typeof node["ext"] === "string") out.add(node["ext"])
-  for (const key of Object.keys(node)) collectExternalIds(node[key], out)
+  forEachNode(value, (node) => {
+    if (node["k"] === "extCall" && typeof node["ext"] === "string") out.add(node["ext"])
+  })
 }
 
 /** A function or constant that mentions a declaration which is not in the
@@ -2387,7 +2374,7 @@ function widenExternals(group: readonly TsirExternal[]): TsirExternal {
   const [first, ...rest] = group as [TsirExternal, ...TsirExternal[]]
   if (rest.length === 0) return first
   const opaque: TsirType = { k: "opaque", origin: first.origin }
-  const same = (x: TsirType, y: TsirType): boolean => JSON.stringify(x) === JSON.stringify(y)
+  const same = (x: TsirType, y: TsirType): boolean => mappedTypeKey(x) === mappedTypeKey(y)
   const widen = (types: readonly TsirType[]): TsirType => (types.every((type) => same(type, types[0] as TsirType)) ? (types[0] as TsirType) : opaque)
   const arity = first.params.length
   const params: TsirType[] = group.every((entry) => entry.params.length === arity)

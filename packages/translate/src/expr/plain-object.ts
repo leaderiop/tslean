@@ -1,4 +1,4 @@
-import { unaliased } from "@ts-lean/tsir"
+import { unaliased, typeKey } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import { NARROW_FAIL } from "../convert.ts"
@@ -30,7 +30,7 @@ export function emitPlainObjectRead(receiver: TsirExpr, map: MapType, key: { rea
   const read = unaliased(readType, decls)
   const readPayload = read.k === "option" ? unaliased(read.some, decls) : read
   const valuePayload = value.k === "option" ? unaliased(value.some, decls) : value
-  if (JSON.stringify(readPayload) !== JSON.stringify(valuePayload)) {
+  if (typeKey(readPayload) !== typeKey(valuePayload)) {
     return refuse("TSL-E500", "a property read of a string-keyed plain object at a type narrowed from its value type has no emission: the own-property read yields the value type")
   }
   const types = declResolver(decls)

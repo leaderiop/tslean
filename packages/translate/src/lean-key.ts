@@ -1,7 +1,7 @@
 import { typeTable } from "@ts-lean/tsir"
 import type { Resolved, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { DeclarationScope } from "./scope.ts"
-import { canonicalShape } from "./shapes.ts"
+import { canonicalShape, programShapes, sharedType } from "./shapes.ts"
 import { leanType } from "./types.ts"
 
 /** `ref id` read through the declaration lens, with the ids the lens looked up on the way, in order: the alias chain
@@ -27,6 +27,7 @@ export function leanKey(type: TsirType, scope: DeclarationScope, stack: readonly
       decls,
       names: scope.lean,
       err: scope.errName,
+      shared: sharedType(programShapes(decls, scope.lean)),
       refLean: (id) => {
         const { resolved, chain } = resolveTraced(decls, id)
         // Only aliases are ever on the stack, so the declaration a chain stops on (or a missing id) never matches.

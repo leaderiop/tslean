@@ -1,5 +1,5 @@
 import type { Diagnostic, TsirConstantField } from "@ts-lean/tsir"
-import { MEMBER_KINDS, UNKNOWN_TYPE, idName, isArrayMember, isDateMember, isUnknownType, typeofTagOfMember, variantName } from "@ts-lean/tsir"
+import { MEMBER_KINDS, UNKNOWN_TYPE, canonicalJson, idName, isArrayMember, isDateMember, isUnknownType, sharedTypeName, typeofTagOfMember, variantName, typeKey } from "@ts-lean/tsir"
 import type { MemberKind, TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SymbolRef, TypeAliasDeclaration, UnionTypeNode } from "../tsapi.ts"
@@ -12,7 +12,7 @@ import { caches, checkpointTypeMap, declareType, isOfAnotherModule, mappedOnce, 
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { refusedAtUse, typeOfAnotherModule } from "./other-modules.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { CONVENTIONAL_TAGS, absentKinds, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
+import { CONVENTIONAL_TAGS, absentKinds, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
 import { callableObjectRefusal, callableShape, constantFields, fieldSignature, heldFields, inheritedFieldRefusal, hasOwnRecord, mapObject, mapTuple, namedUnionOf, objectRecordIdentity } from "./structural.ts"
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey, refusedEnumUse } from "./classes.ts"
 import { brandedStringBase, isOpenString } from "./brand.ts"
@@ -26,8 +26,20 @@ export function mapType(
   at: Node,
   depth = 0,
 ): TsirType | Diagnostic {
-  const mapped = (depth === 0 ? mapAtPlace(ctx, type, at) : undefined) ?? mapKind(ctx, type, at, depth)
+  const mapped = withOwnName(ctx, (depth === 0 ? mapAtPlace(ctx, type, at) : undefined) ?? mapKind(ctx, type, at, depth), at)
   if (isDiagnostic(mapped)) caches(ctx).refused += 1
+  return mapped
+}
+
+/** A type that is written once (T-P6-382), unless another one of the module has its name: they would be one type in what is written, so it is
+ * refused, as two records with one name are. */
+function withOwnName(ctx: TypeMapContext, mapped: TsirType | Diagnostic, at: Node): TsirType | Diagnostic {
+  const name = isDiagnostic(mapped) || (mapped.k !== "tuple" && mapped.k !== "fn") ? undefined : sharedTypeName(mapped)
+  if (name === undefined) return mapped
+  const { sharedNames } = caches(ctx)
+  const key = typeKey(mapped as TsirType)
+  if ((sharedNames.get(name) ?? key) !== key) return typeDiagnostic(ctx, "TSL-E108", at, `${name}: two different structural types have the same identity digest`)
+  sharedNames.set(name, key)
   return mapped
 }
 
@@ -1340,7 +1352,7 @@ export function mapIntersection(
         merged.set(fieldName, { field, type: propType })
         continue
       }
-      const holds = JSON.stringify(existing.field.type) !== JSON.stringify(mapped)
+      const holds = typeKey(existing.field.type) !== typeKey(mapped)
         ? narrowerField(ctx, existing, { field, type: propType })
         : freedom(field) < freedom(existing.field) ? { field, type: propType } : existing
       if (holds === undefined) return typeDiagnostic(ctx, "TSL-E108", at, `conflicting types for property ${fieldName}`)

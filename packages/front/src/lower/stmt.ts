@@ -1,4 +1,4 @@
-import { allFields, fieldValueType, isUnknownType, pushAll, recordsOf } from "@ts-lean/tsir"
+import { allFields, fieldValueType, isUnknownType, pushAll, recordsOf, typeKey } from "@ts-lean/tsir"
 import type { Diagnostic, LocalId, Place, SourceSpan, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { constantBySpelling } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
@@ -289,10 +289,10 @@ function bindName(ctx: LowerContext, node: Node, type: TsirType, absent: Element
   const id = bindLocal(ctx, node, name)
   const held = isUnknownType(type) ? undefined : absent
   if (held !== undefined) {
-    const declared = JSON.stringify(type)
+    const declared = typeKey(type)
     const why = assignedAgain(ctx, node, id)
       ? "assigned again"
-      : declared !== JSON.stringify(held.some) && declared !== JSON.stringify(held)
+      : declared !== typeKey(held.some) && declared !== typeKey(held)
         ? "declared at a type other than the element's"
         : undefined
     if (why !== undefined) return refuseStmt(ctx, "TSL-E246", node, `a name bound to an index read and ${why}, with \`noUncheckedIndexedAccess\` off: the read may be \`undefined\`, and the uses of the name are not decided from what it holds`)
@@ -572,7 +572,7 @@ function patternReadType(ctx: LowerContext, receiver: TsirType, key: number | st
   const fields = recordsOf(receiver, declarations(ctx.types)).map((record) => allFields(record).find((field) => field.name === key))
   const types = fields.map((field) => (field === undefined ? undefined : fieldValueType(field)))
   const [first] = types
-  if (first === undefined || holdsUnknownValue(first) || types.some((type) => JSON.stringify(type) !== JSON.stringify(first))) return undefined
+  if (first === undefined || holdsUnknownValue(first) || types.some((type) => type === undefined || typeKey(type) !== typeKey(first))) return undefined
   return first
 }
 

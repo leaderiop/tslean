@@ -1,4 +1,4 @@
-import { allFields, alignFunctionParams, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, programFlows, pushAll, recordOf, recordsOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { allFields, alignFunctionParams, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, programFlows, pushAll, recordOf, recordsOf, stmtParts, unaliased, walkExpr, walkStmts, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl, typeKey as keyOfType, metAgain } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue, type BuiltinFacts } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, restrictsItsOperand, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -201,7 +201,7 @@ const typeOf = (expr: TsirExpr): TsirType | undefined => (expr as { readonly typ
  * a fresh literal is exempt, TypeScript's excess-property check rejects the
  * extra key there. */
 function sameType(a: TsirType | undefined, b: TsirType | undefined): boolean {
-  return a !== undefined && b !== undefined && toCanonicalJson(a) === toCanonicalJson(b)
+  return a !== undefined && b !== undefined && keyOfType(a) === keyOfType(b)
 }
 
 /** Whether a value whose own keys are those of `from` has those of `to`, nested values included for the deep reading: one type, or
@@ -701,7 +701,7 @@ function realmSixGap(site: SpreadSite, decls: ReadonlyMap<string, TsirTypeDecl>)
 
 /** Canonical type key without `readonly` (a readonly and a mutable array are
  * the same Lean type, and the translator converts neither). */
-export const typeKey = (t: TsirType): string => JSON.stringify(t, (key, value) => (key === "readonly" ? undefined : value))
+export const typeKey = (t: TsirType): string => keyOfType(t, true)
 
 /** The pairs of types one walk of a flow relation has related (T-P6-82), and the answer to "is this one new?". A walk stops
  * at a pair it met before, never at a depth: the first visit relates everything below the pair, so a second one that asks
@@ -1408,7 +1408,9 @@ function partsOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): read
 /** Is `type` the open record of a union of records with no tag (T-P6-160), or does it hold one at any depth? */
 export function holdsOpenRecord(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
   const seen = new Set<string>()
+  const met = new Set<object>()
   const holds = (part: TsirType): boolean => {
+    if (metAgain(part, met)) return false
     if (part.k === "ref") {
       if (seen.has(part.decl)) return false
       seen.add(part.decl)
@@ -2052,10 +2054,11 @@ function narrowingEscape(fn: TsirFunction | undefined, index: number, decls: Rea
  * union of records or an unresolved declaration, a library or opaque value (`unknown`, `{}`, an Effect: the model does not
  * see into it), or a container or function type over one. An enum or a primitive union holds none. An alias is read as
  * what it names, at no depth; an alias cycle stays an alias and is judged to hold one. */
-function holdsRecord(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth: number): boolean {
+function holdsRecord(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth: number, met: Set<object> = new Set()): boolean {
   if (depth > 16) return true
-  const holds = (inner: TsirType): boolean => holdsRecord(inner, decls, depth + 1)
+  const holds = (inner: TsirType): boolean => holdsRecord(inner, decls, depth + 1, met)
   const resolved = unaliased(type, decls)
+  if (metAgain(resolved, met)) return false
   switch (resolved.k) {
     case "ref": {
       const decl = decls.get(resolved.decl)

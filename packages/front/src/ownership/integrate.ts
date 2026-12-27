@@ -1,4 +1,4 @@
-import { walkExpr, walkStmts, type TsirVisitor, type DeclId, type TsirExpr, type TsirProgram, type TsirType } from "@ts-lean/tsir"
+import { metAgain, walkExpr, walkStmts, type TsirVisitor, type DeclId, type TsirExpr, type TsirProgram, type TsirType } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import type { LibraryRegistry } from "../registry/index.ts"
 import { analyzeExactness, argumentNarrowingRefusals, type ExactnessAssumption, type ExactnessViolation, type RealmReliance } from "./exact.ts"
@@ -166,34 +166,34 @@ export function identityKeyViolations(program: TsirProgram): readonly OwnershipR
 
 /** The first `Map` key or `Set` element type inside `type` that is not
  * primitive (through arrays, tuples, options, maps, sets and function types). */
-function identityKeyedIn(type: TsirType | undefined, opts: IdentityOptions): string | undefined {
-  if (type === undefined) return undefined
+function identityKeyedIn(type: TsirType | undefined, opts: IdentityOptions, met: Set<object> = new Set()): string | undefined {
+  if (type === undefined || metAgain(type, met)) return undefined
   switch (type.k) {
     case "map":
       if (!isPrimitiveIdentityType(type.key, opts)) return `a Map keyed by ${type.key.k === "ref" ? type.key.decl : type.key.k} compares keys by reference`
-      return identityKeyedIn(type.value, opts)
+      return identityKeyedIn(type.value, opts, met)
     case "set":
       if (!isPrimitiveIdentityType(type.elem, opts)) return `a Set of ${type.elem.k === "ref" ? type.elem.decl : type.elem.k} compares elements by reference`
       return undefined
     case "array":
-      return identityKeyedIn(type.elem, opts)
+      return identityKeyedIn(type.elem, opts, met)
     case "option":
-      return identityKeyedIn(type.some, opts)
+      return identityKeyedIn(type.some, opts, met)
     case "tuple":
       for (const elem of type.elems) {
-        const found = identityKeyedIn(elem, opts)
+        const found = identityKeyedIn(elem, opts, met)
         if (found !== undefined) return found
       }
       return undefined
     case "fn":
       for (const param of [...type.params, type.result]) {
-        const found = identityKeyedIn(param, opts)
+        const found = identityKeyedIn(param, opts, met)
         if (found !== undefined) return found
       }
       return undefined
     case "lib":
       for (const arg of type.args) {
-        const found = identityKeyedIn(arg, opts)
+        const found = identityKeyedIn(arg, opts, met)
         if (found !== undefined) return found
       }
       return undefined

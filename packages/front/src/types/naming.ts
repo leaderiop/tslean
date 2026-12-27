@@ -1,7 +1,6 @@
-import { createHash } from "node:crypto"
 import type { Diagnostic } from "@ts-lean/tsir"
 import { holdsUnknown } from "../unknown-holders.ts"
-import { UNKNOWN_TYPE, declEdges, declarationGroups, variantName } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, canonicalJson, declEdges, declarationGroups, structuralName as namedByContent, someType, variantName } from "@ts-lean/tsir"
 import type { TsirConstantField, TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type { CheckerAdapter, IntersectionTypeNode, Node, PropertySignatureDeclaration, SourceFile, SymbolRef, TupleTypeNode, TypeAliasDeclaration, TypeLiteralNode, UnionTypeNode } from "../tsapi.ts"
 import type { TypeNode } from "../tsapi.ts"
@@ -112,19 +111,6 @@ export function declIdOrRefusal(ctx: TypeMapContext, sourceFile: SourceFile, nam
   return `t:${file}#${name}`
 }
 
-/** Canonical rendering: object keys sorted, so the text never depends on the
- * insertion order of a property (never a plain `JSON.stringify`). */
-export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`
-  if (typeof value === "object" && value !== null) {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(",")}}`
-  }
-  return JSON.stringify(value)
-}
-
 /** The property names preferred as a discriminant. */
 export const CONVENTIONAL_TAGS: readonly string[] = ["_tag", "kind", "type"]
 
@@ -150,13 +136,8 @@ function unsaid(kind: string, fields: readonly TsirField[], constants: readonly 
   return !name.whole || name.spelled === synthesizedName(kind, fields.map((f) => f.name).sort()).spelled ? constants : []
 }
 
-/** A synthesized declaration's name: the readable part, then `-` and a
- * digest of the structural key. `-` is no character of a TypeScript identifier,
- * so no user declaration can spell the name (the Lean name goes through the
- * injective `declName`). The digest is a function of the key alone: never a
- * counter, never the order of traversal. */
-export const structuralName = (base: ReadableName, key: string): string =>
-  `${base.spelled}-${createHash("sha256").update(key).digest("hex").slice(0, 12)}`
+/** A synthesized declaration's name: the readable part, and what tells its content apart. */
+export const structuralName = (base: ReadableName, key: string): string => namedByContent(base.spelled, key)
 
 /** The id and name of the anonymous record with these fields, or a refusal when
  * the id would be an existing, different declaration (a digest collision: never merged). */
@@ -637,33 +618,16 @@ export function mapSetOf(ctx: TypeMapContext, elem: CheckerType, at: Node, depth
 }
 
 /** Whether a mapped TsirType tree contains a `ref` to `id`. */
-function refsDecl(type: TsirType, id: string): boolean {
-  switch (type.k) {
-    case "ref": return type.decl === id
-    case "array": return refsDecl(type.elem, id)
-    case "tuple": return type.elems.some((e) => refsDecl(e, id))
-    case "option": return refsDecl(type.some, id)
-    case "map": return refsDecl(type.key, id) || refsDecl(type.value, id)
-    case "set": return refsDecl(type.elem, id)
-    case "fn": return type.params.some((p) => refsDecl(p, id)) || refsDecl(type.result, id)
-    case "lib": return type.args.some((a) => refsDecl(a, id))
-    default: return false
-  }
-}
+const refsDecl = (type: TsirType, id: string): boolean => someType(type, (part) => part.k === "ref" && part.decl === id)
 
 /** Every decl id a mapped type mentions. */
 export function typeRefs(type: TsirType): TypeId[] {
-  switch (type.k) {
-    case "ref": return [type.decl]
-    case "array": return typeRefs(type.elem)
-    case "tuple": return type.elems.flatMap(typeRefs)
-    case "option": return typeRefs(type.some)
-    case "map": return [...typeRefs(type.key), ...typeRefs(type.value)]
-    case "set": return typeRefs(type.elem)
-    case "fn": return [...type.params.flatMap(typeRefs), ...typeRefs(type.result)]
-    case "lib": return type.args.flatMap(typeRefs)
-    default: return []
-  }
+  const refs = new Set<TypeId>()
+  someType(type, (part) => {
+    if (part.k === "ref") refs.add(part.decl)
+    return false
+  })
+  return [...refs]
 }
 
 /** The decl ids a declaration mentions (field types, variant records,

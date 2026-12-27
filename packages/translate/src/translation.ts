@@ -1,4 +1,4 @@
-import { idName, pushAll } from "@ts-lean/tsir"
+import { idName, openSharedTypes, pushAll } from "@ts-lean/tsir"
 import { programFlowContext } from "@ts-lean/tsir"
 import type { ProgramFlowContext, SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { codecBlock, codecClashProblems, codecView } from "./codec.ts"
@@ -10,7 +10,7 @@ import { atKnownVoids } from "./void-values.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { renderProgramOracle } from "./oracle.ts"
-import type { OracleEntry, OracleView } from "./oracle.ts"
+import type { OracleEntry } from "./oracle.ts"
 import type { SourceOperation } from "./operations.ts"
 import { recursiveUses } from "./monotone.ts"
 import type { RecursiveUses } from "./monotone.ts"
@@ -247,9 +247,12 @@ const refusedTranslation = (root: string, projectRefusals: readonly ProjectRefus
   { root, projectRefusals, files: {}, modules: new Map(), declarations: new Map(), oracle: [] }
 )
 
-/** Translate `modules` as one program. */
+/** Translate `modules` as one program. Throws for a module that was read from its text and not decoded: a type that is written once would
+ * be a declaration of the program (T-P6-382). */
 export function translate(modules: readonly TsirModule[], options: TranslateOptions = {}): Translation {
   const root = options.root ?? DEFAULT_LEAN_ROOT
+  const written = modules.find((module) => openSharedTypes(module) !== module)
+  if (written !== undefined) throw new Error(`ts-lean internal error: ${written.path} is as it is written: decodeTsirModule makes the module of it`)
   // What is made of a record that a type predicate claims has more fields is typed by the record (T-P6-225).
   const held = atHeldTypes(atKnownVoids(modules))
   const program = indexProgram(held.modules)
@@ -290,7 +293,6 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
   const codecs = codecView(program, lean)
   // A program that reads local time binds the zone in every function block (realm.8, T-P6-54; `programReadsLocalTime`).
   const zone = programReadsLocalTime(program.modules) ? [ZONE_VARIABLE] : []
-  const shapes = renderShapesFile(collectShapes(program.modules, lean), lean).split("\n").slice(0, -1)
   const shapesFile = `${root}/Shapes.lean`
   /** The types of a module and their codecs. */
   const typeSection = (module: TsirModule, types: TypeEmission): readonly string[] => {
@@ -298,12 +300,19 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
     return [...namespaceBlock(lean.module(module.path).lean, [headerLine(`generated from ${module.path} — do not edit`), ...types.lines]), "", ...(codecLines.length === 0 ? [] : [...codecLines, ""])]
   }
   const typesOf = new Map(program.modules.map((module) => [module.path as string, emitTypes(module, program.facts.types, lean)] as const))
+  const sectionOf = new Map(program.modules.map((module) => [module.path as string, typeSection(module, typesOf.get(module.path)!)] as const))
+  const functionsOf = new Map(program.modules.map((module) => [module.path as string, assembleFunctions(emissions.get(module.path)!, linked, uses, lean)] as const))
+  const oracle = renderProgramOracle({ index: program, linked, lean })
+  const externals = renderExternalsFile(collectExternalSignatures(program.modules), lean)
+  // Whatever names a shape is made before the shapes: a tuple or a function type has one only where a text names it (T-P6-382).
+  const texts = [...sectionOf.values(), ...[...functionsOf.values()].map((functions) => functions.lines)].map((lines) => lines.join("\n"))
+  const shapes = renderShapesFile(collectShapes(program.modules, lean, program.facts.types, [...texts, externals, ...Object.values(oracle.files)]), lean).split("\n").slice(0, -1)
   // The 0-based line of `Shapes.lean` where the types of such a module begin.
   const sharedAt = new Map<string, number>()
   for (const path of linked.sharedTypes) {
     shapes.push("")
     sharedAt.set(path, shapes.length)
-    pushAll(shapes, typeSection(program.modules.find((m) => m.path === path)!, typesOf.get(path)!).slice(0, -1))
+    pushAll(shapes, sectionOf.get(path)!.slice(0, -1))
   }
   for (const module of program.modules) {
     const emission = emissions.get(module.path)!
@@ -313,9 +322,9 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
     const imports = ["TsLean", "TsLean.Value", lean.external, lean.shapes, ...dependencies]
 
     const types = typesOf.get(module.path)!
-    const functions = assembleFunctions(emission, linked, uses, lean)
+    const functions = functionsOf.get(module.path)!
     const inShapes = sharedAt.get(module.path)
-    const typeLines = inShapes === undefined ? typeSection(module, types) : [headerLine(`the types of ${module.path} are in ${shapesFile}: a module that it imports names one`), ""]
+    const typeLines = inShapes === undefined ? sectionOf.get(module.path)! : [headerLine(`the types of ${module.path} are in ${shapesFile}: a module that it imports names one`), ""]
     const funBlock = namespaceBlock(prefix, [headerLine(`generated from ${module.path} — do not edit`), ...zone, ...functions.lines])
     const externalBlock = namespaceBlock(prefix, [headerLine(`extern signatures for ${module.path} (T-P2-07 regeneration)`), ...module.externals.map((e) => `-- extern ${lineCommentText(e.id)}`)])
     const head = [...imports.map((m) => `import ${m}`), "", "open TsLean", ""]
@@ -361,9 +370,7 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
     }
   }
 
-  const view: OracleView = { index: program, linked, lean }
-  const oracle = renderProgramOracle(view)
-  files[`${root}/External.lean`] = renderExternalsFile(collectExternalSignatures(program.modules), lean)
+  files[`${root}/External.lean`] = externals
   // One canonical structure per structural record shape (T-P2-09-F4).
   files[shapesFile] = text(shapes)
   // The DRT oracles (T-P4-02): not imported by the library root.

@@ -1,3 +1,4 @@
+import { someType } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { compileRegex, isRegExpValueType, isRegexRefusal } from "@ts-lean/tsir/builtins"
 import type { CompiledRegex, RegexNode } from "@ts-lean/tsir/builtins"
@@ -60,24 +61,4 @@ export function compileLiteral(pattern: string, flags: string): CompiledRegex | 
 /** Does `type` mention the regex value anywhere inside it (an element, a field of a structural type, a parameter or the
  * result of a function type, a library type argument)? References are not followed (a declaration's codec is refused
  * on its own field, and the codec closure refuses every declaration that holds it). */
-export function mentionsRegExp(type: TsirType): boolean {
-  switch (type.k) {
-    case "opaque":
-      return isRegExpValueType(type)
-    case "array":
-    case "set":
-      return mentionsRegExp(type.elem)
-    case "tuple":
-      return type.elems.some(mentionsRegExp)
-    case "option":
-      return mentionsRegExp(type.some)
-    case "map":
-      return mentionsRegExp(type.key) || mentionsRegExp(type.value)
-    case "fn":
-      return type.params.some(mentionsRegExp) || mentionsRegExp(type.result) || (type.throws !== null && mentionsRegExp(type.throws))
-    case "lib":
-      return type.args.some(mentionsRegExp)
-    default:
-      return false
-  }
-}
+export const mentionsRegExp = (type: TsirType): boolean => someType(type, isRegExpValueType)

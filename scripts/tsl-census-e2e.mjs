@@ -47,7 +47,7 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { requireEnded } from "./lib/worker-result.mjs"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { idModule } from "../packages/tsir/src/index.ts"
+import { decodeTsirModule, idModule } from "../packages/tsir/src/index.ts"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
@@ -383,7 +383,7 @@ export async function measureE2e({ tsconfig, cacheDir, namespace, header, runCli
   const report = JSON.parse(fs.readFileSync(reportFile, "utf8"))
   const tsirDir = path.join(workspace, "tsir")
   const manifest = JSON.parse(fs.readFileSync(path.join(tsirDir, "manifest.json"), "utf8"))
-  const tsirModules = manifest.modules.map((m) => JSON.parse(fs.readFileSync(path.join(tsirDir, `${m.replaceAll("/", "__").replace(/\.ts$/, "")}.tsir.json`), "utf8")))
+  const tsirModules = manifest.modules.map((m) => decodeTsirModule(manifest.schemaVersion, JSON.parse(fs.readFileSync(path.join(tsirDir, `${m.replaceAll("/", "__").replace(/\.ts$/, "")}.tsir.json`), "utf8"))))
   // Every Lean module name is the translation's: the modules' (`modules`) and the two shared ones every module file imports.
   const translation = translate(tsirModules, { root: namespace })
   const shared = translation.modules.size === 0 ? [] : translation.modules.values().next().value.imports.slice(2, 4)
