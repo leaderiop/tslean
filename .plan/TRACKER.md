@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 192 |
-| `claimed` | 54 |
+| `claimed` | 49 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 4 |
-| `done` | 688 |
+| `done` | 693 |
 | `dropped` | 21 |
 | **total** | **974** |
 
@@ -884,14 +884,14 @@ Sizes: S = 432, M = 392, L = 150 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-408](phases/P6-generality/tasks/T-P6-408-cases-that-do-not-end.md) | A case that does not end waits 5 s and then 30 s, at every case: five DRT mutants hold a complete run for hours, and a user whose function does not end waits as long | drt | M |  | — |  | `done` | obj-O7 |
 | [T-P6-409](phases/P6-generality/tasks/T-P6-409-cost-of-the-script-tests.md) | The check script-tests of the gate cost 750 processor seconds for 7 changed lines: cut what its test files repeat, and take from a record what did not change | process | M | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-410](phases/P6-generality/tasks/T-P6-410-long-programs.md) | The cost of a program grows with the square or the cube of its length for chains of functions over an object and for many literals in one function, and a walk over calls overflows the stack | front | L |  | — |  | `claimed` | obj-O7 |
-| [T-P6-411](phases/P6-generality/tasks/T-P6-411-nothing-compared.md) | `ts-lean drt` prints PASS and exits 0 when it compared no case, and no summary says how many functions, theorems and mutants were never compared with Node | drt | M | ★ | — |  | `claimed` | obj-O9 |
+| [T-P6-411](phases/P6-generality/tasks/T-P6-411-nothing-compared.md) | `ts-lean drt` prints PASS and exits 0 when it compared no case, and no summary says how many functions, theorems and mutants were never compared with Node | drt | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-412](phases/P6-generality/tasks/T-P6-412-unknown-on-the-wire.md) | A function that takes or returns an `unknown` value is never compared with Node: the value has no form on the wire | drt | L | ★ | T-P6-411 |  | `review` | obj-O9 |
 | [T-P6-413](phases/P6-generality/tasks/T-P6-413-recursive-type-of-another-module.md) | A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration | front | L | ★ | — |  | `claimed` | obj-O5 |
-| [T-P6-414](phases/P6-generality/tasks/T-P6-414-one-command-for-the-lock-over-main.md) | The lock over main is taken by shell that every agent writes again, and one was left behind for 15 minutes: one command takes and releases it | process | S |  | — |  | `claimed` | obj-O3-375 |
+| [T-P6-414](phases/P6-generality/tasks/T-P6-414-one-command-for-the-lock-over-main.md) | The lock over main is taken by shell that every agent writes again, and one was left behind for 15 minutes: one command takes and releases it | process | S |  | — |  | `done` | obj-O3-375 |
 | [T-P6-415](phases/P6-generality/tasks/T-P6-415-the-watchdog-only-where-a-helper-stays.md) | A change of the watchdog of the Lean helpers makes 356 test files run again: who only starts Lean and reads its answer does not load it | process | M |  | — |  | `claimed` | obj-O2 |
 | [T-P6-416](phases/P6-generality/tasks/T-P6-416-the-tests-of-the-tools-declare-their-inputs.md) | The tests of our own tools start whole checks and can have no key, so they run in every check: each declares what it needs, and every run that gives a key proves the declaration | process | M |  | — |  | `claimed` | obj-O3-375 |
-| [T-P6-417](phases/P6-generality/tasks/T-P6-417-a-reason-counts-for-its-inputs.md) | The reason why a test file can have no key counts only for the inputs it was found with, so a file whose code no longer gives that reason is tried alone again | process | S |  | — |  | `claimed` | obj-O3-375 |
-| [T-P6-418](phases/P6-generality/tasks/T-P6-418-a-runner-file-per-verify-scenario.md) | The scenarios of ts-lean verify run one after another in one file, 530 s alone at the end of a check: a runner file for each, and the gherkin files beside the others | process | M |  | — |  | `claimed` | obj-O3-375 |
+| [T-P6-417](phases/P6-generality/tasks/T-P6-417-a-reason-counts-for-its-inputs.md) | The reason why a test file can have no key counts only for the inputs it was found with, so a file whose code no longer gives that reason is tried alone again | process | S |  | — |  | `done` | obj-O3-375 |
+| [T-P6-418](phases/P6-generality/tasks/T-P6-418-a-runner-file-per-verify-scenario.md) | The scenarios of ts-lean verify run one after another in one file, 530 s alone at the end of a check: a runner file for each, and the gherkin files beside the others | process | M |  | — |  | `done` | obj-O3-375 |
 | [T-P6-419](phases/P6-generality/tasks/T-P6-419-the-audit-costs-what-it-audits.md) | The kernel audit takes 6 s for a project with no declarations to replay, paid by every ts-lean verify: it costs what it audits, and finds exactly what it finds today | process | M |  | — |  | `claimed` | obj-O2 |
 | [T-P6-420](phases/P6-generality/tasks/T-P6-420-where-the-tracer-spends-its-time.md) | A run under the tracer takes about twice as long (28.8 s against 14.9 s for one verify): measure where the time goes, before any repair | process | S |  | — |  | `review` | obj-O3-375 |
 | [T-P6-421](phases/P6-generality/tasks/T-P6-421-an-object-without-a-prototype.md) | `"toString" in v` of an `unknown` value is `true` in Lean and `false` in Node for `Object.create(null)`, and no assumption says so | front | L | ★ | T-P6-412, T-P6-423, T-P6-440 |  | `claimed` | obj-O9 |
@@ -903,7 +903,7 @@ Sizes: S = 432, M = 392, L = 150 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-427](phases/P6-generality/tasks/T-P6-427-one-printer-for-node-and-lean.md) | Tests that compare Lean with Node print two different values as one word: null and undefined both `none`, NaN as a fraction, a throw as a model failure | translate | L | ★ | — |  | `claimed` | a091f9b5d6dddef27 |
 | [T-P6-428](phases/P6-generality/tasks/T-P6-428-a-negative-control-names-its-error.md) | A negative control passes for any reason: about 148 tests ask only that Lean's exit code is not 0, which a missing module, a broken import or a wrong path gives too | process | M |  | T-P6-415 |  | `claimed` | obj-O2 |
 | [T-P6-429](phases/P6-generality/tasks/T-P6-429-where-the-model-stops.md) | `verify` marks each function as one that the model may stop, gives no reason, and prints nothing: `x / 2` at 0.5 has no answer in Lean and nobody is told | evidence | L | ★ | T-P6-411 |  | `todo` | — |
-| [T-P6-430](phases/P6-generality/tasks/T-P6-430-thrown-dictionary-is-a-map.md) | A thrown `Record<string, V>` is a `Map` in Lean: `throw { a: 1 }` and `throw new Map([["a", 1]])` are proved to throw the same value | translate | S | ★ | — |  | `claimed` | obj-O1 |
+| [T-P6-430](phases/P6-generality/tasks/T-P6-430-thrown-dictionary-is-a-map.md) | A thrown `Record<string, V>` is a `Map` in Lean: `throw { a: 1 }` and `throw new Map([["a", 1]])` are proved to throw the same value | translate | S | ★ | — |  | `done` | obj-O1 |
 | [T-P6-431](phases/P6-generality/tasks/T-P6-431-the-recordings-are-checked-in-shares.md) | One test file makes all 425 recordings of the front end again, 150 to 344 s when it runs: the recordings are checked in shares, one file each | process | S |  | T-P6-418 |  | `claimed` | obj-O3-375 |
 | [T-P6-432](phases/P6-generality/tasks/T-P6-432-a-dictionary-with-a-prototype-of-its-own.md) | `d["x"]` of a dictionary from outside is proven `undefined` when `d` has no own key `x`, and Node reads it from the prototype of `Object.create({ x: 1 })`; no assumption says so | front | M | ★ | T-P6-421, T-P6-440 |  | `claimed` | obj-O9 |
 | [T-P6-433](phases/P6-generality/tasks/T-P6-433-the-idle-processor-decides-how-many-suites-run.md) | Six suites waited while 58 % of the processor was idle, because one suite only may run beside a full check: the idle processor and the memory decide, up to the number of runs the idle rule can carry | process | S | ★ | — |  | `claimed` | obj-O3-375 |
