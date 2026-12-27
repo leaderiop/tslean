@@ -107,6 +107,7 @@ function guardFor(row: Row, node: { readonly value: unknown } | "throws", e: Emi
   const fn = e.mod.functions.find((f) => f.name === row.fn)!
   const err = e.text.includes(`def ${row.fn} {ε : Type}`) ? "(ε := Empty) " : ""
   const call = `${row.fn} ${err}${fn.params.map((p, i) => leanTerm(row.args[i], p.type, e.mod)).join(" ")}`
+  if (row.fails === true && node === "throws") throw new Error(`${row.fn}: Node throws`)
   if (row.standInFails === true && node !== "throws") throw new Error(`${row.fn}: Node does not throw`)
   const guard = row.fails === true || row.standInFails === true ? endGuard(call, ENDS.modelFails()) : node === "throws" ? endGuard(call, ENDS.throws()) : resultGuard(call, node.value, fn.result, e.mod)
   return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) Node: ${node === "throws" ? node : inWords(node.value)}\n${guard}`

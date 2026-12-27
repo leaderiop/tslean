@@ -50,7 +50,10 @@ const ROWS: readonly Row[] = [
   ...over(["sortedUndefineds"], [[], [undefined, "z", "a"]]),
   ...over(["includesNumber"], [[null, undefined], LIST], 4),
   // `with(0, v)` on the empty array is a RangeError.
-  ...[null, undefined, 5].flatMap((v): Row[] => [{ fn: "replaced", args: [[], v], standInFails: true }, { fn: "replaced", args: [LIST, v] }]),
+  { fn: "replaced", args: [[], null], standInFails: true },
+  { fn: "replaced", args: [[], undefined], standInFails: true },
+  { fn: "replaced", args: [[], 5], standInFails: true },
+  ...[null, undefined, 5].flatMap((v) => over(["replaced"], [LIST], v)),
   ...over(["orDefault"], mapsOf(null, "", "x"), "a"),
   ...over(["narrowed"], mapsOf(null, 7), "a"),
   ...over(["onlyUndefined"], mapsOf(7), "a"),

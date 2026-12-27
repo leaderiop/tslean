@@ -31,7 +31,7 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
-  /** `"error"`: the model fails, whatever Node does (its value is not compared). */
+  /** `"error"`: the model fails where Node gives a value (it is not compared). */
   readonly lean?: "error"
   /** Node throws a RangeError of a member that has no row, and the stand-in of this file fails the model there. */
   readonly standInFails?: true
@@ -121,6 +121,7 @@ function guardFor(row: Row, node: { readonly value?: unknown; readonly threw: bo
   const fn = mod.functions.find((f) => f.name === row.fn)!
   const call = `${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${fn.params.map((p, i) => leanTerm(row.args[i], p.type, mod)).join(" ")}`
   const head = `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${node.threw ? "throws" : inWords(node.value)}`
+  if (row.lean === "error" && node.threw) throw new Error(`${row.fn}: Node throws`)
   if (row.standInFails === true && !node.threw) throw new Error(`${row.fn}: Node does not throw`)
   if (row.lean === "error" || row.standInFails === true) return `${head} (the model fails)\n${endGuard(call, ENDS.modelFails())}`
   return `${head}\n${node.threw ? endGuard(call, ENDS.throws()) : resultGuard(call, node.value, fn.result, mod)}`
@@ -360,7 +361,7 @@ describe("review pins: the pure Option.map form and the unit result", () => {
 
 /** T-BLT-31: the T-BLT-12 reviewer's probes (`broad.ts`), every one on the extractor's own module, with fresh Node values.
  * `lean: "error"` rows are model failures where Node answers (a fractional search value, a fractional callback result,
- * the `!` of a miss, a negative `repeat` count). */
+ * the `!` of a miss). */
 const A1 = { a: [1, 2, 3] }
 const BROAD_ROWS: readonly Row[] = [
   { fn: "argFault", args: [undefined, 1] },
@@ -437,7 +438,7 @@ const BROAD_ROWS: readonly Row[] = [
   { fn: "nestedArg", args: [A1, A1, 1], lean: "error" },
   { fn: "lenOf", args: [undefined, -1] },
   { fn: "lenOf", args: [{ s: "ab" }, 2] },
-  { fn: "lenOf", args: [{ s: "ab" }, -1], lean: "error" },
+  { fn: "lenOf", args: [{ s: "ab" }, -1], standInFails: true },
   { fn: "collide", args: [undefined, 1, 2, 3] },
   { fn: "collide", args: [{ a: [6] }, 1, 2, 3] },
   { fn: "loopy", args: [[undefined, A1, A1, { a: [] }], 2] },
