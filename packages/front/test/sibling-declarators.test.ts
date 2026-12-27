@@ -1,8 +1,11 @@
 import { Checker } from "typescript/unstable/sync"
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { SyntaxKind, probeNativeReads } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
+import { closeKeptChecker, onKeptChecker } from "./support/kept-checker.ts"
+
+afterAll(closeKeptChecker)
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -35,7 +38,7 @@ async function extract(dir: string, at?: number): Promise<Result & { readonly tr
         },
   )
   try {
-    return { ...(await extractProgram(`${dir}/tsconfig.json`, { repoRoot: repositoryRoot() })), trustReads }
+    return { ...(await onKeptChecker(() => extractProgram(`${dir}/tsconfig.json`, { repoRoot: repositoryRoot() }))), trustReads }
   } finally {
     probeNativeReads(undefined)
   }

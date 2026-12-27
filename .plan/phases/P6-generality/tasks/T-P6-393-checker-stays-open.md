@@ -3,7 +3,7 @@ id: T-P6-393
 title: "Tests that open the same program many times keep one checker open"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-27T02:54Z
 size: L
@@ -61,9 +61,9 @@ Opening the panic fixture again costs 105 to 113 ms of checker time in a new pro
 5. The daily check without reuse (T-P6-375) also runs without open checkers.
 
 ## Acceptance criteria
-- [ ] The same tests, the same number of cases and the same kills as before
-- [ ] Warm and fresh agree byte for byte on every target
-- [ ] Processor seconds of the front suite before and after are in the handoff
+- [x] The same tests, the same number of cases and the same kills as before: 3757 tests, the same names; 21 planted defects of the front end on both forms, no kill lost (19 killed by the same tests on both, 1 by the new form only, 1 by neither)
+- [x] Warm and fresh agree byte for byte on every target: 72 of 72 comparisons over 18 projects (result, outcomes, every checker question)
+- [x] Processor seconds of the 16 files before and after are in the handoff (narrowed in the claim)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -81,3 +81,18 @@ Opening the panic fixture again costs 105 to 113 ms of checker time in a new pro
 - `depends_on` −= T-P6-361: it was there for `lower-panic-sweep.ts`; none of the files named now is in its touches.
 - Shared with T-P6-322 (claimed): `effects-trust.test.ts` and `throws.test.ts`. Here only the calls that extract change; who merges second rebases.
 - The start is the draft of the earlier agent (`~/.local/state/tslean-drafts/reuse-393/`), judged and tested again here.
+
+### 2026-12-27T10:10Z · obj-O7 · claimed → review
+- **Done (tests only, no file of the product):**
+  - Seven files read one shared extraction (`extractCached`, now with options); nine open their project in the kept checker process (`onKeptChecker`, and the new `onKeptCheckerSync`).
+  - The key: root, configuration, options, and for a project that a test wrote the text of every file of its temporary directory, links followed. `numberInputs`, `onlyModule`, `keepReceiverMutation` and `reportOwnershipOnly` are keyed; `onLoaded`, `registry` and an unknown name throw. A new option of `FrontExtractOptions` does not compile until it is in the table.
+  - The result is frozen at every depth. A `Map`, a `Set`, a class or a function in it throws, since freezing does not protect them. The 57 files that used `extractCached` or the kept checker before pass with it.
+  - `onKeptCheckerSync` refuses a promise, and one use inside another is refused in both forms.
+  - **Switch: `TSL_TEST_FRESH=1`**, described in `packages/front/test/support/reuse.ts`: no shared extraction and no kept checker. It does not reach what one file keeps for itself (`memoInTests`). T-P6-375 decides when it runs.
+- **Changed from the draft:** its key lost `onLoaded` and `registry` without a word, answered a changed file from the old state and accepted unknown options; its freeze let a `Map` be changed. `ownership-local` had three more repeats, now shared.
+- **Second extractions kept real:** `anonymous-outcome-id`, `effects-trust`, `instance-id-user-collision` (a spy), `merged-declaration-outcome`, and two in `ownership-exact`. I looked through the 16 files for more and found none. Two defects that make every second extraction differ turn four of these tests red, on both forms.
+- **A test that proved nothing, mended:** "classifies exactness deterministically" compared the JSON text of two `Map`s, which is `{}` for every `Map`. It compares the entries now; a defect that changes their order was not seen before and is now.
+- **Processor seconds of the 16 files, 4 workers, whole process tree:** 403 → 130 (load 21 and 22, on 72cd966bf); again on 7ed4e85be 428 → 136 (load 14 and 37 at the start). With `TSL_TEST_FRESH=1`: 3796 tests of 18 files pass (728 s, the tests of the helpers included).
+- **Instruction 1:** in the counts of the earlier agent 812 of 1266 openings were repeats, 230 of 494 s. The saving here is about 2.8 % of the 10,330 s of a full check; the other part, the panic sweeps, was T-P6-383.
+- **Mutants of the helpers:** 37 by hand, all killed. Four survived first and got tests: the root and the configuration in the key, links, and reading what a link names in the repository.
+- **Not done:** `pnpm check` (the sentinel, §9.2). The panic sweeps (`lower-panic*`) were not run with `TSL_TEST_FRESH=1`: they open a checker per panic then, so the first daily run will be long.

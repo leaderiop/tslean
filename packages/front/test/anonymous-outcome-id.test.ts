@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
+import { extractCached } from "./support/extract-cache.ts"
 
 /** T-P6-36: a module-level declarator that binds no single name (a destructuring `const [a, b] = e` or `const { x } = o`,
  * refused TSL-E230 until T-P6-19) took the outcome id `v:<rel>#anonymous`. Two of them in one module gave two outcome rows
@@ -16,7 +17,7 @@ const DIR = "packages/front/test/fixtures/anonymous-outcome-id"
 const id = (name: string): string => `v:${DIR}/input.ts#${name}`
 
 async function extracted() {
-  return extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
+  return extractCached(`${DIR}/tsconfig.json`, repositoryRoot())
 }
 
 describe("every outcome row has a distinct declaration id (T-P6-36)", () => {
@@ -59,7 +60,7 @@ describe("every outcome row has a distinct declaration id (T-P6-36)", () => {
 
   it("the ids are the same on a second extraction", async () => {
     const first = (await extracted()).outcomes.map((o) => o.decl)
-    const second = (await extracted()).outcomes.map((o) => o.decl)
+    const second = (await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })).outcomes.map((o) => o.decl)
     expect(second).toEqual(first)
   })
 })

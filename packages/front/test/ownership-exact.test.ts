@@ -9,6 +9,7 @@ import { REALM_ASSUMPTIONS } from "../src/ownership/realm.ts"
 import { blockHosts, exprPositions, fieldPositions, stmtPositions, syntheticProgram, meta, lit } from "../../tsir/test/support/positions.ts"
 import { flowRules, walkStmts, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { Data, Schema } from "effect"
+import { extractCached } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -20,13 +21,12 @@ const EXACT_TSCONFIG = "packages/front/test/fixtures/ownership-exact/tsconfig.js
  * test-only `reportOwnershipOnly`): R-Exact is enforced since T-P3-11, and these
  * tests analyze the functions it refuses. */
 async function analyzed(options?: Parameters<typeof analyzeExactness>[1]) {
-  const { program } = await extractProgram(EXACT_TSCONFIG, { repoRoot: repositoryRoot(), reportOwnershipOnly: true })
+  const { program } = await extractCached(EXACT_TSCONFIG, repositoryRoot(), { reportOwnershipOnly: true })
   return { program, analysis: analyzeExactness(program, options) }
 }
 
 /** The fixture through the default (enforcing) extraction. */
-let enforced: Promise<ExtractResult> | undefined
-const enforcedResult = (): Promise<ExtractResult> => (enforced ??= extractProgram(EXACT_TSCONFIG, { repoRoot: repositoryRoot() }))
+const enforcedResult = (): Promise<ExtractResult> => extractCached(EXACT_TSCONFIG, repositoryRoot())
 
 function fnId(program: Awaited<ReturnType<typeof analyzed>>["program"], name: string): `v:${string}#${string}` {
   const fn = program.modules.flatMap((m) => m.functions).find((f) => f.name === name)
@@ -121,7 +121,7 @@ describe("exactness analysis (T-P3-04)", () => {
 
   it("accepts a declared exact boundary as an ASSUMED exactness, not a refusal", async () => {
     // The analysis option the `//@ exact p` scanner fills (T-P3-11).
-    const { program } = await extractProgram(EXACT_TSCONFIG, { repoRoot: repositoryRoot(), reportOwnershipOnly: true })
+    const { program } = await extractCached(EXACT_TSCONFIG, repositoryRoot(), { reportOwnershipOnly: true })
     const exact = fnId(program, "keysOfExactParam")
     const analysis = analyzeExactness(program, {
       exactParamNames: new Map([[exact, ["p"]]]),
@@ -134,9 +134,13 @@ describe("exactness analysis (T-P3-04)", () => {
 
   it("classifies exactness deterministically", async () => {
     const first = await analyzed()
-    const second = await analyzed()
-    expect(JSON.stringify(first.analysis.exactLocalsByFn)).toBe(
-      JSON.stringify(second.analysis.exactLocalsByFn),
+    // A real second extraction: the shared one would be compared with itself.
+    const { program } = await extractProgram(EXACT_TSCONFIG, { repoRoot: repositoryRoot(), reportOwnershipOnly: true })
+    const second = { program, analysis: analyzeExactness(program) }
+    // The entries: the text of a `Map` is `{}`, whatever it holds.
+    expect(first.analysis.exactLocalsByFn.size).toBeGreaterThan(0)
+    expect(JSON.stringify([...first.analysis.exactLocalsByFn])).toBe(
+      JSON.stringify([...second.analysis.exactLocalsByFn]),
     )
     expect(JSON.stringify(first.analysis.violations)).toBe(
       JSON.stringify(second.analysis.violations),
@@ -503,7 +507,7 @@ describe("`//@ exact` annotations (T-P3-11)", () => {
     // The parameter has two keys, whose order the model does not have, so a full extraction then refuses the read (T-P6-293).
     const result = await enforcedResult()
     expect(result.outcomes.find((o) => o.decl.endsWith("#keysOfExactParam"))?.codes.map(String)).toEqual(["TSL-E214"])
-    const module = (await extractProgram(EXACT_TSCONFIG, { repoRoot: repositoryRoot(), reportOwnershipOnly: true })).program.modules.find((m) => m.path.endsWith("ownership-exact/input.ts"))
+    const module = (await extractCached(EXACT_TSCONFIG, repositoryRoot(), { reportOwnershipOnly: true })).program.modules.find((m) => m.path.endsWith("ownership-exact/input.ts"))
     const boundary = module?.assumptions.find((a) => a.id === "a:exact.keysOfExactParam.p")
     expect(boundary).toMatchObject({ k: "exact", span: { line: 60, column: 11 } })
     expect(boundary?.note).toContain("ASSUMED")

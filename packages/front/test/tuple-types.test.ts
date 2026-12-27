@@ -1,12 +1,15 @@
 // T-CHK-06 / T-P0-67: a fixed tuple maps to TSIR `tuple`; an optional, rest or
 // variadic member is refused TSL-E115 naming the member's kind and index.
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 
 import type { Diagnostic, TsirType } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node } from "../src/tsapi.ts"
 import { SyntaxKind } from "../src/tsapi.ts"
 import { collectTypeDecls, createTypeMapContext, mapType } from "../src/types.ts"
 import { withProject } from "../src/project.ts"
+import { closeKeptChecker, onKeptCheckerSync } from "./support/kept-checker.ts"
+
+afterAll(closeKeptChecker)
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -18,7 +21,7 @@ interface Fixture {
 }
 
 function tupleFixture<A>(use: (fixture: Fixture) => A, patch?: (adapter: CheckerAdapter) => CheckerAdapter): A {
-  return withProject(
+  return onKeptCheckerSync(() => withProject(
     { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/tuple-types/tsconfig.json" },
     ({ adapter: loaded, sourceFiles }) => {
       const adapter = patch === undefined ? loaded : patch(loaded)
@@ -57,7 +60,7 @@ function tupleFixture<A>(use: (fixture: Fixture) => A, patch?: (adapter: Checker
         },
       })
     },
-  )
+  ))
 }
 
 function asType(value: TsirType | Diagnostic): TsirType {

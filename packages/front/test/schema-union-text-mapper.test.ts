@@ -1,10 +1,13 @@
 import { resolve } from "node:path"
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import type { Node, TypeAliasDeclaration, VariableStatement } from "../src/tsapi.ts"
 import { collectTypeDecls, createTypeMapContext, declarations, mapType } from "../src/types.ts"
+import { closeKeptChecker, onKeptCheckerSync } from "./support/kept-checker.ts"
+
+afterAll(closeKeptChecker)
 
 /** T-P6-212: the type of an Effect Schema constant is the one the checker gives it. A second mapper read it from the text of the
  * constant's initializer: it refused the alias of a union whose values map (`TSL-E103`), and it gave a member of a union the tag
@@ -34,7 +37,7 @@ const text = (type: TsirType, decls: ReadonlyMap<string, TsirModule["types"][num
 
 /** Each alias `X` of a file with a function `atX`: the type of the alias, and the type of the value `atX` takes. A refusal is its code. */
 function aliasAndValue(file: string): Record<string, readonly [string, string]> {
-  return withProject({ repoRoot: REPO, tsconfig: `${DIR}/tsconfig.json` }, ({ adapter, sourceFiles }) => {
+  return onKeptCheckerSync(() => withProject({ repoRoot: REPO, tsconfig: `${DIR}/tsconfig.json` }, ({ adapter, sourceFiles }) => {
     const sourceFile = sourceFiles.find((f) => f.fileName.endsWith(`${DIR}/${file}`))!
     const ctx = createTypeMapContext({ adapter, sourceFile, sourceFiles, repoRoot: REPO })
     collectTypeDecls(ctx, [sourceFile])
@@ -54,7 +57,7 @@ function aliasAndValue(file: string): Record<string, readonly [string, string]> 
       const value = name === undefined ? undefined : parameters.get(`at${adapter.nodeText(name)}`)
       return value === undefined ? [] : [[adapter.nodeText(name!), [typeOf(name!), typeOf(value)] as const]]
     }))
-  })
+  }))
 }
 
 const twice = (expected: Record<string, string>) => Object.fromEntries(Object.entries(expected).map(([name, type]) => [name, [type, type]]))

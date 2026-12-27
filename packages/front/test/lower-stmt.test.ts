@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import type { Diagnostic, TsirStmt } from "@ts-lean/tsir"
 import type { Node } from "../src/tsapi.ts"
 import { createTypeMapContext } from "../src/types.ts"
@@ -6,6 +6,9 @@ import { beginDeclaration, bindLocal, makeLowerContext, type LowerContext } from
 import { lowerFunctionBody } from "../src/lower/stmt.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
+import { closeKeptChecker, onKeptChecker } from "./support/kept-checker.ts"
+
+afterAll(closeKeptChecker)
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -20,7 +23,7 @@ async function stmtFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
   // The registry loads asynchronously, before the checker session opens: the
   // RPC channel closes when the synchronous withProject callback returns.
   const registry = await libraryRegistry
-  return withProject(
+  return onKeptChecker(() => withProject(
     { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/stmt/tsconfig.json" },
     ({ adapter, program, sourceFiles }) => {
       const sourceFile = sourceFiles.find((file) => file.fileName.endsWith("/fixtures/stmt/input.ts"))
@@ -74,7 +77,7 @@ async function stmtFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
       }
       return use({ ctx, lowerBodyOf })
     },
-  )
+  ))
 }
 
 function asStmts(value: readonly TsirStmt[] | Diagnostic): readonly TsirStmt[] {

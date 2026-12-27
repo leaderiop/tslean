@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
 import { analyzeLocalMutation } from "../src/ownership/local.ts"
 import { extractProgram } from "../src/extract.ts"
+import { extractCached } from "./support/extract-cache.ts"
 import type { Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { blockHosts, exprPositions, meta, span, stmtPositions, syntheticProgram, lit } from "../../tsir/test/support/positions.ts"
 
@@ -17,7 +18,7 @@ const OWNERSHIP_TSCONFIG = "packages/front/test/fixtures/ownership-local/tsconfi
  * receiver-mutating calls (`out.push(x)`, `m.set(k, v)`) the lowering refuses
  * for emission since T-P0-47 (TSL-E313). The assertions are unchanged. */
 async function extractOwnershipFixture() {
-  return extractProgram(OWNERSHIP_TSCONFIG, { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true })
+  return extractCached(OWNERSHIP_TSCONFIG, repositoryRoot(), { keepReceiverMutation: true, reportOwnershipOnly: true })
 }
 
 async function analyzed() {
@@ -979,7 +980,7 @@ describe("T-SRC-04 locally allocated is fresh storage (TSL-E300)", () => {
   }
 
   it("the admitted locals are owned: the facts the translator reads", async () => {
-    const { program } = await extractProgram(FRESH_SHAPES, { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true })
+    const { program } = await extractCached(FRESH_SHAPES, repositoryRoot(), { keepReceiverMutation: true, reportOwnershipOnly: true })
     const analysis = analyzeLocalMutation(program)
     for (const [, name] of ADMITTED) {
       const found = fnResult(program, analysis, name)
@@ -989,7 +990,7 @@ describe("T-SRC-04 locally allocated is fresh storage (TSL-E300)", () => {
   })
 
   it("a closure is fresh storage but not an owned local: a function value has no slots a write reaches", async () => {
-    const { program } = await extractProgram(FRESH_SHAPES, { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true })
+    const { program } = await extractCached(FRESH_SHAPES, repositoryRoot(), { keepReceiverMutation: true, reportOwnershipOnly: true })
     const found = fnResult(program, analyzeLocalMutation(program), "closureLocal")
     expect(found.violations).toEqual([])
     expect(found.ownership?.ownedLocals).toEqual([])
@@ -1033,7 +1034,7 @@ describe("T-SRC-04 locally allocated is fresh storage (TSL-E300)", () => {
   })
 
   it("a returned-operand alias still reaches the root: the write through the alias is refused, not the fresh chain", async () => {
-    const { program } = await extractProgram(FRESH_SHAPES, { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true })
+    const { program } = await extractCached(FRESH_SHAPES, repositoryRoot(), { keepReceiverMutation: true, reportOwnershipOnly: true })
     const analysis = analyzeLocalMutation(program)
     expect(fnResult(program, analysis, "sortShared").violations.map((x) => x.code)).toContain("TSL-E300")
     expect(fnResult(program, analysis, "sortFresh").violations).toEqual([])

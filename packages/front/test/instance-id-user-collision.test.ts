@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import type { DeclId, TsirProgram } from "@ts-lean/tsir"
 import { assertUniqueDeclIds, extractProgram } from "../src/extract.ts"
 import * as lowering from "../src/lower/module.ts"
+import { extractCached } from "./support/extract-cache.ts"
 
 /** T-P6-35: a monomorphic instance is named `<generic>__<key>` with the id `v:<rel>#<generic>__<key>`. A user declaration
  * of the same module may already carry that name (`g__num` beside a generic `g` called at `number`). Before the fix the
@@ -19,7 +20,7 @@ const TSCONFIG = `${DIR}/tsconfig.json`
 const id = (file: string, name: string): string => `v:${DIR}/${file}#${name}`
 
 async function extracted() {
-  return extractProgram(TSCONFIG, { repoRoot: repositoryRoot() })
+  return extractCached(TSCONFIG, repositoryRoot())
 }
 
 function declIds(program: TsirProgram): string[] {
@@ -148,7 +149,7 @@ describe("assertUniqueDeclIds: a duplicate declaration id is an internal error (
       }),
     )
     try {
-      await expect(extracted()).rejects.toThrow(/internal error: the declaration id v:.* names two declarations/)
+      await expect(extractProgram(TSCONFIG, { repoRoot: repositoryRoot() })).rejects.toThrow(/internal error: the declaration id v:.* names two declarations/)
       expect(spy).toHaveBeenCalled()
     } finally {
       spy.mockRestore()

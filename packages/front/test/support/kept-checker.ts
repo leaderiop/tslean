@@ -1,6 +1,7 @@
 import { startCheckersWith } from "../../src/tsapi.ts"
 import type { CheckerProcess } from "../../src/tsapi.ts"
 import type { StrykerNamespace } from "./extract-cache.ts"
+import { reuse } from "./reuse.ts"
 
 /** T-P6-383: one checker process for many extractions, for the tests that extract one project once per injected panic.
  *
@@ -59,8 +60,14 @@ function reopen(process: CheckerProcess, opening: Opening): Snapshot {
   return snapshot
 }
 
-/** `extract`, with its program opened in the kept checker process. */
-export async function onKeptChecker<A>(extract: () => A | Promise<A>): Promise<A> {
+let keeping = false
+
+/** Every checker started from here on is the kept one, until `ownCheckers`. */
+function keepCheckers(): void {
+  // The inner one would take the program of the outer one away, and end the outer one when it ends.
+  if (keeping) throw new Error("onKeptChecker: one program is open in the kept checker already")
+  keeping = true
+  if (!reuse()) return
   startCheckersWith((cwd, start) => {
     const begin = (): CheckerProcess => {
       closeKeptChecker()
@@ -85,9 +92,32 @@ export async function onKeptChecker<A>(extract: () => A | Promise<A>): Promise<A
       close: () => undefined,
     }
   })
+}
+
+function ownCheckers(): void {
+  keeping = false
+  startCheckersWith(undefined)
+}
+
+/** `extract`, with its program opened in the kept checker process. */
+export async function onKeptChecker<A>(extract: () => A | Promise<A>): Promise<A> {
+  keepCheckers()
   try {
     return await extract()
   } finally {
-    startCheckersWith(undefined)
+    ownCheckers()
+  }
+}
+
+/** `onKeptChecker` for a test that reads an open project synchronously. `use` must be done when it returns: what a promise still has
+ * to do would run with a checker of its own, so a promise is refused. */
+export function onKeptCheckerSync<A>(use: () => A): A {
+  keepCheckers()
+  try {
+    const result = use()
+    if (result instanceof Promise) throw new Error("onKeptCheckerSync: a promise is not done; use onKeptChecker")
+    return result
+  } finally {
+    ownCheckers()
   }
 }

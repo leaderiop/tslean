@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
+import { extractCached } from "./support/extract-cache.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "../src/throws.ts"
 import { LibraryRegistry } from "../src/registry/index.ts"
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
@@ -12,7 +13,7 @@ function repositoryRoot(): string {
 const THROWS_TSCONFIG = "packages/front/test/fixtures/throws/tsconfig.json"
 
 async function extractThrowsFixture() {
-  return extractProgram(THROWS_TSCONFIG, { repoRoot: repositoryRoot() })
+  return extractCached(THROWS_TSCONFIG, repositoryRoot())
 }
 
 describe("thrown-type unions (T-P0-18)", () => {

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Checker } from "typescript/unstable/sync"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterAll, afterEach, describe, expect, it } from "vitest"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { collectTypeDecls, createTypeMapContext, withDetachedMapper } from "../src/types.ts"
@@ -11,6 +11,7 @@ import type { Diagnostic, TsirType } from "@ts-lean/tsir"
 import { lowerOpaqueCall, relateArgument, type Relation } from "../src/lower/call-flows.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
+import { closeKeptChecker, onKeptChecker } from "./support/kept-checker.ts"
 import { extractProgram } from "../src/extract.ts"
 
 /** The relation, through its one entry point (T-FLOW-08): the refusal of an opaque call over `node`, or undefined. */
@@ -38,9 +39,10 @@ interface Fixture {
   readonly relationOf: (name: string, index?: number, argMapped?: TsirType) => Relation
 }
 
+afterAll(closeKeptChecker)
 async function callFlowsFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
   const registry = await libraryRegistry
-  return withProject(
+  return onKeptChecker(() => withProject(
     { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/call-flows/tsconfig.json" },
     ({ adapter, program, sourceFiles }) => {
       const sourceFile = sourceFiles.find((file) => file.fileName.endsWith("/fixtures/call-flows/input.ts"))
@@ -91,7 +93,7 @@ async function callFlowsFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
       }
       return use({ ctx, callOf, relationOf })
     },
-  )
+  ))
 }
 
 describe("libraryCallFlowRefusal (T-P3-15)", () => {

@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import type { TsirType } from "@ts-lean/tsir"
 import { CheckerPanicError, type Node } from "../src/tsapi.ts"
 import { encodeTypeInstance, planMonomorphization, planMonomorphizationSafe, type MonoPlan, type PlanMonomorphizationInputs } from "../src/mono.ts"
 import { withProject } from "../src/project.ts"
 import { collectTypeDecls, createTypeMapContext, mapType, type TypeMapContext } from "../src/types.ts"
+import { closeKeptChecker, onKeptCheckerSync } from "./support/kept-checker.ts"
+
+afterAll(closeKeptChecker)
 
 /** T-P2-148: in-process tests for the monomorphization planner (`packages/front/src/mono.ts`). Each assertion names an
  * observable outcome: the exact instance key of a type argument (the T-P0-05 naming rules, T-P6-28's escaping), and, for
@@ -82,7 +85,7 @@ type Planner = (inputs: PlanMonomorphizationInputs) => MonoPlan
 /** Plans the fixture with the mapper `lower/module.ts` gives the planner (one type context per file, the type bindings in force
  * for the mapping only), under `cap`. */
 function planFixture(cap: number, planner: Planner = planMonomorphization, adapterOf: (a: PlanMonomorphizationInputs["adapter"]) => PlanMonomorphizationInputs["adapter"] = (a) => a): PlanView {
-  return withProject({ repoRoot: root, tsconfig: `${DIR}/tsconfig.json` }, (project) => {
+  return onKeptCheckerSync(() => withProject({ repoRoot: root, tsconfig: `${DIR}/tsconfig.json` }, (project) => {
     const contexts = new Map<unknown, TypeMapContext>()
     const plan = planner({
       adapter: adapterOf(project.adapter),
@@ -127,7 +130,7 @@ function planFixture(cap: number, planner: Planner = planMonomorphization, adapt
       genericDeclIds: [...plan.genericDeclIds].sort(),
       calls: [...plan.instanceByCall.values()].map((instance) => instance.id).sort(),
     }
-  })
+  }))
 }
 
 const NUM: TsirType = { k: "num" }
@@ -334,7 +337,7 @@ describe("structural unification (unifyAgainst) over the fixture's unify.ts", ()
 describe("candidate merging (mergeCandidates), through a mapper that keeps the arguments' literal types", () => {
   /** Plans `pair` (`<T>(a: T, b: T)`, called `pair(n, 0)`) with the mapper answering each argument node by its text. */
   const planPair = (answers: Record<string, TsirType | null>): PlanView =>
-    withProject({ repoRoot: root, tsconfig: `${DIR}/tsconfig.json` }, (project) => {
+    onKeptCheckerSync(() => withProject({ repoRoot: root, tsconfig: `${DIR}/tsconfig.json` }, (project) => {
       const plan = planMonomorphization({
         adapter: project.adapter,
         sourceFiles: project.sourceFiles.filter((file) => file.fileName.endsWith("/input.ts")),
@@ -354,7 +357,7 @@ describe("candidate merging (mergeCandidates), through a mapper that keeps the a
         genericDeclIds: [],
         calls: [],
       }
-    })
+    }))
 
   it("a literal candidate merges into the primitive candidate it widens to, and the primitive is the binding", () => {
     const plan = planPair({ n: NUM, "0": { k: "lit", value: 0 } })

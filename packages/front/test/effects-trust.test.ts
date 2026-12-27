@@ -3,6 +3,7 @@ import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { extractProgram, refineMutationEffects, refineThrowEffects } from "../src/extract.ts"
 import { effectSummary } from "../src/lower/module.ts"
 import { NUM, exprPositions, lit, meta, span, stmtPositions, syntheticProgram } from "../../tsir/test/support/positions.ts"
+import { extractCached } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -11,26 +12,26 @@ function repositoryRoot(): string {
 const EFFECTS_TSCONFIG = "packages/front/test/fixtures/effects/tsconfig.json"
 
 async function extractEffectsFixture() {
-  return extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot() })
+  return extractCached(EFFECTS_TSCONFIG, repositoryRoot())
 }
 
 describe("effect summary propagation (T-P0-10)", () => {
   it("a direct throw marks the function throwing", async () => {
-    const { program } = await extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { program } = await extractCached(EFFECTS_TSCONFIG, repositoryRoot())
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     const thrower = module?.functions.find((f) => f.name === "thrower")
     expect(thrower?.effects.throws).toBe(true)
   })
 
   it("throws propagates from callee to caller through the fixpoint", async () => {
-    const { program } = await extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { program } = await extractCached(EFFECTS_TSCONFIG, repositoryRoot())
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     const caller = module?.functions.find((f) => f.name === "caller")
     expect(caller?.effects.throws).toBe(true)
   })
 
   it("a function that never throws and calls nothing stays pure", async () => {
-    const { program } = await extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { program } = await extractCached(EFFECTS_TSCONFIG, repositoryRoot())
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     const independent = module?.functions.find((f) => f.name === "independent")
     expect(independent?.effects.throws).toBe(false)
@@ -38,14 +39,14 @@ describe("effect summary propagation (T-P0-10)", () => {
 
   // `console.log` has no result the model can hold, so extraction refuses its callers (T-P6-89): the lowered program is read.
   it("calls to opaque package/lib functions are conservatively throwing", async () => {
-    const { program } = await extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot(), reportOwnershipOnly: true })
+    const { program } = await extractCached(EFFECTS_TSCONFIG, repositoryRoot(), { reportOwnershipOnly: true })
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     const logIt = module?.functions.find((f) => f.name === "logIt")
     expect(logIt?.effects.throws).toBe(true)
   })
 
   it("externals are registered once per opaque callee", async () => {
-    const { program } = await extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot(), reportOwnershipOnly: true })
+    const { program } = await extractCached(EFFECTS_TSCONFIG, repositoryRoot(), { reportOwnershipOnly: true })
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     const consoleExternals = module?.externals.filter((e) => /console/i.test(e.id)) ?? []
     expect(consoleExternals.length).toBe(1)
@@ -55,7 +56,7 @@ describe("effect summary propagation (T-P0-10)", () => {
 
 describe("trust annotator (TSL-S4)", () => {
   it("x as Foo yields exactly one cast assumption at the cast expression's span", async () => {
-    const { program } = await extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { program } = await extractCached(EFFECTS_TSCONFIG, repositoryRoot())
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     const casts = module?.assumptions.filter((a) => a.k === "cast") ?? []
     expect(casts).toHaveLength(1)
@@ -64,21 +65,21 @@ describe("trust annotator (TSL-S4)", () => {
   })
 
   it("any-typed parameters are recorded as any assumptions", async () => {
-    const { program } = await extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { program } = await extractCached(EFFECTS_TSCONFIG, repositoryRoot())
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     const anyAssumptions = module?.assumptions.filter((a) => a.k === "any") ?? []
     expect(anyAssumptions.length).toBeGreaterThan(0)
   })
 
   it("@ts-ignore comments yield tsIgnore assumptions", async () => {
-    const { program } = await extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { program } = await extractCached(EFFECTS_TSCONFIG, repositoryRoot())
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     const tsIgnore = module?.assumptions.filter((a) => a.k === "tsIgnore") ?? []
     expect(tsIgnore).toHaveLength(1)
   })
 
   it("number-input assumptions are recorded once per function (default policy)", async () => {
-    const { program } = await extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { program } = await extractCached(EFFECTS_TSCONFIG, repositoryRoot())
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     const numberInputs = module?.assumptions.filter((a) => a.k === "numberInput") ?? []
     // Only priceOf has a `number` parameter in this fixture.
@@ -102,9 +103,9 @@ describe("trust annotator (TSL-S4)", () => {
  * summary misses is treated as borrowed. */
 describe("parameter mutation summary (T-P0-40)", () => {
   const MUTATION_TSCONFIG = "packages/front/test/fixtures/effects/mutation/tsconfig.json"
-  const extractMutation = () => extractProgram(MUTATION_TSCONFIG, { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true })
-  const summaries = async (): Promise<Map<string, readonly string[]>> => {
-    const { program } = await extractMutation()
+  const extractMutation = () => extractCached(MUTATION_TSCONFIG, repositoryRoot(), { keepReceiverMutation: true, reportOwnershipOnly: true })
+  const summaries = async (extraction = extractMutation()): Promise<Map<string, readonly string[]>> => {
+    const { program } = await extraction
     return new Map(program.modules.flatMap((m) => m.functions.map((f) => [f.name, f.effects.mutatesParams] as const)))
   }
 
@@ -131,7 +132,8 @@ describe("parameter mutation summary (T-P0-40)", () => {
 
   it("is deterministic across two extractions", async () => {
     const first = [...(await summaries())]
-    const second = [...(await summaries())]
+    // A real second extraction: the shared one would be compared with itself.
+    const second = [...(await summaries(extractProgram(MUTATION_TSCONFIG, { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true })))]
     expect(second).toEqual(first)
   })
 })

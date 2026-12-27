@@ -1,5 +1,8 @@
-import type { extractProgram } from "../../src/extract.ts"
-import { extractProgram as extract } from "../../src/extract.ts"
+import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { extractProgram, type FrontExtractOptions } from "../../src/extract.ts"
+import { reuse } from "./reuse.ts"
 
 /** What `extractProgram` resolves to. */
 export type Extraction = Awaited<ReturnType<typeof extractProgram>>
@@ -83,24 +86,86 @@ export function memoInTests<T>(compute: () => Promise<T>, namespace: () => Stryk
   }
 }
 
-/** T-M0-21: one `extractProgram` per (tsconfig, repoRoot) per test worker.
+/** The options that can be part of a key: plain data that says all of what it changes. */
+type KeyedOptions = Omit<FrontExtractOptions, "repoRoot" | "onLoaded" | "registry">
+
+/** Every option of `extractProgram` is here or refused, so a new option does not compile until somebody has decided. `onLoaded` is
+ * called by the extraction, so a shared one would call the first caller's only; a `registry` has no text that identifies it. */
+const OPTIONS: Record<Exclude<keyof FrontExtractOptions, "repoRoot">, "keyed" | "refused"> = {
+  numberInputs: "keyed",
+  onlyModule: "keyed",
+  keepReceiverMutation: "keyed",
+  reportOwnershipOnly: "keyed",
+  onLoaded: "refused",
+  registry: "refused",
+}
+
+function keyOf(options: KeyedOptions): readonly (readonly [string, unknown])[] {
+  // An option that is `undefined` is one that is not given.
+  const given = Object.entries(options).filter(([, value]) => value !== undefined)
+  for (const [name] of given)
+    if (!Object.hasOwn(OPTIONS, name) || OPTIONS[name as keyof typeof OPTIONS] !== "keyed")
+      throw new Error(`extractCached: \`${name}\` is not an option that tells two extractions apart; call extractProgram`)
+  return given.sort(([a], [b]) => (a < b ? -1 : 1))
+}
+
+/** What a project that a test wrote holds now: every file of the temporary directory the test made for it, with its text, and what a
+ * link of it names there. Tests write below `tmpdir()` only (`tests/test-tree-purity.test.ts`), so every other file, a linked one
+ * too, stays as it is for the whole run and needs no reading. */
+export function writtenFiles(tsconfig: string, repoRoot: string): readonly (readonly [string, string])[] {
+  const written = `${realpathSync(tmpdir())}/`
+  const files: (readonly [string, string])[] = []
+  const seen = new Set<string>()
+  const add = (path: string): void => {
+    const real = realpathSync(path)
+    files.push([path, real])
+    if (!real.startsWith(written) || seen.has(real)) return
+    seen.add(real)
+    if (lstatSync(real).isFile()) files.push([real, readFileSync(real, "utf8")])
+    else for (const name of readdirSync(real).sort()) add(join(real, name))
+  }
+  for (const path of [resolve(repoRoot, tsconfig), resolve(repoRoot)]) {
+    const real = realpathSync(path)
+    if (real.startsWith(written)) add(join(written, real.slice(written.length).split("/")[0]!))
+  }
+  return files
+}
+
+/** T-M0-21, T-P6-393: one `extractProgram` per project, repository root and options, per test worker.
  *
- * A full-corpus extraction is CPU-bound (measured 2.6 s wall alone at load
- * ~95; it is why the suite sat near the 5 s limit under load), and several tests only READ its
- * result. The promise is memoized so the cost is paid once; callers must
- * treat the result as immutable (no test here mutates it). The cache is
- * keyed on the full argument pair, so distinct projects never alias.
- * A rejected extraction is evicted so a retry is not poisoned.
+ * The tests of a worker that ask for the same extraction read one result. It is frozen, so none of them can change what the next one
+ * reads. A rejected extraction is not kept. A test that compares two extractions, or that changes something in the front end before it
+ * extracts, calls `extractProgram`: this function could answer it with an extraction from before.
  *
  * T-P2-121: the memo is `memoInTests`, so call it from a test or a `beforeEach`, never at collection. */
 const cache = new Map<string, () => Promise<Extraction>>()
 
-export function extractCached(tsconfig: string, repoRoot: string): Promise<Extraction> {
-  const key = `${repoRoot}\u0000${tsconfig}`
+export function extractCached(tsconfig: string, repoRoot: string, options: KeyedOptions = {}): Promise<Extraction> {
+  const key = JSON.stringify([repoRoot, tsconfig, keyOf(options), writtenFiles(tsconfig, repoRoot)])
+  const compute = async (): Promise<Extraction> => frozen(await extractProgram(tsconfig, { ...options, repoRoot }))
+  if (!reuse()) return compute()
   let memo = cache.get(key)
   if (memo === undefined) {
-    memo = memoInTests(() => extract(tsconfig, { repoRoot }))
+    memo = memoInTests(compute)
     cache.set(key, memo)
   }
   return memo()
+}
+
+/** `value`, which nobody can change any more. It must be plain data: an object with a state of its own (a `Map`, a class) can be
+ * changed while it is frozen, so it is refused instead of shared. */
+export function frozen<A>(value: A): A {
+  const seen = new Set<object>()
+  const work: unknown[] = [value]
+  while (work.length > 0) {
+    const at = work.pop()
+    if (typeof at === "function") throw new Error("frozen: a function is not plain data")
+    if (typeof at !== "object" || at === null || seen.has(at)) continue
+    const prototype: unknown = Object.getPrototypeOf(at)
+    if (!Array.isArray(at) && prototype !== Object.prototype && prototype !== null)
+      throw new Error(`frozen: ${Object.prototype.toString.call(at)} is not plain data`)
+    seen.add(Object.freeze(at))
+    for (const key of Reflect.ownKeys(at)) work.push((at as Record<PropertyKey, unknown>)[key])
+  }
+  return value
 }

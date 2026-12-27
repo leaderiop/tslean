@@ -4,13 +4,16 @@
 // (`assignedIdentifiers`): every identifier that receives a new value, through parentheses and array/object
 // destructuring, the logical and arithmetic compound assignments and `for … in/of` heads over an existing binding.
 // The read half (`lateCapturedWrite`) with its default `mayCapture`: a write after the closure exists is reported.
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 
 import { assignedIdentifiers, captureRefusal, lateCapturedWrite, scanCaptureMutations } from "../src/ownership/captures.ts"
 import type { BindingRef } from "../src/ownership/captures.ts"
 import { withProject } from "../src/project.ts"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
+import { closeKeptChecker, onKeptCheckerSync } from "./support/kept-checker.ts"
+
+afterAll(closeKeptChecker)
 
 /** The structural node the scans take (`captures.ts` reads only kind, text, positions, parent and children). */
 type ScanNode = Parameters<typeof lateCapturedWrite>[0]
@@ -25,7 +28,7 @@ type Named = Node & { readonly name?: { readonly text?: string }; readonly initi
 
 /** Runs `use` with the declaration `name` of the fixture: the initializer of an `export const`, or the function itself. */
 function withCase<A>(name: string, use: (root: ScanNode) => A): A {
-  return withProject({ repoRoot: repositoryRoot(), tsconfig: TSCONFIG }, ({ sourceFiles }) => {
+  return onKeptCheckerSync(() => withProject({ repoRoot: repositoryRoot(), tsconfig: TSCONFIG }, ({ sourceFiles }) => {
     const sf = sourceFiles.find((file) => file.fileName.endsWith("/mutation-ownership-params-captures/input.ts"))
     if (sf === undefined) throw new Error("fixture input.ts not found")
     let found: Node | undefined
@@ -38,7 +41,7 @@ function withCase<A>(name: string, use: (root: ScanNode) => A): A {
     })
     if (found === undefined) throw new Error(`fixture case ${name} not found`)
     return use(found as unknown as ScanNode)
-  })
+  }))
 }
 
 const scan = (name: string, captured: readonly string[]) => withCase(name, (root) => scanCaptureMutations(root, new Set(captured)))

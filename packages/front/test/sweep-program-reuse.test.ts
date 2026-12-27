@@ -1,10 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
-import { closeKeptChecker, counts, keptProcess, onKeptChecker } from "./support/kept-checker.ts"
+import { closeKeptChecker, counts, keptProcess, onKeptChecker, onKeptCheckerSync } from "./support/kept-checker.ts"
 import { sourceStack, stackOfNames, wholeStack } from "./support/whole-stack.ts"
 
 /** T-P6-383: the panic sweeps open one project once per injected panic, in one checker process. What a run gives is what it gives in a
@@ -16,13 +16,18 @@ const OTHER = "packages/front/test/fixtures/panic-survivors/tsconfig.json"
 let dir = ""
 let started = 0
 beforeEach(() => {
+  // These tests are about the reuse, so they have it in a run without reuse too.
+  vi.stubEnv("TSL_TEST_FRESH", "")
   closeKeptChecker()
   started = counts.started
   dir = mkdtempSync(join(tmpdir(), "tslean-reuse-"))
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: ["index.ts"] }))
   writeFileSync(join(dir, "index.ts"), "export const x: number = 1\n")
 })
-afterEach(() => rmSync(dir, { recursive: true, force: true }))
+afterEach(() => {
+  vi.unstubAllEnvs()
+  rmSync(dir, { recursive: true, force: true })
+})
 afterAll(closeKeptChecker)
 
 describe("each run gets a new checker and new nodes", () => {
@@ -119,6 +124,41 @@ describe("which process a run gets", () => {
     const opened = counts.opened
     expect((await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })).outcomes).toHaveLength(1)
     expect(counts.opened).toBe(opened)
+  })
+
+  describe("`onKeptCheckerSync`, for a test that reads the open project itself", () => {
+    const text = (): string => withProject({ repoRoot: dir, tsconfig: join(dir, "tsconfig.json") }, ({ sourceFiles }) => sourceFiles.map((file) => file.text).join())
+    const ownFrom = (opened: number): void => {
+      expect(text()).toContain("const")
+      expect(counts.opened).toBe(opened)
+    }
+
+    it("opens every program in one process, reads a changed file again, and gives back what the test returns", () => {
+      expect(onKeptCheckerSync(text)).toBe("export const x: number = 1\n")
+      writeFileSync(join(dir, "index.ts"), "export const y: number = 1\n")
+      expect(onKeptCheckerSync(text)).toBe("export const y: number = 1\n")
+      expect(counts.started - started).toBe(1)
+      ownFrom(counts.opened)
+    })
+
+    it("is over when the test has thrown", () => {
+      expect(() => onKeptCheckerSync(() => { throw new Error("the test") })).toThrow("the test")
+      ownFrom(counts.opened)
+      expect(onKeptCheckerSync(text)).toContain("const")
+    })
+
+    it("refuses a promise, which would go on without the kept checker", () => {
+      expect(() => onKeptCheckerSync(async () => text())).toThrow(/use onKeptChecker/)
+      ownFrom(counts.opened)
+    })
+
+    it("one inside another is refused, in both forms, and the outer one is over afterwards", async () => {
+      expect(() => onKeptCheckerSync(() => onKeptCheckerSync(text))).toThrow(/one program is open/)
+      await expect(onKeptChecker(() => onKeptCheckerSync(text))).rejects.toThrow(/one program is open/)
+      await expect(onKeptChecker(() => onKeptChecker(text))).rejects.toThrow(/one program is open/)
+      ownFrom(counts.opened)
+      expect(onKeptCheckerSync(text)).toContain("const")
+    })
   })
 
   it("none once the file has ended", async () => {

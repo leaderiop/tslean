@@ -1,5 +1,5 @@
 import { writeFileSync } from "node:fs"
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 
 import type { Diagnostic, TslValue } from "@ts-lean/tsir"
 import { UNKNOWN_TYPE } from "@ts-lean/tsir"
@@ -9,6 +9,9 @@ import type { CheckerType, TypeMapContext } from "../src/types.ts"
 import { SyntaxKind } from "../src/tsapi.ts"
 import { collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarations, mapType } from "../src/types.ts"
 import { withProject } from "../src/project.ts"
+import { closeKeptChecker, onKeptCheckerSync } from "./support/kept-checker.ts"
+
+afterAll(closeKeptChecker)
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -25,7 +28,7 @@ interface Fixture {
 }
 
 function typesFixture<A>(use: (fixture: Fixture) => A, maxDepth?: number): A {
-  return withProject(
+  return onKeptCheckerSync(() => withProject(
     { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/types/tsconfig.json" },
     ({ adapter, sourceFiles }) => {
       const sourceFile = sourceFiles.find((file) =>
@@ -124,7 +127,7 @@ function typesFixture<A>(use: (fixture: Fixture) => A, maxDepth?: number): A {
         diagnostics: declarationDiagnostics(ctx),
       })
     },
-  )
+  ))
 }
 
 function asType(value: TsirType | Diagnostic): TsirType {

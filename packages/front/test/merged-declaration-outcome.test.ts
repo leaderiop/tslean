@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { assertUniqueOutcomeIds, type DeclarationOutcome } from "../src/lower/module.ts"
+import { extractCached } from "./support/extract-cache.ts"
 
 /** T-P6-38: TypeScript merges several statements into one declaration (`var v` twice, interface and enum merging, a
  * function or class with a namespace or an interface of its name), and the lowering emitted one outcome row per
@@ -27,7 +28,7 @@ const input = (name: string, kind = "v"): string => `${kind}:${DIR}/input.ts#${n
 const reexport = (name: string): string => `v:${DIR}/reexport.ts#${name}`
 
 async function extracted() {
-  return extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
+  return extractCached(`${DIR}/tsconfig.json`, repositoryRoot())
 }
 
 function rowsOf(outcomes: readonly DeclarationOutcome[], decl: string): readonly DeclarationOutcome[] {
@@ -123,7 +124,7 @@ describe("one outcome row per declaration id (T-P6-38)", () => {
 
   it("the rows are the same on a second extraction", async () => {
     const first = (await extracted()).outcomes
-    const second = (await extracted()).outcomes
+    const second = (await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })).outcomes
     expect(second).toEqual(first)
   })
 })

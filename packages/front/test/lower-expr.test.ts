@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import type { ArrayItem, Assumption, Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
@@ -11,6 +11,9 @@ import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
 import { extractProgram, type ExtractResult } from "../src/extract.ts"
 import { wholeStack } from "./support/whole-stack.ts"
+import { closeKeptChecker, onKeptChecker } from "./support/kept-checker.ts"
+
+afterAll(closeKeptChecker)
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -29,7 +32,7 @@ async function exprFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
   // The registry loads asynchronously, before the checker session opens: the
   // RPC channel closes when the synchronous withProject callback returns.
   const registry = await libraryRegistry
-  return withProject(
+  return onKeptChecker(() => withProject(
     { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/expr/tsconfig.json" },
     ({ adapter, program, sourceFiles }) => {
       const sourceFile = sourceFiles.find((file) => file.fileName.endsWith("/fixtures/expr/input.ts"))
@@ -122,7 +125,7 @@ async function exprFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
         assumptions: ctx.assumptions,
       })
     },
-  )
+  ))
 }
 
 function asExpr(value: TsirExpr | Diagnostic): TsirExpr {
