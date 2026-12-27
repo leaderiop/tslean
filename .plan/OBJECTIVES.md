@@ -228,6 +228,6 @@ Cases:
 - T-P6-359 — A line break in the tag of a union moves the source map of every declaration below it: the doc comment of the record holds the break as it is
 
 Found on the way (one line each: the program, what happens, what should happen):
-
+- `drt-mutation.mjs --check-fresh` calls `drt/mutation.json` fresh when only `lean/TsLean/**`, `Shapes.lean`, a corpus `Oracle.lean`, `packages/drt/src` or `packages/tsir/src/value.ts` changed: its hash covers the corpus modules and the post-state fixture alone. The key should cover all that a result depends on, for each mutant, so that a small change repeats only the mutants it reaches.
 - 14 of the 29 named kills of `packages/front/test/lower-panic.test.ts` fail for no change: with the `certain` they name removed, the test at their read still passes (the read numbers are old). Each should name a read that fails.
 - The translator ends in an internal error (`a Lean String literal cannot hold the lone surrogate`) on `packages/front/test/fixtures/literal-union-keyed-record-access`: the reason of a refusal quotes a key that is a lone surrogate. It should give the refusal.
