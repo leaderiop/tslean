@@ -162,6 +162,28 @@ for (const i of [0, 2, 4]) helperEnded(all[i].pid)`)
     await gone([b, d])
     expect([a, c, e].filter(running)).toEqual([a, c, e])
   })
+  /** A parent whose one helper is the shell program `text`, in the parent's own group (so only the list of descendants
+   * reaches its children); the parent ends once `n` pids are written down. */
+  const shell = (pids: string, text: string, n: number): string => `
+import { existsSync, readFileSync } from "node:fs"
+import { spawn } from "node:child_process"
+import { helperStarted } from "$SRC/helper-watch.ts"
+helperStarted(spawn("/bin/sh", ["-c", ${JSON.stringify(text)}], { stdio: "ignore" }).pid)
+setInterval(() => { if (existsSync(${JSON.stringify(pids)}) && readFileSync(${JSON.stringify(pids)}, "utf8").split("\\n").length > ${n}) process.exit(0) }, 20)
+`
+  it("a descendant of any depth is killed", async () => {
+    const pids = pidFile()
+    const { ended } = parent(shell(pids, `/bin/sh -c '/bin/sh -c "sleep 1000 & echo \\$! >> ${pids}; wait" & echo $! >> ${pids}; wait' & echo $! >> ${pids}; wait`, 3))
+    expect(await ended).toEqual({ code: 0, signal: null })
+    expect(pidsOf(pids)).toHaveLength(3)
+    await gone(pidsOf(pids))
+  })
+  it("a helper that keeps starting children leaves none: it is stopped before they are listed", async () => {
+    const pids = pidFile()
+    const { ended } = parent(shell(pids, `while :; do sleep 1000 & echo $! >> ${pids}; sleep 0.01; done`, 10))
+    expect(await ended).toEqual({ code: 0, signal: null })
+    await vi.waitFor(() => expect(pidsOf(pids).filter(running)).toEqual([]), { timeout: 5000, interval: 50 })
+  })
   it("a helper that could not be started has no pid: nothing is signalled, least of all the group of the caller", async () => {
     // `kill(-0)` is the caller's own group, so the parent leads one of its own.
     const { ended } = parent(`import { helperEnded, helperStarted } from "$SRC/helper-watch.ts"
