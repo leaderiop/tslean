@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.133 |
+> | Revision | 1.134 |
 > | Effective Date | 2026-10-04 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.134 (2026-12-27): CCR-EL-431 — T-P6-322 (TSL-C3) narrows `TSL-E239`, `TSL-E240` and `TSL-E307`, no new code. A call of a built-in counts for the throws its catalogue row names, on the arguments of the call, instead of for an unknown value; a `try` without a `catch` no longer counts as one. The block of `TSL-E239` states the rule. |
 > | Change History | 1.133 (2026-12-27): CCR-EL-435 — T-P6-262 (soundness; TSL-S2; EL-COMP-005 revision 1.47 §4) adds a trigger to `TSL-E500`, no new code: a value of type `void` that is read and not shown to be `undefined`, also one inside a value that is thrown without a declared type. It was taken for `undefined`, so `log(1) === undefined` was proved of a `log` that gives 2. A function that gives a value where a `void` is asked for was `TSL-E512` and is accepted: the value is dropped. `TSL-E406` gains a trigger: an `async` function held by a constant whose declared type hides the promise |
 > | Change History | 1.132 (2026-12-26): CCR-EL-408 — T-P6-293 (soundness; EL-COMP-013 revision 1.28 §3) adds a trigger to `TSL-E214`, no new code: a call of an external that may read what the encoding of an operand drops, where neither the call nor the run has it (the sign of `const z = -0`, the key order or the absent keys of an object, its identity or frozen state, the text of a function, a callback whose calls are not known). Two such calls with two results were provably equal. |
 > | Change History | 1.131 (2026-12-26): CCR-EL-403 — T-P6-218 (H-14; TSL-C3) narrows `TSL-E101` and `TSL-E512`, no new code. An array literal stores `unknown` values, and a spread in it copies a list of them (`[x, 1]`, `[...ys, 1]` with `x: unknown` and `ys: unknown[]`, the arguments packed for a rest parameter): `TSL-E101` before. At a place typed `unknown` an object literal is the plain object of `unknown` values, `TsLean.Unknown.obj` of its properties in own-key order, and an array literal the list of them; a member of such a literal is itself at an `unknown` place, so `{ v: x }` after a nil test of `x`, `{ v: { w: 1 } }` and `[n, "a"]` are admitted (`TSL-E305` or `TSL-E512` before). An `unknown` value tested for a union of kinds or for a list of one kind (`x === null \|\| x === undefined ? show([x])`) is read at the carrier there, as a pass to an `unknown` parameter reads it (`TSL-E101` before). Such a value under `as const` is the value itself (`[x, 1] as const`, `TSL-E101` before), and a spread of a record under it, `{ ...a, w: { x } }`, is the record the place names, also where `a` has a key it does not name (`TSL-E305` before): the exactness of a later reflective use still counts that key. Refused as before, `TSL-E512`: a record that is no literal there (its type does not name every key it may hold), a literal with a conditional spread or a spread of a value, and a member of no kind of the carrier (a function, a set). |
@@ -434,6 +435,34 @@ would drop an ensures silently). Each row has a negative test in
 Registered by T-P0-18 (CCR-EL-126). Emitted by the thrown-type analysis in
 `packages/front/src/throws.ts`; each row has a negative test in
 `packages/front/test/throws.test.ts`.
+
+What a library call throws by itself (CCR-EL-431). The `throws` fact of a built-in's catalogue
+row (`packages/tsir/src/builtins/catalogue.ts`), read from the ECMAScript text, says one of:
+
+- *nothing*: `n.valueOf()`, `s.trim()`, `m.set(k, v)`;
+- *a named error unless a condition of the call holds*: `n.toFixed(d)` throws a `RangeError`
+  unless `d` is a number from 0 to 100 or absent, `xs.reduce(f)` a `TypeError` unless there is
+  an initial value, `out.push(x)` a `TypeError` unless `out` is storage that `TSL-E313` admits as
+  fresh and writable, `xs.join()` anything unless its elements are primitives;
+- *anything*: a member with no entry, and every external that is no ECMAScript built-in.
+
+A condition on the *value* of an argument is read from what the program computes: a literal, its
+negation, `undefined`, or a `const` whose initialiser is one, also under a cast. A type is no
+evidence of a value. `dyn() as 2`, a type predicate `n is 2`, an assertion function, a parameter,
+a field or a result of type `2` can each hold 200, and the model does not test it. A condition on
+the *kind* of an argument (a primitive, a list, a regular expression) is read from its type: the
+model tests the kind where a cast or a predicate claims it, so a value of another kind leaves the
+model. A condition that the call does not show is taken not to hold. What a callback throws is
+counted where the callback is written or named, not at the member that runs it. That a
+program stays inside the limits of its engine (the stack, the greatest length of a text or a
+list) is a realm assumption (EL-COMP-007 §10). A row names the `RangeError` of a text that is too
+long only where the arguments of the call alone pass the limit: `"a".padEnd(1073741824)`.
+
+A `catch` is refused (`TSL-E239`) only where something in the function can throw *anything*: a
+named error of a built-in is a known type. A `try` with only a `finally` catches nothing and
+is not refused. A function that throws several errors, all of them raised by library code and
+none a value of the program, throws one value of unknown type, since the model has no type for
+any of them; with a value of the program among them it is refused (`TSL-E240`).
 
 ## Ownership block (`TSL-E300`–`TSL-E314`)
 

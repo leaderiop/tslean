@@ -1,6 +1,6 @@
 import { registerArea } from "../catalogue.ts"
 import type { RowSeed } from "../catalogue.ts"
-import { classified, THROWS_ALWAYS, VALUE_OF_OPERAND } from "./members.ts"
+import { classified, VALUE_OF_OPERAND } from "./members.ts"
 
 const rows: RowSeed[] = [
   // T-P6-07: a regular-expression separator is `String.split:regexp` (RegExp.prototype[@@split], ECMA-262 §22.2.6.14).
@@ -43,9 +43,7 @@ registerArea(
       names: "anchor big blink bold fixed fontcolor fontsize italics link small strike sub substr sup trimLeft trimRight",
     },
     { owner: "String", placement: "static", spec: "ECMA-262 §22.1.2 Properties of the String Constructor", names: "fromCharCode raw" },
-    // `String.fromCodePoint` throws a RangeError for a non-integral or out-of-range code point, and the
-    // constructor can throw (ToString of a Symbol): the old `THROWING_READS` lists both for `StringConstructor`.
-    { owner: "String", placement: "static", spec: "ECMA-262 §22.1.2.2 String.fromCodePoint (RangeError)", names: "fromCodePoint", facts: THROWS_ALWAYS },
-    { owner: "String", placement: "constructor", spec: "ECMA-262 §22.1.1 The String Constructor", names: "constructor", facts: THROWS_ALWAYS },
+    { owner: "String", placement: "static", spec: "ECMA-262 §22.1.2.2 String.fromCodePoint (RangeError)", names: "fromCodePoint" },
+    { owner: "String", placement: "constructor", spec: "ECMA-262 §22.1.1 The String Constructor", names: "constructor" },
   ]),
 )

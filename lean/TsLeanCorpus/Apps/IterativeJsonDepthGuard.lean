@@ -32,10 +32,10 @@ namespace TsLeanCorpus.Apps.IterativeJsonDepthGuard
 def isPlainObject {ε : Type} (value : TsLean.Unknown) : TsLean.JsResult ε Bool :=
   do
     return ((((TsLean.Unknown.typeOf value) == (TsLean.JsString.ofUtf16 "object")) && (!(TsLean.Unknown.isNull value))) && (!(TsLean.Unknown.isArray value)))
-def exceedsJsonDepth (root : TsLean.Unknown) (maxDepth : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue Bool :=
+def exceedsJsonDepth {ε : Type} (root : TsLean.Unknown) (maxDepth : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
     let mut stack := (TsLean.List.ofArray [({ value := root, depth := (TsLean.JsNum.int 0) } : TsLeanCorpus.Apps.IterativeJsonDepthGuard.Record_RecordDepthValueᵤ002D76a3302db291)])
-    let (loop_1_ctl, loop_1_st) ← TsLean.Loop.run (ε := TsLean.TslValue) (ρ := Bool) (fun (loop_1 : type_of% stack) => do
+    let (loop_1_ctl, loop_1_st) ← TsLean.Loop.run (ε := ε) (ρ := Bool) (fun (loop_1 : type_of% stack) => do
         let mut stack := loop_1
         let gt_2 ← TsLean.JsNum.gt (TsLean.Array.length stack) (TsLean.JsNum.int 0)
         if !gt_2 then

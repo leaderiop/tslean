@@ -96,8 +96,8 @@ export function stringAndError(x: number): number {
   return x
 }
 
-/** An error beside an opaque external call (`join` has no form): the external may throw anything, a second type. */
+/** An error beside an opaque external call (`toLocaleString` has no form): the external may throw anything, a second type. */
 export function errorAndExternal(xs: readonly string[]): number {
-  if (xs.length === 0) throw new Error(`expected one of ${xs.join("|")}`)
+  if (xs.length === 0) throw new Error(`expected one of ${xs.toLocaleString("en")}`)
   return xs.length
 }

@@ -90,14 +90,14 @@ function guards(): string[] {
       }
     }
   }
-  // `Map#set` / `Set#add` are externals: the function's error type is the `TslValue` channel, not a parameter.
+  // `Map#set` / `Set#add` are externals that throw nothing (T-P6-322).
   for (const k of ["", "a", "😀"]) {
     for (const v of [0, 5, -1]) {
-      for (const c of [true, false]) out.push(ok(`condMapSize ${bool(c)} ${str(k)} ${num(v)}`, num(js.condMapSize(c, k, v))))
-      out.push(ok(`chainMapSize ${str(k)} ${num(v)}`, num(js.chainMapSize(k, v))))
+      for (const c of [true, false]) out.push(ok(`condMapSize ${e} ${bool(c)} ${str(k)} ${num(v)}`, num(js.condMapSize(c, k, v))))
+      out.push(ok(`chainMapSize ${e} ${str(k)} ${num(v)}`, num(js.chainMapSize(k, v))))
     }
   }
-  for (const x of [0, -0, 1, 7, NaN]) for (const c of [true, false]) out.push(ok(`condSetSize ${bool(c)} ${num(x)}`, num(js.condSetSize(c, x))))
+  for (const x of [0, -0, 1, 7, NaN]) for (const c of [true, false]) out.push(ok(`condSetSize ${e} ${bool(c)} ${num(x)}`, num(js.condSetSize(c, x))))
   for (const [a, b] of STR_ROWS) {
     out.push(ok(`logicSortStrs ${e} ${strs(a)} ${strs(b)}`, strs(js.logicSortStrs(a, b))))
     out.push(ok(`logicFilterStrs ${e} ${strs(a)} ${strs(b)}`, strs(js.logicFilterStrs(a, b))))

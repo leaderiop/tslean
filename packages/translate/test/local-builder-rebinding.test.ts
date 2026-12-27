@@ -123,25 +123,25 @@ describe("local builders are rebindings (T-P2-31)", () => {
     const tailsTerm = (ts: readonly (readonly string[])[]): string => `[${ts.map(strs).join(", ")}]`
     for (const ts of tails) {
       const grouped = js.groupByHead!(ts) as ReadonlyMap<string, readonly (readonly string[])[]>
-      guards.push(ok(`groupByHead ${tailsTerm(ts)}`, strMap(grouped, (v) => tailsTerm(v))))
+      guards.push(ok(`groupByHead (ε := Empty) ${tailsTerm(ts)}`, strMap(grouped, (v) => tailsTerm(v))))
     }
     // The task's witness, pinned to Node's value.
     expect([...(js.groupByHead!([["a", "x"], ["b", "y"], ["a", "z"]]) as Map<string, string[][]>)]).toEqual([["a", [["x"], ["z"]]], ["b", [["y"]]]])
     for (const xs of [[], [1, 2, 3, 4, 5], [-1, -2, 0, 7]]) {
-      guards.push(ok(`groupByParity ${nums(xs)}`, numMap(js.groupByParity!(xs) as Map<number, number[]>, nums)))
-      guards.push(ok(`doubled ${nums(xs)}`, nums(js.doubled!(xs) as number[])))
-      guards.push(ok(`trimmed ${nums(xs)}`, nums(js.trimmed!(xs) as number[])))
-      guards.push(ok(`lastIndexByValue ${nums(xs)}`, numMap(js.lastIndexByValue!(xs) as Map<number, number>, n)))
-      guards.push(ok(`distinctNums ${nums(xs)}`, n(js.distinctNums!(xs) as number)))
+      guards.push(ok(`groupByParity (ε := Empty) ${nums(xs)}`, numMap(js.groupByParity!(xs) as Map<number, number[]>, nums)))
+      guards.push(ok(`doubled (ε := Empty) ${nums(xs)}`, nums(js.doubled!(xs) as number[])))
+      guards.push(ok(`trimmed (ε := Empty) ${nums(xs)}`, nums(js.trimmed!(xs) as number[])))
+      guards.push(ok(`lastIndexByValue (ε := Empty) ${nums(xs)}`, numMap(js.lastIndexByValue!(xs) as Map<number, number>, n)))
+      guards.push(ok(`distinctNums (ε := Empty) ${nums(xs)}`, n(js.distinctNums!(xs) as number)))
     }
-    guards.push(ok(`lastIndexByValue ${nums([3, 0, 3, 5])}`, numMap(js.lastIndexByValue!([3, 0, 3, 5]) as Map<number, number>, n)))
-    for (const k of [0, 1, 4]) guards.push(ok(`upTo ${n(k)}`, nums(js.upTo!(k) as number[])))
+    guards.push(ok(`lastIndexByValue (ε := Empty) ${nums([3, 0, 3, 5])}`, numMap(js.lastIndexByValue!([3, 0, 3, 5]) as Map<number, number>, n)))
+    for (const k of [0, 1, 4]) guards.push(ok(`upTo (ε := Empty) ${n(k)}`, nums(js.upTo!(k) as number[])))
     for (const ws of [[], ["a", "b", "a", "c"], ["x", "x"]]) {
-      guards.push(ok(`reversed ${strs(ws)}`, strs(js.reversed!(ws) as string[])))
-      guards.push(ok(`cleared ${strs(ws)}`, n(js.cleared!(ws) as number)))
+      guards.push(ok(`reversed (ε := Empty) ${strs(ws)}`, strs(js.reversed!(ws) as string[])))
+      guards.push(ok(`cleared (ε := Empty) ${strs(ws)}`, n(js.cleared!(ws) as number)))
       for (const drop of ["a", "zz"]) {
-        guards.push(ok(`countWords ${strs(ws)} ${s(drop)}`, n(js.countWords!(ws, drop) as number)))
-        guards.push(ok(`distinct ${strs(ws)} ${s(drop)}`, strs(js.distinct!(ws, drop) as string[])))
+        guards.push(ok(`countWords (ε := Empty) ${strs(ws)} ${s(drop)}`, n(js.countWords!(ws, drop) as number)))
+        guards.push(ok(`distinct (ε := Empty) ${strs(ws)} ${s(drop)}`, strs(js.distinct!(ws, drop) as string[])))
       }
     }
     // Node's values for the shapes the guards pin: insertion order kept on overwrite, unshift reverses, pop/shift trim.
@@ -156,7 +156,7 @@ describe("local builders are rebindings (T-P2-31)", () => {
 
   it("control: a guard that contradicts Node fails (a dropped push would leave the first group with one tail)", { timeout: 600000 }, async () => {
     const { mod } = await fixture()
-    const dropped = ok(`groupByHead [[(s "a"), (s "x")], [(s "b"), (s "y")], [(s "a"), (s "z")]]`, `(⟨[(sk "a", [[(s "x")]]), (sk "b", [[(s "y")]])]⟩ : JsMap _)`)
+    const dropped = ok(`groupByHead (ε := Empty) [[(s "a"), (s "x")], [(s "b"), (s "y")], [(s "a"), (s "z")]]`, `(⟨[(sk "a", [[(s "x")]]), (sk "b", [[(s "y")]])]⟩ : JsMap _)`)
     const result = await lean(program(mod, [dropped]))
     expect(result.status).not.toBe(0)
   })

@@ -1,7 +1,6 @@
-import { PRIMITIVE_KINDS, maxOf, exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts, type DeclId, type LocalId, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
-import { paramMutationFacts } from "../effects.ts"
-import { builtinCallOf, builtinRef, libCallThrows, type TypeResolver } from "@ts-lean/tsir/builtins"
-import { programTypeResolver } from "../throws.ts"
+import { maxOf, exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts, type DeclId, type LocalId, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
+import { paramMutationFacts, programThrowContext } from "../effects.ts"
+import { builtinCallThrows, builtinRef, type ThrowContext } from "@ts-lean/tsir/builtins"
 import type { LibraryRegistry } from "../registry/index.ts"
 import { argumentOwnershipOracle, type ArgumentOwnership } from "./local.ts"
 import { isUniquelyOwned } from "../value-sources.ts"
@@ -197,85 +196,42 @@ function mutationSites(
   return sites
 }
 
-/** `Array.prototype` `join` / `toString` / `toSorted` (the catalogue's `unlessElementsPrimitive`
- * rule) convert EVERY element with ToString (reviewer amendment to T-P0-41): `join` (§23.1.3.18, step
- * 7.c.i ToString of each element), `toString` (§23.1.3.36: `join`), `toSorted` with the default
- * comparator (§23.1.3.34 → SortCompare §23.1.3.30.2 steps 5–6: ToString of both values). ToString of an
- * object runs ToPrimitive, i.e. the object's own `toString` / `valueOf`, and the front-end admits a
- * record whose `toString` field is a function that throws (`{ n: 1, toString: () => { throw "x" } }`,
- * extracted; any object assignable to the element type may carry one), so such a call is a throw site
- * unless every element is (recursively) primitive. A comparator argument (`toSorted(compare)`) does not
- * stringify: the comparator is a function operand (`isThrowingCall`). */
-
-/** Whether ToString of a value of this type runs no user code: a primitive, an
- * option of one, an array or tuple of such (an array's `toString` is `join`). */
-function stringifiesWithoutUserCode(type: TsirType | undefined): boolean {
-  if (type === undefined) return false
-  if (PRIMITIVE_KINDS.has(type.k)) return true
-  if (type.k === "option") return stringifiesWithoutUserCode(type.some)
-  if (type.k === "array") return stringifiesWithoutUserCode(type.elem)
-  if (type.k === "tuple") return type.elems.every(stringifiesWithoutUserCode)
-  return false
-}
-
 /** Whether an external / library call can throw by itself (T-P0-41).
  *
  * JavaScript keeps a partial mutation when an external throws after it, so a
  * call that CAN throw after the first mutation is a throw site of R-ThrowPath.
  * Decision (recorded in the T-P0-41 handoff, T-BLT-02): an ES built-in call
- * (`x:es/…`, or a `lib:es/…` model) throws as its catalogue row says
- * (`@ts-lean/tsir/builtins`: the `throws` rule of an `extCall`'s row, the selected
- * form's named error for an ES `libCall`, `libCallThrows`, which a modelled constructor (`new Set(xs)`) follows too: T-BLT-11); a package model
+ * (`x:es/…`, or a `lib:es/…` model) throws as the catalogue says (`builtinCallThrows`: the `throws` rule of an
+ * `extCall`'s row judged on the call, T-P6-322, the selected form's named error for an ES `libCall`, which a modelled
+ * constructor (`new Set(xs)`) follows too: T-BLT-11); a package model
  * (`pkg:…` `libCall`) throws exactly when its registry entry records `throws`
  * (T-P0-18), and every library call is a throw site when no registry is
  * supplied or the registry does not know the model; every other external (a package export,
- * a global, a mutating built-in, `Function#call`) is a throw site, as
+ * a global, a mutating built-in of a value another name holds, `Function#call`) is a throw site, as
  * `refineThrowEffects` and the thrown-type analysis assume. The model's
  * conservative extern (its `JsResult` channel) is not what decides: a path the
  * model has and JavaScript never takes carries no JavaScript mutation to lose. */
-export function externalMayThrow(expr: Extract<TsirExpr, { k: "extCall" | "libCall" }>, sites: Pick<ThrowSites, "registry" | "types">): boolean {
+export function externalMayThrow(expr: Extract<TsirExpr, { k: "extCall" | "libCall" }>, sites: Pick<ThrowSites, "registry" | "context">): boolean {
   if (expr.k === "libCall") {
     const { registry } = sites
     if (registry === undefined) return true
     const entry = registry.get(expr.model)
     // A model the registry does not know is a throw site.
     if (entry === undefined) return true
-    const ref = builtinRef(expr.model)
-    if (ref === undefined) return entry.throws !== undefined
+    if (builtinRef(expr.model) === undefined) return entry.throws !== undefined
     // The selected FORM decides, a constructor included (T-BLT-11): `new Map()`, `new Set(xs)`, `new Map(m)` record no
     // error, so they are no throw site (ECMA-262 §24.1.1.1 / §24.2.1.1 on the argument kinds the forms accept). A call no
-    // form accepts (`form: null`) is `"unknown"`: a throw site.
-    return libCallThrows(expr, sites.types) !== null
+    // form accepts (`form: null`) is a throw site.
   }
-  const call = builtinCallOf(expr)
-  if (call === undefined) return true
-  const rule = call.row.facts.throws
-  switch (rule.k) {
-    case "never":
-      return false
-    case "always":
-      return true
-    case "unlessArgs":
-      return expr.args.length < rule.atLeast
-    case "unlessElementsPrimitive": {
-      // A comparator argument (`toSorted(compare)`) does not stringify: it is a function operand (`isThrowingCall`).
-      if (call.row.facts.callbacks.some((callback) => expr.args.length > callback.arg)) return false
-      const receiver = (expr.receiver as { readonly type?: TsirType } | undefined)?.type
-      return !(receiver !== undefined && (receiver.k === "array" || receiver.k === "tuple") && stringifiesWithoutUserCode(receiver))
-    }
-    default: {
-      const unreachable: never = rule
-      throw new Error(`ts-lean internal error: unhandled throw rule ${JSON.stringify(unreachable)}`)
-    }
-  }
+  return builtinCallThrows(expr, sites.context).length > 0
 }
 
 /** Which calls can throw, given the same-program throwing declarations. */
 interface ThrowSites {
   readonly callees: ReadonlySet<string>
   readonly registry: LibraryRegistry | undefined
-  /** Resolves alias refs for the catalogue's call-form selection. */
-  readonly types: TypeResolver
+  /** What the catalogue's throw conditions read of the program. */
+  readonly context: ThrowContext
 }
 
 /** A call that can throw by itself: a same-program function that throws (by
@@ -462,7 +418,7 @@ export function analyzeParamOwnership(
   for (const fn of functions) {
     if (fn.throws !== null || fn.effects.throws) throwingCallees.add(fn.id)
   }
-  const throwSites: ThrowSites = { callees: throwingCallees, registry: options.registry, types: programTypeResolver(program) }
+  const throwSites: ThrowSites = { callees: throwingCallees, registry: options.registry, context: programThrowContext(program) }
   for (let changed = true; changed; ) {
     changed = false
     for (const fn of functions) {

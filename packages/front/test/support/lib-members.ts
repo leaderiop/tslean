@@ -166,8 +166,8 @@ export function libSignatures(spelledOwner: string, member: string): readonly Li
  * `ownership-params.test.ts` reads the same table. */
 export const NON_THROWING: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries(
   Object.entries({
-    String: "anchor at big blink bold charAt charCodeAt codePointAt concat endsWith fixed fontcolor fontsize includes indexOf isWellFormed italics lastIndexOf length link padEnd padStart replace slice small split startsWith strike sub substr substring sup toLowerCase toString toUpperCase toWellFormed trim trimEnd trimLeft trimRight trimStart valueOf",
-    StringConstructor: "fromCharCode raw",
+    String: "anchor at big blink bold charAt charCodeAt codePointAt concat endsWith fixed fontcolor fontsize includes indexOf isWellFormed italics lastIndexOf length link slice small startsWith strike sub substr substring sup toLowerCase toString toUpperCase toWellFormed trim trimEnd trimLeft trimRight trimStart valueOf",
+    StringConstructor: "fromCharCode",
     Number: "valueOf",
     NumberConstructor: "EPSILON MAX_SAFE_INTEGER MAX_VALUE MIN_SAFE_INTEGER MIN_VALUE NEGATIVE_INFINITY NaN POSITIVE_INFINITY isFinite isInteger isNaN isSafeInteger parseFloat parseInt",
     Boolean: "valueOf",
@@ -178,7 +178,6 @@ export const NON_THROWING: Readonly<Record<string, ReadonlySet<string>>> = Objec
     ArrayConstructor: "isArray of",
     Map: "entries forEach get has keys size values",
     ReadonlyMap: "entries forEach get has keys size values",
-    MapConstructor: "groupBy",
     Set: "entries forEach has keys size values",
     ReadonlySet: "entries forEach has keys size values",
   }).map(([owner, members]) => [owner, new Set(members.split(" "))]),

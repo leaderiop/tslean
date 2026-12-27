@@ -16,7 +16,7 @@ def entry_0 : TsLean.Oracle.Entry
 def entry_1 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decList (TsLean.Oracle.decList TsLean.Oracle.decStr)) a0
-      pure (TsLean.Oracle.observe (TsLean.Oracle.encMap (TsLean.Oracle.encList (TsLean.Oracle.encList TsLean.Oracle.encStr))) TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.FieldPathProject.groupByHead x0))
+      pure (TsLean.Oracle.observe (TsLean.Oracle.encMap (TsLean.Oracle.encList (TsLean.Oracle.encList TsLean.Oracle.encStr))) TsLean.Oracle.encEmpty true (TsLeanCorpus.Apps.FieldPathProject.groupByHead (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/field-path-project.ts#isPlainObject`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
 def entry_2 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/field-path-project.ts#isPlainObject: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"

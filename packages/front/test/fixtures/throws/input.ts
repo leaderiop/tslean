@@ -111,7 +111,7 @@ export const atIndexExpr = (xs: number[], x: number): number => xs[boomCode(x) ?
 
 // The catch policy sees the same positions: a `try` whose function calls an
 // opaque external from a NON-`let` position is refused like the `let` form.
-const ext = (n: number): boolean => Math.random() > n
+const ext = (n: number): boolean => n.toLocaleString("en") > "5"
 export const catchAtIfCond = (x: number): number => {
   try {
     if (ext(x)) return 1

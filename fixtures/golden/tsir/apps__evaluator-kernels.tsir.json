@@ -97,6 +97,18 @@
       }
     },
     {
+      "id": "a:realm.9",
+      "k": "realm",
+      "note": "no text, list, `Map`, `Set` or `bigint` grows past the greatest size the JavaScript engine allows (no `RangeError` such as `Invalid string length`; a text has at most 536870888 UTF-16 code units in Node)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
       "id": "a:unwritten.ERROR_CODES.1",
       "k": "external",
       "note": "no write from outside (EL-COMP-007 §9, ASSUMED): the module constant `ERROR_CODES` is an object that can be written, and another module can import it: no code outside the program is assumed to write it, or an object it holds, at any time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about a declaration that reads it",

@@ -77,7 +77,8 @@ const shown = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => (x ==
 
 function guardFor(row: Row, node: unknown, mod: TsirModule): string {
   const fn = mod.functions.find((f) => f.name === row.fn)!
-  const call = `(${row.fn} ${fn.params.map((p, i) => term(row.args[i], p.type, mod)).join(" ")})`
+  // A function that throws nothing by itself is generic in its error type.
+  const call = `(${row.fn}${fn.throws === null ? " (ε := Empty)" : ""} ${fn.params.map((p, i) => term(row.args[i], p.type, mod)).join(" ")})`
   return `-- ${row.fn}(${row.args.map(shown).join(", ")}) Node: ${shown(node)}\n#guard (match ${call}.run with | some (.ok v) => v == ${term(node, fn.result, mod)} | _ => false)`
 }
 

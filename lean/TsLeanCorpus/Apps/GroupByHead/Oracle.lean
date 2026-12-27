@@ -10,7 +10,7 @@ namespace TsLeanCorpus.Oracle.Apps.GroupByHead
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decList (TsLean.Oracle.decList TsLean.Oracle.decStr)) a0
-      pure (TsLean.Oracle.observe (TsLean.Oracle.encMap (TsLean.Oracle.encList (TsLean.Oracle.encList TsLean.Oracle.encStr))) TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.GroupByHead.groupByHead x0))
+      pure (TsLean.Oracle.observe (TsLean.Oracle.encMap (TsLean.Oracle.encList (TsLean.Oracle.encList TsLean.Oracle.encStr))) TsLean.Oracle.encEmpty true (TsLeanCorpus.Apps.GroupByHead.groupByHead (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/

@@ -155,6 +155,18 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:realm.9",
+      "k": "realm",
+      "note": "no text, list, `Map`, `Set` or `bigint` grows past the greatest size the JavaScript engine allows (no `RangeError` such as `Invalid string length`; a text has at most 536870888 UTF-16 code units in Node)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/iterative-json-depth-guard.ts",
+        "line": 1,
+        "start": 0
+      }
     }
   ],
   "constants": [],
@@ -1136,7 +1148,7 @@
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
@@ -1184,13 +1196,7 @@
         "start": 2692
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.31 |
+> | Revision | 1.32 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.32 (2026-12-27): CCR-EL-431 — T-P6-322 (realm.9, EL-COMP-007 §10): the `realm` register rows run `a:realm.1` … `a:realm.9`. The ninth, like the fifth, has no located reliance. |
 > | Change History | 1.31 (2026-12-27): CCR-EL-435 — T-P6-262 (soundness; EL-COMP-008 revision 1.133): §3 *An external is applied to encodings*: every `void` is one term, whatever value it is |
 > | Change History | 1.30 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2; EL-COMP-007 revision 1.52): §3 *A value is as it was when it is read again* and §4 have the entry `a:unwritten.<name>.<n>`, an `external` assumption of the declaration or the module constant `<name>`. |
 > | Change History | 1.29 (2026-12-27): CCR-EL-426 — T-P6-317 (D-31; TSL-C3): §1.2 *A build that fails says what it built*: a generated module Lean rejects, and those that import it, are `not-built` (a new value of a row's `build`, §2.1); every other module is asked of `lake` again and keeps its rows. Before, one Lean error made every declaration of the library `not-determined`, so its score was 0. The step still fails, names the rejected module and claims no theorem. §6 and §7: the invariants a document with such rows is held to. No byte of a report whose build passes changes |
@@ -509,7 +510,7 @@ such inputs only as far as its statement says.
 
 | Kind | Id | Scope | Source |
 | --- | --- | --- | --- |
-| `realm` | `a:realm.1` … `a:realm.8` | every module | TSIR module `assumptions` (EL-COMP-007 §10) |
+| `realm` | `a:realm.1` … `a:realm.9` | every module | TSIR module `assumptions` (EL-COMP-007 §10) |
 | `realm-reliance` | `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>`, `a:realm.8.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11, T-P6-52, T-P6-54) |
 | `input-domain` | `s:<module>#<fn>.<param name>` | `<fn>` (scope `declaration`) | manifest `schemaDomains` (EL-COMP-005 §8.2, T-P5-12): a parameter declared with an Effect schema's decoded type, of an extracted declaration; carries a `discharge` (below) |
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |

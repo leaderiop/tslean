@@ -11,7 +11,7 @@ end TsLeanCorpus.Apps.GroupByHead
 
 namespace TsLeanCorpus.Apps.GroupByHead
 -- generated from apps/group-by-head.ts — do not edit
-def groupByHead (tails : (List (List TsLean.JsString))) : TsLean.JsResult TsLean.TslValue (TsLean.JsMap (List (List TsLean.JsString))) :=
+def groupByHead {ε : Type} (tails : (List (List TsLean.JsString))) : TsLean.JsResult ε (TsLean.JsMap (List (List TsLean.JsString))) :=
   do
     let mut groups := (TsLean.JsMap.empty : (TsLean.JsMap (List (List TsLean.JsString))))
     for tail in tails do

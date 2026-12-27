@@ -1,13 +1,13 @@
 import { registerArea } from "../catalogue.ts"
 import type { RowSeed } from "../catalogue.ts"
-import { classified, THROWS_ALWAYS, VALUE_OF_OPERAND } from "./members.ts"
+import { classified, VALUE_OF_OPERAND } from "./members.ts"
 
 // `Number`, `BigInt`, `Boolean`. The three `Number` predicates `isInteger`, `isFinite`, `isNaN` have forms (T-P2-26):
 // the translator emits the total `TsLean.JsNum` predicates of `lean/TsLean/Num.lean` (ECMA-262 §21.1.2.10/.2/.4) for a
 // plain number argument (the resolved origin `es/NumberConstructor#isInteger` canonicalizes to the `Number#isInteger`
 // static row). `isSafeInteger` has none yet (no corpus site). Every other lib member is still listed (D-03 §3: "each
 // owner lists its lib members exhaustively"); the facts of a listed member come from the cross-cutting tables of
-// `catalogue.ts` (`THROWING_READS`, `NON_RETAINING_OWNERS`, …). The numeric constants (`Number.NaN`,
+// `catalogue.ts` (`THROWS`, `NON_RETAINING_OWNERS`, …). The numeric constants (`Number.NaN`,
 // `Number.EPSILON`, …) are rows of `constants.ts`.
 const predicate = (member: string, spec: string): RowSeed => ({ owner: "Number", member, placement: "static", facts: {}, forms: [`Number.${member}`], spec })
 
@@ -22,14 +22,11 @@ registerArea(
     { owner: "Number", placement: "instance", spec: "ECMA-262 §21.1.3 Properties of the Number Prototype Object", names: "toExponential toFixed toLocaleString toPrecision toString" },
     { owner: "Number", placement: "instance", spec: "ECMA-262 §21.1.3.7 Number.prototype.valueOf", names: "valueOf", facts: VALUE_OF_OPERAND },
     { owner: "Number", placement: "static", spec: "ECMA-262 §21.1.2 Properties of the Number Constructor", names: "MAX_VALUE MIN_VALUE isSafeInteger parseFloat parseInt" },
-    // The constructors and `BigInt.asIntN` / `asUintN` (a RangeError for a bad bit count) are not pure
-    // reads: the old `THROWING_READS` lists `new` for `NumberConstructor` / `BooleanConstructor` and
-    // `asIntN` / `asUintN` for `BigIntConstructor`.
-    { owner: "Number", placement: "constructor", spec: "ECMA-262 §21.1.1 The Number Constructor", names: "constructor", facts: THROWS_ALWAYS },
+    { owner: "Number", placement: "constructor", spec: "ECMA-262 §21.1.1 The Number Constructor", names: "constructor" },
     { owner: "BigInt", placement: "instance", spec: "ECMA-262 §21.2.3 Properties of the BigInt Prototype Object", names: "toLocaleString toString" },
     { owner: "BigInt", placement: "instance", spec: "ECMA-262 §21.2.3.4 BigInt.prototype.valueOf", names: "valueOf", facts: VALUE_OF_OPERAND },
-    { owner: "BigInt", placement: "static", spec: "ECMA-262 §21.2.2 Properties of the BigInt Constructor (asIntN, asUintN: RangeError)", names: "asIntN asUintN", facts: THROWS_ALWAYS },
+    { owner: "BigInt", placement: "static", spec: "ECMA-262 §21.2.2 Properties of the BigInt Constructor (asIntN, asUintN: RangeError)", names: "asIntN asUintN" },
     { owner: "Boolean", placement: "instance", spec: "ECMA-262 §20.3.3 Properties of the Boolean Prototype Object", names: "valueOf", facts: VALUE_OF_OPERAND },
-    { owner: "Boolean", placement: "constructor", spec: "ECMA-262 §20.3.1 The Boolean Constructor", names: "constructor", facts: THROWS_ALWAYS },
+    { owner: "Boolean", placement: "constructor", spec: "ECMA-262 §20.3.1 The Boolean Constructor", names: "constructor" },
   ]),
 )

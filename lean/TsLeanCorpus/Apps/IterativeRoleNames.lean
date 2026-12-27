@@ -43,11 +43,11 @@ end TsLeanCorpus.Apps.IterativeRoleNames.Codec
 
 namespace TsLeanCorpus.Apps.IterativeRoleNames
 -- generated from apps/iterative-role-names.ts — do not edit
-def flattenPermissions (self : TsLeanCorpus.Apps.IterativeRoleNames.Record_Role__str) : TsLean.JsResult TsLean.TslValue TsLean.JsSet :=
+def flattenPermissions {ε : Type} (self : TsLeanCorpus.Apps.IterativeRoleNames.Record_Role__str) : TsLean.JsResult ε TsLean.JsSet :=
   do
     let mut keys := (TsLean.JsSet.ofValues [])
     let mut stack := (TsLean.List.ofArray [self])
-    let (_, loop_1_st) ← TsLean.Loop.run (ε := TsLean.TslValue) (ρ := TsLean.JsSet) (fun (loop_1 : type_of% (keys, stack)) => do
+    let (_, loop_1_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsSet) (fun (loop_1 : type_of% (keys, stack)) => do
         let mut keys := loop_1.1
         let mut stack := loop_1.2
         let gt_2 ← TsLean.JsNum.gt (TsLean.Array.length stack) (TsLean.JsNum.int 0)
@@ -69,7 +69,7 @@ def flattenPermissions (self : TsLeanCorpus.Apps.IterativeRoleNames.Record_Role_
     keys := loop_1_st.1
     stack := loop_1_st.2
     return keys
-def flattenAll (roles : (List TsLeanCorpus.Apps.IterativeRoleNames.Record_Role__str)) : TsLean.JsResult TsLean.TslValue TsLean.JsSet :=
+def flattenAll {ε : Type} (roles : (List TsLeanCorpus.Apps.IterativeRoleNames.Record_Role__str)) : TsLean.JsResult ε TsLean.JsSet :=
   do
     let mut keys := (TsLean.JsSet.ofValues [])
     for r in roles do
@@ -77,11 +77,11 @@ def flattenAll (roles : (List TsLeanCorpus.Apps.IterativeRoleNames.Record_Role__
       for k in (_root_.List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values flattenPermissions_6)) do
         keys := (TsLean.JsSet.add keys (TsLean.JsKey.str k))
     return keys
-def roleNames (self : TsLeanCorpus.Apps.IterativeRoleNames.Record_Role__str) : TsLean.JsResult TsLean.TslValue TsLean.JsSet :=
+def roleNames {ε : Type} (self : TsLeanCorpus.Apps.IterativeRoleNames.Record_Role__str) : TsLean.JsResult ε TsLean.JsSet :=
   do
     let mut names := (TsLean.JsSet.ofValues [])
     let mut stack := (TsLean.List.ofArray [self])
-    let (_, loop_7_st) ← TsLean.Loop.run (ε := TsLean.TslValue) (ρ := TsLean.JsSet) (fun (loop_7 : type_of% (names, stack)) => do
+    let (_, loop_7_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsSet) (fun (loop_7 : type_of% (names, stack)) => do
         let mut names := loop_7.1
         let mut stack := loop_7.2
         let gt_8 ← TsLean.JsNum.gt (TsLean.Array.length stack) (TsLean.JsNum.int 0)

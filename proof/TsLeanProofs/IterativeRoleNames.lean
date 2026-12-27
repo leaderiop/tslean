@@ -54,6 +54,8 @@ namespace TsLeanProofs.IterativeRoleNames
 
 open TsLean TsLean.Loop TsLeanCorpus.Apps.IterativeRoleNames
 
+variable {ε : Type}
+
 abbrev Role := Record_Role__str
 
 /-! ## Reachability and the walk invariant -/
@@ -148,9 +150,9 @@ theorem inv_done (self : Role) (f : Role → List JsString) (keys : JsSet) (h : 
 /-- **`roleNames` characterised**: it always returns (no fault, no divergence), and a name is in the result exactly
 when the role reaches a role of that name. -/
 theorem roleNames_spec (self : Role) :
-    ∃ s, roleNames self = pure s ∧ ∀ n, JsKey.str n ∈ s.entries ↔ ∃ q, Reach self q ∧ q.name = n := by
+    ∃ s, roleNames (ε := ε) self = pure s ∧ ∀ n, JsKey.str n ∈ s.entries ↔ ∃ q, Reach self q ∧ q.name = n := by
   have h : Sat (fun s : JsSet => ∀ n, JsKey.str n ∈ s.entries ↔ ∃ q, Reach self q ∧ n ∈ [q.name])
-      (fun _ => False) False (roleNames self) := by
+      (fun _ => False) False (roleNames (ε := ε) self) := by
     unfold roleNames
     dsimp only
     refine run_bind_sat_of_wf (InvImage.wf μ Nat.lt_wfRel.wf) _ (fun st => WalkInv self (fun q => [q.name]) st.1 st.2)
@@ -172,7 +174,7 @@ theorem roleNames_spec (self : Role) :
 
 /-- Legacy `names_rec_leaf`: a leaf role's name set is exactly itself. -/
 theorem names_rec_leaf (name : JsString) (permissions : List Record_Permission) :
-    roleNames ⟨name, permissions, []⟩ = pure ⟨[.str name]⟩ := by
+    roleNames (ε := ε) ⟨name, permissions, []⟩ = pure ⟨[.str name]⟩ := by
   unfold roleNames
   dsimp only
   rw [run_unfold]
@@ -182,17 +184,17 @@ theorem names_rec_leaf (name : JsString) (permissions : List Record_Permission) 
   simp [JsSet.add, JsSet.has, JsSet.ofValues, JsSet.empty]
 
 /-- Legacy `names_self_mem`: a role always names itself. -/
-theorem names_self_mem (self : Role) : ∃ s, roleNames self = pure s ∧ JsKey.str self.name ∈ s.entries := by
+theorem names_self_mem (self : Role) : ∃ s, roleNames (ε := ε) self = pure s ∧ JsKey.str self.name ∈ s.entries := by
   obtain ⟨s, hs, h⟩ := roleNames_spec self
   exact ⟨s, hs, (h _).2 ⟨self, .refl self, rfl⟩⟩
 
 /-- Legacy `names_rec_self_mem`: the same fact (the emitted module has no `roleNamesRec`). -/
-theorem names_rec_self_mem (self : Role) : ∃ s, roleNames self = pure s ∧ JsKey.str self.name ∈ s.entries :=
+theorem names_rec_self_mem (self : Role) : ∃ s, roleNames (ε := ε) self = pure s ∧ JsKey.str self.name ∈ s.entries :=
   names_self_mem self
 
 /-- Legacy `names_inherits_parent`: every name a direct parent stands for is a name of the child. -/
 theorem names_inherits_parent (self parent : Role) (hp : parent ∈ self.inherits) (s t : JsSet)
-    (hs : roleNames self = pure s) (ht : roleNames parent = pure t) (n : JsString)
+    (hs : roleNames (ε := ε) self = pure s) (ht : roleNames (ε := ε) parent = pure t) (n : JsString)
     (hn : JsKey.str n ∈ t.entries) : JsKey.str n ∈ s.entries := by
   obtain ⟨s', hs', h⟩ := roleNames_spec self
   obtain ⟨t', ht', h'⟩ := roleNames_spec parent
@@ -204,7 +206,7 @@ theorem names_inherits_parent (self parent : Role) (hp : parent ∈ self.inherit
 
 /-- Legacy `names_rec_inherits_parent`: the same fact (no `roleNamesRec` is emitted). -/
 theorem names_rec_inherits_parent (self parent : Role) (hp : parent ∈ self.inherits) (s t : JsSet)
-    (hs : roleNames self = pure s) (ht : roleNames parent = pure t) (n : JsString)
+    (hs : roleNames (ε := ε) self = pure s) (ht : roleNames (ε := ε) parent = pure t) (n : JsString)
     (hn : JsKey.str n ∈ t.entries) : JsKey.str n ∈ s.entries :=
   names_inherits_parent self parent hp s t hs ht n hn
 
@@ -214,7 +216,7 @@ theorem three_level_witness :
     let grandparent : Role := ⟨JsString.ofUtf16 "admin", [], []⟩
     let parent : Role := ⟨JsString.ofUtf16 "manager", [], [grandparent]⟩
     let child : Role := ⟨JsString.ofUtf16 "clerk", [], [parent]⟩
-    roleNames child = pure ⟨[.str (JsString.ofUtf16 "clerk"), .str (JsString.ofUtf16 "manager"),
+    roleNames (ε := ε) child = pure ⟨[.str (JsString.ofUtf16 "clerk"), .str (JsString.ofUtf16 "manager"),
       .str (JsString.ofUtf16 "admin")]⟩ := by
   intro grandparent parent child
   unfold roleNames
@@ -241,10 +243,10 @@ def grants (q : Role) : List JsString := q.permissions.map permKey
 /-- **`flattenPermissions` characterised**: it always returns, and a key is in the result exactly when the role
 reaches a role owning a permission with that key. -/
 theorem flattenPermissions_spec (self : Role) :
-    ∃ s, flattenPermissions self = pure s ∧
+    ∃ s, flattenPermissions (ε := ε) self = pure s ∧
       ∀ k, JsKey.str k ∈ s.entries ↔ ∃ q, Reach self q ∧ ∃ p ∈ q.permissions, permKey p = k := by
   have h : Sat (fun s : JsSet => ∀ n, JsKey.str n ∈ s.entries ↔ ∃ q, Reach self q ∧ n ∈ grants q)
-      (fun _ => False) False (flattenPermissions self) := by
+      (fun _ => False) False (flattenPermissions (ε := ε) self) := by
     unfold flattenPermissions
     dsimp only
     refine run_bind_sat_of_wf (InvImage.wf μ Nat.lt_wfRel.wf) _ (fun st => WalkInv self grants st.1 st.2)
@@ -272,7 +274,7 @@ theorem flattenPermissions_spec (self : Role) :
 /-- Legacy `flatten_rec_leaf`: a leaf role grants exactly its own permission keys, as `new Set(keys)` (a duplicated
 key keeps its first position, as in Node). -/
 theorem flatten_rec_leaf (name : JsString) (permissions : List Record_Permission) :
-    flattenPermissions ⟨name, permissions, []⟩ = pure (JsSet.ofValues (permissions.map (fun p => .str (permKey p)))) := by
+    flattenPermissions (ε := ε) ⟨name, permissions, []⟩ = pure (JsSet.ofValues (permissions.map (fun p => .str (permKey p)))) := by
   unfold flattenPermissions
   dsimp only
   rw [run_unfold]
@@ -284,18 +286,18 @@ theorem flatten_rec_leaf (name : JsString) (permissions : List Record_Permission
 
 /-- Legacy `flatten_own_mem`: a role grants every permission it owns directly. -/
 theorem flatten_own_mem (self : Role) (p : Record_Permission) (h : p ∈ self.permissions) :
-    ∃ s, flattenPermissions self = pure s ∧ JsKey.str (permKey p) ∈ s.entries := by
+    ∃ s, flattenPermissions (ε := ε) self = pure s ∧ JsKey.str (permKey p) ∈ s.entries := by
   obtain ⟨s, hs, hk⟩ := flattenPermissions_spec self
   exact ⟨s, hs, (hk _).2 ⟨self, .refl self, p, h, rfl⟩⟩
 
 /-- Legacy `flatten_rec_own_mem`: the same fact (no `flattenPermissionsRec` is emitted). -/
 theorem flatten_rec_own_mem (self : Role) (p : Record_Permission) (h : p ∈ self.permissions) :
-    ∃ s, flattenPermissions self = pure s ∧ JsKey.str (permKey p) ∈ s.entries :=
+    ∃ s, flattenPermissions (ε := ε) self = pure s ∧ JsKey.str (permKey p) ∈ s.entries :=
   flatten_own_mem self p h
 
 /-- Legacy `flatten_inherits_parent`: every key a direct parent grants (transitively) is granted by the child. -/
 theorem flatten_inherits_parent (self parent : Role) (hp : parent ∈ self.inherits) (s t : JsSet)
-    (hs : flattenPermissions self = pure s) (ht : flattenPermissions parent = pure t) (key : JsString)
+    (hs : flattenPermissions (ε := ε) self = pure s) (ht : flattenPermissions (ε := ε) parent = pure t) (key : JsString)
     (hkey : JsKey.str key ∈ t.entries) : JsKey.str key ∈ s.entries := by
   obtain ⟨s', hs', h⟩ := flattenPermissions_spec self
   obtain ⟨t', ht', h'⟩ := flattenPermissions_spec parent
@@ -307,7 +309,7 @@ theorem flatten_inherits_parent (self parent : Role) (hp : parent ∈ self.inher
 
 /-- Legacy `flatten_rec_inherits_parent`: the same fact (no `flattenPermissionsRec` is emitted). -/
 theorem flatten_rec_inherits_parent (self parent : Role) (hp : parent ∈ self.inherits) (s t : JsSet)
-    (hs : flattenPermissions self = pure s) (ht : flattenPermissions parent = pure t) (key : JsString)
+    (hs : flattenPermissions (ε := ε) self = pure s) (ht : flattenPermissions (ε := ε) parent = pure t) (key : JsString)
     (hkey : JsKey.str key ∈ t.entries) : JsKey.str key ∈ s.entries :=
   flatten_inherits_parent self parent hp s t hs ht key hkey
 
@@ -317,7 +319,7 @@ theorem flatten_two_level_witness :
       [{ resource := JsString.ofUtf16 "doc", action := JsString.ofUtf16 "approve" }], []⟩
     let child : Role := ⟨JsString.ofUtf16 "clerk",
       [{ resource := JsString.ofUtf16 "doc", action := JsString.ofUtf16 "read" }], [parent]⟩
-    flattenPermissions child = pure ⟨[.str (JsString.ofUtf16 "doc:read"), .str (JsString.ofUtf16 "doc:approve")]⟩ := by
+    flattenPermissions (ε := ε) child = pure ⟨[.str (JsString.ofUtf16 "doc:read"), .str (JsString.ofUtf16 "doc:approve")]⟩ := by
   intro parent child
   unfold flattenPermissions
   dsimp only
@@ -332,15 +334,15 @@ theorem flatten_two_level_witness :
 
 /-! ## `flattenAll` -/
 
-/-- The set `flattenPermissions r` returns (it always returns one: `flattenPermissions_spec`). -/
-noncomputable def flatOf (r : Role) : JsSet := Classical.choose (flattenPermissions_spec r)
+/-- The set `flattenPermissions r` returns (it always returns one: `flattenPermissions_spec`); the choice names the error type. -/
+noncomputable def flatOf (ε : Type) (r : Role) : JsSet := Classical.choose (flattenPermissions_spec (ε := ε) r)
 
-theorem flattenPermissions_eq (r : Role) : flattenPermissions r = pure (flatOf r) :=
-  (Classical.choose_spec (flattenPermissions_spec r)).1
+theorem flattenPermissions_eq (r : Role) : flattenPermissions (ε := ε) r = pure (flatOf ε r) :=
+  (Classical.choose_spec (flattenPermissions_spec (ε := ε) r)).1
 
 theorem flatOf_mem (r : Role) (k : JsString) :
-    JsKey.str k ∈ (flatOf r).entries ↔ ∃ q, Reach r q ∧ ∃ p ∈ q.permissions, permKey p = k :=
-  (Classical.choose_spec (flattenPermissions_spec r)).2 k
+    JsKey.str k ∈ (flatOf ε r).entries ↔ ∃ q, Reach r q ∧ ∃ p ∈ q.permissions, permKey p = k :=
+  (Classical.choose_spec (flattenPermissions_spec (ε := ε) r)).2 k
 
 theorem foldl_add_str_eq (b : JsSet) (xs : List JsString) :
     List.foldl (fun b a => b.add (JsKey.str a)) b xs = List.foldl JsSet.add b (xs.map JsKey.str) := by
@@ -356,12 +358,12 @@ theorem mem_filterMap_str (g : JsKey → Option JsString) (hg : ∀ a k, g a = s
     exact ⟨_, h, rfl⟩
 
 /-- The emitted `for (const r of roles) for (const k of flattenPermissions(r)) keys.add(k)`, once every
-`flattenPermissions r` is known to return `flatOf r`. -/
+`flattenPermissions r` is known to return `flatOf ε r`. -/
 theorem flattenAll_fold_mem (g : JsKey → Option JsString) (hg : ∀ a k, g a = some k ↔ a = JsKey.str k)
     (roles : List Role) (init : JsSet) (k : JsString) :
     JsKey.str k ∈ (List.foldl (fun b a => List.foldl (fun b a => b.add (JsKey.str a)) b
-        (List.filterMap g (flatOf a).values))
-        init roles).entries ↔ JsKey.str k ∈ init.entries ∨ ∃ r ∈ roles, JsKey.str k ∈ (flatOf r).entries := by
+        (List.filterMap g (flatOf ε a).values))
+        init roles).entries ↔ JsKey.str k ∈ init.entries ∨ ∃ r ∈ roles, JsKey.str k ∈ (flatOf ε r).entries := by
   induction roles generalizing init with
   | nil => simp
   | cons r rs ih =>
@@ -372,7 +374,7 @@ theorem flattenAll_fold_mem (g : JsKey → Option JsString) (hg : ∀ a k, g a =
 /-- **`flattenAll` characterised**: it always returns, and a key is in the result exactly when one of the roles
 reaches a role owning a permission with that key. -/
 theorem flattenAll_spec (roles : List Role) :
-    ∃ s, flattenAll roles = pure s ∧
+    ∃ s, flattenAll (ε := ε) roles = pure s ∧
       ∀ k, JsKey.str k ∈ s.entries ↔ ∃ r ∈ roles, ∃ q, Reach r q ∧ ∃ p ∈ q.permissions, permKey p = k := by
   unfold flattenAll
   simp only [flattenPermissions_eq, pure_bind]
@@ -382,13 +384,13 @@ theorem flattenAll_spec (roles : List Role) :
   simp [JsSet.ofValues, JsSet.empty, flatOf_mem]
 
 /-- Legacy `flattenAll_nil`: no roles grant nothing. -/
-theorem flattenAll_nil : flattenAll [] = pure ⟨[]⟩ := by
+theorem flattenAll_nil : flattenAll (ε := ε) [] = pure ⟨[]⟩ := by
   unfold flattenAll
   simp [JsSet.ofValues, JsSet.empty]
 
 /-- Legacy `flattenAll_mem_of_role`: every key any one of the roles grants is in the union. -/
 theorem flattenAll_mem_of_role (roles : List Role) (r : Role) (hr : r ∈ roles) (s t : JsSet)
-    (hs : flattenAll roles = pure s) (ht : flattenPermissions r = pure t) (key : JsString)
+    (hs : flattenAll (ε := ε) roles = pure s) (ht : flattenPermissions (ε := ε) r = pure t) (key : JsString)
     (hkey : JsKey.str key ∈ t.entries) : JsKey.str key ∈ s.entries := by
   obtain ⟨s', hs', h⟩ := flattenAll_spec roles
   obtain ⟨t', ht', h'⟩ := flattenPermissions_spec r
@@ -403,7 +405,7 @@ theorem flattenAll_two_role_witness :
       [{ resource := JsString.ofUtf16 "doc", action := JsString.ofUtf16 "read" }], []⟩
     let b : Role := ⟨JsString.ofUtf16 "b",
       [{ resource := JsString.ofUtf16 "doc", action := JsString.ofUtf16 "write" }], []⟩
-    flattenAll [a, b] = pure ⟨[.str (JsString.ofUtf16 "doc:read"), .str (JsString.ofUtf16 "doc:write")]⟩ := by
+    flattenAll (ε := ε) [a, b] = pure ⟨[.str (JsString.ofUtf16 "doc:read"), .str (JsString.ofUtf16 "doc:write")]⟩ := by
   intro a b
   unfold flattenAll
   simp [a, b, flatten_rec_leaf]

@@ -1,6 +1,6 @@
 import { registerArea } from "../catalogue.ts"
 import type { BuiltinFacts, RowSeed } from "../catalogue.ts"
-import { classified, GROUP_BY_CALLBACK, THROWS_ALWAYS } from "./members.ts"
+import { classified, GROUP_BY_CALLBACK } from "./members.ts"
 
 /** `getOrInsert(key, value)` stores both arguments (TC39 proposal-upsert). Map's twin is ported in
  * `catalogue.ts`'s `VALUE_ARGS`; WeakMap's was missing (a stored key and value with no flow). */
@@ -19,14 +19,14 @@ const rows: RowSeed[] = [
   { owner: "ReadonlySet", member: "has", placement: "instance", facts: {}, forms: ["Set.has"], spec: "ECMA-262 §24.2.3.7" },
   // `ReadonlyMap#get` is this row too (`builtinRef` reads the read-only view as its owner).
   { owner: "Map", member: "get", placement: "instance", facts: {}, forms: ["Map.get"], spec: "ECMA-262 §24.1.3.6" },
-  // The row-level `throws` is the old `THROWING_READS`' (`MapConstructor` / `SetConstructor` `new`: a
-  // non-iterable argument is a TypeError). A `libCall` is judged by its selected FORM (`libCallThrows`),
+  // The constructors have no entry in the throw table (a non-iterable argument is a TypeError, an iterable one runs its
+  // iterator). A `libCall` is judged by its selected FORM (`libCallThrows`),
   // and the modelled forms cannot throw: `new Map()`, `new Map(m)` (a Map of the same key and value types),
   // `new Map(entries)` (an array of [K, V] tuples), `new Set()`, `new Set(xs)` (an array) and `new Set(s)` (a Set of the
   // same element type). Every other argument (a string, an iterator, a non-array iterable, a mismatched element type) is
   // refused by the forms' `accepts` with the argument's kind (D-03 §4, T-BLT-08).
-  { owner: "Map", member: "constructor", placement: "constructor", facts: THROWS_ALWAYS, forms: ["Map.new", "Map.new:copy", "Map.new:entries"], spec: "ECMA-262 §24.1.1.1" },
-  { owner: "Set", member: "constructor", placement: "constructor", facts: THROWS_ALWAYS, forms: ["Set.new", "Set.new:array", "Set.new:copy"], spec: "ECMA-262 §24.2.1.1" },
+  { owner: "Map", member: "constructor", placement: "constructor", facts: {}, forms: ["Map.new", "Map.new:copy", "Map.new:entries"], spec: "ECMA-262 §24.1.1.1" },
+  { owner: "Set", member: "constructor", placement: "constructor", facts: {}, forms: ["Set.new", "Set.new:array", "Set.new:copy"], spec: "ECMA-262 §24.2.1.1" },
 ]
 
 // Every other member the pinned lib declares on Map/ReadonlyMap/MapConstructor,

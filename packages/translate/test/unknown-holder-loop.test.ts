@@ -100,17 +100,17 @@ describe("explicit stacks of holder records and taking calls (T-P0-79)", () => {
     const js = await node()
     const guards: string[] = []
     for (const v of VALUES) {
-      for (const depth of [0, 1, 2, 4]) guards.push(ok(`exceedsJsonDepth ${unknownTerm(v)} ${n(depth)}`, String(js.exceedsJsonDepth!(v, depth))))
-      guards.push(ok(`stringsInOrder ${unknownTerm(v)}`, s(js.stringsInOrder!(v) as string)))
-      guards.push(ok(`lastLength ${unknownTerm(v)} ${unknownTerm("abc")}`, n(js.lastLength!(v, "abc") as number)))
-      guards.push(ok(`lastLength ${unknownTerm("abcd")} ${unknownTerm(v)}`, n(js.lastLength!("abcd", v) as number)))
+      for (const depth of [0, 1, 2, 4]) guards.push(ok(`exceedsJsonDepth (ε := Empty) ${unknownTerm(v)} ${n(depth)}`, String(js.exceedsJsonDepth!(v, depth))))
+      guards.push(ok(`stringsInOrder (ε := Empty) ${unknownTerm(v)}`, s(js.stringsInOrder!(v) as string)))
+      guards.push(ok(`lastLength (ε := Empty) ${unknownTerm(v)} ${unknownTerm("abc")}`, n(js.lastLength!(v, "abc") as number)))
+      guards.push(ok(`lastLength (ε := Empty) ${unknownTerm("abcd")} ${unknownTerm(v)}`, n(js.lastLength!("abcd", v) as number)))
     }
-    for (const xs of [[], [7], [1, 2], [1, 2, 3, 4]]) guards.push(ok(`takeEnds [${xs.map(n).join(", ")}]`, n(js.takeEnds!(xs) as number)))
+    for (const xs of [[], [7], [1, 2], [1, 2, 3, 4]]) guards.push(ok(`takeEnds (ε := Empty) [${xs.map(n).join(", ")}]`, n(js.takeEnds!(xs) as number)))
     // Node's values for the shapes the guards pin: the depth reached, the breadth-first order, the end taken.
     expect([0, 3, 4].map((d) => js.exceedsJsonDepth!([1, [2, [3, [4]]]], d))).toEqual([true, true, false])
     expect(js.stringsInOrder!([["x"], "a", ["y", ["z"]], "b"])).toBe("a;b;x;y;z;")
     expect(js.takeEnds!([1, 2, 3, 4])).toBe(412)
-    guards.push(ok(`stringsInOrder ${unknownTerm([["x"], "a", ["y", ["z"]], "b"])}`, s("a;b;x;y;z;")))
+    guards.push(ok(`stringsInOrder (ε := Empty) ${unknownTerm([["x"], "a", ["y", ["z"]], "b"])}`, s("a;b;x;y;z;")))
     const result = await lean(program(mod, guards))
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
@@ -119,7 +119,7 @@ describe("explicit stacks of holder records and taking calls (T-P0-79)", () => {
 
   it("control: a guard that contradicts Node fails (a pop that took the first frame would visit depth-first from the left)", { timeout: 600000 }, async () => {
     const { mod } = await fixture()
-    const result = await lean(program(mod, [ok(`takeEnds [${[1, 2, 3, 4].map(n).join(", ")}]`, n(142))]))
+    const result = await lean(program(mod, [ok(`takeEnds (ε := Empty) [${[1, 2, 3, 4].map(n).join(", ")}]`, n(142))]))
     expect(result.status).not.toBe(0)
   })
 })

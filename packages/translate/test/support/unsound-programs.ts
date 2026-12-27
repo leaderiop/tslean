@@ -21,7 +21,8 @@ import { REPO, lean } from "./lean-probe.ts"
  * be true of it: the emitted `opaque` constants are replaced by definitions that answer what a `Reply` says
  * ({@link REPLIES}), and some choice of answers must give Node's outcome. Where none does, "this program does not do what
  * Node does" holds for every value of the external, which is a false statement Lean can prove: `ext a = ext a` where
- * JavaScript has two results. A witness proves the opposite, so the search can only err on the loud side. */
+ * JavaScript has two results. An answer may also be a throw, where the type of the external has thrown values: a function that the
+ * front end says throws nothing is generic in them, and no answer of its externals throws. A witness proves the opposite, so the search can only err on the loud side. */
 
 /* ---------------- the programs ---------------- */
 
@@ -205,6 +206,7 @@ structure Choice where
   num : TsLean.JsNum
   bool : Bool
   length : Nat
+  raised : Option TsLean.TslValue := none
 class Reply where
   choice : Option Choice
 class Tell (α : Type) where
@@ -220,12 +222,18 @@ instance : Answer TsLean.JsNum := ⟨fun c t => some (match c.salt with | some n
 instance : Answer Bool := ⟨fun c t => some (match c.salt with | some n => mixed n t % 2 == 0 | none => c.bool)⟩
 instance {α : Type} [Answer α] : Answer (List α) := ⟨fun c t => (List.range c.length).mapM fun i => Answer.make c s!"{t} at {i}"⟩
 instance {α : Type} [Answer α] : Answer (Option α) := ⟨fun c t => if c.length == 0 then some none else (Answer.make c t).map some⟩
-def answer {ε α : Type} [r : Reply] [Answer α] (given : Option α) (operands : List String) : TsLean.JsResult ε α :=
+class Raise (ε : Type) where
+  raise : TsLean.TslValue → Option ε
+instance (priority := low) {ε : Type} : Raise ε := ⟨fun _ => none⟩
+instance : Raise TsLean.TslValue := ⟨some⟩
+def answer {ε α : Type} [r : Reply] [Answer α] [Raise ε] (given : Option α) (operands : List String) : TsLean.JsResult ε α :=
   match r.choice with
   | none => (none : Option _)
-  | some c => match (Answer.make c (toString operands) : Option α) <|> given with
-    | some a => pure a
-    | none => (none : Option _)
+  | some c => match c.raised.bind Raise.raise with
+    | some e => TsLean.throwJs e
+    | none => match (Answer.make c (toString operands) : Option α) <|> given with
+      | some a => pure a
+      | none => (none : Option _)
 class Enc (α : Type) where
   enc : α → TsLean.TslValue
 instance : Enc TsLean.JsNum := ⟨TsLean.Oracle.encNum⟩
@@ -235,14 +243,14 @@ instance : Enc Unit := ⟨TsLean.Oracle.encUnit⟩
 instance {α : Type} [Enc α] : Enc (List α) := ⟨fun xs => .arr (xs.map Enc.enc)⟩
 def observe {α : Type} [Enc α] (run : TsLean.JsResult TsLean.TslValue α) : TsLean.Oracle.Outcome := TsLean.Oracle.observe Enc.enc id false run
 def decoded (args : List String) : List TsLean.TslValue := args.filterMap TsLean.TslValue.fromJsonString
-def choices (strs : List TsLean.JsString) (nums : List TsLean.JsNum) : List Choice :=
-  ((List.range 4).flatMap fun length =>
-    (strs.flatMap fun s => nums.flatMap fun n => [⟨none, s, n, true, length⟩, ⟨none, s, n, false, length⟩])
-    ++ (List.range 16).map fun salt => ⟨some salt, TsLean.JsString.ofString "", .int 0, true, length⟩)
-def report (key : String) (strs : List TsLean.JsString) (nums : List TsLean.JsNum) (run : Reply → TsLean.Oracle.Outcome) : IO Unit :=
+def choices (strs : List TsLean.JsString) (nums : List TsLean.JsNum) (raised : TsLean.TslValue) : List Choice :=
+  ⟨none, TsLean.JsString.ofString "", .int 0, true, 0, some raised⟩ :: ((List.range 4).flatMap fun length =>
+    (strs.flatMap fun s => nums.flatMap fun n => [⟨none, s, n, true, length, none⟩, ⟨none, s, n, false, length, none⟩])
+    ++ (List.range 16).map fun salt => ⟨some salt, TsLean.JsString.ofString "", .int 0, true, length, none⟩)
+def report (key : String) (strs : List TsLean.JsString) (nums : List TsLean.JsNum) (raised : TsLean.TslValue) (run : Reply → TsLean.Oracle.Outcome) : IO Unit :=
   let line (o : TsLean.Oracle.Outcome) : String := o.toJson.compress
   match run ⟨none⟩ with
-  | .bottom _ => IO.println ("OPEN\\t" ++ key ++ "\\t" ++ String.intercalate "\\t" (((choices strs nums).map fun c => line (run ⟨some c⟩)).eraseDups))
+  | .bottom _ => IO.println ("OPEN\\t" ++ key ++ "\\t" ++ String.intercalate "\\t" (((choices strs nums raised).map fun c => line (run ⟨some c⟩)).eraseDups))
   | o => IO.println ("DONE\\t" ++ key ++ "\\t" ++ line o)
 end UnsoundPrograms
 variable [UnsoundPrograms.Reply]`
@@ -261,7 +269,7 @@ export function answeredExternals(text: string): string {
     const [, name, binders, result] = m as unknown as [string, string, string, string]
     const operands = [...binders.matchAll(/\((p\d+) : /g)].map((p) => p[1]!)
     const variables = new Set(binders.match(/α\d+/g) ?? [])
-    const needs = [...variables].flatMap((v) => [`[UnsoundPrograms.Tell ${v}]`, ...(result.includes(v) ? [`[UnsoundPrograms.Answer ${v}]`] : [])])
+    const needs = ["[UnsoundPrograms.Raise ε]", ...[...variables].flatMap((v) => [`[UnsoundPrograms.Tell ${v}]`, ...(result.includes(v) ? [`[UnsoundPrograms.Answer ${v}]`] : [])])]
     // `freeze(o: T): T`: an operand of the result's own type is an answer where no other is known.
     const given = [...binders.matchAll(/\((p\d+) : (α\d+)\)/g)].find((p) => p[2] === result)?.[1]
     return `def ${name} ${binders} ${needs.join(" ")} : TsLean.JsResult ε ${result} := UnsoundPrograms.answer ${given === undefined ? "none" : `(some ${given})`} [${[JSON.stringify(name), ...operands.map((p) => `UnsoundPrograms.Tell.tell ${p}`)].join(", ")}]`
@@ -313,7 +321,9 @@ function runLine({ translation, declaration }: Extracted, run: Run): string {
     call = `${namespace}.entry_${index} (UnsoundPrograms.decoded [${args.join(", ")}])`
   }
   const { strs, nums } = leavesOf(run.node.value)
-  return `#eval UnsoundPrograms.report ${JSON.stringify(run.key)} [${["", "a", ...strs].map(str).join(", ")}] [${["0", "1", "2", ...nums].map((n) => `(.int (${n}))`).join(", ")}] fun [UnsoundPrograms.Reply] => ${call}`
+  // An external throws what the program throws in Node; where that is nothing, the value is one no program looks at.
+  const raised = run.node.k === "threw" ? `((UnsoundPrograms.decoded [${JSON.stringify(JSON.stringify(toJson(run.node.value)))}]).headD (.str (TsLean.JsString.ofString "raised")))` : `(.str (TsLean.JsString.ofString "raised"))`
+  return `#eval UnsoundPrograms.report ${JSON.stringify(run.key)} [${["", "a", ...strs].map(str).join(", ")}] [${["0", "1", "2", ...nums].map((n) => `(.int (${n}))`).join(", ")}] ${raised} fun [UnsoundPrograms.Reply] => ${call}`
 }
 
 /** The texts and the integers in a value: answers an external may well give. */

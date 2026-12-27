@@ -38,11 +38,11 @@ const withoutPlainMarkers = (value: unknown): unknown =>
     : value !== null && typeof value === "object"
       ? Object.fromEntries(Object.entries(value).filter(([k]) => !((value as Json)["k"] === "map" && k === "plain")).map(([k, v]) => [k, withoutPlainMarkers(v)]))
       : value
-/** A golden module without the seventh and eighth realm assumptions (T-P6-52, T-P6-54, spec 007 §10) and without those of
+/** A golden module without the seventh to ninth realm assumptions (T-P6-52, T-P6-54, T-P6-322, spec 007 §10) and without those of
  * the constants that no code outside writes (T-P6-302, spec 007 §9): the pre-bump fixtures were written before they existed;
  * they are statements of the module, not nodes a migration derives (`ownership-realm.test.ts` and
  * `reads-across-foreign-code.test.ts` pin them). */
-const withoutLaterAssumptions = (module: unknown): unknown => ({ ...(module as Json), assumptions: ((module as Json)["assumptions"] as Json[]).filter((a) => a["id"] !== "a:realm.7" && a["id"] !== "a:realm.8" && !String(a["id"]).startsWith("a:unwritten.")) })
+const withoutLaterAssumptions = (module: unknown): unknown => ({ ...(module as Json), assumptions: ((module as Json)["assumptions"] as Json[]).filter((a) => !["a:realm.7", "a:realm.8", "a:realm.9"].includes(a["id"] as string) && !String(a["id"]).startsWith("a:unwritten.")) })
 const goldens = new Map(goldenNames.map((name) => [name, withoutLaterAssumptions(withoutPlainMarkers(withoutConstants(withoutUndefinedMarkers(withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR))))))))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 

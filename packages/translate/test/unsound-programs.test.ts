@@ -183,7 +183,7 @@ describe("the judge", () => {
 
   it("the answer of an external may depend on its name and on each operand, and no external keeps its `opaque`", () => {
     expect(answeredExternals("opaque ext_f {ε : Type} {α0 : Type} (p0 : α0) (p1 : TsLean.JsNum) : TsLean.JsResult ε α0")).toBe(
-      'def ext_f {ε : Type} {α0 : Type} (p0 : α0) (p1 : TsLean.JsNum) [UnsoundPrograms.Tell α0] [UnsoundPrograms.Answer α0] : TsLean.JsResult ε α0 := UnsoundPrograms.answer (some p0) ["ext_f", UnsoundPrograms.Tell.tell p0, UnsoundPrograms.Tell.tell p1]',
+      'def ext_f {ε : Type} {α0 : Type} (p0 : α0) (p1 : TsLean.JsNum) [UnsoundPrograms.Raise ε] [UnsoundPrograms.Tell α0] [UnsoundPrograms.Answer α0] : TsLean.JsResult ε α0 := UnsoundPrograms.answer (some p0) ["ext_f", UnsoundPrograms.Tell.tell p0, UnsoundPrograms.Tell.tell p1]',
     )
     expect(() => answeredExternals("opaque ext_f : TsLean.JsNum")).toThrow("an external of another form")
   })

@@ -95,6 +95,18 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:realm.9",
+      "k": "realm",
+      "note": "no text, list, `Map`, `Set` or `bigint` grows past the greatest size the JavaScript engine allows (no `RangeError` such as `Invalid string length`; a text has at most 536870888 UTF-16 code units in Node)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/decision-fold.ts",
+        "line": 1,
+        "start": 0
+      }
     }
   ],
   "constants": [],

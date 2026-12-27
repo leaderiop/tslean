@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.25 |
+> | Revision       | 1.26 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.26 (2026-12-27): CCR-EL-431 — T-P6-322 (EL-COMP-007 revision 1.50): INV-EL-015 counts nine realm assumptions; the ninth is about the greatest sizes of the engine. |
 > | Change History | 1.25 (2026-12-27): CCR-EL-428 — T-P6-361 (EL-BEH-007 revision 1.8): INV-EL-021's closed list of core seams names the seven modules `packages/front/src/lower/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/field.ts`, `expr/index-read.ts`, `expr/union-key.ts`, `expr/var.ts`, `expr/wider-record.ts` and `expr/yield-star.ts`, in the place of that file. Nothing else reaches it, and no statement changes. The sources of the capture checks and of the implicit ToString name their modules, `expr/lambda.ts` and `expr/to-string.ts`. |
 > | Change History | 1.24 (2026-12-27): CCR-EL-430 — T-P6-372 (EL-BEH-007 revision 1.7): INV-EL-021's adapter gains `packages/translate/src/effect-types.ts`: what the translator's adapter says of a type or of a row, with no emission of an expression, moved out of `packages/translate/src/effect.ts` so that the conversions do not import the emission. The twenty-five core seams are the same files; `convert.ts`, `held-types.ts`, `stmt.ts` and `expr/ext-call.ts` reach the new module instead of `effect.ts`. |
 > | Change History | 1.23 (2026-12-27): CCR-EL-427 — T-P6-360 (EL-BEH-007 revision 1.6): INV-EL-021's closed list of core seams names the four modules `packages/translate/src/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/emit.ts`, `expr/ext-call.ts` and `expr/lib-call.ts`, in the place of that file. Nothing else reaches it, and no statement changes: twenty-five seams. |
@@ -332,7 +333,7 @@ parameter is `TSL-E305`, a field read extracts).
 
 ## INV-EL-015: Every extracted module states the realm it assumes
 
-Every TSIR module carries the eight realm assumptions `a:realm.1` … `a:realm.8`
+Every TSIR module carries the nine realm assumptions `a:realm.1` … `a:realm.9`
 (kind `realm`) with the verbatim notes of EL-COMP-007 §10, the verification
 report's assumption register lists them, and every structurally enforceable
 realm violation (a reflected realm operation, an accessor, `valueOf`,
@@ -350,15 +351,15 @@ refuses its declaration instead of being modelled.
 **Implication**: forecloses a verdict that silently depends on the realm: a
 proof about a model that a patched built-in, a Proxy, a getter or an
 interleaved `await` would contradict, with nothing in the report saying so.
-**Enforcement**: `pnpm check` step 72 (the TSIR goldens carry the eight
+**Enforcement**: `pnpm check` step 72 (the TSIR goldens carry the nine
 assumptions of every module) and the vitest phase:
-`packages/front/test/ownership-realm.test.ts` (the eight notes equal the
+`packages/front/test/ownership-realm.test.ts` (the nine notes equal the
 verbatim list of spec 007 §10, stable ids, the reflected operations and
 accessor members refused), `ownership-corpus.test.ts` (the E308 and E310
 fixtures), `adapter-async.test.ts`, `lower-expr.test.ts` (`TSL-E219`),
 `packages/cli/test/verify.test.ts` (realm, realm-6, realm-7 and realm-8 reliance rows of the
 register); REQ-EL-011 scenario BDD-S56 (`Reflect.get` is `TSL-E310`, and the
-written `program.tsir.json` states the eight assumptions verbatim, in order).
+written `program.tsir.json` states the nine assumptions verbatim, in order).
 **Related**: [BEH-EL-016](./behaviors/004-tier1-ownership.md), [ADR-EL-012](./decisions/012-tier1-ownership.md)
 
 ## INV-EL-016: A translated loop keeps its JavaScript control flow, or is refused

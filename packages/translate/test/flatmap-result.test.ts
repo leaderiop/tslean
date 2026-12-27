@@ -116,9 +116,11 @@ function guardFor(row: Row, node: unknown, mod: TsirModule): string {
   const fn = mod.functions.find((f) => f.name === row.fn)!
   const params = fn.params.map((p, i) => term(row.args[i], p.type, mod))
   const head = `-- ${row.fn}(${row.args.map(shown).join(", ")}) — Node: ${shown(node)}`
+  // A function that throws nothing by itself is generic in its error type.
+  const error = fn.throws === null ? " (ε := Empty)" : ""
   const project = projection(fn.result, mod)
   const result = project === undefined ? "v" : `(${project}) v`
-  return `${head}\n#guard (match (${row.fn} ${params.join(" ")}).run with | some (.ok v) => decide (${result} = ${projectedTerm(node, fn.result, mod)}) | _ => false)`
+  return `${head}\n#guard (match (${row.fn}${error} ${params.join(" ")}).run with | some (.ok v) => decide (${result} = ${projectedTerm(node, fn.result, mod)}) | _ => false)`
 }
 
 async function fixture(): Promise<TsirModule> {

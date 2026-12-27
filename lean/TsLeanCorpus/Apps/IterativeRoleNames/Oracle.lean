@@ -10,19 +10,19 @@ namespace TsLeanCorpus.Oracle.Apps.IterativeRoleNames
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decList TsLeanCorpus.Apps.IterativeRoleNames.Codec.dec_Record_Role__str) a0
-      pure (TsLean.Oracle.observe TsLean.Oracle.encSet TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.IterativeRoleNames.flattenAll x0))
+      pure (TsLean.Oracle.observe TsLean.Oracle.encSet TsLean.Oracle.encEmpty true (TsLeanCorpus.Apps.IterativeRoleNames.flattenAll (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/iterative-role-names.ts#flattenPermissions`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLeanCorpus.Apps.IterativeRoleNames.Codec.dec_Record_Role__str a0
-      pure (TsLean.Oracle.observe TsLean.Oracle.encSet TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions x0))
+      pure (TsLean.Oracle.observe TsLean.Oracle.encSet TsLean.Oracle.encEmpty true (TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/iterative-role-names.ts#roleNames`. -/
 def entry_2 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLeanCorpus.Apps.IterativeRoleNames.Codec.dec_Record_Role__str a0
-      pure (TsLean.Oracle.observe TsLean.Oracle.encSet TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.IterativeRoleNames.roleNames x0))
+      pure (TsLean.Oracle.observe TsLean.Oracle.encSet TsLean.Oracle.encEmpty true (TsLeanCorpus.Apps.IterativeRoleNames.roleNames (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/

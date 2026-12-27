@@ -326,15 +326,16 @@ describe("every fact kind is internally consistent (c)", () => {
     expect([...refused].sort()).toEqual([...EXPECTED_REFUSED_REALM_OPS].sort())
   })
 
-  it("`throws` is decided for every member: a writer always throws; `never` means a non-retaining read; the rules are named", () => {
+  // What each entry says is checked in Node by packages/tsir/test/built-ins-that-cannot-throw.test.ts (T-P6-322).
+  it("`throws` is decided for every member: a member of `Array` or `RegExp` that writes throws on a frozen operand; one that can throw anything has no other case", () => {
     expect(
       offending((e) => {
-        const { throws, writes, retainsArgs } = e.row.facts
-        if (!["never", "always", "unlessArgs", "unlessElementsPrimitive"].includes(throws.k)) return `unclassified throw rule ${JSON.stringify(throws)}`
-        if (writes !== null && throws.k !== "always") return "writes but is not always a throw site (a frozen operand throws)"
-        if (throws.k === "never" && (writes !== null || retainsArgs)) return "never throws although it writes or retains"
-        if (throws.k === "unlessArgs" && !(["reduce", "reduceRight"].includes(e.libMember) && e.ref.owner === "Array")) return "unlessArgs outside reduce/reduceRight"
-        if (throws.k === "unlessElementsPrimitive" && !(["join", "toString", "toSorted"].includes(e.libMember) && e.ref.owner === "Array")) return "unlessElementsPrimitive outside join/toString/toSorted"
+        const { throws, writes } = e.row.facts
+        if (throws.k === "when" && throws.cases.length === 0) return "a rule without a case (it is `never`)"
+        // An internal slot (a `Map`, a `Set`, a `Date`) takes the write whatever the integrity level.
+        if (writes?.operand === "receiver" && throws.k !== "always" && !["Map", "Set", "Date"].includes(e.ref.owner)) {
+          if (throws.k === "never" || !throws.cases.some((c) => c.error === "TypeError" && c.unless.length === 1 && c.unless[0]!.k === "writable")) return "writes but does not say that a frozen operand throws"
+        }
         return undefined
       }),
     ).toEqual([])
@@ -503,8 +504,8 @@ describe("pinned: the old mutating-member table still writes, with the same oper
  * including `new` of every constructor interface (a `prototype` property is no call target). */
 const PINNED_THROWING: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries(
   Object.entries({
-    String: "localeCompare match matchAll normalize repeat replaceAll search toLocaleLowerCase toLocaleUpperCase",
-    StringConstructor: "fromCodePoint new",
+    String: "localeCompare match matchAll normalize padEnd padStart repeat replace replaceAll search split toLocaleLowerCase toLocaleUpperCase",
+    StringConstructor: "fromCodePoint new raw",
     Number: "toExponential toFixed toLocaleString toPrecision toString",
     NumberConstructor: "new",
     BooleanConstructor: "new",
@@ -514,7 +515,7 @@ const PINNED_THROWING: Readonly<Record<string, ReadonlySet<string>>> = Object.fr
     Array: "reduce reduceRight toLocaleString with",
     ReadonlyArray: "reduce reduceRight toLocaleString with",
     ArrayConstructor: "from fromAsync new",
-    MapConstructor: "new",
+    MapConstructor: "groupBy new",
     Set: "difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference union",
     ReadonlySet: "difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference union",
     SetConstructor: "new",
@@ -562,13 +563,13 @@ describe("pinned: throw classification of every member of the non-retaining owne
 
   it("`reduce` / `reduceRight` throw unless an initial value is given", () => {
     for (const id of ["Array", "ReadonlyArray"].flatMap((s) => ["reduce", "reduceRight"].map((m) => `lib:es/${s}#prototype.${m}`))) {
-      expect(builtinRow(builtinRef(id)!).facts.throws, id).toEqual({ k: "unlessArgs", atLeast: 2, error: "TypeError" })
+      expect(builtinRow(builtinRef(id)!).facts.throws, id).toEqual({ k: "when", cases: [{ error: "TypeError", unless: [{ k: "argsAtLeast", n: 2 }] }] })
     }
   })
 
   it("`join` / `toString` / `toSorted` throw unless every element is primitive", () => {
     for (const id of ["Array", "ReadonlyArray"].flatMap((s) => ["join", "toString", "toSorted"].map((m) => `lib:es/${s}#prototype.${m}`))) {
-      expect(builtinRow(builtinRef(id)!).facts.throws, id).toEqual({ k: "unlessElementsPrimitive" })
+      expect(builtinRow(builtinRef(id)!).facts.throws, id).toMatchObject({ k: "when", cases: [{ error: "anything", unless: expect.arrayContaining([{ k: "elementsPrimitive" }]) }] })
     }
   })
 })
@@ -615,11 +616,11 @@ describe("pinned: the other fact kinds of the old tables (d)", () => {
   })
 
   it("the constructors and factories of the non-retaining owners can throw (the instance classification of the owner does not reach them)", () => {
-    for (const id of ["lib:es/ArrayConstructor#constructor", "lib:es/ArrayConstructor#from", "lib:es/ArrayConstructor#fromAsync", "lib:es/StringConstructor#fromCodePoint", "lib:es/BigIntConstructor#asIntN", "lib:es/BigIntConstructor#asUintN", "lib:es/MapConstructor#constructor"]) {
-      expect(row(id).facts.throws.k, id).toBe("always")
-    }
+    for (const id of ["lib:es/ArrayConstructor#constructor", "lib:es/ArrayConstructor#fromAsync", "lib:es/MapConstructor#constructor"]) expect(row(id).facts.throws.k, id).toBe("always")
+    // these say when (T-P6-322)
+    for (const id of ["lib:es/ArrayConstructor#from", "lib:es/StringConstructor#fromCodePoint", "lib:es/StringConstructor#raw", "lib:es/BigIntConstructor#asIntN", "lib:es/BigIntConstructor#asUintN"]) expect(row(id).facts.throws.k, id).toBe("when")
     // the pure factories keep the owner's classification
-    for (const id of ["lib:es/ArrayConstructor#of", "lib:es/ArrayConstructor#isArray", "lib:es/StringConstructor#raw"]) expect(row(id).facts.throws.k, id).toBe("never")
+    for (const id of ["lib:es/ArrayConstructor#of", "lib:es/ArrayConstructor#isArray"]) expect(row(id).facts.throws.k, id).toBe("never")
   })
 
   it("the Object statics that only read are non-retaining and cannot throw on an object operand (the old non-retaining Object statics)", () => {

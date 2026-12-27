@@ -1,6 +1,6 @@
 import type { LibModelId, TsirExpr, TsirType } from "../schema.ts"
 import type { BuiltinRef, Placement } from "./ref.ts"
-import { builtinRef } from "./ref.ts"
+import { builtinRef, GLOBAL_OWNER } from "./ref.ts"
 import { isRegExpValueType } from "./regex.ts"
 
 export type FlowSource = "element" | "index" | "receiver" | "accumulator" | "key" | "value" | "result"
@@ -31,11 +31,52 @@ export type ElementSource =
   | { readonly elementsOf: "receiver" | number; readonly through?: number; readonly unless?: number; readonly spread?: "arrayOrElement" }
   | { readonly arg: number; readonly spread?: "arrayOrElement" }
 export type BuiltinError = "TypeError" | "RangeError" | "SyntaxError"
+/** What must hold of a call for one of its throws not to happen. Each is judged on the call's TSIR alone (`throws.ts`); one
+ * that cannot be judged does not hold. What an argument IS (`argsAtMost`, `integerArg`, `textArg`, `textFits`) is read from what the
+ * program computes and never from a type, because a cast, a type predicate or a caller can claim the type `2` of a 200 and the
+ * model does not test the claim. Which KIND it has is read from its type: the model tests that, so a value of another kind
+ * leaves the model.
+ *  - `argsAtMost` / `argsAtLeast`: the number of arguments, trailing `undefined` ones not counted for `argsAtMost`;
+ *  - `integerArg`: the integer part of argument `arg` (`"every"`: each one) lies in `min` to `max`, or the argument is absent
+ *    or `undefined` where the member has a default; `whole`: the argument itself must be an integer;
+ *  - `textArg`: argument `arg` is absent, `undefined` or one of `values`;
+ *  - `textFits`: the arguments do not by themselves make a text longer than {@link GREATEST_TEXT_LENGTH}. The one condition
+ *    that holds when nothing is known: that no text passes the limit is a realm assumption (spec 007 §10), so a throw is
+ *    named only where the call shows the assumption to be false;
+ *  - `argOf`: the type of argument `arg` is of one of the kinds;
+ *  - `argsPrimitive`: every argument from `from` on is a primitive, so converting it runs no user code;
+ *  - `elementsPrimitive`: so is every element of the receiver;
+ *  - `writable`: the call writes nothing, or it writes storage that no integrity level restricts (the caller says which). */
+export type ThrowCondition =
+  | { readonly k: "argsAtMost"; readonly n: number }
+  | { readonly k: "argsAtLeast"; readonly n: number }
+  | { readonly k: "integerArg"; readonly arg: number | "every"; readonly min: number; readonly max: number; readonly whole?: true }
+  | { readonly k: "textArg"; readonly arg: number; readonly values: readonly string[] }
+  | { readonly k: "textFits"; readonly by: "padding" | "repeating" }
+  | { readonly k: "argOf"; readonly arg: number; readonly kinds: readonly ThrowArgKind[] }
+  | { readonly k: "argsPrimitive"; readonly from: number }
+  | { readonly k: "elementsPrimitive" }
+  | { readonly k: "writable" }
+/** The kinds of argument a {@link ThrowCondition} tells apart. `iterable`: a value whose iterator is the built-in one (an
+ * array, a tuple, a text, a `Map`, a `Set`, or a live iterator of one of these); `record`: a declared object. */
+export type ThrowArgKind = "primitive" | "regexp" | "function" | "map" | "set" | "array" | "record" | "iterable"
+/** One error a member throws by itself (`anything`: user code runs, or the error is not one the table names), unless one of
+ * the conditions holds. */
+export interface PossibleThrow {
+  readonly error: BuiltinError | "anything"
+  readonly unless: readonly ThrowCondition[]
+}
+/** What a member can throw by itself, read from the ECMAScript text (T-P6-322). What a callback throws is the callback's
+ * own and is counted where it is written or named. The table is about the language: that a program stays inside the
+ * limits of its engine (the stack, the greatest length of a text or a list) is a realm assumption (spec 007 §10). A row names
+ * such an error only where the arguments alone pass the limit (`textFits`).
+ *  - `never`: nothing;
+ *  - `when`: each of `cases` unless one of its conditions holds;
+ *  - `always`: anything. A member with no entry is `always`. */
 export type ThrowRule =
   | { readonly k: "never" }
-  | { readonly k: "always"; readonly error?: BuiltinError }
-  | { readonly k: "unlessArgs"; readonly atLeast: number; readonly error: BuiltinError }
-  | { readonly k: "unlessElementsPrimitive" }
+  | { readonly k: "when"; readonly cases: readonly PossibleThrow[] }
+  | { readonly k: "always" }
 export type ResultRelation =
   | { readonly k: "fresh" }
   | { readonly k: "operand"; readonly operand: "receiver" | "arg0" }
@@ -201,23 +242,125 @@ const ALL_NAMES: ReadonlyMap<string, NameEntry> = (() => {
 const NON_RETAINING_OWNERS: ReadonlySet<string> = new Set(["String", "Number", "Boolean", "BigInt", "Math", "JSON", "Array", "ReadonlyArray", "Map", "ReadonlyMap", "Set", "ReadonlySet"])
 const NON_RETAINING_OBJECT_STATICS: ReadonlySet<string> = new Set(["keys", "values", "entries", "hasOwn", "getOwnPropertyNames", "isFrozen", "isSealed", "isExtensible"])
 
-/** `params.ts#THROWING_READS`/`NEEDS_INITIAL`/`ELEMENT_TO_STRING`: a
- * non-retaining owner's member that CAN throw by itself (ECMA-262's
- * algorithm text), beyond the shape refusals the front end already enforces. */
-const THROWING_READS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
-  Object.entries({
-    String: "localeCompare match matchAll normalize repeat replaceAll search toLocaleLowerCase toLocaleUpperCase",
-    Number: "toExponential toFixed toLocaleString toPrecision toString",
-    BigInt: "toLocaleString toString",
-    JSON: "parse stringify",
-    Array: "reduce reduceRight toLocaleString with",
-    ReadonlyArray: "reduce reduceRight toLocaleString with",
-    Set: "difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference union",
-    ReadonlySet: "difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference union",
-  }).map(([owner, members]) => [owner, new Set(members.split(" "))]),
-)
-const NEEDS_INITIAL: ReadonlySet<string> = new Set(["reduce", "reduceRight"])
-const ELEMENT_TO_STRING: ReadonlySet<string> = new Set(["join", "toString", "toSorted"])
+const words = (text: string): readonly string[] => text.split(/\s+/).filter((word) => word !== "")
+
+/** The greatest number of UTF-16 code units of a text in V8, on a 64-bit machine (`String::kMaxLength`, `(1 << 29) - 24`, in
+ * V8's `include/v8-primitive.h`; Node gives it as `buffer.constants.MAX_STRING_LENGTH`). ECMA-262 §6.1.4 allows 2 ** 53 - 1; an
+ * engine with a smaller limit than V8's is outside the realm assumption. */
+export const GREATEST_TEXT_LENGTH = 2 ** 29 - 24
+
+const NEVER: ThrowRule = { k: "never" }
+const ALWAYS: ThrowRule = { k: "always" }
+const when = (...cases: readonly PossibleThrow[]): ThrowRule => ({ k: "when", cases })
+const throwing = (error: PossibleThrow["error"], ...unless: readonly ThrowCondition[]): PossibleThrow => ({ error, unless })
+const argOf = (arg: number, ...kinds: readonly ThrowArgKind[]): ThrowCondition => ({ k: "argOf", arg, kinds })
+/** A write of a frozen or sealed operand is a `TypeError` (ECMA-262 §7.3.4 Set with `throw` true, §7.3.9 DeletePropertyOrThrow). */
+const UNLESS_WRITABLE = throwing("TypeError", { k: "writable" })
+/** ToString of each element runs the element's own `toString`; a comparator is called in its place. */
+const ELEMENTS_TO_STRING = throwing("anything", { k: "elementsPrimitive" })
+const ELEMENTS_COMPARED = throwing("anything", { k: "elementsPrimitive" }, argOf(0, "function"))
+/** Locales and options: a bad tag is a `RangeError`, a bad list a `TypeError`, and an option is read with ToString (ECMA-402
+ * §9.2.1, §9.2.11). */
+const LOCALES = (from: number): PossibleThrow => throwing("anything", { k: "argsAtMost", n: from })
+const digits = (min: number, max: number): ThrowRule => when(throwing("RangeError", { k: "integerArg", arg: 0, min, max }))
+/** A pattern that is neither a text nor a `RegExp` is an object whose own `Symbol.split` / `Symbol.replace` / … runs. */
+const PATTERN = throwing("anything", argOf(0, "primitive", "regexp"))
+/** `new RegExp(text)`: a text that is no pattern. */
+const PATTERN_TEXT = throwing("SyntaxError", argOf(0, "regexp"))
+/** A `RegExp` without `g` (§22.1.3.14 step 2.b.iii, §22.1.3.20 step 2.b.iii). */
+const GLOBAL_PATTERN = throwing("TypeError", argOf(0, "primitive"))
+
+/** What each member throws by itself, by canonical owner and placement: {@link ThrowRule}.
+ * `built-ins-that-cannot-throw.test.ts` runs every entry in Node. */
+const THROWS: ReadonlyMap<string, ThrowRule> = (() => {
+  const table: readonly (readonly [owner: string, placement: Placement, members: string, rule: ThrowRule])[] = [
+    // §22.1.3: `this` is a text and the arguments are texts and numbers by the signatures, whose conversions throw nothing.
+    ["String", "instance", "at charAt charCodeAt codePointAt concat endsWith includes indexOf isWellFormed lastIndexOf length slice startsWith substring toLowerCase toString toUpperCase toWellFormed trim trimEnd trimStart valueOf", NEVER],
+    // §B.2.2.
+    ["String", "instance", "anchor big blink bold fixed fontcolor fontsize italics link small strike sub substr sup trimLeft trimRight", NEVER],
+    ["String", "instance", "padEnd padStart", when(throwing("RangeError", { k: "textFits", by: "padding" }))],
+    ["String", "instance", "repeat", when(throwing("RangeError", { k: "integerArg", arg: 0, min: 0, max: Number.MAX_VALUE }), throwing("RangeError", { k: "textFits", by: "repeating" }))], // §22.1.3.18 step 4
+    ["String", "instance", "normalize", when(throwing("RangeError", { k: "textArg", arg: 0, values: ["NFC", "NFD", "NFKC", "NFKD"] }))], // §22.1.3.15 step 5
+    ["String", "instance", "localeCompare", when(LOCALES(1))],
+    ["String", "instance", "toLocaleLowerCase toLocaleUpperCase", when(LOCALES(0))],
+    // A `RegExp` argument is written (`lastIndex`), so a frozen one throws.
+    ["String", "instance", "split", when(PATTERN)],
+    ["String", "instance", "replace", when(PATTERN, UNLESS_WRITABLE)],
+    ["String", "instance", "match search", when(PATTERN, PATTERN_TEXT, UNLESS_WRITABLE)],
+    ["String", "instance", "matchAll", when(PATTERN, PATTERN_TEXT, GLOBAL_PATTERN)],
+    ["String", "instance", "replaceAll", when(PATTERN, GLOBAL_PATTERN)],
+    ["String", "static", "fromCharCode", NEVER],
+    ["String", "static", "fromCodePoint", when(throwing("RangeError", { k: "integerArg", arg: "every", min: 0, max: 0x10ffff, whole: true }))], // §22.1.2.2 steps 2.b-c
+    ["String", "static", "raw", when(throwing("anything", { k: "argsPrimitive", from: 1 }))], // §22.1.2.4 step 6.c: ToString of each substitution
+
+    ["Number", "instance", "toFixed toExponential", digits(0, 100)], // §21.1.3.2 step 5, §21.1.3.3 step 4
+    ["Number", "instance", "toPrecision", digits(1, 100)], // §21.1.3.5 step 5
+    ["Number", "instance", "toString", digits(2, 36)], // §21.1.3.6 step 4
+    ["Number", "instance", "toLocaleString", when(LOCALES(0))],
+    ["Number", "instance", "valueOf", NEVER],
+    ["Number", "static", "EPSILON MAX_SAFE_INTEGER MAX_VALUE MIN_SAFE_INTEGER MIN_VALUE NEGATIVE_INFINITY NaN POSITIVE_INFINITY isFinite isInteger isNaN isSafeInteger parseFloat parseInt", NEVER],
+    ["BigInt", "instance", "toString", digits(2, 36)],
+    ["BigInt", "instance", "toLocaleString", when(LOCALES(0))],
+    ["BigInt", "instance", "valueOf", NEVER],
+    ["BigInt", "static", "asIntN asUintN", digits(0, Number.MAX_SAFE_INTEGER)], // §7.1.22 ToIndex
+    ["Boolean", "instance", "valueOf", NEVER],
+    // §21.3: these convert numbers. A member that is not named (`sumPrecise` runs an iterator) can throw anything.
+    ["Math", "static", "E LN10 LN2 LOG10E LOG2E PI SQRT1_2 SQRT2", NEVER],
+    ["Math", "static", "abs acos acosh asin asinh atan atan2 atanh cbrt ceil clz32 cos cosh exp expm1 f16round floor fround hypot imul log log10 log1p log2 max min pow random round sign sin sinh sqrt tan tanh trunc", NEVER],
+
+    // §23.1.3. A callback's throws are its own.
+    ["Array", "instance", "at concat entries every filter find findIndex findLast findLastIndex flat flatMap forEach includes indexOf keys lastIndexOf length map slice some toReversed toSpliced values", NEVER],
+    ["Array", "instance", "reduce reduceRight", when(throwing("TypeError", { k: "argsAtLeast", n: 2 }))], // §23.1.3.24 step 4: an empty array and no initial value
+    ["Array", "instance", "with", when(throwing("RangeError"))], // §23.1.3.39 step 6: the length decides
+    ["Array", "instance", "join toString", when(ELEMENTS_TO_STRING)],
+    ["Array", "instance", "toLocaleString", when(ELEMENTS_TO_STRING, LOCALES(0))],
+    ["Array", "instance", "toSorted", when(ELEMENTS_COMPARED)],
+    ["Array", "instance", "copyWithin fill pop push reverse shift splice unshift", when(UNLESS_WRITABLE)],
+    ["Array", "instance", "sort", when(ELEMENTS_COMPARED, UNLESS_WRITABLE)],
+    ["Array", "static", "isArray of", NEVER],
+    ["Array", "static", "from", when(throwing("anything", argOf(0, "iterable")))],
+
+    // §24.1.3, §24.2.4: an update writes an internal slot, which no integrity level restricts.
+    ["Map", "instance", "clear delete entries forEach get has keys set size values", NEVER],
+    ["Map", "static", "groupBy", when(throwing("anything", argOf(0, "iterable")))],
+    ["Set", "instance", "add clear delete entries forEach has keys size values", NEVER],
+    // §24.2.1.2 GetSetRecord reads `size`, `has` and `keys` of the other operand.
+    ["Set", "instance", "difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference union", when(throwing("anything", argOf(0, "set", "map")))],
+
+    // §21.4.4: the setters store in an internal slot too.
+    ["Date", "instance", ["FullYear", "Month", "Date", "Hours", "Minutes", "Seconds", "Milliseconds"].flatMap((f) => [`get${f}`, `getUTC${f}`, `set${f}`, `setUTC${f}`]).join(" "), NEVER],
+    ["Date", "instance", "getDay getTime getTimezoneOffset getUTCDay getYear setTime setYear toDateString toJSON toString toTimeString toUTCString valueOf", NEVER],
+    ["Date", "instance", "toISOString", when(throwing("RangeError"))], // §21.4.4.36 step 4: no time value
+    ["Date", "instance", "toLocaleDateString toLocaleString toLocaleTimeString", when(LOCALES(0))],
+    ["Date", "static", "UTC now parse", NEVER],
+
+    // §22.2.6. `exec` and `test` write `lastIndex`.
+    ["RegExp", "instance", "dotAll flags global hasIndices ignoreCase lastIndex multiline source sticky unicode unicodeSets", NEVER],
+    ["RegExp", "instance", "exec test", when(UNLESS_WRITABLE)],
+
+    // §20.1.2: ToObject throws for `null` and `undefined` only, which the signatures exclude.
+    ["Object", "static", "entries getOwnPropertyNames hasOwn is isExtensible isFrozen isSealed keys values", NEVER],
+    // §7.3.15 SetIntegrityLevel fails on a typed array with elements and in a trap of a `Proxy`.
+    ["Object", "static", "freeze preventExtensions seal", when(throwing("TypeError", argOf(0, "primitive", "array", "map", "set", "record")))],
+    ["Reflect", "static", "has", NEVER],
+    // §19.2, §20-§22: the global functions with a form convert a primitive (`es/globals.ts`).
+    [GLOBAL_OWNER, "static", "Boolean Number String isFinite isNaN parseFloat parseInt", NEVER],
+    // §25.5.1: a text that is no JSON. A reviver is a callback, over objects the call has just built.
+    ["JSON", "static", "parse", when(throwing("SyntaxError"))],
+  ]
+  const rules = new Map<string, ThrowRule>()
+  for (const [owner, placement, members, rule] of table) {
+    for (const member of words(members)) {
+      const key = rowKey(owner, placement, member)
+      if (rules.has(key)) throw new Error(`builtins: two throw rules for ${key}`)
+      rules.set(key, rule)
+    }
+  }
+  return rules
+})()
+
+/** The throw rule of a member: its entry in {@link THROWS}, where a read-only view is its owner, else anything. */
+const throwRule = (ref: BuiltinRef): ThrowRule => THROWS.get(rowKey(ref.owner.replace(/^Readonly(?=Array$|Map$|Set$)/, ""), ref.placement, ref.member)) ?? ALWAYS
 
 /** `mutating-members.ts#FRESH_RESULTS` + D-09's `result: "fresh"` reading,
  * plus `exact.ts`'s live-view and `valueOf` members (`result: "view"` /
@@ -532,18 +675,12 @@ function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
   const indirect = INDIRECT.get(ref.owner)?.has(ref.member) === true || mutating?.indirect === true
   // Typed arrays are NOT in `NON_RETAINING_OWNERS` (the old table never
   // classified them as non-retaining): every typed-array member retains its
-  // arguments and may throw, conservatively, exactly like any other
+  // arguments, conservatively, exactly like any other
   // unrecognised-for-retention owner.
   const knownNonRetaining = NON_RETAINING_OWNERS.has(ref.owner)
   const objectStaticNonRetaining = ref.owner === "Object" && ref.placement === "static" && NON_RETAINING_OBJECT_STATICS.has(ref.member)
   const retainsArgs = writes !== null ? true : objectStaticNonRetaining ? false : knownNonRetaining ? false : true
-  let throws: ThrowRule
-  if (writes !== null) throws = { k: "always" }
-  else if (ELEMENT_TO_STRING.has(ref.member) && (ref.owner === "Array" || ref.owner === "ReadonlyArray")) throws = { k: "unlessElementsPrimitive" }
-  else if (NEEDS_INITIAL.has(ref.member) && (ref.owner === "Array" || ref.owner === "ReadonlyArray")) throws = { k: "unlessArgs", atLeast: 2, error: "TypeError" }
-  else if (knownNonRetaining && THROWING_READS.get(ref.owner)?.has(ref.member) === true) throws = { k: "always", error: "TypeError" }
-  else if (knownNonRetaining) throws = { k: "never" }
-  else throws = { k: "always" }
+  const throws = throwRule(ref)
   const result: ResultRelation =
     // A constructor allocates the object it returns (`new Map()`, `new Set(xs)`) unless its owner is in the closed
     // `NON_FRESH_CONSTRUCTOR_RESULTS` table (`Object(o)` returns `o`, `Proxy` wraps its target, a typed array / `DataView` views a buffer).

@@ -39,7 +39,7 @@ def grantsWhole {ε : Type} (tails : (List (List TsLean.JsString))) : TsLean.JsR
             pure ((if eq_3 then TsLean.Array.getIndex tail (TsLean.JsNum.int 0) else (some (TsLean.JsString.ofUtf16 ""))) == (TsLean.JsString.ofUtf16 "**"))) tails
         pure someM_4
     return or_5
-def groupByHead (tails : (List (List TsLean.JsString))) : TsLean.JsResult TsLean.TslValue (TsLean.JsMap (List (List TsLean.JsString))) :=
+def groupByHead {ε : Type} (tails : (List (List TsLean.JsString))) : TsLean.JsResult ε (TsLean.JsMap (List (List TsLean.JsString))) :=
   do
     let mut groups := (TsLean.JsMap.empty : (TsLean.JsMap (List (List TsLean.JsString))))
     for tail in tails do
@@ -61,7 +61,7 @@ def groupByHead (tails : (List (List TsLean.JsString))) : TsLean.JsResult TsLean
 def isPlainObject {ε : Type} (value : TsLean.Unknown) : TsLean.JsResult ε Bool :=
   do
     return ((((TsLean.Unknown.typeOf value) == (TsLean.JsString.ofUtf16 "object")) && (!(TsLean.Unknown.isNull value))) && (!(TsLean.Unknown.isArray value)))
-def projectRec (value : (TsLean.JsMap TsLean.Unknown)) (tails : (List (List TsLean.JsString))) : TsLean.JsResult TsLean.TslValue (Option (TsLean.JsMap TsLean.Unknown)) :=
+def projectRec {ε : Type} (value : (TsLean.JsMap TsLean.Unknown)) (tails : (List (List TsLean.JsString))) : TsLean.JsResult ε (Option (TsLean.JsMap TsLean.Unknown)) :=
   do
     let grantsWhole_11 ← TsLeanCorpus.Apps.FieldPathProject.grantsWhole tails
     if grantsWhole_11 then
@@ -112,7 +112,7 @@ def projectRec (value : (TsLean.JsMap TsLean.Unknown)) (tails : (List (List TsLe
       return (if eq_34 then none else (some (TsLean.JsMap.fromEntries entries)))
     return none
 partial_fixpoint
-def project (data : (TsLean.JsMap TsLean.Unknown)) (specs : (List TsLean.JsString)) : TsLean.JsResult TsLean.TslValue (TsLean.JsMap TsLean.Unknown) :=
+def project {ε : Type} (data : (TsLean.JsMap TsLean.Unknown)) (specs : (List TsLean.JsString)) : TsLean.JsResult ε (TsLean.JsMap TsLean.Unknown) :=
   do
     let mapM_36 ← TsLean.Array.mapM (fun (s : TsLean.JsString) => do
         let split_35 ← TsLean.JsString.split s (some (TsLean.JsString.ofUtf16 ".")) none

@@ -16,7 +16,7 @@ import { classified } from "./members.ts"
 //
 // Every other global function binding the lib declares is listed with the conservative facts and no form (D-03 §3:
 // "each owner lists its lib members exhaustively"); a call of one stays `TSL-E213` (no origin is built for it).
-const PRIMITIVE: Partial<BuiltinFacts> = { result: { k: "value" }, retainsArgs: false, throws: { k: "never" } }
+const PRIMITIVE: Partial<BuiltinFacts> = { result: { k: "value" }, retainsArgs: false }
 
 const fn = (member: string, spec: string): RowSeed => ({ owner: GLOBAL_OWNER, member, placement: "static", facts: PRIMITIVE, forms: [`${GLOBAL_OWNER}.${member}`], spec })
 

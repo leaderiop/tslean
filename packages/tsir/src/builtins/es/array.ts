@@ -1,6 +1,6 @@
 import { registerArea } from "../catalogue.ts"
 import type { BuiltinFacts, RowSeed } from "../catalogue.ts"
-import { classified, FROM_CALLBACK, REDUCE_CALLBACK, THROWS_ALWAYS } from "./members.ts"
+import { classified, FROM_CALLBACK, REDUCE_CALLBACK } from "./members.ts"
 
 const instance = (owner: "Array" | "ReadonlyArray", member: string, forms: readonly string[], spec: string, facts: Partial<BuiltinFacts> = {}): RowSeed => ({
   owner,
@@ -41,8 +41,8 @@ rows.push({ owner: "Array", member: "isArray", placement: "static", facts: {}, f
 // `ArrayConstructor` (the canonical owner `Array` merges the three spellings;
 // `ReadonlyArray` lacks the mutators, as the lib test records per spelling).
 // `Array.of` is a pure factory (the non-retaining classification of its
-// owner holds); `Array.from` / `fromAsync` / the constructor can throw (a `RangeError` for an array-like of length 2 ** 32, an invalid
-// `new Array(n)`), exactly as the old `THROWING_READS` classified `ArrayConstructor`.
+// owner holds); what `Array.from` can throw is in `catalogue.ts`'s throw table, and `fromAsync` and the
+// constructor (an invalid `new Array(n)` is a `RangeError`) have no entry there, so they can throw anything.
 registerArea(
   classified(rows, [
     { owner: "Array", placement: "instance", spec: "ECMA-262 §23.1.3.25 Array.prototype.reduceRight", names: "reduceRight", facts: REDUCE_CALLBACK },
@@ -55,14 +55,14 @@ registerArea(
     },
     { owner: "Array", placement: "instance", spec: "ECMA-262 §23.1.3 Properties of the Array Prototype Object", names: "length" },
     { owner: "Array", placement: "static", spec: "ECMA-262 §23.1.2 Properties of the Array Constructor", names: "of" },
-    { owner: "Array", placement: "static", spec: "ECMA-262 §23.1.2.1 Array.from", names: "from", facts: { ...THROWS_ALWAYS, ...FROM_CALLBACK } },
+    { owner: "Array", placement: "static", spec: "ECMA-262 §23.1.2.1 Array.from", names: "from", facts: FROM_CALLBACK },
     {
       owner: "Array",
       placement: "static",
       spec: "TC39 proposal-array-from-async (Array.fromAsync, ES2026): the callback runs after the call returns",
       names: "fromAsync",
-      facts: { ...THROWS_ALWAYS, ...FROM_CALLBACK, callbacksRunSynchronously: false },
+      facts: { ...FROM_CALLBACK, callbacksRunSynchronously: false },
     },
-    { owner: "Array", placement: "constructor", spec: "ECMA-262 §23.1.1 The Array Constructor", names: "constructor", facts: THROWS_ALWAYS },
+    { owner: "Array", placement: "constructor", spec: "ECMA-262 §23.1.1 The Array Constructor", names: "constructor" },
   ]),
 )

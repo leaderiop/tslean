@@ -59,9 +59,3 @@ export const GROUP_BY_CALLBACK: Partial<BuiltinFacts> = { callbacks: [{ arg: 1, 
 export const SORT_CALLBACK: Partial<BuiltinFacts> = { callbacks: [{ arg: 0, params: ["element", "element"], result: null }] }
 /** `Array.from(items, mapfn)` / `TypedArray.from(items, mapfn)`: `mapfn(element, index)` builds the result's elements. */
 export const FROM_CALLBACK: Partial<BuiltinFacts> = { callbacks: [{ arg: 1, params: ["element", "index"], result: "resultElement" }] }
-/** A built-in that can throw on the arguments it validates (a `RangeError` for a bad length or code
- * point, a `TypeError` for a Symbol): the constructors and the static factories of the owners whose
- * instance members are non-retaining reads. `canonicalOwner` merges `ArrayConstructor` into `Array`,
- * so the instance classification of the owner would otherwise reach them; the lib test (per SPELLED
- * owner) pins the old `THROWING_READS` entries of the `*Constructor` interfaces. */
-export const THROWS_ALWAYS: Partial<BuiltinFacts> = { throws: { k: "always" } }

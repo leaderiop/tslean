@@ -45,6 +45,8 @@ namespace TsLeanProofs.GroupByHead
 
 open TsLean TsLeanCorpus.Apps.GroupByHead
 
+variable {ε : Type}
+
 /-- The map the builder fills. -/
 abbrev Groups := JsMap (List (List JsString))
 
@@ -80,7 +82,7 @@ theorem forIn_step {ε : Type} (f : List JsString → Groups → JsResult ε (Fo
 
 /-- The emitted function is the model. -/
 theorem groupByHead_eq (tails : List (List JsString)) :
-    groupByHead tails = pure (model tails) := by
+    groupByHead (ε := ε) tails = pure (model tails) := by
   unfold groupByHead model
   simp only []
   rw [forIn_step]
@@ -190,18 +192,18 @@ theorem model_mem (tails : List (List JsString)) (h : JsString) (t : List JsStri
   foldl_step_mem tails JsMap.empty h t hin
 
 /-- No tails, no groups. -/
-theorem groupByHead_nil : groupByHead [] = pure JsMap.empty := rfl
+theorem groupByHead_nil : groupByHead (ε := ε) [] = pure JsMap.empty := rfl
 
 /-- An empty tail (no head) is dropped, never grouped under a placeholder key. -/
 theorem groupByHead_drops_empty (rest : List (List JsString)) :
-    groupByHead ([] :: rest) = groupByHead rest := by
+    groupByHead (ε := ε) ([] :: rest) = groupByHead (ε := ε) rest := by
   unfold groupByHead
   simp [List.forIn_cons, Array.getIndex, Array.canonicalIndex?]
 
 /-- The load-bearing promise at the entry point: every non-empty tail `h :: t` is reachable in the group of `h`. -/
 theorem groupByHead_mem (tails : List (List JsString)) (h : JsString) (t : List JsString)
     (hin : (h :: t) ∈ tails) :
-    ∃ m vs, groupByHead tails = pure m ∧ m.get (.str h) = some vs ∧ t ∈ vs := by
+    ∃ m vs, groupByHead (ε := ε) tails = pure m ∧ m.get (.str h) = some vs ∧ t ∈ vs := by
   obtain ⟨vs, hk, hx⟩ := foldl_step_mem tails JsMap.empty h t hin
   exact ⟨_, vs, groupByHead_eq tails, hk, hx⟩
 
@@ -211,7 +213,7 @@ def sx (x : String) : JsString := JsString.ofUtf16 x
 /-- Node: `groupByHead([["a","x"],["b","y"],["a","z"]])` is `Map {"a" => [["x"],["z"]], "b" => [["y"]]}`: the shared
 head accumulates both tails in encounter order, the new head is appended after it. -/
 theorem groupByHead_witness :
-    groupByHead [[sx "a", sx "x"], [sx "b", sx "y"], [sx "a", sx "z"]] =
+    groupByHead (ε := ε) [[sx "a", sx "x"], [sx "b", sx "y"], [sx "a", sx "z"]] =
       pure ⟨[(.str (sx "a"), [[sx "x"], [sx "z"]]), (.str (sx "b"), [[sx "y"]])]⟩ := by
   rw [groupByHead_eq]
   congr 1
@@ -220,7 +222,7 @@ theorem groupByHead_witness :
 /-- Node: `groupByHead([["a"],[],["a","q"]])` is `Map {"a" => [[], ["q"]]}`: a one-segment tail groups the empty rest,
 the empty tail is dropped. -/
 theorem groupByHead_witness_empty_rest :
-    groupByHead [[sx "a"], [], [sx "a", sx "q"]] = pure ⟨[(.str (sx "a"), [[], [sx "q"]])]⟩ := by
+    groupByHead (ε := ε) [[sx "a"], [], [sx "a", sx "q"]] = pure ⟨[(.str (sx "a"), [[], [sx "q"]])]⟩ := by
   rw [groupByHead_eq]
   congr 1
 

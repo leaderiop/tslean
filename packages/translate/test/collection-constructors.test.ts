@@ -95,8 +95,8 @@ describe("the constructor forms are translated (T-BLT-08, T-P2-59)", () => {
       expectOk(`copySize (ε := Empty) ${ruleMap(entries)}`, `(n ${js.copySize!(new Map(entries))})`)
     }
     // A duplicate key: the last write wins, the key keeps its first position, so two entries and "a" holds r2.
-    expectOk(`copyDuplicateSize (rule "x" 1) (rule "y" 2)`, `(n ${js.copyDuplicateSize!(r1, r2)})`)
-    expectOk(`copyDuplicateLevel (rule "x" 1) (rule "y" 2)`, num(js.copyDuplicateLevel!(r1, r2) as number))
+    expectOk(`copyDuplicateSize (ε := Empty) (rule "x" 1) (rule "y" 2)`, `(n ${js.copyDuplicateSize!(r1, r2)})`)
+    expectOk(`copyDuplicateLevel (ε := Empty) (rule "x" 1) (rule "y" 2)`, num(js.copyDuplicateLevel!(r1, r2) as number))
     expect(js.copyDuplicateLevel!(r1, r2)).toBe(2)
     // new Map(m) over a number map.
     for (const ps of [[], [["a", 1]], [["a", 1], ["b", 2]]] as [string, number][][]) {

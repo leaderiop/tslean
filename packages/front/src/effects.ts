@@ -1,12 +1,73 @@
-import { clockConstantProblem, clockReaders, clockUseProblem, clockUses, exprParts, isPrimitiveType, walkExpr, walkStmts, type DeclId, type LocalId, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirVisitor } from "@ts-lean/tsir"
+import { clockConstantProblem, clockReaders, clockUseProblem, clockUses, exprParts, isPrimitiveType, programTypeTable, unaliased, walkExpr, walkStmts, type DeclId, type LocalId, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirVisitor } from "@ts-lean/tsir"
+import { builtinCallThrows, builtinRef, type ThrowContext, type TypeResolver } from "@ts-lean/tsir/builtins"
+import { findReceiverMutations } from "./lower/receiver-mutation.ts"
 import { programFreshResults } from "./ownership/local.ts"
 import { isFreshStorage, NO_FRESH_RESULTS, valueRoots, writeCallOf, type FreshResults, type ValueRoots } from "./value-sources.ts"
 
+/** Resolves the alias refs of the program's types, for the catalogue's call-form selection and its throw conditions. */
+export function programTypeResolver(program: TsirProgram): TypeResolver {
+  const decls = programTypeTable(program.modules)
+  const table = { resolve: (id: string) => decls.decl(id) }
+  return {
+    resolve: (type) => unaliased(type, table),
+    declares: (type: TsirType) => {
+      const resolved = unaliased(type, table)
+      return resolved.k === "ref" && (decls.decl(resolved.decl) ?? { k: "alias" }).k !== "alias"
+    },
+  }
+}
+
+/** What the program says of a library call for the catalogue's throw conditions (`builtinCallThrows`, T-P6-322).
+ *
+ * A write throws where the storage is frozen or sealed. The rule of `TSL-E313` already asks whether storage is fresh and
+ * writable, so a write it admits cannot throw for that reason, and one it refuses can: the storage came from elsewhere. The
+ * writes are looked up on the first question, since most programs have none in question, and so are the initialisers. */
+export function programThrowContext(program: TsirProgram): ThrowContext {
+  let unwritable: ReadonlySet<TsirExpr> | undefined
+  let initialisers: ReadonlyMap<TsirExpr, TsirExpr> | undefined
+  const roots = (): (readonly TsirStmt[] | TsirExpr)[] => program.modules.flatMap((m) => [...m.functions.map((fn) => fn.body), ...m.constants.map((constant) => constant.value)])
+  const refusedWrites = (): ReadonlySet<TsirExpr> => new Set(roots().flatMap((root) => findReceiverMutations(root).map((found) => found.call)))
+  return {
+    types: programTypeResolver(program),
+    writable: (call) => !(unwritable ??= refusedWrites()).has(call),
+    initialiser: (use) => (initialisers ??= constInitialisers(program, roots())).get(use),
+  }
+}
+
+/** The initialiser behind each use of a `const`, of a declaration or of a module. The id of a local is unique inside its
+ * declaration only, so the uses are found one declaration at a time. */
+function constInitialisers(program: TsirProgram, roots: readonly (readonly TsirStmt[] | TsirExpr)[]): ReadonlyMap<TsirExpr, TsirExpr> {
+  const constants = new Map(program.modules.flatMap((m) => m.constants).map((constant) => [String(constant.id), constant.value]))
+  const found = new Map<TsirExpr, TsirExpr>()
+  for (const root of roots) {
+    const locals = new Map<string, TsirExpr>()
+    const uses: Extract<TsirExpr, { readonly k: "var" }>[] = []
+    const visitor: TsirVisitor = {
+      stmt: (s) => {
+        if (s.k === "let" && !s.mutable && s.init !== null) locals.set(String(s.id), s.init)
+      },
+      expr: (e) => {
+        if (e.k === "var") uses.push(e)
+      },
+    }
+    if (isBody(root)) walkStmts(root, visitor)
+    else walkExpr(root, visitor)
+    for (const use of uses) {
+      const init = locals.get(String(use.ref)) ?? constants.get(String(use.ref))
+      if (init !== undefined) found.set(use, init)
+    }
+  }
+  return found
+}
+
+const isBody = (root: readonly TsirStmt[] | TsirExpr): root is readonly TsirStmt[] => Array.isArray(root)
+
 /** Refine every function's `EffectSummary.throws` to a fixpoint over the
  * module-local call graph (T-P0-10): a function throws if its body throws,
- * if it calls a function that (transitively) throws, or if it calls an
- * external — every external is conservatively throwing (`TsirExternal.throws`
- * records a thrown type, never "does not throw"). A function VALUE throws
+ * if it calls a function that (transitively) throws, or if it makes a library
+ * call that can throw by itself, as the catalogue says of a built-in
+ * (`builtinCallThrows`, T-P6-322); every other external can
+ * (`TsirExternal.throws` records a thrown type, never "does not throw"). A function VALUE throws
  * where it is named (T-P0-50, {@link functionValueThrows}): a function that
  * names a throwing function as a value, or reads a constant that holds one,
  * throws; a call through a function-typed local is parametric. Constants are
@@ -18,32 +79,25 @@ export function refineThrowEffects(program: TsirProgram): TsirProgram {
   const decls = valueDecls(program)
   const throwsOf = new Map<DeclId, boolean>()
   const calleesOf = new Map<DeclId, DeclId[]>()
-  const callsExternal = new Map<DeclId, boolean>()
+  const context = programThrowContext(program)
 
   const nodes: ReadonlyArray<readonly [DeclId, (visitor: TsirVisitor) => void]> = [
     ...functions.map((fn) => [fn.id, (visitor: TsirVisitor) => walkStmts(fn.body, visitor)] as const),
     ...constants.map((constant) => [constant.id, (visitor: TsirVisitor) => walkExpr(constant.value, visitor)] as const),
   ]
   for (const [id, walk] of nodes) {
-    const direct = { hasThrow: false, externals: [] as string[], callees: [] as DeclId[] }
-    walk(directVisitor(direct, decls))
+    const direct = { hasThrow: false, callees: [] as DeclId[] }
+    walk(directVisitor(direct, decls, context))
     throwsOf.set(id, direct.hasThrow)
     calleesOf.set(id, direct.callees)
-    callsExternal.set(id, direct.externals.length > 0)
   }
 
-  // Fixpoint: a function throws when any transitive callee throws, or when
-  // it calls an external (conservatively throwing).
+  // Fixpoint: a function throws when any transitive callee throws.
   let changed = true
   while (changed) {
     changed = false
     for (const [id] of nodes) {
       if (throwsOf.get(id) === true) continue
-      if (callsExternal.get(id) === true) {
-        throwsOf.set(id, true)
-        changed = true
-        continue
-      }
       for (const callee of calleesOf.get(id) ?? []) {
         if (throwsOf.get(callee) === true) {
           throwsOf.set(id, true)
@@ -98,23 +152,14 @@ export function clockRefusals(program: TsirProgram): readonly ClockRefusal[] {
  * summary agrees with the typed `TsirFunction.throws` of `throws.ts`. (The
  * previous hand-rolled walk skipped every untagged `{ name, value }` field
  * record, so a call in an object literal was invisible here.) */
-function directVisitor(state: { hasThrow: boolean; externals: string[]; callees: DeclId[] }, decls: ValueDecls): TsirVisitor {
+function directVisitor(state: { hasThrow: boolean; callees: DeclId[] }, decls: ValueDecls, context: ThrowContext): TsirVisitor {
   return {
     stmt: (statement) => {
       if (statement.k === "throw") state.hasThrow = true
     },
     expr: (expr) => {
       if (expr.k === "call" && decls.functions.has(String(expr.callee))) state.callees.push(expr.callee as DeclId)
-      if (expr.k === "extCall") {
-        state.externals.push(expr.ext)
-        // Every external is conservatively throwing (T-P0-41). `TsirExternal.throws`
-        // is the THROWN TYPE a contract records (`null`: none recorded), not a
-        // "never throws" flag, so no external contract can say it does not throw.
-        // (The former `external.throws !== null ? true : true` was this rule
-        // written as a tautology.) The throw-path rule is finer: a built-in read
-        // that cannot throw in JavaScript is not a throw site there (params.ts).
-        state.hasThrow = true
-      }
+      if ((expr.k === "extCall" || (expr.k === "libCall" && builtinRef(expr.model) !== undefined)) && builtinCallThrows(expr, context).length > 0) state.hasThrow = true
       for (const site of functionValueThrows(expr, decls)) {
         if (site.k === "unknown") state.hasThrow = true
         else state.callees.push(site.decl)

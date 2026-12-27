@@ -169,6 +169,18 @@
       }
     },
     {
+      "id": "a:realm.9",
+      "k": "realm",
+      "note": "no text, list, `Map`, `Set` or `bigint` grows past the greatest size the JavaScript engine allows (no `RangeError` such as `Invalid string length`; a text has at most 536870888 UTF-16 code units in Node)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/volume-quote.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
       "id": "a:realm.4.basePrice",
       "k": "realm",
       "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: a module-level `let` or `var` that a function which awaits uses is refused, TSL-E308, and every other value that such a job can write and the function reads after an `await` has an entry of its own, `a:unwritten.<declaration>.<n>`)",

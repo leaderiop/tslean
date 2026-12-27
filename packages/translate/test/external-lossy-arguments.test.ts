@@ -71,9 +71,11 @@ theorem twiceWith {ε α β δ : Type} [BEq β] [ReflBEq β] (c c' : TsLean.JsRe
     (h : (do let g ← c; let x ← m g; let s ← k x; let g' ← c'; let y ← m g'; let t ← k y; return (s == t) : TsLean.JsResult ε Bool).run = some (.ok r)) : r = true := by
   subst hc hc'
   exact twiceRead (m f) k r h`
-const claim = (name: string): string => {
+/** A function that throws nothing by itself is generic in its error type. */
+const errorType = (e: Pick<Emitted, "text">, fn: string): string => (new RegExp(`def ${fn} \\{ε : Type\\}`).test(e.text) ? " (ε := Empty)" : "")
+const claim = (e: Emitted) => (name: string): string => {
   const proof = MOVED.includes(name) ? "twiceRead _ _ r h" : MOVED_WITH.includes(name) ? "twiceWith _ _ _ rfl rfl _ _ r h" : "twice _ r h"
-  const [binder, applied] = name === "movedFunctions" ? [" (fs)", `(${name} fs)`] : ["", name]
+  const [binder, applied] = name === "movedFunctions" ? [" (fs)", `(${name}${errorType(e, name)} fs)`] : ["", `(${name}${errorType(e, name)})`]
   return `theorem ${name}_true${binder} (r : Bool) (h : ${applied}.run = some (.ok r)) : r = true := ${proof}`
 }
 
@@ -94,7 +96,7 @@ const FAULT = { nonIntegral: ".nonIntegral", signOfZero: ".signOfZero" }
 const numberTerm = (x: number): string => (Number.isInteger(x) ? `(TsLean.JsNum.int (${x === 0 ? 0 : x}))` : "TsLean.JsNum.frac")
 const guard = (e: Emitted, fn: string, x: number, arm: string, more = ""): string => {
   const at = fn === "chained" ? `(some ${numberTerm(x)})` : numberTerm(x)
-  return `-- ${fn}(${Object.is(x, -0) ? "-0" : x})\n#guard (match (${fn} ${e.text.includes(`def ${fn} {ε : Type}`) ? "(ε := Empty) " : ""}${at}${more}).run with | ${arm} => true | _ => false)`
+  return `-- ${fn}(${Object.is(x, -0) ? "-0" : x})\n#guard (match (${fn}${errorType(e, fn)} ${at}${more}).run with | ${arm} => true | _ => false)`
 }
 const FAILS = (fault: Fault): string => `some (.error (.model ${FAULT[fault]}))`
 
@@ -120,7 +122,7 @@ const SEARCHES: readonly (readonly [every: boolean, s: string, pattern: string])
 describe("an external over an operand whose encoding dropped what the member reads (T-P6-293)", () => {
   it("the module elaborates against the externals as they are declared, and equal calls are provably equal", { timeout: 900000 }, async () => {
     const e = await fixture()
-    const outcome = await lean(probe(e, (sig) => sig.decl, [TWICE, claim("equalFixed")]), { name: "LossyExternalsDeclared" })
+    const outcome = await lean(probe(e, (sig) => sig.decl, [TWICE, claim(e)("equalFixed")]), { name: "LossyExternalsDeclared" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
   })
@@ -139,9 +141,9 @@ describe("an external over an operand whose encoding dropped what the member rea
       const [first, second] = constantsOf(text, name)
       return text.replace(body, body.replace(second!, first!))
     }, e.text)
-    const before = await lean(probe(e, (sig) => sig.decl, [TWICE, ...PROVABLE.map(claim)], merged), { name: "LossyExternalsMerged" })
+    const before = await lean(probe(e, (sig) => sig.decl, [TWICE, ...PROVABLE.map(claim(e))], merged), { name: "LossyExternalsMerged" })
     expect(before.output).not.toContain("error")
-    const after = await lean(probe(e, (sig) => sig.decl, [TWICE, ...PROVABLE.map(claim)]), { name: "LossyExternalsApart" })
+    const after = await lean(probe(e, (sig) => sig.decl, [TWICE, ...PROVABLE.map(claim(e))]), { name: "LossyExternalsApart" })
     expect(after.output.match(/: error: (?:.*mismatch|\(deterministic\) timeout at `(?:isDefEq|whnf)`)/g)).toHaveLength(PROVABLE.length)
   })
 
@@ -162,7 +164,7 @@ describe("an external over an operand whose encoding dropped what the member rea
       guard(e, "subset", 0.25, FAILS("nonIntegral"), " TsLean.JsSet.empty"),
       ...[2, -0].map((x) => guard(e, "subset", x, "some (.ok _)", " (TsLean.JsSet.ofValues [.num (.int 0)])")),
       // The key of a lookup is read by its value, whatever keys the map has.
-      ...["TsLean.JsNum.frac", "(TsLean.JsNum.int 1)"].map((key) => `#guard (match (fromKeys (TsLean.JsMap.ofEntries [(.num ${key}, ${numberTerm(0)})])).run with | ${key.endsWith("frac") ? FAILS("nonIntegral") : "some (.ok _)"} => true | _ => false)`),
+      ...["TsLean.JsNum.frac", "(TsLean.JsNum.int 1)"].map((key) => `#guard (match (fromKeys${errorType(e, "fromKeys")} (TsLean.JsMap.ofEntries [(.num ${key}, ${numberTerm(0)})])).run with | ${key.endsWith("frac") ? FAILS("nonIntegral") : "some (.ok _)"} => true | _ => false)`),
       guard(e, "lookup", 0.25, FAILS("nonIntegral")),
       guard(e, "lookup", 2, "some (.ok _)"),
       ...["fromMap", "fromWritten"].map((fn) => guard(e, fn, 0, "some (.ok _)")),

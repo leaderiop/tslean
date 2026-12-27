@@ -75,16 +75,16 @@ describe("Array#splice on an owned local builder is a rebinding (T-P2-139)", () 
     const js = await node()
     const guards: string[] = []
     for (const i of BOUNDS) {
-      guards.push(ok(`removeAt ${nums(XS)} ${num(i)}`, nums(js.removeAt!(XS, i) as number[])))
-      guards.push(ok(`insertAt ${strs(["a", "b", "c"])} ${num(i)} (TsLean.JsString.ofUtf16 "z")`, strs(js.insertAt!(["a", "b", "c"], i, "z") as string[])))
-      guards.push(ok(`truncateFrom ${nums(XS)} ${num(i)}`, nums(js.truncateFrom!(XS, i) as number[])))
-      guards.push(ok(`keepFirst ${nums(XS)} ${num(i)}`, num(js.keepFirst!(XS, i) as number)))
-      for (const n of BOUNDS) guards.push(ok(`replaceRun ${nums(XS)} ${num(i)} ${num(n)} (TsLean.JsNum.int 7) (TsLean.JsNum.int 8)`, nums(js.replaceRun!(XS, i, n, 7, 8) as number[])))
+      guards.push(ok(`removeAt (ε := Empty) ${nums(XS)} ${num(i)}`, nums(js.removeAt!(XS, i) as number[])))
+      guards.push(ok(`insertAt (ε := Empty) ${strs(["a", "b", "c"])} ${num(i)} (TsLean.JsString.ofUtf16 "z")`, strs(js.insertAt!(["a", "b", "c"], i, "z") as string[])))
+      guards.push(ok(`truncateFrom (ε := Empty) ${nums(XS)} ${num(i)}`, nums(js.truncateFrom!(XS, i) as number[])))
+      guards.push(ok(`keepFirst (ε := Empty) ${nums(XS)} ${num(i)}`, num(js.keepFirst!(XS, i) as number)))
+      for (const n of BOUNDS) guards.push(ok(`replaceRun (ε := Empty) ${nums(XS)} ${num(i)} ${num(n)} (TsLean.JsNum.int 7) (TsLean.JsNum.int 8)`, nums(js.replaceRun!(XS, i, n, 7, 8) as number[])))
     }
-    for (const xs of [[], [1], XS, [1, 2, 3, 4, 5, 6]]) guards.push(ok(`dropEveryOther ${nums(xs)}`, nums(js.dropEveryOther!(xs) as number[])))
+    for (const xs of [[], [1], XS, [1, 2, 3, 4, 5, 6]]) guards.push(ok(`dropEveryOther (ε := Empty) ${nums(xs)}`, nums(js.dropEveryOther!(xs) as number[])))
     // A fractional bound, which Node truncates, is a model failure (`nonIntegral`), never a wrong value.
-    guards.push(`#guard (match (removeAt ${nums(XS)} TsLean.JsNum.frac).run with | some (.error (.model .nonIntegral)) => true | _ => false)`)
-    guards.push(`#guard (match (replaceRun ${nums(XS)} (TsLean.JsNum.int 1) TsLean.JsNum.frac (TsLean.JsNum.int 7) (TsLean.JsNum.int 8)).run with | some (.error (.model .nonIntegral)) => true | _ => false)`)
+    guards.push(`#guard (match (removeAt (ε := Empty) ${nums(XS)} TsLean.JsNum.frac).run with | some (.error (.model .nonIntegral)) => true | _ => false)`)
+    guards.push(`#guard (match (replaceRun (ε := Empty) ${nums(XS)} (TsLean.JsNum.int 1) TsLean.JsNum.frac (TsLean.JsNum.int 7) (TsLean.JsNum.int 8)).run with | some (.error (.model .nonIntegral)) => true | _ => false)`)
     // Node's values for the edges the guards pin.
     expect(js.removeAt!(XS, -1)).toEqual([10, 20, 30, 40])
     expect(js.removeAt!(XS, -9)).toEqual([20, 30, 40, 50])
@@ -103,7 +103,7 @@ describe("Array#splice on an owned local builder is a rebinding (T-P2-139)", () 
 
   it("control: a guard that contradicts Node fails (an unclamped negative start would remove nothing)", { timeout: 600000 }, async () => {
     const { mod } = await fixture()
-    const result = await lean(program(mod, [ok(`removeAt ${nums(XS)} ${num(-1)}`, nums(XS))]), { name: "SpliceRebindingControl" })
+    const result = await lean(program(mod, [ok(`removeAt (ε := Empty) ${nums(XS)} ${num(-1)}`, nums(XS))]), { name: "SpliceRebindingControl" })
     expect(result.status).not.toBe(0)
   })
 

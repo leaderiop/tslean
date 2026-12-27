@@ -121,6 +121,18 @@
       }
     },
     {
+      "id": "a:realm.9",
+      "k": "realm",
+      "note": "no text, list, `Map`, `Set` or `bigint` grows past the greatest size the JavaScript engine allows (no `RangeError` such as `Invalid string length`; a text has at most 536870888 UTF-16 code units in Node)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/simplify-policy.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
       "id": "a:realm.6.simplify.1",
       "k": "realm",
       "note": "v:apps/simplify-policy.ts#simplify relies on realm assumption 6 (declared properties are own, enumerable data properties): the first-position spread of l:rule (PolicyRule) is modelled as a copy of its declared fields; its result is not exact, so reflection over it stays refused (spec 007 §6)",

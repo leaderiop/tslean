@@ -94,6 +94,7 @@ describe("thrown-type unions (T-P0-18)", () => {
     ])
     const call = { k: "libCall", model: "pkg:probe/mod#throwsTypeError", form: null, receiver: null, args: [], type: { k: "num" }, span }
     expect(thrownBy(probeProgram(call), registry)).toEqual([{ k: "opaque", origin: { k: "lib", name: "es/TypeError" } }])
+    expect(thrownBy(probeProgram({ ...call, model: "pkg:probe/mod#quiet" }), registry)).toEqual([])
   })
 
   it("an ES libCall with a modelled form never throws; one no form models contributes the unknown thrown type", () => {
@@ -110,11 +111,11 @@ describe("thrown-type unions (T-P0-18)", () => {
     expect(thrownBy(probeProgram(flat), stale)).toEqual([])
   })
 
-  it("reduce with an initial value never throws; without one it is the opaque external (unknown thrown type)", async () => {
+  it("reduce with an initial value never throws; without one it throws the TypeError of an empty array", async () => {
     const { program } = await extractThrowsFixture()
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     expect(module?.functions.find((f) => f.name === "reduceCaller")?.throws).toBeNull()
-    expect(module?.functions.find((f) => f.name === "reduceNoInitCaller")?.throws).toEqual({ k: "opaque", origin: { k: "lib", name: "unknown" } })
+    expect(module?.functions.find((f) => f.name === "reduceNoInitCaller")?.throws).toEqual({ k: "opaque", origin: { k: "lib", name: "es/TypeError" } })
   })
 
   it("a function throwing two distinct types is refused with TSL-E240", async () => {

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.52 |
+> | Revision | 1.53 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.53 (2026-12-27): CCR-EL-431 — T-P6-322 (TSL-C3) §8: whether a built-in called after a mutation is a throw site is judged on the call (`n.toFixed(2)` throws nothing, `n.toFixed(d)` can throw a `RangeError`), by the same answer as the thrown types of the function. §10 states the ninth realm assumption: no text, list, `Map`, `Set` or `bigint` grows past the greatest size the engine allows. |
 > | Change History | 1.52 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2; EL-COMP-011 revision 1.23, EL-COMP-013 revision 1.30) adds to §9 *A value read after code outside*: a value that a declaration reads after code the program does not show can have run, and that a name outside the declaration can reach, is a located `external` assumption `a:unwritten.<name>.<n>`, and so is each module constant such code can write. `twice = (o, f) => { const a = o.v; f(); return o.v - a }` was 0 for every `f`, with no entry that says what `f` must not do. §10 and `TSL-E308` no longer say that every shared mutable value live across an `await` is refused: a module-level `let` or `var` is, the rest is assumed. Nothing more is refused. |
 > | Change History | 1.51 (2026-12-27): CCR-EL-433 — T-P6-344 (TSL-C3): §6 *A key without a value*, what a library call builds of its receiver, its arguments and what its callback returns is known as if it were written in place (`BuiltinFacts.elements`), so `bs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))` is admitted at `readonly U[]`. CCR-EL-434 — T-P6-299 (TSL-C3): §4a *The owned local builder*, `return Object.freeze(out)`, `Object.seal(out)` and `Object.preventExtensions(out)` move the builder out as `return out` does, and the result is restricted storage for the caller. |
 > | Change History | 1.50 (2026-12-26): CCR-EL-406 — T-P6-277 (TSL-C3; EL-COMP-005 revision 1.45) states in §6 at which other types an exact value stays exact: those that declare the same keys in the same order, nested values included for `JSON.stringify`. `{ n?: T }` and `{ n?: T \| undefined }` written in place are two records since `tsir/0.19`, so `const b: { n?: number \| undefined } = made(s); JSON.stringify(b)` would have been refused, which it was not. Two interfaces of the same fields follow from the same rule. An instance of a class is excepted for `JSON.stringify`: the other record does not say that the instance has a `toJSON` |
@@ -938,6 +939,11 @@ rooted at a value the caller cannot rebind (a borrowed parameter's interior, or 
 whose owner is absent at the throw). The post-state of mutated arguments on the throw
 path is part of the backward function's contract in every report.
 
+A library call is a throw site when it can throw by itself. For an ECMAScript built-in its
+catalogue row decides on the call as written (EL-COMP-008, `TSL-E239`–`TSL-E240`); a write of
+storage that is not known to be fresh and writable can throw the `TypeError` of a frozen
+object. Every other external is a throw site.
+
 > Counterexample (partial mutation travels with the throw): JS prints `1` in the catch
 > block; a model that discards updates on the exceptional path prints `0`.
 >
@@ -1202,9 +1208,11 @@ Every verification report states the following realm assumptions verbatim:
 > [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype%
 > (`instanceof Date` holds); every local-time operation of a run reads one host time-zone offset
 > function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and
-> LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify.
+> LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify; no text, list, `Map`,
+> `Set` or `bigint` grows past the greatest size the JavaScript engine allows (no `RangeError` such
+> as `Invalid string length`; a text has at most 536870888 UTF-16 code units in Node).
 
-Two of the eight are additionally enforced structurally where possible: a data type whose
+Two of the nine are additionally enforced structurally where possible: a data type whose
 declared member requires an accessor or exposes a `valueOf`/`toString`/`[Symbol.toPrimitive]`
 coercion path is refused with `TSL-E310` (the model cannot observe the indirection), and so
 is a call to a reflected realm operation (a catalogue row whose `facts.realm` is `refused`, T-BLT-05) — `Reflect.get`/`set`/`has`/`ownKeys`/
@@ -1233,8 +1241,8 @@ does not admit `undefined` is mapped.
 > console.log(w({ a: 1 })) // JS: false
 > ```
 
-Every TSIR module carries the eight as `realm` assumptions `a:realm.1`…`a:realm.8` (T-P3-08,
-T-P3-11, T-P6-52, T-P6-54); the structural refusals are T-P3-12/T-BUG-05 (`TSL-E310`) and P5-05 (`TSL-E308`).
+Every TSIR module carries the nine as `realm` assumptions `a:realm.1`…`a:realm.9` (T-P3-08,
+T-P3-11, T-P6-52, T-P6-54, T-P6-322); the structural refusals are T-P3-12/T-BUG-05 (`TSL-E310`) and P5-05 (`TSL-E308`).
 
 The sixth (human gate H-12, option b) is about how a DECLARED property is stored, not about which
 keys exist: a value may still carry excess own keys (§6). It also excludes, at the program's
@@ -1264,6 +1272,21 @@ flows structurally into any record declaring those names (Node: with
 `const v: { _tag: string; message: string } = new F({ message: "m" })`, `v.message` is `"m"` but
 `{ ...v }.message` is `undefined`). Assumption 6 is therefore never credited for those three names:
 §6 condition 3 refuses a spread that would copy one (review of T-P3-11).
+
+The ninth (T-P6-322) is about the engine, as the fifth is, and like the fifth it is module-wide only. In
+the model a text, a list, a `Map`, a `Set` and a `bigint` have any size. An engine has a greatest one:
+in Node 536870888 UTF-16 code units for a text, 4294967295 elements for a list, about 16.7 million
+entries for a `Map` or a `Set`. An operation that would pass it throws a `RangeError`: `+`, a
+template literal, `concat`, `join`, `repeat`, `padStart`, `replaceAll`, `push`, `set`. A program that
+stays below them does what the model says. No operation is refused for it, with one exception: where
+the arguments of a call alone show the assumption to be false (`"a".padEnd(1073741824)`,
+`"ab".repeat(1073741824)`), the call can throw the `RangeError` (EL-COMP-008, `TSL-E239`), because
+a theorem that rests on an assumption known to be false says nothing. The limit is
+`GREATEST_TEXT_LENGTH` of `packages/tsir/src/builtins/catalogue.ts`, held to
+`buffer.constants.MAX_STRING_LENGTH` by a test. A list has no such call in the subset: `new Array(n)`
+and `xs.length = n` are refused, `Array.from({ length: n })` can throw anything, `xs.fill(v, a, b)`
+does not lengthen the list, and `push`, `unshift`, `splice` and `concat` add the elements they are
+given, whose number says nothing without the length of the list.
 
 The seventh (human gate H-17, D-17 decision 3; T-P6-52) is what admits a `Date` object. Method
 identity comes from the first ("builtins unmodified") and is not repeated; the seventh says that a
@@ -1478,7 +1501,7 @@ externals only it used), its outcome becomes `refused` with every code found for
 `error` diagnostic is added at its span, and every user of it is refused with `TSL-E217`,
 transitively. Refusing can change another declaration's verdict (a call site disappears), so the
 passes run to a fixpoint; the set of declarations only shrinks. The facts of §2 are then written
-into every surviving function's `ownership` field, and every module receives the eight realm
+into every surviving function's `ownership` field, and every module receives the nine realm
 assumptions of §10, then the per-declaration reliances on the sixth, those on the seventh (one per
 `Date` member call on a receiver that is not a fresh `new Date(…)`, T-P6-52, and one per test
 `x instanceof Date`, T-P6-57), those on the eighth

@@ -11,6 +11,7 @@
   {"tsconfig":"packages/translate/test/fixtures/at-call/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/backward/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/binder-of-a-number-field/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/built-ins-that-cannot-throw/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/call-result-provenance/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/callback-recursion/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/callee-option-unwrap/tsconfig.json"},

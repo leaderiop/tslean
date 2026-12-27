@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/front/test/fixtures/built-ins-that-cannot-throw/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/built-ins-that-cannot-throw/tsconfig.json"}
+]

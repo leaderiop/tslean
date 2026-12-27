@@ -155,22 +155,22 @@ theorem grantsWhole_append (a b : List (List JsString)) :
 /-! ## `groupByHead` (T-P2-31) -/
 
 /-- This module's `groupByHead` (a byte-faithful copy of qadi's) is emitted exactly as `apps/group-by-head.ts`'s. -/
-theorem groupByHead_eq_app : groupByHead = TsLeanCorpus.Apps.GroupByHead.groupByHead := rfl
+theorem groupByHead_eq_app : groupByHead (ε := ε) = TsLeanCorpus.Apps.GroupByHead.groupByHead := rfl
 
 /-- Every non-empty tail `h :: t` is reachable in the group of `h`. -/
 theorem groupByHead_mem (tails : List (List JsString)) (h : JsString)
     (t : List JsString) (hin : (h :: t) ∈ tails) :
-    ∃ m vs, groupByHead tails = pure m ∧ m.get (.str h) = some vs ∧ t ∈ vs := by
+    ∃ m vs, groupByHead (ε := ε) tails = pure m ∧ m.get (.str h) = some vs ∧ t ∈ vs := by
   rw [groupByHead_eq_app]; exact TsLeanProofs.GroupByHead.groupByHead_mem tails h t hin
 
 /-- An empty tail is dropped. -/
 theorem groupByHead_drops_empty (rest : List (List JsString)) :
-    groupByHead ([] :: rest) = groupByHead rest := by
+    groupByHead (ε := ε) ([] :: rest) = groupByHead (ε := ε) rest := by
   rw [groupByHead_eq_app]; exact TsLeanProofs.GroupByHead.groupByHead_drops_empty rest
 
 /-- Node: `groupByHead([["a","x"],["b","y"],["a","z"]])` is `Map {"a" => [["x"],["z"]], "b" => [["y"]]}`. -/
 theorem groupByHead_witness :
-    groupByHead [[JsString.ofUtf16 "a", JsString.ofUtf16 "x"], [JsString.ofUtf16 "b", JsString.ofUtf16 "y"],
+    groupByHead (ε := ε) [[JsString.ofUtf16 "a", JsString.ofUtf16 "x"], [JsString.ofUtf16 "b", JsString.ofUtf16 "y"],
         [JsString.ofUtf16 "a", JsString.ofUtf16 "z"]] =
       pure ⟨[(.str (JsString.ofUtf16 "a"), [[JsString.ofUtf16 "x"], [JsString.ofUtf16 "z"]]),
         (.str (JsString.ofUtf16 "b"), [[JsString.ofUtf16 "y"]])]⟩ := by
@@ -208,13 +208,13 @@ theorem mapM_getDM_filter_isSome {β : Type} (e : JsResult ε β) :
 /-- The first branch: when the tails grant the whole value, `projectRec` returns it unchanged, before any entry is
 read. -/
 theorem projectRec_of_grantsWhole (value : JsMap Unknown) (tails : List (List JsString))
-    (h : grantsWhole (ε := TslValue) tails = pure true) : projectRec value tails = pure (some value) := by
+    (h : grantsWhole (ε := ε) tails = pure true) : projectRec (ε := ε) value tails = pure (some value) := by
   rw [projectRec.eq_1, h]; rfl
 
 /-- No tails: nothing is granted, every entry is dropped (its `childTails` is `undefined` and no `*` is present), so
 `projectRec` returns `undefined`, for every value. -/
 theorem projectRec_nil (value : JsMap Unknown) :
-    projectRec value [] = pure none := by
+    projectRec (ε := ε) value [] = pure none := by
   rw [projectRec.eq_1, grantsWhole_nil]
   simp only [pure_bind, Bool.false_eq_true, ite_false]
   simp [TsLean.Array.filterM, TsLean.Array.someM, groupByHead_eq_app, TsLeanProofs.GroupByHead.groupByHead_nil]
@@ -227,14 +227,14 @@ theorem projectRec_nil (value : JsMap Unknown) :
   · intro x; simp [JsMap.get, JsMap.empty]
 
 /-- An empty object: no entry, so no `get` runs. -/
-theorem projectRec_nil_empty_data : projectRec JsMap.empty [] = pure none := by
+theorem projectRec_nil_empty_data : projectRec (ε := ε) JsMap.empty [] = pure none := by
   rw [projectRec.eq_1]; rfl
 
 /-- One single-segment spec `k` (neither `*` nor `**`) keeps exactly the entries with key `k`, each whole (its
 `childTails` is `[[]]`, which `grantsWhole` grants), in their order; `undefined` when there is none. -/
 theorem projectRec_one_segment
     (v : JsMap Unknown) (k : JsString) (h1 : k ≠ JsString.ofUtf16 "*") (h2 : k ≠ JsString.ofUtf16 "**") :
-    projectRec v [[k]] =
+    projectRec (ε := ε) v [[k]] =
       pure (if (v.ownEntries.filter (fun p => p.1.units == k.units)).isEmpty then none
         else some (JsMap.fromEntries (v.ownEntries.filter (fun p => p.1.units == k.units)))) := by
   rw [projectRec.eq_1]
@@ -267,35 +267,35 @@ theorem projectRec_one_segment
 /-- Legacy `project_empty_specs`, for every object: `project(data, [])` is `Object.fromEntries([])`, the empty
 object (`projectRec` returns `undefined`). -/
 theorem project_nil (data : JsMap Unknown) :
-    project data [] = pure JsMap.empty := by
+    project (ε := ε) data [] = pure JsMap.empty := by
   unfold project
   simp [TsLean.Array.mapM, projectRec_nil]
 
 /-- Legacy `project_empty_specs`: `project({a: "x"}, [])` is `{}`. -/
 theorem project_empty_specs :
-    project ⟨[(.str (JsString.ofUtf16 "a"), Unknown.str (JsString.ofUtf16 "x"))]⟩ [] = pure JsMap.empty :=
+    project (ε := ε) ⟨[(.str (JsString.ofUtf16 "a"), Unknown.str (JsString.ofUtf16 "x"))]⟩ [] = pure JsMap.empty :=
   project_nil _
 
 /-- `project({}, [])` is `{}` (no entry, no `get`). -/
-theorem project_nil_empty_data : project JsMap.empty [] = pure JsMap.empty := by
+theorem project_nil_empty_data : project (ε := ε) JsMap.empty [] = pure JsMap.empty := by
   unfold project
   simp [TsLean.Array.mapM, projectRec_nil_empty_data]
 
-theorem split_a : JsString.split (ε := TslValue) (JsString.ofUtf16 "a") (some (JsString.ofUtf16 ".")) none
+theorem split_a : JsString.split (ε := ε) (JsString.ofUtf16 "a") (some (JsString.ofUtf16 ".")) none
     = pure [JsString.ofUtf16 "a"] := by rfl
 
-theorem split_ab : JsString.split (ε := TslValue) (JsString.ofUtf16 "a.b") (some (JsString.ofUtf16 ".")) none
+theorem split_ab : JsString.split (ε := ε) (JsString.ofUtf16 "a.b") (some (JsString.ofUtf16 ".")) none
     = pure [JsString.ofUtf16 "a", JsString.ofUtf16 "b"] := by rfl
 
-theorem split_star : JsString.split (ε := TslValue) (JsString.ofUtf16 "*") (some (JsString.ofUtf16 ".")) none
+theorem split_star : JsString.split (ε := ε) (JsString.ofUtf16 "*") (some (JsString.ofUtf16 ".")) none
     = pure [JsString.ofUtf16 "*"] := by rfl
 
-theorem split_starstar : JsString.split (ε := TslValue) (JsString.ofUtf16 "**") (some (JsString.ofUtf16 ".")) none
+theorem split_starstar : JsString.split (ε := ε) (JsString.ofUtf16 "**") (some (JsString.ofUtf16 ".")) none
     = pure [JsString.ofUtf16 "**"] := by rfl
 
 /-- `project(data, ["**"])` is `data`, whatever `data` is: the recursive wildcard grants the whole value in the first
 branch. -/
-theorem project_starstar (data : JsMap Unknown) : project data [JsString.ofUtf16 "**"] = pure data := by
+theorem project_starstar (data : JsMap Unknown) : project (ε := ε) data [JsString.ofUtf16 "**"] = pure data := by
   unfold project
   simp only [TsLean.Array.mapM, split_starstar, pure_bind]
   rw [projectRec_of_grantsWhole _ _ (grantsWhole_of_starstar _ (by simp))]
@@ -304,7 +304,7 @@ theorem project_starstar (data : JsMap Unknown) : project data [JsString.ofUtf16
 /-- `project({a: "x", b: "y"}, ["a"])` is `{a: "x"}`: `b`'s `childTails` is `undefined` (dropped, no `*`), `a`'s
 is `[[]]` (granted whole). -/
 theorem project_drops_unrequested :
-    project ⟨[(.str (JsString.ofUtf16 "a"), Unknown.str (JsString.ofUtf16 "x")),
+    project (ε := ε) ⟨[(.str (JsString.ofUtf16 "a"), Unknown.str (JsString.ofUtf16 "x")),
         (.str (JsString.ofUtf16 "b"), Unknown.str (JsString.ofUtf16 "y"))]⟩ [JsString.ofUtf16 "a"]
       = pure (JsMap.fromEntries [(JsString.ofUtf16 "a", Unknown.str (JsString.ofUtf16 "x"))]) := by
   unfold project
@@ -316,7 +316,7 @@ theorem project_drops_unrequested :
 /-- `project({a: {b: "x"}}, ["a"])` is `{a: {b: "x"}}`: `grantsWhole(childTails)` is tested before the object test,
 so an object child is kept whole, not projected. -/
 theorem project_grant_before_object :
-    project ⟨[(.str (JsString.ofUtf16 "a"), Unknown.obj [(JsString.ofUtf16 "b", Unknown.str (JsString.ofUtf16 "x"))])]⟩
+    project (ε := ε) ⟨[(.str (JsString.ofUtf16 "a"), Unknown.obj [(JsString.ofUtf16 "b", Unknown.str (JsString.ofUtf16 "x"))])]⟩
         [JsString.ofUtf16 "a"]
       = pure (JsMap.fromEntries
           [(JsString.ofUtf16 "a", Unknown.obj [(JsString.ofUtf16 "b", Unknown.str (JsString.ofUtf16 "x"))])]) := by
@@ -329,7 +329,7 @@ theorem project_grant_before_object :
 /-- `project({a: "x"}, ["a.b"])` is `{}`: a non-object child asked for deeper is dropped (no `*`), so `projectRec`
 returns `undefined` and `project` falls back to `Object.fromEntries([])`. -/
 theorem project_non_object_dropped :
-    project ⟨[(.str (JsString.ofUtf16 "a"), Unknown.str (JsString.ofUtf16 "x"))]⟩ [JsString.ofUtf16 "a.b"]
+    project (ε := ε) ⟨[(.str (JsString.ofUtf16 "a"), Unknown.str (JsString.ofUtf16 "x"))]⟩ [JsString.ofUtf16 "a.b"]
       = pure (JsMap.fromEntries []) := by
   unfold project
   simp only [TsLean.Array.mapM, split_ab, pure_bind]
@@ -340,7 +340,7 @@ theorem project_non_object_dropped :
 /-- `project({a: {b: "x"}, c: "y"}, ["*"])` is `{a: {}, c: "y"}`: under `*` every key's `childTails` is `undefined`;
 a plain-object child becomes the empty object, any other child is kept. -/
 theorem project_star :
-    project ⟨[(.str (JsString.ofUtf16 "a"), Unknown.obj [(JsString.ofUtf16 "b", Unknown.str (JsString.ofUtf16 "x"))]),
+    project (ε := ε) ⟨[(.str (JsString.ofUtf16 "a"), Unknown.obj [(JsString.ofUtf16 "b", Unknown.str (JsString.ofUtf16 "x"))]),
         (.str (JsString.ofUtf16 "c"), Unknown.str (JsString.ofUtf16 "y"))]⟩ [JsString.ofUtf16 "*"]
       = pure (JsMap.fromEntries
           [(JsString.ofUtf16 "a", Unknown.obj (JsMap.fromEntries ([] : List (JsString × Unknown))).ownEntries),
@@ -354,15 +354,15 @@ theorem project_star :
 /-- `project({a: {b: "x", c: "y"}}, ["a.b"])` is `{a: {b: "x"}}`: a plain-object child with deeper tails is projected
 by the recursive `projectRec` call (the last branch), here `projectRec_one_segment`. -/
 theorem project_recurse :
-    project ⟨[(.str (JsString.ofUtf16 "a"), Unknown.obj [(JsString.ofUtf16 "b", Unknown.str (JsString.ofUtf16 "x")),
+    project (ε := ε) ⟨[(.str (JsString.ofUtf16 "a"), Unknown.obj [(JsString.ofUtf16 "b", Unknown.str (JsString.ofUtf16 "x")),
         (JsString.ofUtf16 "c", Unknown.str (JsString.ofUtf16 "y"))])]⟩ [JsString.ofUtf16 "a.b"]
       = pure (JsMap.fromEntries [(JsString.ofUtf16 "a",
           Unknown.obj (JsMap.fromEntries [(JsString.ofUtf16 "b", Unknown.str (JsString.ofUtf16 "x"))]).ownEntries)]) := by
   -- the inner call `projectRec child [["b"]]`, by `projectRec_one_segment`; every other call unchanged
-  have hrec : projectRec = fun v t => if t = [[JsString.ofUtf16 "b"]] then
+  have hrec : projectRec (ε := ε) = fun v t => if t = [[JsString.ofUtf16 "b"]] then
       pure (if (v.ownEntries.filter (fun p => p.1.units == (JsString.ofUtf16 "b").units)).isEmpty then none
         else some (JsMap.fromEntries (v.ownEntries.filter (fun p => p.1.units == (JsString.ofUtf16 "b").units))))
-      else projectRec v t := by
+      else projectRec (ε := ε) v t := by
     funext v t
     split
     · subst t; exact projectRec_one_segment v _ (by decide) (by decide)

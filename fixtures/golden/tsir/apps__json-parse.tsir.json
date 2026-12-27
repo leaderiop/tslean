@@ -227,6 +227,18 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:realm.9",
+      "k": "realm",
+      "note": "no text, list, `Map`, `Set` or `bigint` grows past the greatest size the JavaScript engine allows (no `RangeError` such as `Invalid string length`; a text has at most 536870888 UTF-16 code units in Node)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/json-parse.ts",
+        "line": 1,
+        "start": 0
+      }
     }
   ],
   "constants": [
@@ -1061,7 +1073,7 @@
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/json-parse.ts#entryCount",
@@ -1345,7 +1357,7 @@
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/json-parse.ts#isObjectText",
@@ -1584,7 +1596,7 @@
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/json-parse.ts#retryCount",
@@ -1807,7 +1819,7 @@
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/json-parse.ts#scoreOf",
@@ -2116,7 +2128,7 @@
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/json-parse.ts#settingsLabel",
@@ -2306,7 +2318,7 @@
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/json-parse.ts#settingsRetries",
@@ -2480,7 +2492,7 @@
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/json-parse.ts#tagCount",

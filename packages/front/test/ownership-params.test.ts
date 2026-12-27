@@ -541,8 +541,7 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
   const idOf = (owner: string, member: string): string =>
     /Constructor$|^Math$|^JSON$/.test(owner) ? `x:es/${owner}#${member}` : `x:es/${owner}#prototype.${member}`
   // The members the catalogue says throw by themselves: a read (it writes nothing, keeps no argument)
-  // whose throw rule is `always` or `unlessArgs` (`join` / `toString` / `toSorted` are the element
-  // stringification test below). Their classification against the TypeScript lib is
+  // whose throw rule is not `never`, called with an argument that does not rule the throw out (T-P6-322). Their classification against the TypeScript lib is
   // `builtins-lib.test.ts`'s job; here each one must be a throw site after the first mutation. A static
   // is spelled by its `*Constructor` interface (as the resolver names it) and the namespace objects bare.
   const NAMESPACE = new Set(["Math", "JSON", "Reflect", "Atomics"])
@@ -553,7 +552,7 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
     return `x:es/${owner}Constructor#${member}`
   }
   const throwing = catalogueRows()
-    .filter((row) => row.facts.writes === null && !row.facts.retainsArgs && (row.facts.throws.k === "always" || row.facts.throws.k === "unlessArgs"))
+    .filter((row) => row.facts.writes === null && !row.facts.retainsArgs && row.facts.throws.k !== "never")
     .map((row) => [row.ref.owner, row.ref.member, catalogueId(row)] as const)
 
   it("the catalogue names the throwing reads of the non-retaining owners", () => {
@@ -561,8 +560,17 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
   })
 
   it.each(throwing)("%s#%s after the first mutation is TSL-E307; before it, accepted", (_owner, _member, id) => {
-    expect(codes([store, expr(ext(id, 50))])).toEqual(["TSL-E307"])
-    expect(codes([expr(ext(id, 5)), store])).toEqual([])
+    const any: TsirExpr = { k: "var", ref: "l:mut_a" as never, type: { k: "opaque", origin: { k: "lib", name: "unknown" } }, span: at(51) }
+    // One argument of unknown type, three for a member whose further arguments decide (`localeCompare`, `String.raw`), or a
+    // width that makes a text longer than the engine allows (`padEnd`).
+    expect([[any], [any, any, any], [lit(2 ** 30, 51)]].map((args) => codes([store, expr(ext(id, 50, args))]))).toContainEqual(["TSL-E307"])
+    expect(codes([expr(ext(id, 5, [any, any, any])), store])).toEqual([])
+  })
+
+  it("a conversion of a number without an argument, or with a literal in range, is not a throw site (T-P6-322)", () => {
+    for (const id of ["toFixed", "toExponential", "toPrecision", "toString", "toLocaleString"].map((m) => `x:es/Number#prototype.${m}`)) expect(codes([store, expr(ext(id, 50, []))]), id).toEqual([])
+    expect(codes([store, expr(ext("x:es/Number#prototype.toFixed", 50, [lit(2, 51)]))])).toEqual([])
+    expect(codes([store, expr(ext("x:es/Number#prototype.toFixed", 50, [lit(101, 51)]))])).toEqual(["TSL-E307"])
   })
 
   it.each(Object.entries(NON_THROWING).flatMap(([owner, members]) => [...members].map((member) => [owner, member] as const)))("control: %s#%s after the first mutation is not a throw site", (owner, member) => {
@@ -702,7 +710,7 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
   it.each(
     ["Array", "ReadonlyArray"].flatMap((owner) =>
       catalogueRows()
-        .filter((row) => row.ref.owner === "Array" && row.ref.placement === "instance" && row.facts.throws.k === "unlessElementsPrimitive")
+        .filter((row) => row.ref.owner === "Array" && row.ref.placement === "instance" && ["join", "toString", "toSorted"].includes(row.ref.member))
         .map((row) => [owner, row.ref.member] as const),
     ),
   )(
@@ -719,7 +727,7 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
       for (const safe of [num, { k: "str" }, { k: "option", some: { k: "str" }, none: "undef" }, { k: "array", elem: num, readonly: true }, { k: "tuple", elems: [num, { k: "bool" }], readonly: false }]) {
         expect(codes([store, call(safe)])).toEqual([])
       }
-      if (member === "toSorted") expect(codes([store, call(record, [lit(1, 51)])])).toEqual([])
+      if (member === "toSorted") expect(codes([store, call(record, [{ k: "lambda", params: [], body: lit(0, 52), captures: [], type: { k: "fn", params: [], result: num, throws: null }, span: at(51) }])])).toEqual([])
     },
   )
 

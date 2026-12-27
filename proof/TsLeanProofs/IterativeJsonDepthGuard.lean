@@ -47,6 +47,8 @@ namespace TsLeanProofs.IterativeJsonDepthGuard
 
 open TsLean TsLean.Spec TsLeanCorpus.Apps.IterativeJsonDepthGuard
 
+variable {ε : Type}
+
 attribute [local simp] TsLean.Spec.pure_inj
 
 /-! ## `isPlainObject` (T-P2-23) -/
@@ -79,7 +81,7 @@ theorem isPlainObject_iff {ε : Type} (v : Unknown) :
 abbrev Frame := Record_RecordDepthValueᵤ002D76a3302db291
 
 /-- One iteration of the emitted `while` loop, verbatim from the generated module (`unfold_eq` checks it by `rfl`). -/
-def body (maxDepth : JsNum) : List Frame → JsResult TslValue (Loop.Step (List Frame) Bool) :=
+def body (maxDepth : JsNum) : List Frame → JsResult ε (Loop.Step (List Frame) Bool) :=
   fun (loop_1 : List Frame) => do
         let mut stack := loop_1
         let gt_2 ← TsLean.JsNum.gt (TsLean.Array.length stack) (TsLean.JsNum.int 0)
@@ -116,19 +118,19 @@ def body (maxDepth : JsNum) : List Frame → JsResult TslValue (Loop.Step (List 
         pure (TsLean.Loop.Step.next stack)
 
 /-- The code after the loop: a `return` outcome returns its value, a normal exit falls through to `return false`. -/
-def after (p : Loop.Ctl Bool × List Frame) : JsResult TslValue Bool :=
+def after (p : Loop.Ctl Bool × List Frame) : JsResult ε Bool :=
   match p.1 with
   | .ret r => pure r
   | _ => pure false
 
 /-- The emitted function IS the emitted loop followed by `after` (definitional: a change of the emission breaks it). -/
 theorem unfold_eq (root : Unknown) (m : JsNum) :
-    exceedsJsonDepth root m = (Loop.run (body m) [{ value := root, depth := .int 0 }] >>= after) := by
+    exceedsJsonDepth (ε := ε) root m = (Loop.run (body (ε := ε) m) [{ value := root, depth := .int 0 }] >>= after) := by
   rfl
 
 /-- What an iteration that does not stop pushes: the children of `f.value` at depth `f.depth + 1` (array elements, or the
 values of a plain object's keys, in order). It does not read the budget. -/
-def push (st : List Frame) (f : Frame) : JsResult TslValue (List Frame) := do
+def push (st : List Frame) (f : Frame) : JsResult ε (List Frame) := do
   let mut stack := st
   if (TsLean.Unknown.isArray f.value) then
     let value_kind_7 ← (TsLean.Unknown.asArr f.value).getDM (TsLean.failModel TsLean.ModelError.unsupported)
@@ -146,13 +148,13 @@ def push (st : List Frame) (f : Frame) : JsResult TslValue (List Frame) := do
   pure stack
 
 /-- The empty stack: the loop test `stack.length > 0` is `false`. -/
-theorem body_nil (m : JsNum) : body m [] = pure (.done .normal []) := rfl
+theorem body_nil (m : JsNum) : body (ε := ε) m [] = pure (.done .normal []) := rfl
 
 /-- One iteration on a non-empty stack: pop `f`, test its depth, then stop with `true` or push its children. -/
 theorem body_snoc (m : JsNum) (st : List Frame) (f : Frame) :
-    body m (st ++ [f]) = (JsNum.gt f.depth m >>= fun g =>
-      if g then pure (.done (.ret true) st) else (push st f >>= fun s' => pure (.next s'))) := by
-  have hlen : (JsNum.gt (TsLean.Array.length (st ++ [f])) (JsNum.int 0) : JsResult TslValue Bool) = pure true := by
+    body (ε := ε) m (st ++ [f]) = (JsNum.gt f.depth m >>= fun g =>
+      if g then pure (.done (.ret true) st) else (push (ε := ε) st f >>= fun s' => pure (.next s'))) := by
+  have hlen : (JsNum.gt (TsLean.Array.length (st ++ [f])) (JsNum.int 0) : JsResult ε Bool) = pure true := by
     simp [JsNum.gt, JsNum.lt, TsLean.Array.length]
   simp only [body, hlen, List.getLast?_concat, List.dropLast_concat, Option.isNone_some, Option.getDM, pure_bind, Bool.not_true]
   simp only [Bool.false_eq_true, ite_false]
@@ -174,13 +176,13 @@ theorem stack_cases (s : List Frame) : s = [] ∨ ∃ st f, s = st ++ [f] := by
   · exact Or.inl h
   · exact Or.inr ⟨st, f, by rw [h, List.concat_eq_append]⟩
 
-theorem run_nil (m : JsNum) : Loop.run (body m) [] = pure (.normal, []) :=
+theorem run_nil (m : JsNum) : Loop.run (body (ε := ε) m) [] = pure (.normal, []) :=
   Loop.run_done _ _ _ _ (body_nil m)
 
 /-- The first iteration, at the root frame (depth `0`). -/
 theorem exceeds_root (root : Unknown) (m : JsNum) :
-    exceedsJsonDepth root m = (JsNum.gt (.int 0) m >>= fun g =>
-      if g then pure true else (push [] { value := root, depth := .int 0 } >>= fun s => Loop.run (body m) s >>= after)) := by
+    exceedsJsonDepth (ε := ε) root m = (JsNum.gt (.int 0) m >>= fun g =>
+      if g then pure true else (push (ε := ε) [] { value := root, depth := .int 0 } >>= fun s => Loop.run (body (ε := ε) m) s >>= after)) := by
   rw [unfold_eq, Loop.run_unfold, show [({ value := root, depth := .int 0 } : Frame)] = [] ++ [{ value := root, depth := .int 0 }] from rfl,
     body_snoc]
   simp only [bind_assoc]
@@ -197,21 +199,21 @@ theorem failModel_ne_pure {ε α : Type} (e : ModelError) (a : α) : (failModel 
 
 /-- `<` respects a `<=` on its left operand (as `JsonDepthGuard.lt_of_le_lt`). -/
 theorem lt_of_le_lt (a b c : JsNum)
-    (h1 : (JsNum.le a b : JsResult TslValue Bool) = pure true)
-    (h2 : (JsNum.lt b c : JsResult TslValue Bool) = pure true) :
-    (JsNum.lt a c : JsResult TslValue Bool) = pure true := by
+    (h1 : (JsNum.le a b : JsResult ε Bool) = pure true)
+    (h2 : (JsNum.lt b c : JsResult ε Bool) = pure true) :
+    (JsNum.lt a c : JsResult ε Bool) = pure true := by
   replace h1 := congrArg TsLean.run h1
   replace h2 := congrArg TsLean.run h2
-  suffices h : TsLean.run (JsNum.lt a c : JsResult TslValue Bool) = TsLean.run (pure true : JsResult TslValue Bool) from
+  suffices h : TsLean.run (JsNum.lt a c : JsResult ε Bool) = TsLean.run (pure true : JsResult ε Bool) from
     congrArg ExceptT.mk h
   cases a <;> cases b <;> cases c <;>
     simp_all [TsLean.run, JsNum.le, JsNum.lt, failModel, pure, ExceptT.pure, ExceptT.mk, ExceptT.run] <;> omega
 
 /-- If `d > m2` is a JS `false` and `m1 <= m2` (with `m2 ≠ +∞`), then `d > m1` is a boolean (no `frac` fault). -/
 theorem lt_total_of_le (m1 m2 d : JsNum)
-    (hle : (JsNum.le m1 m2 : JsResult TslValue Bool) = pure true) (hm2 : m2 ≠ .posInf)
-    (h2 : (JsNum.lt m2 d : JsResult TslValue Bool) = pure false) :
-    ∃ g, (JsNum.lt m1 d : JsResult TslValue Bool) = pure g := by
+    (hle : (JsNum.le m1 m2 : JsResult ε Bool) = pure true) (hm2 : m2 ≠ .posInf)
+    (h2 : (JsNum.lt m2 d : JsResult ε Bool) = pure false) :
+    ∃ g, (JsNum.lt m1 d : JsResult ε Bool) = pure g := by
   cases m1 <;> cases m2 <;> cases d <;>
     first
     | exact absurd rfl hm2
@@ -222,7 +224,7 @@ theorem lt_total_of_le (m1 m2 d : JsNum)
     | (simp [JsNum.lt] at h2; done)
 
 /-- Nothing exceeds `+∞`. -/
-theorem gt_posInf (d : JsNum) : (JsNum.gt d .posInf : JsResult TslValue Bool) = pure false := by
+theorem gt_posInf (d : JsNum) : (JsNum.gt d .posInf : JsResult ε Bool) = pure false := by
   cases d <;> rfl
 
 /-! ## Termination: the weighted-size measure -/
@@ -282,7 +284,7 @@ theorem length_lt_sizeOf {α : Type} [SizeOf α] : ∀ (xs : List α), xs.length
 
 /-- A `for … of` loop that appends one element per item appends exactly one element per item. -/
 theorem forIn_snoc {α : Type} (P : α → Frame → Prop)
-    (F : α → List Frame → JsResult TslValue (ForInStep (List Frame)))
+    (F : α → List Frame → JsResult ε (ForInStep (List Frame)))
     (hF : ∀ x acc r, F x acc = pure r → ∃ y, r = .yield (acc ++ [y]) ∧ P x y) :
     ∀ (xs : List α) acc r, forIn xs acc F = pure r →
       ∃ ys, r = acc ++ ys ∧ ys.length = xs.length ∧ ∀ y ∈ ys, ∃ x ∈ xs, P x y
@@ -312,12 +314,12 @@ theorem sizeOf_obj_mem {p : JsString × Unknown} {fs : List (JsString × Unknown
   simp only [Unknown.obj.sizeOf_spec]; omega
 
 /-- Pushing the children of `f` in place of `f` decreases the measure (an `other` object faults, a leaf pushes nothing). -/
-theorem push_decreases (st s' : List Frame) (f : Frame) (h : push st f = pure s') :
+theorem push_decreases (st s' : List Frame) (f : Frame) (h : push (ε := ε) st f = pure s') :
     mu s' < mu (st ++ [f]) := by
   rw [mu_snoc]
   obtain ⟨d, v⟩ := f
   show mu s' < mu st + wt (sizeOf v)
-  have leaf : push st { depth := d, value := v } = pure st → mu s' < mu st + wt (sizeOf v) := by
+  have leaf : push (ε := ε) st { depth := d, value := v } = pure st → mu s' < mu st + wt (sizeOf v) := by
     intro hp; rw [hp] at h; simp only [pure_inj] at h; subst h; have := wt_pos (sizeOf v); omega
   cases v with
   | arr xs =>
@@ -334,9 +336,9 @@ theorem push_decreases (st s' : List Frame) (f : Frame) (h : push st f = pure s'
     omega
   | obj fs =>
     simp only [push, Unknown.isArray, Bool.false_eq_true, ite_false] at h
-    rw [show (isPlainObject (.obj fs) : JsResult TslValue Bool) = pure true from rfl, pure_bind] at h
+    rw [show (isPlainObject (.obj fs) : JsResult ε Bool) = pure true from rfl, pure_bind] at h
     simp only [↓reduceIte] at h
-    rw [show (Unknown.keys (.obj fs) : JsResult TslValue (List JsString)) = pure (fs.map (·.1)) from rfl,
+    rw [show (Unknown.keys (.obj fs) : JsResult ε (List JsString)) = pure (fs.map (·.1)) from rfl,
       pure_bind, bind_pure] at h
     obtain ⟨ys, rfl, hl, hm⟩ := forIn_snoc (fun _ y => ∃ p ∈ fs, y.value = p.2) _ (by
       intro k acc r hr
@@ -360,15 +362,15 @@ theorem push_decreases (st s' : List Frame) (f : Frame) (h : push st f = pure s'
     | object =>
       exfalso
       simp only [push, Unknown.isArray, Bool.false_eq_true, ite_false] at h
-      rw [show (isPlainObject (.other .object) : JsResult TslValue Bool) = pure true from rfl, pure_bind] at h
+      rw [show (isPlainObject (.other .object) : JsResult ε Bool) = pure true from rfl, pure_bind] at h
       simp only [↓reduceIte] at h
-      rw [show (Unknown.keys (.other .object) : JsResult TslValue (List JsString)) = failModel .unsupported from rfl] at h
+      rw [show (Unknown.keys (.other .object) : JsResult ε (List JsString)) = failModel .unsupported from rfl] at h
       exact failModel_ne_pure _ _ h
     | _ => exact leaf rfl
   | _ => exact leaf rfl
 
 /-- The measure decreases on every iteration that continues. -/
-theorem body_decreases (m : JsNum) (s s' : List Frame) (h : body m s = pure (.next s')) : mu s' < mu s := by
+theorem body_decreases (m : JsNum) (s s' : List Frame) (h : body (ε := ε) m s = pure (.next s')) : mu s' < mu s := by
   rcases stack_cases s with rfl | ⟨st, f, rfl⟩
   · rw [body_nil] at h; simp at h
   · rw [body_snoc] at h
@@ -383,18 +385,18 @@ theorem body_decreases (m : JsNum) (s s' : List Frame) (h : body m s = pure (.ne
       exact push_decreases st s'' f hp
 
 /-- The loop is its step-indexed unfolding at the fuel `mu s + 1`: it runs at most `mu s` iterations that continue. -/
-theorem run_eq_fuel (m : JsNum) (s : List Frame) : Loop.run (body m) s = Loop.runSpec (body m) (mu s + 1) s :=
-  Loop.run_eq_runSpec (body m) mu (fun _ => True) (fun s s' _ h => ⟨trivial, body_decreases m s s' h⟩) _ s trivial
+theorem run_eq_fuel (m : JsNum) (s : List Frame) : Loop.run (body (ε := ε) m) s = Loop.runSpec (body (ε := ε) m) (mu s + 1) s :=
+  Loop.run_eq_runSpec (body (ε := ε) m) mu (fun _ => True) (fun s s' _ h => ⟨trivial, body_decreases m s s' h⟩) _ s trivial
     (Nat.lt_succ_self _)
 
 /-- A computation that does not diverge (it returns or faults). -/
-def Total {α : Type} (m : JsResult TslValue α) : Prop := TsLean.run m ≠ none
+def Total {α : Type} (m : JsResult ε α) : Prop := TsLean.run m ≠ none
 
-theorem total_pure {α : Type} (a : α) : Total (pure a : JsResult TslValue α) := by simp [Total]
+theorem total_pure {α : Type} (a : α) : Total (pure a : JsResult ε α) := by simp [Total]
 
-theorem total_failModel {α : Type} (e : ModelError) : Total (failModel e : JsResult TslValue α) := by simp [Total]
+theorem total_failModel {α : Type} (e : ModelError) : Total (failModel e : JsResult ε α) := by simp [Total]
 
-theorem total_bind {α β : Type} (m : JsResult TslValue α) (f : α → JsResult TslValue β)
+theorem total_bind {α β : Type} (m : JsResult ε α) (f : α → JsResult ε β)
     (hm : Total m) (hf : ∀ a, Total (f a)) : Total (m >>= f) := by
   unfold Total at *
   rw [TsLean.run_bind]
@@ -405,7 +407,7 @@ theorem total_bind {α β : Type} (m : JsResult TslValue α) (f : α → JsResul
     | ok a => exact hf a
     | error e => simp
 
-theorem total_forIn {α : Type} (F : α → List Frame → JsResult TslValue (ForInStep (List Frame)))
+theorem total_forIn {α : Type} (F : α → List Frame → JsResult ε (ForInStep (List Frame)))
     (hF : ∀ x acc, Total (F x acc)) : ∀ (xs : List α) acc, Total (forIn xs acc F)
   | [], acc => by simp only [List.forIn_nil]; exact total_pure _
   | x :: xs, acc => by
@@ -416,21 +418,21 @@ theorem total_forIn {α : Type} (F : α → List Frame → JsResult TslValue (Fo
     | done b => exact total_pure _
     | yield b => exact total_forIn F hF xs b
 
-theorem total_lt (a b : JsNum) : Total (JsNum.lt a b : JsResult TslValue Bool) := by
+theorem total_lt (a b : JsNum) : Total (JsNum.lt a b : JsResult ε Bool) := by
   cases a <;> cases b <;> first | exact total_pure _ | exact total_failModel _
 
-theorem total_add (a b : JsNum) : Total (JsNum.add a b : JsResult TslValue JsNum) := by
+theorem total_add (a b : JsNum) : Total (JsNum.add a b : JsResult ε JsNum) := by
   cases a <;> cases b <;> first | exact total_pure _ | exact total_failModel _ | (simp only [JsNum.add]; split <;> first | exact total_pure _ | exact total_failModel _)
 
-theorem total_getProp (v : Unknown) (k : JsString) : Total (Unknown.getProp v k : JsResult TslValue Unknown) := by
+theorem total_getProp (v : Unknown) (k : JsString) : Total (Unknown.getProp v k : JsResult ε Unknown) := by
   unfold Unknown.getProp
   refine total_bind _ _ ?_ ?_
   · cases v <;> first | exact total_pure _ | exact total_failModel _
   · intro fs; split <;> first | exact total_pure _ | exact total_failModel _
 
-theorem total_push (st : List Frame) (f : Frame) : Total (push st f) := by
+theorem total_push (st : List Frame) (f : Frame) : Total (push (ε := ε) st f) := by
   obtain ⟨d, v⟩ := f
-  have hstep : ∀ (G : JsString → JsResult TslValue Unknown), (∀ k, Total (G k)) → ∀ (ks : List JsString),
+  have hstep : ∀ (G : JsString → JsResult ε Unknown), (∀ k, Total (G k)) → ∀ (ks : List JsString),
       Total (forIn ks st fun key (acc : List Frame) => do
         let prop_15 ← G key
         let add_17 ← d.add (JsNum.int 1)
@@ -444,22 +446,22 @@ theorem total_push (st : List Frame) (f : Frame) : Total (push st f) := by
       (fun _ => total_pure _)
   | obj fs =>
     simp only [push, Unknown.isArray, Bool.false_eq_true, ite_false]
-    rw [show (isPlainObject (.obj fs) : JsResult TslValue Bool) = pure true from rfl, pure_bind]
+    rw [show (isPlainObject (.obj fs) : JsResult ε Bool) = pure true from rfl, pure_bind]
     simp only [↓reduceIte]
-    rw [show (Unknown.keys (.obj fs) : JsResult TslValue (List JsString)) = pure (fs.map (·.1)) from rfl, pure_bind]
+    rw [show (Unknown.keys (.obj fs) : JsResult ε (List JsString)) = pure (fs.map (·.1)) from rfl, pure_bind]
     exact total_bind _ _ (hstep _ (total_getProp _) _) (fun _ => total_pure _)
   | other t =>
     cases t with
     | object =>
       simp only [push, Unknown.isArray, Bool.false_eq_true, ite_false]
-      rw [show (isPlainObject (.other .object) : JsResult TslValue Bool) = pure true from rfl, pure_bind]
+      rw [show (isPlainObject (.other .object) : JsResult ε Bool) = pure true from rfl, pure_bind]
       simp only [↓reduceIte]
-      rw [show (Unknown.keys (.other .object) : JsResult TslValue (List JsString)) = failModel .unsupported from rfl]
+      rw [show (Unknown.keys (.other .object) : JsResult ε (List JsString)) = failModel .unsupported from rfl]
       exact total_bind _ _ (total_failModel _) (fun _ => total_bind _ _ (total_forIn _ (fun _ _ => total_bind _ _ (total_getProp _ _) (fun _ => total_bind _ _ (total_add _ _) (fun _ => total_pure _))) _ _) (fun _ => total_pure _))
     | _ => exact total_pure _
   | _ => exact total_pure _
 
-theorem total_body (m : JsNum) (s : List Frame) : Total (body m s) := by
+theorem total_body (m : JsNum) (s : List Frame) : Total (body (ε := ε) m s) := by
   rcases stack_cases s with rfl | ⟨st, f, rfl⟩
   · rw [body_nil]; exact total_pure _
   · rw [body_snoc]
@@ -469,9 +471,9 @@ theorem total_body (m : JsNum) (s : List Frame) : Total (body m s) := by
     · exact total_pure _
 
 /-- **Termination**: `exceedsJsonDepth` returns or faults on every input; the loop never diverges. -/
-theorem exceedsJsonDepth_terminates (root : Unknown) (m : JsNum) : TsLean.run (exceedsJsonDepth root m) ≠ none := by
+theorem exceedsJsonDepth_terminates (root : Unknown) (m : JsNum) : TsLean.run (exceedsJsonDepth (ε := ε) root m) ≠ none := by
   rw [unfold_eq]
-  exact Loop.run_bind_run_ne_none (body m) mu (fun _ => True)
+  exact Loop.run_bind_run_ne_none (body (ε := ε) m) mu (fun _ => True)
     (fun s s' _ h => ⟨trivial, body_decreases m s s' h⟩) (fun s _ => total_body m s) _ after
     (fun p => by unfold after; split <;> simp) trivial
 
@@ -479,50 +481,50 @@ theorem exceedsJsonDepth_terminates (root : Unknown) (m : JsNum) : TsLean.run (e
 
 /-- Legacy `exceedsJsonDepthRec_leaf_null`, restated over the loop (J5): on `null` the result is exactly the JS comparison
 `0 > maxDepth`, for every `JsNum` budget (one iteration that pushes nothing, then the empty stack). -/
-theorem exceedsJsonDepth_null (m : JsNum) : exceedsJsonDepth .null m = JsNum.gt (.int 0) m := by
+theorem exceedsJsonDepth_null (m : JsNum) : exceedsJsonDepth (ε := ε) .null m = JsNum.gt (.int 0) m := by
   rw [exceeds_root]
   conv => rhs; rw [← bind_pure (JsNum.gt (.int 0) m)]
   congr 1; funext g
   cases g with
   | true => rfl
-  | false => rw [show push [] { value := .null, depth := .int 0 } = pure [] from rfl, pure_bind, run_nil]; rfl
+  | false => rw [show push (ε := ε) [] { value := .null, depth := .int 0 } = pure [] from rfl, pure_bind, run_nil]; rfl
 
 /-- Legacy `exceedsJsonDepth_arr_empty`, restated (J1): `false` whenever the root depth `0` does not exceed the budget. -/
-theorem exceedsJsonDepth_arr_empty (m : JsNum) (h : (JsNum.gt (.int 0) m : JsResult TslValue Bool) = pure false) :
-    exceedsJsonDepth (.arr []) m = pure false := by
+theorem exceedsJsonDepth_arr_empty (m : JsNum) (h : (JsNum.gt (.int 0) m : JsResult ε Bool) = pure false) :
+    exceedsJsonDepth (ε := ε) (.arr []) m = pure false := by
   rw [exceeds_root, h, pure_bind]
-  rw [show push [] { value := .arr [], depth := .int 0 } = pure [] from rfl, pure_bind, run_nil]; rfl
+  rw [show push (ε := ε) [] { value := .arr [], depth := .int 0 } = pure [] from rfl, pure_bind, run_nil]; rfl
 
 /-- Legacy `exceedsJsonDepth_obj_empty`, restated (J1). -/
-theorem exceedsJsonDepth_obj_empty (m : JsNum) (h : (JsNum.gt (.int 0) m : JsResult TslValue Bool) = pure false) :
-    exceedsJsonDepth (.obj []) m = pure false := by
+theorem exceedsJsonDepth_obj_empty (m : JsNum) (h : (JsNum.gt (.int 0) m : JsResult ε Bool) = pure false) :
+    exceedsJsonDepth (ε := ε) (.obj []) m = pure false := by
   rw [exceeds_root, h, pure_bind]
-  rw [show push [] { value := .obj [], depth := .int 0 } = pure [] from rfl, pure_bind, run_nil]; rfl
+  rw [show push (ε := ε) [] { value := .obj [], depth := .int 0 } = pure [] from rfl, pure_bind, run_nil]; rfl
 
 /-- J1 witness: a negative budget exceeds at the root (Node: `exceedsJsonDepth([], -1)` is `true`). -/
-theorem exceedsJsonDepth_arr_empty_neg : exceedsJsonDepth (.arr []) (.int (-1)) = pure true := by
+theorem exceedsJsonDepth_arr_empty_neg : exceedsJsonDepth (ε := ε) (.arr []) (.int (-1)) = pure true := by
   rw [exceeds_root]; rfl
 
 /-- The loop pushes children: one level of nesting against a zero budget exceeds (Node: `exceedsJsonDepth([[]], 0)` is
 `true`). -/
-theorem exceedsJsonDepth_nested_zero : exceedsJsonDepth (.arr [.arr []]) (.int 0) = pure true := by
+theorem exceedsJsonDepth_nested_zero : exceedsJsonDepth (ε := ε) (.arr [.arr []]) (.int 0) = pure true := by
   rw [exceeds_root]
-  show (push [] { value := .arr [.arr []], depth := .int 0 } >>= fun s => Loop.run (body (.int 0)) s >>= after) = pure true
-  rw [show push [] { value := .arr [.arr []], depth := .int 0 } = pure [{ value := .arr [], depth := .int 1 }] from rfl,
+  show (push (ε := ε) [] { value := .arr [.arr []], depth := .int 0 } >>= fun s => Loop.run (body (ε := ε) (.int 0)) s >>= after) = pure true
+  rw [show push (ε := ε) [] { value := .arr [.arr []], depth := .int 0 } = pure [{ value := .arr [], depth := .int 1 }] from rfl,
     pure_bind, Loop.run_unfold, show [({ value := .arr [], depth := .int 1 } : Frame)] = [] ++ [{ value := .arr [], depth := .int 1 }] from rfl,
     body_snoc]
   rfl
 
 /-- J6 witness: an `other` object within budget is a model failure (JavaScript: `Object.keys(new Date())` is `[]`, so
 `false`). -/
-theorem exceedsJsonDepth_other_fails (m : JsNum) (h : (JsNum.gt (.int 0) m : JsResult TslValue Bool) = pure false) :
-    exceedsJsonDepth (.other .object) m = failModel .unsupported := by
+theorem exceedsJsonDepth_other_fails (m : JsNum) (h : (JsNum.gt (.int 0) m : JsResult ε Bool) = pure false) :
+    exceedsJsonDepth (ε := ε) (.other .object) m = failModel .unsupported := by
   rw [exceeds_root, h, pure_bind]; rfl
 
 /-! ## Monotonicity in the budget (legacy `exceedsJsonDepthRec_mono`, `exceedsJsonDepth_mono`) -/
 
 /-- At budget `+∞` the loop never returns `true`, at any fuel. -/
-theorem runSpec_posInf : ∀ k s x, Loop.runSpec (body .posInf) k s ≠ pure (.ret true, x) := by
+theorem runSpec_posInf : ∀ k s x, Loop.runSpec (body (ε := ε) .posInf) k s ≠ pure (.ret true, x) := by
   intro k
   induction k with
   | zero => intro s x h; cases h
@@ -541,9 +543,9 @@ theorem runSpec_posInf : ∀ k s x, Loop.runSpec (body .posInf) k s ≠ pure (.r
 /-- The invariant, at a given fuel: the smaller budget pops the same frames and pushes the same children until it stops
 early with `true`. -/
 theorem runSpec_mono (m1 m2 : JsNum)
-    (hle : (JsNum.le m1 m2 : JsResult TslValue Bool) = pure true) (hm2 : m2 ≠ .posInf) :
-    ∀ k s x, Loop.runSpec (body m2) k s = pure (.ret true, x) →
-      ∃ y, Loop.runSpec (body m1) k s = pure (.ret true, y) := by
+    (hle : (JsNum.le m1 m2 : JsResult ε Bool) = pure true) (hm2 : m2 ≠ .posInf) :
+    ∀ k s x, Loop.runSpec (body (ε := ε) m2) k s = pure (.ret true, x) →
+      ∃ y, Loop.runSpec (body (ε := ε) m1) k s = pure (.ret true, y) := by
   intro k
   induction k with
   | zero => intro s x h; cases h
@@ -554,8 +556,8 @@ theorem runSpec_mono (m1 m2 : JsNum)
     · rw [Loop.runSpec, body_snoc] at h
       obtain ⟨step, hstep, hk⟩ := (bind_eq_pure_iff _ _ _).mp h
       obtain ⟨g2, hg2, hK2⟩ := (bind_eq_pure_iff _ _ _).mp hstep
-      have exit : (JsNum.gt f.depth m1 : JsResult TslValue Bool) = pure true →
-          ∃ y, Loop.runSpec (body m1) (k + 1) (st ++ [f]) = pure (.ret true, y) := by
+      have exit : (JsNum.gt f.depth m1 : JsResult ε Bool) = pure true →
+          ∃ y, Loop.runSpec (body (ε := ε) m1) (k + 1) (st ++ [f]) = pure (.ret true, y) := by
         intro hg1
         exact ⟨st, by rw [Loop.runSpec, body_snoc, hg1]; rfl⟩
       cases g2 with
@@ -571,7 +573,7 @@ theorem runSpec_mono (m1 m2 : JsNum)
           subst hs
           obtain ⟨y, hy⟩ := ih s' x hk
           refine ⟨y, ?_⟩
-          rw [Loop.runSpec, body_snoc, show (JsNum.gt f.depth m1 : JsResult TslValue Bool) = pure false from hg1,
+          rw [Loop.runSpec, body_snoc, show (JsNum.gt f.depth m1 : JsResult ε Bool) = pure false from hg1,
             pure_bind]
           simp only [Bool.false_eq_true, ite_false, hp, pure_bind]
           exact hy
@@ -580,9 +582,9 @@ theorem runSpec_mono (m1 m2 : JsNum)
 loop at the larger budget `m2` returns `true`, the loop at the smaller budget `m1` returns `true`, for every pair of
 JS-number budgets with `m1 <= m2`. The loop at `+∞` never returns `true` (`runSpec_posInf`), which discharges the `frac`
 budget (`frac <= m2` forces `m2 = +∞`); both runs are their `runSpec` at the fuel `mu s + 1` (the measure). -/
-theorem exceedsJsonDepth_stack_mono (m1 m2 : JsNum) (hle : (JsNum.le m1 m2 : JsResult TslValue Bool) = pure true)
-    (s x : List Frame) (h : Loop.run (body m2) s = pure (.ret true, x)) :
-    ∃ y, Loop.run (body m1) s = pure (.ret true, y) := by
+theorem exceedsJsonDepth_stack_mono (m1 m2 : JsNum) (hle : (JsNum.le m1 m2 : JsResult ε Bool) = pure true)
+    (s x : List Frame) (h : Loop.run (body (ε := ε) m2) s = pure (.ret true, x)) :
+    ∃ y, Loop.run (body (ε := ε) m1) s = pure (.ret true, y) := by
   rw [run_eq_fuel] at h ⊢
   by_cases hm2 : m2 = .posInf
   · subst hm2; exact absurd h (runSpec_posInf _ s x)
@@ -590,7 +592,7 @@ theorem exceedsJsonDepth_stack_mono (m1 m2 : JsNum) (hle : (JsNum.le m1 m2 : JsR
 
 /-- The function returns `true` only through a `return true` outcome of the loop. -/
 theorem true_of_run (m : JsNum) (s : List Frame)
-    (h : (Loop.run (body m) s >>= after) = pure true) : ∃ x, Loop.run (body m) s = pure (.ret true, x) := by
+    (h : (Loop.run (body (ε := ε) m) s >>= after) = pure true) : ∃ x, Loop.run (body (ε := ε) m) s = pure (.ret true, x) := by
   obtain ⟨⟨c, x⟩, hr, ha⟩ := (bind_eq_pure_iff _ _ _).mp h
   cases c with
   | ret r => simp [after] at ha; subst ha; exact ⟨x, hr⟩
@@ -598,9 +600,9 @@ theorem true_of_run (m : JsNum) (s : List Frame)
 
 /-- Legacy `exceedsJsonDepth_mono`: the stack invariant at the one-frame stack `[⟨root, 0⟩]`. -/
 theorem exceedsJsonDepth_mono (root : Unknown) (m1 m2 : JsNum)
-    (hle : (JsNum.le m1 m2 : JsResult TslValue Bool) = pure true)
-    (h2 : exceedsJsonDepth root m2 = pure true) :
-    exceedsJsonDepth root m1 = pure true := by
+    (hle : (JsNum.le m1 m2 : JsResult ε Bool) = pure true)
+    (h2 : exceedsJsonDepth (ε := ε) root m2 = pure true) :
+    exceedsJsonDepth (ε := ε) root m1 = pure true := by
   rw [unfold_eq] at h2 ⊢
   obtain ⟨x, hx⟩ := true_of_run m2 _ h2
   obtain ⟨y, hy⟩ := exceedsJsonDepth_stack_mono m1 m2 hle _ x hx
