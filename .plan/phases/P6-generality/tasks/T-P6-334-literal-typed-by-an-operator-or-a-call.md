@@ -23,6 +23,8 @@ touches:
   - "packages/front/src/lower/expr/demanded-type.ts"
   - "packages/front/src/lower/expr/binary.ts"
   - "packages/front/src/lower/expr/lib-call.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/callback-place/**"
   - "packages/front/src/lower/expr/ext-call.ts"
   - "packages/front/src/lower/expr/call.ts"
   - "packages/translate/src/expr/logic.ts"
@@ -81,3 +83,6 @@ Since T-P6-263 a literal, a list, a conditional and a function that hold such a 
 
 ### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/landing.ts`, `expr/object-type.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.
+
+### 2026-12-27T18:50Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the calls, the translation of `&&`, and the panic sweep, which gets a target for the reads of `callback-place.ts`.
