@@ -3,8 +3,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { asWritten, forEachNode, toCanonicalJson } from "@ts-lean/tsir"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { TsirModule, TsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/index.ts"
+import { analyzeExactness } from "../src/ownership/exact.ts"
 
 /** T-P6-382: a tuple and a function type have no declaration, so a type that mentions the next one twice was written twice, at every level:
  * 12 levels took 3.7 MB of TSIR, 16 levels ended with `Invalid string length`. Growth is counted here in the nodes of the written text. */
@@ -147,5 +148,54 @@ export function ofStrings(x: Two<Sixteen<string>>): Sixteen<string> { return fir
       expect(decl.id).toBe(`t:index.ts#${decl.name}`)
       expect(decl.span).toEqual(holder.span)
     }
+  })
+})
+
+describe("the analysis of exact values goes through each type once, not once for each path to it (T-P6-298 on T-P6-382)", () => {
+  /** A program whose optional field at records with no tag makes the analysis ask every flow which keys its types hold. */
+  const SOURCE = `type S = { readonly a: number; readonly b?: string }
+type U = { readonly a: number } | { readonly b: string }
+type Deep = readonly [number, string]
+const has = (u: U): boolean => "b" in u
+export function flows(n: number, x: Deep): boolean { const y = x; const s: S = n > 1 ? { a: n, b: "s" } : { a: n }; return has(s) && y[0] === n }
+export function same(x: Deep): Deep { return x }
+export function called(x: Deep): Deep { const y = same(x); return y }
+`
+  /** Far above what is read at 48 levels, and far below 2^24. */
+  const LIMIT = 200_000
+
+  /** How often the parts of a tuple are read when `Deep` has `levels` levels, each of them the next one twice. */
+  function reads(program: TsirProgram, levels: number): number {
+    let read = 0
+    const level = (next: unknown): object => ({
+      k: "tuple", readonly: true,
+      get elems() {
+        if (++read > LIMIT) throw new Error(`the parts of the tuples of ${levels} levels are read more than ${LIMIT} times`)
+        return [next, next]
+      },
+    })
+    let deep: unknown = { k: "num" }
+    for (let i = 0; i < levels; i++) deep = level(deep)
+    const deepened = (value: unknown): unknown =>
+      Array.isArray(value) ? value.map(deepened)
+      : typeof value !== "object" || value === null ? value
+      : (value as { readonly k?: string }).k === "tuple" ? deep
+      : Object.fromEntries(Object.entries(value).map(([key, part]) => [key, deepened(part)]))
+    analyzeExactness(deepened(program) as TsirProgram)
+    return read
+  }
+
+  it("48 levels are read twice as often as 24", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "tsl-deep-flows-"))
+    directories.push(directory)
+    const compilerOptions = { target: "esnext", strict: true, exactOptionalPropertyTypes: true, module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }
+    writeFileSync(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions, include: ["./**/*.ts"] }))
+    writeFileSync(join(directory, "index.ts"), SOURCE)
+    const { program } = await extractProgram("tsconfig.json", { repoRoot: directory })
+    expect(program.diagnostics).toEqual([])
+    const [twelve, twentyFour, fortyEight] = [reads(program, 12), reads(program, 24), reads(program, 48)]
+    // The same number of reads for each level more.
+    expect(twentyFour - twelve).toBeGreaterThan(0)
+    expect(fortyEight - twentyFour).toBe(2 * (twentyFour - twelve))
   })
 })

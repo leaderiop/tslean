@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { commonType } from "../src/lower/expr/landing.ts"
 import { extractCached, memoInTests } from "./support/extract-cache.ts"
 import { programConfig } from "./support/program-config.ts"
 
@@ -146,4 +147,11 @@ describe("an empty list at a union that holds a list (T-P6-306)", () => {
     expect(new Set(types)).toEqual(new Set(["array"]))
     expect(types).toHaveLength(12)
   })
+})
+
+it("the two arms have one type when it is the same type, also as two objects (T-P6-382)", () => {
+  const arm = (elem: TsirType): TsirExpr => ({ k: "var", ref: "l:x", type: { k: "tuple", elems: [elem, { k: "str" }] } } as unknown as TsirExpr)
+  const first = arm({ k: "num" })
+  expect(commonType([first, arm({ k: "num" })])).toBe(first.type)
+  expect(commonType([first, arm({ k: "bool" })])).toBeUndefined()
 })

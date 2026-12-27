@@ -1230,9 +1230,11 @@ interface KeysWithin {
 
 function keysOfType(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): KeysWithin {
   const [loose, tight, seen] = [new Set<string>(), new Set<string>(), new Set<string>()]
+  const met = new Set<object>()
   let any = false
   let fn = false
   const walk = (part: TsirType): void => {
+    if (metAgain(part, met)) return
     if (part.k === "ref") {
       if (seen.has(part.decl)) return
       seen.add(part.decl)
