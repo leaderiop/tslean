@@ -8,26 +8,22 @@ owner: obj-O9
 claimed_at: 2026-12-27T19:55Z
 size: L
 priority: critical-path
-depends_on: [T-P6-412]
+depends_on: [T-P6-412, T-P6-423]
 human_gate: null
 touches:
   - "lean/TsLean/Value.lean"
   - "packages/front/src/extract.ts"
   - "packages/front/src/no-prototype.ts"
   - "packages/front/src/ownership/realm.ts"
-  - "packages/front/test/fixtures/no-prototype/"
   - "packages/front/test/no-prototype.test.ts"
   - "packages/front/test/realm-unknown-prototype.test.ts"
   - "packages/translate/test/unknown-prototype.test.ts"
-  - "packages/tsir/src/builtins/catalogue.ts"
-  - "packages/tsir/src/builtins/es/object.ts"
-  - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
   - "spec/README.md"
   - "spec/components/007-ownership-tier1.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-024]
 evidence: []
-ccr: CCR-EL-459
+ccr: null
 ---
 
 # T-P6-421 — An object with another prototype, asked `k in v`
@@ -49,7 +45,7 @@ Nothing TSLean proves about `k in v` of an `unknown` value is false of the progr
 1. The assumption says what the model needs: every ordinary object reached from the value, nested ones too, has exactly `Object.prototype` as its prototype, and `Object.prototype` has its standard members only.
 2. It belongs to each value from outside that can reach an `in` of an `unknown` (a parameter, a field, a dictionary, the result of a foreign call), stated at the entry the value comes in by, with the `in` it reaches.
 3. A value made in the program is never assumed. `Object.create(null)`, `Object.create({ x: 1 })`, `Object.groupBy`, the groups of a match, `Object.setPrototypeOf`, `{ __proto__: null }`, a namespace import, a class instance and a function widened to `unknown`: where one can flow to such an `in`, the program is refused. A row for each, also through a package, so that it stays so when one gets a model. `JSON.parse` is fine: a row that it is accepted.
-   `Object.groupBy` with string keys was accepted and widened to `obj`, with no caller at all: its refusal lands first, a commit of its own on `c4354cd51` (`tsl/T-P6-421-made`), by the catalogue's `nullPrototype`. A package function with a contract that answers a dictionary or an `unknown` is a value from outside (instruction 2).
+   `Object.groupBy` with string keys was accepted and widened to `obj`, with no caller at all: its refusal is T-P6-423. A package function with a contract that answers a dictionary or an `unknown` is a value from outside (instruction 2).
 4. Where does a class instance go today, `obj` or `other`: in the model, in the codec, in the front.
 5. Every other question to an `unknown` that depends on the prototype, if TSLean accepts it, with its answer here: `for in`, `Object.keys`, spread, `==`, `String(v)`, a template literal, `instanceof`, `Array.isArray` of a proxy. `Object.hasOwn(v, k)` agrees with Node; `d[k]` of a dictionary is a model failure for a name of `Object.prototype`.
 
