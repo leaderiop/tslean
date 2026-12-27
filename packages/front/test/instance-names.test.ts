@@ -146,4 +146,23 @@ describe("which instance a use gets", () => {
     expect(resultOf("chainOfMap")).toEqual({ k: "ref", decl: `t:${REL}#Chain__map(str,num)` })
     expect(resultOf("chainOfDict")).toEqual({ k: "ref", decl: `t:${REL}#Chain__dict(str,num)` })
   })
+
+  it("two type arguments that are each written once, one with dictionaries and one with Maps in it, are two instances and two records", async () => {
+    const path = REL.replace("input.ts", "shared.ts")
+    const { program } = await extractTypeValid(REL.replace("input.ts", "tsconfig.json"), { repoRoot: REPO })
+    const module = program.modules.find((m) => m.path === path)!
+    const named = (name: string): readonly string[] => {
+      const { body, result } = module.functions.find((f) => f.name === name)!
+      return [...JSON.stringify([body, result]).matchAll(/"(?:callee|decl)":"[^"#]*#((?:same|Box)__[^"]*)"/g)].map((m) => m[1]!)
+    }
+    const [maps, dicts, boxOfMaps, boxOfDicts] = ["ofMaps", "ofDicts", "boxOfMaps", "boxOfDicts"].map((name) => [...new Set(named(name))])
+    for (const names of [maps, dicts, boxOfMaps, boxOfDicts]) {
+      expect(names).toHaveLength(1)
+      expect(names![0]).toContain("once(")
+    }
+    expect(maps).not.toEqual(dicts)
+    expect(boxOfMaps).not.toEqual(boxOfDicts)
+    const instances = module.functions.map((f) => f.id.split("#")[1]!).filter((id) => id.startsWith("same__"))
+    expect(instances.sort()).toEqual([...maps!, ...dicts!].sort())
+  })
 })
