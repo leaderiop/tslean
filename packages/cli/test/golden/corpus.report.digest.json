@@ -145,7 +145,7 @@
   "report": {
     "bytes": 1760013,
     "format": "tsl-report/1",
-    "sha256": "78dbeb6ed708ed823396b0d0b54054266a1a7ee4c5a62d61abb680d9268c0f9a"
+    "sha256": "a3486da432360bd0721a6b7337f62ce9fddc12fe317e66cc3002190e535a20f3"
   },
   "steps": {
     "audit": "pass",
