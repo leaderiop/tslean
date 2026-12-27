@@ -21,6 +21,8 @@ touches:
   - "spec/components/009-discriminated-unions.md"
   - "fixtures/README.md"
   - "vitest.config.ts"
+  - "spec/components/016-construct-coverage.md"
+  - ".reports/tsl/census/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -63,3 +65,6 @@ In qadi 26 diagnostics follow from this and from `DenyingTrace`: `Decision`, `De
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T23:45Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the coverage row of an intersection, and the census of qadi, whose outcomes change.
