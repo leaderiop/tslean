@@ -3,7 +3,7 @@ id: T-P6-277
 title: "The DRT gate gives a spread source an explicit `undefined` in an optional field, which its type does not allow: a false divergence"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O1-277
 claimed_at: 2026-12-27T02:50Z
 size: S
@@ -83,7 +83,7 @@ Under `exactOptionalPropertyTypes` the gate calls it with `[{ rec: 0 }, { rec: u
 ## Acceptance criteria
 - [x] `npx vitest run packages/drt/test/exact-optional-field.test.ts` → exit 0, red before the fix (exit 0, 6 passed; without the generator's part of the fix 4 of the 6 fail)
 - [x] Hand-applied mutants of the changed rule are killed (48 mutants: 43 killed, 3 equivalent, 2 guard one thing and are killed together; list in the handoff)
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The emission of a spread of several sources.
@@ -149,3 +149,13 @@ Under `exactOptionalPropertyTypes` the gate calls it with `[{ rec: 0 }, { rec: u
 - **Lost programs:** `new Map<K, V>(entries)` and `new Map<K, V>(m)` whose two value types differ by the marker. The refusal is located at the call and says why: "new Map: a mismatched element type: the entries' key or value type differs from the constructed Map's" (T-P6-396). 32 functions that bring such a value into a place in other ways (`concat`, `push`, `Array.from`, spreads, `flat`, `splice`, `Object.entries`, a callback, a conditional, and others) were compared on this branch and on `main` at 900896740: these two are the only difference (8 others are refused on both sides, with the same codes), and what is extracted builds in Lean.
 - **For who rebases over this:** `obj-O5` conflicts in `types/map-type.ts`, `types/naming.ts`, `types/structural.ts` and `spec/README.md`, and shares `ownership/exact.ts`, `support/lower-panic-sweep.ts`, `fixtures/README.md`, `vitest.config.ts` and EL-COMP-005 without a conflict. `recordKey` must keep both parts, the marker of a field and the tag of a variant. Recordings are made again, never merged. T-P6-371 lists all six front files of this task.
 - **Deviations:** `pnpm check` deferred to the sentinel (§9.2). No whole package suite was run: it is the reviewer's gate.
+
+### 2026-12-27T12:10Z · obj-O1-rev-277 · review → done
+- Verdict: approved. No repair in the source. One commit of the review: the recording of `every-test-is-a-boolean` (T-P6-399) made again, only the version and the content hash moved.
+- Truth, own programs with `runDrt` (compiled Lean against Node, seed 0x277), main 2c5ee0f3d against the branch: the function of *Why* 45 of 100 diverge → 100 agree; three more spreads (record, `Partial`, reference) 52, 60 and 59 of 100 diverge → all agree. About 100 more functions (reflection at another type, tags, classes, one optional key, ordinary code with the flag on and off): no new false result.
+- Two divergences on both sides, not of this task: a cast (recorded assumption) and a type predicate that says a key is never a present `undefined` (filed as T-P6-401).
+- Loss: `new Map<K, V>(xs.map(...))` with explicit type arguments over inline types that differ by the marker is `TSL-E205`, with the flag on only (T-P6-396). Rare, and a refusal.
+- `compare-outputs`: 616 of 621 changed: 577 version and hash only, 13 the marker too, 17 the names by hash too (each checked), 9 real, all of them two records where there was one. No diagnostic, function set or refusal of the translator changed.
+- `.reports/tsl/drt/pr.json`, `describeSignature` 76 → 88 outside: chance. Over 40,000 draws the rate is 46.97 % before and 46.75 % after.
+- 25 hand-applied mutants of the review: 23 killed, 2 equivalent (the field with `null` is refused `TSL-E123`; `n?: undefined` is refused `TSL-E116`).
+- Gate (§9.2) on tree e55d3d095 over main 8466b8b1c: suites tsir 2253, drt 589, translate 4899, all passed; `record-tsir --check`, the static steps, the guards, the verify digest, steps 53, 71 to 76, 80, 81, 88, the three spec checks green; `drt-mutation --check-fresh` exit 0. The front suite ran whole on c7b288aba (11,802 passed, one time limit, repaired on main by 7d7f57469); since then no front source changed on main, and the changed test files ran on e55d3d095 (24 files, 4713 passed).
