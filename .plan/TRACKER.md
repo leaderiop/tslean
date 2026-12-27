@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 214 |
-| `claimed` | 16 |
+| `claimed` | 15 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
 | `review` | 0 |
-| `done` | 655 |
+| `done` | 656 |
 | `dropped` | 20 |
 | **total** | **921** |
 
@@ -790,7 +790,7 @@ Sizes: S = 417, M = 362, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-314](phases/P6-generality/tasks/T-P6-314-libraries-against-node.md) | The three scored libraries are compared with Node, and the report says how many declarations were | drt | L | ★ | T-P6-313, T-P6-315 |  | `todo` | — |
 | [T-P6-315](phases/P6-generality/tasks/T-P6-315-lean-fixpoint-issue.md) | Lean issue 16887 (compiled `partial_fixpoint` code returns a value where the function never ends) is tested on our version, and `native_decide` is refused | lean | S |  | — |  | `done` | wf194-impl-T-P6-315 |
 | [T-P6-316](phases/P6-generality/tasks/T-P6-316-soundness-gate.md) | Gate 0: no known false statement is open | process | S | ★ | T-P6-308, T-P6-309, T-P6-310, T-P6-311, T-P6-313, T-P6-212, T-P6-243, T-P6-266, T-P6-293, T-P6-297, T-P6-298, T-P6-300, T-P6-301, T-P6-302, T-P6-303, T-P6-337, T-P6-340, T-P6-352, T-P6-384, T-P6-395, T-P6-305 |  | `todo` | — |
-| [T-P6-317](phases/P6-generality/tasks/T-P6-317-module-isolation.md) | One module that Lean rejects sets its whole library to 0 in the score and fails `verify` | translate | M | ★ | — |  | `claimed` | wf200-impl-T-P6-317 |
+| [T-P6-317](phases/P6-generality/tasks/T-P6-317-module-isolation.md) | One module that Lean rejects sets its whole library to 0 in the score and fails `verify` | translate | M | ★ | — |  | `done` | wf200-impl-T-P6-317 |
 | [T-P6-318](phases/P6-generality/tasks/T-P6-318-claim-levels-per-declaration.md) | The report gives each declaration a level from L0 to L5 and names every opaque built-in its result rests on | evidence | M | ★ | T-P6-314 |  | `todo` | — |
 | [T-P6-319](phases/P6-generality/tasks/T-P6-319-fault-on-reach.md) | An unsupported expression refuses its whole function, where only the runs that reach it are unknown | front | L |  | T-P6-318, T-P6-317, T-P6-316, T-P6-360, T-P6-361 |  | `todo` | — |
 | [T-P6-320](phases/P6-generality/tasks/T-P6-320-score-definition.md) | TSL-C3 counts the code that runs, at level L3, and is not valid while a false statement is open (D-32) | evidence | M | ★ | T-P6-318, T-P6-317, T-P6-309, T-P6-310 |  | `todo` | — |
