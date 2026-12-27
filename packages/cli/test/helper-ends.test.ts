@@ -1,8 +1,9 @@
 import { execFileSync, spawn as nodeSpawn } from "node:child_process"
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
+import { findProgram } from "../src/lean/adapter.ts"
 import { LeanToolchainError, processToolchain } from "../src/lean/index.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { boundedToolchain } from "../src/lean/start.ts"
@@ -172,18 +173,23 @@ console.error(JSON.stringify(lean.build(cwd, [])))`)])
   })
 })
 
+/** Lines of a fake lake: what its descriptors 3 to 9 are. */
+const DESCRIPTORS = 'for n in 3 4 5 6 7 8 9; do readlink "/proc/$$/fd/$n"; done\n'
+/** A build holds a lock on the folder of its workspace (T-P6-422), where there is a `flock`. */
+const lockOf = (workspace: string): readonly string[] => (findProgram("flock") === null ? [] : [realpathSync(workspace)])
+
 describe.each(DOORS)("lake itself notices nothing ($door)", { timeout: 60_000 }, ({ door, over }) => {
   const call = (lake: string, cwd = dir): readonly (readonly [string, () => Promise<Awaited<ReturnType<LeanToolchain["build"]>>>])[] => {
     const lean = over({ path: lake, source: "TSL_LAKE" })
     return [["build", async () => lean.build(cwd, ["a b", "$c"])], ["buildAsync", () => lean.buildAsync!(cwd, ["a b", "$c"])]]
   }
-  if (door === "index.ts") it("it is a child of this process, no shell between them, with its arguments and without the watchdog's pipe", async () => {
-    const lake = fakeLake(`#!/bin/sh\necho "parent $PPID"\nprintf '<%s>' "$@"\necho\n( : >&3 ) 2>/dev/null && echo "descriptor 3 is open"\nexit 0\n`)
-    for (const [name, build] of call(lake)) expect(await build(), name).toEqual({ exit: 0, diagnostics: [], lines: [`parent ${host.pid}`, "<build><a b><$c>"] })
+  if (door === "index.ts") it("it is a child of this process, no shell between them, with its arguments and no descriptor but the lock of the build", async () => {
+    const lake = fakeLake(`#!/bin/sh\necho "parent $PPID"\nprintf '<%s>' "$@"\necho\n${DESCRIPTORS}exit 0\n`)
+    for (const [name, build] of call(lake)) expect(await build(), name).toEqual({ exit: 0, diagnostics: [], lines: [`parent ${host.pid}`, "<build><a b><$c>", ...lockOf(dir)] })
   })
-  it("it gets its arguments, and no descriptor of the guard", async () => {
-    const lake = fakeLake(`#!/bin/sh\nprintf '<%s>' "$@"\necho\n( : >&3 ) 2>/dev/null && echo "descriptor 3 is open"\nexit 0\n`)
-    for (const [name, build] of call(lake)) expect(await build(), name).toEqual({ exit: 0, diagnostics: [], lines: ["<build><a b><$c>"] })
+  it("it gets its arguments, and no descriptor but the lock of the build", async () => {
+    const lake = fakeLake(`#!/bin/sh\nprintf '<%s>' "$@"\necho\n${DESCRIPTORS}exit 0\n`)
+    for (const [name, build] of call(lake)) expect(await build(), name).toEqual({ exit: 0, diagnostics: [], lines: ["<build><a b><$c>", ...lockOf(dir)] })
   })
   it("a signal still ends it, PIPE included, and the call says which", async () => {
     for (const signal of ["PIPE", "TERM"]) {
@@ -207,8 +213,8 @@ describe.each(DOORS)("lake itself notices nothing ($door)", { timeout: 60_000 },
     const program = { name: "P", file: "P.lean", text: "" }
     for (const ask of [() => lean.build(dir, []), () => lean.elaborate(dir, program), () => lean.version(dir)]) expect(ask).toThrow(/ended by signal 9 \(exit code 137\)/)
   })
-  it("a lake that ran and ended with 126 or 127 is an answer, not a failed start", async () => {
-    for (const exit of [126, 127]) {
+  it("a lake that ran and ended with 69, 126 or 127 is an answer, not a failed start", async () => {
+    for (const exit of [69, 126, 127]) {
       for (const [name, build] of call(fakeLake(`#!/bin/sh\n[ "$1" = --version ] && exit 0\necho ran\nexit ${exit}\n`))) expect(await build(), name).toEqual({ exit, diagnostics: [], lines: ["ran"] })
     }
   })

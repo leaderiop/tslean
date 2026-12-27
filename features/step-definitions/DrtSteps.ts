@@ -10,8 +10,7 @@
  * "That oracle" is an executable in front of the corpus `tsl-oracle` that
  * passes every request through and changes only the answers to the scenario's
  * declaration (the integer result plus one, a model failure, a line that is not
- * JSON). The corpus oracle is built by a run against it (`ts-lean drt` builds
- * it unless `--oracle` is given); a proxied run needs it built first.
+ * JSON). The corpus oracle is built before the first scenario ({@link buildCorpusOracle}).
  *
  * Every output goes to a fresh temp directory per scenario (removed by the next
  * Given, and by `removeDrtScratch` after the last one): the corpus is only read.
@@ -168,17 +167,24 @@ function row(): FunctionRow {
   return fn
 }
 
-/** A proxied run passes `--oracle`, which builds nothing, so the corpus oracle is built first by a run against it. */
-function withProxy(): string {
-  assert.ok(proxy !== undefined, "no oracle in front of the corpus oracle was given")
-  if (!existsSync(ORACLE)) {
-    const built = spawnSync(process.execPath, ["--experimental-strip-types", path.join(REPO_ROOT, "packages/cli/src/main.ts"), "drt", "--only", target(), "--cases", "1", "--out", path.join(scratch(), "build")], {
+/** Builds the corpus oracle of the present sources, by a run against it: a proxied run passes `--oracle`, which builds nothing.
+ * The runner calls it before the first scenario, so no scenario pays for the build and none meets an older oracle (T-P6-422). */
+export function buildCorpusOracle(): void {
+  const out = mkdtempSync(path.join(tmpdir(), "tsl-bdd-drt-build-"))
+  try {
+    const built = spawnSync(process.execPath, ["--experimental-strip-types", path.join(REPO_ROOT, "packages/cli/src/main.ts"), "drt", "--cases", "1", "--out", out], {
       encoding: "utf8",
       cwd: REPO_ROOT,
       maxBuffer: 64 * 1024 * 1024,
     })
-    assert.ok(existsSync(ORACLE), `the corpus oracle did not build: ${built.stderr.slice(0, 2000)}`)
+    assert.equal(built.status, 0, `the corpus oracle did not build: ${built.stderr.slice(0, 2000)}`)
+  } finally {
+    rmSync(out, { recursive: true, force: true })
   }
+}
+
+function withProxy(): string {
+  assert.ok(proxy !== undefined, "no oracle in front of the corpus oracle was given")
   return proxy
 }
 

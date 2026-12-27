@@ -1,6 +1,4 @@
-import { accessSync, constants } from "node:fs"
-import { delimiter, join } from "node:path"
-import { killGroup, toolchainOver } from "./adapter.ts"
+import { findProgram, host, killGroup, toolchainOver } from "./adapter.ts"
 import type { Guard, LeanToolchain } from "./adapter.ts"
 import type { LakeBinary } from "./discovery.ts"
 
@@ -31,18 +29,9 @@ kill -s TERM 0
 exit $code`
 
 /** The two programs of Linux that replace the watchdog, or `null` where one of them is missing. */
-function programs(path: string | undefined): readonly [string, string] | null {
-  const find = (name: string): string | undefined =>
-    [...(path ?? "").split(delimiter), "/usr/bin", "/bin"].filter((dir) => dir !== "").map((dir) => join(dir, name)).find((file) => {
-      try {
-        accessSync(file, constants.X_OK)
-        return true
-      } catch {
-        return false
-      }
-    })
-  const [setpriv, timeout] = [find("setpriv"), find("timeout")]
-  return setpriv === undefined || timeout === undefined ? null : [setpriv, timeout]
+function programs(): readonly [string, string] | null {
+  const [setpriv, timeout] = [findProgram("setpriv"), findProgram("timeout")]
+  return setpriv === null || timeout === null ? null : [setpriv, timeout]
 }
 
 /** Lake with a time limit. The kernel sends SIGTERM to `timeout`, which leads the process group of the call, when the thread that
@@ -52,7 +41,7 @@ function programs(path: string | undefined): readonly [string, string] | null {
 export function boundedToolchain(lake: LakeBinary, options: { readonly timeoutMs: number; readonly maxBuffer?: number }): LeanToolchain {
   const guard: Guard = {
     start(command, args) {
-      const found = host.platform === "linux" ? programs(host.env.PATH) : null
+      const found = host.platform === "linux" ? programs() : null
       if (found === null) return null
       const [setpriv, timeout] = found
       return { command: setpriv, args: ["--pdeathsig", "TERM", timeout, String(Math.ceil(options.timeoutMs / 1000) + SPARE_S), "/bin/sh", "-c", LEAD, "tsl-lean-start", command, ...args] }
@@ -63,4 +52,3 @@ export function boundedToolchain(lake: LakeBinary, options: { readonly timeoutMs
   }
   return toolchainOver(guard, lake, options)
 }
-const host = (globalThis as unknown as { readonly process: { readonly platform: string; readonly env: Readonly<Record<string, string | undefined>> } }).process

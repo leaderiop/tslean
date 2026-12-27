@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, parseLeanDiagnostics, processToolchain, resolveLake, toolchainHint, toolchainVersion } from "../src/lean/index.ts"
+import { boundedToolchain } from "../src/lean/start.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 
 /* T-PIPE-01: the Lean toolchain module at its interface. No Lean is needed:
@@ -13,7 +14,7 @@ import type { LeanToolchain } from "../src/lean/index.ts"
 const REPO = resolve(import.meta.dirname, "../../..")
 const CLI = join(REPO, "packages/cli/src/main.ts")
 const SEAM = join(REPO, "scripts/check-lean-seam.mjs")
-const PROC = (globalThis as unknown as { readonly process: { readonly execPath: string } }).process
+const PROC = (globalThis as unknown as { readonly process: { readonly execPath: string; readonly platform: string } }).process
 const ELAN = [".elan", "bin"]
 
 const existsSync = (path: string): boolean => {
@@ -585,5 +586,52 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
       if (!/^packages\/(?!cli\/)[^/]+\/test\//.test(key) || !existsSync(join(REPO, key))) continue
       expect(readFileSync(join(REPO, key), "utf8"), `${key} is exempt (a)/(b) and must not import a cli source`).not.toMatch(importsCli)
     }
+  })
+})
+
+// T-P6-422: lake has no lock. Two builds of one workspace overwrite each other's files, and one of them fails.
+describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
+  /** A lake that fails when another one is at work in the same folder, and says when it started. */
+  const jealous = (): string => exe(join(temp(), "lake"), 'echo x >> started\nmkdir busy || exit 1\nsleep "${1#build}${2}"\nrmdir busy')
+  const started = (workspace: string): number => (existsSync(join(workspace, "started")) ? readFileSync(join(workspace, "started"), "utf8").length / 2 : 0)
+  const until = async (holds: () => boolean): Promise<void> => {
+    for (let i = 0; !holds(); i++) {
+      if (i > 400) throw new Error("not in 20 s")
+      await new Promise((done) => setTimeout(done, 50))
+    }
+  }
+
+  it("run one after the other, from this process or from two", async () => {
+    const [lake, workspace] = [jealous(), temp()]
+    const tools = processToolchain({ path: lake, source: "PATH" })
+    const bounded = boundedToolchain({ path: lake, source: "PATH" }, { timeoutMs: 60_000 })
+    const first = [tools.buildAsync!(workspace, ["0.5"]), tools.buildAsync!(workspace, ["0.5"])]
+    await until(() => started(workspace) > 0)
+    expect([bounded.build(workspace, ["0"]).exit, tools.build(workspace, ["0"]).exit]).toEqual([0, 0])
+    expect((await Promise.all(first)).map((run) => run.exit)).toEqual([0, 0])
+    expect(started(workspace)).toBe(4)
+  })
+
+  it("the second one starts when the first is killed, and what is no build does not wait", async () => {
+    const [lake, workspace] = [jealous(), temp()]
+    const tools = processToolchain({ path: lake, source: "PATH" })
+    const stop = new AbortController()
+    const first = tools.buildAsync!(workspace, ["600"], { signal: stop.signal })
+    const ended = first.catch((error: unknown) => error)
+    await until(() => existsSync(join(workspace, "busy")))
+    const version = exe(join(temp(), "lake"), "echo 4.34.0")
+    expect(processToolchain({ path: version, source: "PATH" }).version(workspace)).toBe("4.34.0")
+    expect(tools.build(temp(), ["0"]).exit).toBe(0)
+    const second = tools.buildAsync!(workspace, ["0"])
+    await new Promise((done) => setTimeout(done, 300))
+    expect(started(workspace)).toBe(1)
+    rmSync(join(workspace, "busy"), { recursive: true })
+    stop.abort()
+    expect(await ended).toBeInstanceOf(LeanToolchainError)
+    expect((await second).exit).toBe(0)
+  })
+
+  it("a lake that is not there is named, not the lock", () => {
+    expect(() => processToolchain({ path: "/nonexistent/lake", source: "PATH" }).build(temp(), ["x"])).toThrow(/could not run lake.*ENOENT/)
   })
 })

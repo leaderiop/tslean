@@ -10,11 +10,13 @@
  */
 import { describeFeature, loadFeature } from "@effect-cucumber/vitest"
 import { fileURLToPath } from "node:url"
-import { afterAll } from "vitest"
-import { drtSteps, removeDrtScratch } from "./step-definitions/DrtSteps.ts"
+import { afterAll, beforeAll } from "vitest"
+import { buildCorpusOracle, drtSteps, removeDrtScratch } from "./step-definitions/DrtSteps.ts"
 import { WorldLive } from "./step-definitions/SharedWorldLive.ts"
 
 const feature = await loadFeature(fileURLToPath(new URL("./ts_lean_drt.feature", import.meta.url)))
+
+beforeAll(buildCorpusOracle, 1_800_000)
 
 describeFeature(feature, WorldLive, ({ use }) => {
   use(drtSteps)

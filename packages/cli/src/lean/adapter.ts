@@ -1,7 +1,7 @@
 import { spawn as nodeSpawn, spawnSync } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { accessSync, constants, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { delimiter, join } from "node:path"
 import type { LakeBinary } from "./discovery.ts"
 import { parseLeanDiagnostics } from "./diagnostics.ts"
 
@@ -130,7 +130,19 @@ export function killGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
     // already gone
   }
 }
-const host = (globalThis as unknown as { readonly process: { kill(pid: number, signal: string): void } }).process
+/** The program `name`, or `null` where there is none. */
+export function findProgram(name: string): string | null {
+  const dirs = [...(host.env.PATH ?? "").split(delimiter), "/usr/bin", "/bin"].filter((dir) => dir !== "")
+  return dirs.map((dir) => join(dir, name)).find((file) => {
+    try {
+      accessSync(file, constants.X_OK)
+      return true
+    } catch {
+      return false
+    }
+  }) ?? null
+}
+export const host = (globalThis as unknown as { readonly process: { readonly platform: string; readonly env: Readonly<Record<string, string | undefined>>; kill(pid: number, signal: string): void } }).process
 
 /** A code above 128 is no answer of Lean: 128 + n is how lake says that signal n ended its `lean`, and how a shell in front of lake
  * says it of lake. Were it a result, "the exit code is not 0" would hold for a text that Lean never judged (T-P6-415). The end of
@@ -144,19 +156,28 @@ function requireAnswer(exit: number, output: string, command: readonly string[])
 export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptions = {}): LeanToolchain {
   const maxBuffer = options.maxBuffer ?? DEFAULT_MAX_BUFFER
   const timeoutMs = options.timeoutMs === undefined ? undefined : Math.min(options.timeoutMs, MAX_LAKE_TIMEOUT_MS)
+  /** What stands in front of a build. Lake has no lock, and two builds of one workspace overwrite each other's files: one fails, or
+   * removes the oracle that the other has just built (T-P6-422). So a build holds a lock on the folder of the workspace, where it
+   * runs, and the next one waits; that time counts for its limit. The lock ends with the last process of the build, however it
+   * ends. It binds only builds that come through here, and there is none where `flock` is missing. */
+  const oneAtATime = (): readonly string[] => {
+    const flock = host.platform === "linux" ? findProgram("flock") : null
+    return flock === null ? [] : [flock, "--no-fork", "."]
+  }
   /** How a call is started: under the guard before lake's first instruction (T-P6-391). */
   const starting = (args: readonly string[]): { readonly command: string; readonly args: readonly string[]; readonly fds: readonly number[] } => {
-    const guarded = guard.start(lake.path, args)
-    return guarded === null ? { command: lake.path, args, fds: [] } : { command: guarded.command, args: guarded.args, fds: guarded.fd === undefined ? [] : [guarded.fd] }
+    const [command, ...rest] = [...(args[0] === "build" ? oneAtATime() : []), lake.path, ...args] as [string, ...string[]]
+    const guarded = guard.start(command, rest)
+    return guarded === null ? { command, args: rest, fds: [] } : { command: guarded.command, args: guarded.args, fds: guarded.fd === undefined ? [] : [guarded.fd] }
   }
   /** Why lake could not be started at all, from the system. A guarded start cannot tell: what stands in front of lake then
-   * ends with 126 or 127, as a lake that ran might, or was not started itself (no such `cwd`). So lake is started once
+   * ends with 126 or 127 (`flock` with 69), as a lake that ran might, or was not started itself (no such `cwd`). So lake is started once
    * more, plainly, for the error alone; the system gives that at once, so a lake that runs is not waited for. */
   const startFailure = (cwd: string): Error | undefined => {
     const { error } = spawnSyncWith(lake.path, ["--version"], { cwd, encoding: "utf8", timeout: 1000, killSignal: "SIGKILL" })
     return (error as { readonly code?: string } | undefined)?.code === "ETIMEDOUT" ? undefined : error
   }
-  const mayNotHaveStarted = (status: number | null): boolean => status === 126 || status === 127
+  const mayNotHaveStarted = (status: number | null): boolean => status === 126 || status === 127 || status === 69
   /** Runs lake; the combined stdout + stderr, and the exit code. */
   const run = (args: readonly string[], cwd: string): { readonly exit: number; readonly output: string } => {
     const command = [lake.path, ...args]
