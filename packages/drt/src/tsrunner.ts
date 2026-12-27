@@ -197,7 +197,8 @@ const { max, min, round } = Math
 const store = Atomics.store
 const toBig = BigInt
 const beatEvery = setInterval
-// The cache for what Node makes of the program's text (compile-cache.ts). A worker that is stopped writes nothing, so the runner's first one writes when it has loaded.
+// The cache for what Node makes of the program's text (compile-cache.ts). The runner's first worker writes it when it has loaded: Node writes when a stopped
+// worker is taken down, which can be while the last runner removes the directory, and that would leave it behind.
 let keepCompiled = () => {}
 try {
   const { enableCompileCache, flushCompileCache } = require("node:module")

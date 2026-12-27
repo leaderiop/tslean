@@ -32,8 +32,8 @@ const program = (n: number): string => {
   writeFileSync(file, PROGRAM(n))
   return file
 }
-const runner = (file: string): TsRunner => {
-  const r = openTsRunner(file, { timeoutMs: 20000, isolation: "per-call" })
+const runner = (file: string, isolation: "per-call" | "per-module" = "per-call"): TsRunner => {
+  const r = openTsRunner(file, { timeoutMs: 20000, isolation })
   open.push(r)
   return r
 }
@@ -76,6 +76,12 @@ describe("where the cache is, and how long", () => {
     const c = runner(program(3))
     expect(await ask(c, "read")).toEqual([3])
     expect(caches()).toHaveLength(1)
+  })
+
+  // Node writes when a worker is taken down, too: that is while the directory is removed, which can leave it behind.
+  it("it is written before the first call, not when a worker is taken down", async () => {
+    expect(await ask(runner(program(1), "per-module"), "read")).toEqual([1])
+    expect(entries().length).toBeGreaterThan(0)
   })
 
   it("a process that ends without closing its runner leaves none", { timeout: 60000 }, () => {
@@ -140,7 +146,7 @@ describe("no answer depends on it", () => {
 
   it("many runners at once, of the same and of different programs", { timeout: 60000 }, async () => {
     const files = [1, 2, 3].map(program)
-    const runners = [...files, ...files].map(runner)
+    const runners = [...files, ...files].map((file) => runner(file))
     expect(await Promise.all(runners.map((r) => ask(r, "read", 5)))).toEqual([1, 2, 3, 1, 2, 3].map((n) => [n, n, n, n, n]))
     expect(caches()).toHaveLength(1)
   })
