@@ -34,6 +34,7 @@ Cases:
 - T-P6-427 — Tests that compare Lean with Node print two different values as one word: null and undefined both `none`, NaN as a fraction, a throw as a model failure
 - T-P6-430 — A thrown `Record<string, V>` is a `Map` in Lean: `throw { a: 1 }` and `throw new Map([["a", 1]])` are proved to throw the same value
 - T-P6-441 — The report of `read = () => K.x` does not cover a client that calls `w(K)`: the assumption speaks of code outside the program only, and the printed row of `read` does not name it
+- T-P6-449 — A constant is written by a member taken with a destructuring assignment, and the read stays proven: `({ assign: p } = Object); p(K, { x: 2 })`
 - T-P6-442 — Two types that differ only in `Record<string, V>` against `Map<string, V>` give one instance of a generic, and `has(un(m()))` is proved true where Node gives false
 
 Found on the way (one line each: the program, what happens, what should happen):
