@@ -45,6 +45,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
+import { requireEnded } from "./lib/worker-result.mjs"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { idModule } from "../packages/tsir/src/index.ts"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
@@ -58,7 +59,8 @@ const byString = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
 function run(command, args, cwd) {
   const r = spawnSync(command, args, { cwd, encoding: "utf8", maxBuffer: 512 * 1024 * 1024 })
-  return { status: r.error !== undefined ? 1 : (r.status ?? 1), stdout: r.stdout ?? "", stderr: `${r.stderr ?? ""}${r.error !== undefined ? String(r.error) : ""}` }
+  requireEnded(r, args.join(" "))
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr }
 }
 
 /** The real `ts-lean` CLI (`{ status, stdout, stderr }`). */

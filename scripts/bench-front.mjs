@@ -15,6 +15,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
+import { workerResult } from "./lib/worker-result.mjs"
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "..")
@@ -53,7 +54,8 @@ function fixtureTsconfig(fixture) {
 }
 
 /** Run one extraction in a fresh worker process; returns the worker's own
- * extraction ms (wall ms as a fallback). */
+ * extraction ms (wall ms for a failed extraction). A worker that did not end
+ * by itself stops the benchmark (lib/worker-result.mjs). */
 function runWorker(tsconfigPath, repoRoot, relFile) {
   const started = performance.now()
   const run = spawnSync(
@@ -62,15 +64,9 @@ function runWorker(tsconfigPath, repoRoot, relFile) {
     { encoding: "utf8", timeout: WORKER_TIMEOUT_MS },
   )
   const wallMs = Math.round(performance.now() - started)
-  const failed = run.status !== 0 || (run.stderr ?? "").includes("panic") || (run.stderr ?? "").includes("name mismatch")
-  let ms = wallMs
-  let typescriptVersion = null
-  try {
-    const worker = JSON.parse(run.stdout.trim().split("\n").filter(Boolean).pop())
-    ms = worker.ms
-    typescriptVersion = worker.typescriptVersion
-  } catch {}
-  return { ms, ok: !failed, typescriptVersion }
+  const { result, log } = workerResult(run, relFile, WORKER_TIMEOUT_MS)
+  if (result === null) console.log(`bench-front: ${relFile} failed: ${log}`)
+  return { ms: result?.ms ?? wallMs, ok: result !== null, typescriptVersion: result?.typescriptVersion ?? null }
 }
 
 const perFixture = []

@@ -460,6 +460,7 @@ export const SPAWNING_TESTS = [
   "tests/tsl-census-e2e.test.ts",
   "tests/tsl-census-readonly.test.ts",
   "tests/v0-non-null-index-read.test.ts",
+  "tests/worker-result.test.ts",
 ]
 
 /**

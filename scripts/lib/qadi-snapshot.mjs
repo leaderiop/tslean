@@ -144,7 +144,7 @@ export function interruptPoint() {
 /**
  * A `spawnSync` child killed by SIGINT or SIGTERM (Ctrl-C, or a kill of the process group) aborts the run: the
  * open exports are removed and the process exits 128+n without writing. A worker killed by the `timeout` option
- * (`ETIMEDOUT`, SIGTERM) is a per-file failure, not an interrupt, and returns normally.
+ * (`ETIMEDOUT`, SIGTERM) is no interrupt, and returns normally.
  */
 export function abortIfInterrupted(child) {
   if (child.error?.code === "ETIMEDOUT") return

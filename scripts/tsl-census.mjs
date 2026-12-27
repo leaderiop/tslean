@@ -34,6 +34,9 @@
  * legacy script's parse-level failures) instead of killing the census.
  * Same-session retries are intentionally NOT attempted: a caught panic can
  * desync the RPC channel (observed "name mismatch for response").
+ * A worker is judged by its exit code and its result (lib/worker-result.mjs):
+ * one that a signal, the memory or the time limit ended, or that has no whole
+ * result, stops the census with exit 1 and no file (T-P6-446).
  *
  * Usage:
  *   node scripts/tsl-census.mjs [--corpus <name>] [--qadi-src <dir>] [--out <file>]
@@ -61,6 +64,7 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { abortIfInterrupted, interruptPoint, openQadi } from "./lib/qadi-snapshot.mjs"
+import { WorkerStopped, watchServers, workerResult } from "./lib/worker-result.mjs"
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "..")
@@ -192,15 +196,23 @@ if (args[0] === "--worker") {
   const [, tsconfig, repoRoot, relFile] = args
   const { extractProgram } = await import(`file://${path.join(REPO_ROOT, "packages/front/src/extract.ts")}`)
   let advisoryCount = 0
+  const endWithServer = watchServers()
   const started = performance.now()
-  const { program, outcomes } = await extractProgram(tsconfig, {
-    repoRoot,
-    onlyModule: relFile,
-    onLoaded: (project) => {
-      advisoryCount = project.advisory.filter((a) => a.span.file === relFile).length
-    },
-  })
-  const ms = Math.round(performance.now() - started)
+  let ms
+  let extracted
+  try {
+    extracted = await extractProgram(tsconfig, {
+      repoRoot,
+      onlyModule: relFile,
+      onLoaded: (project) => {
+        advisoryCount = project.advisory.filter((a) => a.span.file === relFile).length
+      },
+    })
+  } finally {
+    ms = Math.round(performance.now() - started)
+    await endWithServer()
+  }
+  const { program, outcomes } = extracted
   const moduleOut = program.modules.find((m) => m.path === relFile)
   let moduleLoc = 0
   try {
@@ -218,6 +230,19 @@ if (args[0] === "--worker") {
     }) + "\n",
   )
   process.exit(0)
+}
+
+/** One module in a fresh worker process: `{ result, log }` of `workerResult`. Throws `WorkerStopped` when it did not end by itself. */
+export function runWorker(tsconfig, repoRoot, relFile) {
+  const child = spawnSync(
+    process.execPath,
+    ["--experimental-strip-types", path.join(SCRIPT_DIR, "tsl-census.mjs"), "--worker", tsconfig, repoRoot, relFile],
+    { encoding: "utf8", timeout: WORKER_TIMEOUT_MS, maxBuffer: 1 << 28 },
+  )
+  // T-TRK-29: a Ctrl-C reaches the worker too, and ends this run with the code of the signal.
+  if (child.signal !== null) console.error(`tsl-census: ${relFile}: the worker was ended by ${child.signal}`)
+  abortIfInterrupted(child)
+  return workerResult(child, relFile, WORKER_TIMEOUT_MS)
 }
 
 /** Timing-only qadi measurement for bench-front.mjs (TSL-P2): the same
@@ -247,19 +272,14 @@ export async function measureQadiTimings() {
       // A SIGINT/SIGTERM aborts here (or with the worker it killed), never in the middle of a result.
       await interruptPoint()
       const tsconfigPath = writeFileTsconfig(run, relSrcDir, f)
-      const child = spawnSync(
-        process.execPath,
-        ["--experimental-strip-types", path.join(SCRIPT_DIR, "tsl-census.mjs"), "--worker", tsconfigPath, run.root, relOfAbs(path.join(qadiSrc, f), qadiRoot)],
-        { encoding: "utf8", timeout: WORKER_TIMEOUT_MS },
-      )
-      abortIfInterrupted(child)
-      if (child.status !== 0 || (child.stderr ?? "").includes("panic") || (child.stderr ?? "").includes("name mismatch")) continue
-      try {
-        const worker = JSON.parse(child.stdout.trim().split("\n").filter(Boolean).pop())
-        totalMs += worker.ms
-        totalLoc += worker.loc
-        ok += 1
-      } catch {}
+      const { result, log } = runWorker(tsconfigPath, run.root, relOfAbs(path.join(qadiSrc, f), qadiRoot))
+      if (result === null) {
+        console.log(`tsl-census: ${f} not timed (extraction-failed): ${log}`)
+        continue
+      }
+      totalMs += result.ms
+      totalLoc += result.loc
+      ok += 1
     }
   } finally {
     if (run !== undefined) removeRun(run)
@@ -417,40 +437,13 @@ async function frontCensus() {
       // process group), so an interrupted census never records a killed worker as degraded nor writes a file.
       await interruptPoint()
       const relFile = relOf(path.join(qadiSrc, f))
-      const child = spawnSync(
-        process.execPath,
-        ["--experimental-strip-types", path.join(SCRIPT_DIR, "tsl-census.mjs"), "--worker", writeFileTsconfig(run, relSrcDir, f), run.root, relFile],
-        { encoding: "utf8", timeout: WORKER_TIMEOUT_MS },
-      )
-      abortIfInterrupted(child)
-      // A failed worker is recorded with a STABLE classification, never raw
-      // stderr: the desync/panic point inside the checker varies run to run,
-      // and the canonical JSON must stay byte-identical across runs. The raw
-      // message goes to stdout only.
-      const stderrText = child.stderr ?? ""
-      const panicked =
-        child.status !== 0 || stderrText.includes("panic") || stderrText.includes("name mismatch") || stderrText.includes("context canceled")
-      if (panicked) {
+      const { result: worker, log } = runWorker(writeFileTsconfig(run, relSrcDir, f), run.root, relFile)
+      if (worker === null) {
         panicTotal += 1
-        // The canonical row carries ONE stable marker. Which failure mode a
-        // worker hits (native panic vs channel desync vs nonzero exit) varies
-        // run to run — recording it made the census nondeterministic (review
-        // finding on the rebased branch). Raw detail: stdout only.
-        const stderrLines = stderrText.split("\n")
-        const detail =
-          stderrLines.find((line) => line.startsWith("Error: ")) ??
-          stderrLines.find((line) => line.includes("panic:") || line.includes("name mismatch")) ??
-          ""
-        console.log(`tsl-census: ${f} degraded (extraction-failed)${detail === "" ? "" : `: ${detail.slice(0, 140)}`}`)
+        // The canonical row carries ONE stable marker: the point inside the checker where an extraction fails varies run to run,
+        // and the file must stay byte-identical. The exit code and stderr go to stdout only.
+        console.log(`tsl-census: ${f} degraded (extraction-failed): ${log}`)
         modules.push({ source: f, declared: null, extracted: null, typeOnly: null, refused: null, panic: "extraction-failed" })
-        continue
-      }
-      let worker
-      try {
-        worker = JSON.parse(child.stdout.trim().split("\n").filter(Boolean).pop())
-      } catch {
-        panicTotal += 1
-        modules.push({ source: f, declared: null, extracted: null, typeOnly: null, refused: null, panic: "worker produced no parsable output" })
         continue
       }
       const extracted = worker.outcomes.filter((o) => o.status === "extracted").length
@@ -540,6 +533,10 @@ async function frontCensus() {
 
 try {
   process.exitCode = args.includes("--translate") ? await translateCensus() : await frontCensus()
+} catch (error) {
+  if (!(error instanceof WorkerStopped)) throw error
+  console.error(`tsl-census: stopped, no file written: ${error.message}`)
+  process.exitCode = 1
 } finally {
   snapshot.dispose()
 }

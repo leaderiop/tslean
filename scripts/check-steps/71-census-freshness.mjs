@@ -61,6 +61,7 @@ export function inputs({ root, env }) {
       PIN,
       "scripts/tsl-census.mjs",
       "scripts/lib/qadi-snapshot.mjs",
+      "scripts/lib/worker-result.mjs",
       ...qadi.files,
     ],
     optional: TS_LEAN_OPTIONAL,
@@ -69,10 +70,10 @@ export function inputs({ root, env }) {
   }
 }
 
-/** A scratch repository root: the census script and its snapshot module copied, the code it imports linked. */
+/** A scratch repository root: the census script and its two modules copied, the code it imports linked. */
 function scratchRepo(dir) {
   fs.mkdirSync(path.join(dir, "scripts", "lib"), { recursive: true })
-  for (const file of ["tsl-census.mjs", path.join("lib", "qadi-snapshot.mjs")]) {
+  for (const file of ["tsl-census.mjs", path.join("lib", "qadi-snapshot.mjs"), path.join("lib", "worker-result.mjs")]) {
     fs.copyFileSync(path.join(REPO_ROOT, "scripts", file), path.join(dir, "scripts", file))
   }
   for (const linked of ["packages", "src", "node_modules"]) {
@@ -147,8 +148,8 @@ export function run() {
     }
     let result = replayOnce()
     if (result === undefined) return 1
-    // A census worker that fails (a checker panic or the 300 s worker timeout, seen under heavy machine load)
-    // degrades its module to an `extraction-failed` row. When the replay differs from the committed file and
+    // A census worker whose extraction fails (a checker panic) degrades its module to an `extraction-failed` row; one that
+    // was killed or passed its time limit stops the replay (T-P6-446). When the replay differs from the committed file and
     // has more such rows, it is replayed once more (PROTOCOL §11.10); a difference that persists fails.
     if (result.replayText !== committedText && (result.replay.summary?.panicTotal ?? 0) > (committed.summary?.panicTotal ?? 0)) {
       console.log(`census freshness: the replay has ${result.replay.summary.panicTotal} extraction-failed module(s); replaying once more`)

@@ -568,19 +568,19 @@ describe("the steps that declare their inputs", () => {
   const LOOKUPS = [...NODE_LOOKUPS, ...LAKE_LOOKUPS]
   const REQUIRED: Record<string, { files: string[]; optional: string[]; tools: string[]; values?: string[] }> = {
     "14-determinism": {
-      files: ["package.json", "src", "fixtures/apps", ...PARSER, "scripts/check-determinism.mjs", "scripts/qadi-census.mjs", "scripts/qadi-pin.json", "scripts/lib/check-pool.mjs", "scripts/lib/qadi-snapshot.mjs", "<qadi>/node_modules/.pnpm/effect@1"],
+      files: ["package.json", "src", "fixtures/apps", ...PARSER, "scripts/check-determinism.mjs", "scripts/qadi-census.mjs", "scripts/qadi-pin.json", "scripts/lib/check-pool.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs", "<qadi>/node_modules/.pnpm/effect@1"],
       optional: ["scripts/package.json", "scripts/lib/package.json", "fixtures/package.json", "scripts/node_modules", "scripts/lib/node_modules", "fixtures/node_modules"],
       tools: ["git"], values: ["archive", "installed"],
     },
     "51-lake-tslean-tests": { files: [...TSLEAN, "package.json", "packages/cli/package.json", "packages/cli/src/lean", "scripts/check-lean-axioms.mjs"], optional: [...LOOKUPS, "packages/cli/src/package.json"], tools: ["lean"] },
     "71-census-freshness": {
-      files: ["package.json", ...["front", "tsir"].flatMap((name) => ["package.json", "src", "node_modules"].map((part) => `packages/${name}/${part}`)), ...PARSER, "src", ".reports/tsl/census/qadi.json", "scripts/qadi-pin.json", "scripts/tsl-census.mjs", "scripts/lib/qadi-snapshot.mjs", "<qadi>/node_modules/.pnpm/effect@1"],
+      files: ["package.json", ...["front", "tsir"].flatMap((name) => ["package.json", "src", "node_modules"].map((part) => `packages/${name}/${part}`)), ...PARSER, "src", ".reports/tsl/census/qadi.json", "scripts/qadi-pin.json", "scripts/tsl-census.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs", "<qadi>/node_modules/.pnpm/effect@1"],
       optional: NODE_LOOKUPS, tools: ["git"], values: ["archive", "installed"],
     },
     "80-drt-pr": { files: [...TS_LEAN, ...TSLEAN, ...CORPUS, "fixtures/apps", "fixtures/golden/tsir", ".reports/tsl/drt/pr.json", ".reports/tsl/drt/ceilings.json", "scripts/lib/drt-ceilings.mjs"], optional: LOOKUPS, tools: ["lean"] },
     "81-lean-scenarios": { files: [...TS_LEAN, ...TSLEAN, ...CORPUS, "packages/cli/test/fixtures/lean", "scripts/lean-scenarios.mjs"], optional: [...LOOKUPS, "packages/cli/test/package.json", "packages/cli/test/fixtures/package.json"], tools: ["lean"] },
     "88-census-generality-fresh": {
-      files: [...TS_LEAN, ...TSLEAN, "fixtures/generality", ".reports/tsl/census/generality", ...["tsl-census", "tsl-census-generality", "lib/census-generality", "lib/qadi-snapshot"].map((name) => `scripts/${name}.mjs`)],
+      files: [...TS_LEAN, ...TSLEAN, "fixtures/generality", ".reports/tsl/census/generality", ...["tsl-census", "tsl-census-generality", "lib/census-generality", "lib/qadi-snapshot", "lib/worker-result"].map((name) => `scripts/${name}.mjs`)],
       optional: LOOKUPS, tools: ["lean"],
     },
     "89-generality-proofs": {

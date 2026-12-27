@@ -1,0 +1,124 @@
+import { spawnSync } from "node:child_process"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { afterAll, describe, expect, it } from "vitest"
+import { WorkerStopped, requireEnded, workerResult } from "../scripts/lib/worker-result.mjs"
+
+/**
+ * T-P6-446: a census worker is judged by its exit code and its result, never by a line on stderr. `context canceled`, which the TypeScript
+ * server writes at the end of good runs too, made a good module `extraction-failed`, and so did a kill or the time limit.
+ */
+
+const REPO = decodeURIComponent(new URL("..", import.meta.url).pathname.replace(/\/$/, ""))
+const scratch = mkdtempSync(path.join(tmpdir(), "tsl-worker-result-"))
+afterAll(() => rmSync(scratch, { recursive: true, force: true }))
+
+const FULL = JSON.stringify({ relFile: "a.ts", hasModule: true, outcomes: [] })
+/** A real child process that runs `code`. */
+const child = (code: string, options: { readonly timeout?: number; readonly maxBuffer?: number } = {}) => spawnSync(process.execPath, ["-e", code], { encoding: "utf8", ...options })
+const say = (text: string): string => `process.stdout.write(${JSON.stringify(text)});`
+/** What the judgement says of a child: its result, `failed`, or the message of the stop. */
+function judged(run: ReturnType<typeof child>, limitMs?: number): string {
+  try {
+    const { result, log } = workerResult(run, "a.ts", limitMs)
+    return result === null ? `failed: ${log}` : JSON.stringify(result)
+  } catch (error) {
+    if (!(error instanceof WorkerStopped)) throw error
+    return `stopped: ${error.message}`
+  }
+}
+
+describe("the judgement of a worker", () => {
+  it("a whole result with exit code 0 is good, whatever stderr holds", () => {
+    for (const line of ["context canceled", "panic: x", "name mismatch for response"]) expect(judged(child(`console.error(${JSON.stringify(line)});${say(`${FULL}\n`)}`))).toBe(FULL)
+  })
+
+  it("a worker that ends by itself with another exit code is a failed extraction, and the log has the code and the stderr", () => {
+    expect(judged(child(`console.error("Error: one\\ntwo"); process.exitCode = 1; ${say(FULL)}`))).toBe("failed: exit code 1, signal none, stderr:\n    Error: one\n    two")
+  })
+
+  it("a signal, the memory, the time limit and a full buffer are stops, each by its name", () => {
+    expect(judged(child(`${say(FULL)} process.kill(process.pid, "SIGKILL")`))).toBe("stopped: a.ts: ended by SIGKILL (the kernel sends it when memory runs out); exit code none, signal SIGKILL, stderr empty")
+    expect(judged(child("process.exit(137)"))).toContain("stopped: a.ts: ended by SIGKILL")
+    expect(judged(child("process.abort()"))).toContain("stopped: a.ts: ended by SIGABRT (node sends it when its heap is full)")
+    expect(judged(child(`${say(FULL)} setInterval(() => {}, 1000)`, { timeout: 300 }), 300)).toContain("stopped: a.ts: ended by the time limit of 0.3 s")
+    expect(judged(child(say("x".repeat(5000)), { maxBuffer: 1000 }))).toContain("stopped: a.ts: ended because its output passed the limit of the buffer")
+    expect(judged(spawnSync("/no/such/program", [], { encoding: "utf8" }))).toContain("stopped: a.ts: not run: spawnSync /no/such/program ENOENT")
+  })
+
+  it("exit code 0 with no result, a part of one, or that of another module is a stop", () => {
+    for (const text of ["", "\n", FULL.slice(0, -1), `${FULL}${FULL}`, FULL.replace("a.ts", "b.ts"), FULL.replace("true", "false"), FULL.replace("[]", "null"), "null"])
+      expect(judged(child(say(text))), text).toContain("stopped: a.ts: exit code 0 without a whole result")
+  })
+
+  it("requireEnded lets each exit code of a program pass", () => {
+    for (const code of [0, 1, 2, 4]) expect(() => requireEnded(child(`process.exit(${code})`), "x")).not.toThrow()
+  })
+})
+
+/** The real census in a repository of its own, whose front end is a stand-in that does what the name of the module says. */
+function census(...names: readonly string[]) {
+  const dir = mkdtempSync(path.join(scratch, "repo-"))
+  const write = (rel: string, text: string): void => {
+    mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
+    writeFileSync(path.join(dir, rel), text)
+  }
+  mkdirSync(path.join(dir, "scripts", "lib"), { recursive: true })
+  for (const file of ["tsl-census.mjs", "lib/qadi-snapshot.mjs", "lib/worker-result.mjs"]) cpSync(path.join(REPO, "scripts", file), path.join(dir, "scripts", file))
+  write("package.json", '{ "type": "module" }')
+  write("src/extract.ts", "export const extractCensus = () => ({ summary: { declared: 1, extracted: 1 } })\n")
+  write(
+    "packages/front/src/extract.ts",
+    `import { spawn } from "node:child_process"
+export async function extractProgram(_tsconfig: string, { onlyModule }: { onlyModule: string }) {
+  const kind = onlyModule.replace(/.*\\/|\\.ts$/g, "")
+  const server = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" })
+  server.unref()
+  if (kind === "line") console.error("context canceled")
+  if (kind === "killed") process.kill(process.pid, "SIGKILL")
+  if (kind === "empty") process.exit(0)
+  if (kind.startsWith("server")) server.kill("SIGKILL")
+  else server.kill()
+  if (kind === "fails" || kind === "serverThrows") throw new Error("the extraction of " + kind)
+  return { program: { typescriptVersion: "7", modules: [{ path: onlyModule }] }, outcomes: [{ decl: "v:x", status: "extracted", codes: [] }] }
+}
+`,
+  )
+  write("qadi/packages/core/tsconfig.src.json", "{}")
+  write("qadi/tsconfig.base.json", "{}")
+  for (const name of names) write(`qadi/packages/core/src/${name}.ts`, "export const x = 1\n")
+  const out = path.join(dir, "out.json")
+  const run = spawnSync(process.execPath, ["--experimental-strip-types", path.join(dir, "scripts", "tsl-census.mjs"), "--out", out], {
+    encoding: "utf8",
+    env: { ...process.env, TMPDIR: dir, GIT_CEILING_DIRECTORIES: scratch, QADI_SRC: path.join(dir, "qadi/packages/core/src") },
+  })
+  return { ...run, written: existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : null }
+}
+
+describe("tsl-census.mjs", () => {
+  it("a good run with the line of the server is a good module, and a failed extraction is a row with its log", () => {
+    const run = census("fails", "good", "line")
+    expect(run.status, run.stderr).toBe(0)
+    expect(run.written.modules.map((m: { source: string; extracted: number | null; panic?: string }) => [m.source, m.extracted, m.panic])).toEqual([
+      ["fails.ts", null, "extraction-failed"],
+      ["good.ts", 1, undefined],
+      ["line.ts", 1, undefined],
+    ])
+    expect(run.stdout).toMatch(/fails\.ts degraded \(extraction-failed\): exit code 1, signal none, stderr:\n[^]*Error: the extraction of fails/)
+  })
+
+  // `serverMisses`: the front end contains a failed query, so a killed server can leave answers that look whole.
+  it.each([
+    ["killed", "ended by SIGKILL"],
+    ["serverThrows", "ended by SIGKILL"],
+    ["serverMisses", "ended by SIGKILL"],
+    ["empty", "exit code 0 without a whole result"],
+  ])("a worker that gives no answer (%s) stops the census: the module, the cause, and no file", (name, cause) => {
+    const run = census("good", name)
+    expect([run.status, run.written], run.stderr).toEqual([1, null])
+    expect(run.stderr).toContain(`tsl-census: stopped, no file written: packages/core/src/${name}.ts: ${cause}`)
+    if (name.startsWith("server")) expect(run.stderr).toContain("the TypeScript server was ended by SIGKILL")
+    expect(run.stdout).not.toContain("degraded")
+  })
+})

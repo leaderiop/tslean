@@ -16,6 +16,7 @@ export const inputs = {
     "scripts/tsl-census-generality.mjs",
     "scripts/lib/census-generality.mjs",
     "scripts/lib/qadi-snapshot.mjs",
+    "scripts/lib/worker-result.mjs",
   ],
   optional: [...TS_LEAN_OPTIONAL, ...TSLEAN_OPTIONAL],
   tools: ["lean"],

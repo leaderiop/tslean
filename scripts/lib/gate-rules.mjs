@@ -155,7 +155,7 @@ export const CHECKS = [
     why: "What the front end extracts, refuses and assumes, on the corpus and the qadi census.",
   },
   {
-    name: "emission", seconds: 32, builds: true, when: [FRONT, TSIR, TRANSLATE, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", "lean/TsLean/Examples/", "packages/translate/test/fixtures/loops/", "scripts/gen-loop-examples.mjs", "scripts/check-determinism*", "scripts/check-lean-determinism*"], reads: [CLI],
+    name: "emission", seconds: 32, builds: true, when: [FRONT, TSIR, TRANSLATE, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", "lean/TsLean/Examples/", "packages/translate/test/fixtures/loops/", "scripts/gen-loop-examples.mjs", "scripts/check-determinism*", "scripts/check-lean-determinism*", "scripts/lib/worker-result.mjs"], reads: [CLI],
     run: [steps("53-loop-examples", "78-lean-determinism")],
     why: "The translator emits the loop examples as committed, the ones the library proves something about, and the corpus twice the same.",
   },
@@ -165,7 +165,7 @@ export const CHECKS = [
     why: "The tests of the Lean library hold, and its tables are those Node gives.",
   },
   {
-    name: "legacy-determinism", seconds: 66, when: ["scripts/check-determinism.mjs"], run: [steps("14-determinism")],
+    name: "legacy-determinism", seconds: 66, when: ["scripts/check-determinism.mjs", "scripts/lib/worker-result.mjs"], run: [steps("14-determinism")],
     why: "The first extractor gives the same twice. It reads src/ and the corpus, and a change of those asks for everything.",
   },
   {
@@ -181,7 +181,7 @@ export const CHECKS = [
   ...[
     ["drt-pr", "80-drt-pr", 80, [...ON_THE_CORPUS, ".reports/tsl/drt/pr.json", ".reports/tsl/drt/ceilings.json", "scripts/lib/drt-ceilings.mjs"], `Node and the Lean oracle agree on the exported functions of the corpus. ${THROUGH_THE_CORPUS}`],
     ["lean-scenarios", "81-lean-scenarios", 75, [...ON_THE_CORPUS, "packages/cli/test/fixtures/lean/", "scripts/lean-scenarios.mjs"], `The runs of Lean that the command line has to survive. ${THROUGH_THE_CORPUS}`],
-    ["generality-census", "88-census-generality-fresh", 103, ["fixtures/generality/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-generality.mjs", "scripts/lib/qadi-snapshot.mjs"], `The committed census of the foreign projects is what the pipeline gives now. ${LEFT_TO_THE_SENTINEL}`],
+    ["generality-census", "88-census-generality-fresh", 103, ["fixtures/generality/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-generality.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs"], `The committed census of the foreign projects is what the pipeline gives now. ${LEFT_TO_THE_SENTINEL}`],
     ["generality-proofs", "89-generality-proofs", 118, ["proof/", "fixtures/generality/"], `The proofs about the foreign projects hold for what the pipeline emits now. ${LEFT_TO_THE_SENTINEL}`],
     ["report-claims", "90-report-claims", 141, [...ON_THE_CORPUS, "proof/", "fixtures/generality/", "fixtures/analyze-claims/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], `Each claim of the report survives the check that reads it. ${THROUGH_THE_CORPUS}`],
   ].map(([name, step, seconds, when, why]) => ({ name, seconds, builds: true, when, reads: SOURCES, run: [steps(step)], why })),

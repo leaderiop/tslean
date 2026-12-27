@@ -42,6 +42,7 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { realmRelianceFigure } from "../packages/cli/src/tsl-c3.ts"
 import { GENERALITY_GROUPS, censusCheck, tscErrorCount, censusViolations, generalityCensus, renderGeneralityReport, renderRetiredReport, topConstructGaps } from "./lib/census-generality.mjs"
+import { WorkerStopped, requireEnded } from "./lib/worker-result.mjs"
 
 const CORPUS_DIR = "fixtures/generality"
 const OUT_DIR = ".reports/tsl/census/generality"
@@ -66,11 +67,12 @@ function verifyLibrary(repoRoot, name, project, scratch) {
     maxBuffer: 256 * 1024 * 1024,
     timeout: VERIFY_TIMEOUT_MS,
   })
+  requireEnded(run, `${name}, verify`, VERIFY_TIMEOUT_MS)
   const printed = (start) => (run.stdout ?? "").split("\n").find((l) => l.startsWith(start))
   const line = printed("verify: TSL-C3")
   if ((run.status !== 0 && run.status !== 1) || !fs.existsSync(report)) {
-    const detail = `${run.error ?? ""}${run.stderr ?? ""}`.split("\n").find((l) => l.trim() !== "") ?? ""
-    console.log(`  ${name}: verify exited ${run.status ?? run.signal}, no report${detail === "" ? "" : `: ${detail.slice(0, 200)}`}`)
+    const detail = (run.stderr ?? "").split("\n").find((l) => l.trim() !== "") ?? ""
+    console.log(`  ${name}: verify exited ${run.status}, no report${detail === "" ? "" : `: ${detail.slice(0, 200)}`}`)
     return null
   }
   if (line !== undefined) console.log(`  ${name}: ${line}`)
@@ -92,8 +94,8 @@ function typeInputOf(repoRoot, project) {
   // The D-13 gate configs are self-contained: an `extends` would make the raw options lie.
   if (config.extends !== undefined) throw new Error(`tsl-census --corpus generality: ${project} uses extends; the type-input line reads the gate config's own compilerOptions`)
   const tsc = spawnSync(path.join(repoRoot, "node_modules", ".bin", "tsc"), ["-p", project, "--noEmit", "--pretty", "false"], { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
-  if (tsc.error !== undefined) throw tsc.error
-  return { compilerOptions: config.compilerOptions ?? {}, tscErrors: tscErrorCount(`${tsc.stdout ?? ""}${tsc.stderr ?? ""}`, tsc.status ?? tsc.signal, project) }
+  requireEnded(tsc, `${project}, tsc`)
+  return { compilerOptions: config.compilerOptions ?? {}, tscErrors: tscErrorCount(`${tsc.stdout ?? ""}${tsc.stderr ?? ""}`, tsc.status, project) }
 }
 
 /** Measure one library (I/O: the CLI child process and the in-process translator). */
@@ -108,14 +110,15 @@ async function measureLibrary(repoRoot, name, scratch) {
     maxBuffer: 512 * 1024 * 1024,
     timeout: EXTRACT_TIMEOUT_MS,
   })
+  requireEnded(run, `${name}, extract`, EXTRACT_TIMEOUT_MS)
   const stdout = run.stdout ?? ""
   const jsonEnd = stdout.lastIndexOf("\nextract: ")
   // Exit 0 (all extracted) and 1 (some refused) both print the JSON; anything
   // else is a refused project or a crashed worker: one STABLE marker in the
   // canonical row, the raw detail on stdout only.
   if ((run.status !== 0 && run.status !== 1) || jsonEnd < 0) {
-    const detail = `${run.error ?? ""}${run.stderr ?? ""}`.split("\n").find((l) => l.trim() !== "") ?? ""
-    console.log(`tsl-census --corpus generality: ${name}: extract exited ${run.status ?? run.signal}${detail === "" ? "" : `: ${detail.slice(0, 200)}`}`)
+    const detail = (run.stderr ?? "").split("\n").find((l) => l.trim() !== "") ?? ""
+    console.log(`tsl-census --corpus generality: ${name}: extract exited ${run.status}${detail === "" ? "" : `: ${detail.slice(0, 200)}`}`)
     // A refused project prints its project errors as JSON (exit 2): their codes go to the type-input line.
     let projectErrors = []
     try {
@@ -197,7 +200,14 @@ export async function generalityCensusFiles(repoRoot) {
 
 /** The CLI entry: writes the census (exit 0), or compares it (`check`: exit 0 fresh, 1 stale). */
 export async function runGeneralityCensus({ repoRoot, check }) {
-  const result = await generalityCensusFiles(repoRoot)
+  let result
+  try {
+    result = await generalityCensusFiles(repoRoot)
+  } catch (error) {
+    if (!(error instanceof WorkerStopped)) throw error
+    console.error(`tsl-census --corpus generality: stopped, no file written: ${error.message}`)
+    return 1
+  }
   if (result === null) {
     console.log(`tsl-census --corpus generality: no library with a ${GATE_TSCONFIG} under ${CORPUS_DIR}; skipping gracefully`)
     return 0

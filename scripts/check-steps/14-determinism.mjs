@@ -23,6 +23,7 @@ export function inputs({ root, env }) {
       "scripts/qadi-pin.json",
       "scripts/lib/check-pool.mjs",
       "scripts/lib/qadi-snapshot.mjs",
+      "scripts/lib/worker-result.mjs",
       ...qadi.files,
     ],
     optional: ["scripts", "scripts/lib", "fixtures"].flatMap((dir) => [`${dir}/package.json`, `${dir}/node_modules`]),

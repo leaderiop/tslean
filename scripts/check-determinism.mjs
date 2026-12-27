@@ -5,6 +5,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { checkJobs, runPool } from "./lib/check-pool.mjs"
 import { openQadi } from "./lib/qadi-snapshot.mjs"
+import { requireEnded } from "./lib/worker-result.mjs"
 
 const NODE_ARGS = ["--experimental-strip-types", "src/cli.ts"]
 
@@ -36,6 +37,7 @@ function runTsirDeterminism() {
         ["--experimental-strip-types", path.join(root, "runner.mjs"), dir, process.cwd()],
         { cwd: process.cwd(), stdio: "pipe", encoding: "utf8" },
       )
+      requireEnded(result, "tsir-determinism")
       if (result.status !== 0) {
         const stderr = result.stderr?.toString() ?? ""
         console.error(`tsir-determinism: child process failed (exit ${result.status})\n${stderr.slice(0, 2000)}`)
@@ -122,6 +124,7 @@ function runLeanDeterminism(selfTest) {
         ["--experimental-strip-types", runnerPath, pass.dir, pass.order, pass.inject],
         { cwd: process.cwd(), stdio: "pipe", encoding: "utf8", env: { ...process.env, ...pass.env } },
       )
+      requireEnded(result, "lean-determinism")
       if (result.status !== 0) {
         console.error(`lean-determinism: child process failed (exit ${result.status})\n${(result.stderr ?? "").slice(0, 2000)}`)
         return 4
@@ -184,7 +187,7 @@ function runNode(args, options = {}) {
     maxBuffer: MAX_BUFFER,
     ...options,
   })
-  if (result.error !== undefined) throw result.error
+  requireEnded(result, args.join(" "))
   return result
 }
 
@@ -221,7 +224,15 @@ function runNodeAsync(args) {
     })
     child.stderr.on("data", (chunk) => err.push(chunk))
     child.on("error", reject)
-    child.on("close", (status) => resolve({ status, stdout: Buffer.concat(out), stderr: Buffer.concat(err) }))
+    child.on("close", (status, signal) => {
+      const ended = { status, signal, stdout: Buffer.concat(out), stderr: Buffer.concat(err) }
+      try {
+        requireEnded(ended, args.join(" "))
+        resolve(ended)
+      } catch (error) {
+        reject(error)
+      }
+    })
   })
 }
 
