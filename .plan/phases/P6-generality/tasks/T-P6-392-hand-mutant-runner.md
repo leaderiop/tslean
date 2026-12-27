@@ -3,7 +3,7 @@ id: T-P6-392
 title: "One shared runner for hand-made mutants that keeps the test process warm"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O3
 claimed_at: 2026-12-27T01:24Z
 size: M
@@ -99,3 +99,24 @@ Agents ran 695 scripts of this kind in a day, each written again, with a new tes
 - Flakes: none.
 - Open: PROTOCOL §7 still does not name the runner (T-P6-375 is `claimed`).
 - Next: obj-O3 repairs 1 to 4 with a test each, and the nine test rows.
+
+### 2026-12-27T10:38Z · obj-O3 · in-progress → review
+- Did: the findings of obj-O3-rev-392, in `scripts/hand-mutants.mjs` and `tests/hand-mutants.test.ts`. `KILLED` now needs a failure of the code in a test that ran, and tests that are green without a mutant before and after; everything else is an `ERROR` with its reason.
+  1. *State left behind:* the tests of every kill run again without a mutant at the end. Red: exit 2, and the last line names every kill since they were last green as not counting. A run that changed a file git ignores (compared by time and size, installed packages left out) is followed by that check at once, and the run stops when it is red. Ignored files that differ at the end are reported.
+  2. *Processor time:* one measure, the process group with the children it has waited for, for the green run and the bound. The line `GREEN` prints both numbers. It reads `/proc` on Linux, because `ps S` of procps 4.0.6 leaves the children out.
+  3. *A dead worker* is an `ERROR` in threads, forks, vmThreads and vmForks, also beside green tests.
+  4. *Timeouts:* a kill only above the bound of processor time; after two runs that timed out, `ERROR` "not answered". A promise that never settles is therefore an `ERROR` too, to be decided by hand. A real failure beside a timeout stays a kill and is the one that is cited.
+  5. *`await import` in a test:* not found or not compiled is an `ERROR`, as for a static import; a module that is found and throws is a `KILLED`. The help says so.
+  6. "aa" in "aaa" counts twice. A write that fails in the middle (file size bound by the shell) leaves the file as it was; an error of the code `ENOSPC`, `ENOMEM`, `EMFILE` and the like in a test is an `ERROR`.
+  7. A row for each of the nine faults, and for `cached-package-json`; `guard-without-record` was a condition without effect and is removed. The tests run side by side: 36 tests, 30 to 33 s at a 1-minute load of 46 to 58.
+- This corrects deviations 2 and 3 of my first entry: there was such a state. A survivor is still not asked again.
+- Price: the 30 old mutants now take 430.4 and 423.7 G instructions (93.8 to 135.6 processor seconds, busy machine) against 501.9 and 515.5 G for the script by hand: 16 % saved, no longer 28 %, because of the second green run. The living vitest took 338.4 and 339.3 G with green runs on both sides, so it is 21 % cheaper than this runner; it still saves 33 % against the script by hand, not the half that was the condition to keep it. The verdicts are the same for every id in both rounds.
+- Acceptance:
+  - `npx vitest run tests/hand-mutants.test.ts tests/vitest-projects.test.ts packages/tsir/test/spread-calls.test.ts tests/test-tree-purity.test.ts --maxWorkers=4` → exit 0, 89 passed, 30 s, rebased on main
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-392` → exit 0 each
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Probes: 55 faults planted with a copy of the runner, 53 killed, among them the nine and `cached-package-json`. `outside-without-tests` survived and got a row, which kills it. `no-limit` (no bound of processor time) is an `ERROR` "not answered": without the bound the test of the endless loop runs into its own timeout, twice. It fails, but by the rule of point 4 that is not counted.
+- Regenerated artifacts: none.
+- Flakes: none.
+- Open: 1. State outside the worktree, or in installed packages, is seen only by the green run at the end; when a later mutant heals it before that, a kill between the two may be wrong. 2. Limits of time a test makes itself (`expect.poll`, a timeout of a child process) look like failures of the code. 3. PROTOCOL §7 does not name the runner: T-P6-375 is still `claimed` and holds the file; the sentence is in my first entry.
+- Next: the second look of obj-O3-rev-392.
