@@ -16,15 +16,12 @@ touches:
   - "packages/front/test/support/kept-checker.ts"
   - "packages/front/test/support/whole-stack.ts"
   - "packages/front/test/internal-error-sweep.test.ts"
-  - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/lower-panic-fixtures.test.ts"
   - "packages/front/test/front-hygiene.test.ts"
   - "scripts/check-front-hygiene.mjs"
   - "packages/front/test/refused-enum-member-names.test.ts"
   - "packages/front/test/library-container-names.test.ts"
   - "packages/front/test/result-annotated-variant.test.ts"
-  - "packages/front/test/support/lower-panic-sweep.ts"
-  - "packages/front/test/panic-survivors.test.ts"
   - "packages/front/test/sweep-program-reuse.test.ts"
 kpis: []
 adrs: []
@@ -74,3 +71,6 @@ Measured on 2026-12-26 with a log line in `withProject` (the eight stress files 
 ### 2026-12-27T00:29Z · obj-O7 · todo → claimed
 - `packages/front/test/support/lower-panic-sweep.ts` is held by T-P6-279 (obj-O5) too: that task only adds entries to the list of targets, this one edits the rest. The orchestrator allows both at once.
 - Touches: `packages/front/src/tsapi.ts` (`withApi` opens the checker, not `project.ts`), and the three test files of the line under O3 "Found on the way", which walk every read that may panic.
+
+### 2026-12-27T00:57Z · orchestrator · plan amendment (PROTOCOL §6.3)
+- `touches` −= `packages/front/test/lower-panic.test.ts`, `packages/front/test/panic-survivors.test.ts`, `packages/front/test/support/lower-panic-sweep.ts` for now, so that the split T-P6-361 can claim: 33 tasks wait for it. The owner goes on working on these files in its own worktree. When T-P6-361 is claimed, it adds the files it really changed back, shared by this decision: the split only renames the paths of the sites, this task changes other lines. Who merges second rebases.

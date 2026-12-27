@@ -24,7 +24,6 @@ touches:
   - "packages/front/test/support/extracted-types.ts"
   - "packages/front/test/result-annotated-variant.test.ts"
   - "packages/front/test/type-parameters-in-bodies.test.ts"
-  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/translate/test/member-of-an-undeclared-union.test.ts"
   - "packages/translate/test/fixtures/member-of-an-undeclared-union/**"
   - "packages/translate/test/support/runs-as-node.ts"
@@ -84,3 +83,6 @@ T-P6-208 decides the record of a member from the unions the module declares, and
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T00:57Z · orchestrator · plan amendment (PROTOCOL §6.3)
+- `touches` −= `packages/front/test/lower-panic.test.ts`, `packages/front/test/panic-survivors.test.ts`, `packages/front/test/support/lower-panic-sweep.ts` for now, so that the split T-P6-361 can claim: 33 tasks wait for it. The owner goes on working on these files in its own worktree. When T-P6-361 is claimed, it adds the files it really changed back, shared by this decision: the split only renames the paths of the sites, this task changes other lines. Who merges second rebases.

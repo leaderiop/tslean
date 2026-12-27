@@ -69,3 +69,6 @@ ccr: null
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T00:57Z · orchestrator · plan amendment (PROTOCOL §6.3)
+- `lower-panic.test.ts`, `panic-survivors.test.ts` and `support/lower-panic-sweep.ts` are shared with T-P6-279 (obj-O5) and T-P6-383 (obj-O7) by a decision of the orchestrator. Claim as soon as T-P6-360 is `done` or releases `tests/t-p5-08-adapter-boundary.test.ts`; their later amendments that name these three files again do not block this task.
