@@ -2,15 +2,18 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
-import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { fieldValueType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { runConstant, reference, show } from "../src/model-run.ts"
+import { projName } from "../src/names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome, Translation } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
+import { NotOfItsType, leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -89,50 +92,15 @@ function moduleLines(mod: TsirModule, translation: Translation): { readonly line
 
 const headerOf = (mod: TsirModule): string => HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
 
-/** The Lean term of a number the way `Num.lean` writes it (`print.ts#leanNumLiteral`). */
-const numTerm = (v: number): string => (Number.isNaN(v) ? "TsLean.JsNum.nan" : v === Infinity ? "TsLean.JsNum.posInf" : v === -Infinity ? "TsLean.JsNum.negInf" : Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${BigInt(v)})` : BigInt(v)})` : "TsLean.JsNum.frac")
-
-/** `#guard`s that `term` (of TSIR type `type`) holds the Node value `value`, field by field for a record. `types` names the
- * module's declarations. */
+/** `#guard`s that `term` (of TSIR type `type`) holds the Node value `value`, field by field for a record. A value that is not of
+ * the type is an error; only a function, which has no equality, is compared by its kind alone. */
 function guardsOf(term: string, value: unknown, type: TsirType, mod: TsirModule): string[] {
-  switch (type.k) {
-    case "num":
-      return typeof value === "number" ? [`#guard decide (${term} = ${numTerm(value)})`] : []
-    case "bool":
-      return typeof value === "boolean" ? [`#guard (${term} == ${value})`] : []
-    case "str":
-      return typeof value === "string" ? [`#guard decide (${term} = TsLean.JsString.ofUtf16 ${JSON.stringify(value)})`] : []
-    case "option":
-      if (value === undefined || value === null) return [`#guard (${term}).isNone`]
-      if (type.some.k === "num" && typeof value === "number") return [`#guard decide (${term} = some ${numTerm(value)})`]
-      if (type.some.k === "str" && typeof value === "string") return [`#guard decide (${term} = some (TsLean.JsString.ofUtf16 ${JSON.stringify(value)}))`]
-      if (type.some.k === "bool" && typeof value === "boolean") return [`#guard (${term} == some ${value})`]
-      return [`#guard (${term}).isSome`]
-    case "array": {
-      if (!Array.isArray(value)) return []
-      const items = value as unknown[]
-      if (type.elem.k === "num" || type.elem.k === "str") {
-        const encode = (x: unknown): string => (type.elem.k === "num" ? numTerm(x as number) : `(TsLean.JsString.ofUtf16 ${JSON.stringify(x)})`)
-        return [`#guard decide (${term} = [${items.map(encode).join(", ")}])`]
-      }
-      return [`#guard (${term}).length == ${items.length}`]
-    }
-    case "set":
-      return Array.isArray(value) ? [] : [`#guard (${term}).entries.length == ${(value as Set<unknown>).size}`]
-    case "map":
-      return [`#guard (${term}).entries.length == ${(value as Map<unknown, unknown>).size}`]
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl === undefined || decl.k !== "record" || typeof value !== "object" || value === null) return []
-      const record = value as Record<string, unknown>
-      return decl.fields.flatMap((f) => {
-        const v = record[f.name]
-        return f.optional || f.type.k === "option" ? guardsOf(`(${term}).${f.name}`, v, f.type.k === "option" ? f.type : { k: "option", some: f.type, none: "undef" }, mod) : guardsOf(`(${term}).${f.name}`, v, f.type, mod)
-      })
-    }
-    default:
-      return []
+  if (type.k === "fn" && typeof value === "function") return []
+  const decl = type.k === "ref" ? mod.types.find((t) => t.id === type.decl) : undefined
+  if (decl?.k === "record" && typeof value === "object" && value !== null) {
+    return decl.fields.flatMap((f) => guardsOf(`(${term}).${projName(f.name)}`, (value as Record<string, unknown>)[f.name], fieldValueType(f), mod))
   }
+  return [`#guard ${term} == ${leanTerm(value, type, mod)}`]
 }
 
 /** The owner of each line of a Lean program: the constant (or function) whose `def` it is in, and for the `#guard` lines the
@@ -247,6 +215,17 @@ async function judge(name: string, options: { readonly strict: boolean; readonly
   }
   return { mod, checked, control, refusedByRun, emitted: emittedNames, controlOutput }
 }
+
+describe("the guard of a constant", () => {
+  it("is an error where Node's value has another kind than the recorded type, and never left out", () => {
+    const mod = moduleOf("m.ts", { types: [{ k: "record", id: "t:m.ts#R", name: "R", exact: true, fields: [{ name: "a", type: { k: "num" }, optional: true }] } as unknown as TsirTypeDecl] })
+    const num: TsirType = { k: "num" }
+    const planted: readonly (readonly [unknown, TsirType])[] = [["1", num], [1, { k: "bool" }], [1, { k: "str" }], [null, { k: "option", some: num, none: "undef" }], [1, { k: "array", elem: num, readonly: true }], [[], { k: "set", elem: num }]]
+    for (const [value, type] of planted) expect(() => guardsOf("C", value, type, mod), JSON.stringify(type)).toThrow(NotOfItsType)
+    expect(() => guardsOf("C", { a: "1" }, { k: "ref", decl: "t:m.ts#R" } as TsirType, mod)).toThrow(NotOfItsType)
+    expect(guardsOf("C", { a: 1 }, { k: "ref", decl: "t:m.ts#R" } as TsirType, mod)).toEqual(["#guard (C).a == (some (TsLean.JsNum.int (1)))"])
+  })
+})
 
 /* ------------------------------------------------------------------ *
  * The fixtures that are generated

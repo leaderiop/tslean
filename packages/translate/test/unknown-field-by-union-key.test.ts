@@ -1,13 +1,13 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { isUnknownType, unaliased } from "@ts-lean/tsir"
+import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -84,63 +84,6 @@ interface Emitted {
   readonly text: string
 }
 
-const text = (s: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
-
-/** The carrier's term of any value. */
-function carrier(v: unknown): string {
-  if (v === undefined) return "TsLean.Unknown.undef"
-  if (v === null) return "TsLean.Unknown.null"
-  if (typeof v === "boolean") return `(TsLean.Unknown.bool ${v})`
-  if (typeof v === "number") return `(TsLean.Unknown.num (TsLean.JsNum.int (${v})))`
-  if (typeof v === "string") return `(TsLean.Unknown.str ${text(v)})`
-  if (Array.isArray(v)) return `(TsLean.Unknown.arr [${v.map(carrier).join(", ")}])`
-  return `(TsLean.Unknown.obj [${Object.entries(v as object).map(([k, x]) => `(${text(k)}, ${carrier(x)})`).join(", ")}])`
-}
-
-/** The kind a member of a union of kinds is the constructor of. */
-const kindTerm = (v: unknown): string => {
-  switch (typeof v) {
-    case "string": return `(.string ${text(v)})`
-    case "number": return `(.number (TsLean.JsNum.int (${v})))`
-    case "bigint": return `(.bigint (${v}))`
-    case "boolean": return `(.boolean ${v})`
-    default: throw new Error(`no kind of ${String(v)}`)
-  }
-}
-
-/** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  const t = unaliased(type, new Map(mod.types.map((d) => [d.id, d])))
-  if (isUnknownType(t)) return carrier(v)
-  switch (t.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-    case "lit":
-      return text(v as string)
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, t.elem, mod)).join(", ")}]`
-    case "bigint":
-      return `(${v as bigint})`
-    case "undef":
-      return "()"
-    case "map":
-      return `(TsLean.JsMap.mk [${[...(v as Map<unknown, unknown>)].map(([k, x]) => `(.str ${term(k, t.key, mod)}, ${term(x, t.value, mod)})`).join(", ")}])`
-    case "option":
-      if (t.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, t.some, mod)})`
-      return v === undefined || v === null ? "none" : `(some ${term(v, t.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((d) => d.id === t.decl)
-      // An enum is its text; a member of a union of primitives is the constructor of its kind.
-      if (decl?.k === "enum") return text(v as string)
-      if (decl?.k === "typeofUnion") return kindTerm(v)
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
-
 async function fixture(): Promise<Emitted> {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
@@ -157,12 +100,12 @@ const defOf = (e: Emitted, name: string): string => new RegExp(`^def (?:${name}|
 function call(e: Emitted, name: string, args: readonly unknown[]): string {
   const fn = e.mod.functions.find((f) => f.name === name)!
   const err = defOf(e, name).includes("{ε : Type}") ? "(ε := Empty) " : ""
-  return `(${defOf(e, name).split(" ")[1]} ${err}${fn.params.map((p, i) => term(args[i], p.type, e.mod)).join(" ")})`
+  return `(${defOf(e, name).split(" ")[1]} ${err}${fn.params.map((p, i) => leanTerm(args[i], p.type, e.mod)).join(" ")})`
 }
 
 function guard(e: Emitted, name: string, args: readonly unknown[], node: unknown): string {
   const { result } = e.mod.functions.find((f) => f.name === name)!
-  return `-- ${name}(${args.map(shown).join(", ")}) Node: ${shown(node)}\n#guard (match ${call(e, name, args)}.run with | some (.ok v) => v == ${term(node, result, e.mod)} | _ => false)`
+  return `-- ${name}(${args.map(shown).join(", ")}) Node: ${shown(node)}\n#guard (match ${call(e, name, args)}.run with | some (.ok v) => v == ${leanTerm(node, result, e.mod)} | _ => false)`
 }
 
 /** The model fails: it has no value. */

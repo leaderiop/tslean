@@ -1,13 +1,14 @@
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
-import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
+import type { TsirExpr, TsirFunction, TsirModule, TsirStmt } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { reference, runConstant } from "../src/model-run.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -58,13 +59,6 @@ async function fixture(): Promise<TsirModule> {
 
 const nodeValues = async (): Promise<Record<string, unknown>> => (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, unknown>
 
-function term(v: unknown, type: TsirType): string {
-  if (type.k === "option") return v === undefined || v === null ? "none" : `some (${term(v, type.some)})`
-  if (typeof v === "string") return `TsLean.JsString.ofUtf16 ${JSON.stringify(v)}`
-  if (typeof v === "number" && Number.isInteger(v)) return `TsLean.JsNum.int (${v})`
-  if (typeof v === "boolean") return String(v)
-  throw new Error(`no Lean term for ${String(v)}`)
-}
 const probe = (mod: TsirModule, text: readonly string[], guards: readonly string[]): string =>
   `${HEADER([mod])}\n${text.join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`
 
@@ -118,7 +112,7 @@ describe("a constant whose initialiser reads elements of `unknown[]` (T-P6-107)"
     const mod = await fixture()
     const exports = await nodeValues()
     expect([exports["NUL"], exports["UND"], exports["MISS"], exports["PATTERN"]]).toEqual(["null", "undefined", "undefined", "both"])
-    const guards = mod.constants.filter(({ name }) => !(name in REFUSED)).map(({ name, type }) => `#guard decide (${name} = ${term(exports[name], type)})`)
+    const guards = mod.constants.filter(({ name }) => !(name in REFUSED)).map(({ name, type }) => `#guard decide (${name} = ${leanTerm(exports[name], type, mod)})`)
     const outcome = await lean(probe(mod, moduleText(mod), guards), { name: "UnknownElementsInConstants" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)

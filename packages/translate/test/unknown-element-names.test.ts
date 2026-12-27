@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { UNKNOWN_TYPE, isUnknownType } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { declaredIndexKeepsOption } from "../src/convert.ts"
 import { isMonadic } from "../src/expr.ts"
@@ -10,6 +10,7 @@ import { readsCarrierElement } from "../src/types.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -64,37 +65,6 @@ const UNCHECKED_ROWS: readonly Row[] = [
   ...each(["property", "propertyTag", "propertyUndef", "propertyNull"], [["ab", "k"], [null, "k"], [["a"], "0"]]),
 ]
 
-/** The carrier of a value (`TsLean.Unknown`). */
-function carrier(v: unknown): string {
-  if (v === null) return "TsLean.Unknown.null"
-  if (v === undefined) return "TsLean.Unknown.undef"
-  if (Array.isArray(v)) return `(TsLean.Unknown.arr [${v.map(carrier).join(", ")}])`
-  if (v instanceof Date) return "(TsLean.Unknown.other .object)"
-  if (typeof v === "object") return `(TsLean.Unknown.obj [${Object.entries(v).map(([k, x]) => `(${term(k, { k: "str" })}, ${carrier(x)})`).join(", ")}])`
-  return `(TsLean.Unknown.${{ string: "str", number: "num", boolean: "bool" }[typeof v as "string"]} ${term(v, { k: { string: "str", number: "num", boolean: "bool" }[typeof v as "string"] } as TsirType)})`
-}
-
-/** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType): string {
-  if (isUnknownType(type)) return carrier(v)
-  switch (type.k) {
-    case "num":
-      if (v === Infinity) return "TsLean.JsNum.posInf"
-      return Number.isNaN(v) ? "TsLean.JsNum.nan" : Number.isInteger(v) ? `(TsLean.JsNum.int (${v as number}))` : "TsLean.JsNum.frac"
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem)).join(", ")}]`
-    case "option":
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some)})`
-    case "ref":
-      return `{ items := ${term((v as { items: unknown[] }).items, { k: "array", elem: UNKNOWN_TYPE, readonly: true })} }`
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
-
 interface Emitted {
   readonly rel: string
   readonly mod: TsirModule
@@ -116,11 +86,11 @@ const shown = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => (x ==
 
 const callOf = (row: Row, e: Emitted): string => {
   const fn = e.mod.functions.find((f) => f.name === row.fn)!
-  return `(${row.fn} (ε := Empty) ${fn.params.map((p, i) => term(row.args[i], p.type)).join(" ")}).run`
+  return `(${row.fn} (ε := Empty) ${fn.params.map((p, i) => leanTerm(row.args[i], p.type, e.mod)).join(" ")}).run`
 }
 
 const guardFor = (row: Row, node: unknown, e: Emitted): string =>
-  `-- ${row.fn}(${row.args.map(shown).join(", ")}) Node: ${shown(node)}\n#guard (match ${callOf(row, e)} with | some (.ok v) => v == ${term(node, e.mod.functions.find((f) => f.name === row.fn)!.result)} | _ => false)`
+  `-- ${row.fn}(${row.args.map(shown).join(", ")}) Node: ${shown(node)}\n#guard (match ${callOf(row, e)} with | some (.ok v) => v == ${leanTerm(node, e.mod.functions.find((f) => f.name === row.fn)!.result, e.mod)} | _ => false)`
 
 const probe = (e: Emitted, guards: readonly string[]): string => `${HEADER([e.mod])}\n${e.text}\nopen ${namespacePrefix(e.rel, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`
 

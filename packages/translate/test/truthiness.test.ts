@@ -7,6 +7,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard, inWords, leanTerm, valueGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -25,46 +26,9 @@ const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/truthiness"
 const REL = `${DIR}/input.ts`
 
-/** Slots: `n` number, `o` number | undefined (or null), `s` string, `t` string | undefined, `b` boolean, `p` boolean |
- * undefined; `u` a `typeofUnion` value (`Sum_…`) and `U` an optional one, built and read by the constructor of the
- * value's `typeof` tag (`.number`, `.string`, `.boolean`), so no generated declaration name is spelled. */
-type Slot = "n" | "o" | "s" | "t" | "b" | "p" | "u" | "U"
-
-/** The model's image of a JS number (EL-COMP-006: a finite non-integer is the
- * value-erased `frac`, `-0` is `int 0`). */
-function num(v: number): string {
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (v === Infinity) return "TsLean.JsNum.posInf"
-  if (v === -Infinity) return "TsLean.JsNum.negInf"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : Object.is(v, -0) ? 0 : v})`
-}
-
-function term(v: unknown, slot: Slot): string {
-  switch (slot) {
-    case "n": return num(v as number)
-    case "o": return v === undefined || v === null ? "(none : Option TsLean.JsNum)" : `(some ${num(v as number)})`
-    case "s": return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "t": return v === undefined ? "(none : Option TsLean.JsString)" : `(some (TsLean.JsString.ofUtf16 ${JSON.stringify(v)}))`
-    case "b": return v ? "true" : "false"
-    case "p": return v === undefined ? "(none : Option Bool)" : `(some ${v ? "true" : "false"})`
-    case "u": return `(.${typeof v} ${term(v, typeof v === "number" ? "n" : typeof v === "string" ? "s" : "b")})`
-    case "U": return v === undefined || v === null ? "none" : `(some ${term(v, "u")})`
-  }
-}
-
-/** A Lean `Bool` that holds exactly when `v` (a `typeofUnion` value, or an optional one for `U`) is Node's `node`: matched
- * by constructor, since a `Sum_…` derives `BEq` but no `DecidableEq`. */
-function unionIs(node: unknown, slot: "u" | "U"): string {
-  if (slot === "U") return node === undefined || node === null ? "(match v with | none => true | _ => false)" : `(match v with | some u => ${unionIs(node, "u").replace("match v with", "match u with")} | _ => false)`
-  return `(match v with | .${typeof node} x => decide (x = ${term(node, typeof node === "number" ? "n" : typeof node === "string" ? "s" : "b")}) | _ => false)`
-}
-
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
-  readonly slots: string
-  readonly result: Slot
   /** The model fails (`nonIntegral`) where JavaScript prints a fraction. */
   readonly modelFailure?: true
   /** T-BLT-32: the right operand that faults the model is evaluated, so Lean is not `.ok` (Node returns a value). */
@@ -74,75 +38,75 @@ interface Row {
 /** T-BLT-32: `(c, p)` over `{true, false} x {true, false, undefined}`, and the controls with the option on the left. */
 const BOOLS = [true, false] as const
 const OPTS = [true, false, undefined] as const
-const grid = (fn: string, slots: "bp" | "pb" | "pp", result: Slot): readonly Row[] =>
+const grid = (fn: string, slots: "bp" | "pb" | "pp"): readonly Row[] =>
   slots === "bp"
-    ? BOOLS.flatMap((c) => OPTS.map((p): Row => ({ fn, args: [c, p], slots, result })))
+    ? BOOLS.flatMap((c) => OPTS.map((p): Row => ({ fn, args: [c, p] })))
     : slots === "pb"
-      ? OPTS.flatMap((p) => BOOLS.map((c): Row => ({ fn, args: [p, c], slots, result })))
-      : OPTS.flatMap((p) => OPTS.map((q): Row => ({ fn, args: [p, q], slots, result })))
+      ? OPTS.flatMap((p) => BOOLS.map((c): Row => ({ fn, args: [p, c] })))
+      : OPTS.flatMap((p) => OPTS.map((q): Row => ({ fn, args: [p, q] })))
 const OPTION_BOOL_ROWS: readonly Row[] = [
-  ...grid("orIf", "bp", "n"), ...grid("orVal", "bp", "p"), ...grid("orCoal", "bp", "b"),
-  ...grid("optOrBool", "pb", "b"), ...grid("optOrOpt", "pp", "p"), ...grid("optAndBool", "pb", "p"), ...grid("optAndOpt", "pp", "p"),
+  ...grid("orIf", "bp"), ...grid("orVal", "bp"), ...grid("orCoal", "bp"),
+  ...grid("optOrBool", "pb"), ...grid("optOrOpt", "pp"), ...grid("optAndBool", "pb"), ...grid("optAndOpt", "pp"),
   // Evaluation order: the right operand faults the model (`x + 0.5` is the value-erased `frac`) only where it runs.
-  { fn: "shortOr", args: [true, 1], slots: "bn", result: "p" }, { fn: "shortOr", args: [false, 1], slots: "bn", result: "p", leanError: true },
+  { fn: "shortOr", args: [true, 1] }, { fn: "shortOr", args: [false, 1], leanError: true },
   // T-FLOW-32: `c && p`, the falsy `c` converted to the optional result at its flow site; `p` runs only when `c`.
-  ...grid("andIf", "bp", "n"), ...grid("andVal", "bp", "p"), ...grid("andCoal", "bp", "b"),
-  { fn: "shortAnd", args: [false, 1], slots: "bn", result: "p" }, { fn: "shortAnd", args: [true, 1], slots: "bn", result: "p", leanError: true },
+  ...grid("andIf", "bp"), ...grid("andVal", "bp"), ...grid("andCoal", "bp"),
+  { fn: "shortAnd", args: [false, 1] }, { fn: "shortAnd", args: [true, 1], leanError: true },
 ]
 
 /** T-FLOW-32: `n || p` / `s || p` with a non-optional left operand converted to the optional result at its flow site
  * (`some n`), tested at that type. */
 const LANDED_OR_ROWS: readonly Row[] = [
-  ...[0, NaN, 3, -0, 0.5].flatMap((n) => [undefined, 0, 5].map((p): Row => ({ fn: "numOrOpt", args: [n, p], slots: "no", result: "o" }))),
-  ...["", "a"].flatMap((v) => [undefined, "", "b"].map((p): Row => ({ fn: "strOrOpt", args: [v, p], slots: "st", result: "t" }))),
+  ...[0, NaN, 3, -0, 0.5].flatMap((n) => [undefined, 0, 5].map((p): Row => ({ fn: "numOrOpt", args: [n, p] }))),
+  ...["", "a"].flatMap((v) => [undefined, "", "b"].map((p): Row => ({ fn: "strOrOpt", args: [v, p] }))),
   // The checker types `0 || p` as `5 | undefined`: the falsy `0` is never the result, whatever the result's payload says.
-  { fn: "zeroOrOpt", args: [undefined], slots: "o", result: "o" }, { fn: "zeroOrOpt", args: [5], slots: "o", result: "o" },
+  { fn: "zeroOrOpt", args: [undefined] }, { fn: "zeroOrOpt", args: [5] },
 ]
 
 /** T-FLOW-32 (review F3/F4): a left operand that lands as a variant of a union result (`c || n`, `c && n`, `n || s`, with
  * the literal-narrowed `s || n` for `s: "" | "a"`), under `some` of an optional union result (`c || n` for
  * `n: number | undefined`), and the optional `a` of `a || b` with a union result (`x || s`, `(c && p) || q`). */
-const cross = (fn: string, slots: string, result: Slot, ...axes: ReadonlyArray<readonly unknown[]>): readonly Row[] =>
-  axes.reduce<unknown[][]>((acc, axis) => acc.flatMap((xs) => axis.map((x) => [...xs, x])), [[]]).map((args): Row => ({ fn, args, slots, result }))
+const cross = (fn: string, ...axes: ReadonlyArray<readonly unknown[]>): readonly Row[] =>
+  axes.reduce<unknown[][]>((acc, axis) => acc.flatMap((xs) => axis.map((x) => [...xs, x])), [[]]).map((args): Row => ({ fn, args }))
 const UNION_LANDED_ROWS: readonly Row[] = [
-  ...cross("boolOrNum", "bn", "u", BOOLS, [0, NaN, 3]),
-  ...cross("boolOrOptNum", "bo", "U", BOOLS, [undefined, 0, 3]),
-  ...cross("boolOrNullNum", "bo", "U", BOOLS, [null, 0, 3]),
-  ...cross("boolAndNum", "bn", "u", BOOLS, [0, 3]),
-  ...cross("boolAndStr", "bs", "u", BOOLS, ["", "a"]),
-  ...cross("boolAndOptNum", "bo", "U", BOOLS, [undefined, 0, 3]),
-  ...cross("boolAndOptNumAnnotated", "bo", "U", BOOLS, [undefined, 0, 3]),
-  ...cross("boolAndNumOrBool", "bu", "u", BOOLS, [0, 3, true, false]),
-  ...cross("numOrStr", "ns", "u", [0, NaN, -0, 3], ["", "b"]),
-  ...cross("strOrNum", "sn", "u", ["", "a"], [0, 4]),
-  ...cross("strLitOrNum", "sn", "u", ["", "a"], [0, 4]),
-  ...cross("numOrOptStr", "nt", "U", [0, 3], [undefined, "", "b"]),
-  ...cross("optOrStr", "os", "u", [undefined, 0, NaN, 3], ["", "b"]),
-  ...cross("optNumOrBool", "ob", "u", [undefined, 0, 3], BOOLS),
-  ...cross("boolAndOptBoolOr", "bpn", "u", BOOLS, OPTS, [0, 5]),
+  ...cross("boolOrNum", BOOLS, [0, NaN, 3]),
+  ...cross("boolOrOptNum", BOOLS, [undefined, 0, 3]),
+  ...cross("boolOrNullNum", BOOLS, [null, 0, 3]),
+  ...cross("boolAndNum", BOOLS, [0, 3]),
+  ...cross("boolAndStr", BOOLS, ["", "a"]),
+  ...cross("boolAndOptNum", BOOLS, [undefined, 0, 3]),
+  ...cross("boolAndOptNumAnnotated", BOOLS, [undefined, 0, 3]),
+  ...cross("boolAndNumOrBool", BOOLS, [0, 3, true, false]),
+  ...cross("numOrStr", [0, NaN, -0, 3], ["", "b"]),
+  ...cross("strOrNum", ["", "a"], [0, 4]),
+  ...cross("strLitOrNum", ["", "a"], [0, 4]),
+  ...cross("numOrOptStr", [0, 3], [undefined, "", "b"]),
+  ...cross("optOrStr", [undefined, 0, NaN, 3], ["", "b"]),
+  ...cross("optNumOrBool", [undefined, 0, 3], BOOLS),
+  ...cross("boolAndOptBoolOr", BOOLS, OPTS, [0, 5]),
 ]
 
-const n2 = (fn: string, a: number, b: number): Row => ({ fn, args: [a, b], slots: "nn", result: "n" })
+const n2 = (fn: string, a: number, b: number): Row => ({ fn, args: [a, b] })
 const ROWS: readonly Row[] = [
   n2("orNum", 0, 5), n2("orNum", NaN, 5), n2("orNum", 3, 5), n2("orNum", -0, 5), n2("orNum", 0.5, 5), n2("orNum", Infinity, 5), n2("orNum", 0, 0),
   n2("andNum", 0, 5), n2("andNum", 3, 5), n2("andNum", NaN, 5), n2("andNum", 0.5, 5),
   n2("orCall", 0, 4), n2("orCall", 3, 4), n2("andCall", 0, 4), n2("andCall", 3, 4),
-  ...[0, NaN, 2, -0, 0.5, Infinity].map((a): Row => ({ fn: "notNum", args: [a], slots: "n", result: "b" })),
-  { fn: "orStr", args: ["", "b"], slots: "ss", result: "s" }, { fn: "orStr", args: ["a", "b"], slots: "ss", result: "s" },
-  { fn: "andStr", args: ["", "b"], slots: "ss", result: "s" }, { fn: "andStr", args: ["a", "b"], slots: "ss", result: "s" },
-  { fn: "notStr", args: [""], slots: "s", result: "b" }, { fn: "notStr", args: ["0"], slots: "s", result: "b" },
-  { fn: "orOpt", args: [undefined, 7], slots: "on", result: "n" }, { fn: "orOpt", args: [0, 7], slots: "on", result: "n" }, { fn: "orOpt", args: [4, 7], slots: "on", result: "n" }, { fn: "orOpt", args: [NaN, 7], slots: "on", result: "n" },
-  { fn: "notOpt", args: [undefined], slots: "o", result: "b" }, { fn: "notOpt", args: [0], slots: "o", result: "b" }, { fn: "notOpt", args: [3], slots: "o", result: "b" },
-  { fn: "strPlusLit", args: [], slots: "", result: "s" },
-  { fn: "litConcat", args: [], slots: "", result: "s" },
-  ...[12, -5, 0, NaN, Infinity, -Infinity].map((n): Row => ({ fn: "strPlusNum", args: [n], slots: "n", result: "s" })),
-  { fn: "strPlusNum", args: [0.5], slots: "n", result: "s", modelFailure: true },
-  { fn: "strPlusNum", args: [2 ** 60], slots: "n", result: "s", modelFailure: true },
-  { fn: "boolConcat", args: [true], slots: "b", result: "s" }, { fn: "boolConcat", args: [false], slots: "b", result: "s" },
-  { fn: "undefConcat", args: [undefined], slots: "o", result: "s" }, { fn: "undefConcat", args: [7], slots: "o", result: "s" },
-  ...[0, NaN, 3, -0].map((n): Row => ({ fn: "ifNum", args: [n], slots: "n", result: "n" })),
-  { fn: "condStr", args: [""], slots: "s", result: "n" }, { fn: "condStr", args: ["x"], slots: "s", result: "n" },
-  { fn: "whileNum", args: [3], slots: "n", result: "n" }, { fn: "whileNum", args: [0], slots: "n", result: "n" },
+  ...[0, NaN, 2, -0, 0.5, Infinity].map((a): Row => ({ fn: "notNum", args: [a] })),
+  { fn: "orStr", args: ["", "b"] }, { fn: "orStr", args: ["a", "b"] },
+  { fn: "andStr", args: ["", "b"] }, { fn: "andStr", args: ["a", "b"] },
+  { fn: "notStr", args: [""] }, { fn: "notStr", args: ["0"] },
+  { fn: "orOpt", args: [undefined, 7] }, { fn: "orOpt", args: [0, 7] }, { fn: "orOpt", args: [4, 7] }, { fn: "orOpt", args: [NaN, 7] },
+  { fn: "notOpt", args: [undefined] }, { fn: "notOpt", args: [0] }, { fn: "notOpt", args: [3] },
+  { fn: "strPlusLit", args: [] },
+  { fn: "litConcat", args: [] },
+  ...[12, -5, 0, NaN, Infinity, -Infinity].map((n): Row => ({ fn: "strPlusNum", args: [n] })),
+  { fn: "strPlusNum", args: [0.5], modelFailure: true },
+  { fn: "strPlusNum", args: [2 ** 60], modelFailure: true },
+  { fn: "boolConcat", args: [true] }, { fn: "boolConcat", args: [false] },
+  { fn: "undefConcat", args: [undefined] }, { fn: "undefConcat", args: [7] },
+  ...[0, NaN, 3, -0].map((n): Row => ({ fn: "ifNum", args: [n] })),
+  { fn: "condStr", args: [""] }, { fn: "condStr", args: ["x"] },
+  { fn: "whileNum", args: [3] }, { fn: "whileNum", args: [0] },
   ...OPTION_BOOL_ROWS,
   ...LANDED_OR_ROWS,
   ...UNION_LANDED_ROWS,
@@ -201,11 +165,12 @@ describe("ToBoolean and ToString on non-boolean, non-string values (T-P2-41)", (
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...xs: unknown[]) => unknown>
     const guards = ROWS.map((row) => {
       const node = exports[row.fn]!(...row.args)
-      const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => term(a, row.slots[i] as Slot)).join(" ")})`
-      const outcome = row.modelFailure === true ? "| some (.error (.model _)) => true" : row.leanError === true ? "| some (.ok _) => false | some _ => true" : row.result === "u" || row.result === "U" ? `| some (.ok v) => ${unionIs(node, row.result)}` : `| some (.ok v) => decide (v = ${term(node, row.result)})`
+      const fn = mod.functions.find((f) => f.name === row.fn)!
+      const call = `${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")}`
+      const guard = row.modelFailure === true || row.leanError === true ? endGuard(call, ENDS.modelFails()) : valueGuard(call, leanTerm(node, fn.result, mod))
       if (row.modelFailure === true) expect(typeof node, `${row.fn}: Node renders ${String(node)}`).toBe("string")
       if (row.leanError === true) expect(node, `${row.fn}: Node returns a value`).not.toBeUndefined()
-      return `-- ${row.fn}(${row.args.map((a) => (a === undefined ? "undefined" : Object.is(a, -0) ? "-0" : String(a))).join(", ")}) — Node: ${JSON.stringify(node)}${row.modelFailure === true ? " (the model fails: a fraction or an unsafe integer has no exact digits)" : row.leanError === true ? " (the faulting right operand runs: Lean is not .ok)" : ""}\n#guard (match ${call}.run with ${outcome} | _ => false)`
+      return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${inWords(node)}${row.modelFailure === true ? " (the model fails: a fraction or an unsafe integer has no exact digits)" : row.leanError === true ? " (the faulting right operand runs: Lean is not .ok)" : ""}\n${guard}`
     })
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/-- TSL-E5/)

@@ -1,13 +1,14 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { OBJECT_PROTOTYPE_KEYS, reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -18,32 +19,6 @@ const recorded = recordings(import.meta.url)
 
 const DIR = "packages/translate/test/fixtures/constant-from-plain-object"
 const file = (name: string): string => `${DIR}/${name}.ts`
-
-/** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem)).join(", ")}]`
-    case "tuple":
-      return `(${type.elems.map((elem, i) => term((v as unknown[])[i], elem)).join(", ")})`
-    case "map": {
-      const entries = v instanceof Map ? [...(v as Map<string, unknown>)] : Object.entries(v as object)
-      return `(TsLean.JsMap.mk [${entries.map(([k, x]) => `(TsLean.JsKey.${type.key.k} ${term(k, type.key)}, ${term(x, type.value)})`).join(", ")}])`
-    }
-    case "set":
-      return `(TsLean.JsSet.mk [${[...(v as Set<unknown>)].map((x) => `TsLean.JsKey.${type.elem.k} ${term(x, type.elem)}`).join(", ")}])`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some)})`
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some)})`
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
 
 async function extracted(config: string): Promise<readonly TsirModule[]> {
   const { program, outcomes } = await recorded(`${DIR}/${config}`)
@@ -60,7 +35,7 @@ async function agrees(name: string, config: string, probe: string): Promise<read
   const { declarations } = translate([mod])
   expect([...declarations.values()].filter((o) => o.status !== "emitted")).toEqual([])
   const exports = await load(name)
-  const guards = mod.constants.map((c) => `-- ${c.name}\n#guard ${c.name} == ${term(exports[c.name], c.type)}`)
+  const guards = mod.constants.map((c) => `-- ${c.name}\n#guard ${c.name} == ${leanTerm(exports[c.name], c.type, mod)}`)
   const outcome = await lean(text(mod, guards), { name: probe })
   expect(outcome.output).not.toContain("error")
   expect(outcome.status).toBe(0)

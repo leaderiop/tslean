@@ -1,13 +1,14 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -131,45 +132,11 @@ const fixture = async (path: string): Promise<TsirModule> => {
 
 const exportsOf = async (path: string): Promise<Readonly<Record<string, unknown>>> => (await import(pathToFileURL(join(REPO, path)).href)) as Record<string, unknown>
 
-/** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "null":
-      return "()"
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "lit":
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "array":
-      return `[${(v as Args).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "tuple":
-      return `(${type.elems.map((t, i) => term((v as Args)[i], t, mod)).join(", ")})`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, mod)})`
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "alias") return term(v, decl.target, mod)
-      if (decl?.k === "enum") return term(v, { k: "str" }, mod)
-      if (decl?.k === "typeofUnion") return `(.${typeof v} ${term(v, { k: typeof v === "string" ? "str" : "num" }, mod)})`
-      if (decl?.k === "union") {
-        const tag = (v as Record<string, string>)[decl.tagField]!
-        return `(.${tag} ${term(v, { k: "ref", decl: decl.variants.find((x) => x.tag === tag)!.record } as TsirType, mod)})`
-      }
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], f.type, mod)}`).join(", ")} }`
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
-
 const functionOf = (mod: TsirModule, name: string): TsirModule["functions"][number] => mod.functions.find((f) => f.name === name)!
 
 /** A guard that the call gives the Lean `value`, or fails in the model when there is none. */
 function guard(name: string, args: Args, value: string | undefined, mod: TsirModule): string {
-  const call = `(${name} (ε := Empty) ${functionOf(mod, name).params.map((p, i) => term(args[i], p.type, mod)).join(" ")})`
+  const call = `(${name} (ε := Empty) ${functionOf(mod, name).params.map((p, i) => leanTerm(args[i], p.type, mod)).join(" ")})`
   const arm = value === undefined ? "some (.error (.model .unsupported)) => true" : `some (.ok v) => v == (${value} : type_of% v)`
   return `#guard (match ${call}.run with | ${arm} | _ => false)`
 }
@@ -185,7 +152,7 @@ describe("a container claimed to hold something else (T-P6-197)", () => {
     const mod = await fixture(REL)
     const node = (await exportsOf(REL)) as Record<string, (...args: Args) => unknown>
     expect(new Set(CASES.keys())).toEqual(new Set(Object.keys(node)))
-    const guards = [...CASES].flatMap(([name, { rows, fails }]) => rows.map((args) => guard(name, args, fails(...args) ? undefined : term(node[name]!(...args), functionOf(mod, name).result, mod), mod)))
+    const guards = [...CASES].flatMap(([name, { rows, fails }]) => rows.map((args) => guard(name, args, fails(...args) ? undefined : leanTerm(node[name]!(...args), functionOf(mod, name).result, mod), mod)))
     const outcome = await lean(probe(REL, mod, moduleText(mod).join("\n"), guards), { name: "ArrayClaimedNils", runTimeoutMs: 600000 })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
@@ -213,7 +180,7 @@ describe("a container claimed to hold something else (T-P6-197)", () => {
     expect(refused.map(([id]) => id.split("#")[1]).sort()).toEqual(lied!.sort())
     for (const [id, d] of refused) expect(d, id).toMatchObject({ code: "TSL-E502", detail: expect.stringMatching(/\((a value narrowed to a type|a result of a type) it does not have\)/) })
     reference.enabled = false
-    const guards = kept!.map((n) => `#guard ${n} == (${term(node[n], mod.constants.find((c) => c.name === n)!.type, mod)} : type_of% ${n})`)
+    const guards = kept!.map((n) => `#guard ${n} == (${leanTerm(node[n], mod.constants.find((c) => c.name === n)!.type, mod)} : type_of% ${n})`)
     const text = probe(CONSTANTS, mod, moduleText(mod).join("\n"), guards)
     const lines = text.split("\n")
     const { output } = await lean(text, { name: "ArrayClaimedNilsConstants" })

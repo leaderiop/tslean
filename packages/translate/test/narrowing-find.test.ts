@@ -8,6 +8,7 @@ import { at, arrayOf, big, lambda, lit, option, outcome as runOf, undef, BOOL, N
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -70,40 +71,6 @@ interface Emitted {
   readonly text: string
 }
 
-/** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, e: Emitted): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "lit":
-      return term(v, { k: typeof v === "string" ? "str" : typeof v === "boolean" ? "bool" : "num" } as TsirType, e)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "undef":
-      return "()"
-    case "array":
-      return `[${(v as readonly unknown[]).map((x) => term(x, type.elem, e)).join(", ")}]`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, e)})`
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, e)})`
-    case "ref": {
-      const decl = e.mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "alias") return term(v, decl.target, e)
-      if (decl?.k === "union") {
-        const tag = (v as Record<string, string | boolean>)[decl.tagField]!
-        const record = { k: "ref", decl: decl.variants.find((x) => x.tag === tag)!.record } as TsirType
-        return `(.${typeof tag === "boolean" ? `«${tag}»` : tag} ${term(v, record, e)})`
-      }
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], f.optional && f.type.k !== "option" ? { k: "option", some: f.type, none: "undef" } : f.type, e)}`).join(", ")} }`
-      if (decl?.k === "enum") return term(v, { k: "str" }, e)
-      if (decl?.k === "typeofUnion") return `(.${typeof v} ${term(v, { k: typeof v === "string" ? "str" : typeof v === "boolean" ? "bool" : "num" } as TsirType, e)})`
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
-
 async function fixture(): Promise<Emitted> {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
@@ -113,12 +80,16 @@ async function fixture(): Promise<Emitted> {
 
 function guardFor(row: Row, node: unknown, e: Emitted): string {
   const fn = e.mod.functions.find((f) => f.name === row.fn)!
-  const call = `(${row.fn} (ε := Empty) ${term(row.arg, fn.params[0]!.type, e)})`
-  const arm = row.lied ? "some (.error (.model .unsupported)) => true" : `some (.ok v) => v == ${term(node, fn.result, e)}`
+  const call = `(${row.fn} (ε := Empty) ${leanTerm(row.arg, fn.params[0]!.type, e.mod)})`
+  const arm = row.lied ? "some (.error (.model .unsupported)) => true" : `some (.ok v) => v == ${leanTerm(node, fn.result, e.mod)}`
   return `-- ${row.fn}(${JSON.stringify(row.arg)}) Node: ${JSON.stringify(node)}\n#guard (match ${call}.run with | ${arm} | _ => false)`
 }
 
 const probe = (e: Emitted, guards: readonly string[]): string => [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", ["Union_S"], e.text), ...guards].join("\n") + "\n"
+
+/** The type a constant is held at. The claim of `literal` is false: its type is `"a" | undefined` and Node's value is `"b"`. The model
+ * holds each literal of a string as the string (T-P6-161), so Lean has Node's value, and it is compared at that type. */
+const heldAs = (c: TsirModule["constants"][number]): TsirType => (c.name === "literal" ? { k: "option", some: { k: "str" }, none: "undef" } : c.type)
 
 /** The emitted definition of `name`. */
 const defOf = (text: string, name: string): string => new RegExp(`^def ${name} [\\s\\S]*?(?=\\n(?:def |end |--))`, "m").exec(text)![0]
@@ -162,8 +133,7 @@ describe("the element a find narrowed (T-P6-161)", () => {
     for (const n of names) {
       expect(declarations.get(`v:${rel}#${n}`), n).toMatchObject(lied.includes(n) ? { status: "refused", detail: expect.stringContaining("narrowed to a type it does not have") } : { status: "emitted" })
     }
-    const own = { ...e, mod }
-    const guards = names.filter((n) => !lied.includes(n)).map((n) => `#guard ${n} == ${term(node[n], mod.constants.find((c) => c.name === n)!.type, own)}`)
+    const guards = names.filter((n) => !lied.includes(n)).map((n) => `#guard ${n} == ${leanTerm(node[n], heldAs(mod.constants.find((c) => c.name === n)!), mod)}`)
     const outcome = await lean([HEADER([mod]), ...moduleText(mod), `open ${namespacePrefix(rel, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n") + "\n", { name: "NarrowingFindConstants" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)

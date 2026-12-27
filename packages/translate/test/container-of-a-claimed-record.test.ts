@@ -2,7 +2,6 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
-import { fieldValueType } from "@ts-lean/tsir"
 import type { ObjectSource, TsirExpr, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { atHeldTypes, lackedByCall } from "../src/held-types.ts"
@@ -10,6 +9,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 /** T-P6-225: a list, an object, a function or a call made of a record that a type predicate claims has more fields. Its type is the one
  * of what it holds (`held-types.ts`), so a program that uses only the fields the record is stored with is emitted and gives Node's
@@ -42,31 +42,13 @@ function valuesOf(type: TsirType, mod: TsirModule): Args {
   return decl.fields[0]!.name === "v" ? RECORDS : valuesOf(decl.fields[0]!.type, mod).map((x) => ({ [decl.fields[0]!.name]: x }))
 }
 
-/** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num": return `(TsLean.JsNum.int (${v as number}))`
-    case "bool": return String(v)
-    case "null": case "undef": return "none"
-    case "str": return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "array": return `[${(v as Args).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "option": return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "typeofUnion") return typeof v === "boolean" ? `(.boolean ${v})` : `(.record ${term(v, decl.members.find((m) => m.k === "ref")!, mod)})`
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], fieldValueType(f), mod)}`).join(", ")} }`
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
-
 const guard = (name: string, args: Args, expected: unknown, mod: TsirModule): string => {
   const fn = mod.functions.find((f) => f.name === name)!
   // A computation is run on both sides.
   const effect = fn.result.k === "lib" ? fn.result.args[0] : undefined
-  const same = `v == (${effect === undefined ? term(expected, fn.result, mod) : term(Effect.runSync(expected as Effect.Effect<unknown>), effect, mod)} : type_of% v)`
+  const same = `v == (${effect === undefined ? leanTerm(expected, fn.result, mod) : leanTerm(Effect.runSync(expected as Effect.Effect<unknown>), effect, mod)} : type_of% v)`
   const value = effect === undefined ? `| some (.ok v) => ${same}` : `| some (.ok e) => (match (e ()).run with | some (.ok v) => ${same} | _ => false)`
-  return `#guard (match (${name} ${fn.params.map((p, i) => term(args[i], p.type, mod)).join(" ")} : TsLean.JsResult TsLean.TslValue _).run with ${value} | _ => false)`
+  return `#guard (match (${name} ${fn.params.map((p, i) => leanTerm(args[i], p.type, mod)).join(" ")} : TsLean.JsResult TsLean.TslValue _).run with ${value} | _ => false)`
 }
 
 /** The calls of an external over an object it may tell from another with the same fields, or a callback whose calls the
