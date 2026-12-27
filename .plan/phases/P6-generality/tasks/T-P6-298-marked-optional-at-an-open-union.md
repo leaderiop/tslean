@@ -3,7 +3,7 @@ id: T-P6-298
 title: "Records with no tag do not say which optional field may hold `undefined`: a key of one union is lost at another, and an exact optional field is refused where it could flow"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-27T17:46Z
 size: S
@@ -65,8 +65,8 @@ export function hasC(v: V): boolean { const t: Three = v; return "c" in t }   //
 2. With the marker, a slot of the open record that is not marked holds a key only with a value, and only a source that is not marked may flow into it. A marked slot takes any. `V` and `Three` are then two records.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/marked-optional-at-open-union.test.ts packages/translate/test/marked-optional-at-open-union.test.ts` → exit 0, red before the fix
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/marked-optional-at-open-union.test.ts packages/translate/test/marked-optional-at-open-union.test.ts` → exit 0, red before the fix
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -78,3 +78,16 @@ export function hasC(v: V): boolean { const t: Three = v; return "c" in t }   //
 ### 2026-12-27T17:46Z · obj-O1 · claimed (slice of O1)
 - Found red first, and with no value from outside: `function is(x: LL): x is U` of `LL = { a?: number; b?: string | undefined }` and `U = { a: number } | { b: string }`; `is(x) ? hasB(x) : false` of `{ a: 0, b: undefined }` is `false` in Lean and `true` in Node. So is `[x].filter(is)`.
 - The way: the marker of T-P6-277 is believed for a key that nothing in the program claims (a cast, a type predicate, the parameter of a method); a flow is refused where the slot of the open record does not say what the key may hold.
+
+### 2026-12-27T19:53Z · obj-O1 · done → review (CCR-EL-453)
+- **Base**: `tsl/O1-298-on-303`, on T-P6-303 (approved, 8f7457106).
+- **The rule** (`packages/front/src/ownership/exact.ts`): a flow into a union of records with no tag loses a key where the field may hold `undefined` and the slot does not say so (the marker of T-P6-277). An optional field of an exact record that is not marked is believed: a key that is there has a value. It is not believed where the program claims that key name of a value: a cast, a type predicate (also of `filter` and `find`), a method parameter. A value that a predicate narrows to such a union is refused where it is read.
+- **False before**: `hasC(v: V)` of this task, from outside; and with no outside caller `isE(x) ? hasE(x) : false` for `const x: LL = { a: 0, e: undefined }`, true in Node and false in Lean, also through `xs.filter(isE)` and `xs.find(isE)` (`hasEsaid`, `hasEfiltered`, `hasEfound`).
+- **Accepted now**: `{ a: number; b?: string }` into `{ a } | { b }` under `exactOptionalPropertyTypes`; `{ a: 0, c: s }` into a union whose `c` may hold `undefined`; the same of what a function of the program or `flat(1)` gives (`named` and `flatDepth` of `callback-built-list`, which run over Lean now; their refused rows build a marked key).
+- **Lost**: `hasC` and its callers with a right answer (`hasCgiven`, `hasCmissing`, the control `optionalMissing`, which the suite excuses where both programs are refused); a loose value that a predicate narrows to such a union, and with `exactOptionalPropertyTypes` off that is any optional key.
+- `node scripts/compare-outputs.mjs --base ef8f9cf9d` → `6 of 643 programs changed (outcome 6, TSIR 6, Lean 6); 3 new, 0 gone`: `nil-key-at-open-union` twice (`optionalOfMember` accepted, other words in the refusals), `callback-built-list` (the two above), and `unsound-programs`, its `outside` and `false-theorems` (the three functions lost, their control, new rows). No program of the corpus or of a library changes.
+- `expected-failures.json` has no row of this task any more; seven new rows in `s03.ts`.
+- **Mutants by hand**: each changed condition, all killed. One that lived was dead code and is removed; two got rows (`fieldOfUnknown`, `memberFiltered`, `memberFound`).
+- Evidence: `npx tsc -p packages/tsconfig.json --noEmit` → exit 0. The two test files of the criterion, `nil-key-at-open-union`, `unsound-programs`, `false-theorems` and `unsound-programs-open-tasks`, over Lean → 435 passed. `callback-built-list` (front, and translate over Lean), `nil-key-at-open-union`, `hidden-arguments` → 366 passed. `record-tsir.mjs --all` → three recordings of the changed programs written.
+- **Deviation**: the worktree was made before the claim commit.
+- Deferred: `pnpm check` (§9.2). Red on the base and not from here: `front-hygiene`, `wider-record-literals`, `vitest-projects` (d); the train has the repairs.
