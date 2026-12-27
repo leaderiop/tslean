@@ -575,6 +575,10 @@ function functionsDeclared(stmt: TsirStmt, ctx: DeclarationScope): readonly Decl
   return declared
 }
 
+/** Test-only (`function-uses-skipped.test.ts`): with `skips` false {@link functionUses} walks each statement, those that name none of the locals in
+ * question too, which must give the same; `heard` gets each answer. Never set outside tests. */
+export const usesWalk: { skips: boolean; heard?: ((id: string, uses: FunctionUses) => void) | undefined } = { skips: true }
+
 /** The uses of the local `id` in `rest`. Copies (`const g = f`), items (`fs[0]`, a `for…of`) and results of calls are
  * followed, except out of a tuple with several functions: a use of one says nothing of the others.
  *
@@ -619,6 +623,9 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
   // The type of the local may come from `value`.
   const takes = (local: string, value: TsirExpr): void => {
     if (readsOne(value, tied)) tied.add(local)
+    opens(local, value)
+  }
+  const opens = (local: string, value: TsirExpr): void => {
     if ((holdsFunction(value.type, ctx) && opensErrorType(value, ctx)) || readsOpen(value)) open.add(local)
   }
   // The local is a name of what `value` is: its uses from here on are those of `value`.
@@ -634,11 +641,16 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
   }
   // Every local of `tied` is `open`, so a statement that names none says at most which of the locals it declares are open too. That waits
   // until it is asked: else each function of a block would be judged by a walk through every statement after it.
+  //
+  // What waits is in `tied` never, though its value can read a local that a store ties after it: `const z = w; w = f` ties `w`, not `z`. Whether
+  // it is `open` is the same at its place and later: its value reads locals that are declared before it, and one of those becomes `open` only
+  // where it is declared, or it waits too and is judged first. A `let` and a `for…of` are the statements that bind a local to a value; a
+  // parameter and a caught value are in neither set.
   const waiting: Declared[] = []
   const waitingLocals = new Set<string>()
   const wake = (): void => {
     waitingLocals.clear()
-    for (const { local, value } of waiting.splice(0)) takes(local, value)
+    for (const { local, value } of waiting.splice(0)) opens(local, value)
   }
   const isOpen = (local: string): boolean => {
     if (waitingLocals.has(local)) wake()
@@ -650,7 +662,7 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
   }
   const block = (stmts: readonly TsirStmt[], at: string): void => {
     for (const s of stmts) {
-      if (meet(localsOf(s), tied)) {
+      if (!usesWalk.skips || meet(localsOf(s), tied)) {
         stmt(s, at)
         continue
       }
@@ -747,7 +759,9 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
     if (operands.length > 0) within(operands, at, readsOne(e, open) && !opensErrorType(e, ctx) ? OPEN_ERROR : closure)
   }
   block(rest, flow.frame.carry === null ? DECLARED_ERROR : carriedError(flow.frame.carry.names, ctx))
-  return { landed, called, calls, errorTypes, carriedOpen, joined }
+  const uses = { landed, called, calls, errorTypes, carriedOpen, joined }
+  usesWalk.heard?.(id, uses)
+  return uses
 }
 
 /** Whether a call names the type of each parameter that every value of a local function drops. A nil names none, and an
