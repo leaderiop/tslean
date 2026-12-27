@@ -11,9 +11,14 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "lean/TsLean/Monotone.lean"
+  - "lean/TsLean/Loop.lean"
+  - "lean/TsLean/Backward.lean"
+  - "lean/TsLean/Array.lean"
+  - "lean/TsLean.lean"
+  - "packages/translate/src/funs.ts"
   - "packages/translate/src/monotone.ts"
   - "packages/translate/src/translation.ts"
-  - "lean/TsLean/Fixpoint.lean"
   - "packages/translate/test/recursive-function-given-to-another.test.ts"
   - "packages/translate/test/fixtures/recursive-function-given-to-another/**"
   - "packages/translate/test/recorded/**"
@@ -61,3 +66,6 @@ const down = (n: number): number => (n <= 0 ? 0 : app(down, n - 1))
 
 ### 2026-12-27T10:21Z · obj-O6 · todo → claimed
 - One branch with T-P6-276 (its own commit). `funs.ts` is left to T-P6-262: the rule is a module of its own, asked by `translation.ts`.
+
+### 2026-12-27T11:03Z · obj-O6 · amend
+- `touches`: the lemma command is a module of the library (Monotone.lean) and the order lemmas of Loop, Backward and Array hold in any universe; funs.ts is shared with T-P6-262 (only the result of emitFunction: the names of the parameters), translation.ts too (T-P6-262 edits one line of translate)
