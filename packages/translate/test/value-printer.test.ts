@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest"
+import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE } from "@ts-lean/tsir"
+import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+import { HEADER, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { functionOf, moduleOf } from "./support/translate-one.ts"
+import { ENDS, NotOfItsType, endGuard, inWords, valueGuard, valuePrinter } from "./support/value-printer.ts"
+
+/** T-P6-427: the printer of the tests that compare Lean with Node (`support/value-printer.ts`). Two values that the model keeps
+ * apart have two terms, which Lean takes for two values; a value that is not of its type has none; and a throw, a failure of
+ * the model, no result and a value are four ends, each refused by the pattern of the other three. */
+
+const PATH = "input.ts"
+const NUM: TsirType = { k: "num" }
+const STR: TsirType = { k: "str" }
+const BOOL: TsirType = { k: "bool" }
+const ref = (name: string): TsirType => ({ k: "ref", decl: `t:${PATH}#${name}` }) as TsirType
+const option = (some: TsirType, none: "undef" | "null" | "both"): TsirType => ({ k: "option", some, none })
+const array = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: true })
+const TYPES = [
+  { k: "record", id: `t:${PATH}#R`, name: "R", exact: true, fields: [{ name: "a", type: NUM, optional: false }, { name: "b", type: STR, optional: true }, { name: "n", type: option(NUM, "null"), optional: false }] },
+  { k: "record", id: `t:${PATH}#A`, name: "A", exact: true, fields: [{ name: "x", type: NUM, optional: false }], constants: [{ name: "tag", value: "A" }] },
+  { k: "record", id: `t:${PATH}#B`, name: "B", exact: true, fields: [{ name: "x", type: NUM, optional: false }], constants: [{ name: "tag", value: "B" }] },
+  { k: "union", id: `t:${PATH}#U`, name: "U", tagField: "tag", variants: [{ tag: "A", record: `t:${PATH}#A` }, { tag: "B", record: `t:${PATH}#B` }] },
+  { k: "typeofUnion", id: `t:${PATH}#T`, name: "T", members: [STR, NUM, BOOL, ref("R")] },
+  { k: "enum", id: `t:${PATH}#E`, name: "E", members: ["p", "q"] },
+  { k: "alias", id: `t:${PATH}#L`, name: "L", target: option(NUM, "undef") },
+] as unknown as readonly TsirTypeDecl[]
+/** A function that gives its parameter back: the term is elaborated at the type the translator gives the parameter. */
+const use = (name: string, type: TsirType) => functionOf(PATH, `use${name}`, { params: { v: type }, result: type, body: [{ k: "return", value: { k: "var", ref: "l:v", type, span: { file: PATH, start: 0, end: 0, line: 1, column: 1 } } } as never] })
+const MOD = moduleOf(PATH, { types: TYPES, functions: ["R", "U", "T", "E", "L"].map((name) => use(name, ref(name))) })
+const term = valuePrinter([MOD])
+
+const R = { a: 1, n: null }
+/** Values that the model keeps apart, by the type they are of. */
+const APART: readonly (readonly [string, TsirType, readonly unknown[]])[] = [
+  ["number", NUM, [0, 1, -1, 2 ** 53 - 1, 0.5, NaN, Infinity, -Infinity]],
+  ["string", STR, ["", "a", "é", "\n", "\ud83d\ude00", "\ud83d", "\"", "\\"]],
+  ["boolean", BOOL, [true, false]],
+  ["number | undefined", option(NUM, "undef"), [undefined, 0, NaN, 0.5]],
+  ["number | null", option(NUM, "null"), [null, 0, NaN]],
+  ["number | null | undefined", option(NUM, "both"), [null, undefined, 0, NaN]],
+  ["(number | null) | undefined", option(option(NUM, "null"), "undef"), [undefined, null, 0]],
+  ["array", array(option(NUM, "both")), [[], [null], [undefined], [null, undefined], [undefined, null], [0]]],
+  ["tuple", { k: "tuple", elems: [NUM, option(STR, "undef")], readonly: true }, [[0, undefined], [0, ""], [NaN, ""]]],
+  ["Map", { k: "map", key: STR, value: option(NUM, "null") }, [new Map(), new Map([["a", null]]), new Map([["a", 0]]), new Map([["b", 0]])]],
+  ["plain object", { k: "map", key: STR, value: NUM, plain: true }, [{}, { a: 0 }, { a: NaN }]],
+  ["Set", { k: "set", elem: NUM }, [new Set(), new Set([0]), new Set([NaN])]],
+  ["unknown", UNKNOWN_TYPE, [null, undefined, 0, NaN, "0", false, [], [null], [undefined], {}, { a: undefined }, { a: null }, new Date(0), () => 0]],
+  ["record", ref("R"), [R, { ...R, n: 0 }, { ...R, b: "" }, { ...R, a: NaN }]],
+  ["union", ref("U"), [{ tag: "A", x: 1 }, { tag: "B", x: 1 }, { tag: "A", x: NaN }]],
+  ["union by typeof", ref("T"), ["1", 1, NaN, true, R]],
+  ["enum", ref("E"), ["p", "q"]],
+  ["alias", ref("L"), [undefined, 1]],
+]
+
+describe("one printer for the values of Node and Lean (T-P6-427)", () => {
+  it.each(APART)("%s: two values never have one term, nor one word", (_, type, values) => {
+    expect(new Set(values.map((v) => term(v, type))).size).toBe(values.length)
+    expect(new Set(values.map(inWords)).size).toBe(values.length)
+  })
+
+  it("a value that is not of its type has no term", () => {
+    const wrong: readonly (readonly [unknown, TsirType])[] = [
+      [null, option(NUM, "undef")], [undefined, option(NUM, "null")], ["0", option(NUM, "both")],
+      [null, NUM], [undefined, NUM], ["0", NUM], [0n, NUM], [0, STR], [0, BOOL], [undefined, BOOL], [0, { k: "bigint" }],
+      [null, { k: "undef" }], [undefined, { k: "null" }], ["b", { k: "lit", value: "a" }],
+      [{ length: 0 }, array(NUM)], [[null], array(option(NUM, "undef"))], [new Array(1), array(NUM)],
+      [[0], { k: "tuple", elems: [NUM, option(NUM, "undef")], readonly: true }],
+      [{}, { k: "map", key: STR, value: NUM }], [new Map(), { k: "map", key: STR, value: NUM, plain: true }], [new Map([[1, 1]]), { k: "map", key: STR, value: NUM }], [[], { k: "set", elem: NUM }],
+      [{ n: null }, ref("R")], [{ a: 1 }, ref("R")], [{ ...R, b: null }, ref("R")], [null, ref("R")],
+      [{ tag: "C", x: 1 }, ref("U")], [{ x: 1 }, ref("U")], [{ tag: "B", x: 1 }, ref("A")],
+      [null, ref("T")], [undefined, ref("T")], [0n, ref("T")], [[], ref("T")], ["r", ref("E")], [null, ref("L")],
+    ]
+    for (const [v, type] of wrong) expect(() => term(v, type), `${inWords(v)} at ${JSON.stringify(type)}`).toThrow(NotOfItsType)
+  })
+
+  it("the message names the value, the place and the type", () => {
+    expect(() => term([{ a: 1, n: null }, { a: 1, n: undefined }], array(ref("R")))).toThrow("undefined at the value[1].n is not of its type number")
+  })
+
+  it("what the model does not keep apart has one term: -0 and 0, two fractions, a missing key and one that holds undefined", () => {
+    expect(term(-0, NUM)).toBe(term(0, NUM))
+    expect(term(0.5, NUM)).toBe(term(0.7, NUM))
+    expect(term({ ...R, b: undefined }, ref("R"))).toBe(term(R, ref("R")))
+  })
+
+  it("a callback is the test's own to write, and is an error without", () => {
+    const fn: TsirType = { k: "fn", params: [NUM], result: NUM, throws: null }
+    expect(() => term(() => 0, fn)).toThrow("no Lean term")
+    expect(valuePrinter([MOD], { given: (v) => (typeof v === "function" ? "f" : undefined) })([() => 0], array(fn))).toBe("[f]")
+  })
+
+  const program = (guards: readonly string[]): string => [HEADER([MOD]), ...moduleText(MOD), `open ${namespacePrefix(PATH, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", ["Union_U"], moduleText(MOD).join("\n")), ...guards].join("\n")
+  /** A computation of each end. */
+  const RUNS = {
+    value: "(pure 1 : JsResult Nat Nat)",
+    throws: "(throwJs 1 : JsResult Nat Nat)",
+    modelFails: "(failModel .unsupported : JsResult Nat Nat)",
+    noResult: "(ExceptT.mk none : JsResult Nat Nat)",
+  }
+  const refused = (guard: string): string => guard.replace("#guard ", "#guard !")
+
+  it("Lean takes each term at its type and tells the values apart, and each end from the other three", { timeout: 900000 }, async () => {
+    const apart = APART.flatMap(([, type, values]) => {
+      const name = (type as { readonly decl?: string }).decl?.split("#")[1]
+      // The first value may leave the type open (`none`, `[]`), the last one names it.
+      const same = (a: unknown, b: unknown): string =>
+        name !== undefined ? valueGuard(`use${name} (ε := Empty) ${term(a, type)}`, term(b, type)) : `#guard ((${term(a, type)} : type_of% ${term(values.at(-1), type)}) == ${term(b, type)})`
+      return values.flatMap((a, i) => values.map((b, j) => (i === j ? same(a, b) : refused(same(a, b)))))
+    })
+    const patterns = { value: ENDS.value("v == 1"), throws: ENDS.throws("e == 1"), modelFails: ENDS.modelFails("unsupported"), noResult: ENDS.noResult }
+    const ends = Object.entries(RUNS).flatMap(([end, run]) => [
+      ...Object.entries(patterns).map(([asked, pattern]) => (asked === end ? endGuard(run, pattern) : refused(endGuard(run, pattern)))),
+      ...([["throws", ENDS.throws()], ["modelFails", ENDS.modelFails()]] as const).map(([asked, pattern]) => (asked === end ? endGuard(run, pattern) : refused(endGuard(run, pattern)))),
+      end === "value" ? refused(endGuard(run, ENDS.noValue)) : endGuard(run, ENDS.noValue),
+    ])
+    const outcome = await lean(program([...apart, ...ends, refused(endGuard(RUNS.throws, ENDS.throws("e == 2"))), refused(endGuard(RUNS.modelFails, ENDS.modelFails("nonIntegral")))]), { name: "ValuePrinter" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
+  })
+
+  it("control: Lean refuses a guard with the other nil", { timeout: 900000 }, async () => {
+    const both = option(NUM, "both")
+    const outcome = await lean(program([`#guard ((${term(null, both)} : Nilable JsNum) == ${term(undefined, both)})`]), { name: "ValuePrinterControl" })
+    expect(outcome.status).toBe(1)
+    expect(outcome.output).toContain("did not evaluate to `true`")
+  })
+})

@@ -365,6 +365,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/predicate-intersection-narrowing.test.ts",
   "packages/translate/test/truthiness-of-narrowed-unions.test.ts",
   "packages/translate/test/value-of-narrowed-unions.test.ts",
+  "packages/translate/test/value-printer.test.ts",
   "packages/translate/test/present-index-narrowing.test.ts",
   "packages/translate/test/index-variant-narrowing.test.ts",
   "packages/translate/test/tag-of-a-claimed-variant.test.ts",
