@@ -11,19 +11,40 @@ priority: critical-path
 depends_on: [T-P6-412, T-P6-423]
 human_gate: null
 touches:
-  - "lean/TsLean/Value.lean"
+  - ".reports/tsl/drt/ceilings.json"
+  - ".reports/tsl/drt/divergences.json"
+  - ".reports/tsl/drt/mutation.json"
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/verify/report.json"
+  - "fixtures/README.md"
+  - "fixtures/apps/unknown-questions.ts"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus.lean"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/test/function-input-register.test.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/cli/test/verify.test.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/src/no-prototype.ts"
-  - "packages/front/src/ownership/realm.ts"
+  - "packages/front/test/fixtures/no-prototype-package/**"
+  - "packages/front/test/fixtures/no-prototype/**"
+  - "packages/front/test/no-prototype-package.test.ts"
   - "packages/front/test/no-prototype.test.ts"
-  - "packages/front/test/realm-unknown-prototype.test.ts"
+  - "packages/translate/test/fixtures/unknown-prototype/**"
+  - "packages/translate/test/recorded/**"
+  - "packages/translate/test/sourcemap.test.ts"
   - "packages/translate/test/unknown-prototype.test.ts"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "scripts/drt-mutation.mjs"
+  - "scripts/run-check.mjs"
   - "spec/README.md"
   - "spec/components/007-ownership-tier1.md"
+  - "spec/components/013-tsl-report.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-024]
 evidence: []
-ccr: null
+ccr: CCR-EL-460
 ---
 
 # T-P6-421 — An object with another prototype, asked `k in v`
