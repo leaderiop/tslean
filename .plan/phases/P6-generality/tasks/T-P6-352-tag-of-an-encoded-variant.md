@@ -8,12 +8,10 @@ owner: obj-O1
 claimed_at: 2026-12-27T01:42Z
 size: S
 priority: critical-path
-depends_on: [T-P6-340, T-P6-305]
+depends_on: [T-P6-340, T-P6-277, T-P6-305]
 human_gate: null
 touches:
   - "packages/tsir/src/value.ts"
-  - "packages/tsir/src/decls.ts"
-  - "packages/tsir/test/decls.test.ts"
   - "packages/smt/src/reify.ts"
   - "packages/smt/test/reify.test.ts"
   - "packages/drt/src/arbitrary.ts"
