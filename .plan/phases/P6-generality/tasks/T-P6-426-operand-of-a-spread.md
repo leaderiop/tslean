@@ -30,6 +30,19 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "fixtures/README.md"
   - "vitest.config.ts"
+  - "packages/front/src/lower/call-flows.ts"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/tsir/src/decls.ts"
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/expr/emit.ts"
+  - "packages/translate/src/expr/iteration.ts"
+  - "packages/translate/src/emission.ts"
+  - "packages/translate/test/constant-kernel-budget.test.ts"
+  - "packages/translate/test/mutation-model-run-exprs.test.ts"
+  - "packages/translate/test/tuples.test.ts"
+  - "packages/translate/test/fixtures/tuples/refused.ts"
+  - "packages/translate/test/recorded/requests/translate/name-capture.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -74,3 +87,6 @@ The checker gives the operand of a spread no contextual type. The rule of T-P6-3
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T22:57Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the places that ask what an iterable gives share one function now, and a tuple parameter is related position by position.

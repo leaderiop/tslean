@@ -46,6 +46,8 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/013-tsl-report.md"
   - ".reports/tsl/census/**"
+  - "packages/cli/test/drt-types-of-a-module-cycle.test.ts"
+  - "packages/translate/test/recorded/requests/cli/drt-types-of-a-module-cycle.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -93,3 +95,6 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 
 ### 2026-12-27T22:20Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the link of the program, the layout, the source map and the location of a failure. A module that another imports back for a type alone lost functions; its types go to `Shapes.lean`. `program.ts` and `translation.ts` are held by other claimed tasks (T-P6-350, 351, 358, 382, 407, 410) at other functions; who lands second rebases.
+
+### 2026-12-27T22:57Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the DRT of the types that `Shapes.lean` holds.
