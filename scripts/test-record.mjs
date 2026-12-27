@@ -34,15 +34,16 @@
  *
  * Every command takes `--records <folder>` in place of `~/.cache/tslean/test-record`, and `--json <file>` for its full result.
  */
-import { spawn, spawnSync } from "node:child_process"
+import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { parseArgs } from "node:util"
+import { DECLARED, keysOf, measureFile, SPOILED, startViews } from "./lib/declared-inputs.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import { freshReason } from "./lib/step-record.mjs"
-import { buildTracer, committed, dropRecord, git, judge, keyMaker, measure, readCheckLog, readRecord, recordDirectory, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./lib/test-record.mjs"
+import { buildTracer, committed, dropRecord, git, judge, readCheckLog, readRecord, recordDirectory, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./lib/test-record.mjs"
 import { eachOf, findRecord, listedFiles, resultsOf, startReuse, turnOn, withInputs } from "./lib/test-reuse.mjs"
 
 const { values, positionals } = parseArgs({
@@ -89,13 +90,14 @@ async function measureAll() {
   const shared = sharedPart(root)
   const tracer = buildTracer(directory)
   const tree = worktree(root)
-  const keyOf = keyMaker(tree, shared)
+  const keyOf = keysOf(tree, shared)
   const fresh = (file) => findRecord(directory, file, tree, keyOf).record !== undefined
   const todo = chosen(files).filter((file) => values.all === true || rest.length > 0 || !fresh(file))
   console.log(`test-record: ${todo.length} of ${files.size} test files to measure, ${jobs} at a time`)
   const red = []
-  await withScratch(root, () => eachOf(todo, jobs, async (file) => {
-    const record = await measure({ root, file, settings: files.get(file), shared, texts, tracer })
+  let views = null
+  const measuring = withScratch(root, () => eachOf(todo, jobs, async (file) => {
+    const record = await measureFile({ root, file, settings: files.get(file), shared, texts, tracer, views: () => (views ??= startViews(root, directory)) })
     if (record.red !== undefined) {
       dropRecord(directory, file)
       red.push(record)
@@ -105,6 +107,7 @@ async function measureAll() {
     writeRecord(directory, withInputs(record, keyOf))
     console.log(`  ${record.none === null ? "key  " : "none "} ${file} ${seconds(record.ms)}, ${record.looks.length} paths, ${record.lists.length} folders${record.none === null ? "" : `: ${record.none}`}`)
   }))
+  await measuring.finally(() => views?.remove())
   console.log(`test-record: ${todo.length - red.length} measured, ${red.length} red (no record)`)
   finish({ red }, red.length === 0 ? 0 : 1)
 }
@@ -113,7 +116,7 @@ async function keys() {
   const startedAt = Date.now()
   const files = await testFiles(root)
   const tree = worktree(root)
-  const keyOf = keyMaker(tree, sharedPart(root))
+  const keyOf = keysOf(tree, sharedPart(root))
   const rows = [...files.keys()].map((file) => {
     const { record, none, known } = findRecord(directory, file, tree, keyOf)
     return { file, ms: known?.ms ?? 0, why: record !== undefined ? null : known === undefined ? "no record" : none ?? "changed" }
@@ -193,78 +196,43 @@ function replay() {
   finish({ rows, wrong }, wrong.length === 0 ? 0 : 1)
 }
 
-const SPOILED = "SPOILED: no test that is skipped may read this file )]}\u0000\n"
-
 /** The view of the worktree one test file runs in: every file but those on its list is spoiled. Written over it by an overlay file system. */
 async function prove() {
   const files = await testFiles(root)
   const tree = worktree(root)
-  const keyOf = keyMaker(tree, sharedPart(root))
+  const keyOf = keysOf(tree, sharedPart(root))
   const looked = new Map(chosen(files).map((file) => [file, findRecord(directory, file, tree, keyOf)]))
   const records = new Map([...looked].flatMap(([file, { record }]) => (record === undefined ? [] : [[file, record]])))
   const stale = [...looked].filter(([, { record, none, known }]) => record === undefined && none === undefined && known !== undefined && known.none === null).map(([file]) => file)
   if (stale.length > 0) throw new Error(`${stale.length} records are not of this tree (${stale[0]}): measure first`)
   const edits = new Map((values.edits === undefined ? [] : JSON.parse(readFileSync(values.edits, "utf8"))).map((edit) => [edit.file, edit]))
   const tracked = git(root, ["ls-files", "-z"]).split("\0").filter((file) => file !== "")
-  const folders = [...new Set(tracked.flatMap((file) => {
-    const above = []
-    for (let dir = path.dirname(file); dir !== "."; dir = path.dirname(dir)) above.push(dir)
-    return above
-  }))]
-  // The layers of an overlay may not lie in one another.
-  if (!path.relative(root, directory).startsWith("..")) throw new Error("prove needs a folder of records outside the worktree")
-  const place = path.join(directory, `prove-${process.pid}`)
-  mkdirSync(place)
-  const remove = (folder) => {
-    // The kernel leaves a folder without rights in the work folder of an overlay.
-    spawnSync("chmod", ["-R", "u+rwX", folder])
-    rmSync(folder, { recursive: true, force: true })
-  }
-  const write = (base, file, content) => {
-    mkdirSync(path.dirname(path.join(base, file)), { recursive: true })
-    writeFileSync(path.join(base, file), content)
-  }
-  const spoiled = path.join(place, "spoiled")
-  for (const file of tracked) {
+  const textOf = (file) => {
     const edit = edits.get(file)
-    if (edit === undefined) write(spoiled, file, SPOILED)
-    else {
-      const text = readFileSync(path.join(root, file), "utf8")
-      if (text.split(edit.from).length !== 2) throw new Error(`${file}: the text to change is not there once`)
-      write(spoiled, file, text.replace(edit.from, () => edit.to))
-    }
+    if (edit === undefined) return SPOILED
+    const text = readFileSync(path.join(root, file), "utf8")
+    if (text.split(edit.from).length !== 2) throw new Error(`${file}: the text to change is not there once`)
+    return text.replace(edit.from, () => edit.to)
   }
+  const views = startViews(root, directory, textOf)
   const results = []
   const todo = [...records.keys()]
   console.log(`test-record: ${todo.length} test files to prove, ${jobs} at a time`)
-  let number = 0
   try {
     await eachOf(todo, jobs, async (file) => {
-      const { looks, lists } = records.get(file)
-      const known = new Set(looks)
-      const listed = new Set(lists)
-      const view = path.join(place, String(++number))
-      const [real, upper, work] = ["real", "upper", "work"].map((name) => path.join(view, name))
-      for (const dir of [real, upper, work]) mkdirSync(dir, { recursive: true })
-      // The settings are on every list, and these scripts make the run.
-      const mine = tracked.filter((name) => known.has(name) || name === "vitest.config.ts" || name.startsWith("scripts/lib/test-record") || name === "scripts/lib/record-key.mjs")
-      for (const name of mine) {
-        const stat = statSync(path.join(root, name))
-        write(real, name, readFileSync(path.join(root, name)))
-        utimesSync(path.join(real, name), stat.atime, stat.mtime)
-      }
-      for (const dir of folders) if (!listed.has(dir)) write(real, `${dir}/zz-spoiled.test.ts`, SPOILED)
-      const wrap = ["bwrap", "--dev-bind", "/", "/", "--overlay-src", root, "--overlay-src", spoiled, "--overlay-src", real, "--overlay", upper, work, root, "--chdir", root]
+      // Of a declared file the declaration counts, also where it says that git is no input.
+      const declared = Object.hasOwn(DECLARED, file) ? DECLARED[file] : null
+      const { wrap, known, spoiled, remove } = views.view(file, records.get(file), { alone: declared !== null && (declared.reads !== undefined || declared.waives.some((reason) => reason.startsWith("asks git"))) })
       const run = await runAlone({ root, file, settings: files.get(file), wrap, clock: false })
+      remove()
       const same = run.green && JSON.stringify(run.counts) === JSON.stringify(records.get(file).counts)
       const applied = [...edits.keys()].filter((name) => !known.has(name)).length
-      results.push({ file, same, ms: run.ms, applied, spoiled: tracked.length - mine.length, output: same ? undefined : run.output.slice(-4000) })
-      console.log(`  ${same ? "same" : "MISSED"} ${file} ${seconds(run.ms)}, ${tracked.length - mine.length} files spoiled`)
+      results.push({ file, same, ms: run.ms, applied, spoiled, output: same ? undefined : run.output.slice(-4000) })
+      console.log(`  ${same ? "same" : "MISSED"} ${file} ${seconds(run.ms)}, ${spoiled} files spoiled`)
       if (!same) console.log(run.output.split("\n").slice(-40).join("\n"))
-      remove(view)
     })
   } finally {
-    remove(place)
+    views.remove()
   }
   const missed = results.filter(({ same }) => !same)
   console.log(`test-record: ${results.length} test files with everything else spoiled, ${missed.length} not the same; ${results.reduce((sum, { applied }) => sum + applied, 0)} skips of a listed edit proved`)

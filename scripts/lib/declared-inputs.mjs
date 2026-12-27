@@ -1,0 +1,237 @@
+/**
+ * The test files of our own tools (T-P6-409). They start whole checks, queues and tracers, so `test-record.mjs` finds a reason
+ * why they can have no key, and they ran in every check: 400 s of processor time for a change none of them can see. What
+ * such a file depends on is declared here, in one of two ways. Everything a list of the tracer can hold still comes from the tracer.
+ *
+ * - `waives`: the file is traced as any other and its list is what it read. Only the reasons named here are no
+ *   reason for it: the tool under test reads the load, a full disk or the processes, and the rows give it their own answers or accept each.
+ *   Any other reason, also a new one, leaves the file without a key.
+ * - `reads`: the file starts the tracer itself, so it cannot be traced, or it looks at the whole worktree without an answer that depends on it.
+ *   Its list is written by hand: files, and folders that end in `/` with all that is in them.
+ *
+ * A LIST WRITTEN BY HAND CAN BE WRONG, so no run gives a key that does not prove it: the file runs in a view of the worktree in which
+ * every tracked file outside its list is spoiled, every folder outside it has one name more, git is another, empty repository, and `.lake`
+ * is empty (`startViews`). Is a path missing on the list, the run is red there, the file goes to vitest, and it has no key. A spoiled file is
+ * still there, so after a change of the test file or of this one it runs a second time, in a view that has nothing but the list and the installed
+ * packages. NOT SEEN is an answer that is the same without the file, with a spoiled one and with the right one, and other for a further text.
+ *
+ * A tool that compares the times of files with the clock is red under another date (`test-record-clock.mjs`). With `clock: true` that is no reason
+ * against a key: then only the age of a record (`MAX_AGE_MS`) bounds what a date can change. For such a file nothing else says so.
+ *
+ * This file is part of the keys of the declared files only: a change here ends no other record.
+ */
+import { spawnSync } from "node:child_process"
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { git, sha256 } from "./record-key.mjs"
+import { changedSince, commitOf, keyMaker, measure, runAlone, settingsText, staticImports, worktree } from "./test-record.mjs"
+
+const VERSION = sha256(readFileSync(fileURLToPath(import.meta.url)))
+
+const LOAD = "reads how busy the machine is (/proc/stat)"
+const DISK = "asks how full a disk is"
+/** Where the checks and these tests make their folders. Git ignores it. */
+const SCRATCH = ".reports/tmp"
+
+/** The scripts, what they import of the packages, and what a package says of itself. */
+const TOOLS = ["scripts/", "tests/support/", "packages/cli/src/lean/", "tests/known-failures.json", ".gitignore", "package.json", "pnpm-workspace.yaml", "tsconfig.base.json", "packages/tsconfig.json", "packages/*/package.json", "packages/*/tsconfig.json", "lean-toolchain", "lakefile.toml", "lake-manifest.json"]
+
+/** @type {Record<string, { waives: string[] } | { reads: string[], clock?: true }>} */
+export const DECLARED = {
+  "tests/hand-mutants.test.ts": { waives: ["lists the processes of the machine", LOAD] },
+  "tests/pipe-12-lean-scripts.test.ts": { waives: [DISK, LOAD] },
+  "tests/run-check-known-failures.test.ts": { waives: [DISK, LOAD, `${SCRATCH} changed while it ran`] },
+  "tests/load-flakes.test.ts": { reads: TOOLS },
+  "tests/heavy-queue.test.ts": { waives: ["asks git about this repository", DISK, LOAD, "reads how busy the machine is (/proc/loadavg)", "reads how busy the machine is (/proc/pressure/memory)"] },
+  "tests/test-record.test.ts": { reads: TOOLS, clock: true },
+  "tests/test-reuse.test.ts": { reads: TOOLS, clock: true },
+  "tests/test-reuse-answers.test.ts": { reads: [...TOOLS, "lean/TsLeanCorpus/External.lean"], clock: true },
+  "tests/test-reuse-changes.test.ts": { reads: TOOLS, clock: true },
+  "tests/test-reuse-commands.test.ts": { reads: TOOLS, clock: true },
+  "tests/test-reuse-during.test.ts": { reads: TOOLS, clock: true },
+}
+
+/** Read outside the repository by git, pnpm and the shell. Of a traced file the tracer knows these. */
+const outside = (home = os.homedir()) => ["/etc/gitconfig", "/etc/gitattributes", "/etc/npmrc", "/etc/passwd", ...[".gitconfig", ".npmrc", ".config/git/config", ".config/git/ignore", ".config/git/attributes", ".config/pnpm/rc", ".config/pnpm/config.yaml"].map((name) => path.join(home, name))]
+
+const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+const inScratch = (name) => name === SCRATCH || name.startsWith(`${SCRATCH}/`)
+
+/** `keyMaker` for all test files: the keys of the declared ones hold this file too. */
+export function keysOf(tree, shared, texts, declared = DECLARED) {
+  const [plain, own] = [shared, sha256(`${shared}\0${VERSION}`)].map((part) => keyMaker(tree, part, texts))
+  return (record) => (Object.hasOwn(declared, record.file) ? own : plain)(record)
+}
+
+/** `measure` for all test files. `views()` gives the views, made when the first file needs them; null where there can be none. `known` is the newest record of the file. */
+export async function measureFile({ views, declared = DECLARED, known, ...options }) {
+  const how = Object.hasOwn(declared, options.file) ? declared[options.file] : null
+  if (how === null) return measure(options)
+  const record = how.reads === undefined ? await measure(options) : await measureInView({ ...options, declared: how, views: views(), proved: known?.declared === VERSION && known.none === null && known.self === worktree(options.root).state(options.file) })
+  if (record.red !== undefined) return record
+  return { ...(how.reads === undefined ? waive(options.root, record, how, options) : record), declared: VERSION }
+}
+
+/** The mark of a record that this file made, for one that is written without a measurement. */
+export const declaredMark = (file, declared = DECLARED) => (Object.hasOwn(declared, file) ? { declared: VERSION } : {})
+
+/** The list of a file that is declared with `reads`: every path that is there now, and every folder. Throws when a declared path is not there. */
+export function declaredList(root, tree, file, { reads }) {
+  const looks = new Set([...staticImports(tree, file), ...outside()])
+  const lists = new Set([""])
+  const whole = (dir) => {
+    lists.add(dir)
+    for (const entry of readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      if (entry.name === "node_modules") continue
+      if (entry.isDirectory()) whole(`${dir}/${entry.name}`)
+      else looks.add(`${dir}/${entry.name}`)
+    }
+  }
+  for (const name of reads) {
+    if (name.endsWith("/")) whole(name.slice(0, -1))
+    else if (name.includes("*")) {
+      const [dir, rest] = name.split("/*/")
+      for (const entry of readdirSync(path.join(root, dir), { withFileTypes: true })) if (entry.isDirectory()) looks.add(`${dir}/${entry.name}/${rest}`)
+    } else if (existsSync(path.join(root, name))) looks.add(name)
+    else throw new Error(`${name} is declared for ${file} and is not there`)
+  }
+  return { looks: [...looks].sort(compare), lists: [...lists].sort(compare) }
+}
+
+/** A record of a traced run with the declared reasons waived: with a key when none is left. */
+function waive(root, record, { waives }, { shared, texts }) {
+  if (record.none === null || record.none.split("; ").some((reason) => !waives.includes(reason))) return record
+  const [looks, lists] = [record.looks, record.lists].map((names) => names.filter((name) => !inScratch(name)))
+  return withKey(root, { ...record, looks, lists }, { shared, texts })
+}
+
+/** First the texts, then whether one of them changed after the start of the run, as `measure` does. */
+function withKey(root, record, { shared, texts }) {
+  const { file, looks, lists } = record
+  const key = keysOf(worktree(root), shared, texts, { [file]: true })({ file, looks, lists })
+  const listed = new Set(lists)
+  // Every run makes and removes folders in the root. Its names were compared (`measureInView`), or the tracer saw the change.
+  const changed = [...looks, ...lists].find((name) => name !== "" && changedSince(path.resolve(root, name), record.startedAt, listed.has(name)))
+  return changed === undefined ? { ...record, none: null, key } : { ...record, none: `${changed} changed while it ran`, key: null }
+}
+
+export const SPOILED = "SPOILED: no test that is skipped may read this file )]}\u0000\n"
+
+/** Can this machine lay one folder over another? */
+export const canSpoil = () => process.platform === "linux" && spawnSync("bwrap", ["--dev-bind", "/", "/", "true"]).status === 0
+
+/**
+ * Views of the worktree for one test file each: `view(file, list, { alone })` gives the command to put before the run, `spoiled`, the
+ * number of files that are not to be read, and `remove`. `textOf(file)` is what a file outside the list says. With `alone` git and `.lake` are empty too; with `gone` nothing is there that is not on the list, but for the installed packages.
+ */
+export function startViews(root, directory, textOf = () => SPOILED) {
+  // The layers of an overlay may not lie in one another.
+  if (!path.relative(root, directory).startsWith("..")) throw new Error("the folder of records is inside the worktree")
+  const tracked = git(root, ["ls-files", "-z"]).split("\0").filter((file) => file !== "")
+  const folders = new Set()
+  for (const file of tracked) for (let dir = path.dirname(file); dir !== "." && !folders.has(dir); dir = path.dirname(dir)) folders.add(dir)
+  const place = path.join(directory, `prove-${process.pid}`)
+  const remove = (folder) => {
+    // The kernel leaves a folder without rights in the work folder of an overlay.
+    spawnSync("chmod", ["-R", "u+rwX", folder])
+    rmSync(folder, { recursive: true, force: true })
+  }
+  const write = (base, file, content, mode) => {
+    mkdirSync(path.dirname(path.join(base, file)), { recursive: true })
+    writeFileSync(path.join(base, file), content, { mode })
+  }
+  // What a killed run left.
+  for (const name of readdirSync(directory)) {
+    const [, pid] = /^prove-(\d+)$/.exec(name) ?? []
+    if (pid !== undefined && !existsSync(`/proc/${pid}`)) remove(path.join(directory, name))
+  }
+  mkdirSync(place)
+  const spoiled = path.join(place, "spoiled")
+  const other = path.join(place, "git")
+  try {
+    for (const file of tracked) write(spoiled, file, textOf(file))
+    mkdirSync(other)
+    git(other, ["init", "-q"])
+    git(other, ["-c", "user.name=spoiled", "-c", "user.email=spoiled@localhost", "commit", "-q", "--allow-empty", "--no-verify", "-m", "spoiled"])
+  } catch (error) {
+    remove(place)
+    throw error
+  }
+  let number = 0
+  return {
+    view(file, { looks, lists }, { alone = false, gone = false } = {}) {
+      const known = new Set(looks)
+      const listed = new Set(lists)
+      const view = path.join(place, String(++number))
+      const [real, upper, work] = ["real", "upper", "work"].map((name) => path.join(view, name))
+      for (const dir of [real, upper, work]) mkdirSync(dir, { recursive: true })
+      // These scripts make the run.
+      const mine = tracked.filter((name) => known.has(name) || name.startsWith("scripts/lib/test-record") || name === "scripts/lib/record-key.mjs")
+      // A file git does not know yet may be on the list too.
+      for (const name of looks) if (!path.isAbsolute(name) && !name.startsWith("..") && !mine.includes(name) && statSync(path.join(root, name), { throwIfNoEntry: false })?.isFile()) mine.push(name)
+      for (const name of mine) {
+        const stat = statSync(path.join(root, name))
+        write(real, name, readFileSync(path.join(root, name)), stat.mode)
+        utimesSync(path.join(real, name), stat.atime, stat.mtime)
+      }
+      // The key of every file holds the settings as far as they concern it, so the run gets no more of them.
+      if (!known.has("vitest.config.ts") && tracked.includes("vitest.config.ts")) {
+        write(real, "vitest.config.ts", settingsText(readFileSync(path.join(root, "vitest.config.ts"), "utf8"), file).split("\n").map((line) => (/^\w+ \S+\.test\.ts$/.test(line) ? `  "${file}",` : line)).join("\n"))
+      }
+      if (!gone) for (const dir of folders) if (!listed.has(dir)) write(real, `${dir}/zz-spoiled.test.ts`, SPOILED)
+      if (alone) write(real, ".git", `gitdir: ${other}/.git\n`)
+      const empty = alone && !gone && existsSync(path.join(root, ".lake")) ? ["--tmpfs", path.join(root, ".lake")] : []
+      // The temporary folder of the run may be in the worktree. It is no input, and a test that makes a view of its own needs it as it is: no overlay goes on an overlay.
+      const temporary = realpathSync(os.tmpdir())
+      const own = temporary.startsWith(`${root}/`) ? ["--bind", temporary, temporary] : []
+      const layers = gone ? [real] : [root, spoiled, real]
+      const packages = gone ? ["", ...readdirSync(path.join(root, "packages")).map((name) => `packages/${name}/`)].map((dir) => path.join(root, `${dir}node_modules`)).filter((dir) => existsSync(dir)).flatMap((dir) => ["--bind", dir, dir]) : []
+      return {
+        wrap: ["bwrap", "--dev-bind", "/", "/", ...layers.flatMap((layer) => ["--overlay-src", layer]), "--overlay", upper, work, root, ...empty, ...packages, ...own, "--chdir", root],
+        spoiled: tracked.filter((name) => !mine.includes(name)).length,
+        known,
+        remove: () => remove(view),
+      }
+    },
+    remove: () => remove(place),
+  }
+}
+
+/**
+ * Runs a file that is declared with `reads` in its view, and returns its record as `measure` does. A skipped test may be one that cannot
+ * run in a view: then there is no key.
+ */
+async function measureInView({ root, file, settings, shared, texts, env = process.env, signal, views, declared, proved }) {
+  // Before the view is made: it holds the texts of now, and a change after this moment ends the key.
+  const startedAt = Date.now()
+  const before = worktree(root)
+  const names = before.names("")
+  const list = declaredList(root, before, file, declared)
+  const inView = async (how, clock) => {
+    const view = views.view(file, list, { alone: true, ...how })
+    try {
+      return await runAlone({ root, file, settings, env, signal, wrap: view.wrap, clock })
+    } finally {
+      view.remove()
+    }
+  }
+  const none = []
+  let run = await inView({}, declared.clock !== true)
+  if (!run.green && declared.clock !== true) {
+    none.push("depends on the date")
+    run = await inView({}, false)
+  }
+  if (!run.green) return { file, red: run.output.slice(-4000), ms: run.ms }
+  const { ms, counts } = run
+  if (!proved) {
+    const gone = await inView({ gone: true }, false)
+    if (!gone.green || JSON.stringify(gone.counts) !== JSON.stringify(counts)) return { file, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, ms: ms + gone.ms }
+  }
+  if (run.retried > 0) none.push("a test was green only at a later try")
+  if (counts.skipped > 0) none.push("a test is skipped where the other files are spoiled")
+  if (worktree(root).names("") !== names) none.push("the names in the root changed while it ran")
+  const record = { file, counts, ms, startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: worktree(root).state(file), none: none.join("; ") || null, key: null, ...list }
+  return record.none === null ? withKey(root, record, { shared, texts }) : record
+}

@@ -2,12 +2,10 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
-import { lean } from "../packages/translate/test/support/lean-probe.ts"
-import { record } from "../packages/translate/test/support/lean-probe-cache.ts"
 import { readRecord, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
-import { DAILY_MS, dailyReason, FRESH_TESTS, isOfMain, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
+import { DAILY_MS, dailyReason, isOfMain, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
 import { ALL, commit, DATA, dir, environment, GIT, git, green, LEAF, LEAN, linux, names, type Options, out, PACKAGE, pathWithTools, put, recorded, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /**
@@ -325,22 +323,6 @@ describe.runIf(linux)("a run without reuse", () => {
     writeFileSync(path.join(store, "OFF"), "")
     expect(offReason(store)).toContain("OFF is there")
   })
-})
-
-it("a wrong answer of Lean that was kept is used by a test, and not in a run without reuse", async () => {
-  const answers = path.join(dir, "cache/tslean/lean-probe")
-  for (const [name, value] of Object.entries(environment({ TSL_LEAN_PROBE: "", TSL_LEAN_PROBE_CACHE: "" }))) vi.stubEnv(name, value)
-  try {
-    const ask = () => lean("import Seven\nexample : seven = 7 := rfl\n", { workspace: root, buildTargets: ["Seven"] })
-    expect(await ask()).toEqual({ status: 0, output: "" })
-    const [entry] = readdirSync(answers)
-    record(answers, path.basename(entry!, ".json"), { status: 1, output: "planted" })
-    expect(await ask(), "the plant works").toEqual({ status: 1, output: "planted" })
-    for (const [name, value] of Object.entries(FRESH_TESTS)) vi.stubEnv(name, value)
-    expect(await ask()).toEqual({ status: 0, output: "" })
-  } finally {
-    vi.unstubAllEnvs()
-  }
 })
 
 it("the daily run is for a commit of main, on a machine with records whose reuse is on", () => {

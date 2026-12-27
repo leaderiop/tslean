@@ -736,7 +736,7 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
 }
 
 /** A file system stamps with the time of the last clock tick, a few ms ago. A folder that is only there has no content to change. */
-function changedSince(place, startedAt, listed) {
+export function changedSince(place, startedAt, listed) {
   try {
     // A link that was turned elsewhere and back.
     if (lstatSync(place).ctimeMs >= startedAt - 20 && lstatSync(place).isSymbolicLink()) return true

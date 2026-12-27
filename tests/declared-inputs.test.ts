@@ -1,0 +1,139 @@
+import { existsSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { describe, expect, it, vi } from "vitest"
+import { canSpoil, DECLARED, declaredList } from "../scripts/lib/declared-inputs.mjs"
+import { readRecord, worktree } from "../scripts/lib/test-record.mjs"
+import { commit, DATA, GIT, LEAF, linux, out, put, REPO, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
+
+/**
+ * The test files that have a key by a declaration (T-P6-409, scripts/lib/declared-inputs.mjs), in the small repository of the reuse. The
+ * danger is a declaration that says too little, so each row leaves something out and expects that the file has no key, or takes a declared
+ * thing and expects that a change of it makes the file run.
+ */
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
+useRepository()
+
+const FIXTURES = "packages/p/test/fixtures/"
+const only = (file: string) => (each: string) => each === file
+const at = (file: string, how: object) => ({ select: only(file), declared: { [file]: how } }) as never
+/** Node reads the first one for every module. */
+const list = (...reads: string[]) => ({ reads: ["package.json", ...reads] })
+const GREEN = { green: true, counts: { passed: 1, failed: 0, skipped: 0 } }
+
+describe("the declarations", () => {
+  it("are of test files that are there, and each path of a list too", () => {
+    const tree = worktree(REPO)
+    for (const [file, how] of Object.entries(DECLARED)) {
+      expect(existsSync(path.join(REPO, file)), file).toBe(true)
+      if ("reads" in how) expect(declaredList(REPO, tree, file, how).looks, file).toEqual(expect.arrayContaining([file, "scripts/run-check.mjs", "packages/cli/package.json"]))
+    }
+    expect(() => declaredList(REPO, tree, "tests/heavy-queue.test.ts", { reads: ["scripts/gone.mjs"] })).toThrow("scripts/gone.mjs is declared for tests/heavy-queue.test.ts and is not there")
+  })
+})
+
+describe.runIf(linux)("a reason that is waived", () => {
+  it("gives a key with the list of the tracer; a change of a file on it makes the file run, also when it is red then", async () => {
+    test(LEAF, '  fs.readFileSync("/proc/loadavg")\n  expect(leaf).toBe(7)', 'import { leaf } from "../src/leaf.ts"')
+    const how = at(LEAF, { waives: ["reads how busy the machine is (/proc/loadavg)"] })
+    expect(shape(await start({ select: only(LEAF) }))).toMatchObject({ alone: [LEAF] })
+    expect(readRecord(store, LEAF)).toMatchObject({ key: null })
+    // What was found before the reason was waived does not count any more.
+    expect(shape(await start(how))).toEqual({ vitest: [], reused: [], alone: [LEAF] })
+    expect(shape(await start(how))).toEqual({ vitest: [], reused: [LEAF], alone: [] })
+    expect(shape(await start({ select: only(LEAF) })).reused, "a file that is not declared has not the key of one that is").toEqual([])
+    put("packages/p/src/deep.ts", "export const deep = 8\n")
+    expect(shape(await start(how))).toEqual({ vitest: [LEAF], reused: [], alone: [] })
+  })
+
+  it("waives no other one", async () => {
+    test(GIT, '  fs.readFileSync("/proc/loadavg")\n  expect(execFileSync("git", ["log", "--oneline"], { encoding: "utf8" })).not.toBe("")')
+    const how = at(GIT, { waives: ["reads how busy the machine is (/proc/loadavg)"] })
+    expect(shape(await start(how)).alone).toEqual([GIT])
+    expect(readRecord(store, GIT)).toMatchObject({ key: null, none: expect.stringContaining("asks git about this repository") })
+    expect(shape(await start(how))).toEqual({ vitest: [GIT], reused: [], alone: [] })
+  })
+})
+
+describe.runIf(linux && canSpoil())("a list written by hand", () => {
+  it("gives a key when the file reads nothing else; each declared file, a new one in a declared folder, and an import of the test count", async () => {
+    const how = at(DATA, list(FIXTURES))
+    expect(shape(await start(how))).toEqual({ vitest: [], reused: [], alone: [DATA] })
+    expect(shape(await start(how))).toEqual({ vitest: [], reused: [DATA], alone: [] })
+    put("packages/q/other.txt", "not declared")
+    expect(shape(await start(how)).reused).toEqual([DATA])
+    put(`${FIXTURES}more.json`, "8\n")
+    expect(shape(await start(how))).toEqual({ vitest: [DATA], reused: [], alone: [] })
+    put(`${FIXTURES}more.json`, "7\n")
+    expect(shape(await start(how)).alone).toEqual([DATA])
+    put(`${FIXTURES}in.json`, "8\n")
+    expect(shape(await start(how)).vitest).toEqual([DATA])
+
+    const leaf = at(LEAF, list(FIXTURES))
+    expect(shape(await start(leaf)).alone).toEqual([LEAF])
+    put("packages/p/src/deep.ts", "export const deep = 8\n")
+    expect(shape(await start(leaf)).vitest).toEqual([LEAF])
+  })
+
+  it("is not enough without a file that Node reads for the test", async () => {
+    expect(shape(await start(at(DATA, { reads: [FIXTURES] }))).vitest).toEqual([DATA])
+  })
+
+  it("that has a file too few gives no key: the log and the record say so, and the file runs each time until its declaration changes", async () => {
+    const short = at(DATA, list("packages/p/src/"))
+    const reuse = await start(short)
+    expect(shape(reuse)).toEqual({ vitest: [DATA], reused: [], alone: [] })
+    expect(out.join("\n")).toContain("with every file outside its declared list spoiled")
+    expect(await reuse.settle(new Map([[DATA, GREEN]]))).toEqual([])
+    expect(readRecord(store, DATA)).toMatchObject({ key: null, none: expect.stringContaining("scripts/lib/declared-inputs.mjs") })
+    expect(shape(await start(short))).toEqual({ vitest: [DATA], reused: [], alone: [] })
+  })
+
+  it("that forgets a file whose text does not matter, only that it is there, gives no key", async () => {
+    test(DATA, `  expect(fs.existsSync("${FIXTURES}in.json")).toBe(true)`)
+    commit("2")
+    expect(shape(await start(at(DATA, list("packages/p/src/")))).vitest).toEqual([DATA])
+    expect(shape(await start(at(DATA, list(`${FIXTURES}in.json`)))).alone).toEqual([DATA])
+  })
+
+  it("that forgets the names of a folder gives no key", async () => {
+    test(DATA, `  expect(fs.readdirSync("${FIXTURES}")).toEqual(["in.json"])`)
+    commit("2")
+    expect(shape(await start(at(DATA, list(`${FIXTURES}in.json`)))).vitest).toEqual([DATA])
+    expect(shape(await start(at(DATA, list(FIXTURES)))).alone).toEqual([DATA])
+  })
+
+  it("cannot forget git or what Lean has built: both are other ones in the view", async () => {
+    expect(shape(await start(at(GIT, list("packages/q/")))).alone, "a commit is there in every repository").toEqual([GIT])
+    test(GIT, '  expect(execFileSync("git", ["ls-files"], { encoding: "utf8" })).toContain("package.json")')
+    expect(shape(await start(at(GIT, list("packages/q/")))).vitest).toEqual([GIT])
+    put(".lake/build/note", "7")
+    test(LEAF, '  expect(fs.readFileSync(".lake/build/note", "utf8")).toBe("7")')
+    expect(shape(await start(at(LEAF, list("packages/p/src/")))).vitest).toEqual([LEAF])
+  })
+
+  it("a test that is skipped in the view, or a declared file that changes while it runs, leaves no key", async () => {
+    test(DATA, "  expect(1).toBe(1)", 'it.skip("not here", () => {})')
+    const how = at(DATA, list(FIXTURES))
+    expect(shape(await start(how)).alone).toEqual([DATA])
+    expect(readRecord(store, DATA)).toMatchObject({ key: null, none: "a test is skipped where the other files are spoiled" })
+    // Outside the view, as somebody who edits beside the check.
+    test(DATA, "  expect(1).toBe(1)")
+    const outside = path.join(path.dirname(root), "outside")
+    symlinkSync(root, outside)
+    const reuse = start(how)
+    const edit = setInterval(() => writeFileSync(path.join(outside, FIXTURES, "in.json"), "7\n"), 50)
+    try {
+      expect(shape(await reuse).alone).toEqual([DATA])
+    } finally {
+      clearInterval(edit)
+    }
+    expect(readRecord(store, DATA)).toMatchObject({ key: null, none: expect.stringContaining("changed while it ran") })
+  })
+
+  it("leaves nothing behind: no view among the records, also not that of a killed run, and the worktree as it was", async () => {
+    put("../cache/tslean/test-record/prove-999999999/1/x", "")
+    await start(at(DATA, list(FIXTURES)))
+    expect(readdirSync(store).filter((name) => name.startsWith("prove-"))).toEqual([])
+    expect(readFileSync(path.join(root, "packages/p/src/deep.ts"), "utf8")).toBe("export const deep = 7\n")
+  })
+})

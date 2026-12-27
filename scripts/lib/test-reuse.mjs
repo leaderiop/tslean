@@ -11,6 +11,8 @@
  *   another date, the tracer, or a load above the guard of the load flakes (load-flakes.mjs). Vitest and the rules of the caller judge it.
  *   Such a reason counts for the inputs it was found with; after a change of one of them the file is tried alone again.
  *
+ * The test files of the tools have a key by a declaration (`declared-inputs.mjs`).
+ *
  * A file that was red alone is RED, and does not run a second time, when none of these can be the reason: with the same text it was green
  * alone before, with a key, and the load stayed below the guard. The next check asks vitest about it all the same: the code it tests may
  * depend on the date since.
@@ -26,8 +28,9 @@ import { spawnSync } from "node:child_process"
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { MAX_START_LOAD } from "./check-slots.mjs"
+import { canSpoil, DECLARED, declaredMark, keysOf, measureFile, startViews } from "./declared-inputs.mjs"
 import { loadsDuring, sampleLoad } from "./load-flakes.mjs"
-import { buildTracer, commitOf, dropRecord, keyMaker, lookUp, measure, pruneRecords, pruneRuns, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./test-record.mjs"
+import { buildTracer, commitOf, dropRecord, lookUp, pruneRecords, pruneRuns, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./test-record.mjs"
 
 /** A little less than a day, so that a check at the same hour is not a minute too early. */
 export const DAILY_MS = 23 * 3_600_000
@@ -136,7 +139,7 @@ export async function eachOf(items, jobs, work) {
  *
  * `sayMs`: how often the log names what runs; `loadNow`: another load, for the tests. `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
  */
-export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow }) {
+export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED }) {
   const everything = (reason, more = {}, settle = async () => []) => {
     log(`test-reuse: every test file runs in vitest: ${reason}`)
     return { vitest: null, env: more, reused: new Map(), alone: new Map(), settle }
@@ -156,7 +159,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     shared = sharedPart(root, env)
     tree = worktree(root)
     if (JSON.stringify(settingsOf(tree)) !== JSON.stringify(texts)) throw new Error("the settings changed while they were read")
-    keyOf = keyMaker(tree, shared, texts)
+    keyOf = keysOf(tree, shared, texts, declared)
   } catch (error) {
     return everything(`no key can be made: ${error.message}`)
   }
@@ -198,6 +201,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const line = (file, counts, how) => log(` ${how.startsWith("reused") ? "=" : "✓"} |${files.get(file).project}| ${file} (${testsIn(counts)} tests) ${how}`)
   /** A run alone of these can be red for the way it ran: no such run with this text was ever green. */
   const unproven = new Set()
+  const inView = (file) => Object.hasOwn(declared, file) && declared[file].reads !== undefined
+  const spoils = [...files.keys()].some(inView) && canSpoil()
   for (const [file, { record, none, known: newest }] of found) {
     if (record !== undefined) {
       reused.set(file, record.counts)
@@ -205,9 +210,12 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     } else if (none !== undefined && none !== RED_ALONE) {
       vitest.push(file)
       log(` > |${files.get(file).project}| ${file} runs in vitest: ${none}`)
+    } else if (inView(file) && !spoils) {
+      vitest.push(file)
+      log(` > |${files.get(file).project}| ${file} runs in vitest: its declared list cannot be proved here, there is no bwrap`)
     } else {
-      todo.push({ file, ms: newest?.ms ?? Infinity })
-      if (newest === undefined || newest.none !== null || newest.self !== tree.state(file)) unproven.add(file)
+      todo.push({ file, ms: newest?.ms ?? Infinity, newest })
+      if (newest === undefined || newest.none !== null || newest.self !== tree.state(file) || inView(file)) unproven.add(file)
     }
   }
   const redAlone = []
@@ -231,9 +239,10 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     else log("test-reuse: the packages, the tools or the scripts changed during the run: no record is kept")
   }
   const running = new Map()
-  const run = async ({ file }) => {
+  let views = null
+  const run = async ({ file, newest }) => {
     running.set(file, Date.now())
-    const record = await measure({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, again: false }).catch((error) => ({ red: error.message }))
+    const record = await measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, again: false, declared, known: newest, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
     const since = running.get(file)
     const took = Date.now() - since
     running.delete(file)
@@ -249,7 +258,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       }
       redAlone.push(file)
       vitest.push(file)
-      log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms: ${failureIn(record.red)}`)
+      log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${inView(file) ? ", with every file outside its declared list spoiled" : ""}: ${failureIn(record.red)}`)
       return
     }
     waiting.push(record)
@@ -266,6 +275,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     // Also the gherkin files, which vitest.config.ts runs one at a time: each has a process and a temporary folder of its own here.
     await withScratch(root, () => eachOf(todo, jobs, run))
   } finally {
+    views?.remove()
     clearInterval(saying)
     load.stop()
   }
@@ -280,7 +290,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       // Not red twice: a run alone is no measure for this file until it changes.
       for (const file of redAlone) {
         if (results?.get(file)?.green !== true) continue
-        writeRecord(directory, withInputs({ file, counts: results.get(file).counts, ms: 0, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: "red alone, green in vitest", key: null, looks: [file], lists: [] }, keyOf))
+        writeRecord(directory, withInputs({ file, counts: results.get(file).counts, ms: 0, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: inView(file) ? "green in vitest, red with every file outside its declared list spoiled: scripts/lib/declared-inputs.mjs" : "red alone, green in vitest", key: null, looks: [file], lists: [], ...declaredMark(file, declared) }, keyOf))
       }
       return red.map((file) => `${file} is red: it failed alone, see above`)
     },

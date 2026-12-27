@@ -1,7 +1,6 @@
 import { existsSync, globSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
-import { record } from "../packages/translate/test/support/lean-probe-cache.ts"
 import { commit, DATA, dir, environment, GIT, git, LEAF, linux, names, type Options, out, put, root, start, test, useRepository } from "./support/reuse-repository.ts"
 
 /** What ends a record (T-P6-375): each row changes one thing a test sees, and the old result must not be used. The rest is in tests/test-reuse.test.ts. */
