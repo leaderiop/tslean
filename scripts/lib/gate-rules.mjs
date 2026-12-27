@@ -37,8 +37,8 @@ export const CONFIG_ROWS = "vitest.config.ts, rows only"
 
 const vitest = (...args) => ["npx", "vitest", "run", ...args]
 const steps = (...names) => ["node", "scripts/run-check.mjs", "--step", ...names]
-/** In the queue of scripts/heavy.mjs. `run-check.mjs` takes its own place there. */
-const queued = (command, ...flags) => ["node", "scripts/heavy.mjs", "--kind", "suite", ...flags, "--", ...command]
+/** In the queue of scripts/heavy.mjs, before the runs that no merge waits for (T-P6-433). `run-check.mjs` takes its own place there. */
+const queued = (command, ...flags) => ["node", "scripts/heavy.mjs", "--kind", "suite", ...(flags.includes("stress") ? [] : ["--train"]), ...flags, "--", ...command]
 const suite = (name, ...flags) => queued(vitest(`packages/${name}`), ...flags)
 /** Of these test files, those that are there and that this check profile runs. */
 const runnable = (files) => files.filter((file) => file.endsWith(".test.ts") && existsSync(file) && !excludedTests(checkProfile()).includes(file))

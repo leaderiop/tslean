@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import os from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, leftToTheSentinel, pick, testsNaming, unknownPaths } from "../scripts/lib/gate-rules.mjs"
+import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, FRONT_SUITE, leftToTheSentinel, pick, testsNaming, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 
 /** T-P6-385: the table of the gate before a merge, and its runner on fake checks in repositories of their own. */
 
@@ -130,6 +130,17 @@ describe("the table (T-P6-385)", () => {
     const suites = CHECKS.filter(({ name }) => name.endsWith("-suite"))
     expect(suites.length).toBe(6)
     for (const suite of suites) expect(affecting(suite, ["tests/a.test.ts", ".plan/TRACKER.md"]), suite.name).toEqual(["tests/a.test.ts"])
+  })
+
+  it("what the merge waits for goes first in the queue, and the stress part, which it does not wait for, does not (T-P6-433)", () => {
+    const flags = (commands: readonly (readonly string[])[]) =>
+      commands.filter((command) => command.includes("scripts/heavy.mjs")).map((command) => command.slice(2, command.indexOf("--")).join(" "))
+    const all = CHECKS.flatMap(({ run }) => (typeof run === "function" ? [] : flags(run)))
+    expect(all.length).toBeGreaterThan(5)
+    expect(new Set(all)).toEqual(new Set(["--kind suite --train"]))
+    expect(flags(commandsOf("support-readers", "packages/translate/test/support/recorded-program.ts"))).toEqual(["--kind suite --train"])
+    expect(flags(FRONT_SUITE.first)).toEqual(["--kind suite --train --part first"])
+    expect(flags(FRONT_SUITE.stress)).toEqual(["--kind suite --part stress"])
   })
 
   it("a changed support file runs the tests of other packages that use it, also through another support file", () => {
