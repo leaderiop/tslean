@@ -102,6 +102,32 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     expect(shape(await start(at(DATA, list(FIXTURES)))).alone).toEqual([DATA])
   })
 
+  it("is proved again by every run that gives a key: code on it that begins to read something else is found, and not called red", async () => {
+    const reading = (what: string) => `import fs from "node:fs"\n${what}\nexport const deep = 7\n`
+    const how = { ...at(LEAF, list("packages/p/src/")) as object, loadNow: () => 0 }
+    put(".lake/build/note", "7")
+    // Each is happy without the file, and with the right one.
+    for (const what of [
+      `if (fs.existsSync("${FIXTURES}in.json") && fs.readFileSync("${FIXTURES}in.json", "utf8") !== "7\\n") throw new Error("other text")`,
+      `if (fs.existsSync("${FIXTURES}") && fs.readdirSync("${FIXTURES}").length !== 1) throw new Error("other names")`,
+      'if (!fs.existsSync(".lake/build/note")) throw new Error("not built")',
+      'if (fs.statSync(".git").isFile()) throw new Error("other git")',
+    ]) {
+      put("packages/p/src/deep.ts", "export const deep = 7\n")
+      const good = shape(await start(how))
+      expect([...good.alone!, ...good.reused!], what).toEqual([LEAF])
+      put("packages/p/src/deep.ts", reading(what))
+      expect(shape(await start(how)), what).toEqual({ vitest: [LEAF], reused: [], alone: [] })
+      expect(out.join("\n"), what).not.toContain(" RED after")
+    }
+  })
+
+  it("holds a file git does not know yet", async () => {
+    put("packages/p/test/new/seven.txt", "7")
+    test(DATA, '  expect(fs.readFileSync("packages/p/test/new/seven.txt", "utf8")).toBe("7")')
+    expect(shape(await start(at(DATA, list("packages/p/test/new/")))).alone).toEqual([DATA])
+  })
+
   it("cannot forget git or what Lean has built: both are other ones in the view", async () => {
     expect(shape(await start(at(GIT, list("packages/q/")))).alone, "a commit is there in every repository").toEqual([GIT])
     test(GIT, '  expect(execFileSync("git", ["ls-files"], { encoding: "utf8" })).toContain("package.json")')
