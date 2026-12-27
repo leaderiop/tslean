@@ -15,8 +15,9 @@
  *
  * `--merge` refuses when a check is missing, red or out of date, and when the task is not `done`. When `main` has gained commits it
  * rebases over them and runs again what they can affect: the quick checks that read the plan, or after code the gate on the merged
- * tree (T-P6-437), with exit code 1 when that is red. What lands is always a tree the gate has judged. A person rebases when there is a
- * conflict, when `main` changed the packages to install, and when both sides changed files no rule knows, or one generated file that no
+ * tree (T-P6-437), with exit code 1 when that is red. What lands is always a tree the gate has judged. A rebase that loses a change stops
+ * it, with the branch as it was (scripts/lib/gate-rebase.mjs); a commit that `main` holds already is left out and named. A person rebases when the branch
+ * has a merge commit, when `main` took back a commit the branch holds, when there is a conflict, when `main` changed the packages to install, and when both sides changed files no rule knows, or one generated file that no
  * check of the change makes again (`GENERATED`). Then, under the lock of
  * PROTOCOL §5: the merge (fast-forward only), both trackers, their commit, `--check-trackers`.
  *
@@ -39,6 +40,7 @@ import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
 import { affecting, ALWAYS, CHECKS, CONFIG_ROWS, FRONT_SUITE, isPlan, leftToTheSentinel, pick, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
 import { processStart } from "./lib/check-slots.mjs"
+import { notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { LockRefused, primaryCheckout, withMainLock } from "./lib/main-lock.mjs"
 import { changesOf, waitsForStress } from "./lib/stress-lane.mjs"
 
@@ -52,7 +54,7 @@ const seconds = (ms) => `${Math.round(ms / 1000)} s`
 function options() {
   const flag = { type: "boolean", default: false }
   try {
-    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, round: { type: "string" }, help: flag } })
+    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, round: { type: "string" }, for: { type: "string" }, help: flag } })
     if ([values.list, values.merge, values.wait, values.stress].filter(Boolean).length > 1) throw new Error("--list, --merge and --wait are three commands")
     if (values.round !== undefined && !(values.merge && /^[1-5]$/.test(values.round))) throw new Error("--round is what --merge gives its next round")
     return values
@@ -338,19 +340,18 @@ async function followMain(main, gained, tasks, values, round) {
     while (known(STRESS, treeNow()).state === "running") await setTimeout(2000)
   }
   await requireGreen(base, tasks, values)
-  rebaseOnto(main)
+  follow(main)
   say(`main has gained ${gained.length} file(s) outside the plan (${gained.slice(0, 3).join(", ")}${gained.length > 3 ? "…" : ""}): rebased, and the gate runs again on what they can affect`)
   const args = [...tasks.flatMap((task) => ["--task", task]), ...(values["whole-front"] ? ["--whole-front"] : [])]
-  const child = spawn(process.execPath, [import.meta.filename, "--merge", "--round", String(round + 1), ...args], { cwd: root, stdio: ["ignore", "inherit", "inherit"], detached: true })
+  const child = spawn(process.execPath, [import.meta.filename, "--merge", "--round", String(round + 1), "--for", values.for ?? `${process.pid}:${processStart(process.pid)}`, ...args], { cwd: root, stdio: ["ignore", "inherit", "inherit"], detached: true })
   running.add(child)
   return new Promise((resolve, reject) => child.on("error", reject).on("exit", (code) => resolve(code ?? 1)))
 }
 
-function rebaseOnto(main) {
-  const rebase = spawnSync("git", ["rebase", main], { cwd: root, encoding: "utf8" })
-  if (rebase.status === 0) return
-  spawnSync("git", ["rebase", "--abort"], { cwd: root })
-  refuse(`the rebase over main has a conflict: ${rebase.stderr.trim()}`)
+function follow(main) {
+  const { refused, left } = rebaseOnto(root, main)
+  if (refused !== undefined) refuse(`${refused}. The branch is as it was: rebase by hand and look at each commit`)
+  if (left.length > 0) say(`left out, main holds the same change already:\n${left.map((commit) => `  ${commit}`).join("\n")}`)
 }
 
 async function merge(values) {
@@ -358,6 +359,8 @@ async function merge(values) {
   const task = tasks.join(", ")
   const primary = primaryCheckout(root)
   if (path.resolve(primary) === path.resolve(root)) refuse("this is the primary checkout: run it in the worktree of the branch")
+  const unready = notReady(root)
+  if (unready !== null) refuse(unready)
   const first = Number(values.round ?? 1)
   if (first > 1 && !(await judge(values))) {
     say(`NOT MERGED: red on top of ${git(root, "merge-base", "main", "HEAD").slice(0, 9)}, the branch is rebased onto it`)
@@ -374,12 +377,14 @@ async function merge(values) {
       return
     }
     if (git(root, "merge-base", main, "HEAD") !== main) {
-      rebaseOnto(main)
+      follow(main)
       tasks.forEach(requireDone)
     }
     await requireGreen(main, tasks, values)
     const head = git(root, "rev-parse", "HEAD")
     const merged = await withMainLock({ primary, who: "gate", what: `merge ${task}`, say }, () => {
+      const [, pid, start] = /^(\d+):(.+)$/.exec(values.for ?? "") ?? []
+      if (values.for !== undefined && (pid === undefined || processStart(Number(pid)) !== start)) refuse("the gate that started this one is gone: nothing is merged")
       if (git(root, "rev-parse", "main") !== main) return false
       if (git(primary, "branch", "--show-current") !== "main") refuse("the primary checkout is not on main")
       git(primary, "merge", "--ff-only", head)

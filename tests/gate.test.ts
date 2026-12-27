@@ -1,8 +1,9 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
+import { lostBetween } from "../scripts/lib/gate-rebase.mjs"
 import { REGENERATED } from "../scripts/check-plan.mjs"
 import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, leftToTheSentinel, pick, testsNaming, unjudged, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 
@@ -310,7 +311,7 @@ function world(files: Record<string, string> = { "a/x": "1" }): World {
   git(primary, "config", "user.name", "t")
   git(primary, "config", "user.email", "t@example.invalid")
   put(primary, "fake.mjs", FAKE)
-  for (const file of ["scripts/gate.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/stress-lane.mjs"]) {
+  for (const file of ["scripts/gate.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/stress-lane.mjs"]) {
     put(primary, file, "")
     copyFileSync(path.join(ROOT, file), path.join(primary, file))
   }
@@ -734,6 +735,161 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     const { gate } = behind({ "b/x": "1" }, { "a/made-by-none": "1" })
     expect(gate("--merge")).toEqual({ status: 0, out: expect.stringContaining("MERGED") })
   })
+  /** A green branch, whatever `prepare` does to it and to main, and main with a file more. */
+  const lossy = (prepare: (made: World) => void) => {
+    const made = world({ "a/x": "1", ...DONE })
+    made.commit(made.primary, { "b/z": "1" }) // or a cherry-pick in the same second would be the same commit
+    prepare(made)
+    const { primary, work, gate, ran, commit } = made
+    const theirs = commit(primary, { "b/y": "1" })
+    // The branch is judged as it stands: main is put aside for that.
+    git(primary, "reset", "-q", "--hard", git(work, "merge-base", "main", "HEAD"))
+    expect(gate().status).toBe(0)
+    git(primary, "reset", "-q", "--hard", theirs)
+    ran()
+    return { ...made, theirs, head: git(work, "rev-parse", "HEAD") }
+  }
+  /** A branch that stands on two commits for the same line; `land` puts them on main, as the rebase of the other branch did, and does what follows there. */
+  const stacked = (land: (made: World, picked: [string, string]) => void) =>
+    lossy((made) => {
+      const { primary, work, commit } = made
+      const picked: [string, string] = [git(work, "rev-parse", "HEAD"), commit(work, { "a/x": "2" })]
+      commit(work, { "a/own": "1" })
+      for (const one of picked) git(primary, "cherry-pick", one)
+      land(made, picked)
+    })
+  it.each<[string, (made: World, picked: [string, string]) => void, number]>([
+    ["landed", () => {}, 3],
+    [
+      "landed, was taken back and came again",
+      ({ primary }, [, second]) => {
+        git(primary, "revert", "--no-edit", "HEAD")
+        git(primary, "cherry-pick", second)
+      },
+      5,
+    ],
+  ])("leaves out by name what the branch stood on when that %s", (_title, land, commits) => {
+    const { primary, gate, theirs } = stacked(land)
+    const { status, out } = gate("--merge")
+    expect(out).toMatch(/left out, main holds the same change already:\n {2}[0-9a-f]+ c\n {2}[0-9a-f]+ c\n/)
+    expect(status).toBe(0)
+    expect(git(primary, "rev-parse", "main~2"), "one commit and the trackers").toBe(theirs)
+    expect(git(primary, "log", "--format=%h", "main", "--", "a/x").split("\n")).toHaveLength(commits)
+    expect(["a/x", "a/own"].map((file) => readFileSync(path.join(primary, file), "utf8"))).toEqual(["2", "1"])
+  })
+  it.each<[string, (made: World) => void, RegExp]>([
+    [
+      "it has a merge commit",
+      ({ primary, work, commit }) => {
+        commit(primary, { "b/x": "1" })
+        git(work, "merge", "-q", "--no-commit", "--no-ff", "main")
+        commit(work, { "a/own": "1" })
+      },
+      /the branch has a merge commit, and a rebase would drop what it holds of its own: [0-9a-f]+ c\. The branch is as it was/,
+    ],
+    ["main has its only commit", ({ primary, work }) => void git(primary, "cherry-pick", git(work, "rev-parse", "HEAD")), /main has had every commit of this branch \(without what main has had already: [0-9a-f]+ c\)/],
+    [
+      "main took back its only commit",
+      ({ primary, work }) => {
+        git(primary, "cherry-pick", git(work, "rev-parse", "HEAD"))
+        git(primary, "revert", "--no-edit", "HEAD")
+      },
+      /main has had every commit of this branch, and took something of it back/,
+    ],
+  ])("leaves the branch as it was and main alone when %s", (_title, prepare, message) => {
+    const { primary, work, gate, ran, head, theirs } = lossy(prepare)
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(message) })
+    expect([git(work, "rev-parse", "HEAD"), git(work, "status", "--porcelain"), git(primary, "rev-parse", "main"), ran()]).toEqual([head, "", theirs, []])
+    expect(gate("--list").status, "no rebase is left behind").toBe(0)
+  })
+  it.each([
+    ["another message", `git commit -q --amend -m other`, "[0-9a-f]+ c has no counterpart with the same change"],
+    ["the same line at another place", `(grep -v mine a/list; echo mine) > new; mv new a/list; git commit -qa --amend --no-edit`, "the files are not those of a merge: a/list"],
+  ])("a rebase that leaves %s is taken back", (_title, command, message) => {
+    const list = "1\n2\n3\n4\n5\n6\n"
+    const { primary, work, gate, ran, commit } = world({ "a/x": "1", ...DONE })
+    commit(primary, { "a/list": list })
+    git(work, "rebase", "-q", "main")
+    const head = commit(work, { "a/list": list.replace("3", "3\nmine") })
+    expect(gate().status).toBe(0)
+    ran()
+    const theirs = commit(primary, { "b/x": "1" })
+    // A hook stands for whatever makes git give another result than expected.
+    put(primary, ".git/hooks/post-rewrite", `#!/bin/sh\n[ "$1" = rebase ] || exit 0\n${command}\n`)
+    chmodSync(path.join(primary, ".git/hooks/post-rewrite"), 0o755)
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(new RegExp(`lost or changed something of the branch: ${message}`)) })
+    expect([git(work, "rev-parse", "HEAD"), git(work, "status", "--porcelain"), git(primary, "rev-parse", "main"), ran()]).toEqual([head, "", theirs, []])
+  })
+  it.each<[string, (made: World, picked: [string, string]) => void, RegExp]>([
+    ["taken back, below another one", ({ primary }) => void git(primary, "revert", "--no-edit", "HEAD"), /conflict in a\/x/],
+    ["taken back with those above it", ({ primary }) => void git(primary, "revert", "--no-edit", "HEAD", "HEAD~1"), /the files are not those of a merge: \S+, a\/x \(without what main has had already: [0-9a-f]+ c; [0-9a-f]+ c\)/],
+    [
+      "in another form there",
+      ({ primary }) => {
+        put(primary, "a/more", "1")
+        git(primary, "add", "a/more")
+        git(primary, "commit", "-q", "--amend", "--no-edit")
+      },
+      /stops at [0-9a-f]+ c and finds nothing left of its change \(without what main has had already: [0-9a-f]+ c\)/,
+    ],
+    ["under another message there", ({ primary }) => void git(primary, "commit", "-q", "--amend", "-m", "other"), /stops at [0-9a-f]+ c and finds nothing left of its change/],
+  ])("stops, with the branch as it was, when one commit it stands on is %s", (_title, land, message) => {
+    const { primary, work, gate, ran, head, theirs } = stacked(land)
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(message) })
+    expect([git(work, "rev-parse", "HEAD"), git(work, "status", "--porcelain"), git(primary, "rev-parse", "main"), ran()]).toEqual([head, "", theirs, []])
+  })
+  it("the settings of a user do not change the commits or move another branch", () => {
+    const { primary, work, gate } = stacked(({ work, commit }) => {
+      git(work, "config", "rebase.missingCommitsCheck", "error")
+      for (const name of ["rebase.autoSquash", "rebase.updateRefs", "rebase.autoStash", "rerere.enabled", "rerere.autoUpdate"]) git(work, "config", name, "true")
+      git(work, "config", "rebase.backend", "apply")
+      git(work, "branch", "another")
+      commit(work, { "a/z": "1" })
+      git(work, "commit", "-q", "--amend", "-m", "fixup! c")
+    })
+    const another = git(work, "rev-parse", "another")
+    expect(gate("--merge").out).toContain("MERGED")
+    expect(git(primary, "log", "-3", "--format=%s", "main")).toBe("T-P0-01: regenerate both trackers (done)\nfixup! c\nc")
+    expect(git(work, "rev-parse", "another")).toBe(another)
+  })
+  it("a rebase that somebody else began stays, and a worktree without a branch is refused", () => {
+    const { work, primary, gate, head, theirs } = behind({ "b/x": "1" })
+    spawnSync("git", ["-c", "sequence.editor=echo break >", "rebase", "-i", "main"], { cwd: work })
+    const begun = path.join(primary, ".git/worktrees/work/rebase-merge")
+    expect(existsSync(begun)).toBe(true)
+    expect(gate("--merge", "--task", "T-P0-01")).toEqual({ status: 3, out: expect.stringContaining("not finished in this worktree (rebase-merge)") })
+    expect(existsSync(begun)).toBe(true)
+    git(work, "rebase", "--abort")
+    git(work, "switch", "-q", "--detach")
+    expect(gate("--merge", "--task", "T-P0-01")).toEqual({ status: 3, out: expect.stringContaining("no branch is checked out") })
+    expect([git(work, "rev-parse", "HEAD"), git(primary, "rev-parse", "main")]).toEqual([head, theirs])
+  })
+  it.each([
+    ["second", ["a"]],
+    ["third", ["a", "b"]],
+  ])("killed for good while the %s gate runs, it merges nothing", async (_title, holds) => {
+    const { dir, primary, start, commit } = behind({ "shared/x": "1" }, { "a/x": "1", "b/x": "1" })
+    const notes = path.join(dir, "ran.txt")
+    const said = (line: string) => until(() => existsSync(notes) && readFileSync(notes, "utf8").includes(line))
+    for (const name of holds) writeFileSync(path.join(dir, `hold-${name}`), "")
+    const child = start("--merge")
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    await said("start a\n")
+    if (holds.length > 1) {
+      commit(primary, { "b/y": "1" })
+      rmSync(path.join(dir, "hold-a"))
+      await said("start b\n")
+    }
+    const theirs = git(primary, "rev-parse", "main")
+    child.kill("SIGKILL")
+    await ended
+    const last = holds.at(-1)
+    rmSync(path.join(dir, `hold-${last}`))
+    await said(`end ${last}\n`)
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    expect(git(primary, "rev-parse", "main")).toBe(theirs)
+    expect(existsSync(path.join(primary, ".git/tsl-main.lock"))).toBe(false)
+  })
   it("a file no rule knows on one side only: every check of the change runs on the merged tree", () => {
     const { gate, ran } = behind({ "odd/x": "1" }, { "a/x": "1", "b/x": "1" })
     expect(gate("--merge").status).toBe(0)
@@ -795,5 +951,47 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     rmSync(path.join(dir, "hold-stress"))
     expect(await ended).toBe(3)
     expect([git(work, "rev-parse", "HEAD"), git(primary, "rev-parse", "main")]).toEqual([head, theirs])
+  })
+})
+
+describe("the proof that a rebase lost nothing (scripts/lib/gate-rebase.mjs, T-P6-437)", () => {
+  const text = (...changed: [number, string][]): string => Array.from({ length: 30 }, (_, i) => changed.find(([at]) => at === i)?.[1] ?? `line ${i}`).join("\n") + "\n"
+  /** Main moves the lines of the branch down; `remake` makes the commits of the branch again on it. */
+  const proof = (remake: (made: World, commits: string[]) => void): string | null => {
+    const made = world({ "a/x": text([20, "mine"]) })
+    const { primary, work, commit } = made
+    writeFileSync(path.join(work, "a/bin"), Buffer.from([0, 1, 2]))
+    commit(work, { "a/y": "1" })
+    const [before, base] = [git(work, "rev-parse", "HEAD"), git(work, "merge-base", "main", "HEAD")]
+    const main = commit(primary, { "b/x": "1" })
+    git(work, "switch", "-q", "--detach", "main")
+    remake(made, [git(work, "rev-parse", `${before}~1`), before])
+    return lostBetween(work, { base, before, main, after: "HEAD" })
+  }
+  const pick = ({ work }: World, ...commits: string[]) => commits.forEach((commit) => git(work, "cherry-pick", commit))
+
+  it("is content with the same commits, also when their lines moved", () => {
+    expect(proof((made, commits) => pick(made, ...commits))).toBe(null)
+    const { primary, work, commit } = world()
+    commit(primary, { "a/x": text() })
+    git(work, "reset", "-q", "--hard", "main")
+    const before = commit(work, { "a/x": text([20, "mine"]) })
+    const base = git(work, "rev-parse", "main")
+    const main = commit(primary, { "a/x": `new\nlines\n${text()}` })
+    git(work, "rebase", "-q", "main")
+    expect(lostBetween(work, { base, before, main, after: "HEAD" })).toBe(null)
+  })
+  it.each<[string, (made: World, commits: string[]) => void, RegExp]>([
+    ["one is missing", (made, [first]) => pick(made, first!), /has no counterpart/],
+    ["the first is missing", (made, [, second]) => pick(made, second!), /has no counterpart/],
+    ["they are in another order", (made, [first, second]) => pick(made, second!, first!), /has no counterpart/],
+    ["one is empty", (made, [first, second]) => [pick(made, first!), git(made.work, "commit", "-q", "--allow-empty", "-C", second!)], /has no counterpart/],
+    ["two are one", (made, commits) => [pick(made, ...commits), git(made.work, "reset", "-q", "--soft", "HEAD~2"), git(made.work, "commit", "-q", "-m", "c")], /has no counterpart/],
+    ["one has another line", (made, commits) => [pick(made, ...commits), writeFileSync(path.join(made.work, "a/y"), "2"), git(made.work, "commit", "-qa", "--amend", "--no-edit")], /has no counterpart/],
+    ["one has another binary file", (made, commits) => [pick(made, ...commits), writeFileSync(path.join(made.work, "a/bin"), Buffer.from([0, 1, 3])), git(made.work, "commit", "-qa", "--amend", "--no-edit")], /has no counterpart/],
+    ["one has another message", (made, commits) => [pick(made, ...commits), git(made.work, "commit", "-q", "--amend", "-m", "other")], /has no counterpart/],
+    ["there is one more", (made, commits) => [pick(made, ...commits), made.commit(made.work, { "a/more": "1" })], /came with the rebase/],
+  ])("names a commit when %s", (_title, remake, message) => {
+    expect(proof(remake)).toMatch(message)
   })
 })
