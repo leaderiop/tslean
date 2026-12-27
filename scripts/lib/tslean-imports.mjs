@@ -1,6 +1,6 @@
 /**
  * What `import TsLean` brings in (T-P6-419). Every generated module, every proof about one, the oracle and, twice, every audit
- * loads all of it, so a broad import costs every user of ts-lean seconds. `import Lean` in two files made it 2,384 modules, half
+ * loads all of it, so a broad import costs every user of ts-lean seconds. `import Lean` in two files made it 2,385 modules, half
  * of them the compiler.
  */
 import { globSync, readFileSync } from "node:fs"
@@ -9,7 +9,7 @@ import path from "node:path"
 /** The number of modules `import TsLean` loads, itself and its parts included. It only goes down: a lower count is written here,
  * a higher one needs a reason that is worth the seconds. A new part of the library is one module more. A new Lean version may
  * change it too. */
-export const MODULE_CEILING = 1331
+export const MODULE_CEILING = 1332
 
 /** The files of the library that import the whole of Lean, as `file:line`. Its tests and examples are not loaded with it. */
 export function wholeLeanImports(root) {

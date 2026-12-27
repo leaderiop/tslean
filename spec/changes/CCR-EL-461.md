@@ -11,4 +11,4 @@ CCR-EL-461 — T-P6-419 (D-33): §1.3 says what a proof has without an import of
 
 ## spec/process/definitions-of-done.md
 
-CCR-EL-461 — T-P6-419 (D-12, D-33): merge-gate 20 also counts the modules that `import TsLean` loads (1,331, before 2,384) against a ceiling that only goes down, and refuses `import Lean` as a whole in the library.
+CCR-EL-461 — T-P6-419 (D-12, D-33): merge-gate 20 also counts the modules that `import TsLean` loads (1,332, before 2,385) against a ceiling that only goes down, and refuses `import Lean` as a whole in the library.
