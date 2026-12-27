@@ -1,12 +1,13 @@
 // T-P6-51: check-step 89 re-runs `ts-lean verify --project --proofs` for each generality proof library and fails,
-// naming the theorem, when one stops checking. The last two tests run the real verify (lake included), so the file is
-// a SPAWNING_TESTS entry.
+// naming the theorem, when one stops checking. The last test runs the real verify (lake included) on a broken proof, so
+// the file is a SPAWNING_TESTS entry. The committed libraries are verified by the step itself, in every check (T-P6-403).
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
 import { judge, LIBRARIES, plan, PROOF_ROOT, run, title, verifyArgv } from "../scripts/check-steps/89-generality-proofs.mjs"
+import { skipsStep } from "../scripts/lib/check-profile.mjs"
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..")
 const scratch: string[] = []
@@ -186,14 +187,41 @@ describe("check-step 89 (generality proof libraries, T-P6-51)", () => {
     })
   })
 
-  describe("the real verify", () => {
-    it("passes on the committed libraries (T-P6-03a's SemverProofs, T-P6-03b's TempoProofs)", () => {
-      const lines: string[] = []
-      expect(run({ workDir: tempDir("tsl-p651-real-"), log: (l: string) => lines.push(l) })).toBe(0)
-      expect(lines.join("\n")).toMatch(/A \(SemverProofs, .*\): pass, \d+ theorems PROVEN/)
-      expect(lines.join("\n")).toMatch(/B \(TempoProofs, .*\): pass, \d+ theorems PROVEN/)
-    }, 600_000)
+  describe("the committed libraries (T-P6-03a's SemverProofs, T-P6-03b's TempoProofs) are the step's own work", () => {
+    // `scripts/run-check.mjs` calls `run()` with nothing, so what the defaults ask for is what each check verifies.
+    const asked = (status: number) => {
+      const calls: { readonly command: string; readonly args: string[]; readonly cwd: string }[] = []
+      const work = tempDir("tsl-p651-work-")
+      const spawn = (command: string, args: string[], options: { readonly cwd: string }) => {
+        calls.push({ command, args, cwd: options.cwd })
+        writeFileSync(args[args.indexOf("--report") + 1] as string, JSON.stringify(passingReport()))
+        return { status }
+      }
+      return { calls, work, exit: run({ workDir: work, spawn, log: () => {} }) }
+    }
 
+    it("by default the step verifies both, with their proofs and as a gate, from the root of the repository", () => {
+      const { calls, work, exit } = asked(0)
+      expect(exit).toBe(0)
+      const verify = (name: string, lib: string, tsconfig: string) => ({
+        command: process.execPath,
+        cwd: REPO.replace(/\/$/, ""),
+        args: ["--experimental-strip-types", "packages/cli/src/main.ts", "verify", "--project", tsconfig, "--proofs", lib, "--proof-dir", `proof/TsLeanProofs/Generality/${name}`, "--report", join(work, name, "report.json"), "--gate"],
+      })
+      expect(calls).toEqual([
+        verify("A", "SemverProofs", "fixtures/generality/std-semver@f834d02/tsconfig.ts-lean.json"),
+        verify("B", "TempoProofs", "fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json"),
+      ])
+      expect(asked(1).exit, "a verify that fails fails the step").toBe(1)
+    })
+
+    it("no profile of the check skips the step, and the check calls it with nothing", () => {
+      for (const profile of ["ci", "deferred", "local"]) expect(skipsStep(profile, "89-generality-proofs"), profile).toBe(false)
+      expect(readFileSync(join(REPO, "scripts/run-check.mjs"), "utf8")).toContain("await step.run())")
+    })
+  })
+
+  describe("the real verify", () => {
     it("fails, naming the theorem, on a probe copy where one proof is broken", () => {
       const probeRoot = tempDir("tsl-p651-probe-")
       cpSync(join(REPO, PROOF_ROOT, "A"), join(probeRoot, "A"), { recursive: true })
