@@ -3,20 +3,25 @@ id: T-P6-428
 title: "A negative control passes for any reason: about 148 tests ask only that Lean's exit code is not 0, which a missing module, a broken import or a wrong path gives too"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O2
+claimed_at: 2026-12-27T22:01Z
 size: M
 priority: normal
 depends_on: [T-P6-415]
 human_gate: null
 touches:
-  - "packages/translate/test/**"
+  - "packages/cli/test/lean-toolchain.test.ts"
   - "packages/drt/test/unknown-carrier.test.ts"
+  - "packages/translate/test/**"
+  - "scripts/check-lean-seam.mjs"
+  - "scripts/lib/module-loads.mjs"
+  - "spec/README.md"
+  - "spec/process/definitions-of-done.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-473
 ---
 
 # T-P6-428 — A negative control names its error

@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 192 |
-| `claimed` | 47 |
+| `todo` | 191 |
+| `claimed` | 48 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -901,7 +901,7 @@ Sizes: S = 430, M = 387, L = 148 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-425](phases/P6-generality/tasks/T-P6-425-one-absence-for-the-other.md) | `(s as string \| null) === null` of a `string \| undefined` was proven `true`, and Node answers `false` | front | S | ★ | — |  | `claimed` | obj-O1 |
 | [T-P6-426](phases/P6-generality/tasks/T-P6-426-operand-of-a-spread.md) | The operand of a spread in a list or in the arguments of a call has no place: a literal with an empty list there is refused TSL-E116, and the entries of a spread map TSL-E512 | front | M |  | T-P6-334, T-P6-396 |  | `claimed` | obj-O5 |
 | [T-P6-427](phases/P6-generality/tasks/T-P6-427-one-printer-for-node-and-lean.md) | Tests that compare Lean with Node print two different values as one word: null and undefined both `none`, NaN as a fraction, a throw as a model failure | translate | L | ★ | — |  | `claimed` | a091f9b5d6dddef27 |
-| [T-P6-428](phases/P6-generality/tasks/T-P6-428-a-negative-control-names-its-error.md) | A negative control passes for any reason: about 148 tests ask only that Lean's exit code is not 0, which a missing module, a broken import or a wrong path gives too | process | M |  | T-P6-415 |  | `todo` | — |
+| [T-P6-428](phases/P6-generality/tasks/T-P6-428-a-negative-control-names-its-error.md) | A negative control passes for any reason: about 148 tests ask only that Lean's exit code is not 0, which a missing module, a broken import or a wrong path gives too | process | M |  | T-P6-415 |  | `claimed` | obj-O2 |
 | [T-P6-429](phases/P6-generality/tasks/T-P6-429-where-the-model-stops.md) | `verify` marks each function as one that the model may stop, gives no reason, and prints nothing: `x / 2` at 0.5 has no answer in Lean and nobody is told | evidence | L | ★ | T-P6-411 |  | `todo` | — |
 | [T-P6-430](phases/P6-generality/tasks/T-P6-430-thrown-dictionary-is-a-map.md) | A thrown `Record<string, V>` is a `Map` in Lean: `throw { a: 1 }` and `throw new Map([["a", 1]])` are proved to throw the same value | translate | S | ★ | — |  | `claimed` | obj-O1 |
 | [T-P6-431](phases/P6-generality/tasks/T-P6-431-the-recordings-are-checked-in-shares.md) | One test file makes all 425 recordings of the front end again, 150 to 344 s when it runs: the recordings are checked in shares, one file each | process | S |  | T-P6-418 |  | `claimed` | obj-O3-375 |
