@@ -3,9 +3,9 @@ id: T-P6-429
 title: '`verify` marks each function as one that the model may stop, gives no reason, and prints nothing: `x / 2` at 0.5 has no answer in Lean and nobody is told'
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-27T23:40Z
 size: L
 priority: critical-path
 depends_on: [T-P6-411]
@@ -14,15 +14,24 @@ touches:
   - "packages/cli/src/claims.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/lean/introspect.ts"
+  - "packages/cli/test/claims.test.ts"
   - "packages/cli/test/model-stops.test.ts"
+  - "packages/cli/test/module-isolation.test.ts"
+  - "packages/cli/test/report.test.ts"
+  - "packages/cli/test/support/claims-world.ts"
+  - "packages/cli/test/verify.test.ts"
   - "packages/front/src/trust.ts"
+  - "packages/translate/src/operations.ts"
+  - "packages/translate/src/index.ts"
+  - "packages/translate/test/operations.test.ts"
+  - "packages/translate/test/recorded/**"
   - "scripts/check-report-claims.mjs"
   - "spec/README.md"
   - "spec/components/013-tsl-report.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-008]
 evidence: []
-ccr: null
+ccr: CCR-EL-477
 ---
 
 # T-P6-429 — Where the model stops, and why
