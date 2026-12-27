@@ -27,6 +27,7 @@ Cases:
 - T-P6-421 — `"toString" in v` of an `unknown` value is `true` in Lean and `false` in Node for `Object.create(null)`, and no assumption says so
 - T-P6-423 — `"toString" in v` of what `Object.groupBy` makes was proven `true`, and Node answers `false`
 - T-P6-425 — `(s as string | null) === null` of a `string | undefined` was proven `true`, and Node answers `false`
+- T-P6-427 — Tests that compare Lean with Node print two different values as one word: null and undefined both `none`, NaN as a fraction, a throw as a model failure
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `export function f(): void { return log(1) }` with `const log: (n: number) => void = (n) => n + 1` gives 2 in Node and `()` in Lean, and the gate that compares the two reports a divergence of a right program (T-P6-262). A `void` may be any value, so the comparison should leave out every place of type `void` in a result (also in `{ v: void }`, `void[]`, `Promise<void>`), and compare the rest, the effects and the faults.
