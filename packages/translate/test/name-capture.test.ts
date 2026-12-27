@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirFunction, TsirModule, TsirProgram } from "@ts-lean/tsir"
-import { decodeTsirProgram } from "@ts-lean/tsir"
+import { decodeTsirProgram, forEachNode } from "@ts-lean/tsir"
 import { translate } from "../src/index.ts"
 import type { Translation } from "../src/index.ts"
 import { DEFAULT_LEAN_ROOT, EMITTER_VOCABULARY, declLeanName, declarationNames, isEmitterVocabulary, namespacePrefix as prefixOf, reservingFresh, sourceLeanNames } from "../src/lean-names.ts"
@@ -284,6 +284,16 @@ interface Checked {
   readonly invented: number
 }
 
+/** The local of each `l:` id in `value`, once for each place. A type that several paths lead to is read once: the text of a whole
+ * declaration writes it out for each path, which for `fixtures/shared-types/deep.ts` is 2^31 parts. */
+function localsIn(value: unknown): readonly string[] {
+  const out: string[] = []
+  forEachNode(value, (node) => {
+    for (const field of Object.values(node).flat(Infinity)) if (typeof field === "string" && field.startsWith("l:")) out.push(field.slice(2))
+  })
+  return out
+}
+
 /** Check the invariants on every declaration of `mod`, which `translation` (a translation of a program holding it)
  * emitted; returns the counts. A declaration's chunk is its lines in the module file (`leanLine` to the next
  * declaration); the names its supply invented are its outcome's `invented`. */
@@ -315,8 +325,7 @@ function checkModule(mod: TsirModule, translation: Translation, problems: string
     const source = fn !== undefined ? sourceLeanNames(withEmissionNames(fn, (n) => isEmitterVocabulary(n, DEFAULT_LEAN_ROOT)), DEFAULT_LEAN_ROOT) : constant !== undefined ? sourceLeanNames(constant.value, DEFAULT_LEAN_ROOT) : new Set<string>()
     // Every LOCAL name the renaming kept: never vocabulary.
     const renamed = fn !== undefined ? withEmissionNames(fn, (n) => isEmitterVocabulary(n, DEFAULT_LEAN_ROOT)) : constant?.value
-    for (const id of JSON.stringify(renamed ?? null).match(/"l:[^"]*"/g) ?? []) {
-      const local = id.slice(3, -1)
+    for (const local of localsIn(renamed)) {
       if (isEmitterVocabulary(local, DEFAULT_LEAN_ROOT)) problems.push(`${label} ${name}: local \`${local}\` is emitter vocabulary`)
     }
     const invented = new Set(outcome.invented)
