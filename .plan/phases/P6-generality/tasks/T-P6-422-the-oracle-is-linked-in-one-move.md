@@ -3,7 +3,7 @@ id: T-P6-422
 title: "Two checks at once can meet an oracle that is being linked: a drt run was red once while the oracle was linked again; the oracle appears whole or not at all"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-27T20:47Z
 size: S
@@ -47,9 +47,19 @@ Reproduced since: of two `drt` runs that start at once and both find the oracle 
 3. A run that finds an oracle asks whether it is of the present sources, and not only whether it is there.
 
 ## Acceptance criteria
-- [ ] The loop is red before the repair and green after it, with the number of rounds
-- [ ] A row for a second build during a run
+- [x] The loop is red before the repair and green after it, with the number of rounds
+- [x] A row for a second build during a run
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T21:15Z — obj-O3-375 — claimed → review
+- **Cause, reproduced:** lake has no lock. Two builds of one workspace that both find the oracle stale overwrite each other's files. Two whole `drt` runs started at 0 to 2.2 s from one another: 3 red runs in 38 rounds. Two of them failed in the build (one of these with `clang: error: no input files`), one ended with exit 1, whose text I did not keep; I take it that its oracle was linked again under it. Two plain `lake build tsl-oracle` at the same moment: 2 of 15 rounds red.
+- **Not the cause:** a half written oracle (never seen in 4 rounds of polling), and the limit of 30 s. A first scenario that took 60.8 s with the build of the corpus passed.
+- **Not proven:** that this race was the red run in the trial of T-P6-418. Its text is gone. It fits: two runner files started `drt` side by side while the oracle was stale.
+- **Repair:** `packages/cli/src/lean/adapter.ts` starts every build under `flock --no-fork` on the folder of the workspace. No new file; the kernel ends the lock with the last process of the build. With it, 40 rounds of two `drt` runs had no red run among 80, and 15 rounds of two builds none.
+- **Also:** `features/ts_lean_drt.steps.test.ts` builds the oracle of the present sources before the first scenario. No scenario pays for the build any more (2.9 s for the first one after a change of `lean/TsLean/Value.lean`), and S63 to S65 cannot meet an older oracle, for which `withProxy` only asked whether it was there.
+- **Bounds:** the lock binds builds that come through the adapter, not a `lake build` typed by hand. Where `flock` is missing (no Linux) nothing changes. The wait counts for the limit of the build. A source that is edited while a `drt` runs can still have its oracle linked again by a second run.
+- **Tests:** three rows in lean-toolchain (two were red before the repair); helper-ends now names every descriptor from 3 to 9 that lake gets, and only the lock may be there; exit 69 beside 126 and 127, as `flock` ends with it when it cannot start lake. 163 tests in 6 files green, typecheck, Lean seam and front hygiene green. Four mutants made by hand, all killed. The whole check was not run.
+- **Landing:** on top of T-P6-415. It changes the adapter, so every test file that starts Lean runs once more.
