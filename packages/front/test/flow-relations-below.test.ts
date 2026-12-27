@@ -252,6 +252,14 @@ describe("the relations of exact.ts on declaration tables", () => {
     expect(nonRecordFlow(ref("A"), ref("To"), decls)).toBeUndefined()
   })
 
+  it("a key a union member leaves undeclared is no constant of the record it lands at (EL-COMP-018)", () => {
+    const open = { k: "record", id: "Open", name: "Open", exact: false, fields: [{ name: "k", type: { k: "str" }, optional: true }, { name: "v", type: NUM, optional: false }] }
+    const named = (id: string, constant: string) => ({ k: "record", id, name: id, exact: true, fields: [{ name: "v", type: NUM, optional: false }], constants: [{ name: constant, value: "a" }] })
+    const decls = table({ Plain: { v: NUM } }, open, named("K", "k"), named("Z", "z"))
+    expect(nonRecordFlow(ref("Open"), ref("K"), decls)).toMatchObject({ path: "k" })
+    for (const id of ["Z", "Plain"]) expect(nonRecordFlow(ref("Open"), ref(id), decls), id).toBeUndefined()
+  })
+
   it("nonRecordFlow judges an option narrowed away by its payload", () => {
     const decls = table({ Len: { length: NUM } })
     expect(nonRecordFlow(option(array(NUM)), ref("Len"), decls)).toEqual({ path: "", kind: "an array" })

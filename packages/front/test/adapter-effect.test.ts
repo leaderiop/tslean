@@ -454,6 +454,12 @@ describe("T-P5-02 channel embedding (composition widening, EL-COMP-011 §4)", ()
     { k: "record", id: "t:m#EB", name: "EB", exact: true, fields: [] },
     { k: "record", id: "t:m#A", name: "A", exact: true, fields: [{ name: "_tag", type: { k: "lit", value: "A" }, optional: false }, { name: "n", type: { k: "num" }, optional: false }] },
     { k: "record", id: "t:m#Z", name: "Z", exact: true, fields: [{ name: "_tag", type: { k: "lit", value: "Z" }, optional: false }] },
+    // Constants beside the tag (EL-COMP-018): the same ones as the variant's, fewer, and another value.
+    { k: "union", id: "t:m#F", name: "F", tagField: "_tag", variants: [{ tag: "C", record: "t:m#FC" }] },
+    { k: "record", id: "t:m#FC", name: "FC", exact: true, fields: [{ name: "n", type: { k: "num" }, optional: false }], constants: [{ name: "_tag", value: "C" }, { name: "fatal", value: true }] },
+    { k: "record", id: "t:m#C", name: "C", exact: true, fields: [{ name: "fatal", type: { k: "lit", value: true }, optional: false }, { name: "n", type: { k: "num" }, optional: false }], constants: [{ name: "_tag", value: "C" }] },
+    { k: "record", id: "t:m#CFew", name: "CFew", exact: true, fields: [{ name: "n", type: { k: "num" }, optional: false }], constants: [{ name: "_tag", value: "C" }] },
+    { k: "record", id: "t:m#COther", name: "COther", exact: true, fields: [{ name: "n", type: { k: "num" }, optional: false }], constants: [{ name: "_tag", value: "C" }, { name: "fatal", value: false }] },
     { k: "enum", id: "t:m#Lits", name: "Lits", members: ["x", "y"] },
     { k: "record", id: "t:m#R2", name: "R2", exact: true, fields: [{ name: "a", type: { k: "ref", decl: "t:m#EA" }, optional: false }, { name: "b", type: { k: "ref", decl: "t:m#EB" }, optional: false }] },
     { k: "record", id: "t:m#R1", name: "R1", exact: true, fields: [{ name: "a", type: { k: "ref", decl: "t:m#EA" }, optional: false }] },
@@ -476,6 +482,7 @@ describe("T-P5-02 channel embedding (composition widening, EL-COMP-011 §4)", ()
     expect(embedsError(ctx, ref("t:m#A"), ref("t:m#E"))).toBe(true)
     expect(embedsError(ctx, ref("t:m#Z"), ref("t:m#E"))).toBe(false)
     expect(embedsError(ctx, { k: "str" }, ref("t:m#E"))).toBe(false)
+    expect(["C", "CFew", "COther"].map((name) => embedsError(ctx, ref(`t:m#${name}`), ref("t:m#F")))).toEqual([true, false, false])
   }))
   it("embeds a requirement record into one with more ports", () => withCtx((ctx) => {
     expect(embedsRequirements(ctx, NEVER, ref("t:m#R2"))).toBe(true)

@@ -21,7 +21,7 @@
  *  - otherwise the call has no value in the model (`lost`): the front end refuses it, and so does the translator.
  *
  * Pure over TSIR: no checker, no `node:` import. */
-import { fieldValueType, recordsOf, unaliased, type RecordDecl, type TypeTable, type UnionDecl, type VariantTag } from "../decls.ts"
+import { allFields, fieldValueType, recordsOf, unaliased, type RecordDecl, type TypeTable, type UnionDecl, type VariantTag } from "../decls.ts"
 import { alignFunctionParams } from "../flows.ts"
 import type { TsirExpr, TsirTag, TsirType, TsirTypeDecl, TypeId } from "../schema.ts"
 import { isUnknownType } from "../unknown.ts"
@@ -182,9 +182,17 @@ export type OperandCheck =
  *  - `once`: one call. */
 export type CallsOver =
   | { readonly k: "iteration"; readonly of: OperandIndex }
-  | { readonly k: "members" | "indices"; readonly of: number; readonly keys: readonly { readonly name: string; readonly type: TsirType }[]; readonly elem: TsirType | null }
+  | { readonly k: "members" | "indices"; readonly of: number; readonly keys: readonly IndexedElement[]; readonly elem: TsirType | null }
   | { readonly k: "matches"; readonly pattern: number; readonly all: boolean }
   | { readonly k: "once" }
+
+/** An element at the key `name` of a value read by index. `constant`: the value of a constant of its record, which the structure of the value
+ * does not have (EL-COMP-018). */
+export interface IndexedElement {
+  readonly name: string
+  readonly type: TsirType
+  readonly constant?: VariantTag["tag"]
+}
 
 /** What the callback gets at one position: the element the call is made for (of an entry its `entryKey` or its `entryValue`), its index,
  * the running result, the second element of a comparison, the empty key, an operand, or `undefined` past what the member passes. */
@@ -525,7 +533,11 @@ function callbackCheck(call: ExternalCall, i: number, calling: TsirType | undefi
     if (first?.k === "tuple") return calls({ k: "members", of: 0, keys: first.elems.map((type, at) => ({ name: String(at), type })), elem: elem(taken(passed)) }, passed, use)
     const record = arrayLikeOf(first, decls)
     if (record === undefined) return undefined
-    const indexed = record.fields.filter((field) => indexKey(field.name) !== undefined).map((field) => ({ name: field.name, type: fieldValueType(field) }))
+    const constants = new Map(record.constants?.map(({ name, value }) => [name, value]))
+    const indexed = allFields(record).filter((field) => indexKey(field.name) !== undefined).map((field): IndexedElement => {
+      const constant = constants.get(field.name)
+      return { name: field.name, type: fieldValueType(field), ...(constant === undefined ? {} : { constant }) }
+    })
     const length = givenLength(call.args[0]!)
     return calls(length === undefined ? { k: "indices", of: 0, keys: indexed, elem: elem(taken(passed)) } : { k: "members", of: 0, keys: Array.from({ length }, (_, at) => indexed.find((field) => field.name === String(at))!), elem: elem(taken(passed)) }, passed)
   }
@@ -568,9 +580,7 @@ interface Given {
  * result says there is not fixed by it: with `x: { v: number }` and `W = { v: number; k?: string }`, `Array.of<W>(x)[0].k` is the `k` of
  * whatever `x` is. It is the question `TSL-E305` asks at a flow site (`missingOnWidening` of the front end); an operand of an external
  * lands at none, but for those of `parameterTypes`. A required key counts as an optional one: a predicate claims it
- * (`xs.findLast((x): x is W => true)`). The tag of a union is not asked for: TypeScript gives the union no value without it but through a
- * predicate, or a parameter of a method. The translator refuses a read of a tag that a predicate claims (it knows the record that is
- * stored), and no call of a method a value holds is translated. A type of which nothing is known is refused by what it says ({@link told}). */
+ * (`xs.findLast((x): x is W => true)`). So does a constant of `to`, the tag of a union among them: the result says it, whatever the value holds. A type of which nothing is known is refused by what it says ({@link told}). */
 function mayGainKey(given: Given, to: TsirType, types: TypeTable, seen: Set<string> = new Set()): boolean {
   const [from, into] = [types.resolve(given.type), types.resolve(to)]
   if (from.k === "unresolved" || into.k === "unresolved") return false
@@ -602,9 +612,12 @@ function mayGainKey(given: Given, to: TsirType, types: TypeTable, seen: Set<stri
       // A value with one tag has no other: it is not of this variant.
       const differ = (of: TaggedRecord, tag: VariantTag): boolean => { const own = tagAt(of, tag.field); return own !== undefined && own !== tag.tag }
       if (target.tags.some((tag) => differ(source, tag)) || tags.some((tag) => differ(target, tag))) return false
-      return target.record.fields.some((slot) => {
+      const constants = new Set(target.record.constants?.map((constant) => constant.name))
+      return allFields(target.record).some((slot) => {
         const field = record.fields.find((f) => f.name === slot.name)
         const value = written?.k === "object" ? written.fields.find((f) => f.name === slot.name)?.value : undefined
+        // A constant is read as the type says it: a value whose own type says less may hold another one.
+        if (constants.has(slot.name) && field !== undefined) return tagAt(source, slot.name) === undefined
         // A key that an object written here leaves out is absent.
         if (field !== undefined) return (written?.k !== "object" || value !== undefined) && again(fieldValueType(field), fieldValueType(slot), value)
         if (tags.some((own) => own.field === slot.name)) return false

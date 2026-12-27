@@ -33,6 +33,14 @@ const p = (n: number): { readonly k?: "b" } => (n > 9 ? { k: "b" } : {})
 export function a6(n: number): number { const t: T = { k: "bcd", n }; if (!isA(t)) return 1; const w = { ...t, ...p(n) }; return w.k.length }
 export function r6(n: number): number { const t: N = { n }; if (!isN(t)) return 1; const w = { ...t, ...p(n) }; return w.k === "a" ? 5 : 6 }
 
+// A copy of a record that has not the constant has it neither: its other fields are read, and it is no record of a type that says the constant.
+export function a7(n: number): number { const t: N = { n }; if (!isN(t)) return 1; const w = { ...t, z: 4 }; return w.z + w.n }
+export function r7(n: number): boolean { const t: N = { n }; if (!isN(t)) return false; const w = { ...t, z: 4 }; const x: W = w; return x.k === "a" }
+export function r8(n: number): number { const t: N = { n }; if (!isN(t)) return 1; const w = [{ ...t, z: 4 }]; return w.map((x: W) => x.k.length)[0] ?? 0 }
+// A constant is assigned the value it has, or a claim is wrong.
+export function a8(n: number): boolean { let o: { k: "a"; n: number } = { k: "a", n }; o.k = "a"; o.n += 1; return o.k === "a" && o.n === 3 }
+export function f4(n: number): boolean { let o: { k: "a"; n: number } = { k: "a", n }; const t: string = n > 1 ? "bcd" : "a"; o.k = t as "a"; return o.k === "a" }
+
 // A record that holds a claimed one is no record with a constant, although its fields are those of one.
 interface B { readonly v: number }
 interface Extra { readonly v: number; readonly z: number }

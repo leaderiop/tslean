@@ -10,7 +10,7 @@ import { mangleIdent } from "./names.ts"
 import { refuse, TranslatorRefusal } from "./refusal.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { memberTagOf, typeofCtorName, typeofUnionOf } from "./typeof-unions.ts"
-import { asFnName, unionOf } from "./unions.ts"
+import { asFnName, tagTerm, unionOf } from "./unions.ts"
 import { tyOf } from "./emission.ts"
 
 type Operands = ReturnType<typeof externalOperands>
@@ -121,7 +121,7 @@ export function checkedOperands(call: ExternalCall, operands: Operands, terms: {
     }
     if (over.k === "matches") return `(TsLean.External.positions ${over.all} ${at("receiver")} ${at(over.pattern)})`
     const tuple = typeAt(over.of).k === "tuple"
-    const elements = over.keys.map(({ name, type }) => (over.elem === null ? "()" : landed(tuple ? tuplePart(at(over.of), Number(name), over.keys.length) : `${at(over.of)}.${mangleIdent(name)}`, type, over.elem)))
+    const elements = over.keys.map(({ name, type, constant }) => (over.elem === null ? "()" : landed(constant !== undefined ? tagTerm(constant) : tuple ? tuplePart(at(over.of), Number(name), over.keys.length) : `${at(over.of)}.${mangleIdent(name)}`, type, over.elem)))
     // Nothing else gives the type of the elements of an empty list.
     if (over.k === "members") return elements.length === 0 ? `([] : List ${paren(over.elem === null ? "Unit" : tyOf(over.elem, ctx))})` : `[${elements.join(", ")}]`
     const absent = over.elem === null ? "()" : landed("()", { k: "undef" }, over.elem)

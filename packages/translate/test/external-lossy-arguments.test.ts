@@ -44,7 +44,7 @@ const constantsOf = (text: string, name: string): string[] => bodyOf(text, name)
 /** Two calls that give two results in Node, on operands the model has as one. */
 const DIFFERENT = ["sameFixed", "sameText", "sameJoin", "sameJson", "sameOrder", "sameNil", "sameAngle", "sameTag", "sameTagOrder", "sameHeldTag", "sameOnlyTag", "sameOwnTag", "sameMergedTag"]
 /** Two calls whose operands differ in what only their types say, moved to a place of one type and read there. */
-const MOVED = ["movedPair", "movedWrittenPair", "movedOne", "movedList", "movedValues", "movedEntries", "movedLists", "movedDeep", "movedNil", "movedAliasedNil", "movedCounted", "movedFunctions"]
+const MOVED = ["movedPair", "movedWrittenPair", "movedOne", "movedList", "movedValues", "movedEntries", "movedLists", "movedDeep", "movedNil", "movedAliasedNil", "movedCounted", "movedLiteral", "movedFunctions"]
 /** The same, where the member takes a callback too. */
 const MOVED_WITH = ["movedGroup", "movedToCallback", "movedByIndex"]
 /** The ones that compare the results: `===` of two numbers is no `true` for two NaN, and `sameMergedTag` reads a field. */
@@ -81,7 +81,7 @@ type Fault = "nonIntegral" | "signOfZero"
 /** A function of the fixture, two arguments the encoding has as one, the fault of the call there, and one it has whole. */
 const GUARDED: readonly (readonly [fn: string, a: number, b: number, fault: Fault, whole: number])[] = [
   ...["fixed", "chained", "list", "written", "tuples", "lastOfTuple", "nullables", "nilables", "unions", "record", "writtenRecord", "hasKey", "fromPairs", "variants", "recordOrNull", "locale", "localeOfList"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
-  ...["found", "foundAt", "foundIn", "foundConstant", "mapped", "mappedWide", "mappedText", "mappedSet", "mappedMap", "mappedPair", "sorted", "grouped", "groupedKey", "folded", "reduced", "reducedRight", "indexed", "indexedConstant", "indexedAbsent", "indexedDefault", "indexedValue", "indexedWhole", "mappedUnlike", "mappedRest", "mappedRestUnread", "sortedRest", "jsonScalar", "jsonConstant"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
+  ...["found", "foundAt", "foundIn", "foundConstant", "mapped", "mappedWide", "mappedText", "mappedSet", "mappedMap", "mappedPair", "sorted", "grouped", "groupedKey", "folded", "reduced", "reducedRight", "indexed", "indexedConstant", "indexedAbsent", "indexedDefault", "indexedValue", "indexedWhole", "indexedLiteral", "indexedLiteralBeside", "indexedLiteralUpTo", "indexedFlag", "mappedUnlike", "mappedRest", "mappedRestUnread", "sortedRest", "jsonScalar", "jsonConstant"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
   // The `length` of an object read by index counts the calls.
   ["counted", 2.5, 3.5, "nonIntegral", 3],
   // The answer of a comparator is read by its sign, which a fraction does not have in the model.
@@ -171,6 +171,20 @@ describe("an external over an operand whose encoding dropped what the member rea
       ...["moved", "neverCalled", "neverIndexed", "neverMatched", "fromMap", "fromWritten"].map((fn) => guard(e, fn, 0.25, "some (.ok _)")),
     ]
     const outcome = await lean(probe(e, answering, guards), { name: "LossyExternalsRun" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
+  })
+
+  it("a callback is run on a constant of the type of an object read by index: two that differ there only are two values", { timeout: 900000 }, async () => {
+    const [e, js] = [await fixture(), await node()]
+    // The external gives the answers of the callback it gets for the constant, for the second one, and past both.
+    const running = (sig: ExternalSignature): string => (bodyOf(e.text, "firstOfLiterals").includes(sig.name)
+      ? `${sig.decl.replace(/^opaque /, "def ")} := do return [← p1 (some (TsLean.JsString.ofUtf16 "a")), ← p1 (some (TsLean.JsString.ofUtf16 "b")), ← p1 none]`
+      : sig.decl)
+    const guards = (["firstOfLiterals", "secondOfLiterals"] as const).map((fn) =>
+      `#guard (match (${fn} (TsLean.JsNum.int 3)).run with | some (.ok xs) => decide (xs = [${(js[fn]!(3) as number[]).map(numberTerm).join(", ")}]) | _ => false)`)
+    expect(js.firstOfLiterals!(3)).not.toEqual(js.secondOfLiterals!(3))
+    const outcome = await lean(probe(e, running, guards), { name: "LossyExternalsConstants" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
   })

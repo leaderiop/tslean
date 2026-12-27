@@ -62,6 +62,8 @@ const which = (xs: readonly (string | null | undefined)[]): string => xs.map((x)
 export const movedAliasedNil = (): boolean => { const xs: Null[] = [null]; const ys: Undefined[] = [undefined]; return which(Array.from<string | null | undefined>(xs)) === which(Array.from<string | null | undefined>(ys)) }
 export const movedToCallback = (): boolean => { const p: readonly [X, Y] = [px, py]; const q: readonly [Y, X] = [py, px]; return listed(Array.from(p, tag)) === listed(Array.from(q, tag)) }
 export const movedByIndex = (): boolean => listed(Array.from({ length: 1, 0: { k: "x", v: 1 } satisfies U }, tag)) === listed(Array.from({ length: 1, 0: { k: "y", v: 1 } satisfies U }, tag))
+/** An element that is a constant of the type of its object (EL-COMP-018), which the Lean record leaves out. */
+export const movedLiteral = (): boolean => listed(Array.from({ length: 1, 0: "a" as const })) === listed(Array.from({ length: 1, 0: "b" as const }))
 const callX = (fs: readonly ((x: X) => string)[]): string => fs.map((g) => g({ k: "x", v: 1 })).join()
 const callY = (fs: readonly ((y: Y) => string)[]): string => fs.map((g) => g({ k: "y", v: 1 })).join()
 /** One list of functions, given to two types: here the type of the result says the tag, not that of the operand. */
@@ -123,6 +125,10 @@ export const indexedAbsent = (x: number): string[] => Array.from({ length: 2 }, 
 export const indexedDefault = (x: number): string[] => Array.from({ length: 2 }, (y: number = 3) => (y * x > 1 ? "a" : "b"))
 export const indexedValue = (x: number): string[] => Array.from({ length: 2, 1: 3 }, (y: number | undefined) => ((y ?? 1) * x > 1 ? "a" : "b"))
 export const indexedWhole = (x: number): string[] => Array.from({ length: 1, 0: 3 }, (y: number) => (y * x > 1 ? "a" : "b"))
+export const indexedLiteral = (x: number): string[] => Array.from({ length: 2, 0: "a" as const, 1: "b" as const }, (y, i) => (y === "b" && i * 3 * x > 1 ? "a" : "b"))
+export const indexedLiteralBeside = (x: number): string[] => Array.from({ length: 2, 0: "a" as const, 1: "c".trim() }, (y) => (y === "a" && 3 * x > 1 ? "a" : "b"))
+export const indexedLiteralUpTo = (x: number): string[] => Array.from({ length: ["c", "d"].length, 0: "a" as const, 1: "b" as const }, (y: string | undefined) => (y === "b" && 3 * x > 1 ? "a" : "b"))
+export const indexedFlag = (x: number): string[] => Array.from({ length: 1, 0: false as const }, (y) => (!y && 3 * x > 1 ? "a" : "b"))
 export const mappedUnlike = (x: number): string[] => { const p: readonly [string, number] = ["a", 3]; return Array.from(p, (y: string | number) => (typeof y === "number" && y * x > 1 ? "a" : "b")) }
 export const mappedMaybe = (x: number, by: boolean): string[] => { const f = by ? (y: string): string => (y.length * 3 * x > 1 ? "a" : "b") : undefined; return f === undefined ? ["c"] : Array.from(["d"], f) }
 export const jsonScalar = (x: number): string => JSON.stringify(3, (k: string, v: number) => (k === "" && v * x > 1 ? 1 : 2))
@@ -136,6 +142,12 @@ export const replacedRest = (x: number, s: string): string => s.replace("a", (..
 export const mappedRest = (x: number): string[] => Array.from([3], (...p: number[]) => (p.length === 2 && (p[0] ?? 0) * x > 1 ? "a" : "b"))
 export const mappedRestUnread = (x: number): string[] => Array.from([3], (...p: number[]) => (3 * x > 1 ? "a" : "b"))
 export const sortedRest = (x: number): string[] => ["b", "a"].toSorted((...p: string[]) => (p.length * x > 1 ? 1 : -1))
+
+/** Two callbacks that differ on a constant of the type of the object are two values. */
+const isA = (y: string | undefined): number => (y === "a" ? 1 : 0)
+const isTwiceA = (y: string | undefined): number => (y === "a" ? 2 : 0)
+export const firstOfLiterals = (n: number): number[] => Array.from({ length: n, 0: "a" as const, 1: "b" as const }, isA)
+export const secondOfLiterals = (n: number): number[] => Array.from({ length: n, 0: "a" as const, 1: "b" as const }, isTwiceA)
 
 /** The callback is not called on an empty array, nor a fold without a seed on one element. */
 export const neverIndexed = (x: number): number[] => Array.from({ length: 0 }, () => x * 2)

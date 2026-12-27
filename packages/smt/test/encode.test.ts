@@ -162,6 +162,24 @@ describe("encodeFunction", () => {
     expect(unsupported).toContain("write through a field/index place (heap mutation is outside the bounded model)")
   })
 
+  it("reads a constant of a record's type as its value: the datatype has no selector for it (EL-COMP-018)", () => {
+    const BOOL = { k: "bool" }
+    /** `e.name === value`. */
+    const is = (name: string, value: string | boolean) => {
+      const type = typeof value === "string" ? STR : BOOL
+      return { k: "eq", strict: true, negate: false, l: { k: "field", obj: { k: "var", ref: "l:e", type: ENTRY_REF }, name, optionalChain: false, type }, r: { k: "lit", value, type }, type: BOOL }
+    }
+    const mod = {
+      ...transferModule,
+      types: [{ ...(transferModule.types[0] as object), constants: [{ name: "kind", value: "entry" }, { name: "live", value: true }] }],
+      functions: [{ ...(transferFn as object), id: "v:ledger#kind", name: "kind", params: [{ id: "l:e", name: "e", type: ENTRY_REF }], result: { k: "bool" }, body: [{ k: "return", value: { k: "logic", op: "and", l: is("kind", "entry"), r: is("live", true), type: BOOL } }] }],
+    } as unknown as TsirModule
+    const { script, unsupported } = encodeFunction(mod, "kind", 3)
+    expect(unsupported).toEqual([])
+    expect(script).not.toMatch(/sel:t:ledger#Entry\/(kind|live)/)
+    expect(script).toMatch(/\(= true true\)/)
+  })
+
   it("declares record datatypes with qualified selectors", () => {
     const { script } = encodeFunction(moduleWithTransfer, "transfer", 3)
     expect(script).toContain("(declare-datatypes ((|rec:t:ledger#Entry| 0)) (((|mk:t:ledger#Entry| (|sel:t:ledger#Entry/name| (Seq (_ BitVec 16))) (|sel:t:ledger#Entry/balance| JsNum)))))")

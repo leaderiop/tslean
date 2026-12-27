@@ -1095,7 +1095,8 @@ export const flowReason = (kind: string): string =>
  * the union leaves it out, so a value typed as that member may hold anything under the name, and `target` would read it at
  * the field's type. Another open record that leaves it optional says no more than `source`. */
 function undeclaredField(source: RecordTypeDecl, target: RecordTypeDecl): string | undefined {
-  return source.fields.find((own) => own.optional && target.fields.some((slot) => slot.name === own.name && (target.exact || !slot.optional)))?.name
+  const slots = allFields(target)
+  return source.fields.find((own) => own.optional && slots.some((slot) => slot.name === own.name && (target.exact || !slot.optional)))?.name
 }
 
 /** Can the key of `field` be there and hold `undefined` or `null`? An optional field says no more than that it can: the TSIR

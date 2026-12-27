@@ -26,7 +26,7 @@
  * gate is gone, and the translator emits each lowered computation or refuses
  * it, located (TSL-E500), never as something else. */
 import type { Assumption, Diagnostic, LibModelId, SourceSpan, TsirConst, TsirExpr, TsirField, TsirFunction, TsirModule, TsirType, TypeId } from "@ts-lean/tsir"
-import { isPrimitiveType } from "@ts-lean/tsir"
+import { allFields, isPrimitiveType } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { refuse, type DiagnosticCode } from "../diagnostics.ts"
@@ -732,15 +732,16 @@ export function embedsError(ctx: TypeMapContext, sub: TsirType, sup: TsirType): 
     if (union.variants.some((v) => v.record === record)) return true
     const decl = declarations(ctx).get(record)
     if (decl?.k !== "record") return false
-    const tag = decl.fields.find((f) => f.name === union.tagField)
+    const tag = allFields(decl).find((f) => f.name === union.tagField)
     const tagType = tag?.type
     if (tagType === undefined || tagType.k !== "lit" || typeof tagType.value !== "string") return false
     const tagValue = tagType.value
     const variant = union.variants.find((v) => v.tag === tagValue)
     const own = variant === undefined ? undefined : declarations(ctx).get(variant.record)
     if (own?.k !== "record") return false
-    const rest = decl.fields.filter((f) => f.name !== union.tagField)
-    return rest.length === own.fields.length && own.fields.every((f) => rest.some((g) => g.name === f.name && g.optional === f.optional && sameType(g.type, f.type)))
+    const besideTag = (record: typeof decl): readonly TsirField[] => allFields(record).filter((f) => f.name !== union.tagField)
+    const [rest, wanted] = [besideTag(decl), besideTag(own)]
+    return rest.length === wanted.length && wanted.every((f) => rest.some((g) => g.name === f.name && g.optional === f.optional && sameType(g.type, f.type)))
   }
   const subDecl = declarations(ctx).get(sub.decl)
   if (subDecl?.k === "union") return subDecl.tagField === union.tagField && subDecl.variants.every((v) => union.variants.some((w) => w.tag === v.tag))

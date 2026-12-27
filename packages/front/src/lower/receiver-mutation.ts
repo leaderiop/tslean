@@ -1,4 +1,4 @@
-import { exprParts, isPrimitiveType, placeExprs, recordOf, resolveDecl, stmtParts, walkExpr, walkStmts, type DeclTable, type Diagnostic, type Place, type RecordDecl, type TsirExpr, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { allFields, exprParts, isPrimitiveType, placeExprs, recordOf, resolveDecl, stmtParts, walkExpr, walkStmts, type DeclTable, type Diagnostic, type Place, type RecordDecl, type TsirExpr, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { builtinCallOf, builtinRef, catalogueRows } from "@ts-lean/tsir/builtins"
 import { CODES } from "../diagnostics.ts"
 import { freshnessWitness, isFreshStorage, isWritableStorage, restrictsItsOperand, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
@@ -354,9 +354,9 @@ export function admittedInteriorAssignments(root: readonly TsirStmt[] | TsirExpr
 /** The type declarations of the program, by id. */
 type ProgramTypes = ReadonlyMap<string, TsirTypeDecl>
 
-/** Is `name` a field of the values of `record`: one it declares, or the tag of a union it is a variant of, which the record leaves out? */
-function isFieldOf(name: string, record: RecordDecl, decls: ProgramTypes): boolean {
-  return record.fields.some((f) => f.name === name) || [...decls.values()].some((d) => d.k === "union" && d.tagField === name && d.variants.some((v) => v.record === record.id))
+/** Is `name` a field of the values of `record`: one it holds or one of its constants? */
+function isFieldOf(name: string, record: RecordDecl): boolean {
+  return allFields(record).some((f) => f.name === name)
 }
 
 /** How the emission carries an unaliased field write (T-P6-296). The value of `o` is updated as ONE record that has the field:
@@ -371,10 +371,10 @@ function writeForm({ stmt, declared }: UnaliasedWrite, decls: ProgramTypes): "up
   if (stmt.target.k !== "field") return undefined
   const { name } = stmt.target
   const own = recordOf(declared, decls)
-  if (own !== undefined) return isFieldOf(name, own, decls) ? "update" : undefined
+  if (own !== undefined) return isFieldOf(name, own) ? "update" : undefined
   const written = WRITTEN_VALUES.get(stmt.target)
   const record = recordOf(written?.type, decls)
-  return record !== undefined && isFieldOf(name, record, decls) ? written : undefined
+  return record !== undefined && isFieldOf(name, record) ? written : undefined
 }
 
 /** The `TSL-E314` message (without the code's title) and span of the first unaliased write of `root` that the emission does not

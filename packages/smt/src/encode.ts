@@ -352,6 +352,8 @@ export interface RecordDecl {
   readonly sort: string
   /** The field names, in declaration order, with their sorts. */
   readonly fields: readonly { readonly name: string; readonly sort: string }[]
+  /** The properties every value of the record has with one value: the datatype has no selector for them (EL-COMP-018). */
+  readonly constants: ReadonlyMap<string, string | boolean>
 }
 
 /** SMT sort text of a TSIR type, or undefined when the type is outside the
@@ -405,7 +407,7 @@ export function recordDeclsOf(tsir: TsirModule): ReadonlyMap<string, RecordDecl>
         fields.push({ name: field.name, sort })
       }
       if (fields.length !== decl.fields.length) continue
-      map.set(decl.id, { id: decl.id, name: decl.name, sort: recordSortSymbol(decl.id), fields })
+      map.set(decl.id, { id: decl.id, name: decl.name, sort: recordSortSymbol(decl.id), fields, constants: new Map(decl.constants?.map(({ name, value }) => [name, value])) })
       progress = true
     }
   }
@@ -1266,6 +1268,9 @@ class Encoder {
           return { t: `(jsInt (seq.len ${obj.t}))`, s: JS_NUM }
         }
         const record = [...this.records.values()].find((decl) => decl.sort === obj.s)
+        // Every value of the record has a constant of its type (EL-COMP-018), and the datatype leaves it out.
+        const constant = record?.constants.get(expr.name)
+        if (constant !== undefined) return this.literal(constant)!
         const field = record?.fields.find((f) => f.name === expr.name)
         if (record === undefined || field === undefined) {
           if (obj.s !== "") this.reportUnsupported(`field read .${expr.name} on a value that is not an encoded record`)

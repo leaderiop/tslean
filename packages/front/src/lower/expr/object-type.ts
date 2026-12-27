@@ -47,9 +47,10 @@ function demandedRecord(ctx: LowerContext, context: TsirType | undefined, source
     }
     case "record": {
       const given = givenKeys(ctx, sources)
-      const declared = new Set(allFields(decl).map((field) => field.name))
+      const fields = allFields(decl)
+      const declared = new Set(fields.map((field) => field.name))
       const declares = ownKeysOf(sources).every((key) => declared.has(key))
-      return declares && decl.fields.every((field) => field.optional || given.has(field.name)) ? present : undefined
+      return declares && fields.every((field) => field.optional || given.has(field.name)) ? present : undefined
     }
     default:
       return undefined

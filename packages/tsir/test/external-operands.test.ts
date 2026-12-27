@@ -17,6 +17,7 @@ const DECLS = [
   { k: "record", id: "t:a.ts#One", name: "One", fields: [{ name: "a", type: NUM, optional: false }], exact: true, span },
   { k: "record", id: "t:a.ts#Length", name: "Length", fields: [{ name: "length", type: NUM, optional: false }], exact: true, span },
   { k: "record", id: "t:a.ts#Indexed", name: "Indexed", fields: [{ name: "length", type: NUM, optional: false }, { name: "0", type: STR, optional: false }, { name: "2", type: STR, optional: false }], exact: true, span },
+  { k: "record", id: "t:a.ts#Literals", name: "Literals", fields: [{ name: "length", type: NUM, optional: false }, { name: "1", type: STR, optional: false }], constants: [{ name: "0", value: "a" }, { name: "2", value: false }, { name: "name", value: "n" }], exact: true, span },
   { k: "record", id: "t:a.ts#Two", name: "Two", fields: [{ name: "a", type: NUM, optional: false }, { name: "b", type: NUM, optional: false }], exact: true, span },
   { k: "record", id: "t:a.ts#Maybe", name: "Maybe", fields: [{ name: "a", type: NUM, optional: true }], exact: true, span },
   { k: "record", id: "t:a.ts#Deep", name: "Deep", fields: [{ name: "a", type: list(ref("t:a.ts#Deep")), optional: false }], exact: true, span },
@@ -181,6 +182,13 @@ describe("externalOperands (T-P6-293)", () => {
     expect(from(written(literal(2, NUM), ["0", x], ["2", x]))[1]).toEqual(calls({ k: "indices", of: 0, keys: [key("0"), key("2")], elem: STR }, ["element", "index"]))
     expect(from(variable(ref("t:a.ts#Length")), callback([]))[0]).toEqual({ lost: "keys" })
     expect(from(object("One", ["a", n]), callback([]))).toEqual([{ check: { k: "fields", fields: [{ name: "a", check: SIGNED }] }, fixed: '{"a":}' }, { lost: "code" }])
+  })
+
+  it("the elements of an object read by index are its constants too, each with its value (EL-COMP-018)", () => {
+    const from = (length: TsirExpr, f: TsirExpr) => judged("x:es/Array#from", null, object("Literals", ["length", length], ["0", literal("a", STR)], ["1", x], ["2", literal(false, BOOL)], ["name", literal("n", STR)]), f).args[1]
+    const keys = [{ name: "1", type: STR }, { name: "0", type: { k: "lit", value: "a" }, constant: "a" }, { name: "2", type: { k: "lit", value: false }, constant: false }]
+    expect(from(variable(NUM), callback([STR]))).toEqual(calls({ k: "indices", of: 0, keys, elem: STR }, ["element"]))
+    expect(from(literal(3, NUM), callback([STR]))).toEqual(calls({ k: "members", of: 0, keys: [keys[1]!, keys[0]!, keys[2]!], elem: STR }, ["element"]))
   })
 
   it("a replacer gets the match, its position and the text; a replacer of `JSON.stringify` the value, once, when its answer is a scalar", () => {
@@ -408,6 +416,10 @@ describe("externalOperands (T-P6-293)", () => {
     { k: "record", id: "t:k.ts#B2", name: "B2", fields: [field("v", NUM), field("z", STR, true)], exact: true, span },
     { k: "union", id: "t:k.ts#AB2", name: "AB2", tagField: "k", variants: [{ tag: "x", record: "t:k.ts#A" }, { tag: "y", record: "t:k.ts#B2" }], span },
     { k: "record", id: "t:k.ts#Tagged", name: "Tagged", fields: [field("k", STR), field("n", NUM), field("v", NUM)], exact: true, span },
+    // `k` is a constant of the type (EL-COMP-018); `Texted` says of it that it is a text.
+    ...["x", "y"].map((value) => ({ k: "record", id: `t:k.ts#Const${value}`, name: `Const${value}`, fields: [field("v", NUM)], constants: [{ name: "k", value }], exact: true, span })),
+    { k: "record", id: "t:k.ts#Texted", name: "Texted", fields: [field("v", NUM), field("k", STR)], exact: true, span },
+    { k: "record", id: "t:k.ts#Full", name: "Full", fields: [field("v", NUM), field("k", { k: "lit", value: "x" } as TsirType)], exact: true, span },
     ...["Few", "More"].map((name) => ({ k: "typeofUnion", id: `t:k.ts#TextOr${name}`, name: `TextOr${name}`, members: [STR, ref(`t:k.ts#${name}`)], span })),
     ...["Few", "More"].map((name) => ({ k: "alias", id: `t:k.ts#${name}Alias`, name: `${name}Alias`, target: list(ref(`t:k.ts#${name}`)), span })),
     { k: "alias", id: "t:k.ts#Tree", name: "Tree", target: list(ref("t:k.ts#Tree")), span },
@@ -442,7 +454,7 @@ describe("externalOperands (T-P6-293)", () => {
     const pairs: readonly (readonly [from: TsirType, to: TsirType])[] = [
       [FEW, MORE], [FEW, at("Claimed")], [FEW, option(MORE, "undef")], [option(FEW, "undef"), option(MORE, "both")],
       [list(FEW), list(MORE)], [tupleOf(NUM, FEW), tupleOf(NUM, MORE)], [tupleOf(NUM, FEW), list(at("TextOrMore"))], [tupleOf(FEW, NUM), mapOf(MORE)], [lib(FEW, NUM), { ...lib(NUM, MORE), model: "pkg:p#Other" } as unknown as TsirType], [setOf(FEW), setOf(MORE)], [mapOf(FEW), mapOf(MORE)], [mapOf(FEW, true), mapOf(MORE, true)],
-      [at("InFew"), at("InMore")], [at("FewAlias"), at("MoreAlias")], [at("TextOrFew"), at("TextOrMore")], [FEW, at("TextOrMore")], [at("AB"), at("AB2")], [at("B"), at("AB2")], [at("AB"), at("Tagged")],
+      [at("InFew"), at("InMore")], [at("FewAlias"), at("MoreAlias")], [at("TextOrFew"), at("TextOrMore")], [FEW, at("TextOrMore")], [at("AB"), at("AB2")], [at("B"), at("AB2")], [at("AB"), at("Tagged")], [FEW, at("Constx")], [at("Texted"), at("Constx")],
       // A function takes what the other side gives.
       [fn([MORE], STR), fn([FEW], STR)], [fn([], FEW), fn([], MORE)], [{ ...fn([], STR), throws: FEW } as TsirType, { ...fn([], STR), throws: MORE } as TsirType],
       // A value of any type shows each key, a plain object too; one with a plain object's encoding gives its values.
@@ -456,6 +468,7 @@ describe("externalOperands (T-P6-293)", () => {
   it("a value whose keys the encoding has, or that has none, is moved", () => {
     const pairs: readonly (readonly [from: TsirType, to: TsirType])[] = [
       [MORE, MORE], [MORE, FEW], [list(MORE), list(FEW)], [FEW, option(FEW, "undef")], [fn([FEW], STR), fn([MORE], STR)], [mapOf(FEW), mapOf(FEW)], [mapOf(NUM, true), at("More")], [at("FewLoop"), at("MoreLoop")],
+      [at("Constx"), at("Constx")], [at("Constx"), FEW], [at("Constx"), at("Full")], [at("Full"), at("Constx")], [at("Consty"), at("Constx")],
       // The other variants are of another tag.
       [at("A"), at("AB2")], [at("AB"), at("Exactly")], [at("Exactly"), at("AB2")],
       [NUM, UNKNOWN], [list(STR), UNKNOWN], [at("Texts"), UNKNOWN], [at("Texts"), STR], [{ k: "opaque", origin: { k: "lib", name: "es/Date" } } as unknown as TsirType, UNKNOWN], [lib(FEW), lib(FEW)], [at("Tree"), at("Tree")], [at("Tree"), UNKNOWN], [list(at("Texts")), UNKNOWN], [at("FewOrPlain"), at("FewOrPlain")], [fn([FEW], FEW), STR], [FEW, lib(FEW)], [mapOf(at("Both")), at("Both")], [list(at("Both")), at("Both")], [UNKNOWN, UNKNOWN],

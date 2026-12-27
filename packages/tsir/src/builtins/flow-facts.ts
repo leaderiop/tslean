@@ -1,4 +1,4 @@
-import { baseTypeOf, recordOf, resolveDecl, unaliased, type DeclTable, type RecordDecl, type TypeTable } from "../decls.ts"
+import { allFields, baseTypeOf, recordOf, resolveDecl, unaliased, type DeclTable, type RecordDecl, type TypeTable } from "../decls.ts"
 import { restSplit, type LibraryFlowFacts } from "../flows.ts"
 import type { TsirExpr, TsirType } from "../schema.ts"
 import { builtinCallOf } from "./catalogue.ts"
@@ -173,7 +173,8 @@ function operandCallingType(call: CallExpr, builtin: NonNullable<ReturnType<type
   const handed = call.k === "extCall" ? handedByOperands(builtin.ref, call.args, arg, decls) : undefined
   const first = call.args[0]
   if (handed !== undefined) {
-    const indexed = arrayLikeOf(first?.type, decls)?.fields.some((field) => indexKey(field.name) !== undefined) === true
+    const read = arrayLikeOf(first?.type, decls)
+    const indexed = read !== undefined && allFields(read).some((field) => indexKey(field.name) !== undefined)
     return callingType(fn, indexed ? [declaredElement(fn) ?? UNDEF, ...handed.slice(1)] : handed, result)
   }
   if (builtin.ref.placement !== "static" || flow === undefined || first === undefined) return undefined

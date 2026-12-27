@@ -1,4 +1,4 @@
-import { fieldValueType, recordOf, recordsOf, restSplit, unaliased } from "@ts-lean/tsir"
+import { allFields, fieldValueType, recordOf, recordsOf, restSplit, unaliased } from "@ts-lean/tsir"
 import type { ArrayItem, ExprField, ObjectSource, Place, TsirExpr, TsirFunction, TsirModule, TsirParam, TsirStmt, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import type { BuiltinFacts } from "@ts-lean/tsir/builtins"
@@ -156,8 +156,10 @@ function lackedMember(members: readonly Member[] | undefined, to: TsirType, held
 /** The fields of a value of the record `claimed` that is held at the record `held`; `undefined` where either is none. */
 function fieldsOf(claimed: TsirType, held: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Member[] | undefined {
   const [target, own] = [recordOf(claimed, decls), recordOf(held, decls)]
-  return own === undefined ? undefined : target?.fields.map((f) => {
-    const at = own.fields.find((g) => g.name === f.name)
+  if (own === undefined || target === undefined) return undefined
+  const has = allFields(own)
+  return allFields(target).map((f) => {
+    const at = has.find((g) => g.name === f.name)
     return { name: f.name, claimed: fieldValueType(f), held: at === undefined ? undefined : fieldValueType(at) }
   })
 }
@@ -260,8 +262,10 @@ export function namesOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>
 
 /** Is each field of the record `at` that the record `claimed` has too the `same` in both? */
 export function keepsFields(at: TsirType, claimed: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, same: (own: TsirType, read: TsirType) => boolean): boolean {
-  const [fields, read] = [recordOf(at, decls)?.fields, recordOf(claimed, decls)?.fields]
-  return fields !== undefined && read !== undefined && read.every((f) => {
+  const [stored, target] = [recordOf(at, decls), recordOf(claimed, decls)]
+  if (stored === undefined || target === undefined) return false
+  const fields = allFields(stored)
+  return allFields(target).every((f) => {
     const own = fields.find((g) => g.name === f.name)
     return own === undefined || same(fieldValueType(own), fieldValueType(f))
   })
@@ -756,7 +760,10 @@ class Holder {
         if (source.sometimes !== true) lacked = false
         continue
       }
-      const [claimed, own] = [source.spread.recorded, source.spread.held].map((t) => recordOf(present(t, this.#decls), this.#decls)?.fields.find((g) => g.name === name))
+      const [claimed, own] = [source.spread.recorded, source.spread.held].map((t) => {
+        const record = recordOf(present(t, this.#decls), this.#decls)
+        return record === undefined ? undefined : allFields(record).find((g) => g.name === name)
+      })
       if (claimed === undefined) continue
       if (own === undefined) lacked = true
       else {
@@ -769,10 +776,11 @@ class Holder {
 
   /** Is a field of `recorded` lacked ({@link #suppliers}) and given by another source? */
   #clashes(recorded: TsirType, sources: readonly Source[]): boolean {
-    return recordOf(recorded, this.#decls)?.fields.some((f) => {
+    const record = recordOf(recorded, this.#decls)
+    return record !== undefined && allFields(record).some((f) => {
       const { gives, lacked } = this.#suppliers(f.name, sources)
       return lacked && gives.length > 0
-    }) === true
+    })
   }
 
   /** The type of an object literal of type `recorded` made of `sources`: a record that holds what they give, without a field that only a
@@ -780,14 +788,14 @@ class Holder {
   #recordWith(recorded: TsirType, sources: readonly Source[]): TsirType {
     const decl = recordOf(recorded, this.#decls)
     if (decl === undefined) return recorded
-    const fields = decl.fields.flatMap((f) => {
-      const { gives, lacked } = this.#suppliers(f.name, sources)
-      if (lacked) return []
-      const type = this.#follow(f.type, gives)
-      return [sameText(type, f.type) ? f : { ...f, type }]
+    const names = namesOf(recorded, this.#decls)
+    const kept = new Set([...names].filter((name) => !this.#suppliers(name, sources).lacked))
+    const fields = decl.fields.filter((f) => kept.has(f.name)).map((f) => {
+      const type = this.#follow(f.type, this.#suppliers(f.name, sources).gives)
+      return sameText(type, f.type) ? f : { ...f, type }
     })
-    if (fields.length === decl.fields.length && fields.every((f, i) => f === decl.fields[i])) return recorded
-    return this.#declareRecord(decl, fields)
+    if (kept.size === names.size && fields.every((f, i) => f === decl.fields[i])) return recorded
+    return this.#declareRecord(decl, fields, kept)
   }
 
   /** A function: its type gives what it returns. `params` are the types its caller gives, for a callback of a library call. */
