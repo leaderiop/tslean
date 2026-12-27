@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.135 |
+> | Revision | 1.136 |
 > | Effective Date | 2026-10-04 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.136 (2026-12-27): CCR-EL-456 — T-P6-413 narrows `TSL-E511`, no new code: a type named across an import cycle is no reason for it. The types are declared in `<Root>.Shapes`, so only constants and functions that mention each other across modules make a cycle. |
 > | Change History | 1.135 (2026-12-27): CCR-EL-455 — T-P6-412 (EL-COMP-009 revision 1.46 §4): no new code. `TSL-E509` keeps the refusal of a thrown value that holds an `unknown`, for a reason of its own: the type `unknown` has a form on the wire now, a throw under the opaque carrier has no type |
 > | Change History | 1.134 (2026-12-27): CCR-EL-431 — T-P6-322 (TSL-C3) narrows `TSL-E239`, `TSL-E240` and `TSL-E307`, no new code. A call of a built-in counts for the throws its catalogue row names, on the arguments of the call, instead of for an unknown value; a `try` without a `catch` no longer counts as one. The block of `TSL-E239` states the rule. |
 > | Change History | 1.133 (2026-12-27): CCR-EL-435 — T-P6-262 (soundness; TSL-S2; EL-COMP-005 revision 1.47 §4) adds a trigger to `TSL-E500`, no new code: a value of type `void` that is read and not shown to be `undefined`, also one inside a value that is thrown without a declared type. It was taken for `undefined`, so `log(1) === undefined` was proved of a `log` that gives 2. A function that gives a value where a `void` is asked for was `TSL-E512` and is accepted: the value is dropped. `TSL-E406` gains a trigger: an `async` function held by a constant whose declared type hides the promise |
@@ -556,25 +557,34 @@ makes. Each module is one Lean module that imports every module whose
 declarations its Lean text names (every reference is qualified by its owning
 module), and a Lean `import` cannot be cyclic, while TypeScript resolves
 cyclic imports. Every module constant and function that mentions a
-declaration of another module of the same cycle (a strongly connected
+constant or function of another module of the same cycle (a strongly connected
 component of the module graph) is refused, located at its declaration, none
 preferred over another; `TSL-E507` then refuses its users, and the imports
 that remain are acyclic. A cycle made by type declarations alone cannot be
 broken by a declaration refusal (the front end synthesizes the types a module
 uses in that module, so it never produces one): the project is refused, with
 one located diagnostic (`<module>:1:1`) per module of the cycle, nothing
-written. Producers: the program reference graph, `ProgramIndex.link` in
+written.
+
+A type is no part of such a cycle (CCR-EL-456). Where a module of a cycle names a
+type of another one, the types of that module and their codecs, and those of
+every module that these types name, are declared in `<Root>.Shapes`, which every
+module imports. They keep their names, `<Root>.<M>.Record_X`, so a proof that
+imports the module names them as before. So a module that needs only a type of a
+module that calls it is translated whole. In a program without such a cycle no
+file changes. Producers: the program reference graph, `ProgramIndex.link` in
 `packages/translate/src/program.ts` (`Linked`: the declaration refusals, one
 fixpoint by declaration id together with `TSL-E507`, and the type-only
 cycles), reached through `translate()` in `packages/translate/src/translation.ts`
 (the project refusal as `Translation.projectRefusals`), raised by
 `packages/cli/src/corpus.ts` (`leanCorpusFiles`).
-Negative tests: `packages/translate/test/cross-module-ref.test.ts` and
+Tests: `packages/translate/test/types-of-a-module-cycle.test.ts`,
+`packages/translate/test/cross-module-ref.test.ts` and
 `packages/cli/test/cross-module-ref.test.ts`.
 
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
-| `TSL-E511` | translate | The declaration mentions a declaration of another module of the same import cycle (a Lean import cannot be cyclic); or, as a project refusal, the modules' type declarations alone import one another. | `a.ts`'s `f` calls `b.ts`'s `g`, and `b.ts`'s `g` calls `a.ts`'s `f` (both refused, and `b.ts`'s `readK`, which reads `a.ts`'s `K`) | Move the declarations the modules share into one of them (or into a third module both import), so the imports form no cycle. |
+| `TSL-E511` | translate | The declaration mentions a constant or a function of another module of the same import cycle (a Lean import cannot be cyclic); or, as a project refusal, the modules' type declarations alone import one another. | `a.ts`'s `f` calls `b.ts`'s `g`, and `b.ts`'s `g` calls `a.ts`'s `f` (both refused, and `b.ts`'s `readK`, which reads `a.ts`'s `K`) | Move the declarations the modules share into one of them (or into a third module both import), so the imports form no cycle. |
 
 `TSL-E512` (T-FLOW-05, CCR-EL-196) refuses a value that flows into a declared
 type the translation cannot convert to. Every value lands at a declared type

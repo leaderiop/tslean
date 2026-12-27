@@ -92,8 +92,10 @@ export function locateLean(
     e.ts === null ? null : { decl: e.tsirId, file: tsPath(layout.sourceRoot, e.ts.file), line: e.ts.line, column: e.ts.column }
   const generated = leanModuleOf(root, loc.file)
   if (generated !== null) {
-    const map = index.byModule.get(generated)
-    const entry = map?.entries.filter((e) => e.leanLine <= loc.line).sort((a, b) => b.leanLine - a.leanLine)[0]
+    // `Shapes.lean` holds the types of a module that another imports back (T-P6-413): the entry names the file.
+    const holder = (module: string, e: SourceMapEntry): string | null => (e.leanFile === undefined ? module : leanModuleOf(root, e.leanFile))
+    const held = [...index.byModule].flatMap(([module, map]) => map.entries.filter((e) => holder(module, e) === generated))
+    const entry = held.filter((e) => e.leanLine <= loc.line).sort((a, b) => b.leanLine - a.leanLine)[0]
     const ts = entry === undefined ? null : asTs(entry)
     return { theorem: null, ts: ts === null ? [] : [ts] }
   }

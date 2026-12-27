@@ -345,6 +345,13 @@ describe("link", () => {
     const m = mod("p.ts", { functions: [fn("p.ts", "f", [ret(ext("x:p/m#e"))])] })
     expect(indexProgram([m]).link(new Map()).refusal("v:p.ts#f")).toBeUndefined()
   })
+  it("a type that a module of a cycle names of a module that is not there is missing, and moves nothing", () => {
+    const a = mod("a.ts", { types: [record("a.ts", "R", [["q", ref("t:gone.ts#Q")]])], functions: [fn("a.ts", "f", [ret(call("v:b.ts#g"))])] })
+    const b = mod("b.ts", { functions: [fn("b.ts", "g", [ret(lit(1))], { params: [["r", ref("t:a.ts#R")]] })] })
+    const linked = indexProgram([a, b]).link(new Map())
+    expect(linked.sharedTypes).toEqual(["a.ts"])
+    expect(linked.typeOnlyCycles).toEqual([])
+  })
   it("TSL-E511: a declaration that mentions the other module of an import cycle; its users outside are TSL-E507", () => {
     const a = mod("a.ts", { functions: [fn("a.ts", "f", [ret(call("v:b.ts#g"))]), fn("a.ts", "solo", [ret(lit(1))])] })
     const b = mod("b.ts", { functions: [fn("b.ts", "g", [ret(lit(1))]), fn("b.ts", "h", [ret(call("v:a.ts#solo"))])] })

@@ -120,6 +120,9 @@ export interface Linked {
   refusal(id: string): (DeclRefusal & { readonly because?: string }) | undefined
   /** The owners of the references of the module's EMITTED declarations and types, sorted. */
   imports(module: string): readonly string[]
+  /** The modules whose types `Shapes.lean` holds, each after the modules whose types its own name: a value of a module that imports
+   * them back mentions one of these types, and Lean imports cannot be cyclic (T-P6-413). */
+  readonly sharedTypes: readonly string[]
   /** Project-level `TSL-E511`: import cycles made by type declarations alone, which no declaration refusal breaks. */
   readonly typeOnlyCycles: readonly (readonly string[])[]
 }
@@ -603,18 +606,35 @@ function linkProgram(
       }
     }
   }
+  const shared = new Set<string>()
+  /** Whether a mention of `id` needs its module: a type that `Shapes.lean` holds does not. */
+  const imported = (id: string): boolean => !(id.startsWith("t:") && shared.has(idModule(id)!))
   const moduleGraph = (): Map<string, Set<string>> => {
-    const edges = new Map<string, Set<string>>(modules.map((m) => [m.path, new Set(typeEdges.get(m.path))]))
+    const edges = new Map<string, Set<string>>(modules.map((m) => [m.path, new Set([...typeEdges.get(m.path)!].filter((path) => !shared.has(path)))]))
     for (const [id, mentioned] of mentions) {
       if (refusals.has(id)) continue
       const from = owner.get(id)!
-      for (const path of owners(from, mentioned)) if (edges.has(path)) edges.get(from)!.add(path)
+      for (const path of owners(from, mentioned.filter(imported))) if (edges.has(path)) edges.get(from)!.add(path)
     }
     return edges
   }
   const paths = modules.map((m) => m.path as string)
 
   closeOverUses()
+  const typeOnlyCycles = importCycles(paths, typeEdges)
+  const sharedTypes: string[] = []
+  const share = (path: string): void => {
+    if (shared.has(path) || !typeEdges.has(path)) return
+    shared.add(path)
+    for (const next of [...typeEdges.get(path)!].sort(byId)) share(next)
+    sharedTypes.push(path)
+  }
+  // A type that a module of a cycle names of another one: the module of that type, and those that its types name, give them to `Shapes.lean`.
+  // Types that name each other across modules have no such order, and the project is refused.
+  for (const cycle of typeOnlyCycles.length > 0 ? [] : importCycles(paths, moduleGraph())) {
+    const named = new Set(cycle.flatMap((path) => [...typeEdges.get(path)!, ...ids.filter((id) => owner.get(id) === path).flatMap((id) => owners(path, mentions.get(id)!.filter((u) => u.startsWith("t:"))))]))
+    for (const path of cycle) if (named.has(path)) share(path)
+  }
   for (const cycle of importCycles(paths, moduleGraph())) {
     const members = new Set(cycle)
     const described = `modules ${cycle.join(", ")} import one another, and a Lean import cannot be cyclic`
@@ -623,13 +643,12 @@ function linkProgram(
       if (refusals.has(id) || !members.has(from)) continue
       const across = mentions.get(id)!.filter((u) => {
         const path = idModule(u)
-        return path !== undefined && path !== from && members.has(path)
+        return path !== undefined && path !== from && members.has(path) && imported(u)
       })
       if (across.length > 0) refusals.set(id, { code: "TSL-E511", detail: `mentions ${displayDecl(across[0]!, from)}: ${described}`, because: across[0]! })
     }
   }
   closeOverUses()
-  const typeOnlyCycles = importCycles(paths, moduleGraph())
 
   const moduleOfPath = new Map(modules.map((m) => [m.path as string, m] as const))
   return {
@@ -643,8 +662,9 @@ function linkProgram(
         if (refusals.has(d.id as string)) continue
         for (const r of references(d.id as string)) ids.add(r.target)
       }
-      return owners(path, ids)
+      return owners(path, [...ids].filter(imported))
     },
+    sharedTypes,
     typeOnlyCycles,
   }
 }

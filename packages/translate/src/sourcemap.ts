@@ -36,6 +36,8 @@ export interface SourceMapEntry {
   readonly tsirId: string
   /** 1-based line of the declaration keyword in the Lean text the map was built from. */
   readonly leanLine: number
+  /** The generated file that holds the declaration, when it is not the module's (`DeclarationOutcome.leanFile`, T-P6-413). */
+  readonly leanFile?: string
   readonly ts: SourceSpan | null
   readonly spanSource: SpanSource | null
   /** A monomorphized instance's generic's source name (`tsir/0.11`, T-P4-17): its span is the generic's node, so the round
@@ -52,6 +54,8 @@ export interface RefusedEntry {
   /** Translator refusals: the refusal comment, and its 1-based Lean line. */
   readonly message?: string
   readonly leanLine?: number
+  /** As `SourceMapEntry.leanFile`. */
+  readonly leanFile?: string
 }
 
 export interface ModuleSourceMap {
@@ -93,13 +97,14 @@ export function buildSourceMap(t: Translation, module: string, front: FrontFacts
   for (const outcome of t.declarations.values()) {
     if (outcome.module !== module) continue
     const ts = outcome.span ?? (outcome.kind === "type" ? null : bug(`source map: ${outcome.kind} ${outcome.id} has no TSIR span on its outcome`))
+    const at = { leanLine: outcome.leanLine, ...(outcome.leanFile === undefined ? {} : { leanFile: outcome.leanFile }) }
     if (outcome.status === "refused") {
-      refused.push({ tsirId: outcome.id, reporter: "translator", codes: [outcome.code], ts, message: outcome.detail, leanLine: outcome.leanLine })
+      refused.push({ tsirId: outcome.id, reporter: "translator", codes: [outcome.code], ts, message: outcome.detail, ...at })
       continue
     }
     if (seen.has(outcome.lean)) bug(`source map: two declarations map to the Lean name \`${outcome.lean}\``)
     seen.add(outcome.lean)
-    entries.push({ lean: outcome.lean, kind: outcome.kind, tsirId: outcome.id, leanLine: outcome.leanLine, ts, spanSource: ts === null ? null : "tsir", ...(outcome.instanceOf === undefined ? {} : { instanceOf: outcome.instanceOf }) })
+    entries.push({ lean: outcome.lean, kind: outcome.kind, tsirId: outcome.id, ...at, ts, spanSource: ts === null ? null : "tsir", ...(outcome.instanceOf === undefined ? {} : { instanceOf: outcome.instanceOf }) })
   }
   entries.sort((a, b) => (a.lean < b.lean ? -1 : a.lean > b.lean ? 1 : 0))
   for (const f of front.refused) {
@@ -199,6 +204,8 @@ export interface RoundTripEnv {
   readonly readSource: (file: string) => string | undefined
   /** The Lean text the map was built from. */
   readonly leanFile: string
+  /** The text of another generated file: an entry that names one is read there. */
+  readonly readLean?: (file: string) => string | undefined
 }
 
 /** Verify a map against the real Lean text and the real TS sources.
@@ -214,7 +221,8 @@ export interface RoundTripEnv {
  *    refusal outside any declaration. */
 export function verifySourceMap(map: ModuleSourceMap, env: RoundTripEnv): string[] {
   const problems: string[] = []
-  const lean = env.leanFile.split("\n")
+  const own = env.leanFile.split("\n")
+  const linesOf = (file: string | undefined): readonly string[] => (file === undefined ? own : (env.readLean?.(file) ?? "").split("\n"))
   const prefix = env.prefix
   const names = new Set<string>()
   for (const entry of map.entries) {
@@ -222,7 +230,7 @@ export function verifySourceMap(map: ModuleSourceMap, env: RoundTripEnv): string
     names.add(entry.lean)
     if (!entry.lean.startsWith(`${prefix}.`)) problems.push(`${entry.lean}: not under namespace ${prefix}`)
     const short = entry.lean.slice(prefix.length + 1)
-    const line = lean[entry.leanLine - 1]
+    const line = linesOf(entry.leanFile)[entry.leanLine - 1]
     if (line === undefined || !new RegExp(`^\\s*(?:def|structure|abbrev|opaque|inductive)\\s+${escapeRegExp(short)}(?![\\w'.«»])`).test(line)) {
       problems.push(`${entry.lean}: Lean line ${entry.leanLine} does not declare it`)
     }
@@ -269,7 +277,7 @@ export function verifySourceMap(map: ModuleSourceMap, env: RoundTripEnv): string
     }
   }
   for (const r of map.refused) {
-    if (r.reporter === "translator" && r.leanLine !== undefined && r.codes.length > 0 && !(lean[r.leanLine - 1] ?? "").includes(r.codes[0]!)) {
+    if (r.reporter === "translator" && r.leanLine !== undefined && r.codes.length > 0 && !(linesOf(r.leanFile)[r.leanLine - 1] ?? "").includes(r.codes[0]!)) {
       problems.push(`refused ${r.tsirId ?? "<none>"}: Lean line ${r.leanLine} does not hold ${r.codes[0]}`)
     }
     if (r.codes.length === 0) problems.push(`refused ${r.tsirId ?? "<none>"}: no code`)

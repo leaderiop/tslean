@@ -18,6 +18,7 @@ import { refusalLine, TranslatorRefusal } from "./refusal.ts"
 import type { TranslatorCode } from "./refusal.ts"
 import { collectShapes, renderShapesFile } from "./shapes.ts"
 import { emitTypes } from "./type-decls.ts"
+import type { TypeEmission } from "./type-decls.ts"
 
 /** The translator's one interface (D-05 Decision 1, 5): `translate(modules, { root })`.
  *
@@ -64,8 +65,11 @@ interface OutcomeBase {
   /** The TS module path. */
   readonly module: string
   readonly kind: "function" | "constant" | "type"
-  /** 1-based line in the module's file: the declaration, or (refused) its refusal comment. */
+  /** 1-based line in the module's file, or in `leanFile`: the declaration, or (refused) its refusal comment. */
   readonly leanLine: number
+  /** The file that holds the declaration, a key of {@link Translation.files}, when it is not the module's: a type of a module that
+   * another imports back (`Linked.sharedTypes`). */
+  readonly leanFile?: string
   /** The declaration's own TSIR span, UTF-16 offsets, as the TSIR declares it (source maps read it here): always for a
    * function or constant; for a type, its `TsirTypeDecl.span` (`tsir/0.10`, T-P0-27), absent when the TSIR has none. */
   readonly span?: SourceSpan
@@ -270,6 +274,21 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
   const codecs = codecView(program, lean)
   // A program that reads local time binds the zone in every function block (realm.8, T-P6-54; `programReadsLocalTime`).
   const zone = programReadsLocalTime(program.modules) ? [ZONE_VARIABLE] : []
+  const shapes = renderShapesFile(collectShapes(program.modules, lean), lean).split("\n").slice(0, -1)
+  const shapesFile = `${root}/Shapes.lean`
+  /** The types of a module and their codecs. */
+  const typeSection = (module: TsirModule, types: TypeEmission): readonly string[] => {
+    const codecLines = codecBlock(module, codecs)
+    return [...namespaceBlock(lean.module(module.path).lean, [headerLine(`generated from ${module.path} — do not edit`), ...types.lines]), "", ...(codecLines.length === 0 ? [] : [...codecLines, ""])]
+  }
+  const typesOf = new Map(program.modules.map((module) => [module.path as string, emitTypes(module, program.facts.types, lean)] as const))
+  // The 0-based line of `Shapes.lean` where the types of such a module begin.
+  const sharedAt = new Map<string, number>()
+  for (const path of linked.sharedTypes) {
+    shapes.push("")
+    sharedAt.set(path, shapes.length)
+    pushAll(shapes, typeSection(program.modules.find((m) => m.path === path)!, typesOf.get(path)!).slice(0, -1))
+  }
   for (const module of program.modules) {
     const emission = emissions.get(module.path)!
     const identity = lean.module(module.path)
@@ -277,29 +296,28 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
     const dependencies = linked.imports(module.path).map((d) => lean.module(d).lean)
     const imports = ["TsLean", "TsLean.Value", lean.external, lean.shapes, ...dependencies]
 
-    const types = emitTypes(module, program.facts.types, lean)
+    const types = typesOf.get(module.path)!
     const functions = assembleFunctions(emission, linked)
-    const typeBlock = namespaceBlock(prefix, [headerLine(`generated from ${module.path} — do not edit`), ...types.lines])
-    const codecLines = codecBlock(module, codecs)
+    const inShapes = sharedAt.get(module.path)
+    const typeLines = inShapes === undefined ? typeSection(module, types) : [headerLine(`the types of ${module.path} are in ${shapesFile}: a module that it imports names one`), ""]
     const funBlock = namespaceBlock(prefix, [headerLine(`generated from ${module.path} — do not edit`), ...zone, ...functions.lines])
     const externalBlock = namespaceBlock(prefix, [headerLine(`extern signatures for ${module.path} (T-P2-07 regeneration)`), ...module.externals.map((e) => `-- extern ${lineCommentText(e.id)}`)])
     const head = [...imports.map((m) => `import ${m}`), "", "open TsLean", ""]
     // Lines are 0-based here, `leanLine` is 1-based.
     const typesAt = head.length
-    const codecAt = typesAt + typeBlock.length + 1
-    const funsAt = codecAt + (codecLines.length === 0 ? 0 : codecLines.length + 1)
-    const fileLines = [...head, ...typeBlock, "", ...(codecLines.length === 0 ? [] : [...codecLines, ""]), ...funBlock, "", ...externalBlock]
+    const funsAt = typesAt + typeLines.length
+    const fileLines = [...head, ...typeLines, ...funBlock, "", ...externalBlock]
     files[identity.file] = text(fileLines)
     outcomes.set(module.path, { path: module.path, lean: prefix, file: identity.file, imports })
 
     // Inside a namespace block: `namespace` and the header comment come first.
-    const typeBase = typesAt + 2
+    const typeBase = (inShapes ?? typesAt) + 2
     const funBase = funsAt + 2 + zone.length
     for (const decl of module.types) {
       const id = decl.id as string
       // A record only the translator names is no declaration of the program.
       if (held.added.has(id)) continue
-      const base: OutcomeBase = { id, module: module.path, kind: "type", leanLine: typeBase + types.sites.get(id)! + 1, ...(decl.span === undefined ? {} : { span: decl.span }) }
+      const base: OutcomeBase = { id, module: module.path, kind: "type", leanLine: typeBase + types.sites.get(id)! + 1, ...(inShapes === undefined ? {} : { leanFile: shapesFile }), ...(decl.span === undefined ? {} : { span: decl.span }) }
       const why = types.refused.get(id)
       declarations.set(id, why === undefined
         ? { ...base, status: "emitted", lean: lean.ref(id, decl.k), invented: [] }
@@ -331,7 +349,7 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
   const oracle = renderProgramOracle(view)
   files[`${root}/External.lean`] = renderExternalsFile(collectExternalSignatures(program.modules), lean)
   // One canonical structure per structural record shape (T-P2-09-F4).
-  files[`${root}/Shapes.lean`] = renderShapesFile(collectShapes(program.modules, lean), lean)
+  files[shapesFile] = text(shapes)
   // The DRT oracles (T-P4-02): not imported by the library root.
   for (const [rel, content] of Object.entries(oracle.files)) files[`${root}/${rel}`] = content
   const paths = program.modules.map((m) => m.path)

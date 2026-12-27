@@ -6,7 +6,10 @@ import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirTypeDecl } from "@ts-lean/tsir"
+import type { ModuleSourceMap } from "@ts-lean/translate"
 import { ProjectRefused, leanCorpusFiles } from "../src/corpus.ts"
+import type { ProjectLayout } from "../src/pipeline/layout.ts"
+import { indexMaps, locateLean } from "../src/pipeline/locate.ts"
 
 /* T-P2-55: `ts-lean verify --project` on projects whose modules refer to one
  * another. Before, a reference to another module's constant was emitted as
@@ -217,6 +220,65 @@ describe("ts-lean verify --project: references across modules (T-P2-55)", () => 
     const map = JSON.parse(readFileSync(join(ws, "TsLeanProject/A.sourcemap.json"), "utf8")) as { refused: { tsirId: string; reporter: string; codes: string[]; ts: { file: string; line: number } | null }[] }
     const f = map.refused.find((x) => x.tsirId === "v:a.ts#f")
     expect([f?.reporter, f?.codes, f?.ts?.file, f?.ts?.line]).toEqual(["translator", ["TSL-E511"], "a.ts", 3])
+  }, 900000)
+
+  /** Every form in which a proof names a type of such a module: the module opened, the full name, the namespace of the module; a field,
+   * a structure literal, `mk`, a pattern, a constructor of a union and its helpers. The proof imports the module, as the docs show. */
+  const NAMES = `
+namespace MyProofs
+open TsLean TsLeanProject.M
+
+theorem opened (m : Record_M) (h : m.next = none) : TsLeanProject.Use.depth (ε := Empty) m = pure (JsNum.int 1) := by
+  rw [TsLeanProject.Use.depth]; simp [h]; rfl
+
+def last : Record_M → JsNum
+  | ⟨n, _⟩ => n
+theorem built : last ({ n := .int 2, next := some (.mk (.int 1) none) } : Record_M) = .int 2 := rfl
+
+theorem tagged (v : Record_UOne) : Union_U.tsTag (.one v) = JsString.ofUtf16 "one" ∧ Union_U.tsAs_one (.one v) = some v := ⟨rfl, rfl⟩
+end MyProofs
+
+theorem qualified (m : TsLeanProject.M.Record_M) : TsLeanProject.M.Union_U.tsAs_more (.one ⟨m⟩) = none := rfl
+
+namespace TsLeanProject.M
+theorem inside (u : Union_U) : TsLeanProject.Use.isOne (ε := Empty) u = pure (Union_U.tsTag u == TsLean.JsString.ofUtf16 "one") := rfl
+end TsLeanProject.M
+`
+
+  it("a module that another imports back for a type alone: both build, a proof names the type as before, and a failure is located at it (T-P6-413)", async () => {
+    const project = tsProject({
+      "m.ts": `import { depth, helper } from "./use.ts"
+export interface M { readonly n: number; readonly next: M | null }
+export type U = { readonly k: "one"; readonly m: M } | { readonly k: "more"; readonly u: U }
+export function size(m: M): number { return helper(m.n) + depth(m) }
+export function atSize(n: number): number { return size({ n, next: { n: 1, next: null } }) }
+`,
+      "use.ts": `import type { M, U } from "./m.ts"
+export function helper(n: number): number { return n + 1 }
+export function depth(m: M): number { return m.next === null ? helper(0) : 1 + depth(m.next) }
+export function isOne(u: U): boolean { return u.k === "one" }
+`,
+    })
+    const { r, ws, report } = verify(project)
+    expect(r.code, `${r.stdout}${r.stderr}`).toBe(0)
+    expect(report.declarations.filter((d) => d.build !== "built").map((d) => d.id)).toEqual([])
+    const { lines, node } = await guards(project, [{ file: "m.ts", name: "atSize", args: [5] }])
+    expect(node).toEqual([8])
+    const proof = `import TsLeanProject.M\n${lines.join("\n")}\n${NAMES}`
+    expect(leanIn(ws, proof)).toMatchObject({ status: 0, output: expect.not.stringContaining("error") })
+    const wrong = proof.replace("= .int 2 := rfl", "= .int 3 := rfl")
+    expect(wrong).not.toBe(proof)
+    expect(leanIn(ws, wrong).output.match(/Not a definitional equality/g)).toHaveLength(1)
+    const map = JSON.parse(readFileSync(join(ws, "TsLeanProject/M.sourcemap.json"), "utf8")) as ModuleSourceMap
+    const layout = { leanRoot: "TsLeanProject", sourceRoot: "." } as ProjectLayout
+    const index = indexMaps([map], new Map([["m.ts", "TsLeanProject.M"]]))
+    const type = map.entries.find((e) => e.tsirId === "t:m.ts#M")!
+    const located = (file: string, line: number) => locateLean(index, ws, { file, line, column: 0 } as Parameters<typeof locateLean>[2], layout).ts.map((t) => t.decl)
+    expect(type.leanFile).toBe("TsLeanProject/Shapes.lean")
+    expect(located("TsLeanProject/Shapes.lean", type.leanLine)).toEqual(["t:m.ts#M"])
+    const size = map.entries.find((e) => e.tsirId === "v:m.ts#size")!
+    expect(located("TsLeanProject/M.lean", size.leanLine)).toEqual(["v:m.ts#size"])
+    expect(located("TsLeanProject/M.lean", 1)).toEqual([])
   }, 900000)
 
   it("refuses a module whose Lean module name has a component spelled like the root namespace or TsLean (TSL-E510)", () => {
