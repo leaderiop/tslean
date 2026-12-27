@@ -86,3 +86,8 @@ No file of the recordings holds a check for more than about 60 s, and every reco
 - **Tests:** the seven files green; vitest-projects, longest-first-order, test-tree-purity, check-extract-callers and the rule of the shares again: 61 passed. `check-extract-callers`, typecheck of the packages green. Five mutants of the shares made by hand, all killed. The whole check was not run.
 - **Left out:** reuse per program (instruction 4). It would save something for 40 of about 1,100 landings, and needs a proof of its own.
 - **Base:** the head of T-P6-418, c6bc79976. It changes `vitest.config.ts`, so it lands with the others shortly before a daily run of main.
+
+### 2026-12-27T22:49Z — obj-O1-rev-262 — review, approved in code
+- **Shares:** asked of the records of the four files: each of the 425 recordings is in the inputs of exactly one share, and of the 403 programs of the repository that share also holds each of the 1,968 files they read. All four hold the folders of the lists, so a new, renamed or dropped list or recording is seen.
+- **Added:** a row that damages one recording of each share. The planted fault was in one share only; the mutants "share 4 reports nothing" and "only share 3 reports a damaged recording" are killed by the new row. A third, a share number that no file has, is killed by the row of the whole list.
+- **Taken back:** the new file name in three comments (`recorded-program.ts`, `recorded-tsir.test.ts`, `fixtures/README.md`). One word in the first ends the records of about 270 test files. Of 916 records with a key, 298 (3,143 s) ended with those edits and 21 (604 s) end without them. The comments and line 192 of the PROTOCOL go with a landing just before a daily run. So this task needs no such landing.
