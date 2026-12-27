@@ -17,6 +17,7 @@ touches:
   - "packages/cli/src/lean/start.ts"
   - "packages/cli/test/helper-ends.test.ts"
   - "packages/cli/test/lean-toolchain.test.ts"
+  - "packages/translate/test/support/lean-probe.ts"
 kpis: []
 adrs: []
 evidence: []
