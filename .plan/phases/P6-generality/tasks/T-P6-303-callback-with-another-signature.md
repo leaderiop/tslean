@@ -38,6 +38,7 @@ touches:
   - "packages/translate/test/recorded/**"
   - "packages/translate/test/support/hidden-arguments.ts"
   - "packages/tsir/src/flows.ts"
+  - "packages/tsir/test/flows-call-sites.test.ts"
   - "spec/README.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
