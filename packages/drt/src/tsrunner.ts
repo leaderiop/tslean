@@ -3,6 +3,7 @@ import { isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
 import type { JsErrorInfo } from "./compare.ts"
+import { holdCompileCache, releaseCompileCache } from "./compile-cache.ts"
 import { EFFECT_WORKER_SOURCE } from "./effect.ts"
 import type { EffectCall, EffectExit, EffectOutcome, PortCall } from "./effect.ts"
 
@@ -196,6 +197,13 @@ const { max, min, round } = Math
 const store = Atomics.store
 const toBig = BigInt
 const beatEvery = setInterval
+// The cache for what Node makes of the program's text (compile-cache.ts). A worker that is stopped writes nothing, so the runner's first one writes when it has loaded.
+let keepCompiled = () => {}
+try {
+  const { enableCompileCache, flushCompileCache } = require("node:module")
+  if (workerData.cache !== null) enableCompileCache(workerData.cache)
+  if (workerData.cache !== null && workerData.first) keepCompiled = flushCompileCache
+} catch {} // an older Node: every worker compiles for itself
 const PLAIN = new Set([Object.prototype, Array.prototype, Map.prototype, Set.prototype, null])
 // The Error constructor and the NativeErrors, by identity, read before user code runs (T-P6-06): a user class of the same name is not one.
 const NATIVE_ERRORS = new Map(${JSON.stringify(NATIVE_ERROR_CONSTRUCTORS)}.map((name) => [globalThis[name], name]))
@@ -422,7 +430,7 @@ async function drain() {
 }
 parentPort.on("message", (call) => { queue.push(call); void drain() })
 import(workerData.moduleUrl).then(
-  (m) => { mod = m; ensureHandlers(); post({ ready: true }) },
+  (m) => { mod = m; ensureHandlers(); post({ ready: true }); try { keepCompiled() } catch {} },
   (failure) => { loadError = "cannot load module: " + describe(failure); ensureHandlers(); post({ ready: true }) },
 )
 `
@@ -566,7 +574,7 @@ class Runner implements TsRunner {
     this.ledger[LEDGER.phase] = BigInt(NO_PHASE)
     let worker: Worker
     try {
-      worker = new Worker(WORKER_SOURCE, { eval: true, workerData: { moduleUrl: this.moduleUrl, settleMs: this.perCall ? this.settleMs : 0, observeClock: this.observeClock, ledger: this.ledger } })
+      worker = new Worker(WORKER_SOURCE, { eval: true, workerData: { moduleUrl: this.moduleUrl, cache: holdCompileCache(this), first: gen === 1, settleMs: this.perCall ? this.settleMs : 0, observeClock: this.observeClock, ledger: this.ledger } })
     } catch (failure) {
       this.worker = null
       this.failAll({ k: "runner", cause: "died", message: `cannot start the worker: ${messageOf(failure)}` })
@@ -867,6 +875,7 @@ class Runner implements TsRunner {
     this.closed = true
     try {
       this.failAll({ k: "runner", cause: "died", message: "the runner was closed" })
+      releaseCompileCache(this)
     } catch {
       // closing never throws
     }
