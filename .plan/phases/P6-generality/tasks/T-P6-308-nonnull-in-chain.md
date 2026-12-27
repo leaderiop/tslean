@@ -12,9 +12,7 @@ depends_on: [T-P6-360, T-P6-361]
 human_gate: null
 touches:
   - "packages/translate/src/expr/assume-cast.ts"
-  - "packages/translate/src/expr/optional-chain.ts"
   - "packages/translate/src/expr/emit.ts"
-  - "packages/translate/src/expr/fallible.ts"
   - "packages/translate/src/scope.ts"
   - "packages/translate/src/model-run/expr/assume-cast.ts"
   - "packages/translate/src/model-run/evaluation.ts"
@@ -25,7 +23,12 @@ touches:
   - "packages/translate/test/recorded/**"
   - "packages/translate/test/fixtures/unsound-programs/expected-failures.json"
   - "fixtures/README.md"
-  - "spec/components/007-ownership-tier1.md"
+  - "packages/translate/src/chain-link.ts"
+  - "packages/translate/test/nonnull-in-chain-values.test.ts"
+  - "tests/import-layers-translate.test.ts"
+  - "vitest.config.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
 kpis: [TSL-S2]
 adrs: []
