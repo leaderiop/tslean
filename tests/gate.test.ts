@@ -1,0 +1,499 @@
+import { type ChildProcess, spawn, spawnSync } from "node:child_process"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterEach, describe, expect, it } from "vitest"
+import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, pick, unknownPaths } from "../scripts/lib/gate-rules.mjs"
+
+/** T-P6-385: the table of the gate before a merge, and its runner on fake checks in repositories of their own. */
+
+const ROOT = path.resolve(import.meta.dirname, "..")
+const names = (...paths: string[]): string[] => pick(paths).map(({ check }) => check.name)
+const FIRST = ["documents", "plan-state", "static-steps", "guards", "source-readers", "source-rows"]
+
+describe("the table (T-P6-385)", () => {
+  it("every change runs the quick checks, and a change of the plan, of the evidence or of a row of the test lists nothing more", () => {
+    expect(names()).toEqual(FIRST)
+    expect(names(".plan/TRACKER.md", ".tasks/decisions/D-1.md", "docs/a.md", ".reports/tsl/x.json", "fixtures/README.md", CONFIG_ROWS)).toEqual(FIRST)
+  })
+
+  it("a path no rule knows asks for every check, also beside a known one", () => {
+    // Those of `within` are run by the check that contains them.
+    const all = CHECKS.filter(({ within }) => within === undefined).map(({ name }) => name)
+    for (const file of ["vitest.config.ts", "pnpm-lock.yaml", "package.json", "packages/front/package.json", "packages/front/tsconfig.json", "lean-toolchain", "lakefile.toml", "src/cli.ts", "packages/new/src/index.ts", "fixtures/new/a.ts", "fixtures/apps/a.ts", "a file"]) {
+      expect(unknownPaths(["spec/README.md", file]), file).toEqual([file])
+      expect(names("spec/README.md", file), file).toEqual(all)
+    }
+  })
+
+  it("a name in the table is a name of the repository, no name is used twice, and `within` names a check", () => {
+    const all = CHECKS.map(({ name }) => name)
+    expect(new Set(all).size).toBe(all.length)
+    for (const { name, when, reads, within, why } of CHECKS) {
+      expect(why, name).not.toBe("")
+      if (within !== undefined) expect(all, name).toContain(within)
+      for (const pattern of [...(when === ALWAYS ? [] : when), ...(Array.isArray(reads) ? reads : []), ...ALWAYS_IS_ENOUGH.filter((entry) => entry !== CONFIG_ROWS)] as string[]) {
+        expect(existsSync(path.join(ROOT, pattern.split("*")[0]!.replace(/[^/]*$/, (tail) => (pattern.includes("*") ? "" : tail)))), `${name}: ${pattern}`).toBe(true)
+      }
+    }
+  })
+
+  it("each named test file and check-step is there, and each check-step but 68 has a row", () => {
+    const named = new Set<string>()
+    for (const { name, run } of CHECKS) {
+      for (const command of typeof run === "function" ? run({ paths: [], task: "T-X-1" }) : run) {
+        for (const word of command) {
+          if (/^(?:packages|tests|spec|scripts)\/.*\.(?:ts|mjs)$/.test(word)) expect(existsSync(path.join(ROOT, word)), `${name}: ${word}`).toBe(true)
+          if (/^\d\d-/.test(word)) named.add(`${word}.mjs`)
+        }
+      }
+    }
+    const steps = spawnSync("ls", [path.join(ROOT, "scripts/check-steps")], { encoding: "utf8" }).stdout.split("\n").filter((file) => /^\d\d-.*\.mjs$/.test(file))
+    // 68 runs in no gate (D-21); 89-unsound-programs is a test file of the translator's suite; 87 is a demo of the mutation runs.
+    expect(steps.filter((file) => !named.has(file))).toEqual(["68-test-time-budget.mjs", "87-mutation-demo-copy.mjs", "89-unsound-programs.mjs"])
+  })
+
+  it("a change of an input a check-step declares asks for that step, or for the comparison of the committed corpus it reads", async () => {
+    const declared = ["51-lake-tslean-tests", "80-drt-pr", "81-lean-scenarios", "88-census-generality-fresh", "89-generality-proofs", "90-report-claims"]
+    for (const step of declared) {
+      const { inputs } = (await import(path.join(ROOT, "scripts/check-steps", `${step}.mjs`))) as { inputs: { files: string[] } }
+      const files = spawnSync("git", ["ls-files", "-z", "--", ...inputs.files.filter((file) => !file.includes("node_modules")).map((file) => `:(glob)${file}`), ...inputs.files.map((file) => `:(glob)${file}/**`)], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }).stdout.split("\0").filter(Boolean)
+      expect(files.length, step).toBeGreaterThan(5)
+      const rows = CHECKS.filter(({ run }) => Array.isArray(run) && run.some((command) => command.includes(step)))
+      expect(rows.length, step).toBe(1)
+      const left = files.filter((file) => file !== "fixtures/README.md" && !pick([file]).some(({ check }) => check === rows[0]))
+      if (!["80-drt-pr", "81-lean-scenarios", "90-report-claims"].includes(step)) expect(left, step).toEqual([])
+      for (const file of left) {
+        expect(file, step).toMatch(/^packages\/(?:front|tsir|translate)\/src\//)
+        const run = pick([file]).flatMap(({ check }) => (Array.isArray(check.run) ? check.run.flat() : []))
+        expect(run, file).toContain("74-corpus-lean")
+        if (!file.startsWith("packages/translate/")) expect(run, file).toContain("72-tsir-goldens")
+      }
+    }
+  })
+
+  /** The checks of the sentinel that were red since 2026-12-24 for a reason of the code: a merge that brought it, what it changed, the check that sees it. */
+  it.each([
+    ["bd2c6d424", "T-P6-135", ["packages/drt/test/tsrunner.test.ts"], "static-steps", "82-lean-seam"],
+    ["62bd1a1b7", "T-P6-164", ["packages/translate/src/convert.ts"], "guards", "tests/declaration-lens-guard.test.ts"],
+    ["49d5dcb4b", "T-P6-209", ["lean/TsLean/String.lean"], "digest", "packages/cli/test/verify.test.ts"],
+    ["4284993a1", "T-P6-154", ["packages/front/test/a.test.ts"], "static-steps", "65-mutation"],
+    ["05ec8e284", "T-P6-234", ["packages/translate/src/convert.ts"], "cli-pins", "packages/cli/test/scale-bound.test.ts"],
+    ["ffeb83b91", "T-P6-309", ["packages/translate/test/unsound-programs.test.ts"], "source-rows", "tests/suite-record.test.ts"],
+    ["464e4f6f1", "T-P6-258", ["packages/front/test/a.test.ts"], "source-readers", "tests/vitest-projects.test.ts"],
+    ["f493a8ad4", "T-P6-363", ["scripts/record-tsir.mjs"], "source-rows", "packages/front/test/receiver-mutation.test.ts"],
+    ["38d7bd4b3", "T-P6-296", ["packages/translate/src/convert.ts"], "plan-state", "tests/unsound-programs-open-tasks.test.ts"],
+    ["38d7bd4b3", "T-P6-363", ["packages/translate/test/a.ts"], "source-readers", "tests/test-tree-purity.test.ts"],
+    ["718587e1f", "T-P6-367", ["packages/front/src/extract.ts"], "recorded-tsir", "scripts/record-tsir.mjs"],
+    ["c66ee8e08", "T-P6-293", ["packages/front/test/a.test.ts"], "source-rows", "tests/suite-record.test.ts"],
+    ["49fc35ff4", "T-P6-361", ["packages/front/src/lower/expr/call.ts"], "source-readers", "packages/tsir/test/spread-calls.test.ts"],
+  ])("red %s (%s) is seen before the merge", (_commit, _task, paths, name, word) => {
+    const { check, paths: own } = pick(paths).find((entry) => entry.check.name === name)!
+    const commands = typeof check.run === "function" ? check.run({ paths: own, task: "T-X-1" }) : check.run
+    expect(commands.flat()).toContain(word)
+  })
+
+  it("red db14dcb31, two branches green alone: what `main` gained makes the suite old", () => {
+    expect(affecting(CHECKS.find(({ name }) => name === "translate-suite")!, ["packages/translate/src/regex-term.ts"])).toHaveLength(1)
+  })
+
+  it("a contained check does not run beside the one that contains it, and a check that starts Lean brings the build", () => {
+    expect(names("packages/translate/src/a.ts")).toEqual(expect.arrayContaining(["digest", "cli-pins", "lean-build"]))
+    const withCli = names("packages/translate/src/a.ts", "packages/cli/src/a.ts")
+    expect(withCli).toContain("cli-suite")
+    expect(withCli).not.toContain("digest")
+    expect(withCli).not.toContain("cli-pins")
+    expect(names("packages/smt/test/a.test.ts")).toEqual([...FIRST, "smt-suite"])
+  })
+
+  it("a changed test of tests/ runs alone; one that is gone, or that this profile leaves out, runs nothing", () => {
+    const of = (file: string): string[][] => {
+      const { check, paths } = pick([file]).find(({ check: { name } }) => name === "changed-tests")!
+      return (check.run as (change: { paths: string[]; task: string }) => string[][])({ paths, task: "T-X-1" })
+    }
+    expect(of("tests/gate.test.ts")).toEqual([["node", "scripts/run-check.mjs", "--vitest-only", "tests/gate.test.ts"]])
+    expect(of("tests/gone.test.ts")).toEqual([])
+    expect(of("tests/mutation-runner.test.ts")).toEqual([])
+    expect(names("tests/gate.test.ts", "scripts/gate.mjs")).not.toContain("changed-tests")
+  })
+
+  it("what makes a result old: a path of the row, a path nobody knows, but not a document of the plan", () => {
+    const old = (name: string, file: string): boolean => affecting(CHECKS.find((check) => check.name === name)!, [file]).length === 1
+    expect(old("tsir-suite", "packages/tsir/src/a.ts")).toBe(true)
+    expect(old("tsir-suite", "packages/front/test/a.test.ts")).toBe(false)
+    expect(old("tsir-suite", "pnpm-lock.yaml")).toBe(true)
+    expect(old("guards", ".plan/TRACKER.md")).toBe(false)
+    expect(old("guards", "docs/a.md")).toBe(true)
+    expect(old("plan-state", ".plan/TRACKER.md")).toBe(true)
+  })
+})
+
+// --- the runner, on fake checks --------------------------------------------
+
+const dirs: string[] = []
+const children: ChildProcess[] = []
+afterEach(() => {
+  for (const child of children.splice(0)) child.kill("SIGKILL")
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+const git = (cwd: string, ...args: string[]): string => {
+  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd, encoding: "utf8" })
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`)
+  return result.stdout.trim()
+}
+const put = (dir: string, file: string, text: string): void => {
+  mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
+  writeFileSync(path.join(dir, file), text)
+}
+
+/** Each fake check notes its name in `ran.txt` beside the repositories, waits, and is red while the file `red-<name>` is there. */
+const FAKE = `
+import { appendFileSync, existsSync } from "node:fs"
+const [name, ms] = process.argv.slice(2)
+appendFileSync(process.env.GATE_NOTES + "/ran.txt", "start " + name + "\\n")
+console.log("output of " + name)
+await new Promise((done) => setTimeout(done, Number(ms)))
+appendFileSync(process.env.GATE_NOTES + "/ran.txt", "end " + name + "\\n")
+process.exit(existsSync(process.env.GATE_NOTES + "/red-" + name) ? 1 : 0)
+`
+const RULES = `
+import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-rules.mjs"))}
+export const { ALWAYS, CODE, CONFIG_ROWS, isPlan } = real
+const fake = (name, ms = 0) => ["node", "fake.mjs", name, String(ms)]
+export const FRONT_SUITE = { whole: [fake("whole")], first: [fake("first")], stress: [fake("stress", 1500)] }
+export const CHECKS = [
+  { name: "slow-quick", first: true, seconds: 9, when: ALWAYS, reads: CODE, run: [fake("slow-quick")], why: "w" },
+  { name: "plan", first: true, seconds: 1, when: ALWAYS, run: ({ task }) => [["node", "fake.mjs", "plan", "0", task]], why: "w" },
+  { name: "lean-build", seconds: 5, when: ["lean/"], run: [fake("lean-build", 200)], why: "w" },
+  { name: "a", seconds: 30, builds: true, when: ["a/"], reads: ["shared/"], run: [fake("a", 700)], why: "the reason of a" },
+  { name: "b", seconds: 20, when: ["b/"], reads: ["shared/"], run: [fake("b", 700)], why: "w" },
+  { name: "shared", seconds: 20, when: ["shared/"], run: [fake("shared")], why: "w" },
+  { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
+]
+const enough = [".plan/", ".tasks/", "ran", CONFIG_ROWS]
+export const unknownPaths = (paths) => real.unknownPaths(paths, CHECKS, enough)
+export const pick = (paths) => real.pick(paths, CHECKS, enough)
+export const affecting = (check, paths) => real.affecting(check, paths, CHECKS, enough)
+`
+const CHECK_PLAN = `
+import { appendFileSync, existsSync, writeFileSync } from "node:fs"
+appendFileSync(process.env.GATE_NOTES + "/ran.txt", process.argv[2] + (existsSync(".git/tsl-main.lock/owner") ? " locked" : " NOT LOCKED") + "\\n")
+if (process.argv[2] === "--write") for (const dir of [".plan", ".tasks"]) writeFileSync(dir + "/TRACKER.md", "made again\\n")
+`
+const HEAVY = `
+import { existsSync } from "node:fs"
+process.exit(existsSync(process.env.GATE_NOTES + "/first-is-enough") ? 0 : 3)
+`
+const TASK_FILE = ".plan/phases/P0/tasks/T-P0-01-x.md"
+
+interface World {
+  readonly dir: string
+  readonly primary: string
+  readonly work: string
+  readonly gate: (...args: string[]) => { status: number | null; out: string }
+  readonly start: (...args: string[]) => ChildProcess
+  /** What ran since the last call. */
+  readonly ran: () => string[]
+  readonly commit: (cwd: string, files: Record<string, string>) => string
+}
+
+function world(files: Record<string, string> = { "a/x": "1" }): World {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gate-"))
+  dirs.push(dir)
+  const primary = path.join(dir, "main")
+  const work = path.join(dir, "work")
+  mkdirSync(primary)
+  git(primary, "init", "-q", "-b", "main")
+  git(primary, "config", "user.name", "t")
+  git(primary, "config", "user.email", "t@example.invalid")
+  put(primary, "fake.mjs", FAKE)
+  for (const file of ["scripts/gate.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/stress-lane.mjs"]) {
+    put(primary, file, "")
+    copyFileSync(path.join(ROOT, file), path.join(primary, file))
+  }
+  put(primary, "scripts/lib/gate-rules.mjs", RULES)
+  put(primary, "scripts/check-plan.mjs", CHECK_PLAN)
+  put(primary, "scripts/heavy.mjs", HEAVY)
+  put(primary, ".gitignore", ".tmp/\n")
+  put(primary, "vitest.config.ts", "export const SPAWNING_TESTS = [\n]\nexport default {}\n")
+  put(primary, TASK_FILE, "---\nid: T-P0-01\nstatus: review\n---\n")
+  put(primary, ".plan/TRACKER.md", "old\n")
+  put(primary, ".tasks/TRACKER.md", "old\n")
+  const commit = (cwd: string, contents: Record<string, string>): string => {
+    for (const [file, text] of Object.entries(contents)) put(cwd, file, text)
+    git(cwd, "add", "-A")
+    git(cwd, "commit", "-q", "-m", "c\n\nCo-Authored-By: A <a@example.invalid>")
+    return git(cwd, "rev-parse", "HEAD")
+  }
+  commit(primary, { "a/x": "0", "b/x": "0", "shared/x": "0", "front/x": "0" })
+  git(primary, "worktree", "add", "-q", "-b", "tsl/T-P0-01-x", work)
+  commit(work, files)
+  const env = { ...process.env, GATE_NOTES: dir }
+  return {
+    dir,
+    primary,
+    work,
+    gate: (...args) => {
+      const { status, stdout, stderr } = spawnSync("node", ["scripts/gate.mjs", ...args], { cwd: work, encoding: "utf8", env })
+      return { status, out: stdout + stderr }
+    },
+    start: (...args) => {
+      const child = spawn("node", ["scripts/gate.mjs", ...args], { cwd: work, stdio: "ignore", env })
+      children.push(child)
+      return child
+    },
+    ran: () => {
+      const notes = path.join(dir, "ran.txt")
+      if (!existsSync(notes)) return []
+      const lines = readFileSync(notes, "utf8").trim().split("\n")
+      rmSync(notes)
+      return lines
+    },
+    commit,
+  }
+}
+const started = (lines: string[]): string[] => lines.filter((line) => line.startsWith("start ")).map((line) => line.slice(6))
+const DONE = { [TASK_FILE]: "---\nid: T-P0-01\nstatus: done\n---\n" }
+const until = async (ready: () => boolean): Promise<void> => {
+  const end = Date.now() + 60_000
+  while (!ready()) {
+    if (Date.now() > end) throw new Error("waited for a minute")
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+}
+
+describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
+  it("runs the quick checks, then the build of Lean, then the others side by side, and keeps what it judged", () => {
+    const { gate, ran } = world({ "a/x": "1", "b/x": "1" })
+    const first = gate()
+    expect(first.out).toMatch(/GREEN: 5 checks on tree [0-9a-f]{9}/)
+    expect(first.status).toBe(0)
+    const lines = ran()
+    expect(started(lines).slice(0, 3).sort()).toEqual(["lean-build", "plan", "slow-quick"])
+    const at = (line: string): number => lines.indexOf(line)
+    expect(at("start lean-build")).toBeGreaterThan(Math.max(at("end plan"), at("end slow-quick")))
+    expect(Math.min(at("start a"), at("start b"))).toBeGreaterThan(at("end lean-build"))
+    expect(Math.max(at("start a"), at("start b"))).toBeLessThan(Math.min(at("end a"), at("end b")))
+    expect(gate().status).toBe(0)
+    expect(ran()).toEqual([])
+  })
+
+  it("a red quick check stops the gate, with its output; the next call runs it again and the rest", () => {
+    const { dir, gate, ran } = world()
+    writeFileSync(path.join(dir, "red-plan"), "")
+    const { status, out } = gate()
+    expect(status).toBe(1)
+    expect(out).toContain("output of plan")
+    expect(started(ran()).sort()).toEqual(["plan", "slow-quick"])
+    rmSync(path.join(dir, "red-plan"))
+    expect(gate().status).toBe(0)
+    expect(started(ran())).toEqual(["plan", "lean-build", "a"])
+  })
+
+  it("a red later check is red, and stays the only one to run", () => {
+    const { dir, gate, ran } = world({ "a/x": "1", "b/x": "1" })
+    writeFileSync(path.join(dir, "red-b"), "")
+    expect(gate().status).toBe(1)
+    expect(started(ran())).toEqual(expect.arrayContaining(["a", "b"]))
+    expect(gate().status).toBe(1)
+    expect(started(ran())).toEqual(["b"])
+  })
+
+  it("after a change only what it can affect runs again, after a rebase too", () => {
+    const { primary, work, gate, ran, commit } = world({ "a/x": "1", "b/x": "1" })
+    gate()
+    ran()
+    commit(work, { "b/x": "2" })
+    expect(gate().status).toBe(0)
+    expect(started(ran())).toEqual(["plan", "slow-quick", "b"])
+    commit(primary, { "shared/x": "1" })
+    const behind = gate()
+    expect(behind.status).toBe(3)
+    expect(behind.out).toContain("main has gained 1 file(s) outside the plan (shared/x")
+    git(work, "rebase", "-q", "main")
+    expect(gate().status).toBe(0)
+    // `shared` itself is no check of this change: main has it.
+    expect(started(ran()).sort()).toEqual(["a", "b", "plan", "slow-quick"])
+  })
+
+  it("a path no rule knows runs everything and is named; a row of a list in vitest.config.ts is known, another edit of it is not", () => {
+    const { work, gate, commit } = world({ "vitest.config.ts": 'export const SPAWNING_TESTS = [\n  "tests/a.test.ts",\n]\nexport default {}\n' })
+    const listed = (): string[] => gate("--list").out.split("\n").flatMap((line) => /^\w+ +([\w-]+): asked for/.exec(line)?.[1] ?? [])
+    expect(listed()).toEqual(["slow-quick", "plan"])
+    commit(work, { "vitest.config.ts": "export const SPAWNING_TESTS = [\n]\nexport default { threads: 1 }\n" })
+    expect(listed()).toEqual(["slow-quick", "plan", "lean-build", "a", "b", "shared", "front-suite"])
+    expect(gate("--list").out).toContain("no rule knows vitest.config.ts: every check runs")
+  })
+
+  it("--list runs nothing and gives the reason and the state of each check", () => {
+    const { gate, ran } = world()
+    expect(gate("--list").out).toMatch(/missing +a: asked for by a\/x\n +the reason of a\n +never run here/)
+    expect(ran()).toEqual([])
+    gate()
+    expect(gate("--list").out).toMatch(/green +a: asked for/)
+  })
+
+  it("refuses a worktree with an edit, a branch without a change, and a branch that names no task", () => {
+    const { work, gate, ran } = world()
+    writeFileSync(path.join(work, "a/x"), "edit")
+    expect(gate()).toEqual({ status: 3, out: expect.stringContaining("commit first") })
+    git(work, "checkout", "-q", "a/x")
+    git(work, "branch", "-m", "no-task")
+    expect(gate()).toEqual({ status: 3, out: expect.stringContaining("--task") })
+    expect(gate("--list", "--task", "T-P0-01").status).toBe(0)
+    git(work, "reset", "-q", "--hard", "main")
+    expect(gate("--task", "T-P0-01")).toEqual({ status: 3, out: expect.stringContaining("no change to main") })
+    expect(gate("--merge", "--list").status).toBe(2)
+    expect(gate("--unknown").status).toBe(2)
+    expect(ran()).toEqual([])
+  })
+
+  it("a check whose files change while it runs has no result", async () => {
+    const { dir, work, gate, start } = world()
+    const child = start()
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    const notes = path.join(dir, "ran.txt")
+    await until(() => existsSync(notes) && readFileSync(notes, "utf8").includes("start a\n"))
+    writeFileSync(path.join(work, "a/x"), "edit")
+    expect(await ended).toBe(1)
+    git(work, "checkout", "-q", "a/x")
+    expect(gate("--list").out).toMatch(/missing +a:/)
+    expect(gate("--list").out).toMatch(/green +plan:/)
+  })
+
+  it("a gate that is ended ends its checks, leaves no result, and a second one beside it is refused", async () => {
+    const { dir, gate, start, ran } = world()
+    const child = start()
+    const notes = path.join(dir, "ran.txt")
+    await until(() => existsSync(notes) && readFileSync(notes, "utf8").includes("start a\n"))
+    expect(gate()).toEqual({ status: 3, out: expect.stringContaining("another gate runs in this worktree: a") })
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    child.kill("SIGTERM")
+    expect(await ended).toBe(143)
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    expect(ran()).not.toContain("end a")
+    expect(gate("--list").out).toMatch(/missing +a:[^\n]*\n[^\n]*\n +it was interrupted/)
+  })
+
+  it("the front suite: whole when `heavy.mjs --parts` says so, else its first part, and the merge does not wait for the stress part", () => {
+    const { dir, work, gate, ran, commit } = world({ "front/x": "1", ...DONE })
+    expect(gate().status).toBe(0)
+    expect(started(ran())).toContain("whole")
+    writeFileSync(path.join(dir, "first-is-enough"), "")
+    // A whole run that is still good answers for both parts.
+    expect(gate().status).toBe(0)
+    expect(ran()).toEqual([])
+    commit(work, { "front/x": "2" })
+    const parts = gate()
+    expect(parts.status).toBe(0)
+    expect(parts.out).toContain("--wait")
+    expect(started(ran())).toEqual(expect.arrayContaining(["first", "stress"]))
+    const merged = gate("--merge")
+    expect(merged.out).toContain("MERGED T-P0-01")
+    expect(gate("--wait")).toEqual({ status: 0, out: expect.stringContaining("green front-stress") })
+  })
+
+  it("a red stress part refuses the merge when it is known, and --wait says that main is red; --whole-front asks nobody", () => {
+    const { dir, gate, ran } = world({ "front/x": "1", ...DONE })
+    writeFileSync(path.join(dir, "first-is-enough"), "")
+    writeFileSync(path.join(dir, "red-stress"), "")
+    expect(gate().status).toBe(0)
+    expect(gate("--wait")).toEqual({ status: 1, out: expect.stringContaining("RED, and so is main") })
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringContaining("red front-stress") })
+    ran()
+    expect(gate("--whole-front").status).toBe(0)
+    expect(started(ran())).toEqual(["whole"])
+    expect(gate("--merge").out).toContain("MERGED")
+  })
+})
+
+describe("node scripts/gate.mjs --merge (T-P6-385)", { timeout: 120_000 }, () => {
+  it("merges what was judged under the lock, with both trackers and the authors of the task", () => {
+    const { primary, work, gate, ran } = world({ "a/x": "1", ...DONE })
+    gate()
+    ran()
+    const { status, out } = gate("--merge")
+    expect(out).toContain("MERGED T-P0-01")
+    expect(status).toBe(0)
+    expect(ran()).toEqual(["--write locked", "--check-trackers locked"])
+    expect(git(primary, "rev-parse", "main~1")).toBe(git(work, "rev-parse", "HEAD"))
+    expect(git(primary, "log", "-1", "--format=%B")).toBe("T-P0-01: regenerate both trackers (done)\n\nCo-Authored-By: A <a@example.invalid>")
+    expect(git(primary, "status", "--porcelain")).toBe("")
+    expect(readFileSync(path.join(primary, ".tasks/TRACKER.md"), "utf8")).toBe("made again\n")
+    expect(existsSync(path.join(primary, ".git/tsl-main.lock"))).toBe(false)
+  })
+
+  /** Each row makes one thing wrong after a green gate; nothing may reach main. */
+  it.each<[string, (made: World) => void, RegExp]>([
+    ["main gained code", ({ primary, commit }) => commit(primary, { "b/x": "1" }), /main has gained 1 file/],
+    ["main gained code beside a plan commit", ({ primary, commit }) => [commit(primary, { "b/x": "1" }), commit(primary, { ".plan/a.md": "1" })], /main has gained 1 file/],
+    ["the tree is another one", ({ work, commit }) => commit(work, { "a/x": "2" }), /not judged[^]*stale a: since then a\/x/],
+    ["the tree asks for one more check", ({ work, commit }) => commit(work, { "b/x": "2" }), /missing b: never run here/],
+    ["an edit is not committed", ({ work }) => writeFileSync(path.join(work, "a/x"), "2"), /commit first/],
+    ["a new file is not committed", ({ work }) => writeFileSync(path.join(work, "a/y"), "2"), /commit first/],
+    ["the task is not done", ({ work, commit }) => commit(work, { [TASK_FILE]: "---\nstatus: review\n---\n" }), /status of T-P0-01 is review/],
+    ["the plan conflicts", ({ primary, commit }) => commit(primary, { [TASK_FILE]: "---\nstatus: claimed\n---\n" }), /conflict/],
+    ["the task is unknown", ({ work }) => git(work, "branch", "-m", "tsl/T-P0-09-x"), /0 task files of T-P0-09/],
+    ["the primary checkout is elsewhere", ({ primary }) => git(primary, "switch", "-q", "-c", "other"), /not on main/],
+    ["the primary checkout has an edit in the way", ({ primary }) => writeFileSync(path.join(primary, "a/x"), "mine"), /merge --ff-only/],
+  ])("refuses when %s", (_title, spoil, message) => {
+    const made = world({ "a/x": "1", ...DONE })
+    expect(made.gate().status).toBe(0)
+    spoil(made)
+    const before = git(made.primary, "rev-parse", "main")
+    const { status, out } = made.gate("--merge")
+    expect(out).toMatch(message)
+    expect(status).toBe(3)
+    expect(git(made.primary, "rev-parse", "main")).toBe(before)
+    expect(existsSync(path.join(made.primary, ".git/tsl-main.lock"))).toBe(false)
+    expect(existsSync(path.join(made.primary, ".git/worktrees/work/rebase-merge"))).toBe(false)
+  })
+
+  it("refuses without a gate, after a red one, and in the primary checkout", () => {
+    const { dir, primary, gate } = world({ "a/x": "1", ...DONE })
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(/missing slow-quick[^]*missing a/) })
+    writeFileSync(path.join(dir, "red-a"), "")
+    gate()
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(/not judged, run the gate:\n {2}red a: [^\n]*\n$/) })
+    const there = spawnSync("node", ["scripts/gate.mjs", "--merge", "--task", "T-P0-01"], { cwd: primary, encoding: "utf8", env: { ...process.env, GATE_NOTES: dir } })
+    expect(there.stderr).toContain("primary checkout")
+    expect(there.status).toBe(3)
+  })
+
+  it("over a plan commit of main it rebases and runs again only what reads the plan; red there, it refuses", () => {
+    const { dir, primary, gate, ran, commit } = world({ "a/x": "1", ...DONE })
+    gate()
+    ran()
+    commit(primary, { ".plan/other.md": "1" })
+    writeFileSync(path.join(dir, "red-plan"), "")
+    const red = gate("--merge")
+    expect(red.out).toContain("red on the plan as it is now")
+    expect(red.status).toBe(3)
+    expect(started(ran())).toEqual(["plan"])
+    rmSync(path.join(dir, "red-plan"))
+    expect(gate().status).toBe(0)
+    commit(primary, { ".plan/other.md": "2" })
+    ran()
+    expect(gate("--merge").out).toContain("MERGED")
+    expect(ran()).toEqual(["start plan", "end plan", "--write locked", "--check-trackers locked"])
+  })
+
+  it("waits for a lock it did not make and leaves it alone; code that reached main meanwhile refuses the merge", async () => {
+    const { primary, start, gate, commit } = world({ "a/x": "1", ...DONE })
+    gate()
+    const lock = path.join(primary, ".git/tsl-main.lock")
+    mkdirSync(lock)
+    writeFileSync(path.join(lock, "owner"), "other")
+    const child = start("--merge")
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+    expect(child.exitCode).toBe(null)
+    expect(readFileSync(path.join(lock, "owner"), "utf8")).toBe("other")
+    const theirs = commit(primary, { "b/x": "1" })
+    rmSync(lock, { recursive: true })
+    expect(await ended).toBe(3)
+    expect(git(primary, "rev-parse", "main")).toBe(theirs)
+    expect(existsSync(lock)).toBe(false)
+  })
+})

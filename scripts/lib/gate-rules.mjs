@@ -15,7 +15,8 @@
  *
  * A pattern is a path. `*` stands for a part of one name, and a `/` at the end for everything in that folder.
  * A PATH THAT NO ROW KNOWS ASKS FOR EVERY CHECK. So a file that decides how everything runs has no row, on purpose: the lockfile, a
- * `package.json`, a `tsconfig`, `vitest.config.ts` (but see `CONFIG_ROWS`), `lakefile.toml`, `lean-toolchain`.
+ * `package.json`, a `tsconfig`, `vitest.config.ts` (but see `CONFIG_ROWS`), `lakefile.toml`, `lean-toolchain`. And the corpus: 85 test
+ * files and most check-steps read `fixtures/apps/`.
  *
  * `main` turned red by a merge that this table let pass: a row is missing. Add it, and the change to tests/gate.test.ts.
  */
@@ -38,15 +39,19 @@ const suite = (name, ...flags) => queued(vitest(`packages/${name}`), ...flags)
 /** Of these test files, those that are there and that this check profile runs. */
 const runnable = (files) => files.filter((file) => file.endsWith(".test.ts") && existsSync(file) && !excludedTests(checkProfile()).includes(file))
 
-const SOURCES = "packages/*/src/"
+/** Each package by name: a new one has no suite in this table yet, so it asks for everything. */
+const SOURCES = ["cli", "drt", "front", "smt", "translate", "tsir"].map((name) => `packages/${name}/src/`)
 const FRONT = "packages/front/src/"
 const TSIR = "packages/tsir/src/"
 const TRANSLATE = "packages/translate/src/"
 const CLI = "packages/cli/src/"
-const APPS = "fixtures/apps/"
-const GOLDEN = "fixtures/golden/"
-/** The inputs shared by the check-steps that run the whole pipeline (`export const inputs` of the step). */
-const PIPELINE = [SOURCES, "lean/"]
+/**
+ * The steps about the corpus (80, 81, 90) also declare the source of the front end and the translator. But those reach them only through
+ * the corpus as TSIR and as Lean, which is committed, and compared with what the source gives now by steps 72 and 74. So either a
+ * committed file changed, and asks for them, or they see what they saw before.
+ */
+const ON_THE_CORPUS = [CLI, "packages/drt/src/", "packages/smt/src/", "lean/"]
+const ON_FOREIGN_PROJECTS = [...SOURCES, "lean/", "fixtures/generality/"]
 
 export const FRONT_SUITE = { whole: [suite("front")], first: [suite("front", "--part", "first")], stress: [suite("front", "--part", "stress")] }
 
@@ -93,28 +98,36 @@ export const CHECKS = [
   },
   // --- before the first Lean run ---
   {
-    name: "lean-build", seconds: 30, when: ["lean/", "proof/"], reads: [CLI],
-    run: [queued(["lake", "build", "EffectLean", "TsLean", "TsLean.Examples", "TsLeanCorpus", "TsLeanProofs", "tsl-oracle"])],
-    why: "The Lean libraries build, and everything that starts Lean beside another check finds them built.",
+    name: "lean-build", seconds: 50, when: [TRANSLATE, TSIR, "lean/", "proof/", "scripts/lib/lean-run.mjs", "scripts/check-lean-axioms.mjs"], reads: [CLI],
+    run: [steps("50-lake-tslean", "52-lake-tslean-examples", "75-lake-corpus", "76-lake-proofs", "80-lake-oracle")],
+    why: "The Lean library, the corpus and the proofs build, and every check that starts Lean beside another one finds them built.",
   },
   // --- side by side ---
   {
-    name: "recorded-tsir", seconds: 60, when: ["packages/front/", "packages/tsir/", "packages/translate/test/recorded/", "scripts/record-tsir.mjs"], reads: ["packages/translate/test/"],
+    name: "spec-readers", seconds: 60, builds: true, when: ["spec/"], reads: ["packages/", "lean/", "scripts/"],
+    run: [
+      queued(vitest(...["construct-coverage", "ownership-corpus", "ownership-realm", "t-p5-17-effect-sequential-assumption"].map((name) => `packages/front/test/${name}.test.ts`), "packages/translate/test/elaboration-depth-spec.test.ts", "packages/tsir/test/schema.test.ts", "tests/check-builtin-ids.test.ts")),
+      queued(vitest("packages/cli/test/report.test.ts", "packages/cli/test/drt-zones.test.ts", "-t", "EL-COMP-013 section 7|is the limit the spec states|runs exactly the zones of spec 007")),
+    ],
+    why: "The tests that hold a sentence or a table of spec/ against the code (from the records of what each test reads).",
+  },
+  {
+    name: "recorded-tsir", seconds: 60, when: [FRONT, "packages/front/test/", TSIR, "packages/translate/test/recorded/", "scripts/record-tsir.mjs"], reads: ["packages/translate/test/"],
     run: [queued(["node", "scripts/record-tsir.mjs", "--check"])],
     why: "The recorded TSIR the tests of the translator read is what the front end gives now. Stale: `--all`, and the handoff says what changed (red 718587e1f). It also stands for the suite of packages/translate when only packages/front changed.",
   },
   {
-    name: "outcomes", seconds: 125, when: [FRONT, TSIR, CLI, APPS, GOLDEN, "fixtures/tsconfig.json", "fixtures/assumptions/", "fixtures/corpus/", ".reports/tsl/census/qadi.json", "scripts/*census*", "scripts/qadi-*", "scripts/check-assumptions*", "scripts/check-determinism.mjs", "scripts/gen-tsir-goldens.mjs"], reads: [SOURCES],
+    name: "outcomes", seconds: 125, when: [FRONT, TSIR, CLI, ".reports/tsl/census/qadi.json", "scripts/*census*", "scripts/qadi-*", "scripts/check-assumptions*", "scripts/check-determinism.mjs", "scripts/gen-tsir-goldens.mjs"], reads: [...SOURCES],
     run: [steps("14-determinism", "71-census-freshness", "71-tsir-determinism", "72-tsir-goldens", "73-assumptions")],
     why: "What the front end extracts, refuses and assumes, on the corpus and the qadi census.",
   },
   {
-    name: "corpus-lean", seconds: 60, builds: true, when: [FRONT, TSIR, TRANSLATE, CLI, "packages/drt/src/", "lean/", "proof/", APPS, GOLDEN, "packages/translate/test/fixtures/loops/", "packages/translate/test/fixtures/date-local-time/", "scripts/gen-*", "scripts/grids/", "scripts/check-lean-axioms.mjs", "scripts/lib/lean-run.mjs"],
-    run: [steps("49-lean-grids", "50-lake-tslean", "51-lake-tslean-tests", "52-lake-tslean-examples", "53-loop-examples", "75-lake-corpus", "76-lake-proofs", "78-lean-determinism", "80-lake-oracle")],
-    why: "What the translator emits is accepted by Lean, and the proofs about it and about the library still hold.",
+    name: "lean-steps", seconds: 45, builds: true, when: [FRONT, TSIR, TRANSLATE, CLI, "packages/drt/src/", "lean/", "proof/", "packages/translate/test/fixtures/loops/", "packages/translate/test/fixtures/date-local-time/", "scripts/gen-*", "scripts/grids/", "scripts/check-lean-axioms.mjs", "scripts/lib/lean-run.mjs"],
+    run: [steps("49-lean-grids", "51-lake-tslean-tests", "53-loop-examples", "78-lean-determinism")],
+    why: "What the translator emits is the same twice and as committed, and the tests of the Lean library hold.",
   },
   {
-    name: "digest", seconds: 50, builds: true, when: [SOURCES, "lean/", "proof/", APPS, GOLDEN, "packages/cli/test/golden/"], reads: [".reports/tsl/", "fixtures/", "scripts/lib/"],
+    name: "digest", seconds: 50, builds: true, when: [...SOURCES, "lean/", "proof/", "packages/cli/test/golden/"], reads: [".reports/tsl/", "fixtures/", "scripts/lib/"],
     run: [queued(vitest("packages/cli/test/verify.test.ts", "-t", "exits 0, writes a schema-valid report"))], within: "cli-suite",
     why: "The report counts every declaration of the Lean libraries, so a new lemma moves its digest (red 49d5dcb4b). Regenerate it with its §8 generator and say what moved.",
   },
@@ -124,12 +137,12 @@ export const CHECKS = [
     why: "Two tests of packages/cli pin what the front end and the translator make of a source together (red 05ec8e284).",
   },
   ...[
-    ["drt-pr", "80-drt-pr", 57, [APPS, GOLDEN, ".reports/tsl/drt/pr.json"], "Node and the Lean oracle agree on the exported functions of the corpus."],
-    ["lean-scenarios", "81-lean-scenarios", 83, ["packages/cli/test/fixtures/lean/", "scripts/lean-scenarios.mjs"], "The runs of Lean that the command line has to survive."],
-    ["generality-census", "88-census-generality-fresh", 111, ["fixtures/generality/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-generality.mjs", "scripts/lib/qadi-snapshot.mjs"], "The committed census of the foreign projects is what the pipeline gives now."],
-    ["generality-proofs", "89-generality-proofs", 99, ["proof/", "fixtures/generality/"], "The proofs about the foreign projects hold for what the pipeline emits now."],
-    ["report-claims", "90-report-claims", 164, ["proof/", "fixtures/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], "Each claim of the report survives the check that reads it."],
-  ].map(([name, step, seconds, own, why]) => ({ name, seconds, builds: true, when: [...PIPELINE, ...own], run: [steps(step)], why })),
+    ["drt-pr", "80-drt-pr", 57, [...ON_THE_CORPUS, ".reports/tsl/drt/pr.json"], "Node and the Lean oracle agree on the exported functions of the corpus."],
+    ["lean-scenarios", "81-lean-scenarios", 83, [...ON_THE_CORPUS, "packages/cli/test/fixtures/lean/", "scripts/lean-scenarios.mjs"], "The runs of Lean that the command line has to survive."],
+    ["generality-census", "88-census-generality-fresh", 111, [...ON_FOREIGN_PROJECTS, ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-generality.mjs", "scripts/lib/qadi-snapshot.mjs"], "The committed census of the foreign projects is what the pipeline gives now."],
+    ["generality-proofs", "89-generality-proofs", 99, [...ON_FOREIGN_PROJECTS, "proof/"], "The proofs about the foreign projects hold for what the pipeline emits now."],
+    ["report-claims", "90-report-claims", 164, [...ON_THE_CORPUS, "proof/", "fixtures/generality/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], "Each claim of the report survives the check that reads it."],
+  ].map(([name, step, seconds, when, why]) => ({ name, seconds, builds: true, when, reads: SOURCES, run: [steps(step)], why })),
   {
     name: "front-suite", seconds: 600, when: ["packages/front/src/", "packages/front/test/", TSIR], reads: ["packages/tsir/test/", "packages/translate/", CLI, "fixtures/", "spec/"],
     run: FRONT_SUITE.whole,
@@ -149,7 +162,7 @@ export const CHECKS = [
     run: [suite("drt")], why: "The suite of a package the change touches.",
   },
   {
-    name: "tsir-suite", seconds: 20, when: ["packages/tsir/src/", "packages/tsir/test/"], reads: [SOURCES, "fixtures/golden/", "spec/", ".reports/", "lean/TsLean/"],
+    name: "tsir-suite", seconds: 20, when: ["packages/tsir/src/", "packages/tsir/test/"], reads: [...SOURCES, "fixtures/golden/", "spec/", ".reports/", "lean/TsLean/"],
     run: [suite("tsir")], why: "The suite of a package the change touches.",
   },
   {
@@ -166,6 +179,11 @@ export const CHECKS = [
     why: "The tests of tests/ are about the scripts, and one script serves many. Under the list of known failures, as in the full check.",
   },
   {
+    name: "drt-mutation", seconds: 300, builds: true, when: ["scripts/drt-mutation.mjs"], reads: ["packages/", "lean/", "tests/"],
+    run: [queued(["env", "TSL_CHECK_PROFILE=local", ...vitest("tests/drt-mutation-post-state.test.ts")])],
+    why: "The one test of the mutants of the DRT harness; the profile of every other run leaves it out (PROTOCOL §7, D-21).",
+  },
+  {
     name: "changed-steps", seconds: 60, builds: true, when: ["scripts/check-steps/"], reads: CODE,
     run: ({ paths }) => {
       const names = paths.map((file) => /^scripts\/check-steps\/(\d\d-.+)\.mjs$/.exec(file)?.[1]).filter((name) => name !== undefined && name !== "68-test-time-budget" && existsSync(`scripts/check-steps/${name}.mjs`))
@@ -176,7 +194,7 @@ export const CHECKS = [
 ]
 
 /** Paths that ask for nothing beyond the checks that always run: documents, evidence, and rows of lists those checks read. */
-export const ALWAYS_IS_ENOUGH = [".plan/", ".tasks/", ".reports/", ".research/", "docs/", "spec/", "fixtures/README.md", "fixtures/ownership/", "fixtures/negative/", CONFIG_ROWS]
+export const ALWAYS_IS_ENOUGH = [".plan/", ".tasks/", ".reports/", ".research/", "docs/", "spec/", "fixtures/README.md", CONFIG_ROWS]
 
 const compiled = new Map()
 function matches(pattern, file) {

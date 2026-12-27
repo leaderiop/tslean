@@ -381,6 +381,7 @@ export const SPAWNING_TESTS = [
   "tests/check-plan.test.ts",
   "tests/check-slots.test.ts",
   "tests/hand-mutants.test.ts",
+  "tests/gate.test.ts",
   "tests/heavy-queue.test.ts",
   "tests/load-flakes.test.ts",
   "tests/check-step-10-adapter.test.ts",
@@ -436,6 +437,7 @@ export const LONGEST_FIRST: readonly string[] = [
   "packages/front/test/lower-panic-queries.test.ts",
   "packages/front/test/lower-panic.test.ts",
   "packages/cli/test/verify-project.test.ts",
+  "tests/recorded-tsir-fresh.test.ts",
   "packages/translate/test/oracle-native.test.ts",
   "packages/translate/test/name-capture.test.ts",
 ]

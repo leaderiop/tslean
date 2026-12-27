@@ -155,7 +155,7 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
 
 function environment() {
   mkdirSync(path.join(root, ".tmp"), { recursive: true })
-  return { ...process.env, TMPDIR: path.join(root, ".tmp"), TSL_PARTIAL_OK: "1", PATH: `${path.join(os.homedir(), ".elan", "bin")}:${process.env.PATH}` }
+  return { ...process.env, TMPDIR: path.join(root, ".tmp"), TSL_PARTIAL_OK: "1" }
 }
 
 async function runCheck({ name, check, commands }) {
