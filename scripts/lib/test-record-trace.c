@@ -16,7 +16,7 @@
  * C++. So the calls are caught in the kernel's own interface: a seccomp filter stops only the calls below, ptrace reads
  * their paths. A path is written as the kernel finds it, at the time of the call: absolute, and without a symbolic link or
  * `..` in its folders (a test removes its own folders, so later nobody could tell where a link in them went). When the path
- * itself is a link, or an opened file is somewhere else, the second path is where it leads.
+ * itself is a link, or an opened file is somewhere else, the second path is where it leads. A link in its folders is a record of its own.
  *
  * Each record is written once, at its first time. A second one says nothing new: what was read stays read, and what the
  * command wrote itself stays its own.
@@ -44,6 +44,7 @@
 #include <sys/prctl.h>
 #include <sys/ptrace.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/uio.h>
 #include <sys/un.h>
@@ -295,12 +296,38 @@ static void peer(pid_t tid, const uint64_t *args, int at, char *to, size_t size)
   else if (address.sun_family != AF_UNSPEC && address.sun_family != AF_NETLINK) snprintf(to, size, "family:%d", address.sun_family);
 }
 
+/* The links in the folders of a path are asked about too, each at its own place: turned elsewhere, the same path is another file. */
+static void folder_links(const char *path, int depth) {
+  char part[PATH_MAX + 64], place[PATH_MAX + 64], end[PATH_MAX];
+  struct stat found;
+  snprintf(part, sizeof part, "%s", path);
+  for (char *cut = strchr(part + 1, '/'); cut != NULL; cut = strchr(cut + 1, '/')) {
+    *cut = 0;
+    if (lstat(part, &found) != 0) return;
+    if (S_ISLNK(found.st_mode)) {
+      find(part, place, sizeof place, end);
+      put('s', 0, place, "");
+      /* It can lead to another link, or through one. */
+      char target[PATH_MAX], next[2 * PATH_MAX + 128];
+      ssize_t length = readlink(part, target, sizeof target - 1);
+      if (length <= 0 || depth > 40) continue;
+      target[length] = 0;
+      char *name = strrchr(place, '/');
+      if (name != NULL) *name = 0;
+      snprintf(next, sizeof next, "%s/%s/", target[0] == '/' ? "" : place, target);
+      if (strlen(next) < PATH_MAX) folder_links(next, depth + 1);
+    }
+    *cut = '/';
+  }
+}
+
 /* A path of the traced program, in place; `end` as in `find`. */
 static void resolve(char *path, char *end) {
   char found[PATH_MAX + 64];
   /* `/proc/self` is another process here. */
   if (path[0] == 0 || strncmp(path, "/proc/", 6) == 0) return;
   find(path, found, sizeof found, end);
+  if (strcmp(found, path) != 0) folder_links(path, 0);
   snprintf(path, PATH_MAX + 64, "%s", found);
 }
 

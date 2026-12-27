@@ -24,6 +24,8 @@ const counts = { passed: 0, failed: 0, skipped: 0 }
 for (const module of testModules) for (const each of module.children.allTests()) counts[each.result().state] = (counts[each.result().state] ?? 0) + 1
 const green = unhandledErrors.length === 0 && testModules.length === 1 && testModules[0].state() === "passed" && counts.failed === 0
 await vitest.close()
-console.log(JSON.stringify(counts))
+// Green at the second try is not what another run with the same inputs has to do: the caller keeps no record of it.
+const retried = testModules.flatMap((module) => [...module.children.allTests()]).filter((each) => (each.diagnostic()?.retryCount ?? 0) > 0).length
+console.log(JSON.stringify({ ...counts, retried }))
 // A test may leave a handle open; vitest ends its own run the same way.
 process.exit(green ? 0 : 1)

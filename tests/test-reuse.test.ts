@@ -8,7 +8,8 @@ import { record } from "../packages/translate/test/support/lean-probe-cache.ts"
 import { greenCounts } from "../scripts/lib/suite-record.mjs"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { buildTracer, keyMaker, readRecord, sharedPart, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
-import { DAILY_MS, FRESH_TESTS, isOfMain, offReason, resultsOf, startReuse, turnOn } from "../scripts/lib/test-reuse.mjs"
+import { installedPackages } from "../scripts/lib/record-key.mjs"
+import { DAILY_MS, dailyReason, FRESH_TESTS, isOfMain, offReason, resultsOf, startReuse, turnOn } from "../scripts/lib/test-reuse.mjs"
 
 /**
  * What a check reuses (T-P6-375), in a small repository with its own packages, a Lean library and real runs of vitest. The danger
@@ -505,6 +506,22 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     expect((await start({ env: environment({ SOMETHING: "1" }) })).reused.size).toBe(0)
   })
 
+  it("a start script that names its program through a link or by its place, as pnpm happens to write it, is one installation; another program is not", () => {
+    put("node_modules/.pnpm/tool/cli.js", "")
+    put("node_modules/.pnpm/tool/other.js", "")
+    mkdirSync(path.join(root, "node_modules/.pnpm/user"))
+    symlinkSync("../tool", path.join(root, "node_modules/.pnpm/user/tool"))
+    const installed = (to: string) => {
+      put("node_modules/.pnpm/user/node_modules/.bin/tool", `#!/bin/sh\nexec node "$basedir/${to}" "$@"\n`)
+      return installedPackages(root)
+    }
+    const one = installed("../../tool/cli.js")
+    expect(installed("../../../tool/cli.js")).toBe(one)
+    for (const other of ["../../tool/other.js", "../../tool/none.js", "../../../../../../outside.js"]) expect(installed(other), other).not.toBe(one)
+    writeFileSync(path.join(dir, "outside.js"), "")
+    expect(installed("../../../../../../outside.js")).not.toBe(one)
+  })
+
   it("the files of the gherkin project run after all others and one at a time", async () => {
     const line = (name: string) => `  fs.appendFileSync(${JSON.stringify(path.join(dir, "order"))}, "+${name}")\n  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300)\n  fs.appendFileSync(${JSON.stringify(path.join(dir, "order"))}, "-${name}")`
     for (const name of ["a", "b"]) test(`features/${name}.test.ts`, line(name))
@@ -630,6 +647,25 @@ it("a wrong answer of Lean that was kept is used by a test, and not in a run wit
   } finally {
     vi.unstubAllEnvs()
   }
+})
+
+it("the daily run is for a commit of main, on a machine with records whose reuse is on", () => {
+  mkdirSync(store, { recursive: true })
+  const now = Date.now()
+  const reason = (directory: string | null = store) => dailyReason({ root, directory, now })
+  expect(reason()).toBe("once a day the check of main reuses nothing")
+  expect(reason(null)).toBeNull()
+  writeFileSync(path.join(store, "daily.json"), JSON.stringify({ at: now - DAILY_MS + 1 }))
+  expect(reason()).toBeNull()
+  writeFileSync(path.join(store, "daily.json"), JSON.stringify({ at: now - DAILY_MS }))
+  expect(reason()).not.toBeNull()
+  writeFileSync(path.join(store, "OFF"), "")
+  expect(reason()).toBeNull()
+  rmSync(path.join(store, "OFF"))
+  put("x", "")
+  git("checkout", "-q", "--detach")
+  commit("side")
+  expect(reason()).toBeNull()
 })
 
 it("a commit of main is one that main has", () => {
@@ -787,13 +823,15 @@ describe.runIf(linux)("the commands", () => {
     const check = (extra: Record<string, string> = {}) => node(["scripts/run-check.mjs", "--tests-only"], { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_MIN_FREE_GB: "0", TSL_PARTIAL_OK: "1", ...extra })
     const daily = check()
     expect(daily, daily.text).toMatchObject({ status: 0 })
-    expect(daily.text).toContain("once a day the check of main reuses nothing")
+    expect(daily.text).toContain("test-reuse: every test file runs in vitest: once a day the check of main reuses nothing")
+    expect(daily.text).toContain("run-check: every check-step runs, none is reused (once a day the check of main reuses nothing)")
     expect(daily.text).toContain("0 records would have been used, 0 of them wrong")
     const next = check()
     expect(next, next.text).toMatchObject({ status: 0 })
     expect(next.text).toContain("0 reused, 5 ran alone, 0 run in vitest")
     const third = check()
     expect(third.text).toContain("4 reused, 0 ran alone, 1 run in vitest")
+    expect(third.text).not.toContain("every check-step runs")
     expect(third.text, "vitest gets the one file").toMatch(/ Test Files {2}1 passed \(1\)/)
     expect(readFileSync(path.join(dir, "fresh"), "utf8"), "the daily run, a run alone, one in vitest").toBe("1,undefined,undefined,")
     // An input no list holds: only the run without reuse can find it.

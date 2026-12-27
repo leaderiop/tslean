@@ -90,7 +90,9 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     symlinkSync("../a", path.join(root, "b/folder"))
     expect(trace("cat a/link").looks).toEqual(expect.arrayContaining(["a/link", "b/three.txt"]))
     expect(trace("test -e a/link").looks).toEqual(expect.arrayContaining(["a/link", "b/three.txt"]))
-    expect(trace("cat b/folder/two.txt").looks).toContain("a/two.txt")
+    expect(trace("cat b/folder/two.txt").looks).toEqual(expect.arrayContaining(["b/folder", "a/two.txt"]))
+    symlinkSync("b/folder", path.join(root, "chain"))
+    expect(trace("test -e chain/none; ls chain/../a").looks, "each link at its own place").toEqual(expect.arrayContaining(["chain", "b/folder", "a/none"]))
   })
 
   it("a link in a folder of the run, removed again, does not hide what is behind it", () => {
@@ -306,6 +308,17 @@ describe("from a log to a list", () => {
     expect(found).toMatchObject({ looks: [], lists: [], none: null })
   })
 
+  it("a node_modules that is not in the key of the packages is a folder like others, and so are the notes of the installation", () => {
+    const files = ["node_modules/.pnpm-workspace-state-v1.json", "node_modules/.vite/deps/a.js", "packages/p/node_modules/.vite-temp/x", "packages/p/test/node_modules/b.js", "tests/node_modules"]
+    expect(read(...files.map((file) => ["r", 0, `/r/tree/${file}`] as const)).looks).toEqual(files)
+    expect(read(["r", 0, `/r/tree/node_modules/.vite/vitest/${"a".repeat(40)}/results.json`], ["r", 0, "/r/tree/node_modules/.modules.yaml"], ["s", 0, "/r/tree/node_modules"], ["l", 0, "/r/tree/packages/p/node_modules"])).toMatchObject({ looks: [], lists: [] })
+  })
+
+  it("no key: a file that is asked about through /proc", () => {
+    for (const file of ["/proc/self/cwd/a.txt", "/proc/12/root/etc/x", "/proc/thread-self/fd/7/x"]) expect(read(["s", 0, file]).none).toBe(`looks at a file through /proc (${file})`)
+    expect(read(["r", 0, "/proc/self/fd/7"], ["s", 0, "/proc/self/cwd"], ["r", 0, "/proc/self/task/3/children"]).none).toBeNull()
+  })
+
   it("keeps a path outside the repository, whole", () => {
     expect(read(["r", 0, "/usr/lib/libc.so.6"], ["r", 2, "/etc/none"], ["s", 0, "/opt/leaner"]).looks).toEqual(["/etc/none", "/opt/leaner", "/usr/lib/libc.so.6"])
   })
@@ -422,6 +435,15 @@ describe("the state of a tree and the keys", () => {
     expect(differences(first, first, record)).toEqual([])
   })
 
+  it("a file of a folder that becomes a link with the same content is another folder", () => {
+    put("deep/x.txt", "x\n")
+    put("y.txt", "x\n")
+    const before = worktree(root).names("deep")
+    rmSync(path.join(root, "deep/x.txt"))
+    symlinkSync("../y.txt", path.join(root, "deep/x.txt"))
+    expect(worktree(root).names("deep")).not.toBe(before)
+  })
+
   it("the text of the settings keeps the line of this file, with the name of its list, and no other line of a list", () => {
     const text = 'export const ONE = [\n  // why\n  "tests/a.test.ts",\n  "tests/b.test.ts", // slow\n]\nexport const TWO: string[] = [\n  "tests/a.test.ts"\n]\nconst glob = "tests/**/*.test.ts"\n'
     expect(settingsText(text, "tests/a.test.ts")).toBe('export const ONE = [\n  // why\nONE tests/a.test.ts\n]\nexport const TWO: string[] = [\nTWO tests/a.test.ts\n]\nconst glob = "tests/**/*.test.ts"\n')
@@ -461,7 +483,19 @@ describe("the second net and the sources of Lean", () => {
     expect(all.looks).toEqual([...settings, "lean/A.lean", "lean/A/B.lean", "lean/D.lean", "proof/C.lean", "t/a.test.ts"].sort())
     expect(all.lists).toEqual(["lean", "lean/A", "proof"])
     // A library of the system that is not in the folder of the build is no program of ours.
-    expect(completeList(root, tree, "t/a.test.ts", { looks: [".lake/build/lib/libc.so.6"], lists: [] }).looks).toEqual([...settings, "t/a.test.ts"].sort())
+    expect(completeList(root, tree, "t/a.test.ts", { looks: [".lake/build/lib/libc.so.6"], lists: [] }).looks).toEqual([...settings, ".lake/build/lib/libc.so.6", "t/a.test.ts"].sort())
+  })
+
+  it("what is looked for in `.lake/build` and not built is an input: a test can skip without it", () => {
+    put("lakefile.toml", "")
+    put("lean/A.lean", "")
+    put("t/a.test.ts", "")
+    const looks = [".lake/build/bin/tool", ".lake/build/lib/lean/A.olean"]
+    const listed = () => completeList(root, worktree(root), "t/a.test.ts", { looks, lists: [] }).looks
+    expect(listed()).toEqual(expect.arrayContaining(looks))
+    for (const file of looks) put(file, "")
+    expect(listed()).not.toContain(looks[0])
+    expect(listed()).not.toContain(looks[1])
   })
 })
 
@@ -699,6 +733,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     ["the date, in a program it starts", '  expect(Number(execFileSync(process.execPath, ["-p", "Date.now()"], { encoding: "utf8" }))).toBeLessThan(Date.UTC(2028, 0, 1))', "depends on the date"],
     ["git", '  expect(execFileSync("git", ["log", "--oneline"], { encoding: "utf8" })).not.toBe("")', "asks git about this repository"],
     ["the load", '  expect(fs.readFileSync("/proc/loadavg", "utf8")).not.toBe("")', "reads how busy the machine is (/proc/loadavg)"],
+    ["luck: it is green at the second try", '  expect(1).toBe(1)\n})\nit("luck", { retry: 1 }, () => {\n  const file = `${process.env.TMPDIR}/n`\n  fs.appendFileSync(file, "x")\n  expect(fs.readFileSync(file, "utf8")).toHaveLength(2)', "a test was green only at a later try"],
     ["a file that changes while it runs", '  expect(fs.readFileSync("data/in.txt", "utf8")).toBe("7\\n")\n  fs.writeFileSync("data/in.txt", "7\\n")', "data/in.txt changed while it ran"],
     ["a folder that changes while it runs", '  expect(fs.readdirSync("data")).toHaveLength(2)\n  fs.writeFileSync("data/new.txt", "7\\n")\n  fs.rmSync("data/new.txt")', "data changed while it ran"],
   ])("no key for a test that depends on %s", async (_, body, reason) => {

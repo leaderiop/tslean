@@ -46,7 +46,7 @@
  *
  * A test file that was green with exactly the inputs it has now does not run again (scripts/lib/test-reuse.mjs, T-P6-375);
  * the output says for each file whether it ran, or from which commit its result is. The first check of a commit of main in
- * a day reuses nothing and compares; GitHub CI, TSL_CHECK_PROFILE=local and TSL_CHECK_FRESH=1 never reuse, nor does --vitest-only.
+ * a day reuses nothing, no check-step either, and compares; GitHub CI, TSL_CHECK_PROFILE=local and TSL_CHECK_FRESH=1 never reuse, nor does --vitest-only.
  *
  * TMPDIR of every child is `<worktree>/.reports/tmp/check-<pid>`, removed at
  * the end of the run, green or red. Knobs: scripts/check-steps/README.md.
@@ -86,7 +86,7 @@ import { lineCapper } from "./lib/line-cap.mjs"
 import { freshReason, openRecord } from "./lib/step-record.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
 import { recordDirectory } from "./lib/test-record.mjs"
-import { isOfMain, listedFiles, resultsOf, startReuse } from "./lib/test-reuse.mjs"
+import { dailyReason, isOfMain, listedFiles, resultsOf, startReuse } from "./lib/test-reuse.mjs"
 import { editedSince, readTimes, recordLoadFlakes, rerunLoadFlakes, sampleLoad } from "./lib/load-flakes.mjs"
 
 
@@ -606,6 +606,8 @@ async function runTests(runTmp) {
     always: listedFiles(loadKnownFailures(KNOWN_FAILURES_FILE)),
     signal: interrupt.signal,
   })
+  // Said above, and no business of the tests: some of them start this check, or the queue, to see what is reused.
+  delete process.env.TSL_CHECK_FRESH
   // Also for the second run of a load flake.
   Object.assign(process.env, reuse.env)
   let last = null
@@ -747,6 +749,15 @@ if (vitestOnly !== -1) {
   await enterHeavyPhase(runTmp, originalTmp, slotDir)
   await mustPass("vitest", () => runVitest(runTmp, process.argv.slice(vitestOnly + 1)))
   finish(partialCode(0))
+}
+
+if (fresh === null) {
+  // The daily run is the net under every record, so the check-steps run too (scripts/lib/step-record.mjs keeps theirs for a week).
+  fresh = dailyReason({ root: ROOT, directory: recordDirectory() })
+  if (fresh !== null) {
+    process.env.TSL_CHECK_FRESH = "1"
+    console.log(`run-check: every check-step runs, none is reused (${fresh})`)
+  }
 }
 
 if (process.argv.includes("--tests-only")) {

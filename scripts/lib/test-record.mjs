@@ -15,12 +15,12 @@
  *
  * There is no key, with the reason, and the test file always runs, when the run
  *
- * - was not green, or was never measured, or is older than `MAX_AGE_MS`;
+ * - was not green, or was green only when a test was tried again, or was never measured, or is older than `MAX_AGE_MS`;
  * - asked git about this repository, or made a socket of a network;
  * - read how busy the machine is, or which processes it has, or does not pass when the date is another one (`test-record-clock.mjs`);
  * - saw a file change while it ran.
  *
- * What a build of Lean leaves in `.lake/build` counts as the sources it is made from. What the run itself wrote is no input.
+ * What a build of Lean leaves in `.lake/build` counts as the sources it is made from, and what was looked for there and is not built, as missing. What the run itself wrote is no input.
  *
  * The environment in the key is the one the run gets (`runEnvironment`): what only says who started it, and how, is not
  * handed on, so no test can see it and the gate and the check of main have the same key for the same tree.
@@ -35,7 +35,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
-import { environment, git, installedPackages, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
+import { environment, git, installedPackages, isInstalled, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
 
 export { git, MAX_AGE_MS }
 
@@ -119,7 +119,7 @@ export function worktree(root) {
   }
   const list = (dir) => {
     try {
-      return sha256(readdirSync(path.resolve(root, dir), { withFileTypes: true }).filter(({ name }) => !(dir === "" && name === ".tmp")).map((entry) => `${entry.name}${entry.isDirectory() ? "/" : ""}`).sort(compare).join("\0"))
+      return sha256(readdirSync(path.resolve(root, dir), { withFileTypes: true }).filter(({ name }) => !(dir === "" && name === ".tmp")).map((entry) => `${entry.name}${entry.isDirectory() ? "/" : entry.isSymbolicLink() ? "@" : ""}`).sort(compare).join("\0"))
     } catch (error) {
       return `unreadable ${error.code}`
     }
@@ -151,7 +151,7 @@ export function committed(root, commit) {
     if (file === undefined) continue
     if (mode === "120000") links.set(file, id)
     else files.set(file, `${id}${mode === "100755" ? "x" : ""}`)
-    for (let name = file, leaf = ""; name !== ""; leaf = "/") {
+    for (let name = file, leaf = mode === "120000" ? "@" : ""; name !== ""; leaf = "/") {
       const parent = path.dirname(name) === "." ? "" : path.dirname(name)
       const known = folders.has(parent)
       if (!known) folders.set(parent, new Set())
@@ -249,6 +249,9 @@ export function leanSources(tree, built, known = new Map()) {
 /** How busy the machine is, or for how long it runs. */
 const LOAD = /^\/proc\/(?:loadavg|stat|uptime|vmstat|pressure(?:\/.*)?)$/
 
+/** A file of the disk by a way through a process, which the tracer writes down as it is. */
+const THROUGH_PROC = /^\/proc\/[^/]+\/(?:task\/[^/]+\/)?(?:cwd|root|fd\/\d+)\/./
+
 /** The parts of the machine every key names already (`shared`), or that belong to the process itself. */
 const MACHINE = /^\/(?:proc|sys|dev)(?:\/|$)/
 
@@ -284,6 +287,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
   const look = (file, into = looks) => {
     if (isOwn(file)) return
     if (file === "/proc" && into === lists) reasons.add("lists the processes of the machine")
+    if (THROUGH_PROC.test(file)) reasons.add(`looks at a file through /proc (${file})`)
     if (LOAD.test(file)) reasons.add(`reads how busy the machine is (${file})`)
     if (MACHINE.test(file) || tools.some((dir) => under(file, dir)) || under(root, file)) {
       // The root itself is a name to list, and a folder above it exists.
@@ -300,10 +304,11 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
       return
     }
     const inside = file.slice(root.length + 1)
+    if (VITEST_TIMES.test(inside)) return
     // The installed packages are a part of every key.
-    const isInstalled = inside.split("/").includes("node_modules")
-    if (isInstalled && !VITEST_TIMES.test(inside)) installed.add(inside)
-    if (isInstalled || inside === ".git" || inside === ".lake") return
+    const known = isInstalled(inside)
+    if (known) installed.add(inside)
+    if (known || inside === ".git" || inside === ".lake") return
     into.add(inside)
   }
   if ((fields.length - 1) % 4 !== 0) return { looks: [], lists: [], none: "the log of the run is not whole", installed: new Set(), seen: new Map() }
@@ -568,7 +573,7 @@ const finished = (command, args, options) =>
   })
 
 /**
- * Runs `file` once alone in `root` and returns `{ green, counts, ms, log, own, output }`. The run gets a folder of its own for
+ * Runs `file` once alone in `root` and returns `{ green, counts, retried, ms, log, own, output }`. The run gets a folder of its own for
  * temporary files and caches, empty: an answer from a cache would hide what it was made from. Only the recorded answers of
  * Lean are there (`packages/translate/test/support/lean-probe-cache.ts`): to find one, the run reads all it was made from,
  * and without them most of the time of a run is Lean. `wrap` puts a
@@ -592,12 +597,13 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     const command = [...wrap, ...(tracer === null ? [] : [tracer, log]), process.execPath, path.join(HERE, "test-record-run.mjs"), file, JSON.stringify(settings)]
     const { status, output } = await finished(command[0], command.slice(1), { cwd: root, signal, env: { ...runEnvironment(env), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options } })
     let counts = null
+    let retried = 0
     try {
-      counts = JSON.parse(output.trimEnd().split("\n").findLast((line) => line.startsWith('{"passed"')))
+      ;({ retried, ...counts } = JSON.parse(output.trimEnd().split("\n").findLast((line) => line.startsWith('{"passed"'))))
     } catch {
       // The run ended before its last line: it is red.
     }
-    return { green: status === 0 && counts !== null, counts, startedAt, ms: Date.now() - startedAt, log: tracer === null ? null : readFileSync(log), own, output }
+    return { green: status === 0 && counts !== null, counts, retried, startedAt, ms: Date.now() - startedAt, log: tracer === null ? null : readFileSync(log), own, output }
   } finally {
     rmSync(own, { recursive: true, force: true })
   }
@@ -641,6 +647,8 @@ export function completeList(root, tree, file, { looks, lists }, known = { impor
     for (const setting of LEAN_SETTINGS) allLooks.add(setting)
     // A folder of modules, or one of Lake's own files beside the build.
     if (!name.startsWith(".lake/build/") || tree.state(name) === FOLDER) continue
+    // Not built: a test can go another way then (skip, say so), and a build makes it another run. What is built counts as its sources.
+    if (tree.state(name) === ABSENT) allLooks.add(name)
     const sources = leanSources(tree, name, known.lean)
     // The system looks for its libraries there too. What is not there, and is no module, only the lakefile could name.
     if (sources === null) whole ||= tree.state(name) !== ABSENT
@@ -709,6 +717,7 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
   const none = [
     dated,
     log.none,
+    run.retried > 0 ? "a test was green only at a later try" : null,
     changed === undefined ? null : `${changed || "the root"} changed while it ran`,
     built ? null : STALE_BUILD,
   ].filter((reason) => reason !== null)

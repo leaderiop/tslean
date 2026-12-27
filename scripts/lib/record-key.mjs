@@ -8,7 +8,7 @@
  */
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { readdirSync, readFileSync, readlinkSync, statSync } from "node:fs"
+import { readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { LeanToolchainMissing, processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
@@ -39,6 +39,34 @@ export function git(root, args) {
 /** What pnpm and vitest keep about the installation and earlier runs: times and paths, no code. */
 const NOT_INSTALLED_CODE = new Set([".modules.yaml", ".pnpm-workspace-state-v1.json", ".vite", ".vite-temp"])
 
+/**
+ * Is a path of the worktree, relative to it, a part of the installation, which `installedPackages` answers for? Another `node_modules` and
+ * the other notes above are files like all others. Every run of vitest reads `.modules.yaml`, which has the time of the installation:
+ * it stays out, so a test of its own content would not be run again.
+ */
+export function isInstalled(file) {
+  const [, inside] = /^(?:packages\/[^/]+\/)?node_modules(?:\/(.*))?$/s.exec(file) ?? [null, null]
+  if (inside === null) return false
+  const parts = `node_modules/${inside ?? ""}`.split("/")
+  return !parts.some((name, at) => parts[at - 1] === "node_modules" && NOT_INSTALLED_CODE.has(name) && name !== ".modules.yaml")
+}
+
+/**
+ * The text of a start script of pnpm in `dir`, the same in every worktree. It names the worktree. And it names its program by one of two ways
+ * to the same file, through a link or not, as the installation happened to go: here by the place of the file.
+ */
+function launcher(root, dir, text) {
+  const place = (way, to) => {
+    try {
+      const file = path.relative(root, realpathSync(path.join(root, dir, to)))
+      return file.startsWith("..") ? way : `<root>/${file}`
+    } catch {
+      return way
+    }
+  }
+  return text.replaceAll(/\$basedir\/(\.\.\/[^"]*)/g, place).replaceAll(root, "<root>")
+}
+
 /** The content of every installed package, the same in every worktree with the same installation. */
 export function installedPackages(root) {
   if (statSync(path.join(root, "node_modules", ".pnpm", "lock.yaml"), { throwIfNoEntry: false }) === undefined) throw new Unknown("no packages are installed")
@@ -53,9 +81,8 @@ export function installedPackages(root) {
         if (path.isAbsolute(target) || path.join(dir, target).startsWith("..")) throw new Unknown(`${file} links out of the worktree`)
         hash.update(`link ${file}\0${target}\0`)
       } else {
-        // The start scripts of pnpm name the worktree.
         const text = readFileSync(path.join(root, file))
-        hash.update(`file ${file}\0${sha256(path.basename(dir) === ".bin" ? text.toString("latin1").replaceAll(root, "<root>") : text)}\0`)
+        hash.update(`file ${file}\0${sha256(path.basename(dir) === ".bin" ? launcher(root, dir, text.toString("latin1")) : text)}\0`)
       }
     }
   }

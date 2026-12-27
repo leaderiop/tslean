@@ -71,6 +71,13 @@ export const listedFiles = (list) => new Set(list.map(({ id }) => id.split(" > "
 /** Is the commit of this worktree one of main? */
 export const isOfMain = (root) => spawnSync("git", ["merge-base", "--is-ancestor", "HEAD", "main"], { cwd: root }).status === 0
 
+const ONCE_A_DAY = "once a day the check of main reuses nothing"
+
+/** Why the full check that starts now reuses nothing at all, neither test files nor check-steps, or null: it is the first one of a commit of main in a day. */
+export function dailyReason({ root, directory, now = Date.now() }) {
+  return directory !== null && offReason(directory) === null && isDue(directory, now) && isOfMain(root) ? ONCE_A_DAY : null
+}
+
 /** The files of a vitest JSON report: `Map<file, { green, counts }>`. */
 export function resultsOf(report, root) {
   return new Map(report.testResults.map(({ name, status, assertionResults }) => {
@@ -132,7 +139,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
 
   const daily = ofMain && isDue(directory, now)
   if (fresh !== null || daily) {
-    return everything(fresh ?? "once a day the check of main reuses nothing", FRESH_TESTS, async (results, { excused = false } = {}) => {
+    return everything(fresh ?? ONCE_A_DAY, FRESH_TESTS, async (results, { excused = false } = {}) => {
       if (results === null) return []
       const differences = []
       for (const [file, { record }] of known) {

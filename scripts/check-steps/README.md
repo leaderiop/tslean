@@ -28,7 +28,7 @@ A slow, deterministic step can declare everything its result depends on. In a lo
 REUSED 51-lake-tslean-tests <hash> 2026-12-24T03:10:00.000Z
 ```
 
-The `STEP-SUMMARY` counts reused steps apart from the steps that ran. GitHub CI, `TSL_CHECK_PROFILE=local` and `TSL_CHECK_FRESH=1` run every step. `--step` always runs what it names, and records it.
+The `STEP-SUMMARY` counts reused steps apart from the steps that ran. GitHub CI, `TSL_CHECK_PROFILE=local`, `TSL_CHECK_FRESH=1` and the first full check of a commit of `main` in a day (23 hours) run every step. `--step` always runs what it names, and records it.
 
 To opt in, export `inputs` from the module (the fields are described in `scripts/lib/step-record.mjs`):
 
