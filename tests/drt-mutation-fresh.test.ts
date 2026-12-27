@@ -74,6 +74,13 @@ const committedCorpus = (root: string): string => (JSON.parse(readFileSync(join(
 
 describe("drt-mutation --check-fresh (T-RUN-07)", () => {
   it("the committed report of this repository is fresh: its corpus is the digest of every corpus file (exit 0)", () => {
+    // Since T-P6-402 a run writes a key for each result instead of the one digest; until its first complete run the
+    // committed report has the digest.
+    if ((JSON.parse(readFileSync(join(REPO, DEFAULT_OUT), "utf8")) as { format: string }).format === "tsl-drt-mutation/1") {
+      const keyed = checkFresh(REPO, DEFAULT_OUT, undefined, { scope: "program" })
+      expect({ code: keyed.code, message: keyed.message }).toEqual({ code: 0, message: keyed.message })
+      return
+    }
     const r = checkFresh(REPO)
     expect(r.message).toContain(committedCorpus(REPO))
     expect(r.code).toBe(0)

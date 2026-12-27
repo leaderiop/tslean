@@ -90,19 +90,32 @@
  * killed is an error: the argument was wrong), or it counts against the
  * score. The score is killed / (killed + surviving non-equivalent).
  *
- * Output: `.reports/tsl/drt/mutation.json` (`tsl-drt-mutation/0`): per
+ * What applies a mutant, runs the gate on it and judges the result is in
+ * `scripts/lib/drt-mutant-run.mjs`; what a result depends on is in
+ * `scripts/lib/drt-mutation-key.mjs`.
+ *
+ * Output: `.reports/tsl/drt/mutation.json` (`tsl-drt-mutation/1`): per
  * mutant the status, the first divergence (declaration, kind, case index =
- * "after how many cases"), and the survivors' classification. No timings:
- * byte-identical for one seed and corpus, whatever `--jobs`.
+ * "after how many cases"), the survivors' classification, and the key of the
+ * result: hashes over all it depends on, whose inputs `inputs` lists by name
+ * (T-P6-402, D-35). No timings: byte-identical for one seed and one state of
+ * the inputs, whatever `--jobs`, and whether a run repeated every mutant or
+ * only the stale ones.
  *
  * Usage: node scripts/drt-mutation.mjs [--root dir] [--profile pr|nightly] [--seed n]
  *          [--cases n] [--only <substring of a mutant id>]... [--jobs n]
- *          [--out file] [--list] [--keep]
+ *          [--out file] [--from report | --all] [--scope all|program] [--list] [--keep]
+ *   The default run keeps each result of the committed report whose key is current
+ *   and repeats the others, and those that ended in an error. `--all` repeats every
+ *   one. `--scope program` also keeps, with its old key, a result that is stale only
+ *   by an input all results share (the library, the harness, a version). A run with
+ *   other options or another `--out` keeps nothing, unless `--from` names a report.
+ *   An input that changes during the run is an error (exit 2, nothing written).
  *   A run that is not the default one (`--only`, `--profile nightly`, `--seed`, or
  *   `--cases` other than the PR count) is refused (exit 2, before any build) while
  *   `--out` is the root's committed report, the default: it needs `--out` with a
  *   scratch path. `--list` writes no report and is exempt (T-TRK-45, D-22 M5).
- *        node scripts/drt-mutation.mjs --check-fresh [--root dir] [--out file]
+ *        node scripts/drt-mutation.mjs --check-fresh [--scope all|program] [--root dir] [--out file]
  *   --root dir: the repository root to read the corpus (and the synthetic
  *   program's sources) from; default: this repository. The code that runs the
  *   gate (`packages/cli`) is always this repository's; `--root` only chooses the
@@ -113,35 +126,33 @@
  * wrong equivalence claim, every post class has a target); 1 otherwise; 2 usage /
  * build / baseline error.
  *
- *   --check-fresh (T-RUN-07, T-TRK-45, check-step 86): the gate of the committed
- *   report (`--out`, default `.reports/tsl/drt/mutation.json`, under the root). It
- *   must be the report of one complete, passing run with the default profile, seed
- *   and case count over the current corpus and mutant list: its `corpus` digest is
- *   the one a run computes, `selection` is `[]`, the `mutants` ids are the current
- *   enumeration, once each, the `totals` are those of its `mutants`, and there is
- *   no survivor, error, or wrong or stale equivalence claim. It enumerates the
- *   mutants but builds nothing and runs no DRT, so it takes well under a second.
+ *   --check-fresh (T-RUN-07, T-TRK-45, T-P6-402, check-step 86): the gate of the
+ *   committed report (`--out`, default `.reports/tsl/drt/mutation.json`, under the
+ *   root). It must be complete, passing and of the default profile, seed and case
+ *   count: `selection` is `[]`, the `mutants` ids are the current enumeration, once
+ *   each, the `totals` are those of its `mutants`, the equivalence claims are those
+ *   of the register, there is no survivor, error, or wrong or stale claim, and the
+ *   key of every result is the current one. With `--scope program` (check-step 86)
+ *   results that are stale only by an input all of them share are counted and named
+ *   and do not fail. A report without keys (`tsl-drt-mutation/0`) is held to its one
+ *   `corpus` digest instead. It builds nothing and runs no DRT; it takes a few
+ *   seconds, most of them to translate the corpus.
  *   Exit 0 all of it holds; 1 a well-formed report that fails (each failing field and
  *   the regeneration command printed); 2 a missing or malformed report.
  */
-import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { DEFAULT_SEED } from "../packages/cli/src/commands/drt.ts"
-import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { PR_CASES } from "../packages/cli/src/pipeline/drt-corpus.ts"
 import * as program from "../packages/cli/test/support/drt-post-state-program.ts"
-import { outsideDrift } from "../packages/drt/src/run.ts"
-import { leanRunText } from "./lib/lean-run.mjs"
+import { runMutants } from "./lib/drt-mutant-run.mjs"
+import { changedInputs, mutantKeys, setHash } from "./lib/drt-mutation-key.mjs"
 
-/** The Lean toolchain (D-12 L1: through the port), resolved on first use. */
-let toolchain = null
-const lean = () => (toolchain ??= processToolchain(resolveLake()))
+export { escalated, judgeCorpusRun, judgePost, postMutantTexts } from "./lib/drt-mutant-run.mjs"
+
 const APPS = "lean/TsLeanCorpus/Apps"
-const MUTANT_MODULE = "TsLeanCorpus.Mutant"
 
 /* ------------------------------------------------------------------------ */
 /* The model mutants: buggy copies of TsLean definitions.                    */
@@ -706,23 +717,6 @@ export function enumeratePostState(files) {
   return mutants
 }
 
-/** The mutated text of every file a post-state mutant edits, `Map(file → text)`, from the original `byFile` texts. */
-export function postMutantTexts(mutant, byFile) {
-  const out = new Map()
-  // Every edit addresses a line of the ORIGINAL text (an edited line may become two): split once per file.
-  for (const file of new Set(mutant.edits.map((e) => e.file))) {
-    const text = byFile.get(file)
-    if (text === undefined) throw new Error(`no text for ${file}`)
-    const lines = text.split("\n")
-    for (const edit of mutant.edits.filter((e) => e.file === file)) {
-      if (lines[edit.line - 1] !== edit.original) throw new Error(`stale site ${mutant.id}`)
-      lines[edit.line - 1] = edit.mutated
-    }
-    out.set(file, lines.join("\n"))
-  }
-  return out
-}
-
 /** The post classes that have no mutant in `mutants`. */
 export const emptyPostClasses = (mutants) => POST_OPS.filter((op) => !mutants.some((m) => m.op === op))
 
@@ -752,23 +746,6 @@ export function postTargets({ corpus, synthetic }) {
   const fromCorpus = enumeratePostState(corpus)
   if (fromCorpus.length > 0) return { program: "corpus", mutants: fromCorpus.map((m) => ({ ...m, program: "corpus" })) }
   return { program: "synthetic", mutants: enumeratePostState(synthetic).map((m) => ({ ...m, program: "synthetic" })) }
-}
-
-/** The status of a post-state mutant from the DRT report of the run against its oracle. KILLED only by a confirmed
- * divergence of the kind its class expects on the mutated declaration itself (`post-short`: a harness failure of it): a
- * divergence of a caller alone proves nothing about the post-state channel. */
-export function judgePost(mutant, report) {
-  const mine = report.divergences.filter((d) => d.key === mutant.key && d.status === "confirmed" && mutant.expected.includes(d.kind)).sort((a, b) => a.caseIndex - b.caseIndex)
-  if (mine.length > 0) {
-    const d = mine[0]
-    return { status: "killed", killedBy: { key: d.key, kind: d.kind, casesToDetect: d.caseIndex + 1, occurrences: d.occurrences, minimalInput: d.minimal?.input ?? d.input, node: d.minimal?.node ?? null, lean: d.minimal?.lean ?? null, detail: d.minimal?.detail ?? d.detail } }
-  }
-  const harness = report.harness.filter((h) => h.key === mutant.key).sort((a, b) => a.caseIndex - b.caseIndex)
-  if (mutant.expected.includes("harness") && harness.length > 0) {
-    return { status: "killed", killedBy: { key: harness[0].key, kind: "harness", casesToDetect: harness[0].caseIndex + 1, occurrences: harness.length, minimalInput: harness[0].input, node: null, lean: null, detail: harness[0].detail } }
-  }
-  const seen = [...report.divergences.filter((d) => d.key === mutant.key).map((d) => `${d.status} ${d.kind}`), ...harness.map((h) => `harness: ${h.detail}`)]
-  return { status: "survived", detail: `no ${mutant.expected.join(" / ")} of ${mutant.key} was reported${seen.length === 0 ? "" : ` (saw: ${seen.slice(0, 3).join("; ")})`}` }
 }
 
 /* ------------------------------------------------------------------------ */
@@ -843,7 +820,7 @@ export const REGENERATE = "node scripts/drt-mutation.mjs --jobs 3"
 const DEFAULT_PROFILE = "pr"
 
 export function parseArgs(argv) {
-  const a = { root: null, profile: DEFAULT_PROFILE, seed: null, cases: null, only: [], jobs: 1, out: DEFAULT_OUT, list: false, keep: false, checkFresh: false }
+  const a = { root: null, profile: DEFAULT_PROFILE, seed: null, cases: null, only: [], jobs: 1, out: DEFAULT_OUT, from: null, all: false, scope: "all", list: false, keep: false, checkFresh: false }
   for (let i = 0; i < argv.length; i += 1) {
     const x = argv[i]
     const v = () => argv[++i]
@@ -854,18 +831,24 @@ export function parseArgs(argv) {
     else if (x === "--only") a.only.push(v())
     else if (x === "--jobs") a.jobs = Number(v())
     else if (x === "--out") a.out = v()
+    else if (x === "--from") a.from = v()
+    else if (x === "--all") a.all = true
+    else if (x === "--scope") a.scope = v()
     else if (x === "--list") a.list = true
     else if (x === "--keep") a.keep = true
     else if (x === "--check-fresh") a.checkFresh = true
     else throw new Error(`unknown option ${x}`)
   }
   if (a.root === undefined || a.root === "") throw new Error("--root needs a directory")
+  if (a.from === undefined || a.from === "") throw new Error("--from needs a report file")
+  if (a.from !== null && a.all) throw new Error("--from keeps results and --all repeats every one: give one of them")
+  if (a.scope !== "all" && a.scope !== "program") throw new Error("--scope must be all or program")
   if (a.profile !== "pr" && a.profile !== "nightly") throw new Error("--profile must be pr or nightly")
   if (!Number.isInteger(a.jobs) || a.jobs < 1 || a.jobs > 16) throw new Error("--jobs needs 1..16")
   return a
 }
 
-/** What the report's `corpus` digest covers: the generated corpus (`lean/TsLeanCorpus/Apps/*.lean`) and the synthetic
+/** What the `corpus` digest of a report without keys covers: the generated corpus (`lean/TsLeanCorpus/Apps/*.lean`) and the synthetic
  * backward program of the post-state class (T-RUN-11): its source files (as read under `root`) and the Lean the
  * translator generates from them, which the post-state mutants edit. A program entry has `program: true`; the corpus
  * enumerations see only {@link leanCorpus}. A change to any of them makes the committed report stale. */
@@ -894,128 +877,6 @@ export function corpusOracleFiles(root) {
     .map((name) => ({ file: `${APPS}/${name}/Oracle.lean`, text: readFileSync(join(dir, name, "Oracle.lean"), "utf8") }))
 }
 
-/** A scratch Lean project: the repository's `lean/` and lake files, and a
- * clone of its `.lake` build (so only mutated modules rebuild). */
-function makeScratch(root, from) {
-  const dir = mkdtempSync(join(tmpdir(), "tsl-drt-mutation-"))
-  const src = from ?? root
-  for (const entry of ["lean", "lakefile.toml", "lean-toolchain", "lake-manifest.json", ".lake"]) {
-    const p = join(src, entry)
-    if (!existsSync(p)) continue
-    if (process.platform === "darwin" && spawnSync("cp", ["-cR", p, join(dir, entry)]).status === 0) continue
-    cpSync(p, join(dir, entry), { recursive: true })
-  }
-  writeFileSync(join(dir, "lean/TsLeanCorpus/Mutant.lean"), MUTANT_LEAN)
-  return dir
-}
-
-/** `lake build tsl-oracle` in the scratch tree `dir`, without blocking (the jobs build in parallel): `ok` and the
- * build's text (diagnostics, then lake's other lines). A lake that could not run (a spawn error, a signal: the port's
- * `LeanToolchainError`) is a failed build whose log is the error; a missing toolchain is not a build result and throws
- * (it is resolved outside the `try`). */
-const buildTree = async (dir) => {
-  const tools = lean()
-  try {
-    const run = await tools.buildAsync(dir, ["tsl-oracle"])
-    return { ok: run.exit === 0, log: leanRunText(run) }
-  } catch (e) {
-    return { ok: false, log: String(e) }
-  }
-}
-
-/** Run the real gate (this repository's `packages/cli`) on `modules` of the corpus under `root` against the oracle of `dir`. */
-function drtRun(repo, root, dir, modules, args) {
-  return new Promise((done) => {
-    const out = mkdtempSync(join(tmpdir(), "tsl-drt-mutation-out-"))
-    const argv = ["--experimental-strip-types", "packages/cli/src/main.ts", "drt", "--root", root, "--profile", args.profile, "--oracle", join(dir, ".lake/build/bin/tsl-oracle"), "--no-build", "--out", out]
-    if (args.seed !== null) argv.push("--seed", args.seed)
-    if (args.cases !== null) argv.push("--cases", args.cases)
-    for (const m of modules) argv.push("--only", `v:${m}`)
-    const child = spawn(process.execPath, argv, { cwd: repo, stdio: ["ignore", "pipe", "pipe"] })
-    let log = ""
-    child.stdout.on("data", (c) => { log += c })
-    child.stderr.on("data", (c) => { log += c })
-    child.on("exit", (code) => {
-      let report = null
-      try {
-        report = JSON.parse(readFileSync(join(out, `${args.profile}.json`), "utf8"))
-      } catch {
-        report = null
-      }
-      rmSync(out, { recursive: true, force: true })
-      done({ code, report, log })
-    })
-  })
-}
-
-/** The first Lean errors of a failed build, the scratch path hidden. */
-const buildErrors = (log, dir) => log.split("\n").filter((l) => /error:/.test(l)).slice(0, 3).join(" | ").replaceAll(dir, "<scratch>")
-
-/** Run one post-state mutant of the synthetic program in its scratch workspace `dir` (built with `oracle`): the
- * edited generated files are written, the oracle rebuilt, the program's DRT gate run in this process; the workspace is
- * restored afterwards. */
-async function runSyntheticMutant(prog, dir, oracle, mutant, originals, cases, seed) {
-  const texts = postMutantTexts(mutant, originals)
-  const modules = [prog.PATH]
-  try {
-    for (const [file, text] of texts) writeFileSync(join(dir, file), text)
-    const b = await buildTree(dir)
-    if (!b.ok) return { status: "error", modules, detail: `the mutant does not compile: ${buildErrors(b.log, dir)}` }
-    const report = await prog.runProgram(oracle, cases, seed)
-    const t = report.totals
-    return { modules, run: { cases: t.cases, agree: t.agree, outside: t.outOfModel, divergences: t.divergences, flaky: t.flaky, harness: t.harness }, ...judgePost(mutant, report) }
-  } finally {
-    for (const file of texts.keys()) writeFileSync(join(dir, file), originals.get(file))
-  }
-}
-
-/** The post-state mutants of the synthetic backward program: `jobs` scratch workspaces (the program's own Lake
- * workspace, built against a scratch clone of this repository, never the repository itself), the unmutated program
- * first (it must pass the gate), then the mutants. */
-async function runSynthetic(prog, root, base, mutants, args, record, trees) {
-  const originals = new Map(prog.programLean().map((f) => [f.file, f.text]))
-  const cases = args.cases === null ? prog.CASES : Number(args.cases)
-  const seed = args.seed === null ? prog.SEED : Number(args.seed)
-  let repository = base
-  if (repository === null) {
-    repository = makeScratch(root)
-    trees.push(repository)
-  }
-  const workspaces = []
-  for (let i = 0; i < args.jobs; i += 1) {
-    const dir = mkdtempSync(join(tmpdir(), "tsl-drt-mutation-program-"))
-    trees.push(dir)
-    try {
-      workspaces.push({ dir, oracle: prog.buildOracleIn(dir, null, repository) })
-    } catch (e) {
-      return { error: `the unmutated synthetic backward program does not build: ${e instanceof Error ? e.message : String(e)}` }
-    }
-  }
-  const unmutated = await prog.runProgram(workspaces[0].oracle, cases, seed)
-  if (unmutated.verdict !== "pass") return { error: `the UNMUTATED synthetic backward program fails the gate; mutants cannot be scored (${unmutated.totals.divergences} divergence(s), ${unmutated.totals.harness} harness failure(s))` }
-  let next = 0
-  await Promise.all(workspaces.map(async ({ dir, oracle }) => {
-    while (next < mutants.length) {
-      const m = mutants[next++]
-      record(m, await runSyntheticMutant(prog, dir, oracle, m, originals, cases, seed))
-    }
-  }))
-  return { baseline: { seed, casesPerFunction: cases } }
-}
-
-const addImport = (text) => (text.includes(`import ${MUTANT_MODULE}\n`) ? text : text.replace(/^(import [^\n]+\n)(?!import )/m, `$1import ${MUTANT_MODULE}\n`))
-
-/** The edits of one mutant: [{ file, text }] (whole-file replacements). */
-function editsOf(mutant, byFile) {
-  if (mutant.kind === "post-state") return [...postMutantTexts(mutant, byFile)].map(([file, text]) => ({ file, text }))
-  if (mutant.kind === "model") return mutant.edits.map((e) => ({ file: e.file, text: addImport(e.text) }))
-  const lines = byFile.get(mutant.file).split("\n")
-  if (lines[mutant.line - 1] !== mutant.original) throw new Error(`stale site ${mutant.id}`)
-  lines[mutant.line - 1] = mutant.mutated
-  const text = lines.join("\n")
-  return [{ file: mutant.file, text: mutant.needsMutantModule ? addImport(text) : text }]
-}
-
 /** The TypeScript modules a run of `mutant` covers (`--only v:<module>`): every module that can reach an edited file; a
  * post-state mutant is judged on its own declaration alone, so its module (an edit of an ORACLE file reaches no module
  * through the import graph, which holds only the module files, and would otherwise run the whole corpus). */
@@ -1025,98 +886,15 @@ function modulesOf(mutant, reach) {
   return reach(mutant.file)
 }
 
-/** The status of a corpus mutant from the DRT report of its run (`report`, on `modules`) and of the unmutated run
- * (`baseline`, the same run parameters; `null` when no corpus mutant needed one). The gate decides, in its order: a
- * confirmed divergence kills; a flaky or harness record is an `error`; an outside count above the unmutated run's is the
- * outside pin's drift (EL-COMP-009 §8.6, `outsideDrift`, the function check-step 80 applies against the committed PR
- * report) and kills too (T-P4-13: kind `outside-drift`, the first rise in report order). What survives is split by the
- * baseline: `uncompared` (no case of the modules that can reach the mutant is compared there: every case outside the
- * model, e.g. `none:external`, or no runnable declaration: the gate cannot see it whatever the inputs; and, for a
- * translator mutant, `declarations` given (T-P4-28, {@link declarationReachers}), no case of the declarations that can
- * reach its declaration is compared there: a declaration the gate does not run, e.g. one with an `unknown` parameter,
- * that no compared declaration calls), `outside-only`
- * (the outside counts moved but rose for no held reason: a fall, or a rise of a reason the pin exempts, timeouts and
- * crashes) or `survived`. */
-export function judgeCorpusRun(report, baseline, modules, declarations = null) {
-  const t = report.totals
-  const confirmed = report.divergences.filter((d) => d.status === "confirmed")
-  const summary = { cases: t.cases, agree: t.agree, outside: t.outOfModel, divergences: t.divergences, flaky: t.flaky, harness: t.harness }
-  if (confirmed.length > 0) {
-    const first = [...confirmed].sort((a, b) => a.caseIndex - b.caseIndex || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))[0]
-    return {
-      status: "killed",
-      modules,
-      run: summary,
-      killedBy: { key: first.key, kind: first.kind, casesToDetect: first.caseIndex + 1, occurrences: first.occurrences, minimalInput: first.minimal?.input ?? first.input, node: first.minimal?.node ?? null, lean: first.minimal?.lean ?? null },
-    }
-  }
-  if (t.flaky > 0 || t.harness > 0) return { status: "error", modules, run: summary, detail: `the gate failed on flaky/harness records only (not a confirmed divergence): ${[...report.harness.map((h) => h.detail), ...report.divergences.map((d) => `${d.status} ${d.kind}`)].slice(0, 2).join("; ")}` }
-  if (baseline === null) return { status: "error", modules, run: summary, detail: "no unmutated run to judge the outside counts against" }
-  const drift = outsideDrift(baseline, report)
-  if (typeof drift === "string") return { status: "error", modules, run: summary, detail: `the outside pin refused the unmutated run: ${drift}` }
-  const first = drift.rises[0]
-  if (first !== undefined) {
-    return {
-      status: "killed",
-      modules,
-      run: summary,
-      killedBy: { key: first.key, kind: "outside-drift", casesToDetect: null, occurrences: first.now - first.pinned, minimalInput: null, node: null, lean: null },
-      detail: drift.rises.map((x) => `${x.key}: ${x.reason} ${x.pinned} -> ${x.now}`).join("; "),
-    }
-  }
-  const before = modules.flatMap((m) => baseline.functions.filter((f) => f.key.startsWith(`v:${m}#`)))
-  if (before.every((f) => f.ok + f.throw === 0)) {
-    const reasons = [...new Set([...before.map((f) => `${f.key}: ${Object.keys(f.outside).join("+") || "no case"}`), ...baseline.notRun.filter((n) => modules.some((m) => n.key.startsWith(`v:${m}#`))).map((n) => `${n.key}: ${n.reason.replace(/:.*/, "")}`)])]
-    return { status: "uncompared", modules, run: summary, detail: `no case of the modules that can reach it is compared in the unmutated run (${reasons.join("; ")})` }
-  }
-  if (declarations !== null) {
-    const reaching = baseline.functions.filter((f) => declarations.includes(f.key))
-    if (reaching.every((f) => f.ok + f.throw === 0)) {
-      const reasons = [...reaching.map((f) => `${f.key}: ${Object.keys(f.outside).join("+") || "no case"}`), ...baseline.notRun.filter((n) => declarations.includes(n.key)).map((n) => `${n.key}: ${n.reason.replace(/:.*/, "")}`)]
-      return { status: "uncompared", modules, run: summary, detail: `no case of the declarations that can reach it is compared in the unmutated run (${reasons.join("; ")})` }
-    }
-  }
-  const after = new Map(report.functions.map((f) => [f.key, f]))
-  const shifted = before.filter((f) => JSON.stringify(after.get(f.key)?.outside) !== JSON.stringify(f.outside))
-  if (shifted.length > 0) {
-    return { status: "outside-only", modules, run: summary, detail: shifted.map((f) => `${f.key}: outside ${JSON.stringify(f.outside)} -> ${JSON.stringify(after.get(f.key)?.outside)}`).join("; ") }
-  }
-  return { status: "survived", modules, run: summary }
-}
-
-/** The record of a PR survivor (`pr`) once its nightly run is judged (`nightly`, {@link judgeCorpusRun} against the
- * unmutated nightly run of the same modules), T-P4-28. Killed there, or an error there: the nightly record, marked
- * `profile: "nightly"`, the PR run kept as `pr`. Anything else (survived, outside-only, uncompared): the PR survivor,
- * with the nightly status and run as `nightly`, so it still counts against the score unless it is registered. */
-export function escalated(pr, nightly) {
-  if (nightly.status === "killed" || nightly.status === "error") return { ...nightly, profile: "nightly", pr: pr.run }
-  return { ...pr, nightly: { status: nightly.status, run: nightly.run ?? null, ...(nightly.detail === undefined ? {} : { detail: nightly.detail }) } }
-}
-
-/** Run one mutant in scratch tree `dir` with `tools` (`build`, `drt`); the tree's sources are restored afterwards, its
- * oracle binary is not (it stays the mutant's until the tree is built again). */
-async function runMutant(tools, repo, root, dir, mutant, byFile, reach, args, baseline, declReach) {
-  const { build, drt } = tools
-  const edits = editsOf(mutant, byFile)
-  const modules = modulesOf(mutant, reach)
-  try {
-    for (const e of edits) writeFileSync(join(dir, e.file), e.text)
-    const b = await build(dir)
-    if (!b.ok) {
-      const error = buildErrors(b.log, dir)
-      // A post-state mutant that does not compile is a defect of its enumeration, not an inapplicable mutant.
-      if (mutant.kind === "post-state") return { status: "error", modules, detail: `the mutant does not compile: ${error}` }
-      return { status: "stillborn", modules, detail: error }
-    }
-    const r = await drt(repo, root, dir, modules, args)
-    if (r.report === null) return { status: "error", modules, detail: `drt exited ${r.code} without a report: ${r.log.slice(-600)}` }
-    if (mutant.kind === "post-state") {
-      const t = r.report.totals
-      return { modules, run: { cases: t.cases, agree: t.agree, outside: t.outOfModel, divergences: t.divergences, flaky: t.flaky, harness: t.harness }, ...judgePost(mutant, r.report) }
-    }
-    return judgeCorpusRun(r.report, baseline, modules, mutant.kind === "translator" ? declReach(mutant.module, mutant.decl) : null)
-  } finally {
-    for (const e of edits) writeFileSync(join(dir, e.file), byFile.get(e.file))
+/** What the run of a mutant of the corpus `lean` covers: its `modules`, and the `declarations` it is judged on (null: on
+ * its modules alone). */
+export function scopeOf(lean) {
+  const reach = reachers(lean)
+  const declReach = declarationReachers(lean)
+  const known = new Map()
+  return (mutant) => {
+    if (!known.has(mutant)) known.set(mutant, { modules: modulesOf(mutant, reach), declarations: mutant.kind === "translator" ? declReach(mutant.module, mutant.decl) : null })
+    return known.get(mutant)
   }
 }
 
@@ -1170,43 +948,120 @@ const FAILURE_TOTALS = ["survived", "errors", "wrongEquivalenceClaims", "staleEq
 function malformed(report) {
   const object = (x) => typeof x === "object" && x !== null && !Array.isArray(x)
   if (!object(report)) return "is not a JSON object"
-  if (typeof report.corpus !== "string" || !/^[0-9a-f]{16}$/.test(report.corpus)) return 'has no 16-hex-digit "corpus" field'
+  if (hasKeys(report)) {
+    if (!object(report.inputs) || !object(report.inputs.program) || !object(report.inputs.shared)) return 'has no "inputs" object with the sets "program" and "shared"'
+  } else if (typeof report.corpus !== "string" || !/^[0-9a-f]{16}$/.test(report.corpus)) return 'has no 16-hex-digit "corpus" field'
   if (!Array.isArray(report.selection)) return 'has no "selection" array'
   if (!object(report.totals)) return 'has no "totals" object'
   if (!Array.isArray(report.mutants)) return 'has no "mutants" array'
   const claim = (m) => m.equivalence === null || typeof m.equivalence === "string"
-  const bad = report.mutants.findIndex((m) => !object(m) || typeof m.id !== "string" || !STATUSES.includes(m.status) || (["killed", "survived"].includes(m.status) && !claim(m)))
-  return bad === -1 ? null : `has a malformed entry mutants[${bad}] (an id, a known status, and an equivalence when killed or survived)`
+  const keyed = (m) => object(m.key) && ["mutation", "program", "shared"].every((part) => typeof m.key[part] === "string") && report.inputs.program[m.key.program] !== undefined && report.inputs.shared[m.key.shared] !== undefined
+  const bad = report.mutants.findIndex((m) => !object(m) || (hasKeys(report) && !keyed(m)) || typeof m.id !== "string" || !STATUSES.includes(m.status) || (["killed", "survived"].includes(m.status) && !claim(m)))
+  return bad === -1 ? null : `has a malformed entry mutants[${bad}] (an id, a known status, an equivalence when killed or survived${hasKeys(report) ? ", and a key whose inputs the report lists" : ""})`
+}
+
+/** The format of a report whose results carry their keys (T-P6-402, D-35). A report of `tsl-drt-mutation/0` has none: it
+ * is judged by the one `corpus` digest it has, and no run keeps a result of it. */
+const KEYED_FORMAT = "tsl-drt-mutation/1"
+const hasKeys = (report) => report?.format === KEYED_FORMAT
+
+/** The fields of a mutant's entry that its run gave. The others are read from the corpus and from the register of
+ * equivalences each time a report is written, so a changed claim needs no run. */
+const RESULT_FIELDS = ["status", "modules", "run", "killedBy", "detail", "profile", "pr", "nightly"]
+
+/** Was the result judged under the nightly profile too? */
+const isEscalated = (result) => result.nightly !== undefined || result.profile === "nightly"
+
+/** What the results of a run depend on in its options. An explicit `--seed` also replaces the synthetic program's own. */
+const settingsOf = (args) => ({ profile: args.profile, seed: args.seed === null ? DEFAULT_SEED : `--seed ${args.seed}`, cases: args.cases === null ? (args.profile === DEFAULT_PROFILE ? PR_CASES : null) : Number(args.cases) })
+
+/** Which part of the key of result `old` is not the current one of `mutant`: `mutation`, `program`, `shared`, or null. */
+function staleness(mutant, old, keys, node) {
+  const now = keys.keyOf(mutant, { escalated: isEscalated(old), node })
+  return ["mutation", "program", "shared"].find((part) => now[part] !== old.key[part]) ?? null
+}
+
+/** Why a run repeats a mutant, for its log. */
+const REASONS = { new: "without an earlier result", mutation: "whose edit or reach changed", program: "whose modules changed", shared: "only because an input of all of them changed", failed: "that ended in an error" }
+
+const orderedSets = (inputs) => Object.fromEntries(Object.entries(inputs).map(([part, sets]) => [part, Object.fromEntries(Object.entries(sets).sort(([a], [b]) => (a < b ? -1 : 1)))]))
+
+/** The report at `file`: `{ report }`, or `{ problem }` when it is missing or not of the shape a run writes. */
+function readReport(file) {
+  if (!existsSync(file)) return { problem: "is missing" }
+  let report
+  try {
+    report = JSON.parse(readFileSync(file, "utf8"))
+  } catch (e) {
+    return { problem: `is not JSON (${e instanceof Error ? e.message : String(e)})` }
+  }
+  const problem = malformed(report)
+  return problem === null ? { report } : { problem }
 }
 
 /** At most three of `ids`, for a message. */
 const some = (ids) => `${ids.slice(0, 3).join(", ")}${ids.length > 3 ? `, ... (${ids.length})` : ""}`
 
-/** T-RUN-07, T-TRK-45 (D-22 M5): is the committed report (`out`, relative to `root`) the report of one complete, passing,
- * default run of the current corpus and mutant list? Nothing is built and no mutant is run. Returns `{ code, message }`:
- * 0 yes; 1 a well-formed report that is stale, partial, non-default or failed (every failing field and
- * {@link REGENERATE} in the message); 2 a missing or malformed report, which is never taken as fresh. */
-export function checkFresh(root, out = DEFAULT_OUT, prog = program) {
+/** Why the keys of `report` do not hold, as `{ problems, notes }`. `scope` `program`: a result that is stale only by an input
+ * that all results share is a note. */
+function staleResults(report, mutants, keys, scope) {
+  const problems = []
+  const notes = []
+  for (const part of ["program", "shared"]) {
+    const used = new Set(report.mutants.map((m) => m.key[part]))
+    const wrong = Object.entries(report.inputs[part]).filter(([h, inputs]) => !used.has(h) || setHash(inputs) !== h).map(([h]) => h)
+    if (wrong.length > 0) problems.push(`inputs.${part} is not what the keys were made of: ${some(wrong)}`)
+  }
+  const byId = new Map(report.mutants.map((m) => [m.id, m]))
+  const stale = { mutation: [], program: [], shared: [] }
+  const changed = new Set()
+  for (const m of mutants) {
+    const old = byId.get(m.id)
+    if (old === undefined) continue
+    // The Node of the run is part of the evidence, not of the machine that checks it: CI has its own.
+    const node = report.inputs.shared[old.key.shared].node
+    const part = staleness(m, old, keys, node)
+    if (part === null) continue
+    stale[part].push(m.id)
+    const now = keys.keyOf(m, { escalated: isEscalated(old), node })
+    if (part !== "mutation") for (const name of changedInputs(report.inputs[part][old.key[part]], keys.inputs[part][now[part]])) changed.add(name)
+  }
+  const total = report.mutants.length
+  const inputs = [...changed].sort()
+  if (stale.mutation.length > 0) problems.push(`${stale.mutation.length} of ${total} results are STALE, the edit or its reach changed: ${some(stale.mutation)}`)
+  if (stale.program.length > 0) problems.push(`${stale.program.length} of ${total} results are STALE, their modules changed: ${some(stale.program)}`)
+  if (stale.shared.length > 0) {
+    const text = `${stale.shared.length} of ${total} results were measured before a change of an input that all of them share`
+    if (scope === "program") notes.push(text)
+    else problems.push(`${text}: STALE`)
+  }
+  if (inputs.length > 0) (problems.length > 0 ? problems : notes).push(`changed since: ${inputs.slice(0, 8).join(", ")}${inputs.length > 8 ? `, ... (${inputs.length})` : ""}`)
+  return { problems, notes }
+}
+
+/** T-RUN-07, T-TRK-45, T-P6-402 (D-22 M5, D-35): is the committed report (`out`, relative to `root`) complete, passing, of the
+ * default settings and of the current mutant list, and is the key of each result the current one? Nothing is built and no
+ * mutant is run. Returns `{ code, message }`: 0 yes; 1 a well-formed report that is stale, partial, non-default or failed
+ * (every failing field and {@link REGENERATE} in the message); 2 a missing or malformed report, which is never taken as
+ * fresh. `scope` `program`: a result that is stale only by an input all results share (the library, the harness, a version)
+ * is said in the message and does not fail. `claims`: the register of equivalences the report must state (default: that of
+ * the root). */
+export function checkFresh(root, out = DEFAULT_OUT, prog = program, { scope = "all", claims = resolve(root) === REPOSITORY ? EQUIVALENT : {} } = {}) {
   const file = resolve(root, out)
   const name = relative(root, file)
-  if (!existsSync(file)) return { code: 2, message: `drt-mutation: --check-fresh: ${name} is missing; generate it with \`${REGENERATE}\`` }
-  let report
-  try {
-    report = JSON.parse(readFileSync(file, "utf8"))
-  } catch (e) {
-    return { code: 2, message: `drt-mutation: --check-fresh: ${name} is not JSON (${e instanceof Error ? e.message : String(e)}); regenerate it with \`${REGENERATE}\`` }
-  }
-  const shape = malformed(report)
-  if (shape !== null) return { code: 2, message: `drt-mutation: --check-fresh: ${name} ${shape}; regenerate it with \`${REGENERATE}\`` }
+  const { report, problem } = readReport(file)
+  if (problem !== undefined) return { code: 2, message: `drt-mutation: --check-fresh: ${name} ${problem}; ${problem === "is missing" ? "generate" : "regenerate"} it with \`${REGENERATE}\`` }
 
   const problems = []
+  let notes = []
   const files = corpusFiles(root, prog)
   const current = digest(files)
-  if (report.corpus !== current) {
+  if (!hasKeys(report) && report.corpus !== current) {
     problems.push(`it is STALE: its corpus is ${report.corpus}, the current corpus is ${current}`)
   } else {
-    // Only for the same corpus: the mutant ids of another corpus text say nothing more than the digest does.
-    const enumerated = new Set(enumerateMutants(root, files, prog).all.map((m) => m.id))
+    // A report without keys: only for the same corpus, the mutant ids of another text say no more than the digest does.
+    const { lean, all } = enumerateMutants(root, files, prog)
+    const enumerated = new Set(all.map((m) => m.id))
     const ids = report.mutants.map((m) => m.id)
     const reported = new Set(ids)
     const missing = [...enumerated].filter((id) => !reported.has(id))
@@ -1215,6 +1070,16 @@ export function checkFresh(root, out = DEFAULT_OUT, prog = program) {
     if (missing.length > 0) problems.push(`mutants lacks ${missing.length} current mutant(s): ${some(missing)}`)
     if (extra.length > 0) problems.push(`mutants has ${extra.length} id(s) that --list does not print: ${some(extra)}`)
     if (duplicate.length > 0) problems.push(`mutants repeats ${duplicate.length} id(s): ${some(duplicate)}`)
+    if (hasKeys(report)) {
+      const settings = settingsOf({ profile: DEFAULT_PROFILE, seed: null, cases: null })
+      const stale = staleResults(report, all, mutantKeys({ repo: REPOSITORY, root: resolve(root), corpus: lean, scope: scopeOf(lean), prog, mutantLean: MUTANT_LEAN, settings }), scope)
+      problems.push(...stale.problems)
+      notes = stale.notes
+      const claim = report.mutants.filter((m) => ["killed", "survived"].includes(m.status) && m.equivalence !== (claims[m.id] ?? null)).map((m) => m.id)
+      if (claim.length > 0) problems.push(`${claim.length} equivalence claim(s) are not those of the register: ${some(claim)}`)
+      const unnamed = Object.keys(claims).filter((id) => !enumerated.has(id))
+      if (unnamed.length !== report.totals.staleEquivalenceClaims) problems.push(`totals.staleEquivalenceClaims is ${JSON.stringify(report.totals.staleEquivalenceClaims)}, but the register gives ${unnamed.length}`)
+    }
   }
   if (report.selection.length > 0) problems.push(`selection is ${JSON.stringify(report.selection)}, not [] (a partial --only run)`)
   for (const [field, expected] of [["profile", DEFAULT_PROFILE], ["seed", DEFAULT_SEED], ["casesPerFunction", PR_CASES]]) {
@@ -1225,12 +1090,16 @@ export function checkFresh(root, out = DEFAULT_OUT, prog = program) {
     // The recomputed value: a total that hides a failure is reported as both.
     if (FAILURE_TOTALS.includes(field) && expected !== 0) problems.push(`totals.${field} must be 0, not ${JSON.stringify(expected)}`)
   }
-  if (problems.length === 0) return { code: 0, message: `drt-mutation: --check-fresh: ${name} is fresh (corpus ${current}, ${report.mutants.length} mutants)` }
+  if (problems.length === 0) {
+    const what = hasKeys(report) ? `${report.mutants.length} mutants, each with its key` : `corpus ${current}, ${report.mutants.length} mutants; it has no keys: a change of the library, the oracles or the harness is not seen`
+    if (notes.length === 0) return { code: 0, message: `drt-mutation: --check-fresh: ${name} is fresh (${what})` }
+    return { code: 0, message: `drt-mutation: --check-fresh: ${name} holds for the current modules, but not for all inputs (${what}):\n${notes.map((n) => `  - ${n}\n`).join("")}The next complete run repeats them (D-35).` }
+  }
   return {
     code: 1,
     message:
       `drt-mutation: --check-fresh: ${name} is not the report of one complete, passing, default run of the current corpus:\n` +
-      `${problems.map((p) => `  - ${p}\n`).join("")}` +
+      `${[...problems, ...notes].map((p) => `  - ${p}\n`).join("")}` +
       `Regenerate it with \`${REGENERATE}\` and commit the result (never a hand edit, D-22 M5).`,
   }
 }
@@ -1260,8 +1129,6 @@ const REPOSITORY = resolve(dirname(fileURLToPath(import.meta.url)), "..")
  * through which a test sees which sources each run's oracle was built from (T-P4-28). Resolves to the exit code. */
 export async function main(argv, deps = {}) {
   const prog = deps.program ?? program
-  const build = deps.build ?? buildTree
-  const drt = deps.drt ?? drtRun
   let args
   try {
     args = parseArgs(argv)
@@ -1276,7 +1143,7 @@ export async function main(argv, deps = {}) {
     return 2
   }
   if (args.checkFresh) {
-    const r = checkFresh(root, args.out, prog)
+    const r = checkFresh(root, args.out, prog, { scope: args.scope, ...(deps.equivalent === undefined || root !== repo ? {} : { claims: deps.equivalent }) })
     if (r.code === 0) console.log(r.message)
     else console.error(r.message)
     return r.code
@@ -1291,8 +1158,7 @@ export async function main(argv, deps = {}) {
   const files = corpusFiles(root, prog)
   const { lean, oracleFiles, post, all } = enumerateMutants(root, files, prog)
   const byFile = new Map([...lean, ...oracleFiles].map((f) => [f.file, f.text]))
-  const reach = reachers(lean)
-  const declReach = declarationReachers(lean)
+  const scope = scopeOf(lean)
   const selected = args.only.length === 0 ? all : all.filter((m) => args.only.some((o) => m.id.includes(o)))
   // A post class with no target is a failure, never a silent pass (the synthetic program is the fallback while the
   // corpus has no backward function; if that is empty too, the class measures nothing).
@@ -1307,130 +1173,96 @@ export async function main(argv, deps = {}) {
     return reportEmpty() ? 1 : 0
   }
   if (reportEmpty()) return 1
+  const keyed = { repo, root, corpus: lean, scope, prog, mutantLean: MUTANT_LEAN, settings: settingsOf(args) }
+  const keys = mutantKeys(keyed)
+  // The results of an earlier report that still hold. A run of a selection, or with other settings, keeps none unless
+  // `--from` names the report: it is a sample, and a sample that copied the report would show nothing.
+  const from = args.all ? null : args.from !== null ? resolve(root, args.from) : nonDefault.length === 0 && sameFile(resolve(root, args.out), resolve(root, DEFAULT_OUT)) ? resolve(root, DEFAULT_OUT) : null
+  let earlier = null
+  if (from !== null && (args.from !== null || existsSync(from))) {
+    const r = readReport(from)
+    if (r.problem !== undefined && args.from !== null) {
+      console.error(`drt-mutation: --from ${args.from} ${r.problem}`)
+      return 2
+    }
+    earlier = r.report ?? null
+  }
+  const kept = new Map()
+  const reasons = { new: 0, mutation: 0, program: 0, shared: 0, failed: 0 }
+  const before = new Map((hasKeys(earlier) ? earlier.mutants : []).map((m) => [m.id, m]))
+  for (const m of selected) {
+    const old = before.get(m.id)
+    // An error is not a result: it is always repeated.
+    const stale = old === undefined ? "new" : old.status === "error" ? "failed" : staleness(m, old, keys, process.version)
+    if (stale === null || (stale === "shared" && args.scope === "program")) kept.set(m.id, old)
+    else reasons[stale] += 1
+  }
+  const repeated = selected.filter((m) => !kept.has(m.id))
+  const why = Object.entries(reasons).filter(([, n]) => n > 0).map(([reason, n]) => `${n} ${REASONS[reason]}`).join(", ")
   console.log(`drt-mutation: ${selected.length} mutant(s) (${all.length} enumerated), profile ${args.profile}, ${args.jobs} scratch tree(s); post-state targets: ${post.program}`)
-  const corpusSelected = selected.filter((m) => m.program !== "synthetic")
-  const syntheticSelected = selected.filter((m) => m.program === "synthetic")
-  const trees = []
-  const results = new Map()
-  let finished = 0
-  const record = (m, r) => {
-    results.set(m.id, r)
-    finished += 1
-    console.log(`drt-mutation: [${finished}/${selected.length}] ${m.id}: ${r.status}${r.killedBy ? ` (${r.killedBy.key} ${r.killedBy.kind}, case ${r.killedBy.casesToDetect ?? "-"})` : ""}${r.detail ? ` — ${r.detail}` : ""}`)
+  if (before.size > 0) console.log(`drt-mutation: ${kept.size} result(s) of ${relative(root, from)} kept, ${repeated.length} mutant(s) repeated${why === "" ? "" : ` (${why})`}`)
+  // The keys are taken before the run, from the text it starts on.
+  const planned = new Map(repeated.map((m) => [m.id, keys.keyOf(m, { escalated: false, node: process.version })]))
+  let ran = null
+  if (repeated.length > 0) {
+    ran = await runMutants({ mutants: repeated, repo, root, prog, mutantLean: MUTANT_LEAN, byFile, scope, args, tools: { build: deps.build, drt: deps.drt } })
+    if (ran === null) return 2
   }
-  let baseline = null
-  let syntheticBaseline = null
-  try {
-    // The null mutant: the unmutated scratch oracle must pass the gate, or no
-    // kill means anything.
-    let base = null
-    if (corpusSelected.length > 0) {
-      base = makeScratch(root)
-      trees.push(base)
-      const b = await build(base)
-      if (!b.ok) {
-        console.error(`drt-mutation: the unmutated scratch oracle does not build:\n${b.log.slice(-3000)}`)
-        return 2
-      }
-      const baselineModules = [...new Set(corpusSelected.flatMap((m) => modulesOf(m, reach)))].sort()
-      baseline = baselineModules.length === 0 ? null : await drt(repo, root, base, baselineModules, args)
-      if (baseline !== null && (baseline.report === null || baseline.report.verdict !== "pass")) {
-        console.error(`drt-mutation: the UNMUTATED oracle fails the gate; mutants cannot be scored:\n${baseline.log.slice(-3000)}`)
-        return 2
-      }
-      for (let i = 1; i < args.jobs; i += 1) trees.push(makeScratch(root, base))
-      let next = 0
-      await Promise.all(trees.map(async (dir) => {
-        while (next < corpusSelected.length) {
-          const m = corpusSelected[next++]
-          if (m.kind === "model" && m.edits.length === 0) record(m, { status: "unreachable", modules: [], detail: `no corpus reference to ${m.target}` })
-          else record(m, await runMutant({ build, drt }, repo, root, dir, m, byFile, reach, args, baseline?.report ?? null, declReach))
-        }
-      }))
-      // T-P4-28: a PR survivor is judged again under the nightly profile (the same seed, the case stream extended to
-      // the nightly count): the harness the TSL-S3 gate runs. An unmutated nightly run of the survivors' modules is
-      // the baseline its outside drift is judged against.
-      const pending = args.profile === "pr" ? corpusSelected.filter((m) => results.get(m.id)?.status === "survived") : []
-      if (pending.length > 0) {
-        const nightly = { ...args, profile: "nightly", cases: null }
-        const modules = [...new Set(pending.flatMap((m) => modulesOf(m, reach)))].sort()
-        // `base` ran mutants, and `runMutant` restores the sources but not the binary: rebuild the unmutated oracle, or
-        // the "unmutated" nightly baseline is the last mutant built there (T-P4-28 review, F1).
-        const rebuilt = await build(base)
-        if (!rebuilt.ok) {
-          console.error(`drt-mutation: the unmutated scratch oracle does not rebuild for the nightly baseline:\n${rebuilt.log.slice(-3000)}`)
-          return 2
-        }
-        const nightlyBaseline = await drt(repo, root, base, modules, nightly)
-        if (nightlyBaseline.report === null || nightlyBaseline.report.verdict !== "pass") {
-          console.error(`drt-mutation: the UNMUTATED oracle fails the nightly gate; PR survivors cannot be escalated:\n${nightlyBaseline.log.slice(-3000)}`)
-          return 2
-        }
-        let next = 0
-        let done = 0
-        await Promise.all(trees.map(async (dir) => {
-          while (next < pending.length) {
-            const m = pending[next++]
-            const r = escalated(results.get(m.id), await runMutant({ build, drt }, repo, root, dir, m, byFile, reach, nightly, nightlyBaseline.report, declReach))
-            results.set(m.id, r)
-            done += 1
-            console.log(`drt-mutation: [nightly ${done}/${pending.length}] ${m.id}: ${r.nightly === undefined ? r.status : `survived (nightly: ${r.nightly.status})`}${r.killedBy ? ` (${r.killedBy.key} ${r.killedBy.kind}, case ${r.killedBy.casesToDetect ?? "-"})` : ""}${r.detail ? ` — ${r.detail}` : ""}`)
-          }
-        }))
-      }
-    }
-    if (syntheticSelected.length > 0) {
-      const synthetic = await runSynthetic(prog, root, base, syntheticSelected, args, record, trees)
-      if (synthetic.error !== undefined) {
-        console.error(`drt-mutation: ${synthetic.error}`)
-        return 2
-      }
-      syntheticBaseline = synthetic.baseline
-    }
-    const mutants = selected.map((m) => {
-      const r = results.get(m.id)
-      const equivalence = claims[m.id] ?? null
-      const site = m.kind === "model"
-        ? { bug: m.bug, target: m.target, references: m.edits.map((e) => ({ file: e.file, hits: e.hits })) }
-        : m.kind === "post-state"
-          ? { target: m.target, program: m.program, params: m.params, expected: m.expected, edits: m.edits.map((e) => ({ file: e.file, line: e.line, original: e.original.trim(), mutated: e.mutated.trim() })) }
-          : { file: m.file, line: m.line, original: m.original.trim(), mutated: m.mutated.trim() }
-      return { id: m.id, kind: m.kind, op: m.op, ...site, ...r, ...(r.status === "survived" || r.status === "killed" ? { equivalence } : {}) }
-    })
-    const wrongClaims = mutants.filter((m) => m.status === "killed" && m.equivalence !== null).map((m) => m.id)
-    const enumerated = new Set(all.map((m) => m.id))
-    const staleClaims = Object.keys(claims).filter((id) => !enumerated.has(id))
-    const report = {
-      format: "tsl-drt-mutation/0",
-      profile: args.profile,
-      seed: baseline?.report?.seed ?? syntheticBaseline?.seed ?? null,
-      casesPerFunction: baseline?.report?.casesPerFunction ?? syntheticBaseline?.casesPerFunction ?? null,
-      corpus: digest(files),
-      postState: { program: post.program, targets: Object.fromEntries(POST_OPS.map((op) => [op, post.mutants.filter((m) => m.op === op).length])) },
-      selection: args.only,
-      totals: totalsOf(mutants, staleClaims.length),
-      byOperator: Object.fromEntries([...new Set(mutants.map((m) => m.op.replace(/:.*/, "")))].sort().map((op) => {
-        const of = mutants.filter((m) => m.op.replace(/:.*/, "") === op)
-        return [op, { mutants: of.length, killed: of.filter((m) => m.status === "killed").length, survived: of.filter((m) => m.status === "survived").length }]
-      })),
-      survivors: mutants.filter((m) => m.status === "survived").map((m) => ({ id: m.id, equivalence: m.equivalence })),
-      uncompared: mutants.filter((m) => m.status === "uncompared").map((m) => ({ id: m.id, detail: m.detail })),
-      outsideOnly: mutants.filter((m) => m.status === "outside-only").map((m) => ({ id: m.id, detail: m.detail })),
-      mutants,
-    }
-    const out = resolve(root, args.out)
-    mkdirSync(dirname(out), { recursive: true })
-    writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`)
-    const t = report.totals
-    console.log(`drt-mutation: ${t.mutants} mutants: killed ${t.killed} (${t.killedNightly} by the nightly profile), survived ${t.survived}, equivalent ${t.equivalent}, uncompared ${t.uncompared}, outside-only ${t.outsideOnly}, unreachable ${t.unreachable}, stillborn ${t.stillborn}, errors ${t.errors}; score ${t.score} %, kill rate ${t.killRate} % (${relative(root, out)})`)
-    for (const s of report.survivors) console.log(`drt-mutation: SURVIVED ${s.id}${s.equivalence === null ? "" : " (equivalent)"}`)
-    for (const id of wrongClaims) console.log(`drt-mutation: WRONG EQUIVALENCE CLAIM: ${id} was killed`)
-    for (const id of staleClaims) console.log(`drt-mutation: STALE EQUIVALENCE CLAIM: ${id} is not a mutant of the current corpus`)
-    return FAILURE_TOTALS.every((field) => t[field] === 0) ? 0 : 1
-  } finally {
-    if (!args.keep) for (const dir of trees) rmSync(dir, { recursive: true, force: true })
-    else console.log(`drt-mutation: kept ${trees.join(", ")}`)
+  const inputs = { program: {}, shared: {} }
+  // The run read its inputs again for each mutant, over hours. A key states one text of each.
+  const now = mutantKeys(keyed)
+  const moved = ran === null ? [] : [...new Set(repeated.flatMap((m) => {
+    const [a, b] = [planned.get(m.id), now.keyOf(m, { escalated: false, node: process.version })]
+    return ["program", "shared"].flatMap((part) => (a[part] === b[part] ? [] : changedInputs(keys.inputs[part][a[part]], now.inputs[part][b[part]])))
+  }))].sort()
+  if (moved.length > 0) {
+    console.error(`drt-mutation: ${moved.length} input(s) changed during the run, so its results have no one key and nothing is written: ${some(moved)}`)
+    return 2
   }
+  const settled = (selected.some((m) => m.program !== "synthetic") ? (ran?.corpus ?? earlier) : null) ?? ran?.synthetic ?? earlier
+  const mutants = selected.map((m) => {
+    const old = kept.get(m.id)
+    const r = old === undefined ? ran.results.get(m.id) : Object.fromEntries(Object.entries(old).filter(([field]) => RESULT_FIELDS.includes(field)))
+    const key = old === undefined ? keys.keyOf(m, { escalated: isEscalated(r), node: process.version }) : old.key
+    for (const part of ["program", "shared"]) inputs[part][key[part]] = keys.inputs[part][key[part]] ?? earlier.inputs[part][key[part]]
+    const equivalence = claims[m.id] ?? null
+    const site = m.kind === "model"
+      ? { bug: m.bug, target: m.target, references: m.edits.map((e) => ({ file: e.file, hits: e.hits })) }
+      : m.kind === "post-state"
+        ? { target: m.target, program: m.program, params: m.params, expected: m.expected, edits: m.edits.map((e) => ({ file: e.file, line: e.line, original: e.original.trim(), mutated: e.mutated.trim() })) }
+        : { file: m.file, line: m.line, original: m.original.trim(), mutated: m.mutated.trim() }
+    return { id: m.id, kind: m.kind, op: m.op, ...site, ...r, ...(r.status === "survived" || r.status === "killed" ? { equivalence } : {}), key }
+  })
+  const wrongClaims = mutants.filter((m) => m.status === "killed" && m.equivalence !== null).map((m) => m.id)
+  const enumerated = new Set(all.map((m) => m.id))
+  const staleClaims = Object.keys(claims).filter((id) => !enumerated.has(id))
+  const report = {
+    format: KEYED_FORMAT,
+    profile: args.profile,
+    seed: settled?.seed ?? null,
+    casesPerFunction: settled?.casesPerFunction ?? null,
+    postState: { program: post.program, targets: Object.fromEntries(POST_OPS.map((op) => [op, post.mutants.filter((m) => m.op === op).length])) },
+    selection: args.only,
+    inputs: orderedSets(inputs),
+    totals: totalsOf(mutants, staleClaims.length),
+    byOperator: Object.fromEntries([...new Set(mutants.map((m) => m.op.replace(/:.*/, "")))].sort().map((op) => {
+      const of = mutants.filter((m) => m.op.replace(/:.*/, "") === op)
+      return [op, { mutants: of.length, killed: of.filter((m) => m.status === "killed").length, survived: of.filter((m) => m.status === "survived").length }]
+    })),
+    survivors: mutants.filter((m) => m.status === "survived").map((m) => ({ id: m.id, equivalence: m.equivalence })),
+    uncompared: mutants.filter((m) => m.status === "uncompared").map((m) => ({ id: m.id, detail: m.detail })),
+    outsideOnly: mutants.filter((m) => m.status === "outside-only").map((m) => ({ id: m.id, detail: m.detail })),
+    mutants,
+  }
+  const out = resolve(root, args.out)
+  mkdirSync(dirname(out), { recursive: true })
+  writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`)
+  const t = report.totals
+  console.log(`drt-mutation: ${t.mutants} mutants: killed ${t.killed} (${t.killedNightly} by the nightly profile), survived ${t.survived}, equivalent ${t.equivalent}, uncompared ${t.uncompared}, outside-only ${t.outsideOnly}, unreachable ${t.unreachable}, stillborn ${t.stillborn}, errors ${t.errors}; score ${t.score} %, kill rate ${t.killRate} % (${relative(root, out)})`)
+  for (const s of report.survivors) console.log(`drt-mutation: SURVIVED ${s.id}${s.equivalence === null ? "" : " (equivalent)"}`)
+  for (const id of wrongClaims) console.log(`drt-mutation: WRONG EQUIVALENCE CLAIM: ${id} was killed`)
+  for (const id of staleClaims) console.log(`drt-mutation: STALE EQUIVALENCE CLAIM: ${id} is not a mutant of the current corpus`)
+  return FAILURE_TOTALS.every((field) => t[field] === 0) ? 0 : 1
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

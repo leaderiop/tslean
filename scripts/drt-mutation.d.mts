@@ -116,6 +116,9 @@ export interface MutationArgs {
   readonly only: readonly string[]
   readonly jobs: number
   readonly out: string
+  readonly from: string | null
+  readonly all: boolean
+  readonly scope: "all" | "program"
   readonly list: boolean
   readonly keep: boolean
 }
@@ -124,7 +127,7 @@ export function parseArgs(argv: readonly string[]): MutationArgs
 /** The script: resolves to its exit code (0 all killed, 1 a survivor / an empty post class / an error, 2 usage or build).
  * `deps.program` replaces the synthetic backward program, `deps.equivalent` the equivalence claims of the default root
  * (test seams). */
-export function main(argv: readonly string[], deps?: { readonly program?: SyntheticProgram; readonly equivalent?: Readonly<Record<string, string>> }): Promise<number>
+export function main(argv: readonly string[], deps?: { readonly program?: SyntheticProgram; readonly equivalent?: Readonly<Record<string, string>>; readonly build?: unknown; readonly drt?: unknown }): Promise<number>
 /** The corpus files the report's digest covers: the generated Lean and the synthetic program (sources and generated Lean). */
 export function corpusFiles(root: string, program?: SyntheticProgram): CorpusFile[]
 /** `corpusFiles` without the synthetic program's entries. */
@@ -146,4 +149,16 @@ export function judgeCorpusRun(
   readonly run: { readonly cases: number; readonly agree: number; readonly outside: number; readonly divergences: number; readonly flaky: number; readonly harness: number }
   readonly killedBy?: { readonly key: string; readonly kind: string; readonly casesToDetect: number | null; readonly occurrences: number; readonly minimalInput: unknown; readonly node: string | null; readonly lean: string | null }
   readonly detail?: string
+}
+
+/** Any mutant of the enumeration. */
+export type Mutant = TranslatorMutant | ModelMutant | PostStateMutant
+/** What the run of a mutant covers: its modules, and the declarations it is judged on (null: its modules alone). */
+export function scopeOf(lean: readonly CorpusFile[]): (mutant: Mutant) => { readonly modules: readonly string[]; readonly declarations: readonly string[] | null }
+/** A report whose results carry their keys (`tsl-drt-mutation/1`, T-P6-402), as far as the tests read it. */
+export interface KeyedReport {
+  readonly format: string
+  readonly inputs: { readonly program: Readonly<Record<string, Readonly<Record<string, string>>>>; readonly shared: Readonly<Record<string, Readonly<Record<string, string>>>> }
+  readonly mutants: readonly { readonly id: string; readonly status: string; readonly modules?: readonly string[]; readonly equivalence?: string | null; readonly key: { readonly mutation: string; readonly program: string; readonly shared: string } }[]
+  readonly [field: string]: unknown
 }

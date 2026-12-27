@@ -1,32 +1,29 @@
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
-export const title = "DRT mutation report .reports/tsl/drt/mutation.json is the report of one complete, passing, default run of the current corpus and mutant list (drt-mutation.mjs --check-fresh, T-RUN-07, T-TRK-45, D-22, TSL-S3)"
+export const title = "DRT mutation report .reports/tsl/drt/mutation.json is what a complete, passing, default run gives for the current mutants and modules; which results are older than a change of the library or the harness is said (drt-mutation.mjs --check-fresh --scope program, T-RUN-07, T-TRK-45, T-P6-402, D-22, D-35, TSL-S3)"
 
-/** T-RUN-07, T-TRK-45 (D-06, D-22, ADR-EL-014). The committed DRT harness mutation
- * report (`.reports/tsl/drt/mutation.json`) is the output of a full
- * `node scripts/drt-mutation.mjs --jobs 3` run (hours), so the run is never part of
- * `pnpm check`. What the check does make is the cheap comparison: `--check-fresh`
- * recomputes the report's `corpus` digest (`lean/TsLeanCorpus/Apps/*.lean` and the
- * synthetic backward program) and the current mutant list, exactly as a run does,
- * and fails when the report has another digest or other mutant ids, a `selection`,
- * a non-default profile, seed or case count, totals that are not those of its
- * mutants, or a survivor, an error, or a wrong or stale equivalence claim. It runs
- * no mutant, builds no Lean and writes no tracked file. A change to the corpus text
- * or to the mutant list therefore regenerates the report in its own diff.
+/** T-RUN-07, T-TRK-45, T-P6-402 (D-06, D-22, D-35, ADR-EL-014). The committed DRT harness mutation report is the output of
+ * `node scripts/drt-mutation.mjs --jobs 3` (hours when every mutant runs), so the run is never part of `pnpm check`. This
+ * step makes the cheap comparison: it runs no mutant, builds no Lean and writes no tracked file.
  *
- * It does not see a change of the DRT harness, `lean/TsLean/**` or the
- * `EQUIVALENT` register, nor a change of a corpus `Oracle.lean` file that leaves
- * the mutant ids alone (D-22 M1).
+ * Each result of the report has a key over all it depends on (`scripts/lib/drt-mutation-key.mjs`). The step FAILS when
+ * the mutant list, the edit or the reach of a mutant, or an input of the modules it runs is not that of the key (their
+ * Lean, their oracles, their TSIR, their TypeScript), and when the report is partial, non-default, failed or
+ * inconsistent. It SAYS, and does not fail, when results are older than a change of an input that all of them share: the
+ * library, `Shapes.lean`, the harness, a version. Such a change comes several times a day, and each would cost a run of
+ * every mutant (D-35). `node scripts/drt-mutation.mjs --check-fresh` without `--scope program` fails on both.
+ *
+ * A report without keys (`tsl-drt-mutation/0`, before the first run of T-P6-402's generator) is held to the one digest it
+ * has: `lean/TsLeanCorpus/Apps/*.lean` and the synthetic backward program.
  *
  * In-process (no child process): `checkFresh` is imported from the script. The
- * `root` option is for tests/drt-mutation-fresh.test.ts (default: this
- * repository). */
+ * `root` option is for the tests (default: this repository). */
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
 
 export async function run({ root = REPO_ROOT } = {}) {
   const { checkFresh } = await import("../drt-mutation.mjs")
-  const r = checkFresh(root)
+  const r = checkFresh(root, undefined, undefined, { scope: "program" })
   if (r.code === 0) console.log(r.message)
   else console.error(r.message)
   return r.code
