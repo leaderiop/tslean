@@ -217,17 +217,17 @@
   "verdict": "pass",
   "totals": {
     "exported": 173,
-    "compared": 142,
-    "functions": 142,
-    "cases": 27604,
-    "agree": 24707,
-    "ok": 23313,
+    "compared": 173,
+    "functions": 173,
+    "cases": 33207,
+    "agree": 30211,
+    "ok": 28817,
     "throw": 1394,
-    "outOfModel": 2897,
+    "outOfModel": 2996,
     "outside": {
-      "fail:nonIntegral": 1991,
+      "fail:nonIntegral": 2072,
       "fail:unsafeNumber": 872,
-      "fail:unsupported": 34
+      "fail:unsupported": 52
     },
     "divergences": 0,
     "flaky": 0,
@@ -471,6 +471,19 @@
       "harness": 0
     },
     {
+      "key": "v:apps/field-path-project.ts#project",
+      "seed": 759179474,
+      "cases": 200,
+      "distinctInputs": 193,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
       "key": "v:apps/field-path-shape.ts#compareFieldPaths",
       "seed": 1657870798,
       "cases": 200,
@@ -564,6 +577,21 @@
       "harness": 0
     },
     {
+      "key": "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+      "seed": 716103995,
+      "cases": 200,
+      "distinctInputs": 191,
+      "ok": 161,
+      "throw": 0,
+      "outOfModel": 39,
+      "outside": {
+        "fail:nonIntegral": 39
+      },
+      "outOfModelRatio": 0.195,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
       "key": "v:apps/iterative-role-names.ts#flattenAll",
       "seed": 494556155,
       "cases": 200,
@@ -594,6 +622,34 @@
       "seed": 596800842,
       "cases": 200,
       "distinctInputs": 199,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/json-depth-guard.ts#exceedsJsonDepth",
+      "seed": 327804894,
+      "cases": 200,
+      "distinctInputs": 192,
+      "ok": 158,
+      "throw": 0,
+      "outOfModel": 42,
+      "outside": {
+        "fail:nonIntegral": 42
+      },
+      "outOfModelRatio": 0.21,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/json-get-by-path.ts#getByPath",
+      "seed": 1509751560,
+      "cases": 200,
+      "distinctInputs": 139,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -915,6 +971,60 @@
       "harness": 0
     },
     {
+      "key": "v:apps/json-predicates.ts#containsValue",
+      "seed": 1973742476,
+      "cases": 200,
+      "distinctInputs": 189,
+      "ok": 182,
+      "throw": 0,
+      "outOfModel": 18,
+      "outside": {
+        "fail:unsupported": 18
+      },
+      "outOfModelRatio": 0.09,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/json-predicates.ts#isObject",
+      "seed": 1636612909,
+      "cases": 200,
+      "distinctInputs": 121,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/json-predicates.ts#isPlainObject",
+      "seed": 723897477,
+      "cases": 200,
+      "distinctInputs": 123,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/json-predicates.ts#lengthOf",
+      "seed": 1370176113,
+      "cases": 200,
+      "distinctInputs": 124,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
       "key": "v:apps/label-lattice.ts#compareLabels",
       "seed": 1188125775,
       "cases": 200,
@@ -1052,6 +1162,162 @@
       "seed": 2131680212,
       "cases": 200,
       "distinctInputs": 171,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/matcher-union.ts#eq",
+      "seed": 354097322,
+      "cases": 200,
+      "distinctInputs": 109,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/matcher-union.ts#everyMatch",
+      "seed": 2146019333,
+      "cases": 200,
+      "distinctInputs": 127,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/matcher-union.ts#exists",
+      "seed": 624098750,
+      "cases": 1,
+      "distinctInputs": 1,
+      "ok": 1,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/matcher-union.ts#fieldMatch",
+      "seed": 914298092,
+      "cases": 200,
+      "distinctInputs": 196,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/matcher-union.ts#fieldMatchField",
+      "seed": 1364145779,
+      "cases": 200,
+      "distinctInputs": 131,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/matcher-union.ts#gte",
+      "seed": 742084021,
+      "cases": 200,
+      "distinctInputs": 101,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/matcher-union.ts#isLeafMatcher",
+      "seed": 1882134667,
+      "cases": 200,
+      "distinctInputs": 128,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/matcher-union.ts#lt",
+      "seed": 1933934444,
+      "cases": 200,
+      "distinctInputs": 96,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/matcher-union.ts#matcherDepth",
+      "seed": 365617986,
+      "cases": 200,
+      "distinctInputs": 145,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/matcher-union.ts#matcherKind",
+      "seed": 259943722,
+      "cases": 200,
+      "distinctInputs": 139,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/matcher-union.ts#neq",
+      "seed": 1938086590,
+      "cases": 200,
+      "distinctInputs": 107,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/matcher-union.ts#someMatch",
+      "seed": 243670050,
+      "cases": 200,
+      "distinctInputs": 134,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1278,6 +1544,19 @@
       "seed": 658055115,
       "cases": 200,
       "distinctInputs": 190,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/policy-relationship-signature.ts#hasCustom",
+      "seed": 72838926,
+      "cases": 200,
+      "distinctInputs": 200,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1568,6 +1847,32 @@
       "harness": 0
     },
     {
+      "key": "v:apps/record-unknown-widening.ts#resourceIdentity",
+      "seed": 1848148451,
+      "cases": 200,
+      "distinctInputs": 160,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/record-unknown-widening.ts#stamp",
+      "seed": 259936998,
+      "cases": 200,
+      "distinctInputs": 198,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
       "key": "v:apps/role-permissions.ts#flattenPermissions",
       "seed": 863497173,
       "cases": 200,
@@ -1711,6 +2016,19 @@
       "harness": 0
     },
     {
+      "key": "v:apps/schema-struct-widening.ts#describeObligation",
+      "seed": 694492755,
+      "cases": 200,
+      "distinctInputs": 197,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
       "key": "v:apps/schema-struct-widening.ts#describeSignature",
       "seed": 812347512,
       "cases": 200,
@@ -1723,6 +2041,97 @@
         "fail:unsafeNumber": 36
       },
       "outOfModelRatio": 0.44,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/schema-union-widening.ts#action",
+      "seed": 466565867,
+      "cases": 1,
+      "distinctInputs": 1,
+      "ok": 1,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/schema-union-widening.ts#isPathRef",
+      "seed": 1218917577,
+      "cases": 200,
+      "distinctInputs": 107,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/schema-union-widening.ts#literal",
+      "seed": 1434435036,
+      "cases": 200,
+      "distinctInputs": 118,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/schema-union-widening.ts#refText",
+      "seed": 582441823,
+      "cases": 200,
+      "distinctInputs": 102,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/schema-union-widening.ts#resource",
+      "seed": 220728836,
+      "cases": 200,
+      "distinctInputs": 174,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/schema-union-widening.ts#subject",
+      "seed": 2015573706,
+      "cases": 200,
+      "distinctInputs": 169,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/schema-union-widening.ts#subjectId",
+      "seed": 2046954410,
+      "cases": 1,
+      "distinctInputs": 1,
+      "ok": 1,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
       "divergences": 0,
       "harness": 0
     },
@@ -2266,11 +2675,6 @@
       "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
     },
     {
-      "key": "v:apps/field-path-project.ts#project",
-      "exported": true,
-      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-    },
-    {
       "key": "v:apps/field-path-project.ts#projectRec",
       "exported": false,
       "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
@@ -2286,29 +2690,14 @@
       "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
     },
     {
-      "key": "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
-      "exported": true,
-      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-    },
-    {
       "key": "v:apps/iterative-json-depth-guard.ts#isPlainObject",
       "exported": false,
       "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
     },
     {
-      "key": "v:apps/json-depth-guard.ts#exceedsJsonDepth",
-      "exported": true,
-      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-    },
-    {
       "key": "v:apps/json-depth-guard.ts#exceedsJsonDepthRec",
       "exported": false,
       "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
-    },
-    {
-      "key": "v:apps/json-get-by-path.ts#getByPath",
-      "exported": true,
-      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
     },
     {
       "key": "v:apps/json-get-by-path.ts#getByPathAt",
@@ -2319,86 +2708,6 @@
       "key": "v:apps/json-get-by-path.ts#isPlainObject",
       "exported": false,
       "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
-    },
-    {
-      "key": "v:apps/json-predicates.ts#containsValue",
-      "exported": true,
-      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-    },
-    {
-      "key": "v:apps/json-predicates.ts#isObject",
-      "exported": true,
-      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-    },
-    {
-      "key": "v:apps/json-predicates.ts#isPlainObject",
-      "exported": true,
-      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-    },
-    {
-      "key": "v:apps/json-predicates.ts#lengthOf",
-      "exported": true,
-      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-    },
-    {
-      "key": "v:apps/matcher-union.ts#eq",
-      "exported": true,
-      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/matcher-union.ts#everyMatch",
-      "exported": true,
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/matcher-union.ts#exists",
-      "exported": true,
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/matcher-union.ts#fieldMatch",
-      "exported": true,
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/matcher-union.ts#fieldMatchField",
-      "exported": true,
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/matcher-union.ts#gte",
-      "exported": true,
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/matcher-union.ts#isLeafMatcher",
-      "exported": true,
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/matcher-union.ts#lt",
-      "exported": true,
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/matcher-union.ts#matcherDepth",
-      "exported": true,
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/matcher-union.ts#matcherKind",
-      "exported": true,
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/matcher-union.ts#neq",
-      "exported": true,
-      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/matcher-union.ts#someMatch",
-      "exported": true,
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/permission-provenance.ts#visit",
@@ -2424,61 +2733,6 @@
       "key": "v:apps/policy-relationship-signature.ts#fieldsKey",
       "exported": false,
       "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
-    },
-    {
-      "key": "v:apps/policy-relationship-signature.ts#hasCustom",
-      "exported": true,
-      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-    },
-    {
-      "key": "v:apps/record-unknown-widening.ts#resourceIdentity",
-      "exported": true,
-      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-    },
-    {
-      "key": "v:apps/record-unknown-widening.ts#stamp",
-      "exported": true,
-      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-    },
-    {
-      "key": "v:apps/schema-struct-widening.ts#describeObligation",
-      "exported": true,
-      "reason": "no oracle: type RecordAdvisoryAttributesId-01af014cfaf5 has no codec: the field `attributes` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/schema-union-widening.ts#action",
-      "exported": true,
-      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/schema-union-widening.ts#isPathRef",
-      "exported": true,
-      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/schema-union-widening.ts#literal",
-      "exported": true,
-      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-    },
-    {
-      "key": "v:apps/schema-union-widening.ts#refText",
-      "exported": true,
-      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/schema-union-widening.ts#resource",
-      "exported": true,
-      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/schema-union-widening.ts#subject",
-      "exported": true,
-      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-    },
-    {
-      "key": "v:apps/schema-union-widening.ts#subjectId",
-      "exported": true,
-      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/security-label.ts#covers",

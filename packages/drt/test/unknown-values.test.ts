@@ -58,6 +58,12 @@ describe("the generator of a value typed `unknown` (T-P6-412)", () => {
     }
   })
 
+  it("a dictionary has the same keys: short names that two draws share, and the names of the module", () => {
+    const keys = fc.sample(arbitraryFor(DICTIONARY, codec, { literals: pools }), { seed: SEED, numRuns: RUNS }).flatMap((v) => Object.keys(v as object))
+    expect(keys.filter((k) => ["a", "b", "id"].includes(k)).length / keys.length).toBeGreaterThan(0.25)
+    expect(keys.filter((k) => ["name", "*", "."].includes(k)).length / keys.length).toBeGreaterThan(0.1)
+  })
+
   it("is nested on both sides of a small bound, and bounded", () => {
     const depth = (v: unknown): number => (v !== null && typeof v === "object" ? 1 + Math.max(0, ...Object.values(v).map(depth)) : 0)
     const depths = new Set(fc.sample(arbitraryFor(UNKNOWN_TYPE, codec), { seed: SEED, numRuns: RUNS }).map(depth))
@@ -99,6 +105,8 @@ describe("a string of the case becomes a way into one of its values", () => {
     expect(of(read({}))).toBe("a")
     // The mark a module compares with is no separator.
     expect(of(read({}), { ...pools, strings: ["*"] })).toBe("a")
+    // Nor is a mark outside ASCII, such as the end marker of a prefix search.
+    expect(of(read({}), { ...pools, strings: ["\uffff"] })).toBe("a")
   })
 
   it("the last name: there, not there, or a literal the module compares with", () => {

@@ -175,9 +175,10 @@ and `decUnknown` in `lean/TsLean/Oracle.lean`; the carrier is
 | a plain object, one whose prototype is `Object.prototype` or `null` | `{map}`: a string key and a value typed `unknown` for each own property, in the order of `Object.keys` |
 | any other: a function, a symbol, a `bigint`, a `Date`, a `Map`, a `Set`, an instance of a class | none; the refusal names what it is |
 
-- An object MUST have the own properties that its form says and no others: a
-  symbol key, a property that is not enumerable, an accessor and a hole of an
-  array are refused by name. An array has its elements only.
+- The form has what the model has: the own enumerable properties with a string
+  key, and the elements of an array. What it leaves out of a value that Node
+  returns (an accessor, a symbol key, a hole of an array) the runner observes
+  (§8.3).
 - `__proto__` and `constructor` are keys like others, and a decoder makes own
   properties of them. Two equal keys are refused.
 - Key order is part of the value, integer keys first, since `Object.keys`
