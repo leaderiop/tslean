@@ -93,6 +93,7 @@ Cases:
 - T-P6-424 — every audit replays `TsLean` through the kernel again; the audited library is taken over (not started)
 - T-P6-420 — where the tracer spends its time, measured only
 - T-P6-422 — a run never meets an oracle that is being linked
+- T-P6-431 — the recordings of the front end are checked in shares, one file each
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `node scripts/record-tsir.mjs <test file>` left a recording at the old TSIR version in place (`record-narrowing-once`, tsir/0.18 after the rebase over tsir/0.19); only `--check` reported it, and it was made again after the file had been deleted by hand. It should record again what `--check` calls stale.
