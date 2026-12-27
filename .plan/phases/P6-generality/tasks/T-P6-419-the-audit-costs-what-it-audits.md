@@ -3,7 +3,7 @@ id: T-P6-419
 title: "The kernel audit takes 6 s for a project with no declarations to replay, paid by every ts-lean verify: it costs what it audits, and finds exactly what it finds today"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-27T20:20Z
 size: M
@@ -70,11 +70,37 @@ Measured before a change (obj-O2): the time is not the interpretation of the aud
 3. Compiled instead of interpreted is allowed only if the compiled program is built from the committed source and its hash is checked.
 
 ## Acceptance criteria
-- [ ] The output is byte for byte the same on the corpus, the proofs and the foreign projects
-- [ ] Each kind of violation is still found: a planted `sorry`, an axiom, a changed `.olean`, `native_decide`
-- [ ] Seconds before and after, for no declarations and for the corpus
+- [x] The output is byte for byte the same on the corpus, the proofs and the foreign projects
+- [x] Each kind of violation is still found: a planted `sorry`, an axiom, a changed `.olean`, `native_decide`
+- [x] Seconds before and after, for no declarations and for the corpus
 - [ ] A reviewer of its own who looks at soundness only
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T21:56Z · obj-O2 · claimed → review
+- Did: `TsLean.Value` imports `Lean.Data.Json` and `TsLean.Object` imports `Lean.Parser.Term`, where both said `import Lean`; `TsLean` itself imports `Std`. `import TsLean` loads 1,332 modules in place of 2,385. **No line of the audit changed** (`kernel-audit.ts`, `introspect.ts`, `audit.ts`, `source-scan.ts`).
+- Seconds, each three times, before and after in turn, load 40 to 56 (median; processor seconds in brackets):
+
+  | | Before | After |
+  |---|---|---|
+  | audit of a project with one function | 9.3 (8.8) | 6.7 (6.5) |
+  | introspection of it | 4.1 (4.1) | 4.1 (4.1) |
+  | a file that imports `TsLean` | 1.03 (0.97) | 0.54 (0.49) |
+  | build of the library | 24.0 (50.7) | 22.6 (43.6) |
+
+  The largest resident size of the audit, mapped files included, is 5.7 GB before and 3.4 GB after. The introspection gains nothing, because it uses the compiler itself. What is left of the audit is mostly the kernel replay of `TsLean`: T-P6-424.
+- Why `Std` and not less: the smallest import that builds loses about 20,000 theorems of `Std`, `bv_decide`, and `simp` on a `Std.HashMap`. With `Std` no declaration outside the namespace `Lean` is lost. It costs about 0.2 s per import (0.9 in place of 0.7 s).
+- **What a proof may lose** (compared by listing what `import TsLean` loads before and after): of the syntax one tactic of Lean's own tests, 25 commands and 4 `do` elements for writing extensions of the compiler, and 2 attributes (`app_delab` and one of the linter); of the declarations 35,072, all in the namespace `Lean`. 33 small proofs, each with a tactic that a proof about our output may use, give the same result before and after. One form that our own proofs use needs an import: a macro that hands a name to a pattern (`rcases h with ⟨$x, _⟩`), in `SimplifyPolicy.lean`: `import Lean.Elab.Tactic.RCases`.
+- `docs/getting-started.md` says what works, what needs `import Lean`, and since when; `lean/TsLean/Tests/ProofTactics.lean` holds it. `verify` adds the line to the message when a proof file names a part of the compiler without that import; seen in a real run. The repository has no release notes; the note is in getting-started and in EL-COMP-013.
+- `bv_decide` runs, but its proof rests on an axiom of the compiled checker, so the audit refuses it, before and after. The docs say so now.
+- Guard: check step 50 counts the modules after the build against `MODULE_CEILING` (`scripts/lib/tslean-imports.mjs`): more is red, fewer is red until the number is lowered, and `import Lean` as a whole in the library is red with its line.
+- Same output: `verify` of compare-versions, std-semver, tempo and zod gives byte-equal TSIR, Lean and reports (Lake's two files name the folder); the corpus report differs in line numbers of `SimplifyPolicy.lean` alone, by one, for its new import. luxon is refused before and after (JavaScript sources).
+- Violations: `axiom-audit`, `analyze-lean-replay` and `lean-audit` → 108 of 108: `sorry`, an axiom, `native_decide`, `implemented_by`, `unsafe`, a skipped kernel check, a redeclared axiom, a borrowed module name.
+- On the merged tree (e63613274): steps 49 to 53, 74 to 76, 80, 81 and 89 → exit 0; `tsc` and the spec checks → exit 0.
+- Probes: the guard on the old library (3 problems), `import Lake.DSL` added (1,567 modules) → red.
+- Deviations: 1. `touches` was amended. 2. The acceptance row on the review for soundness is open.
+- `pnpm check`: not run (PROTOCOL §9.2).
+- **At the merge:** every Lean source that imports `TsLean` builds again once, and every recorded probe runs again. Land it with T-P6-415, whose merge makes the same probes run.
+- Next: the review for soundness. Its question: does the audit still see all that it saw? The list of findings and the numbers of declarations are equal; what is trusted, the toolchain by its folder, is as before.
