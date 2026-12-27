@@ -11,20 +11,32 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
-  - "packages/drt/src/run.ts"
-  - "packages/drt/src/probe.ts"
-  - "packages/drt/src/tsrunner.ts"
-  - "packages/drt/src/given-time.ts"
-  - "packages/drt/src/node-runtime.d.ts"
-  - "packages/drt/test/given-time.test.ts"
-  - "packages/drt/test/endless-cases.test.ts"
-  - "packages/drt/test/tsrunner.test.ts"
+  - "docs/cli.md"
+  - "packages/cli/src/commands/drt.ts"
   - "packages/cli/test/drt-gate.test.ts"
+  - "packages/cli/test/drt.test.ts"
+  - "packages/drt/src/compare.ts"
+  - "packages/drt/src/effect-gate.ts"
+  - "packages/drt/src/effect.ts"
+  - "packages/drt/src/given-time.ts"
+  - "packages/drt/src/index.ts"
+  - "packages/drt/src/probe.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/drt/test/effect-gate.test.ts"
+  - "packages/drt/test/endless-cases.test.ts"
+  - "packages/drt/test/mutation.test.ts"
+  - "packages/drt/test/run.test.ts"
+  - "scripts/lib/drt-mutant-run.mjs"
+  - "scripts/lib/drt-mutation-key.mjs"
   - "spec/behaviors/006-p4-drt.md"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/README.md"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-445
 ---
 
 # T-P6-408 — Cases that do not end
