@@ -70,6 +70,7 @@ Cases:
 
 Found on the way (one line each: the program, what happens, what should happen):
 - Three test files of `packages/front/test` fail in full checks on a busy machine and pass alone, so each run pays for them twice: `refused-enum-member-names` (23 times in 14 days), `library-container-names` (5 times), `result-annotated-variant` (sentinel log of f493a8ad4, 2026-12-26). Each walks every read that may panic in one test of 20 s or more. They should do less repeated work (as T-P6-383) or be split, not get a longer limit.
+- The gate before a merge is a page of prose (PROTOCOL §9.2 rule 3) that each reviewer turns into commands by hand. Three red checks of main in the night of 2026-12-27 were rules nobody had listed, and T-P6-360 was merged after `main` had moved, before the reruns §9 asks for. It should be one command: it reads the diff, picks the checks, runs the independent ones side by side, records the tree it judged, and the merge refuses when `main` has gained anything but plan commits since. T-P6-375 decides which tests; this decides which checks.
 
 ## O4 — Values of type unknown
 
