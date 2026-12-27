@@ -42,9 +42,8 @@ function term(v: unknown, slot: Slot): string {
     case "shape": {
       // A `Shape` value: its variant's constructor over the variant record.
       const x = v as { readonly kind: string; readonly a?: number; readonly b?: number }
-      const record = declName(`t:${REL}#Shape${x.kind === "plain" ? "Plain" : x.kind}`, "record")
       const field = x.kind === "plain" ? `b := ${num(x.b!)}` : `a := ${num(x.a!)}`
-      return `(${declName(`t:${REL}#Shape`, "union")}.${mangleIdent(x.kind)} ({ ${field} } : ${record}))`
+      return `(${declName(`t:${REL}#Shape`, "union")}.${mangleIdent(x.kind)} { ${field} })`
     }
   }
 }

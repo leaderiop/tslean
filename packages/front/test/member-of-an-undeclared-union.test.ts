@@ -100,10 +100,12 @@ describe("the record of a member of a union that no alias of its module declares
   it("an interface that is a member of a union is its own record, with the tag, wherever it is", async () => {
     const I = 'export interface I { readonly k: "i"; readonly n: number }'
     const named = "export function named(x: I): I { return x }"
-    const modules = await extracted({ declared: [I, 'export type U = I | { readonly k: "b" }', named, "export function part(x: U): number { return x.k === 'i' ? x.n : 0 }"], alone: [I, named] })
+    const [U, part] = ['export type U = I | { readonly k: "b" }', "export function part(x: U): number { return x.k === 'i' ? x.n : 0 }"]
+    const modules = await extracted({ before: [I, U, named, part], after: [U, part, I, named], merged: [U, 'export interface I { readonly k: "i" }', "export interface I { readonly n: number }", named], alone: [I, named], user: ['import type { I } from "./after.ts"', named, 'export type V = I | { readonly k: "c" }'] })
     for (const [name, module] of modules) {
       expect(signatures(module), name).toMatchObject({ named: '{k: "i"; n: num} -> {k: "i"; n: num}' })
-      expect(ids(module, "named").map(plain), name).toEqual(["I", "I"])
+      // A module that imports it names the record by its fields, the tag among them.
+      expect(ids(module, "named").map(plain), name).toEqual(name === "user" ? ["RecordKN", "RecordKN"] : ["I", "I"])
     }
   })
 

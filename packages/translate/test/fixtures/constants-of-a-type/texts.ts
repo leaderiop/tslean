@@ -42,3 +42,7 @@ export function instance(n: number): number { return first("#a", n).k.length + f
 const early = (n: number): { readonly _tag: "A"; readonly j: "BC"; readonly n: number } => ({ _tag: "A", j: "BC", n })
 const late = (n: number): { readonly _tag: "AB"; readonly j: "C"; readonly n: number } => ({ _tag: "AB", j: "C", n })
 export function oneText(n: number): number { return early(n)._tag.length * 10 + late(n)._tag.length + (same(early(n).j, late(n).j) ? 100 : 0) }
+// The name of a record with the tag "N" says it, and the same words are the name of "N!": that one says its tag in the digest.
+const plainTag = (n: number): { readonly _tag: "N"; readonly m: number } => ({ _tag: "N", m: n })
+const marked = (n: number): { readonly _tag: "N!"; readonly m: number } => ({ _tag: "N!", m: n })
+export function wordTag(n: number): number { return plainTag(n)._tag.length * 10 + marked(n)._tag.length }

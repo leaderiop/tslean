@@ -77,7 +77,7 @@ const REFUSALS = new Map<string, string>([
   ...said("anyList", taken(ANY, "array")),
   ...said("anySet", taken(ANY, "set")),
   ...said("anyField", taken(ANY, "RecordK-71ac909169b2")),
-  ...said("anyVariant", taken(ANY, "UnionAB-c70c68aece4d")),
+  ...said("anyVariant", taken(ANY, "UnionAB-c193bc56ab8e")),
   ...said("anyKinds", taken(ANY, "StringOrNumber")),
   ...said("anyCall", taken(ANY, "fn")),
   ...said("anyDate", taken(ANY, "es/Date")),

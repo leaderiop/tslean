@@ -18,8 +18,8 @@ export const NIL: TsirType = { k: "undef" }
 export const VOID: TsirType = { k: "void" }
 
 export const id = (name: string): string => `t:input.ts#${name}`
-const rec = (name: string, fields: ReadonlyArray<readonly [string, TsirType, boolean?]>): TsirTypeDecl =>
-  ({ k: "record", id: id(name), name, fields: fields.map(([n, type, optional]) => ({ name: n, type, optional: optional === true })), exact: false }) as unknown as TsirTypeDecl
+const rec = (name: string, fields: ReadonlyArray<readonly [string, TsirType, boolean?]>, tag?: string): TsirTypeDecl =>
+  ({ k: "record", id: id(name), name, fields: fields.map(([n, type, optional]) => ({ name: n, type, optional: optional === true })), exact: false, ...(tag === undefined ? {} : { constants: [{ name: "_tag", value: tag }] }) }) as unknown as TsirTypeDecl
 export const R = (name: string): TsirType => ref(id(name))
 
 export const TYPES: readonly TsirTypeDecl[] = [
@@ -31,16 +31,16 @@ export const TYPES: readonly TsirTypeDecl[] = [
   rec("HoldDst", [["inner", R("Dst")]]),
   { k: "alias", id: id("AliasDst"), name: "AliasDst", target: R("Dst") },
   { k: "enum", id: id("Color"), name: "Color", members: ["red", "green"] },
-  // A union and its variant records (a variant record holds no tag field), and separately declared records.
-  rec("VarA", [["note", STR, true]]),
-  rec("VarB", [["other", NUM, true]]),
+  // A union and its variant records (a variant record says its tag among its constants), and separately declared records.
+  rec("VarA", [["note", STR, true]], "A"),
+  rec("VarB", [["other", NUM, true]], "B"),
   { k: "union", id: id("Tag"), name: "Tag", tagField: "_tag", variants: [{ tag: "A", record: id("VarA") }, { tag: "B", record: id("VarB") }] },
   rec("RA", [["_tag", lit("A")]]),
   rec("RB", [["_tag", lit("B")], ["other", NUM]]),
   rec("RC", [["_tag", lit("C")]]),
   rec("RPlain", [["_tag", STR]]),
   rec("RWithTag", [["_tag", lit("A")], ["note", STR, true]]),
-  rec("OtherVarA", [["note", STR]]),
+  rec("OtherVarA", [["note", STR]], "A"),
   { k: "union", id: id("OtherTag"), name: "OtherTag", tagField: "_tag", variants: [{ tag: "A", record: id("OtherVarA") }] },
   // T-FLOW-24: a record of the `A` arm's shape with an optional field the arm lacks (a projection would fill it with none).
   rec("RAExtra", [["_tag", lit("A")], ["extra", STR, true]]),

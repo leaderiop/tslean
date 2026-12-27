@@ -73,11 +73,8 @@ describe("a union is one Lean type in a program (T-P6-295)", () => {
     // `Tagged` and `TaggedByKind` have the tags `a` and `b`, in two fields.
     const seven = ["Sum_string_boolean", "Sum_string_number", "Sum_string_record", "Union_a_b", "Union_a_b", "Union_c_d", "Union_leaf_list"].map((stem) => expect.stringMatching(new RegExp(`^${stem}_[0-9a-f]{8}$`)))
     expect(unions(shared)).toEqual(seven)
-    // `nested` gives literals whose fields have other types than the variants have: the tag of each of their records.
-    const alone = ["Union_leaf", "Union_list"].map((stem) => expect.stringMatching(new RegExp(`^${stem}_[0-9a-f]{8}$`)))
-    expect(unions(user).filter((name) => !unions(shared).includes(name))).toEqual(alone)
-    expect(unions(user).filter((name) => unions(shared).includes(name))).toEqual(unions(shared))
-    expect([...translation.files["TsLeanCorpus/Shapes.lean"]!.matchAll(/^inductive (\S+) where$/gm)].map((m) => m[1]!).sort()).toEqual(unions(user))
+    expect(unions(user)).toEqual(unions(shared))
+    expect([...translation.files["TsLeanCorpus/Shapes.lean"]!.matchAll(/^inductive (\S+) where$/gm)].map((m) => m[1]!).sort()).toEqual(unions(shared))
     for (const type of ["Record_Slot", "Record_Chosen", "Union_Choice", "Union_Other"]) expect([...shared.values()], type).toContain(twins.get(type))
     // No module declares a structure or an inductive of its own.
     for (const p of ORDER) expect(translation.files[translation.modules.get(p)!.file]!).not.toMatch(/^\s*(?:structure|inductive|mutual)\b/m)
