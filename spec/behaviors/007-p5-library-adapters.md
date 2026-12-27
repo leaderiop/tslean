@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-007 |
-> | Revision | 1.7 |
+> | Revision | 1.8 |
 > | Effective Date | 2026-12-17 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.8 (2026-12-27): CCR-EL-428 — T-P6-361: BEH-EL-025's closed list of core seams names the seven modules `packages/front/src/lower/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/field.ts`, `expr/index-read.ts`, `expr/union-key.ts`, `expr/var.ts`, `expr/wider-record.ts` and `expr/yield-star.ts`, in the place of that file. Nothing else reaches it, and no statement changes. |
 > | Change History | 1.7 (2026-12-27): CCR-EL-430 — T-P6-372: BEH-EL-025's closed set of adapter modules gains `packages/translate/src/effect-types.ts`: what the translator's adapter says of a type or of a row, with no emission of an expression, moved out of `packages/translate/src/effect.ts` so that the conversions do not import the emission. The twenty-five core seams are the same files; `convert.ts`, `held-types.ts`, `stmt.ts` and `expr/ext-call.ts` reach the new module instead of `effect.ts`. |
 > | Change History | 1.6 (2026-12-27): CCR-EL-427 — T-P6-360: BEH-EL-025's closed list of core seams names the four modules `packages/translate/src/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/emit.ts`, `expr/ext-call.ts` and `expr/lib-call.ts`, in the place of that file. Nothing else reaches it, and no statement changes: twenty-five seams. |
 > | Change History | 1.5 (2026-12-26): CCR-EL-405 — T-P6-225: BEH-EL-025's closed list of core seams gains `packages/translate/src/held-types.ts` (the pass that gives each value the type it is held at, where a type predicate claims a field the value lacks, asks the translator adapter for the channels of a computation and for the value a row hands to its callback, `channelsIn`, `effectRowOf`, `handedByRow`), twenty-two seams. |
@@ -71,9 +72,20 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   spells an Effect model id (`pkg:effect/`) or `TsLean.Lib.Effect`, spells
   an Effect adapter code (`TSL-E400`..`TSL-E405`), imports a binding named
   after Effect, or spells the string literal "Effect". The seams are:
-  front end: `packages/front/src/lower/expr.ts` (a call or member reference
-  whose origin is an Effect row is lowered or refused by the adapter,
-  `lowerEffectCall`, `lowerYieldStar`, `refuseEffectMember`),
+  front end: `packages/front/src/lower/expr/call.ts` (a call whose origin is an Effect row is lowered or refused by the adapter,
+  `lowerEffectCall`),
+  `packages/front/src/lower/expr/field.ts` (so is a member reference, and a member of a data class outside its declared fields is refused by the adapter,
+  `refuseEffectMember`, `refuseDataClassMember`),
+  `packages/front/src/lower/expr/index-read.ts` (that member read by a key,
+  `refuseDataClassMember`),
+  `packages/front/src/lower/expr/union-key.ts` (the arm of a key no value has is typed by the adapter's empty type,
+  `NEVER`),
+  `packages/front/src/lower/expr/var.ts` (the name of a service tag is lowered by the adapter,
+  `lowerTagReference`),
+  `packages/front/src/lower/expr/wider-record.ts` (the success channel of a computation is asked of the adapter,
+  `effectChannels`),
+  `packages/front/src/lower/expr/yield-star.ts` (`yield*` is typed and checked by the adapter,
+  `lowerYieldStar`),
   `packages/front/src/lower/gen.ts` (a generator block opens and closes
   through the adapter, which gives its channel types, `effectChannels`),
   `packages/front/src/lower/stmt.ts` (`throw` and `try` inside a generator

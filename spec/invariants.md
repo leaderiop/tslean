@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.24 |
+> | Revision       | 1.25 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.25 (2026-12-27): CCR-EL-428 — T-P6-361 (EL-BEH-007 revision 1.8): INV-EL-021's closed list of core seams names the seven modules `packages/front/src/lower/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/field.ts`, `expr/index-read.ts`, `expr/union-key.ts`, `expr/var.ts`, `expr/wider-record.ts` and `expr/yield-star.ts`, in the place of that file. Nothing else reaches it, and no statement changes. The sources of the capture checks and of the implicit ToString name their modules, `expr/lambda.ts` and `expr/to-string.ts`. |
 > | Change History | 1.24 (2026-12-27): CCR-EL-430 — T-P6-372 (EL-BEH-007 revision 1.7): INV-EL-021's adapter gains `packages/translate/src/effect-types.ts`: what the translator's adapter says of a type or of a row, with no emission of an expression, moved out of `packages/translate/src/effect.ts` so that the conversions do not import the emission. The twenty-five core seams are the same files; `convert.ts`, `held-types.ts`, `stmt.ts` and `expr/ext-call.ts` reach the new module instead of `effect.ts`. |
 > | Change History | 1.23 (2026-12-27): CCR-EL-427 — T-P6-360 (EL-BEH-007 revision 1.6): INV-EL-021's closed list of core seams names the four modules `packages/translate/src/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/emit.ts`, `expr/ext-call.ts` and `expr/lib-call.ts`, in the place of that file. Nothing else reaches it, and no statement changes: twenty-five seams. |
 > | Change History | 1.22 (2026-12-26): CCR-EL-405 — T-P6-225 (EL-BEH-007 revision 1.5): INV-EL-021's closed list of core seams gains `packages/translate/src/held-types.ts` (the pass that gives each value the type it is held at asks the Effect adapter for the channels of a computation and for the value a row hands to its callback). |
@@ -271,7 +272,7 @@ a captured local, of an array inside its own loop, by a receiver-mutating
 built-in on non-fresh storage, by an interior assignment other names may see)
 leaves its declaration refused with a located `TSL-E3xx` diagnostic.
 **Source**: the lowering's refusals — `packages/front/src/lower/receiver-mutation.ts`
-(`TSL-E313`, `TSL-E314`), `packages/front/src/lower/expr.ts` (the capture
+(`TSL-E313`, `TSL-E314`), `packages/front/src/lower/expr/lambda.ts` (the capture
 checks of the lambda lowering, `TSL-E302`: `lateCapturedWrite` and
 `assignedIdentifiers` from `packages/front/src/ownership/captures.ts`, then
 `foreignWrite` over the lowered body); the ownership
@@ -342,7 +343,7 @@ refuses its declaration instead of being modelled.
 `realmAssumptions(span)` into every module's assumptions),
 `packages/front/src/ownership/realm.ts` (`REALM_ASSUMPTIONS`,
 `realmAssumptions`, `realmOperationRefusal`, `accessorRefusal`:
-`TSL-E310`), `packages/front/src/lower/expr.ts` (`refuseImplicitToString`:
+`TSL-E310`), `packages/front/src/lower/expr/to-string.ts` (`refuseImplicitToString`:
 `TSL-E219`), `packages/front/src/adapters/async.ts`
 (`crossAwaitStateRefusal`: `TSL-E308`); `packages/cli/src/commands/verify.ts`
 (the assumption register: realm rows of kind `realm`).
@@ -554,7 +555,14 @@ the adapter: `packages/front/src/adapters/effect.ts`,
 `packages/front/src/registry/effect.ts` (`EFFECT_ROWS`),
 `packages/translate/src/effect.ts`, `packages/translate/src/effect-types.ts`, `packages/drt/src/effect.ts`,
 `packages/drt/src/effect-gate.ts`, `lean/TsLean/Lib/Effect.lean`; the core seams (BEH-EL-025 gives the reason
-of each): `packages/front/src/lower/expr.ts`, `packages/front/src/lower/gen.ts`,
+of each): `packages/front/src/lower/expr/call.ts`,
+`packages/front/src/lower/expr/field.ts`,
+`packages/front/src/lower/expr/index-read.ts`,
+`packages/front/src/lower/expr/union-key.ts`,
+`packages/front/src/lower/expr/var.ts`,
+`packages/front/src/lower/expr/wider-record.ts`,
+`packages/front/src/lower/expr/yield-star.ts`,
+`packages/front/src/lower/gen.ts`,
 `packages/front/src/lower/stmt.ts`, `packages/front/src/lower/module.ts`,
 `packages/front/src/types/classes.ts`, `packages/front/src/types/collect.ts`,
 `packages/front/src/types/structural.ts`, `packages/front/src/types/map-type.ts`,

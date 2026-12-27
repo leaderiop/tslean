@@ -149,7 +149,7 @@ describe("the facts of a call form and of a built-in member live on its catalogu
   const hits = files.flatMap((file) => hitsOf(file, readFileSync(join(REPO, file), "utf8")))
 
   it("scans every package's src, nested directories included", () => {
-    for (const file of ["packages/front/src/lower/expr.ts", "packages/front/src/ownership/exact.ts", "packages/translate/src/facade.ts", "packages/smt/src/encode.ts", "packages/drt/src/run.ts", "packages/cli/src/commands/verify.ts", "packages/tsir/src/schema.ts"]) {
+    for (const file of ["packages/front/src/lower/expr/call.ts", "packages/front/src/ownership/exact.ts", "packages/translate/src/facade.ts", "packages/smt/src/encode.ts", "packages/drt/src/run.ts", "packages/cli/src/commands/verify.ts", "packages/tsir/src/schema.ts"]) {
       expect(files).toContain(file)
     }
   })

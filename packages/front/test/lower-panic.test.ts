@@ -131,7 +131,7 @@ const SURVIVOR_KEYS = [
  * `literal-node-text`, `expr` and `module-statements`) finds no violation now. Its proof stays next to the pin. */
 const RETIRED: readonly Survivor[] = [
   {
-    key: "expr.ts:1430", how: "proof", sites: ["src/lower/expr.ts|const declaration = certain(() => ctx.adapter.primaryDeclaration(symbol))"],
+    key: "expr.ts:1430", how: "proof", sites: ["src/lower/expr/constant-value.ts|const declaration = certain(() => ctx.adapter.primaryDeclaration(symbol))"],
     text: "a miss makes `valueDeclarationOf` answer undefined, which every caller reads as \"an ambient declaration (the host's value, not the program's)\": `valueOfSymbol` answers NotConstant (the key refuses TSL-E214); the namespace-member branch of `constantObjectLiteral` and `constantKeyValue` then take `objectMemberInitializer`, which reads the qualifier (`KM` of `KM.K`, an import namespace, not a `const`) as a constant object and finds none, so it answers NotConstant too. A host constant is never lowered as in-program, so no miss accepts a key. The wrap stays `certain` and is pinned by the source scan",
   },
 ]
@@ -149,21 +149,21 @@ const SURVIVORS: readonly Survivor[] = [
   },
   {
     key: "expr.ts:282/:280", how: "proof",
-    sites: ["src/lower/expr.ts|const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))"],
+    sites: ["src/lower/expr/narrowing.ts|const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))"],
     text: "`declaredTypeOf` is asked only when `typeAt(node)` of a local reference is unmappable, and a miss keeps that unmappable (diagnostic-shaped) type; `lowerFunctionLike` refuses any function that still carries one (the function-level guard that the comment at the call names), and a local binding exists only inside a function body, so there is no accepting path around the guard. Attempts: `hardening` and `mono` reach the line; faulted at every read, one-shot and recurring: no violation. T-CHK-40 counter-fixtures (`panic-survivors`: `usePickOr` and `useFirstSet`, instances whose narrowed `T & {}` has no TSIR shape where the declared `T` does; `narrowedNull`, `narrowedOpt`, `narrowedLet`, narrowings whose type does map), each wrap removed in turn and every read faulted one-shot and recurring: no violation",
   },
   {
     key: "expr.ts:849", how: "proof",
-    sites: ["src/lower/expr.ts|const symbol = certain(() => ctx.adapter.symbolAt(target))", "src/lower/expr.ts|const symbol = certain(() => ctx.adapter.symbolAt(target))#2"],
+    sites: ["src/lower/expr/origins.ts|const symbol = certain(() => ctx.adapter.symbolAt(target))", "src/lower/expr/ext-call.ts|const symbol = certain(() => ctx.adapter.symbolAt(target))"],
     text: "(a) `esConstructorOrigin`: a miss gives no ES constructor origin, so `new Map(...)` is taken for a user class, whose lowering refuses an unknown class (the library constructor has no class declaration of the program). (b) `extCallReceiverNode`: a miss reads the qualifier as a value and returns it as the receiver node; lowering the qualifier (a namespace, class, enum or function identifier) as a value refuses it (TSL-E213), the refusal the same call gets when the qualifier is lowered for the receiver. Attempts: `panic` and `expr` (a), `panic-packages` and `panic-packages/rest` (b), every read: no violation. T-CHK-40 counter-fixtures, each wrap removed in turn and every read faulted one-shot and recurring: (a) `panic-survivors` `mkMap` (`new Map<string, Opt>()`) and `mkSet` (`new Set(xs)`); (b) `panic-packages/rest` `nsCall` (`s.NS.twice(n)`, an ambient namespace member), `nsInnerCall` (`s.NS.Inner.thrice(n)`, a nested namespace) and `classCall` (`s.Maker.make(n)`, a class qualifier): no violation",
   },
   {
-    key: "expr.ts:1262", how: "proof", sites: ["src/lower/expr.ts|const contextual = certain(() => ctx.adapter.contextualType(node))"],
+    key: "expr.ts:1262", how: "proof", sites: ["src/lower/expr/object-type.ts|const contextual = certain(() => ctx.adapter.contextualType(node))"],
     text: "all four callers (the conditional, the spread merge, the array literal, `contextualRecordFor` of an object literal) ask for the contextual type only after `typeAt(node)` was unmappable, and every one of them refuses (the embedded diagnostic, or TSL-E214 \"object literal without a mapped record type\") when it answers undefined: a miss can only refuse. Attempts (`panic-survivors`: `mkOpt`, `mkOpt2`, `arrOpt`, `callOpt`, `spreadOpt`, `holdOpt`; `partialLit` of `panic`): no violation. T-CHK-40 counter-fixtures (`panic-survivors`: the conditionals `condUndef` and `condPair`, the spreads `spreadSpread` and `spreadB`, the nested array literals `nestedArr` and `nestedEmpty`), wrap removed and every read faulted one-shot and recurring: no violation",
   },
   {
     key: "expr.ts:1431", how: "fixture",
-    sites: ["src/lower/expr.ts|if (declaration === undefined || certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.endsWith(\".d.ts\") === true) return undefined"],
+    sites: ["src/lower/expr/constant-value.ts|if (declaration === undefined || certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.endsWith(\".d.ts\") === true) return undefined"],
     check: { target: "panic-packages/rest", decl: "input.ts#hostKey2", outcome: "refused:TSL-E214" },
     text: "`panic-packages/rest` `hostKey2` (reviewer counter-fixture to the T-CHK-13 proof \"a host constant has no initializer\"): a declaration file may hold `export const KEYLIT2 = \"n\"` with a literal initializer and no `declare` keyword (the file is ambient as a whole). With the source-file read lost the `.d.ts` test is skipped, the declaration is read as in-program and the key lowers with the host's value (`{ [s.KEYLIT2]: v }` is extracted instead of refused TSL-E214). The `declare const` form (`hostKey`) is caught by the `declare` modifier test that follows, so it does not discriminate",
   },
@@ -243,7 +243,7 @@ const NAMED_KILLS: readonly NamedKill[] = [
   { site: "src/types/structural.ts|const type = certain(() => ctx.adapter.typeOfSymbol(parameter))", target: "panic", read: 24, sticky: false },
   { site: "src/types/structural.ts|const returnType = certain(() => shape.returnType)", target: "panic", read: 20, sticky: false },
   // The source file of a constant's declaration (a package declaration file holds `export const K = "n"` with an initializer): a lost read makes a host constant in-program (`hostKey2`).
-  { site: "src/lower/expr.ts|if (declaration === undefined || certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.endsWith(\".d.ts\") === true) return undefined", target: "panic-packages/rest", read: 0, sticky: true },
+  { site: "src/lower/expr/constant-value.ts|if (declaration === undefined || certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.endsWith(\".d.ts\") === true) return undefined", target: "panic-packages/rest", read: 0, sticky: true },
   // T-CHK-14, the monomorphization planner (`src/mono.ts`). The census over every `certain` of the file (each removed in turn, every read of the line faulted one-shot and recurring, over `mono`, `mono-defaults` and `mono-faults`) found six killed; the others are argued in `MONO_EQUIVALENT`. T-CHK-43 made `unionParts` a kill (the matching step reads it) and four of the six equivalent (the structure reads of `unifyAgainst` and the type parameter's symbol: every candidate now comes from the one instantiation the checker resolved, so a lost read drops a candidate and never changes one; the census over the four mono fixtures confirms it) and moved them there; it added six wraps, all argued.
   // T-CHK-43: the union parts of an argument a union formal is matched against (`un(x)`, read 1 of `mono-inference`): a part list lost without a panic reads as the union itself, nothing matches, and T binds the whole `number | undefined` again (the instance `un__opt(num,undef)`, another accepted fragment). Argued equivalent by T-CHK-14; the matching step made it load-bearing.
   { site: "src/mono.ts|return adapter.typeFacts(type).has(\"union\") ? certain(() => adapter.unionParts(type)) : undefined", target: "mono-inference", read: 1, sticky: false },
@@ -266,7 +266,7 @@ const NAMED_KILLS: readonly NamedKill[] = [
   // R5's slot list of `takesLenAnyPair`'s `readonly [Len, any]` (`callTakesLenAnyPair`), the first read of the line in `rest`.
   { site: "src/lower/call-flows.ts|const slots = certain(() => walk.adapter.tupleElements(param))", target: "panic-packages/rest", read: 0, sticky: false },
   // The canonical symbol of `new Set<string, number>()` under `import Set = globalThis.Map` (`mkSetNamed`).
-  { site: "src/lower/expr.ts|const canonical = certain(() => ctx.adapter.canonicalSymbol(symbol))", target: "panic-packages/rest", read: 0, sticky: false },
+  { site: "src/lower/expr/origins.ts|const canonical = certain(() => ctx.adapter.canonicalSymbol(symbol))", target: "panic-packages/rest", read: 0, sticky: false },
   // The intersection list of the branded tuple member of `brandedTupleOrArrayRest`'s rest union.
   { site: "src/lower/module.ts|const tupleish = (type: TypeRef): boolean => certain(() => ctx.adapter.intersectionParts(type)).some((member) => decodeTuple(member) !== undefined)", target: "panic-packages/rest", read: 10, sticky: false },
   // The part list of `tupleOrArrayRest`'s rest union.
@@ -691,117 +691,117 @@ const CENSUS_SURVIVORS: readonly CensusWrap[] = [
     text: `${MESSAGE_ONLY_RELATION}: \`typeParameter\` is read only for the \`via\` text of the flow message. Counter-inputs: \`generic-constraint/package\`, \`literal-node-text\`, \`effect-adapter\``,
   },
   {
-    key: "expr.ts:264", site: "src/lower/expr.ts|const at = shorthand === undefined ? certain(() => ctx.adapter.symbolAt(node)) : certain(() => ctx.adapter.shorthandValueSymbol(shorthand))", wrap: 1, query: "ctx.adapter.symbolAt(node)", how: "proof",
+    key: "expr.ts:264", site: "src/lower/expr/var.ts|const at = shorthand === undefined ? certain(() => ctx.adapter.symbolAt(node)) : certain(() => ctx.adapter.shorthandValueSymbol(shorthand))", wrap: 1, query: "ctx.adapter.symbolAt(node)", how: "proof",
     reached: { target: "panic-packages/rest", decl: "input.ts#hostNum", outcome: "refused:TSL-E213" },
     text: `${UNRESOLVED_DETAIL}. Counter-inputs: \`rest\` (\`hostNum\`, \`hostNum2\`), \`expr\` (\`usesEnum\`), \`module-statements\``,
   },
   {
-    key: "expr.ts:264#2", site: "src/lower/expr.ts|const at = shorthand === undefined ? certain(() => ctx.adapter.symbolAt(node)) : certain(() => ctx.adapter.shorthandValueSymbol(shorthand))", wrap: 2, query: "ctx.adapter.shorthandValueSymbol(shorthand)", how: "proof",
+    key: "expr.ts:264#2", site: "src/lower/expr/var.ts|const at = shorthand === undefined ? certain(() => ctx.adapter.symbolAt(node)) : certain(() => ctx.adapter.shorthandValueSymbol(shorthand))", wrap: 2, query: "ctx.adapter.shorthandValueSymbol(shorthand)", how: "proof",
     reached: { target: "panic-packages/rest", decl: "input.ts#hostNum", outcome: "refused:TSL-E213" },
     text: `${UNRESOLVED_DETAIL}. The census faulted every read of the line with this wrap removed (the shorthand branch included where a fixture reaches it)`,
   },
   {
-    key: "expr.ts:265", site: "src/lower/expr.ts|const symbol = at === undefined ? undefined : certain(() => ctx.adapter.canonicalSymbol(at))", wrap: 1, query: "ctx.adapter.canonicalSymbol(at)", how: "proof",
+    key: "expr.ts:265", site: "src/lower/expr/var.ts|const symbol = at === undefined ? undefined : certain(() => ctx.adapter.canonicalSymbol(at))", wrap: 1, query: "ctx.adapter.canonicalSymbol(at)", how: "proof",
     reached: { target: "panic-packages/rest", decl: "input.ts#hostNum", outcome: "refused:TSL-E213" },
     text: `${UNRESOLVED_DETAIL}. Counter-inputs: \`rest\` (\`hostNum\`, \`hostNum2\`)`,
   },
   {
-    key: "expr.ts:270", site: "src/lower/expr.ts|const declaration = symbol === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(symbol))", wrap: 1, query: "ctx.adapter.primaryDeclaration(symbol)", how: "proof",
+    key: "expr.ts:270", site: "src/lower/expr/var.ts|const declaration = symbol === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(symbol))", wrap: 1, query: "ctx.adapter.primaryDeclaration(symbol)", how: "proof",
     reached: { target: "module-statements", decl: "module-statements/ambient2.ts#aeVal", outcome: "refused:TSL-E213" },
     text: `${UNRESOLVED_DETAIL}. Counter-inputs: \`expr\` (\`usesEnum\`), \`module-statements\` (\`aeVal\`, \`anVal\`, \`hostVal\`)`,
   },
   {
-    key: "expr.ts:272", site: "src/lower/expr.ts|if (declaration !== undefined && certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.toLowerCase() === ctx.sf.fileName.toLowerCase()) {", wrap: 1, query: "ctx.adapter.sourceFileOf(declaration)", how: "proof",
+    key: "expr.ts:272", site: "src/lower/expr/var.ts|if (declaration !== undefined && certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.toLowerCase() === ctx.sf.fileName.toLowerCase()) {", wrap: 1, query: "ctx.adapter.sourceFileOf(declaration)", how: "proof",
     reached: { target: "module-statements", decl: "module-statements/ambient2.ts#aeVal", outcome: "refused:TSL-E213" },
     text: `${UNRESOLVED_DETAIL}. Counter-inputs: as expr.ts:270`,
   },
   {
-    key: "expr.ts:405", site: "src/lower/expr.ts|const canonical = certain(() => ctx.adapter.canonicalSymbol(symbol))", wrap: 1, query: "ctx.adapter.canonicalSymbol(symbol)", how: "kill",
+    key: "expr.ts:405", site: "src/lower/expr/origins.ts|const canonical = certain(() => ctx.adapter.canonicalSymbol(symbol))", wrap: 1, query: "ctx.adapter.canonicalSymbol(symbol)", how: "kill",
     reached: { target: "panic-packages/rest", decl: "input.ts#mkSetNamed", outcome: "extracted:" },
     text: "`panic-packages/rest` `mkSetNamed` (`import Set = globalThis.Map`, then `new Set<string, number>()`): `esConstructorOrigin` names the constructor by the canonical symbol (`Map`); a lost alias read (`canonicalSymbol`'s miss keeps the alias) names it by the alias, so the call records `lib:es/Set#constructor` for a Map (a different accepted fragment). `mkMapAlias` (an alias named `MapAlias`) is refused instead: no ES constructor has that name",
   },
   {
-    key: "expr.ts:667", site: "src/lower/expr.ts|const declared = certain(() => ctx.adapter.typeOfSymbol(rest.symbol))", wrap: 1, query: "ctx.adapter.typeOfSymbol(rest.symbol)", how: "proof",
+    key: "expr.ts:667", site: "src/lower/expr/arguments.ts|const declared = certain(() => ctx.adapter.typeOfSymbol(rest.symbol))", wrap: 1, query: "ctx.adapter.typeOfSymbol(rest.symbol)", how: "proof",
     reached: { target: "panic", decl: "panic/input.ts#callRestP", outcome: "extracted:" },
     text: "`lowerRestArguments`: a miss is undefined, and the next line refuses the call TSL-E214 (\"the rest parameter has no checker type\"): the miss is a refusal",
   },
   {
-    key: "expr.ts:1181", site: "src/lower/expr.ts|const type = certain(() => ctx.adapter.typeAt(node))#2", wrap: 1, query: "ctx.adapter.typeAt(node)", how: "proof",
+    key: "expr.ts:1181", site: "src/lower/expr/call.ts|const type = certain(() => ctx.adapter.typeAt(node))", wrap: 1, query: "ctx.adapter.typeAt(node)", how: "proof",
     reached: { target: "panic", decl: "panic/input.ts#mergeOkExact", outcome: "extracted:" },
     text: "`checkMergeSource`: a miss is undefined, and the next line refuses the spread TSL-E216 (\"a value without a checker type\")",
   },
   {
-    key: "expr.ts:1202", site: "src/lower/expr.ts|const declarations = certain(() => ctx.adapter.declarationsOf(property))", wrap: 1, query: "ctx.adapter.declarationsOf(property)", how: "proof",
+    key: "expr.ts:1202", site: "src/lower/expr/spread-merge.ts|const declarations = certain(() => ctx.adapter.declarationsOf(property))", wrap: 1, query: "ctx.adapter.declarationsOf(property)", how: "proof",
     reached: { target: "panic", decl: "panic/input.ts#mergeOkExact", outcome: "extracted:" },
     text: "`optionalKeyIsAbsentOrValue`: `declarationsOf` resolves each declaration handle under its own containment, so a miss drops declarations, and the next line answers false when fewer resolve than the symbol has paths (\"unprovable\"): the optional key may hold `undefined`, the spread is refused TSL-E216",
   },
   {
-    key: "expr.ts:1237", site: "src/lower/expr.ts|const type = certain(() => ctx.adapter.typeAt(node))#3", wrap: 1, query: "ctx.adapter.typeAt(node)", how: "proof",
+    key: "expr.ts:1237", site: "src/lower/expr/spread-merge.ts|const type = certain(() => ctx.adapter.typeAt(node))", wrap: 1, query: "ctx.adapter.typeAt(node)", how: "proof",
     reached: { target: "panic", decl: "panic/input.ts#mergeOptAlias", outcome: "refused:TSL-E216" },
     text: "`typeNodeMayBeUndefined`: a miss is undefined and the next line answers true (\"may be undefined\"), so the spread is refused TSL-E216",
   },
   {
-    key: "expr.ts:1326", site: "src/lower/expr.ts|const type = certain(() => ctx.adapter.typeAt(expression))", wrap: 1, query: "ctx.adapter.typeAt(expression)", how: "proof",
+    key: "expr.ts:1326", site: "src/lower/expr/constant-value.ts|const type = certain(() => ctx.adapter.typeAt(expression))", wrap: 1, query: "ctx.adapter.typeAt(expression)", how: "proof",
     reached: { target: "expr", decl: "expr/input.ts#constKeyed", outcome: "extracted:" },
     text: "`literalKeyOf`: a miss leaves no checker literal (`literal` undefined), so a numeric key fails `literal !== computed` and a string key fails `typeof literal !== \"string\"`: both refuse TSL-E214",
   },
   {
-    key: "expr.ts:1328", site: "src/lower/expr.ts|const literal = type === undefined ? undefined : (certain(() => ctx.adapter.stringLiteralText(type)) ?? certain(() => ctx.adapter.literalValue(type)))", wrap: 1, query: "ctx.adapter.stringLiteralText(type)", how: "proof",
+    key: "expr.ts:1328", site: "src/lower/expr/constant-value.ts|const literal = type === undefined ? undefined : (certain(() => ctx.adapter.stringLiteralText(type)) ?? certain(() => ctx.adapter.literalValue(type)))", wrap: 1, query: "ctx.adapter.stringLiteralText(type)", how: "proof",
     reached: { target: "expr", decl: "expr/input.ts#constKeyed", outcome: "extracted:" },
     text: "`literalKeyOf`: a miss is undefined and the `??` asks `literalValue`, which answers the same reported value for a string literal type (the API's lossy `value`), `undefined` for a non-literal; a string key is then compared through `exactStringLiteralOf` (its own `stringLiteralText` read, another line), so the accepted key is the exact literal or a refusal (TSL-E214), as unfaulted. Counter-inputs: `literal-node-text` (`swapP`, `swapQ`, `keyA`, lone surrogates and BOMs), `panic` (`shorthandKey`, `enumAuto`), `module-statements`",
   },
   {
-    key: "expr.ts:1328#2", site: "src/lower/expr.ts|const literal = type === undefined ? undefined : (certain(() => ctx.adapter.stringLiteralText(type)) ?? certain(() => ctx.adapter.literalValue(type)))", wrap: 2, query: "ctx.adapter.literalValue(type)", how: "proof",
+    key: "expr.ts:1328#2", site: "src/lower/expr/constant-value.ts|const literal = type === undefined ? undefined : (certain(() => ctx.adapter.stringLiteralText(type)) ?? certain(() => ctx.adapter.literalValue(type)))", wrap: 2, query: "ctx.adapter.literalValue(type)", how: "proof",
     reached: { target: "panic", decl: "panic/keys.ts#enumAuto", outcome: "refused:TSL-E104" },
     text: "`literalKeyOf`: asked only when the type has no string literal value; a miss is undefined, so a numeric key fails `literal !== computed` and anything else fails `typeof literal !== \"string\"`: TSL-E214",
   },
   {
-    key: "expr.ts:1400", site: "src/lower/expr.ts|return valueOfSymbol(ctx, node, certain(() => ctx.adapter.symbolAt(node)), depth)", wrap: 1, query: "ctx.adapter.symbolAt(node)", how: "proof",
+    key: "expr.ts:1400", site: "src/lower/expr/constant-value.ts|return valueOfSymbol(ctx, node, certain(() => ctx.adapter.symbolAt(node)), depth)", wrap: 1, query: "ctx.adapter.symbolAt(node)", how: "proof",
     reached: { target: "expr", decl: "expr/input.ts#constKeyed", outcome: "extracted:" },
     text: `a miss is undefined: \`valueOfSymbol\` answers NotConstant (\"a name that resolves to no declaration\"); ${KEY_CROSS_CHECK}`,
   },
   {
-    key: "expr.ts:1406", site: "src/lower/expr.ts|const symbol = certain(() => ctx.adapter.symbolAt(view.name))", wrap: 1, query: "ctx.adapter.symbolAt(view.name)", how: "proof",
+    key: "expr.ts:1406", site: "src/lower/expr/constant-value.ts|const symbol = certain(() => ctx.adapter.symbolAt(view.name))", wrap: 1, query: "ctx.adapter.symbolAt(view.name)", how: "proof",
     reached: { target: "literal-node-text", decl: "literal-node-text/input.ts#enumKey", outcome: "extracted:" },
     text: `a miss is undefined, so a member read \`Q.M\` is not taken as an enum member or a namespace \`const\` and is read as a member of a constant object literal (\`objectMemberInitializer\`): an enum (\`E.A\`) or an import namespace (\`KM.K\`) is no \`const\` object literal, so it answers NotConstant; a qualifier that IS one gives the member's initializer, which is what the property denotes. And ${KEY_CROSS_CHECK}. Counter-inputs: \`literal-node-text\` (\`enumKey\`, \`memberKey\`, \`nsKey\`), \`rest\` (\`hostKey\`, \`hostKey2\`: \`s.KEYLIT\` of a package)`,
   },
   {
-    key: "expr.ts:1440", site: "src/lower/expr.ts|return certain(() => ctx.adapter.sourceFileOf(node))", wrap: 1, query: "ctx.adapter.sourceFileOf(node)", how: "proof",
+    key: "expr.ts:1440", site: "src/lower/expr/syntax.ts|return certain(() => ctx.adapter.sourceFileOf(node))", wrap: 1, query: "ctx.adapter.sourceFileOf(node)", how: "proof",
     reached: { target: "expr", decl: "expr/input.ts#constKeyed", outcome: "extracted:" },
     text: `\`sourceFileOf\` (expr.ts's own helper): a miss is undefined, and both callers answer NotConstant (\"a template whose source file is unknown\", \"an object literal whose source file is unknown\"); ${KEY_CROSS_CHECK}`,
   },
   {
-    key: "expr.ts:1447", site: "src/lower/expr.ts|const symbol = certain(() => ctx.adapter.canonicalSymbol(initial))", wrap: 1, query: "ctx.adapter.canonicalSymbol(initial)", how: "proof",
+    key: "expr.ts:1447", site: "src/lower/expr/constant-value.ts|const symbol = certain(() => ctx.adapter.canonicalSymbol(initial))", wrap: 1, query: "ctx.adapter.canonicalSymbol(initial)", how: "proof",
     reached: { target: "literal-node-text", decl: "literal-node-text/input.ts#importKey", outcome: "extracted:" },
     text: `\`valueDeclarationOf\`: \`canonicalSymbol\`'s miss stops at the import alias, whose primary declaration is the import specifier in the program's own file (no \`.d.ts\`, no \`declare\`): it is returned, but it is neither an \`EnumMember\` nor a \`VariableDeclaration\`, so \`valueOfSymbol\` asks \`constInitializerOf\`, which reads \`canonicalSymbol\` again (a one-shot miss: now the target, an ambient package constant refused as before) or meets the same specifier (a recurring miss: NotConstant). ${KEY_CROSS_CHECK}. Counter-inputs: \`literal-node-text\` (\`importKey\`), \`rest\` (\`hostKey\`, \`hostKey2\`), \`panic\` (\`ambientKeyed\`)`,
   },
   {
-    key: "expr.ts:1469", site: "src/lower/expr.ts|const type = certain(() => ctx.adapter.typeAt(ref))", wrap: 1, query: "ctx.adapter.typeAt(ref)", how: "proof",
+    key: "expr.ts:1469", site: "src/lower/expr/constant-value.ts|const type = certain(() => ctx.adapter.typeAt(ref))", wrap: 1, query: "ctx.adapter.typeAt(ref)", how: "proof",
     reached: { target: "panic", decl: "panic/keys.ts#enumAuto", outcome: "refused:TSL-E104" },
     text: "an auto-numbered enum member's value: a miss is undefined, the value is undefined and the next line answers NotConstant (\"an enum member without a constant value\"): the key is refused TSL-E214",
   },
   {
-    key: "expr.ts:1470", site: "src/lower/expr.ts|const value = type === undefined ? undefined : certain(() => ctx.adapter.literalValue(type))", wrap: 1, query: "ctx.adapter.literalValue(type)", how: "proof",
+    key: "expr.ts:1470", site: "src/lower/expr/constant-value.ts|const value = type === undefined ? undefined : certain(() => ctx.adapter.literalValue(type))", wrap: 1, query: "ctx.adapter.literalValue(type)", how: "proof",
     reached: { target: "panic", decl: "panic/keys.ts#enumAuto", outcome: "refused:TSL-E104" },
     text: "as expr.ts:1469: a miss is undefined, not a number, so NotConstant and TSL-E214",
   },
   {
-    key: "expr.ts:1485", site: "src/lower/expr.ts|const init = constInitializerOf(ctx, certain(() => ctx.adapter.symbolAt(node)))", wrap: 1, query: "ctx.adapter.symbolAt(node)", how: "proof",
+    key: "expr.ts:1485", site: "src/lower/expr/constant-value.ts|const init = constInitializerOf(ctx, certain(() => ctx.adapter.symbolAt(node)))", wrap: 1, query: "ctx.adapter.symbolAt(node)", how: "proof",
     reached: { target: "panic", decl: "panic/keys.ts#shorthandKey", outcome: "extracted:" },
     text: `\`constantObjectLiteral\` of an identifier: a miss is undefined and \`constInitializerOf\` answers NotConstant (\"a name that resolves to no declaration\"); ${KEY_CROSS_CHECK}`,
   },
   {
-    key: "expr.ts:1490", site: "src/lower/expr.ts|const symbol = certain(() => ctx.adapter.symbolAt((node as unknown as { readonly name: Node }).name))", wrap: 1, query: "ctx.adapter.symbolAt((node as unknown as { readonly name: Node }).name)", how: "proof",
+    key: "expr.ts:1490", site: "src/lower/expr/constant-value.ts|const symbol = certain(() => ctx.adapter.symbolAt((node as unknown as { readonly name: Node }).name))", wrap: 1, query: "ctx.adapter.symbolAt((node as unknown as { readonly name: Node }).name)", how: "proof",
     reached: { target: "literal-node-text", decl: "literal-node-text/input.ts#nsKey", outcome: "extracted:" },
     text: `\`constantObjectLiteral\` of a member read: a miss is undefined, so the member is read through \`objectMemberInitializer\` (a namespace import's \`KM.OBJ\` then asks for \`KM\` as a constant object literal: NotConstant; a \`const\` object's member gives what the property denotes); ${KEY_CROSS_CHECK}`,
   },
   {
-    key: "expr.ts:1530", site: "src/lower/expr.ts|const init = constInitializerOf(ctx, certain(() => ctx.adapter.shorthandValueSymbol(property)))", wrap: 1, query: "ctx.adapter.shorthandValueSymbol(property)", how: "proof",
+    key: "expr.ts:1530", site: "src/lower/expr/constant-value.ts|const init = constInitializerOf(ctx, certain(() => ctx.adapter.shorthandValueSymbol(property)))", wrap: 1, query: "ctx.adapter.shorthandValueSymbol(property)", how: "proof",
     reached: { target: "panic", decl: "panic/keys.ts#shorthandKey", outcome: "extracted:" },
     text: `a shorthand member \`{ m }\`: a miss is undefined, \`constInitializerOf\` answers NotConstant and \`objectMemberInitializer\` returns it; ${KEY_CROSS_CHECK}`,
   },
   {
-    key: "expr.ts:1840", site: "src/lower/expr.ts|const type = certain(() => ctx.adapter.typeAt(node))#4", wrap: 1, query: "ctx.adapter.typeAt(node)", how: "proof",
+    key: "expr.ts:1840", site: "src/lower/expr/spread-merge.ts|const type = certain(() => ctx.adapter.typeAt(node))#2", wrap: 1, query: "ctx.adapter.typeAt(node)", how: "proof",
     reached: { target: "expr", decl: "expr/input.ts#nonNullCast", outcome: "extracted:" },
     text: "`typeAtHandle`: a miss is undefined and the next line throws (`lower: no checker type`); the per-declaration boundary (`contained` in `lower/module.ts`) catches every throw and refuses the declaration TSL-E241, as it does the `CheckerPanicError` of the wrap",
   },

@@ -66,7 +66,7 @@ describe("ids.ts is the only parser of a TSIR id (T-TRK-47)", () => {
   const hits = files.flatMap((file) => hitsOf(file, readFileSync(join(REPO, file), "utf8")))
 
   it("scans every package's src and the scripts, nested directories included", () => {
-    for (const file of [...OWNERS, "packages/front/src/lower/expr.ts", "packages/cli/src/commands/verify.ts", "packages/drt/src/run.ts", "packages/smt/src/index.ts", "packages/translate/src/funs.ts", "scripts/lib/census-generality.mjs", "scripts/check-harness.mjs"]) {
+    for (const file of [...OWNERS, "packages/front/src/lower/expr/call.ts", "packages/cli/src/commands/verify.ts", "packages/drt/src/run.ts", "packages/smt/src/index.ts", "packages/translate/src/funs.ts", "scripts/lib/census-generality.mjs", "scripts/check-harness.mjs"]) {
       expect(files).toContain(file)
     }
   })

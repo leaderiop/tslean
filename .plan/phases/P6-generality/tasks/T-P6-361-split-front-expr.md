@@ -3,7 +3,7 @@ id: T-P6-361
 title: "Split `front/src/lower/expr.ts` (5,334 lines) into one module per kind of expression, without changing one byte of output"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf198-impl-T-P6-361
 claimed_at: 2026-12-27T01:23Z
 size: L

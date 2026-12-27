@@ -1,0 +1,186 @@
+import { fieldValueType, recordOf } from "@ts-lean/tsir"
+import type { Diagnostic, ExprField, ObjectSource, TsirExpr, TsirField, TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { holdsOpenRecord, typeKey } from "../../ownership/exact.ts"
+import { certain } from "../../tsapi.ts"
+import type { Node } from "../../tsapi.ts"
+import { declarations, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, variantTagFields } from "../../types.ts"
+import { unionMembers } from "../../types/substitution.ts"
+import { refuseExpr } from "../context.ts"
+import type { LowerContext } from "../context.ts"
+import { staticPropertyKey } from "../literal-text.ts"
+import { contextualType } from "./demanded-type.ts"
+import { holdsLanded } from "./landing.ts"
+import { typeAt } from "./lowered.ts"
+import type { TypeAt } from "./lowered.ts"
+import { PROPERTY_ASSIGNMENT, SHORTHAND_PROPERTY_ASSIGNMENT } from "./syntax.ts"
+import { isTypeDiagnostic, presentType } from "./type-facts.ts"
+
+/* The record an object literal is: its own type, or the one its position demands. */
+
+/** The record an object literal is lowered at, with a spread or without (T-P6-263): the checker's own type of it, unless that
+ * is not the type of the record built. It is not when it has no TSIR type (`{ ...r, kids: [] }` has a `never[]` member) or one that names no record (`{}`), when it
+ * holds records with no tag that only inference wrote (T-P6-160), or when a part of the literal is lowered at the type its
+ * position demands ({@link LANDED}). The literal is then the record its own position demands, `demanded`; `undefined` where
+ * the position demands none that these sources make. What holds a literal of a demanded type is typed by its position too. */
+export function literalRecordType(ctx: LowerContext, node: Node, sources: readonly ObjectSource[]): { readonly typed: TypeAt; readonly demanded: TsirType | undefined } {
+  const typed = typeAt(ctx, node)
+  const landed = holdsLanded(writtenValues(sources))
+  const built = "type" in typed && typed.type.k === "ref" && !landed && !holdsOpenRecord(typed.type, declarations(ctx.types))
+  return { typed, demanded: built ? undefined : demandedRecord(ctx, contextualType(ctx, node), sources) }
+}
+
+/** The record that an object literal with these sources is at a position of type `context`: the record itself, also under a nil,
+ * the record member of a union of kinds (T-P6-108), or the variant its tag names. It declares every key the literal writes (a
+ * cast may name one that does not, T-P6-160), and the literal gives each of its required fields. */
+function demandedRecord(ctx: LowerContext, context: TsirType | undefined, sources: readonly ObjectSource[]): TsirType | undefined {
+  if (context === undefined) return undefined
+  const decls = declarations(ctx.types)
+  const present = presentType(ctx, context)
+  const decl = present.k === "ref" ? decls.get(present.decl) : undefined
+  switch (decl?.k) {
+    case "typeofUnion":
+      return decl.members.map((member) => demandedRecord(ctx, member, sources)).find((record) => record !== undefined)
+    case "union": {
+      const tag = writtenTag(ctx, sources, decl)
+      const variant = decl.variants.find((each) => each.tag === tag)
+      return variant === undefined ? undefined : demandedRecord(ctx, { k: "ref", decl: variant.record }, sources)
+    }
+    case "record": {
+      const given = givenKeys(ctx, sources)
+      const tags = variantTagFields(ctx.types, decl.id)
+      const declares = ownKeysOf(sources).every((key) => tags.has(key) || decl.fields.some((field) => field.name === key))
+      return declares && decl.fields.every((field) => field.optional || given.has(field.name)) ? present : undefined
+    }
+    default:
+      return undefined
+  }
+}
+
+/** The tag these sources give a value of the tagged union `union`: that of the last one that has it. `null` when the program does
+ * not fix it: a value that is no literal, a spread of a value that may not have it, or of a conditional whose sides differ.
+ * `undefined` when none of them has it. */
+function writtenTag(ctx: LowerContext, sources: readonly ObjectSource[], union: Extract<TsirTypeDecl, { readonly k: "union" }>): TsirTag | null | undefined {
+  const literalOf = (type: TsirType): TsirTag | null => (!isTypeDiagnostic(type) && type.k === "lit" && typeof type.value !== "number" ? type.value : null)
+  const tagOf = (source: ObjectSource): TsirTag | null | undefined => {
+    if (source.k === "when") {
+      const [then, other] = [writtenTag(ctx, source.then, union), writtenTag(ctx, source.else, union)]
+      return then === other ? then : null
+    }
+    if (source.k === "props") {
+      const written = source.fields.findLast((field) => field.name === union.tagField)
+      return written === undefined ? undefined : literalOf(written.value.type)
+    }
+    const record = recordOf(source.value.type, declarations(ctx.types))
+    if (record === undefined) return undefined
+    const field = record.fields.find((each) => each.name === union.tagField)
+    if (field !== undefined) return field.optional ? null : literalOf(field.type)
+    // The record of a variant, of this union or of another, leaves its tag out.
+    if (!variantTagFields(ctx.types, record.id).has(union.tagField)) return undefined
+    for (const decl of declarations(ctx.types).values()) {
+      const variant = decl.k === "union" && decl.tagField === union.tagField ? decl.variants.find((each) => each.record === record.id) : undefined
+      if (variant !== undefined) return variant.tag
+    }
+    return undefined
+  }
+  return sources.map(tagOf).findLast((tag) => tag !== undefined)
+}
+
+/** The keys an object literal with these sources has in every run: a property written in it, a required field of a value it
+ * spreads (and the tag its record leaves out), and what both sides of a conditional spread give. */
+function givenKeys(ctx: LowerContext, sources: readonly ObjectSource[]): ReadonlySet<string> {
+  const keys = new Set<string>()
+  for (const source of sources) {
+    if (source.k === "props") for (const field of source.fields) keys.add(field.name)
+    else if (source.k === "spread") {
+      const record = recordOf(source.value.type, declarations(ctx.types))
+      if (record === undefined) continue
+      for (const field of record.fields) if (!field.optional) keys.add(field.name)
+      for (const tag of variantTagFields(ctx.types, record.id)) keys.add(tag)
+    } else {
+      const other = givenKeys(ctx, source.else)
+      for (const key of givenKeys(ctx, source.then)) if (other.has(key)) keys.add(key)
+    }
+  }
+  return keys
+}
+
+/** The values written in an object literal, those of the literals it spreads included. */
+function writtenValues(sources: readonly ObjectSource[]): TsirExpr[] {
+  return sources.flatMap((source) => (source.k === "props" ? source.fields.map((field) => field.value) : source.k === "when" ? [...writtenValues(source.then), ...writtenValues(source.else)] : []))
+}
+
+/** The record that a value of the record `base` is with `fields` written over it, each other field copied as it is: the record of
+ * the value, when it has each written field at the type of what is written, or else `demanded`, when the two have the same other
+ * fields (a key `demanded` does not declare is seen by the merge, whose value is not exact). `undefined` when it is neither. */
+export function updatedRecord(ctx: LowerContext, base: TsirType, demanded: TsirType, fields: readonly ExprField[]): TsirType | undefined {
+  const fieldsOf = (type: TsirType): readonly TsirField[] => recordOf(type, declarations(ctx.types))?.fields ?? []
+  const own = new Map(fieldsOf(base).map((field) => [field.name, typeKey(field.type)] as const))
+  if (fields.every((written) => own.get(written.name) === typeKey(written.value.type))) return base
+  const copied = (type: TsirType): string[] =>
+    fieldsOf(type)
+      .filter((field) => !fields.some((written) => written.name === field.name))
+      .map((field) => JSON.stringify([field.name, typeKey(fieldValueType(field))]))
+      .sort()
+  return JSON.stringify(copied(base)) === JSON.stringify(copied(demanded)) ? demanded : undefined
+}
+
+/** T-P6-62: an object literal at the type of an admitted record class (T-P6-05, T-P6-09) whose own property is a member of
+ * the class that is not a field of its record (a `get` accessor, a method, own or inherited): the class type declares the
+ * member, so TypeScript's excess-property check does not fire, and the record of the class would drop the own property
+ * JavaScript keeps (`{ w: 1, h: 2, area: 7 }` returned as a `Rect` keeps `area`). Refused TSL-E214, located at the
+ * property. The classes are the record-class parts of the literal's contextual type (`Rect`, `Rect | undefined`, an async
+ * result's `Rect | PromiseLike<Rect>`, `TagA | TagC`, and `NoInfer` of or in any of them, T-P6-65); a key is judged by the members of the class's shape, so a literal
+ * of another part of a union is not refused for a key that class does not declare. `undefined` when the literal gives no
+ * such property. */
+export function recordClassMemberProperty(ctx: LowerContext, node: Node, sources: readonly ObjectSource[]): Diagnostic | undefined {
+  const contextual = certain(() => ctx.adapter.contextualType(node))
+  if (contextual === undefined) return undefined
+  const keys = ownKeysOf(sources)
+  for (const part of unionMembers(ctx.adapter, contextual)) {
+    const symbol = certain(() => ctx.adapter.typeSymbol(part))
+    // The symbol of a type is its declaration's own (an import binding is an alias of it only at a reference).
+    const program = symbol === undefined ? undefined : programClassOf(ctx, symbol)
+    if (program === undefined) continue
+    const mapped = mapType(ctx.types, part, node, 0)
+    const recordClass = isTypeDiagnostic(mapped) || mapped.k !== "ref" ? undefined : recordClassOf(ctx.types, mapped.decl)
+    const shape = recordClass === undefined ? undefined : recordClassShape(program.file, program.declaration, ctx)
+    if (recordClass === undefined || shape === undefined || isRecordClassRefusal(shape) || isErrorClassShape(shape)) continue
+    // The instance members that are not fields of the record (a field is no method or accessor: TypeScript refuses both).
+    const members = new Set([...shape.methods, ...shape.getters].map((member) => member.key))
+    const stray = keys.find((key) => members.has(key))
+    if (stray === undefined) continue
+    const kind = recordClass.getters.has(stray) ? "a get accessor" : "a member that is not a field (a method)"
+    return refuseExpr(
+      ctx,
+      "TSL-E214",
+      literalPropertyNamed(ctx, node, stray) ?? node,
+      `object literal of class type ${recordClass.name} with its own property \`${stray}\`, ${kind} of the class: the record of ${recordClass.name} holds only its readonly fields (${[...recordClass.fields].join(", ")}), so it would drop the own property the object keeps; build the value with \`new ${recordClass.name}(…)\`, or give the literal an interface or alias type`,
+    )
+  }
+  return undefined
+}
+
+/** The own keys an object literal's explicit properties give, in source order (both branches of a conditional spread of a
+ * literal); a spread of a value gives the keys of its type, which the record check of the spread judges. */
+function ownKeysOf(sources: readonly ObjectSource[]): string[] {
+  const keys: string[] = []
+  for (const source of sources) {
+    if (source.k === "props") for (const field of source.fields) keys.push(field.name)
+    else if (source.k === "when") for (const key of [...ownKeysOf(source.then), ...ownKeysOf(source.else)]) keys.push(key)
+  }
+  return keys
+}
+
+/** The property of the literal `node` (not inside a spread) whose static name is `key`, for the location of a refusal. */
+function literalPropertyNamed(ctx: LowerContext, node: Node, key: string): Node | undefined {
+  for (const property of (node as unknown as { readonly properties: readonly Node[] }).properties) {
+    if (property.kind !== PROPERTY_ASSIGNMENT && property.kind !== SHORTHAND_PROPERTY_ASSIGNMENT) continue
+    const kids: Node[] = []
+    property.forEachChild((child: Node) => {
+      kids.push(child)
+    })
+    // A computed name has no static key (`staticPropertyKey`): its refusal sits at the literal.
+    if (kids[0] !== undefined && staticPropertyKey(ctx.sf, kids[0]) === key) return property
+  }
+  return undefined
+}
