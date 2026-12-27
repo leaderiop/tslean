@@ -3,9 +3,9 @@ id: T-P6-430
 title: 'A thrown `Record<string, V>` is a `Map` in Lean: `throw { a: 1 }` and `throw new Map([["a", 1]])` are proved to throw the same value'
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-27T21:21Z
 size: S
 priority: critical-path
 depends_on: []
@@ -15,15 +15,20 @@ touches:
   - "packages/translate/src/codec.ts"
   - "packages/translate/test/thrown-dictionary.test.ts"
   - "packages/translate/test/fixtures/thrown-dictionary/**"
-  - "packages/drt/test/thrown-dictionary.test.ts"
-  - "packages/drt/test/fixtures/thrown-dictionary/**"
+  - "packages/cli/test/drt-thrown-dictionary.test.ts"
+  - "packages/translate/test/recorded/**"
+  - "packages/tsir/src/value.ts"
+  - "packages/tsir/test/value-cases.ts"
+  - "packages/tsir/test/value.golden.json"
+  - "lean/TsLean/Value.lean"
+  - "lean/TsLean/Tests/Value.lean"
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
   - "fixtures/README.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-467
 ---
 
 # T-P6-430 — A thrown dictionary is written as a `Map`
@@ -60,7 +65,7 @@ The differential test reports the difference (27 of 60 cases of program `mp`), s
 2. The structural encoder writes a `map` marked `plain` as a record of its own entries, in the order of [[OwnPropertyKeys]], at every depth (in a list, a tuple, a field, an option, a union, a `Map`). The typed encoder keeps `{map}`: there the type says which one it is.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/thrown-dictionary.test.ts packages/drt/test/thrown-dictionary.test.ts` → exit 0, red before
+- [ ] `npx vitest run packages/translate/test/thrown-dictionary.test.ts packages/cli/test/drt-thrown-dictionary.test.ts` → exit 0, red before
 - [ ] `dict (.int 1) ≠ map (.int 1)` is proved, and no case of the differential test diverges on either
 - [ ] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
@@ -74,3 +79,7 @@ The differential test reports the difference (27 of 60 cases of program `mp`), s
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T21:21Z · obj-O1 · claim, with a plan amendment (PROTOCOL §6.3)
+- A key of a dictionary may hold a lone surrogate, which no Lean `String` holds, so the value needs a form for it: `touches` takes `Value.lean` and `value.ts` with their golden cases. The differential test is in `packages/cli/test`, where the others that build an oracle are.
+- Four files are shared with claimed tasks: `codec.ts` and `value.ts` with T-P6-382 and T-P6-412, `Oracle.lean` with T-P6-412, `Value.lean` with T-P6-419. Each change here is a few lines in other places of them; who lands second rebases.
