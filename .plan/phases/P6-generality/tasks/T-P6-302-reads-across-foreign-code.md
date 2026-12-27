@@ -11,6 +11,9 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "packages/front/src/object-names.ts"
+  - "packages/front/test/object-names.test.ts"
+  - "packages/front/test/foreign-calls-in-cycles.test.ts"
   - ".plan/mutation-scope.json"
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/verify/report.json"
