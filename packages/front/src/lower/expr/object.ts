@@ -1,9 +1,9 @@
-import { pushAll, recordOf } from "@ts-lean/tsir"
+import { allFields, pushAll, recordOf } from "@ts-lean/tsir"
 import type { ArrayItem, Diagnostic, ExprField, ObjectSource, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { builtinRef, builtinRow, canonicalModelId, selectForm } from "@ts-lean/tsir/builtins"
 import { SyntaxKind } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
-import { declarations, variantTagFields } from "../../types.ts"
+import { declarations } from "../../types.ts"
 import { unionMembers } from "../../types/substitution.ts"
 import { lowerOpaqueCall } from "../call-flows.ts"
 import { refuseExpr } from "../context.ts"
@@ -226,13 +226,11 @@ function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]
   }
   // Every key is a field of the record: the record constructor is written
   // per declared field, so a key it does not declare would vanish (and an
-  // optional field it names would read absent) — T-P2-50. The one exception
-  // is the tag of a union the record is a variant of: the variant record
-  // leaves it out, the union's constructor carries it.
-  // Both lookups are indexed (T-CHK-45): the record's slot names once per literal, and the tag fields from the mapper's
-  // index of unions by variant record, not a scan of the slots per key and of every declaration per literal.
+  // optional field it names would read absent) — T-P2-50. A constant
+  // of the record is one it declares and does not hold: its declaration says the value.
+  // The names are collected once per literal, not looked for among the slots per key (T-CHK-45).
   const record = declarations(ctx.types).get(decl)
-  const stray = record?.k === "record" ? strayKey(fields, record.fields, variantTagFields(ctx.types, decl)) : undefined
+  const stray = record?.k === "record" ? strayKey(fields, allFields(record)) : undefined
   if (stray !== undefined) {
     return refuseExpr(ctx, "TSL-E214", node, `object literal key ${JSON.stringify(stray.name)} is not a field of the record ${record!.name}`)
   }
@@ -240,8 +238,8 @@ function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]
   return landsIf(demanded !== undefined, object)
 }
 
-/** The first key of the literal that is neither a slot of its record nor the tag of a union the record is a variant of. */
-function strayKey(fields: readonly ExprField[], slots: readonly { readonly name: string }[], tagFields: ReadonlySet<string>): ExprField | undefined {
-  const slotNames = new Set(slots.map((slot) => slot.name))
-  return fields.find((f) => !tagFields.has(f.name) && !slotNames.has(f.name))
+/** The first key of the literal that no value of its record has. */
+function strayKey(fields: readonly ExprField[], slots: readonly { readonly name: string }[]): ExprField | undefined {
+  const names = new Set(slots.map((slot) => slot.name))
+  return fields.find((f) => !names.has(f.name))
 }

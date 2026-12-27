@@ -1044,6 +1044,12 @@
   "path": "apps/schema-union-widening.ts",
   "types": [
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "SubjectIdRef"
+        }
+      ],
       "exact": true,
       "fields": [],
       "id": "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
@@ -1058,6 +1064,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "ActionRef"
+        }
+      ],
       "exact": true,
       "fields": [],
       "id": "t:apps/schema-union-widening.ts#ValueRefActionRef",
@@ -1072,6 +1084,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "SubjectRef"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -1094,6 +1112,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "ResourceRef"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -1116,6 +1140,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "LiteralRef"
+        }
+      ],
       "exact": true,
       "fields": [
         {

@@ -55,7 +55,7 @@ describe("a union discriminated by any common literal-typed property maps to a t
     })
     expect(union(input, "ParseResult")).toMatchObject({ k: "union", tagField: "status", variants: [{ tag: "valid" }, { tag: "dirty" }, { tag: "aborted" }] })
     // A variant record holds the variant's fields WITHOUT the tag (EL-COMP-005 §3).
-    expect(union(input, "IssueToo_small")).toEqual({ k: "record", id: id("IssueToo_small"), name: "IssueToo_small", fields: [{ name: "minimum", type: { k: "num" }, optional: false }], exact: true, span: expect.objectContaining({ file: INPUT }) })
+    expect(union(input, "IssueToo_small")).toEqual({ k: "record", id: id("IssueToo_small"), name: "IssueToo_small", fields: [{ name: "minimum", type: { k: "num" }, optional: false }], exact: true, constants: [{ name: "code", value: "too_small" }], span: expect.objectContaining({ file: INPUT }) })
   })
 
   it("a `success`-tagged union (boolean literals) maps with boolean tags", async () => {
@@ -78,7 +78,7 @@ describe("a union discriminated by any common literal-typed property maps to a t
     // `level` and `mode` both qualify: `level` sorts first, and `mode` is another constant of each variant (EL-COMP-018).
     expect(union(input, "TwoTags")).toMatchObject({ tagField: "level", variants: [{ tag: "one" }, { tag: "two" }] })
     expect(union(input, "TwoTagsOne")).toMatchObject({ fields: [{ name: "n" }] })
-    expect(input.types.flatMap((t) => (t.k === "union" && t.tagField === "mode" ? t.variants : []))).toEqual([{ tag: "x", record: id("TwoTagsOne") }, { tag: "y", record: id("TwoTagsTwo") }])
+    expect([union(input, "TwoTagsOne"), union(input, "TwoTagsTwo")]).toMatchObject([{ constants: [{ name: "level", value: "one" }, { name: "mode", value: "x" }] }, { constants: [{ name: "level", value: "two" }, { name: "mode", value: "y" }] }])
     // `kind` and `code` both qualify: `kind` is conventional, so it discriminates.
     expect(union(input, "KindFirst")).toMatchObject({ tagField: "kind", variants: [{ tag: "a" }, { tag: "b" }] })
   })

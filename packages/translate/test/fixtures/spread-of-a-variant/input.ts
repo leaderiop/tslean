@@ -38,3 +38,8 @@ type Three = { readonly a: number; readonly t: number } | { readonly b: number }
 const either = (x: Three, k: boolean): Three => ("a" in x ? x : { ...(k ? x : x) })
 const one = (n: number): Three => either(n > 1 ? { a: n, t: 2 } : n > 0 ? { b: 3 } : { c: 4 }, n > 0)
 export function s17(v: number): number { const x = one(v); return "a" in x ? x.a + x.t : "b" in x ? x.b * 100 : x.c * 1000 }
+// A copy of a tagged union is the value, whichever its variant is.
+export function s18(v: number): number { const u: U = v > 1 ? { _tag: "B", v } : { _tag: "A", v }; const y = { ...u }; return y._tag === "A" ? y.v + 10 : y.v + 20 }
+// Once the tag of a union is tested, its variant is spread beside other properties.
+type Two = { readonly a: "1"; readonly n: number } | { readonly a: "2"; readonly n: number; readonly s: string }
+export function s19(v: number): number { const x: Two = v > 1 ? { a: "1", n: v } : { a: "2", n: v, s: "q" }; const s = x.a === "1" ? { ...x, n: 7 } : { ...x, s: "long" }; return s.a === "1" ? s.n : s.s.length }

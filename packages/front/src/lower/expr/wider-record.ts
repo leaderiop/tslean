@@ -1,11 +1,11 @@
-import { UNKNOWN_TYPE, alignFunctionParams, unaliased } from "@ts-lean/tsir"
+import { allFields, UNKNOWN_TYPE, alignFunctionParams, unaliased } from "@ts-lean/tsir"
 import type { Diagnostic, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { effectChannels } from "../../adapters/effect.ts"
 import { RelatedPairs, noteArgumentNarrowings } from "../../ownership/exact.ts"
 import type { ArgumentNarrowing } from "../../ownership/exact.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
-import { declarations, recordClassOf, variantTagFields, withDetachedMapper } from "../../types.ts"
+import { declarations, recordClassOf, withDetachedMapper } from "../../types.ts"
 import type { CheckerType, DetachedMapper, RecordClassMembers } from "../../types.ts"
 import { variantClassesOf } from "../../types/context.ts"
 import { unionMembers } from "../../types/substitution.ts"
@@ -201,7 +201,7 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
       if (into?.k === "union") {
         for (const variant of variantsForRecord(record, into, decls)) {
           // The variant's record names no class: the union's members do (T-P6-103).
-          const flow = droppedKey(ctx, record, variantClassesOf(ctx.types, into.id, variant.tag), path) ?? widerRecordFlow(ctx, source, { k: "ref", decl: variant.record }, decls, path, pairs)
+          const flow = droppedKey(record, variantClassesOf(ctx.types, into.id, variant.tag), path) ?? widerRecordFlow(ctx, source, { k: "ref", decl: variant.record }, decls, path, pairs)
           if (flow !== undefined) return flow
         }
         return undefined
@@ -212,7 +212,7 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
         return member === undefined ? undefined : widerRecordFlow(ctx, source, member, decls, path, pairs)
       }
       const cls = recordClassOf(ctx.types, target.decl)
-      const own = cls === undefined ? undefined : droppedKey(ctx, record, [cls], path)
+      const own = cls === undefined ? undefined : droppedKey(record, [cls], path)
       if (own !== undefined && path !== "") return own
       if (into?.k !== "record") return own
       const walk = own === undefined ? pairs : new RelatedPairs()
@@ -268,9 +268,9 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
 }
 
 /** The first own property of a value of the record `record` that the record of one of `classes` would drop, or `undefined`. */
-function droppedKey(ctx: LowerContext, record: Extract<TsirTypeDecl, { readonly k: "record" }>, classes: readonly RecordClassMembers[], path: string): WiderRecordFlow | undefined {
+function droppedKey(record: Extract<TsirTypeDecl, { readonly k: "record" }>, classes: readonly RecordClassMembers[], path: string): WiderRecordFlow | undefined {
   for (const cls of classes) {
-    const key = [...record.fields.map((field) => field.name), ...variantTagFields(ctx.types, record.id)].find((name) => !cls.fields.has(name))
+    const key = allFields(record).map((field) => field.name).find((name) => !cls.fields.has(name))
     if (key !== undefined) return { cls, key, path }
   }
   return undefined
@@ -279,11 +279,9 @@ function droppedKey(ctx: LowerContext, record: Extract<TsirTypeDecl, { readonly 
 type UnionTypeDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 
 /** T-P6-95: the variants of `union` a record of another declaration can be rebuilt as below a value: the one its
- * discriminant names, which is its own literal field or, when it is itself a variant record (it leaves its tag out), the
- * tag it has in its union; every variant when neither names one. The tag, which the variant's record leaves out, is no
+ * discriminant names, which is its own literal field or its constant; every variant when neither names one. The tag, which the variant's record leaves out, is no
  * dropped key: the union's constructor holds it. */
 function variantsForRecord(record: Extract<TsirTypeDecl, { readonly k: "record" }>, union: UnionTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>): UnionTypeDecl["variants"] {
-  const own = record.fields.find((field) => field.name === union.tagField)?.type
-  const tags = own?.k === "lit" ? [own.value] : [...decls.values()].flatMap((decl) => (decl.k === "union" && decl.tagField === union.tagField ? decl.variants.filter((variant) => variant.record === record.id).map((variant) => variant.tag) : []))
-  return tags.length === 0 ? union.variants : union.variants.filter((variant) => tags.includes(variant.tag))
+  const own = allFields(record).find((field) => field.name === union.tagField)?.type
+  return own?.k === "lit" ? union.variants.filter((variant) => variant.tag === own.value) : union.variants
 }

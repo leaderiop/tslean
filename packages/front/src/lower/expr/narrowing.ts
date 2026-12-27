@@ -1,9 +1,9 @@
-import { UNKNOWN_TYPE, fieldValueType, isUnknownType, recordsOf } from "@ts-lean/tsir"
+import { allFields, UNKNOWN_TYPE, fieldValueType, isUnknownType, recordsOf } from "@ts-lean/tsir"
 import type { Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { typeKey } from "../../ownership/exact.ts"
 import { SyntaxKind, bindingKind, certain } from "../../tsapi.ts"
 import type { Node, SymbolRef, TypeFact } from "../../tsapi.ts"
-import { allFields, declarations, mapType } from "../../types.ts"
+import { declarations, mapType } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
 import { absentKinds } from "../../types/naming.ts"
 import { throughSubstitution } from "../../types/substitution.ts"
@@ -164,7 +164,7 @@ export function placeReadType(ctx: LowerContext, node: Node, typed: TypeAt, decl
  * own ({@link unknownReadType}). */
 export function declaredFieldType(ctx: LowerContext, obj: TsirExpr, name: string, optionalChain: boolean): TsirType | undefined {
   if (isTypeDiagnostic(obj.type)) return undefined
-  const fields = recordsOf(presentType(ctx, obj.type), declarations(ctx.types)).map((record) => allFields(ctx.types, record).find((field) => field.name === name))
+  const fields = recordsOf(presentType(ctx, obj.type), declarations(ctx.types)).map((record) => allFields(record).find((field) => field.name === name))
   return agreedRead(fields.map((field) => (field === undefined ? undefined : fieldValueType(field))), optionalChain)
 }
 

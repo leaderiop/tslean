@@ -2309,6 +2309,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Failed"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -2343,6 +2349,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Transferred"
+        }
+      ],
       "exact": true,
       "fields": [
         {

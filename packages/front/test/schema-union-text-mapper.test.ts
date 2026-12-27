@@ -151,7 +151,7 @@ describe("a constant says nothing about the type that shares its name (T-P6-212)
 describe("one scan gives the tag of a union and of each member (T-P6-212)", () => {
   it("`_tag`, `kind` and `type` before the other names, each in its order", async () => {
     const { module } = await extracted("tags.ts")
-    expect(module.types.flatMap((t) => (t.k === "union" && t.variants.length > 1 ? [[t.name, t.tagField]] : []))).toEqual([["First", "_tag"], ["Second", "kind"], ["Third", "b"]])
+    expect(module.types.flatMap((t) => (t.k === "union" ? [[t.name, t.tagField]] : []))).toEqual([["First", "_tag"], ["Second", "kind"], ["Third", "b"]])
   })
 
   it("a literal the checker cannot give exactly is refused as the tag under a conventional name, as a field under another", async () => {

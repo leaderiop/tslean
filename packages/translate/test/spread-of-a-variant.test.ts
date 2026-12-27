@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { translate } from "../src/translation.ts"
 import { REPO } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
@@ -18,10 +19,17 @@ describe("the spread of a record whose type says the tag (T-P6-341)", () => {
     const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
     expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
     const { ran, agrees, wrong } = await runsAsNode(program.modules, DIR, ["input"], { input: functions })
-    expect(ran).toHaveLength(17)
+    expect(ran).toHaveLength(19)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
     expect(wrong.status).not.toBe(0)
     expect(wrong.output.match(/error/g)).toHaveLength(1)
+  })
+
+  it("the spread of a tagged union beside another property is refused, and says to test the tag first: Lean rejected the module", async () => {
+    const { program } = await recorded(`${DIR}/refused.json`)
+    const refused = [...translate(program.modules).declarations].flatMap(([id, d]) => (d.status === "refused" ? [[id.slice(id.indexOf("#") + 1), d.code, d.detail]] : []))
+    const why = "the spread of a value of the union `X` beside other properties has no emission: test its `a` first, and spread the variant"
+    expect(refused).toEqual(["added", "annotated", "replaced", "retagged"].map((fn) => [fn, "TSL-E500", why]))
   })
 })

@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 
 import type { SourceSpan, TsirModule, TsirTypeDecl } from "@ts-lean/tsir"
-import { decodeTsirProgram, encodeTsirProgram } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, decodeTsirProgram, encodeTsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { SyntaxKind, type Node, type SourceFile } from "../src/tsapi.ts"
@@ -101,7 +101,7 @@ describe("the front end spans every type declaration it emits (T-P0-27)", () => 
     const first = await moduleOf(SOURCE)
     const second = await moduleOf(SOURCE)
     expect(second.types.map((t) => [t.id, t.span])).toEqual(first.types.map((t) => [t.id, t.span]))
-    const program = { schemaVersion: "tsir/0.10", project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" }, dependencies: {}, modules: [first], diagnostics: [], contentHash: "0".repeat(64) }
+    const program = { schemaVersion: SCHEMA_VERSION, project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" }, dependencies: {}, modules: [first], diagnostics: [], contentHash: "0".repeat(64) }
     const decoded = decodeTsirProgram(JSON.parse(JSON.stringify(program)))
     expect(decoded.modules[0]!.types.map((t) => t.span)).toEqual(first.types.map((t) => t.span))
     expect(encodeTsirProgram(decoded).modules[0]!.types.map((t) => t.span)).toEqual(first.types.map((t) => t.span))

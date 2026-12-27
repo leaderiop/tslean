@@ -21,6 +21,7 @@ describe("two unions whose variants are equal without the tag (T-P6-305)", () =>
     })
     for (const [name, module] of modules) {
       const tags = new Map<string, Set<string>>()
+      for (const t of module.types) if (t.k === "record" && t.constants !== undefined) tags.set(t.id, new Set(t.constants.map((c) => `${c.name}=${String(c.value)}`)))
       for (const t of module.types) if (t.k === "union") for (const v of t.variants) tags.set(v.record, (tags.get(v.record) ?? new Set()).add(`${t.tagField}=${String(v.tag)}`))
       expect(tags.size, name).toBeGreaterThan(1)
       for (const [record, said] of tags) expect([...said], `${name} ${record}`).toHaveLength(1)

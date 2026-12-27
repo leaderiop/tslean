@@ -1,5 +1,5 @@
 {
-  "contentHash": "4dfe2b530c09e5236c4aa86ed4e65ef9a8790f8e62c537f32164d8f8ad9a3699",
+  "contentHash": "388bde7256c27d39c27b769564f4df22c237b7499afd91e417c1b6d732adb6bc",
   "dependencies": {
     "effect": "4.0.0-rc.117"
   },
@@ -2070,5 +2070,5 @@
     "tsconfig": "tsconfig.json",
     "typescriptVersion": "7.0.2"
   },
-  "schemaVersion": "tsir/0.19"
+  "schemaVersion": "tsir/0.20"
 }

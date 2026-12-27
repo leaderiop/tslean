@@ -14,7 +14,7 @@ import {
   mapType,
   registerDeclaration,
   rollbackTypeMap,
-  variantTagFields,
+  unionsWithVariant,
   type TypeMapContext,
 } from "../src/types.ts"
 import { withProject } from "../src/project.ts"
@@ -162,18 +162,19 @@ describe("the type mapper's checkpoint is a journal position (T-CHK-45)", () => 
     fixture((f) => {
       const ctx = f.context(true)
       const plainId = [...declarations(ctx).keys()].find((id) => id.endsWith("#Plain"))! as TypeId
-      expect([...variantTagFields(ctx, plainId)]).toEqual([])
+      const variantTagFields = (record: TypeId): string[] => [...unionsWithVariant(ctx, record)].flatMap((id) => { const union = declarations(ctx).get(id); return union?.k === "union" ? [union.tagField] : [] })
+      expect(variantTagFields(plainId)).toEqual([])
       const outer = checkpointTypeMap(ctx)
       registerDeclaration(ctx, { k: "union", id: "t:x#U", name: "U", tagField: "kind", variants: [{ tag: "p", record: plainId }] })
-      expect([...variantTagFields(ctx, plainId)]).toEqual(["kind"])
+      expect(variantTagFields(plainId)).toEqual(["kind"])
       const inner = checkpointTypeMap(ctx)
       registerDeclaration(ctx, { k: "union", id: "t:x#U", name: "U", tagField: "_tag", variants: [{ tag: "p", record: plainId }] })
       registerDeclaration(ctx, { k: "union", id: "t:x#V", name: "V", tagField: "type", variants: [{ tag: "q", record: plainId }] })
-      expect([...variantTagFields(ctx, plainId)].sort()).toEqual(["_tag", "type"])
+      expect(variantTagFields(plainId).sort()).toEqual(["_tag", "type"])
       rollbackTypeMap(ctx, inner)
-      expect([...variantTagFields(ctx, plainId)]).toEqual(["kind"])
+      expect(variantTagFields(plainId)).toEqual(["kind"])
       rollbackTypeMap(ctx, outer)
-      expect([...variantTagFields(ctx, plainId)]).toEqual([])
+      expect(variantTagFields(plainId)).toEqual([])
     })
   })
 

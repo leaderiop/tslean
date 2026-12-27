@@ -1,4 +1,4 @@
-import type { Diagnostic, VariantTag } from "@ts-lean/tsir"
+import type { Diagnostic, TsirConstantField } from "@ts-lean/tsir"
 import { MEMBER_KINDS, UNKNOWN_TYPE, idName, isArrayMember, isDateMember, isUnknownType, typeofTagOfMember, variantName } from "@ts-lean/tsir"
 import type { MemberKind, TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
@@ -12,7 +12,7 @@ import { caches, checkpointTypeMap, declareType, mappedOnce, noteClassMember, no
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { CONVENTIONAL_TAGS, absentKinds, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
-import { callableObjectRefusal, callableShape, constantFields, declareConstants, fieldSignature, heldFields, inheritedFieldRefusal, hasOwnRecord, mapObject, mapTuple, namedUnionOf, objectRecordIdentity } from "./structural.ts"
+import { callableObjectRefusal, callableShape, constantFields, fieldSignature, heldFields, inheritedFieldRefusal, hasOwnRecord, mapObject, mapTuple, namedUnionOf, objectRecordIdentity } from "./structural.ts"
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey, refusedEnumUse } from "./classes.ts"
 import { brandedStringBase, isOpenString } from "./brand.ts"
 import { flatMembers } from "./substitution.ts"
@@ -408,7 +408,7 @@ export function chooseVariants(ctx: TypeMapContext, alias: string, id: TypeId, a
   const records = new Map<TsirTag, { readonly id: TypeId; readonly name: string }>()
   for (const tag of spelledTags(ctx, target, tagOf)) {
     // The name may be free after all: the union that took it is one of these, and may be refused.
-    if (caches(ctx).reservedNames.has(`${alias}${capitalize(variantName(tag))}`)) {
+    if (caches(ctx).reservedNames.has(synthesizedName(alias, [variantName(tag)]).spelled)) {
       for (const earlier of caches(ctx).chosenVariants.keys()) caches(ctx).claimedUnions.add(caches(ctx).ids.get(earlier)!)
     }
     const identity = namedVariantIdentity(ctx, alias, id, tag, at)
@@ -756,7 +756,8 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
   const key = canonicalJson(members)
   const identity = synthesizedIdentity(
     ctx,
-    MEMBER_KINDS.filter((tag) => groups.has(tag)).map((tag, i) => (tag === "object" ? (members.some(isDateMember) ? "Date" : "Array") : tag === "record" ? recordName(ctx, members[i]!) : capitalize(tag))).join("Or"),
+    // A concatenation of names, no text of the program.
+    { spelled: MEMBER_KINDS.filter((tag) => groups.has(tag)).map((tag, i) => (tag === "object" ? (members.some(isDateMember) ? "Date" : "Array") : tag === "record" ? recordName(ctx, members[i]!) : capitalize(tag))).join("Or"), whole: true },
     key,
     (existing) => existing.k === "typeofUnion" && canonicalJson(existing.members) === key,
     caches(ctx).reservedNames,
@@ -1005,7 +1006,7 @@ function variantRecordIdentity(
   namedId: TypeId | undefined,
   tagValue: TsirTag,
   fields: readonly TsirField[],
-  constants: readonly VariantTag[],
+  constants: readonly TsirConstantField[],
   at: Node,
 ): { readonly id: TypeId; readonly name: string } | Diagnostic {
   if (union === undefined || namedId === undefined) return objectRecordIdentity(ctx, fields, constants, at)
@@ -1016,7 +1017,7 @@ function variantRecordIdentity(
 function namedVariantIdentity(ctx: TypeMapContext, union: string, namedId: TypeId, tagValue: TsirTag, at: Node): { readonly id: TypeId; readonly name: string } | Diagnostic {
   const identity = synthesizedIdentity(
     ctx,
-    `${union}${capitalize(variantName(tagValue))}`,
+    synthesizedName(union, [variantName(tagValue)]),
     canonicalJson({ tag: tagValue, union }),
     (existing) => isVariantOf(ctx, namedId, tagValue, existing.id),
     new Set([union, ...caches(ctx).reservedNames]),
@@ -1033,12 +1034,11 @@ function namedVariantIdentity(ctx: TypeMapContext, union: string, namedId: TypeI
 function unionIdentity(
   ctx: TypeMapContext,
   union: string | undefined,
-  name: string,
   tagField: string,
   variants: readonly TsirVariant[],
   at: Node,
 ): { readonly id: TypeId; readonly name: string } | Diagnostic {
-  const finalName = union === undefined ? structuralName(name, canonicalJson({ tagField, variants })) : name
+  const finalName = union ?? structuralName(synthesizedName("Union", variants.map((variant) => variantName(variant.tag))), canonicalJson({ tagField, variants }))
   const id = declIdOrRefusal(ctx, ctx.sourceFile, finalName, at)
   if (isDiagnostic(id)) return id
   if (union === undefined) {
@@ -1076,7 +1076,7 @@ function mapDiscriminatedUnion(
     // (Matcher.matcher, Predicate.predicates) maps to the self ref instead of
     // re-expanding (T-P1-15): its members are the union's (`declaredUnionOf`).
     const { tagField, tags } = discriminant
-    const name = union ?? synthesizedName("Union", tags.map(variantName))
+    const name = union ?? synthesizedName("Union", tags.map(variantName)).spelled
     // The records a declared union's collection chose for it (T-P6-208).
     const chosen = union === undefined ? undefined : caches(ctx).chosenVariants.get(union)
     // A NAMED union (an alias) has its declaration name, hence its id, before
@@ -1095,7 +1095,6 @@ function mapDiscriminatedUnion(
     const variants: TsirVariant[] = []
     const memberDecls: TsirTypeDecl[] = []
     const memberFields: (readonly TsirField[])[] = []
-    const memberConstants: (readonly VariantTag[])[] = []
     // A variant record's site is its member's type node when the union was mapped from its syntax and the nodes align
     // with the members (an alias target `{ ... } | { ... }`), else the union's own site (T-P0-27).
     const memberSites: Node[] = []
@@ -1150,9 +1149,8 @@ function mapDiscriminatedUnion(
       }
       const { id: recordId, name: recordName } = variantRecord
       variants.push({ tag: tagValue, record: recordId })
-      memberDecls.push({ k: "record", id: recordId, name: recordName, fields: held, exact: true })
+      memberDecls.push({ k: "record", id: recordId, name: recordName, fields: held, exact: true, ...(constants.length === 0 ? {} : { constants }) })
       memberFields.push(fields)
-      memberConstants.push(constants)
       memberSites.push(alignedNodes?.[memberIndex] ?? at)
     }
     // An unnamed union with exactly the variants of ONE collected named
@@ -1176,7 +1174,7 @@ function mapDiscriminatedUnion(
         return ref
       }
     }
-    const identity = unionIdentity(ctx, union, name, tagField, variants, at)
+    const identity = unionIdentity(ctx, union, tagField, variants, at)
     if (isDiagnostic(identity)) {
       rollbackTypeMap(ctx, preRegistration)
       return identity
@@ -1188,13 +1186,6 @@ function mapDiscriminatedUnion(
     }
     caches(ctx).ids.set(identity.name, identity.id)
     declareType(ctx, { k: "union", id: identity.id, name: identity.name, tagField, variants }, at)
-    for (const [index, { record }] of variants.entries()) {
-      const undeclared = declareConstants(ctx, record, memberConstants[index]!, memberSites[index]!)
-      if (undeclared !== undefined) {
-        rollbackTypeMap(ctx, preRegistration)
-        return undeclared
-      }
-    }
     noteClassMembers(ctx, identity.id, tags, members, at)
     registerMemberUnion(ctx, members, identity.id)
     return { k: "ref", decl: identity.id }

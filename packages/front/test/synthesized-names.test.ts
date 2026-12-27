@@ -81,11 +81,12 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
     // The same shape is the same declaration wherever it is met (`e1Of` returns E1, `e1Is` takes it).
     expect(paramDecl(input, "e1Is").id).toBe(e1.id)
     expect(paramDecl(input, "e2Is").id).toBe(e2.id)
-    // Lone surrogates: `"B" | "\uD800" | "\uDC00"` and `"B" | "𐀀"` both spell EnumB𐀀.
+    // Lone surrogates: `"B" | "\uD800" | "\uDC00"` and `"B" | "𐀀"` are one text put together. A lone surrogate is no part of a name, so the
+    // first has a digest, and the second the readable name.
     const l1 = paramDecl(input, "l1Len")
     const l2 = paramDecl(input, "l2Len")
-    expect([nameOf(l1), l1.k === "enum" ? l1.members : undefined]).toEqual(["EnumB\u{10000}", ["B", "\uD800", "\uDC00"]])
-    expect([nameOf(l2), l2.k === "enum" ? l2.members : undefined]).toEqual([structural("EnumB\u{10000}", JSON.stringify(["B", "\u{10000}"])), ["B", "\u{10000}"]])
+    expect([nameOf(l1), l1.k === "enum" ? l1.members : undefined]).toEqual([structural("EnumB", JSON.stringify(["B", "\uD800", "\uDC00"])), ["B", "\uD800", "\uDC00"]])
+    expect([nameOf(l2), l2.k === "enum" ? l2.members : undefined]).toEqual(["EnumB\u{10000}", ["B", "\u{10000}"]])
   })
 
   it("a user declaration keeps its name: a synthesized enum or variant record that spells it takes the structural name", async () => {

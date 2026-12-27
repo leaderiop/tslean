@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["uses.ts", "unrelated.ts", "two.ts", "generic.ts", "places.ts", "reads.ts"]
+  "files": ["uses.ts", "unrelated.ts", "two.ts", "generic.ts", "places.ts", "reads.ts", "texts.ts", "twenty.ts", "sixty.ts"]
 }

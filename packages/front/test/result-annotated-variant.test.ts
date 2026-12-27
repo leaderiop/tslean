@@ -252,9 +252,13 @@ describe("a type is at one record (T-P6-208)", () => {
   it("a refused union has no variants, and an accessor is refused in a member of a union as in any record", async () => {
     const module = await moduleOf("refused.ts")
     expect(signatures(module)).toEqual({ kept: "RecordR-… -> RecordR-…", shaped: "RecordAt-… -> RecordR-…", cell: "RecordCell-… -> num" })
-    // The members are at records of their own that leave the tag out, as in a module that has not the union (T-P6-279): each has its tag
-    // from a union of it alone, and none from the refused one.
-    expect(declared(module)).toMatchObject({ "RecordAt-…": "at: RecordR-…", "RecordR-…": "n: num", "UnionR-…": "RecordR-…", "RecordCell-…": "v: num", "UnionCell-…": "RecordCell-…" })
+    // The members are at records of their own that leave the tag out, as in a module that has not the union (T-P6-279): each says its tag
+    // itself.
+    expect(declared(module)).toMatchObject({ "RecordAt-…": "at: RecordR-…", "RecordR-…": "n: num", "RecordCell-…": "v: num" })
+    expect(module.types.flatMap((t) => (t.k === "record" && t.constants !== undefined && t.name.startsWith("Record") ? [[t.name.replace(/-.*/, ""), t.constants]] : []))).toEqual([
+      ["RecordR", [{ name: "k", value: "r" }]],
+      ["RecordCell", [{ name: "k", value: "cell" }]],
+    ])
     expect(Object.keys(declared(module))).not.toContain("Bad")
     expect(signatures(await moduleOf("refused-member.ts"))).toEqual({ kept: "RecordR-… -> RecordR-…" })
     // The alias `Got` is not refused: a literal with a member that is no property is mapped where it is used.

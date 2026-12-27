@@ -1,4 +1,4 @@
-import type { TsirModule, TsirTag, TsirType, TsirTypeDecl, TypeId } from "./schema.ts"
+import type { TsirField, TsirModule, TsirTag, TsirType, TsirTypeDecl, TypeId } from "./schema.ts"
 
 export type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
 export type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
@@ -13,7 +13,8 @@ export type Resolved =
   | { readonly k: "decl"; readonly ty: Extract<TsirType, { readonly k: "ref" }>; readonly decl: RecordDecl | UnionDecl | EnumDecl | TypeofUnionDecl }
   | { readonly k: "unresolved"; readonly reason: "unknown-id" | "alias-cycle"; readonly detail: string }
 
-/** A key every value of a variant has and its record declaration leaves out: the `tagField` of the union, and the tag. */
+/** A key every value of a record has and its declaration leaves out, with its value: a constant of the record, or the `tagField` of a union
+ * and the tag that the record is the variant of. */
 export interface VariantTag {
   readonly field: string
   readonly tag: TsirTag
@@ -26,8 +27,8 @@ export interface TypeTable {
   resolve(ty: TsirType): Resolved
   /** The raw declaration of an id (aliases included), or undefined. */
   decl(id: TypeId | string): TsirTypeDecl | undefined
-  /** The tags a value of the record `id` has as the variant of each union that has it, once each; none for a record that is
-   *  no variant. `undefined` when the table is only a resolver by id: it cannot say whether a union has the record. */
+  /** What a value of the record `id` has beside its fields, once each: its constants, and its tag in each union that has it as a variant.
+   *  `undefined` when the table is only a resolver by id: it cannot say whether a union has the record. */
   variantTags(id: TypeId | string): readonly VariantTag[] | undefined
 }
 
@@ -75,11 +76,13 @@ export function typeTable(decls: DeclTable | Iterable<TsirTypeDecl>): TypeTable 
 
 function variantTagsOf(decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlyMap<string, readonly VariantTag[]> {
   const out = new Map<string, VariantTag[]>()
+  for (const decl of decls.values()) if (decl.k === "record" && decl.constants !== undefined) out.set(decl.id, decl.constants.map(({ name, value }) => ({ field: name, tag: value })))
   for (const decl of decls.values()) {
     if (decl.k !== "union") continue
     for (const { record, tag } of decl.variants) {
-      const known = out.get(record) ?? []
-      if (!known.some((own) => own.field === decl.tagField && own.tag === tag)) out.set(record, [...known, { field: decl.tagField, tag }])
+      const known = out.get(record)
+      if (known === undefined) out.set(record, [{ field: decl.tagField, tag }])
+      else if (!known.some((own) => own.field === decl.tagField && own.tag === tag)) known.push({ field: decl.tagField, tag })
     }
   }
   return out
@@ -157,6 +160,10 @@ export function recordsOf(type: TsirType, decls: DeclTable): readonly RecordDecl
   if (decl?.k === "union") return decl.variants.flatMap((v) => recordsOf({ k: "ref", decl: v.record }, decls))
   return []
 }
+
+/** What every value of the record has: the fields the record holds, and its constants (EL-COMP-018). */
+export const allFields = (record: RecordDecl): readonly TsirField[] =>
+  record.constants === undefined ? record.fields : [...record.fields, ...record.constants.map(({ name, value }): TsirField => ({ name, type: { k: "lit", value }, optional: false }))]
 
 /** A record field as the value it holds: an optional field that is not already an option is `option(type, undef)`. */
 export function fieldValueType(field: { readonly type: TsirType; readonly optional: boolean }): TsirType {

@@ -24,9 +24,9 @@ describe("the constants of a type (T-P6-279)", () => {
   it("every use of a record with constants agrees with Node in the real Lean compiler, and a wrong answer is rejected", { timeout: 600000 }, async () => {
     const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
     expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
-    const names = ["uses", "two", "generic", "places", "reads"]
+    const names = ["uses", "two", "generic", "places", "reads", "texts", "twenty", "sixty"]
     const { ran, agrees, wrong } = await runsAsNode(program.modules, DIR, names, Object.fromEntries(names.map((name) => [name, functionsOf(name)])))
-    expect(ran).toHaveLength(66)
+    expect(ran).toHaveLength(86)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
     expect(wrong.status).not.toBe(0)
@@ -54,6 +54,37 @@ describe("the constants of a type (T-P6-279)", () => {
     const probe = await lean(`${[HEADER([mod]), ...moduleText(mod), `open ${namespacePrefix(path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")}\n`)
     expect(probe.output).not.toContain("error")
     expect(probe.status).toBe(0)
+  })
+
+  it("no text of the program is in the id of a declaration, whatever a constant holds (T-P6-279)", async () => {
+    const { program } = await recorded(`${DIR}/tsconfig.json`)
+    const mod = program.modules.find((m) => m.path === `${DIR}/texts.ts`)!
+    for (const { id, name } of mod.types) {
+      expect(id, name).toBe(`t:${mod.path}#${name}`)
+      expect(name).toMatch(/^[\w$]+(?:-[0-9a-f]{12})?$|^Box__lit\("%23a"\)$/)
+      expect(name.length, name).toBeLessThanOrEqual("Record".length + 64 + 13)
+    }
+    // Each constant is said once, with its kind and to its last character: one name is one list.
+    const said = mod.types.flatMap((t) => (t.k === "record" ? [JSON.stringify([t.fields, t.constants])] : []))
+    expect(new Set(said).size).toBe(said.length)
+    const held = mod.types.flatMap((t) => (t.k === "record" ? t.constants ?? [] : [])).filter((c) => c.name === "q").map((c) => c.value)
+    for (const value of [true, "true", "", "\u{1F600}", "a\nb\r\n\t-/ -- «x»"]) expect(held.filter((own) => own === value), String(value)).toHaveLength(1)
+    // The text of a lone surrogate is the source's, not the U+FFFD of the checker.
+    expect(held).toEqual(expect.arrayContaining(["\uD800", "\uD801"]))
+  })
+
+  it("the text of a record grows with its constants, not with their square", async () => {
+    const { program } = await recorded(`${DIR}/tsconfig.json`)
+    const { files, modules } = translate(program.modules)
+    const size = (name: string): readonly [number, number] => {
+      const file = modules.get(`${DIR}/${name}.ts`)!.file
+      const all = Object.keys(files).filter((other) => other.startsWith(file.replace(/\.lean$/, "")))
+      return [all.reduce((sum, other) => sum + files[other]!.length, 0), JSON.stringify(program.modules.find((m) => m.path === `${DIR}/${name}.ts`)).length]
+    }
+    const [[twenty, tsir20], [sixty, tsir60]] = [size("twenty"), size("sixty")]
+    expect(twenty).toBeGreaterThan(1000)
+    expect(sixty).toBeLessThan(3 * twenty)
+    expect(tsir60).toBeLessThan(3 * tsir20)
   })
 
   it("`JSON.stringify` of an object literal is the function of the model, not an unknown one", async () => {

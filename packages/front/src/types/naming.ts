@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import type { Diagnostic } from "@ts-lean/tsir"
 import { holdsUnknown } from "../unknown-holders.ts"
 import { UNKNOWN_TYPE, declEdges, declarationGroups, variantName } from "@ts-lean/tsir"
-import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId, VariantTag } from "@ts-lean/tsir"
+import type { TsirConstantField, TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type { CheckerAdapter, IntersectionTypeNode, Node, PropertySignatureDeclaration, SourceFile, SymbolRef, TupleTypeNode, TypeAliasDeclaration, TypeLiteralNode, UnionTypeNode } from "../tsapi.ts"
 import type { TypeNode } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
@@ -39,10 +39,33 @@ export function absentKinds(type: TsirType): ReadonlySet<"undef" | "null"> {
 
 export const capitalize = (s: string): string => (s === "" ? s : s.charAt(0).toUpperCase() + s.slice(1))
 
-/** Deterministic synthesized declaration name (SUB-R-154 discipline: the same
- * shape always yields the same name; never a checker type id). */
-export const synthesizedName = (kind: string, parts: readonly string[]): string =>
-  `${kind}${parts.map(capitalize).join("")}`
+/** How many characters of its parts a synthesized name spells at most. */
+const READABLE = 64
+
+/** The readable part of a synthesized name, and whether it spells all of the parts. */
+export interface ReadableName {
+  readonly spelled: string
+  readonly whole: boolean
+}
+
+/** The one spelling of what the program writes (names of fields, constants, members of an enum) in the name of a synthesized declaration
+ * (SUB-R-154 discipline: the same shape always yields the same name; never a checker type id): `kind`, then the identifier-like words of
+ * the parts, as many as {@link READABLE} characters hold. Any other character is left out: a name is part of an id, whose separator is `#`,
+ * and of a Lean identifier, and it is written wherever the declaration is named. So the text tells declarations apart only where it is
+ * `whole`, and only as far as a concatenation does: the digest of the structure ({@link structuralName}) does in every case. */
+export function synthesizedName(kind: string, parts: readonly string[]): ReadableName {
+  let [spelled, room, whole] = [kind, READABLE, true]
+  for (const part of parts) {
+    const words = part.match(/[\p{ID_Continue}$]+/gu) ?? []
+    whole &&= words[0] === part
+    for (const word of words) {
+      if (word.length > room) return { spelled, whole: false }
+      spelled += capitalize(word)
+      room -= word.length
+    }
+  }
+  return { spelled, whole }
+}
 
 /** The repository-relative file of a declaration, or `undefined` when the file
  * is not under the repository root: a type id names its module by a relative
@@ -111,7 +134,7 @@ export const CONVENTIONAL_TAGS: readonly string[] = ["_tag", "kind", "type"]
  * own identity; `readonly` is part of an array's or tuple's type), plus the
  * exactness flag, and the constants it leaves out, where its name does not say them ({@link unsaid}). Two
  * anonymous types share a declaration iff their names and their keys are equal. */
-function recordKey(fields: readonly TsirField[], exact: boolean, constants: readonly VariantTag[]): string {
+function recordKey(fields: readonly TsirField[], exact: boolean, constants: readonly TsirConstantField[]): string {
   const sorted = [...fields].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
   return canonicalJson({ exact, fields: sorted.map((f) => (f.admitsUndefined === true ? [f.name, f.type, f.optional, true] : [f.name, f.type, f.optional])), constants: constants.length === 0 ? undefined : constants })
 }
@@ -119,21 +142,21 @@ function recordKey(fields: readonly TsirField[], exact: boolean, constants: read
 /** The constants of a record ({@link constantFields}), for its key, unless the name says them: `RecordFailed` is `_tag: "Failed"` alone.
  * `{ k: "a"; n: number }`, `{ kind: "a"; n: number }` (T-P6-305) and `{ k: "A"; n: number }` have one name and hold one field, and the
  * record must say which constant a value has; so has `{ _tag: "N"; n: number }` the name of `{ n: number }`. */
-function unsaid(kind: string, fields: readonly TsirField[], constants: readonly VariantTag[]): readonly VariantTag[] {
+function unsaid(kind: string, fields: readonly TsirField[], constants: readonly TsirConstantField[]): readonly TsirConstantField[] {
   const [only, ...others] = constants
   if (only === undefined || others.length > 0) return constants
-  const name = variantName(only.tag)
-  if (only.field !== CONVENTIONAL_TAGS[0] || name !== capitalize(name)) return constants
-  return synthesizedName(kind, [name]) === synthesizedName(kind, fields.map((f) => f.name).sort()) ? constants : []
+  if (only.name !== CONVENTIONAL_TAGS[0] || typeof only.value !== "string" || only.value !== capitalize(only.value)) return constants
+  const name = synthesizedName(kind, [only.value])
+  return !name.whole || name.spelled === synthesizedName(kind, fields.map((f) => f.name).sort()).spelled ? constants : []
 }
 
-/** A synthesized declaration's name: the field-name spelling, then `-` and a
+/** A synthesized declaration's name: the readable part, then `-` and a
  * digest of the structural key. `-` is no character of a TypeScript identifier,
  * so no user declaration can spell the name (the Lean name goes through the
  * injective `declName`). The digest is a function of the key alone: never a
  * counter, never the order of traversal. */
-export const structuralName = (base: string, key: string): string =>
-  `${base}-${createHash("sha256").update(key).digest("hex").slice(0, 12)}`
+export const structuralName = (base: ReadableName, key: string): string =>
+  `${base.spelled}-${createHash("sha256").update(key).digest("hex").slice(0, 12)}`
 
 /** The id and name of the anonymous record with these fields, or a refusal when
  * the id would be an existing, different declaration (a digest collision: never merged). */
@@ -143,15 +166,13 @@ export function anonymousRecordIdentity(
   parts: readonly string[],
   fields: readonly TsirField[],
   at: Node,
-  constants: readonly VariantTag[] = [],
+  constants: readonly TsirConstantField[] = [],
 ): { readonly id: TypeId; readonly name: string } | Diagnostic {
-  const said = unsaid(kind, fields, constants)
-  const key = recordKey(fields, true, said)
-  const name = structuralName(synthesizedName(kind, parts), key)
+  const name = structuralName(synthesizedName(kind, parts), recordKey(fields, true, unsaid(kind, fields, constants)))
   const id = declIdOrRefusal(ctx, ctx.sourceFile, name, at)
   if (isDiagnostic(id)) return id
   const existing = caches(ctx).decls.get(id)
-  if (existing !== undefined && !(existing.k === "record" && recordKey(existing.fields, existing.exact, said) === key)) {
+  if (existing !== undefined && !(existing.k === "record" && recordKey(existing.fields, existing.exact, existing.constants ?? []) === recordKey(fields, true, constants))) {
     return typeDiagnostic(ctx, "TSL-E108", at, `${name}: two different structural types have the same identity digest`)
   }
   return { id, name }
@@ -167,12 +188,12 @@ export function registerAnonymousRecord(
   parts: readonly string[],
   fields: readonly TsirField[],
   at: Node,
-  constants: readonly VariantTag[] = [],
+  constants: readonly TsirConstantField[] = [],
 ): { readonly id: TypeId } | Diagnostic {
   const identity = anonymousRecordIdentity(ctx, kind, parts, fields, at, constants)
   if (isDiagnostic(identity)) return identity
   if (!caches(ctx).decls.has(identity.id)) {
-    caches(ctx).decls.set(identity.id, { k: "record", id: identity.id, name: identity.name, fields, exact: true })
+    caches(ctx).decls.set(identity.id, { k: "record", id: identity.id, name: identity.name, fields, exact: true, ...(constants.length === 0 ? {} : { constants }) })
   }
   noteDeclSite(ctx, identity.id, at)
   return { id: identity.id }
@@ -200,23 +221,23 @@ export function declaredTypeNames(sourceFile: SourceFile): ReadonlySet<string> {
 
 /** THE identity of a synthesized declaration whose readable name is a concatenation (`Enum` + members, `<alias>` + tag),
  * which is not injective (`"a" | "bC"` and `"aB" | "c"` both spell `EnumABC`; tags `a` and `A` both spell `ShA`; T-P2-51).
- * The readable `base` is kept when no user declaration of the module spells it, no name in `pending` (chosen but not yet
+ * The readable `base` is kept when it is whole, no user declaration of the module spells it, no name in `pending` (chosen but not yet
  * registered) is it, and its id is free or holds the declaration `owns` accepts (the same shape, registered before). Any
  * other case takes the structural name `base-<digest of key>`, which no TypeScript identifier spells and which is a
  * function of the shape alone; a different declaration already at THAT id is a digest collision, refused TSL-E108. */
 export function synthesizedIdentity(
   ctx: TypeMapContext,
-  base: string,
+  base: ReadableName,
   key: string,
   owns: (existing: TsirTypeDecl) => boolean,
   pending: ReadonlySet<string>,
   at: Node,
 ): { readonly id: TypeId; readonly name: string } | Diagnostic {
-  if (!declaredTypeNames(ctx.sourceFile).has(base) && !pending.has(base)) {
-    const id = declIdOrRefusal(ctx, ctx.sourceFile, base, at)
+  if (base.whole && !declaredTypeNames(ctx.sourceFile).has(base.spelled) && !pending.has(base.spelled)) {
+    const id = declIdOrRefusal(ctx, ctx.sourceFile, base.spelled, at)
     if (isDiagnostic(id)) return id
     const existing = caches(ctx).decls.get(id)
-    if (existing === undefined || owns(existing)) return { id, name: base }
+    if (existing === undefined || owns(existing)) return { id, name: base.spelled }
   }
   const name = structuralName(base, key)
   const id = declIdOrRefusal(ctx, ctx.sourceFile, name, at)

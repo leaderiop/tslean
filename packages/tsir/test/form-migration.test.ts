@@ -62,11 +62,13 @@ function withoutPlainMarkers(value: unknown): unknown {
 /** A golden module without the marker of an optional field that admits `undefined` (`tsir/0.19`, T-P6-277): refused under
  * every older spelling, like the spans; `optional-undefined-marker.test.ts` pins the marker itself. */
 const withoutUndefinedMarkers = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map((decl) => (decl["k"] !== "record" ? decl : { ...decl, fields: (decl["fields"] as Json[]).map(({ admitsUndefined: _marker, ...field }) => field) })) })
+/** A golden module without the constants of a record (`tsir/0.20`, T-P6-279): refused under every older spelling, like the spans. */
+const withoutConstants = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map(({ constants: _constants, ...decl }) => decl) })
 /** A golden module without the seventh and eighth realm assumptions (T-P6-52, T-P6-54, spec 007 §10): the pre-bump
  * fixtures were written before they existed; they are module-wide statements, not nodes a migration derives
  * (`ownership-realm.test.ts` pins them). */
 const withoutRealmSeven = (module: unknown): unknown => ({ ...(module as Json), assumptions: ((module as Json)["assumptions"] as Json[]).filter((a) => a["id"] !== "a:realm.7" && a["id"] !== "a:realm.8") })
-const goldens = new Map(goldenNames.map((name) => [name, withoutRealmSeven(withoutPlainMarkers(withoutUndefinedMarkers(withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR)))))))] as const))
+const goldens = new Map(goldenNames.map((name) => [name, withoutRealmSeven(withoutPlainMarkers(withoutConstants(withoutUndefinedMarkers(withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR))))))))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 /** The call forms that read the plain-object marker of a `map` type (`tsir/0.14`, T-P2-158): T-P6-46's `:record` forms
  * accept only a `map` marked `plain`. A `tsir/0.2` document never carries the marker (`withoutPlainMarkers`), and an

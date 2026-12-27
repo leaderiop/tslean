@@ -37,9 +37,11 @@ describe("type parameters in bodies (T-P6-16)", () => {
     const found = decl(type)
     return found?.k === "record" ? found.fields : undefined
   }
-  /** The tags of the unions that have the record as a variant, with their field: what the record leaves out. */
-  const tags = (type: TsirType | undefined) =>
-    [...decls.values()].flatMap((d) => (d.k === "union" ? d.variants.filter((v) => type?.k === "ref" && v.record === type.decl).map((v) => [d.tagField, v.tag]) : []))
+  /** The constants of the record, which it leaves out. */
+  const tags = (type: TsirType | undefined) => {
+    const found = decl(type)
+    return found?.k === "record" ? (found.constants ?? []).map((c) => [c.name, c.value]) : []
+  }
   const e111 = (rel: string) =>
     ((program as unknown as { diagnostics?: readonly { code: string; message: string; span?: { file: string; line: number } }[] }).diagnostics ?? [])
       .filter((d) => d.code === "TSL-E111" && d.span?.file === rel)

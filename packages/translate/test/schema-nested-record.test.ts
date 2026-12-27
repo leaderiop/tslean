@@ -54,7 +54,7 @@ describe("nested schema records share one identity across the text and checker p
     expect(aliases.map((a) => [a, status.get(`t:${INPUT}#${a}`)?.status])).toEqual(aliases.map((a) => [a, "typeOnly"]))
     // The unions are the aliases' own only: no synthesized same-shape
     // `Union<tags>` for the narrowing readers.
-    const unions = mod.types.filter((t) => t.k === "union" && t.variants.length > 1)
+    const unions = mod.types.filter((t) => t.k === "union")
     expect(unions.map((u) => u.id).sort()).toEqual(aliases.map((a) => `t:${INPUT}#${a}`))
     // The nested field of each member is the record the checker path gives
     // its type: the variant record of the union that has SB / TB as a member.
@@ -73,7 +73,7 @@ describe("nested schema records share one identity across the text and checker p
     expect(extraDecl?.k === "record" ? extraDecl.fields.map((f) => [f.name, f.type]) : undefined).toEqual([
       ["e", { k: "num" }],
     ])
-    expect(mod.types.flatMap((t) => (t.k === "union" && t.variants.some((v) => v.record === extraDecl?.id) ? [[t.tagField, t.variants.map((v) => v.tag)]] : []))).toEqual([["_tag", ["E"]]])
+    expect(extraDecl?.k === "record" ? extraDecl.constants : undefined).toEqual([{ name: "_tag", value: "E" }])
     for (const fn of ["buOf", "buVal", "cuOf", "cuVal", "wuOf", "wuVal", "wuInnerTag", "wuIsW", "vuOf", "vuVal", "vuInnerTag", "vuExtra", "vuInner", "vuMade", "quOf", "quVal"]) {
       expect([fn, status.get(`v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
     }

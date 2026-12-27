@@ -2029,6 +2029,12 @@
   "path": "apps/matcher-union.ts",
   "types": [
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "SubjectRef"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -2051,6 +2057,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "SubjectIdRef"
+        }
+      ],
       "exact": true,
       "fields": [],
       "id": "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
@@ -2065,6 +2077,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "ResourceRef"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -2087,6 +2105,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "ActionRef"
+        }
+      ],
       "exact": true,
       "fields": [],
       "id": "t:apps/matcher-union.ts#ValueRefActionRef",
@@ -2101,6 +2125,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "LiteralRef"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -2162,6 +2192,12 @@
       ]
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Eq"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -2185,6 +2221,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Neq"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -2208,6 +2250,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Exists"
+        }
+      ],
       "exact": true,
       "fields": [],
       "id": "t:apps/matcher-union.ts#MatcherExists",
@@ -2222,6 +2270,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Gte"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -2244,6 +2298,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Lt"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -2266,6 +2326,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "FieldMatch"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -2296,6 +2362,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "SomeMatch"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -2319,6 +2391,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "EveryMatch"
+        }
+      ],
       "exact": true,
       "fields": [
         {

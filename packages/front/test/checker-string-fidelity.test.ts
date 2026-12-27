@@ -67,7 +67,11 @@ describe("checker strings keep their exact UTF-16 code units (T-P2-48)", () => {
     // five, a single-quoted `'\uFEFFx'` two; a quoted key `"key"` is `key`.
     const pick = types("schema.ts")
     expect(named(pick, "union", "Pick").variants.map((v) => v.tag)).toEqual(["\uD800", "a\"b,c", "\uFEFFx"])
-    expect(named(pick, "record", "Pick\uFEFFx").fields.map((f) => f.name)).toEqual(["key"])
+    // The name of the variant has the words of the tag (`x`), and a digest for what is left out.
+    const last = pick.find((t) => t.k === "record" && t.id === named(pick, "union", "Pick").variants[2]!.record)
+    expect(last?.name).toMatch(/^PickX-[0-9a-f]{12}$/)
+    expect((last as Extract<TsirTypeDecl, { k: "record" }>).constants).toEqual([{ name: "_tag", value: "\uFEFFx" }])
+    expect((last as Extract<TsirTypeDecl, { k: "record" }>).fields.map((f) => f.name)).toEqual(["key"])
   })
 
   it("what no literal or declaration of the source spells is refused, located (TSL-E100)", async () => {

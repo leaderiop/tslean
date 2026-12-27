@@ -1,10 +1,10 @@
-import { fieldValueType, isUnknownType, pushAll, recordsOf } from "@ts-lean/tsir"
+import { allFields, fieldValueType, isUnknownType, pushAll, recordsOf } from "@ts-lean/tsir"
 import type { Diagnostic, LocalId, Place, SourceSpan, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { constantBySpelling } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { BindingKind, Node, SymbolRef, VariableDeclaration, VariableDeclarationList } from "../tsapi.ts"
 import type { DiagnosticCode } from "../diagnostics.ts"
-import { allFields, declarations, exactPropertyName, mapType } from "../types.ts"
+import { declarations, exactPropertyName, mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { bindCarrierName, bindElementName, bindLocal, bug, elementNameType, freshSynthesizedLocal, isCarrierType, localOf, refuseExpr, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
 import { absentElementType, lowerExpr, lowerPatternElementRead, lowerPatternPropertyRead, patternReceiver, provenPresent, recordElementKey, refuseImplicitToString, type Lowered } from "./expr.ts"
@@ -569,7 +569,7 @@ function patternReadType(ctx: LowerContext, receiver: TsirType, key: number | st
     if (element.k === "option") return element.none === "null" ? { ...element, none: "both" } : element
     return { k: "option", some: element, none: "undef" }
   }
-  const fields = recordsOf(receiver, declarations(ctx.types)).map((record) => allFields(ctx.types, record).find((field) => field.name === key))
+  const fields = recordsOf(receiver, declarations(ctx.types)).map((record) => allFields(record).find((field) => field.name === key))
   const types = fields.map((field) => (field === undefined ? undefined : fieldValueType(field)))
   const [first] = types
   if (first === undefined || holdsUnknownValue(first) || types.some((type) => JSON.stringify(type) !== JSON.stringify(first))) return undefined

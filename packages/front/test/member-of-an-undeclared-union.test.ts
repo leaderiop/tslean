@@ -63,7 +63,7 @@ describe("the record of a member of a union that no alias of its module declares
     expect(signatures(modules.get("types")!)).toEqual({ part, named })
     expect(signatures(modules.get("user")!)).toEqual({ part, named })
     expect(signatures(modules.get("other")!)).toMatchObject({ part })
-    expect(modules.get("user")!.types.filter((t) => t.k === "union").map((t) => plain(t.id))).toEqual(["UnionA"])
+    expect(modules.get("user")!.types.filter((t) => t.k === "union")).toEqual([])
   })
 
   it("a union that a declaration file or a library declares, and one that an expression has inside another type, change nothing", async () => {
@@ -94,6 +94,16 @@ describe("the record of a member of a union that no alias of its module declares
     const modules = await extracted({ before: [I, A, OF, U, named], after: [A, OF, U, named, I], alone: [`export ${A}`, I, OF, named] })
     for (const [name, module] of modules) {
       expect(signatures(module), name).toMatchObject({ of: 'k="a"{n: num} -> k="a"{n: num}', named: '{k: "a"; n: num} -> {k: "a"; n: num}' })
+    }
+  })
+
+  it("an interface that is a member of a union is its own record, with the tag, wherever it is", async () => {
+    const I = 'export interface I { readonly k: "i"; readonly n: number }'
+    const named = "export function named(x: I): I { return x }"
+    const modules = await extracted({ declared: [I, 'export type U = I | { readonly k: "b" }', named, "export function part(x: U): number { return x.k === 'i' ? x.n : 0 }"], alone: [I, named] })
+    for (const [name, module] of modules) {
+      expect(signatures(module), name).toMatchObject({ named: '{k: "i"; n: num} -> {k: "i"; n: num}' })
+      expect(ids(module, "named").map(plain), name).toEqual(["I", "I"])
     }
   })
 

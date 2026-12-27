@@ -1,7 +1,7 @@
-import { fieldValueType, recordsOf, unaliased, type Diagnostic, type TsirExpr, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { allFields, fieldValueType, recordsOf, unaliased, type Diagnostic, type TsirExpr, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { libTypeFacts } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, type CheckerAdapter, type Node, type SignatureRef, type TypeFact } from "../tsapi.ts"
-import { allFields, declarations, withDetachedMapper, type CheckerType, type DetachedMapper, type TypeMapContext } from "../types.ts"
+import { declarations, withDetachedMapper, type CheckerType, type DetachedMapper, type TypeMapContext } from "../types.ts"
 import { throughSubstitution } from "../types/substitution.ts"
 import { describeType, elementOrigins, fieldOrigins, flowReason, nonRecordFlow, originsOf, resultOrigins, type Origin } from "../ownership/exact.ts"
 import { spanOf } from "../span.ts"
@@ -528,7 +528,7 @@ function indexRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
   const argParts = tupleParts(walk, site, arg)
   let residual: Settled | undefined
   const properties = records.length === 0 ? [] : certain(() => walk.adapter.properties(param))
-  for (const field of records.flatMap((record) => allFields(walk.types, record))) {
+  for (const field of records.flatMap((record) => allFields(record))) {
     const property = properties.find((symbol) => walk.adapter.symbolName(symbol) === field.name)
     if (property === undefined) continue
     const type = certain(() => walk.adapter.typeOfSymbol(property))
@@ -559,7 +559,7 @@ function fieldRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
   if (records.length === 0) return recordShape(walk, param) ? shapeFlow(walk, site, param) : NOT_APPLICABLE
   const properties = certain(() => walk.adapter.properties(param))
   let residual: Settled | undefined
-  for (const field of records.flatMap((record) => allFields(walk.types, record))) {
+  for (const field of records.flatMap((record) => allFields(record))) {
     const property = properties.find((symbol) => walk.adapter.symbolName(symbol) === field.name)
     const type = property === undefined ? undefined : certain(() => walk.adapter.typeOfSymbol(property))
     if (type === undefined) continue
@@ -673,7 +673,7 @@ function suppliedElements(arg: TsirType, types: TypeMapContext): readonly TsirTy
       // A string enum member is a string: its characters are what an iterable-like parameter receives.
       if (table.get(value.decl)?.k === "enum") return [{ k: "str" }]
       const records = recordsOf(value, table)
-      return records.length === 0 ? "unknown" : records.flatMap((r) => allFields(types, r).filter((f) => isIndexKey(f.name)).map(fieldValueType))
+      return records.length === 0 ? "unknown" : records.flatMap((r) => allFields(r).filter((f) => isIndexKey(f.name)).map(fieldValueType))
     }
     default:
       return "unknown"
@@ -688,7 +688,7 @@ function indexedValues(arg: TsirType, types: TypeMapContext, isString: boolean):
   const value = unaliased(arg, table)
   if (value.k === "array") return [["[]", value.elem]]
   if (value.k === "tuple") return value.elems.map((e) => ["[]", e] as const)
-  return recordsOf(value, table).flatMap((r) => allFields(types, r).filter((f) => isString || isIndexKey(f.name)).map((f) => [f.name, fieldValueType(f)] as const))
+  return recordsOf(value, table).flatMap((r) => allFields(r).filter((f) => isString || isIndexKey(f.name)).map((f) => [f.name, fieldValueType(f)] as const))
 }
 
 /** The id of the empty record `nonRecordWithin` probes with. */

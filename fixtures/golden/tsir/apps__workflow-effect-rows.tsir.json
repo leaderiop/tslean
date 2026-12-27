@@ -3199,6 +3199,12 @@
   "path": "apps/workflow-effect-rows.ts",
   "types": [
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "NotFound"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -3221,6 +3227,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "TooLarge"
+        }
+      ],
       "exact": true,
       "fields": [
         {

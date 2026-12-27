@@ -1213,6 +1213,8 @@ describe("missingOnWidening: every conversion that fills a field with `none` (T-
   const lit_ = (value: string): TsirType => ({ k: "lit", value })
   const rec = (id: string, fields: ReadonlyArray<readonly [string, TsirType, boolean?]>): TsirTypeDecl =>
     ({ k: "record", id, name: id, fields: fields.map(([name, type, optional]) => ({ name, type, optional: optional === true })), exact: false }) as never
+  /** A record that leaves its tag out. */
+  const variantOf = (tag: string, record: TsirTypeDecl): TsirTypeDecl => ({ ...record, constants: [{ name: "_tag", value: tag }] }) as never
   const decls = new Map<string, TsirTypeDecl>(
     (
       [
@@ -1225,14 +1227,14 @@ describe("missingOnWidening: every conversion that fills a field with `none` (T-
         { k: "alias", id: "AliasSrc", name: "AliasSrc", target: refTo("Src") },
         { k: "alias", id: "AliasOfAlias", name: "AliasOfAlias", target: refTo("AliasDst") },
         // A union and its variant records (variant records do not hold the tag); a SEPARATELY declared record per tag.
-        rec("VarA", [["note", STR, true]]),
-        rec("VarB", [["other", NUMBER, true]]),
+        variantOf("A", rec("VarA", [["note", STR, true]])),
+        variantOf("B", rec("VarB", [["other", NUMBER, true]])),
         { k: "union", id: "Tag", name: "Tag", tagField: "_tag", variants: [{ tag: "A", record: "VarA" }, { tag: "B", record: "VarB" }] },
         rec("RA", [["_tag", lit_("A")]]),
         rec("RB", [["_tag", lit_("B")], ["other", NUMBER]]),
         rec("RC", [["_tag", lit_("C")]]),
         rec("RPlain", [["_tag", STR]]),
-        rec("OtherVarA", [["note", STR]]),
+        variantOf("A", rec("OtherVarA", [["note", STR]])),
         { k: "union", id: "OtherTag", name: "OtherTag", tagField: "_tag", variants: [{ tag: "A", record: "OtherVarA" }] },
       ] as TsirTypeDecl[]
     ).map((d) => [d.id as string, d] as const),

@@ -996,6 +996,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "HasRole"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -1018,6 +1024,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Not"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -1041,6 +1053,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "AllOf"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -1068,6 +1086,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Rules"
+        }
+      ],
       "exact": true,
       "fields": [
         {

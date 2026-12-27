@@ -2972,6 +2972,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "HasPermission"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -2994,6 +3000,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "HasRole"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -3016,6 +3028,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "AllOf"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -3051,6 +3069,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "AnyOf"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -3086,6 +3110,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Rules"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -3121,6 +3151,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Not"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -3144,6 +3180,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Obliged"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -3174,6 +3216,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Labeled"
+        }
+      ],
       "exact": true,
       "fields": [
         {

@@ -355,7 +355,7 @@ export interface ProgramFlowContext {
   readonly types: TypeTable
   /** Same-program function (or function-valued constant) parameter types by `v:` id. */
   signature(callee: string): readonly TsirType[] | undefined
-  /** The fields a record leaves out: the discriminant of each union that has it as a variant. None is a record slot, so an
+  /** The fields a record leaves out: its constants, and the discriminant of each union that has it as a variant. None is a record slot, so an
    *  `object` of that record lands nothing at one. Omitted: no variant records. */
   variantTags?(record: string): ReadonlySet<string> | undefined
 }
@@ -722,7 +722,7 @@ class Enumeration {
     return index
   }
 
-  /** The declared type of a record slot; undefined for a union's discriminant (carried by the variant constructor). */
+  /** The declared type of a record slot; undefined for a union's discriminant (carried by the variant constructor) and a constant. */
   private slotOf(record: TsirType, name: string): TsirType | undefined {
     const decl = this.shape(record)
     const named = decl.k === "ref" ? this.context.types.decl(decl.decl) : undefined
@@ -855,8 +855,12 @@ export function programFlowContext(modules: ReadonlyArray<TsirModule>, types: Ty
     }
   }
   const tags = new Map<string, Set<string>>()
+  const leavesOut = (record: string, field: string): unknown => tags.set(record, (tags.get(record) ?? new Set()).add(field))
   for (const module of modules) {
-    for (const decl of module.types) if (decl.k === "union") for (const variant of decl.variants) tags.set(variant.record, (tags.get(variant.record) ?? new Set()).add(decl.tagField))
+    for (const decl of module.types) {
+      if (decl.k === "union") for (const variant of decl.variants) leavesOut(variant.record, decl.tagField)
+      else if (decl.k === "record") for (const constant of decl.constants ?? []) leavesOut(decl.id, constant.name)
+    }
   }
   return { types, signature: (callee) => signatures.get(callee), variantTags: (record) => tags.get(record) }
 }

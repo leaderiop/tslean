@@ -327,9 +327,10 @@ class Holder {
 
   /** A record or a union of kinds like `like`, with other parts: the one declared already, or a new declaration of the module. */
   #declare(like: Extract<TsirTypeDecl, { readonly k: "record" | "typeofUnion" }>, parts: Pick<RecordDecl, "fields"> | { readonly members: readonly TsirType[] }): TsirType {
-    const { span: _, ...decl } = { ...like, ...parts }
+    // The constants of a record are among the `parts`.
+    const { span: _, constants: __, ...decl } = { constants: undefined, ...like, ...parts }
     const text = (d: TsirTypeDecl): string => JSON.stringify({ ...d, id: "", name: "", span: undefined })
-    // A record that leaves a constant out is another type.
+    // A record that leaves a constant out is another type: the text has them, but for the tag that a union alone says.
     const known = [...this.#module.types, ...this.added].find((d) => text(d) === text(decl as TsirTypeDecl) && constantsOf({ k: "ref", decl: d.id }, this.#decls).size === 0)
     if (known !== undefined) return { k: "ref", decl: known.id }
     let name = `${like.name}Held`

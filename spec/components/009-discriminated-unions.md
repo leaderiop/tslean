@@ -200,9 +200,9 @@ not the union, was at two records, and Lean rejected the module.
 **The rule.** The type alone decides its record. In an object type that no declaration names (a type
 literal, an alias of one, an object literal, an instance of a generic interface), a required property
 whose type is one string or one boolean is a *constant* of the type: every value of the type has that
-value there. The record leaves every constant out, and the module says each: a union of the module
-that has the record as a variant says its tag, and a union of that one variant says a constant that no
-other says. Such a union is no declaration of the source, and TSIR has no new form. A read of the
+value there. The record leaves every constant out, and its declaration says each, in `constants` (EL-COMP-005
+§3), whatever unions have the record as a variant. A consumer that builds, reads, compares or writes a value of the record takes
+them from there. A read of the
 constant is the literal, and so is what a spread, an element read by a literal key, a default of a
 destructuring and `JSON.stringify` of an object literal take, the last in the place that the key has
 in the object. An operation that needs the keys of a value it cannot see (`Object.keys`, `in`, a rest
@@ -214,6 +214,12 @@ library function that takes the property as a record gets the text or the boolea
   `{ k: "a"; n: number }`, `{ k: "A"; n: number }`, `{ kind: "a"; n: number }` and `{ n: number }` are
   four records. The name of a record with no name is `Record<constants>-<digest>`, the constants in the
   order of their names.
+- No text of the program is in the name of a declaration, or in its id, as it is. The names of fields, the
+  constants, the tags of a union and the members of an enum give their identifier-like words, up to 64
+  characters in all: the record of `{ primary: "#ff0000" }` is `RecordFf0000-<digest>`. `#` separates the parts of an id, and a name
+  is written at each place that refers to the declaration. The digest is of the whole
+  structure. A name that has no digest when it is free (an enum, the variant of a declared union) has one when a
+  character was left out.
 - A declared interface that is not generic, a class, a data class of Effect and an intersection keep a record with every
   field: the name is the identity (ADR-EL-024 gives equal shapes one Lean type). It is converted where
   another record or a union is expected. In a union, the variant's own record leaves its constants out,
@@ -251,6 +257,9 @@ tells the target apart, the constant of its record. A target that lacks one, or 
 only a check of keys could find, is refused (`TSL-E512`, `TSL-E305`).
 
 A property that each variant has as a constant is read of the union with no test: the variant says it.
+
+A copy `{ ...u }` of a tagged union is the value. Beside another property the spread is refused
+(`TSL-E500`): the variant is not known, so no field of its record can be replaced. The program tests the tag first.
 
 **A constant that is not true.** A cast, a type predicate or `JSON.parse` can give a value whose
 property is not the constant. The value given for a property of one string or one boolean is compared

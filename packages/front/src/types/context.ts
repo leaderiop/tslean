@@ -322,8 +322,8 @@ class TypeMapCaches {
    * object literal or object type (`plainObject`, `namedRecordOf`, `variantRecordOf`, `namedUnionOf`) ask them instead of
    * walking every declaration, which made a module of N types and M literals cost N x M. Not journaled themselves: they
    * are functions of the journaled tables. */
-  /** Union tag fields by variant record: record id → union id → the union's tag field. */
-  readonly #variantTags = new Map<string, Map<string, string>>()
+  /** The unions that have a record as a variant: record id → union ids. */
+  readonly #unionsWith = new Map<string, Set<string>>()
   /** The ids of the registered unions. */
   readonly #unions = new Set<string>()
   /** The ids of the registered records by their field signature (`fieldSignature`). */
@@ -462,9 +462,9 @@ class TypeMapCaches {
     if (decl.k === "union") {
       this.#unions.add(id)
       for (const variant of decl.variants) {
-        let unions = this.#variantTags.get(variant.record)
-        if (unions === undefined) this.#variantTags.set(variant.record, (unions = new Map()))
-        unions.set(id, decl.tagField)
+        let unions = this.#unionsWith.get(variant.record)
+        if (unions === undefined) this.#unionsWith.set(variant.record, (unions = new Set()))
+        unions.add(id)
       }
     } else if (decl.k === "record") {
       const signature = fieldSignature(decl.fields)
@@ -478,9 +478,9 @@ class TypeMapCaches {
     if (decl.k === "union") {
       this.#unions.delete(id)
       for (const variant of decl.variants) {
-        const unions = this.#variantTags.get(variant.record)
+        const unions = this.#unionsWith.get(variant.record)
         unions?.delete(id)
-        if (unions?.size === 0) this.#variantTags.delete(variant.record)
+        if (unions?.size === 0) this.#unionsWith.delete(variant.record)
       }
     } else if (decl.k === "record") {
       const signature = fieldSignature(decl.fields)
@@ -512,13 +512,7 @@ class TypeMapCaches {
 
   /** The ids of the registered unions that have `record` as a variant. */
   unionsWithVariant(record: string): Iterable<string> {
-    return this.#variantTags.get(record)?.keys() ?? []
-  }
-
-  /** The tag fields of the registered unions that have `record` as a variant. */
-  variantTagFields(record: string): ReadonlySet<string> {
-    const unions = this.#variantTags.get(record)
-    return unions === undefined ? new Set() : new Set(unions.values())
+    return this.#unionsWith.get(record) ?? []
   }
 
   checkpoint(): TypeMapCheckpoint {
@@ -593,10 +587,10 @@ export function declarationDiagnostics(ctx: TypeMapContext): readonly Diagnostic
   return caches(ctx).diagnostics
 }
 
-/** The tag fields of the registered unions that have the record `record` as a variant (a literal of the variant record
- * may carry the tag, which the union's constructor writes): an index the mapper keeps, not a walk of every declaration. */
-export function variantTagFields(ctx: TypeMapContext, record: string): ReadonlySet<string> {
-  return caches(ctx).variantTagFields(record)
+/** The ids of the registered unions that have the record `record` as a variant: an index the mapper keeps, not a walk of every
+ * declaration. */
+export function unionsWithVariant(ctx: TypeMapContext, record: string): Iterable<string> {
+  return caches(ctx).unionsWithVariant(record)
 }
 
 /** The members of an admitted record class (T-P6-05): its name and the keys of the readonly fields its record holds. */
@@ -751,7 +745,7 @@ function isNamedDeclaration(ctx: TypeMapContext, decl: TsirTypeDecl): boolean {
   const declared = declaredTypeNames(ctx.sourceFile)
   if (declared.has(decl.name)) return true
   if (decl.k !== "record") return false
-  for (const union of caches(ctx).unionsWithVariant(decl.id)) {
+  for (const union of unionsWithVariant(ctx, decl.id)) {
     const name = caches(ctx).decls.get(union)?.name
     if (name !== undefined && declared.has(name)) return true
   }

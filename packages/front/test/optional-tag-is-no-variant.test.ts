@@ -52,23 +52,23 @@ describe("a record whose tag may be absent is no variant (T-P6-337)", () => {
 
 describe("the tag of a variant is not missing where the variant is widened (T-P6-337)", () => {
   const num: TsirType = { k: "num" }
-  const record = (name: string, fields: Extract<TsirTypeDecl, { readonly k: "record" }>["fields"]): TsirTypeDecl => ({ k: "record", id: `t:x.ts#${name}`, name, fields, exact: true }) as unknown as TsirTypeDecl
+  const record = (name: string, fields: Extract<TsirTypeDecl, { readonly k: "record" }>["fields"], constant?: readonly [string, string]): TsirTypeDecl => ({ k: "record", id: `t:x.ts#${name}`, name, fields, exact: true, ...(constant === undefined ? {} : { constants: [{ name: constant[0], value: constant[1] }] }) }) as unknown as TsirTypeDecl
   const field = (name: string, type: TsirType, optional: boolean) => ({ name, type, optional })
   const tag: TsirType = { k: "lit", value: "A" }
   const declarations = [
-    record("UA", [field("v", num, false)]),
-    record("UB", [field("v", num, false)]),
+    record("UA", [field("v", num, false)], ["_tag", "A"]),
+    record("UB", [field("v", num, false)], ["_tag", "B"]),
     record("Plain", [field("v", num, false)]),
     record("Tagged", [field("_tag", tag, true), field("v", num, false)]),
     record("Kind", [field("kind", tag, true), field("v", num, false)]),
     { k: "union", id: "t:x.ts#U", name: "U", tagField: "_tag", variants: [{ tag: "A", record: "t:x.ts#UA" }, { tag: "B", record: "t:x.ts#UB" }] } as unknown as TsirTypeDecl,
     // `Wide` has a field only its member `B` may lack: a record of no known tag may land there.
-    record("WA", [field("v", num, false)]),
-    record("WB", [field("v", num, false), field("note", num, true)]),
+    record("WA", [field("v", num, false)], ["_tag", "A"]),
+    record("WB", [field("v", num, false), field("note", num, true)], ["_tag", "B"]),
     { k: "union", id: "t:x.ts#Wide", name: "Wide", tagField: "_tag", variants: [{ tag: "A", record: "t:x.ts#WA" }, { tag: "B", record: "t:x.ts#WB" }] } as unknown as TsirTypeDecl,
     record("Required", [field("_tag", tag, false), field("v", num, false)]),
     record("Text", [field("_tag", { k: "str" }, false), field("v", num, false)]),
-    record("Other", [field("v", num, false), field("w", num, false)]),
+    record("Other", [field("v", num, false), field("w", num, false)], ["kind", "A"]),
     { k: "union", id: "t:x.ts#ByKind", name: "ByKind", tagField: "kind", variants: [{ tag: "A", record: "t:x.ts#Other" }, { tag: "C", record: "t:x.ts#Text" }] } as unknown as TsirTypeDecl,
   ]
   const decls = new Map(declarations.map((d) => [d.id as string, d]))

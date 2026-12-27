@@ -1,7 +1,7 @@
 import { refuse } from "../diagnostics.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
-import { declarationGroups, idName, unaliased, variantName } from "@ts-lean/tsir"
-import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId, VariantTag } from "@ts-lean/tsir"
+import { allFields, declarationGroups, idName, unaliased } from "@ts-lean/tsir"
+import type { TsirConstantField, TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type { Node, SignatureRef, SourceFile, SymbolRef } from "../tsapi.ts"
 import type { TupleElementKind } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
@@ -344,7 +344,7 @@ export function mapObject(
 }
 
 /** The record an anonymous object type of these mapped fields denotes. */
-function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: Node, member: "none" | { readonly ownUnions: readonly TypeId[] | undefined; readonly constants: readonly VariantTag[] }): TypeId | Diagnostic {
+function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: Node, member: "none" | { readonly ownUnions: readonly TypeId[] | undefined; readonly constants: readonly TsirConstantField[] }): TypeId | Diagnostic {
   // An object type whose tag literal names a variant of a collected union
   // and whose other fields are exactly that variant's is the VARIANT (a
   // narrowed `p` in `if (p._tag === "Rules")`, or the literal
@@ -376,7 +376,7 @@ function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: N
   const registered = registerAnonymousRecord(ctx, "Record", recordParts(held, constants), held, at, constants)
   if (isDiagnostic(registered)) return registered
   noteShapeRecord(ctx, registered.id, { instance: false, fields })
-  return declareConstants(ctx, registered.id, constants, at) ?? registered.id
+  return registered.id
 }
 
 /** Notes a record that its fields alone decided. The fields are those of the id, so a record that is noted is not written again: a write
@@ -387,65 +387,24 @@ function noteShapeRecord(ctx: TypeMapContext, id: TypeId, shape: ShapeRecord): v
 }
 
 /** The fields of an object type that are constants of the type (EL-COMP-018): each required one whose type is one string or boolean
- * literal. The record of the type leaves them out, whatever unions there are, and says them ({@link declareConstants}). A number literal
- * is no constant: `0` is the type of `-0` too. */
-export function constantFields(fields: readonly TsirField[]): readonly VariantTag[] {
-  return fields.flatMap(({ name, type, optional }) => (optional || type.k !== "lit" || typeof type.value === "number" ? [] : [{ field: name, tag: type.value }]))
-    .sort((a, b) => (a.field < b.field ? -1 : 1))
+ * literal. The record of the type leaves them out, whatever unions there are, and its declaration says them. A number literal is no
+ * constant: `0` is the type of `-0` too. */
+export function constantFields(fields: readonly TsirField[]): readonly TsirConstantField[] {
+  return fields.flatMap(({ name, type, optional }) => (optional || type.k !== "lit" || typeof type.value === "number" ? [] : [{ name, value: type.value }]))
+    .sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 
 /** The fields of an object type that its record holds. */
-export const heldFields = (fields: readonly TsirField[], constants: readonly VariantTag[]): readonly TsirField[] =>
-  constants.length === 0 ? fields : fields.filter((f) => !constants.some((c) => c.field === f.name))
-
-/** The fields of the object types a record is of: those it holds, and its constants. */
-export function allFields(ctx: TypeMapContext, record: Extract<TsirTypeDecl, { readonly k: "record" }>): readonly TsirField[] {
-  const said = constantsOf(ctx, record.id)
-  return said.length === 0 ? record.fields : [...record.fields, ...said.map(({ field, tag }): TsirField => ({ name: field, type: { k: "lit", value: tag }, optional: false }))]
-}
-
-/** The constants a record leaves out, as the unions with the record say them, once each. */
-function constantsOf(ctx: TypeMapContext, record: TypeId): readonly VariantTag[] {
-  const said = new Map<string, VariantTag>()
-  for (const id of caches(ctx).unionsWithVariant(record)) {
-    const decl = caches(ctx).decls.get(id)
-    const variant = decl?.k === "union" ? decl.variants.find((each) => each.record === record) : undefined
-    if (decl?.k === "union" && variant !== undefined) said.set(decl.tagField, { field: decl.tagField, tag: variant.tag })
-  }
-  return [...said.values()]
-}
+export const heldFields = (fields: readonly TsirField[], constants: readonly TsirConstantField[]): readonly TsirField[] =>
+  constants.length === 0 ? fields : fields.filter((f) => !constants.some((c) => c.name === f.name))
 
 /** What the name of an anonymous record spells: its constants, or its fields when it has none. */
-const recordParts = (held: readonly TsirField[], constants: readonly VariantTag[]): readonly string[] =>
-  constants.length === 0 ? held.map((f) => f.name).sort() : constants.map((c) => variantName(c.tag))
+const recordParts = (held: readonly TsirField[], constants: readonly TsirConstantField[]): readonly string[] =>
+  constants.length === 0 ? held.map((f) => f.name).sort() : constants.map((c) => String(c.value))
 
 /** The id and name of the record of an object type no declaration names: the fields it holds and its constants. */
-export const objectRecordIdentity = (ctx: TypeMapContext, held: readonly TsirField[], constants: readonly VariantTag[], at: Node): { readonly id: TypeId; readonly name: string } | Diagnostic =>
+export const objectRecordIdentity = (ctx: TypeMapContext, held: readonly TsirField[], constants: readonly TsirConstantField[], at: Node): { readonly id: TypeId; readonly name: string } | Diagnostic =>
   anonymousRecordIdentity(ctx, "Record", recordParts(held, constants), held, at, constants)
-
-/** Declares the constants a record leaves out, each that no union of the module says as a union of the one variant. {@link isWitness}
- * takes it out where a union the source has says it too. */
-export function declareConstants(ctx: TypeMapContext, record: TypeId, constants: readonly VariantTag[], at: Node): Diagnostic | undefined {
-  for (const { field: tagField, tag } of constants) {
-    // Not declared again: a write forgets every answer of `mappedOnce`.
-    if (caches(ctx).variantTagFields(record).has(tagField)) continue
-    const variants = [{ tag, record }]
-    const name = structuralName(synthesizedName("Union", [variantName(tag)]), canonicalJson({ tagField, variants }))
-    const id = declIdOrRefusal(ctx, ctx.sourceFile, name, at)
-    if (isDiagnostic(id)) return id
-    declareType(ctx, { k: "union", id, name, tagField, variants }, at)
-  }
-  return undefined
-}
-
-/** Whether `decl` only says a constant of a record ({@link declareConstants}) that another union of the module says too. */
-export function isWitness(ctx: TypeMapContext, decl: TsirTypeDecl): boolean {
-  if (decl.k !== "union" || decl.variants.length !== 1) return false
-  return [...caches(ctx).unionsWithVariant(decl.variants[0]!.record)].some((id) => {
-    const other = caches(ctx).decls.get(id)
-    return id !== decl.id && other?.k === "union" && other.tagField === decl.tagField
-  })
-}
 
 /** Structural type equality for shape matching. `readonly` is not part of a
  * TypeScript type's identity for assignability (a `T[]` flows into a
@@ -489,7 +448,7 @@ export function namedUnionOf(
     const covered = [...wanted].every(([tag, fields]) => {
       const own = decl.variants.find((v) => v.tag === tag)
       const record = own === undefined ? undefined : caches(ctx).decls.get(own.record)
-      return record?.k === "record" && fieldSignature(allFields(ctx, record)) === fieldSignature(fields)
+      return record?.k === "record" && fieldSignature(allFields(record)) === fieldSignature(fields)
     })
     if (covered) matches.push(decl.id)
   }
@@ -553,7 +512,7 @@ function claimantOf(ctx: TypeMapContext, fields: readonly TsirField[], unions: I
     const variant = decl.variants.find((v) => v.tag === wantedTag)
     const record = variant === undefined ? undefined : caches(ctx).decls.get(variant.record)
     if (record === undefined || record.k !== "record") continue
-    if (fieldSignature(allFields(ctx, record)) === signature) found = { id: record.id, union: decl.id, rank }
+    if (fieldSignature(allFields(record)) === signature) found = { id: record.id, union: decl.id, rank }
   }
   if (found !== undefined) caches(ctx).claimedUnions.add(found.union)
   return found?.id

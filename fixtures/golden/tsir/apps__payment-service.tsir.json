@@ -1822,6 +1822,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Stored"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -1859,6 +1865,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Charged"
+        }
+      ],
       "exact": true,
       "fields": [
         {

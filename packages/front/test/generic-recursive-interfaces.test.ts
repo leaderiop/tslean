@@ -73,8 +73,8 @@ describe("generic recursive interfaces map by named instantiation (T-P0-31)", ()
     expect(status("adminName")?.status).toBe("extracted")
     const own = param("adminName")
     const record = own?.k === "ref" ? decls.get(own.decl) : undefined
-    // The name is a constant of the instance (EL-COMP-018): a union of the module says it.
-    expect([...decls.values()].flatMap((d) => (d.k === "union" && d.variants.some((v) => v.record === record?.id) ? [[d.tagField, ...d.variants.map((v) => v.tag)]] : []))).toEqual([["name", "admin"]])
+    // The name is a constant of the instance (EL-COMP-018).
+    expect(record?.k === "record" ? record.constants : undefined).toEqual([{ name: "name", value: "admin" }])
     expect(record?.k === "record" ? record.fields : undefined).toEqual([
       { name: "inherits", optional: false, type: { k: "array", elem: refTo("Role__str"), readonly: true } },
     ])

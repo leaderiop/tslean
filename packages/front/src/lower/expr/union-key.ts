@@ -1,10 +1,10 @@
-import { isUnknownType, memberKindOf } from "@ts-lean/tsir"
+import { allFields, isUnknownType, memberKindOf } from "@ts-lean/tsir"
 import type { Diagnostic, TsirExpr, TsirField, TsirType, TsirTypeDecl, TsirVariant } from "@ts-lean/tsir"
 import { NEVER } from "../../adapters/effect.ts"
 import { typeKey } from "../../ownership/exact.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
-import { allFields, declarations, mapType } from "../../types.ts"
+import { declarations, mapType } from "../../types.ts"
 import { declaredUnionOf, mapNamedUnion, mapUnion } from "../../types/map-type.ts"
 import { unionMembers } from "../../types/substitution.ts"
 import { freshAssumption, refuseExpr } from "../context.ts"
@@ -63,7 +63,7 @@ export function literalUnionKeyedRead(ctx: LowerContext, node: Node, obj: TsirEx
   const arms: { readonly field: TsirField; readonly value: string | number }[] = []
   for (const member of members) {
     const name = String(member)
-    const field = allFields(ctx.types, holder).find((f) => f.name === name)
+    const field = allFields(holder).find((f) => f.name === name)
     if (!ownKeys.includes(name) || field === undefined) {
       return refuse(`its type admits ${JSON.stringify(member)}, which is not one of the literal's own keys — the read would be \`undefined\` or a prototype member`)
     }

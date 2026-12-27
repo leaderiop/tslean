@@ -658,6 +658,12 @@
   "path": "apps/tagged-data-union.ts",
   "types": [
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "MissingResource"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -680,6 +686,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "CircularRoleInheritance"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -736,6 +748,12 @@
       ]
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "CircularRoleInheritance"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -769,6 +787,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "MissingResource"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -791,6 +815,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "InvalidBoundedPermits"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -840,6 +870,12 @@
       ]
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Allow"
+        }
+      ],
       "exact": true,
       "fields": [
         {
@@ -869,6 +905,12 @@
       }
     },
     {
+      "constants": [
+        {
+          "name": "_tag",
+          "value": "Deny"
+        }
+      ],
       "exact": true,
       "fields": [
         {

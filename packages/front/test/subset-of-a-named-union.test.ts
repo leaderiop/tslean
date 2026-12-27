@@ -85,7 +85,7 @@ describe("a union with some of the variants of a named union (T-P6-349)", () => 
         `type Shape = { readonly k: "a"; readonly n: ${n} } | { readonly k: "b" } | { readonly k: "c"; readonly s: string }`,
         'export function f(n: number): Shape { return n > 2 ? { k: "c", s: "" } : n > 1 ? { k: "a", n } : { k: "b" } }',
       ] })).get("m")!
-      return module.types.flatMap((t) => (t.k === "union" && t.variants.length > 1 ? [t.variants.map((v) => v.tag).join("|")] : []))
+      return module.types.flatMap((t) => (t.k === "union" ? [t.variants.map((v) => v.tag).join("|")] : []))
     }
     expect(await unionsIn("number")).toEqual(["a|b|c"])
     expect([...await unionsIn("number | string")].sort()).toEqual(["a|b", "a|b|c", "c|a|b"])

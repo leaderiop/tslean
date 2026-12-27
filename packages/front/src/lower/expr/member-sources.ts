@@ -1,9 +1,9 @@
-import { recordsOf, unaliased } from "@ts-lean/tsir"
+import { allFields, recordsOf, unaliased } from "@ts-lean/tsir"
 import type { Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declarationPackage, isEsLibraryPath } from "../../origin.ts"
 import { certain } from "../../tsapi.ts"
 import type { MemberDeclaration, Node, SymbolRef } from "../../tsapi.ts"
-import { declarations, variantTagFields } from "../../types.ts"
+import { declarations } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
 import { refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
@@ -103,11 +103,11 @@ function sourcesOf(ctx: LowerContext, member: SymbolRef, isAdded: (declaration: 
   return { own: keysOf(false), added: keysOf(true) }
 }
 
-/** Does the model hold a field `name` in every record a value of type `type` is: one record, or each variant of a union? The tag of a
- * union is a field of each of its variants, which their records leave to the union. */
+/** Does the model hold a field `name` in every record a value of type `type` is: one record, or each variant of a union? A constant
+ * of a record is one of them, which its Lean record leaves out. */
 export function declaresField(ctx: LowerContext, type: TsirType, name: string): boolean {
   const records = recordsOf(type, declarations(ctx.types))
-  return records.length > 0 && records.every((record) => record.fields.some((field) => field.name === name) || variantTagFields(ctx.types, record.id).has(name))
+  return records.length > 0 && records.every((record) => allFields(record).some((field) => field.name === name))
 }
 
 /** A read of a member that the program, or a package, adds to a type of the ES library or of another package (`xs.isEmpty` after

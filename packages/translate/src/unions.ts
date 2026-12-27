@@ -43,17 +43,19 @@ export function variantIn(union: UnionDecl, type: TsirType): UnionDecl["variants
 const NO_CONSTANTS: ReadonlyMap<string, TsirTag> = new Map()
 const constantsByRecord = new WeakMap<TypeDecls, { readonly size: number; readonly of: ReadonlyMap<string, ReadonlyMap<string, TsirTag>> }>()
 
-/** The constants of a record type, by field name (EL-COMP-018): what every value of it has in a field its Lean record leaves out, as each
- * union with the record says it. Empty for any other type. */
+/** The constants of a record type, by field name (EL-COMP-018): what every value of it has in a field its Lean record leaves out. Its
+ * declaration says each, and a union with the record as a variant its tag (alone in a document older than `tsir/0.20`). Empty for any other
+ * type. */
 export function constantsOf(type: TsirType, decls: TypeDecls | undefined): ReadonlyMap<string, TsirTag> {
   if (type.k !== "ref" || decls === undefined) return NO_CONSTANTS
   let known = constantsByRecord.get(decls)
   // A table that gained a declaration is read again.
   if (known === undefined || known.size !== decls.size) {
     const of = new Map<string, Map<string, TsirTag>>()
+    const says = (record: string, name: string, value: TsirTag): unknown => of.set(record, (of.get(record) ?? new Map<string, TsirTag>()).set(name, value))
     for (const decl of decls.values()) {
-      if (decl.k !== "union") continue
-      for (const { record, tag } of decl.variants) of.set(record, (of.get(record) ?? new Map<string, TsirTag>()).set(decl.tagField, tag))
+      if (decl.k === "record") for (const { name, value } of decl.constants ?? []) says(decl.id, name, value)
+      else if (decl.k === "union") for (const { record, tag } of decl.variants) says(record, decl.tagField, tag)
     }
     constantsByRecord.set(decls, (known = { size: decls.size, of }))
   }

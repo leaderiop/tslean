@@ -1,9 +1,9 @@
-import { fieldValueType, recordOf } from "@ts-lean/tsir"
+import { allFields, fieldValueType, recordOf } from "@ts-lean/tsir"
 import type { Diagnostic, ExprField, ObjectSource, TsirExpr, TsirField, TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { holdsOpenRecord, typeKey } from "../../ownership/exact.ts"
 import { certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
-import { allFields, declarations, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, variantTagFields } from "../../types.ts"
+import { declarations, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape } from "../../types.ts"
 import { unionMembers } from "../../types/substitution.ts"
 import { refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
@@ -47,8 +47,8 @@ function demandedRecord(ctx: LowerContext, context: TsirType | undefined, source
     }
     case "record": {
       const given = givenKeys(ctx, sources)
-      const tags = variantTagFields(ctx.types, decl.id)
-      const declares = ownKeysOf(sources).every((key) => tags.has(key) || decl.fields.some((field) => field.name === key))
+      const declared = new Set(allFields(decl).map((field) => field.name))
+      const declares = ownKeysOf(sources).every((key) => declared.has(key))
       return declares && decl.fields.every((field) => field.optional || given.has(field.name)) ? present : undefined
     }
     default:
@@ -72,21 +72,14 @@ function writtenTag(ctx: LowerContext, sources: readonly ObjectSource[], union: 
     }
     const record = recordOf(source.value.type, declarations(ctx.types))
     if (record === undefined) return undefined
-    const field = record.fields.find((each) => each.name === union.tagField)
-    if (field !== undefined) return field.optional ? null : literalOf(field.type)
-    // The record leaves its constants out.
-    if (!variantTagFields(ctx.types, record.id).has(union.tagField)) return undefined
-    for (const decl of declarations(ctx.types).values()) {
-      const variant = decl.k === "union" && decl.tagField === union.tagField ? decl.variants.find((each) => each.record === record.id) : undefined
-      if (variant !== undefined) return variant.tag
-    }
-    return undefined
+    const field = allFields(record).find((each) => each.name === union.tagField)
+    return field === undefined ? undefined : field.optional ? null : literalOf(field.type)
   }
   return sources.map(tagOf).findLast((tag) => tag !== undefined)
 }
 
 /** The keys an object literal with these sources has in every run: a property written in it, a required field of a value it
- * spreads (and the tag its record leaves out), and what both sides of a conditional spread give. */
+ * spreads (its constants included), and what both sides of a conditional spread give. */
 function givenKeys(ctx: LowerContext, sources: readonly ObjectSource[]): ReadonlySet<string> {
   const keys = new Set<string>()
   for (const source of sources) {
@@ -94,8 +87,7 @@ function givenKeys(ctx: LowerContext, sources: readonly ObjectSource[]): Readonl
     else if (source.k === "spread") {
       const record = recordOf(source.value.type, declarations(ctx.types))
       if (record === undefined) continue
-      for (const field of record.fields) if (!field.optional) keys.add(field.name)
-      for (const tag of variantTagFields(ctx.types, record.id)) keys.add(tag)
+      for (const field of allFields(record)) if (!field.optional) keys.add(field.name)
     } else {
       const other = givenKeys(ctx, source.else)
       for (const key of givenKeys(ctx, source.then)) if (other.has(key)) keys.add(key)
@@ -115,7 +107,7 @@ function writtenValues(sources: readonly ObjectSource[]): TsirExpr[] {
 export function updatedRecord(ctx: LowerContext, base: TsirType, demanded: TsirType, fields: readonly ExprField[]): TsirType | undefined {
   const fieldsOf = (type: TsirType): readonly TsirField[] => {
     const record = recordOf(type, declarations(ctx.types))
-    return record === undefined ? [] : allFields(ctx.types, record)
+    return record === undefined ? [] : allFields(record)
   }
   const own = new Map(fieldsOf(base).map((field) => [field.name, typeKey(field.type)] as const))
   if (fields.every((written) => own.get(written.name) === typeKey(written.value.type))) return base

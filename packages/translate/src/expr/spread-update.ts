@@ -1,4 +1,4 @@
-import { recordOf } from "@ts-lean/tsir"
+import { recordOf, unaliased } from "@ts-lean/tsir"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { arg, declsOf, recordTerm, tyOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
@@ -8,12 +8,19 @@ import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { fieldNames, tupleOf } from "./declared-types.ts"
 import { spreadReadAt } from "../convert.ts"
+import { unionOf } from "../unions.ts"
 import { requireField, storedRecord } from "./held.ts"
 import { checkedTags, givenTags, spreadField } from "./tags.ts"
 
 /** An object literal `{ ...base, f: v }`. */
 export function emitSpreadUpdate(expr: Extract<TsirExpr, { readonly k: "spreadUpdate" }>, ctx: DeclarationScope): Emission {
   if (tupleOf(expr.base.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
+  const union = unionOf(unaliased(expr.base.type, declsOf(ctx)), declsOf(ctx))
+  if (union !== undefined) {
+    // A copy is the value. Its variant is not known here, so no field of it can be replaced.
+    if (expr.fields.length === 0 && unionOf(unaliased(expr.type, declsOf(ctx)), declsOf(ctx)) === union) return ctx.emit.expr(expr.base, ctx, { lands: false })
+    return refuse("TSL-E500", `the spread of a value of the union \`${union.name}\` beside other properties has no emission: test its \`${union.tagField}\` first, and spread the variant`)
+  }
   // Each field the literal does not give is read from the base, and so is a constant, which its Lean record leaves out.
   const kept = [...fieldNames(expr.type, ctx)].filter((name) => !expr.fields.some((given) => given.name === name))
   for (const name of kept) requireField(expr.base, name, ctx)

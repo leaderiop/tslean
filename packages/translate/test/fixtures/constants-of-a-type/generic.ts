@@ -14,3 +14,7 @@ export function g4(n: number): number { const x: I<"a"> = { k: "a", v: n }; retu
 export function g5(n: number): number { return e({ k: "b", n }) + e(mk("a", n)) }
 export function g6(n: number): number { return id(mk("a", n)) + id(mk("bb", n)) + id({ k: String(n), n }) }
 export function g7(n: number): number { const x: T<"a" | "b"> = { k: n > 1 ? "a" : "b", n }; return len(x.k) + id(x) }
+// A test of the tag of a type argument that is one record: the answer is that of the record, true or false.
+const isB = <X extends { readonly _tag: string }>(t: X): boolean => t._tag === "B"
+export function g8(n: number): boolean { const a: { readonly _tag: "A"; readonly n: number } = { _tag: "A", n }; return isB(a) }
+export function g9(n: number): boolean { const b: { readonly _tag: "B"; readonly n: number } = { _tag: "B", n }; return isB(b) }

@@ -1,9 +1,9 @@
-import { isUnknownType, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
+import { allFields, isUnknownType, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
 import type { Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { refuseDataClassMember } from "../../adapters/effect.ts"
 import { SyntaxKind } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
-import { allFields, declarations } from "../../types.ts"
+import { declarations } from "../../types.ts"
 import { flagEvidence, refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import { uncheckedIndexReadType, useTakesAbsent } from "./absentable.ts"
@@ -172,7 +172,7 @@ export function recordElementKey(ctx: LowerContext, node: Node, obj: TsirExpr, k
   if (holder.k === "enum") return refuseExpr(ctx, "TSL-E214", node, "element access on a string-enum value")
   const name = literalKeyOf(ctx, keyNode, "element access key on a record", alsoAdmitted)
   if (typeof name !== "string") return name
-  if (holder.k === "record" && !allFields(ctx.types, holder).some((field) => field.name === name)) {
+  if (holder.k === "record" && !allFields(holder).some((field) => field.name === name)) {
     return refuseExpr(ctx, "TSL-E214", keyNode, `element access reads the key ${JSON.stringify(name)}, which the record ${holder.name} does not declare`)
   }
   return refuseDataClassMember(ctx, node, obj, name) ?? name

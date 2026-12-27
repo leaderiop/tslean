@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, TSIR_0_14, TSIR_0_16, TSIR_0_17, TSIR_0_18, TSIR_0_19, versionAtLeast } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, TSIR_0_14, TSIR_0_16, TSIR_0_17, TSIR_0_18, TSIR_0_19, TSIR_0_20, versionAtLeast } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -250,6 +250,10 @@ export interface TsirVariant { readonly tag: TsirTag; readonly record: TypeId }
  * `{variant}` (EL-COMP-009 §1) and its Lean constructor; one union's tags are of one kind, so its names are distinct. */
 export const variantName = (tag: TsirTag): string => String(tag)
 const TsirVariant: Schema.Codec<TsirVariant> = Schema.Struct({ tag: Schema.Union([Schema.String, Schema.Boolean]), record: TypeId })
+/** `tsir/0.20` (T-P6-279): a property that every value of an object type has with this one string or boolean, and that the record of the type
+ * leaves out. A consumer that builds, reads, compares or writes a value of the record takes each from here. */
+export interface TsirConstantField { readonly name: string; readonly value: TsirTag }
+const TsirConstantField: Schema.Codec<TsirConstantField> = Schema.Struct({ name: Schema.String, value: Schema.Union([Schema.String, Schema.Boolean]) })
 /** `tsir/0.10` (T-P0-27): where a type declaration comes from in its module's source, UTF-16 offsets as for every TSIR
  * span: the top-level statement of a named type (an interface, alias, enum or class), and for a type the type mapper
  * synthesizes (an inline object type, a string-literal union, a variant record, a generic instantiation) the earliest
@@ -260,7 +264,7 @@ const TsirVariant: Schema.Codec<TsirVariant> = Schema.Struct({ tag: Schema.Union
  * alone mean the same type. */
 interface TypeDeclSpan { readonly span?: SourceSpan }
 export type TsirTypeDecl = TypeDeclSpan & (
-  | { readonly k: "record"; readonly id: TypeId; readonly name: string; readonly fields: ReadonlyArray<TsirField>; readonly exact: boolean }
+  | { readonly k: "record"; readonly id: TypeId; readonly name: string; readonly fields: ReadonlyArray<TsirField>; readonly exact: boolean; readonly constants?: ReadonlyArray<TsirConstantField> }
   | { readonly k: "union"; readonly id: TypeId; readonly name: string; readonly tagField: string; readonly variants: ReadonlyArray<TsirVariant> }
   | { readonly k: "enum"; readonly id: TypeId; readonly name: string; readonly members: ReadonlyArray<string> }
   /** `tsir/0.7` (T-P6-08): a union of primitive members discriminated by `typeof` (`string | number`). Each member is a
@@ -277,7 +281,7 @@ export type TsirTypeDecl = TypeDeclSpan & (
 )
 const declSpan = { span: Schema.optionalKey(SourceSpan) } as const
 export const TsirTypeDecl: Schema.Codec<TsirTypeDecl> = Schema.Union([
-  Schema.Struct({ k: Schema.Literal("record"), id: TypeId, name: Schema.String, fields: Schema.Array(TsirField), exact: Schema.Boolean, ...declSpan }),
+  Schema.Struct({ k: Schema.Literal("record"), id: TypeId, name: Schema.String, fields: Schema.Array(TsirField), exact: Schema.Boolean, constants: Schema.optionalKey(Schema.Array(TsirConstantField)), ...declSpan }),
   Schema.Struct({ k: Schema.Literal("union"), id: TypeId, name: Schema.String, tagField: Schema.String, variants: Schema.Array(TsirVariant), ...declSpan }),
   Schema.Struct({ k: Schema.Literal("enum"), id: TypeId, name: Schema.String, members: Schema.Array(Schema.String), ...declSpan }),
   Schema.Struct({ k: Schema.Literal("typeofUnion"), id: TypeId, name: Schema.String, members: Schema.Array(TsirType), ...declSpan }),
@@ -506,6 +510,35 @@ function validateAdmitsUndefined(modules: ReadonlyArray<TsirModule>, version: Ac
         const fail = (why: string): never => { throw new Error(`ts-lean/tsir: ${module.path}: field ${field.name} of ${decl.id}: ${why}`) }
         if (!current) fail(`a ${version} document does not carry the marker \`admitsUndefined\` (tsir/0.19)`)
         if (!field.optional) fail("the marker `admitsUndefined` is of an optional field only")
+      }
+    }
+  }
+}
+
+/** `tsir/0.20` adds the constants of a record (T-P6-279, CCR-EL-425). A document declaring `tsir/0.19` or older that carries the key is
+ * refused. In every version the list says one thing in one way: it is not empty, its names ascend (so none is there twice), none is a field
+ * of the record too, and the union that has the record as a variant gives its `tagField` the same value. */
+function validateConstants(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
+  const current = versionAtLeast(version, TSIR_0_20)
+  for (const module of modules) {
+    const constants = new Map<string, ReadonlyArray<TsirConstantField>>()
+    for (const decl of module.types) {
+      if (decl.k !== "record" || decl.constants === undefined) continue
+      const fail = (why: string): never => { throw new Error(`ts-lean/tsir: ${module.path}: the constants of ${decl.id}: ${why}`) }
+      if (!current) fail(`a ${version} document does not carry \`constants\` (tsir/0.20)`)
+      if (decl.constants.length === 0) fail("a record without one has no `constants`")
+      const fields = new Set(decl.fields.map((field) => field.name))
+      for (const [index, { name }] of decl.constants.entries()) {
+        if (index > 0 && decl.constants[index - 1]!.name >= name) fail(`${JSON.stringify(name)} is there twice, or is not in the order of the names`)
+        if (fields.has(name)) fail(`${JSON.stringify(name)} is a field of the record`)
+      }
+      constants.set(decl.id, decl.constants)
+    }
+    for (const decl of module.types) {
+      if (decl.k !== "union") continue
+      for (const { record, tag } of decl.variants) {
+        const own = constants.get(record)?.find((constant) => constant.name === decl.tagField)
+        if (own !== undefined && own.value !== tag) throw new Error(`ts-lean/tsir: ${module.path}: ${decl.id}: the variant ${JSON.stringify(tag)} is the record ${record}, whose constant ${JSON.stringify(own.name)} is ${JSON.stringify(own.value)}`)
       }
     }
   }
@@ -768,6 +801,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   validateInstanceofTests(program.modules, program.schemaVersion)
   validatePlainMaps(program.modules, program.schemaVersion)
   validateAdmitsUndefined(program.modules, program.schemaVersion)
+  validateConstants(program.modules, program.schemaVersion)
   return program
 }
 
@@ -794,6 +828,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   validateInstanceofTests([module], schemaVersion)
   validatePlainMaps([module], schemaVersion)
   validateAdmitsUndefined([module], schemaVersion)
+  validateConstants([module], schemaVersion)
   return module
 }
 
