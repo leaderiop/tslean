@@ -2,7 +2,7 @@
   "format": "tsl-drt-mutation/1",
   "claim": "Each result is what the default run gives its mutant under the inputs its key names, not under those of the commit that holds this file. olderThanShared: the results that were already older than an input all results share when this file was written. `node scripts/drt-mutation.mjs --check-fresh` says which are older now.",
   "olderThanShared": {
-    "results": 584,
+    "results": 492,
     "changed": [
       "lean/TsLean/Oracle.lean",
       "packages/cli/src/commands/drt.ts",
@@ -69,93 +69,20 @@
       "apps/evaluator-kernels.ts#hasActedPolicy:if-negate:0",
       "apps/evaluator-kernels.ts#hasNotActedPolicy:if-negate:0",
       "apps/evaluator-kernels.ts#notHasActedNaive:if-negate:0",
-      "apps/field-path-project.ts#grantsWhole:eq-negate:0",
-      "apps/field-path-project.ts#grantsWhole:const+1:0",
-      "apps/field-path-project.ts#grantsWhole:const-1:0",
-      "apps/field-path-project.ts#grantsWhole:if-negate:0",
-      "apps/field-path-project.ts#grantsWhole:eq-negate:1",
-      "apps/field-path-project.ts#grantsWhole:const+1:1",
-      "apps/field-path-project.ts#grantsWhole:const-1:1",
-      "apps/field-path-project.ts#grantsWhole:const+1:2",
-      "apps/field-path-project.ts#grantsWhole:const-1:2",
-      "apps/field-path-project.ts#grantsWhole:if-negate:1",
-      "apps/field-path-project.ts#grantsWhole:str-eq-negate:0",
-      "apps/field-path-project.ts#groupByHead:const+1:0",
-      "apps/field-path-project.ts#groupByHead:const-1:0",
-      "apps/field-path-project.ts#groupByHead:if-negate:0",
-      "apps/field-path-project.ts#groupByHead:const+1:1",
-      "apps/field-path-project.ts#groupByHead:const-1:1",
-      "apps/field-path-project.ts#groupByHead:if-negate:1",
-      "apps/field-path-project.ts#isPlainObject:str-eq-negate:0",
-      "apps/field-path-project.ts#isPlainObject:drop-left-and:0",
-      "apps/field-path-project.ts#isPlainObject:drop-right-and:0",
-      "apps/field-path-project.ts#isPlainObject:drop-left-and:1",
-      "apps/field-path-project.ts#isPlainObject:drop-right-and:1",
-      "apps/field-path-project.ts#projectRec:if-negate:0",
-      "apps/field-path-project.ts#projectRec:if-negate:1",
-      "apps/field-path-project.ts#projectRec:drop-left-and:0",
-      "apps/field-path-project.ts#projectRec:drop-right-and:0",
-      "apps/field-path-project.ts#projectRec:drop-left-and:1",
-      "apps/field-path-project.ts#projectRec:drop-right-and:1",
-      "apps/field-path-project.ts#projectRec:eq-negate:0",
-      "apps/field-path-project.ts#projectRec:const+1:0",
-      "apps/field-path-project.ts#projectRec:const-1:0",
-      "apps/field-path-project.ts#projectRec:const+1:1",
-      "apps/field-path-project.ts#projectRec:const-1:1",
-      "apps/field-path-project.ts#projectRec:if-negate:2",
-      "apps/field-path-project.ts#projectRec:if-negate:3",
-      "apps/field-path-project.ts#projectRec:eq-negate:1",
-      "apps/field-path-project.ts#projectRec:const+1:2",
-      "apps/field-path-project.ts#projectRec:const-1:2",
-      "apps/field-path-project.ts#projectRec:const+1:3",
-      "apps/field-path-project.ts#projectRec:const-1:3",
-      "apps/field-path-project.ts#projectRec:if-negate:4",
-      "apps/field-path-project.ts#projectRec:eq-negate:2",
-      "apps/field-path-project.ts#projectRec:const+1:4",
-      "apps/field-path-project.ts#projectRec:const-1:4",
-      "apps/field-path-project.ts#projectRec:const+1:5",
-      "apps/field-path-project.ts#projectRec:const-1:5",
-      "apps/field-path-project.ts#projectRec:if-negate:5",
-      "apps/field-path-project.ts#projectRec:str-eq-negate:0",
-      "apps/field-path-project.ts#projectRec:if-negate:6",
-      "apps/field-path-project.ts#projectRec:if-negate:7",
-      "apps/field-path-project.ts#projectRec:if-negate:8",
-      "apps/field-path-project.ts#projectRec:drop-left-and:2",
-      "apps/field-path-project.ts#projectRec:drop-right-and:2",
-      "apps/field-path-project.ts#projectRec:drop-left-and:3",
-      "apps/field-path-project.ts#projectRec:drop-right-and:3",
-      "apps/field-path-project.ts#projectRec:if-negate:9",
-      "apps/field-path-project.ts#projectRec:if-negate:10",
-      "apps/field-path-project.ts#projectRec:drop-left-and:4",
-      "apps/field-path-project.ts#projectRec:drop-right-and:4",
-      "apps/field-path-project.ts#projectRec:drop-left-and:5",
-      "apps/field-path-project.ts#projectRec:drop-right-and:5",
-      "apps/field-path-project.ts#projectRec:if-negate:11",
-      "apps/field-path-project.ts#projectRec:if-negate:12",
-      "apps/field-path-project.ts#projectRec:if-negate:13",
-      "apps/field-path-project.ts#projectRec:if-negate:14",
-      "apps/field-path-project.ts#projectRec:if-negate:15",
-      "apps/field-path-project.ts#projectRec:eq-negate:3",
-      "apps/field-path-project.ts#projectRec:const+1:6",
-      "apps/field-path-project.ts#projectRec:const-1:6",
-      "apps/field-path-project.ts#projectRec:if-negate:16",
-      "apps/field-path-project.ts#project:if-negate:0",
-      "apps/field-path-shape.ts#samePath:eq-negate:0",
       "apps/field-path-shape.ts#samePath:if-negate:0",
       "apps/field-path-shape.ts#samePath:str-eq-negate:0",
+      "apps/field-path-shape.ts#isStrictPrefix:rel-flip:lt->le:0",
       "apps/field-path-shape.ts#isStrictPrefix:rel-swap:lt->gt:0",
       "apps/field-path-shape.ts#isStrictPrefix:if-negate:0",
       "apps/field-path-shape.ts#isStrictPrefix:str-eq-negate:0",
       "apps/field-path-shape.ts#compareShapes:if-negate:0",
-      "apps/field-path-shape.ts#compareShapes:eq-negate:0",
       "apps/field-path-shape.ts#compareShapes:if-negate:1",
+      "apps/field-path-shape.ts#compareShapes:rel-flip:lt->le:0",
       "apps/field-path-shape.ts#compareShapes:rel-swap:lt->gt:0",
       "apps/field-path-shape.ts#compareShapes:if-negate:2",
       "apps/field-path-shape.ts#compareShapes:if-negate:3",
-      "apps/field-path-shape.ts#compareShapes:eq-negate:1",
       "apps/field-path-shape.ts#compareShapes:if-negate:4",
       "apps/field-path-shape.ts#compareShapes:if-negate:5",
-      "apps/field-path-shape.ts#compareShapes:eq-negate:2",
       "apps/field-path-shape.ts#compareShapes:if-negate:6",
       "apps/field-path-shape.ts#shapeOf:const+1:0",
       "apps/field-path-shape.ts#shapeOf:const-1:0",
@@ -251,6 +178,7 @@
       "apps/json-keys.ts#labelledScores:const-1:0",
       "apps/json-parse.ts#entryCount:if-negate:0",
       "apps/json-parse.ts#entryCount:drop-left-and:0",
+      "apps/json-parse.ts#entryCount:drop-right-and:0",
       "apps/json-parse.ts#entryCount:const+1:0",
       "apps/json-parse.ts#entryCount:const-1:0",
       "apps/json-parse.ts#entryCount:const+1:1",
@@ -264,6 +192,8 @@
       "apps/json-parse.ts#retryCount:const-1:0",
       "apps/json-parse.ts#retryCount:const+1:1",
       "apps/json-parse.ts#retryCount:const-1:1",
+      "apps/json-parse.ts#scoreOf:const+1:0",
+      "apps/json-parse.ts#scoreOf:const-1:0",
       "apps/json-parse.ts#scoreOf:const+1:1",
       "apps/json-parse.ts#scoreOf:const-1:1",
       "apps/json-parse.ts#settingsLabel:if-negate:0",
@@ -271,17 +201,6 @@
       "apps/json-parse.ts#settingsRetries:const-1:0",
       "apps/json-parse.ts#tagCount:const+1:0",
       "apps/json-parse.ts#tagCount:const-1:0",
-      "apps/json-predicates.ts#containsValue:if-negate:0",
-      "apps/json-predicates.ts#containsValue:drop-left-and:0",
-      "apps/json-predicates.ts#containsValue:drop-right-and:0",
-      "apps/json-predicates.ts#isObject:str-eq-negate:0",
-      "apps/json-predicates.ts#isObject:drop-left-and:0",
-      "apps/json-predicates.ts#isObject:drop-right-and:0",
-      "apps/json-predicates.ts#isPlainObject:str-eq-negate:0",
-      "apps/json-predicates.ts#isPlainObject:drop-left-and:0",
-      "apps/json-predicates.ts#isPlainObject:drop-right-and:0",
-      "apps/json-predicates.ts#isPlainObject:drop-left-and:1",
-      "apps/json-predicates.ts#isPlainObject:drop-right-and:1",
       "apps/label-lattice.ts#covers:str-eq-negate:0",
       "apps/label-lattice.ts#compareLabels:rel-flip:ge->gt:0",
       "apps/label-lattice.ts#compareLabels:rel-swap:ge->le:0",
@@ -294,11 +213,13 @@
       "apps/label-lattice.ts#compareLabels:drop-right-and:0",
       "apps/label-lattice.ts#compareLabels:if-negate:3",
       "apps/label-lattice.ts#compareLabels:if-negate:4",
+      "apps/label-lattice.ts#joinLabel:rel-flip:ge->gt:0",
       "apps/label-lattice.ts#joinLabel:rel-swap:ge->le:0",
       "apps/label-lattice.ts#joinLabel:if-negate:0",
       "apps/label-lattice.ts#joinLabel:str-eq-negate:0",
       "apps/label-lattice.ts#labelDominates:if-negate:0",
       "apps/label-lattice.ts#labelDominates:str-eq-negate:0",
+      "apps/label-lattice.ts#meetLabel:rel-flip:ge->gt:0",
       "apps/label-lattice.ts#meetLabel:rel-swap:ge->le:0",
       "apps/label-lattice.ts#meetLabel:if-negate:0",
       "apps/label-lattice.ts#meetLabel:str-eq-negate:0",
@@ -358,6 +279,7 @@
       "apps/number-guard-erasure.ts#clampDepth:const-1:0",
       "apps/number-guard-erasure.ts#clampDepth:if-negate:0",
       "apps/number-guard-erasure.ts#isBoundedValue:if-negate:0",
+      "apps/number-guard-erasure.ts#isBoundedValue:drop-left-and:0",
       "apps/number-guard-erasure.ts#isBoundedValue:drop-right-and:0",
       "apps/number-guard-erasure.ts#isBoundedValue:rel-flip:ge->gt:0",
       "apps/number-guard-erasure.ts#isBoundedValue:rel-swap:ge->le:0",
@@ -391,7 +313,10 @@
       "apps/permission-provenance.ts#visit:if-negate:0",
       "apps/policy-field-options.ts#fieldsKey:if-negate:0",
       "apps/policy-history-options.ts#fieldsKey:if-negate:0",
+      "apps/policy-relationship-signature.ts#depthKey:if-negate:0",
+      "apps/policy-relationship-signature.ts#fieldsKey:if-negate:0",
       "apps/policy-relationship-signature.ts#hasCustom:if-negate:0",
+      "apps/policy-relationship-signature.ts#hasSignature:if-negate:0",
       "apps/policy-trees.ts#evalChain:if-negate:0",
       "apps/policy-trees.ts#evalChain:if-negate:1",
       "apps/policy-trees.ts#evalChain:rel-flip:le->lt:0",
@@ -402,15 +327,11 @@
       "apps/policy-trees.ts#evalChain:rel-swap:lt->gt:0",
       "apps/policy-trees.ts#evalChain:if-negate:4",
       "apps/policy-trees.ts#evalChain:if-negate:5",
-      "apps/policy-trees.ts#evalChain:eq-negate:0",
       "apps/policy-trees.ts#evalChain:if-negate:6",
       "apps/policy-trees.ts#evalChain:if-negate:7",
-      "apps/policy-trees.ts#evalChain:eq-negate:1",
       "apps/policy-trees.ts#evalChain:if-negate:8",
       "apps/predicate-agreement.ts#evalMatcher:if-negate:0",
-      "apps/predicate-agreement.ts#evalMatcher:eq-negate:0",
       "apps/predicate-agreement.ts#evalMatcher:if-negate:1",
-      "apps/predicate-agreement.ts#evalMatcher:eq-negate:1",
       "apps/predicate-agreement.ts#evalMatcher:if-negate:2",
       "apps/predicate-agreement.ts#evalMatcher:rel-flip:ge->gt:0",
       "apps/predicate-agreement.ts#evalMatcher:rel-swap:ge->le:0",
@@ -420,9 +341,7 @@
       "apps/predicate-agreement.ts#evalAny2:if-negate:0",
       "apps/predicate-agreement.ts#evalNegate:if-negate:0",
       "apps/predicate-agreement.ts#runFilter:if-negate:0",
-      "apps/predicate-agreement.ts#runFilter:eq-negate:0",
       "apps/predicate-agreement.ts#runFilter:if-negate:1",
-      "apps/predicate-agreement.ts#runFilter:eq-negate:1",
       "apps/predicate-agreement.ts#runFilter:if-negate:2",
       "apps/predicate-agreement.ts#runFilter:rel-flip:ge->gt:0",
       "apps/predicate-agreement.ts#runFilter:rel-swap:ge->le:0",
@@ -435,9 +354,7 @@
       "apps/predicate-tree.ts#evalTree:if-negate:1",
       "apps/predicate-tree.ts#evalTree:if-negate:2",
       "apps/predicate-tree.ts#evalTree:if-negate:3",
-      "apps/predicate-tree.ts#evalTree:eq-negate:0",
       "apps/predicate-tree.ts#evalTree:if-negate:4",
-      "apps/predicate-tree.ts#evalTree:eq-negate:1",
       "apps/predicate-tree.ts#evalTree:if-negate:5",
       "apps/predicate-tree.ts#evalTree:rel-flip:ge->gt:0",
       "apps/predicate-tree.ts#evalTree:rel-swap:ge->le:0",
@@ -454,9 +371,7 @@
       "apps/predicate-tree.ts#evalTreeDirect:if-negate:1",
       "apps/predicate-tree.ts#evalTreeDirect:if-negate:2",
       "apps/predicate-tree.ts#evalTreeDirect:if-negate:3",
-      "apps/predicate-tree.ts#evalTreeDirect:eq-negate:0",
       "apps/predicate-tree.ts#evalTreeDirect:if-negate:4",
-      "apps/predicate-tree.ts#evalTreeDirect:eq-negate:1",
       "apps/predicate-tree.ts#evalTreeDirect:if-negate:5",
       "apps/predicate-tree.ts#evalTreeDirect:rel-flip:ge->gt:0",
       "apps/predicate-tree.ts#evalTreeDirect:rel-swap:ge->le:0",
@@ -480,8 +395,8 @@
       "apps/schema-union-widening.ts#refText:if-negate:1",
       "apps/schema-union-widening.ts#refText:if-negate:2",
       "apps/schema-union-widening.ts#refText:if-negate:3",
-      "apps/security-label.ts#covers:eq-negate:0",
       "apps/security-label.ts#covers:const+1:0",
+      "apps/security-label.ts#covers:const-1:0",
       "apps/security-label.ts#covers:if-negate:0",
       "apps/security-label.ts#compareLabels:rel-flip:ge->gt:0",
       "apps/security-label.ts#compareLabels:rel-swap:ge->le:0",
@@ -512,13 +427,11 @@
       "apps/simplify-policy.ts#simplify:if-negate:5",
       "apps/simplify-policy.ts#simplify:if-negate:6",
       "apps/simplify-policy.ts#simplify:if-negate:7",
-      "apps/simplify-policy.ts#simplify:eq-negate:0",
       "apps/simplify-policy.ts#simplify:const+1:0",
       "apps/simplify-policy.ts#simplify:const-1:0",
       "apps/simplify-policy.ts#simplify:if-negate:8",
       "apps/simplify-policy.ts#simplify:const+1:1",
       "apps/simplify-policy.ts#simplify:const-1:1",
-      "apps/simplify-policy.ts#simplify:eq-negate:1",
       "apps/simplify-policy.ts#simplify:const+1:2",
       "apps/simplify-policy.ts#simplify:const-1:2",
       "apps/simplify-policy.ts#simplify:if-negate:9",
@@ -580,6 +493,7 @@
       "apps/workflow-effect-rows.ts#flatMapRow:const-1:0",
       "apps/workflow-effect-rows.ts#genRow:rel-flip:gt->ge:0",
       "apps/workflow-effect-rows.ts#genRow:rel-swap:gt->lt:0",
+      "apps/workflow-effect-rows.ts#genRow:const+1:0",
       "apps/workflow-effect-rows.ts#genRow:const-1:0",
       "apps/workflow-effect-rows.ts#genRow:if-negate:0",
       "apps/workflow-effect-rows.ts#genRow:const+1:1",
@@ -588,12 +502,6 @@
       "apps/workflow-effect-rows.ts#mapRow:const-1:0",
       "apps/workflow-effect-rows.ts#syncRow:const+1:0",
       "apps/workflow-effect-rows.ts#syncRow:const-1:0",
-      "model:nat-sub",
-      "model:nat-neg",
-      "model:code-point-sort",
-      "model:emod",
-      "model:includes-strict-nan",
-      "model:find-right-to-left",
       "post-ok-stale:backward.ts#bump:c",
       "post-short:backward.ts#bump",
       "post-long:backward.ts#bump",
@@ -728,6 +636,15 @@
         "lean/TsLeanCorpus/Apps/JsonDepthGuard/Oracle.lean": "b6b93332dfc6c49c",
         "nightly case count": "6025",
         "table of apps/json-depth-guard.ts": "c0fe5c9a8ceda1ed"
+      },
+      "27b529aea569e821": {
+        "TSIR of apps/json-predicates.ts": "7568ecaa04d99d9b",
+        "declarations of apps/json-predicates.ts": "23f1aa6ff0422bf7",
+        "fixtures/apps/json-predicates.ts": "e8168f5c0379a831",
+        "lean/TsLeanCorpus/Apps/JsonPredicates.lean": "8f241bb54d2923e5",
+        "lean/TsLeanCorpus/Apps/JsonPredicates/Oracle.lean": "127a20fea3705fdc",
+        "nightly case count": "6025",
+        "table of apps/json-predicates.ts": "e240576b24159c33"
       },
       "2a9f05b366c18b4b": {
         "TSIR of apps/field-path-shape.ts": "b66bc01aa6e4bf75",
@@ -1251,6 +1168,120 @@
       }
     },
     "shared": {
+      "00baedb5dc02533d": {
+        "lake-manifest.json": "ae7a4381a07b876c",
+        "lakefile.toml": "5b94783d352c8721",
+        "lean-toolchain": "9a9976764a3a0615",
+        "lean/TsLean.lean": "427150b85106a6c9",
+        "lean/TsLean/Array.lean": "d98674ae0df23d8f",
+        "lean/TsLean/Backward.lean": "38280c4385a9f34e",
+        "lean/TsLean/External.lean": "8ffaf8465470d9ac",
+        "lean/TsLean/Fixpoint.lean": "da15b1b81d5978ce",
+        "lean/TsLean/Global.lean": "a9be9a1fdedc1f00",
+        "lean/TsLean/Lib/Clock.lean": "f547c2c8e11b1338",
+        "lean/TsLean/Lib/Date.lean": "fb0663a6a0989ed0",
+        "lean/TsLean/Lib/DateParse.lean": "31bcf688dfd003ac",
+        "lean/TsLean/Lib/DateZone.lean": "b37603c884a0748b",
+        "lean/TsLean/Lib/Effect.lean": "cbac81e353757837",
+        "lean/TsLean/Lib/EffectOracle.lean": "099e78b9a4dcb056",
+        "lean/TsLean/Lib/Json.lean": "91a5806aad52caf8",
+        "lean/TsLean/List.lean": "cfc81e7c48ec6336",
+        "lean/TsLean/Logic.lean": "8c320ddc046c4ee9",
+        "lean/TsLean/Loop.lean": "eafd245f31d4a09c",
+        "lean/TsLean/Map.lean": "b48562a9382f517e",
+        "lean/TsLean/Math.lean": "223e7d218b1c53fa",
+        "lean/TsLean/Nullish.lean": "c1ce1622a5fc78ff",
+        "lean/TsLean/Num.lean": "6887cad77fc67b62",
+        "lean/TsLean/Object.lean": "50a0355cb340dc4f",
+        "lean/TsLean/Oracle.lean": "8553694b7a1f97e9",
+        "lean/TsLean/Regex.lean": "4dae27611fde7a53",
+        "lean/TsLean/Result.lean": "879aa4df15955ffd",
+        "lean/TsLean/Set.lean": "1c458ced952affc3",
+        "lean/TsLean/Spec.lean": "762bfdebfaead0d7",
+        "lean/TsLean/String.lean": "8b3473a32e1568d8",
+        "lean/TsLean/Value.lean": "56fcad414a6b607c",
+        "lean/TsLeanCorpus/External.lean": "766e4d163ab3c1c9",
+        "lean/TsLeanCorpus/Oracle.lean without its modules": "6571c04c2ce5936a",
+        "lean/TsLeanCorpus/Shapes.lean": "f21effdf8a96f5d0",
+        "node": "v26.13.0",
+        "npm:effect@4.0.0-rc.117": "651eefa6a3cc0351",
+        "npm:fast-check@4.10.2": "e3ceda10431fce28",
+        "npm:pure-rand@8.4.2": "19f9dc30463b0716",
+        "packages/cli/src/commands/drt.ts": "e339db7912974f0b",
+        "packages/cli/src/corpus.ts": "94de164fa471d8bc",
+        "packages/cli/src/lean/audit.ts": "b8a77105320d9632",
+        "packages/cli/src/lean/diagnostics.ts": "b9e5ef336cca6e5a",
+        "packages/cli/src/lean/discovery.ts": "8e7bae887438a2ef",
+        "packages/cli/src/lean/helper-watch.ts": "ee092940020406f3",
+        "packages/cli/src/lean/index.ts": "84cb70ff1d82b51b",
+        "packages/cli/src/lean/introspect.ts": "05c724444bedf44f",
+        "packages/cli/src/lean/kernel-audit.ts": "a650fe34a7e803bd",
+        "packages/cli/src/lean/lakefile.ts": "2a1d6cef37b5b87f",
+        "packages/cli/src/lean/recorded.ts": "c3fa30617216f8a3",
+        "packages/cli/src/lean/scenario.ts": "97059f8e0a64bb4b",
+        "packages/cli/src/lean/source-scan.ts": "01343a0ec0e1338a",
+        "packages/cli/src/lean/toolchain.ts": "fad5a071e64a732e",
+        "packages/cli/src/lean/version.ts": "863109bcdda4bca7",
+        "packages/cli/src/lean/workspace.ts": "fabcb25b67423db2",
+        "packages/cli/src/main.ts": "ad2bff5753332617",
+        "packages/cli/src/pipeline/drt-corpus.ts": "a59c7027e21b5cf8",
+        "packages/cli/src/pipeline/layout.ts": "e220a68fd98c0429",
+        "packages/cli/src/pipeline/oracle-build.ts": "0518def698ed5e94",
+        "packages/cli/src/pipeline/steps.ts": "f5e3cb6b6e4d1f3b",
+        "packages/drt/src/arbitrary.ts": "b36ecc122371ebeb",
+        "packages/drt/src/compare.ts": "d995758723249fb7",
+        "packages/drt/src/compile-cache.ts": "41bfb8961071c208",
+        "packages/drt/src/effect-gate.ts": "6b8b1b867fc72d63",
+        "packages/drt/src/effect.ts": "09a558e6155db696",
+        "packages/drt/src/given-time.ts": "4a42c3155763e22f",
+        "packages/drt/src/helper-watch.ts": "ee092940020406f3",
+        "packages/drt/src/index.ts": "8c036e3279967883",
+        "packages/drt/src/probe.ts": "e4db6ddd0a12bc71",
+        "packages/drt/src/run.ts": "ee013b7cfb1ff132",
+        "packages/drt/src/schema.ts": "0fceb832ffd1af00",
+        "packages/drt/src/tsrunner.ts": "0164812b071c450e",
+        "packages/drt/src/zones.ts": "22e29d4c951e764e",
+        "packages/tsir/src/builtins/catalogue.ts": "02b39f96d4fe39ac",
+        "packages/tsir/src/builtins/es/array.ts": "531598a908fd1a25",
+        "packages/tsir/src/builtins/es/collections.ts": "af378181e3e8559a",
+        "packages/tsir/src/builtins/es/constants.ts": "b6a4ea0c1dc741da",
+        "packages/tsir/src/builtins/es/date-regexp.ts": "beb5b5d4f819afcc",
+        "packages/tsir/src/builtins/es/globals.ts": "519e5575744988a6",
+        "packages/tsir/src/builtins/es/index.ts": "6eeb18f2360124f7",
+        "packages/tsir/src/builtins/es/iterators.ts": "22dd5280d2181a68",
+        "packages/tsir/src/builtins/es/math.ts": "d9cd9bce80f1fe9f",
+        "packages/tsir/src/builtins/es/members.ts": "6e64d7355ca6dcd6",
+        "packages/tsir/src/builtins/es/misc.ts": "86784cdb4ef65860",
+        "packages/tsir/src/builtins/es/number.ts": "c184f40f9e26cbe5",
+        "packages/tsir/src/builtins/es/object.ts": "e73885853b78a553",
+        "packages/tsir/src/builtins/es/string.ts": "e66abd12dca4bba4",
+        "packages/tsir/src/builtins/es/typed-arrays.ts": "d07f13166e60e784",
+        "packages/tsir/src/builtins/external-operands.ts": "d8d97a87a0aff5cb",
+        "packages/tsir/src/builtins/flow-facts.ts": "bc87afcf0c9154f8",
+        "packages/tsir/src/builtins/forms.ts": "fa0254d8cbd24cb0",
+        "packages/tsir/src/builtins/index.ts": "ed181d16cab68cb6",
+        "packages/tsir/src/builtins/ref.ts": "3f9835a967e55298",
+        "packages/tsir/src/builtins/regex.ts": "303ec41955af3e4c",
+        "packages/tsir/src/bulk.ts": "8ef007ab4be0e4ad",
+        "packages/tsir/src/canonical.ts": "3be427a49db75e67",
+        "packages/tsir/src/clock.ts": "27d0a24879db0059",
+        "packages/tsir/src/decls.ts": "ee3a3b9dcff741a9",
+        "packages/tsir/src/flows.ts": "a1bce0e234975f20",
+        "packages/tsir/src/goldens.ts": "81b1a1634f12fb42",
+        "packages/tsir/src/groups.ts": "12d4e7053c0bad6a",
+        "packages/tsir/src/ids.ts": "e53a5c607f831fbd",
+        "packages/tsir/src/index.ts": "1b51c143b7d6c885",
+        "packages/tsir/src/schema.ts": "4382eccedec6d26b",
+        "packages/tsir/src/unknown.ts": "85f783a42fbc05bb",
+        "packages/tsir/src/value.ts": "b07ddbde6621ad63",
+        "packages/tsir/src/version.ts": "c3ad67c213acfc97",
+        "packages/tsir/src/walk.ts": "687cfb456d28eb32",
+        "scripts/lib/drt-goldens.mjs": "2003b4e8633d439e",
+        "scripts/lib/drt-mutant-run.mjs": "d450cd851447c303",
+        "scripts/lib/lean-run.mjs": "5ea1c3bc8f5d85b5",
+        "settings": "{\"profile\":\"pr\",\"seed\":1592606800,\"cases\":200}",
+        "the versions of the TSIR": "tsir-goldens/1 tsir/0.20"
+      },
       "2405bf1fdc9a98fd": {
         "lake-manifest.json": "ae7a4381a07b876c",
         "lakefile.toml": "5b94783d352c8721",
@@ -1364,114 +1395,6 @@
         "scripts/lib/lean-run.mjs": "5ea1c3bc8f5d85b5",
         "settings": "{\"profile\":\"pr\",\"seed\":1592606800,\"cases\":200}",
         "the versions of the TSIR": "tsir-goldens/1 tsir/0.20"
-      },
-      "2846d865cf354c27": {
-        "lake-manifest.json": "ae7a4381a07b876c",
-        "lakefile.toml": "5b94783d352c8721",
-        "lean-toolchain": "9a9976764a3a0615",
-        "lean/TsLean.lean": "427150b85106a6c9",
-        "lean/TsLean/Array.lean": "d98674ae0df23d8f",
-        "lean/TsLean/Backward.lean": "38280c4385a9f34e",
-        "lean/TsLean/External.lean": "8ffaf8465470d9ac",
-        "lean/TsLean/Fixpoint.lean": "da15b1b81d5978ce",
-        "lean/TsLean/Global.lean": "a9be9a1fdedc1f00",
-        "lean/TsLean/Lib/Clock.lean": "f547c2c8e11b1338",
-        "lean/TsLean/Lib/Date.lean": "fb0663a6a0989ed0",
-        "lean/TsLean/Lib/DateParse.lean": "31bcf688dfd003ac",
-        "lean/TsLean/Lib/DateZone.lean": "b37603c884a0748b",
-        "lean/TsLean/Lib/Effect.lean": "cbac81e353757837",
-        "lean/TsLean/Lib/EffectOracle.lean": "099e78b9a4dcb056",
-        "lean/TsLean/Lib/Json.lean": "91a5806aad52caf8",
-        "lean/TsLean/List.lean": "cfc81e7c48ec6336",
-        "lean/TsLean/Logic.lean": "8c320ddc046c4ee9",
-        "lean/TsLean/Loop.lean": "eafd245f31d4a09c",
-        "lean/TsLean/Map.lean": "b48562a9382f517e",
-        "lean/TsLean/Math.lean": "223e7d218b1c53fa",
-        "lean/TsLean/Nullish.lean": "c1ce1622a5fc78ff",
-        "lean/TsLean/Num.lean": "6887cad77fc67b62",
-        "lean/TsLean/Object.lean": "50a0355cb340dc4f",
-        "lean/TsLean/Oracle.lean": "e1243fac9a688d42",
-        "lean/TsLean/Regex.lean": "4dae27611fde7a53",
-        "lean/TsLean/Result.lean": "879aa4df15955ffd",
-        "lean/TsLean/Set.lean": "1c458ced952affc3",
-        "lean/TsLean/Spec.lean": "762bfdebfaead0d7",
-        "lean/TsLean/String.lean": "8b3473a32e1568d8",
-        "lean/TsLean/Value.lean": "56fcad414a6b607c",
-        "lean/TsLeanCorpus/Oracle.lean without its modules": "6571c04c2ce5936a",
-        "node": "v26.13.0",
-        "npm:effect@4.0.0-rc.117": "651eefa6a3cc0351",
-        "npm:fast-check@4.10.2": "e3ceda10431fce28",
-        "npm:pure-rand@8.4.2": "19f9dc30463b0716",
-        "packages/cli/src/commands/drt.ts": "4dd74b89a0c7b38d",
-        "packages/cli/src/corpus.ts": "94de164fa471d8bc",
-        "packages/cli/src/lean/audit.ts": "b8a77105320d9632",
-        "packages/cli/src/lean/diagnostics.ts": "b9e5ef336cca6e5a",
-        "packages/cli/src/lean/discovery.ts": "8e7bae887438a2ef",
-        "packages/cli/src/lean/helper-watch.ts": "aa9643dd35f77d3e",
-        "packages/cli/src/lean/index.ts": "84cb70ff1d82b51b",
-        "packages/cli/src/lean/introspect.ts": "05c724444bedf44f",
-        "packages/cli/src/lean/kernel-audit.ts": "a650fe34a7e803bd",
-        "packages/cli/src/lean/lakefile.ts": "2a1d6cef37b5b87f",
-        "packages/cli/src/lean/recorded.ts": "c3fa30617216f8a3",
-        "packages/cli/src/lean/scenario.ts": "97059f8e0a64bb4b",
-        "packages/cli/src/lean/source-scan.ts": "01343a0ec0e1338a",
-        "packages/cli/src/lean/toolchain.ts": "fad5a071e64a732e",
-        "packages/cli/src/lean/version.ts": "863109bcdda4bca7",
-        "packages/cli/src/lean/workspace.ts": "fabcb25b67423db2",
-        "packages/cli/src/main.ts": "ad2bff5753332617",
-        "packages/cli/src/pipeline/drt-corpus.ts": "a59c7027e21b5cf8",
-        "packages/cli/src/pipeline/layout.ts": "e220a68fd98c0429",
-        "packages/cli/src/pipeline/oracle-build.ts": "ea58c3df201b8142",
-        "packages/cli/src/pipeline/steps.ts": "f5e3cb6b6e4d1f3b",
-        "packages/drt/src/arbitrary.ts": "c2d53cc85828c073",
-        "packages/drt/src/compare.ts": "f31d84490e8d4cde",
-        "packages/drt/src/effect-gate.ts": "9edcd4c16e6f2b48",
-        "packages/drt/src/effect.ts": "c07002aa9be65fb3",
-        "packages/drt/src/helper-watch.ts": "aa9643dd35f77d3e",
-        "packages/drt/src/index.ts": "58f75f57989b348b",
-        "packages/drt/src/probe.ts": "e06fa0b6313d5bd9",
-        "packages/drt/src/run.ts": "6993381d67ffe269",
-        "packages/drt/src/schema.ts": "0fceb832ffd1af00",
-        "packages/drt/src/tsrunner.ts": "1ec5a0cfbf4c4524",
-        "packages/drt/src/zones.ts": "22e29d4c951e764e",
-        "packages/tsir/src/builtins/catalogue.ts": "02b39f96d4fe39ac",
-        "packages/tsir/src/builtins/es/array.ts": "531598a908fd1a25",
-        "packages/tsir/src/builtins/es/collections.ts": "af378181e3e8559a",
-        "packages/tsir/src/builtins/es/constants.ts": "b6a4ea0c1dc741da",
-        "packages/tsir/src/builtins/es/date-regexp.ts": "beb5b5d4f819afcc",
-        "packages/tsir/src/builtins/es/globals.ts": "519e5575744988a6",
-        "packages/tsir/src/builtins/es/index.ts": "6eeb18f2360124f7",
-        "packages/tsir/src/builtins/es/iterators.ts": "22dd5280d2181a68",
-        "packages/tsir/src/builtins/es/math.ts": "d9cd9bce80f1fe9f",
-        "packages/tsir/src/builtins/es/members.ts": "6e64d7355ca6dcd6",
-        "packages/tsir/src/builtins/es/misc.ts": "86784cdb4ef65860",
-        "packages/tsir/src/builtins/es/number.ts": "c184f40f9e26cbe5",
-        "packages/tsir/src/builtins/es/object.ts": "e73885853b78a553",
-        "packages/tsir/src/builtins/es/string.ts": "e66abd12dca4bba4",
-        "packages/tsir/src/builtins/es/typed-arrays.ts": "d07f13166e60e784",
-        "packages/tsir/src/builtins/external-operands.ts": "d8d97a87a0aff5cb",
-        "packages/tsir/src/builtins/flow-facts.ts": "bc87afcf0c9154f8",
-        "packages/tsir/src/builtins/forms.ts": "fa0254d8cbd24cb0",
-        "packages/tsir/src/builtins/index.ts": "ed181d16cab68cb6",
-        "packages/tsir/src/builtins/ref.ts": "3f9835a967e55298",
-        "packages/tsir/src/builtins/regex.ts": "303ec41955af3e4c",
-        "packages/tsir/src/bulk.ts": "8ef007ab4be0e4ad",
-        "packages/tsir/src/canonical.ts": "3be427a49db75e67",
-        "packages/tsir/src/clock.ts": "27d0a24879db0059",
-        "packages/tsir/src/decls.ts": "ee3a3b9dcff741a9",
-        "packages/tsir/src/flows.ts": "a1bce0e234975f20",
-        "packages/tsir/src/goldens.ts": "81b1a1634f12fb42",
-        "packages/tsir/src/groups.ts": "12d4e7053c0bad6a",
-        "packages/tsir/src/ids.ts": "e53a5c607f831fbd",
-        "packages/tsir/src/index.ts": "1b51c143b7d6c885",
-        "packages/tsir/src/schema.ts": "4382eccedec6d26b",
-        "packages/tsir/src/unknown.ts": "85f783a42fbc05bb",
-        "packages/tsir/src/value.ts": "748213a6a49291b8",
-        "packages/tsir/src/version.ts": "c3ad67c213acfc97",
-        "packages/tsir/src/walk.ts": "687cfb456d28eb32",
-        "scripts/lib/drt-mutant-run.mjs": "15e4a882d18fcf0f",
-        "scripts/lib/lean-run.mjs": "5ea1c3bc8f5d85b5",
-        "settings": "{\"profile\":\"pr\",\"seed\":1592606800,\"cases\":200}"
       },
       "4033b9b417791d31": {
         "lake-manifest.json": "ae7a4381a07b876c",
@@ -1805,13 +1728,125 @@
         "scripts/lib/drt-mutant-run.mjs": "15e4a882d18fcf0f",
         "scripts/lib/lean-run.mjs": "5ea1c3bc8f5d85b5",
         "settings": "{\"profile\":\"pr\",\"seed\":1592606800,\"cases\":200}"
+      },
+      "8a551d08159ab50b": {
+        "lake-manifest.json": "ae7a4381a07b876c",
+        "lakefile.toml": "5b94783d352c8721",
+        "lean-toolchain": "9a9976764a3a0615",
+        "lean/TsLean.lean": "427150b85106a6c9",
+        "lean/TsLean/Array.lean": "d98674ae0df23d8f",
+        "lean/TsLean/Backward.lean": "38280c4385a9f34e",
+        "lean/TsLean/External.lean": "8ffaf8465470d9ac",
+        "lean/TsLean/Fixpoint.lean": "da15b1b81d5978ce",
+        "lean/TsLean/Global.lean": "a9be9a1fdedc1f00",
+        "lean/TsLean/Lib/Clock.lean": "f547c2c8e11b1338",
+        "lean/TsLean/Lib/Date.lean": "fb0663a6a0989ed0",
+        "lean/TsLean/Lib/DateParse.lean": "31bcf688dfd003ac",
+        "lean/TsLean/Lib/DateZone.lean": "b37603c884a0748b",
+        "lean/TsLean/Lib/Effect.lean": "cbac81e353757837",
+        "lean/TsLean/Lib/EffectOracle.lean": "099e78b9a4dcb056",
+        "lean/TsLean/Lib/Json.lean": "91a5806aad52caf8",
+        "lean/TsLean/List.lean": "cfc81e7c48ec6336",
+        "lean/TsLean/Logic.lean": "8c320ddc046c4ee9",
+        "lean/TsLean/Loop.lean": "eafd245f31d4a09c",
+        "lean/TsLean/Map.lean": "b48562a9382f517e",
+        "lean/TsLean/Math.lean": "223e7d218b1c53fa",
+        "lean/TsLean/Nullish.lean": "c1ce1622a5fc78ff",
+        "lean/TsLean/Num.lean": "6887cad77fc67b62",
+        "lean/TsLean/Object.lean": "50a0355cb340dc4f",
+        "lean/TsLean/Oracle.lean": "8553694b7a1f97e9",
+        "lean/TsLean/Regex.lean": "4dae27611fde7a53",
+        "lean/TsLean/Result.lean": "879aa4df15955ffd",
+        "lean/TsLean/Set.lean": "1c458ced952affc3",
+        "lean/TsLean/Spec.lean": "762bfdebfaead0d7",
+        "lean/TsLean/String.lean": "8b3473a32e1568d8",
+        "lean/TsLean/Value.lean": "56fcad414a6b607c",
+        "lean/TsLeanCorpus/Oracle.lean without its modules": "6571c04c2ce5936a",
+        "node": "v26.13.0",
+        "npm:effect@4.0.0-rc.117": "651eefa6a3cc0351",
+        "npm:fast-check@4.10.2": "e3ceda10431fce28",
+        "npm:pure-rand@8.4.2": "19f9dc30463b0716",
+        "packages/cli/src/commands/drt.ts": "e339db7912974f0b",
+        "packages/cli/src/corpus.ts": "94de164fa471d8bc",
+        "packages/cli/src/lean/audit.ts": "b8a77105320d9632",
+        "packages/cli/src/lean/diagnostics.ts": "b9e5ef336cca6e5a",
+        "packages/cli/src/lean/discovery.ts": "8e7bae887438a2ef",
+        "packages/cli/src/lean/helper-watch.ts": "ee092940020406f3",
+        "packages/cli/src/lean/index.ts": "84cb70ff1d82b51b",
+        "packages/cli/src/lean/introspect.ts": "05c724444bedf44f",
+        "packages/cli/src/lean/kernel-audit.ts": "a650fe34a7e803bd",
+        "packages/cli/src/lean/lakefile.ts": "2a1d6cef37b5b87f",
+        "packages/cli/src/lean/recorded.ts": "c3fa30617216f8a3",
+        "packages/cli/src/lean/scenario.ts": "97059f8e0a64bb4b",
+        "packages/cli/src/lean/source-scan.ts": "01343a0ec0e1338a",
+        "packages/cli/src/lean/toolchain.ts": "fad5a071e64a732e",
+        "packages/cli/src/lean/version.ts": "863109bcdda4bca7",
+        "packages/cli/src/lean/workspace.ts": "fabcb25b67423db2",
+        "packages/cli/src/main.ts": "ad2bff5753332617",
+        "packages/cli/src/pipeline/drt-corpus.ts": "a59c7027e21b5cf8",
+        "packages/cli/src/pipeline/layout.ts": "e220a68fd98c0429",
+        "packages/cli/src/pipeline/oracle-build.ts": "0518def698ed5e94",
+        "packages/cli/src/pipeline/steps.ts": "f5e3cb6b6e4d1f3b",
+        "packages/drt/src/arbitrary.ts": "b36ecc122371ebeb",
+        "packages/drt/src/compare.ts": "d995758723249fb7",
+        "packages/drt/src/compile-cache.ts": "41bfb8961071c208",
+        "packages/drt/src/effect-gate.ts": "6b8b1b867fc72d63",
+        "packages/drt/src/effect.ts": "09a558e6155db696",
+        "packages/drt/src/given-time.ts": "4a42c3155763e22f",
+        "packages/drt/src/helper-watch.ts": "ee092940020406f3",
+        "packages/drt/src/index.ts": "8c036e3279967883",
+        "packages/drt/src/probe.ts": "e4db6ddd0a12bc71",
+        "packages/drt/src/run.ts": "ee013b7cfb1ff132",
+        "packages/drt/src/schema.ts": "0fceb832ffd1af00",
+        "packages/drt/src/tsrunner.ts": "0164812b071c450e",
+        "packages/drt/src/zones.ts": "22e29d4c951e764e",
+        "packages/tsir/src/builtins/catalogue.ts": "02b39f96d4fe39ac",
+        "packages/tsir/src/builtins/es/array.ts": "531598a908fd1a25",
+        "packages/tsir/src/builtins/es/collections.ts": "af378181e3e8559a",
+        "packages/tsir/src/builtins/es/constants.ts": "b6a4ea0c1dc741da",
+        "packages/tsir/src/builtins/es/date-regexp.ts": "beb5b5d4f819afcc",
+        "packages/tsir/src/builtins/es/globals.ts": "519e5575744988a6",
+        "packages/tsir/src/builtins/es/index.ts": "6eeb18f2360124f7",
+        "packages/tsir/src/builtins/es/iterators.ts": "22dd5280d2181a68",
+        "packages/tsir/src/builtins/es/math.ts": "d9cd9bce80f1fe9f",
+        "packages/tsir/src/builtins/es/members.ts": "6e64d7355ca6dcd6",
+        "packages/tsir/src/builtins/es/misc.ts": "86784cdb4ef65860",
+        "packages/tsir/src/builtins/es/number.ts": "c184f40f9e26cbe5",
+        "packages/tsir/src/builtins/es/object.ts": "e73885853b78a553",
+        "packages/tsir/src/builtins/es/string.ts": "e66abd12dca4bba4",
+        "packages/tsir/src/builtins/es/typed-arrays.ts": "d07f13166e60e784",
+        "packages/tsir/src/builtins/external-operands.ts": "d8d97a87a0aff5cb",
+        "packages/tsir/src/builtins/flow-facts.ts": "bc87afcf0c9154f8",
+        "packages/tsir/src/builtins/forms.ts": "fa0254d8cbd24cb0",
+        "packages/tsir/src/builtins/index.ts": "ed181d16cab68cb6",
+        "packages/tsir/src/builtins/ref.ts": "3f9835a967e55298",
+        "packages/tsir/src/builtins/regex.ts": "303ec41955af3e4c",
+        "packages/tsir/src/bulk.ts": "8ef007ab4be0e4ad",
+        "packages/tsir/src/canonical.ts": "3be427a49db75e67",
+        "packages/tsir/src/clock.ts": "27d0a24879db0059",
+        "packages/tsir/src/decls.ts": "ee3a3b9dcff741a9",
+        "packages/tsir/src/flows.ts": "a1bce0e234975f20",
+        "packages/tsir/src/goldens.ts": "81b1a1634f12fb42",
+        "packages/tsir/src/groups.ts": "12d4e7053c0bad6a",
+        "packages/tsir/src/ids.ts": "e53a5c607f831fbd",
+        "packages/tsir/src/index.ts": "1b51c143b7d6c885",
+        "packages/tsir/src/schema.ts": "4382eccedec6d26b",
+        "packages/tsir/src/unknown.ts": "85f783a42fbc05bb",
+        "packages/tsir/src/value.ts": "b07ddbde6621ad63",
+        "packages/tsir/src/version.ts": "c3ad67c213acfc97",
+        "packages/tsir/src/walk.ts": "687cfb456d28eb32",
+        "scripts/lib/drt-goldens.mjs": "2003b4e8633d439e",
+        "scripts/lib/drt-mutant-run.mjs": "d450cd851447c303",
+        "scripts/lib/lean-run.mjs": "5ea1c3bc8f5d85b5",
+        "settings": "{\"profile\":\"pr\",\"seed\":1592606800,\"cases\":200}",
+        "the versions of the TSIR": "tsir-goldens/1 tsir/0.20"
       }
     }
   },
   "totals": {
-    "mutants": 600,
-    "killed": 559,
-    "killedNightly": 13,
+    "mutants": 602,
+    "killed": 561,
+    "killedNightly": 15,
     "survived": 0,
     "equivalent": 34,
     "uncompared": 0,
@@ -1821,7 +1856,7 @@
     "errors": 0,
     "wrongEquivalenceClaims": 0,
     "staleEquivalenceClaims": 0,
-    "killRate": 93.17
+    "killRate": 93.19
   },
   "byOperator": {
     "code-point-sort": {
@@ -1947,6 +1982,16 @@
     "str-eq-negate": {
       "mutants": 37,
       "killed": 37,
+      "survived": 0
+    },
+    "unknown-includes-no-nan": {
+      "mutants": 1,
+      "killed": 1,
+      "survived": 0
+    },
+    "unknown-includes-nullish": {
+      "mutants": 1,
+      "killed": 1,
       "survived": 0
     }
   },
@@ -7102,17 +7147,17 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 102,
+        "agree": 108,
         "outside": 0,
-        "divergences": 98,
+        "divergences": 92,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 2,
-        "occurrences": 98,
+        "casesToDetect": 1,
+        "occurrences": 92,
         "minimalInput": [
           {
             "map": [
@@ -7126,7 +7171,11 @@
           },
           {
             "arr": [
-              "a.*"
+              {
+                "utf16": [
+                  55296
+                ]
+              }
             ]
           }
         ],
@@ -7135,9 +7184,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "b6e72d341d8f5783",
+        "mutation": "387101006a4af08b",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7154,42 +7203,46 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 112,
+        "agree": 118,
         "outside": 0,
-        "divergences": 88,
+        "divergences": 82,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 2,
-        "occurrences": 88,
+        "casesToDetect": 1,
+        "occurrences": 82,
         "minimalInput": [
           {
             "map": [
               [
-                "toString",
+                "a",
                 {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              "toString.*"
+              {
+                "utf16": [
+                  55296
+                ]
+              }
             ]
           }
         ],
         "node": "ok {\"map\":[]}",
-        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"map\":[]}]]}}"
+        "lean": "{\"ok\":{\"map\":[[\"a\",{\"arr\":[]}]]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "bbc2c6f5a67e12a9",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7206,9 +7259,9 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 146,
+        "agree": 162,
         "outside": 0,
-        "divergences": 54,
+        "divergences": 38,
         "flaky": 0,
         "harness": 0
       },
@@ -7216,14 +7269,14 @@
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
         "casesToDetect": 3,
-        "occurrences": 54,
+        "occurrences": 38,
         "minimalInput": [
           {
             "map": [
               [
                 "a",
                 {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
@@ -7234,14 +7287,14 @@
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[]}]]}",
+        "node": "ok {\"map\":[[\"a\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "079d458ad9b9d0f2",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7258,17 +7311,17 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 64,
+        "agree": 71,
         "outside": 0,
-        "divergences": 136,
+        "divergences": 129,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 2,
-        "occurrences": 136,
+        "casesToDetect": 1,
+        "occurrences": 129,
         "minimalInput": [
           {
             "map": [
@@ -7291,7 +7344,7 @@
       "key": {
         "mutation": "17675bd50ecb8c37",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7308,49 +7361,42 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 187,
+        "agree": 184,
         "outside": 0,
-        "divergences": 13,
+        "divergences": 16,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 6,
-        "occurrences": 13,
+        "casesToDetect": 2,
+        "occurrences": 16,
         "minimalInput": [
           {
             "map": [
               [
-                "a",
+                "**",
                 {
-                  "map": []
-                }
-              ],
-              [
-                "toString",
-                {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              "toString.**",
-              "a"
+              "**"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[]}],[\"toString\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"a\",{\"map\":[]}]]}}"
+        "node": "ok {\"map\":[[\"**\",{\"arr\":[]}]]}",
+        "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
-        "mutation": "1f8061f66668a4ad",
+        "mutation": "afd3e0e2f8ba8548",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7367,49 +7413,42 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 187,
+        "agree": 184,
         "outside": 0,
-        "divergences": 13,
+        "divergences": 16,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 6,
-        "occurrences": 13,
+        "casesToDetect": 2,
+        "occurrences": 16,
         "minimalInput": [
           {
             "map": [
               [
-                "a",
+                "**",
                 {
-                  "map": []
-                }
-              ],
-              [
-                "toString",
-                {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              "toString.**",
-              "a"
+              "**"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[]}],[\"toString\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"a\",{\"map\":[]}]]}}"
+        "node": "ok {\"map\":[[\"**\",{\"arr\":[]}]]}",
+        "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "1834447f648e6877",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7426,49 +7465,42 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 187,
+        "agree": 184,
         "outside": 0,
-        "divergences": 13,
+        "divergences": 16,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 6,
-        "occurrences": 13,
+        "casesToDetect": 2,
+        "occurrences": 16,
         "minimalInput": [
           {
             "map": [
               [
-                "a",
+                "**",
                 {
-                  "map": []
-                }
-              ],
-              [
-                "toString",
-                {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              "toString.**",
-              "a"
+              "**"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[]}],[\"toString\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"a\",{\"map\":[]}]]}}"
+        "node": "ok {\"map\":[[\"**\",{\"arr\":[]}]]}",
+        "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "5bb0609d7e9130fd",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7485,49 +7517,42 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 187,
+        "agree": 184,
         "outside": 0,
-        "divergences": 13,
+        "divergences": 16,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 6,
-        "occurrences": 13,
+        "casesToDetect": 2,
+        "occurrences": 16,
         "minimalInput": [
           {
             "map": [
               [
-                "a",
+                "**",
                 {
-                  "map": []
-                }
-              ],
-              [
-                "toString",
-                {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              "toString.**",
-              "a"
+              "**"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[]}],[\"toString\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"a\",{\"map\":[]}]]}}"
+        "node": "ok {\"map\":[[\"**\",{\"arr\":[]}]]}",
+        "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "2776d5072fac1797",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7544,49 +7569,42 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 187,
+        "agree": 184,
         "outside": 0,
-        "divergences": 13,
+        "divergences": 16,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 6,
-        "occurrences": 13,
+        "casesToDetect": 2,
+        "occurrences": 16,
         "minimalInput": [
           {
             "map": [
               [
-                "a",
+                "**",
                 {
-                  "map": []
-                }
-              ],
-              [
-                "toString",
-                {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              "toString.**",
-              "a"
+              "**"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[]}],[\"toString\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"a\",{\"map\":[]}]]}}"
+        "node": "ok {\"map\":[[\"**\",{\"arr\":[]}]]}",
+        "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "899f2447d1eff727",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7603,49 +7621,42 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 187,
+        "agree": 184,
         "outside": 0,
-        "divergences": 13,
+        "divergences": 16,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 6,
-        "occurrences": 13,
+        "casesToDetect": 2,
+        "occurrences": 16,
         "minimalInput": [
           {
             "map": [
               [
-                "a",
+                "**",
                 {
-                  "map": []
-                }
-              ],
-              [
-                "toString",
-                {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              "toString.**",
-              "a"
+              "**"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[]}],[\"toString\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"a\",{\"map\":[]}]]}}"
+        "node": "ok {\"map\":[[\"**\",{\"arr\":[]}]]}",
+        "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "86cef2f0174cd79d",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7662,17 +7673,17 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 102,
+        "agree": 107,
         "outside": 0,
-        "divergences": 98,
+        "divergences": 93,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 2,
-        "occurrences": 98,
+        "casesToDetect": 1,
+        "occurrences": 93,
         "minimalInput": [
           {
             "map": [
@@ -7686,7 +7697,11 @@
           },
           {
             "arr": [
-              "a.*"
+              {
+                "utf16": [
+                  55296
+                ]
+              }
             ]
           }
         ],
@@ -7697,7 +7712,7 @@
       "key": {
         "mutation": "48d26af8c2e214cd",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7714,9 +7729,9 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 131,
+        "agree": 150,
         "outside": 0,
-        "divergences": 69,
+        "divergences": 50,
         "flaky": 0,
         "harness": 0
       },
@@ -7724,14 +7739,14 @@
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
         "casesToDetect": 3,
-        "occurrences": 69,
+        "occurrences": 50,
         "minimalInput": [
           {
             "map": [
               [
                 "a",
                 {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
@@ -7742,14 +7757,14 @@
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[]}]]}",
+        "node": "ok {\"map\":[[\"a\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "b4da9e177f83a7dd",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7766,9 +7781,9 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 131,
+        "agree": 150,
         "outside": 0,
-        "divergences": 69,
+        "divergences": 50,
         "flaky": 0,
         "harness": 0
       },
@@ -7776,14 +7791,14 @@
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
         "casesToDetect": 3,
-        "occurrences": 69,
+        "occurrences": 50,
         "minimalInput": [
           {
             "map": [
               [
                 "a",
                 {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
@@ -7794,14 +7809,14 @@
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[]}]]}",
+        "node": "ok {\"map\":[[\"a\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "c593bfe03313076b",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7818,9 +7833,9 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 131,
+        "agree": 150,
         "outside": 0,
-        "divergences": 69,
+        "divergences": 50,
         "flaky": 0,
         "harness": 0
       },
@@ -7828,14 +7843,14 @@
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
         "casesToDetect": 3,
-        "occurrences": 69,
+        "occurrences": 50,
         "minimalInput": [
           {
             "map": [
               [
                 "a",
                 {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
@@ -7846,14 +7861,14 @@
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[]}]]}",
+        "node": "ok {\"map\":[[\"a\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "6b5e7a1770f8c83e",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7870,24 +7885,24 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 188,
+        "agree": 180,
         "outside": 0,
-        "divergences": 12,
+        "divergences": 20,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 2,
-        "occurrences": 12,
+        "casesToDetect": 10,
+        "occurrences": 20,
         "minimalInput": [
           {
             "map": [
               [
                 "toString",
                 {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
@@ -7899,13 +7914,13 @@
           }
         ],
         "node": "ok {\"map\":[]}",
-        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"map\":[]}]]}}"
+        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"arr\":[]}]]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "8630f317b81abd50",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7922,9 +7937,9 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 131,
+        "agree": 150,
         "outside": 0,
-        "divergences": 69,
+        "divergences": 50,
         "flaky": 0,
         "harness": 0
       },
@@ -7932,14 +7947,14 @@
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
         "casesToDetect": 3,
-        "occurrences": 69,
+        "occurrences": 50,
         "minimalInput": [
           {
             "map": [
               [
                 "a",
                 {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
@@ -7950,14 +7965,14 @@
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[]}]]}",
+        "node": "ok {\"map\":[[\"a\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "7ce651ab69ef5464",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -7974,8 +7989,8 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 47,
-        "outside": 153,
+        "agree": 58,
+        "outside": 142,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -7984,17 +7999,17 @@
         "key": "v:apps/field-path-project.ts#project",
         "kind": "outside-drift",
         "casesToDetect": null,
-        "occurrences": 153,
+        "occurrences": 142,
         "minimalInput": null,
         "node": null,
         "lean": null
       },
-      "detail": "v:apps/field-path-project.ts#project: fail:unsupported 0 -> 153",
+      "detail": "v:apps/field-path-project.ts#project: fail:unsupported 0 -> 142",
       "equivalence": null,
       "key": {
         "mutation": "7f004054ea9f84a9",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -8011,22 +8026,28 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 191,
+        "agree": 189,
         "outside": 0,
-        "divergences": 9,
+        "divergences": 11,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 6,
-        "occurrences": 9,
+        "casesToDetect": 24,
+        "occurrences": 11,
         "minimalInput": [
           {
             "map": [
               [
-                "",
+                "a",
+                {
+                  "map": []
+                }
+              ],
+              [
+                "id",
                 {
                   "map": [
                     [
@@ -8037,44 +8058,23 @@
                     ]
                   ]
                 }
-              ],
-              [
-                "a",
-                {
-                  "map": [
-                    [
-                      "",
-                      {
-                        "map": [
-                          [
-                            "a",
-                            {
-                              "map": []
-                            }
-                          ]
-                        ]
-                      }
-                    ]
-                  ]
-                }
               ]
             ]
           },
           {
             "arr": [
-              ".*",
-              "a"
+              "id.*"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"\",{\"map\":[[\"a\",{\"map\":[]}]]}],[\"a\",{\"map\":[[\"\",{\"map\":[[\"a\",{\"map\":[]}]]}]]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"a\",{\"map\":[[\"\",{\"map\":[[\"a\",{\"map\":[]}]]}]]}]]}}"
+        "node": "ok {\"map\":[[\"id\",{\"map\":[[\"a\",{\"map\":[]}]]}]]}",
+        "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "54d6af12ec1e74d7",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -8112,7 +8112,7 @@
       "key": {
         "mutation": "242285efd7cfdee2",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -8150,7 +8150,7 @@
       "key": {
         "mutation": "f4e16f1629cf20bf",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -8188,7 +8188,7 @@
       "key": {
         "mutation": "00b70cb168281fa8",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -8226,7 +8226,7 @@
       "key": {
         "mutation": "f3086ac66666b12f",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -8243,17 +8243,17 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 64,
+        "agree": 63,
         "outside": 0,
-        "divergences": 136,
+        "divergences": 137,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 2,
-        "occurrences": 136,
+        "casesToDetect": 1,
+        "occurrences": 137,
         "minimalInput": [
           {
             "map": [
@@ -8276,7 +8276,7 @@
       "key": {
         "mutation": "0fd84e1855143532",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -8293,42 +8293,42 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 130,
+        "agree": 137,
         "outside": 0,
-        "divergences": 70,
+        "divergences": 63,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1,
-        "occurrences": 70,
+        "casesToDetect": 3,
+        "occurrences": 63,
         "minimalInput": [
           {
             "map": [
               [
-                "toString",
+                "a",
                 {
-                  "int": "-1"
+                  "arr": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              "toString"
+              "a"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"toString\",{\"int\":\"-1\"}]]}",
+        "node": "ok {\"map\":[[\"a\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "9be053fa509e3359",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -8366,7 +8366,7 @@
       "key": {
         "mutation": "2f4a33f1007092f7",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -8404,7 +8404,7 @@
       "key": {
         "mutation": "2f4a33f1007092f7",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -8442,7 +8442,7 @@
       "key": {
         "mutation": "0bfb0d709936b5de",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -8480,7 +8480,7 @@
       "key": {
         "mutation": "ee75be0a01d8460c",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -8496,31 +8496,21 @@
         "apps/field-path-project.ts"
       ],
       "run": {
-        "cases": 200,
-        "agree": 199,
+        "cases": 6025,
+        "agree": 6016,
         "outside": 0,
-        "divergences": 1,
+        "divergences": 9,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 9,
-        "occurrences": 1,
+        "casesToDetect": 1473,
+        "occurrences": 9,
         "minimalInput": [
           {
             "map": [
-              [
-                "a",
-                {
-                  "arr": []
-                }
-              ],
-              [
-                "b",
-                "😀"
-              ],
               [
                 "*",
                 {
@@ -8528,7 +8518,7 @@
                     [
                       "toString",
                       {
-                        "arr": []
+                        "map": []
                       }
                     ]
                   ]
@@ -8538,18 +8528,28 @@
           },
           {
             "arr": [
-              "*.toString"
+              "*",
+              "toString"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"*\",{\"map\":[[\"toString\",{\"arr\":[]}]]}]]}",
-        "lean": "{\"ok\":{\"map\":[]}}"
+        "node": "ok {\"map\":[[\"*\",{\"map\":[]}]]}",
+        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"toString\",{\"map\":[]}]]}]]}}"
+      },
+      "profile": "nightly",
+      "pr": {
+        "cases": 200,
+        "agree": 200,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
       },
       "equivalence": null,
       "key": {
-        "mutation": "bdc0f8e69cbd6d39",
-        "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "mutation": "12648c1cf92e7e5a",
+        "program": "84d7f3d251623f9b",
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -8566,320 +8566,28 @@
       ],
       "run": {
         "cases": 6025,
-        "agree": 6019,
+        "agree": 6016,
         "outside": 0,
-        "divergences": 6,
+        "divergences": 9,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 311,
-        "occurrences": 6,
+        "casesToDetect": 1473,
+        "occurrences": 9,
         "minimalInput": [
           {
             "map": [
-              [
-                "toString",
-                {
-                  "arr": [
-                    {
-                      "map": [
-                        [
-                          "",
-                          {
-                            "utf16": [
-                              55296
-                            ]
-                          }
-                        ]
-                      ]
-                    },
-                    {
-                      "map": [
-                        [
-                          "",
-                          {
-                            "map": [
-                              [
-                                "a",
-                                ""
-                              ]
-                            ]
-                          }
-                        ]
-                      ]
-                    }
-                  ]
-                }
-              ],
               [
                 "*",
                 {
                   "map": [
                     [
-                      "2",
-                      {
-                        "arr": [
-                          {
-                            "arr": [
-                              {
-                                "map": [
-                                  [
-                                    "a",
-                                    {
-                                      "undef": true
-                                    }
-                                  ]
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "map": [
-                              [
-                                "toString",
-                                {
-                                  "map": [
-                                    [
-                                      "",
-                                      {
-                                        "utf16": [
-                                          56320
-                                        ]
-                                      }
-                                    ],
-                                    [
-                                      "__proto__",
-                                      "`*"
-                                    ],
-                                    [
-                                      "*",
-                                      {
-                                        "utf16": [
-                                          55444
-                                        ]
-                                      }
-                                    ]
-                                  ]
-                                }
-                              ]
-                            ]
-                          },
-                          {
-                            "arr": [
-                              {
-                                "map": [
-                                  [
-                                    "0",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "10",
-                                    false
-                                  ],
-                                  [
-                                    "__proto__",
-                                    {
-                                      "undef": true
-                                    }
-                                  ]
-                                ]
-                              },
-                              {
-                                "map": [
-                                  [
-                                    {
-                                      "utf16": [
-                                        55296
-                                      ]
-                                    },
-                                    {
-                                      "frac": "0.5"
-                                    }
-                                  ],
-                                  [
-                                    "id",
-                                    "ja7n{@Hj}0"
-                                  ],
-                                  [
-                                    "a",
-                                    "+Inf"
-                                  ],
-                                  [
-                                    "valueOf",
-                                    {
-                                      "null": true
-                                    }
-                                  ]
-                                ]
-                              },
-                              {
-                                "map": [
-                                  [
-                                    "b",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "undefined",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "a",
-                                    "𝒜😀🄰"
-                                  ]
-                                ]
-                              },
-                              {
-                                "map": [
-                                  [
-                                    "b",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "toString",
-                                    {
-                                      "int": "41508241279618598943320573517164088866578692401330022003998215545387694836398106740394599234040483110058309497537450652052170323724775149470791999220212760517491270759198212933866684604295929659392"
-                                    }
-                                  ]
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ],
-                    [
                       "toString",
                       {
-                        "arr": []
-                      }
-                    ],
-                    [
-                      "id",
-                      {
                         "map": []
-                      }
-                    ]
-                  ]
-                }
-              ],
-              [
-                "b",
-                {
-                  "map": [
-                    [
-                      "object",
-                      {
-                        "arr": [
-                          {
-                            "arr": [
-                              {
-                                "map": [
-                                  [
-                                    "id",
-                                    {
-                                      "null": true
-                                    }
-                                  ]
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ],
-                    [
-                      {
-                        "utf16": [
-                          43,
-                          73,
-                          110,
-                          102
-                        ]
-                      },
-                      {
-                        "arr": [
-                          {
-                            "frac": "-2.6334378779656002e-83"
-                          }
-                        ]
-                      }
-                    ],
-                    [
-                      "",
-                      {
-                        "map": [
-                          [
-                            "𝒜",
-                            {
-                              "map": [
-                                [
-                                  "�",
-                                  {
-                                    "arr": [
-                                      {
-                                        "frac": "2.1680071532163243e-267"
-                                      }
-                                    ]
-                                  }
-                                ],
-                                [
-                                  "id",
-                                  {
-                                    "map": [
-                                      [
-                                        "0",
-                                        {
-                                          "int": "-1"
-                                        }
-                                      ],
-                                      [
-                                        "b",
-                                        "NaN"
-                                      ],
-                                      [
-                                        {
-                                          "utf16": [
-                                            57330
-                                          ]
-                                        },
-                                        {
-                                          "int": "18811856854004189046290276781246349387465629898988308327435537788221524831439844384472105230296269648466462682120192"
-                                        }
-                                      ],
-                                      [
-                                        "bigint",
-                                        false
-                                      ]
-                                    ]
-                                  }
-                                ],
-                                [
-                                  "b",
-                                  {
-                                    "arr": []
-                                  }
-                                ],
-                                [
-                                  "é",
-                                  {
-                                    "map": []
-                                  }
-                                ]
-                              ]
-                            }
-                          ]
-                        ]
                       }
                     ]
                   ]
@@ -8889,14 +8597,13 @@
           },
           {
             "arr": [
-              "#+Oj",
               "*",
-              "id"
+              "toString"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"toString\",{\"arr\":[{\"map\":[[\"\",{\"utf16\":[55296]}]]},{\"map\":[[\"\",{\"map\":[[\"a\",\"\"]]}]]}]}],[\"*\",{\"map\":[]}],[\"b\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"arr\":[{\"map\":[[\"\",{\"utf16\":[55296]}]]},{\"map\":[[\"\",{\"map\":[[\"a\",\"\"]]}]]}]}],[\"*\",{\"map\":[[\"2\",{\"arr\":[{\"arr\":[{\"map\":[[\"a\",{\"undef\":true}]]}]},{\"map\":[[\"toString\",{\"map\":[[\"\",{\"utf16\":[56320]}],[\"__proto__\",\"`*\"],[\"*\",{\"utf16\":[55444]}]]}]]},{\"arr\":[{\"map\":[[\"0\",{\"undef\":true}],[\"10\",false],[\"__proto__\",{\"undef\":true}]]},{\"map\":[[{\"utf16\":[55296]},{\"frac\":\"\"}],[\"id\",\"ja7n{@Hj}0\"],[\"a\",\"+Inf\"],[\"valueOf\",{\"null\":true}]]},{\"map\":[[\"b\",{\"undef\":true}],[\"undefined\",{\"undef\":true}],[\"a\",\"𝒜😀🄰\"]]},{\"map\":[[\"b\",{\"undef\":true}],[\"toString\",{\"int\":\"41508241279618598943320573517164088866578692401330022003998215545387694836398106740394599234040483110058309497537450652052170323724775149470791999220212760517491270759198212933866684604295929659392\"}]]}]}]}],[\"toString\",{\"arr\":[]}],[\"id\",{\"map\":[]}]]}],[\"b\",{\"map\":[]}]]}}"
+        "node": "ok {\"map\":[[\"*\",{\"map\":[]}]]}",
+        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"toString\",{\"map\":[]}]]}]]}}"
       },
       "profile": "nightly",
       "pr": {
@@ -8911,7 +8618,7 @@
       "key": {
         "mutation": "7777fe0e7afdf55e",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -8928,320 +8635,28 @@
       ],
       "run": {
         "cases": 6025,
-        "agree": 6021,
+        "agree": 6022,
         "outside": 0,
-        "divergences": 4,
+        "divergences": 3,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 311,
-        "occurrences": 4,
+        "casesToDetect": 1473,
+        "occurrences": 3,
         "minimalInput": [
           {
             "map": [
-              [
-                "toString",
-                {
-                  "arr": [
-                    {
-                      "map": [
-                        [
-                          "",
-                          {
-                            "utf16": [
-                              55296
-                            ]
-                          }
-                        ]
-                      ]
-                    },
-                    {
-                      "map": [
-                        [
-                          "",
-                          {
-                            "map": [
-                              [
-                                "a",
-                                ""
-                              ]
-                            ]
-                          }
-                        ]
-                      ]
-                    }
-                  ]
-                }
-              ],
               [
                 "*",
                 {
                   "map": [
                     [
-                      "2",
-                      {
-                        "arr": [
-                          {
-                            "arr": [
-                              {
-                                "map": [
-                                  [
-                                    "a",
-                                    {
-                                      "undef": true
-                                    }
-                                  ]
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "map": [
-                              [
-                                "toString",
-                                {
-                                  "map": [
-                                    [
-                                      "",
-                                      {
-                                        "utf16": [
-                                          56320
-                                        ]
-                                      }
-                                    ],
-                                    [
-                                      "__proto__",
-                                      "`*"
-                                    ],
-                                    [
-                                      "*",
-                                      {
-                                        "utf16": [
-                                          55444
-                                        ]
-                                      }
-                                    ]
-                                  ]
-                                }
-                              ]
-                            ]
-                          },
-                          {
-                            "arr": [
-                              {
-                                "map": [
-                                  [
-                                    "0",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "10",
-                                    false
-                                  ],
-                                  [
-                                    "__proto__",
-                                    {
-                                      "undef": true
-                                    }
-                                  ]
-                                ]
-                              },
-                              {
-                                "map": [
-                                  [
-                                    {
-                                      "utf16": [
-                                        55296
-                                      ]
-                                    },
-                                    {
-                                      "frac": "0.5"
-                                    }
-                                  ],
-                                  [
-                                    "id",
-                                    "ja7n{@Hj}0"
-                                  ],
-                                  [
-                                    "a",
-                                    "+Inf"
-                                  ],
-                                  [
-                                    "valueOf",
-                                    {
-                                      "null": true
-                                    }
-                                  ]
-                                ]
-                              },
-                              {
-                                "map": [
-                                  [
-                                    "b",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "undefined",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "a",
-                                    "𝒜😀🄰"
-                                  ]
-                                ]
-                              },
-                              {
-                                "map": [
-                                  [
-                                    "b",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "toString",
-                                    {
-                                      "int": "41508241279618598943320573517164088866578692401330022003998215545387694836398106740394599234040483110058309497537450652052170323724775149470791999220212760517491270759198212933866684604295929659392"
-                                    }
-                                  ]
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ],
-                    [
                       "toString",
                       {
-                        "arr": []
-                      }
-                    ],
-                    [
-                      "id",
-                      {
                         "map": []
-                      }
-                    ]
-                  ]
-                }
-              ],
-              [
-                "b",
-                {
-                  "map": [
-                    [
-                      "object",
-                      {
-                        "arr": [
-                          {
-                            "arr": [
-                              {
-                                "map": [
-                                  [
-                                    "id",
-                                    {
-                                      "null": true
-                                    }
-                                  ]
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ],
-                    [
-                      {
-                        "utf16": [
-                          43,
-                          73,
-                          110,
-                          102
-                        ]
-                      },
-                      {
-                        "arr": [
-                          {
-                            "frac": "-2.6334378779656002e-83"
-                          }
-                        ]
-                      }
-                    ],
-                    [
-                      "",
-                      {
-                        "map": [
-                          [
-                            "𝒜",
-                            {
-                              "map": [
-                                [
-                                  "�",
-                                  {
-                                    "arr": [
-                                      {
-                                        "frac": "2.1680071532163243e-267"
-                                      }
-                                    ]
-                                  }
-                                ],
-                                [
-                                  "id",
-                                  {
-                                    "map": [
-                                      [
-                                        "0",
-                                        {
-                                          "int": "-1"
-                                        }
-                                      ],
-                                      [
-                                        "b",
-                                        "NaN"
-                                      ],
-                                      [
-                                        {
-                                          "utf16": [
-                                            57330
-                                          ]
-                                        },
-                                        {
-                                          "int": "18811856854004189046290276781246349387465629898988308327435537788221524831439844384472105230296269648466462682120192"
-                                        }
-                                      ],
-                                      [
-                                        "bigint",
-                                        false
-                                      ]
-                                    ]
-                                  }
-                                ],
-                                [
-                                  "b",
-                                  {
-                                    "arr": []
-                                  }
-                                ],
-                                [
-                                  "é",
-                                  {
-                                    "map": []
-                                  }
-                                ]
-                              ]
-                            }
-                          ]
-                        ]
                       }
                     ]
                   ]
@@ -9251,14 +8666,13 @@
           },
           {
             "arr": [
-              "#+Oj",
               "*",
-              "id"
+              "toString"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"toString\",{\"arr\":[{\"map\":[[\"\",{\"utf16\":[55296]}]]},{\"map\":[[\"\",{\"map\":[[\"a\",\"\"]]}]]}]}],[\"*\",{\"map\":[]}],[\"b\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"arr\":[{\"map\":[[\"\",{\"utf16\":[55296]}]]},{\"map\":[[\"\",{\"map\":[[\"a\",\"\"]]}]]}]}],[\"*\",{\"map\":[[\"2\",{\"arr\":[{\"arr\":[{\"map\":[[\"a\",{\"undef\":true}]]}]},{\"map\":[[\"toString\",{\"map\":[[\"\",{\"utf16\":[56320]}],[\"__proto__\",\"`*\"],[\"*\",{\"utf16\":[55444]}]]}]]},{\"arr\":[{\"map\":[[\"0\",{\"undef\":true}],[\"10\",false],[\"__proto__\",{\"undef\":true}]]},{\"map\":[[{\"utf16\":[55296]},{\"frac\":\"\"}],[\"id\",\"ja7n{@Hj}0\"],[\"a\",\"+Inf\"],[\"valueOf\",{\"null\":true}]]},{\"map\":[[\"b\",{\"undef\":true}],[\"undefined\",{\"undef\":true}],[\"a\",\"𝒜😀🄰\"]]},{\"map\":[[\"b\",{\"undef\":true}],[\"toString\",{\"int\":\"41508241279618598943320573517164088866578692401330022003998215545387694836398106740394599234040483110058309497537450652052170323724775149470791999220212760517491270759198212933866684604295929659392\"}]]}]}]}],[\"toString\",{\"arr\":[]}],[\"id\",{\"map\":[]}]]}],[\"b\",{\"map\":[]}]]}}"
+        "node": "ok {\"map\":[[\"*\",{\"map\":[]}]]}",
+        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"toString\",{\"map\":[]}]]}]]}}"
       },
       "profile": "nightly",
       "pr": {
@@ -9273,7 +8687,7 @@
       "key": {
         "mutation": "184d14bef426858b",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -9290,320 +8704,28 @@
       ],
       "run": {
         "cases": 6025,
-        "agree": 6021,
+        "agree": 6022,
         "outside": 0,
-        "divergences": 4,
+        "divergences": 3,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 311,
-        "occurrences": 4,
+        "casesToDetect": 1473,
+        "occurrences": 3,
         "minimalInput": [
           {
             "map": [
-              [
-                "toString",
-                {
-                  "arr": [
-                    {
-                      "map": [
-                        [
-                          "",
-                          {
-                            "utf16": [
-                              55296
-                            ]
-                          }
-                        ]
-                      ]
-                    },
-                    {
-                      "map": [
-                        [
-                          "",
-                          {
-                            "map": [
-                              [
-                                "a",
-                                ""
-                              ]
-                            ]
-                          }
-                        ]
-                      ]
-                    }
-                  ]
-                }
-              ],
               [
                 "*",
                 {
                   "map": [
                     [
-                      "2",
-                      {
-                        "arr": [
-                          {
-                            "arr": [
-                              {
-                                "map": [
-                                  [
-                                    "a",
-                                    {
-                                      "undef": true
-                                    }
-                                  ]
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "map": [
-                              [
-                                "toString",
-                                {
-                                  "map": [
-                                    [
-                                      "",
-                                      {
-                                        "utf16": [
-                                          56320
-                                        ]
-                                      }
-                                    ],
-                                    [
-                                      "__proto__",
-                                      "`*"
-                                    ],
-                                    [
-                                      "*",
-                                      {
-                                        "utf16": [
-                                          55444
-                                        ]
-                                      }
-                                    ]
-                                  ]
-                                }
-                              ]
-                            ]
-                          },
-                          {
-                            "arr": [
-                              {
-                                "map": [
-                                  [
-                                    "0",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "10",
-                                    false
-                                  ],
-                                  [
-                                    "__proto__",
-                                    {
-                                      "undef": true
-                                    }
-                                  ]
-                                ]
-                              },
-                              {
-                                "map": [
-                                  [
-                                    {
-                                      "utf16": [
-                                        55296
-                                      ]
-                                    },
-                                    {
-                                      "frac": "0.5"
-                                    }
-                                  ],
-                                  [
-                                    "id",
-                                    "ja7n{@Hj}0"
-                                  ],
-                                  [
-                                    "a",
-                                    "+Inf"
-                                  ],
-                                  [
-                                    "valueOf",
-                                    {
-                                      "null": true
-                                    }
-                                  ]
-                                ]
-                              },
-                              {
-                                "map": [
-                                  [
-                                    "b",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "undefined",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "a",
-                                    "𝒜😀🄰"
-                                  ]
-                                ]
-                              },
-                              {
-                                "map": [
-                                  [
-                                    "b",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "toString",
-                                    {
-                                      "int": "41508241279618598943320573517164088866578692401330022003998215545387694836398106740394599234040483110058309497537450652052170323724775149470791999220212760517491270759198212933866684604295929659392"
-                                    }
-                                  ]
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ],
-                    [
                       "toString",
                       {
-                        "arr": []
-                      }
-                    ],
-                    [
-                      "id",
-                      {
                         "map": []
-                      }
-                    ]
-                  ]
-                }
-              ],
-              [
-                "b",
-                {
-                  "map": [
-                    [
-                      "object",
-                      {
-                        "arr": [
-                          {
-                            "arr": [
-                              {
-                                "map": [
-                                  [
-                                    "id",
-                                    {
-                                      "null": true
-                                    }
-                                  ]
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ],
-                    [
-                      {
-                        "utf16": [
-                          43,
-                          73,
-                          110,
-                          102
-                        ]
-                      },
-                      {
-                        "arr": [
-                          {
-                            "frac": "-2.6334378779656002e-83"
-                          }
-                        ]
-                      }
-                    ],
-                    [
-                      "",
-                      {
-                        "map": [
-                          [
-                            "𝒜",
-                            {
-                              "map": [
-                                [
-                                  "�",
-                                  {
-                                    "arr": [
-                                      {
-                                        "frac": "2.1680071532163243e-267"
-                                      }
-                                    ]
-                                  }
-                                ],
-                                [
-                                  "id",
-                                  {
-                                    "map": [
-                                      [
-                                        "0",
-                                        {
-                                          "int": "-1"
-                                        }
-                                      ],
-                                      [
-                                        "b",
-                                        "NaN"
-                                      ],
-                                      [
-                                        {
-                                          "utf16": [
-                                            57330
-                                          ]
-                                        },
-                                        {
-                                          "int": "18811856854004189046290276781246349387465629898988308327435537788221524831439844384472105230296269648466462682120192"
-                                        }
-                                      ],
-                                      [
-                                        "bigint",
-                                        false
-                                      ]
-                                    ]
-                                  }
-                                ],
-                                [
-                                  "b",
-                                  {
-                                    "arr": []
-                                  }
-                                ],
-                                [
-                                  "é",
-                                  {
-                                    "map": []
-                                  }
-                                ]
-                              ]
-                            }
-                          ]
-                        ]
                       }
                     ]
                   ]
@@ -9613,14 +8735,13 @@
           },
           {
             "arr": [
-              "#+Oj",
               "*",
-              "id"
+              "toString"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"toString\",{\"arr\":[{\"map\":[[\"\",{\"utf16\":[55296]}]]},{\"map\":[[\"\",{\"map\":[[\"a\",\"\"]]}]]}]}],[\"*\",{\"map\":[]}],[\"b\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"arr\":[{\"map\":[[\"\",{\"utf16\":[55296]}]]},{\"map\":[[\"\",{\"map\":[[\"a\",\"\"]]}]]}]}],[\"*\",{\"map\":[[\"2\",{\"arr\":[{\"arr\":[{\"map\":[[\"a\",{\"undef\":true}]]}]},{\"map\":[[\"toString\",{\"map\":[[\"\",{\"utf16\":[56320]}],[\"__proto__\",\"`*\"],[\"*\",{\"utf16\":[55444]}]]}]]},{\"arr\":[{\"map\":[[\"0\",{\"undef\":true}],[\"10\",false],[\"__proto__\",{\"undef\":true}]]},{\"map\":[[{\"utf16\":[55296]},{\"frac\":\"\"}],[\"id\",\"ja7n{@Hj}0\"],[\"a\",\"+Inf\"],[\"valueOf\",{\"null\":true}]]},{\"map\":[[\"b\",{\"undef\":true}],[\"undefined\",{\"undef\":true}],[\"a\",\"𝒜😀🄰\"]]},{\"map\":[[\"b\",{\"undef\":true}],[\"toString\",{\"int\":\"41508241279618598943320573517164088866578692401330022003998215545387694836398106740394599234040483110058309497537450652052170323724775149470791999220212760517491270759198212933866684604295929659392\"}]]}]}]}],[\"toString\",{\"arr\":[]}],[\"id\",{\"map\":[]}]]}],[\"b\",{\"map\":[]}]]}}"
+        "node": "ok {\"map\":[[\"*\",{\"map\":[]}]]}",
+        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"toString\",{\"map\":[]}]]}]]}}"
       },
       "profile": "nightly",
       "pr": {
@@ -9635,7 +8756,7 @@
       "key": {
         "mutation": "c3bbc7182593967a",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -9652,320 +8773,28 @@
       ],
       "run": {
         "cases": 6025,
-        "agree": 6021,
+        "agree": 6022,
         "outside": 0,
-        "divergences": 4,
+        "divergences": 3,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 311,
-        "occurrences": 4,
+        "casesToDetect": 1473,
+        "occurrences": 3,
         "minimalInput": [
           {
             "map": [
-              [
-                "toString",
-                {
-                  "arr": [
-                    {
-                      "map": [
-                        [
-                          "",
-                          {
-                            "utf16": [
-                              55296
-                            ]
-                          }
-                        ]
-                      ]
-                    },
-                    {
-                      "map": [
-                        [
-                          "",
-                          {
-                            "map": [
-                              [
-                                "a",
-                                ""
-                              ]
-                            ]
-                          }
-                        ]
-                      ]
-                    }
-                  ]
-                }
-              ],
               [
                 "*",
                 {
                   "map": [
                     [
-                      "2",
-                      {
-                        "arr": [
-                          {
-                            "arr": [
-                              {
-                                "map": [
-                                  [
-                                    "a",
-                                    {
-                                      "undef": true
-                                    }
-                                  ]
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "map": [
-                              [
-                                "toString",
-                                {
-                                  "map": [
-                                    [
-                                      "",
-                                      {
-                                        "utf16": [
-                                          56320
-                                        ]
-                                      }
-                                    ],
-                                    [
-                                      "__proto__",
-                                      "`*"
-                                    ],
-                                    [
-                                      "*",
-                                      {
-                                        "utf16": [
-                                          55444
-                                        ]
-                                      }
-                                    ]
-                                  ]
-                                }
-                              ]
-                            ]
-                          },
-                          {
-                            "arr": [
-                              {
-                                "map": [
-                                  [
-                                    "0",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "10",
-                                    false
-                                  ],
-                                  [
-                                    "__proto__",
-                                    {
-                                      "undef": true
-                                    }
-                                  ]
-                                ]
-                              },
-                              {
-                                "map": [
-                                  [
-                                    {
-                                      "utf16": [
-                                        55296
-                                      ]
-                                    },
-                                    {
-                                      "frac": "0.5"
-                                    }
-                                  ],
-                                  [
-                                    "id",
-                                    "ja7n{@Hj}0"
-                                  ],
-                                  [
-                                    "a",
-                                    "+Inf"
-                                  ],
-                                  [
-                                    "valueOf",
-                                    {
-                                      "null": true
-                                    }
-                                  ]
-                                ]
-                              },
-                              {
-                                "map": [
-                                  [
-                                    "b",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "undefined",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "a",
-                                    "𝒜😀🄰"
-                                  ]
-                                ]
-                              },
-                              {
-                                "map": [
-                                  [
-                                    "b",
-                                    {
-                                      "undef": true
-                                    }
-                                  ],
-                                  [
-                                    "toString",
-                                    {
-                                      "int": "41508241279618598943320573517164088866578692401330022003998215545387694836398106740394599234040483110058309497537450652052170323724775149470791999220212760517491270759198212933866684604295929659392"
-                                    }
-                                  ]
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ],
-                    [
                       "toString",
                       {
-                        "arr": []
-                      }
-                    ],
-                    [
-                      "id",
-                      {
                         "map": []
-                      }
-                    ]
-                  ]
-                }
-              ],
-              [
-                "b",
-                {
-                  "map": [
-                    [
-                      "object",
-                      {
-                        "arr": [
-                          {
-                            "arr": [
-                              {
-                                "map": [
-                                  [
-                                    "id",
-                                    {
-                                      "null": true
-                                    }
-                                  ]
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ],
-                    [
-                      {
-                        "utf16": [
-                          43,
-                          73,
-                          110,
-                          102
-                        ]
-                      },
-                      {
-                        "arr": [
-                          {
-                            "frac": "-2.6334378779656002e-83"
-                          }
-                        ]
-                      }
-                    ],
-                    [
-                      "",
-                      {
-                        "map": [
-                          [
-                            "𝒜",
-                            {
-                              "map": [
-                                [
-                                  "�",
-                                  {
-                                    "arr": [
-                                      {
-                                        "frac": "2.1680071532163243e-267"
-                                      }
-                                    ]
-                                  }
-                                ],
-                                [
-                                  "id",
-                                  {
-                                    "map": [
-                                      [
-                                        "0",
-                                        {
-                                          "int": "-1"
-                                        }
-                                      ],
-                                      [
-                                        "b",
-                                        "NaN"
-                                      ],
-                                      [
-                                        {
-                                          "utf16": [
-                                            57330
-                                          ]
-                                        },
-                                        {
-                                          "int": "18811856854004189046290276781246349387465629898988308327435537788221524831439844384472105230296269648466462682120192"
-                                        }
-                                      ],
-                                      [
-                                        "bigint",
-                                        false
-                                      ]
-                                    ]
-                                  }
-                                ],
-                                [
-                                  "b",
-                                  {
-                                    "arr": []
-                                  }
-                                ],
-                                [
-                                  "é",
-                                  {
-                                    "map": []
-                                  }
-                                ]
-                              ]
-                            }
-                          ]
-                        ]
                       }
                     ]
                   ]
@@ -9975,14 +8804,13 @@
           },
           {
             "arr": [
-              "#+Oj",
               "*",
-              "id"
+              "toString"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"toString\",{\"arr\":[{\"map\":[[\"\",{\"utf16\":[55296]}]]},{\"map\":[[\"\",{\"map\":[[\"a\",\"\"]]}]]}]}],[\"*\",{\"map\":[]}],[\"b\",{\"map\":[]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"arr\":[{\"map\":[[\"\",{\"utf16\":[55296]}]]},{\"map\":[[\"\",{\"map\":[[\"a\",\"\"]]}]]}]}],[\"*\",{\"map\":[[\"2\",{\"arr\":[{\"arr\":[{\"map\":[[\"a\",{\"undef\":true}]]}]},{\"map\":[[\"toString\",{\"map\":[[\"\",{\"utf16\":[56320]}],[\"__proto__\",\"`*\"],[\"*\",{\"utf16\":[55444]}]]}]]},{\"arr\":[{\"map\":[[\"0\",{\"undef\":true}],[\"10\",false],[\"__proto__\",{\"undef\":true}]]},{\"map\":[[{\"utf16\":[55296]},{\"frac\":\"\"}],[\"id\",\"ja7n{@Hj}0\"],[\"a\",\"+Inf\"],[\"valueOf\",{\"null\":true}]]},{\"map\":[[\"b\",{\"undef\":true}],[\"undefined\",{\"undef\":true}],[\"a\",\"𝒜😀🄰\"]]},{\"map\":[[\"b\",{\"undef\":true}],[\"toString\",{\"int\":\"41508241279618598943320573517164088866578692401330022003998215545387694836398106740394599234040483110058309497537450652052170323724775149470791999220212760517491270759198212933866684604295929659392\"}]]}]}]}],[\"toString\",{\"arr\":[]}],[\"id\",{\"map\":[]}]]}],[\"b\",{\"map\":[]}]]}}"
+        "node": "ok {\"map\":[[\"*\",{\"map\":[]}]]}",
+        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"toString\",{\"map\":[]}]]}]]}}"
       },
       "profile": "nightly",
       "pr": {
@@ -9997,7 +8825,7 @@
       "key": {
         "mutation": "5708652ffbb1fd93",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10014,9 +8842,9 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 131,
+        "agree": 150,
         "outside": 0,
-        "divergences": 69,
+        "divergences": 50,
         "flaky": 0,
         "harness": 0
       },
@@ -10024,14 +8852,14 @@
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
         "casesToDetect": 3,
-        "occurrences": 69,
+        "occurrences": 50,
         "minimalInput": [
           {
             "map": [
               [
                 "a",
                 {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
@@ -10042,14 +8870,14 @@
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[]}]]}",
+        "node": "ok {\"map\":[[\"a\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "e17be5d6593eba24",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10065,31 +8893,21 @@
         "apps/field-path-project.ts"
       ],
       "run": {
-        "cases": 200,
-        "agree": 199,
+        "cases": 6025,
+        "agree": 6016,
         "outside": 0,
-        "divergences": 1,
+        "divergences": 9,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 9,
-        "occurrences": 1,
+        "casesToDetect": 1473,
+        "occurrences": 9,
         "minimalInput": [
           {
             "map": [
-              [
-                "a",
-                {
-                  "arr": []
-                }
-              ],
-              [
-                "b",
-                "😀"
-              ],
               [
                 "*",
                 {
@@ -10097,7 +8915,7 @@
                     [
                       "toString",
                       {
-                        "arr": []
+                        "map": []
                       }
                     ]
                   ]
@@ -10107,18 +8925,28 @@
           },
           {
             "arr": [
-              "*.toString"
+              "*",
+              "toString"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"*\",{\"map\":[[\"toString\",{\"arr\":[]}]]}]]}",
-        "lean": "{\"ok\":{\"map\":[]}}"
+        "node": "ok {\"map\":[[\"*\",{\"map\":[]}]]}",
+        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[[\"toString\",{\"map\":[]}]]}]]}}"
+      },
+      "profile": "nightly",
+      "pr": {
+        "cases": 200,
+        "agree": 200,
+        "outside": 0,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
       },
       "equivalence": null,
       "key": {
         "mutation": "bbac10b8179af96e",
-        "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "program": "84d7f3d251623f9b",
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10144,7 +8972,7 @@
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1349,
+        "casesToDetect": 319,
         "occurrences": 6,
         "minimalInput": [
           {
@@ -10152,25 +8980,19 @@
               [
                 "**",
                 {
-                  "map": [
-                    [
-                      "",
-                      {
-                        "map": []
-                      }
-                    ]
-                  ]
+                  "undef": true
                 }
               ]
             ]
           },
           {
             "arr": [
-              "**."
+              "**.*",
+              "**.**"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"**\",{\"map\":[[\"\",{\"map\":[]}]]}]]}",
+        "node": "ok {\"map\":[[\"**\",{\"undef\":true}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "profile": "nightly",
@@ -10184,9 +9006,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "36b91e2c239c8089",
+        "mutation": "82e3c1d01c89c9e2",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10203,42 +9025,36 @@
       ],
       "run": {
         "cases": 6025,
-        "agree": 6019,
+        "agree": 6020,
         "outside": 0,
-        "divergences": 6,
+        "divergences": 5,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1349,
-        "occurrences": 6,
+        "casesToDetect": 319,
+        "occurrences": 5,
         "minimalInput": [
           {
             "map": [
               [
                 "**",
                 {
-                  "map": [
-                    [
-                      "",
-                      {
-                        "map": []
-                      }
-                    ]
-                  ]
+                  "undef": true
                 }
               ]
             ]
           },
           {
             "arr": [
-              "**."
+              "**.*",
+              "**.**"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"**\",{\"map\":[[\"\",{\"map\":[]}]]}]]}",
+        "node": "ok {\"map\":[[\"**\",{\"undef\":true}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "profile": "nightly",
@@ -10254,7 +9070,7 @@
       "key": {
         "mutation": "7295ac9ebc02840b",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10292,7 +9108,7 @@
       "key": {
         "mutation": "a0bc21c514eaa640",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10330,7 +9146,7 @@
       "key": {
         "mutation": "c6635d8aabdc158c",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10368,7 +9184,7 @@
       "key": {
         "mutation": "5b1555c43386a78a",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10394,7 +9210,7 @@
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1349,
+        "casesToDetect": 319,
         "occurrences": 6,
         "minimalInput": [
           {
@@ -10402,25 +9218,19 @@
               [
                 "**",
                 {
-                  "map": [
-                    [
-                      "",
-                      {
-                        "map": []
-                      }
-                    ]
-                  ]
+                  "undef": true
                 }
               ]
             ]
           },
           {
             "arr": [
-              "**."
+              "**.*",
+              "**.**"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"**\",{\"map\":[[\"\",{\"map\":[]}]]}]]}",
+        "node": "ok {\"map\":[[\"**\",{\"undef\":true}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "profile": "nightly",
@@ -10436,7 +9246,7 @@
       "key": {
         "mutation": "cfee55011ec43bd3",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10453,40 +9263,43 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 197,
+        "agree": 185,
         "outside": 0,
-        "divergences": 3,
+        "divergences": 15,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1,
-        "occurrences": 3,
+        "casesToDetect": 15,
+        "occurrences": 15,
         "minimalInput": [
           {
             "map": [
               [
-                "*",
-                ""
+                "",
+                {
+                  "arr": []
+                }
               ]
             ]
           },
           {
             "arr": [
+              ".*",
               "*"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"*\",\"\"]]}",
+        "node": "ok {\"map\":[[\"\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
-        "mutation": "1ce6ca0e69f4000f",
+        "mutation": "a56ddeb75bdf9d86",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10503,40 +9316,43 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 197,
+        "agree": 185,
         "outside": 0,
-        "divergences": 3,
+        "divergences": 15,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1,
-        "occurrences": 3,
+        "casesToDetect": 15,
+        "occurrences": 15,
         "minimalInput": [
           {
             "map": [
               [
-                "*",
-                ""
+                "",
+                {
+                  "arr": []
+                }
               ]
             ]
           },
           {
             "arr": [
+              ".*",
               "*"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"*\",\"\"]]}",
+        "node": "ok {\"map\":[[\"\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "e35507c1fe7498b2",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10553,40 +9369,43 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 197,
+        "agree": 186,
         "outside": 0,
-        "divergences": 3,
+        "divergences": 14,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1,
-        "occurrences": 3,
+        "casesToDetect": 15,
+        "occurrences": 14,
         "minimalInput": [
           {
             "map": [
               [
-                "*",
-                ""
+                "",
+                {
+                  "arr": []
+                }
               ]
             ]
           },
           {
             "arr": [
+              ".*",
               "*"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"*\",\"\"]]}",
+        "node": "ok {\"map\":[[\"\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "52e27ba9b5376035",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10603,40 +9422,43 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 197,
+        "agree": 186,
         "outside": 0,
-        "divergences": 3,
+        "divergences": 14,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1,
-        "occurrences": 3,
+        "casesToDetect": 15,
+        "occurrences": 14,
         "minimalInput": [
           {
             "map": [
               [
-                "*",
-                ""
+                "",
+                {
+                  "arr": []
+                }
               ]
             ]
           },
           {
             "arr": [
+              ".*",
               "*"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"*\",\"\"]]}",
+        "node": "ok {\"map\":[[\"\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "f7d51f3269c7cc7a",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10653,40 +9475,43 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 197,
+        "agree": 186,
         "outside": 0,
-        "divergences": 3,
+        "divergences": 14,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1,
-        "occurrences": 3,
+        "casesToDetect": 15,
+        "occurrences": 14,
         "minimalInput": [
           {
             "map": [
               [
-                "*",
-                ""
+                "",
+                {
+                  "arr": []
+                }
               ]
             ]
           },
           {
             "arr": [
+              ".*",
               "*"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"*\",\"\"]]}",
+        "node": "ok {\"map\":[[\"\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "5592e56b68c7505c",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10703,40 +9528,43 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 197,
+        "agree": 185,
         "outside": 0,
-        "divergences": 3,
+        "divergences": 15,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1,
-        "occurrences": 3,
+        "casesToDetect": 15,
+        "occurrences": 15,
         "minimalInput": [
           {
             "map": [
               [
-                "*",
-                ""
+                "",
+                {
+                  "arr": []
+                }
               ]
             ]
           },
           {
             "arr": [
+              ".*",
               "*"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"*\",\"\"]]}",
+        "node": "ok {\"map\":[[\"\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "343ab2aa45702e28",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10753,9 +9581,9 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 101,
+        "agree": 115,
         "outside": 0,
-        "divergences": 99,
+        "divergences": 85,
         "flaky": 0,
         "harness": 0
       },
@@ -10763,38 +9591,36 @@
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
         "casesToDetect": 1,
-        "occurrences": 99,
+        "occurrences": 85,
         "minimalInput": [
           {
             "map": [
               [
-                "",
+                "a",
                 {
-                  "int": "-1"
-                }
-              ],
-              [
-                "toString",
-                {
-                  "int": "-1"
+                  "arr": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              ""
+              {
+                "utf16": [
+                  55296
+                ]
+              }
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"\",{\"int\":\"-1\"}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"\",{\"int\":\"-1\"}],[\"toString\",{\"int\":\"-1\"}]]}}"
+        "node": "ok {\"map\":[]}",
+        "lean": "{\"ok\":{\"map\":[[\"a\",{\"arr\":[]}]]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "4d7f2654a243720b",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10811,24 +9637,24 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 35,
-        "outside": 134,
-        "divergences": 31,
+        "agree": 55,
+        "outside": 127,
+        "divergences": 18,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 9,
-        "occurrences": 31,
+        "casesToDetect": 23,
+        "occurrences": 18,
         "minimalInput": [
           {
             "map": [
               [
                 "a",
                 {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
@@ -10839,14 +9665,14 @@
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[]}]]}",
+        "node": "ok {\"map\":[[\"a\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "286bc9371af80a72",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10863,9 +9689,9 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 63,
+        "agree": 71,
         "outside": 0,
-        "divergences": 137,
+        "divergences": 129,
         "flaky": 0,
         "harness": 0
       },
@@ -10873,14 +9699,14 @@
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
         "casesToDetect": 1,
-        "occurrences": 137,
+        "occurrences": 129,
         "minimalInput": [
           {
             "map": [
               [
-                "toString",
+                "a",
                 {
-                  "int": "-1"
+                  "arr": []
                 }
               ]
             ]
@@ -10890,13 +9716,13 @@
           }
         ],
         "node": "ok {\"map\":[]}",
-        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"int\":\"-1\"}]]}}"
+        "lean": "{\"ok\":{\"map\":[[\"a\",{\"arr\":[]}]]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "977ddbb94a947485",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10913,40 +9739,56 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 197,
+        "agree": 188,
         "outside": 0,
-        "divergences": 3,
+        "divergences": 12,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1,
-        "occurrences": 3,
+        "casesToDetect": 18,
+        "occurrences": 12,
         "minimalInput": [
           {
             "map": [
               [
-                "*",
-                ""
+                "toString",
+                {
+                  "arr": []
+                }
+              ],
+              [
+                "a",
+                {
+                  "map": [
+                    [
+                      "a",
+                      {
+                        "arr": []
+                      }
+                    ]
+                  ]
+                }
               ]
             ]
           },
           {
             "arr": [
-              "*"
+              "*",
+              "a"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"*\",\"\"]]}",
-        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[]}]]}}"
+        "node": "ok {\"map\":[[\"toString\",{\"arr\":[]}],[\"a\",{\"map\":[[\"a\",{\"arr\":[]}]]}]]}",
+        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"map\":[]}],[\"a\",{\"map\":[[\"a\",{\"arr\":[]}]]}]]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "9b48a2dffcfab97e",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -10963,40 +9805,52 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 197,
+        "agree": 196,
         "outside": 0,
-        "divergences": 3,
+        "divergences": 4,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1,
-        "occurrences": 3,
+        "casesToDetect": 18,
+        "occurrences": 4,
         "minimalInput": [
           {
             "map": [
               [
-                "*",
-                ""
+                "toString",
+                {
+                  "map": [
+                    [
+                      "",
+                      false
+                    ]
+                  ]
+                }
+              ],
+              [
+                "a",
+                false
               ]
             ]
           },
           {
             "arr": [
-              "*"
+              "*",
+              ""
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"*\",\"\"]]}",
-        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[]}]]}}"
+        "node": "ok {\"map\":[[\"toString\",{\"map\":[]}],[\"a\",false]]}",
+        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"map\":[]}],[\"a\",{\"map\":[]}]]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "28cf4c66d299f07d",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11013,31 +9867,24 @@
       ],
       "run": {
         "cases": 6025,
-        "agree": 6021,
+        "agree": 6006,
         "outside": 0,
-        "divergences": 4,
+        "divergences": 19,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 233,
-        "occurrences": 4,
+        "casesToDetect": 435,
+        "occurrences": 19,
         "minimalInput": [
           {
             "map": [
               [
-                "id",
+                "toString",
                 {
-                  "map": [
-                    [
-                      "",
-                      {
-                        "null": true
-                      }
-                    ]
-                  ]
+                  "undef": true
                 }
               ],
               [
@@ -11050,13 +9897,13 @@
           },
           {
             "arr": [
-              "",
-              "id.*"
+              "toString",
+              "*"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"id\",{\"map\":[[\"\",{\"null\":true}]]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"id\",{\"map\":[[\"\",{\"map\":[]}]]}]]}}"
+        "node": "ok {\"map\":[[\"toString\",{\"undef\":true}],[\"a\",{\"null\":true}]]}",
+        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"undef\":true}],[\"a\",{\"map\":[]}]]}}"
       },
       "profile": "nightly",
       "pr": {
@@ -11071,7 +9918,7 @@
       "key": {
         "mutation": "68ced623e1adeabe",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11088,40 +9935,52 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 197,
+        "agree": 196,
         "outside": 0,
-        "divergences": 3,
+        "divergences": 4,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1,
-        "occurrences": 3,
+        "casesToDetect": 18,
+        "occurrences": 4,
         "minimalInput": [
           {
             "map": [
               [
-                "*",
-                ""
+                "toString",
+                {
+                  "map": [
+                    [
+                      "",
+                      false
+                    ]
+                  ]
+                }
+              ],
+              [
+                "a",
+                false
               ]
             ]
           },
           {
             "arr": [
-              "*"
+              "*",
+              ""
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"*\",\"\"]]}",
-        "lean": "{\"ok\":{\"map\":[[\"*\",{\"map\":[]}]]}}"
+        "node": "ok {\"map\":[[\"toString\",{\"map\":[]}],[\"a\",false]]}",
+        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"map\":[]}],[\"a\",{\"map\":[]}]]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "c70382ad99ab9bb3",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11137,60 +9996,50 @@
         "apps/field-path-project.ts"
       ],
       "run": {
-        "cases": 6025,
-        "agree": 5976,
+        "cases": 200,
+        "agree": 193,
         "outside": 0,
-        "divergences": 49,
+        "divergences": 7,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 233,
-        "occurrences": 49,
+        "casesToDetect": 32,
+        "occurrences": 7,
         "minimalInput": [
           {
             "map": [
               [
                 "a",
                 {
-                  "map": [
-                    [
-                      "toString",
-                      {
-                        "arr": []
-                      }
-                    ]
-                  ]
+                  "map": []
+                }
+              ],
+              [
+                "b",
+                {
+                  "arr": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              "toString",
-              "a.*"
+              "a",
+              "*"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[[\"toString\",{\"arr\":[]}]]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"a\",{\"map\":[[\"toString\",{\"map\":[]}]]}]]}}"
-      },
-      "profile": "nightly",
-      "pr": {
-        "cases": 200,
-        "agree": 200,
-        "outside": 0,
-        "divergences": 0,
-        "flaky": 0,
-        "harness": 0
+        "node": "ok {\"map\":[[\"a\",{\"map\":[]}],[\"b\",{\"arr\":[]}]]}",
+        "lean": "{\"ok\":{\"map\":[[\"a\",{\"map\":[]}],[\"b\",{\"map\":[]}]]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "36cf820356592b9e",
-        "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "program": "ce03785ca2a60d21",
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11207,42 +10056,42 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 155,
+        "agree": 152,
         "outside": 0,
-        "divergences": 45,
+        "divergences": 48,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 2,
-        "occurrences": 45,
+        "casesToDetect": 3,
+        "occurrences": 48,
         "minimalInput": [
           {
             "map": [
               [
-                "toString",
+                "a",
                 {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              "toString.*"
+              "a"
             ]
           }
         ],
-        "node": "ok {\"map\":[]}",
-        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"map\":[]}]]}}"
+        "node": "ok {\"map\":[[\"a\",{\"arr\":[]}]]}",
+        "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "5aa06aa099c32d5e",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11259,22 +10108,28 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 191,
+        "agree": 189,
         "outside": 0,
-        "divergences": 9,
+        "divergences": 11,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 6,
-        "occurrences": 9,
+        "casesToDetect": 24,
+        "occurrences": 11,
         "minimalInput": [
           {
             "map": [
               [
-                "",
+                "a",
+                {
+                  "map": []
+                }
+              ],
+              [
+                "id",
                 {
                   "map": [
                     [
@@ -11285,44 +10140,23 @@
                     ]
                   ]
                 }
-              ],
-              [
-                "a",
-                {
-                  "map": [
-                    [
-                      "",
-                      {
-                        "map": [
-                          [
-                            "a",
-                            {
-                              "map": []
-                            }
-                          ]
-                        ]
-                      }
-                    ]
-                  ]
-                }
               ]
             ]
           },
           {
             "arr": [
-              ".*",
-              "a"
+              "id.*"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"\",{\"map\":[[\"a\",{\"map\":[]}]]}],[\"a\",{\"map\":[[\"\",{\"map\":[[\"a\",{\"map\":[]}]]}]]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"a\",{\"map\":[[\"\",{\"map\":[[\"a\",{\"map\":[]}]]}]]}]]}}"
+        "node": "ok {\"map\":[[\"id\",{\"map\":[[\"a\",{\"map\":[]}]]}]]}",
+        "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "3d8c2c329f243c74",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11360,7 +10194,7 @@
       "key": {
         "mutation": "e1404ce0d2ae6bbc",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11398,7 +10232,7 @@
       "key": {
         "mutation": "68cc424fba1ef2a8",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11436,7 +10270,7 @@
       "key": {
         "mutation": "2a68126dc1f00326",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11474,7 +10308,7 @@
       "key": {
         "mutation": "1ace4f76b3dc47be",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11491,90 +10325,22 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 197,
+        "agree": 186,
         "outside": 0,
-        "divergences": 3,
+        "divergences": 14,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 2,
-        "occurrences": 3,
+        "casesToDetect": 10,
+        "occurrences": 14,
         "minimalInput": [
           {
             "map": [
               [
                 "toString",
-                {
-                  "map": [
-                    [
-                      {
-                        "utf16": [
-                          55296
-                        ]
-                      },
-                      {
-                        "arr": [
-                          {
-                            "map": [
-                              [
-                                "a",
-                                {
-                                  "arr": []
-                                }
-                              ]
-                            ]
-                          },
-                          {
-                            "arr": [
-                              {
-                                "map": [
-                                  [
-                                    "id",
-                                    {
-                                      "undef": true
-                                    }
-                                  ]
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ],
-                    [
-                      "",
-                      {
-                        "map": [
-                          [
-                            "",
-                            {
-                              "map": []
-                            }
-                          ]
-                        ]
-                      }
-                    ]
-                  ]
-                }
-              ],
-              [
-                "a",
-                {
-                  "map": [
-                    [
-                      "toString",
-                      {
-                        "arr": []
-                      }
-                    ]
-                  ]
-                }
-              ],
-              [
-                "id",
                 {
                   "arr": []
                 }
@@ -11583,18 +10349,18 @@
           },
           {
             "arr": [
-              "id.*"
+              "toString.*"
             ]
           }
         ],
         "node": "ok {\"map\":[]}",
-        "lean": "{\"ok\":{\"map\":[[\"id\",{\"arr\":[]}]]}}"
+        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"arr\":[]}]]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "94f1c7f283a24f1b",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11611,22 +10377,28 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 191,
+        "agree": 189,
         "outside": 0,
-        "divergences": 9,
+        "divergences": 11,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 6,
-        "occurrences": 9,
+        "casesToDetect": 24,
+        "occurrences": 11,
         "minimalInput": [
           {
             "map": [
               [
-                "",
+                "a",
+                {
+                  "map": []
+                }
+              ],
+              [
+                "id",
                 {
                   "map": [
                     [
@@ -11637,44 +10409,23 @@
                     ]
                   ]
                 }
-              ],
-              [
-                "a",
-                {
-                  "map": [
-                    [
-                      "",
-                      {
-                        "map": [
-                          [
-                            "a",
-                            {
-                              "map": []
-                            }
-                          ]
-                        ]
-                      }
-                    ]
-                  ]
-                }
               ]
             ]
           },
           {
             "arr": [
-              ".*",
-              "a"
+              "id.*"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"\",{\"map\":[[\"a\",{\"map\":[]}]]}],[\"a\",{\"map\":[[\"\",{\"map\":[[\"a\",{\"map\":[]}]]}]]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"a\",{\"map\":[[\"\",{\"map\":[[\"a\",{\"map\":[]}]]}]]}]]}}"
+        "node": "ok {\"map\":[[\"id\",{\"map\":[[\"a\",{\"map\":[]}]]}]]}",
+        "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "0059a6de128c8e12",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11691,62 +10442,34 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 189,
-        "outside": 5,
-        "divergences": 6,
+        "agree": 187,
+        "outside": 4,
+        "divergences": 9,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 6,
-        "occurrences": 6,
+        "casesToDetect": 24,
+        "occurrences": 9,
         "minimalInput": [
           {
             "map": [
               [
-                "",
+                "a",
+                {
+                  "map": []
+                }
+              ],
+              [
+                "id",
                 {
                   "map": [
                     [
                       "a",
                       {
-                        "map": [
-                          [
-                            "a",
-                            {
-                              "undef": true
-                            }
-                          ]
-                        ]
-                      }
-                    ]
-                  ]
-                }
-              ],
-              [
-                "a",
-                {
-                  "map": [
-                    [
-                      "",
-                      {
-                        "map": [
-                          [
-                            "a",
-                            {
-                              "map": [
-                                [
-                                  "a",
-                                  {
-                                    "undef": true
-                                  }
-                                ]
-                              ]
-                            }
-                          ]
-                        ]
+                        "map": []
                       }
                     ]
                   ]
@@ -11756,19 +10479,18 @@
           },
           {
             "arr": [
-              ".a.**",
-              "a"
+              "id.*"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"\",{\"map\":[[\"a\",{\"map\":[[\"a\",{\"undef\":true}]]}]]}],[\"a\",{\"map\":[[\"\",{\"map\":[[\"a\",{\"map\":[[\"a\",{\"undef\":true}]]}]]}]]}]]}",
-        "lean": "{\"ok\":{\"map\":[[\"a\",{\"map\":[[\"\",{\"map\":[[\"a\",{\"map\":[[\"a\",{\"undef\":true}]]}]]}]]}]]}}"
+        "node": "ok {\"map\":[[\"id\",{\"map\":[[\"a\",{\"map\":[]}]]}]]}",
+        "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "feedc56870ed1c47",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11785,49 +10507,42 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 198,
+        "agree": 199,
         "outside": 0,
-        "divergences": 2,
+        "divergences": 1,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 155,
-        "occurrences": 2,
+        "casesToDetect": 141,
+        "occurrences": 1,
         "minimalInput": [
           {
             "map": [
               [
-                "a",
+                "toString",
                 {
-                  "map": [
-                    [
-                      "a",
-                      {
-                        "map": []
-                      }
-                    ]
-                  ]
+                  "map": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              "a.a_"
+              "toString._"
             ]
           }
         ],
         "node": "ok {\"map\":[]}",
-        "lean": "{\"ok\":{\"map\":[[\"a\",{\"map\":[]}]]}}"
+        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"map\":[]}]]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "c213607eec222026",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11865,7 +10580,7 @@
       "key": {
         "mutation": "d1f03664ee75617d",
         "program": "84d7f3d251623f9b",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11882,42 +10597,42 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 130,
+        "agree": 137,
         "outside": 0,
-        "divergences": 70,
+        "divergences": 63,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1,
-        "occurrences": 70,
+        "casesToDetect": 3,
+        "occurrences": 63,
         "minimalInput": [
           {
             "map": [
               [
-                "toString",
+                "a",
                 {
-                  "int": "-1"
+                  "arr": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              "toString"
+              "a"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"toString\",{\"int\":\"-1\"}]]}",
+        "node": "ok {\"map\":[[\"a\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
-        "mutation": "5ea7665e8c0b83fa",
+        "mutation": "51b642956b0759f7",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11934,9 +10649,9 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 134,
+        "agree": 149,
         "outside": 0,
-        "divergences": 66,
+        "divergences": 51,
         "flaky": 0,
         "harness": 0
       },
@@ -11944,14 +10659,14 @@
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
         "casesToDetect": 3,
-        "occurrences": 66,
+        "occurrences": 51,
         "minimalInput": [
           {
             "map": [
               [
                 "a",
                 {
-                  "map": []
+                  "arr": []
                 }
               ]
             ]
@@ -11962,14 +10677,14 @@
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"a\",{\"map\":[]}]]}",
+        "node": "ok {\"map\":[[\"a\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "2764c3736c088b8f",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -11986,49 +10701,42 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 198,
+        "agree": 199,
         "outside": 0,
-        "divergences": 2,
+        "divergences": 1,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 155,
-        "occurrences": 2,
+        "casesToDetect": 141,
+        "occurrences": 1,
         "minimalInput": [
           {
             "map": [
               [
-                "a",
+                "toString",
                 {
-                  "map": [
-                    [
-                      "a",
-                      {
-                        "map": []
-                      }
-                    ]
-                  ]
+                  "map": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              "a.a_"
+              "toString._"
             ]
           }
         ],
         "node": "ok {\"map\":[]}",
-        "lean": "{\"ok\":{\"map\":[[\"a\",{\"map\":[]}]]}}"
+        "lean": "{\"ok\":{\"map\":[[\"toString\",{\"map\":[]}]]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "49f557fdcbb21842",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -12045,42 +10753,42 @@
       ],
       "run": {
         "cases": 200,
-        "agree": 130,
+        "agree": 137,
         "outside": 0,
-        "divergences": 70,
+        "divergences": 63,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1,
-        "occurrences": 70,
+        "casesToDetect": 3,
+        "occurrences": 63,
         "minimalInput": [
           {
             "map": [
               [
-                "toString",
+                "a",
                 {
-                  "int": "-1"
+                  "arr": []
                 }
               ]
             ]
           },
           {
             "arr": [
-              "toString"
+              "a"
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"toString\",{\"int\":\"-1\"}]]}",
+        "node": "ok {\"map\":[[\"a\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "65fccceff0313d86",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -12098,23 +10806,23 @@
       "run": {
         "cases": 200,
         "agree": 0,
-        "outside": 130,
-        "divergences": 70,
+        "outside": 125,
+        "divergences": 75,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/field-path-project.ts#project",
         "kind": "ok/ok",
-        "casesToDetect": 1,
-        "occurrences": 70,
+        "casesToDetect": 2,
+        "occurrences": 75,
         "minimalInput": [
           {
             "map": [
               [
                 "toString",
                 {
-                  "int": "-1"
+                  "arr": []
                 }
               ]
             ]
@@ -12125,14 +10833,14 @@
             ]
           }
         ],
-        "node": "ok {\"map\":[[\"toString\",{\"int\":\"-1\"}]]}",
+        "node": "ok {\"map\":[[\"toString\",{\"arr\":[]}]]}",
         "lean": "{\"ok\":{\"map\":[]}}"
       },
       "equivalence": null,
       "key": {
         "mutation": "230534aa833485e6",
         "program": "ce03785ca2a60d21",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -12169,9 +10877,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "692eacfa3547c813",
+        "mutation": "98e837bb5111c989",
         "program": "fd63ab3d536d03b5",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -12536,9 +11244,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "12648ec016e6a2fd",
+        "mutation": "7de6b8f54808f011",
         "program": "fd63ab3d536d03b5",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -12857,9 +11565,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "bd32080e54df4a92",
+        "mutation": "3037d8ae494f1039",
         "program": "fd63ab3d536d03b5",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -13038,9 +11746,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "c3a3d5f03954e5a3",
+        "mutation": "3033daa52d554d06",
         "program": "fd63ab3d536d03b5",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -18730,20 +17438,28 @@
       ],
       "run": {
         "cases": 800,
-        "agree": 632,
-        "outside": 160,
-        "divergences": 8,
+        "agree": 642,
+        "outside": 151,
+        "divergences": 7,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/json-predicates.ts#containsValue",
         "kind": "ok/ok",
-        "casesToDetect": 47,
-        "occurrences": 8,
+        "casesToDetect": 6,
+        "occurrences": 7,
         "minimalInput": [
-          "",
-          ""
+          {
+            "utf16": [
+              55296
+            ]
+          },
+          {
+            "utf16": [
+              55296
+            ]
+          }
         ],
         "node": "ok true",
         "lean": "{\"ok\":false}"
@@ -18752,7 +17468,7 @@
       "key": {
         "mutation": "326181628846dcd0",
         "program": "31cf349e27da44f2",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -18769,8 +17485,8 @@
       ],
       "run": {
         "cases": 800,
-        "agree": 775,
-        "outside": 25,
+        "agree": 765,
+        "outside": 35,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -18784,12 +17500,12 @@
         "node": null,
         "lean": null
       },
-      "detail": "v:apps/json-predicates.ts#containsValue: fail:unsupported 18 -> 25",
+      "detail": "v:apps/json-predicates.ts#containsValue: fail:unsupported 28 -> 35",
       "equivalence": null,
       "key": {
         "mutation": "b4c8f13007cb2fb5",
         "program": "31cf349e27da44f2",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -18806,8 +17522,8 @@
       ],
       "run": {
         "cases": 800,
-        "agree": 771,
-        "outside": 29,
+        "agree": 767,
+        "outside": 33,
         "divergences": 0,
         "flaky": 0,
         "harness": 0
@@ -18816,17 +17532,17 @@
         "key": "v:apps/json-predicates.ts#containsValue",
         "kind": "outside-drift",
         "casesToDetect": null,
-        "occurrences": 11,
+        "occurrences": 5,
         "minimalInput": null,
         "node": null,
         "lean": null
       },
-      "detail": "v:apps/json-predicates.ts#containsValue: fail:unsupported 18 -> 29",
+      "detail": "v:apps/json-predicates.ts#containsValue: fail:unsupported 28 -> 33",
       "equivalence": null,
       "key": {
         "mutation": "5248df6db9c47a82",
         "program": "31cf349e27da44f2",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -18843,9 +17559,9 @@
       ],
       "run": {
         "cases": 800,
-        "agree": 589,
-        "outside": 18,
-        "divergences": 193,
+        "agree": 581,
+        "outside": 28,
+        "divergences": 191,
         "flaky": 0,
         "harness": 0
       },
@@ -18853,7 +17569,7 @@
         "key": "v:apps/json-predicates.ts#isObject",
         "kind": "ok/ok",
         "casesToDetect": 1,
-        "occurrences": 193,
+        "occurrences": 191,
         "minimalInput": [
           {
             "map": []
@@ -18866,7 +17582,7 @@
       "key": {
         "mutation": "1a2c4628693b2e85",
         "program": "31cf349e27da44f2",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -18883,9 +17599,9 @@
       ],
       "run": {
         "cases": 800,
-        "agree": 727,
-        "outside": 18,
-        "divergences": 55,
+        "agree": 707,
+        "outside": 28,
+        "divergences": 65,
         "flaky": 0,
         "harness": 0
       },
@@ -18893,9 +17609,9 @@
         "key": "v:apps/json-predicates.ts#isObject",
         "kind": "ok/ok",
         "casesToDetect": 2,
-        "occurrences": 55,
+        "occurrences": 65,
         "minimalInput": [
-          ""
+          false
         ],
         "node": "ok false",
         "lean": "{\"ok\":true}"
@@ -18904,7 +17620,7 @@
       "key": {
         "mutation": "8b9c42b838e06713",
         "program": "31cf349e27da44f2",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -18921,17 +17637,17 @@
       ],
       "run": {
         "cases": 800,
-        "agree": 775,
-        "outside": 18,
-        "divergences": 7,
+        "agree": 763,
+        "outside": 28,
+        "divergences": 9,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/json-predicates.ts#isObject",
         "kind": "ok/ok",
-        "casesToDetect": 23,
-        "occurrences": 7,
+        "casesToDetect": 9,
+        "occurrences": 9,
         "minimalInput": [
           {
             "null": true
@@ -18944,7 +17660,7 @@
       "key": {
         "mutation": "97c34bd536721204",
         "program": "31cf349e27da44f2",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -18961,9 +17677,9 @@
       ],
       "run": {
         "cases": 800,
-        "agree": 626,
-        "outside": 18,
-        "divergences": 156,
+        "agree": 622,
+        "outside": 28,
+        "divergences": 150,
         "flaky": 0,
         "harness": 0
       },
@@ -18971,7 +17687,7 @@
         "key": "v:apps/json-predicates.ts#isPlainObject",
         "kind": "ok/ok",
         "casesToDetect": 1,
-        "occurrences": 156,
+        "occurrences": 150,
         "minimalInput": [
           {
             "map": []
@@ -18984,7 +17700,7 @@
       "key": {
         "mutation": "395c0561d5c77ea3",
         "program": "31cf349e27da44f2",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -19001,21 +17717,19 @@
       ],
       "run": {
         "cases": 800,
-        "agree": 711,
-        "outside": 18,
-        "divergences": 71,
+        "agree": 705,
+        "outside": 28,
+        "divergences": 67,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/json-predicates.ts#isPlainObject",
         "kind": "ok/ok",
-        "casesToDetect": 3,
-        "occurrences": 71,
+        "casesToDetect": 1,
+        "occurrences": 67,
         "minimalInput": [
-          {
-            "int": "0"
-          }
+          "a"
         ],
         "node": "ok false",
         "lean": "{\"ok\":true}"
@@ -19024,7 +17738,7 @@
       "key": {
         "mutation": "8135d8c4ff88861a",
         "program": "31cf349e27da44f2",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -19041,17 +17755,17 @@
       ],
       "run": {
         "cases": 800,
-        "agree": 772,
-        "outside": 18,
-        "divergences": 10,
+        "agree": 765,
+        "outside": 28,
+        "divergences": 7,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/json-predicates.ts#isPlainObject",
         "kind": "ok/ok",
-        "casesToDetect": 10,
-        "occurrences": 10,
+        "casesToDetect": 59,
+        "occurrences": 7,
         "minimalInput": [
           {
             "null": true
@@ -19064,7 +17778,7 @@
       "key": {
         "mutation": "e8c4f37694961f3f",
         "program": "31cf349e27da44f2",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -19081,21 +17795,19 @@
       ],
       "run": {
         "cases": 800,
-        "agree": 701,
-        "outside": 18,
-        "divergences": 81,
+        "agree": 698,
+        "outside": 28,
+        "divergences": 74,
         "flaky": 0,
         "harness": 0
       },
       "killedBy": {
         "key": "v:apps/json-predicates.ts#isPlainObject",
         "kind": "ok/ok",
-        "casesToDetect": 3,
-        "occurrences": 81,
+        "casesToDetect": 1,
+        "occurrences": 74,
         "minimalInput": [
-          {
-            "int": "0"
-          }
+          "a"
         ],
         "node": "ok false",
         "lean": "{\"ok\":true}"
@@ -19104,7 +17816,7 @@
       "key": {
         "mutation": "0caaf568b7a781f2",
         "program": "31cf349e27da44f2",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -19121,9 +17833,9 @@
       ],
       "run": {
         "cases": 800,
-        "agree": 748,
-        "outside": 18,
-        "divergences": 34,
+        "agree": 729,
+        "outside": 28,
+        "divergences": 43,
         "flaky": 0,
         "harness": 0
       },
@@ -19131,7 +17843,7 @@
         "key": "v:apps/json-predicates.ts#isPlainObject",
         "kind": "ok/ok",
         "casesToDetect": 2,
-        "occurrences": 34,
+        "occurrences": 43,
         "minimalInput": [
           {
             "arr": []
@@ -19144,7 +17856,7 @@
       "key": {
         "mutation": "279dcc5d2ee272a5",
         "program": "31cf349e27da44f2",
-        "shared": "5f985bc686c61667"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -27616,9 +26328,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "8de732242bdfdf96",
+        "mutation": "99be36811c77c940",
         "program": "a8c99f36075f6959",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -27813,9 +26525,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "d8ac87992503bad4",
+        "mutation": "2e61773f066a21ba",
         "program": "a8c99f36075f6959",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -28009,9 +26721,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "e1154cb98fe0299e",
+        "mutation": "fdf24f592bdb8567",
         "program": "f38d41e9b92df11d",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -28131,9 +26843,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "8d8760fff76a8c8a",
+        "mutation": "3b5b14c874a3252e",
         "program": "f38d41e9b92df11d",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -28783,9 +27495,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "f29b57def0831624",
+        "mutation": "78c7ad2bb5783e08",
         "program": "f38d41e9b92df11d",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -28919,9 +27631,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "3b8f0a9bd3ba5db4",
+        "mutation": "903682499b4ca844",
         "program": "f38d41e9b92df11d",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -29791,9 +28503,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "9029365650654457",
+        "mutation": "97790943171969f0",
         "program": "f8405025a201b8b7",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -29917,9 +28629,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "209dc7637eb1d446",
+        "mutation": "6cbbfdef083023aa",
         "program": "f8405025a201b8b7",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -31192,9 +29904,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "4f9dde09526767c1",
+        "mutation": "c9554c41ca4bc569",
         "program": "f8405025a201b8b7",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -31320,9 +30032,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "f77619279a845af7",
+        "mutation": "3a03cdd79439ddad",
         "program": "f8405025a201b8b7",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -32910,9 +31622,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "1a6533aa9b1ae4af",
+        "mutation": "7d7058518e3daef2",
         "program": "750d761a6f2f72dc",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -35033,9 +33745,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "fcbde7eca452cfae",
+        "mutation": "020b0f98a2bc6b2f",
         "program": "f790fce9040824cc",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -35482,9 +34194,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "d009bfae32485808",
+        "mutation": "9abb5e2275070343",
         "program": "f790fce9040824cc",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -38716,9 +37428,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "b8eaa202af28137b",
+        "mutation": "9372d61c0f67fe7a",
         "program": "a88bacc0541ef360",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -38779,8 +37491,8 @@
       ],
       "run": {
         "cases": 10402,
-        "agree": 8609,
-        "outside": 1697,
+        "agree": 8602,
+        "outside": 1704,
         "divergences": 96,
         "flaky": 0,
         "harness": 0
@@ -38805,9 +37517,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "0f10c80254dca89b",
+        "mutation": "56f87883276b06ff",
         "program": "becb7d4105c7799f",
-        "shared": "2405bf1fdc9a98fd"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -38852,9 +37564,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "52db500249aea5e3",
+        "mutation": "45f680ee22f5e499",
         "program": "e2f36454cf3bde20",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -38907,9 +37619,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "37d0cd57a288a8bc",
+        "mutation": "0dcc955b76c24ef6",
         "program": "b99660ab9d669df0",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -38923,9 +37635,9 @@
       "modules": [],
       "detail": "no corpus reference to TsLean.JsNum.mod",
       "key": {
-        "mutation": "4c8081c151874b7c",
+        "mutation": "8220357670143b76",
         "program": "4f53cda18c2baa0c",
-        "shared": "2846d865cf354c27"
+        "shared": "8a551d08159ab50b"
       }
     },
     {
@@ -38976,9 +37688,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "91c5839d511cf99d",
+        "mutation": "0237ee4662dc4898",
         "program": "8f9e954f301a0c13",
-        "shared": "2405bf1fdc9a98fd"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -38992,9 +37704,9 @@
       "modules": [],
       "detail": "no corpus reference to TsLean.Array.sameValueZeroNumM",
       "key": {
-        "mutation": "4c8081c151874b7c",
+        "mutation": "8220357670143b76",
         "program": "4f53cda18c2baa0c",
-        "shared": "2846d865cf354c27"
+        "shared": "8a551d08159ab50b"
       }
     },
     {
@@ -39056,9 +37768,116 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "6011ea4414e3b59a",
+        "mutation": "238fc5f232973177",
         "program": "1b585639599b77b3",
-        "shared": "2405bf1fdc9a98fd"
+        "shared": "00baedb5dc02533d"
+      }
+    },
+    {
+      "id": "model:unknown-includes-no-nan",
+      "kind": "model",
+      "op": "unknown-includes-no-nan",
+      "bug": "includes of unknown values with strict NaN equality",
+      "target": "TsLean.Unknown.includes",
+      "references": [
+        {
+          "file": "lean/TsLeanCorpus/Apps/JsonPredicates.lean",
+          "hits": 1
+        }
+      ],
+      "status": "killed",
+      "modules": [
+        "apps/json-predicates.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 771,
+        "outside": 28,
+        "divergences": 1,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/json-predicates.ts#containsValue",
+        "kind": "ok/ok",
+        "casesToDetect": 25,
+        "occurrences": 1,
+        "minimalInput": [
+          {
+            "arr": [
+              "NaN"
+            ]
+          },
+          "NaN"
+        ],
+        "node": "ok true",
+        "lean": "{\"ok\":false}"
+      },
+      "equivalence": null,
+      "key": {
+        "mutation": "1da8f6118a22fc56",
+        "program": "31cf349e27da44f2",
+        "shared": "00baedb5dc02533d"
+      }
+    },
+    {
+      "id": "model:unknown-includes-nullish",
+      "kind": "model",
+      "op": "unknown-includes-nullish",
+      "bug": "includes of unknown values takes null for undefined",
+      "target": "TsLean.Unknown.includes",
+      "references": [
+        {
+          "file": "lean/TsLeanCorpus/Apps/JsonPredicates.lean",
+          "hits": 1
+        }
+      ],
+      "status": "killed",
+      "modules": [
+        "apps/json-predicates.ts"
+      ],
+      "run": {
+        "cases": 24100,
+        "agree": 23471,
+        "outside": 621,
+        "divergences": 8,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/json-predicates.ts#containsValue",
+        "kind": "ok/ok",
+        "casesToDetect": 1193,
+        "occurrences": 8,
+        "minimalInput": [
+          {
+            "arr": [
+              {
+                "null": true
+              }
+            ]
+          },
+          {
+            "undef": true
+          }
+        ],
+        "node": "ok false",
+        "lean": "{\"ok\":true}"
+      },
+      "profile": "nightly",
+      "pr": {
+        "cases": 800,
+        "agree": 772,
+        "outside": 28,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "equivalence": null,
+      "key": {
+        "mutation": "7f81b5b1f232106c",
+        "program": "27b529aea569e821",
+        "shared": "00baedb5dc02533d"
       }
     },
     {
@@ -39184,9 +38003,9 @@
       },
       "equivalence": null,
       "key": {
-        "mutation": "e41eedd2cf1bf6f0",
+        "mutation": "b80abc3a642b136b",
         "program": "feabbcd95b98d72c",
-        "shared": "73468ec9b10d873a"
+        "shared": "00baedb5dc02533d"
       }
     },
     {
