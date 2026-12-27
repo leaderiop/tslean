@@ -568,7 +568,9 @@ interface Given {
  * result says there is not fixed by it: with `x: { v: number }` and `W = { v: number; k?: string }`, `Array.of<W>(x)[0].k` is the `k` of
  * whatever `x` is. It is the question `TSL-E305` asks at a flow site (`missingOnWidening` of the front end); an operand of an external
  * lands at none, but for those of `parameterTypes`. A required key counts as an optional one: a predicate claims it
- * (`xs.findLast((x): x is W => true)`). A type of which nothing is known is refused by what it says ({@link told}). */
+ * (`xs.findLast((x): x is W => true)`). The tag of a union is not asked for: TypeScript gives the union no value without it but through a
+ * predicate, or a parameter of a method. The translator refuses a read of a tag that a predicate claims (it knows the record that is
+ * stored), and no call of a method a value holds is translated. A type of which nothing is known is refused by what it says ({@link told}). */
 function mayGainKey(given: Given, to: TsirType, types: TypeTable, seen: Set<string> = new Set()): boolean {
   const [from, into] = [types.resolve(given.type), types.resolve(to)]
   if (from.k === "unresolved" || into.k === "unresolved") return false

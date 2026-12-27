@@ -482,6 +482,8 @@ describe("externalOperands (T-P6-293)", () => {
       return callAt("x:es/Array#of", null, [written("Source", ["i", value])], list(at("Target")), programTypeTable([{ types: [...KEY_TYPES, source, target] } as never])).args[0]
     }
     expect([held(items(tupleOf(NUM, FEW), n, few), tupleOf(NUM, MORE)), held(spread, tupleOf(NUM, NUM, MORE)), held(items(tupleOf(NUM, FEW), n, one), tupleOf(NUM, MORE)), held(items(tupleOf(FEW, MORE), few, variable(MORE)), tupleOf(FEW, MORE))]).toEqual([UNSEEN, UNSEEN, KEPT, KEPT])
+    // An element lands at the type its list declares, whose encoding leaves out what only its own type has.
+    expect([held(items(list(FEW), variable(MORE)), list(MORE)), held(items(tupleOf(FEW), variable(MORE)), tupleOf(MORE))]).toEqual([UNSEEN, UNSEEN])
     const from = (ext: string, value: TsirExpr, result: TsirType) => callAt(ext, null, [value], result).args[0]
     expect([from("x:es/Array#from", items(list(FEW), one), list(MORE)), from("x:es/Object#values", written("InFew", ["i", one]), list(MORE))]).not.toContainEqual(UNSEEN)
     expect(from("x:es/Array#from", spread, list(MORE))).toEqual(UNSEEN)
