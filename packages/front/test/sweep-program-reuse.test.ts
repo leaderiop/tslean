@@ -5,15 +5,13 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { closeKeptChecker, counts, keptProcess, onKeptChecker } from "./support/kept-checker.ts"
-import { FIXTURES, differences, nameOf, removeMaterializedProjects, run } from "./support/lower-panic-sweep.ts"
 import { sourceStack, stackOfNames, wholeStack } from "./support/whole-stack.ts"
 
 /** T-P6-383: the panic sweeps open one project once per injected panic, in one checker process. What a run gives is what it gives in a
- * process of its own. These tests compare some runs; `PANIC_COMPARE=<file>` on the `lower-panic` files compares every pick of the sweep. */
+ * process of its own. These tests say what a run gets from the kept process; `kept-checker-panic-runs.test.ts` compares whole runs. */
 const REPO = resolve(import.meta.dirname, "../../..")
 const FIXTURE = "packages/front/test/fixtures/panic-collect/tsconfig.json"
 const OTHER = "packages/front/test/fixtures/panic-survivors/tsconfig.json"
-removeMaterializedProjects()
 
 let dir = ""
 let started = 0
@@ -26,53 +24,6 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 afterAll(closeKeptChecker)
-
-describe("a run in the kept checker process gives what it gives in a process of its own", () => {
-  it.each(["panic-collect", "panic-packages/rest"])("%s, for panics spread over its reads, once and recurring", async (name) => {
-    const target = FIXTURES.find((candidate) => nameOf(candidate) === name)!
-    const { calls } = await run(target, undefined, true)
-    expect(calls).toBeGreaterThan(100)
-    let changed = 0
-    const plain = await run(target, undefined)
-    for (const [k, sticky] of [[0, true], [1, false], [2, true], [3, false]] as const) {
-      const at = Math.floor(((k + 0.5) * calls) / 4)
-      const { opened } = counts
-      const own = await run(target, at, false, sticky, "own")
-      expect(counts.opened).toBe(opened)
-      expect(differences(await run(target, at, false, sticky), own), `read ${at}`).toEqual([])
-      if (own.program !== plain.program) changed++
-    }
-    // A panic that refuses something leaves nothing for the next run.
-    expect(changed).toBeGreaterThan(0)
-    expect(differences(await run(target, undefined), plain)).toEqual([])
-    expect(differences(await run(target, undefined, false, false, "own"), plain)).toEqual([])
-    expect(counts.started - started).toBe(1)
-  }, 120_000)
-
-  it("a recurring panic recurs at every read of its line, which a short stack finds as the whole one does", async () => {
-    const target = { fixture: "panic-collect" }
-    const { keys } = await run(target, undefined, true)
-    const lines = keys.map((key) => key.split(" < ")[0]!)
-    const reads = new Map<string, number>()
-    for (const line of lines) reads.set(line, (reads.get(line) ?? 0) + 1)
-    let told = 0
-    for (const [line] of [...reads].sort(([, a], [, b]) => b - a).slice(0, 12)) {
-      const at = lines.indexOf(line)
-      const recurring = await run(target, at, false, true)
-      expect(differences(recurring, await run(target, at, "uncached", true)), line).toEqual(["keys"])
-      if (differences(recurring, await run(target, at)).includes("program")) told++
-    }
-    // A recurring panic that never recurred would give what a single one gives.
-    expect(told).toBeGreaterThan(0)
-  }, 120_000)
-
-  it("`differences` names each part in which two runs differ", async () => {
-    const plain = await run({ fixture: "panic-collect" }, undefined)
-    expect(differences(plain, plain)).toEqual([])
-    expect(differences(plain, { ...plain, items: new Map([...plain.items].slice(1)), program: "", calls: 1 })).toEqual(["calls", "items", "program"])
-    expect(differences(plain, { ...plain, threw: true, error: "x", outcomes: {}, externals: new Map([["a", "b"]]), keys: ["k"] })).toEqual(["threw", "error", "outcomes", "externals", "keys"])
-  })
-})
 
 describe("each run gets a new checker and new nodes", () => {
   /** The numbers the checker gives the types of the fixture's statements, asked in the order `order` puts them, listed in source order. */

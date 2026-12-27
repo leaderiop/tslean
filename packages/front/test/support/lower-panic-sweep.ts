@@ -264,14 +264,15 @@ export async function run(target: Target, at: number | undefined, trace: boolean
         ? undefined
         : () => {
             const index = calls++
-            if (trace !== false) keys.push(keyOfCurrentRead(cached))
+            const key = trace === false ? undefined : keyOfCurrentRead(cached)
+            if (key !== undefined) keys.push(key)
             if (index === at) {
               // A sticky fault is a native panic that recurs: every later read of this query from this code throws too.
-              if (sticky) stuck = siteOf(keyOfCurrentRead(cached))
+              if (sticky) stuck = siteOf(key ?? keyOfCurrentRead(cached))
               throw new Error("injected checker panic")
             }
             // The query first: a short stack answers for most reads.
-            if (stuck !== undefined && (!cached || queryOfCurrentRead() === queryOf(stuck)) && siteOf(keyOfCurrentRead(cached)) === stuck) throw new Error("injected checker panic (recurring)")
+            if (stuck !== undefined && (!cached || queryOfCurrentRead() === queryOf(stuck)) && siteOf(key ?? keyOfCurrentRead(cached)) === stuck) throw new Error("injected checker panic (recurring)")
           },
     )
     const project = projectOf(target)

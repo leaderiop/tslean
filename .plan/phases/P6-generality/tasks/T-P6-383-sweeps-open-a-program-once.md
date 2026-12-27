@@ -107,3 +107,14 @@ Measured on 2026-12-26 with a log line in `withProject` (the eight stress files 
 - Processor time was not measured again: the machine was fully busy (load 50 to 105 on 32 processors). The author's figures stand.
 - Gate of §9.2 on the rebased tree: `heavy.mjs --parts` exit 3, so the whole suite of `packages/front`: 11,790 passed, 1 failed; the 17 static steps exit 3 (their pass); guards 273, `scale-bound` and `pipeline` 71, the corpus digest 1, tree purity and open unsound programs 38 passed; `record-tsir --check` 401 recordings; `gen-tsir-goldens --check` exit 0.
 - The one failure was real: `src-memo-order.test.ts` lists the module-level state of the front end, and the new `checkerStart` was not on the list. It is a test seam like `nativeReadProbe`, undefined in production, and is listed as such now. That file and three changed ones were run again: 79 passed. The rest of the suite was not run a second time, since only that list changed. After the last rebase the static steps, the guards and the tests of the CLI above were run again, with the same results.
+
+### 2026-12-27T11:04Z · obj-O7 · repair after the merge: the test that ran into its 120 s limit
+- **Cause:** "a recurring panic recurs at every read of its line …" compared twelve lines one after the other in one test. Each comparison has a run that maps the whole stack of every read (about 27,000), and that run mapped it twice.
+- **Change:** `sweep-program-reuse.test.ts` is three files now, with the same comparisons:
+  - `recurring-panic-reads.test.ts` (stress): one test for each of the twelve lines, and one that a recurring panic gives another program than a single one. They share the list of the lines; the runs that are compared are not shared.
+  - `kept-checker-panic-runs.test.ts` (stress): whole runs in the kept process against runs in their own.
+  - `sweep-program-reuse.test.ts` (unit): nodes, type numbers, processes and stacks.
+  - `run` of `lower-panic-sweep.ts` asks once for the key of a read, and uses it both for the trace and for the recurring panic.
+- **Time, old and new started together at load 98:** the longest test 74.4 s → 16.0 s (its limit stays 120 s), the longest of the twelve 7.4 s (limit 60 s); processor 107.5 s → 90.5 s. No limit was raised. With 6 other test files at load 95 the longest of the twelve took 20.8 s.
+- **Planted defects, each turns a test red:** the nodes of the run before stay; the type numbers go on; the key from 4 frames in place of 10; the key without its line; the query from 2 frames in place of 4; the answers kept by the first three frames; a panic that never recurs; one that recurs once.
+- **T-P6-393** (in review) edits the first lines of `sweep-program-reuse.test.ts`: a conflict in the imports, both sides stay. `kept-checker-panic-runs.test.ts` has its `TSL_TEST_FRESH` line already.
