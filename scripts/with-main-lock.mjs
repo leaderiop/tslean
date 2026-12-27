@@ -15,6 +15,7 @@
 import { spawn } from "node:child_process"
 import os from "node:os"
 import path from "node:path"
+import { setTimeout as pause } from "node:timers/promises"
 import { parseArgs } from "node:util"
 import { HELD, LockRefused, primaryCheckout, WAIT_MS, withMainLock } from "./lib/main-lock.mjs"
 
@@ -44,9 +45,9 @@ function run([program, ...args], { cwd, lock, follow }) {
     const child = spawn(program, args, { cwd, stdio: "inherit", detached: true, env: { ...process.env, PWD: cwd, [HELD]: lock } })
     const send = (signal) => {
       try {
-        process.kill(-child.pid, signal)
+        return process.kill(-child.pid, signal)
       } catch {
-        // It has ended.
+        return false // It has ended.
       }
     }
     let ended = null
@@ -60,10 +61,11 @@ function run([program, ...args], { cwd, lock, follow }) {
       })
     }
     child.on("error", (error) => reject(new LockRefused(`${program} did not start: ${error.message}`)))
-    child.on("exit", (code, signal) => {
+    child.on("exit", async (code, signal) => {
       clearTimeout(timer)
-      // What the command left running in its group would go on without the lock.
-      send("SIGTERM")
+      // What the command left running in its group would go on without the lock: end it, and wait until it has ended.
+      const since = performance.now()
+      for (let next = "SIGTERM"; send(next) && performance.now() - since < 2 * END_MS; await pause(20)) next = performance.now() - since < END_MS ? 0 : "SIGKILL"
       resolve(ended !== null || code === null ? 128 + os.constants.signals[ended ?? signal] : code)
     })
     if (child.pid !== undefined) follow(child.pid)

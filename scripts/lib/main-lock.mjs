@@ -12,7 +12,7 @@
  */
 import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
@@ -67,10 +67,11 @@ function takeOver(primary, lock, dead, say) {
   }
   if (textOf(mine) !== dead) {
     try {
-      renameSync(mine, path.join(lock, "owner"))
+      linkSync(mine, path.join(lock, "owner")) // not a rename: the new owner may have written a newer one, with the group of its command
     } catch (error) {
-      if (error.code !== "ENOENT") throw error // the new owner is done already
+      if (error.code !== "ENOENT" && error.code !== "EEXIST") throw error // ENOENT: the new owner is done already
     }
+    rmSync(mine, { force: true })
     return false
   }
   say(`took over the lock of ${who} (${what}): its process ${pid} is gone, and the primary checkout is clean`)
@@ -111,10 +112,14 @@ export async function withMainLock({ primary, who, what, waitMs = WAIT_MS, say }
   process.once("exit", release) // a handler of a signal ends the process this way
   try {
     writeFileSync(file, `${JSON.stringify(own)}\n`)
-    const follow = (group) => {
-      // Whole or not at all: who waits may read it now.
-      writeFileSync(path.join(lock, "next"), `${JSON.stringify({ ...own, group, groupStart: processStart(group) })}\n`)
+    // Whole or not at all: who waits may read it now.
+    const rewrite = (owner) => {
+      writeFileSync(path.join(lock, "next"), `${JSON.stringify(owner)}\n`)
       renameSync(path.join(lock, "next"), file)
+    }
+    const follow = (group) => {
+      rewrite({ ...own, group }) // at once: the command runs already, and to ask for its start time takes a process
+      rewrite({ ...own, group, groupStart: processStart(group) })
     }
     return await work({ lock, follow })
   } finally {

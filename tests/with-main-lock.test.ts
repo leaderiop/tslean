@@ -155,6 +155,13 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
     await until(() => isGone(Number(readFileSync(path.join(dir, "pid"), "utf8"))))
   })
 
+  it("what the command left running, and does not end at SIGTERM, still has the lock until it has ended", () => {
+    const { status } = run(words("me", "--", "sh", "-c", `(trap '' TERM; touch '${dir}/me.in'; sleep 1; ls -d .git/tsl-main.lock > '${dir}/late') > /dev/null 2>&1 & while [ ! -e '${dir}/me.in' ]; do sleep 0.05; done`))
+    expect(status).toBe(0)
+    expect(readFileSync(path.join(dir, "late"), "utf8")).toBe(".git/tsl-main.lock\n")
+    expect(existsSync(lock)).toBe(false)
+  })
+
   it("kill -9 of the owner: the lock is taken over, which is said, but not before what it had started has ended", async () => {
     const { end } = await killed()
     const second = start(words("second", ...holding("second")))
@@ -196,6 +203,31 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
     expect(existsSync(path.join(dir, "ran"))).toBe(false)
     expect(readdirSync(lock)).toEqual(["owner"])
     expect(owner().who).toBe("faster")
+  })
+
+  it("one that puts the owner back does not write over what that owner has written since", async () => {
+    const { end } = await killed()
+    end()
+    // This git puts the new owner there first. The new owner writes the group of its command while the late one looks at the file it moved.
+    const live = { ...owner(), who: "faster", pid: process.pid, procStart: undefined, group: undefined }
+    writeFileSync(path.join(dir, "newer"), JSON.stringify({ ...live, group: process.pid }))
+    const hook = path.join(dir, "hook.mjs")
+    writeFileSync(hook, `import fs from "node:fs"
+import { syncBuiltinESMExports } from "node:module"
+const { renameSync } = fs
+fs.renameSync = (from, to) => {
+  renameSync(from, to)
+  if (to.includes("dead-")) fs.copyFileSync(${JSON.stringify(path.join(dir, "newer"))}, from)
+}
+syncBuiltinESMExports()
+`)
+    const bin = path.join(dir, "bin")
+    mkdirSync(bin)
+    writeFileSync(path.join(bin, "git"), `#!/bin/sh\n[ "$1" = status ] && echo '${JSON.stringify(live)}' > '${lock}/owner'\nPATH='${env.PATH}' exec git "$@"\n`, { mode: 0o755 })
+    const { status, stderr } = spawnSync("node", ["--import", hook, "scripts/with-main-lock.mjs", "--who", "late", "--what", "test", "--wait", "1", "--", "touch", path.join(dir, "ran")], { cwd: work, encoding: "utf8", env: { ...env, PATH: `${bin}:${env.PATH}` } })
+    expect(status, stderr).toBe(3)
+    expect(owner()).toMatchObject({ who: "faster", group: process.pid })
+    expect(readdirSync(lock)).toEqual(["owner"])
   })
 
   it.each([
