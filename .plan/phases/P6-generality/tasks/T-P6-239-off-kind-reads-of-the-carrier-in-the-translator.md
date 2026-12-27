@@ -11,7 +11,8 @@ priority: normal
 depends_on: [T-P6-215, T-P13-03, T-P6-360, T-P6-362]
 human_gate: null
 touches:
-  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/expr/absentable.ts"
+  - "packages/translate/src/expr/fallible.ts"
   - "packages/translate/src/stmt.ts"
   - "packages/translate/src/model-run/expr/index-read.ts"
   - "packages/translate/test/unknown-element-nil-test.test.ts"
@@ -60,3 +61,6 @@ T-P6-175 and T-P6-198 made the translator read an element, a tuple member or a n
 
 ### 2026-12-26T22:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `model-run.ts` was split by T-P6-362. The task now names `model-run/expr/index-read.ts`; the table old name → new module is in the handoff of T-P6-362. The claim narrows or adds as the code asks.
+
+### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/absentable.ts`, `expr/fallible.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.

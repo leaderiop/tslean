@@ -11,7 +11,7 @@ priority: normal
 depends_on: [T-P6-360]
 human_gate: null
 touches:
-  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/expr/type-relations.ts"
   - "packages/translate/test/claimed-tags-once.test.ts"
 kpis: [TSL-C3]
 adrs: []
@@ -49,3 +49,6 @@ Whether a claimed type says a tag that the held type does not is found in a time
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/type-relations.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.

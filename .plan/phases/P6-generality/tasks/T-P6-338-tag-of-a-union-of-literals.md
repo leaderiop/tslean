@@ -12,7 +12,9 @@ depends_on: [T-P6-243, T-P6-360]
 human_gate: null
 touches:
   - "packages/translate/src/convert.ts"
-  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/expr/tags.ts"
+  - "packages/translate/src/expr/type-relations.ts"
+  - "packages/translate/src/expr/object.ts"
   - "packages/translate/test/tag-of-a-union-of-literals.test.ts"
   - "packages/translate/test/fixtures/tag-of-a-union-of-literals/**"
   - "packages/translate/test/text-cast-to-a-tag.test.ts"
@@ -61,3 +63,6 @@ Refused on `main`: `TSL-E512`, "`Record_tagV-…` → `U` has no conversion".
 
 ### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `depends_on` += T-P6-360: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.
+
+### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/tags.ts`, `expr/type-relations.ts`, `expr/object.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.

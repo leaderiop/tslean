@@ -14,7 +14,8 @@ touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/tsir/src/schema.ts"
   - "packages/tsir/src/version.ts"
-  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/expr/optional-chain.ts"
+  - "packages/translate/src/expr/index-read.ts"
   - "packages/translate/src/model-run/expr/field.ts"
   - "packages/translate/src/model-run/expr/index-read.ts"
   - "packages/translate/test/absent-unknown-receiver.test.ts"
@@ -70,3 +71,6 @@ export function read(v: unknown): unknown { return isMaybe(v) ? v?.q : 0 }
 
 ### 2026-12-26T22:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `model-run.ts` was split by T-P6-362. The task now names `model-run/expr/field.ts`, `model-run/expr/index-read.ts`; the table old name → new module is in the handoff of T-P6-362. The claim narrows or adds as the code asks.
+
+### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/optional-chain.ts`, `expr/index-read.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.

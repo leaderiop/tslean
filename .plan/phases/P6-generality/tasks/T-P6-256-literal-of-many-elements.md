@@ -11,7 +11,8 @@ priority: normal
 depends_on: [T-P6-227, T-P6-360]
 human_gate: null
 touches:
-  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/expr/array.ts"
+  - "packages/translate/src/expr/flat-chains.ts"
   - "packages/translate/src/funs.ts"
   - "packages/translate/test/literal-of-many-elements.test.ts"
   - "packages/translate/test/fixtures/literal-of-many-elements/**"
@@ -66,3 +67,6 @@ The draft of T-P6-227 refuses the constant with a computation (`LITERAL_DEPTH`, 
 
 ### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `depends_on` += T-P6-360: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.
+
+### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/array.ts`, `expr/flat-chains.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.

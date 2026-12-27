@@ -12,7 +12,8 @@ depends_on: [T-P6-225, T-P6-360]
 human_gate: null
 touches:
   - "packages/translate/src/externals.ts"
-  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/expr/ext-call.ts"
+  - "packages/translate/src/expr/emission.ts"
   - "packages/translate/test/external-result-type.test.ts"
   - "packages/translate/test/fixtures/external-result-type/**"
   - "fixtures/README.md"
@@ -67,3 +68,6 @@ export function named(b: B): number { const xs = Object.values({ e: b }); return
 
 ### 2026-12-26T19:51Z · wf191-impl-T-P6-296 · plan amendment (PROTOCOL §6.3)
 - Scope: the `Object.assign` part of T-P6-296 moves here, its cause is this task's. Add it as a red row, built in real Lean: `export function f(a: { readonly n: number }): number { const b = Object.assign({ ...a }, { n: 2 }); return a.n * 10 + b.n }` (Lean: "Invalid field notation", the type of `b` is open).
+
+### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/ext-call.ts`, `expr/emission.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.

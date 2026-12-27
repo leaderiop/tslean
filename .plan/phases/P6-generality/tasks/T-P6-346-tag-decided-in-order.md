@@ -11,7 +11,7 @@ priority: normal
 depends_on: [T-P6-287, T-P6-360, T-P6-361, T-P6-362]
 human_gate: null
 touches:
-  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/expr/spread-merge.ts"
   - "packages/translate/src/model-run/expr/spread-merge.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/test/conditional-spread-of-literals.test.ts"
@@ -61,3 +61,6 @@ T-P6-287 lowers such a literal as `x ? { n, k: "a" } : { n, k: "b" }`, which eva
 
 ### 2026-12-26T22:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `model-run.ts` was split by T-P6-362. The task now names `model-run/expr/spread-merge.ts`; the table old name → new module is in the handoff of T-P6-362. The claim narrows or adds as the code asks.
+
+### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/spread-merge.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.

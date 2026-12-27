@@ -11,7 +11,7 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
-  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/expr/arguments.ts"
   - "packages/translate/test/json-parse-in-a-carrying-try.test.ts"
   - "packages/translate/test/fixtures/json-parse-in-a-carrying-try/**"
   - "fixtures/README.md"
@@ -55,3 +55,6 @@ Measured on 2a1143335: `Application type mismatch: Json.syntaxError has type Tsl
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/arguments.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.

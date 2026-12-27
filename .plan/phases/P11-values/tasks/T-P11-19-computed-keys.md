@@ -13,7 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/lower/stmt.ts"
-  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/expr/index-read.ts"
   - "packages/front/test/computed-keys.test.ts"
   - "packages/front/test/fixtures/computed-keys/**"
   - "packages/translate/test/computed-keys.test.ts"
@@ -68,3 +68,6 @@ The type cannot fix the field, so a match on the key is needed.
 
 ### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `depends_on` += T-P6-360, T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.
+
+### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/index-read.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
