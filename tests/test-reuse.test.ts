@@ -38,7 +38,8 @@ const commit = (message: string) => {
   return git("rev-parse", "HEAD")
 }
 const environment = (extra: Record<string, string> = {}): Record<string, string | undefined> => {
-  const { NODE_OPTIONS: _, GITHUB_ACTIONS: __, TSL_LAKE: ___, TSL_CHECK_FRESH: ____, TSL_VITEST_SERIAL: _____, ...env } = process.env
+  // None of the variables of the repository: this file also runs inside a check, which hands its place in the queue to its children.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:TSL_\w+|NODE_OPTIONS|GITHUB_ACTIONS)$/.test(name)))
   return { ...env, TSL_CHECK_PROFILE: "ci", XDG_CACHE_HOME: path.join(dir, "cache"), ...extra }
 }
 const test = (file: string, body: string, head = "") => put(file, `import { execFileSync } from "node:child_process"\nimport fs from "node:fs"\nimport { expect, it } from "vitest"\n${head}\nit("t", () => {\n${body}\n})\n`)
