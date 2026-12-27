@@ -12,8 +12,10 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/drt/src/tsrunner.ts"
-  - "packages/drt/src/node-runtime.d.ts"
+  - "packages/drt/src/compile-cache.ts"
+  - "packages/drt/test/compile-cache.test.ts"
   - "packages/drt/test/worker-isolation.test.ts"
+  - "docs/cli.md"
   - "vitest.config.ts"
 kpis: []
 adrs: []
@@ -37,6 +39,8 @@ A call that runs alone (`isolation: "per-call"`) starts a worker thread. The sta
 3. Then take the cheapest form that keeps all of them.
 4. The answers are the same, the outcomes of time limits included: all functions of step 80 and the fixtures, old against new.
 5. **Stop rule:** under 5 % of the processor time of the whole test part, the numbers are handed off and nothing is built.
+
+6. **The coordinator's decision of 2026-12-27, above the stop rule:** a call is made exactly as often as it is asked for (200 asked, 200 made, counted from outside), and the workers use Node's compile cache. No thread is started ahead. The docs of `ts-lean drt` say where a case is meant to run again. The code lands with the train that makes the DRT mutation results older anyway.
 
 ## Acceptance criteria
 - [ ] The handoff has the parts of a start, the counts, the ceiling, and the time a user waits for `ts-lean drt --profile pr`, old and new
