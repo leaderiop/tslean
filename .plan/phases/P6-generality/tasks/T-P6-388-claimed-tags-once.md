@@ -7,7 +7,7 @@ status: claimed
 owner: obj-O7
 claimed_at: 2026-12-27T01:34Z
 size: S
-priority: normal
+priority: critical-path
 depends_on: [T-P6-360]
 human_gate: null
 touches:
@@ -61,3 +61,6 @@ Whether a claimed type says a tag that the held type does not is found in a time
 
 ### 2026-12-27T01:56Z · obj-O7 · plan amendment (PROTOCOL §6.3)
 - `touches` += `packages/translate/test/recorded/**`: the recorded TSIR of the programs of the test (D-33), only new files.
+
+### 2026-12-27T02:21Z · orchestrator · plan amendment (PROTOCOL §16)
+- A false result on main has its cause here: `lackedField` stops at a stored record met again, so an optional field claimed one level down is emitted as `none` where Node returns its value. The fix is on `tsl/O7-claims-once`. The task is critical-path and an edge of T-P6-316 until it merges.
