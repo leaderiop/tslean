@@ -3,7 +3,7 @@ id: T-P6-408
 title: "A case that does not end waits 5 s and then 30 s, at every case: five DRT mutants hold a complete run for hours, and a user whose function does not end waits as long"
 phase: P6
 lane: drt
-status: in-progress
+status: review
 owner: obj-O7
 claimed_at: 2026-12-27T15:01Z
 size: M
@@ -159,3 +159,17 @@ A case with no answer waits the limit (5 s) and is tried again on fresh processe
 - Reach: only a declaration with three confirmed endless cases, and there only a case that needs more than 0.5 s. No committed report has one.
 - Proposed: with the short limit the time is judged when the answer comes too, on both sides. Lean: a request with the short limit is sent only when it is at the head, and none behind it before its answer; then the time of the process at the answer is that of the request alone, and one above the limit is `timeout` (and `missed`). Node: the worker says in its reply what the call was given (`given` after `credit()`), and the runner compares it with a limit that is a function. Rows: the two of the file above.
 - Next: the repair on this branch, where `tsrunner.ts` has the changes of T-P6-405 too; then a review of that difference.
+
+### 2026-12-27T18:30Z · obj-O2 (for obj-O7) · in-progress → review
+- Did: a case with the short limit is judged by the time it took, on both sides, whenever the gate reads the answer. One that took the limit or more is a timeout, as if it had been stopped there, and goes the same way (`fault`), so that what follows it is the same too.
+  - Lean (`OracleProcess`): a request with the short limit is sent alone, the next one after its answer. The time of the process is read before it is sent and when it is answered. A new process answers a synchronization request first, so that its start is not the case's time. An oracle that ends without an answer is judged by the time that the system adds to this process's account of its children.
+  - Node (`tsrunner.ts`): the worker says in its reply, and in the ledger, what the call was given in all. The runner uses that one number whether it asks before the reply or reads the reply late, also for a call that ends its worker. This holds for every limit.
+  - The same is done for every request that is alone, so for the second try too.
+- **How wide the uncertain band is**, near 500 ms: the reading is at most 20 ms off for an oracle of one process (the system counts in 10 ms, user and system apart), and what the oracle does right after its answer counts as far as it is done by then. The worker counts in microseconds. The time of the same work varies by itself on top of both.
+- **Not covered:** an `async` call that WAITS for about the short limit or longer. Its waiting is counted in steps of the worker's clock (T-P6-281), and under load for less, so it can still be compared in one run and cut in another. When several oracles end at one moment, the first is given the time of all. A request with the full limit that is sent with others is not judged at its answer: the second try does that, unless this process stands still for more than 25 s.
+- Rows (`endless-cases.test.ts`): each side below and above the limit, this process held up nowhere, before the request, while the answer waits, and all the time; an oracle and a call that end after the limit; a slow start; an oracle that is held up itself; a call that leaves a timer behind; a whole report on each side; lanes and shards, free and held up for 30 ms, 200 ms and 1 s at a time.
+- Verified: the reproduction of the review → `timeout` with and without the block, on both sides. The lanes-and-shards row on d0a0ac8a9, 20 runs at a load of 33 to 49 → 20 passed; with the held-up variants 5 runs → 5 passed. 18 test files of `packages/drt`, `packages/cli` and `vitest-projects` → 575 passed (d0a0ac8a9). After that only `endless-cases.test.ts` changed: 48 of 48. `drt --profile pr --pin` with `--jobs` 1 and 4 → the bytes of `pr.json`. `tsc` → no error; the spec checks → exit 0.
+- Probes: 12 changes, all red in the end. One survived at first (the next request goes out before the answer of a short one); the row now has a request without a short limit behind one that is above it.
+- Fixture: the modules are numbered with leading zeros. The report is in the order of the names, and `m10.ts` came before `m9.ts`.
+- `pnpm check`: not run (PROTOCOL §9.2). Not rebased.
+- Next: the reviewer reads the difference to 8a2d7786c.

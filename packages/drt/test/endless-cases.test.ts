@@ -70,7 +70,7 @@ interface Plan {
 /** One module for each plan, with a case for each of its ways: the first seed that draws a different input for each. */
 function options(plans: readonly Plan[], over: Partial<DrtOptions> = {}): DrtOptions {
   const casesPerFunction = Math.max(...plans.map((p) => (p.lean ?? p.node)!.length))
-  const functions = plans.map(() => fnOf(`m${count++}.ts`))
+  const functions = plans.map(() => fnOf(`m${String(count++).padStart(4, "0")}.ts`)) // the report is in the order of the names
   for (let seed = 1; ; seed += 1) {
     const cases = functions.map((fn) => generateCases(fn, functionSeed(seed, fn.key), casesPerFunction, codec, undefined))
     if (cases.some((cs) => new Set(cs.map((c) => c.request)).size < casesPerFunction)) continue
@@ -95,6 +95,9 @@ export function f(s: string): number {
   }
 }
 const run = async (plan: Plan, over: Partial<DrtOptions> = {}): Promise<DrtReport> => runDrt(options([plan], over))
+
+/** Keeps this process from its event loop. */
+const block = (ms: number): void => { for (const end = performance.now() + ms; performance.now() < end; ) { /* nothing else runs here */ } }
 
 describe("cases with no end on the Lean side (T-P6-408, EL-COMP-009 §8.5)", () => {
   it("after three confirmed ones the others get the short limit: one that ends within it is compared, a slower one is cut and counted", async () => {
@@ -136,17 +139,17 @@ describe("cases with no end on the Lean side (T-P6-408, EL-COMP-009 §8.5)", () 
     expect(report.functions[0]).not.toHaveProperty("cutShort")
   }, 120000)
 
-  it("lanes and shards change nothing: the count follows the order of the cases of each declaration", async () => {
+  it.each([["free", 0, 0], ["held up for 30 ms at a time", 30, 40], ["held up for 200 ms at a time", 200, 30], ["held up for a second at a time", 1000, 200]])("lanes and shards change nothing: the count follows the order of the cases of each declaration (this process is %s)", async (_, hold, every) => {
+    const timer = hold === 0 ? null : setInterval(() => block(hold), every)
     const all = options([{ lean: ["endless", "endless", "endless", 120, "ends"] }, { lean: ["ends", 120, "endless", "ends", "endless"] }])
     const [one, two, first, second] = await Promise.all([runDrt({ ...all, jobs: 1 }), runDrt({ ...all, jobs: 2 }), runDrt({ ...all, shard: { index: 0, count: 2 } }), runDrt({ ...all, shard: { index: 1, count: 2 } })])
+    if (timer !== null) clearInterval(timer)
     expect(one.functions.map((f) => [f.ok, f.outside["div?"], f.cutShort])).toEqual([[1, 4, 1], [3, 2, undefined]])
     expect(two).toEqual(one)
     expect(mergeReports([first, second])).toEqual(one)
   }, 240000)
 })
 
-/** Keeps this process from its event loop. */
-const block = (ms: number): void => { for (const end = performance.now() + ms; performance.now() < end; ) { /* nothing else runs here */ } }
 const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
 
 describe("a DRT process that is kept waiting changes no verdict (T-P6-408, EL-COMP-009 §8.5)", () => {
