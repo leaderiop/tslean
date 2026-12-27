@@ -11,10 +11,10 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
-  - "features/step-definitions/VerifyFeature.ts"
+  - "features/step-definitions/PartOfFeature.ts"
   - "features/ts_lean_verify*.steps.test.ts"
   - "features/ts_lean_analyze*.steps.test.ts"
-  - "features/README.md"
+  - "features/ts_lean_drt*.steps.test.ts"
   - "scripts/lib/test-reuse.mjs"
   - "tests/feature-runners.test.ts"
   - "tests/test-reuse.test.ts"
