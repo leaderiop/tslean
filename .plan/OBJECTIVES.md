@@ -155,9 +155,9 @@ Cases:
 - T-P6-354 — A compiled recursion keeps every call that may never end (Lean issue 16887): the oracle never answers for a run the model gives no value
 - T-P6-358 — A recursive function that gives itself to another function of the program is emitted, and Lean rejects the module (`Could not prove … to be monotone`)
 - T-P6-394 — `JSON.parse` in a `try` that carries a local is emitted, and Lean rejects the project
+- T-P6-399 — A test that is not a boolean is emitted raw in a conditional spread (`...(x.o ? { b: x.o } : {})`), and Lean rejects the module
 
 Found on the way (one line each: the program, what happens, what should happen):
-- A conditional spread whose test is a number, a string or an optional value (`{ a: 0, ...(x.o ? { b: x.o } : {}) }` with `o?: number`) is emitted as `if x.o`, which Lean rejects (`Option JsNum` where a `Prop` is expected): the truthiness of the test is lost in `emitSpreadMerge`, and the module fails as a whole. `x.o !== undefined` is right (found by the review of T-P6-274; the same before it). Very common code: first slice of O6.
 
 ## O7 — No slow programs
 
