@@ -12,8 +12,9 @@
  * A LIST WRITTEN BY HAND CAN BE WRONG, so no run gives a key that does not prove it: the file runs in a view of the worktree in which
  * every tracked file outside its list is spoiled, every folder outside it has one name more, git is another, empty repository, and `.lake`
  * is empty (`startViews`). Is a path missing on the list, the run is red there, the file goes to vitest, and it has no key. A spoiled file is
- * still there, so after a change of the test file or of this one it runs a second time, in a view that has nothing but the list and the installed
- * packages. NOT SEEN is an answer that is the same without the file, with a spoiled one and with the right one, and other for a further text.
+ * still there, and a file that git ignores is not spoiled, so each time it runs a second time, in a view that has nothing but the list and the
+ * installed packages. NOT SEEN is an answer that is the same without the file, with a spoiled one and with the right one, and other for a further
+ * text; and a file outside the repository that `outside` does not name.
  *
  * A tool that compares the times of files with the clock is red under another date (`test-record-clock.mjs`). With `clock: true` that is no reason
  * against a key: then only the age of a record (`MAX_AGE_MS`) bounds what a date can change. For such a file nothing else says so.
@@ -34,6 +35,8 @@ const LOAD = "reads how busy the machine is (/proc/stat)"
 const DISK = "asks how full a disk is"
 /** Where the checks and these tests make their folders. Git ignores it. */
 const SCRATCH = ".reports/tmp"
+/** Waived, it hides no other path that changed. */
+const SCRATCH_CHANGED = `${SCRATCH} changed while it ran`
 
 /** The scripts, what they import of the packages, and what a package says of itself. */
 const TOOLS = ["scripts/", "tests/support/", "packages/cli/src/lean/", "tests/known-failures.json", ".gitignore", "package.json", "pnpm-workspace.yaml", "tsconfig.base.json", "packages/tsconfig.json", "packages/*/package.json", "packages/*/tsconfig.json", "lean-toolchain", "lakefile.toml", "lake-manifest.json"]
@@ -44,7 +47,7 @@ export const DECLARED = {
   "tests/hand-mutants-answers.test.ts": { waives: ["lists the processes of the machine", LOAD] },
   "tests/hand-mutants-file.test.ts": { waives: ["lists the processes of the machine", LOAD] },
   "tests/pipe-12-lean-scripts.test.ts": { waives: [DISK, LOAD] },
-  "tests/run-check-known-failures.test.ts": { waives: [DISK, LOAD, `${SCRATCH} changed while it ran`] },
+  "tests/run-check-known-failures.test.ts": { waives: [DISK, LOAD, SCRATCH_CHANGED] },
   "tests/load-flakes.test.ts": { reads: TOOLS },
   "tests/heavy-queue.test.ts": { waives: ["asks git about this repository", DISK, LOAD, "reads how busy the machine is (/proc/loadavg)", "reads how busy the machine is (/proc/pressure/memory)"] },
   "tests/test-record.test.ts": { reads: TOOLS, clock: true },
@@ -67,11 +70,11 @@ export function keysOf(tree, shared, texts, declared = DECLARED) {
   return (record) => (Object.hasOwn(declared, record.file) ? own : plain)(record)
 }
 
-/** `measure` for all test files. `views()` gives the views, made when the first file needs them; null where there can be none. `known` is the newest record of the file. */
-export async function measureFile({ views, declared = DECLARED, known, ...options }) {
+/** `measure` for all test files. `views()` gives the views, made when the first file needs them; null where there can be none. */
+export async function measureFile({ views, declared = DECLARED, ...options }) {
   const how = Object.hasOwn(declared, options.file) ? declared[options.file] : null
   if (how === null) return measure(options)
-  const record = how.reads === undefined ? await measure(options) : await measureInView({ ...options, declared: how, views: views(), proved: known?.declared === VERSION && known.none === null && known.self === worktree(options.root).state(options.file) })
+  const record = how.reads === undefined ? await measure({ ...options, ignores: how.waives.includes(SCRATCH_CHANGED) ? inScratch : undefined }) : await measureInView({ ...options, declared: how, views: views() })
   if (record.red !== undefined) return record
   return { ...(how.reads === undefined ? waive(options.root, record, how, options) : record), declared: VERSION }
 }
@@ -104,7 +107,7 @@ export function declaredList(root, tree, file, { reads }) {
 
 /** A record of a traced run with the declared reasons waived: with a key when none is left. */
 function waive(root, record, { waives }, { shared, texts }) {
-  if (record.none === null || record.none.split("; ").some((reason) => !waives.includes(reason))) return record
+  if (record.none !== null && record.none.split("; ").some((reason) => !waives.includes(reason))) return record
   const [looks, lists] = [record.looks, record.lists].map((names) => names.filter((name) => !inScratch(name)))
   return withKey(root, { ...record, looks, lists }, { shared, texts })
 }
@@ -205,7 +208,7 @@ export function startViews(root, directory, textOf = () => SPOILED) {
  * Runs a file that is declared with `reads` in its view, and returns its record as `measure` does. A skipped test may be one that cannot
  * run in a view: then there is no key.
  */
-async function measureInView({ root, file, settings, shared, texts, env = process.env, signal, views, declared, proved }) {
+async function measureInView({ root, file, settings, shared, texts, env = process.env, signal, views, declared }) {
   // Before the view is made: it holds the texts of now, and a change after this moment ends the key.
   const startedAt = Date.now()
   const before = worktree(root)
@@ -227,11 +230,9 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
   }
   if (!run.green) return { file, red: run.output.slice(-4000), ms: run.ms }
   const { ms, counts } = run
-  if (!proved) {
-    const gone = await inView({ gone: true }, false)
-    if (!gone.green || JSON.stringify(gone.counts) !== JSON.stringify(counts)) return { file, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, ms: ms + gone.ms }
-  }
-  if (run.retried > 0) none.push("a test was green only at a later try")
+  const gone = await inView({ gone: true }, false)
+  if (!gone.green || JSON.stringify(gone.counts) !== JSON.stringify(counts)) return { file, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, ms: ms + gone.ms }
+  if (run.retried + gone.retried > 0) none.push("a test was green only at a later try")
   if (counts.skipped > 0) none.push("a test is skipped where the other files are spoiled")
   if (worktree(root).names("") !== names) none.push("the names in the root changed while it ran")
   const record = { file, counts, ms, startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: worktree(root).state(file), none: none.join("; ") || null, key: null, ...list }

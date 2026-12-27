@@ -214,7 +214,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       vitest.push(file)
       log(` > |${files.get(file).project}| ${file} runs in vitest: its declared list cannot be proved here, there is no bwrap`)
     } else {
-      todo.push({ file, ms: newest?.ms ?? Infinity, newest })
+      todo.push({ file, ms: newest?.ms ?? Infinity })
       if (newest === undefined || newest.none !== null || newest.self !== tree.state(file) || inView(file)) unproven.add(file)
     }
   }
@@ -240,9 +240,9 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   }
   const running = new Map()
   let views = null
-  const run = async ({ file, newest }) => {
+  const run = async ({ file }) => {
     running.set(file, Date.now())
-    const record = await measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, again: false, declared, known: newest, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
+    const record = await measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, again: false, declared, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
     const since = running.get(file)
     const took = Date.now() - since
     running.delete(file)

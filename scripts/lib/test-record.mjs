@@ -705,7 +705,7 @@ export function commitOf(root) {
  * Measures `file` and returns its record, or `{ file, red }` with the end of the output. The run is made under another date;
  * when only that makes it red, it is made again under the right one, and the record says that there is no key. Without `again` it is made once.
  */
-export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true }) {
+export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true, ignores = () => false }) {
   let run = await runAlone({ root, file, settings, env, tracer, signal })
   let dated = null
   if (!run.green && again) {
@@ -721,9 +721,9 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
   const built = await builtFromSources(root, tree, log.looks, env, signal)
   const listed = new Set(lists)
   const changed =
-    [...looks, ...lists, ...log.installed].find((name) => changedSince(path.resolve(root, name), run.startedAt, listed.has(name))) ??
+    [...looks, ...lists, ...log.installed].find((name) => !ignores(name) && changedSince(path.resolve(root, name), run.startedAt, listed.has(name))) ??
     // It came or went in the meantime, and has no time of change that says so.
-    [...log.seen].find(([name, found]) => !under(name, ".lake") && (found.size > 1 || (found.has(true) ? tree.state(name) === ABSENT : !/^-$|^link .* -$/.test(tree.state(name)))))?.[0]
+    [...log.seen].find(([name, found]) => !ignores(name) && !under(name, ".lake") && (found.size > 1 || (found.has(true) ? tree.state(name) === ABSENT : !/^-$|^link .* -$/.test(tree.state(name)))))?.[0]
   const none = [
     dated,
     log.none,

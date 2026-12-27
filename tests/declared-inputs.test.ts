@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { canSpoil, DECLARED, declaredList } from "../scripts/lib/declared-inputs.mjs"
@@ -43,6 +43,38 @@ describe.runIf(linux)("a reason that is waived", () => {
     expect(shape(await start({ select: only(LEAF) })).reused, "a file that is not declared has not the key of one that is").toEqual([])
     put("packages/p/src/deep.ts", "export const deep = 8\n")
     expect(shape(await start(how))).toEqual({ vitest: [LEAF], reused: [], alone: [] })
+  })
+
+  it("that a run does not have costs nothing: the file is reused", async () => {
+    const how = at(DATA, { waives: ["asks git about this repository"] })
+    expect(shape(await start(how)).alone).toEqual([DATA])
+    expect(shape(await start(how))).toEqual({ vitest: [], reused: [DATA], alone: [] })
+  })
+
+  it("for the folder of the checks hides no other path that came and went", async () => {
+    const how = at(DATA, { waives: [".reports/tmp changed while it ran"] })
+    const seen = path.join(root, "packages/q/seen.txt")
+    const scratch = path.join(root, ".reports/tmp")
+    // Somebody else changes the folder, and in the second run also removes what the test has seen.
+    const during = async (removes: boolean) => {
+      put(".reports/tmp/before", "1")
+      put("packages/q/seen.txt", "1")
+      test(DATA, `  fs.readdirSync(".reports/tmp")\n  expect(fs.existsSync("packages/q/seen.txt")).toBe(true)\n  fs.writeFileSync(".reports/tmp/started", "1")\n  while (!fs.existsSync(".reports/tmp/other")) {}\n  expect(fs.existsSync("packages/q/seen.txt")).toBe(${!removes})`)
+      const other = setInterval(() => {
+        if (!existsSync(path.join(scratch, "started"))) return
+        if (removes) rmSync(seen, { force: true })
+        writeFileSync(path.join(scratch, "other"), "1")
+      }, 20)
+      try {
+        expect(shape(await start(how)).alone).toEqual([DATA])
+      } finally {
+        clearInterval(other)
+        rmSync(scratch, { recursive: true })
+      }
+      return readRecord(store, DATA)
+    }
+    expect(await during(false)).toMatchObject({ none: null })
+    expect(await during(true)).toMatchObject({ key: null, none: "packages/q/seen.txt changed while it ran" })
   })
 
   it("waives no other one", async () => {
@@ -130,6 +162,23 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
       put("packages/p/src/deep.ts", reading(what))
       expect(shape(await start(how)), what).toEqual({ vitest: [LEAF], reused: [], alone: [] })
       expect(out.join("\n"), what).not.toContain(" RED after")
+    }
+  })
+
+  it("is proved by a second run too: code on it that begins to ask only whether a file is there, or reads what git ignores", async () => {
+    const how = { ...at(LEAF, list("packages/p/src/")) as object, loadNow: () => 0 }
+    put(".gitignore", "dist/\n.lake/\nnode_modules/\n")
+    commit("ignore")
+    put("packages/q/dist/a.txt", "built")
+    for (const what of [
+      `if (!fs.existsSync("${FIXTURES}in.json")) throw new Error("not there")`,
+      'if (fs.readFileSync("packages/q/dist/a.txt", "utf8") !== "built") throw new Error("not built")',
+    ]) {
+      put("packages/p/src/deep.ts", "export const deep = 7\n")
+      const good = shape(await start(how))
+      expect([...good.alone!, ...good.reused!], what).toEqual([LEAF])
+      put("packages/p/src/deep.ts", `import fs from "node:fs"\n${what}\nexport const deep = 7\n`)
+      expect(shape(await start(how)), what).toEqual({ vitest: [LEAF], reused: [], alone: [] })
     }
   })
 
