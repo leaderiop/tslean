@@ -63,11 +63,11 @@ Node answers `false`, for `[]` and for `[1]`. Lean proves `∀ xs, f xs ≠ pure
 5. The same rule in T-P6-421 (an `in` in a kept function) and T-P6-432 (a read by key in one), on their branches.
 
 ## Acceptance criteria
-- [ ] The rows are red before the change and pass after it
-- [ ] The false statement above is proven in the real Lean of a program that keeps the old way out, and the program is refused
-- [ ] A built-in that only calls its callback (`map`, `filter`, `some`) refuses nothing more than before
-- [ ] `node scripts/record-tsir.mjs --check` → exit 0; the goldens and the corpus `--check` → exit 0
-- [ ] Hand-applied mutants of each new branch, and each mark taken away, are killed
+- [x] The rows are red before the change and pass after it
+- [x] The false statement above is proven in the real Lean of a program that keeps the old way out, and the program is refused
+- [x] A built-in that only calls its callback (`map`, `filter`, `some`) refuses nothing more than before
+- [x] `node scripts/record-tsir.mjs --check` → exit 0; the goldens and the corpus `--check` → exit 0
+- [x] Hand-applied mutants of each new branch, and each mark taken away, are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -75,3 +75,18 @@ Node answers `false`, for `[]` and for `[1]`. Lean proves `∀ xs, f xs ≠ pure
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T22:30Z · obj-O9 · in-progress → in-progress (ready for review)
+- Did: the catalogue has a fact `onlyCalls`, the argument places whose function a member only calls and neither keeps nor hands on; none by default. In `no-prototype.ts` a function at any other place of a built-in is one used as a value. Marked, each read in ECMA-262: of lists `every filter find findIndex findLast findLastIndex flatMap forEach map reduce reduceRight some sort toSorted` (place 0; typed arrays the same but `flatMap`), `Array.from` and `TypedArray.from` (1), `forEach` of a Map and a Set (0), `Object.groupBy` and `Map.groupBy` (1), `replace` and `replaceAll` (1).
+- Acceptance: branch `tsl/T-P6-440`, head 06b0f7180. 180 tests of the five files pass; `node scripts/record-tsir.mjs --check` exit 0, 428 recordings; goldens 53 and corpus 158 byte-identical; 85 related test files, 6,726 passed and 1 failed (Flakes).
+- Red before: on main's code push, unshift, splice, Map.set, Set.add, with, concat, toSpliced, Array.of, the seed of a reduce, and a read back through pop, shift, slice, toReversed and for-of were accepted. Each row is a program of its own.
+- Lean: `packages/translate/test/kept-functions.test.ts` proves `asked xs ≠ pure false` for every list, axioms [propext], of the program with `push` as main emitted it; Node answers `false`.
+- Tree: 5d4d1d959c140e65dadc9f59ff84926332aaa1eb; base e8cde4a99
+- Baseline-only: no
+- Probes: 32 mutants by hand (each branch, each mark taken away), all killed; one survived first and got two rows (`inFrom`, `inMapBeside`).
+- Regenerated artifacts: the catalogue golden (one new fact per row, nothing else); claims-part unchanged
+- Flakes: `packages/cli/test/analyze.test.ts`, "analyzes a project and writes a schema-valid report" failed in the related run, reason not kept; alone it passed, and "respects the depth flag" timed out at 30 s, load 110 to 215. NOT seen green in one run: rerun the file on a quiet machine.
+- Evidence: the commits a44764568 and 06b0f7180. In the generality projects and qadi the counts of extracted and refused declarations are those of main.
+- Deviations: the function of `JSON.parse`, `JSON.stringify` and `getOrInsertComputed` has no mark: it counts as kept, which refuses more and is safe.
+- Open: none
+- Next: `tsl/T-P6-421-on-440` carries the same rule for the entries.
