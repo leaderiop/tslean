@@ -11,6 +11,8 @@ priority: normal
 depends_on: [T-P6-352]
 human_gate: null
 touches:
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/panic-written-values/**"
   - "packages/tsir/src/builtins/throws.ts"
   - "packages/tsir/test/built-ins-that-cannot-throw.test.ts"
   - "packages/front/src/effects.ts"
@@ -92,3 +94,6 @@ What a predicate may claim of a record type is T-P6-401 (obj-O1). This task has 
 - [ ] The programs of *Why* are refused, or give in Lean what Node gives
 - [ ] Hand-applied mutants of the changed rules are killed
 - [ ] The table of instruction 1 and the count of instruction 3 are in the handoff
+
+### 2026-12-27T21:30Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
+- `touches`: the panic sweep, and a small fixture of a `let` that is written again. No fixture reached the two reads of `isWrittenAgain`, so `lower-panic-fixtures.test.ts` was red.
