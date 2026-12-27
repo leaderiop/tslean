@@ -77,7 +77,7 @@ const describe = (u: Shape): string => u.k === "b" ? u.s : u.k
 export function wholeArgument(u: NotB): string { return describe(u) }
 export function wholeParameter(us: readonly NotB[]): string[] { return us.map(describe) }
 
-// A written predicate that is false of the value: Node returns it, the model fails.
+// A written predicate that is false of the value: Node returns it, and the model fails where only some of the variants are expected.
 const claims = (u: Shape): u is NotB => u.k !== "a"
 export function liedLocal(u: Shape): NotB | null { return claims(u) ? u : null }
 export function liedWhole(u: Shape): Shape | null { return claims(u) ? u : null }

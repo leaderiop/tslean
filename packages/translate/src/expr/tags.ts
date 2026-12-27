@@ -1,5 +1,5 @@
 import { fieldValueType, recordOf } from "@ts-lean/tsir"
-import type { Place, TsirExpr, TsirTag, TsirType } from "@ts-lean/tsir"
+import type { Place, TsirExpr, TsirField, TsirTag, TsirType } from "@ts-lean/tsir"
 import { NARROW_FAIL } from "../convert.ts"
 import { arg, declsOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
@@ -7,11 +7,11 @@ import { valueBranches } from "../held-types.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import { projName } from "../names.ts"
 import type { DeclarationScope } from "../scope.ts"
-import { tagTerm, variantOf } from "../unions.ts"
-import { fieldNames, fieldTypeOf, initialiserOf, localType, presentType } from "./declared-types.ts"
+import { constantsOf, tagTerm } from "../unions.ts"
+import { fieldNames, fieldTypeOf, initialiserOf, localType, presentType, recordDecl } from "./declared-types.ts"
 import type { RecordDecl } from "./declared-types.ts"
 import { elementNarrowing, kindOfTag, tagCheck, valueCheck } from "./element-narrowing.ts"
-import { refuseField, storedRecord } from "./held.ts"
+import { refuseField, requireField, storedRecord } from "./held.ts"
 import { claimedTags, recordTags } from "./type-relations.ts"
 
 /* The tag of a record that its Lean value does not hold: which values give it, and the check that they give the one its type says. */
@@ -57,11 +57,11 @@ export function tagOfPlace(place: Place, ctx: DeclarationScope): TsirTag | undef
   return made === undefined ? undefined : recordTags(made, ctx).get(place.name)
 }
 
-/** Is `place` the tag of a variant, which its Lean record leaves out? */
+/** Is `place` a constant of its record, which the Lean record leaves out? */
 export function isVariantTag(place: Place, ctx: DeclarationScope): boolean {
   if (place.k !== "field") return false
   const made = placeType(place.base, ctx)
-  return made !== undefined && variantOf(made, declsOf(ctx))?.union.tagField === place.name
+  return made !== undefined && constantsOf(made, declsOf(ctx)).has(place.name)
 }
 
 /** The type the present value of `place` is held at; `undefined` below an array element, which no assignment is made through. */
@@ -85,6 +85,22 @@ function writesTag(expr: TsirExpr, tag: TsirTag, ctx: DeclarationScope, judged =
   const writes = init !== undefined && writesTag(init, tag, ctx, judged)
   judged.set(id, writes)
   return writes
+}
+
+/** What the spread of `value` gives the field `name` of the record it is copied into: the field that is read, and its read out of the term
+ * of `value`. A constant of the record is no field of the Lean value: it is the literal the type says (T-P6-341), unless only a type
+ * predicate says it of the record that is stored, whose own field is read then. `undefined` where the type has no such field. */
+export function spreadField(value: TsirExpr, name: string, ctx: DeclarationScope): { readonly field: TsirField; readonly read: (term: string) => string } | undefined {
+  const project = (term: string): string => `${term}.${projName(name)}`
+  const own = recordDecl(value.type, ctx)?.fields.find((f) => f.name === name)
+  if (own !== undefined) return { field: own, read: (term) => { requireField(value, name, ctx); return project(term) } }
+  const constant = constantsOf(presentType(value.type, ctx), declsOf(ctx)).get(name)
+  if (constant === undefined) return undefined
+  const held = storedRecord(value, ctx)
+  const field: TsirField = { name, type: { k: "lit", value: constant }, optional: false }
+  if (recordTags(held, ctx).get(name) === constant) return { field, read: () => tagTerm(constant) }
+  const stored = recordOf(held, declsOf(ctx))?.fields.find((f) => f.name === name)
+  return { field: stored ?? field, read: (term) => (stored === undefined || stored.optional ? refuseField(name, held, ctx) : project(term)) }
 }
 
 /** One source already emitted: the values of an explicit-property group (pure

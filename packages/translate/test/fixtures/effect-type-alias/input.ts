@@ -33,3 +33,8 @@ export function nullResult(r: RS | null, p: RS): RS { return r ?? p }
 
 export function shadow<Num>(x: Num): Num { return x }
 export function useShadow(s: string): string { return shadow<string>(s) }
+
+// A failure whose record leaves its constant out, where the channel is declared at an interface, which holds it (T-P6-279).
+export interface Err { readonly _tag: "Err"; readonly n: number }
+const failure = (n: number): { readonly _tag: "Err"; readonly n: number } => ({ _tag: "Err", n })
+export function failed(n: number): Effect.Effect<number, Err> { return Effect.fail(failure(n)) }

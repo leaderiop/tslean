@@ -199,7 +199,7 @@ describe("a type is at one record (T-P6-208)", () => {
     {
       name: "a union whose tags are of two kinds has no variants",
       types: { Mixed: 'A | { readonly kind: true; readonly s: string }', A: '{ readonly kind: "a"; readonly n: number }' },
-      records: { A: "RecordKindN-…" },
+      records: { A: "RecordA-…" },
     },
     {
       name: "an instantiation that holds a refused union",
@@ -251,9 +251,12 @@ describe("a type is at one record (T-P6-208)", () => {
 
   it("a refused union has no variants, and an accessor is refused in a member of a union as in any record", async () => {
     const module = await moduleOf("refused.ts")
-    expect(signatures(module)).toEqual({ kept: "RecordKN-… -> RecordKN-…", shaped: "RecordAt-… -> RecordKN-…", cell: "Cell__num -> num" })
-    expect(declared(module)["RecordAt-…"]).toBe("at: RecordKN-…")
-    expect(signatures(await moduleOf("refused-member.ts"))).toEqual({ kept: "RecordKN-… -> RecordKN-…" })
+    expect(signatures(module)).toEqual({ kept: "RecordR-… -> RecordR-…", shaped: "RecordAt-… -> RecordR-…", cell: "RecordCell-… -> num" })
+    // The members are at records of their own that leave the tag out, as in a module that has not the union (T-P6-279): each has its tag
+    // from a union of it alone, and none from the refused one.
+    expect(declared(module)).toMatchObject({ "RecordAt-…": "at: RecordR-…", "RecordR-…": "n: num", "UnionR-…": "RecordR-…", "RecordCell-…": "v: num", "UnionCell-…": "RecordCell-…" })
+    expect(Object.keys(declared(module))).not.toContain("Bad")
+    expect(signatures(await moduleOf("refused-member.ts"))).toEqual({ kept: "RecordR-… -> RecordR-…" })
     // The alias `Got` is not refused: a literal with a member that is no property is mapped where it is used.
     expect((await fixture()).refused.filter((r) => r.startsWith("refused")).sort()).toEqual(["refused-member.ts#Bad TSL-E109", "refused.ts#Bad TSL-E109", "refused.ts#Cells TSL-E102", "refused.ts#HoldsCells TSL-E102", "refused.ts#bad TSL-E109", "refused.ts#cells TSL-E102", "refused.ts#got TSL-E310", "refused.ts#lone TSL-E310"])
     // A use of a refused union is refused where it is written, with the union's own cause.

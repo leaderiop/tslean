@@ -10,7 +10,7 @@
  *
  *  - its type declares less than the place it moves to: a key it may hold unseen is read there, so the call has no value (`lost`,
  *    whatever the member does with the operand, {@link movedUnseen});
- *  - its type says it (the tag of a variant, which nil a field holds): it is part of the name of the constant, whatever the member
+ *  - its type says it (a constant of a record, which nil a field holds): it is part of the name of the constant, whatever the member
  *    does with the operand, so calls that differ in it call two constants ({@link typeSays}, for every operand and the result);
  *  - the member does not read it: {@link ROWS}, a listed fact with its ECMA-262 clause. Default deny: an operand no row
  *    speaks of is read in full (`all`), and so is every operand of a function that is not an ES member;
@@ -297,7 +297,7 @@ function judgeType(type: TsirType, use: Operand, held: boolean, types: TypeTable
   }
 }
 
-/** The keys a value of the record has and its structure does not: the tag of a variant, but for the key `told`. `undefined`: they are
+/** The keys a value of the record has and its structure does not: its constants (EL-COMP-018), but for the key `told`. `undefined`: they are
  * not known. */
 function tagsOf(record: RecordDecl, types: TypeTable, told: string | null = null): readonly VariantTag[] | undefined {
   const tags = types.variantTags(record.id)?.filter((tag) => tag.field !== told && record.fields.every((f) => f.name !== tag.field))
@@ -305,11 +305,11 @@ function tagsOf(record: RecordDecl, types: TypeTable, told: string | null = null
   return tags === undefined || new Set(tags.map((tag) => tag.field)).size < tags.length ? undefined : tags
 }
 
-/** The tag of a variant as a key and its value, in the text of an object. */
+/** A constant as a key and its value, in the text of an object. */
 const tagText = ({ field, tag }: VariantTag): string => `${JSON.stringify(field)}:${JSON.stringify(tag)}`
 
 /** What `type` says of its values and their encoding does not have, as a text: which nil an absent value is (`null` and `undefined`
- * are one `Option`), the tag of a variant, a plain object where a `Map` has the same encoding, an empty tuple (as `undefined`, a
+ * are one `Option`), a constant of a record, a plain object where a `Map` has the same encoding, an empty tuple (as `undefined`, a
  * `Unit`), a rest parameter (one list), the class of a library value (one `TslValue`), each at its place in the type, whatever holds
  * it. Two values of one encoding whose types give one text are one value to JavaScript, as far as this file's other rules do not say
  * otherwise. `""`: the encoding has all the type says; `undefined`: what it says is not known.
@@ -417,7 +417,7 @@ function told(judged: JudgedOperand, type: TsirType, types: TypeTable): JudgedOp
 }
 
 /** A value of a record type. Its own keys are known when it is exact and declares each as required, their order when there is
- * one. The tag of a variant is a key too, which its structure does not have: the type says it ({@link typeSays}), but not its place. */
+ * one. A constant is a key too, which its structure does not have: the type says it ({@link typeSays}), but not its place. */
 function judgeRecord(record: RecordDecl, use: OperandUse, types: TypeTable, open: ReadonlySet<string>): JudgedOperand {
   const { fields } = record
   if (use === "all") return { lost: "object" }
@@ -458,8 +458,8 @@ function judge(expr: TsirExpr, target: TsirType, use: Operand, held: boolean, ty
   }
   const reads = items === "json" || items === "text" || items === "value" ? items : items === "own" || items === "members" ? "carry" : "all"
   if (expr.k === "object" && landing.k === "decl" && landing.decl.k === "record" && landing.decl.id === expr.decl) {
-    // A record written here: its keys, their order and its state are the literal's. A key its declaration does not have is the
-    // tag of a variant, whose value the structure does not have either.
+    // A record written here: its keys, their order and its state are the literal's. A key its declaration does not have is a
+    // constant of the type, whose value the structure does not have either.
     const fields = new Map(landing.decl.fields.map((f) => [f.name, f] as const))
     const tags = new Map(tagsOf(landing.decl, types)?.map((tag) => [tag.field, tag] as const))
     if (expr.fields.some((f) => !fields.has(f.name) && !tags.has(f.name))) return { lost: "keys" }
@@ -649,7 +649,12 @@ interface TaggedRecord {
 /** The records a value of the declaration may be of. */
 function recordsWithTags(decl: RecordDecl | UnionDecl, types: TypeTable): readonly TaggedRecord[] {
   if (decl.k === "record") return [{ record: decl, tags: tagsOf(decl, types) }]
-  return decl.variants.flatMap(({ record: id, tag }) => { const record = types.decl(id); return record?.k === "record" ? [{ record, tags: [{ field: decl.tagField, tag }] }] : [] })
+  return decl.variants.flatMap(({ record: id, tag }) => {
+    const record = types.decl(id)
+    if (record?.k !== "record") return []
+    const others = tagsOf(record, types, decl.tagField)
+    return [{ record, tags: others === undefined ? undefined : [{ field: decl.tagField, tag }, ...others] }]
+  })
 }
 
 /** The tag at `name`: one its type says it has, or one its record keeps as a field (`{ k: "x" }` that is no variant of a union). */

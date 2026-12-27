@@ -154,6 +154,8 @@ const some = (test: (x: unknown) => boolean) => ([xs]: Args): boolean => (xs as 
 const FAILS = new Map<string, (args: Args) => boolean>([
   ...["spreadTag", "spreadTagTest", "spreadNamed", "tagPassed", "tagWidened", "literalPassed", "literalNamed", "kindTagPassed", "optionalPassed", "optionalSpread", "sumTagPassed"].map((name) => [name, ([s]: Args) => wrongTag(s)] as const),
   ...["filterTag", "filterTagTest", "literalFilter"].map((name) => [name, some(wrongTag)] as const),
+  // `mode: "on"` of a record of no union is a constant of its type as a tag is.
+  ["plainLiteral", ([xs]: Args) => (xs as readonly { readonly mode: string; readonly v: number }[]).some((x) => x.v !== 5 && x.mode !== "on")],
   ["everyTag", ([xs]) => (xs as Args).every(claimed) && (xs as Args).some(wrongTag)],
   ...["elementTag", "passedList", "castList"].map((name) => [name, ([xs]: Args) => (xs as readonly Fields[]).some((x) => x._tag !== "A")] as const),
   ...["memberTag", "memberTagTest"].map((name) => [name, ([p]: Args) => ((p as Args)[0] as Fields)._tag !== "A"] as const),
@@ -217,7 +219,7 @@ const REFUSALS = new Map<string, string>([
   ...said("changedTag changedTagTest deepTag", lacks("_tag", "B")),
   ...said("memberInside", "holds no field `b` of the narrowed record's optionality and type"),
   ...said("unionInside", "with the same Lean record"),
-  ...said("unionInsideNamed variantInside variantInsideNamed", "which is not the same Lean type as `V`'s own variant record"),
+  ...said("unionInsideNamed variantInside variantInsideNamed", "an intersection of its `X` member with a record the union does not hold"),
   // The claim changes the type of `v` too, so the value is one of a record with `v` alone.
   ...said("changedPassed changedNamed", "that record declares no `_tag`"),
   ...said("eitherLess droppedBranch droppedOr droppedNested testedBranch comparedBranch andLeftBranch", "a value that is a `S` in one branch and another record in the other has no emission"),
@@ -227,7 +229,7 @@ const REFUSALS = new Map<string, string>([
   ...said("succeedAdded failAdded portAdded ofAdded", lacks("z", "B")),
   ...said("succeedTag succeedYielded succeedInCallback succeedNamed succeedEither succeedKinds failTag portTag ofTag", lacks("_tag", "B")),
   ...said("fnCast fnCastTagged fnNamed fnSecond fnKinds fnMapped fnResult fnRest fnRestInto fnRestFixed", "a function that a type predicate or a cast takes to a type the model has no narrowing to"),
-  ...said("armCast", "which is not the same Lean type as `VS`'s own variant record"),
+  ...said("armCast", "an intersection of its `X` member with a record the union does not hold"),
   ...said("variantCast effectCast effectClaimed", "to a type the model has no narrowing to"),
   ...said("castRecursive unionCast", UNCONVERTED),
   ...said("ofText", OF_KIND("str")),

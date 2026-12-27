@@ -51,7 +51,7 @@ describe("the tag of a record `JSON.parse` gives (T-P6-340)", () => {
     const { modules } = await extracted()
     const node = await nodeRuns(REL)
     const functions = modules.get(REL)!.functions.map((f) => f.name).filter((n) => typeof node[n] === "function")
-    expect(functions).toHaveLength(23)
+    expect(functions).toHaveLength(26)
     const guards: string[] = []
     for (const fn of functions) {
       const { tagged, other } = TEXTS[fn] ?? { tagged: ["A"], other: ["Q", "QQ", "", "B", "a"] }
@@ -88,8 +88,8 @@ describe("the tag of a record `JSON.parse` gives (T-P6-340)", () => {
     expect(outcome.status).toBe(0)
   })
 
-  it("in a literal field of the record has no decoder: a record of no union, one that lands at a union, a variant of two unions told apart by two fields", async () => {
-    expect((await extracted()).refused).toEqual(["alone", "lands", "both", "bothKinds"].map((n) => `v:${REFUSED}#${n} TSL-E100`))
+  it("in a literal field of the record has no decoder: an interface of no union, and one that lands at a union", async () => {
+    expect((await extracted()).refused).toEqual(["alone", "lands"].map((n) => `v:${REFUSED}#${n} TSL-E100`))
   })
 
   it("in a module constant is refused, with the tag or another one: no reference run judges a parse", async () => {

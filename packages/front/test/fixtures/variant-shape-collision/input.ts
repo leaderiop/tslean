@@ -109,8 +109,8 @@ export function boolSecondToFirst(r: BoolSecond): BoolFirst {
 
 // The member shared by declaration, discriminated by `_tag` in one union and by `kind` in the other: the narrowed record
 // (the first union's, without `_tag`) holds the second union's discriminant `kind` as a field, so the two variant records
-// are two Lean types and a narrowing (which converts nothing) cannot pass from one to the other: `byKindData` and
-// `kindToTag` are refused by the translator (TSL-E500), never emitted as a projection Lean rejects.
+// are two Lean types: the narrowed value is rebuilt with the one tag for the other (T-P6-398), never emitted as a
+// projection Lean rejects.
 export type TwoTagMember = { _tag: "A"; kind: "x"; data: number }
 export type ByTag = TwoTagMember | { _tag: "B"; kind: "x"; code: number }
 export type ByKind = TwoTagMember | { _tag: "A"; kind: "y"; note: string }
@@ -153,7 +153,7 @@ export function wrapSecondToFirst(w: WrapSecond): WrapFirst {
 // The member shared by declaration, discriminated by `_tag` in the first union and by the BOOLEAN field `success` in the
 // second (a zod-style result sharing a member with a `_tag` union): the narrowed record (the first union's, without
 // `_tag`) holds `success: true` as a field, so the second union's tag is the boolean literal the record holds, and the
-// two variant records are two Lean types: `bySuccess` is refused by the translator (TSL-E500), like `byKindData`.
+// two variant records are two Lean types, as those of `byKindData`.
 export type Mixed = { _tag: "A"; success: true; data: number }
 export type ByTagM = Mixed | { _tag: "B"; success: true; code: number }
 export type BySuccess = Mixed | { _tag: "A"; success: false; note: string }

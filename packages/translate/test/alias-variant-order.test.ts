@@ -43,10 +43,11 @@ describe("a nested field's record is order-free across union aliases (T-P2-77)",
     const status = new Map(outcomes.map((o) => [o.decl, o]))
     const aliases = ["AU", "BB1", "BB2", "BC1", "BC2", "BU", "CU", "EU", "JU", "KU", "OB", "SU", "VW", "WB", "WC", "WO", "WR", "WS", "WU", "WV", "WX", "XC", "XU"]
     expect(aliases.map((a) => [a, status.get(`t:${INPUT}#${a}`)?.status])).toEqual(aliases.map((a) => [a, "typeOnly"]))
-    // The unions are the aliases' own only: no synthesized same-shape union
-    // for a narrowing reader.
+    // The unions are the aliases' own, and the tag of each record below that no
+    // union of the module has: no synthesized same-shape union for a narrowing reader.
     const unions = mod.types.filter((t) => t.k === "union")
-    expect(unions.map((u) => u.id).sort()).toEqual(aliases.map((a) => `t:${INPUT}#${a}`))
+    const alone = unions.filter((u) => u.k === "union" && u.variants.length === 1)
+    expect(unions.filter((u) => !alone.includes(u)).map((u) => u.id).sort()).toEqual(aliases.map((a) => `t:${INPUT}#${a}`))
     // The nested field is the variant record of the union that has its shape
     // as a member, whichever union is declared first.
     const field = (record: string, name: string) => {
@@ -62,12 +63,13 @@ describe("a nested field's record is order-free across union aliases (T-P2-77)",
     expect(fields.map(([record, name]) => field(record, name))).toEqual(
       ["BUB", "KUK", "SUSB", "CUC", "EUE", "XCXB", "OBTrue", "BB1BB", "BC1BC"].map((record) => ({ k: "ref", decl: `t:${INPUT}#${record}` })),
     )
-    // The anonymous records are the fields whose shape is a variant only of a
-    // REFUSED union, which claims nothing in either order: RU (refused while
+    // The anonymous records of a variant are the fields whose shape is a variant only of a
+    // REFUSED union, which names nothing in either order: RU (refused while
     // mapped, TSL-E102) and PU, PV (refused after the alias pass by
     // positivity, TSL-E109; PU declared after WV, PV before VW).
-    const anonymous = mod.types.filter((t) => t.k === "record" && t.id.startsWith(`t:${INPUT}#Record_`)).map((t) => t.id)
-    expect(anonymous).toHaveLength(3)
+    const anonymous = alone.flatMap((u) => (u.k === "union" ? u.variants.map((v) => v.record) : []))
+    expect(anonymous.map((id) => id.replace(/-[0-9a-f]{12}$/, "")).sort()).toEqual(["P", "PQ", "R"].map((tag) => `t:${INPUT}#Record${tag}`))
+    expect(mod.types.filter((t) => t.k === "record" && t.id.startsWith(`t:${INPUT}#Record_`))).toEqual([])
     expect([field("WRWR", "inner"), field("WVV1", "inner"), field("VWU1", "inner")].map((type) => type?.k === "ref" && anonymous.includes(type.decl))).toEqual([true, true, true])
     for (const fn of ["wuOf", "buOf", "juOf", "auOf", "cuOf", "wrOf", "wvOf", "vwOf", "wxOf", "xuOf", "woOf", "wbOf", "wcOf", "wsOf", "suOf", ...READERS.map(([f]) => f)]) {
       expect([fn, status.get(`v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
@@ -103,7 +105,8 @@ describe("a nested field's record is order-free across union aliases (T-P2-77)",
     const names = Array.from({ length: 20 }, (_, i) => `U${i}`)
     expect(names.map((a) => [a, outcomes.find((o) => o.decl === `t:${MANY}#${a}`)?.status])).toEqual(names.map((a) => [a, "typeOnly"]))
     // In declaration order: an alias asked on trial and not claiming is rolled back and maps at its own turn.
-    expect(mod.types.filter((t) => t.k === "union").map((u) => u.id)).toEqual(names.map((a) => `t:${MANY}#${a}`))
+    // A union of one variant says a constant of a nested record (EL-COMP-018).
+    expect(mod.types.filter((t) => t.k === "union" && t.variants.length > 1).map((u) => u.id)).toEqual(names.map((a) => `t:${MANY}#${a}`))
     expect(outcomes.find((o) => o.decl === `v:${MANY}#u0`)?.status).toBe("extracted")
     // Nested trials (2^20 alias mappings) run for many minutes; one level is about N^2 / 2 = 200.
     expect(elapsed).toBeLessThan(60000)

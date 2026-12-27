@@ -81,7 +81,8 @@ describe("the marker of an optional field that admits `undefined` (T-P6-277)", (
     const shape = named("exact", "Shape")
     if (shape.k !== "union") throw new Error("Shape is no union")
     expect(shape.variants.map((v) => marks(declOf("exact", v.record)))).toEqual([["n?"], ["n?+"]])
-    expect(marks(paramDecl("exact", "intoShape"))).toEqual(["k", "n?"])
+    expect(marks(paramDecl("exact", "intoShape"))).toEqual(["n?"])
+    expect(shape.variants.map((v) => v.record)).not.toContain(paramDecl("exact", "intoShape").id)
   })
 
   it("of two unions with a variant of one tag, a member type is at the variant with its own markers", { timeout: 120000 }, async () => {

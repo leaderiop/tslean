@@ -52,14 +52,13 @@ describe("a function claimed to take its arguments in another way than it is dec
     const { declarations } = translate([mod])
     const refused = new Map([...declarations].filter(([, d]) => d.status !== "emitted").map(([id, d]) => [id.split("#")[1]!, d]))
     expect([...refused.keys()].sort()).toEqual(mod.functions.filter((f) => f.exported && f.name !== "kept").map((f) => f.name).sort())
-    const [CALL, OMITS, USE, LIBRARY, UNION, CONVERSION] = ["they have no place in the parameters it declares", "omits its parameter", "a function that a type predicate or a cast takes to a type", "a type predicate that narrows the elements", "which is not the same Lean type", "has no conversion"]
+    const [CALL, OMITS, USE, LIBRARY, CONVERSION] = ["they have no place in the parameters it declares", "omits its parameter", "a function that a type predicate or a cast takes to a type", "a type predicate that narrows the elements", "has no conversion"]
     const MEMBER = "an intersection of its `A` member with a record the union does not hold"
     const details: Readonly<Record<string, string>> = {
       ...Object.fromEntries(["local", "listAndMore", "spread", "option", "chained", "constant", "asserted", "closure", "pairTwo", "oneGivenTwo", "noneGiven"].map((name) => [name, CALL])),
       ...Object.fromEntries(["none", "pairOne"].map((name) => [name, OMITS])),
       ...Object.fromEntries(["effectMapped", "effectRun", "effectReturned", "effects"].map((name) => [name, LIBRARY])),
-      ...Object.fromEntries(["union", "unionMember"].map((name) => [name, UNION])),
-      ...Object.fromEntries(["unionRecord", "unionRecordPassed", "unionAdded"].map((name) => [name, MEMBER])),
+      ...Object.fromEntries(["union", "unionMember", "unionRecord", "unionRecordPassed", "unionAdded"].map((name) => [name, MEMBER])),
       ...Object.fromEntries(["parameter", "cast"].map((name) => [name, CONVERSION])),
     }
     for (const [name, d] of refused) expect(d, name).toMatchObject({ code: details[name] === CONVERSION ? "TSL-E512" : "TSL-E500", detail: expect.stringContaining(details[name] ?? USE) })

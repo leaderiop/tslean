@@ -1,5 +1,5 @@
 import { fieldValueType, pushAll } from "@ts-lean/tsir"
-import type { ObjectSource, TsirExpr, TsirTag } from "@ts-lean/tsir"
+import type { ObjectSource, TsirExpr, TsirField, TsirTag } from "@ts-lean/tsir"
 import { spreadPresentAt, spreadReadAt } from "../convert.ts"
 import { arg, bindMonadic, conditionalBinding, recordTerm, render, tyOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
@@ -12,8 +12,7 @@ import { emitTest } from "./conditions.ts"
 import { fieldNames, recordDecl, tupleOf } from "./declared-types.ts"
 import type { RecordDecl } from "./declared-types.ts"
 import { FLAT_CHAIN_MIN, JOIN_RUN, flatChains, writesLocal } from "./flat-chains.ts"
-import { requireField } from "./held.ts"
-import { mergedTag } from "./tags.ts"
+import { mergedTag, spreadField } from "./tags.ts"
 import type { GivenField, MergeItem } from "./tags.ts"
 import { tupleProjection } from "./tuple.ts"
 import { recordTags } from "./type-relations.ts"
@@ -24,7 +23,7 @@ import { recordTags } from "./type-relations.ts"
  * `read` is refused where the record does not hold it ({@link requireField}). */
 type Supplier =
   | { readonly k: "props"; readonly doc: LeanDoc }
-  | { readonly k: "spread"; readonly read: () => string; readonly source: RecordDecl["fields"][number] }
+  | { readonly k: "spread"; readonly read: () => string; readonly source: TsirField }
 
 /** From how many ways through its conditionals a literal is emitted with each conditional once ({@link emitConditionals}), and not as one
  * literal for each way. Conditionals written once are the shorter text at any number; those with up to eight ways, three plain
@@ -64,8 +63,8 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
           const f = item.fields.get(slot.name)
           return f === undefined ? [] : [{ k: "props", doc: f.doc }]
         }
-        const source = item.decl.fields.find((f) => f.name === slot.name)
-        return source === undefined ? [] : [{ k: "spread", read: () => { requireField(item.value, slot.name, ctx); return `${item.name}.${projName(slot.name)}` }, source }]
+        const given = spreadField(item.value, slot.name, ctx)
+        return given === undefined ? [] : [{ k: "spread", read: () => given.read(item.name), source: given.field }]
       })
       // The slot is decided by the LAST source that always supplies it (an explicit property, or a required key of a
       // spread record): everything before it is overwritten and never consulted (`{ ...opt, ...req }` is a
@@ -219,12 +218,12 @@ function emitConditionals(
 
   const always = (item: MergeItem | Conditional, slot: Slot): boolean => {
     if (item.k === "props") return item.fields.has(slot.name)
-    if (item.k === "spread") return item.decl.fields.some((f) => f.name === slot.name && !f.optional)
+    if (item.k === "spread") return spreadField(item.value, slot.name, ctx)?.field.optional === false
     return [item.then, item.else].every((branch) => branch.items.some((i) => always(i, slot)))
   }
   const gives = (item: MergeItem | Conditional, slot: Slot): boolean => {
     if (item.k === "props") return item.fields.has(slot.name)
-    if (item.k === "spread") return item.decl.fields.some((f) => f.name === slot.name)
+    if (item.k === "spread") return spreadField(item.value, slot.name, ctx) !== undefined
     return [item.then, item.else].some((branch) => branch.items.some((i) => gives(i, slot)))
   }
   const hasLines = (all: Sources): boolean => all.bindings.length > 0 || all.items.some((i) => i.k === "when" && (hasLines(i.then) || hasLines(i.else)))
@@ -243,9 +242,8 @@ function emitConditionals(
 
   const plain = (item: MergeItem, slot: Slot): Given => {
     if (item.k === "props") return { always: true, text: arg(item.fields.get(slot.name)!.doc) }
-    const source = item.decl.fields.find((f) => f.name === slot.name)!
-    requireField(item.value, slot.name, ctx)
-    const read = `${item.name}.${projName(slot.name)}`
+    const { field: source, read: from } = spreadField(item.value, slot.name, ctx)!
+    const read = from(item.name)
     if (!source.optional) return { always: true, text: spreadReadAt(read, source, slot, ctx) }
     const present = spreadPresentAt(read, source, slot, ctx)
     return { always: false, text: slot.optional ? `(_root_.Option.map _root_.Option.some ${present})` : present }

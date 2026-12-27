@@ -80,3 +80,14 @@ export function madeText(s: string): string { return madeOf(JSON.parse(s) as Mad
 export function bareText(s: string): string { return bareOf(JSON.parse(s) as Bare) }
 /** The failure of the decoder is a model failure and no exception: nothing catches it. */
 export function caught(t: string): string { try { return tagOf(JSON.parse(JSON.stringify({ _tag: t, v: 1 })) as A) } catch { return "caught" } }
+/** Two unions tell the record apart, each by its own field: the type says both, and both are compared. */
+type Both = { readonly _tag: "A"; readonly kind: "k"; readonly v: number }
+type ByTag = Both | { readonly _tag: "B"; readonly v: number }
+type ByKind = Both | { readonly kind: "l"; readonly v: number }
+const byTag = (x: ByTag): string => x._tag
+const byKind = (x: ByKind): string => x.kind
+export function both(t: string): string { const x = JSON.parse(JSON.stringify({ _tag: t, kind: "k", v: 1 })) as Both; return byTag(x) + byKind(x) }
+export function bothKinds(t: string): string { const x = JSON.parse(JSON.stringify({ _tag: "A", kind: t === "A" ? "k" : t, v: 1 })) as Both; return byTag(x) + byKind(x) }
+/** A record of no union says its constant too. */
+type Alone = { readonly _tag: "A"; readonly alone: number }
+export function alone(t: string): string { return (JSON.parse(JSON.stringify({ _tag: t, alone: 1 })) as Alone)._tag }

@@ -10,7 +10,7 @@ import { shapeOfRecord } from "../shapes.ts"
 import { typeofNarrowing, typeofUnionOf } from "../typeof-unions.ts"
 import { isNilType } from "../types.ts"
 import type { TypeDecls } from "../types.ts"
-import { variantOf } from "../unions.ts"
+import { constantsOf } from "../unions.ts"
 import { presentType, typeName } from "./declared-types.ts"
 
 /* Whether two types are one Lean type, and what a type says of a value that its Lean type does not: its tags, its kind, its calls. */
@@ -39,19 +39,18 @@ export function heldTag(type: TsirType, tagField: string, decls: TypeDecls): Tsi
   return held?.k === "lit" && (typeof held.value === "string" || typeof held.value === "boolean") ? held.value : undefined
 }
 
-/** The tags the type of a record says and a reader takes from it, not from the Lean value: the one of a variant, which its Lean
- * record leaves out, and a literal field some union is told apart by, which decides the constructor the record takes there
- * (`convert.ts#tagOfRecord`). By field name. */
+/** The tags the type of a record says: its constants, which its Lean record leaves out (EL-COMP-018), and each required field of one string
+ * or boolean, which a record that is made of it leaves out in its turn. By field name. The type alone decides them: a check of the value
+ * given for one is the same whatever unions the program has. */
 export function recordTags(type: TsirType, ctx: Pick<DeclarationScope, "program">): ReadonlyMap<string, TsirTag> {
   const decls = declsOf(ctx)
   const record = recordOf(type, decls)
-  const own = record === undefined ? undefined : variantOf({ k: "ref", decl: record.id }, decls)
-  const tags = new Map<string, TsirTag>(own === undefined ? [] : [[own.union.tagField, own.tag]])
-  for (const f of record?.fields ?? []) {
-    const tag = heldTag({ k: "ref", decl: record!.id }, f.name, decls)
-    if (tag !== undefined && [...decls.values()].some((d) => d.k === "union" && d.tagField === f.name && d.variants.some((v) => v.tag === tag))) tags.set(f.name, tag)
-  }
-  return tags
+  if (record === undefined) return new Map()
+  const ref: TsirType = { k: "ref", decl: record.id }
+  return new Map([...constantsOf(ref, decls), ...record.fields.flatMap((f): [string, TsirTag][] => {
+    const tag = heldTag(ref, f.name, decls)
+    return tag === undefined ? [] : [[f.name, tag]]
+  })])
 }
 
 /** The {@link recordTags} of the record `claimed` that the record `held` does not say: a type predicate claims them. */

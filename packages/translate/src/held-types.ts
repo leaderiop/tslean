@@ -6,7 +6,7 @@ import { channelsIn, effectRowOf, handedByRow } from "./effect-types.ts"
 import { assertNever } from "./refusal.ts"
 import { memberOfTag, typeofUnionOf } from "./typeof-unions.ts"
 import { isNilType } from "./types.ts"
-import { unionOf, variantOf } from "./unions.ts"
+import { constantsOf, unionOf } from "./unions.ts"
 
 /* ------------------------------------------------------------------ *
  * The types values are held at (T-P6-225).
@@ -219,13 +219,10 @@ export function present(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>
  * other type, a tuple included: each of its members has its own ({@link elementsOf}). */
 const iterated = (type: TsirType): TsirType | undefined => (type.k === "array" || type.k === "set" ? type.elem : type.k === "map" ? { k: "tuple", elems: [type.key, type.value], readonly: false } : undefined)
 
-/** The tag of the variant `record` is of its tagged union, which its Lean record leaves out. */
-function tagOf(record: TypeId, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
-  const own = variantOf({ k: "ref", decl: record }, decls)
-  return own === undefined ? undefined : JSON.stringify([own.union.tagField, own.tag])
-}
+/** The constants of the record `record`, which its Lean record leaves out, as one text. */
+const constantsText = (record: TypeId, decls: ReadonlyMap<string, TsirTypeDecl>): string => JSON.stringify([...constantsOf({ k: "ref", decl: record }, decls)].sort(([a], [b]) => (a < b ? -1 : 1)))
 
-/** Is a value of `a` one of `b` with no conversion: the same type, records by their fields and their tag? `met` holds the pairs of
+/** Is a value of `a` one of `b` with no conversion: the same type, records by their fields and their constants? `met` holds the pairs of
  * records compared: one met again is answered where it was first met, whether it is recursive or mentioned twice (compared again on
  * every path to it, a pair takes a time exponential in the depth of the records). The first difference ends the search. */
 export function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, met: Set<string> = new Set()): boolean {
@@ -234,7 +231,7 @@ export function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, Ts
   if (x.k === "ref" && y.k === "ref") {
     if (x.decl === y.decl) return true
     const [from, to] = [recordOf(x, decls), recordOf(y, decls)]
-    if (from === undefined || to === undefined || tagOf(from.id, decls) !== tagOf(to.id, decls)) return false
+    if (from === undefined || to === undefined || constantsText(from.id, decls) !== constantsText(to.id, decls)) return false
     const pair = `${from.id} ${to.id}`
     if (met.has(pair)) return true
     met.add(pair)
@@ -254,11 +251,10 @@ export function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, Ts
 }
 
 /** The names a value of the record or of the tagged union `type` answers a field read for: its fields, those of each variant, and
- * the tag, which the Lean record of a variant leaves out. */
+ * the constants, which its Lean record leaves out. */
 export function namesOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlySet<string> {
   return new Set(recordsOf(type, decls).flatMap((r) => {
-    const tag = variantOf({ k: "ref", decl: r.id }, decls)?.union.tagField
-    return [...r.fields.map((f) => f.name), ...(tag === undefined ? [] : [tag])]
+    return [...r.fields.map((f) => f.name), ...constantsOf({ k: "ref", decl: r.id }, decls).keys()]
   }))
 }
 
@@ -333,8 +329,8 @@ class Holder {
   #declare(like: Extract<TsirTypeDecl, { readonly k: "record" | "typeofUnion" }>, parts: Pick<RecordDecl, "fields"> | { readonly members: readonly TsirType[] }): TsirType {
     const { span: _, ...decl } = { ...like, ...parts }
     const text = (d: TsirTypeDecl): string => JSON.stringify({ ...d, id: "", name: "", span: undefined })
-    // The record of a variant is no record of its own: its tag is left out.
-    const known = [...this.#module.types, ...this.added].find((d) => text(d) === text(decl as TsirTypeDecl) && tagOf(d.id, this.#decls) === undefined)
+    // A record that leaves a constant out is another type.
+    const known = [...this.#module.types, ...this.added].find((d) => text(d) === text(decl as TsirTypeDecl) && constantsOf({ k: "ref", decl: d.id }, this.#decls).size === 0)
     if (known !== undefined) return { k: "ref", decl: known.id }
     let name = `${like.name}Held`
     for (let i = 2; this.#decls.has(`t:${this.#module.path}#${name}`); i++) name = `${like.name}Held${i}`
@@ -347,9 +343,8 @@ class Holder {
   /** The record `like` with `fields`. A variant of a tagged union that holds another record is no variant of it any more: it is a record
    * with the tag, where the value has it (`names`, those the value answers for; a literal has every one). */
   #declareRecord(like: RecordDecl, fields: RecordDecl["fields"], names?: ReadonlySet<string>): TsirType {
-    const own = variantOf({ k: "ref", decl: like.id }, this.#decls)
-    const tagged = own !== undefined && names?.has(own.union.tagField) !== false
-    return this.#declare(like, { fields: tagged ? [{ name: own.union.tagField, type: { k: "lit", value: own.tag }, optional: false }, ...fields] : fields })
+    const constants = [...constantsOf({ k: "ref", decl: like.id }, this.#decls)].filter(([name]) => names?.has(name) !== false)
+    return this.#declare(like, { fields: [...constants.map(([name, value]) => ({ name, type: { k: "lit", value }, optional: false }) as const), ...fields] })
   }
 
   /** The type of the Lean value of a read at the type `read` of a place that holds `stored`: `read`, with the stored record wherever a

@@ -123,7 +123,7 @@ describe("checker strings keep their exact UTF-16 code units (T-P2-48)", () => {
     // `decl.name` in a docstring is written `\u{D800}` (T-P2-50).
     const lines = emitted.split("\n")
     expect(lines.filter((l) => !isWellFormedUtf16(l))).toEqual([])
-    expect(lines.filter((l) => l.startsWith("/-- `") && l.includes("\\u{D")).length).toBe(20)
+    expect(lines.filter((l) => l.startsWith("/-- `") && l.includes("\\u{D")).length).toBe(22)
     const result = await lean(`${HEADER(modules)}\n${emitted}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)

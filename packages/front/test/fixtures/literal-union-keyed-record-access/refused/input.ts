@@ -115,13 +115,7 @@ export function builtKey(key: Built | "plain"): number {
   return table[key]
 }
 
-// A `const` annotated with a tagged union: the checker narrows the binding to the initializer's variant.
 type Shape = { kind: "circle"; size: number } | { kind: "square"; size: number }
-
-export function unionHolder(key: "kind" | "size"): string | number {
-  const shape: Shape = { kind: "circle", size: 2 }
-  return shape[key]
-}
 
 // A `const` whose literal is asserted to the union: its holder is the union, not a record (the constant-key path).
 export function asUnion(key: "kind" | "size"): string | number {

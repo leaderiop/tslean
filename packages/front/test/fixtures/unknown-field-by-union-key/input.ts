@@ -61,7 +61,7 @@ type Shapes = Shape | { readonly kind: "line"; readonly l: number }
 export function tagOne(k: K, s: Shapes | undefined, d: Shapes): number { const t: { readonly a: Shapes | undefined; readonly b: Shapes } = { a: s, b: d }; return t[k] !== undefined && t[k].kind === "circle" ? t[k].r : 0 }
 export function tagTwo(k: K, s: Shapes, d: Circle): Shape { const t: { readonly a: Shapes; readonly b: Circle } = { a: s, b: d }; if (t[k].kind === "line") return d; return t[k] }
 export function tagNone(k: K, s: Shapes, d: Circle): number { const t: { readonly a: Shapes; readonly b: Circle } = { a: s, b: d }; return t[k].kind === "square" ? t[k].w : 0 }
-/** The two variants left are told by another tag field, `kind`: which of them the field holds is not decided, so it is read whole. */
+/** The two variants left are told by `kind` too: the value is still one of the three, told by `code`. */
 type One = { readonly kind: "2"; readonly code: "1" }
 type Two = { readonly kind: "1"; readonly code: "2" }
 type Codes = One | Two | { readonly kind: "1"; readonly code: "3" }

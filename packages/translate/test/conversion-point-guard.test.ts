@@ -273,6 +273,8 @@ const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   "expr/narrowing.ts": ["NARROW_FAIL"],
   "expr/plain-object.ts": ["NARROW_FAIL"],
   "expr/spread-merge.ts": ["spreadPresentAt", "spreadReadAt"],
+  // T-P6-341: a constant of the base that the new record holds as a field.
+  "expr/spread-update.ts": ["spreadReadAt"],
   "expr/tags.ts": ["NARROW_FAIL"],
   "expr/tuple.ts": ["NARROW_FAIL"],
   "stmt.ts": ["declaredIndexKeepsOption", "keptIndexConversion", "siteOf"],

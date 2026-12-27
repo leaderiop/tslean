@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.21 |
+> | Revision | 1.22 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.22 (2026-12-27): CCR-EL-425 — T-P6-279 (EL-COMP-018 revision 1.17): §4, a failure that is one record goes to another declaration of it (the record of a literal leaves its constants out, the one of an interface holds them); §12, the decoder of `JSON.parse(s) as T` compares every constant of a record, in a union or in none. |
 > | Change History | 1.21 (2026-12-26): CCR-EL-420 — T-P6-340 (soundness; TSL-S2) states in §12 that the decoder of `JSON.parse(s) as T` compares the tag of each record of `T` that is a variant of a tagged union. The Lean record leaves the tag out, and an object with another tag, or none, was the variant. |
 > | Change History | 1.20 (2026-12-26): CCR-EL-418 — T-P6-259 (TSL-C3) states in §10 that a function a module constant holds is called in an Effect computation as a declared one is: its error type is known from the constant. Only a function that a local holds is refused. |
 > | Change History | 1.19 (2026-12-26): CCR-EL-417 — T-P6-258 (TSL-C3) states in §10 how the value a row hands to its callback reaches the parameter: converted to the type the callback declares, or refused `TSL-E512`. The limit on a `catchTag` handler that takes a declared interface of the variant is gone. |
@@ -195,7 +196,10 @@ Every composed effect is therefore emitted at the enclosing effect's `E` and
 `catchFail ea (fun e => throwEffect (ι e))`, with `ι : E1 → E` the union
 injection (`Empty.elim` for `never`); this changes no run except by
 re-tagging the typed failure, and defects and out-of-model failures pass
-unchanged (`catchFail_die`, `catchFail_outOfModel`). A requirement set `R1`
+unchanged (`catchFail_die`, `catchFail_outOfModel`). Where `E1` and `E` are
+each one record and two declarations of it (the record of a literal leaves its
+constants out, the one of an interface holds them, EL-COMP-018), `ι` is the
+conversion of the record. A requirement set `R1`
 that is a subset of `R` is embedded by precomposing with the projection
 `π : R → R1` of the services record (`fun r => ea (π r)`). A composition
 whose channels do not embed this way refuses.
@@ -809,8 +813,8 @@ kinds of site; every other site keeps the `any` and its refusal (`const v = JSON
   key. A literal or an enum target (a value test the decoder does not make), a tuple, a
   union, a `Map` or `Set`, `undefined`, a recursive record, an optional `T | null` field, a
   field always `undefined` and a key with a lone surrogate have no decoder: the call keeps its
-  `any` (`TSL-E100`). The tag of a variant of a tagged union (EL-COMP-005 §3) is no field of
-  its Lean record, and a reader takes it from the type: the decoder compares it with the own
+  `any` (`TSL-E100`). A constant of a record (EL-COMP-018; the tag of a variant is one) is no field of
+  its Lean record, and a reader takes it from the type: the decoder compares each with the own
   value of its key, at every depth of `T`, so an object with another tag, or none, is no `T`.
   The decoded record holds the declared fields only and drops every other
   key of the JSON object: the cast value is **not exact** (EL-COMP-007 §6: a cast is no exact

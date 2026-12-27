@@ -27,7 +27,7 @@ function term(value: Value, type: string): string {
   const nilable = /^\(TsLean\.Nilable (.*)\)$/s.exec(type)
   if (nilable !== null) return value === null ? ".null" : value === undefined ? ".undef" : `(.val ${term(value, nilable[1]!)})`
   if (value === null || value === undefined) throw new Error(`no nil at ${type}`)
-  if (typeof value === "object") return `{ k := ${term(value.k, "")}, n := ${term(value.n, "")} }`
+  if (typeof value === "object") return `{ n := ${term(value.n, "")} }`
   const scalar =
     typeof value === "boolean" ? String(value)
     : typeof value === "number" ? (Number.isNaN(value) ? "TsLean.JsNum.nan" : `(TsLean.JsNum.int ${value})`)

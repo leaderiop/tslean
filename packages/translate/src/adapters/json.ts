@@ -46,7 +46,7 @@ export function encoderOf(shape: JsonShape, lean: FacadeLean, binder?: string): 
       const r = binder ?? lean.fresh("r")
       const record = lean.type(shape.record)
       const members = shape.members.map((m) => {
-        const get = `(fun (${r} : ${record}) => ${r}.${lean.field(m.key)})`
+        const get = `(fun (${r} : ${record}) => ${m.constant === undefined ? `${r}.${lean.field(m.key)}` : tagTerm(m.constant)})`
         return `(${J}.${m.omitNone ? "optMember" : "member"} ${leanStringLiteral(m.key)} ${encoderOf(m.value, lean, r)} ${get})`
       })
       return `(${J}.object [${members.join(", ")}])`

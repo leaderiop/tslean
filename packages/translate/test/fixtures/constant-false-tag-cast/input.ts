@@ -425,5 +425,6 @@ export const keptClaimTagGiven: string = claimTagGiven(wQ)
 export const trueClaimTagGiven: string = claimTagGiven(wA)
 export const keptClaimTagGivenLater: string = claimTagGivenLater(wQ)
 export const trueClaimTagGivenLater: string = claimTagGivenLater(wA)
-export const keptCastNoUnionReads: string = castNoUnionReads(wQ)
-export const trueCastNoUnionReads: string = castNoUnionReads(wA)
+// No union has the record: its type says the constant all the same.
+export const liedNoUnionCast: string = castNoUnionReads(wQ)
+export const liedNoUnionOtherCast: string = castNoUnionReads(wA)

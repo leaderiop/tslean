@@ -53,6 +53,8 @@ const ROWS: readonly Row[] = [
   { fn: "describe", args: ["label"], node: "s:seven" },
   { fn: "byMode", args: ["on"], node: 3 },
   { fn: "byMode", args: ["off"], node: 0 },
+  { fn: "unionHolder", args: ["kind"], node: "s:circle" },
+  { fn: "unionHolder", args: ["size"], node: "n:2" },
   { fn: "chained", args: ["low"], node: 1 },
   { fn: "chained", args: ["high"], node: 10 },
   { fn: "chainedOptional", args: ["low"], node: 1 },

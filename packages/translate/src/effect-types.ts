@@ -95,9 +95,12 @@ export function embedTerm(term: string, from: TsirType, E: TsirType, R: TsirType
   return `(${LIB}.embed ${pi ?? "(fun x => x)"} ${iota ?? "(fun x => x)"} ${term})`
 }
 
+type ValueConversion = (from: TsirType, to: TsirType) => ((term: string) => string) | "identity" | undefined
+
 /** The conversion of an Effect value between two Effect types (a flow site, `convert.ts`): the channels embed and the
- * success value converts under `mapM`. `undefined` when either type is not an Effect. */
-export function effectConversion(from: TsirType, to: TsirType, ctx: DeclarationScope, success: (from: TsirType, to: TsirType) => ((term: string) => string) | "identity" | undefined): ((term: string) => string) | "identity" | undefined {
+ * success value converts under `mapM`. A failure that is one record converts to another declaration of it (a literal that leaves its
+ * tag out, to the interface with the tag). `undefined` when either type is not an Effect. */
+export function effectConversion(from: TsirType, to: TsirType, ctx: DeclarationScope, success: ValueConversion, failure: ValueConversion): ((term: string) => string) | "identity" | undefined {
   const src = effectChannels(from, ctx)
   const dst = effectChannels(to, ctx)
   if (src === undefined || dst === undefined) return undefined
@@ -105,7 +108,8 @@ export function effectConversion(from: TsirType, to: TsirType, ctx: DeclarationS
   let iota: string | null
   try {
     pi = projectionOf(src.R, dst.R, ctx)
-    iota = injectionOf(src.E, dst.E, ctx)
+    const record = [src.E, dst.E].every((type) => recordOf(type, ctx.program.facts.types) !== undefined) ? failure(src.E, dst.E) : undefined
+    iota = record === undefined || record === "identity" ? injectionOf(src.E, dst.E, ctx) : `(fun x => ${record("x")})`
   } catch (error) {
     if (error instanceof TranslatorRefusal) return undefined
     throw error

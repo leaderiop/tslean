@@ -1,7 +1,7 @@
 import type { Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node, SymbolRef } from "../../tsapi.ts"
-import { declarations } from "../../types.ts"
+import { allFields, declarations } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
 import { flagEvidence, refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
@@ -104,6 +104,6 @@ export function spreadMayOverride(ctx: LowerContext, type: TsirType, names: read
   if (type.k !== "ref") return true
   const record = declarations(ctx.types).get(type.decl)
   if (record === undefined || record.k !== "record") return true
-  const keys = new Set(record.fields.map((f) => f.name))
+  const keys = new Set(allFields(ctx.types, record).map((f) => f.name))
   return names.some((n) => keys.has(n))
 }

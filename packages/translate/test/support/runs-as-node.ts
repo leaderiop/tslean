@@ -1,0 +1,50 @@
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
+import { expect } from "vitest"
+import type { TsirModule } from "@ts-lean/tsir"
+import { type Translation, translate } from "../../src/translation.ts"
+import { HEADER, REPO, lean } from "./lean-probe.ts"
+
+/** Every exported function `(n: number) => number | boolean` of some modules of a program, run in Node and `#guard`ed in the emitted
+ * Lean of the whole program. */
+
+const ARGS = [0, 1, 2, 30]
+
+/** The modules as one Lean text, each after the ones it imports: `order` is their paths. */
+const programText = (modules: readonly TsirModule[], translation: Translation, order: readonly string[]): string =>
+  [HEADER(modules), ...order.map((p) => translation.files[translation.modules.get(p)!.file]!).map((file) => file.slice(file.indexOf("namespace ")))].join("\n")
+
+const num = (v: number): string => `(TsLean.JsNum.int (${v}))`
+const guard = (ref: string, arg: number, node: unknown): string =>
+  `#guard (match (${ref} (ε := Empty) ${num(arg)}).run with | some (.ok v) => ${typeof node === "boolean" ? `v == ${node}` : `decide (v = ${num(node as number)})`} | _ => false)`
+
+export interface NodeRun {
+  /** The names of the functions that ran, `module.function`. */
+  readonly ran: readonly string[]
+  readonly agrees: { readonly status: number | null; readonly output: string }
+  /** The same with one answer changed: the probe must reject it. */
+  readonly wrong: { readonly status: number | null; readonly output: string }
+}
+
+/** Runs the functions of `run` (all their exports that take one number), modules of `dir`. */
+export async function runsAsNode(modules: readonly TsirModule[], dir: string, order: readonly string[], run: Readonly<Record<string, readonly string[]>>): Promise<NodeRun> {
+  const translation = translate(modules)
+  expect([...translation.declarations].filter(([, d]) => d.status === "refused")).toEqual([])
+  const paths = order.map((name) => `${dir}/${name}.ts`)
+  const ran: string[] = []
+  const guards: string[] = []
+  let wrong = ""
+  for (const [name, functions] of Object.entries(run)) {
+    const path = `${dir}/${name}.ts`
+    const node = (await import(pathToFileURL(join(REPO, path)).href)) as Record<string, (n: number) => unknown>
+    for (const fn of functions) {
+      const { lean: ref } = translation.declarations.get(`v:${path}#${fn}`) as { readonly lean: string }
+      ran.push(`${name}.${fn}`)
+      guards.push(...ARGS.map((arg) => guard(ref, arg, node[fn]!(arg))))
+      const value = node[fn]!(ARGS[2]!)
+      wrong = guard(ref, ARGS[2]!, typeof value === "boolean" ? !value : (value as number) + 1)
+    }
+  }
+  const text = programText(modules, translation, paths)
+  return { ran, agrees: await lean(`${text}\n${guards.join("\n")}\n`), wrong: await lean(`${text}\n${wrong}\n`) }
+}

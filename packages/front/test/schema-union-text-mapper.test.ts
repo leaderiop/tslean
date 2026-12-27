@@ -80,7 +80,7 @@ async function tagDetails(): Promise<readonly string[]> {
 describe("the type of a Schema constant is the checker's, at its alias as at a value (T-P6-212)", () => {
   it("a union of one member, of primitives, of literals, of nested unions, with nils and with transformations", () => {
     expect(aliasAndValue("unions.ts")).toEqual(twice({
-      One: 'Record_tagA~ { _tag: "one"; a: num }',
+      One: "RecordOne~ { a: num }",
       OneId: "ABPa { a: num }",
       OnePrim: "str",
       Empty: "TSL-E116",
@@ -113,7 +113,7 @@ describe("the type of a Schema constant is the checker's, at its alias as at a v
   it("a struct, a scalar and an array", () => {
     expect(aliasAndValue("structs.ts")).toEqual(twice({
       Struct: "RecordAB~ { a: num; b: str }",
-      Tagged: 'Record_tagA~ { _tag: "tagged"; a: num }',
+      Tagged: "RecordTagged~ { a: num }",
       NoFields: "TSL-E106",
       List: "RecordList~ { list: readonly num[] }",
       Inner: "RecordCInner~ { inner: RecordAB~ { a: num; b: str }; c: bool }",
@@ -144,14 +144,14 @@ describe("a constant says nothing about the type that shares its name (T-P6-212)
     expect(refused).toEqual([])
     expect(parameter("either")).toBe('Untagged_tagNS~ { _tag?: "b"; n?: num; s?: str }')
     expect(parameter("both")).toBe("UntaggedPQ~ { p?: num; q?: num }")
-    expect(parameter("kinds")).toBe('W by kind [e: WE { x: num }, f: WF { _tag: "F" }]')
+    expect(parameter("kinds")).toBe('W by kind [e: WE { x: num }, f: WF {  }]')
   })
 })
 
 describe("one scan gives the tag of a union and of each member (T-P6-212)", () => {
   it("`_tag`, `kind` and `type` before the other names, each in its order", async () => {
     const { module } = await extracted("tags.ts")
-    expect(module.types.flatMap((t) => (t.k === "union" ? [[t.name, t.tagField]] : []))).toEqual([["First", "_tag"], ["Second", "kind"], ["Third", "b"]])
+    expect(module.types.flatMap((t) => (t.k === "union" && t.variants.length > 1 ? [[t.name, t.tagField]] : []))).toEqual([["First", "_tag"], ["Second", "kind"], ["Third", "b"]])
   })
 
   it("a literal the checker cannot give exactly is refused as the tag under a conventional name, as a field under another", async () => {

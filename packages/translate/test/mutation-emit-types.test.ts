@@ -8,7 +8,7 @@ import { indexProgram } from "../src/program.ts"
 import { assertNever, refusalLine, refuse, TRANSLATOR_CODES, TranslatorRefusal } from "../src/refusal.ts"
 import { isNilType, isOptionType, leanType, tupleOfType, tupleReadNarrows } from "../src/types.ts"
 import type { TypeDecls } from "../src/types.ts"
-import { asFnName, ctorName, tagFnName, UNION_SITE_LINE, unionHelperLines, unionInductiveLines, unionOf, variantOf } from "../src/unions.ts"
+import { asFnName, ctorName, tagFnName, UNION_SITE_LINE, unionHelperLines, unionInductiveLines, unionOf, constantsOf } from "../src/unions.ts"
 import { moduleOf } from "./support/translate-one.ts"
 
 /** In-process coverage of the type mapper (`src/types.ts`), the union emitter (`src/unions.ts`), the refusal helpers
@@ -173,12 +173,18 @@ describe("unions as inductives", () => {
     expect(unionOf(ref("U"), undefined)).toBeUndefined()
     expect(unionOf(NUM, decls)).toBeUndefined()
   })
-  it("variantOf: the union and tag a record is the variant record of", () => {
-    expect(variantOf(ref("RB"), decls)).toEqual({ union: U, tag: "b c" })
-    expect(variantOf(ref("RA"), decls)).toEqual({ union: U, tag: "a" })
-    expect(variantOf(ref("E"), decls)).toBeUndefined()
-    expect(variantOf(ref("RA"), undefined)).toBeUndefined()
-    expect(variantOf(NUM, decls)).toBeUndefined()
+  it("constantsOf: what each union with the record says of it", () => {
+    expect([...constantsOf(ref("RB"), decls)]).toEqual([[U.tagField, "b c"]])
+    expect([...constantsOf(ref("RA"), decls)]).toEqual([[U.tagField, "a"], [ONE.tagField, "only"]])
+    expect(constantsOf(ref("E"), decls).size).toBe(0)
+    expect(constantsOf(ref("RA"), undefined).size).toBe(0)
+    expect(constantsOf(NUM, decls).size).toBe(0)
+    const more = new Map(decls)
+    more.set("V", { k: "union", id: "V" as never, name: "V", tagField: "code", variants: [{ tag: true, record: tid("RA") as never }] })
+    expect([...constantsOf(ref("RA"), more)]).toEqual([[U.tagField, "a"], [ONE.tagField, "only"], ["code", true]])
+    // A table that gains a declaration is read again.
+    more.set("W", { k: "union", id: "W" as never, name: "W", tagField: "other", variants: [{ tag: "x", record: tid("RA") as never }] })
+    expect([...constantsOf(ref("RA"), more)]).toEqual([[U.tagField, "a"], [ONE.tagField, "only"], ["code", true], ["other", "x"]])
   })
   it("the constructor, tag and narrowing names are references under the union", () => {
     expect(ctorName(names, U, "a")).toBe("TsLeanCorpus.P.Union_U.a")

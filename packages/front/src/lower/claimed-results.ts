@@ -2,7 +2,7 @@ import { fieldValueType, isUnknownType, recordsOf, typeTable, type Diagnostic, t
 import { BUILTIN_FLOW_FACTS, functionOperand, givenLength, handedByOperands, type BuiltinRef, type TypeResolver } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, type Node, type SignatureRef, type SymbolRef, type TypeRef } from "../tsapi.ts"
 import { resolveOrigin } from "../origin.ts"
-import { declarations } from "../types.ts"
+import { allFields, declarations } from "../types.ts"
 import { literalValue } from "../types/naming.ts"
 import { unionMembers } from "../types/substitution.ts"
 import { findEmbeddedDiagnostic, refuseExpr, type LowerContext } from "./context.ts"
@@ -199,7 +199,7 @@ function valuesOfArrayLike(call: ClaimedCall): Broken | undefined {
   const list = typeOf(call.ctx, call.node)
   const elem = list === undefined ? undefined : certain(() => adapter.typeArguments(list))?.[0]
   const claimed = elem === undefined || call.member === "values" ? elem : certain(() => adapter.tupleElements(elem))?.[1]?.type
-  for (const field of records.flatMap((record) => record.fields)) {
+  for (const field of records.flatMap((record) => allFields(call.ctx.types, record))) {
     const property = ownKey(call.ctx, given, field.name)
     const declared = property === undefined ? undefined : certain(() => adapter.typeOfSymbol(property))
     // A key that is absent gives no value: its field is read without the `undefined` of its absence.
@@ -217,10 +217,10 @@ function valuesOfArrayLike(call: ClaimedCall): Broken | undefined {
 function mergedValues(call: ClaimedCall): Broken | undefined {
   const { adapter } = call.ctx
   const table = declarations(call.ctx.types)
-  const merged = recordsOf(call.types.resolve(call.type), table).flatMap((record) => record.fields)
+  const merged = recordsOf(call.types.resolve(call.type), table).flatMap((record) => allFields(call.ctx.types, record))
   for (const [index, arg] of call.args.entries()) {
     const given = typeOf(call.ctx, call.argNodes[index]!)
-    for (const field of recordsOf(call.types.resolve(arg.type), table).flatMap((record) => record.fields)) {
+    for (const field of recordsOf(call.types.resolve(arg.type), table).flatMap((record) => allFields(call.ctx.types, record))) {
       const property = ownKey(call.ctx, given, field.name)
       const value = !field.optional || (property !== undefined && call.absentOrValue(property)) ? field.type : fieldValueType(field)
       if (!merged.some((into) => into.name === field.name && admits(fieldValueType(into), value, call))) {
@@ -296,7 +296,7 @@ function addsFieldsOnly(kept: TsirType, elem: TsirType, call: ClaimedCall): bool
   const [stored] = elem.k === "ref" && table.get(elem.decl)?.k === "record" ? recordsOf(elem, table) : []
   const claimed = recordsOf(call.types.resolve(kept), table)
   const same = (a: TsirField, b: TsirField | undefined): boolean => b !== undefined && a.optional === b.optional && JSON.stringify(call.types.resolve(a.type)) === JSON.stringify(call.types.resolve(b.type))
-  return stored !== undefined && claimed.length > 0 && claimed.every((record) => stored.fields.every((field) => same(field, record.fields.find((other) => other.name === field.name))))
+  return stored !== undefined && claimed.length > 0 && claimed.every((record) => { const own = allFields(call.ctx.types, record); return allFields(call.ctx.types, stored).every((field) => same(field, own.find((other) => other.name === field.name))) })
 }
 
 /** `find`, `findLast` and `filter` with a type predicate (`find<S>(p: (x: T) => x is S): S | undefined`): JavaScript gives back an

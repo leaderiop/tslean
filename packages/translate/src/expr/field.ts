@@ -10,7 +10,7 @@ import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { typeofNarrowing } from "../typeof-unions.ts"
 import { isNilType, isOptionType } from "../types.ts"
-import { tagFnName, tagTerm, unionOf, variantOf } from "../unions.ts"
+import { constantsOf, tagTerm, unionOf } from "../unions.ts"
 import { unknownExtractor } from "../unknown-match.ts"
 import { carrierAt } from "./absentable.ts"
 import { bothOption, fieldTypeOf, hasProperty, isOptionFieldOf, lengthRowOf, localType, mapReceiver, plainObjectOf, presentType, tupleOf, typeName } from "./declared-types.ts"
@@ -20,44 +20,44 @@ import { memberNarrowed, memberNarrowing, narrowedVariant, refuseMemberWhole, so
 import { emitOperand } from "./operand.ts"
 import { chainOption } from "./optional-chain.ts"
 import { emitPlainObjectRead } from "./plain-object.ts"
-import { emitOptionTag, optionTagOf, storedUnionTag } from "./tag-reads.ts"
+import { emitOptionTag, optionTagOf, storedUnionTag, unionConstantFn } from "./tag-reads.ts"
 import { sameTypeText } from "./type-relations.ts"
 
 /** The read `o.f` or `o?.f`. */
 export function emitField(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: DeclarationScope): Emission {
   const receiver = storedReceiver(expr, ctx)
   if (receiver !== expr) return emitField(receiver, ctx)
-  // The tag of a union-typed value is its constructor (`Union_X.tsTag`);
-  // on a value declared at a variant it is that variant's literal. A `?.` on
+  // The tag of a union-typed value is its constructor (`Union_X.tsTag`), and so is another constant that each variant has (EL-COMP-018);
+  // on a value of a record that leaves the field out it is the constant the type says. A `?.` on
   // either changes nothing: the receiver is present.
   // Narrowed from a place stored at the union, to one variant or to some (T-P6-164): the tag of the value stored
   // there (T-P6-145), through a `?.` too when the checker narrowed the nils away.
   const storedTag = expr.obj.type.k === "option" ? undefined : storedUnionTag(expr.obj, expr.name, ctx)
   if (storedTag !== undefined) return storedTag
   const tagged = unionOf(expr.obj.type, declsOf(ctx))
-  if (tagged !== undefined && expr.name === tagged.tagField) {
+  const read = tagged === undefined ? undefined : unionConstantFn(tagged, expr.name, ctx)
+  if (read !== undefined) {
     const objTag = ctx.emit.expr(expr.obj, ctx)
-    return { bindings: objTag.bindings, doc: raw(`(${tagFnName(ctx.lean, tagged)} ${arg(objTag.doc)})`) }
+    return { bindings: objTag.bindings, doc: raw(`(${read} ${arg(objTag.doc)})`) }
   }
-  const narrowedTag = variantOf(expr.obj.type, declsOf(ctx))
-  if (narrowedTag !== undefined && expr.name === narrowedTag.union.tagField) {
+  // A union value narrowed by a type predicate to an intersection with a record the union does not hold (T-P6-42):
+  // a field of the member is read on the union's own variant, any other is refused (its tag is `storedUnionTag`'s).
+  const member = memberFieldReceiver(expr, ctx)
+  const constant = constantsOf(expr.obj.type, declsOf(ctx)).get(expr.name)
+  if (constant !== undefined) {
     // The receiver is still evaluated: a call may throw, and a cast to the variant may fail.
-    return { bindings: ctx.emit.expr(expr.obj, ctx).bindings, doc: raw(tagTerm(narrowedTag.tag)) }
+    return { bindings: (member ?? ctx.emit.expr(expr.obj, ctx)).bindings, doc: raw(tagTerm(constant)) }
   }
   // The tag of an option of a union read through `?.` (`u?._tag`, `s?.success` on `U | undefined`) is the option of
   // the union's tag: absent when `u` is (T-P2-81). A projection on the `Option` itself does not elaborate.
   const optionTagged = optionTagOf(expr, ctx)
   if (optionTagged !== undefined) return emitOptionTag(optionTagged, expr.obj, ctx)
-  // A union value (or an option of one) has one field of its own, the discriminant: any other property, a second
-  // literal-typed candidate the discriminant rule did not choose included (T-P6-14), is a variant's, read only once
-  // the value is narrowed to that variant.
+  // Any other property of a union value (or of an option of one) is a variant's, read only once the value is narrowed
+  // to that variant.
   const receiverUnion = unionOf(expr.obj.type.k === "option" ? expr.obj.type.some : expr.obj.type, declsOf(ctx))
-  if (receiverUnion !== undefined && expr.name !== receiverUnion.tagField) {
+  if (receiverUnion !== undefined) {
     return refuse("TSL-E500", `\`.${expr.name}\` of a value of the union \`${receiverUnion.name}\` has no emission: the union is discriminated by \`${receiverUnion.tagField}\`, and \`${expr.name}\` is read only on a value narrowed to one variant (test \`${receiverUnion.tagField}\` first)`)
   }
-  // A union value narrowed by a type predicate to an intersection with a record the union does not hold (T-P6-42):
-  // a field of the member is read on the union's own variant, any other is refused (its tag is `storedUnionTag`'s).
-  const member = memberFieldReceiver(expr, ctx)
   // A property of a string-keyed plain object (`Record<string, V>`, the `map` marked `plain`) is its own-property read
   // (T-P2-158). An ES `Map` (`TsLean.JsMap`, no marker) has one property read, `size` (T-P2-143); any other is refused.
   const plainObject = plainObjectOf(expr.obj.type, ctx)
@@ -214,9 +214,12 @@ function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, c
   const union = declared === undefined ? undefined : unionOf(declared, declsOf(ctx))
   const m = union === undefined ? undefined : memberNarrowing(union, obj.type, ctx)
   if (m === undefined) return undefined
+  // A constant that the member says too is one of the value.
+  const said = constantsOf(obj.type, declsOf(ctx)).get(expr.name)
+  const constant = said !== undefined && constantsOf({ k: "ref", decl: m.variantRecord.id }, declsOf(ctx)).get(expr.name) === said
   const own = m.variantRecord.fields.find((f) => f.name === expr.name)
   const typed = m.record.fields.find((f) => f.name === expr.name)
-  if (own === undefined || typed === undefined || own.optional !== typed.optional || !sameTypeText(own.type, typed.type, ctx)) {
+  if (!constant && (own === undefined || typed === undefined || own.optional !== typed.optional || !sameTypeText(own.type, typed.type, ctx))) {
     return refuse("TSL-E500", `\`.${expr.name}\` of a value of ${memberNarrowed(m)} has no emission: the Lean value is the union's, which holds only the \`${String(m.narrowing.tag)}\` member's fields, and the member holds no field \`${expr.name}\` of the narrowed record's optionality and type`)
   }
   if (obj.k === "var") return narrowedVariant(ctx.lean.local(String(obj.ref)), ctx.lean.ref(String(obj.ref)), m.narrowing, [], ctx)

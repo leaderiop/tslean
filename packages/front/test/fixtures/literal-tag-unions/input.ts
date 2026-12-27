@@ -102,7 +102,7 @@ export function twoTagsN(t: TwoTags): number {
   return t.level === "one" ? t.n : 0
 }
 
-// A test on the candidate that was not chosen refuses.
+// A test on the candidate that was not chosen: each variant has a constant there too.
 export function byMode(t: TwoTags): number {
   return t.mode === "x" ? t.n : 0
 }
@@ -149,8 +149,8 @@ export function optionalConventional(o: OptionalConventional): number {
   return o._tag === "a" ? o.n : 0
 }
 
-// An option of a union value: through an optional chain, a property other than the discriminant is still a variant's,
-// read only once the value is narrowed (refused by the translator, TSL-E500).
+// An option of a union value: through an optional chain, a property other than the discriminant that each
+// variant has a constant for is read of the union.
 export function optionalMode(t: TwoTags | undefined): string | undefined {
   return t?.mode
 }

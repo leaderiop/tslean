@@ -8,7 +8,7 @@ import { jsStringTerm } from "../print.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { hasDateMember, hasRecordMember, typeofAsFnName, typeofFnName, typeofUnionOf } from "../typeof-unions.ts"
-import { tagFnName, unionOf, variantOf } from "../unions.ts"
+import { constantsOf, tagFnName, unionOf } from "../unions.ts"
 import { presentType, tupleOf } from "./declared-types.ts"
 import { testedCarrier } from "./fallible.ts"
 import { heldType, refuseField } from "./held.ts"
@@ -38,14 +38,14 @@ export function emitTypeTest(expr: Extract<TsirExpr, { readonly k: "typeTest" }>
     }
     // An option of a union (`u?._tag === "Ok"` on `U | undefined`, T-P2-81): an absent `u` has the tag `undefined`,
     // never equal to a tag literal (ECMA-262 §7.2.15), so the test holds only on a present value of that variant.
-    const optionTag = optionTagFn(expr.arg.type, undefined, ctx) ?? optionRecordTag(expr.arg.type, ctx)
+    const optionTag = optionTagFn(expr.arg.type, "_tag", ctx) ?? optionRecordTag(expr.arg.type, ctx)
     if (optionTag !== undefined) {
       const tag = emitOptionTag(optionTag, expr.arg, ctx)
       return { bindings: tag.bindings, doc: paren(binop("==", tag.doc, raw(`(some ${arg(literal)})`))) }
     }
-    // Any other value of a variant's type: the answer is static, once the value is evaluated.
-    const narrowed = variantOf(expr.arg.type, declsOf(ctx))
-    if (narrowed !== undefined) return { bindings: ctx.emit.expr(expr.arg, ctx).bindings, doc: ident(narrowed.tag === wanted ? "true" : "false") }
+    // Any other value of a record that leaves its tag out: the answer is static, once the value is evaluated.
+    const constant = constantsOf(expr.arg.type, declsOf(ctx)).get("_tag")
+    if (constant !== undefined) return { bindings: ctx.emit.expr(expr.arg, ctx).bindings, doc: ident(constant === wanted ? "true" : "false") }
     if (tupleOf(expr.arg.type, ctx) !== undefined) return refuse("TSL-E500", "a `_tag` test of a tuple has no emission (a tuple is a product, not a record)")
     // A plain record with a `_tag` field: an ordinary string comparison. One without it is claimed to have it (T-P6-225).
     const tagged = recordOf(presentType(expr.arg.type, ctx), declsOf(ctx))

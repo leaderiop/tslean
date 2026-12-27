@@ -176,7 +176,7 @@ export function castTrue(a: A): string { return tagOfU(a as U) }
 export function literalOrRight(s: S, d: S): string { return tagOfU(!isLiteral(s) ? { _tag: "A", v: d.v } : s) }
 export function testedOr(s: S, d: S): number { const q = (x: S): x is Literal => x.v !== 5; return q(s) ? (s || d ? 1 : 2) : 2 }
 export function testedMaybe(s: S | undefined, d: S): number { const q = (x: S | undefined): x is A | undefined => true; return q(s) && (s || d.v === 1) ? 1 : 2 }
-// A literal that tells no union apart decides nothing: a false claim of it changes no value.
+// A literal that tells no union apart is a constant of its type: a false claim of it is a failure.
 export interface Plain { readonly mode: string; readonly v: number | undefined }
 export function plainLiteral(xs: readonly Plain[]): readonly string[] { const q = (x: Plain): x is { readonly mode: "on"; readonly v: number | undefined } => x.v !== 5; return xs.filter(q).map((x) => x.mode) }
 // F4: a union of kinds claimed to be one whose record is a variant. The value stays in the union it is stored at, and its tag is checked

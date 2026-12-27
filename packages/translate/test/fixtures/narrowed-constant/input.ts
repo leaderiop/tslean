@@ -282,6 +282,10 @@ function nullishTextTested(o: Shape | undefined, m: number, x: Text | null): num
 function orHeldTextTested(x: Text | null, s: string | null): number { if (maybeStr(x)) { if (x || s) return 1 } return 0 }
 function mergedMemberTested(v: Shape | undefined, u: Shape | undefined): number { if (maybeMarked(v) && maybeMarked(u)) { if (v || u) return 1 } return 0 }
 function mergedMemberLeftTested(v: Shape | undefined, u: Shape | undefined): number { if (maybeA(v) && maybeMarked(u)) { if (v || u) return 1 } return 0 }
+/** A constant that only the predicate says is part of no record, and the narrowed value is no value of the union either (T-P6-279). */
+const maybeSaid = (u: Shape | undefined): u is { readonly k: "a"; readonly n: number; readonly m: "x" } | undefined => u?.k !== "c"
+function saidMemberTested(u: Shape | undefined, n: boolean): number { if (maybeSaid(u)) { if (n && u) return 1 } return 0 }
+export const trueSaidMemberTested = saidMemberTested(b, true)
 function spelledMemberTested(v: Wide | undefined, u: Wide | undefined): number { if (isSpelled(v) && isSpelled(u)) { if (v || u) return 1 } return 0 }
 function typedMemberTested(v: Wide | undefined, u: Wide | undefined): number { if (isTyped(v) && isTyped(u)) { if (v || u) return 1 } return 0 }
 function presentMemberTested(v: Wide | undefined, u: Wide | undefined): number { if (isPresent(v) && isPresent(u)) { if (v || u) return 1 } return 0 }

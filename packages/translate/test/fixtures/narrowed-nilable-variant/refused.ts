@@ -1,6 +1,6 @@
 /** T-P6-140: an option of a tagged union narrowed by a predicate to an intersection has no Lean value whole, and
- * `||` of a value at the variant and one at the union has no single carrier; a second
- * literal property the union is not discriminated by is not its tag. */
+ * `||` of a value at the variant and one at the union has no single carrier. A second
+ * constant of each variant is read like the tag (EL-COMP-018). */
 
 import type { U } from "./input.ts"
 

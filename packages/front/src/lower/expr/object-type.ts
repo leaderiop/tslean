@@ -3,7 +3,7 @@ import type { Diagnostic, ExprField, ObjectSource, TsirExpr, TsirField, TsirTag,
 import { holdsOpenRecord, typeKey } from "../../ownership/exact.ts"
 import { certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
-import { declarations, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, variantTagFields } from "../../types.ts"
+import { allFields, declarations, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, variantTagFields } from "../../types.ts"
 import { unionMembers } from "../../types/substitution.ts"
 import { refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
@@ -74,7 +74,7 @@ function writtenTag(ctx: LowerContext, sources: readonly ObjectSource[], union: 
     if (record === undefined) return undefined
     const field = record.fields.find((each) => each.name === union.tagField)
     if (field !== undefined) return field.optional ? null : literalOf(field.type)
-    // The record of a variant, of this union or of another, leaves its tag out.
+    // The record leaves its constants out.
     if (!variantTagFields(ctx.types, record.id).has(union.tagField)) return undefined
     for (const decl of declarations(ctx.types).values()) {
       const variant = decl.k === "union" && decl.tagField === union.tagField ? decl.variants.find((each) => each.record === record.id) : undefined
@@ -113,7 +113,10 @@ function writtenValues(sources: readonly ObjectSource[]): TsirExpr[] {
  * the value, when it has each written field at the type of what is written, or else `demanded`, when the two have the same other
  * fields (a key `demanded` does not declare is seen by the merge, whose value is not exact). `undefined` when it is neither. */
 export function updatedRecord(ctx: LowerContext, base: TsirType, demanded: TsirType, fields: readonly ExprField[]): TsirType | undefined {
-  const fieldsOf = (type: TsirType): readonly TsirField[] => recordOf(type, declarations(ctx.types))?.fields ?? []
+  const fieldsOf = (type: TsirType): readonly TsirField[] => {
+    const record = recordOf(type, declarations(ctx.types))
+    return record === undefined ? [] : allFields(ctx.types, record)
+  }
   const own = new Map(fieldsOf(base).map((field) => [field.name, typeKey(field.type)] as const))
   if (fields.every((written) => own.get(written.name) === typeKey(written.value.type))) return base
   const copied = (type: TsirType): string[] =>

@@ -218,8 +218,9 @@ function sameKeys(from: TsirType | undefined, to: TsirType | undefined, ctx: Pic
   if (!pairs.firstVisit(a, b)) return true
   const [source, target] = [ctx.decls.get(a.decl), ctx.decls.get(b.decl)]
   if (source?.k === "record" && target?.k === "record") {
-    if (source.fields.length !== target.fields.length || !source.fields.every((field, i) => field.name === target.fields[i]!.name && field.optional === target.fields[i]!.optional)) return false
-    return !ctx.deep || each(source.fields.map((f) => f.type), target.fields.map((f) => f.type))
+    const [keys, wanted] = [keysOf(source, ctx.decls), keysOf(target, ctx.decls)]
+    if (keys.length !== wanted.length || !keys.every((field, i) => field.name === wanted[i]!.name && field.optional === wanted[i]!.optional)) return false
+    return !ctx.deep || each(keys.map((f) => f.type), wanted.map((f) => f.type))
   }
   if (source?.k === "union" && target?.k === "union") {
     return source.tagField === target.tagField && source.variants.every(({ tag, record }) => {
@@ -265,8 +266,9 @@ function keysWithin(from: TsirType | undefined, to: TsirType | undefined, decls:
   const source = recordOf(from, decls)
   const target = recordOf(to, decls)
   if (source === undefined || target === undefined) return false
-  return source.fields.every((field) => {
-    const slot = target.fields.find((f) => f.name === field.name)
+  const slots = keysOf(target, decls)
+  return keysOf(source, decls).every((field) => {
+    const slot = slots.find((f) => f.name === field.name)
     return slot !== undefined && (!deep || keysWithin(fieldValueType(field), fieldValueType(slot), decls, deep, depth + 1))
   })
 }
@@ -287,9 +289,10 @@ function recordMemberType(type: TsirType, decls: ReadonlyMap<string, TsirTypeDec
   return record === undefined ? undefined : { k: "ref", decl: record.id }
 }
 
-/** The declared type of field `name` of the record `type` names. */
+/** The declared type of field `name` of the record `type` names. A constant that the record leaves out has none: its value nests nothing. */
 function slotType(type: TsirType | undefined, name: string, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType | undefined {
-  const slot = recordOf(type, decls)?.fields.find((f) => f.name === name)
+  const record = recordOf(type, decls)
+  const slot = record?.fields.find((f) => f.name === name)
   return slot === undefined ? undefined : fieldValueType(slot)
 }
 
@@ -600,15 +603,14 @@ function updateSites(expr: Extract<TsirExpr, { k: "spreadUpdate" }>): readonly S
 }
 
 /** The spread sites of a `spreadMerge`, through its `when`s. Only a source at
- * index 0 of a list that itself has nothing before it is first; only a
- * top-level `props` group after a source (in its own list or an enclosing
- * one) counts as overriding it (a `when` may take the branch without it). */
+ * index 0 of a list that itself has nothing before it is first; only the
+ * fields that the sources after it write on every path ({@link alwaysWritten}; in its own list or an enclosing
+ * one) count as overriding it. */
 function mergeSites(expr: Extract<TsirExpr, { k: "spreadMerge" }>): readonly SpreadSite[] {
   const out: SpreadSite[] = []
   const visit = (sources: ReadonlyArray<ObjectSource>, nothingBefore: boolean, after: ReadonlySet<string>): void => {
     sources.forEach((source, index) => {
-      const overridden = new Set(after)
-      for (const later of sources.slice(index + 1)) if (later.k === "props") for (const f of later.fields) overridden.add(f.name)
+      const overridden = new Set([...after, ...alwaysWritten(sources.slice(index + 1))])
       const first = nothingBefore && index === 0
       if (source.k === "spread") out.push({ value: source.value, first, overriddenAfter: overridden, result: expr.type })
       else if (source.k === "when") {
@@ -619,6 +621,16 @@ function mergeSites(expr: Extract<TsirExpr, { k: "spreadMerge" }>): readonly Spr
   }
   visit(expr.sources, true, new Set())
   return out
+}
+
+/** The fields that explicit properties of these sources write, whichever branch each `when` takes. */
+function alwaysWritten(sources: readonly ObjectSource[]): ReadonlySet<string> {
+  return new Set(sources.flatMap((source) => {
+    if (source.k === "props") return source.fields.map((f) => f.name)
+    if (source.k !== "when") return []
+    const other = alwaysWritten(source.else)
+    return [...alwaysWritten(source.then)].filter((name) => other.has(name))
+  }))
 }
 
 /** Declared fields that the Effect adapter's Error-derived data classes
@@ -645,12 +657,12 @@ function realmSixGap(site: SpreadSite, decls: ReadonlyMap<string, TsirTypeDecl>)
   if (source === undefined) return "the spread value's type is not a declared record"
   const result = recordOf(site.result, decls)
   if (result === undefined) return "the literal's type is not a declared record"
-  const declared = new Set(source.fields.map((f) => f.name))
-  const uncovered = result.fields.map((f) => f.name).filter((name) => !declared.has(name) && !site.overriddenAfter.has(name))
+  const declared = new Set(keysOf(source, decls).map((f) => f.name))
+  const uncovered = keysOf(result, decls).map((f) => f.name).filter((name) => !declared.has(name) && !site.overriddenAfter.has(name))
   if (uncovered.length > 0) {
     return `the result field ${uncovered.map((n) => `\`${n}\``).join(", ")} is neither declared by ${source.name} nor set after the spread (an excess own key of the value would supply it)`
   }
-  const hidden = result.fields.map((f) => f.name).filter((name) => ERROR_OWN_NON_ENUMERABLE.has(name) && !site.overriddenAfter.has(name))
+  const hidden = keysOf(result, decls).map((f) => f.name).filter((name) => ERROR_OWN_NON_ENUMERABLE.has(name) && !site.overriddenAfter.has(name))
   if (hidden.length > 0) {
     return `the result field ${hidden.map((n) => `\`${n}\``).join(", ")} is copied from ${source.name}, whose value may be an instance of an Error-derived data class (\`Data.TaggedError\`, \`Schema.TaggedError\`) that holds it as an own NON-enumerable property, which a spread does not copy`
   }
@@ -812,13 +824,13 @@ function missingField(from: TsirType, to: TsirType, decls: ReadonlyMap<string, T
 type RecordTypeDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
 type UnionTypeDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 
-/** The target record's fields in order: one the source record lacks is a path when it is optional, one both have is related. The tag
- * of a variant is no field of its record, but its value has it, and the conversion writes it (T-P6-337): it is not missing. */
+/** The target record's fields in order: one the source record lacks is a path when it is optional, one both have is related. A
+ * constant is no field of its record, but its value has it, and the conversion writes it (T-P6-337): it is not missing. */
 function widenRecord(source: RecordTypeDecl, target: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, position: WalkPosition): MissingField | undefined {
   for (const slot of target.fields) {
     const own = source.fields.find((f) => f.name === slot.name)
     if (own === undefined) {
-      if (variantOf(source, decls)?.tagField === slot.name) continue
+      if (variantTags(source, slot.name, decls).length > 0) continue
       const counts = position === "prototype" ? source.span !== undefined && PROTOTYPE_KEYS.get(source.span)?.has(slot.name) === true : position !== "passed"
       if (counts && fieldValueType(slot).k === "option") return { path: slot.name, nested: false }
       continue
@@ -830,22 +842,11 @@ function widenRecord(source: RecordTypeDecl, target: RecordTypeDecl, decls: Read
 }
 
 /** The tag every value of a record has in the field `tagField` (T-P6-337): its own field when it is not optional and is a string or boolean
- * literal; or, when the record has no such field, the tag of the variant it is of a union told apart by that field (a variant record
- * does not hold its tag). The same rule as the translator's (`convert.ts`). */
+ * literal; or, when the record has no such field, its constant (EL-COMP-018). The same rule as the translator's (`unions.ts`). */
 function tagOfRecord(record: RecordTypeDecl, tagField: string, decls: ReadonlyMap<string, TsirTypeDecl>): TsirTag | undefined {
   const own = record.fields.find((f) => f.name === tagField)
   if (own !== undefined) return !own.optional && own.type.k === "lit" && typeof own.type.value !== "number" ? own.type.value : undefined
-  const variant = variantOf(record, decls)
-  return variant?.tagField === tagField ? variant.tag : undefined
-}
-
-/** The tag of the union the record is a variant of, and the field that holds it in JavaScript; `undefined` for any other record. */
-function variantOf(record: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly tagField: string; readonly tag: TsirTag } | undefined {
-  for (const decl of decls.values()) {
-    const variant = decl.k === "union" ? decl.variants.find((v) => v.record === record.id) : undefined
-    if (decl.k === "union" && variant !== undefined) return { tagField: decl.tagField, tag: variant.tag }
-  }
-  return undefined
+  return variantTags(record, tagField, decls)[0]
 }
 
 /** A record (or each variant of a union) into another declaration. */
@@ -884,7 +885,7 @@ function variantInjections(source: TsirTypeDecl, target: UnionTypeDecl, decls: R
   else if (source.k === "union") {
     for (const variant of source.variants) {
       const record = decls.get(variant.record)
-      if (record?.k === "record") sources.push({ record, tag: variant.tag })
+      if (record?.k === "record") sources.push({ record, tag: tagOfRecord(record, target.tagField, decls) })
     }
   }
   return sources.flatMap(({ record, tag }) => {
@@ -1172,9 +1173,19 @@ function fieldWriters(origins: readonly Origin[], name: string, decls: ReadonlyM
   })
 }
 
-/** The tags at `tagField` of the variants whose record `record` is: the record itself leaves the tag of its union out. */
+/** The constant `tagField` of the record `record`, which leaves it out, as each union with the record says it. */
 function variantTags(record: RecordTypeDecl, tagField: string, decls: ReadonlyMap<string, TsirTypeDecl>): readonly TsirTag[] {
   return [...decls.values()].flatMap((decl) => (decl.k === "union" && decl.tagField === tagField ? decl.variants.filter((variant) => variant.record === record.id).map((variant) => variant.tag) : []))
+}
+
+/** What a value of the record has: its fields, and the constants that it leaves out (EL-COMP-018). */
+function keysOf(record: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>): readonly TsirField[] {
+  const said = new Map<string, TsirField>()
+  for (const decl of decls.values()) {
+    const variant = decl.k === "union" ? decl.variants.find((each) => each.record === record.id) : undefined
+    if (decl.k === "union" && variant !== undefined) said.set(decl.tagField, { name: decl.tagField, type: { k: "lit", value: variant.tag }, optional: false })
+  }
+  return said.size === 0 ? record.fields : [...record.fields, ...said.values()]
 }
 
 /** The writers of the field `name` in an object literal of these sources, from the last source to one that `always` writes it:
@@ -1694,7 +1705,7 @@ function listedReflection(call: ExtCallExpr, constant: TsirConst, decls: Readonl
   const record = recordOf(constant.type, decls)
   if (call.args.length !== 1 || target?.k !== "var" || value.k !== "object" || record === undefined || call.type.k !== "array") return undefined
   const keys = ownKeysInOrder(value.fields.map((f) => f.name))
-  const fields = new Map(record.fields.map((f) => [f.name, f] as const))
+  const fields = new Map(keysOf(record, decls).map((f) => [f.name, f] as const))
   if (keys.length !== fields.size || keys.some((key) => fields.get(key)?.optional !== false)) return undefined
   const span = call.span
   const elem = call.type.elem

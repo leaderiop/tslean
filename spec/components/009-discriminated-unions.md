@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.16 · **Date:** 2026-12-26
+> **Document ID:** EL-COMP-018 · **Revision:** 1.17 · **Date:** 2026-12-27
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212); revision 1.15: CCR-EL-413 (T-P6-295); revision 1.16: CCR-EL-423 (T-P6-337) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212); revision 1.15: CCR-EL-413 (T-P6-295); revision 1.16: CCR-EL-423 (T-P6-337); revision 1.17: CCR-EL-425 (T-P6-279, T-P6-305, T-P6-349), CCR-EL-432 (T-P6-398, T-P6-341) |
 
 ## What maps
 
@@ -16,9 +16,9 @@ a boolean literal — the literals pairwise distinct. This is TypeScript's own
 narrowing rule (a property of a unit literal type in every member), not a name
 convention. When several properties qualify, the first in a stable order is the
 discriminant: `_tag`, `kind`, `type` (a union they discriminated before keeps its
-form), then every other qualifying property by name (code-unit order). The others stay
-fields of each variant record; a read of one on a value of the union (not yet
-narrowed to a variant) is refused by the translator (`TSL-E500`). A number
+form), then every other qualifying property by name (code-unit order). The others are
+constants of each variant's type, as the discriminant is (revision 1.17, *The constants of a type*):
+no field of the variant's record, and read as the constant of the variant. A number
 literal is no tag (the TSIR union form carries strings and booleans), and a
 boolean discriminant has at most two members (`tsir/0.8`, EL-COMP-005 §3):
 
@@ -154,7 +154,7 @@ depend on which alias is mapped first. An alias whose union is refused refuses e
 with its members, with the same code.
 
 Only that alias gives a union a name (revision 1.12, T-P6-226). A union no alias of the module
-declares is the declared union with the same variants, when one is mapped before it, and else is
+declares is the declared union with the same variants, when it has one, and else is
 named by its tags and a digest of its variants, wherever it is written: a field, a parameter
 and a constant give it no name. So `type S = { R: P | Q }` declares nothing under
 `R`, whatever alias, interface, enum or class has that name, and the unions at two fields of
@@ -187,8 +187,73 @@ The declarations decide it, not their order:
 - An object type that no declaration names, with the fields of a variant or of one interface, is
   that declaration, also when it is mapped before it or inside it.
 
-A union that is refused has no variants: its members are records of their own, with the tag, or
+A union that is refused has no variants: its members are at the records they have in a module that
+does not declare it (next section), or are
 variants of the next declared union that has them. A later use of it is refused with the same cause.
+
+## The constants of a type (revision 1.17, T-P6-279, T-P6-305, T-P6-349, T-P6-398, T-P6-341)
+
+A module meets types in the order of its source and declares some of its unions only. Neither may
+decide what a type is: `A` read before and after a union `A | { k: "b" }`, or in a module that has
+not the union, was at two records, and Lean rejected the module.
+
+**The rule.** The type alone decides its record. In an object type that no declaration names (a type
+literal, an alias of one, an object literal, an instance of a generic interface), a required property
+whose type is one string or one boolean is a *constant* of the type: every value of the type has that
+value there. The record leaves every constant out, and the module says each: a union of the module
+that has the record as a variant says its tag, and a union of that one variant says a constant that no
+other says. Such a union is no declaration of the source, and TSIR has no new form. A read of the
+constant is the literal, and so is what a spread, an element read by a literal key, a default of a
+destructuring and `JSON.stringify` of an object literal take, the last in the place that the key has
+in the object. An operation that needs the keys of a value it cannot see (`Object.keys`, `in`, a rest
+element, `JSON.stringify` of a variable) is refused as for any record.
+
+- The constants are part of the record's identity where its name does not say them. So
+  `{ k: "a"; n: number }`, `{ k: "A"; n: number }`, `{ kind: "a"; n: number }` and `{ n: number }` are
+  four records. The name of a record with no name is `Record<constants>-<digest>`, the constants in the
+  order of their names.
+- A declared interface that is not generic, a class and an intersection keep a record with every
+  field: the name is the identity (ADR-EL-024 gives equal shapes one Lean type). It is converted where
+  another record or a union is expected. In a union, the variant's own record leaves its constants out,
+  whatever declares the member.
+- An optional property is a field: the value may not have it. So is one of a union of literals,
+  one that is `null`, and one that is a number. A number literal is no constant: `const x: { z: 0 } = { z: -0 }`
+  is a correct program, and `1 / x.z` is `-Infinity`. The type `0` has two values, and the one of
+  the type would be the wrong one.
+- A generic function reads the property from its argument: `{ k: K }` has no constant while `K` is
+  open, and an instance has the record of the type it is.
+
+**Why every constant, and not one.** A first rule left out the tag by which a union of the program
+tells the type apart. A file that nothing imports could then change the record, the Lean name and what
+is accepted of a type in another file, by a union of its own. A second one left out one constant that
+the type chooses, by the names `_tag`, `kind`, `type`, and else the first by name. It needs no union,
+but a union told apart by another property then holds a record that says the wrong tag, so each
+crossing rebuilds the record with one tag for the other, and a rename of a property moves the choice.
+With every constant left out nothing is chosen. A member of two unions told apart by different
+properties is one record in both, and no conversion of a tag is needed.
+
+**What can change what.** The record of a type changes with that type, and with a type it holds.
+Another declaration, its order, another module and the files of the project change nothing of it, in
+the Lean name or in what is accepted. Two spellings of one type have one record.
+
+**The variants of a union.** A union has the variants it is written with, also where they are some of
+the variants of a named union. Two places keep the union a value has: the read of a variable or a
+property that a test narrowed to some of the variants is at the union it is declared with, and an
+array, a conditional or a `??`, `||` or `&&` of literals written where a wider union is expected is at
+that union. The Lean value is one of that union there. In the same way an object literal written where an
+interface or a class with a constant is expected, with the same properties, is at the record of that
+declaration.
+
+**A union to another.** Each variant goes to the variant of the target that has, for the property that
+tells the target apart, the constant of its record. A target that lacks one, or holds a field that
+only a check of keys could find, is refused (`TSL-E512`, `TSL-E305`).
+
+A property that each variant has as a constant is read of the union with no test: the variant says it.
+
+**A constant that is not true.** A cast, a type predicate or `JSON.parse` can give a value whose
+property is not the constant. The value given for a property of one string or one boolean is compared
+with it where the record is made, whatever unions the program has: another value is a model failure, or
+a refusal in a constant of a module, never the constant read as if it were there.
 
 ## The type of a Schema constant (revision 1.14, T-P6-212)
 
@@ -246,8 +311,9 @@ alias of the module is at the declaration of that alias, however it is written
 (revision 1.11, T-P6-154, *The declaration of a union* below), so the group closes by
 reference whichever member a signature meets first; a union that fails to map rolls back everything registered while it was
 in flight (no dangling reference to a half-built member). A union with exactly the
-variants of one named union (`Policy | undefined`, an array literal of variants), or a
-subset of them (a union narrowed by control flow), IS that union; an object type with a
+variants of one named union (`Policy | undefined`, an array literal of variants) IS that union, and
+so is what control flow leaves of it where the union is expected or a property is read (revision 1.17, *The
+constants of a type*); an object type with a
 variant's tag literal, required, and exactly the variant's other fields is the variant's record
 (a record `{ _tag?: "A"; … }` is none, revision 1.16: the variant's record holds no tag, so it could
 not say that the tag is absent); an
@@ -262,7 +328,7 @@ accepted (the refusal of Map/Set is the ADR-EL-012 policy, not a Lean limit), a
 function-typed field returning `JsResult` is rejected (`non valid occurrence`).
 
 **Lean form.** A union is an `inductive` with one constructor per variant, carrying
-the variant's record (which has no tag field: the tag IS the constructor), plus
+the variant's record (which has no tag field: the tag IS the constructor; nor its other constants), plus
 `Union_X.tsTag` and one `Union_X.tsAs_<Tag> : Union_X → Option <record>` per variant.
 A recursive family is emitted at once: a single self-recursive record as a plain
 recursive `structure`, anything larger in one `mutual … end` block mixing `structure`

@@ -71,7 +71,7 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
     const mod = (await modules()).get(REL)!
     const node = await nodeExports()
     const functions = functionsOf(mod, node)
-    expect([functions.length, functions.filter((f) => f.bool).length, functions.filter((f) => f.fn.startsWith("kept")).length]).toEqual([70, 8, 7])
+    expect([functions.length, functions.filter((f) => f.bool).length, functions.filter((f) => f.fn.startsWith("kept")).length]).toEqual([70, 8, 6])
     const guards: string[] = []
     let failing = 0
     for (const { fn, bool } of functions) {
@@ -88,8 +88,8 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
         expect(run(arg), `${fn}(${JSON.stringify(arg)})`).not.toBe(run(bool ? true : "A"))
       }
     }
-    // 56 functions of a text at 3 other values, less the 19 of `HAS_TAG`, and 7 of a boolean.
-    expect(failing).toBe(156)
+    // 57 functions of a text at 3 other values, less the 19 of `HAS_TAG`, and 7 of a boolean.
+    expect(failing).toBe(159)
     const outcome = await lean(linesOf(mod, guards).join("\n") + "\n", { name: "TextCastToATag" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
@@ -106,7 +106,7 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
     const node = await nodeExports()
     const constants = constantsOf(node)
     const lied = constants.filter((n) => n.startsWith("lied"))
-    expect([lied.length, constants.length]).toEqual([17, 38])
+    expect([lied.length, constants.length]).toEqual([18, 38])
     const { declarations } = translate([mod])
     for (const n of lied) {
       const made = /Assigned/.test(n) ? /the assignment at \d+:\d+ \(a tag that is not the one its type says\)/ : /Spread|Merged|Later/.test(n) ? /the spread at \d+:\d+ \(a record without the tag its type says\)/ : /the object literal at \d+:\d+ \(a record without the tag its type says\)/
@@ -147,20 +147,22 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
     for (const fn of ["castUnion", "paramUnion"]) expect(declarations.get(`v:${REFUSED}#${fn}`), fn).toMatchObject({ status: "refused", code: "TSL-E512" })
   })
 
-  it("is Node's value, whatever is claimed, where no union has the record: its Lean record holds the tag", { timeout: 900000 }, async () => {
+  it("is compared where no union has the record: its type says the tag", { timeout: 900000 }, async () => {
     const all = await modules()
     const mod = all.get(NO_UNION)!
     const node = await nodeExports(NO_UNION)
     const fns = functionsOf(mod, node).map(({ fn }) => fn)
     expect(fns).toEqual(["bivariant", "bool", "claimed", "inPlace", "spread"])
-    const text = moduleText(mod).join("\n")
-    expect(text).not.toContain("failModel")
-    const outcome = await lean(linesOf(mod, fns.flatMap((fn) => ["A", "Q"].map((arg) => valueGuard(fn, arg, (node[fn] as (t: string) => unknown)(arg))))).join("\n") + "\n", { name: "TextCastToATagNoUnion" })
+    const outcome = await lean(linesOf(mod, fns.flatMap((fn) => [valueGuard(fn, "A", (node[fn] as (t: string) => unknown)("A")), failGuard(fn, "Q")])).join("\n") + "\n", { name: "TextCastToATagNoUnion" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
-    // A module with a union of such a variant, in the same program, and the record is made as one wherever it is.
-    const { files } = translate([mod, all.get(REL)!])
-    expect(Object.values(files).join("\n").split("-- generated from").filter((part) => part.startsWith(` ${NO_UNION} `)).join("\n").match(/failModel/g)).toHaveLength(5)
+    // A module with a union of such a variant, in the same program, changes nothing of it.
+    const own = (given: readonly TsirModule[]): string => {
+      const { files, modules: at } = translate(given)
+      return files[at.get(NO_UNION)!.file]!
+    }
+    expect(own([mod]).match(/failModel/g)).toHaveLength(5)
+    expect(own([mod, all.get(REL)!])).toBe(own([mod]))
   })
 
   it("is compared in an instance of a generic function: Node's value, or a model failure", { timeout: 900000 }, async () => {

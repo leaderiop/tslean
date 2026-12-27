@@ -163,14 +163,15 @@ describe("an option of a tagged union narrowed to one variant (T-P6-140)", () =>
     expect(defOf(text, "sameTagLeft")).toMatch(/ == \(some \([\w.]+\.tsTag v\)\)/)
   })
 
-  it("an intersection read whole, a `||` of the variant and the union, and a second literal property are refused, never emitted ill-typed", async () => {
+  it("an intersection read whole, and a `||` of the variant and the union are refused, never emitted ill-typed; a second constant of each variant is read", async () => {
     const e = await fixture()
     const { declarations } = translate([e.mod, e.refused])
     const whole = "has no emission as a value: only the `A` member's own fields"
-    for (const [name, reason] of [["kept", whole], ["more", whole], ["orFalsy", "no single Lean carrier"], ["second", "the union is discriminated by `_tag`"]] as const) {
+    for (const [name, reason] of [["kept", whole], ["more", whole], ["orFalsy", "no single Lean carrier"]] as const) {
       const outcome = JSON.stringify(declarations.get(e.refused.functions.find((f) => f.name === name)!.id))
       expect(outcome, name).toContain("TSL-E500")
       expect(outcome, name).toContain(reason)
     }
+    expect(declarations.get(e.refused.functions.find((f) => f.name === "second")!.id)).toMatchObject({ status: "emitted" })
   })
 })

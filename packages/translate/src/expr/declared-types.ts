@@ -84,7 +84,7 @@ export function lengthRowOf(receiver: TsirType, ctx: DeclarationScope): string |
  * fields it declares, and a string, an array, a set and a map for the one property the model gives each. The Lean value of any
  * other type has no property, whatever a type predicate or an intersection claims of it, and Lean's own projection must not be
  * asked: `x.toBool` finds every function of the namespace of the type, `TsLean.JsString.toBool` for one. A tagged union, the
- * tag of a variant, a plain object and a tuple are read before. */
+ * constant of a record, a plain object and a tuple are read before. */
 export function hasProperty(type: TsirType, name: string, ctx: DeclarationScope): boolean {
   if (fieldTypeOf(type, name, ctx) !== undefined) return true
   if (name === "size") return type.k === "set" || type.k === "map"

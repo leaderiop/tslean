@@ -1,4 +1,4 @@
-import type { Diagnostic } from "@ts-lean/tsir"
+import type { Diagnostic, VariantTag } from "@ts-lean/tsir"
 import { MEMBER_KINDS, UNKNOWN_TYPE, idName, isArrayMember, isDateMember, isUnknownType, typeofTagOfMember, variantName } from "@ts-lean/tsir"
 import type { MemberKind, TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
@@ -11,8 +11,8 @@ import { dataClassOfType, effectUnionOf, mapEffectType, mapEffectUnion } from ".
 import { caches, checkpointTypeMap, declareType, mappedOnce, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { absentKinds, anonymousRecordIdentity, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, recordField, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf } from "./naming.ts"
-import { callableObjectRefusal, callableShape, inheritedFieldRefusal, mapObject, mapTuple, namedUnionOf } from "./structural.ts"
+import { CONVENTIONAL_TAGS, absentKinds, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
+import { callableObjectRefusal, callableShape, constantFields, declareConstants, fieldSignature, heldFields, inheritedFieldRefusal, hasOwnRecord, mapObject, mapTuple, namedUnionOf, objectRecordIdentity } from "./structural.ts"
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey, refusedEnumUse } from "./classes.ts"
 import { brandedStringBase, isOpenString } from "./brand.ts"
 import { flatMembers } from "./substitution.ts"
@@ -25,7 +25,7 @@ export function mapType(
   at: Node,
   depth = 0,
 ): TsirType | Diagnostic {
-  const mapped = mapKind(ctx, type, at, depth)
+  const mapped = (depth === 0 ? mapAtPlace(ctx, type, at) : undefined) ?? mapKind(ctx, type, at, depth)
   if (isDiagnostic(mapped)) caches(ctx).refused += 1
   return mapped
 }
@@ -460,6 +460,94 @@ export function mapNamedUnion(ctx: TypeMapContext, parts: readonly CheckerType[]
   const { none } = splitNils(ctx, parts)
   const ref: TsirType = { k: "ref", decl: declared }
   return none === undefined ? ref : { k: "option", some: ref, none }
+}
+
+/** The type of an expression that is a union of some variants of the tagged union its value goes to (T-P6-349): that union, whose value
+ * it still is. The expression is a literal written for the union (`f([p])`, `c ? a : b`), or a variable or a property that is declared at
+ * it and that a test left some variants of, where the union is expected or where a property of the value is read. `undefined` for any
+ * other: a type has the variants it has. */
+function mapAtPlace(ctx: TypeMapContext, type: CheckerType, at: Node): TsirType | Diagnostic | undefined {
+  const { adapter } = ctx
+  if (at.kind === SyntaxKind.ObjectLiteralExpression) return mapAtDeclaration(ctx, type, at)
+  const list = at.kind === SyntaxKind.ArrayLiteralExpression
+  if (!PLACED_LITERALS.has(at.kind)) return mapAtRead(ctx, type, at)
+  if (!adapter.typeFacts(type).has(list ? "object" : "union")) return undefined
+  const place = certain(() => adapter.contextualType(at))
+  if (place === undefined) return undefined
+  if (!list) return mapSomeOf(ctx, type, place, at, true)
+  const elementOf = (of: CheckerType): CheckerType | undefined => {
+    const [one, ...others] = splitNils(ctx, [of]).rest.flatMap((part) => (adapter.typeFacts(part).has("union") ? splitNils(ctx, certain(() => adapter.unionParts(part))).rest : [part]))
+    return one === undefined || others.length > 0 || !certain(() => adapter.typeFacts(one).has("array")) ? undefined : typeArgumentsOf(ctx, one)?.[0]
+  }
+  const [own, wanted] = [elementOf(type), elementOf(place)]
+  const elem = own === undefined || wanted === undefined ? undefined : mapSomeOf(ctx, own, wanted, at, true)
+  return elem === undefined || isDiagnostic(elem) ? elem : { k: "array", elem, readonly: false }
+}
+const PLACED_LITERALS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ArrayLiteralExpression, SyntaxKind.ConditionalExpression, SyntaxKind.BinaryExpression])
+
+/** {@link mapAtPlace} of an object literal: the interface or class it is written for, when that has a constant (which its record holds, as the
+ * record of the literal's own type does not) and otherwise the same properties. A literal with no constant has that record
+ * by its fields (`namedRecordOf`). */
+function mapAtDeclaration(ctx: TypeMapContext, type: CheckerType, at: Node): TsirType | undefined {
+  const { adapter } = ctx
+  const place = certain(() => adapter.contextualType(at))
+  const [wanted, ...others] = place === undefined ? [] : splitNils(ctx, adapter.typeFacts(place).has("union") ? certain(() => adapter.unionParts(place)) : [place]).rest
+  if (wanted === undefined || others.length > 0 || !hasOwnRecord(ctx, wanted)) return undefined
+  const mapped = mapType(ctx, wanted, at, 1)
+  const record = isDiagnostic(mapped) || mapped.k !== "ref" ? undefined : caches(ctx).decls.get(mapped.decl)
+  if (isDiagnostic(mapped) || record?.k !== "record" || constantFields(record.fields).length === 0) return undefined
+  return signatureOf(ctx, type, at) === fieldSignature(record.fields) ? mapped : undefined
+}
+
+/** The properties of an object type, as the fields they map to ({@link fieldSignature}); `undefined` where one has no type. No record is
+ * declared for it. */
+function signatureOf(ctx: TypeMapContext, type: CheckerType, at: Node): string | undefined {
+  const { adapter } = ctx
+  const fields: TsirField[] = []
+  for (const property of certain(() => adapter.properties(type))) {
+    const of = certain(() => adapter.typeOfSymbol(property))
+    const field = of === undefined ? undefined : mapType(ctx, of, at, 1)
+    if (field === undefined || isDiagnostic(field)) return undefined
+    fields.push(recordField(ctx, adapter.symbolName(property), field, property, of!))
+  }
+  return fieldSignature(fields)
+}
+
+/** {@link mapAtPlace} of a variable or a property. */
+function mapAtRead(ctx: TypeMapContext, type: CheckerType, at: Node): TsirType | Diagnostic | undefined {
+  const { adapter } = ctx
+  const named = at.kind === SyntaxKind.Identifier ? at : at.kind === SyntaxKind.PropertyAccessExpression ? (at as unknown as { readonly name: Node }).name : undefined
+  if (named === undefined || !adapter.typeFacts(type).has("union")) return undefined
+  const symbol = certain(() => adapter.symbolAt(named))
+  const declared = symbol === undefined ? undefined : certain(() => adapter.typeOfSymbol(symbol))
+  if (declared === undefined) return undefined
+  if ((at.parent as unknown as { readonly expression?: Node }).expression === at && RECEIVER_OF.has(at.parent.kind)) return mapSomeOf(ctx, type, declared, at)
+  const place = certain(() => adapter.contextualType(at))
+  if (place === undefined) return undefined
+  const members = (of: CheckerType): readonly number[] => splitNils(ctx, adapter.typeFacts(of).has("union") ? certain(() => adapter.unionParts(of)) : [of]).rest.map((part) => adapter.typeId(part))
+  const wanted = new Set(members(place))
+  return members(declared).every((id) => wanted.has(id)) ? mapSomeOf(ctx, type, declared, at) : undefined
+}
+const RECEIVER_OF: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.PropertyAccessExpression, SyntaxKind.ElementAccessExpression])
+
+/** `declared`, in an option of the nils that `type` has, where `type` is a union of some of its variants. The checker gives an object literal
+ * a type of its own: in the type of a literal (`written`), a member is the variant that has its properties. */
+function mapSomeOf(ctx: TypeMapContext, type: CheckerType, declared: CheckerType, at: Node, written = false): TsirType | Diagnostic | undefined {
+  const { adapter } = ctx
+  if (!adapter.typeFacts(type).has("union") || !adapter.typeFacts(declared).has("union")) return undefined
+  const { rest, none } = splitNils(ctx, certain(() => adapter.unionParts(type)))
+  const whole = splitNils(ctx, certain(() => adapter.unionParts(declared))).rest
+  const ids = new Set(whole.map((part) => adapter.typeId(part)))
+  if (rest.length < 2 || rest.length >= whole.length || ![...rest, ...whole].every((part) => adapter.typeFacts(part).has("object"))) return undefined
+  const others = rest.filter((part) => !ids.has(adapter.typeId(part)))
+  if (others.length > 0) {
+    if (!written) return undefined
+    const variants = new Set(whole.map((part) => signatureOf(ctx, part, at)))
+    if (!others.every((part) => variants.has(signatureOf(ctx, part, at) ?? ""))) return undefined
+  }
+  const union = declaredUnionOf(ctx, whole)
+  const mapped = union === undefined ? mapUnion(ctx, whole, at, 0) : mapNamedUnion(ctx, whole, at, 0, union)
+  return isDiagnostic(mapped) || none === undefined ? mapped : { k: "option", some: mapped, none }
 }
 
 /** A union given by its members. `union` is the alias of the module that declares them ({@link declaredUnionOf}), and nothing
@@ -917,9 +1005,10 @@ function variantRecordIdentity(
   namedId: TypeId | undefined,
   tagValue: TsirTag,
   fields: readonly TsirField[],
+  constants: readonly VariantTag[],
   at: Node,
 ): { readonly id: TypeId; readonly name: string } | Diagnostic {
-  if (union === undefined || namedId === undefined) return anonymousRecordIdentity(ctx, "Record", [variantName(tagValue)], fields, at)
+  if (union === undefined || namedId === undefined) return objectRecordIdentity(ctx, fields, constants, at)
   return namedVariantIdentity(ctx, union, namedId, tagValue, at)
 }
 
@@ -1005,6 +1094,8 @@ function mapDiscriminatedUnion(
     // The fields, with the self ref already registered.
     const variants: TsirVariant[] = []
     const memberDecls: TsirTypeDecl[] = []
+    const memberFields: (readonly TsirField[])[] = []
+    const memberConstants: (readonly VariantTag[])[] = []
     // A variant record's site is its member's type node when the union was mapped from its syntax and the nodes align
     // with the members (an alias target `{ ... } | { ... }`), else the union's own site (T-P0-27).
     const memberSites: Node[] = []
@@ -1020,7 +1111,6 @@ function mapDiscriminatedUnion(
       const data = dataClassOfType(ctx.adapter, member)
       const props = certain(() => ctx.adapter.properties(member))
       for (const prop of props) {
-        if (ctx.adapter.symbolName(prop) === tagField) continue
         if (data !== undefined && !data.fields.has(ctx.adapter.symbolName(prop))) continue
         const symbolKey = symbolKeyOf(ctx.adapter, prop)
         if (symbolKey !== undefined) {
@@ -1051,14 +1141,18 @@ function mapDiscriminatedUnion(
         rollbackTypeMap(ctx, preRegistration)
         return memberFailure
       }
-      const variantRecord = chosen?.get(tagValue) ?? variantRecordIdentity(ctx, union, namedId, tagValue, fields, at)
+      const constants = constantFields(fields)
+      const held = heldFields(fields, constants)
+      const variantRecord = chosen?.get(tagValue) ?? variantRecordIdentity(ctx, union, namedId, tagValue, held, constants, at)
       if (isDiagnostic(variantRecord)) {
         rollbackTypeMap(ctx, preRegistration)
         return variantRecord
       }
       const { id: recordId, name: recordName } = variantRecord
       variants.push({ tag: tagValue, record: recordId })
-      memberDecls.push({ k: "record", id: recordId, name: recordName, fields, exact: true })
+      memberDecls.push({ k: "record", id: recordId, name: recordName, fields: held, exact: true })
+      memberFields.push(fields)
+      memberConstants.push(constants)
       memberSites.push(alignedNodes?.[memberIndex] ?? at)
     }
     // An unnamed union with exactly the variants of ONE collected named
@@ -1066,7 +1160,7 @@ function mapDiscriminatedUnion(
     // of variants infers their union) is that union: a second same-shape
     // inductive would be a different Lean type.
     if (union === undefined) {
-      const named = namedUnionOf(ctx, tagField, variants, memberDecls, members)
+      const named = namedUnionOf(ctx, tagField, variants, memberFields, members)
       if (named !== undefined) {
         rollbackTypeMap(ctx, preRegistration)
         noteClassMembers(ctx, named, tags, members, at)
@@ -1094,6 +1188,13 @@ function mapDiscriminatedUnion(
     }
     caches(ctx).ids.set(identity.name, identity.id)
     declareType(ctx, { k: "union", id: identity.id, name: identity.name, tagField, variants }, at)
+    for (const [index, { record }] of variants.entries()) {
+      const undeclared = declareConstants(ctx, record, memberConstants[index]!, memberSites[index]!)
+      if (undeclared !== undefined) {
+        rollbackTypeMap(ctx, preRegistration)
+        return undeclared
+      }
+    }
     noteClassMembers(ctx, identity.id, tags, members, at)
     registerMemberUnion(ctx, members, identity.id)
     return { k: "ref", decl: identity.id }
@@ -1125,22 +1226,19 @@ function mapDiscriminatedUnion(
 
 /** The literal a union member declares for the property `symbol`, when it is a tag: a string literal (exact) or a
  * boolean literal (T-P6-14). Number literals are no tag: the TSIR union form carries strings and booleans. */
-function tagOfSymbol(ctx: TypeMapContext, symbol: SymbolRef): TsirTag | undefined {
+export function tagOfSymbol(ctx: TypeMapContext, symbol: SymbolRef): TsirTag | undefined {
   if (ctx.adapter.symbolFacts(symbol).has("optional")) return undefined
   const type = certain(() => ctx.adapter.typeOfSymbol(symbol))
   const literal = type === undefined ? undefined : literalValue(ctx, type)
   return typeof literal === "string" || typeof literal === "boolean" ? literal : undefined
 }
 
-/** The property names preferred as a discriminant. */
-const CONVENTIONAL_TAGS: readonly string[] = ["_tag", "kind", "type"]
-
 /** The discriminant rule of a union of object members (T-P6-14, ADR-EL-001): TypeScript narrows on ANY property that
  * every member declares with a unit literal type, distinct per member. Of several, the discriminant is one with a
  * conventional name (`_tag`, `kind`, `type`, in this order: a union they already discriminated keeps its form), else the
  * first by name (code-unit order). `tags` holds the tag of each member. `failures` names each property every member
  * declares, as a literal in at least one, that is no discriminant, with the reason: the refusal's detail when there is none. */
-function discriminantOf(
+export function discriminantOf(
   ctx: TypeMapContext,
   members: readonly CheckerType[],
 ): { readonly discriminant: { readonly tagField: string; readonly tags: readonly TsirTag[] } | undefined; readonly failures: readonly { readonly name: string; readonly why: string }[] } {

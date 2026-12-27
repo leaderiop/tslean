@@ -2,7 +2,7 @@ import { isUnknownType, pushAll, UNKNOWN_TYPE } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import { effectConversion } from "./effect-types.ts"
 import { declarationGroups, fieldValueType, restSplit, unaliased } from "@ts-lean/tsir"
-import type { DeclFlows, FlowRule, FlowSite, FunctionType, TsirExpr, TsirTag, TsirType, TsirTypeDecl, MemberKind } from "@ts-lean/tsir"
+import type { DeclFlows, FlowRule, FlowSite, FunctionType, TsirExpr, TsirField, TsirTag, TsirType, TsirTypeDecl, MemberKind } from "@ts-lean/tsir"
 import { leanKey, resolveTraced } from "./lean-key.ts"
 import { ident, paren, raw } from "./leandoc.ts"
 import { projName } from "./names.ts"
@@ -10,7 +10,7 @@ import { print } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
 import { isNeverType, isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
-import { asFnName, ctorName, tagTerm, unionOf, variantOf } from "./unions.ts"
+import { asFnName, constantsOf, ctorName, literalTag, tagOfRecord, tagTerm, unionOf, variantIn } from "./unions.ts"
 import { memberOfTag, memberTagOf, memberTags, typeofCtorName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
 import type { TypeofUnionDecl } from "./typeof-unions.ts"
 import type { Emission } from "./emission.ts"
@@ -133,18 +133,6 @@ const typeKey = (t: TsirType): string => JSON.stringify(t, (name, field) => (nam
 
 const tyOf = (type: TsirType, scope: DeclarationScope): string => leanType(type, { decls: scope.program.facts.types, names: scope.lean, err: scope.errName })
 
-/** The tag every value of a record has in the field `tagField` (T-P6-337): its own field when it is not optional and is a string or boolean
- * literal; or, when the record has no such field, the tag of the variant it is of a union told apart by that field (a variant record
- * does not hold its tag). The same rule as front `missingOnWidening`. */
-function tagOfRecord(record: RecordDecl, tagField: string, decls: ReadonlyMap<string, TsirTypeDecl>): TsirTag | undefined {
-  const own = record.fields.find((f) => f.name === tagField)
-  if (own !== undefined) return own.optional ? undefined : literalTag(own.type)
-  const variant = variantOf({ k: "ref", decl: record.id } as TsirType, decls)
-  return variant?.union.tagField === tagField ? variant.tag : undefined
-}
-
-const literalTag = (type: TsirType): TsirTag | undefined => (type.k === "lit" && typeof type.value !== "number" ? type.value : undefined)
-
 /** Can a slot of `type` hold the tag, by its value? A literal and a string enum have the Lean type of every text, so {@link plan}
  * does not ask. */
 function admitsTag(type: TsirType, tag: TsirTag, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
@@ -165,14 +153,13 @@ function rebuildRecord(source: RecordDecl, target: RecordDecl, into: string, sco
     const own = source.fields.find((f) => f.name === slot.name)
     const wanted = fieldValueType(slot)
     if (own === undefined) {
-      // A variant record holds no tag field (its union's constructor carries it), but its value has it: a slot of that name
-      // takes the variant's own tag, known statically, as a slot takes any literal (a text, an enum, an option of them, a
+      // A record holds none of its constants, but its value has them: a slot of that name takes the constant, known statically, as a slot takes any literal (a text, an enum, an option of them, a
       // union of kinds, `unknown`). It is never `none` (T-P6-337); a slot that cannot hold the tag has no conversion.
-      const variant = variantOf({ k: "ref", decl: source.id } as TsirType, scope.program.facts.types)
-      if (variant !== undefined && variant.union.tagField === slot.name) {
-        const held = admitsTag(wanted, variant.tag, scope.program.facts.types) ? plan({ k: "lit", value: variant.tag }, wanted, scope, depth + 1, calling) : undefined
+      const constant = constantsOf({ k: "ref", decl: source.id }, scope.program.facts.types).get(slot.name)
+      if (constant !== undefined) {
+        const held = admitsTag(wanted, constant, scope.program.facts.types) ? plan({ k: "lit", value: constant }, wanted, scope, depth + 1, calling) : undefined
         if (held === undefined) return undefined
-        const tag = tagTerm(variant.tag)
+        const tag = tagTerm(constant)
         parts.push(`${projName(slot.name)} := ${held === "identity" ? tag : held.apply(tag)}`)
         continue
       }
@@ -272,10 +259,11 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   if (isNeverType(src)) return { apply: (term) => `(_root_.Empty.elim ${term})`, absent: [] }
   // An Effect into another Effect type (EL-COMP-011 §4, T-P5-03b): the channels embed (`effect.ts`), the success value
   // converts under `mapM`.
+  const total = (inner: Planned): ((term: string) => string) | "identity" | undefined => (inner === undefined || inner === "identity" ? inner : inner.absent.length > 0 ? undefined : inner.apply)
   const effect = effectConversion(src, dst, scope, (a, b) => {
     const inner = plan(a, b, scope, depth + 1, calling) ?? unionIntoRecord(a, b, scope, depth + 1, calling)
-    return inner === undefined || inner === "identity" ? inner : inner.absent.length > 0 ? undefined : inner.apply
-  })
+    return total(inner)
+  }, (a, b) => total(plan(a, b, scope, depth + 1, calling)))
   if (effect !== undefined) return effect === "identity" ? "identity" : { apply: effect, absent: [] }
 
   // `void | undefined` → `void` (T-FLOW-28): the value of an optional void call (`cb?.()`) returned where the target is
@@ -338,8 +326,8 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
     }
     if (target.k === "union") {
       // The variant record of THIS union: only the constructor.
-      const own = variantOf(src, decls)
-      if (own !== undefined && own.union.id === target.id) {
+      const own = variantIn(target, src)
+      if (own !== undefined) {
         return { apply: (term) => `(${ctorName(scope.lean, target, own.tag)} ${term})`, absent: [] }
       }
       if (source.k === "union") return unionIntoUnion(source, target, scope, depth, calling)
@@ -456,20 +444,31 @@ function tupleIntoTuple(src: TupleType, dst: TupleType, scope: DeclarationScope,
 }
 
 /** A value of the tagged union `from` into another tagged union that holds all its variants (`NotB` into `Shape`, T-P6-164),
- * under a `match` on `from`'s constructors: each variant takes the constructor of its tag. `undefined` when `into` lacks a
- * variant, or holds it at a record that is another Lean type (a wider field, a variant that holds its own union). */
+ * under a `match` on `from`'s constructors: each variant takes the constructor of its tag. A record that
+ * differs (a wider field) is rebuilt. `undefined` when `into` lacks a variant, or its record has no conversion.
+ *
+ * The property that tells `into` apart decides the constructor (T-P6-398): the record of a variant says each constant of the member,
+ * also where another one tells `from` apart. */
 function unionIntoUnion(from: UnionDecl, into: UnionDecl, scope: DeclarationScope, depth: number, calling: boolean): Planned {
+  const decls = scope.program.facts.types
   const refTo = (record: string): TsirType => ({ k: "ref", decl: record }) as TsirType
+  const absent: string[] = []
+  const arms: { readonly from: TsirTag; readonly into: TsirTag; readonly record: (v: string) => string }[] = []
   for (const variant of from.variants) {
-    const target = into.variants.find((v) => v.tag === variant.tag)
-    if (target === undefined || plan(refTo(variant.record), refTo(target.record), scope, depth + 1, calling) !== "identity") return undefined
+    const source = decls.get(variant.record)
+    const tag = from.tagField === into.tagField ? variant.tag : source?.k === "record" ? tagOfRecord(source, into.tagField, decls) : undefined
+    const target = into.variants.find((v) => v.tag === tag)
+    const record = target === undefined ? undefined : plan(refTo(variant.record), refTo(target.record), scope, depth + 1, calling)
+    if (target === undefined || record === undefined) return undefined
+    if (record !== "identity") pushAll(absent, record.absent)
+    arms.push({ from: variant.tag, into: target.tag, record: record === "identity" ? (v) => v : record.apply })
   }
   return {
     apply: (term) => {
       const v = scope.names.fresh("v")
-      return `(match ${term} with ${from.variants.map(({ tag }) => `| ${ctorName(scope.lean, from, tag)} ${v} => ${ctorName(scope.lean, into, tag)} ${v}`).join(" ")})`
+      return `(match ${term} with ${arms.map((arm) => `| ${ctorName(scope.lean, from, arm.from)} ${v} => ${ctorName(scope.lean, into, arm.into)} ${arm.record(v)}`).join(" ")})`
     },
-    absent: [],
+    absent,
   }
 }
 
@@ -853,8 +852,7 @@ function projection(from: TsirType, to: TsirType, scope: DeclarationScope, calli
   if (union === undefined || dst.k !== "ref") return undefined
   const target = decls.get(dst.decl)
   if (target === undefined || target.k !== "record") return undefined
-  const own = variantOf(dst, decls)
-  const tag = own !== undefined && own.union.id === union.id ? own.tag : claimedTag(target, union.tagField, decls)
+  const tag = variantIn(union, dst)?.tag ?? claimedTag(target, union.tagField, decls)
   const variant = tag === undefined ? undefined : union.variants.find((v) => v.tag === tag)
   if (variant === undefined) return undefined
   const payload = plan({ k: "ref", decl: variant.record } as TsirType, to, scope, 0, calling)
@@ -904,7 +902,7 @@ export function keptIndexConversion(kept: Emission, element: TsirType, declared:
  * `earlier`, the value the sources before it decided (`none` when there is none, T-FLOW-26). A read that would rebuild a
  * record with a field filled by `none` is refused, because the spread's key set is checked at the spread, not at the
  * field, and nothing observes the excess key there. */
-export function spreadReadAt(read: string, source: SpreadField, slot: SpreadField, scope: DeclarationScope, earlier?: string): string {
+export function spreadReadAt(read: string, source: TsirField, slot: TsirField, scope: DeclarationScope, earlier?: string): string {
   const at = spreadConversion(source, slot, scope)
   if (!source.optional) return at === null ? read : at(read)
   if (!slot.optional && earlier === undefined) {
@@ -919,20 +917,18 @@ export function spreadReadAt(read: string, source: SpreadField, slot: SpreadFiel
 
 /** The option an optional key of a spread source gives the slot: its payload at the slot, or `none` when the key is absent. The
  * value of a slot with many such sources is the last one present (T-P6-234). */
-export function spreadPresentAt(read: string, source: SpreadField, slot: SpreadField, scope: DeclarationScope): string {
+export function spreadPresentAt(read: string, source: TsirField, slot: TsirField, scope: DeclarationScope): string {
   const at = spreadConversion(source, slot, scope)
   if (at === null) return read
   const payload = scope.names.fresh("present")
   return `(match ${read} with | some ${payload} => some ${at(payload)} | none => none)`
 }
 
-type SpreadField = { readonly name: string; readonly type: TsirType; readonly optional: boolean }
-
 /** How the value a spread reads converts to the slot's, or `null` when it is that value. */
-function spreadConversion(source: SpreadField, slot: SpreadField, scope: DeclarationScope): ((term: string) => string) | null {
+function spreadConversion(source: TsirField, slot: TsirField, scope: DeclarationScope): ((term: string) => string) | null {
   // An optional key's `none` never reaches the conversion: only its payload converts, to the slot's payload type
   // (`some` is added below for an optional slot). A required key's value converts to the slot's value type.
-  const payloadOf = (field: SpreadField): TsirType => {
+  const payloadOf = (field: TsirField): TsirType => {
     const value = fieldValueType(field)
     return value.k === "option" ? value.some : value
   }

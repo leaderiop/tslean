@@ -40,7 +40,7 @@ export function byKindOf(v: { readonly t: { readonly kind: "a"; readonly n: numb
 
 `extractTypeValid` throws `ts-lean internal error: record slot k not found in {"k":"ref","decl":"…#RecordA-c0673b76f27a"}` (`Enumeration.slotOf`, `packages/tsir/src/flows.ts`). A variant record holds no tag field, so both unions have the record `RecordA-c0673b76f27a`. `programFlowContext` keeps ONE tag field per record (`tags.set(variant.record, decl.tagField)`): the last union wins, and the tag of the other one is looked up as a field. The exception takes the whole program with it.
 
-The same cause gives a **false result** (obj-O5, 2026-12-27): the record says no tag, so the tags `"a"` and `"A"` of one union share a record too. With `const v = { k: "A" as const, n }; const u: { k: "a"; n: number } | { k: "A"; n: number } = v`, `v.k === "A"` is `true` in Node and `false` in Lean. Hence `critical-path` and the edge of T-P6-316.
+The same cause gives a **false result** (obj-O5, 2026-12-27): the record says no tag, so the tags `"a"` and `"A"` of one union share a record too. After a union of `"a"` and `"A"`, `const g = (v: A): boolean => v.k === "A"` with `type A = { k: "A"; n: number }` is emitted as `"a" == "A"`: `false` in Lean and `true` in Node for every `v`. Hence `critical-path` and the edge of T-P6-316.
 
 ## Read first
 - `packages/tsir/src/flows.ts`: `variantTag`, `slotOf`, `programFlowContext`
@@ -67,3 +67,9 @@ The same cause gives a **false result** (obj-O5, 2026-12-27): the record says no
 ### 2026-12-27T04:10Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - One branch, `tsl/O5-one-type-of-a-union`, and one handoff, in T-P6-279, for T-P6-279, T-P6-305, T-P6-349, T-P6-398 and T-P6-341 (decision of the orchestrator after the review of slice 1).
 - `types/naming.ts` is held by T-P6-279 again.
+
+### 2026-12-27T02:05Z · obj-O5 · claimed → review
+Slice 1 of O5: the handoff is in T-P6-279. The record holds which tag it says, so `packages/tsir/src/flows.ts` did not have to change.
+
+### 2026-12-27T02:36Z · obj-O5-rev-1 · review → in-progress
+Changes requested: the findings are in T-P6-279.

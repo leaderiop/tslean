@@ -4,7 +4,7 @@ import { NEVER } from "../../adapters/effect.ts"
 import { typeKey } from "../../ownership/exact.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
-import { declarations, mapType } from "../../types.ts"
+import { allFields, declarations, mapType } from "../../types.ts"
 import { declaredUnionOf, mapNamedUnion, mapUnion } from "../../types/map-type.ts"
 import { unionMembers } from "../../types/substitution.ts"
 import { freshAssumption, refuseExpr } from "../context.ts"
@@ -63,7 +63,7 @@ export function literalUnionKeyedRead(ctx: LowerContext, node: Node, obj: TsirEx
   const arms: { readonly field: TsirField; readonly value: string | number }[] = []
   for (const member of members) {
     const name = String(member)
-    const field = holder.fields.find((f) => f.name === name)
+    const field = allFields(ctx.types, holder).find((f) => f.name === name)
     if (!ownKeys.includes(name) || field === undefined) {
       return refuse(`its type admits ${JSON.stringify(member)}, which is not one of the literal's own keys — the read would be \`undefined\` or a prototype member`)
     }
@@ -138,8 +138,8 @@ export function literalUnionKeyedRead(ctx: LowerContext, node: Node, obj: TsirEx
  * - A nil beside them: an option of these. Both nils alone have no one type: `undefined`, then `null`, two reads that a test
  *   of the field tells apart. */
 function memberReadTypes(ctx: LowerContext, node: Node, receiver: Node, name: string, declared: TsirType, read: TsirType): readonly TsirType[] | Diagnostic {
-  const left = kindsOf(ctx, read)
   const held = kindsOf(ctx, declared)
+  const left = kindsOf(ctx, read, familiesOf(held))
   if (left === undefined || held === undefined) return [declared]
   const kept = [...held].filter(([kind, member]) => left.has(kind) || undecidedAgainst(member, left))
   if (kept.length === held.size) return [declared]
@@ -147,7 +147,7 @@ function memberReadTypes(ctx: LowerContext, node: Node, receiver: Node, name: st
   const present = kept.filter(([kind]) => kind !== "undef" && kind !== "null")
   const [one, other] = present
   if (one === undefined) return nils.map((k) => ({ k }))
-  const some = other === undefined ? one[1].type : keptUnion(ctx, node, receiver, name, new Set(present.map(([kind]) => kind)))
+  const some = other === undefined ? one[1].type : keptUnion(ctx, node, receiver, name, new Map(present))
   if ("code" in some) return some
   const [nil, both] = nils
   return [nil === undefined ? some : { k: "option", some, none: both === undefined ? nil : "both" }]
@@ -155,13 +155,14 @@ function memberReadTypes(ctx: LowerContext, node: Node, receiver: Node, name: st
 
 /** The union of the members of the property `name` of `receiver` that are of a kind of `kept`, no nil among them, mapped as the
  * checker's type of a narrowed read is: one declaration per set of members. */
-function keptUnion(ctx: LowerContext, node: Node, receiver: Node, name: string, kept: ReadonlySet<string>): TsirType | Diagnostic {
+function keptUnion(ctx: LowerContext, node: Node, receiver: Node, name: string, kept: ReadonlyMap<string, KindMember>): TsirType | Diagnostic {
+  const families = familiesOf(kept)
   const property = receiverProperty(ctx, receiver, name)
   const whole = property === undefined ? undefined : propertyType(ctx, property)
   const parts = whole === undefined ? [] : unionMembers(ctx.adapter, whole)
   const ofKind = parts.filter((part) => {
     const mapped = mapType(ctx.types, part, node, 0)
-    return [...(kindsOf(ctx, mapped)?.keys() ?? [])].some((kind) => kept.has(kind))
+    return [...(kindsOf(ctx, mapped, families)?.keys() ?? [])].some((kind) => kept.has(kind))
   })
   const declared = declaredUnionOf(ctx.types, ofKind)
   const union = declared === undefined ? mapUnion(ctx.types, ofKind, node, 0) : mapNamedUnion(ctx.types, ofKind, node, 0, declared)
@@ -171,6 +172,9 @@ function keptUnion(ctx: LowerContext, node: Node, receiver: Node, name: string, 
 /** A member of a type: its type and, where its values are objects, the family of them within which the kinds hold no common value,
  * the variants of one tag field ({@link kindsOf}). */
 interface KindMember { readonly type: TsirType; readonly family?: string }
+
+const NO_FAMILIES: ReadonlySet<string> = new Set()
+const familiesOf = (kinds: ReadonlyMap<string, KindMember> | undefined): ReadonlySet<string> => new Set([...(kinds?.values() ?? [])].flatMap(({ family }) => family ?? []))
 
 /** May a value of `member`, whose kind is none of `left`, still be a value of a type of the kinds `left`? An object may be one of
  * another family: a union that a test leaves may be told by another tag field than the union of the field is. */
@@ -182,8 +186,9 @@ function undecidedAgainst(member: KindMember, left: ReadonlyMap<string, KindMemb
  * array, a `Date` or a record, or the variant of a tagged union, by its tag. An object of another type (a function, a map, a
  * tuple, a library's) is a kind of its own, named by its type. `undefined` where the type does not say what it holds (the
  * carrier, a refused type). The type mapper gives an alias as what it stands for, so no alias is looked through here; a type
- * that named one would say no kinds. */
-function kindsOf(ctx: LowerContext, type: TsirType | Diagnostic): ReadonlyMap<string, KindMember> | undefined {
+ * that named one would say no kinds. A record has a constant for each tag field a union could tell it by: `told` are the families of
+ * the type it is compared with. */
+function kindsOf(ctx: LowerContext, type: TsirType | Diagnostic, told: ReadonlySet<string> = NO_FAMILIES): ReadonlyMap<string, KindMember> | undefined {
   if (isTypeDiagnostic(type)) return undefined
   const decls = declarations(ctx.types)
   const decl = type.k === "ref" ? decls.get(type.decl) : undefined
@@ -191,12 +196,12 @@ function kindsOf(ctx: LowerContext, type: TsirType | Diagnostic): ReadonlyMap<st
   const nils = type.k !== "option" ? [] : type.none === "both" ? (["undef", "null"] as const) : [type.none]
   const members = type.k === "option" ? [type.some] : decl?.k === "typeofUnion" ? decl.members : undefined
   if (members === undefined) {
-    const kind = kindOf(type, decls)
+    const kind = kindOf(type, decls, told)
     return kind === undefined ? undefined : new Map([kind])
   }
   const kinds = new Map<string, KindMember>(nils.map((k) => [k, { type: { k } }]))
   for (const member of members) {
-    const inner = kindsOf(ctx, member)
+    const inner = kindsOf(ctx, member, told)
     if (inner === undefined) return undefined
     for (const [kind, of] of inner) kinds.set(kind, of)
   }
@@ -207,15 +212,17 @@ function kindsOf(ctx: LowerContext, type: TsirType | Diagnostic): ReadonlyMap<st
 const OBJECT_TYPES: ReadonlySet<TsirType["k"]> = new Set(["fn", "map", "set", "tuple", "lib", "opaque"])
 
 /** The kind of a type that is no union ({@link kindsOf}). */
-function kindOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly [string, KindMember] | undefined {
+function kindOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, told: ReadonlySet<string>): readonly [string, KindMember] | undefined {
   if (type.k === "undef" || type.k === "null") return [type.k, { type }]
   if (type.k === "array") return [type.k, { type, family: type.k }]
   if (OBJECT_TYPES.has(type.k)) return isUnknownType(type) ? undefined : [typeKey(type), { type, family: typeKey(type) }]
   if (type.k === "ref") {
-    for (const decl of decls.values()) {
+    const kinds = [...decls.values()].flatMap((decl) => {
       const variant = decl.k === "union" ? decl.variants.find(({ record }) => record === type.decl) : undefined
-      if (decl.k === "union" && variant !== undefined) return variantKind(decl, variant)
-    }
+      return decl.k === "union" && variant !== undefined ? [variantKind(decl, variant)] : []
+    })
+    const kind = kinds.find(([, { family }]) => family !== undefined && told.has(family)) ?? kinds[0]
+    if (kind !== undefined) return kind
   }
   const member = memberKindOf(type, (id) => decls.get(id)?.k)
   return member === undefined ? undefined : [member, member === "record" ? { type, family: member } : { type }]

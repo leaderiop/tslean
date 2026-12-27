@@ -35,19 +35,41 @@ export function unionOf(type: TsirType, decls: TypeDecls | undefined): UnionDecl
   return decl?.k === "union" ? decl : undefined
 }
 
-/** The union and variant a record type is the variant record of. */
-export function variantOf(
-  type: TsirType,
-  decls: TypeDecls | undefined,
-): { readonly union: UnionDecl; readonly tag: TsirTag } | undefined {
-  if (type.k !== "ref" || decls === undefined) return undefined
-  for (const decl of decls.values()) {
-    if (decl.k !== "union") continue
-    const variant = decl.variants.find((v) => v.record === type.decl)
-    if (variant !== undefined) return { union: decl, tag: variant.tag }
-  }
-  return undefined
+/** The variant of `union` whose record the type is. */
+export function variantIn(union: UnionDecl, type: TsirType): UnionDecl["variants"][number] | undefined {
+  return type.k === "ref" ? union.variants.find((v) => v.record === type.decl) : undefined
 }
+
+const NO_CONSTANTS: ReadonlyMap<string, TsirTag> = new Map()
+const constantsByRecord = new WeakMap<TypeDecls, { readonly size: number; readonly of: ReadonlyMap<string, ReadonlyMap<string, TsirTag>> }>()
+
+/** The constants of a record type, by field name (EL-COMP-018): what every value of it has in a field its Lean record leaves out, as each
+ * union with the record says it. Empty for any other type. */
+export function constantsOf(type: TsirType, decls: TypeDecls | undefined): ReadonlyMap<string, TsirTag> {
+  if (type.k !== "ref" || decls === undefined) return NO_CONSTANTS
+  let known = constantsByRecord.get(decls)
+  // A table that gained a declaration is read again.
+  if (known === undefined || known.size !== decls.size) {
+    const of = new Map<string, Map<string, TsirTag>>()
+    for (const decl of decls.values()) {
+      if (decl.k !== "union") continue
+      for (const { record, tag } of decl.variants) of.set(record, (of.get(record) ?? new Map<string, TsirTag>()).set(decl.tagField, tag))
+    }
+    constantsByRecord.set(decls, (known = { size: decls.size, of }))
+  }
+  return known.of.get(type.decl) ?? NO_CONSTANTS
+}
+
+/** The tag every value of a record has in the field `tagField` (T-P6-337): its own field when it is not optional and is a string or boolean
+ * literal; or, when the record has no such field, its constant ({@link constantsOf}). The same rule as front `missingOnWidening`. */
+export function tagOfRecord(record: Extract<TsirTypeDecl, { readonly k: "record" }>, tagField: string, decls: TypeDecls): TsirTag | undefined {
+  const own = record.fields.find((f) => f.name === tagField)
+  if (own !== undefined) return own.optional ? undefined : literalTag(own.type)
+  return constantsOf({ k: "ref", decl: record.id }, decls).get(tagField)
+}
+
+/** The tag a type says: a string or a boolean literal. */
+export const literalTag = (type: TsirType): TsirTag | undefined => (type.k === "lit" && typeof type.value !== "number" ? type.value : undefined)
 
 /** A REFERENCE to the union: qualified by its module (`LeanNames.ref`, T-P2-55). */
 const unionRef = (names: LeanNames, union: UnionDecl): string => names.ref(union.id, "union")

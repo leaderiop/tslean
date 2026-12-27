@@ -1,7 +1,7 @@
 import { fieldValueType, recordsOf, unaliased, type Diagnostic, type TsirExpr, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { libTypeFacts } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, type CheckerAdapter, type Node, type SignatureRef, type TypeFact } from "../tsapi.ts"
-import { declarations, withDetachedMapper, type CheckerType, type DetachedMapper, type TypeMapContext } from "../types.ts"
+import { allFields, declarations, withDetachedMapper, type CheckerType, type DetachedMapper, type TypeMapContext } from "../types.ts"
 import { throughSubstitution } from "../types/substitution.ts"
 import { describeType, elementOrigins, fieldOrigins, flowReason, nonRecordFlow, originsOf, resultOrigins, type Origin } from "../ownership/exact.ts"
 import { spanOf } from "../span.ts"
@@ -329,7 +329,7 @@ function combine(verdicts: Iterable<Settled>, rule: Rule, step: string): Settled
 function libContainerRule(walk: Walk, site: Site, param: CheckerType, depth: number): Verdict {
   const element = elementArgument(walk, param)
   if (element === NOT_APPLICABLE) return NOT_APPLICABLE
-  const supplied = suppliedElements(site.mapped, decls(walk))
+  const supplied = suppliedElements(site.mapped, walk.types)
   const sites = supplied !== "unknown" ? suppliedSites(walk, site, supplied) : elementsOfChecker(walk, site)
   if (sites === "unknown") return holdsNoRecord(walk, element) ? related("R4") : residualOf(walk, param, "iterable-like type whose argument supplies unknown elements")
   return combine(sites.map((supplied) => relate(walk, supplied, element, depth + 1)), "R4", "[]")
@@ -528,7 +528,7 @@ function indexRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
   const argParts = tupleParts(walk, site, arg)
   let residual: Settled | undefined
   const properties = records.length === 0 ? [] : certain(() => walk.adapter.properties(param))
-  for (const field of records.flatMap((record) => record.fields)) {
+  for (const field of records.flatMap((record) => allFields(walk.types, record))) {
     const property = properties.find((symbol) => walk.adapter.symbolName(symbol) === field.name)
     if (property === undefined) continue
     const type = certain(() => walk.adapter.typeOfSymbol(property))
@@ -537,7 +537,7 @@ function indexRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
     if (verdict.k === "residual") residual ??= verdict
   }
   for (const info of infos) {
-    const values = indexedValues(site.mapped, decls(walk), info.key === "string")
+    const values = indexedValues(site.mapped, walk.types, info.key === "string")
     for (const [k, [label, value]] of values.entries()) {
       const source = arg.k === "array" ? elementOfArray : arg.k === "tuple" ? argParts?.[k] : memberSource(walk, site.source, label)
       const origins = arg.k === "array" ? elementShown(walk, site, value) : arg.k === "tuple" ? elementShown(walk, site, value, k) : fieldShown(walk, site, label)
@@ -559,7 +559,7 @@ function fieldRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
   if (records.length === 0) return recordShape(walk, param) ? shapeFlow(walk, site, param) : NOT_APPLICABLE
   const properties = certain(() => walk.adapter.properties(param))
   let residual: Settled | undefined
-  for (const field of records.flatMap((record) => record.fields)) {
+  for (const field of records.flatMap((record) => allFields(walk.types, record))) {
     const property = properties.find((symbol) => walk.adapter.symbolName(symbol) === field.name)
     const type = property === undefined ? undefined : certain(() => walk.adapter.typeOfSymbol(property))
     if (type === undefined) continue
@@ -654,7 +654,8 @@ const isIndexKey = (name: string): boolean => /^(0|[1-9][0-9]*)$/.test(name)
  * parameter: an array's, a Set's or a tuple's elements, a string's characters
  * (strings), a Map's `[key, value]` entries (arrays), an array-like record's
  * index fields; `"unknown"` when its elements are unknown. */
-function suppliedElements(arg: TsirType, table: ReadonlyMap<string, TsirTypeDecl>): readonly TsirType[] | "unknown" {
+function suppliedElements(arg: TsirType, types: TypeMapContext): readonly TsirType[] | "unknown" {
+  const table = declarations(types)
   const value = unaliased(arg, table)
   switch (value.k) {
     case "array":
@@ -672,7 +673,7 @@ function suppliedElements(arg: TsirType, table: ReadonlyMap<string, TsirTypeDecl
       // A string enum member is a string: its characters are what an iterable-like parameter receives.
       if (table.get(value.decl)?.k === "enum") return [{ k: "str" }]
       const records = recordsOf(value, table)
-      return records.length === 0 ? "unknown" : records.flatMap((r) => r.fields.filter((f) => isIndexKey(f.name)).map(fieldValueType))
+      return records.length === 0 ? "unknown" : records.flatMap((r) => allFields(types, r).filter((f) => isIndexKey(f.name)).map(fieldValueType))
     }
     default:
       return "unknown"
@@ -682,11 +683,12 @@ function suppliedElements(arg: TsirType, table: ReadonlyMap<string, TsirTypeDecl
 /** The values an argument holds under an index signature's keys: a record's
  * fields (a numeric index: its index fields only), an array's or a tuple's
  * elements. */
-function indexedValues(arg: TsirType, table: ReadonlyMap<string, TsirTypeDecl>, isString: boolean): readonly (readonly [string, TsirType])[] {
+function indexedValues(arg: TsirType, types: TypeMapContext, isString: boolean): readonly (readonly [string, TsirType])[] {
+  const table = declarations(types)
   const value = unaliased(arg, table)
   if (value.k === "array") return [["[]", value.elem]]
   if (value.k === "tuple") return value.elems.map((e) => ["[]", e] as const)
-  return recordsOf(value, table).flatMap((r) => r.fields.filter((f) => isString || isIndexKey(f.name)).map((f) => [f.name, fieldValueType(f)] as const))
+  return recordsOf(value, table).flatMap((r) => allFields(types, r).filter((f) => isString || isIndexKey(f.name)).map((f) => [f.name, fieldValueType(f)] as const))
 }
 
 /** The id of the empty record `nonRecordWithin` probes with. */

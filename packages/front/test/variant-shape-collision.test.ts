@@ -69,11 +69,11 @@ describe("a narrowed member shared with an earlier union's variant (T-P6-41)", (
     }
     expect(receiverTypes(input, "holderData", "data")).toEqual([{ k: "ref", decl: id("SharedFirstOk") }])
     expect(receiverTypes(input, "boolSecondData", "data")).toEqual([{ k: "ref", decl: id("BoolFirstTrue") }])
-    // Discriminated by `kind` in the second union: the first union's record (discriminated by `_tag`) keeps `kind: "x"`.
+    // Told apart by `kind` in the second union: the first union's record holds neither tag, and each union says its own (EL-COMP-018).
     expect(receiverTypes(input, "byKindData", "data")).toEqual([{ k: "ref", decl: id("ByTagA") }])
-    expect(input.types.find((t) => t.id === id("ByTagA"))).toMatchObject({ k: "record", fields: [{ name: "kind", type: { k: "lit", value: "x" } }, { name: "data" }] })
-    // Discriminated by the boolean `success` in the second union: the first union's record keeps `success: true`.
+    expect(input.types.find((t) => t.id === id("ByTagA"))).toMatchObject({ k: "record", fields: [{ name: "data" }] })
+    // Discriminated by the boolean `success` in the second union: the same.
     expect(receiverTypes(input, "bySuccess", "data")).toEqual([{ k: "ref", decl: id("ByTagMA") }])
-    expect(input.types.find((t) => t.id === id("ByTagMA"))).toMatchObject({ k: "record", fields: [{ name: "success", type: { k: "lit", value: true } }, { name: "data" }] })
+    expect(input.types.find((t) => t.id === id("ByTagMA"))).toMatchObject({ k: "record", fields: [{ name: "data" }] })
   })
 })

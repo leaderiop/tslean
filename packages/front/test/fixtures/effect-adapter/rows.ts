@@ -1,6 +1,6 @@
 /** The admitted rows of EL-COMP-011 §4 and §7, data-first (T-P5-02). */
 import { Effect, Option, Result } from "effect"
-import type { AppError } from "./data.ts"
+import type { AppError, Empty } from "./data.ts"
 
 export const succeedRow = (): Effect.Effect<number> => Effect.succeed(1)
 
@@ -43,3 +43,6 @@ export const genRow = (ea: Effect.Effect<number, AppError>, onNegative: AppError
 /** A pure helper the Effect body calls: extracted on its own (the factoring
  * TSL-E400's hint recommends). */
 export const bump = (n: number): number => n + 1
+
+/** One data class of another module: its record has the tag there and here. */
+export const emptyTagThere = (e: Empty): string => e._tag

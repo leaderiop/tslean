@@ -41,6 +41,7 @@ function pattern(value: unknown, nilable: boolean): { readonly term: string; rea
   if (typeof value === "string") return { term: "v", guard: `decide (v = ${str(value)})` }
   if (typeof value === "number") return { term: "v", guard: `decide (v = ${num(value)})` }
   if (typeof value === "boolean") return { term: String(value), guard: "true" }
+  if (typeof value === "object" && "_tag" in value && "n" in value) return { term: "v", guard: `decide (v._tag = ${str(value._tag as string)} ∧ v.n = ${num(value.n as number)})` }
   const inner = Option.isOption(value)
     ? Option.isNone(value) ? { term: "none", guard: "true" } : { ...pattern(value.value, false), term: "(some v)" }
     : Result.isResult(value)
@@ -59,6 +60,7 @@ const COMPUTATIONS: readonly (readonly [string, readonly Arg[]])[] = [
   ["field", [S("c")]],
   ["generic", [N(4)]],
   ["generic", [N(0)]],
+  ["failed", [N(7)]],
 ]
 const VALUES: readonly (readonly [string, readonly Arg[]])[] = [
   ["orElse", [undef, some("p")]],

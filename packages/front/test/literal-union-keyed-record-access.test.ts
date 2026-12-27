@@ -183,13 +183,10 @@ describe("a key that is not total, or a receiver that is not a `const` object li
     expect(at("refusedKey")).toEqual([expect.stringMatching(/unsupported binary operator/)])
   })
 
-  it("a lone-surrogate member that is not an own key, a variant's tag and a member no source literal spells are refused", async () => {
+  it("a lone-surrogate member that is not an own key and a member no source literal spells are refused", async () => {
     const { status, at } = await extracted(REFUSED)
     expect(status("loneSurrogates")).toEqual(["refused", ["TSL-E214"]])
     expect(at("loneSurrogates").join("\n")).toMatch(/its type admits "\\udc00", which is not one of the literal's own keys/)
-    // narrowed to the variant `circle`, whose record does not hold the tag as a field
-    expect(status("unionHolder")).toEqual(["refused", ["TSL-E214"]])
-    expect(at("unionHolder").join("\n")).toMatch(/its type admits "kind", which is not one of the literal's own keys/)
     // the type mapper refuses the key's type first (its code units are unknown), so the body is never lowered
     expect(status("builtKey")).toEqual(["refused", ["TSL-E103"]])
     expect(at("builtKey").filter((d) => d.startsWith("TSL-E214"))).toEqual([])

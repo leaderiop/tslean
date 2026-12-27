@@ -36,13 +36,14 @@ describe("an object literal that holds an empty list, with a spread (T-P6-263)",
     ["added", "spreadUpdate", "F"],
     ["undefinedToOptional", "spreadUpdate", "RecordKidsN"], // `n?: number | undefined`: not `Opt`, whose `n` is never a present `undefined` (T-P6-277)
     ["tagWritten", "spreadUpdate", "UA"],
+    // The tag is a constant of both records, which neither holds (T-P6-341).
+    ["tagSpread", "spreadUpdate", "UA"],
     ["table", "spreadUpdate", "Table"],
-    // One of the others has another type, or the record leaves it out, or the tag is copied: each is converted.
+    // One of the others has another type, or the record leaves it out, or the tag is another one: each is converted.
     ["wideAdded", "spreadMerge", "Wide"],
     ["undefinedAdded", "spreadMerge", "UndWide"],
     ["wideTable", "spreadMerge", "WideTable"],
     ["tableExtraKey", "spreadMerge", "Table"],
-    ["tagSpread", "spreadMerge", "UA"],
     ["tagReplaced", "spreadMerge", "UB"],
     ["several", "spreadMerge", "Both"],
     ["bothSides", "spreadMerge", "F"],

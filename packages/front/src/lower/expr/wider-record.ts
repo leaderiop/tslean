@@ -284,6 +284,6 @@ type UnionTypeDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
  * dropped key: the union's constructor holds it. */
 function variantsForRecord(record: Extract<TsirTypeDecl, { readonly k: "record" }>, union: UnionTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>): UnionTypeDecl["variants"] {
   const own = record.fields.find((field) => field.name === union.tagField)?.type
-  const tags = own?.k === "lit" ? [own.value] : [...decls.values()].flatMap((decl) => (decl.k === "union" ? decl.variants.filter((variant) => variant.record === record.id).map((variant) => variant.tag) : []))
+  const tags = own?.k === "lit" ? [own.value] : [...decls.values()].flatMap((decl) => (decl.k === "union" && decl.tagField === union.tagField ? decl.variants.filter((variant) => variant.record === record.id).map((variant) => variant.tag) : []))
   return tags.length === 0 ? union.variants : union.variants.filter((variant) => tags.includes(variant.tag))
 }

@@ -279,6 +279,9 @@ describe("T-P5-02 tagged data classes (EL-COMP-011 §6)", () => {
     expect(new Set(fields("Missing"))).toEqual(new Set(["_tag:\"Missing\"", "name:str"]))
     // No type argument: the fields default to `{}`.
     expect(fields("Empty")).toEqual(["_tag:\"Empty\""])
+    // Another module has the same fields: no literal of a data class is a constant of its type (EL-COMP-018).
+    const there = typesOf(x, "rows.ts").flatMap((d) => (d.k === "record" && d.fields.length === 1 && d.fields[0]!.name === "_tag" ? [d.fields[0]!.type] : []))
+    expect(there).toContainEqual({ k: "lit", value: "Empty" })
     for (const name of ["NotFound", "Invalid", "Granted", "Refused", "Pair", "Missing", "Empty", "AppError", "Verdict", "AnyFailure"]) {
       expect(outcomeOf(x, "data.ts", name)?.status, name).toBe("typeOnly")
     }

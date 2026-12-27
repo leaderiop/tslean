@@ -1,7 +1,7 @@
 import { refuse } from "../diagnostics.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
-import { declarationGroups, idName, unaliased } from "@ts-lean/tsir"
-import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
+import { declarationGroups, idName, unaliased, variantName } from "@ts-lean/tsir"
+import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId, VariantTag } from "@ts-lean/tsir"
 import type { Node, SignatureRef, SourceFile, SymbolRef } from "../tsapi.ts"
 import type { TupleElementKind } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
@@ -11,9 +11,9 @@ import { DATE_VALUE_TYPE, REGEXP_MATCH_ARRAY_TYPE, REGEXP_VALUE_TYPE } from "@ts
 import { accessorRefusal } from "../ownership/realm.ts"
 import { encodeTypeInstance } from "../mono.ts"
 import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
-import type { CheckerType, TypeMapContext } from "./context.ts"
+import type { CheckerType, ShapeRecord, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { DEFAULT_EXPORT, absentKinds, anonymousRecordIdentity, canonicalJson, declIdOrRefusal, declaredName, declaredTypeNames, exactPropertyName, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, recordField, registerAnonymousRecord, relativeDeclFile, typeArgumentsOf } from "./naming.ts"
+import { DEFAULT_EXPORT, absentKinds, anonymousRecordIdentity, canonicalJson, declIdOrRefusal, declaredName, declaredTypeNames, exactPropertyName, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, structuralName, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
 import { declaredVariantOf, mapType } from "./map-type.ts"
 
 /** The refusal's phrase for the kind of the first offending tuple member (`required` is never refused). */
@@ -240,7 +240,8 @@ export function mapObject(
   }
 
   // A member of a union the module declares is that union's variant, whatever its fields map to (T-P6-208).
-  const variant = declaredVariantOf(ctx, type)
+  const ownRecord = isDeclaredInterface(ctx, type)
+  const variant = ownRecord ? undefined : declaredVariantOf(ctx, type)
   if (variant !== undefined) {
     const refusal = properties.map(realmRefusal).find((found) => found !== undefined)
     if (refusal !== undefined) return refusal
@@ -326,22 +327,24 @@ export function mapObject(
   }
   const key = memberKey(ctx, type)
   const ownUnions = key === undefined ? undefined : caches(ctx).memberUnions.get(key)
+  // A data class is the record of its data fields in every module (EL-COMP-011 §6), as an interface is, which takes no constant below.
+  const constants = dataClass !== undefined ? [] : constantFields(fields)
   if (instance !== undefined) {
-    const named = namedInstanceRecord(ctx, instance, fields, at, depth, ownUnions)
+    const named = constants.length > 0 ? undefined : namedInstanceRecord(ctx, instance, fields, at, depth, ownUnions)
     if (named !== undefined) {
       if (isDiagnostic(named)) return named
       caches(ctx).instances.set(handleId, named)
       return { k: "ref", decl: named }
     }
   }
-  const record = objectRecordOf(ctx, fields, at, ownUnions)
+  const record = objectRecordOf(ctx, fields, at, ownRecord ? "none" : { ownUnions, constants })
   if (isDiagnostic(record)) return record
   if (dataClass !== undefined) registerDataClassRecord(ctx, record, dataClass)
   return { k: "ref", decl: record }
 }
 
 /** The record an anonymous object type of these mapped fields denotes. */
-function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: Node, ownUnions?: readonly TypeId[]): TypeId | Diagnostic {
+function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: Node, member: "none" | { readonly ownUnions: readonly TypeId[] | undefined; readonly constants: readonly VariantTag[] }): TypeId | Diagnostic {
   // An object type whose tag literal names a variant of a collected union
   // and whose other fields are exactly that variant's is the VARIANT (a
   // narrowed `p` in `if (p._tag === "Rules")`, or the literal
@@ -354,7 +357,7 @@ function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: N
   // A member of a collected union (a value of that union narrowed to it) is
   // asked of its OWN union first (`ownUnions`, T-P2-82): a union declared
   // earlier with a member of the same shape must not take it.
-  const variant = variantRecordOf(ctx, fields, ownUnions)
+  const variant = member === "none" ? undefined : variantRecordOf(ctx, fields, member.ownUnions)
   if (variant !== undefined) return variant
   // An anonymous object type with exactly the fields of ONE collected
   // interface is that interface (`{ condition, effect }` built against
@@ -362,17 +365,86 @@ function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: N
   // record is a distinct nominal Lean type, so the literal
   // must not become a second same-shape declaration. Two interfaces of one
   // shape are ambiguous and left to the structural shapes (T-P2-09-F4).
-  const named = namedRecordOf(ctx, fields)
+  const constants = member === "none" ? [] : member.constants
+  const named = constants.length === 0 ? namedRecordOf(ctx, fields) : undefined
   if (named !== undefined) return named
-  const parts = fields.map((f) => f.name).sort()
-  const identity = anonymousRecordIdentity(ctx, "Record", parts, fields, at)
+  const held = heldFields(fields, constants)
+  const identity = objectRecordIdentity(ctx, held, constants, at)
   if (isDiagnostic(identity)) return identity
   const settled = caches(ctx).settledRecords.get(identity.id)
   if (settled !== undefined) return settled
-  const registered = registerAnonymousRecord(ctx, "Record", parts, fields, at)
+  const registered = registerAnonymousRecord(ctx, "Record", recordParts(held, constants), held, at, constants)
   if (isDiagnostic(registered)) return registered
-  caches(ctx).shapeRecords.set(registered.id, false)
-  return registered.id
+  noteShapeRecord(ctx, registered.id, { instance: false, fields })
+  return declareConstants(ctx, registered.id, constants, at) ?? registered.id
+}
+
+/** Notes a record that its fields alone decided. The fields are those of the id, so a record that is noted is not written again: a write
+ * forgets every answer of `mappedOnce`. */
+function noteShapeRecord(ctx: TypeMapContext, id: TypeId, shape: ShapeRecord): void {
+  const { shapeRecords } = caches(ctx)
+  if (shapeRecords.get(id)?.instance !== shape.instance) shapeRecords.set(id, shape)
+}
+
+/** The fields of an object type that are constants of the type (EL-COMP-018): each required one whose type is one string or boolean
+ * literal. The record of the type leaves them out, whatever unions there are, and says them ({@link declareConstants}). A number literal
+ * is no constant: `0` is the type of `-0` too. */
+export function constantFields(fields: readonly TsirField[]): readonly VariantTag[] {
+  return fields.flatMap(({ name, type, optional }) => (optional || type.k !== "lit" || typeof type.value === "number" ? [] : [{ field: name, tag: type.value }]))
+    .sort((a, b) => (a.field < b.field ? -1 : 1))
+}
+
+/** The fields of an object type that its record holds. */
+export const heldFields = (fields: readonly TsirField[], constants: readonly VariantTag[]): readonly TsirField[] =>
+  constants.length === 0 ? fields : fields.filter((f) => !constants.some((c) => c.field === f.name))
+
+/** The fields of the object types a record is of: those it holds, and its constants. */
+export function allFields(ctx: TypeMapContext, record: Extract<TsirTypeDecl, { readonly k: "record" }>): readonly TsirField[] {
+  const said = constantsOf(ctx, record.id)
+  return said.length === 0 ? record.fields : [...record.fields, ...said.map(({ field, tag }): TsirField => ({ name: field, type: { k: "lit", value: tag }, optional: false }))]
+}
+
+/** The constants a record leaves out, as the unions with the record say them, once each. */
+function constantsOf(ctx: TypeMapContext, record: TypeId): readonly VariantTag[] {
+  const said = new Map<string, VariantTag>()
+  for (const id of caches(ctx).unionsWithVariant(record)) {
+    const decl = caches(ctx).decls.get(id)
+    const variant = decl?.k === "union" ? decl.variants.find((each) => each.record === record) : undefined
+    if (decl?.k === "union" && variant !== undefined) said.set(decl.tagField, { field: decl.tagField, tag: variant.tag })
+  }
+  return [...said.values()]
+}
+
+/** What the name of an anonymous record spells: its constants, or its fields when it has none. */
+const recordParts = (held: readonly TsirField[], constants: readonly VariantTag[]): readonly string[] =>
+  constants.length === 0 ? held.map((f) => f.name).sort() : constants.map((c) => variantName(c.tag))
+
+/** The id and name of the record of an object type no declaration names: the fields it holds and its constants. */
+export const objectRecordIdentity = (ctx: TypeMapContext, held: readonly TsirField[], constants: readonly VariantTag[], at: Node): { readonly id: TypeId; readonly name: string } | Diagnostic =>
+  anonymousRecordIdentity(ctx, "Record", recordParts(held, constants), held, at, constants)
+
+/** Declares the constants a record leaves out, each that no union of the module says as a union of the one variant. {@link isWitness}
+ * takes it out where a union the source has says it too. */
+export function declareConstants(ctx: TypeMapContext, record: TypeId, constants: readonly VariantTag[], at: Node): Diagnostic | undefined {
+  for (const { field: tagField, tag } of constants) {
+    // Not declared again: a write forgets every answer of `mappedOnce`.
+    if (caches(ctx).variantTagFields(record).has(tagField)) continue
+    const variants = [{ tag, record }]
+    const name = structuralName(synthesizedName("Union", [variantName(tag)]), canonicalJson({ tagField, variants }))
+    const id = declIdOrRefusal(ctx, ctx.sourceFile, name, at)
+    if (isDiagnostic(id)) return id
+    declareType(ctx, { k: "union", id, name, tagField, variants }, at)
+  }
+  return undefined
+}
+
+/** Whether `decl` only says a constant of a record ({@link declareConstants}) that another union of the module says too. */
+export function isWitness(ctx: TypeMapContext, decl: TsirTypeDecl): boolean {
+  if (decl.k !== "union" || decl.variants.length !== 1) return false
+  return [...caches(ctx).unionsWithVariant(decl.variants[0]!.record)].some((id) => {
+    const other = caches(ctx).decls.get(id)
+    return id !== decl.id && other?.k === "union" && other.tagField === decl.tagField
+  })
 }
 
 /** Structural type equality for shape matching. `readonly` is not part of a
@@ -404,29 +476,20 @@ export function namedUnionOf(
   ctx: TypeMapContext,
   tagField: string,
   variants: readonly TsirVariant[],
-  memberDecls: readonly TsirTypeDecl[],
+  memberFields: readonly (readonly TsirField[])[],
   members: readonly CheckerType[],
 ): TypeId | undefined {
   const matches: TypeId[] = []
   const wanted = new Map<TsirTag, readonly TsirField[]>()
   for (const [i, variant] of variants.entries()) {
-    const record = memberDecls[i]
-    if (record === undefined || record.k !== "record") return undefined
-    wanted.set(variant.tag, record.fields)
+    wanted.set(variant.tag, memberFields[i]!)
   }
   for (const decl of caches(ctx).unions()) {
-    if (decl.k !== "union" || !caches(ctx).isNamed(decl.id) || decl.tagField !== tagField || decl.variants.length < variants.length) continue
-    // Every wanted variant is one of the named union's (a union NARROWED by
-    // control flow, `Policy` minus the tags already tested, is still a
-    // `Policy` value: same Lean type, fewer possible constructors).
+    if (decl.k !== "union" || !caches(ctx).isNamed(decl.id) || decl.tagField !== tagField || decl.variants.length !== variants.length) continue
     const covered = [...wanted].every(([tag, fields]) => {
       const own = decl.variants.find((v) => v.tag === tag)
       const record = own === undefined ? undefined : caches(ctx).decls.get(own.record)
-      if (record === undefined || record.k !== "record" || record.fields.length !== fields.length) return false
-      return record.fields.every((f) => {
-        const given = fields.find((g) => g.name === f.name)
-        return given !== undefined && sameField(given, f)
-      })
+      return record?.k === "record" && fieldSignature(allFields(ctx, record)) === fieldSignature(fields)
     })
     if (covered) matches.push(decl.id)
   }
@@ -462,14 +525,15 @@ function namedRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeI
  * a literal field (string or boolean) named like the union's tag field selects the
  * variant, and the remaining fields must be the variant record's own (same
  * names, optionality and types). Undefined when no union claims them. */
-function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], ownUnions?: readonly TypeId[]): TypeId | undefined {
+function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], ownUnions: readonly TypeId[] | undefined): TypeId | undefined {
+  const declared = [...caches(ctx).chosenVariants.keys()].flatMap((alias) => caches(ctx).decls.get(caches(ctx).ids.get(alias) ?? "") ?? [])
   // The fields' own unions first (T-P2-82): the unions whose member type literal they were mapped from. Only when none of
   // them claims the fields (an instantiation whose fields differ) does every union compete.
   if (ownUnions !== undefined) {
-    const own = claimantOf(ctx, fields, ownUnions.flatMap((id) => caches(ctx).decls.get(id) ?? []))
+    const own = claimantOf(ctx, fields, declared.filter((decl) => ownUnions.includes(decl.id)))
     if (own !== undefined) return own
   }
-  return claimantOf(ctx, fields, caches(ctx).unions())
+  return claimantOf(ctx, fields, declared)
 }
 
 /** The variant record of the first union of `unions` that claims these fields (`variantRecordOf`). */
@@ -477,6 +541,7 @@ function claimantOf(ctx: TypeMapContext, fields: readonly TsirField[], unions: I
   // The first union in declaration order that claims the fields: the unions come from an index in no order, so the
   // claimant of the lowest rank wins, as the walk of every declaration in order found it (T-CHK-45).
   let found: { readonly id: TypeId; readonly union: TypeId; readonly rank: number } | undefined
+  const signature = fieldSignature(fields)
   for (const decl of unions) {
     if (decl.k !== "union" || caches(ctx).unclaimableUnions.has(decl.id)) continue
     const rank = caches(ctx).rankOf(decl.id)
@@ -488,13 +553,7 @@ function claimantOf(ctx: TypeMapContext, fields: readonly TsirField[], unions: I
     const variant = decl.variants.find((v) => v.tag === wantedTag)
     const record = variant === undefined ? undefined : caches(ctx).decls.get(variant.record)
     if (record === undefined || record.k !== "record") continue
-    const rest = fields.filter((f) => f.name !== decl.tagField)
-    if (rest.length !== record.fields.length) continue
-    const same = record.fields.every((own) => {
-      const given = rest.find((f) => f.name === own.name)
-      return given !== undefined && sameField(given, own)
-    })
-    if (same) found = { id: record.id, union: decl.id, rank }
+    if (fieldSignature(allFields(ctx, record)) === signature) found = { id: record.id, union: decl.id, rank }
   }
   if (found !== undefined) caches(ctx).claimedUnions.add(found.union)
   return found?.id
@@ -505,10 +564,9 @@ function claimantOf(ctx: TypeMapContext, fields: readonly TsirField[], unions: I
  * of its shape, or hold that object, so no order of the declarations decides them all in one pass. */
 export function unsettledRecords(ctx: TypeMapContext): ReadonlyMap<TypeId, TypeId> {
   const found = new Map<TypeId, TypeId>()
-  for (const [id, instance] of caches(ctx).shapeRecords) {
-    const decl = caches(ctx).decls.get(id)
-    if (decl?.k !== "record") continue
-    const settled = variantRecordOf(ctx, decl.fields) ?? (instance ? undefined : namedRecordOf(ctx, decl.fields))
+  for (const [id, { instance, fields }] of caches(ctx).shapeRecords) {
+    if (!caches(ctx).decls.has(id)) continue
+    const settled = variantRecordOf(ctx, fields, undefined) ?? (instance || constantFields(fields).length > 0 ? undefined : namedRecordOf(ctx, fields))
     if (settled !== undefined) found.set(id, settled)
   }
   return found
@@ -546,6 +604,16 @@ function declaredInterfaceName(ctx: TypeMapContext, type: CheckerType): string |
   const name = ctx.adapter.symbolName(symbol)
   // The declaration is read for a default export only: any other symbol has its name (T-P6-148).
   return name === DEFAULT_EXPORT ? declaredName(name, certain(() => ctx.adapter.primaryDeclaration(symbol))) : name
+}
+
+/** Whether an interface with no type parameters declares the type: it has a record of its own, with every field, in each module. */
+const isDeclaredInterface = (ctx: TypeMapContext, type: CheckerType): boolean => hasOwnRecord(ctx, type, [SyntaxKind.InterfaceDeclaration])
+
+/** Whether `type` is a declaration of one of `kinds` that is not generic: its record holds every field. */
+export function hasOwnRecord(ctx: TypeMapContext, type: CheckerType, kinds: readonly SyntaxKind[] = [SyntaxKind.InterfaceDeclaration, SyntaxKind.ClassDeclaration]): boolean {
+  const symbol = certain(() => ctx.adapter.typeSymbol(type))
+  const declaration = symbol === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(symbol))
+  return declaration !== undefined && kinds.includes(declaration.kind) && !isGenericDeclaration(declaration)
 }
 
 /** An instantiation of a generic interface (T-P0-31): the generic's symbol id and declared name (`declaredName`), and its type arguments in the
@@ -668,7 +736,7 @@ function namedInstanceRecord(
   const settled = caches(ctx).settledRecords.get(id)
   if (settled !== undefined) return settled
   const declared = genericInstanceDeclaration(ctx, id, fields, at)
-  if (!isDiagnostic(declared)) caches(ctx).shapeRecords.set(declared, true)
+  if (!isDiagnostic(declared)) noteShapeRecord(ctx, declared, { instance: true, fields })
   return declared
 }
 

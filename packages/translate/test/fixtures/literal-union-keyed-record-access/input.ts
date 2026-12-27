@@ -89,3 +89,12 @@ export function viaPredicate1(s: string): number {
   if (isA(s)) return abc[s]
   return 0
 }
+
+// A `const` annotated with a tagged union: the checker narrows the binding to the initializer's variant, whose tag is one of its keys.
+type Shape = { kind: "circle"; size: number } | { kind: "square"; size: number }
+
+export function unionHolder(key: "kind" | "size"): string {
+  const shape: Shape = { kind: "circle", size: 2 }
+  const value = shape[key]
+  return typeof value === "number" ? "n:" + value : "s:" + value
+}

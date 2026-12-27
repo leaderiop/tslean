@@ -1,7 +1,8 @@
 import { fieldValueType, indexedElementOf, isUnknownType, recordOf } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { isNilType, isOptionType } from "../types.ts"
-import { unionOf, variantOf } from "../unions.ts"
+import { constantsOf } from "../unions.ts"
+import type { unionOf } from "../unions.ts"
 import type { Run } from "./run.ts"
 import type { Scope } from "./values.ts"
 
@@ -17,11 +18,10 @@ export function receiver(run: Run, obj: TsirExpr, name: string, scope: Scope): T
   return { ...obj, type: from }
 }
 
-/** The tag of `union` the record `type` stands for (`expr.ts#variantNarrowing`, `convert.ts#tagOfRecord`): its own as a variant,
- * of a union told apart by the same field, else the one it holds in that field. */
+/** The tag of `union` the record `type` stands for (`expr.ts#variantNarrowing`, `unions.ts#tagOfRecord`): its constant,
+ * else the one it holds in that field. */
 export function tagOf(run: Run, type: TsirType, union: NonNullable<ReturnType<typeof unionOf>>): string | boolean | undefined {
-  const own = variantOf(type, run.program.facts.types)
-  return own?.union.tagField === union.tagField ? own.tag : tagHeld(run, type, union.tagField)
+  return constantsOf(type, run.program.facts.types).get(union.tagField) ?? tagHeld(run, type, union.tagField)
 }
 
 /** The tag the record `type` holds in its field `name` (`expr.ts#heldTag`). */

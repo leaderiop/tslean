@@ -706,8 +706,8 @@ describe("declarations and the program", () => {
     expect(context.signature("v:input.ts#H")).toEqual([STR])
     expect(context.signature("v:input.ts#K")).toBeUndefined()
     expect(context.signature("v:nowhere.ts#f")).toBeUndefined()
-    expect(context.variantTag?.("t:va")).toBe("_tag")
-    expect(context.variantTag?.("t:r")).toBeUndefined()
+    expect(context.variantTags?.("t:va")).toEqual(new Set(["_tag"]))
+    expect(context.variantTags?.("t:r")).toBeUndefined()
     // a single module (the SMT encoder's view) sees no cross-module signature, and an explicit table is used as given
     const single = programFlowContext([program.modules[0] as never], context.types)
     expect(single.types).toBe(context.types)

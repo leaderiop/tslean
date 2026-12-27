@@ -2,11 +2,11 @@ import { logicLeftFlows, recordOf } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { consumedAt } from "../../expr.ts"
 import { memberTagOf, typeofUnionOf } from "../../typeof-unions.ts"
-import { unionOf } from "../../unions.ts"
+import { constantsOf, unionOf } from "../../unions.ts"
 import { leanTypeOf, namesOf } from "../questions.ts"
 import { ev } from "../evaluation.ts"
 import { branch, choose, operates } from "./branches.ts"
-import { present, storedType, tagHeld } from "../places.ts"
+import { present, storedType, tagHeld, tagOf } from "../places.ts"
 import type { Run } from "../run.ts"
 import { isNil } from "../values.ts"
 import type { Frame, Scope, Value } from "../values.ts"
@@ -40,16 +40,18 @@ function hasValue(run: Run, e: TsirExpr, scope: Scope): boolean {
 }
 
 /** Is `read` an intersection of a variant of the tagged union `from` with a record the union does not hold? Its value whole has
- * no emission (`expr/narrowing.ts#memberNarrowing`). A record that only spells the variant's tag out has one (`expr/narrowing.ts#classNarrowing`). */
+ * no emission (`expr/narrowing.ts#memberNarrowing`). A record that only spells the variant's constants out has one (`expr/narrowing.ts#classNarrowing`). */
 function mergedMember(run: Run, from: TsirType, read: TsirType): boolean {
   const decls = run.program.facts.types
   const union = unionOf(from, decls)
   if (union === undefined) return false
-  const tag = tagHeld(run, read, union.tagField)
+  const tag = tagOf(run, read, union)
   const variant = union.variants.find((v) => v.tag === tag)
   if (variant === undefined) return false
+  const constants = constantsOf({ k: "ref", decl: variant.record }, decls)
+  if ([...constantsOf(read, decls)].some(([name, said]) => constants.get(name) !== said)) return true
   const fields = (type: TsirType): string[] =>
-    recordOf(type, decls)!.fields.filter((f) => f.name !== union.tagField).map((f) => `${f.name} ${f.optional} ${leanTypeOf(run, f.type)}`).sort()
+    recordOf(type, decls)!.fields.filter((f) => constants.get(f.name) === undefined || constants.get(f.name) !== tagHeld(run, type, f.name)).map((f) => `${f.name} ${f.optional} ${leanTypeOf(run, f.type)}`).sort()
   return fields(read).join() !== fields({ k: "ref", decl: variant.record }).join()
 }
 

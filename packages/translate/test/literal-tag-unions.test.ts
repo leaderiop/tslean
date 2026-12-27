@@ -14,12 +14,12 @@ const recorded = recordings(import.meta.url)
  * tag; a test of the discriminant (`===`, `!==`, truthiness, `switch`) reads the union's `tsTag` and the narrowed reads
  * go through the variant's `tsAs_*`. Each row runs the fixture function in Node (this process imports the fixture) and
  * becomes a `#guard` on the emitted Lean, through the real compiler. A read of the candidate the rule did not choose is
- * refused (TSL-E500). The DRT run over the same fixture is `packages/cli/test/drt-literal-tag-unions.test.ts`. */
+ * the constant of the variant the value is. The DRT run over the same fixture is `packages/cli/test/drt-literal-tag-unions.test.ts`. */
 
 const REL = "packages/front/test/fixtures/literal-tag-unions/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/literal-tag-unions/tsconfig.json"
 
-type Kind = "num" | "bool" | "str" | "Issue" | "Parse" | "Safe" | "Two" | "KindFirst" | "SafeTrue" | "SafeNoted" | "Outcome" | "SafeAlt" | "MaybeSafe"
+type Kind = "num" | "bool" | "str" | "Issue" | "Parse" | "Safe" | "Two" | "KindFirst" | "SafeTrue" | "SafeNoted" | "Outcome" | "SafeAlt" | "MaybeSafe" | "MaybeTwo" | "MaybeStr"
 
 interface Signature {
   readonly params: readonly Kind[]
@@ -42,6 +42,8 @@ const SIGNATURES: Readonly<Record<string, Signature>> = {
   failWith: { params: ["str"], result: "Safe" },
   switchSuccess: { params: ["Safe"], result: "str" },
   twoTagsN: { params: ["Two"], result: "num" },
+  byMode: { params: ["Two"], result: "num" },
+  optionalMode: { params: ["MaybeTwo"], result: "MaybeStr" },
   kindFirst: { params: ["KindFirst"], result: "num" },
   toFlat: { params: ["Safe"], result: "num" },
   injectTrue: { params: ["SafeTrue"], result: "SafeNoted" },
@@ -77,7 +79,8 @@ const ROWS: { readonly fn: string; readonly args: readonly unknown[] }[] = [
   ...SAFES.flatMap((r) => ["unwrap", "unwrapFailureFirst", "unwrapNegated", "successOf", "switchSuccess"].map((fn) => ({ fn, args: [r] }))),
   { fn: "succeed", args: [1] },
   ...["", "e"].map((e) => ({ fn: "failWith", args: [e] })),
-  ...[{ mode: "x", level: "one", n: 8 }, { mode: "y", level: "two" }].map((t) => ({ fn: "twoTagsN", args: [t] })),
+  ...[{ mode: "x", level: "one", n: 8 }, { mode: "y", level: "two" }].flatMap((t) => ["twoTagsN", "byMode", "optionalMode"].map((fn) => ({ fn, args: [t] }))),
+  { fn: "optionalMode", args: [undefined] },
   ...[{ kind: "a", code: "z", x: 3 }, { kind: "b", code: "y" }].map((k) => ({ fn: "kindFirst", args: [k] })),
   // A narrowed `true` variant rebuilt into a record whose `success` slot is a `boolean`: the slot is the variant's tag.
   ...SAFES.map((r) => ({ fn: "toFlat", args: [r] })),
@@ -133,15 +136,19 @@ function term(kind: Kind, v: unknown): string {
     case "Safe":
       return o["success"] === true ? `(Union_SafeParse.true { data := ${num(o["data"] as number)} })` : `(Union_SafeParse.false { error := ${str(o["error"] as string)} })`
     case "Two":
-      return o["level"] === "one" ? `(Union_TwoTags.one { mode := ${str("x")}, n := ${num(o["n"] as number)} })` : `(Union_TwoTags.two { mode := ${str("y")} })`
+      return o["level"] === "one" ? `(Union_TwoTags.one { n := ${num(o["n"] as number)} })` : `(Union_TwoTags.two {})`
     case "KindFirst":
-      return o["kind"] === "a" ? `(Union_KindFirst.a { code := ${str("z")}, x := ${num(o["x"] as number)} })` : `(Union_KindFirst.b { code := ${str("y")} })`
+      return o["kind"] === "a" ? `(Union_KindFirst.a { x := ${num(o["x"] as number)} })` : `(Union_KindFirst.b {})`
     case "SafeTrue":
       return `({ success := true, value := ${num(o["value"] as number)} } : Record_SafeTrue)`
     case "Outcome":
       return o["_tag"] === "Ok" ? `(Union_Outcome.Ok { data := ${num(o["data"] as number)} })` : `(Union_Outcome.Err { error := ${str(o["error"] as string)} })`
     case "MaybeSafe":
       return v === undefined ? "(none : Option Union_SafeParse)" : `(some ${term("Safe", v)})`
+    case "MaybeTwo":
+      return v === undefined ? "(none : Option Union_TwoTags)" : `(some ${term("Two", v)})`
+    case "MaybeStr":
+      return v === undefined ? "none" : `(some ${str(v as string)})`
     case "SafeAlt":
       return o["success"] === true ? "(Union_SafeAlt.true {})" : `(Union_SafeAlt.false { code := ${num(o["code"] as number)} })`
     case "SafeNoted":
@@ -195,16 +202,10 @@ describe("unions discriminated by any common literal-typed property agree with N
     expect(emitted).toContain(`| .too_small r => TsLean.Oracle.encTagged "code" "too_small"`)
   })
 
-  it("a read of the candidate tag the rule did not choose is refused TSL-E500, naming the discriminant, on a union value and through an optional chain on an option of one", async () => {
+  it("a read of the candidate tag the rule did not choose is emitted on a union value and through an optional chain on an option of one", async () => {
     const translation = translate([await extracted()])
-    const refused = [...translation.declarations.values()].flatMap((d) => (d.status === "refused" ? [d] : []))
-    expect(refused.map((d) => [d.id, d.code])).toEqual([
-      [`v:${REL}#byMode`, "TSL-E500"],
-      [`v:${REL}#optionalMode`, "TSL-E500"],
-    ])
-    const detail = "`.mode` of a value of the union `TwoTags` has no emission: the union is discriminated by `level`, and `mode` is read only on a value narrowed to one variant (test `level` first)"
-    // `t.mode` on `TwoTags`, and `t?.mode` on `TwoTags | undefined` (the receiver is an option of the union).
-    for (const d of refused) expect(d.detail, d.id).toBe(detail)
+    expect([...translation.declarations.values()].flatMap((d) => (d.status === "refused" ? [[d.id, d.code]] : []))).toEqual([])
+    for (const fn of ["byMode", "optionalMode"]) expect(ROWS.some((row) => row.fn === fn), fn).toBe(true)
   })
 
   it("every row agrees with Node", { timeout: 600000 }, async () => {

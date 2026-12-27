@@ -307,6 +307,10 @@ union's discriminant. A variant's name is its tag as a string (`variantName`: `"
 boolean tag `true`); it names the variant's tsl-value/0 `{variant}` and its Lean constructor, and the
 tags of one union being of one kind, the names of its variants are distinct. An `object` expression of a variant record lists the tag literal among its
 fields (it is the source object literal); a consumer builds the union value from the variant.
+A record leaves out every other constant of its type, too (EL-COMP-018 revision 1.17). A union of the
+module says each: one that has the record as a variant and is told apart by that property, or a union of
+that one variant, which stands for no union of the source. A consumer that builds or reads a value of
+the record takes all of them, not the tag of the union at hand only.
 
 ## 4. Types
 

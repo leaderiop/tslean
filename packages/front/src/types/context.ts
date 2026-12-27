@@ -1,7 +1,7 @@
 import { spanOf } from "../span.ts"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 import { holdsUnknown } from "../unknown-holders.ts"
-import type { TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
+import type { TsirField, TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile, TypeRef } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { findEmbeddedDiagnostic } from "../lower/context.ts"
@@ -287,6 +287,13 @@ export interface ClassMember {
 
 type AnswerKind = "adapted" | "structural"
 
+/** A record its fields alone decided: all fields of the object type, those the record leaves out among them. */
+export interface ShapeRecord {
+  /** Whether it is an instantiation of a generic interface, which is a union's variant but never another interface (T-P6-208). */
+  readonly instance: boolean
+  readonly fields: readonly TsirField[]
+}
+
 /** What a type was mapped to, and what that answer depends on ({@link mappedOnce}). */
 interface Answer {
   readonly mapped: TsirType
@@ -392,10 +399,8 @@ class TypeMapCaches {
   /** The refusal of each alias that did not map, by its name (T-P6-208). A later use of the union it declares is refused with it,
    * never mapped again: its members have no variant. */
   readonly refusedUnions: Map<string, Diagnostic> = new JournaledMap<string, Diagnostic>(this.#journal)
-  /** The records that their fields alone decided, by id, and whether each is an instantiation of a generic interface, which
-   * is a union's variant but never another interface (T-P6-208). A later declaration may have the same fields
-   * (`unsettledRecords`). */
-  readonly shapeRecords: Map<TypeId, boolean> = new JournaledMap<TypeId, boolean>(this.#journal)
+  /** The records that their fields alone decided, by id. A later declaration may have the same fields (`unsettledRecords`). */
+  readonly shapeRecords: Map<TypeId, ShapeRecord> = new JournaledMap(this.#journal)
   /** What an earlier collection pass found for the records of `shapeRecords` once every declaration was mapped (T-P6-208): the
    * variant of a union it kept, or the interface, with the same fields. It is refused in no later pass: it refers to what the
    * record in its place referred to. Not journaled: it outlives the rollback of the pass that found it, so a write to it forgets
@@ -682,7 +687,8 @@ function sameExpansions(ctx: TypeMapContext, { asked, within }: Answer): boolean
  * answer holds it:
  *
  * - The type, and what the checker and the syntax say of it and of the program: they do not change. So are the tables that hold only
- *   that (`declaredTypeNames`, the union aliases, the service table, the facts of the library types, the string literals).
+ *   that (`declaredTypeNames`, the union aliases, the service table, the facts of the library types,
+ *   the string literals).
  * - The caches: `state`, the number of what they hold. A write is a new number unless its cache is declared `unread`, so a new cache is
  *   held by default. A mapping that wrote is not kept: what it wrote would be missing.
  * - `settledRecords` and `unclaimableUnions`, which outlive a rollback and with it the number: a write forgets every answer.

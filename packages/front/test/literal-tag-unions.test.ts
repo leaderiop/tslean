@@ -75,9 +75,10 @@ describe("a union discriminated by any common literal-typed property maps to a t
 
   it("two candidates: the first by name is chosen; a conventional name comes before every other", async () => {
     const { input } = await extracted()
-    // `level` and `mode` both qualify: `level` sorts first, and `mode` stays a field of each variant record.
+    // `level` and `mode` both qualify: `level` sorts first, and `mode` is another constant of each variant (EL-COMP-018).
     expect(union(input, "TwoTags")).toMatchObject({ tagField: "level", variants: [{ tag: "one" }, { tag: "two" }] })
-    expect(union(input, "TwoTagsOne")).toMatchObject({ fields: [{ name: "mode", type: { k: "lit", value: "x" } }, { name: "n" }] })
+    expect(union(input, "TwoTagsOne")).toMatchObject({ fields: [{ name: "n" }] })
+    expect(input.types.flatMap((t) => (t.k === "union" && t.tagField === "mode" ? t.variants : []))).toEqual([{ tag: "x", record: id("TwoTagsOne") }, { tag: "y", record: id("TwoTagsTwo") }])
     // `kind` and `code` both qualify: `kind` is conventional, so it discriminates.
     expect(union(input, "KindFirst")).toMatchObject({ tagField: "kind", variants: [{ tag: "a" }, { tag: "b" }] })
   })

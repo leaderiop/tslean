@@ -37,6 +37,9 @@ describe("type parameters in bodies (T-P6-16)", () => {
     const found = decl(type)
     return found?.k === "record" ? found.fields : undefined
   }
+  /** The tags of the unions that have the record as a variant, with their field: what the record leaves out. */
+  const tags = (type: TsirType | undefined) =>
+    [...decls.values()].flatMap((d) => (d.k === "union" ? d.variants.filter((v) => type?.k === "ref" && v.record === type.decl).map((v) => [d.tagField, v.tag]) : []))
   const e111 = (rel: string) =>
     ((program as unknown as { diagnostics?: readonly { code: string; message: string; span?: { file: string; line: number } }[] }).diagnostics ?? [])
       .filter((d) => d.code === "TSL-E111" && d.span?.file === rel)
@@ -44,8 +47,9 @@ describe("type parameters in bodies (T-P6-16)", () => {
 
   it("a type parameter in a field maps to the instantiation's argument", () => {
     const param = fn("okValue")?.params[0]?.type
-    expect(param).toEqual({ k: "ref", decl: `t:${INPUT}#Ok__num` })
-    expect(fields(param)).toEqual([field("status", lit("valid")), field("value", num)])
+    // `Ok` is a member of a union, so its record leaves the tag out, also of an instantiation no union has (T-P6-279).
+    expect(fields(param)).toEqual([field("value", num)])
+    expect(tags(param)).toEqual([["status", "valid"]])
     expect(outcome(INPUT, "okValue")).toMatchObject({ status: "extracted", codes: [] })
   })
 
@@ -67,14 +71,17 @@ describe("type parameters in bodies (T-P6-16)", () => {
   })
 
   it("a type parameter in a conditional's true branch maps to the argument the checker instantiates it with", () => {
-    expect(fields(fn("picked")?.params[0]?.type)).toEqual([field("picked", lit("a"))])
+    // A constant of the type, which its record leaves out (T-P6-279).
+    expect(fields(fn("picked")?.params[0]?.type)).toEqual([])
+    expect(tags(fn("picked")?.params[0]?.type)).toEqual([["picked", "a"]])
     expect(outcome(INPUT, "picked")).toMatchObject({ status: "extracted", codes: [] })
   })
 
   it("in a generic function's body, an alias over the function's parameter maps through the instance's binding", () => {
     const wrap = fn("wrap__num")
     expect(wrap?.params.map((p) => p.type)).toEqual([num])
-    expect(fields(wrap?.result)).toEqual([field("status", lit("valid")), field("value", num)])
+    expect(wrap?.result).toEqual(fn("okValue")?.params[0]?.type)
+    expect(fields(wrap?.result)).toEqual([field("value", num)])
     expect(outcome(INPUT, "wrap__num")).toMatchObject({ status: "extracted", codes: [] })
     expect(outcome(INPUT, "wrapNumber")).toMatchObject({ status: "extracted", codes: [] })
   })

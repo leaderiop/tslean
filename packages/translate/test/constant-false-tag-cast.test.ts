@@ -57,7 +57,7 @@ describe("a constant that takes a record to a type that says a tag (T-P6-232)", 
     const node = await nodeValues()
     const names = Object.keys(node)
     const lied = names.filter((n) => n.startsWith("lied"))
-    expect([lied.length, names.filter((n) => n.startsWith("true")).length, names.filter((n) => n.startsWith("kept")).length, names.length]).toEqual([47, 65, 18, 130])
+    expect([lied.length, names.filter((n) => n.startsWith("true")).length, names.filter((n) => n.startsWith("kept")).length, names.length]).toEqual([49, 64, 17, 130])
     const declarations = declarationsOf(mod)
     for (const n of lied) {
       const reason = REASONS.find(([end]) => end.test(n))![1]
@@ -65,7 +65,7 @@ describe("a constant that takes a record to a type that says a tag (T-P6-232)", 
     }
     for (const [id, d] of declarations) if (!lied.includes(id.split("#")[1]!)) expect(d, id).toMatchObject({ status: "emitted" })
     // Node takes the tag the record has, whatever is claimed.
-    expect(["liedVariantCast", "liedBooleanCast", "liedPassedClaim", "keptClaimNamed", "keptClaimTagGiven", "keptCastNoUnionReads"].map((n) => node[n])).toEqual(["Q", "no", "Q.", "Q.", "A.", "Q."])
+    expect(["liedVariantCast", "liedBooleanCast", "liedPassedClaim", "keptClaimNamed", "keptClaimTagGiven", "liedNoUnionCast"].map((n) => node[n])).toEqual(["Q", "no", "Q.", "Q.", "A.", "Q."])
     const outcome = await lean(linesOf(mod, node, names.filter((n) => !lied.includes(n))).join("\n") + "\n", { name: "ConstantFalseTagCast" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)

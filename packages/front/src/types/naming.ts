@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto"
 import type { Diagnostic } from "@ts-lean/tsir"
 import { holdsUnknown } from "../unknown-holders.ts"
-import { UNKNOWN_TYPE, declEdges, declarationGroups } from "@ts-lean/tsir"
-import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, declEdges, declarationGroups, variantName } from "@ts-lean/tsir"
+import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId, VariantTag } from "@ts-lean/tsir"
 import type { CheckerAdapter, IntersectionTypeNode, Node, PropertySignatureDeclaration, SourceFile, SymbolRef, TupleTypeNode, TypeAliasDeclaration, TypeLiteralNode, UnionTypeNode } from "../tsapi.ts"
 import type { TypeNode } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
@@ -102,14 +102,29 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(value)
 }
 
+/** The property names preferred as a discriminant. */
+export const CONVENTIONAL_TAGS: readonly string[] = ["_tag", "kind", "type"]
+
 /** THE identity of an anonymous record (T-CHK-11, C09.9): its fields ordered by
  * name, each `(name, mapped type, optional, admitsUndefined)` with the mapped type compared
  * structurally (a `ref` by declaration id, so a nested anonymous record by its
  * own identity; `readonly` is part of an array's or tuple's type), plus the
- * exactness flag. Two anonymous types share a declaration iff their keys are equal. */
-function recordKey(fields: readonly TsirField[], exact: boolean): string {
+ * exactness flag, and the constants it leaves out, where its name does not say them ({@link unsaid}). Two
+ * anonymous types share a declaration iff their names and their keys are equal. */
+function recordKey(fields: readonly TsirField[], exact: boolean, constants: readonly VariantTag[]): string {
   const sorted = [...fields].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-  return canonicalJson({ exact, fields: sorted.map((f) => (f.admitsUndefined === true ? [f.name, f.type, f.optional, true] : [f.name, f.type, f.optional])) })
+  return canonicalJson({ exact, fields: sorted.map((f) => (f.admitsUndefined === true ? [f.name, f.type, f.optional, true] : [f.name, f.type, f.optional])), constants: constants.length === 0 ? undefined : constants })
+}
+
+/** The constants of a record ({@link constantFields}), for its key, unless the name says them: `RecordFailed` is `_tag: "Failed"` alone.
+ * `{ k: "a"; n: number }`, `{ kind: "a"; n: number }` (T-P6-305) and `{ k: "A"; n: number }` have one name and hold one field, and the
+ * record must say which constant a value has; so has `{ _tag: "N"; n: number }` the name of `{ n: number }`. */
+function unsaid(kind: string, fields: readonly TsirField[], constants: readonly VariantTag[]): readonly VariantTag[] {
+  const [only, ...others] = constants
+  if (only === undefined || others.length > 0) return constants
+  const name = variantName(only.tag)
+  if (only.field !== CONVENTIONAL_TAGS[0] || name !== capitalize(name)) return constants
+  return synthesizedName(kind, [name]) === synthesizedName(kind, fields.map((f) => f.name).sort()) ? constants : []
 }
 
 /** A synthesized declaration's name: the field-name spelling, then `-` and a
@@ -128,13 +143,15 @@ export function anonymousRecordIdentity(
   parts: readonly string[],
   fields: readonly TsirField[],
   at: Node,
+  constants: readonly VariantTag[] = [],
 ): { readonly id: TypeId; readonly name: string } | Diagnostic {
-  const key = recordKey(fields, true)
+  const said = unsaid(kind, fields, constants)
+  const key = recordKey(fields, true, said)
   const name = structuralName(synthesizedName(kind, parts), key)
   const id = declIdOrRefusal(ctx, ctx.sourceFile, name, at)
   if (isDiagnostic(id)) return id
   const existing = caches(ctx).decls.get(id)
-  if (existing !== undefined && !(existing.k === "record" && recordKey(existing.fields, existing.exact) === key)) {
+  if (existing !== undefined && !(existing.k === "record" && recordKey(existing.fields, existing.exact, said) === key)) {
     return typeDiagnostic(ctx, "TSL-E108", at, `${name}: two different structural types have the same identity digest`)
   }
   return { id, name }
@@ -150,8 +167,9 @@ export function registerAnonymousRecord(
   parts: readonly string[],
   fields: readonly TsirField[],
   at: Node,
+  constants: readonly VariantTag[] = [],
 ): { readonly id: TypeId } | Diagnostic {
-  const identity = anonymousRecordIdentity(ctx, kind, parts, fields, at)
+  const identity = anonymousRecordIdentity(ctx, kind, parts, fields, at, constants)
   if (isDiagnostic(identity)) return identity
   if (!caches(ctx).decls.has(identity.id)) {
     caches(ctx).decls.set(identity.id, { k: "record", id: identity.id, name: identity.name, fields, exact: true })

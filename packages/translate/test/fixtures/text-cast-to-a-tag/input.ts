@@ -152,9 +152,11 @@ export function boolKinds(b: boolean): boolean { const s: OkKinds = { ok: b, v: 
 export function boolAsserted(b: boolean): boolean { assertTrue(b); return okOf({ ok: b, v: 1 }) }
 export function boolBivariant(b: boolean): boolean { const f: OfFlag["of"] = (k: true) => okOf({ ok: k, v: 1 }); return f(b) }
 
+// An interface holds the field, and its type says the constant all the same.
+export function interfaceField(t: string): string { const p: Plain = { name: t as "A", v: 1 }; return p.name }
+
 // Nothing answers with the literal: the text is kept, and the value is Node's whatever is claimed.
 export function keptCast(t: string): string { return t as "A" }
-export function keptField(t: string): string { const p: Plain = { name: t as "A", v: 1 }; return p.name }
 export function keptEqual(t: string): string { return (t as string as "A") === "A" ? "y" : "n" }
 export function keptText(t: string): string { return `${t as "A"}!` + (t as "A") }
 export function keptTruth(t: string): string { return (t as "") ? "y" : "n" }
@@ -208,5 +210,5 @@ export const liedCalledFlag = boolNamed(false) ? "yes" : "no"
 export const trueCalledFlag = boolNamed(true) ? "yes" : "no"
 export const trueOverwritten = overwritten("Q")
 export const trueWritten = [1].map((v) => { const k = "A"; return tagOf({ _tag: k, v }) })[0] ?? "none"
-export const stillPlain = ({ name: falseText as "A", v: 1 } as Plain).name
+export const liedPlain = ({ name: falseText as "A", v: 1 } as Plain).name
 export const stillCalled = keptCast("Q")

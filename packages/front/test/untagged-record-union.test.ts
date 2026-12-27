@@ -155,7 +155,8 @@ describe("what stays refused (T-P6-160)", () => {
     for (const name of ["assigned", "parameter", "optionalParameter", "besideParameter", "fieldRead", "optionalFieldRead", "elementRead", "lambdaRead", "constantRead", "presence"]) expect(outcome(e, name), name).toMatchObject({ status: "extracted" })
     const reads = ["indexRead", "tupleRead", "chainedField", "chainedElement"]
     refused(e, reads, "TSL-E305")
-    for (const name of reads) expect(messages(e, name), name).toContain("narrower than the records with no tag it is declared at")
+    // The receiver of a read is at the type it is declared at.
+    for (const name of reads) expect(messages(e, name), name).toContain(name === "chainedField" ? "which a member of the records with no tag" : "narrower than the records with no tag it is declared at")
     expect(outcome(e, "exactRead")).toMatchObject({ status: "extracted" })
   })
 

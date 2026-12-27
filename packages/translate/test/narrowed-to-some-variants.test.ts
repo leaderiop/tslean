@@ -64,7 +64,9 @@ const ROWS: readonly Row[] = [
   ...each(["wholeField"], RESTS.map((rest) => ({ rest }))),
   // A predicate that is false of nothing it keeps, then of the value.
   ...each(["liedLocal", "liedWhole", "liedOption"], [A, C]),
-  ...["liedLocal", "liedWhole", "liedOption"].map((fn) => lied(fn, B)),
+  ...["liedLocal", "liedOption"].map((fn) => lied(fn, B)),
+  // Returned as the whole union, it is the value of the place it is read from.
+  ...each(["liedWhole"], [B]),
   ...each(["liedOption"], [u]),
   ...each(["liedField"], [{ shape: A }, { shape: C }]),
   lied("liedField", { shape: B }),
@@ -162,8 +164,8 @@ describe("a union narrowed to some of its variants (T-P6-164)", () => {
     const { program } = await recorded(`${DIR}/tsconfig.json`)
     const translation = translate([program.modules.find((m) => m.path === `${DIR}/refused.ts`)!])
     const outcomeOf = (fn: string): unknown => translation.declarations.get(`v:${DIR}/refused.ts#${fn}`)
-    const narrowing = expect.stringContaining("a value of the union `Tree` narrowed to the union")
-    for (const fn of ["recursive", "recursiveField", "recursiveElement", "recursiveOption"]) expect(outcomeOf(fn), fn).toMatchObject({ status: "refused", code: "TSL-E500", detail: narrowing })
-    for (const fn of ["recursiveWhole", "widerField", "missingVariant"]) expect(outcomeOf(fn), fn).toMatchObject({ status: "refused", code: "TSL-E512", detail: expect.stringContaining("has no conversion") })
+    const narrowing = expect.stringContaining("a value of the union `Loose` narrowed to the union")
+    for (const fn of ["other", "otherField", "otherElement", "otherOption"]) expect(outcomeOf(fn), fn).toMatchObject({ status: "refused", code: "TSL-E500", detail: narrowing })
+    for (const fn of ["recursiveWhole", "missingVariant", "insideMap"]) expect(outcomeOf(fn), fn).toMatchObject({ status: "refused", code: "TSL-E512", detail: expect.stringContaining("has no conversion") })
   })
 })

@@ -70,3 +70,9 @@ In `shared.ts` the result of `mk` is `Union_Shape`: `namedUnionOf` takes a named
 ### 2026-12-27T04:10Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - One branch, `tsl/O5-one-type-of-a-union`, and one handoff, in T-P6-279, for T-P6-279, T-P6-305, T-P6-349, T-P6-398 and T-P6-341 (decision of the orchestrator after the review of slice 1).
 - `program-unions.ts` goes; `types/map-type.ts` and `types/structural.ts` are held by T-P6-279 again.
+
+### 2026-12-27T02:05Z · obj-O5 · claimed → review
+Slice 1 of O5: the handoff is in T-P6-279.
+
+### 2026-12-27T02:36Z · obj-O5-rev-1 · review → in-progress
+Changes requested: the findings are in T-P6-279.

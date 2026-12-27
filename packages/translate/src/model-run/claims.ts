@@ -93,11 +93,14 @@ export function judged(run: Run, v: Value, e: TsirExpr, scope: Scope, use: Conve
   return claimsOn(run, e, scope, use).every((type) => holds(run, v, type)) ? v : fail("unsupported", what())
 }
 
+/** Whether the record `v` has the tags the record type `type` says. */
+const saysTags = (run: Run, v: Rec, type: TsirType): boolean => [...recordTags(type, run)].every(([name, tag]) => v.f.get(name) === tag)
+
 /** The record `v` that the literal `e` makes of the record type `type`, after the check of the tags the type says (`expr/tags.ts#givenTags`,
  * `#mergedTag`, `#checkedTags`): the value given for one may be another, and a spread record may lack one. */
 export function made(run: Run, v: Rec, type: TsirType, e: TsirExpr): Value {
   const what = e.k === "object" ? "object literal" : "spread"
-  return [...recordTags(type, run)].every(([name, tag]) => v.f.get(name) === tag) ? v : fail("unsupported", `the ${what} at ${at(e)} (a record without the tag its type says)`)
+  return saysTags(run, v, type) ? v : fail("unsupported", `the ${what} at ${at(e)} (a record without the tag its type says)`)
 }
 
 /** A value of the `unknown` carrier read at the type `at_`: every value at the carrier itself, at a kind only a value the kind's
@@ -136,10 +139,12 @@ export function holds(run: Run, v: Value, type: TsirType): boolean {
     case "ref": {
       const decl = run.program.facts.types.get(t.decl)
       if (decl?.k === "typeofUnion") return decl.members.some((m) => holds(run, v, m))
-      if (decl?.k === "union") return isRec(v) && decl.variants.some((variant) => variant.tag === v.f.get(decl.tagField))
+      // Every constant its variant says, not only the one that tells this union apart: the emission finds the variant by the tag of the
+      // union the value is held at (T-P6-398).
+      if (decl?.k === "union") return isRec(v) && decl.variants.some((variant) => saysTags(run, v, { k: "ref", decl: variant.record }))
       if (decl?.k === "enum") return typeof v === "string"
       if (decl?.k !== "record") return !isNil(v)
-      return isRec(v) && [...recordTags(t, run)].every(([name, tag]) => v.f.get(name) === tag) && decl.fields.every((f) => !v.f.has(f.name) || holds(run, v.f.get(f.name), fieldValueType(f)))
+      return isRec(v) && saysTags(run, v, t) && decl.fields.every((f) => !v.f.has(f.name) || holds(run, v.f.get(f.name), fieldValueType(f)))
     }
     default: return !isNil(v)
   }

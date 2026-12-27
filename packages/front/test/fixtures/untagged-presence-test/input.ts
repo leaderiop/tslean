@@ -92,9 +92,10 @@ export const chainOfAbsent = (x?: Nil): boolean => (isAOrNone(x) ? x?.n === unde
 export const wide = (y: { date: S; other: number }): boolean => tested(y)
 export const wider = (y: { time: S }): boolean => tested(y)
 
-// An object spread has the keys of the narrowed value only, so the checker's literal reads the narrowing: TSL-E305.
+// An object spread of a narrowed value. A variable or a property that is read where its whole union is expected is read at the union, and
+// the copy has every key of the value; any other operand is at the narrowed type, whose keys are not those of the value: TSL-E305.
 const timed = (x: StyleObj): boolean => "time" in x
-/** The predicate is wrong for `{ date, time }`: Node keeps `time`, and the narrowed literal would drop it. */
+/** Two members are left, and the union is expected: the value is read at the union and keeps every key. */
 export const spreadByPredicate = (x: StyleObj): boolean => (isDate(x) ? timed({ ...x }) : false)
 export const spreadAfterTest = (x: StyleObj): StyleObj => ("date" in x ? { ...x } : x)
 export function spreadAssigned(): StyleObj {
@@ -106,8 +107,7 @@ export const spreadBeside = (x: StyleObj): StyleObj => ("date" in x ? { ...x, da
 export const spreadInParens = (x: StyleObj): StyleObj => ("date" in x ? { ...((x)) } : x)
 export const spreadNested = (x: StyleObj): StyleObj => ("date" in x ? { ...{ ...x } } : x)
 export const spreadSatisfies = (x: StyleObj): StyleObj => ("date" in x ? { ...(x satisfies StyleObj) } : x)
-/** Narrowed to records with no tag that are no single member: the union's record flows into theirs, so only the spread's own
- * rule refuses it. */
+/** Narrowed to records with no tag that are no single member. */
 export type Three = { a: number; t: number } | { b: number } | { c: number }
 export const spreadConditional = (x: Three, k: boolean): Three => ("a" in x ? x : { ...(k ? x : x) })
 export const spreadNonNull = (x: Three): Three => ("a" in x ? x : { ...x! })

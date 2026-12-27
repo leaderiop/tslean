@@ -219,6 +219,8 @@ export interface TypeResolver {
   /** The declared fields, in declaration order, of the record a type names (aliases followed); `undefined` for every
    * other type. Absent: no type is taken to name a record, conservatively (T-P5-10). */
   readonly fields?: (type: TsirType) => readonly TsirField[] | undefined
+  /** The constants of the record a type names, which its declaration leaves out, by field name (EL-COMP-018). Absent: not known. */
+  readonly constants?: (type: TsirType) => ReadonlyMap<string, TsirTag>
   /** The tags a reader of the record a type names takes from the type and not from the value, by field name (T-P6-340). The
    * translator's, whose Lean records leave them out (`expr.ts#recordTags`). Absent: not known, which is not "none". */
   readonly tags?: (type: TsirType) => ReadonlyMap<string, TsirTag>
@@ -634,11 +636,13 @@ export type JsonShape =
   | { readonly k: "object"; readonly record: TsirType; readonly members: readonly JsonMember[] }
 
 /** One property of a serialized record: `"key":value`, or nothing when `omitNone` and the field's Lean value is `none`
- * (an optional field that is absent, or a field whose value is `undefined`: `SerializeJSONObject` skips both). */
+ * (an optional field that is absent, or a field whose value is `undefined`: `SerializeJSONObject` skips both). `constant` is the value
+ * of a key that the record leaves out: every object of the type has it there. */
 export interface JsonMember {
   readonly key: string
   readonly value: JsonShape
   readonly omitNone: boolean
+  readonly constant?: TsirTag
 }
 
 /** How the serialized value was built, which is what decides a record's key order (T-P5-10): the expression that builds
@@ -758,8 +762,13 @@ function jsonRecordShape(ref: Extract<TsirType, { readonly k: "ref" }>, fields: 
   const members: JsonMember[] = []
   for (const { name, value } of ordered) {
     const field = fields.find((f) => f.name === name)
-    if (field === undefined) return `an object literal key ${JSON.stringify(name)} that is not a field of the record`
+    const constant = field === undefined ? types.constants?.(ref).get(name) : undefined
+    if (field === undefined && constant === undefined) return `an object literal key ${JSON.stringify(name)} that is not a field of the record`
     if (hasLoneSurrogate(name)) return `a record key with a lone surrogate (${JSON.stringify(name)})`
+    if (field === undefined) {
+      members.push({ key: name, value: { k: typeof constant === "string" ? "str" : "bool" }, omitNone: false, constant: constant! })
+      continue
+    }
     const slot = types.resolve(field.type)
     if (slot.k === "undef" || slot.k === "void") return `a field ${JSON.stringify(name)} that is always \`undefined\``
     if (slot.k === "option" && slot.none === "both") return `a field ${JSON.stringify(name)} that may be both \`null\` and \`undefined\``
@@ -1588,7 +1597,7 @@ export function selectForm(row: { readonly forms: readonly { readonly id: string
  * over the mapper's declarations): alias refs followed, a ref that names a record, union or enum
  * declaration told apart from an unknown id, and an enum declaration told apart from the others (T-BLT-36). */
 export function declResolver(decls: DeclTable): TypeResolver {
-  const { decl: declOf } = typeTable(decls)
+  const { decl: declOf, variantTags } = typeTable(decls)
   return {
     resolve: (type) => unaliased(type, decls),
     declares: (type) => {
@@ -1603,6 +1612,10 @@ export function declResolver(decls: DeclTable): TypeResolver {
       const resolved = unaliased(type, decls)
       const decl = resolved.k === "ref" ? declOf(resolved.decl) : undefined
       return decl?.k === "record" ? decl.fields : undefined
+    },
+    constants: (type) => {
+      const resolved = unaliased(type, decls)
+      return new Map((resolved.k === "ref" ? variantTags(resolved.decl) : undefined)?.map(({ field, tag }) => [field, tag]))
     },
   }
 }

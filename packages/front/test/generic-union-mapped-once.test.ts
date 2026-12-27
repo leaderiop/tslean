@@ -92,6 +92,8 @@ const CHAINS: readonly (readonly [string, (n: number) => string])[] = [
   ["generic tagged unions of two parameters", (n) => chain(n, (name, x) => `type ${name}<T, U> = { readonly k: "a"; readonly l: ${x}<T, U>; readonly r: ${x}<T, U> } | { readonly k: "b"; readonly n: U }`, (e) => `type ${e}<T, U> = { readonly k: "a"; readonly n: T } | { readonly k: "b"; readonly n: U }`, "N0<number, string>")],
   ["generic tagged unions with lists that may be the empty tuple", (n) => chain(n, generic((x) => `readonly l: readonly ${x}[] | []; readonly r: readonly ${x}[] | []`), GENERIC_END, "N0<number>")],
   ["aliases of a record", (n) => chain(n, (name, x) => `type ${name} = { readonly a: ${x}; readonly b: ${x} }`, END, "N0")],
+  // A member of a union has a record that leaves the tag out, and a declaration that says the tag (T-P6-279).
+  ["members of a union written in place", (n) => chain(n, (name, x) => `type ${name} = { readonly k: "a"; readonly a: ${x}; readonly b: ${x} }`, (e) => `${END(e)}\nexport function u(x: N0 | { readonly k: "b" }): void {}`, "N0")],
   ["records in maps", (n) => chain(n, (name, x) => `type ${name} = { readonly a: ReadonlyMap<string, ${x}>; readonly b: ReadonlyMap<string, ${x}> }`, END, "N0")],
   ["unions of a string and a record", (n) => chain(n, (name, x) => `type ${name} = string | { readonly a: ${x}; readonly b: ${x} }`, END, "N0")],
   ["unions with no tag", (n) => chain(n, (name, x) => `type ${name} = { readonly a: ${x}; readonly b: ${x} } | { readonly c: ${x} }`, END, "N0")],

@@ -1644,3 +1644,79 @@ describe("exact module constants (T-P6-24)", () => {
     }
   })
 })
+
+/** A constant of a type is no field of its record, and every value of the type has it (EL-COMP-018, T-P6-279). */
+describe("the key of a constant that a record leaves out", () => {
+  const extractedSource = async (text: string) => {
+    const dir = mkdtempSync(join(tmpdir(), "tslean-exact-"))
+    try {
+      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, exactOptionalPropertyTypes: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
+      writeFileSync(join(dir, "index.ts"), text)
+      const { outcomes, program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+      return {
+        program,
+        codes: Object.fromEntries(outcomes.map((o) => [o.decl.slice(o.decl.indexOf("#") + 1), o.codes.map(String).join()])),
+        messages: program.diagnostics.map((d) => d.message).join("\n"),
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+  const source = [
+    'type A = { readonly k: "a"; readonly n: number }',
+    'type More = { readonly k: "a"; readonly n: number; readonly z?: number }',
+    "type N = { readonly n: number }",
+    'const K: A = { k: "a", n: 1 }',
+    "export const listed = Object.keys(K)",
+    'export function alias(n: number): number { const a: A = { k: "a", n }; const x: N = a; return Object.keys(x).length }',
+    'export function copy(n: number): number { const a: A = { k: "a", n }; const x: N = { ...a }; return Object.keys(x).length }',
+    'export function nested(n: number): string { const a: { readonly h: A } = { h: { k: "a", n } }; const x: { readonly h: N } = a; return JSON.stringify(x) }',
+    'export function nestedCopy(n: number): string { const a: { readonly h: A } = { h: { k: "a", n } }; const x: { readonly h: N } = { ...a }; return JSON.stringify(x) }',
+    'export function list(n: number): string { const a: readonly A[] = [{ k: "a", n }]; const x: readonly N[] = a; return JSON.stringify(x) }',
+    'export function own(n: number): number { const a: A = { k: "a", n }; return Object.keys(a).length }',
+    'export function wider(n: number): number { const a: A = { k: "a", n }; const x: More = { ...a }; return Object.keys(x).length }',
+    "export function copied(p: A): number { const x: { readonly k: string; readonly n: number } = { ...p }; return x.n + x.k.length }",
+  ].join("\n")
+
+  it("is one more key where the value lands at a record without it, and one of its keys everywhere else", async () => {
+    const { codes, program } = await extractedSource(source)
+    expect(codes).toMatchObject({
+      // `k` is an excess key there, and Node lists it.
+      ...{ alias: "TSL-E305", copy: "TSL-E305", nested: "TSL-E305", nestedCopy: "TSL-E305", list: "TSL-E305" },
+      // The keys are known, and their order is not (T-P6-293).
+      ...{ own: "TSL-E214", wider: "TSL-E214" },
+      ...{ listed: "", copied: "" },
+    })
+    const listed = program.modules[0]!.constants.find((c) => c.name === "listed")!.value
+    expect(listed.k === "array" ? listed.items.map((item) => (item.value.k === "lit" ? item.value.value : item.value.k)) : listed.k).toEqual(["k", "n"])
+  })
+
+  it("is related to the parameter of a declared function, and to what is claimed of a call's result, as a field is", async () => {
+    const source = [
+      "interface Len { readonly length: number }",
+      "declare function items(x: ArrayLike<Len>): number",
+      "declare function table(x: { readonly [k: string]: Len }): number",
+      "declare function named(x: { readonly a?: Len; readonly [k: string]: unknown }): number",
+      "interface Box<T> { readonly a: Len; readonly w: T }",
+      "declare function boxed<T>(x: Box<T>): number",
+      'type Item = { readonly 0: "xy"; readonly length: number }',
+      'type Named = { readonly a: "xy" }',
+      'type Boxed = { readonly a: "xy"; readonly w: number }',
+      "export const toItems = (x: Item): number => items(x)",
+      "export const toTable = (x: Named): number => table(x)",
+      "export const toNamed = (x: Named): number => named(x)",
+      "export const toBoxed = (x: Boxed): number => boxed(x)",
+      'type A = { readonly k: "a"; readonly n: number }',
+      'interface I { readonly k: "a"; readonly n: number }',
+      "export const assigned = (n: number): number => { const t: A = { k: 'a', n }; const s: A = { k: 'a', n: 2 }; return Object.assign(t, s).n }",
+      "export const found = (xs: readonly I[]): number => xs.findLast((x): x is { readonly k: 'a'; readonly n: number; readonly z: number } => x.n > 1) === undefined ? 1 : 2",
+    ].join("\n")
+    const { codes, messages } = await extractedSource(source)
+    // Text where a record is declared, whichever way the parameter names its key.
+    expect(codes).toMatchObject({ toItems: "TSL-E305", toTable: "TSL-E305", toNamed: "TSL-E305", toBoxed: "TSL-E305" })
+    // The key is one of the result's, so the write is what is refused; a claim that keeps `k` adds a field only, so the order of the keys is.
+    expect(codes).toMatchObject({ assigned: "TSL-E313", found: "TSL-E214" })
+    expect(messages).toContain("which keys it has at run time nor their order")
+    expect(messages).not.toContain("nothing checks the claim")
+  })
+})

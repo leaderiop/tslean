@@ -355,9 +355,9 @@ export interface ProgramFlowContext {
   readonly types: TypeTable
   /** Same-program function (or function-valued constant) parameter types by `v:` id. */
   signature(callee: string): readonly TsirType[] | undefined
-  /** The discriminant field of the union a variant record belongs to. It is no record slot: the variant
-   *  constructor carries it, so an `object` of that record lands nothing at it. Omitted: no variant records. */
-  variantTag?(record: string): string | undefined
+  /** The fields a record leaves out: the discriminant of each union that has it as a variant. None is a record slot, so an
+   *  `object` of that record lands nothing at one. Omitted: no variant records. */
+  variantTags?(record: string): ReadonlySet<string> | undefined
 }
 
 const internal = (message: string): never => {
@@ -727,7 +727,7 @@ class Enumeration {
     const decl = this.shape(record)
     const named = decl.k === "ref" ? this.context.types.decl(decl.decl) : undefined
     if (named?.k === "union" && named.tagField === name) return undefined
-    if (named?.k === "record" && this.context.variantTag?.(named.id) === name) return undefined
+    if (named?.k === "record" && this.context.variantTags?.(named.id)?.has(name) === true) return undefined
     const fields = recordsOf(record, { resolve: (id) => this.context.types.decl(id) }).flatMap((decl) => this.fieldsNamed(decl).get(name) ?? [])
     const first = fields[0]
     if (first === undefined) return internal(`record slot ${name} not found in ${JSON.stringify(record)}`)
@@ -854,11 +854,11 @@ export function programFlowContext(modules: ReadonlyArray<TsirModule>, types: Ty
       if (callable !== undefined) signatures.set(constant.id, callable === "unknown" ? [] : callable.params)
     }
   }
-  const tags = new Map<string, string>()
+  const tags = new Map<string, Set<string>>()
   for (const module of modules) {
-    for (const decl of module.types) if (decl.k === "union") for (const variant of decl.variants) tags.set(variant.record, decl.tagField)
+    for (const decl of module.types) if (decl.k === "union") for (const variant of decl.variants) tags.set(variant.record, (tags.get(variant.record) ?? new Set()).add(decl.tagField))
   }
-  return { types, signature: (callee) => signatures.get(callee), variantTag: (record) => tags.get(record) }
+  return { types, signature: (callee) => signatures.get(callee), variantTags: (record) => tags.get(record) }
 }
 
 export function programFlows(program: TsirProgram, library: LibraryFlowFacts): ReadonlyMap<string, DeclFlows> {

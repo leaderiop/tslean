@@ -30,7 +30,7 @@ array-to-sorted at-call binder-of-a-number-field block-lambda call-callee-guard 
 callback-recursion callee-option-unwrap capture-read cast-option-unwrap checker-string-fidelity
 claimed-element-types claimed-nil-constant claimed-rest-parameter class-heritage class-member-kinds clock-reads
 collection-constructors collection-constructors-annotated comments-and-checker-panic concatenation-of-many-parts
-constant-alias-name constant-calls-function constant-false-tag-cast constant-from-plain-object
+constant-alias-name constants-of-a-type constant-calls-function constant-false-tag-cast constant-from-plain-object
 constant-held-function-call constant-initialiser-16 constant-initialiser-17 constant-kernel-budget
 constant-line-sites constant-long-text constant-names-function constant-record-lambda-field constant-undefined-field
 container-of-a-claimed-record container-reads convert cross-module-ref date-intl-model date-local-time date-objects
@@ -51,7 +51,7 @@ module-statements mono-defaults name-capture named-unknown-list narrow-translato
 narrowed-nilable-variant narrowed-to-nil narrowed-to-some-variants narrowing-filters narrowing-find
 negated-option-in-union-test nested-option never-nil-comparison nil-container-local nil-key-at-open-union
 nilable-assertions nilable-chain-calls nilable-chain-tag nilable-externals nilable-local-writes
-nilable-operand-of-or nilable-union-alias nilable-union-conditional nonnull-in-chain null-and-undefined-option
+member-of-an-undeclared-union nilable-operand-of-or nilable-union-alias nilable-union-conditional nonnull-in-chain null-and-undefined-option
 null-undef nullish-binder nullish-non-option-left number-literal-unions number-predicates-interpreted
 object-entries-records omitted-optional-argument omitted-undefined-argument opaque-entries open-function-types
 option-eq option-truthiness-if optional-chain-calls optional-chain-in-union-test optional-chain-tag
@@ -63,8 +63,8 @@ record-map-reads record-member-codec record-plain-map-reads reflection-on-const-
 regex-literal regex-match regex-match-all rest-params result-annotated-variant schema-nested-record
 schema-tagged-struct set-has set-spread-beside-a-nil shadowed-unknown-narrowing shadowing shared-member-variants
 splice-rebinding spread-merge-optional spread-with-an-empty-array string-includes string-or-array-unions
-string-or-date-union string-relational-comparison string-trim switch-default-only switch-scrutinee-once
-synthesized-names tag-of-a-claimed-variant tag-test-of-another-discriminant taken-nilable-elements
+string-or-date-union string-relational-comparison string-trim subset-of-a-named-union switch-default-only switch-scrutinee-once
+spread-of-a-variant synthesized-names tag-of-a-claimed-variant tag-of-the-target tag-test-of-another-discriminant taken-nilable-elements
 tested-claimed-nil text-cast-to-a-tag throw-values truthiness truthiness-of-narrowed-unions tuples
 typeof-of-narrowed-option typeof-value-in-constants unary-plus uncalled-local-function unchecked-element-as-unknown
 unchecked-index-names unchecked-index-uses undefined-initialised-local union-helper-names union-keyed-maps
