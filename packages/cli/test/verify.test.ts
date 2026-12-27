@@ -388,7 +388,7 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
 
   it("a theorem about a constant that was never compared with Node says so, and not when a compared function reads it (T-P6-411)", () => {
     const k = `v:${path}#k`
-    const withK = { ...mod, constants: [{ id: k, name: "k", exported: true, type: { k: "bool" }, value: { k: "bool", value: true, span: span(path, 204, 208) }, span: span(path, 200, 210) }] } as unknown as TsirModule
+    const withK = { ...mod, constants: [{ id: k, name: "k", exported: true, type: { k: "bool" }, value: { k: "lit", value: true, type: { k: "bool" }, span: span(path, 204, 208) }, span: span(path, 200, 210) }] } as unknown as TsirModule
     const of = (deps: string[]) => {
       const drt = { report: "pr.json", doc: { format: DRT_REPORT_FORMAT, modules: [{ path, tsirHash: moduleHash(withK) }], functions: [{ key: `v:${path}#g`, ok: 4, throw: 0, divergences: 0 }] } }
       const world = {
