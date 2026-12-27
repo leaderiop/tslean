@@ -27,6 +27,7 @@ touches:
   - "spec/README.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/013-tsl-report.md"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-024]
 evidence: []
