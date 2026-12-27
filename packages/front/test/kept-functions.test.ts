@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { extractProgram, type ExtractResult } from "../src/extract.ts"
+import { PROTOTYPE_PREFIX } from "../src/no-prototype.ts"
 import * as input from "./fixtures/kept-functions/input.ts"
 
 /** T-P6-440 (EL-COMP-007 §10): a function handed to a built-in counts as kept, and as called from anywhere, unless the catalogue says
@@ -31,11 +32,14 @@ beforeAll(() => {
 })
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
-const outcomes = async (name: string): Promise<(decl: string) => readonly [string | undefined, readonly string[] | undefined]> => {
+const extracted = async (name: string): Promise<ExtractResult> => {
   const own = join(dir, name)
   cpSync(join(FIXTURE, "tsconfig.json"), join(own, "tsconfig.json"))
   writeFileSync(join(own, "input.ts"), programOf(name))
-  const { outcomes: found }: ExtractResult = await extractProgram(join(own, "tsconfig.json"), { repoRoot: dir })
+  return extractProgram(join(own, "tsconfig.json"), { repoRoot: dir })
+}
+const outcomes = async (name: string): Promise<(decl: string) => readonly [string | undefined, readonly string[] | undefined]> => {
+  const { outcomes: found } = await extracted(name)
   return (decl) => {
     const one = found.find((o) => o.decl === `v:${name}/input.ts#${decl}`)
     return [one?.status, one?.codes]
@@ -78,5 +82,31 @@ describe("a function that something keeps, and an object without a prototype (T-
   })
   it.each(["inMap", "inFilter", "inSome", "inEvery", "inReduce", "inFrom", "inMapBeside", "groupsOnly"])("%s: a member that only calls its function refuses nothing", async (name) => {
     expect((await outcomes(name))(name)).toEqual(["extracted", []])
+  })
+})
+
+/** What `name` gives, and the one function in it. */
+const kept = (name: string): ((o: object) => boolean) => {
+  const given = (input as unknown as Record<string, (xs: readonly number[]) => unknown>)[name]!(name === "askConcat" || name === "askWith" ? ([() => true] as never) : [1])
+  const all = given instanceof Map ? [...(given as ReadonlyMap<string, unknown>).values()] : Array.isArray(given) ? (given as readonly unknown[]) : [given]
+  return all.at(-1) as (o: object) => boolean
+}
+
+describe("a function that something keeps, and an object from outside (T-P6-421, T-P6-440)", () => {
+  const entries = async (name: string): Promise<readonly (readonly [string, string])[]> => {
+    const { program, outcomes: found } = await extracted(name)
+    expect(found.filter((o) => o.status === "refused")).toEqual([])
+    return program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith(PROTOTYPE_PREFIX)).map((a) => [a.id, /ASSUMED\): (.*) can get to the `in` at/.exec(a.note)![1]!])
+  }
+  it.each(["askPush", "askUnshift", "askSplice", "askMapSet", "askConcat", "askWith", "askArrayOf", "askSeed", "askMapResult"])("%s: an entry for what the caller hands to it, and Node breaks it", async (name) => {
+    expect(await entries(name)).toEqual([[`${PROTOTYPE_PREFIX}${name}.1`, "the parameter `d`"]])
+    expect([kept(name)({}), kept(name)(Object.create(null) as object)]).toEqual([true, false])
+  })
+  it("askNamed: the entry is of the function that is kept", async () => {
+    expect(await entries("askNamed")).toEqual([[`${PROTOTYPE_PREFIX}asks.1`, "the parameter `d`"]])
+    expect([kept("askNamed")({}), kept("askNamed")(Object.create(null) as object)]).toEqual([true, false])
+  })
+  it.each(["onlyMap", "onlyFilter", "onlySome", "keptBeside"])("%s: no entry", async (name) => {
+    expect(await entries(name)).toEqual([])
   })
 })

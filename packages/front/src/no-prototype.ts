@@ -238,7 +238,8 @@ class Ways {
       }
       this.#visit(part, within).to.add(inside)
       if (part.type.k === "fn") {
-        shown = false
+        // The answers of a function that is written here come from where its body says.
+        if (part.k !== "lambda" && fn === undefined) shown = false
         inside.to.add(this.#anywhere)
         this.#anywhere.to.add(inside)
       }

@@ -1309,8 +1309,8 @@ every plain object in the value, however deep, has exactly `Object.prototype` as
 `Object.prototype` has its standard members only. A value comes from outside as
 
 - a parameter of a function that code outside the program can reach by its name, or of one that the program
-  holds as a value. The parameter of a callback written in the call of a built-in is not one: what the
-  built-in hands it is known;
+  holds as a value. The parameter of a callback of a built-in that only calls it (`facts.onlyCalls`, above) is not
+  one: what the built-in hands it is known. That of a function which `push` or `Map.set` keeps is one (T-P6-440);
 - what a call that shows no body answers: a function the program is given, a function of a package, a
   computation, and a built-in that calls such a function;
 - a constant of a library.

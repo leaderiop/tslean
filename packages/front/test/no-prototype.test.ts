@@ -193,7 +193,13 @@ describe("the ways of such an object, on hand-made TSIR", () => {
     const map = (fn: TsirExpr): TsirExpr => LINE(3, at({ k: "libCall", model: "lib:es/Array#prototype.map", form: null, receiver: at({ k: "array", items: [] }, { k: "array", elem: num, readonly: true }), args: [fn] }, UNKNOWN))
     expect(entries([["f", [ask(map(v("l:h", FN)))]]])).toEqual([["a:prototype.f.1", 3, "what a library function answers"]])
     expect(entries([["f", [ask(map(lambda("l:x", at(one, num))))]]])).toEqual([])
-    expect(entries([["f", [ask(at({ k: "libCall", model: "lib:es/JSON#parse", form: null, receiver: null, args: [at({ k: "lit", value: "1" }, { k: "str" })] }, UNKNOWN))]]])).toEqual([])
+    const parse = (...more: readonly TsirExpr[]): TsirExpr => LINE(3, at({ k: "libCall", model: "lib:es/JSON#parse", form: null, receiver: null, args: [at({ k: "lit", value: "1" }, { k: "str" }), ...more] }, UNKNOWN))
+    expect(entries([["f", [ask(parse())]]])).toEqual([])
+    // It may call a function that it keeps for all that is known (T-P6-440): one written here answers what its body says.
+    expect(entries([["f", [ask(parse(v("l:h", FN)))]]])).toEqual([["a:prototype.f.1", 3, "what a library function answers"]])
+    expect(entries([["f", [ask(parse(lambda("l:x", at(one, num))))]]])).toEqual([])
+    expect(entries([["f", [ask(parse(v("v:m.ts#g", FN)))]], ["g", [{ k: "return", value: at(one, num) } as TsirStmt]]])).toEqual([])
+    expect(entries([["f", [ask(parse(lambda("l:x", LINE(7, pkg([])))))]]])).toEqual([["a:prototype.f.1", 7, "what a library function answers"]])
   })
   it("in source order, one entry for each, also of a constant", () => {
     const both = LINE(2, at({ k: "array", items: [{ k: "item", value: LINE(5, pkg([])) }, { k: "item", value: LINE(3, pkg([])) }] }, UNKNOWN))

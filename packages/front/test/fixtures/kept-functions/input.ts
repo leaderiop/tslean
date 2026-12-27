@@ -86,3 +86,21 @@ export const inFrom = (xs: Xs, ds: readonly Dict[], f: (g: Groups) => number): r
 export const inMapBeside = (xs: Xs, ds: readonly Dict[], f: (g: Groups) => number): readonly number[] => { const n = f(Object.groupBy(xs, () => "a")); return ds.map((d) => (strIn(d) ? n : 0)) }
 /* Both in one callback: what the built-in gives to it is no result of another call. */
 export const groupsOnly = (xss: readonly Xs[]): readonly number[] => xss.map((xs) => Object.groupBy(xs, () => "a")).map((g) => g["a"]?.length ?? 0)
+
+/* The function that is kept asks (T-P6-421): whoever gets it back can hand it any object. */
+type AskDict = (d: Dict) => boolean
+const asks = (d: Dict): boolean => strIn(d)
+export const askPush = (): readonly AskDict[] => { const fs: AskDict[] = []; fs.push((d) => strIn(d)); return fs }
+export const askUnshift = (): readonly AskDict[] => { const fs: AskDict[] = []; fs.unshift((d) => strIn(d)); return fs }
+export const askSplice = (): readonly AskDict[] => { const fs: AskDict[] = []; fs.splice(0, 0, (d) => strIn(d)); return fs }
+export const askMapSet = (): ReadonlyMap<string, AskDict> => { const m = new Map<string, AskDict>(); m.set("a", (d) => strIn(d)); return m }
+export const askConcat = (fs: readonly AskDict[]): readonly AskDict[] => fs.concat((d: Dict) => strIn(d))
+export const askWith = (fs: readonly AskDict[]): readonly AskDict[] => fs.with(0, (d) => strIn(d))
+export const askArrayOf = (): readonly AskDict[] => Array.of<AskDict>((d) => strIn(d))
+export const askSeed = (xs: readonly number[]): AskDict => xs.reduce<AskDict>((f) => f, (d) => strIn(d))
+export const askNamed = (): readonly AskDict[] => { const fs: AskDict[] = []; fs.push(asks); return fs }
+export const askMapResult = (xs: readonly number[]): readonly AskDict[] => xs.map((): AskDict => (d) => strIn(d))
+export const onlyMap = (xs: readonly string[]): readonly boolean[] => xs.map((x) => strIn(x))
+export const onlyFilter = (xs: readonly number[]): readonly number[] => xs.filter((x) => strIn(x))
+export const onlySome = (xs: readonly number[]): boolean => xs.some((x) => strIn(x))
+export const keptBeside = (xs: readonly number[]): readonly (() => number)[] => { const fs: (() => number)[] = []; fs.push(() => xs.length); return fs }
