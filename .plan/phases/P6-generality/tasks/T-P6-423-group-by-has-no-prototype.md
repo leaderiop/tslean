@@ -11,6 +11,8 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/src/no-prototype.ts"
   - "packages/front/test/fixtures/no-prototype/**"
