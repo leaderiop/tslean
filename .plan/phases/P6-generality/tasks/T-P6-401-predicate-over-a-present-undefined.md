@@ -3,27 +3,30 @@ id: T-P6-401
 title: "A type predicate that says an optional key is never a present `undefined` is believed: a spread of the value gives the earlier key in Lean and `undefined` in Node"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-27T15:03Z
 size: S
 priority: critical-path
-depends_on: [T-P6-277, T-P6-262]
+depends_on: [T-P6-277]
 human_gate: null
 touches:
-  - "packages/front/src/lower/claimed-results.ts"
   - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/specs.ts"
   - "packages/front/test/predicate-over-a-present-undefined.test.ts"
   - "packages/front/test/fixtures/predicate-over-a-present-undefined/**"
   - "packages/translate/test/predicate-over-a-present-undefined.test.ts"
   - "packages/translate/test/fixtures/predicate-over-a-present-undefined/**"
+  - "packages/translate/test/recorded/**"
+  - "tests/translate-front-free-guard.test.ts"
+  - "vitest.config.ts"
   - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
   - "fixtures/README.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-444
 ---
 
 # T-P6-401 — a predicate over a key that may be `undefined`
@@ -65,3 +68,6 @@ Since `tsir/0.19` the two types are two records, and the field of `O` has the ma
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T15:03Z · obj-O1 · claimed (slice of O1)
+- The way: only a read of which keys a value has can tell the two types apart, and each needs an exact value. So a name read at a type that takes the marker from a key of its declared type is not exact there. `claimed-results.ts` is not touched: no value it admits is exact. The dependency on T-P6-262 is dropped: a result such a function claims is not exact either.

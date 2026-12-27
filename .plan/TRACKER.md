@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 199 |
-| `claimed` | 28 |
+| `todo` | 198 |
+| `claimed` | 29 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -874,7 +874,7 @@ Sizes: S = 419, M = 371, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-398](phases/P6-generality/tasks/T-P6-398-tag-of-the-target.md) | The union a value goes to decides its tag: a member with the tags of two unions is refused TSL-E500, and a union told apart by another property TSL-E512 | translate | M |  | T-P6-41, T-P6-164 |  | `claimed` | obj-O5 |
 | [T-P6-399](phases/P6-generality/tasks/T-P6-399-every-test-is-a-boolean.md) | A test that is not a boolean is emitted raw in a conditional spread (`...(x.o ? { b: x.o } : {})`), and Lean rejects the module | translate | S |  | T-P6-274 |  | `done` | obj-O6 |
 | [T-P6-400](phases/P6-generality/tasks/T-P6-400-record-narrowing-written-once.md) | The narrowing of a record inside a claimed type is written out on every path to it: the Lean text has a size exponential in the depth of the type | translate | M |  | — |  | `done` | obj-O7 |
-| [T-P6-401](phases/P6-generality/tasks/T-P6-401-predicate-over-a-present-undefined.md) | A type predicate that says an optional key is never a present `undefined` is believed: a spread of the value gives the earlier key in Lean and `undefined` in Node | front | S | ★ | T-P6-277, T-P6-262 |  | `todo` | — |
+| [T-P6-401](phases/P6-generality/tasks/T-P6-401-predicate-over-a-present-undefined.md) | A type predicate that says an optional key is never a present `undefined` is believed: a spread of the value gives the earlier key in Lean and `undefined` in Node | front | S | ★ | T-P6-277 |  | `claimed` | obj-O1 |
 | [T-P6-402](phases/P6-generality/tasks/T-P6-402-drt-mutation-result-keys.md) | The DRT mutation report has one key for all its results, and the key misses most of what a result depends on | drt | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-403](phases/P6-generality/tasks/T-P6-403-kept-oracle-builds.md) | A Lean program that was built from the same text is not built again: trial on ten test files, with a stop rule | process | M |  | — |  | `done` | obj-O2 |
 | [T-P6-404](phases/P6-generality/tasks/T-P6-404-tests-that-can-have-no-key.md) | 36 test files can have no key and always run: give each its own processes, folders, clock and repository, so that its result can be reused | process | M | ★ | — |  | `claimed` | obj-O7 |
