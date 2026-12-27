@@ -3,7 +3,7 @@ id: T-P6-430
 title: 'A thrown `Record<string, V>` is a `Map` in Lean: `throw { a: 1 }` and `throw new Map([["a", 1]])` are proved to throw the same value'
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T21:21Z
 size: S
@@ -68,7 +68,7 @@ The differential test reports the difference (27 of 60 cases of program `mp`), s
 - [x] `npx vitest run packages/translate/test/thrown-dictionary.test.ts packages/cli/test/drt-thrown-dictionary.test.ts` → exit 0, red before
 - [x] `dict (.int 1) ≠ map (.int 1)` is proved, and no case of the differential test diverges on either
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - The names of `recV` are Lean `String`s, which cannot hold a lone surrogate; a key of a dictionary can. `unitsToString` would make another name of it, which is false again.
@@ -114,3 +114,11 @@ The differential test reports the difference (27 of 60 cases of program `mp`), s
 - `rowName` in `Value.lean` took every value that decodes to a string (a `{shared}` with root `"a"`), and `fromJson` only `{utf16}`. Lean now asks for `utf16` too. The document is in `REJECTS`; its `#guard` fails with the old `rowName`.
 - EL-COMP-009 §7.4 says what the gate does not see of a thrown dictionary: the order of its keys, and an entry that is `undefined` in Node and missing in Lean. The exact JSON guards see both; `throwsUndefinedEntry` is new there.
 - `npx vitest run packages/tsir/test/value.test.ts packages/tsir/test/value.property.test.ts packages/translate/test/thrown-dictionary.test.ts packages/cli/test/drt-thrown-dictionary.test.ts` → 28 passed; `lake build TsLean` → 0 errors.
+
+### 2026-12-27T22:30Z · obj-O1-rev-430 · review → done
+- **Reproduced on main** (`c5717d7a1`), on the emitted text, axioms `propext` only: `dict (.int 1) = map (.int 1)` and, for `{}` and an empty `Map`, `dict0 (.int 1) = map0 (.int 1)`, both by `rfl`.
+- **Attacked** with four programs of my own (about 90 throwing functions, each at 1, 2 and 3; Node's `encodeUntyped` against the Lean value, and every pair of equal terms against Node): empty objects, integer-like, `__proto__`, `constructor`, `""` and sentinel keys, duplicates, `NaN`, infinities, `undefined`, lone surrogates alone, inside and around another object, lists, tuples, options, `Map`s, variants, generic records, classes, constants, `async`, rethrow by a call. What still differs from Node is stated in EL-COMP-009 §7.4 and is older than this task: `-0` is `0`, two fractions are one, a declared record is in declaration order, an optional `undefined` is absent.
+- **Findings, both closed in f0447b98b**: the Lean reader took a `{rec}` name that `fromJson` refuses; the gate does not see the order of the keys of a thrown dictionary, nor a lost `undefined` entry (§7.4 says so now).
+- **An open hole: the rule is not complete until T-P6-442.** `thr<T>(x: T) { throw x }` called with a `Map` first and a dictionary second still throws one Lean value for both, a `Map`: `encodeTypeInstance` (`packages/front/src/mono.ts`) gives `Record<string, V>` and `Map<string, V>` one instance. The same cause makes `"a" in un(new Map([["a", 1]]))` true in Lean and false in Node. It is on main without this task and is the front end's; T-P6-442 closes it.
+- **At its type** a dictionary and a `Map` stay one Lean type (`JsMap`): two functions that return one of each can be stated equal, and the TypeScript type says which is meant.
+- **Mutants of the reviewer** (`codec.ts`, `thrown-dictionary.test.ts`): the case `list` of `holdsPlain` is `false`; a `Map` of dictionaries is not looked into; every map is written by `encDict`: all 3 killed. 19 `{rec}` documents with odd names read alike by `fromJson` and by Lean.
