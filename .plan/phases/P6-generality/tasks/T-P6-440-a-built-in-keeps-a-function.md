@@ -25,7 +25,7 @@ touches:
   - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-024]
-evidence: ["commit a640c8134", "commit 617919f3a", "commit 520852d55"]
+evidence: ["commit e68bb5af8", "commit 7e9d8ac2b", "commit e68f0b6f8"]
 ccr: CCR-EL-471
 ---
 
@@ -99,6 +99,6 @@ Node answers `false`, for `[]` and for `[1]`. Lean proves `∀ xs, f xs ≠ pure
 - **Mutants by hand**: 11, all killed.
 - **Outputs**: `compare-outputs.mjs --base main` → 0 of 645 programs changed, 3 new, 0 gone.
 - **Added by the review**: `packages/translate/test/kept-functions.test.ts` in `SPAWNING_TESTS`; the first gate was red without it.
-- **Rebase**: the numbers of the revisions only (`spec/README.md` 1.449, EL-COMP-007 1.57), after T-P6-425.
+- **Rebase**: the numbers of the revisions only (`spec/README.md` 1.453, EL-COMP-007 1.57), after T-P6-425.
 - **Gate**: stopped at 4cf9e7691 on the coordinator's order, so that a joint gate runs once. Green there: documents, plan-state, source-rows, source-readers, static-steps, guards, lean-build, emission, drt-pr, lean-scenarios, report-claims, outcomes. **Not run by the review**: spec-readers, recorded-tsir, digest, cli-pins, the suites of front, translate and tsir, front-stress. The joint gate owes them.
 - **`packages/cli/test/analyze.test.ts`**: not run by the review (stopped in the queue). The author reports it green later, in the related run of T-P6-421, which holds this code. `pnpm check` is deferred to the sentinel (§9.2).
