@@ -200,6 +200,30 @@ describe.runIf(linux)("the commands", () => {
     expect(existsSync(path.join(store, "daily.json")), "main is still due").toBe(false)
   })
 
+  it("a file that is red alone and does not run again makes each command red, with no file left for vitest", () => {
+    // The load of the machine never comes in here: no guard is that high.
+    install()
+    const guard = path.join(root, "scripts/lib/check-slots.mjs")
+    const text = readFileSync(guard, "utf8")
+    expect(text).toContain("export const MAX_START_LOAD = 24\n")
+    writeFileSync(guard, text.replace("export const MAX_START_LOAD = 24\n", "export const MAX_START_LOAD = 1e9\n"))
+    put("tests/known-failures.json", "[]\n")
+    commit("known")
+    const settings = { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_MIN_FREE_GB: "0", TSL_PARTIAL_OK: "1" }
+    for (const command of [["scripts/test-record.mjs", "run", LEAF], ["scripts/run-check.mjs", "--tests-only", LEAF]]) {
+      put("packages/p/src/deep.ts", "export const deep = 7\n")
+      turnOn(store)
+      expect(node(command, settings)).toMatchObject({ status: 0 })
+      put("packages/p/src/deep.ts", "export const deep = 8\n")
+      const red = node(command, settings)
+      expect(red, red.text).toMatchObject({ status: 1 })
+      expect(red.text).toContain("0 reused, 0 ran alone, 0 run in vitest, 1 RED\n")
+      expect(red.text).toContain(`${LEAF} is red: it failed alone, see above`)
+      expect(red.text).toContain("expected 8 to be 7")
+      expect(greenCounts(red.text)).toBeNull()
+    }
+  })
+
   it("the full check hands the known failures to vitest", () => {
     install()
     put("tests/known-failures.json", JSON.stringify([{ id: `${LEAF} > t`, reason: "r", owner: "o", retiredBy: "T" }]))
