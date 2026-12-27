@@ -15,6 +15,7 @@ touches:
   - "scripts/run-check.mjs"
   - "scripts/lib/check-slots.mjs"
   - "scripts/lib/memory-scope.mjs"
+  - "scripts/lib/record-key.mjs"
   - "scripts/lib/test-record.mjs"
   - "scripts/test-record.mjs"
   - "scripts/lib/test-reuse.mjs"
