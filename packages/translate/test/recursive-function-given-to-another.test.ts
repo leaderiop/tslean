@@ -189,7 +189,7 @@ theorem down_spec {ε : Type} (k : Nat) (h : JsNum.safeInt k) :
   it("the lemma is stated for the functions and the parameters a recursive function is given to, and for no other", async () => {
     const lines = emitted(await fixture()).split("\n")
     expect(lines.filter((line) => line.startsWith("tsl_monotone "))).toEqual([
-      "tsl_monotone app {ε} (f _)", "tsl_monotone each {ε} (_ f)", "tsl_monotone givesOne {ε} (f _)", "tsl_monotone inner {ε} (f _)", "tsl_monotone listed (_ f)",
+      "tsl_monotone app {ε} (f _)", "tsl_monotone each {ε} (_ f)", "tsl_monotone givesOne {ε} (f _)", "tsl_monotone inner {ε} (f _)", "tsl_monotone listed {ε} (_ f)",
       "tsl_monotone several {ε} (_ f f)", "tsl_monotone viaAbsent {ε} (f _)", "tsl_monotone viaBoth {ε} (f _ f)", "tsl_monotone viaCarried {ε} (f _)", "tsl_monotone viaChanging {ε} (f _ _)",
       "tsl_monotone viaEither {ε} (f f _)", "tsl_monotone viaEven {ε} (f _)", "tsl_monotone viaOdd {ε} (_ f _)", "tsl_monotone viaFinally {ε} (f _)",
       "tsl_monotone viaFirst {ε} (f f _)", "tsl_monotone viaFourth {ε} (f f _)", "tsl_monotone viaFourthToo {ε} (f _)", "tsl_monotone viaInner {ε} (f _)",

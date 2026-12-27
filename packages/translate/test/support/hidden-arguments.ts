@@ -289,9 +289,10 @@ const DEFINED: readonly (readonly [RegExp, (calls: (...args: readonly string[]) 
   [/_prototype_findLastIndex_/, (f) => `do return ((← p0.zipIdx.reverse.findM? fun x => ${f("x.1", ".int x.2", "p0")}).map fun x => .int x.2).getD (.int (-1))`],
   [/_prototype_some_/, (f) => `p0.zipIdx.anyM fun x => ${f("x.1", ".int x.2", "p0")}`],
   [/_prototype_every_/, (f) => `p0.zipIdx.allM fun x => ${f("x.1", ".int x.2", "p0")}`],
-  [/_Array_prototype_forEach_/, (f) => `p0.zipIdx.forM fun x => ${f("x.1", ".int x.2", "p0")}`],
-  [/_Set_prototype_forEach_/, (f) => `(items p0).forM fun x => ${f("x", "x", "p0")}`],
-  [/_Map_prototype_forEach_/, (f) => `do ${f(".int 6", ".int 5", "p0")}`],
+  // What the callback gives is dropped, a `void` or not.
+  [/_(?:Readonly)?Array_prototype_forEach_/, (f) => `p0.zipIdx.forM fun x => do let _ ← ${f("x.1", ".int x.2", "p0")}; return ()`],
+  [/_Set_prototype_forEach_/, (f) => `(items p0).forM fun x => do let _ ← ${f("x", "x", "p0")}; return ()`],
+  [/_Map_prototype_forEach_/, (f) => `do let _ ← ${f(".int 6", ".int 5", "p0")}; return ()`],
   [/_prototype_reduce_/, (f, n) => (n === 3 ? `p0.zipIdx.foldlM (fun s x => ${f("s", "x.1", ".int x.2", "p0")}) p2` : `(p0.zipIdx.drop 1).foldlM (fun s x => ${f("s", "x.1", ".int x.2", "p0")}) (p0.headD (.int 0))`)],
   [/_prototype_reduceRight_/, (f) => `p0.zipIdx.reverse.foldlM (fun s x => ${f("s", "x.1", ".int x.2", "p0")}) p2`],
   [/_MapConstructor_groupBy_/, (f) => `do return (← p0.zipIdx.foldlM (fun (m : JsMap (List JsNum)) x => do let k := JsKey.num (← ${f("x.1", ".int x.2")}); return m.set k ((m.get k).getD [] ++ [x.1])) JsMap.empty)`],
