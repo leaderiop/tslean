@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-007 |
-> | Revision | 1.5 |
+> | Revision | 1.6 |
 > | Effective Date | 2026-12-17 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.6 (2026-12-27): CCR-EL-427 — T-P6-360: BEH-EL-025's closed list of core seams names the four modules `packages/translate/src/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/emit.ts`, `expr/ext-call.ts` and `expr/lib-call.ts`, in the place of that file. Nothing else reaches it, and no statement changes: twenty-five seams. |
 > | Change History | 1.5 (2026-12-26): CCR-EL-405 — T-P6-225: BEH-EL-025's closed list of core seams gains `packages/translate/src/held-types.ts` (the pass that gives each value the type it is held at, where a type predicate claims a field the value lacks, asks the translator adapter for the channels of a computation and for the value a row hands to its callback, `channelsIn`, `effectRowOf`, `handedByRow`), twenty-two seams. |
 > | Change History | 1.4 (2026-12-18): CCR-EL-341 — T-P5-17 (ADR-EL-016; EL-COMP-011 revision 1.13 §7): BEH-EL-027's sequential-only statement is kept: its gap paragraph becomes the enforced statement (every extracted declaration that builds or returns an Effect computation carries the located `realm` assumption `a:effect.sequential.<name>` whose note is EL-COMP-011 §7's statement verbatim, collected by the extraction beside the async adapter's `a:realm.4.<name>`). BEH-EL-025's closed list of core seams gains `packages/front/src/extract.ts` (it collects the adapter's assumption, `effectAssumptions`). |
 > | Change History | 1.3 (2026-12-18): CCR-EL-337 — T-P5-12 (ADR-EL-016, ADR-EL-014): BEH-EL-025's closed list of core seams gains the front end's package barrel `packages/front/src/index.ts`, which re-exports the adapter's `schemaInputDomains` (the parameters declared with an Effect Schema's decoded type, read from syntax) so that the CLI records each schema input domain in the TSIR manifest and the DRT run draws that parameter from its schema (twenty seams). |
@@ -91,8 +92,12 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   sequential-only assumption, `effectAssumptions`, T-P5-17) and
   `packages/front/src/diagnostics.ts` (the catalogue registers the adapter's
   codes, as for every lane); translator:
-  `packages/translate/src/expr.ts` (a `pkg:effect/` library call and
-  `yield*` are emitted by the adapter, `emitEffectCall`, `emitYieldStar`),
+  `packages/translate/src/expr/lib-call.ts` (a `pkg:effect/` library call is
+  emitted by the adapter, `emitEffectCall`),
+  `packages/translate/src/expr/emit.ts` (so is `yield*`, `emitYieldStar`),
+  `packages/translate/src/expr/call.ts` and
+  `packages/translate/src/expr/ext-call.ts` (a call in an Effect scope is
+  lifted into the defect channel, `effectCallLift`, or refused `TSL-E500`),
   `packages/translate/src/stmt.ts` (`throw` and `try` in an Effect scope are
   refused `TSL-E500`, `isEffectScope`), `packages/translate/src/convert.ts`
   (a conversion between Effect types is asked of the adapter,

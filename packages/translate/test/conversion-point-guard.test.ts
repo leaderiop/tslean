@@ -5,24 +5,25 @@ import { describe, expect, it } from "vitest"
 /** T-FLOW-07 source guard (D-02 Decision 8c; replaces the black-box `widening-flows.test.ts`, C01.5).
  *
  * Every conversion of a value to the type of the flow site it lands in is emitted by `convert.ts#conversion` and
- * applied by `convert.ts#applyConversion`; `expr.ts#emitExpr` asks and applies ONCE per expression. A second
+ * applied by `convert.ts#applyConversion`; `expr/emit.ts#emitExpr` asks and applies ONCE per expression. A second
  * record rebuild, or a second caller of the conversion API, would be a flow nobody enumerates (`programFlows`) or
  * checks (`analyzeExactness`). This guard keeps that second point from appearing:
  *  - R1: the record-rebuild form (a `let`-bound term then an ascribed anonymous structure, in one template literal)
  *    occurs only in `convert.ts`;
  *  - R2: the conversion API (`conversion(`, `applyConversion(`, and the deleted `coerceValue` / `coerceTo` /
  *    `rebuildRecord`) is referenced only from `convert.ts`, plus exactly one `conversion(` and one
- *    `applyConversion(` call in `expr.ts`, the first inside `landingClaims`, which says how a value lands (T-P6-232), the second
- *    inside `emitExpr`, which asks it once, and one `conversion(` in `model-run.ts#converts`: the
+ *    `applyConversion(` call in `expr/`, the first inside `landing.ts#landingClaims`, which says how a value lands (T-P6-232), the second
+ *    inside `emit.ts#emitExpr`, which asks it once, and one `conversion(` in `model-run.ts#converts`: the
  *    reference run emits nothing, it asks whether an operand of a tested `||` or `&&` has a conversion, as the emission
  *    then tests each operand where it is held (T-P6-203);
  *  - R3: the flow-site lookup `siteOf(` (the translator's only read of a site's target type) is called only from
- *    `expr.ts#emitExpr` and `stmt.ts#emitKeptIndex` (the declared-index keep-option identity case), and from
- *    `expr.ts#checkedClaims` and `model-run.ts#landingOf`. `checkedClaims` emits nothing: it gives the reference run the answer of
+ *    `expr/emit.ts#emitExpr` and `stmt.ts#emitKeptIndex` (the declared-index keep-option identity case), and from
+ *    `expr/landing.ts#checkedClaims` and `model-run.ts#landingOf`. `checkedClaims` emits nothing: it gives the reference run the answer of
  *    `landingClaims`, by which it judges a value (T-P6-232). `landingOf` asks whether the
- *    emission checks a read narrowed to a nil or passes its option on (T-P6-180). `expr.ts#landsUnchanged` emits nothing either: it
+ *    emission checks a read narrowed to a nil or passes its option on (T-P6-180). `expr/landing.ts#landsUnchanged` emits nothing either: it
  *    asks whether a conditional lands in the one before it as it is, by `landingClaims` again, so that both are one chain (T-P6-234).
- * Counts and enclosing functions are pinned, so renaming a helper cannot make the guard vacuous. */
+ * Counts and enclosing functions are pinned, so renaming a helper cannot make the guard vacuous. A file is named by its path under
+ * `packages/translate/src`: a module of a directory is not the file of the same name above it (T-P6-360). */
 
 /** If a regular-expression literal starts at `i` (a `/` after an operator, bracket or the start, not a comment),
  * the index after it; otherwise `undefined`. Needed because a regex such as `/^[\w.']+$/` holds quotes. */
@@ -131,16 +132,16 @@ const CONVERT = "convert.ts"
  * is added here only with a reason, and the allow list is reviewed with this test. */
 const R1_ALLOWED: readonly string[] = [CONVERT]
 
-/** The expected callers of each conversion API name outside `convert.ts`: `file#function` entries, one per call.
+/** The expected callers of each conversion API name outside `convert.ts`: `path#function` entries, one per call.
  * `effect.ts#parameterOf` (T-P6-258): the value a row of `Effect` hands to its callback is no expression of the TSIR, so it is at
  * no flow site and `emitExpr` never meets it; the one catalogue still says how it converts. `external-operands.ts#checkedOperands`
  * (T-P6-293): an element of a tuple, or a value at an index, that a library member hands to its callback is none either. */
 const R2_EXTERNAL: Readonly<Record<string, readonly string[]>> = {
-  "conversion(": ["effect.ts#parameterOf", "expr.ts#landingClaims", "external-operands.ts#checkedOperands", "model-run.ts#converts"],
-  "applyConversion(": ["expr.ts#emitExpr"],
+  "conversion(": ["effect.ts#parameterOf", "expr/landing.ts#landingClaims", "external-operands.ts#checkedOperands", "model-run.ts#converts"],
+  "applyConversion(": ["expr/emit.ts#emitExpr"],
 }
 const R2_BANNED_OUTSIDE = ["coerceValue", "coerceTo", "rebuildRecord"] as const
-const R3_EXTERNAL: readonly string[] = ["expr.ts#emitExpr", "expr.ts#checkedClaims", "expr.ts#landsUnchanged", "stmt.ts#emitKeptIndex", "model-run.ts#landingOf"]
+const R3_EXTERNAL: readonly string[] = ["expr/emit.ts#emitExpr", "expr/landing.ts#checkedClaims", "expr/landing.ts#landsUnchanged", "stmt.ts#emitKeptIndex", "model-run.ts#landingOf"]
 
 /** The name of the top-level `function` declaration that encloses `offset` in comment-stripped source. */
 export function enclosingFunction(stripped: string, offset: number): string {
@@ -207,10 +208,9 @@ const lineOf = (stripped: string, offset: number): number => stripped.slice(0, o
 /** Violations of R1-R3 in one translator source file (`file` is its path relative to `packages/translate/src`). */
 export function violationsIn(file: string, source: string): string[] {
   const stripped = withoutComments(source)
-  const base = path.basename(file)
   const found: string[] = []
 
-  if (!R1_ALLOWED.includes(base)) {
+  if (!R1_ALLOWED.includes(file)) {
     for (const template of templateLiterals(stripped)) {
       if (/\blet [A-Za-z_]\w* := /.test(template.text) && /\s\}\s*:\s/.test(template.text)) {
         found.push(`${file}:${lineOf(stripped, template.at)}: R1 record-rebuild form outside convert.ts`)
@@ -218,35 +218,35 @@ export function violationsIn(file: string, source: string): string[] {
     }
   }
 
-  if (base !== CONVERT) {
+  if (file !== CONVERT) {
     for (const name of R2_BANNED_OUTSIDE) {
       for (const at of occurrences(stripped, name)) found.push(`${file}:${lineOf(stripped, at)}: R2 \`${name}\` outside convert.ts`)
     }
     for (const [name, allowed] of Object.entries(R2_EXTERNAL)) {
       const seen: string[] = []
       for (const at of occurrences(stripped, name)) {
-        const where = `${base}#${enclosingFunction(stripped, at)}`
+        const where = `${file}#${enclosingFunction(stripped, at)}`
         seen.push(where)
         if (!allowed.includes(where)) found.push(`${file}:${lineOf(stripped, at)}: R2 \`${name}\` called from ${where}`)
       }
-      for (const where of allowed.filter((w) => w.startsWith(`${base}#`))) {
+      for (const where of allowed.filter((w) => w.startsWith(`${file}#`))) {
         const count = seen.filter((s) => s === where).length
         if (count !== 1) found.push(`${file}: R2 expected exactly one \`${name}\` in ${where}, found ${count}`)
       }
-      if (seen.length > 0 && !allowed.some((w) => w.startsWith(`${base}#`))) {
+      if (seen.length > 0 && !allowed.some((w) => w.startsWith(`${file}#`))) {
         found.push(`${file}: R2 \`${name}\` appears in a file that may not call it`)
       }
     }
   }
 
-  if (base !== CONVERT) {
+  if (file !== CONVERT) {
     const seen: string[] = []
     for (const at of occurrences(stripped, "siteOf(")) {
-      const where = `${base}#${enclosingFunction(stripped, at)}`
+      const where = `${file}#${enclosingFunction(stripped, at)}`
       seen.push(where)
       if (!R3_EXTERNAL.includes(where)) found.push(`${file}:${lineOf(stripped, at)}: R3 \`siteOf(\` called from ${where}`)
     }
-    for (const where of R3_EXTERNAL.filter((w) => w.startsWith(`${base}#`))) {
+    for (const where of R3_EXTERNAL.filter((w) => w.startsWith(`${file}#`))) {
       const count = seen.filter((s) => s === where).length
       if (count !== 1) found.push(`${file}: R3 expected exactly one \`siteOf(\` in ${where}, found ${count}`)
     }
@@ -262,7 +262,19 @@ const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   // T-P6-134: `leanKey` tells whether a type predicate narrows the elements of a `filter` to another Lean type (a
   // type-identity query, as in `effect.ts`: the narrowing converts nothing). T-P6-255: `restMarks` is the other half of that query: whether
   // two functions of one Lean type take their arguments in the same way.
-  "expr.ts": ["applyConversion", "conversion", "leanKey", "NARROW_FAIL", "restMarks", "siteOf", "spreadPresentAt", "spreadReadAt", "ConversionSite"],
+  "expr/type-relations.ts": ["leanKey", "restMarks"],
+  "expr/absentable.ts": ["NARROW_FAIL"],
+  "expr/call.ts": ["NARROW_FAIL"],
+  "expr/element-narrowing.ts": ["NARROW_FAIL"],
+  "expr/emit.ts": ["applyConversion", "siteOf"],
+  "expr/field.ts": ["NARROW_FAIL"],
+  "expr/landing.ts": ["conversion", "siteOf", "ConversionSite"],
+  "expr/logic.ts": ["NARROW_FAIL"],
+  "expr/narrowing.ts": ["NARROW_FAIL"],
+  "expr/plain-object.ts": ["NARROW_FAIL"],
+  "expr/spread-merge.ts": ["spreadPresentAt", "spreadReadAt"],
+  "expr/tags.ts": ["NARROW_FAIL"],
+  "expr/tuple.ts": ["NARROW_FAIL"],
   "stmt.ts": ["declaredIndexKeepsOption", "keptIndexConversion", "siteOf"],
   // T-P5-03b: the Effect adapter asks whether two channels are one Lean type (a type-identity query, not the conversion
   // API: it embeds a channel only when it is the same type or `never`, and the success value converts at its flow site).
@@ -278,11 +290,10 @@ const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
 
 /** Violations of the import closure in one translator source file. */
 export function importViolationsIn(file: string, source: string): string[] {
-  const base = path.basename(file)
-  if (base === CONVERT) return []
+  if (file === CONVERT) return []
   const stripped = withoutComments(source)
   const found: string[] = []
-  const allowed = CONVERT_IMPORTS[base] ?? []
+  const allowed = CONVERT_IMPORTS[file] ?? []
   const fromConvert = /\b(import|export)\s+(type\s+)?(\*(?:\s+as\s+\w+)?|\{[^}]*\}|\w+)\s+from\s+["'][^"']*\/convert(?:\.[cm]?[jt]s)?["']/g
   for (const match of stripped.matchAll(fromConvert)) {
     const where = `${file}:${lineOf(stripped, match.index ?? 0)}`
@@ -293,7 +304,7 @@ export function importViolationsIn(file: string, source: string): string[] {
       for (const part of match[3]!.slice(1, -1).split(",").map((x) => x.trim()).filter((x) => x !== "")) {
         const name = part.replace(/^type\s+/, "")
         if (/\sas\s/.test(name)) found.push(`${where}: import closure: alias \`${name}\` of a convert.ts export`)
-        else if (!allowed.includes(name)) found.push(`${where}: import closure: ${base} may not import \`${name}\` from convert.ts`)
+        else if (!allowed.includes(name)) found.push(`${where}: import closure: ${file} may not import \`${name}\` from convert.ts`)
       }
     }
   }
@@ -307,7 +318,7 @@ describe("one conversion point (T-FLOW-07, D-02 Decision 8c)", () => {
 
   it("scans the translator sources", () => {
     expect(files.length).toBeGreaterThan(10)
-    for (const name of [CONVERT, "expr.ts", "stmt.ts"]) expect(files.some((f) => f.endsWith("/" + name)), name).toBe(true)
+    for (const name of [CONVERT, "expr.ts", "expr/emit.ts", "expr/landing.ts", "stmt.ts"]) expect(files.map(relative), name).toContain(name)
   })
 
   it("`packages/translate/src` has one record rebuild, one conversion call and one site read (R1, R2, R3)", () => {
@@ -329,9 +340,9 @@ describe("one conversion point (T-FLOW-07, D-02 Decision 8c)", () => {
     expect(occurrences(stripped, "function conversion(").length + occurrences(stripped, "conversion(").length).toBeGreaterThan(0)
     expect(/export function conversion\(/.test(stripped) && /export function applyConversion\(/.test(stripped)).toBe(true)
     // landingClaims is where the conversion is asked for, and emitExpr where it is applied: the enclosing-function parser finds it.
-    const expr = withoutComments(readFileSync(path.join(srcRoot, "expr.ts"), "utf8"))
-    expect(occurrences(expr, "conversion(").map((at) => enclosingFunction(expr, at))).toEqual(["landingClaims"])
-    expect(occurrences(expr, "applyConversion(").map((at) => enclosingFunction(expr, at))).toEqual(["emitExpr"])
+    const [landing, emit] = ["expr/landing.ts", "expr/emit.ts"].map((file) => withoutComments(readFileSync(path.join(srcRoot, file), "utf8"))) as [string, string]
+    expect(occurrences(landing, "conversion(").map((at) => enclosingFunction(landing, at))).toEqual(["landingClaims"])
+    expect(occurrences(emit, "applyConversion(").map((at) => enclosingFunction(emit, at))).toEqual(["emitExpr"])
   })
 
   it("the detector flags a second rebuild and a second `conversion(` call (guard is live)", () => {
@@ -345,9 +356,12 @@ describe("one conversion point (T-FLOW-07, D-02 Decision 8c)", () => {
     expect(found.filter((f) => f.includes("R1")).length).toBe(1)
     expect(found.filter((f) => f.includes("R2") && f.includes("conversion(")).length).toBeGreaterThanOrEqual(2)
     expect(found.some((f) => f.includes("coerceTo"))).toBe(true)
-    // a second `conversion(` inside expr.ts itself (right function name, wrong count; or another function) is flagged
-    const inExpr = "function landingClaims() { conversion(a); conversion(b) }\nexport function emitExpr() { applyConversion(a, b) }\nfunction other() { conversion(c) }"
-    expect(violationsIn("expr.ts", inExpr).length).toBeGreaterThanOrEqual(2)
+    // a second `conversion(` inside expr/landing.ts itself (right function name, wrong count; or another function) is flagged
+    const inLanding = "function landingClaims() { conversion(a); conversion(b); siteOf(c) }\nfunction other() { conversion(c) }"
+    expect(violationsIn("expr/landing.ts", inLanding).filter((f) => f.includes("R2")).length).toBeGreaterThanOrEqual(2)
+    // the right function in another module of the directory, or in a file of the same name elsewhere, is flagged
+    expect(violationsIn("expr/field.ts", "export function emitExpr() { return applyConversion(a, b, c) }").length).toBeGreaterThanOrEqual(1)
+    expect(violationsIn("adapters/emit.ts", "export function emitExpr() { return applyConversion(a, b, c) }").length).toBeGreaterThanOrEqual(1)
     expect(violationsIn("stmt.ts", "function emitStmt() { return siteOf(f, e) }").length).toBeGreaterThanOrEqual(1)
   })
 
@@ -371,7 +385,8 @@ describe("one conversion point (T-FLOW-07, D-02 Decision 8c)", () => {
   it("the import closure flags a namespace import, an alias, a re-export, a dynamic import and an unlisted name", () => {
     expect(importViolationsIn("other.ts", "import * as cv from './convert.ts'")).toHaveLength(1)
     expect(importViolationsIn("other.ts", "import { conversion as c } from './convert.ts'").length).toBeGreaterThanOrEqual(1)
-    expect(importViolationsIn("expr.ts", "import { conversion as c } from './convert.ts'")).toHaveLength(1)
+    expect(importViolationsIn("expr/landing.ts", "import { conversion as c } from '../convert.ts'")).toHaveLength(1)
+    expect(importViolationsIn("expr/field.ts", "import { conversion } from '../convert.ts'")).toHaveLength(1)
     expect(importViolationsIn("other.ts", "export { conversion } from './convert.ts'")).toHaveLength(1)
     expect(importViolationsIn("other.ts", "const m = await import('./convert.ts')")).toHaveLength(1)
     expect(importViolationsIn("stmt.ts", "import { applyConversion } from './convert.ts'")).toHaveLength(1)

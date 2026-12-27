@@ -88,7 +88,10 @@ const EFFECT_SEAMS: Readonly<Record<string, string>> = {
   "packages/front/src/types/structural.ts": "the record of a data-class type is registered by the adapter",
   "packages/translate/src/codec.ts": "a record field of an Effect type has no tsl-value/0 codec (`mentionsEffect`)",
   "packages/translate/src/convert.ts": "a conversion between Effect types is asked of the adapter (`effectConversion`)",
-  "packages/translate/src/expr.ts": "a `pkg:effect/` library call and `yield*` are emitted by the adapter",
+  "packages/translate/src/expr/call.ts": "a call in an Effect scope is lifted by the adapter, or refused (`isEffectScope`, `effectCallLift`)",
+  "packages/translate/src/expr/emit.ts": "`yield*` is emitted by the adapter",
+  "packages/translate/src/expr/ext-call.ts": "an external call in an Effect scope is refused TSL-E500 (`isEffectScope`)",
+  "packages/translate/src/expr/lib-call.ts": "a `pkg:effect/` library call is emitted by the adapter",
   "packages/translate/src/held-types.ts": "the pass that types a value by what it holds asks the adapter for the channels of a computation and for what a row hands to its callback (`channelsIn`, `effectRowOf`, `handedByRow`, T-P6-225)",
   "packages/translate/src/oracle.ts": "an Effect-typed parameter or result has no oracle codec (`mentionsEffect`)",
   "packages/translate/src/stmt.ts": "`throw`/`try` in an Effect scope is refused TSL-E500 (an exception there is a defect)",
@@ -146,7 +149,7 @@ describe("T-P5-08 INV-EL-021: the core models no library; Effect lives in its ad
     expect(importersOf("packages/front/src/registry/effect.ts")).toEqual(["packages/front/src/adapters/effect.ts", "packages/front/src/ownership/external.ts"])
     expect(importersOf("packages/drt/src/effect.ts")).toEqual(["packages/drt/src/effect-gate.ts", "packages/drt/src/tsrunner.ts"])
     expect(importersOf("packages/drt/src/effect-gate.ts")).toEqual(["packages/drt/src/run.ts"])
-    expect(importersOf("packages/translate/src/effect.ts")).toEqual(["packages/translate/src/convert.ts", "packages/translate/src/expr.ts", "packages/translate/src/held-types.ts", "packages/translate/src/stmt.ts"])
+    expect(importersOf("packages/translate/src/effect.ts")).toEqual(["packages/translate/src/convert.ts", "packages/translate/src/expr/call.ts", "packages/translate/src/expr/emit.ts", "packages/translate/src/expr/ext-call.ts", "packages/translate/src/expr/lib-call.ts", "packages/translate/src/held-types.ts", "packages/translate/src/stmt.ts"])
   })
 
   it("only the closed list of core seams reaches Effect (imports the adapter, spells its ids, codes or name)", () => {

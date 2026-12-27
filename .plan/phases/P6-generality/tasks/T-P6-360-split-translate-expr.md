@@ -3,7 +3,7 @@ id: T-P6-360
 title: "Split `translate/src/expr.ts` (4,350 lines) into one module per kind of expression, without changing one byte of output"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: obj-O2
 claimed_at: 2026-12-27T00:50Z
 size: L

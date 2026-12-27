@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readFileSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
@@ -139,22 +139,28 @@ describe("no program the repository holds applies an Option-typed head (T-FLOW-1
 })
 
 describe("the unwrap has one home (T-FLOW-17)", () => {
-  const source = withoutComments(readFileSync(join(REPO, "packages/translate/src/expr.ts"), "utf8"))
-  const count = (needle: string): number => source.split(needle).length - 1
+  const SRC = join(REPO, "packages/translate/src")
+  const under = (dir: string): readonly string[] =>
+    readdirSync(join(SRC, dir), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? under(join(dir, f.name)) : f.name.endsWith(".ts") ? [join(dir, f.name)] : []))
+  const sources = new Map(under("").map((f) => [f, withoutComments(readFileSync(join(SRC, f), "utf8"))]))
+  const count = (needle: string): number => [...sources.values()].reduce((n, source) => n + source.split(needle).length - 1, 0)
 
-  it("`optionCallee(` and `assertCalleeApplicable(` are each defined once and called once, both inside `case \"call\"`", () => {
+  it("`optionCallee(` and `assertCalleeApplicable(` are each defined once and called once, both inside `emitCall`", () => {
     for (const name of ["optionCallee", "assertCalleeApplicable"]) {
       expect(count(`function ${name}(`), `${name} definitions`).toBe(1)
       expect(count(`${name}(`), `${name} uses`).toBe(2)
     }
-    const caseCall = source.slice(source.indexOf('case "call": {'), source.indexOf('case "libCall": {'))
+    const call = sources.get("expr/call.ts")!
+    const from = call.indexOf("export function emitCall(")
+    expect(from).toBeGreaterThan(-1)
+    const caseCall = call.slice(from, call.indexOf("\n}\n", from))
     expect(caseCall).toContain("optionCallee(callee, ctx)")
     expect(caseCall).toContain("assertCalleeApplicable(callee, unwrapped !== undefined, ctx)")
   })
 
   it("no application is built from a callee reference anywhere else in the translator", () => {
-    const files = ["expr.ts", "stmt.ts", "funs.ts", "convert.ts", "loops.ts", "facade.ts", "backward-mode.ts"]
-    const applications = files.flatMap((f) => [...withoutComments(readFileSync(join(REPO, "packages/translate/src", f), "utf8")).matchAll(/ctx\.lean\.ref\(callee\)|ctx\.lean\.ref\(String\(expr\.callee\)\)/g)].map(() => f))
-    expect(applications).toEqual(["expr.ts"])
+    const applications = [...sources].flatMap(([f, source]) => [...source.matchAll(/ctx\.lean\.ref\(callee\)|ctx\.lean\.ref\(String\(expr\.callee\)\)/g)].map(() => f))
+    expect(sources.size).toBeGreaterThan(60)
+    expect(applications).toEqual(["expr/call.ts"])
   })
 })

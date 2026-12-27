@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.22 |
+> | Revision       | 1.23 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.23 (2026-12-27): CCR-EL-427 — T-P6-360 (EL-BEH-007 revision 1.6): INV-EL-021's closed list of core seams names the four modules `packages/translate/src/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/emit.ts`, `expr/ext-call.ts` and `expr/lib-call.ts`, in the place of that file. Nothing else reaches it, and no statement changes: twenty-five seams. |
 > | Change History | 1.22 (2026-12-26): CCR-EL-405 — T-P6-225 (EL-BEH-007 revision 1.5): INV-EL-021's closed list of core seams gains `packages/translate/src/held-types.ts` (the pass that gives each value the type it is held at asks the Effect adapter for the channels of a computation and for the value a row hands to its callback). |
 > | Change History | 1.21 (2026-12-19): CCR-EL-314 — T-P6-54 (H-17 / D-17, realm.8; EL-COMP-007 revision 1.32 §10): INV-EL-015's count becomes eight, `a:realm.1` … `a:realm.8`; the eighth assumption is that a run's local-time operations read one host time-zone offset function, unchanged during the run, with LocalTime and UTC as ECMA-262 §21.4.1.25-26 specify, and a local-time member call of `Date` records a located `a:realm.8.<name>.<n>`. |
 > | Change History | 1.20 (2026-12-18): CCR-EL-341 — T-P5-17 (ADR-EL-016; EL-BEH-007 revision 1.4): INV-EL-021's closed list of core seams gains `packages/front/src/extract.ts` (it collects the Effect adapter's located sequential-only assumption `a:effect.sequential.<name>`, `effectAssumptions`, EL-COMP-011 §7). |
@@ -558,7 +559,9 @@ of each): `packages/front/src/lower/expr.ts`, `packages/front/src/lower/gen.ts`,
 `packages/front/src/types/structural.ts`, `packages/front/src/types/map-type.ts`,
 `packages/front/src/ownership/external.ts`, `packages/front/src/diagnostics.ts`,
 `packages/front/src/index.ts`, `packages/front/src/extract.ts`,
-`packages/translate/src/expr.ts`, `packages/translate/src/stmt.ts`,
+`packages/translate/src/expr/call.ts`, `packages/translate/src/expr/emit.ts`,
+`packages/translate/src/expr/ext-call.ts`, `packages/translate/src/expr/lib-call.ts`,
+`packages/translate/src/stmt.ts`,
 `packages/translate/src/convert.ts`, `packages/translate/src/held-types.ts`,
 `packages/translate/src/types.ts`,
 `packages/translate/src/codec.ts`, `packages/translate/src/oracle.ts`,
