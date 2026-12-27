@@ -249,7 +249,8 @@ describe("the door for one start (start.ts)", { timeout: 60_000 }, () => {
   it("a lean that holds the output of a lake that is gone ends at once, and lake's answer arrives", async () => {
     const pids = pidFile()
     const lake = fakeLake(`#!/bin/sh\n/bin/sh -c 'echo $$ >> ${pids}; while :; do :; done' &\nwhile [ ! -s ${pids} ]; do :; done\necho answer\nexit 3\n`)
-    const lean = DOORS[1].over({ path: lake, source: "TSL_LAKE" })
+    // The limit is only for a fault: the call would wait for the output as long as it is open.
+    const lean = boundedToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 20_000 })
     const answer = { exit: 3, diagnostics: [], lines: ["answer"] }
     expect(lean.build(dir, [])).toEqual(answer)
     expect(await lean.buildAsync!(dir, [])).toEqual(answer)
