@@ -4,7 +4,7 @@ title: "One shared runner for hand-made mutants that keeps the test process warm
 phase: P6
 lane: process
 status: claimed
-owner: wf199-impl-T-P6-392
+owner: obj-O3
 claimed_at: 2026-12-27T01:24Z
 size: M
 priority: critical-path
@@ -52,3 +52,6 @@ Agents ran 695 scripts of this kind in a day, each written again, with a new tes
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T01:52Z · obj-O3 · claimed → claimed
+- Did: takeover. obj-O3 owns this task from here; wf199-impl-T-P6-392 has ended and left scripts/hand-mutants.mjs uncommitted in ../tsl-T-P6-392 (branch tsl/T-P6-392-hand-mutant-runner), which obj-O3 commits and continues.
