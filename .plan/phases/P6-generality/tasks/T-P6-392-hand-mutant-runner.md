@@ -3,7 +3,7 @@ id: T-P6-392
 title: "One shared runner for hand-made mutants that keeps the test process warm"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: obj-O3
 claimed_at: 2026-12-27T01:24Z
 size: M

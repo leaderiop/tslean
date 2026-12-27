@@ -377,6 +377,7 @@ export const SPAWNING_TESTS = [
   "tests/check-fixture-types.test.ts",
   "tests/check-plan.test.ts",
   "tests/check-slots.test.ts",
+  "tests/hand-mutants.test.ts",
   "tests/heavy-queue.test.ts",
   "tests/load-flakes.test.ts",
   "tests/check-step-10-adapter.test.ts",
