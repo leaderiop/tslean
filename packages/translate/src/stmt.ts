@@ -142,34 +142,58 @@ function written(id: string, stmts: readonly TsirStmt[]): Written {
  * an assignment at or below it, a binder (`let`, `for...of`, `catch`, a lambda's parameter), a lambda's capture? The switch
  * has no default, so a new kind of statement does not compile until it says whether it holds a local's id. */
 export function mentionsLocal(node: TsirExpr | readonly TsirStmt[], id: string): boolean {
+  return namesOneOf(node, new Set([id]))
+}
+
+/** {@link mentionsLocal}, for any of `ids`: one walk whatever their number. */
+function namesOneOf(node: TsirExpr | readonly TsirStmt[], ids: ReadonlySet<string>): boolean {
+  if (Array.isArray(node)) return (node as readonly TsirStmt[]).some((s) => meet(localsOf(s), ids))
   let found = false
-  const visitor = {
-    stmt: (s: TsirStmt): void => { if (stmtNames(s, id)) found = true },
-    expr: (e: TsirExpr): void => { if (exprNames(e, id)) found = true },
-  }
-  if (Array.isArray(node)) walkStmts(node as readonly TsirStmt[], visitor)
-  else walkExpr(node as TsirExpr, visitor)
+  walkExpr(node as TsirExpr, {
+    stmt: (s) => { if (!found) found = stmtNames(s).some((id) => ids.has(id)) },
+    expr: (e) => { if (!found) found = exprNames(e).some((id) => ids.has(id)) },
+  })
   return found
 }
 
-/** Does the statement itself name the local, outside its expressions and nested blocks (`mentionsLocal` walks those)? */
-function stmtNames(s: TsirStmt, id: string): boolean {
+function meet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  const [few, many] = a.size < b.size ? [a, b] : [b, a]
+  for (const id of few) if (many.has(id)) return true
+  return false
+}
+
+const localsMemo = new WeakMap<TsirStmt, ReadonlySet<string>>()
+/** The ids `stmt` names at any depth, read off once: each local of a block asks each statement after it. */
+function localsOf(stmt: TsirStmt): ReadonlySet<string> {
+  const known = localsMemo.get(stmt)
+  if (known !== undefined) return known
+  const ids = new Set<string>()
+  walkStmts([stmt], {
+    stmt: (s) => stmtNames(s).forEach((id) => ids.add(id)),
+    expr: (e) => exprNames(e).forEach((id) => ids.add(id)),
+  })
+  localsMemo.set(stmt, ids)
+  return ids
+}
+
+/** The ids the statement itself names, outside its expressions and nested blocks (`mentionsLocal` walks those). */
+function stmtNames(s: TsirStmt): readonly string[] {
   switch (s.k) {
-    case "let": return s.id === id
-    case "assign": return placeRootId(s.target) === id
-    case "forOf": return s.binding === id
-    case "try": return s.catchBinding === id
-    case "expr": case "if": case "switch": case "loop": case "break": case "continue": case "return": case "throw": case "genBlock": return false
+    case "let": return [s.id]
+    case "assign": return [placeRootId(s.target)]
+    case "forOf": return [s.binding]
+    case "try": return s.catchBinding === null ? [] : [s.catchBinding]
+    case "expr": case "if": case "switch": case "loop": case "break": case "continue": case "return": case "throw": case "genBlock": return []
   }
 }
 
-/** Does the expression itself name the local, outside its operands? */
-function exprNames(e: TsirExpr, id: string): boolean {
+/** The ids the expression itself names, outside its operands. */
+function exprNames(e: TsirExpr): readonly string[] {
   switch (e.k) {
-    case "var": return e.ref === id
-    case "call": return e.callee === id
-    case "lambda": return e.params.some((p) => p.id === id) || e.captures.some((c) => c === id)
-    default: return false
+    case "var": return [e.ref]
+    case "call": return [e.callee]
+    case "lambda": return [...e.params.map((p) => p.id), ...e.captures]
+    default: return []
   }
 }
 
@@ -520,6 +544,37 @@ function carriedError(names: readonly string[], ctx: DeclarationScope): string {
   return names.map((name) => types.get(name) ?? name).join()
 }
 
+interface Declared {
+  readonly local: string
+  readonly value: TsirExpr
+}
+const declaredMemo = new WeakMap<object, WeakMap<TsirStmt, readonly Declared[]>>()
+/** The locals declared in `stmt` at any depth that take a value with functions, in the order of the run: a name can come again in
+ * another block. */
+function functionsDeclared(stmt: TsirStmt, ctx: DeclarationScope): readonly Declared[] {
+  const types = declsOf(ctx)
+  const memo = declaredMemo.get(types) ?? new WeakMap<TsirStmt, readonly Declared[]>()
+  declaredMemo.set(types, memo)
+  const known = memo.get(stmt)
+  if (known !== undefined) return known
+  const declared: Declared[] = []
+  const declares = (local: string, value: TsirExpr): void => { if (holdsFunction(value.type, ctx)) declared.push({ local, value }) }
+  const within = (parts: readonly (TsirExpr | readonly TsirStmt[])[]): void => {
+    for (const part of parts) {
+      if (Array.isArray(part)) (part as readonly TsirStmt[]).forEach(inside)
+      else within(exprParts(part as TsirExpr))
+    }
+  }
+  const inside = (s: TsirStmt): void => {
+    if (s.k === "forOf") declares(String(s.binding), s.iterable)
+    within(stmtParts(s))
+    if (s.k === "let" && s.init !== null) declares(String(s.id), s.init)
+  }
+  inside(stmt)
+  memo.set(stmt, declared)
+  return declared
+}
+
 /** The uses of the local `id` in `rest`. Copies (`const g = f`), items (`fs[0]`, a `for…of`) and results of calls are
  * followed, except out of a tuple with several functions: a use of one says nothing of the others.
  *
@@ -549,7 +604,7 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
   }
   const isPart = (e: TsirExpr): boolean => holdsFunction(e.type, ctx) && assertedBranchesOf(e).some((v) =>
     v.k === "var" ? parts.has(String(v.ref)) : v.k === "index" ? oneFunction(v.arr.type) && isPart(v.arr) : v.k === "logic" ? isPart(v.l) || isPart(v.r) : v.k === "call" && parts.has(String(v.callee)))
-  const readsOne = (e: TsirExpr, locals: ReadonlySet<string>): boolean => holdsFunction(e.type, ctx) && [...locals].some((local) => mentionsLocal(e, local))
+  const readsOne = (e: TsirExpr, locals: ReadonlySet<string>): boolean => holdsFunction(e.type, ctx) && namesOneOf(e, locals)
   const lands = (value: TsirExpr, at: string): void => {
     if (isPart(value)) landed = true
     // Lean may learn the type of what a longer value holds only after the uses that follow.
@@ -564,7 +619,7 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
   // The type of the local may come from `value`.
   const takes = (local: string, value: TsirExpr): void => {
     if (readsOne(value, tied)) tied.add(local)
-    if (readsOne(value, open) || (holdsFunction(value.type, ctx) && opensErrorType(value, ctx))) open.add(local)
+    if ((holdsFunction(value.type, ctx) && opensErrorType(value, ctx)) || readsOpen(value)) open.add(local)
   }
   // The local is a name of what `value` is: its uses from here on are those of `value`.
   const names = (local: string, value: TsirExpr): void => {
@@ -574,10 +629,37 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
   }
   const stores = (value: TsirExpr, local: string, whole: boolean): void => {
     if (readsOne(value, tied) || (tied.has(local) && holdsFunction(value.type, ctx))) joined = true
-    if (!open.has(local)) return lands(value, DECLARED_ERROR)
+    if (!isOpen(local)) return lands(value, DECLARED_ERROR)
     ;(whole ? names : takes)(local, value)
   }
-  const block = (stmts: readonly TsirStmt[], at: string): void => stmts.forEach((s) => stmt(s, at))
+  // Every local of `tied` is `open`, so a statement that names none says at most which of the locals it declares are open too. That waits
+  // until it is asked: else each function of a block would be judged by a walk through every statement after it.
+  const waiting: Declared[] = []
+  const waitingLocals = new Set<string>()
+  const wake = (): void => {
+    waitingLocals.clear()
+    for (const { local, value } of waiting.splice(0)) takes(local, value)
+  }
+  const isOpen = (local: string): boolean => {
+    if (waitingLocals.has(local)) wake()
+    return open.has(local)
+  }
+  const readsOpen = (e: TsirExpr): boolean => {
+    if (!readsOne(e, open) && readsOne(e, waitingLocals)) wake()
+    return readsOne(e, open)
+  }
+  const block = (stmts: readonly TsirStmt[], at: string): void => {
+    for (const s of stmts) {
+      if (meet(localsOf(s), tied)) {
+        stmt(s, at)
+        continue
+      }
+      for (const declared of functionsDeclared(s, ctx)) {
+        waiting.push(declared)
+        waitingLocals.add(declared.local)
+      }
+    }
+  }
   // `closure`: the error type of a lambda inside the expression.
   const within = (list: readonly (TsirExpr | readonly TsirStmt[])[], at: string, closure: string): void => {
     for (const part of list) {
@@ -598,7 +680,7 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
       case "assign":
         // The update of a list or a map by a member (`rebindStatements`) stores the arguments of the call, not its result.
         if (localWriteOf(s.value)?.local !== placeRootId(s.target)) stores(s.value, placeRootId(s.target), s.target.k === "local")
-        return within(stmtParts(s), at, open.has(placeRootId(s.target)) ? OPEN_ERROR : DECLARED_ERROR)
+        return within(stmtParts(s), at, isOpen(placeRootId(s.target)) ? OPEN_ERROR : DECLARED_ERROR)
       case "return":
         if (s.value === null) return
         if (!own.has(s.value)) return expr(s.value, at, at)
@@ -639,7 +721,7 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
       }
       case "extCall": {
         const written = localWriteOf(e)
-        const closed = written !== undefined && open.has(written.local) ? OPEN_ERROR : at
+        const closed = written !== undefined && isOpen(written.local) ? OPEN_ERROR : at
         e.args.forEach((arg) => (written === undefined ? lands(arg, at) : stores(arg, written.local, false)))
         return within(exprParts(e), at, closed)
       }
@@ -661,7 +743,8 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
         e.fields.forEach((f) => lands(f.value, DECLARED_ERROR))
         return within(exprParts(e), at, DECLARED_ERROR)
     }
-    within(exprParts(e), at, readsOne(e, open) && !opensErrorType(e, ctx) ? OPEN_ERROR : closure)
+    const operands = exprParts(e)
+    if (operands.length > 0) within(operands, at, readsOne(e, open) && !opensErrorType(e, ctx) ? OPEN_ERROR : closure)
   }
   block(rest, flow.frame.carry === null ? DECLARED_ERROR : carriedError(flow.frame.carry.names, ctx))
   return { landed, called, calls, errorTypes, carriedOpen, joined }
@@ -753,7 +836,11 @@ function usesFixResult(id: string, rest: readonly TsirStmt[], ctx: DeclarationSc
   // The operands no text holds, which fix nothing: those of a comparison with a nil, and of a discarded value.
   const unemitted = new Set<TsirExpr>()
   const leaveOut = (e: TsirExpr): void => unboundIn(e).forEach((part) => unemitted.add(part))
-  walkStmts(rest, {
+  // A statement that names none of them says nothing, and none of those before it changes that.
+  const using = function* (): Iterable<TsirStmt> {
+    for (const s of rest) if (meet(localsOf(s), functions) || meet(localsOf(s), results)) yield s
+  }
+  walkStmts(using(), {
     stmt: (s) => {
       switch (s.k) {
         case "let":
@@ -816,9 +903,12 @@ function usesFixResult(id: string, rest: readonly TsirStmt[], ctx: DeclarationSc
 
 /** The values of the `return` statements of the declaration itself, its lambdas' left out. */
 function ownReturns(ctx: DeclarationScope): ReadonlySet<TsirExpr | null> {
-  const source = ctx.names.source
-  return new Set("params" in source ? returnsOf(source.body).map((s) => s.value) : [])
+  const { source } = ctx.names
+  const values = ownReturnsMemo.get(source) ?? new Set("params" in source ? returnsOf(source.body).map((s) => s.value) : [])
+  ownReturnsMemo.set(source, values)
+  return values
 }
+const ownReturnsMemo = new WeakMap<DeclarationScope["names"]["source"], ReadonlySet<TsirExpr | null>>()
 
 /** Whether the value of a local that holds functions leaves a type open that no use of the local fixes: the result of a
  * function that only throws, the error type of one that nothing calls (T-P6-169), also in an array, a tuple or the result

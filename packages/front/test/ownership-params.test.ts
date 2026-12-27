@@ -202,6 +202,15 @@ describe("param ownership analysis (T-P3-05)", () => {
     expect(analysis.backwardFns.size).toBe(0)
   })
 
+  it("a call after the mutation throws where the last of a chain calls a function value, in either order of the chain", () => {
+    const pid = "l:touch_b"
+    const names = Array.from({ length: 6 }, (_, i) => `f${i}`)
+    const chain = names.map((name, i) => ({ name, params: ["g"], mutated: [], body: [{ k: "expr", expr: callE(i === 5 ? "l:f5_g" : `v:input.ts#f${i + 1}`, [], 60 + i) }] }))
+    const touch = { name: "touch", params: ["b"], mutated: ["b"], body: [{ k: "assign", target: { k: "local", local: pid }, value: objE(10), span: spanAt(5) }, { k: "expr", expr: callE("v:input.ts#f0", [], 50) }] }
+    const caller = { name: "caller", params: ["x"], mutated: [], body: [{ k: "expr", expr: callE("v:input.ts#touch", [objE(80)], 70) }] }
+    for (const order of [chain, chain.toReversed()]) expect(analyzeParamOwnership(buildProgram([touch, caller, ...order])).violations.map((v) => v.code)).toEqual(["TSL-E307"])
+  })
+
   it("accepts throwing before the first mutation", () => {
     const program = buildProgram([
       {

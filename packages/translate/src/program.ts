@@ -4,7 +4,7 @@ import type { TranslatorCode } from "./refusal.ts"
 import type { FixedDetails } from "./externals.ts"
 import { fixedDetails, libraryArgTypes } from "./library-args.ts"
 import { localBuilderRebindings } from "./builders.ts"
-import { idModule, idName, initialisersIn, typeTable, valueCodec, findNode, forEachNode, metAgain } from "@ts-lean/tsir"
+import { addReaching, findNode, forEachNode, idModule, idName, initialisersIn, metAgain, settle, stronglyConnected, typeTable, valueCodec } from "@ts-lean/tsir"
 import { externalOperands, formOfValue } from "@ts-lean/tsir/builtins"
 import type { CallForm } from "@ts-lean/tsir/builtins"
 
@@ -236,51 +236,10 @@ export function referencedTypes(type: unknown): readonly string[] {
 
 const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
-/** Tarjan: the strongly connected components of the graph, callees before
- * callers, each component's members in visit order. `nodes` are visited in the
- * given order and `successors` in the order they are returned. */
-function components(nodes: readonly string[], successors: (node: string) => Iterable<string>): string[][] {
-  const known = new Set(nodes)
-  const index = new Map<string, number>()
-  const low = new Map<string, number>()
-  const onStack = new Set<string>()
-  const stack: string[] = []
-  const out: string[][] = []
-  let counter = 0
-  const visit = (v: string): void => {
-    index.set(v, counter)
-    low.set(v, counter)
-    counter++
-    stack.push(v)
-    onStack.add(v)
-    for (const w of successors(v)) {
-      if (!known.has(w)) continue
-      if (!index.has(w)) {
-        visit(w)
-        low.set(v, Math.min(low.get(v)!, low.get(w)!))
-      } else if (onStack.has(w)) {
-        low.set(v, Math.min(low.get(v)!, index.get(w)!))
-      }
-    }
-    if (low.get(v) === index.get(v)) {
-      const group: string[] = []
-      let w: string
-      do {
-        w = stack.pop()!
-        onStack.delete(w)
-        group.push(w)
-      } while (w !== v)
-      out.push(group)
-    }
-  }
-  for (const node of nodes) if (!index.has(node)) visit(node)
-  return out
-}
-
 /** The strongly connected components with more than one node, each sorted, in
  * a deterministic order. */
 function importCycles(nodes: readonly string[], edges: ReadonlyMap<string, ReadonlySet<string>>): readonly (readonly string[])[] {
-  return components([...nodes].sort(), (v) => [...(edges.get(v) ?? [])].sort())
+  return stronglyConnected([...nodes].sort(), (v) => [...(edges.get(v) ?? [])].sort())
     .filter((group) => group.length > 1)
     .map((group) => group.sort())
     .sort((a, b) => byId(a[0]!, b[0]!))
@@ -405,17 +364,7 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   const throwers = new Set(sorted.flatMap((m) => m.functions.filter((f) => f.throws !== null).map((f) => f.id as string)))
   // External reach: an extCall in the function, closed the same way.
   const reach = new Set(functionIds.filter((id) => raw(id).some((r) => r.edge === "external")))
-  const close = (set: Set<string>): void => {
-    for (let changed = true; changed; ) {
-      changed = false
-      for (const id of functionIds) {
-        if (!set.has(id) && callsAndReads(id).some((c) => set.has(c))) {
-          set.add(id)
-          changed = true
-        }
-      }
-    }
-  }
+  const close = (set: Set<string>): Set<string> => addReaching(set, functionIds, callsAndReads)
   const clockReaders = new Set(sorted.flatMap((m) => m.functions.filter((f) => callsForm(f.body, (form) => form.readsClock === true)).map((f) => f.id as string)))
   close(throwers)
   close(reach)
@@ -426,19 +375,8 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   // closed over calls and reads of functions AND constants: a constant of a function type is `_ → JsResult ε _` with an
   // auto-bound `ε`, so a function that reads a fixed constant, and a constant that reads one, are fixed too (T-OUT-11).
   const everyDeclaration = sorted.flatMap((m): readonly Declaration[] => [...m.functions, ...m.constants])
-  const closeOver = (seed: Set<string>): Set<string> => {
-    for (let changed = true; changed; ) {
-      changed = false
-      for (const decl of everyDeclaration) {
-        const id = decl.id as string
-        if (!seed.has(id) && callsAndReads(id).some((c) => seed.has(c))) {
-          seed.add(id)
-          changed = true
-        }
-      }
-    }
-    return seed
-  }
+  const declarationIds = everyDeclaration.map((decl) => decl.id as string)
+  const closeOver = (seed: Set<string>): Set<string> => addReaching(seed, declarationIds, callsAndReads)
   const fieldFixed = closeOver(new Set(everyDeclaration.filter((decl) => meetsFunctionField(decl, types)).map((decl) => decl.id as string)))
   const fixed = closeOver(new Set([...throwers, ...fieldFixed]))
   const facts: ProgramFacts = {
@@ -459,21 +397,12 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     // A constant that reaches one of the module's functions over call and value edges (through constants too) can only
     // be defined after it (T-OUT-13): it is visited after the functions. A constant that reaches none keeps its
     // place first, in source order, so a module without such a constant is emitted exactly as before.
-    const own = new Set([...constantIds, ...functionIds])
     const functionSet = new Set(functionIds)
-    const dependent = new Set<string>()
-    for (let changed = true; changed; ) {
-      changed = false
-      for (const id of constantIds) {
-        if (!dependent.has(id) && callsAndReads(id).some((c) => own.has(c) && (functionSet.has(c) || dependent.has(c)))) {
-          dependent.add(id)
-          changed = true
-        }
-      }
-    }
+    const reaching = addReaching(new Set(functionIds), constantIds, callsAndReads)
+    const dependent = { has: (id: string): boolean => reaching.has(id) && !functionSet.has(id) }
     const ids = [...constantIds.filter((id) => !dependent.has(id)), ...functionIds, ...constantIds.filter((id) => dependent.has(id))]
-    // Tarjan emits components callee-first already.
-    const groups = components(ids, (id) => callsAndReads(id)).map((group): EmitGroup => {
+    // The components come callee-first already.
+    const groups = stronglyConnected(ids, (id) => callsAndReads(id)).map((group): EmitGroup => {
       const members = group.length > 1 ? [...group].sort() : [group[0]!]
       // A group is ordered by source position when it has one member only; a mutual block is ordered by id.
       return { members, recursive: group.length > 1 || callsAndReads(group[0]!).includes(group[0]!) }
@@ -573,24 +502,23 @@ function linkProgram(
 
   const ids = [...mentions.keys()].sort(byId)
   const closeOverUses = (): void => {
-    for (let changed = true; changed; ) {
-      changed = false
-      for (const id of ids) {
-        if (refusals.has(id)) continue
-        const from = owner.get(id)!
-        const mentioned = mentions.get(id)!
-        const used = mentioned.filter((u) => u.startsWith("v:"))
-        const missing = used.find((u) => !owner.has(u)) ?? mentioned.filter((u) => u.startsWith("t:") && !types.has(u))[0]
-        const refused = used.find((u) => refusals.has(u))
-        if (missing !== undefined) {
-          refusals.set(id, { code: "TSL-E507", detail: `uses ${missing.startsWith("t:") ? "the type " : ""}${displayDecl(missing, from)}, which is not a declaration of the translated program`, because: missing })
-          changed = true
-        } else if (refused !== undefined) {
-          refusals.set(id, { code: "TSL-E507", detail: `uses ${displayDecl(refused, from)}, which the translator refused (${refusals.get(refused)!.code})`, because: refused })
-          changed = true
-        }
-      }
-    }
+    settle(ids, (id, reads) => {
+      if (refusals.has(id)) return false
+      const from = owner.get(id)!
+      const mentioned = mentions.get(id)!
+      const used = mentioned.filter((u) => u.startsWith("v:"))
+      const missing = used.find((u) => !owner.has(u)) ?? mentioned.filter((u) => u.startsWith("t:") && !types.has(u))[0]
+      const refused = used.find((u) => {
+        reads(u)
+        return refusals.has(u)
+      })
+      if (missing !== undefined) {
+        refusals.set(id, { code: "TSL-E507", detail: `uses ${missing.startsWith("t:") ? "the type " : ""}${displayDecl(missing, from)}, which is not a declaration of the translated program`, because: missing })
+      } else if (refused !== undefined) {
+        refusals.set(id, { code: "TSL-E507", detail: `uses ${displayDecl(refused, from)}, which the translator refused (${refusals.get(refused)!.code})`, because: refused })
+      } else return false
+      return true
+    })
   }
   const shared = new Set<string>()
   /** Whether a mention of `id` needs its module: a type that `Shapes.lean` holds does not. */

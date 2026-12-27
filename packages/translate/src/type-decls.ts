@@ -4,7 +4,7 @@ import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { TypeDecls } from "./types.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { canonicalShape, structureFields, typeText } from "./shapes.ts"
-import { declEdges, declarationGroups, isRecursive } from "@ts-lean/tsir"
+import { declEdges, declarationGroups, isRecursive, mentionedFirst } from "@ts-lean/tsir"
 import { UNION_SITE_LINE, unionHelperLines, unionInductiveLines, unionMemberIdents } from "./unions.ts"
 import { assertNever } from "./refusal.ts"
 import { TYPEOF_UNION_SITE_LINE, typeofUnionHelperLines, typeofUnionInductiveLines, typeofUnionMemberIdents } from "./typeof-unions.ts"
@@ -43,7 +43,6 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
   const mark = (id: string, offset = 0): void => {
     sites.set(id, lines.length + offset)
   }
-  const emitted = new Set<string>()
   const byId = new Map(mod.types.map((d) => [d.id as string, d]))
   const graph = new Map(mod.types.map((d) => [d.id, d]))
   const groups = declarationGroups(graph)
@@ -105,27 +104,15 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
     }
   }
 
-  const visit = (decl: TsirTypeDecl): void => {
-    if (emitted.has(decl.id)) return
-    const members = (groups.get(decl.id) ?? [decl.id]).map((id) => byId.get(id)!).filter((d) => d !== undefined)
-    if (!isRecursive(graph, groups, decl.id)) {
-      emitted.add(decl.id)
-      for (const dep of depsOf(decl)) {
-        const target = byId.get(dep)
-        if (target !== undefined) visit(target)
-      }
-      emitDecl(decl)
-      return
-    }
-    // A recursive group: everything OUTSIDE it that it mentions first, then
-    // the whole group at once, in module declaration order.
-    for (const member of members) emitted.add(member.id)
-    for (const member of members) {
-      for (const dep of depsOf(member)) {
-        const target = byId.get(dep)
-        if (target !== undefined && !members.includes(target)) visit(target)
-      }
-    }
+  const groupOf = (id: string): readonly string[] => (groups.get(id) ?? [id]).filter((member) => byId.has(member))
+  // A group is known by its first member. What it mentions outside itself comes before it.
+  const headOf = (id: string): string => groupOf(id)[0]!
+  const mentioned = (head: string): readonly string[] => groupOf(head).flatMap((member) => depsOf(byId.get(member)!)).filter((dep) => byId.has(dep)).map(headOf)
+  const emitGroupOf = (head: string): void => {
+    const decl = byId.get(head)!
+    if (!isRecursive(graph, groups, decl.id)) return emitDecl(decl)
+    const members = groupOf(head).map((id) => byId.get(id)!)
+    // The whole recursive group at once, in module declaration order.
     const ordered = mod.types.filter((d) => members.includes(d))
     // An alias cannot be a member of a `mutual` block (an `abbrev` is not an
     // inductive family). Where it sits on a cycle, the members that mention it
@@ -178,7 +165,7 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
       }
     }
   }
-  for (const decl of mod.types) visit(decl)
+  mentionedFirst(mod.types.map((decl) => headOf(decl.id)), mentioned).forEach(emitGroupOf)
   return { lines, sites, refused }
 }
 

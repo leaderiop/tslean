@@ -266,68 +266,72 @@ function deadZoneBlocker(constant: TsirConst, program: ProgramIndex): string | n
   const id = constant.id as string
   const home = program.declaration(id)?.module
   const local = (target: string): string => `\`${idName(target)}\``
-  const walked = new Set<string>([id])
   // One statement may declare several constants (`export const C = LATER, LATER = 5`): they share a span, so the order
   // within the module's list (source order) breaks the tie.
   const declared = new Map<string, number>((program.modules.find((m) => m.path === home)?.constants ?? []).map((c, i) => [c.id as string, i]))
   const later = (node: TsirConst): boolean => node.span.start > constant.span.start || (node.span.start === constant.span.start && (declared.get(node.id as string) ?? 0) > (declared.get(id) ?? 0))
-  let hit: string | null = null
-  const reach = (target: string, deep: boolean, via: string | null): void => {
-    if (hit !== null || !target.startsWith("v:")) return
+  const walked = new Set<string>([id])
+  // What is left to look at in each declaration on the way from the constant, which can be as long as the program.
+  const open = [{ reads: runReads(constant.value, false, home).values(), via: null as string | null }]
+  for (let at = open.at(-1); at !== undefined; at = open.at(-1)) {
+    const { done, value: read } = at.reads.next()
+    if (done === true) {
+      open.pop()
+      continue
+    }
+    const { target, deep } = read
     const decl = program.declaration(target)
-    if (decl === undefined || decl.kind === "type" || decl.module !== home || target === id) return
+    if (decl === undefined || decl.kind === "type" || decl.module !== home || target === id) continue
     // An arrow or expression `const` is as uninitialised as a constant until its own place (a function DECLARATION is
     // hoisted, T-OUT-16): reading it as a value (`R = later`) is a ReferenceError too, whether or not anything calls it.
     if ((decl.kind === "constant" && later(decl.node)) || (decl.kind === "function" && decl.node.hoisted !== true && decl.node.span.start > constant.span.start)) {
-      hit = `it reaches ${local(target)}, declared after it in the module (JavaScript evaluates the initialiser at its place in the load, when ${local(target)} is not yet initialised: a ReferenceError${via === null ? "" : `; reached through ${via}`})`
-      return
+      return `it reaches ${local(target)}, declared after it in the module (JavaScript evaluates the initialiser at its place in the load, when ${local(target)} is not yet initialised: a ReferenceError${at.via === null ? "" : `; reached through ${at.via}`})`
     }
-    if (!deep || walked.has(target)) return
+    if (!deep || walked.has(target)) continue
     walked.add(target)
-    if (decl.kind === "constant") expr(decl.node.value, true, local(target))
-    else part(decl.node.body, true, local(target))
+    open.push({ reads: runReads(decl.kind === "constant" ? decl.node.value : decl.node.body, true, home).values(), via: local(target) })
   }
-  const part = (p: TsirPart, eager: boolean, via: string | null): void => {
-    if (hit !== null) return
-    if (Array.isArray(p)) {
-      for (const s of p as readonly TsirStmt[]) for (const child of stmtParts(s)) part(child, eager, via)
-      return
-    }
-    expr(p as TsirExpr, eager, via)
+  return null
+}
+
+/** The declarations that running `root` reads, in order; `deep`: one that is called or passed on, so that its own body runs too. A
+ * lambda runs only where `eager`. */
+function runReads(root: TsirPart, eager: boolean, home: string | undefined): readonly { readonly target: string; readonly deep: boolean }[] {
+  const reads: { readonly target: string; readonly deep: boolean }[] = []
+  const part = (p: TsirPart, eager: boolean): void => {
+    if (!Array.isArray(p)) return expr(p as TsirExpr, eager)
+    for (const s of p as readonly TsirStmt[]) for (const child of stmtParts(s)) part(child, eager)
   }
-  const expr = (e: TsirExpr, eager: boolean, via: string | null): void => {
-    if (hit !== null) return
+  const read = (target: string, deep: boolean): void => { if (target.startsWith("v:")) reads.push({ target, deep }) }
+  const expr = (e: TsirExpr, eager: boolean): void => {
+    let runs = eager
     switch (e.k) {
       case "var":
-        reach(String(e.ref), eager, via)
-        return
+        return read(String(e.ref), eager)
       case "lambda":
         if (!eager) return
         break
       case "call": {
         const callee = String(e.callee)
-        reach(/^[vltx]:/.test(callee) ? callee : `v:${home}#${callee}`, true, via)
-        for (const child of exprParts(e)) part(child, true, via)
-        return
+        read(/^[vltx]:/.test(callee) ? callee : `v:${home}#${callee}`, true)
+        runs = true
+        break
       }
       case "libCall":
       case "extCall":
-        for (const child of exprParts(e)) part(child, true, via)
-        return
+        runs = true
+        break
       case "cond":
         // A literal test decides the branch at once: the other is never evaluated (`true ? 1 : LATER` loads).
-        if (e.test.k === "lit" && typeof e.test.value === "boolean") {
-          expr(e.test.value ? e.then : e.else, eager, via)
-          return
-        }
+        if (e.test.k === "lit" && typeof e.test.value === "boolean") return expr(e.test.value ? e.then : e.else, eager)
         break
       default:
         break
     }
-    for (const child of exprParts(e)) part(child, eager, via)
+    for (const child of exprParts(e)) part(child, runs)
   }
-  expr(constant.value, false, null)
-  return hit
+  part(root, eager)
+  return reads
 }
 
 /** T-OUT-19 (C10.16, D-05): the library calls a callee may hold in a constant's initialiser are the catalogue's facade forms
@@ -353,20 +357,19 @@ function unmodelledLibraryCall(fn: TsirFunction): string | null {
 /** The first opaque external operation reachable from `start` over call and value edges (reference order, depth first),
  * by its id without the `x:` prefix, so the refusal names the call that has no model (`null`: none). */
 function firstExternal(start: string, program: ProgramIndex): string | null {
-  const seen = new Set<string>()
-  const visit = (current: string): string | null => {
-    if (seen.has(current)) return null
-    seen.add(current)
-    for (const ref of program.references(current)) {
-      if (ref.edge === "external") return ref.target.replace(/^x:/, "")
-      if ((ref.edge === "call" || ref.edge === "value") && program.declaration(ref.target)?.kind === "function") {
-        const hit = visit(ref.target)
-        if (hit !== null) return hit
-      }
+  const seen = new Set([start])
+  // The references left to follow of each function on the way from `start`, which can be as long as the program.
+  const open = [program.references(start).values()]
+  for (let references = open.at(-1); references !== undefined; references = open.at(-1)) {
+    const { done, value: ref } = references.next()
+    if (done === true) open.pop()
+    else if (ref.edge === "external") return ref.target.replace(/^x:/, "")
+    else if ((ref.edge === "call" || ref.edge === "value") && !seen.has(ref.target) && program.declaration(ref.target)?.kind === "function") {
+      seen.add(ref.target)
+      open.push(program.references(ref.target).values())
     }
-    return null
   }
-  return visit(start)
+  return null
 }
 
 /** T-OUT-15 (C10.12): why the initialiser of constant `constant` cannot be evaluated to a value in its `def` (`null`: it

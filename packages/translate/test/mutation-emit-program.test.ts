@@ -341,6 +341,14 @@ describe("link", () => {
     expect(linked.refusal("v:p.ts#a")).toEqual({ code: "TSL-E507", detail: "uses b, which the translator refused (TSL-E507)", because: "v:p.ts#b" })
     expect(linked.refusal("v:p.ts#k")).toMatchObject({ code: "TSL-E507", because: "v:p.ts#a" })
   })
+  it("TSL-E507 goes through a chain of uses of any length, in id order and against it", () => {
+    const names = ["a", "b", "c", "d", "e", "f"]
+    for (const chain of [names, names.toReversed()]) {
+      const m = mod("p.ts", { functions: chain.map((name, i) => fn("p.ts", name, [ret(i === chain.length - 1 ? lit(1) : call(`v:p.ts#${chain[i + 1]!}`))])) })
+      const linked = indexProgram([m]).link(new Map([[`v:p.ts#${chain.at(-1)!}`, refused("TSL-E502", "x")]]))
+      expect(chain.map((name) => (linked.refusal(`v:p.ts#${name}`) as { readonly because?: string } | undefined)?.because)).toEqual([...chain.slice(1).map((name) => `v:p.ts#${name}`), undefined])
+    }
+  })
   it("an external is never a missing declaration", () => {
     const m = mod("p.ts", { functions: [fn("p.ts", "f", [ret(ext("x:p/m#e"))])] })
     expect(indexProgram([m]).link(new Map()).refusal("v:p.ts#f")).toBeUndefined()

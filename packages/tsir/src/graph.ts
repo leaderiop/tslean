@@ -1,0 +1,153 @@
+/* Walks over the calls and the types of a program (T-P6-410). A chain of either can be as long as the program, so none of them uses
+ * the stack, and each visits an edge once. */
+
+/** The strongly connected components of the graph (Tarjan), callees before callers, each in the order its nodes leave the stack: `nodes`
+ * are visited in the given order and `successors` in the order they are returned. A successor that is not in `nodes` is ignored. */
+export function stronglyConnected(nodes: Iterable<string>, successors: (node: string) => Iterable<string>): string[][] {
+  interface Visit {
+    readonly node: string
+    readonly at: number
+    readonly next: Iterator<string>
+    low: number
+  }
+  const known = new Set(nodes)
+  const index = new Map<string, number>()
+  const stack: string[] = []
+  const onStack = new Set<string>()
+  const groups: string[][] = []
+  const enter = (node: string): Visit => {
+    const at = index.size
+    index.set(node, at)
+    stack.push(node)
+    onStack.add(node)
+    return { node, at, next: successors(node)[Symbol.iterator](), low: at }
+  }
+  for (const root of known) {
+    if (index.has(root)) continue
+    const open = [enter(root)]
+    for (let visit = open.at(-1); visit !== undefined; visit = open.at(-1)) {
+      const { done, value: node } = visit.next.next()
+      if (done !== true) {
+        if (!known.has(node)) continue
+        if (!index.has(node)) open.push(enter(node))
+        else if (onStack.has(node)) visit.low = Math.min(visit.low, index.get(node)!)
+        continue
+      }
+      open.pop()
+      const caller = open.at(-1)
+      if (caller !== undefined) caller.low = Math.min(caller.low, visit.low)
+      if (visit.low !== visit.at) continue
+      const group: string[] = []
+      for (let node = stack.pop(); node !== undefined; node = node === visit.node ? undefined : stack.pop()) {
+        onStack.delete(node)
+        group.push(node)
+      }
+      groups.push(group)
+    }
+  }
+  return groups
+}
+
+/** `found`, with each of `nodes` that has a way over `successors` to one of them added to it. */
+export function addReaching(found: Set<string>, nodes: Iterable<string>, successors: (node: string) => Iterable<string>): Set<string> {
+  const users = new Map<string, string[]>()
+  for (const node of nodes) {
+    for (const used of successors(node)) {
+      const known = users.get(used)
+      if (known === undefined) users.set(used, [node])
+      else known.push(node)
+    }
+  }
+  // A set is walked with what is added to it on the way.
+  for (const node of found) for (const user of users.get(node) ?? []) found.add(user)
+  return found
+}
+
+/** `roots` and all they mention, each once and after what it mentions: in the order a walk down from each root leaves them. */
+export function mentionedFirst(roots: Iterable<string>, mentions: (node: string) => Iterable<string>): string[] {
+  const met = new Set<string>()
+  const ordered: string[] = []
+  for (const root of roots) {
+    if (met.has(root)) continue
+    met.add(root)
+    const open = [{ node: root, next: mentions(root)[Symbol.iterator]() }]
+    for (let visit = open.at(-1); visit !== undefined; visit = open.at(-1)) {
+      const { done, value: node } = visit.next.next()
+      if (done === true) {
+        ordered.push(visit.node)
+        open.pop()
+      } else if (!met.has(node)) {
+        met.add(node)
+        open.push({ node, next: mentions(node)[Symbol.iterator]() })
+      }
+    }
+  }
+  return ordered
+}
+
+/** The facts of `nodes`, each found by rounds over them all until none changes: `visit` finds the fact of a node anew, calls `reads` with
+ * each node whose fact it asks for, and answers whether its own changed. A round visits only the nodes that read one which changed since
+ * their last visit; every other visit would change nothing. So the changes come in the order of the full rounds, and the cost
+ * grows with the reads and not with the nodes times the length of a chain. */
+export function settle<N>(nodes: Iterable<N>, visit: (node: N, reads: (other: N) => void) => boolean): void {
+  const order = [...new Set(nodes)]
+  const indexOf = new Map(order.map((node, i) => [node, i] as const))
+  const readers = order.map(() => new Set<number>())
+  let round = new Queue(order.map((_, i) => i))
+  for (let next = new Queue([]); round.size > 0; round = next, next = new Queue([])) {
+    for (let at = round.take(); at !== undefined; at = round.take()) {
+      const reader = at
+      const changed = visit(order[reader]!, (other) => {
+        const read = indexOf.get(other)
+        if (read !== undefined) readers[read]!.add(reader)
+      })
+      // One before it, or itself, had its turn in this round.
+      if (changed) for (const one of readers[reader]!) (one > reader ? round : next).add(one)
+    }
+  }
+}
+
+/** Numbers, the least first (a binary heap), each taken once however often it is added. */
+class Queue {
+  readonly #heap: number[]
+  readonly #added: Set<number>
+  /** `sorted` ascends, so it is a heap. */
+  constructor(sorted: number[]) {
+    this.#heap = sorted
+    this.#added = new Set(sorted)
+  }
+  get size(): number {
+    return this.#heap.length
+  }
+  add(value: number): void {
+    if (this.#added.has(value)) return
+    this.#added.add(value)
+    const heap = this.#heap
+    let at = heap.length
+    heap.push(value)
+    while (at > 0) {
+      const above = (at - 1) >> 1
+      if (heap[above]! <= value) break
+      heap[at] = heap[above]!
+      at = above
+    }
+    heap[at] = value
+  }
+  take(): number | undefined {
+    const heap = this.#heap
+    const least = heap[0]
+    const value = heap.pop()
+    if (least === undefined || value === undefined) return undefined
+    if (heap.length === 0) return least
+    let at = 0
+    for (;;) {
+      let below = 2 * at + 1
+      if (below + 1 < heap.length && heap[below + 1]! < heap[below]!) below++
+      if (below >= heap.length || heap[below]! >= value) break
+      heap[at] = heap[below]!
+      at = below
+    }
+    heap[at] = value
+    return least
+  }
+}

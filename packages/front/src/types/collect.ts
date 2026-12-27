@@ -1,7 +1,7 @@
 import { refuse } from "../diagnostics.ts"
 import { spanOf } from "../span.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
-import { declarationGroups } from "@ts-lean/tsir"
+import { declarationGroups, settle } from "@ts-lean/tsir"
 import type { TsirTypeDecl, TsirField, TypeId } from "@ts-lean/tsir"
 import type { ClassDeclaration, EnumDeclaration, InterfaceDeclaration, Node, SourceFile, TypeAliasDeclaration } from "../tsapi.ts"
 import type { SymbolRef } from "../tsapi.ts"
@@ -548,44 +548,50 @@ function collectTypeDeclsOnce(
     const { start, end } = spanOf(declaration, ctx.sourceFile, ctx.repoRoot)
     return caches(ctx).diagnostics.some(({ span }) => span.start === start && span.end === end)
   }
-  for (let changed = true; changed;) {
-    changed = false
-    for (const decl of [...caches(ctx).decls.values()]) {
-      if (refused.has(decl.id)) continue
-      const dependency = declRefs(decl).find((ref) => refused.has(ref))
-      if (dependency === undefined) continue
-      const entry = nameOf.get(decl.id)
-      const union = unionOf.get(decl.id)
+  const dependents = [
+    ...[...caches(ctx).decls.values()].map((decl) => ({ id: decl.id, decl, entry: undefined })),
+    ...gathered.filter((entry) => entry.kind === SyntaxKind.TypeAliasDeclaration).map((entry) => ({ id: entry.id, decl: undefined, entry })),
+  ]
+  const named = new Map<TypeId, (typeof dependents)[number][]>()
+  for (const one of dependents) named.set(one.id, [...(named.get(one.id) ?? []), one])
+  settle(dependents, ({ id, decl, entry }, reads) => {
+    const isRefused = (ref: TypeId): boolean => {
+      named.get(ref)?.forEach(reads)
+      return refused.has(ref)
+    }
+    if (decl !== undefined) {
+      if (refused.has(id)) return false
+      const dependency = declRefs(decl).find(isRefused)
+      if (dependency === undefined) return false
+      const source = nameOf.get(id)
+      const union = unionOf.get(id)
       if (union !== undefined && !reportedAt(union)) {
-        refuseDependent(decl.id, union.declaration, `type alias ${union.name}`, dependency)
-      } else if (entry === undefined) {
+        refuseDependent(id, union.declaration, `type alias ${union.name}`, dependency)
+      } else if (source === undefined) {
         // A synthesized declaration (union, inline record): no source
         // statement of its own, so it carries the root cause without a
         // second diagnostic.
-        refused.set(decl.id, refused.get(dependency)!)
-        causes.set(decl.id, causes.get(dependency) ?? dependency)
+        refused.set(id, refused.get(dependency)!)
+        causes.set(id, causes.get(dependency) ?? dependency)
       } else {
-        refuseDependent(decl.id, entry.declaration, `interface ${entry.name}`, dependency)
+        refuseDependent(id, source.declaration, `interface ${source.name}`, dependency)
       }
-      changed = true
+      return true
     }
-    for (const entry of gathered) {
-      if (entry.kind !== SyntaxKind.TypeAliasDeclaration) continue
-      const target = caches(ctx).aliases.get(entry.name)
-      if (target === undefined || isDiagnostic(target)) continue
-      if (refused.has(entry.id)) {
-        // The alias IS a refused union declaration (same id): it carries that
-        // refusal, no second diagnostic.
-        caches(ctx).aliases.set(entry.name, refused.get(entry.id)!)
-        continue
-      }
-      const dependency = typeRefs(target).find((ref) => refused.has(ref))
-      if (dependency === undefined) continue
-      refuseDependent(entry.id, entry.declaration, `type alias ${entry.name}`, dependency)
-      caches(ctx).aliases.set(entry.name, refused.get(entry.id)!)
-      changed = true
+    const target = caches(ctx).aliases.get(entry.name)
+    if (target === undefined || isDiagnostic(target)) return false
+    if (isRefused(id)) {
+      // The alias IS a refused union declaration (same id): it carries that
+      // refusal, no second diagnostic.
+      caches(ctx).aliases.set(entry.name, refused.get(id)!)
+      return false
     }
-  }
+    const dependency = typeRefs(target).find(isRefused)
+    if (dependency === undefined) return false
+    refuseDependent(id, entry.declaration, `type alias ${entry.name}`, dependency)
+    caches(ctx).aliases.set(entry.name, refused.get(id)!)
+    return true
+  })
   // Publish the refusals: the declaration leaves the decl table and the
   // name resolves to the refusal at every later reference site.
   for (const [name, id] of [...caches(ctx).ids]) if (refused.has(id)) caches(ctx).ids.delete(name)

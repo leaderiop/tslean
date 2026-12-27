@@ -1,4 +1,4 @@
-import { idName, walkExpr, walkStmts, type DeclId, type TsirFunction, type TsirProgram, type TsirType, type TsirVisitor, typeKey } from "@ts-lean/tsir"
+import { idName, settle, walkExpr, walkStmts, type DeclId, type TsirFunction, type TsirProgram, type TsirType, type TsirVisitor, typeKey } from "@ts-lean/tsir"
 import { builtinCallThrows, builtinRef, type ThrowContext } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "./diagnostics.ts"
 import { functionValueThrows, programThrowContext, valueDecls, type ValueDecls } from "./effects.ts"
@@ -150,18 +150,15 @@ export function analyzeThrownTypes(
   // Fixpoint: merge callee sets into callers until stable. No bound on the rounds: one round carries a type one call up a
   // chain declared callers first, so a bound loses the types of a longer chain (T-P6-84). The loop ends because
   // `mergeThrown` only adds, a set holds a type once, and every type comes from the finite direct facts above.
-  let changed = true
-  while (changed) {
-    changed = false
-    for (const [callerId, callees] of calleesByFn as ReadonlyMap<DeclId, readonly DeclId[]>) {
-      const callerThrown = thrownByFn.get(callerId)
-      if (callerThrown === undefined) continue
-      for (const callee of callees) {
-        const calleeThrown = thrownByFn.get(callee)
-        if (calleeThrown !== undefined && mergeThrown(callerThrown, calleeThrown)) changed = true
-      }
+  settle(calleesByFn.keys(), (caller, reads) => {
+    let grown = false
+    for (const callee of calleesByFn.get(caller)!) {
+      reads(callee)
+      const thrown = thrownByFn.get(callee as DeclId)
+      if (thrown !== undefined && mergeThrown(thrownByFn.get(caller as DeclId)!, thrown)) grown = true
     }
-  }
+    return grown
+  })
 
   // Catch policy: a catch in a function whose thrown union includes the
   // unknown (an external that may throw anything) is refused.

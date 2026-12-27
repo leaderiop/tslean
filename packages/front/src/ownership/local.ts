@@ -10,7 +10,7 @@ import type {
 } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import { everyRoot, isFreshStorage, isUniquelyOwned, isWritableStorage, leavesWritable, NO_FRESH_RESULTS, returnedLocal, valueRoots, valueShape, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
-import { PRIMITIVE_KINDS, exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "@ts-lean/tsir"
+import { PRIMITIVE_KINDS, exprParts, placeExprs, settle, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "@ts-lean/tsir"
 
 /** The ownership codes this analysis emits. They are registered
  * normatively in EL-COMP-008 (revision 1.6); the front-end `CODES` table
@@ -1057,7 +1057,7 @@ function mutatesRootIn(root: LocalId, body: readonly TsirStmt[]): boolean {
  * it escape (stored, captured, handed to a retaining call, bound to another
  * name). Callers consult that summary for calls whose result is primitive
  * (T-P0-39). The iteration starts from "nothing is retained" and only ever
- * adds parameters, so it terminates after at most `#params + 1` rounds and a
+ * adds parameters, so it terminates, and a
  * recursive read-only function is not made retaining by its own recursion. A
  * callee outside the program keeps every argument. */
 function retentionFixpoint(functions: readonly TsirFunction[]): { readonly facts: Map<DeclId, Facts>; readonly oracle: RetentionOracle } {
@@ -1069,23 +1069,20 @@ function retentionFixpoint(functions: readonly TsirFunction[]): { readonly facts
     if (target === undefined || index >= target.params.length) return true
     return retained.get(callee)?.has(index) === true
   }
-  for (;;) {
-    const facts = new Map<DeclId, Facts>()
-    let changed = false
-    for (const fn of functions) {
-      const own = collect(fn, oracle)
-      facts.set(fn.id, own)
-      const set = retained.get(fn.id) ?? new Set<number>()
-      fn.params.forEach((param, index) => {
-        if (own.escaped.has(param.id) && !set.has(index)) {
-          set.add(index)
-          changed = true
-        }
-      })
-      retained.set(fn.id, set)
-    }
-    if (!changed) return { facts, oracle }
-  }
+  const facts = new Map<DeclId, Facts>()
+  settle(byId.keys(), (id, reads) => {
+    const own = collect(byId.get(id)!, (callee, index) => {
+      reads(callee)
+      return oracle(callee, index)
+    })
+    facts.set(id, own)
+    const set = retained.get(id) ?? new Set<number>()
+    const before = set.size
+    byId.get(id)!.params.forEach((param, index) => { if (own.escaped.has(param.id)) set.add(index) })
+    retained.set(id, set)
+    return set.size > before
+  })
+  return { facts, oracle }
 }
 
 /** The `return` statements of a function's own body: every nested block of a statement, never a function value's
@@ -1121,29 +1118,27 @@ function ownReturns(body: readonly TsirStmt[]): Extract<TsirStmt, { readonly k: 
 export function freshResults(functions: readonly TsirFunction[], retains: RetentionOracle): ReadonlySet<string> {
   // An async function's result is a promise, not the value it returns. (A generator block, `Effect.gen`, is a lambda's
   // body: `ownReturns` never reads its `return`, and the function's own `return` hands out the library call's result.)
-  const candidates = functions.filter((fn) => !fn.effects.async)
-  let fresh = new Set<string>(candidates.map((fn) => String(fn.id)))
-  for (;;) {
-    const next = new Set<string>()
-    // Monotone in the set (a larger set only makes more values fresh, more locals allocated and fewer escapes), so from
-    // the full set every round keeps a subset of the last, and equal sizes mean the fixpoint.
-    for (const fn of candidates) {
-      const returns = ownReturns(fn.body)
-      let facts: Facts | undefined
-      const ownedOnlyReturned = (value: TsirExpr): boolean => {
-        const local = returnedLocal(value)?.local
-        if (local === undefined) return false
-        facts ??= collect(fn, retains, undefined, fresh)
-        const held = facts.contents.get(local)
-        // A parameter is never locally allocated; a local holding one value twice holds a value of unknown origin.
-        return facts.allocated.has(local) && !facts.escaped.has(local) && (held === undefined || (held.locals.size === 0 && !held.unknown))
-      }
-      const ok = returns.every((r) => r.value === null || isUniquelyOwned(r.value, fresh) || ownedOnlyReturned(r.value))
-      if (ok) next.add(String(fn.id))
+  const candidates = new Map(functions.filter((fn) => !fn.effects.async).map((fn) => [String(fn.id), fn] as const))
+  const fresh = new Set(candidates.keys())
+  // Monotone in the set (a larger set only makes more values fresh, more locals allocated and fewer escapes): what leaves it, in
+  // whatever order, does not come back.
+  settle(candidates.keys(), (id, reads) => {
+    if (!fresh.has(id)) return false
+    const fn = candidates.get(id)!
+    const known: FreshResults = { has: (callee) => { reads(callee); return fresh.has(callee) } }
+    let facts: Facts | undefined
+    const ownedOnlyReturned = (value: TsirExpr): boolean => {
+      const local = returnedLocal(value)?.local
+      if (local === undefined) return false
+      facts ??= collect(fn, retains, undefined, known)
+      const held = facts.contents.get(local)
+      // A parameter is never locally allocated; a local holding one value twice holds a value of unknown origin.
+      return facts.allocated.has(local) && !facts.escaped.has(local) && (held === undefined || (held.locals.size === 0 && !held.unknown))
     }
-    if (next.size === fresh.size) return fresh
-    fresh = next
-  }
+    if (ownReturns(fn.body).every((r) => r.value === null || isUniquelyOwned(r.value, known) || ownedOnlyReturned(r.value))) return false
+    return fresh.delete(id)
+  })
+  return fresh
 }
 
 /** {@link freshResults} of a whole program, over its own retention summary: what the parameter-mutation refinement reads
@@ -1160,16 +1155,15 @@ export function programFreshResults(program: TsirProgram): ReadonlySet<string> {
  * restricts in place anywhere else (`Object.seal(o)`) needs no test: that call writes a local, which the lowering refuses.
  * The greatest fixpoint, as in {@link freshResults}: a smaller set makes fewer values writable. */
 export function writableResults(functions: readonly TsirFunction[], fresh: ReadonlySet<string>): ReadonlySet<string> {
-  const returned = functions
+  const returned = new Map(functions
     .filter((fn) => fresh.has(String(fn.id)))
-    .map((fn) => ({ id: String(fn.id), values: ownReturns(fn.body).flatMap((r) => (r.value === null ? [] : valuesOf(fn.body, r.value))) }))
-  let writable = fresh
-  for (;;) {
-    const current = writable
-    const next = new Set(returned.filter(({ values }) => values.every((value) => isWritableStorage(value, current))).map(({ id }) => id))
-    if (next.size === current.size) return current
-    writable = next
-  }
+    .map((fn) => [String(fn.id), ownReturns(fn.body).flatMap((r) => (r.value === null ? [] : valuesOf(fn.body, r.value)))] as const))
+  const writable = new Set(returned.keys())
+  settle(returned.keys(), (id, reads) => {
+    const known: FreshResults = { has: (callee) => { reads(callee); return writable.has(callee) } }
+    return writable.has(id) && !returned.get(id)!.every((value) => isWritableStorage(value, known)) && writable.delete(id)
+  })
+  return writable
 }
 
 /** The values `expr` can be, `expr` being what a `return` hands out: every initialiser and whole assignment of a local that is

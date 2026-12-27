@@ -8,3 +8,10 @@ declare module "node:fs" {
 declare module "node:module" {
   export function createRequire(url: string): { resolve(id: string): string }
 }
+declare module "node:inspector" {
+  export class Session {
+    connect(): void
+    disconnect(): void
+    post(method: string, params: object, answer: (error: Error | null, result: unknown) => void): void
+  }
+}

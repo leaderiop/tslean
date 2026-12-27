@@ -1,3 +1,4 @@
+import { stronglyConnected } from "./graph.ts"
 import type { TsirType, TsirTypeDecl, TypeId } from "./schema.ts"
 import { metAgain } from "./shared-types.ts"
 
@@ -58,44 +59,15 @@ export function declEdges(decl: TsirTypeDecl): readonly DeclEdge[] {
   return edges.found
 }
 
-/** Strongly connected components (Tarjan; ids visited in sorted order, so the
+/** Strongly connected components (ids visited in sorted order, so the
  * result is deterministic). Every declaration maps to the sorted member list
  * of its component. References to ids outside `decls` are ignored. */
 export function declarationGroups(decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlyMap<string, readonly string[]> {
-  const index = new Map<string, number>()
-  const low = new Map<string, number>()
-  const onStack = new Set<string>()
-  const stack: string[] = []
   const groups = new Map<string, readonly string[]>()
-  let counter = 0
-  const connect = (id: string): void => {
-    index.set(id, counter)
-    low.set(id, counter)
-    counter += 1
-    stack.push(id)
-    onStack.add(id)
-    for (const edge of declEdges(decls.get(id)!)) {
-      if (!decls.has(edge.id)) continue
-      if (!index.has(edge.id)) {
-        connect(edge.id)
-        low.set(id, Math.min(low.get(id)!, low.get(edge.id)!))
-      } else if (onStack.has(edge.id)) {
-        low.set(id, Math.min(low.get(id)!, index.get(edge.id)!))
-      }
-    }
-    if (low.get(id) === index.get(id)) {
-      const members: string[] = []
-      for (;;) {
-        const member = stack.pop()!
-        onStack.delete(member)
-        members.push(member)
-        if (member === id) break
-      }
-      members.sort()
-      for (const member of members) groups.set(member, members)
-    }
+  for (const members of stronglyConnected([...decls.keys()].sort(), (id) => declEdges(decls.get(id)!).map((edge) => edge.id))) {
+    members.sort()
+    for (const member of members) groups.set(member, members)
   }
-  for (const id of [...decls.keys()].sort()) if (!index.has(id)) connect(id)
   return groups
 }
 

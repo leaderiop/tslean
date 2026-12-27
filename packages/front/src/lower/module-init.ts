@@ -1,4 +1,4 @@
-import { idName, pushAll } from "@ts-lean/tsir"
+import { addReaching, idName, pushAll, settle } from "@ts-lean/tsir"
 import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
@@ -2443,14 +2443,20 @@ class ModuleInitAnalysis {
 
   /** Whether a unit holds state an unmodelled write can change. */
   private holdsState(unit: Unit): boolean {
+    const known = this.stateful.get(unit.key)
+    if (known !== undefined) return known
+    let holds = true
     try {
-      return this.held(unit) !== "frozen" && this.readsState(unit)
+      holds = this.held(unit) !== "frozen" && this.readsState(unit)
     } catch (error) {
       // The type of the binding could not be read, so it may hold an object: the sound answer is "holds state" (T-CHK-13).
       if (!(error instanceof CheckerPanicError)) throw error
-      return true
     }
+    this.stateful.set(unit.key, holds)
+    return holds
   }
+  /** Each unit is asked for by every one that reaches it. */
+  private readonly stateful = new Map<string, boolean>()
 
   private readsState(unit: Unit): boolean {
     const statement = unit.statement
@@ -2525,17 +2531,7 @@ class ModuleInitAnalysis {
       const text = (units[0]?.file as unknown as { readonly text?: string } | undefined)?.text ?? ""
       if (/\b(?:import|require|eval|Function)\s*\(|\bnew\s+Function\b/.test(text)) open.add(rel)
     }
-    const relevant = new Set<string>([...this.lowered, ...open])
-    for (;;) {
-      let grew = false
-      for (const [rel, targets] of edges) {
-        if (!relevant.has(rel) && targets.some((t) => relevant.has(t))) {
-          relevant.add(rel)
-          grew = true
-        }
-      }
-      if (!grew) return relevant
-    }
+    return addReaching(new Set([...this.lowered, ...open]), edges.keys(), (rel) => edges.get(rel)!)
   }
 
   refusals(present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
@@ -2594,26 +2590,24 @@ class ModuleInitAnalysis {
     // unit or a reader, transitively (compile-time reads included). Each
     // records what it names and the tainted unit behind it.
     const readers = new Map<string, { readonly via: string; readonly root: string }>()
-    for (;;) {
-      let grew = false
-      for (const [rel, units] of this.unitsByFile) {
-        if (!this.lowered.has(rel)) continue
-        for (const unit of units) {
-          if (tainted.has(unit.key) || readers.has(unit.key)) continue
-          const summary = this.unmodelledCode(unit) === "construction" ? this.memberSummary(unit) : this.summary(unit)
-          const named = (ref: string): boolean => tainted.has(ref) || readers.has(ref)
-          // A namespace object used as a value names every declaration of its module.
-          const viaModule = [...summary.modules].sort().flatMap((rel) => (this.unitsByFile.get(rel) ?? []).map((u) => u.key)).find(named)
-          // A unit whose names could not be read may name any tainted unit: it is a reader of the first one (the widest reading).
-          const viaUnreadable = summary.unreadable ? [...tainted.keys(), ...readers.keys()].sort()[0] : undefined
-          const via = [...summary.refs].sort().find(named) ?? viaModule ?? viaUnreadable
-          if (via === undefined) continue
-          readers.set(unit.key, { via, root: tainted.has(via) ? via : (readers.get(via) as { root: string }).root })
-          grew = true
-        }
+    const candidates = new Map([...this.unitsByFile].flatMap(([rel, units]) => (this.lowered.has(rel) ? units : []).map((unit) => [unit.key, unit] as const)))
+    settle(candidates.keys(), (key, reads) => {
+      const unit = candidates.get(key)!
+      if (tainted.has(key) || readers.has(key)) return false
+      const summary = this.unmodelledCode(unit) === "construction" ? this.memberSummary(unit) : this.summary(unit)
+      const named = (ref: string): boolean => {
+        reads(ref)
+        return tainted.has(ref) || readers.has(ref)
       }
-      if (!grew) break
-    }
+      // A namespace object used as a value names every declaration of its module.
+      const viaModule = [...summary.modules].sort().flatMap((rel) => (this.unitsByFile.get(rel) ?? []).map((u) => u.key)).find(named)
+      // A unit whose names could not be read may name any tainted unit: it is a reader of the first one (the widest reading).
+      const viaUnreadable = summary.unreadable ? [...tainted.keys(), ...readers.keys()].sort()[0] : undefined
+      const via = [...summary.refs].sort().find(named) ?? viaModule ?? viaUnreadable
+      if (via === undefined) return false
+      readers.set(key, { via, root: tainted.has(via) ? via : (readers.get(via) as { root: string }).root })
+      return true
+    })
 
     // 3. The refusals of the declarations the program holds.
     const refusals: ModuleInitRefusal[] = []

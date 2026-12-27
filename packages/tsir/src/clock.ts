@@ -1,4 +1,5 @@
 import { FORM_IDS, formById } from "./builtins/index.ts"
+import { addReaching } from "./graph.ts"
 import { idName } from "./ids.ts"
 import type { SourceSpan, TsirExpr, TsirModule, TsirStmt } from "./schema.ts"
 import { exprParts, stmtParts, walkStmts, type TsirPart } from "./walk.ts"
@@ -36,14 +37,7 @@ export function clockReaders(modules: readonly TsirModule[]): ReadonlySet<string
       mentions.set(fn.id, named)
     }
   }
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const [id, named] of mentions) {
-      if (readers.has(id) || ![...named].some((n) => readers.has(n))) continue
-      readers.add(id)
-      changed = true
-    }
-  }
+  addReaching(readers, mentions.keys(), (id) => mentions.get(id)!)
   return readers
 }
 

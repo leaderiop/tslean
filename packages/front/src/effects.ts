@@ -1,4 +1,4 @@
-import { clockConstantProblem, clockReaders, clockUseProblem, clockUses, exprParts, initialisersIn, isPrimitiveType, programTypeTable, unaliased, walkExpr, walkStmts, type DeclId, type LocalId, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirVisitor } from "@ts-lean/tsir"
+import { addReaching, clockConstantProblem, clockReaders, clockUseProblem, clockUses, exprParts, initialisersIn, isPrimitiveType, programTypeTable, settle, unaliased, walkExpr, walkStmts, type DeclId, type LocalId, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirVisitor } from "@ts-lean/tsir"
 import { builtinCallThrows, builtinRef, type ThrowContext, type TypeResolver } from "@ts-lean/tsir/builtins"
 import { findReceiverMutations } from "./lower/receiver-mutation.ts"
 import { programFreshResults } from "./ownership/local.ts"
@@ -67,7 +67,7 @@ export function refineThrowEffects(program: TsirProgram): TsirProgram {
   const functions = program.modules.flatMap((m) => m.functions)
   const constants = program.modules.flatMap((m) => m.constants)
   const decls = valueDecls(program)
-  const throwsOf = new Map<DeclId, boolean>()
+  const directly = new Set<DeclId>()
   const calleesOf = new Map<DeclId, DeclId[]>()
   const context = programThrowContext(program)
 
@@ -78,30 +78,17 @@ export function refineThrowEffects(program: TsirProgram): TsirProgram {
   for (const [id, walk] of nodes) {
     const direct = { hasThrow: false, callees: [] as DeclId[] }
     walk(directVisitor(direct, decls, context))
-    throwsOf.set(id, direct.hasThrow)
+    if (direct.hasThrow) directly.add(id)
     calleesOf.set(id, direct.callees)
   }
 
-  // Fixpoint: a function throws when any transitive callee throws.
-  let changed = true
-  while (changed) {
-    changed = false
-    for (const [id] of nodes) {
-      if (throwsOf.get(id) === true) continue
-      for (const callee of calleesOf.get(id) ?? []) {
-        if (throwsOf.get(callee) === true) {
-          throwsOf.set(id, true)
-          changed = true
-          break
-        }
-      }
-    }
-  }
+  // A function throws when any transitive callee throws.
+  const throwing = addReaching(new Set<string>(nodes.flatMap(([id]) => (directly.has(id) ? [id] : []))), nodes.map(([id]) => id), (id) => calleesOf.get(id as DeclId)!)
 
   // Mutate in place: the annotate hook is void-typed, and the function
   // objects are owned by this program at this point (pre-hash).
   for (const fn of functions) {
-    ;(fn.effects as unknown as { throws: boolean }).throws = throwsOf.get(fn.id) === true
+    ;(fn.effects as unknown as { throws: boolean }).throws = throwing.has(fn.id)
   }
   return program
 }
@@ -440,27 +427,20 @@ export function refineMutationEffects(program: TsirProgram): TsirProgram {
     mutated.set(fn.id, new Set([...fn.effects.mutatesParams.filter((id) => !spurious.has(id)), ...facts.direct]))
     edgesOf.set(fn.id, facts.edges)
   }
-  let changed = true
-  while (changed) {
-    changed = false
-    for (const fn of functions) {
-      const own = mutated.get(fn.id) as Set<LocalId>
-      for (const edge of edgesOf.get(fn.id) ?? []) {
-        const callee = byId.get(edge.callee)
-        if (callee === undefined) continue
-        const calleeMutated = mutated.get(callee.id) as Set<LocalId>
-        callee.params.forEach((param, index) => {
-          if (!calleeMutated.has(param.id)) return
-          for (const reached of edge.argParams[index] ?? []) {
-            if (!own.has(reached)) {
-              own.add(reached)
-              changed = true
-            }
-          }
-        })
-      }
+  settle(byId.keys(), (id, reads) => {
+    const own = mutated.get(id) as Set<LocalId>
+    const before = own.size
+    for (const edge of edgesOf.get(id) ?? []) {
+      const callee = byId.get(edge.callee)
+      if (callee === undefined) continue
+      reads(callee.id)
+      const calleeMutated = mutated.get(callee.id) as Set<LocalId>
+      callee.params.forEach((param, index) => {
+        if (calleeMutated.has(param.id)) for (const reached of edge.argParams[index] ?? []) own.add(reached)
+      })
     }
-  }
+    return own.size > before
+  })
   for (const fn of functions) {
     const own = mutated.get(fn.id) as Set<LocalId>
     ;(fn.effects as unknown as { mutatesParams: LocalId[] }).mutatesParams = fn.params.map((p) => p.id).filter((id) => own.has(id))

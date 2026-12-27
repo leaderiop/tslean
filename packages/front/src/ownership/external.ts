@@ -212,6 +212,8 @@ interface Search {
   readonly found: Set<Origin>
   /** The names already followed: a name met again adds no origin of its own. */
   readonly seen: Set<string>
+  /** The names still to follow. A function can be handed on through as many calls as the program has. */
+  readonly names: { readonly ref: string; readonly scope: Scope; readonly search: Search }[]
   /** Only a writer matters below an exported function's parameter: whatever else reaches it is already supplied. */
   readonly writersOnly: boolean
 }
@@ -238,7 +240,7 @@ function searchValue(expr: TsirExpr, scope: Scope, search: Search): void {
       searchValue(expr.l, scope, search)
       return searchValue(expr.r, scope, search)
     case "var":
-      return searchName(String(expr.ref), scope, search)
+      return void search.names.push({ ref: String(expr.ref), scope, search })
     case "field":
       return find(search, isSuppliedRecord(expr.obj, scope, search.view) ? "supplied" : "unknown")
     default:
@@ -301,7 +303,9 @@ function isSuppliedRecord(expr: TsirExpr, scope: Scope, view: ProgramView, seen:
 /** What is known of a function value: `search` finds its origins. */
 function standing(view: ProgramView, search: (search: Search) => void): Standing {
   const found = new Set<Origin>()
-  search({ view, found, seen: new Set(), writersOnly: false })
+  const names: Search["names"] = []
+  search({ view, found, seen: new Set(), names, writersOnly: false })
+  for (const name of names) searchName(name.ref, name.scope, name.search)
   if (found.has("unknown") || found.has("writer")) return "unknown"
   return found.has("supplied") ? "supplied" : found.has("body") ? "known" : "unknown"
 }

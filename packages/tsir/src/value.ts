@@ -1,5 +1,6 @@
 import { fieldValueType } from "./decls.ts"
 import type { TypeTable, VariantTag } from "./decls.ts"
+import { settle } from "./graph.ts"
 import type { MemberKind, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeofTag } from "./schema.js"
 import { isDateMember, memberKindOf, typeofOfKind, variantName } from "./schema.ts"
 import { isUnknownType } from "./unknown.ts"
@@ -677,7 +678,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
         deps.push({ id: decl.id, wrap: (why) => FORM_REFUSALS.noCodec(decl.name, why) })
         return { form: { k: decl.k, decl: decl.id } }
       }
-      settle(decl.id)
+      judge(decl.id)
     }
     const state = declMemo.get(decl.id)!
     return "refused" in state ? { refused: FORM_REFUSALS.noCodec(decl.name, state.refused) } : { form: { k: decl.k, decl: decl.id } }
@@ -713,7 +714,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
 
   /** Settle `id` and every unsettled declaration reachable from it: intrinsic refusals first,
    * then closed over the references (a declaration that mentions a refused one is refused). */
-  const settle = (id: string): void => {
+  const judge = (id: string): void => {
     const reach = new Map<string, { readonly intrinsic: string | null; readonly deps: DeclDep[] }>()
     const queue = [id]
     for (let d = queue.pop(); d !== undefined; d = queue.pop()) {
@@ -729,20 +730,18 @@ export function valueCodec(types: TypeTable): ValueCodec {
     }
     const refused = new Map<string, string>()
     for (const [d, info] of reach) if (info.intrinsic !== null) refused.set(d, info.intrinsic)
-    for (let changed = true; changed; ) {
-      changed = false
-      for (const [d, info] of reach) {
-        if (refused.has(d)) continue
-        for (const dep of info.deps) {
-          const why = refused.get(dep.id) ?? (() => { const s = declMemo.get(dep.id); return s !== undefined && "refused" in s ? s.refused : undefined })()
-          if (why !== undefined) {
-            refused.set(d, dep.wrap(why))
-            changed = true
-            break
-          }
-        }
+    settle(reach.keys(), (d, reads) => {
+      if (refused.has(d)) return false
+      for (const dep of reach.get(d)!.deps) {
+        reads(dep.id)
+        const known = declMemo.get(dep.id)
+        const why = refused.get(dep.id) ?? (known !== undefined && "refused" in known ? known.refused : undefined)
+        if (why === undefined) continue
+        refused.set(d, dep.wrap(why))
+        return true
       }
-    }
+      return false
+    })
     for (const d of reach.keys()) {
       const why = refused.get(d)
       declMemo.set(d, why === undefined ? { ok: true } : { refused: why })
@@ -783,7 +782,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
     if (decl === undefined) out = { refused: FORM_REFUSALS.noDeclaration(id) }
     else if (decl.k !== "record") out = { refused: `type ${decl.name} is not a record` }
     else {
-      settle(id)
+      judge(id)
       const state = declMemo.get(id)!
       if ("refused" in state) out = { refused: state.refused }
       else {
@@ -808,7 +807,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
     if (decl === undefined) out = { refused: FORM_REFUSALS.noDeclaration(id) }
     else if (decl.k !== "union") out = { refused: `type ${decl.name} is not a union` }
     else {
-      settle(id)
+      judge(id)
       const state = declMemo.get(id)!
       out = "refused" in state
         ? { refused: state.refused }

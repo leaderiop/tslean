@@ -1,0 +1,88 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterAll, describe, expect, it } from "vitest"
+import type { TsirProgram, TsirTypeDecl } from "@ts-lean/tsir"
+import { restMarks } from "../../translate/src/convert.ts"
+import { translate } from "../../translate/src/index.ts"
+import { extractProgram } from "../src/extract.ts"
+import { callsMade } from "./support/calls-made.ts"
+
+/** T-P6-410: a program twice as long costs twice as much, and no walk over it needs a stack as deep as it is long. */
+const dirs: string[] = []
+afterAll(() => {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+})
+
+async function programOf(source: string): Promise<TsirProgram> {
+  const dir = mkdtempSync(join(tmpdir(), "tslean-long-"))
+  dirs.push(dir)
+  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
+  writeFileSync(join(dir, "index.ts"), source)
+  return (await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })).program
+}
+const emittedOf = (modules: TsirProgram["modules"]): number => [...translate(modules).declarations.values()].filter((d) => d.status === "emitted").length
+/** Extracts and translates `source`; the number of its declarations that are emitted. */
+const emitted = async (source: string): Promise<number> => emittedOf((await programOf(source)).modules)
+
+const lines = (n: number, line: (i: number) => string): string => Array.from({ length: n }, (_, i) => `${line(i)}\n`).join("")
+const V = "interface V { v: number }\n"
+const body = (n: number, line: (i: number) => string): string => `${V}export function all(o: V): number { let s = 0\n${lines(n, line)}return s }\n`
+/** The programs, by their length. `emits`: how many declarations of one of length `n` are emitted. */
+const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; readonly emits: (n: number) => number }>> = {
+  "functions that hand an object on, callee first": { of: (n) => V + lines(n, (i) => `export function f${i}(o: V, g: () => void): number { ${i === 0 ? "g()" : `f${i - 1}(o, g)`}; return o.v }`), emits: (n) => n + 1 },
+  "functions that answer an object, caller first": { of: (n) => V + lines(n, (i) => `export function f${i}(o: V): V { return ${i === n - 1 ? "o" : `f${i + 1}(o)`} }`), emits: (n) => n + 1 },
+  "functions that write into an object they are given, which is refused, caller first": { of: (n) => V + lines(n, (i) => `function f${i}(o: V): void { ${i === n - 1 ? "o.v = 1" : `f${i + 1}(o)`} }`) + "export function f(k: number): number { const o: V = { v: k }; f0(o); return o.v }", emits: () => 1 },
+  "a ring of functions": { of: (n) => V + lines(n, (i) => `export function f${i}(o: V, g: () => void, k: number): number { if (k > 0) f${(i + 1) % n}(o, g, k - 1); ${i === 0 ? "g(); " : ""}return o.v }`), emits: (n) => n + 1 },
+  "functions that throw, caller first": { of: (n) => lines(n, (i) => `export function f${i}(n: number): number { ${i === n - 1 ? `if (n > 3) throw new Error("e"); return n` : `return f${i + 1}(n) + 1`} }`), emits: (n) => n },
+  "functions refused one after the other": { of: (n) => lines(n, (i) => `function f${i}(n: number): number { return ${i === n - 1 ? "eval(\"1\")" : `f${i + 1}(n)`} }`) + "export const one = 1", emits: () => 1 },
+  "types that mention the next one": { of: (n) => lines(n, (i) => `export interface I${i} { readonly n: number${i === n - 1 ? "" : `; readonly a: I${i + 1} | undefined`} }`) + "export const f = (x: I0): number => x.n", emits: (n) => n + 1 },
+  "a ring of types": { of: (n) => lines(n, (i) => `export interface I${i} { readonly n: number; readonly a: I${(i + 1) % n} | undefined }`), emits: (n) => n },
+  "unions whose members hold the next one": { of: (n) => lines(n, (i) => `export interface A${i} { readonly tag: "a"; readonly next: ${i === n - 1 ? "number" : `U${i + 1}`} }\nexport interface B${i} { readonly tag: "b" }\nexport type U${i} = A${i} | B${i}`), emits: (n) => 5 * n },
+  "function literals in one body": { of: (n) => body(n, (i) => `const a${i} = (x: number): number => x + o.v; s = s + a${i}(${i})`), emits: () => 2 },
+  "function literals that throw": { of: (n) => body(n, (i) => `const a${i} = (x: number): number => { throw new Error("x") }; s = s + a${i}(1)`), emits: () => 2 },
+  "function literals used later": { of: (n) => body(n, (i) => `const a${i} = (x: number): number => x + o.v`) .replace("return s", `${lines(n, (i) => `s = s + a${i}(1)`)}return s`), emits: () => 2 },
+  "callbacks in one body": { of: (n) => `export function all(xs: readonly number[], k: number): number { let s = 0\n${lines(n, (i) => `s = s + xs.map((x) => x + k + ${i}).length`)}return s }`, emits: () => 1 },
+  "statements": { of: (n) => body(n, (i) => `s = s + ${i}`), emits: () => 2 },
+  "branches": { of: (n) => body(n, (i) => `if (s === ${i}) { s = s + 1 }`), emits: () => 2 },
+  "loops": { of: (n) => `export function all(xs: readonly number[]): number { let s = 0\n${lines(n, () => "for (const x of xs) s = s + x")}return s }`, emits: () => 1 },
+  "cases of a switch": { of: (n) => `export function f(k: number): number { switch (k) {\n${lines(n, (i) => `case ${i}: return ${i + 1}`)}default: return k } }`, emits: () => 1 },
+  "members of a union": { of: (n) => `export type U = ${Array.from({ length: n }, (_, i) => `{ k: "a${i}"; v: number }`).join(" | ")}\nexport const m = (v: number): U => ({ k: "a0", v })`, emits: (n) => n + 2 },
+  "members of a class": { of: (n) => `export class C { readonly a: number = 1\n${lines(n, (i) => `m${i}(): number { return this.a + ${i} }`)}}`, emits: (n) => n + 2 },
+}
+
+describe("long programs", () => {
+  it.each(Object.entries(SHAPES))("%s: four times as many take four times the steps", async (_, { of, emits }) => {
+    const [short, long] = [60, 240]
+    // The first run reads what every program needs.
+    expect(await emitted(of(short))).toBe(emits(short))
+    const few = await callsMade(() => emitted(of(short)))
+    const many = await callsMade(() => emitted(of(long)))
+    expect(many / few).toBeLessThan(5)
+  }, 60_000)
+
+  it.each([["a ring of functions", 2000], ["types that mention the next one", 2500], ["unions whose members hold the next one", 2000], ["a ring of types", 2500]] as const)("%s: %i of them need no stack of their own", async (shape, n) => {
+    expect(await emitted(SHAPES[shape]!.of(n))).toBe(SHAPES[shape]!.emits(n))
+  }, 120_000)
+
+  it("a call of the next function, 20,000 times, needs no stack of its own", async () => {
+    const [module] = (await programOf(lines(3, (i) => `export function f${i}(n: number): void { ${i === 2 ? "" : `return f${i + 1}(n)`} }`))).modules
+    const [first, , last] = module!.functions
+    const n = 20_000
+    const copy = (fn: typeof first, i: number): NonNullable<typeof first> => JSON.parse(JSON.stringify(fn).replace(/\bf(\d)\b/g, (_, at: string) => `f${i + Number(at)}`))
+    expect(emittedOf([{ ...module!, functions: [...Array.from({ length: n - 1 }, (_, i) => copy(first, i)), copy(last, n - 3)] }])).toBe(n)
+  }, 120_000)
+
+  it.each([["a chain", undefined], ["a ring", "t:a.ts#R0"]] as const)("the functions that the types of %s hold are read in as many steps as it is long", async (_, last) => {
+    const marks = (n: number): string => {
+      const types = Array.from({ length: n }, (__, i): readonly [string, TsirTypeDecl] => {
+        const next = i < n - 1 ? `t:a.ts#R${i + 1}` : last
+        return [`t:a.ts#R${i}`, { k: "record", id: `t:a.ts#R${i}`, name: `R${i}`, exact: true, fields: next === undefined ? [] : [{ name: "next", type: { k: "ref", decl: next }, optional: false }] } as unknown as TsirTypeDecl]
+      })
+      return restMarks({ k: "ref", decl: "t:a.ts#R0" } as never, { program: { facts: { types: new Map(types) } } } as never)
+    }
+    marks(60)
+    expect((await callsMade(() => marks(240))) / (await callsMade(() => marks(60)))).toBeLessThan(5)
+    if (last === undefined) expect(marks(20_000)).toMatch(/^(next:)+#/)
+  })
+})

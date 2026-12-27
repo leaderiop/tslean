@@ -1,4 +1,4 @@
-import { isDateMember, isShared, isUnknownType, MEMBER_KINDS, namedOnce, ONE_NODE, partsOfType, pushAll, typeTable, unaliased, writtenOf } from "@ts-lean/tsir"
+import { forEachNode, isDateMember, isShared, isUnknownType, MEMBER_KINDS, mentionedFirst, namedOnce, ONE_NODE, partsOfType, pushAll, typeTable, unaliased, writtenOf } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import type { TsirField, TsirModule, TsirType, TsirTypeDecl, Written } from "@ts-lean/tsir"
 import { projName } from "./names.ts"
@@ -329,7 +329,25 @@ function derivableDecl(type: Extract<TsirType, { k: "ref" }>, decls: TypeDecls):
 export const canonicalShape = (decl: ShapedDecl, decls: TypeDecls, names: LeanNames): Shape | undefined => shapeIn(decl, programShapes(decls, names))
 
 function shapeIn(decl: ShapedDecl, shapes: ProgramShapes): Shape | undefined {
-  if (shapes.byId.has(decl.id)) return shapes.byId.get(decl.id)
+  // The declarations it reaches first, each after those it mentions: a chain of them can be longer than the stack is deep.
+  if (!shapes.byId.has(decl.id)) for (const id of mentionedFirst([decl.id], (one) => unshaped(one === decl.id ? decl : shapes.decls.get(one)!, shapes))) {
+    const one = id === decl.id ? decl : shapes.decls.get(id)!
+    if (one.k !== "alias" && one.k !== "enum") shapeOne(one, shapes)
+  }
+  return shapes.byId.get(decl.id)
+}
+
+/** The declarations without an answer yet that `decl` mentions. */
+function unshaped(decl: TsirTypeDecl, { decls, byId }: ProgramShapes): readonly string[] {
+  if (decl.k === "union") return decl.variants.map((v) => v.record as string).filter((id) => decls.has(id) && !byId.has(id))
+  const mentioned = new Set<string>()
+  forEachNode(decl, (node) => {
+    if (node["k"] === "ref") mentioned.add(node["decl"] as string)
+  })
+  return [...mentioned].filter((id) => decls.has(id) && !byId.has(id))
+}
+
+function shapeOne(decl: ShapedDecl, shapes: ProgramShapes): Shape | undefined {
   let shape: Shape | undefined
   try {
     shape = opened(decl.id, shapes, () => {
@@ -428,19 +446,10 @@ export function collectShapes(modules: readonly TsirModule[], names: LeanNames, 
     for (const decl of mod.types) if (decl.k === "record" || decl.k === "union" || decl.k === "typeofUnion") canonicalShape(decl, decls, names)
   }
   const { byName, types: kept } = programShapes(decls, names)
-  const ordered: Shape[] = []
-  const done = new Set<string>()
-  const visit = (name: string): void => {
-    if (done.has(name)) return
-    done.add(name)
-    const shape = byName.get(name)!
-    for (const dep of shape.deps) visit(dep)
-    ordered.push(shape)
-  }
   const types = new Set([...kept.values()].flatMap((type) => (type?.shape === undefined ? [] : [type.shape.name])))
   const mentioned = new Set(texts.flatMap((text) => mentionedShapes(text, names)))
-  for (const name of [...byName.keys()].sort()) if (!types.has(name) || mentioned.has(name)) visit(name)
-  return ordered
+  const roots = [...byName.keys()].sort().filter((name) => !types.has(name) || mentioned.has(name))
+  return mentionedFirst(roots, (name) => byName.get(name)!.deps).map((name) => byName.get(name)!)
 }
 
 /** The `<Root>/Shapes.lean` file (`lean/TsLeanCorpus/Shapes.lean`). */

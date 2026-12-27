@@ -1,4 +1,4 @@
-import { allFields, alignFunctionParams, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, programFlows, pushAll, recordOf, recordsOf, stmtParts, unaliased, walkExpr, walkStmts, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl, typeKey as keyOfType, metAgain } from "@ts-lean/tsir"
+import { addReaching, alignFunctionParams, allFields, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, programFlows, pushAll, recordOf, recordsOf, settle, stmtParts, unaliased, walkExpr, walkStmts, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl, typeKey as keyOfType, metAgain } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue, type BuiltinFacts } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, restrictsItsOperand, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -191,7 +191,7 @@ interface Members<T> {
 }
 
 /** The type each name of a set of locals or constants is declared at. */
-type DeclaredAt = ReadonlyMap<string, TsirType>
+type DeclaredAt = Pick<ReadonlyMap<string, TsirType>, "get" | "has">
 
 const typeOf = (expr: TsirExpr): TsirType | undefined => (expr as { readonly type?: TsirType }).type
 
@@ -487,20 +487,27 @@ function storedAlike(names: readonly (string | undefined)[], exact: Exactness["l
 
 const isExactName = (expr: TsirExpr, ctx: Exactness): boolean => expr.k === "var" && ctx.locals.has(String(expr.ref))
 
+/** `members`, with each that is asked for given to `reads` ({@link settle}). */
+const reading = (members: Members<string>, reads: (member: string) => void): Members<string> => ({ has: (member) => { reads(member); return members.has(member) } })
+
 /** The declared type of each `let` of a function, and every value that each local is given. */
 function localDefinitions(fn: TsirFunction): { readonly types: ReadonlyMap<LocalId, TsirType>; readonly defs: ReadonlyMap<LocalId, readonly TsirExpr[]> } {
   const types = new Map<LocalId, TsirType>()
   const defs = new Map<LocalId, TsirExpr[]>()
+  const define = (local: LocalId, value: TsirExpr): void => {
+    const known = defs.get(local)
+    if (known === undefined) defs.set(local, [value])
+    else known.push(value)
+  }
   walkStmts(fn.body, {
     stmt: (statement) => {
       if (statement.k === "let") {
         types.set(statement.id, statement.type)
-        if (statement.init !== null) defs.set(statement.id, [...(defs.get(statement.id) ?? []), statement.init])
+        if (statement.init !== null) define(statement.id, statement.init)
         return
       }
       if (statement.k === "assign" && statement.target.k === "local") {
-        const local = statement.target.local
-        defs.set(local, [...(defs.get(local) ?? []), statement.value])
+        define(statement.target.local, statement.value)
       }
     },
   })
@@ -517,7 +524,6 @@ function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mu
   if (writesObjects(fn, mutators, deep)) return new Map()
   const { types, defs } = localDefinitions(fn)
   const exact = new Map([...types].filter(([local]) => defs.has(local)))
-  const ctx: Exactness = { locals: exact, fns, consts, deep, decls, classes }
   const renamed = new Set<LocalId>()
   for (const local of deep ? [] : exact.keys()) {
     const stored = storedAlike(renamedValues(defs.get(local)!, types.get(local)!), exact)
@@ -525,16 +531,15 @@ function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mu
     exact.set(local, stored)
     renamed.add(local)
   }
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const [local, type] of [...exact]) {
-      const defined = defs.get(local) ?? []
-      if (renamed.has(local) ? !defined.flatMap(choices).every((def) => isExactName(def, ctx)) : !defined.every((def) => flowExact(def, type, ctx))) {
-        exact.delete(local)
-        changed = true
-      }
-    }
-  }
+  settle(exact.keys(), (local, reads) => {
+    const type = exact.get(local)
+    if (type === undefined) return false
+    const read = <A>(ask: (name: LocalId) => A) => (name: string): A => { reads(name as LocalId); return ask(name as LocalId) }
+    const ctx: Exactness = { locals: { has: read((name) => exact.has(name)), get: read((name) => exact.get(name)) }, fns, consts, deep, decls, classes }
+    const defined = defs.get(local)!
+    if (renamed.has(local) ? defined.flatMap(choices).every((def) => isExactName(def, ctx)) : defined.every((def) => flowExact(def, type, ctx))) return false
+    return exact.delete(local)
+  })
   return exact
 }
 
@@ -601,19 +606,17 @@ function exactConstants(functions: readonly TsirFunction[], constants: readonly 
  * expression. */
 function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>, classes: ReadonlySet<string>, consts: DeclaredAt): Set<string> {
   const fns = new Set<string>(functions.map((fn) => fn.id))
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const fn of functions) {
-      if (!fns.has(fn.id)) continue
-      const locals = exactLocalsOf(fn, fns, deep, mutators, decls, classes, consts)
-      const returns: TsirExpr[] = []
-      returnValues(fn.body, returns)
-      if (!returns.every((value) => flowExact(value, fn.result, { locals, fns, consts, deep, decls, classes }))) {
-        fns.delete(fn.id)
-        changed = true
-      }
-    }
-  }
+  const byId = new Map(functions.map((fn) => [fn.id as string, fn] as const))
+  settle(byId.keys(), (id, reads) => {
+    if (!fns.has(id)) return false
+    const fn = byId.get(id)!
+    const known = reading(fns, reads)
+    const locals = exactLocalsOf(fn, known, deep, mutators, decls, classes, consts)
+    const returns: TsirExpr[] = []
+    returnValues(fn.body, returns)
+    if (returns.every((value) => flowExact(value, fn.result, { locals, fns: known, consts, deep, decls, classes }))) return false
+    return fns.delete(id)
+  })
   return fns
 }
 
@@ -2007,21 +2010,14 @@ export function analyzeExactness(
     ...functions.map((fn) => ({ id: fn.id, refs: referencedDecls((visitor) => walkStmts(fn.body, visitor)) })),
     ...constants.map((c) => ({ id: c.id, refs: referencedDecls((visitor) => walkExpr(c.value, visitor)) })),
   ]
-  const through = new Set<string>()
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const body of bodies) {
-      for (const ref of body.refs) {
-        if (ref.id === body.id || !relying.has(ref.id)) continue
-        const key = `${body.id}\u0000${ref.id}`
-        if (through.has(key)) continue
-        through.add(key)
-        reliances.push({ decl: body.id, span: ref.span, note: `${body.id} relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]}) through ${ref.id}` })
-        if (!relying.has(body.id)) {
-          relying.add(body.id)
-          changed = true
-        }
-      }
+  const refsOf = new Map(bodies.map(({ id, refs }) => [id as string, refs] as const))
+  addReaching(relying, refsOf.keys(), (id) => refsOf.get(id)!.map((ref) => ref.id))
+  for (const { id, refs } of bodies) {
+    const through = new Set<string>([id])
+    for (const ref of refs) {
+      if (!relying.has(ref.id) || through.has(ref.id)) continue
+      through.add(ref.id)
+      reliances.push({ decl: id, span: ref.span, note: `${id} relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]}) through ${ref.id}` })
     }
   }
   reliances.sort((a, b) => a.decl.localeCompare(b.decl) || a.span.start - b.span.start || a.note.localeCompare(b.note))

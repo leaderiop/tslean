@@ -1,4 +1,4 @@
-import { maxOf, exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts, type DeclId, type LocalId, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
+import { maxOf, settle, exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts, type DeclId, type LocalId, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
 import { paramMutationFacts, programThrowContext } from "../effects.ts"
 import { builtinCallThrows, builtinRef, type ThrowContext } from "@ts-lean/tsir/builtins"
 import type { LibraryRegistry } from "../registry/index.ts"
@@ -228,7 +228,7 @@ export function externalMayThrow(expr: Extract<TsirExpr, { k: "extCall" | "libCa
 
 /** Which calls can throw, given the same-program throwing declarations. */
 interface ThrowSites {
-  readonly callees: ReadonlySet<string>
+  readonly callees: Pick<ReadonlySet<string>, "has">
   readonly registry: LibraryRegistry | undefined
   /** What the catalogue's throw conditions read of the program. */
   readonly context: ThrowContext
@@ -419,25 +419,21 @@ export function analyzeParamOwnership(
     if (fn.throws !== null || fn.effects.throws) throwingCallees.add(fn.id)
   }
   const throwSites: ThrowSites = { callees: throwingCallees, registry: options.registry, context: programThrowContext(program) }
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const fn of functions) {
-      if (throwingCallees.has(fn.id)) continue
-      let throws = false
-      walkStmts(fn.body, {
-        stmt: (statement) => {
-          if (statement.k === "throw") throws = true
-        },
-        expr: (expr) => {
-          if (!throws && isThrowingCall(expr, throwSites)) throws = true
-        },
-      })
-      if (throws) {
-        throwingCallees.add(fn.id)
-        changed = true
-      }
-    }
-  }
+  settle(byId.keys(), (id, reads) => {
+    if (throwingCallees.has(id)) return false
+    const sites: ThrowSites = { ...throwSites, callees: { has: (callee) => { reads(callee as DeclId); return throwingCallees.has(callee) } } }
+    let throws = false
+    walkStmts(byId.get(id)!.body, {
+      stmt: (statement) => {
+        if (statement.k === "throw") throws = true
+      },
+      expr: (expr) => {
+        if (!throws && isThrowingCall(expr, sites)) throws = true
+      },
+    })
+    if (throws) throwingCallees.add(id)
+    return throws
+  })
 
   // Call sites of every function, across all modules (uniqueness is a
   // whole-program question).

@@ -46,6 +46,9 @@ const decls: TsirTypeDecl[] = [
   rec("t:m#Node", "Node", field("v", num), field("next", ref("t:m#Node"), true)),
   rec("t:m#BadField", "BadField", field("n", { k: "bigint" })),
   rec("t:m#UsesBad", "UsesBad", field("inner", ref("t:m#BadField"))),
+  // Three references away from what refuses it.
+  rec("t:m#Far", "Far", field("next", ref("t:m#Farther"))),
+  rec("t:m#Farther", "Farther", field("next", ref("t:m#UsesBad"))),
   uni("t:m#BadU", "BadU", "kind", ["a", "t:m#BadField"]),
   rec("t:m#P", "P", field("q", ref("t:m#Q")), field("bad", { k: "null" })),
   rec("t:m#Q", "Q", field("p", ref("t:m#P"), true)),
@@ -67,6 +70,10 @@ const refused = (ty: TsirType): string => {
   if (!("refused" in out)) throw new Error(`expected a refusal, got ${JSON.stringify(out)}`)
   return out.refused
 }
+
+it("a declaration three references away from what refuses it, asked first", () => {
+  expect(valueCodec(typeTable(decls)).form(ref("t:m#Far"))).toEqual({ refused: "type Far has no codec: field next: type Farther has no codec: field next: type UsesBad has no codec: field inner: type BadField has no codec: field n: `bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)" })
+})
 
 // --- form: one row per TsirType kind ----------------------------------------------------------
 

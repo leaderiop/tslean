@@ -118,7 +118,7 @@ export function exprParts(e: TsirExpr): readonly TsirPart[] {
   return out
 }
 
-export function walkStmts(statements: readonly TsirStmt[], visitor: TsirVisitor): void {
+export function walkStmts(statements: Iterable<TsirStmt>, visitor: TsirVisitor): void {
   const seen = new Set<object>()
   for (const statement of statements) stmt(statement, visitor, seen)
 }

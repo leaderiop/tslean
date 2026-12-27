@@ -234,6 +234,22 @@ export function assignedIdentifiers(root: Node): readonly Node[] {
   return out
 }
 
+const writesMemo = new WeakMap<Node, ReadonlyMap<string, readonly Node[]>>()
+/** The {@link assignedIdentifiers} of a function, by name: each closure in it asks for those of what it captures. */
+function writesByName(owner: Node): ReadonlyMap<string, readonly Node[]> {
+  const known = writesMemo.get(owner)
+  if (known !== undefined) return known
+  const writes = new Map<string, Node[]>()
+  for (const target of assignedIdentifiers(owner)) {
+    const name = target.text ?? ""
+    const named = writes.get(name)
+    if (named === undefined) writes.set(name, [target])
+    else named.push(target)
+  }
+  writesMemo.set(owner, writes)
+  return writes
+}
+
 /** The first assignment that a closure over `lambda` would observe differently
  * from the model, or `undefined`. `symbolOf` resolves an identifier to its
  * binding (a shorthand property value included); `inPlace` says the closure is
@@ -279,10 +295,10 @@ export function lateCapturedWrite(
     let owner = declaration.parent
     while (owner !== undefined && !FUNCTION_LIKE.has(owner.kind)) owner = owner.parent
     if (owner === undefined) continue
-    for (const target of assignedIdentifiers(owner)) {
+    // Of a closure consumed in place only its own writes matter. A binding is assigned by its name.
+    for (const target of writesByName(inPlace ? lambda : owner).get(name) ?? []) {
       if (symbolOf(target)?.id !== id) continue
       if (within(target, lambda)) return { name, write: target, reason: "inside" }
-      if (inPlace) continue
       if (target.pos >= lambda.end) return { name, write: target, reason: "after" }
       for (const loop of loopsAround) {
         if (within(declaration, loop)) continue

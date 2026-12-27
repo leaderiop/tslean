@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest"
+import { addReaching, mentionedFirst, settle, stronglyConnected } from "../src/graph.ts"
+
+/** T-P6-410: the walks over calls and types answer what the plain ones answer, in the same order, with a step for each edge and
+ * without the stack. */
+type Graph = ReadonlyMap<string, readonly string[]>
+const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i)
+function* graphs(count: number): Iterable<Graph> {
+  let state = 7
+  const below = (n: number): number => {
+    state = (state * 1103515245 + 12345) & 0x7fffffff
+    return (state >> 9) % n
+  }
+  for (const _ of range(count)) {
+    const size = 1 + below(8)
+    // One name in ten is of no node.
+    yield new Map(range(size).map((i) => [`n${i}`, range(below(4)).map(() => `n${below(10) === 0 ? 99 : below(size)}`)]))
+  }
+}
+const LONG = 50_000
+/** Each calls the next one, first or last. */
+const chain = (reversed: boolean): Graph => {
+  const ids = reversed ? range(LONG).reverse() : range(LONG)
+  return new Map(ids.map((i) => [`n${i}`, i === LONG - 1 ? [] : [`n${i + 1}`]]))
+}
+
+/** The components as the recursive form of Tarjan's algorithm gives them. */
+function components(graph: Graph): string[][] {
+  const [index, low, stack, out] = [new Map<string, number>(), new Map<string, number>(), [] as string[], [] as string[][]]
+  const visit = (v: string): void => {
+    index.set(v, index.size)
+    low.set(v, index.get(v)!)
+    stack.push(v)
+    for (const w of graph.get(v)!) {
+      if (!graph.has(w)) continue
+      if (!index.has(w)) {
+        visit(w)
+        low.set(v, Math.min(low.get(v)!, low.get(w)!))
+      } else if (stack.includes(w)) low.set(v, Math.min(low.get(v)!, index.get(w)!))
+    }
+    if (low.get(v) === index.get(v)) out.push(stack.splice(stack.indexOf(v)).reverse())
+  }
+  for (const v of graph.keys()) if (!index.has(v)) visit(v)
+  return out
+}
+function leaves(graph: Graph): string[] {
+  const [met, out] = [new Set<string>(), [] as string[]]
+  const visit = (v: string): void => {
+    if (met.has(v)) return
+    met.add(v)
+    graph.get(v)?.forEach(visit)
+    out.push(v)
+  }
+  for (const v of graph.keys()) visit(v)
+  return out
+}
+/** Facts whose value depends on the order in which they are found: the way over which a node was first seen to reach `n0`. */
+function ways(graph: Graph, find: (visit: (node: string, reads: (other: string) => void) => boolean) => void): string[] {
+  const found = new Map([["n0", "n0"]])
+  const order: string[] = []
+  find((node, reads) => {
+    if (found.has(node)) return false
+    for (const next of graph.get(node)!) {
+      reads(next)
+      const way = found.get(next)
+      if (way === undefined) continue
+      found.set(node, `${node} ${way}`)
+      order.push(found.get(node)!)
+      return true
+    }
+    return false
+  })
+  return order
+}
+
+describe("walks over calls and types", () => {
+  it("are those of the plain forms, in their order", () => {
+    let joined = 0
+    let late = 0
+    for (const graph of graphs(4000)) {
+      const next = (node: string): readonly string[] => graph.get(node) ?? []
+      const groups = components(graph)
+      joined += groups.filter((group) => group.length > 1).length
+      expect(stronglyConnected(graph.keys(), next)).toEqual(groups)
+      expect(mentionedFirst(graph.keys(), next)).toEqual(leaves(graph))
+      let rounds = 0
+      const plain = ways(graph, (visit) => {
+        for (let changed = true; changed; rounds++) {
+          changed = false
+          for (const node of graph.keys()) if (visit(node, () => undefined)) changed = true
+        }
+      })
+      if (rounds > 2) late++
+      expect(ways(graph, (visit) => settle(graph.keys(), visit))).toEqual(plain)
+      expect([...addReaching(new Set(["n0"]), graph.keys(), next)].sort()).toEqual(["n0", ...plain.map((way) => way.split(" ")[0]!)].sort())
+    }
+    expect([joined > 500, late > 100]).toEqual([true, true])
+  })
+
+  it.each([["the first calls the next", false], ["the last is asked first", true]])("take a step for each edge of a long chain, and no stack: %s", (_, reversed) => {
+    const graph = chain(reversed)
+    let asked = 0
+    const next = (node: string): readonly string[] => {
+      asked++
+      return graph.get(node)!
+    }
+    expect(stronglyConnected(graph.keys(), next).map(([id]) => id)).toEqual([...range(LONG)].reverse().map((i) => `n${i}`))
+    expect(mentionedFirst(graph.keys(), next)).toHaveLength(LONG)
+    expect(addReaching(new Set([`n${LONG - 1}`]), graph.keys(), next).size).toBe(LONG)
+    expect(asked).toBe(3 * LONG)
+    const found = new Set([`n${LONG - 1}`])
+    let visits = 0
+    settle(graph.keys(), (node, reads) => {
+      visits++
+      if (found.has(node)) return false
+      const used = graph.get(node)![0]!
+      reads(used)
+      return found.has(used) && found.add(node).size > 0
+    })
+    expect(found.size).toBe(LONG)
+    expect(visits).toBeLessThanOrEqual(2 * LONG)
+  })
+
+  it("a node that reads two that changed is visited once for both", () => {
+    const visits: string[] = []
+    const found = new Set<string>()
+    settle(["user", "a", "b"], (node, reads) => {
+      visits.push(node)
+      if (node !== "user") return !found.has(node) && found.add(node).size > 0
+      reads("a")
+      reads("b")
+      return false
+    })
+    expect(visits).toEqual(["user", "a", "b", "user"])
+  })
+
+  it("a node that changed is visited again by itself only where it reads itself", () => {
+    const visits: string[] = []
+    let left = 3
+    settle(["a", "b"], (node, reads) => {
+      visits.push(node)
+      if (node === "b") return true
+      reads("a")
+      return left-- > 0
+    })
+    expect(visits).toEqual(["a", "b", "a", "a", "a"])
+  })
+})

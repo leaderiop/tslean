@@ -479,8 +479,14 @@ function closeOverRefusedDependencies(
   refusals: ReadonlyMap<string, Diagnostic> = new Map(),
   named: NamedTypes = new Map(),
 ): readonly TsirModule[] {
-  let current = modules
-  const rows = new Set<string>(outcomes.map((o) => o.decl))
+  // An id can have several rows until `oneRowPerDeclaration`: the first one says why, the first one not refused is refused.
+  const rows = new Map<string, number[]>()
+  outcomes.forEach(({ decl }, i) => {
+    const known = rows.get(decl)
+    if (known === undefined) rows.set(decl, [i])
+    else known.push(i)
+  })
+  const refusable = (decl: string): number | undefined => rows.get(decl)?.find((i) => outcomes[i]!.status !== "refused")
   const declared = new Set<string>(modules.flatMap((module) => module.types.map((type) => type.id)))
   const missing = missingTypes(modules, lowered)
   const isLost = (id: string): boolean => taken.has(id) || missing(id) || (rows.has(id) && !declared.has(id))
@@ -501,66 +507,109 @@ function closeOverRefusedDependencies(
     }
   }
   const reason = (id: string): string => {
-    const row = outcomes.find((o) => o.decl === id)
+    const first = rows.get(id)?.[0]
+    const row = first === undefined ? undefined : outcomes[first]
     const codes = row?.status === "refused" ? row.codes : []
     const refusal = refusals.get(id)
     if (row?.status === "typeOnly" && id.startsWith("v:")) return "is a Schema or service declaration, which has no value in the program"
     if (codes.length > 0) return `is refused (${codes.join(", ")})`
     return refusal === undefined ? UNEXPLAINED : `is refused (${refusal.code})`
   }
+  /** The type that a type which left is gone for in the end. What is found is kept, so a long chain is gone through once. */
+  const causes = new Map<string, string>()
+  const causeOf = (id: string): string => {
+    const met: string[] = []
+    let cause = id
+    while (cause.startsWith("t:") && taken.has(cause)) {
+      met.push(cause)
+      cause = causes.get(cause) ?? taken.get(cause)!
+    }
+    for (const one of met) causes.set(one, cause)
+    return cause
+  }
   /** Why `id` is not in the program: of a type that went with another one, which type is the cause. */
   const why = (id: string): string => {
-    let cause = id
-    while (cause.startsWith("t:") && taken.has(cause)) cause = taken.get(cause)!
+    const cause = causeOf(id)
     return cause === id ? `it ${reason(id)}` : `it names ${cause}, which ${reason(cause)}`
   }
-  for (;;) {
-    const present = new Set<string>()
-    for (const module of current) {
-      for (const fn of module.functions) present.add(fn.id)
-      for (const constant of module.constants) present.add(constant.id)
+
+  // What is judged, in the order of the program: what the modules declare, then the rows of the named types that stand for others.
+  const judged: ({ readonly item: { readonly id: string; readonly name: string; readonly span?: SourceSpan | undefined } } | { readonly row: number })[] = []
+  const users = new Map<string, number[]>()
+  const usedBy = (ids: Iterable<string>, user: number): void => {
+    for (const id of ids) {
+      const known = users.get(id)
+      if (known === undefined) users.set(id, [user])
+      else known.push(user)
     }
+  }
+  const present = new Set<string>()
+  for (const module of modules) {
+    for (const item of [...module.types, ...module.functions, ...module.constants]) {
+      const { values, types } = names.get(item.id)!
+      usedBy(values, judged.length)
+      usedBy(types, judged.length)
+      judged.push({ item })
+    }
+    for (const { id } of [...module.functions, ...module.constants]) present.add(id)
+  }
+  for (const [row, { decl }] of outcomes.entries()) {
+    const type = named.get(decl)
+    if (type === undefined || declared.has(decl)) continue
+    if (type.stands !== undefined && !isRefusal(type.stands)) usedBy(namedTypes(type.stands), judged.length)
+    judged.push({ row })
+  }
+
+  // A round takes all that names what the rounds before it took; after the first one only the users of what the last one took can.
+  for (let round: Iterable<number> = judged.keys(); ; ) {
     const dangling = new Map<string, { readonly callee: string; readonly span: SourceSpan | undefined; readonly name: string }>()
-    for (const module of current) {
-      for (const item of [...module.types, ...module.functions, ...module.constants]) {
+    for (const at of round) {
+      const one = judged[at]!
+      if ("item" in one) {
+        const { item } = one
+        if (taken.has(item.id)) continue
         const { values, types } = names.get(item.id)!
         const callee = [...values].find((id) => id !== item.id && !present.has(id)) ?? [...types].find(isLost)
         if (callee === undefined) continue
         // A synthesized type has no row, and the row of a merged one may be refused already: it goes without a diagnostic.
-        const silent = item.id.startsWith("t:") && !outcomes.some((o) => o.decl === item.id && o.status !== "refused")
+        const silent = item.id.startsWith("t:") && refusable(item.id) === undefined
         dangling.set(item.id, { callee, span: silent ? undefined : item.span, name: item.name })
+        continue
       }
-    }
-    for (const [index, row] of outcomes.entries()) {
-      const type = named.get(row.decl)
-      if (row.status === "refused" || type === undefined || declared.has(row.decl)) continue
+      const row = outcomes[one.row]!
+      if (row.status === "refused") continue
+      const type = named.get(row.decl)!
       const callee = type.stands === undefined || isRefusal(type.stands) ? row.decl : [...namedTypes(type.stands)].find(isLost)
       if (callee === row.decl) {
         // The collection refused it, and no message is at its statement (a member of the union is at the class that refuses it).
         const refusal = refusals.get(row.decl)
         if (row.span !== undefined) diagnostics.push(refusal === undefined ? lostDiagnostic(`${type.name} ${UNEXPLAINED}`, row.span) : { ...refusal, span: row.span })
-        outcomes[index] = { ...row, status: "refused", codes: [(refusal?.code ?? "TSL-E217") as DiagnosticCode] }
+        outcomes[one.row] = { ...row, status: "refused", codes: [(refusal?.code ?? "TSL-E217") as DiagnosticCode] }
       } else if (callee !== undefined) dangling.set(row.decl, { callee, span: row.span, name: type.name })
     }
-    if (dangling.size === 0) return current
+    if (dangling.size === 0) break
     for (const [id, info] of [...dangling].sort(([a], [b]) => a.localeCompare(b))) {
       if (info.span !== undefined) diagnostics.push(lostDiagnostic(`${info.name} uses ${info.callee}, and ${why(info.callee)}`, info.span))
-      const index = outcomes.findIndex((o) => o.decl === id && o.status !== "refused")
-      const outcome = outcomes[index]
-      if (outcome !== undefined) outcomes[index] = { ...outcome, status: "refused", codes: ["TSL-E217"] }
+      const index = refusable(id)
+      if (index !== undefined) outcomes[index] = { ...outcomes[index]!, status: "refused", codes: ["TSL-E217"] }
     }
-    for (const [id, { callee }] of dangling) taken.set(id, callee)
-    current = current.map((module) => {
-      if (![...module.functions, ...module.constants, ...module.types].some((item) => dangling.has(item.id))) return module
-      const types = module.types.filter((type) => !dangling.has(type.id))
-      const functions = module.functions.filter((fn) => !dangling.has(fn.id))
-      const constants = module.constants.filter((constant) => !dangling.has(constant.id))
-      // An external only a refused declaration used is no longer needed.
-      const used = new Set<string>()
-      collectExternalIds([functions, constants], used)
-      return { ...module, types, functions, constants, externals: module.externals.filter((e) => used.has(e.id)) }
-    })
+    for (const [id, { callee }] of dangling) {
+      taken.set(id, callee)
+      present.delete(id)
+    }
+    round = [...new Set([...dangling.keys()].flatMap((id) => users.get(id) ?? []))].sort((a, b) => a - b)
   }
+  if (taken.size === 0) return modules
+  return modules.map((module) => {
+    if (![...module.functions, ...module.constants, ...module.types].some((item) => taken.has(item.id))) return module
+    const types = module.types.filter((type) => !taken.has(type.id))
+    const functions = module.functions.filter((fn) => !taken.has(fn.id))
+    const constants = module.constants.filter((constant) => !taken.has(constant.id))
+    // An external only a refused declaration used is no longer needed.
+    const used = new Set<string>()
+    collectExternalIds([functions, constants], used)
+    return { ...module, types, functions, constants, externals: module.externals.filter((e) => used.has(e.id)) }
+  })
 }
 
 /** Refuse every declaration that holds module state code the model does not

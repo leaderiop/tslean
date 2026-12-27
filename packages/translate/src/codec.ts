@@ -1,7 +1,7 @@
 import { isShared, mentionsUnknown, metAgain, namedOnce, ONE_NODE, pushAll, someType, writtenOf } from "@ts-lean/tsir"
 import { EFFECT_NO_CODEC, mentionsEffect } from "./types.ts"
-import { declEdges, declarationGroups } from "@ts-lean/tsir"
-import type { KeyForm, MemberKind, TsirModule, TsirType, TsirTypeDecl, ValueCodec, ValueForm, VariantTag, Written } from "@ts-lean/tsir"
+import { addReaching, declEdges, declarationGroups, mentionedFirst, settle } from "@ts-lean/tsir"
+import type { KeyForm, MemberKind, TsirModule, TypeId, TsirType, TsirTypeDecl, ValueCodec, ValueForm, VariantTag, Written } from "@ts-lean/tsir"
 import { FORM_REFUSALS, tagsLeftOut, typeofOfKind, variantName } from "@ts-lean/tsir"
 import type { LayoutProblem, LeanNames } from "./lean-names.ts"
 import { moduleNamespace } from "./lean-names.ts"
@@ -61,12 +61,12 @@ type CodecDecl = Extract<TsirTypeDecl, { k: "record" | "union" }>
 const hasCodec = (d: TsirTypeDecl): d is CodecDecl => d.k === "record" || d.k === "union"
 
 /** What rendering needs of a program: the codec, the names and the declarations the Lean cannot hold a codec of. */
-export interface CodecView {
+interface RenderView {
   readonly codec: ValueCodec
   readonly names: LeanNames
   readonly decls: ReadonlyMap<string, TsirTypeDecl>
   /** Declarations with a form but no Lean codec term (a lone surrogate in a name), closed over references. */
-  readonly refused: ReadonlyMap<string, string>
+  readonly refused: Pick<ReadonlyMap<string, string>, "get">
   /** Strongly connected components of the declaration graph (`@ts-lean/tsir` `groups.ts`). */
   readonly groups: ReadonlyMap<string, readonly string[]>
   /** The declarations that also get a structural encoder `encS_<site>`: every union, every record with a constant its structure leaves out
@@ -74,6 +74,9 @@ export interface CodecView {
   readonly structural: ReadonlySet<string>
   /** The declarations that hold a value typed `unknown`: no structural encoder reads one ({@link UNKNOWN_THROWN}, T-P6-412). */
   readonly holdUnknown: ReadonlySet<string>
+}
+export interface CodecView extends RenderView {
+  readonly refused: ReadonlyMap<string, string>
 }
 
 const views = new WeakMap<ProgramIndex, CodecView>()
@@ -88,43 +91,37 @@ export function codecView(program: ProgramIndex, names: LeanNames): CodecView {
   const holdUnknown = new Set<string>()
   const view: CodecView = { codec, names, decls: types, refused, groups: declarationGroups(types), structural, holdUnknown }
   // Intrinsic refusals first, then closure: rendering a declaration consults `refused` for its references, so a
-  // declaration that mentions a refused one is refused too (a fixpoint; order does not matter).
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const decl of types.values()) {
-      if (!hasCodec(decl) || refused.has(decl.id)) continue
-      try {
-        declCodec(decl, view)
-      } catch (error) {
-        if (!(error instanceof CodecRefused)) throw error
-        refused.set(decl.id, error.message)
-        changed = true
-      }
+  // declaration that mentions a refused one is refused too (a fixpoint).
+  settle(types.keys(), (id, reads) => {
+    const decl = types.get(id)!
+    if (!hasCodec(decl) || refused.has(decl.id)) return false
+    try {
+      declCodec(decl, { ...view, refused: { get: (ref) => { reads(ref); return refused.get(ref) } } })
+      return false
+    } catch (error) {
+      if (!(error instanceof CodecRefused)) throw error
+      refused.set(decl.id, error.message)
+      return true
     }
-  }
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const decl of types.values()) {
-      if (!hasCodec(decl) || refused.has(decl.id) || holdUnknown.has(decl.id)) continue
-      const holds = decl.k === "union" ? decl.variants.some((v) => holdUnknown.has(v.record)) : (codec.recordForm(decl.id).fields ?? []).some((f) => formParts(f.form).some((p) => p.k === "unknown" || ((p.k === "record" || p.k === "union") && holdUnknown.has(p.decl))))
-      if (!holds) continue
-      holdUnknown.add(decl.id)
-      changed = true
+  })
+  // The declarations of a value typed `unknown`: a record with a part that is one, and whatever holds such a declaration (a fixpoint over the references).
+  const held = new Map<string, readonly string[]>()
+  for (const decl of types.values()) {
+    if (!hasCodec(decl) || refused.has(decl.id)) continue
+    if (decl.k === "union") {
+      held.set(decl.id, decl.variants.map((v) => v.record))
+      continue
     }
+    const parts = (codec.recordForm(decl.id).fields ?? []).flatMap((f) => formParts(f.form))
+    held.set(decl.id, parts.flatMap((p) => (p.k === "record" || p.k === "union" ? [p.decl] : [])))
+    if (parts.some((p) => p.k === "unknown")) holdUnknown.add(decl.id)
   }
+  addReaching(holdUnknown, held.keys(), (id) => held.get(id)!)
   // The structural set: a union, a record with constants, or one with a field that mentions a member (a fixpoint over the references).
   for (const decl of types.values()) if ((decl.k === "union" || (decl.k === "record" && constantFields(decl, view).length > 0)) && !refused.has(decl.id) && !holdUnknown.has(decl.id)) structural.add(decl.id)
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const decl of types.values()) {
-      if (decl.k !== "record" || refused.has(decl.id) || holdUnknown.has(decl.id) || structural.has(decl.id)) continue
-      const shape = codec.recordForm(decl.id)
-      if (shape.fields !== undefined && shape.fields.some((f) => holdsPlain(f.form) || formDecls(f.form).some((id) => structural.has(id)))) {
-        structural.add(decl.id)
-        changed = true
-      }
-    }
-  }
+  const records = [...types.values()].filter((decl) => decl.k === "record" && !refused.has(decl.id) && !holdUnknown.has(decl.id)).map((decl) => decl.id as string)
+  for (const id of records) if (codec.recordForm(id as TypeId).fields?.some((f) => holdsPlain(f.form)) === true) structural.add(id)
+  addReaching(structural, records, (id) => (codec.recordForm(id as TypeId).fields ?? []).flatMap((f) => [...formDecls(f.form)]))
   views.set(program, view)
   return view
 }
@@ -132,7 +129,7 @@ export function codecView(program: ProgramIndex, names: LeanNames): CodecView {
 /** The properties the values of the record `decl` have and its structure leaves out (EL-COMP-018), each once: its constants and its tags. The
  * typed encoding leaves them out too, since the type says them; the structural one, which nothing types, writes them. A field that two unions
  * give two tags is not among them: only the union says which one a value has. */
-function constantFields(decl: Extract<TsirTypeDecl, { k: "record" }>, view: CodecView): readonly VariantTag[] {
+function constantFields(decl: Extract<TsirTypeDecl, { k: "record" }>, view: RenderView): readonly VariantTag[] {
   const tags = tagsLeftOut(decl, view.codec.types)
   return tags.filter((tag) => tags.every((other) => other === tag || other.field !== tag.field))
 }
@@ -178,7 +175,7 @@ function codecName(id: string, kind: "record" | "union", dir: "enc" | "dec" | "e
 /** `{ enc, dec }` Lean terms for a value form: `enc : α → TslValue`, `dec : TsLean.Oracle.Dec α`, where `α` is the
  * Lean carrier of the type the form was made from. Throws `CodecRefused` for a form whose Lean spelling does not
  * exist (a lone surrogate, or a reference to a declaration that has none). */
-export function leanCodec(form: ValueForm, view: CodecView): { readonly enc: string; readonly dec: string } {
+export function leanCodec(form: ValueForm, view: RenderView): { readonly enc: string; readonly dec: string } {
   return { enc: leanEncoder(form, view), dec: leanDecoder(form, view) }
 }
 
@@ -201,7 +198,7 @@ function holdsPlain(form: ValueForm, met: Set<ValueForm> = new Set()): boolean {
  * (`ValueCodec.encodeUntyped`: a record has its constants, and a union value is its variant's record, no `{variant}` wrapper), for
  * a value thrown under the opaque error carrier, which nothing types on the Node side; `typed` is the guided one.
  * An encoder never spells a literal, so only a reference to a declaration with no codec can refuse it. */
-export const leanEncoder = (form: ValueForm, view: CodecView, mode: "typed" | "structural" = "typed"): string =>
+export const leanEncoder = (form: ValueForm, view: RenderView, mode: "typed" | "structural" = "typed"): string =>
   termOnce(form, "enc", (part, inner) => encoderTerm(part, view, mode, inner))
 
 /** The term of `form`, built by `term` from the terms of its parts. A tuple form that is large and repeats a part (T-P6-382, the measure of
@@ -237,7 +234,7 @@ function termOnce(form: ValueForm, prefix: "enc" | "dec", term: (form: ValueForm
   return bound.length === 0 ? text : `(${bound.join("")}${text})`
 }
 
-function encoderTerm(form: ValueForm, view: CodecView, mode: "typed" | "structural", inner: (part: ValueForm) => string): string {
+function encoderTerm(form: ValueForm, view: RenderView, mode: "typed" | "structural", inner: (part: ValueForm) => string): string {
   switch (form.k) {
     case "num": case "numLit": return `${O}.encNum`
     case "str": case "strIn": return `${O}.encStr`
@@ -271,7 +268,7 @@ function encoderTerm(form: ValueForm, view: CodecView, mode: "typed" | "structur
 }
 
 /** The `typeofUnion` declaration a form names (the codec built the form from it). */
-function typeofUnionDecl(id: string, view: CodecView): Extract<TsirTypeDecl, { k: "typeofUnion" }> {
+function typeofUnionDecl(id: string, view: RenderView): Extract<TsirTypeDecl, { k: "typeofUnion" }> {
   const decl = view.decls.get(id)
   if (decl?.k !== "typeofUnion") throw new Error(`ts-lean internal error: ${id} is not a typeofUnion declaration`)
   return decl
@@ -291,9 +288,9 @@ const VALUE_PATTERNS: Readonly<Record<MemberKind, string>> = {
 }
 
 /** The decoder term of a form. */
-export const leanDecoder = (form: ValueForm, view: CodecView): string => termOnce(form, "dec", (part, inner) => decoderTerm(part, view, inner))
+export const leanDecoder = (form: ValueForm, view: RenderView): string => termOnce(form, "dec", (part, inner) => decoderTerm(part, view, inner))
 
-function decoderTerm(form: ValueForm, view: CodecView, inner: (part: ValueForm) => string): string {
+function decoderTerm(form: ValueForm, view: RenderView, inner: (part: ValueForm) => string): string {
   switch (form.k) {
     case "num": return `${O}.decNum`
     case "str": return `${O}.decStr`
@@ -325,7 +322,7 @@ function decoderTerm(form: ValueForm, view: CodecView, inner: (part: ValueForm) 
   }
 }
 
-function refuseIfNoCodec(decl: string, view: CodecView): void {
+function refuseIfNoCodec(decl: string, view: RenderView): void {
   const why = view.refused.get(decl)
   if (why !== undefined) throw new CodecRefused(FORM_REFUSALS.noCodec(view.decls.get(decl)?.name ?? decl, why))
 }
@@ -351,7 +348,7 @@ function leanTupleDecoder(parts: readonly string[]): string {
 
 /** The Lean definitions of one record or union declaration's codec pair, `keyword` being `def` or `partial def`.
  * Throws `CodecRefused` when the declaration has no codec. */
-function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial def" = "def"): readonly string[] {
+function declCodec(decl: CodecDecl, view: RenderView, keyword: "def" | "partial def" = "def"): readonly string[] {
   const { names, codec } = view
   const lean = names.ref(decl.id, decl.k)
   const enc = `enc_${names.site(decl.id, decl.k)}`
@@ -437,7 +434,7 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
 
 /** Why `decl` has no codec term, or `null`: the codec's own refusal text (byte-equal to `ValueCodec`'s), or the
  * Lean spelling's. */
-export function declCodecRefusal(decl: TsirTypeDecl, view: CodecView): string | null {
+export function declCodecRefusal(decl: TsirTypeDecl, view: RenderView): string | null {
   if (!hasCodec(decl)) return null
   const shape = decl.k === "record" ? view.codec.recordForm(decl.id) : view.codec.unionForm(decl.id)
   if ("refused" in shape) return shape.refused
@@ -450,7 +447,7 @@ export function declCodecRefusal(decl: TsirTypeDecl, view: CodecView): string | 
  * recursive group (`groups.ts`: a strongly connected component of the declaration graph) is one `mutual … end`
  * block of `partial def`s. A declaration with no codec gets a `-- no codec for <name>: <reason>` comment line.
  * Empty when the module declares no record or union. */
-export function codecBlock(mod: TsirModule, view: CodecView): readonly string[] {
+export function codecBlock(mod: TsirModule, view: RenderView): readonly string[] {
   const own = mod.types.filter(hasCodec)
   if (own.length === 0) return []
   const namespace = view.names.codecNamespace(mod.path)
@@ -463,19 +460,14 @@ export function codecBlock(mod: TsirModule, view: CodecView): readonly string[] 
   }
   const order = new Map(own.map((d, i) => [d.id as string, i] as const))
   const body: string[] = []
-  const visited = new Set<string>()
-  const visit = (id: string): void => {
-    if (visited.has(id)) return
-    const decl = view.decls.get(id)
-    if (decl === undefined) return
-    const group = view.groups.get(id) ?? [id]
-    for (const member of group) visited.add(member)
-    // Everything the group's codecs call is defined first (the group graph is acyclic).
-    for (const member of group) {
-      for (const edge of declEdges(view.decls.get(member)!)) if (!group.includes(edge.id)) visit(edge.id)
-    }
+  // Everything the codecs of a group call is defined first. A group is known by its first member.
+  const groupOf = (id: string): readonly string[] => view.groups.get(id) ?? [id]
+  const mentioned = (head: string): readonly string[] => groupOf(head).flatMap((member) => declEdges(view.decls.get(member)!)).filter((edge) => view.decls.has(edge.id)).map((edge) => groupOf(edge.id)[0]!)
+  for (const id of mentionedFirst(own.map((decl) => groupOf(decl.id)[0]!), mentioned)) {
+    const decl = view.decls.get(id)!
+    const group = groupOf(id)
     const members = group.filter((m) => live.has(m)).sort((a, b) => order.get(a)! - order.get(b)!)
-    if (members.length === 0) return
+    if (members.length === 0) continue
     const recursive = group.length > 1 || declEdges(decl).some((edge) => edge.id === id)
     if (recursive) {
       body.push("  mutual")
@@ -485,13 +477,12 @@ export function codecBlock(mod: TsirModule, view: CodecView): readonly string[] 
       pushAll(body, declCodec(decl as CodecDecl, view))
     }
   }
-  for (const decl of own) visit(decl.id)
   return [`namespace ${namespace}`, `  -- codecs of ${lineCommentText(mod.path)}'s records and unions (T-VAL-05) — do not edit`, ...notes, ...body, `end ${namespace}`]
 }
 
 /** The names a module's `namespace <Module>.Codec` block defines, read from the block itself (`def enc_Record_R`,
  * `partial def dec_Union_U`): exactly the spelling `declCodec` emits, with no second list to drift from it. */
-function codecDefinitions(mod: TsirModule, view: CodecView): ReadonlySet<string> {
+function codecDefinitions(mod: TsirModule, view: RenderView): ReadonlySet<string> {
   const defined = new Set<string>()
   for (const line of codecBlock(mod, view)) {
     const match = /^\s*(?:partial\s+)?def\s+(\S+)/.exec(line)
@@ -515,7 +506,7 @@ function declaredNames(mod: TsirModule, names: LeanNames): ReadonlySet<string> {
  * declared", late, in the build). The two namespaces are compared as Lean compares them (exactly: `p/CODEC.ts` is
  * `<Root>.P.CODEC`, another namespace). `skip` holds the modules another layout problem already refuses: they are
  * neither a holder nor reported again. One per module that takes the codec namespace, naming the clashing names. */
-export function codecClashProblems(program: ProgramIndex, view: CodecView, skip: ReadonlySet<string>): readonly LayoutProblem[] {
+export function codecClashProblems(program: ProgramIndex, view: RenderView, skip: ReadonlySet<string>): readonly LayoutProblem[] {
   // One live module per Lean namespace: two modules of one namespace (compared without case) are a layout problem.
   const holders = new Map<string, TsirModule>()
   const live = program.modules.filter((m) => !skip.has(m.path as string)).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))

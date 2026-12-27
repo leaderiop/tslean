@@ -1,7 +1,7 @@
 import { isUnknownType, pushAll, UNKNOWN_TYPE, metAgain } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import { effectConversion } from "./effect-types.ts"
-import { declarationGroups, fieldValueType, restSplit, sharedTypeName, typeKey, unaliased } from "@ts-lean/tsir"
+import { declarationGroups, declEdges, fieldValueType, mentionedFirst, restSplit, sharedTypeName, typeKey, unaliased } from "@ts-lean/tsir"
 import type { DeclFlows, FlowRule, FlowSite, FunctionType, TsirExpr, TsirField, TsirTag, TsirType, TsirTypeDecl, MemberKind } from "@ts-lean/tsir"
 import { leanKey, resolveTraced } from "./lean-key.ts"
 import { ident, paren, raw } from "./leandoc.ts"
@@ -757,6 +757,7 @@ function declarationMarks(decl: Exclude<TsirTypeDecl, { readonly k: "alias" }>, 
   const answers = inside ? within.met : program.byId
   const known = answers.get(decl.id)
   if (known !== undefined) return known
+  if (!inside) for (const other of enteredFrom(decl, program)) declarationMarks(other, program, undefined)
   reading.open.add(decl.id)
   const met = new Map<TsirType | string, string>()
   const text = memberMarks(decl, (type) => marksOf(type, program, reading, met))
@@ -764,6 +765,18 @@ function declarationMarks(decl: Exclude<TsirTypeDecl, { readonly k: "alias" }>, 
   const marks = digested(text)
   answers.set(decl.id, marks)
   return marks
+}
+
+/** The declarations without marks yet that `decl` reaches and that another group than their own mentions, each after what it reaches: a chain
+ * of them can be longer than the stack is deep. Those of the group of `decl` are read from it. */
+function enteredFrom(decl: TsirTypeDecl, { decls, groups, byId }: ProgramMarks): readonly Exclude<TsirTypeDecl, { readonly k: "alias" }>[] {
+  const entered = new Set<string>()
+  const reached = mentionedFirst([decl.id], (id) => {
+    const others = declEdges(decls.get(id)!).map((edge) => edge.id).filter((other) => decls.has(other) && !byId.has(other))
+    for (const other of others) if (groups.get(other) !== groups.get(id)) entered.add(other)
+    return others
+  })
+  return reached.filter((id) => entered.has(id)).map((id) => decls.get(id)!).filter((other) => other.k !== "alias")
 }
 
 /** The marks of the members of a declaration, in the order of their names: the order they are declared in is no part of a type. */
