@@ -3,7 +3,7 @@ id: T-P6-413
 title: "A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration"
 phase: P6
 lane: front
-status: review
+status: claimed
 owner: obj-O5
 claimed_at: 2026-12-27T18:50Z
 size: L
@@ -140,6 +140,22 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 
 ### 2026-12-27T22:57Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the DRT of the types that `Shapes.lean` holds.
+
+### 2026-12-27T22:57Z · obj-O5 · handoff, third part (two runs open, see the end)
+- **Tree:** code 141eb038f, tree eb6272aca10546973f1f866836aad59f5d5e58d9, on main 70b9315de.
+- **Why:** the review by a16a6959638695214 found a loss. `m.ts` calls `use.ts`, and `use.ts` has `import type { M }` of a recursive type of `m.ts`. On main only the uses of `M` were refused; with parts one and two the use was a real Lean import, so the functions of `m.ts` that call `use.ts` were refused `TSL-E511` too. They had built and equalled Node.
+- **The rule:** a type is no part of an import cycle. Where a module of a cycle names a type of another one, the types of that module, their codecs, and those of every module that these types name are declared in `<Root>/Shapes.lean`, which every module imports. They keep their names, `<Root>.<M>.Record_M`. There is no new Lean module, so no name can clash with a file of the user. In a program without such a cycle nothing changes. `linkProgram` in `program.ts` decides it (`Linked.sharedTypes`), `translation.ts` lays it out.
+- **Reports:** `leanFile` on the outcome and in the source map says that a type is in `Shapes.lean`; `verifySourceMap` reads it there, and a failure of Lean at such a line is reported at the TypeScript declaration (`locate.ts`). Spec: EL-COMP-008 1.135, EL-COMP-004 1.6.
+- **Rows** (`types-of-a-module-cycle/**`): two modules and three; a type and a function each way (the programs H and K of the review); an instantiation of a generic; a class; a type through a re-export; a type that only a field names; modules as in zod. 17 functions equal Node in real Lean, a wrong answer is rejected. DRT on 10 functions, the oracle built as its own Lean modules: 0 divergences, 0 harness faults.
+- **Names in proofs:** `verify` on a real project, then a proof that imports `TsLeanProject.M` alone: the module opened, the full name, the namespace of the module; a field, a structure literal, `.mk`, a pattern, a constructor of a union, `tsTag` and `tsAs_…`. A false statement is rejected.
+- **What is still a cycle:** constants and functions that mention each other across modules are refused `TSL-E511` as before; a function beside them that names only a type is accepted.
+- **Mutants of this part:** 20, all killed. Three survived the first run and got rows (`quiet/`, `odd.ts#first`, a refused type in `Shapes.lean`).
+- **Checks:** 678 tests in the files of the translator's program, layout, source map and names, of `verify` and the location of failures, and of all recordings: passed. Steps 12, 60, 70, 71 (determinism), 72, 74, 79, 82, 83, 84, 85 and the five spec checks: exit 0.
+- **Corrects the second part:** its "Found" is wrong for main. A class on a cycle of modules (`interface I { c: C | null }`, `class C { i: I | null }`) builds on 70b9315de and equals Node, also in a list and in a field; I had seen it on b14071749 and not repeated it after the rebase. T-P11-30 says it is withdrawn.
+- **Deviation from the coordinator's condition 2:** modules whose TYPES import each other in a cycle stay refused `TSL-E118`, as on main. By his later order that is T-P6-445. No declaration of qadi or of the five foreign projects is refused for it now.
+- **From the review, not lost against main:** two modules that each alias the same union of imported interfaces: noted at T-P11-30.
+- **Open before review:** compare-outputs against main, which has not run (taken out of the queue for the joint gate), and the rebase with the spec numbers. The censuses of qadi and of the generality projects were made before this part and must be checked again.
+- **Not run:** `pnpm check`, a whole package suite, the DRT mutation run, Stryker.
 
 ### 2026-12-28T00:13Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the test of generic recursive interfaces, which asked for the refusal that this task removes.
