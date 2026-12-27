@@ -264,7 +264,7 @@ describe("method calls on an optional chain, in the real Lean compiler against f
     const externals = collectExternalSignatures(atKnownVoids([mod])).map(standIn)
     const mapped = mod.functions.find((f) => f.name === "mapped")!
     // `mapped({a: [1]})` is `some [2]`, not `none`.
-    const wrong = `#guard (match (mapped ${term({ a: [1] }, mapped.params[0]!.type, mod)}).run with | some (.ok v) => decide (v = none) | _ => false)`
+    const wrong = `#guard (match (mapped (ε := Empty) ${term({ a: [1] }, mapped.params[0]!.type, mod)}).run with | some (.ok v) => decide (v = none) | _ => false)`
     const text = [withoutOpaques(mod), `namespace TsLeanCorpus.External`, ...externals, `end TsLeanCorpus.External`, moduleText(mod).join("\n"), `open ${namespacePrefix(REL)}`, wrong].join("\n")
     const result = await lean(text)
     expectRejected(result, FALSE_GUARD)
@@ -558,7 +558,7 @@ describe("calls on an optional chain's payload are libCalls with rows, in the re
     const externals = collectExternalSignatures(atKnownVoids([mod])).map(standIn)
     const fn = mod.functions.find((f) => f.name === "reduceOpt")!
     // `reduceOpt({a: [1, 2, 3]})` is `some 6`, not `none`.
-    const wrong = `#guard (match (reduceOpt ${term(A1, fn.params[0]!.type, mod)}).run with | some (.ok v) => decide (v = none) | _ => false)`
+    const wrong = `#guard (match (reduceOpt (ε := Empty) ${term(A1, fn.params[0]!.type, mod)}).run with | some (.ok v) => decide (v = none) | _ => false)`
     const text = [withoutOpaques(mod), `namespace TsLeanCorpus.External`, ...externals, `end TsLeanCorpus.External`, moduleText(mod).join("\n"), `open ${namespacePrefix(BROAD)}`, wrong].join("\n")
     const result = await lean(text)
     expectRejected(result, FALSE_GUARD)

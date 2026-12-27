@@ -275,7 +275,7 @@ describe("an array of optionals never reaches Lean as a nested option (T-BLT-15)
     const xs = `[some ${n(1)}, none]`
     const wrong = `#guard (match (isUndefDirect (ε := Empty) ${xs} ${n(1)}).run with | some (.ok v) => v = false | _ => false)`
     expectRejected(await run(mod, REL, wrong), FALSE_GUARD)
-    const wrongAt = `#guard (match (atPlain (ε := Empty) ${xs} ${n(1)}).run with | some (.ok v) => v = some none | _ => false)`
+    const wrongAt = `#guard (match (atPlain (ε := Empty) ${xs} ${n(1)}).run with | some (.ok v) => v.isSome | _ => false)`
     expectRejected(await run(mod, REL, wrongAt), FALSE_GUARD)
     const right = `#guard (match (isUndefDirect (ε := Empty) ${xs} ${n(1)}).run with | some (.ok v) => v = true | _ => false)`
     expect((await run(mod, REL, right)).status).toBe(0)

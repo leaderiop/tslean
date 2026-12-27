@@ -176,7 +176,7 @@ describe("bracket indexing is not `.at()`, in the real Lean compiler against fre
 
   it("control: a guard that asserts the last element for `xs[-1]` is rejected by the same probe", { timeout: 600000 }, async () => {
     const { mod, rel } = await fixture("")
-    const wrong = "#guard (match (last (ε := Empty) [1, 2, 3]).run with | some (.ok v) => decide (v = some (TsLean.JsNum.int 3)) | _ => false)"
+    const wrong = "#guard (match (last (ε := Empty) [TsLean.JsNum.int 1, TsLean.JsNum.int 2, TsLean.JsNum.int 3]).run with | some (.ok v) => decide (v = some (TsLean.JsNum.int 3)) | _ => false)"
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(rel)}\n${wrong}\n`)
     expectRejected(result, FALSE_GUARD)
   })

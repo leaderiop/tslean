@@ -6,7 +6,7 @@ import { facadeNames } from "../src/facade.ts"
 import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { lean } from "./support/lean-probe.ts"
-import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
+import { expectRejected } from "./support/rejected.ts"
 import { BOOL, INTERPRETED, INTERPRETED_FORM, NUM, PATH, RECORD, RECOVERED, STR, TABLE, UNKNOWN_ONLY, arrayOf } from "./support/opaque-entry-rows.ts"
 import type { Entry } from "./support/opaque-entry-rows.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
@@ -154,7 +154,7 @@ describe("Array#prototype.join elaborates as an opaque external with real Lean (
   it("control: without the External declarations the same module is rejected (the join call needs the opaque, not the facade)", { timeout: 400000 }, async () => {
     const { text } = leanText(false)
     const result = await lean(text, { name: "OpaqueEntriesProbeNoExt" })
-    expectRejected(result, FALSE_GUARD)
+    expectRejected(result, /^Unknown identifier `TsLeanCorpus\.External\.ext_es_Array_prototype_join_/)
     expect(result.output).toContain("ext_es_Array_prototype_join_")
   })
 })

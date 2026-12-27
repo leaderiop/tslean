@@ -330,7 +330,7 @@ describe("`.at()` on the value of an optional chain (T-BLT-12's helper), in the 
   it("control: a chain guard that gives `some` for an absent chain is rejected by the same probe", { timeout: 900000 }, async () => {
     const mod = await fixture(CHAIN_REL)
     const externals = collectExternalSignatures([mod]).map(standIn)
-    const wrong = `#guard (match (chainLast none).run with | some (.ok v) => decide (v = some (TsLean.JsNum.int 1)) | _ => false)`
+    const wrong = `#guard (match (chainLast (ε := Empty) none).run with | some (.ok v) => decide (v = some (TsLean.JsNum.int 1)) | _ => false)`
     const text = [withoutOpaques(mod), `namespace TsLeanCorpus.External`, ...externals, `end TsLeanCorpus.External`, moduleText(mod).join("\n"), `open ${namespacePrefix(CHAIN_REL)}`, wrong].join("\n")
     expectRejected(await lean(text), FALSE_GUARD)
   })

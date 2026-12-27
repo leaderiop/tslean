@@ -147,7 +147,7 @@ describe("references across modules are qualified and imported (T-P2-55)", () =>
       `example : ${prefix(B)}.OTHER = ${prefix(B)}.LIMIT := rfl`,
     ]) {
       const result = await lean(`${programText(modules)}\n${wrong}\n`)
-      expectRejected(result, FALSE_GUARD, { about: wrong })
+      expectRejected(result, wrong.startsWith("example") ? "Type mismatch" : FALSE_GUARD, { about: wrong })
     }
   })
 

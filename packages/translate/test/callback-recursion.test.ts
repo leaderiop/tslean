@@ -79,7 +79,7 @@ describe("read-only array callbacks are the facade everywhere, mutual recursion 
     const opaque = "opaque extMap {ε : Type} {α β : Type} (f : α → JsResult ε β) (xs : List α) : JsResult ε (List β)"
     const body = moduleText(mod).join("\n").replaceAll("TsLean.Array.mapM ", "extMap ")
     const result = await lean(`${HEADER([mod])}\n${opaque}\n${body}\n`)
-    expectRejected(result, FALSE_GUARD)
+    expectRejected(result, "to be monotone in its recursive calls")
     expect(result.output).toMatch(/monotone/)
   })
 

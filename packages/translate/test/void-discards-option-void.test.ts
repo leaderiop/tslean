@@ -149,7 +149,7 @@ describe("a function declared void discards the value of an optional void call (
     // exprPresent 5 throws 5 in Node (the callee ran); asserting it returns 15 is the callee skipped.
     const skipped = `#guard (match (exprPresent ${num(5)}).run with | some (.ok v) => decide (v = ${num(15)}) | _ => false)`
     // loopAbsent 3 returns 4 in Node; asserting a throw is a callee run where there is none.
-    const ranAbsent = `#guard (match (loopAbsent ${num(3)}).run with | some (.error _) => true | _ => false)`
+    const ranAbsent = `#guard (match (loopAbsent (ε := Empty) ${num(3)}).run with | some (.error _) => true | _ => false)`
     for (const wrong of [skipped, ranAbsent]) {
       const result = await lean(program(mod, [wrong]))
       expectRejected(result, FALSE_GUARD, { about: wrong })

@@ -237,7 +237,7 @@ describe("a function that reads a function value out of a record field has the e
     const generic = `${text.slice(0, start)}def ${name} {ε : Type} ${text.slice(start + `def ${name} `.length, end).replaceAll("TsLean.TslValue", "ε")}${text.slice(end)}`
     expect(generic).not.toBe(text)
     const result = await lean(generic)
-    expectRejected(result, FALSE_GUARD)
+    expectRejected(result, "Type mismatch")
     expect(result.output).toContain("Type mismatch")
   })
 })

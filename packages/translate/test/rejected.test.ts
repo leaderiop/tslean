@@ -17,6 +17,7 @@ describe("expectRejected", () => {
   it.each([
     ["a module that is not there", failed(at(1, "unknown module prefix 'TsLeen'")), FALSE_GUARD],
     ["another error beside the one it means", failed(at(2, "Unknown identifier `num`") + guard(9)), FALSE_GUARD],
+    ["an error that has a name beside the one it means", failed(at(2, "Unknown identifier `num`", undefined, "error(lean.unknownIdentifier)") + guard(9)), FALSE_GUARD],
     ["an error of another file", failed(guard(9) + at(2, FALSE_GUARD, "lean/TsLean/Num.lean")), FALSE_GUARD],
     ["only a warning with the text", failed(at(9, FALSE_GUARD, undefined, "warning")), FALSE_GUARD],
     ["no error at all", failed("error: something\n"), FALSE_GUARD],
@@ -31,8 +32,9 @@ describe("expectRejected", () => {
   })
   it("in the real Lean: a false guard is accepted; the same beside a misspelled import, or with a name that is not there, is not", { timeout: 600000 }, async () => {
     const wrong = "#guard (1 : Nat) = 2\n"
+    expectRejected(await lean(`import TsLean\n#check oen\n`), "Unknown identifier `oen`", { times: 1 })
     expectRejected(await lean(`import TsLean\n${wrong}`), FALSE_GUARD, { times: 1 })
-    for (const text of [`import TsLean\nimport TsLeen\n${wrong}`, `import TsLean\n#guard oen = 2\n`]) {
+    for (const text of [`import TsLean\nimport TsLeen\n${wrong}`, `import TsLean\n#guard oen = 2\n`, `import TsLean\n#check oen\n${wrong}`]) {
       const outcome = await lean(text)
       expect(outcome.output).toContain("error")
       expect(() => expectRejected(outcome, FALSE_GUARD)).toThrow()

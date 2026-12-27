@@ -147,8 +147,7 @@ describe("clock reads in the real Lean compiler (T-P6-60)", () => {
       `theorem always (c : TsLean.JsDate.Clock) : ${ok(`${ns}.sameDayNow c`)} = some true := rfl`,
     ]) {
       const failed = await lean([HEADER([mod]), module, UTC, claim].join("\n"), { runTimeoutMs: 600000 })
-      expectRejected(failed, FALSE_GUARD, { about: claim })
-      expect(failed.output, claim).toMatch(/error/)
+      expectRejected(failed, claim.startsWith("theorem shared") ? "unsolved goals" : ["Not a definitional equality", "Type mismatch"], { about: claim })
     }
   })
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { translate } from "../src/index.ts"
 import { lean } from "./support/lean-probe.ts"
-import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
+import { NOT_RUN, expectRejected } from "./support/rejected.ts"
 import { translateOne } from "./support/translate-one.ts"
 
 /** Structural record identity (T-P2-09-F4): a record declared twice with the
@@ -174,7 +174,7 @@ describe("canonical record shapes", () => {
 
   it("control: with one structure per declaration (pre-F4) the same program is rejected", { timeout: 360000 }, async () => {
     const result = await lean(leanFile(true))
-    expectRejected(result, FALSE_GUARD)
+    expectRejected(result, ["Application type mismatch", NOT_RUN])
     expect(result.output).toMatch(/type mismatch|Application type mismatch/)
   })
 })

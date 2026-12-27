@@ -6,7 +6,7 @@ import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir
 import { FACADE } from "../src/facade.ts"
 import { translate } from "../src/index.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
-import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
+import { expectRejected } from "./support/rejected.ts"
 import { translateOne } from "./support/translate-one.ts"
 
 /** Recursive and mutually recursive named types, and discriminated unions as
@@ -332,13 +332,13 @@ describe("the emitted recursive corpus type-checks and computes (real Lean)", ()
     const mods = ["rule-policy-mutual"].map(golden)
     const text = `${HEADER(mods)}\n${mods.flatMap(moduleText).join("\n")}`.replace(/^mutual$/m, "").replace(/^end$/m, "")
     const result = await lean(text)
-    expectRejected(result, FALSE_GUARD)
+    expectRejected(result, /^Unknown identifier `[^`]*\.(Union_Policy|Record_Rule)`/)
     expect(result.output).toMatch(/Unknown identifier|unknown identifier|unknown constant/i)
   })
 
   it("control: Lean rejects a recursive record through a function-typed field (why TSL-E109 covers functions)", { timeout: 400000 }, async () => {
     const result = await lean("import TsLean\nopen TsLean\nstructure R where\n  next : JsNum → JsResult Unit R\n")
-    expectRejected(result, FALSE_GUARD)
+    expectRejected(result, "non valid occurrence of the datatypes being declared")
     expect(result.output).toMatch(/non valid occurrence|positive/)
   })
 

@@ -191,7 +191,7 @@ describe("a constant that names a function is emitted after it (T-OUT-13)", () =
     const [moved] = lines.splice(constant, 1)
     lines.splice(fn, 0, moved!)
     const result = await lean(lines.join("\n"))
-    expectRejected(result, FALSE_GUARD)
+    expectRejected(result, /^Unknown identifier `[^`]*\.dbl`/)
     expect(result.output).toMatch(/unknown (identifier|constant)/i)
   })
 

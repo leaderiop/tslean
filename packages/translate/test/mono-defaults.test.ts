@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
-import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
+import { FALSE_GUARD, NOT_RUN, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -55,7 +55,7 @@ function holds(lean: string, node: unknown, shape: Shape): string {
   if (shape === "str") return `decide (${lean} = ${str(node as string)})`
   if (shape === "list") return `(${lean}).length = ${(node as unknown[]).length}`
   if ("opt" in shape) {
-    return node === undefined ? `(${lean}).isNone` : `((${lean}).isSome && ${holds(`(${lean}).get!`, node, shape.opt)})`
+    return node === undefined ? `(${lean}).isNone` : `((${lean}).any fun x => ${holds("x", node, shape.opt)})`
   }
   const [a, b] = node as [unknown, unknown]
   return `(${holds(`(${lean}).1`, a, shape.pair[0])} && ${holds(`(${lean}).2`, b, shape.pair[1])})`
@@ -107,7 +107,7 @@ describe("type parameter defaults, in the real Lean compiler against fresh Node 
       const wrong = emitted.replaceAll(from, to)
       expect(wrong, `${from} is called in the emitted module`).not.toBe(emitted)
       const result = await lean(`${HEADER([mod])}\n${wrong}\nopen ${namespacePrefix(REL)}\n${guardFor(row, node)}\n`)
-      expectRejected(result, FALSE_GUARD, { about: `${row.fn}: Lean must reject the wrong binding` })
+      expectRejected(result, ["Type mismatch", NOT_RUN], { about: `${row.fn}: Lean must reject the wrong binding` })
       expect(result.output, `${row.fn}: rejected as a type mismatch at the wrapper, not for another reason`).toMatch(/mismatch/i)
     }
   })

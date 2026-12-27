@@ -314,7 +314,7 @@ describe("fixed tuples through the translator (T-CHK-06, T-P0-67)", () => {
     const prefix = `${header([input])}\n${emitted}\nopen ${translate([input]).modules.get(input.path)!.lean}\n`
     const wrong = [
       // `middle` of [1, "a", true, 2] is "a": the value of the LAST member is not
-      `#guard match (middle ${QUAD([1, "a", true, 2] as never)}).run with | some (.ok r) => r == ${num(2)} | _ => false`,
+      `#guard match (middle ${QUAD([1, "a", true, 2] as never)}).run with | some (.ok r) => r == TsLean.JsString.ofUtf16 "2" | _ => false`,
       // `first` is 0, not the string
       `#guard match (first (ε := Empty) ${PAIR([0, "a"] as never)}).run with | some (.ok r) => r == ${num(1)} | _ => false`,
       `#guard match (arity3 (ε := Empty) ${TRIPLE([0, "a", true] as never)}).run with | some (.ok r) => r == ${num(2)} | _ => false`,

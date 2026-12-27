@@ -12,7 +12,7 @@ import { join } from "node:path"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
-import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
+import { expectRejected } from "./support/rejected.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
 
@@ -436,7 +436,7 @@ describe("the facade's names exist in TsLean (real Lean)", () => {
 
   it("control: a name the facade does not have is rejected by the same probe", { timeout: 400000 }, async () => {
     const result = await lean("import TsLean\n#check @TsLean.es_Array_prototype.concat\n")
-    expectRejected(result, FALSE_GUARD)
+    expectRejected(result, "Unknown identifier `TsLean.es_Array_prototype.concat`")
   })
 })
 

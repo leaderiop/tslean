@@ -4,17 +4,20 @@ import type { LeanOutcome } from "./lean-probe.ts"
 /** What Lean says of a `#guard` whose claim is false. */
 export const FALSE_GUARD = "did not evaluate to `true`"
 
+/** What Lean says of a `#guard` it does not run, because the text before it has an error. A control that means that error names both. */
+export const NOT_RUN = "cannot evaluate code because"
+
 interface LeanError {
   readonly file: string
   readonly message: string
 }
 
-/** The errors of a run, each with its whole message (`renderRun` writes them as `file:line:column: severity: message`). */
+/** The errors of a run, each with its whole message (`renderRun` writes them as `file:line:column: severity: message`; an error with a name is `error(lean.name): …`). */
 function errorsOf(output: string): readonly LeanError[] {
   const errors: { file: string; message: string }[] = []
   let current: { file: string; message: string } | null = null
   for (const line of output.split("\n")) {
-    const [, file, severity, message] = /^(\S.*?):\d+:\d+: (error|warning|info): (.*)$/.exec(line) ?? []
+    const [, file, severity, message] = /^(\S.*?):\d+:\d+: (error|warning|info)(?:\([^()]*\))?: (.*)$/.exec(line) ?? []
     if (file !== undefined) {
       current = { file, message: message! }
       if (severity === "error") errors.push(current)

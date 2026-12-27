@@ -13,7 +13,7 @@ import {
   spreadItems, stmt, undef,
 } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
-import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
+import { expectRejected } from "./support/rejected.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
@@ -180,7 +180,7 @@ describe("a constant that reads a long text (T-P6-222)", () => {
     reference.enabled = false
     try {
       const outcome = await lean(text({ ...mod, constants: mod.constants.filter((c) => ["RUN", "searchedFourTimes"].includes(c.name)), functions: [] }), { name: "ConstantLongTextUnchecked", runTimeoutMs: 800000 })
-      expectRejected(outcome, FALSE_GUARD)
+      expectRejected(outcome, "maximum number of heartbeats (200000) has been reached")
       expect(outcome.output).toContain("maximum number of heartbeats (200000) has been reached")
     } finally {
       reference.enabled = true
