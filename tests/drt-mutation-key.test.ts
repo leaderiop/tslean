@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { APP_PATH, MODULE, PROGRAM_SOURCES, appCorpus } from "../packages/cli/test/support/drt-post-state-program.ts"
 import * as program from "../packages/cli/test/support/drt-post-state-program.ts"
-import { DEFAULT_OUT, MUTANT_LEAN, checkFresh, corpusFiles, enumerateMutants, main, scopeOf } from "../scripts/drt-mutation.mjs"
+import { DEFAULT_OUT, MUTANT_LEAN, checkFresh, corpusFiles, enumerateMutants, leanCorpus, main, scopeOf } from "../scripts/drt-mutation.mjs"
 import type { KeyedReport, Mutant } from "../scripts/drt-mutation.mjs"
 import { HARNESS_ENTRIES, codeClosure, mutantKeys } from "../scripts/lib/drt-mutation-key.mjs"
 import type { MutantKey } from "../scripts/lib/drt-mutation-key.mjs"
@@ -19,6 +19,8 @@ import { run as step86 } from "../scripts/check-steps/86-drt-mutation-fresh.mjs"
 
 const REPO = resolve(import.meta.dirname, "..")
 const scratch: string[] = []
+// Each case computes the keys of 600 mutants or runs `main()`; a busy machine takes long for it.
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 })
 const tempDir = (name: string): string => {
   const dir = mkdtempSync(join(tmpdir(), name))
   scratch.push(dir)
@@ -45,11 +47,13 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
   }
   let mutants: readonly Mutant[] = []
   let before = new Map<string, MutantKey>()
+  let unchanged: ReturnType<typeof scopeOf> = () => ({ modules: [], declarations: null })
   beforeAll(() => {
     root = tempDir("tsl-drt-key-")
     for (const path of ["lean", "lean-toolchain", "lakefile.toml", "lake-manifest.json", "pnpm-lock.yaml", "fixtures/apps", "fixtures/golden/tsir", "fixtures/tsconfig.json", "scripts/lib/drt-mutant-run.mjs", "scripts/lib/lean-run.mjs", "packages/translate/src/index.ts",
       ...["cli", "drt", "tsir"].flatMap((p) => [`packages/${p}/src`, `packages/${p}/package.json`]), "packages/cli/test/support", ...PROGRAM_SOURCES]) cpSync(join(REPO, path), join(root, path), { recursive: true })
     ;({ mutants, keys: before } = keysNow())
+    unchanged = scopeOf(leanCorpus(corpusFiles(root)))
   })
 
   /** Which mutants the change of `rel` makes stale, and by which part of the key; the file is restored. */
@@ -84,8 +88,7 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
     const reached = new Set([lean])
     for (const name of reached) for (const f of files) if (f.text.includes(`import TsLeanCorpus.Apps.${name}\n`)) reached.add(f.name)
     const sources = files.filter((f) => reached.has(f.name)).map((f) => /^-- generated from (\S+)/m.exec(f.text)![1])
-    const reach = scopeOf(corpusFiles(root).filter((f) => f.program !== true))
-    return ids((m) => !("program" in m && m.program === "synthetic") && reach(m).modules.some((x) => sources.includes(x)))
+    return ids((m) => !("program" in m && m.program === "synthetic") && unchanged(m).modules.some((x) => sources.includes(x)))
   }
   const synthetic = (m: Mutant): boolean => "program" in m && m.program === "synthetic"
   const everyId = (): string[] => ids(() => true)
