@@ -15,18 +15,22 @@ touches:
   - "scripts/lib/step-record.mjs"
   - "scripts/lib/test-record-trace.c"
   - "scripts/lib/test-record.mjs"
+  - "scripts/lib/test-reuse.mjs"
   - "scripts/run-check.mjs"
   - "tests/gate.test.ts"
+  - "tests/heavy-queue.test.ts"
   - "tests/load-flakes.test.ts"
   - "tests/pipe-12-lean-scripts.test.ts"
   - "tests/run-check-known-failures.test.ts"
   - "tests/run-check.test.ts"
+  - "tests/step-record.test.ts"
   - "tests/suite-record.test.ts"
   - "tests/support/compile-cache.ts"
   - "tests/support/reuse-repository.ts"
   - "tests/test-record.test.ts"
   - "tests/test-reuse-commands.test.ts"
   - "tests/test-reuse.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -64,3 +68,6 @@ For the merge 29f15ff60, 7 lines in `scripts/lib/test-reuse.mjs` and one test, `
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T17:29Z · obj-O3-375 · plan amendment (PROTOCOL §6.3)
+- On the coordinator's order after a front suite of 45 min: the log of `scripts/lib/test-reuse.mjs` names what still runs and what is red, and a red file runs again only where that can change the answer. `tests/heavy-queue.test.ts` and `tests/step-record.test.ts` are changed on T-P6-404 only, after its merge.
