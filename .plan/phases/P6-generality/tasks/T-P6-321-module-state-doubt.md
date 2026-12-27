@@ -3,9 +3,9 @@ id: T-P6-321
 title: "Module state is doubted for the wrong reason: a method named `add`, a `typeof window`, or one refused write refuses functions in other files (TSL-E244)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-27T12:53Z
 size: M
 priority: normal
 depends_on: []
@@ -15,12 +15,18 @@ touches:
   - "packages/front/test/module-state-doubt.test.ts"
   - "packages/front/test/fixtures/module-state-doubt/**"
   - "fixtures/README.md"
-  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/005-tsir-v0.md"
+  - "packages/translate/test/module-state-doubt.test.ts"
+  - "packages/translate/test/fixtures/module-state-doubt/**"
+  - "packages/translate/test/recorded/**"
+  - "packages/front/test/module-init-names.test.ts"
+  - "vitest.config.ts"
+  - ".reports/tsl/census/generality/**"
   - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-440                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-321 — Module state is doubted for the wrong reason: a method named `add`, a `typeof window`, or one refused write refuses functions in other files (TSL-E244)
@@ -65,3 +71,8 @@ acc[x] = 1                                 // on an `any` value: E244 in another
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T12:53Z · obj-O6 · todo → claimed
+- Taken by O6 at the coordinator's request for the most common reason a module of `fixtures/generality` is still refused. Counted there: the three forms O6 named (a recursive function given to an optional parameter, in a record or a list; in an Effect callback; as a continuation) do not occur in the code of the libraries. TSL-E244 refuses 21 declarations, each for the sake of another one, and without the doubt 18 more of the scored ones extract (std-semver 2, tempo 3, zod 13), the most of the causes no later phase owns.
+- The other side of the same rule, found by the first probe, a false result: a method that writes its argument is seen only when its name is one of the library's. `export const K = { x: 1 }`, a refused `w = (o) => { o.x = 2 }` and a refused `go = (f) => { …; f(K) }`: `go(w)` writes `K.x`, and `read = () => K.x` is extracted as 1. T-P6-302 is about code outside the program; here both are code of the program. It is repaired here.
+- The branch stands on `tsl/O6-recursive-callbacks` (T-P6-358, in review) and shares no line with it but the lists of tests.
