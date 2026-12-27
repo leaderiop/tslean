@@ -39,6 +39,8 @@ touches:
   - "packages/translate/test/recorded/**"
   - "tests/translate-front-free-guard.test.ts"
   - "vitest.config.ts"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - "fixtures/README.md"
   - "spec/components/009-discriminated-unions.md"
   - "spec/README.md"
