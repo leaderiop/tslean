@@ -24,8 +24,14 @@
  *   - A module is not found or cannot be compiled, also by an `import()` inside a test: nothing of the mutant ran. A module
  *     that is found and throws while a test imports it is a kill; when a test file itself imports it, no test ran.
  *   - Not answered: the tests timed out twice without that much processor time. A busy machine does that too, and so does a promise
- *     that never settles: decide by hand. Of `expect.poll` and time limits a test makes itself this script knows nothing.
+ *     that never settles: decide by hand.
  *   - The machine refused: no space, no memory, too many open files.
+ *
+ * Two limits: a KILLED may be wrong, and its message is the only sign, when
+ * - a time limit the test makes itself ran out on a busy machine (`expect.poll`, `vi.waitFor`, a timeout of a child process), or
+ *   a child process of the test failed for a reason of the machine;
+ * - an earlier mutant left something outside the worktree or in node_modules, and a later one took it away before the last green run.
+ * Run such a mutant alone, on a quieter machine, before you cite it.
  *
  * Processor time: for the length of one call vitest keeps the transformed text of the files on disk, by their content, which saves
  * a third of a run. A mutant in a package.json or tsconfig does without: they decide how other files are transformed. A living
@@ -505,6 +511,7 @@ async function main([source, ...rest]) {
     const text = readFileSync(source === "-" ? 0 : source, "utf8")
     const states = await runMutants(realpathSync(git(process.cwd(), "rev-parse", "--show-toplevel").trimEnd()), text, (line) => console.log(line))
     const count = (state) => states.filter((other) => other === state).length
+    if (count("KILLED") > 0) console.log("hand-mutants: read the message of each kill; one from a time limit inside the test, from a child process, or from a state outside the worktree may be no kill: run that mutant alone (--help, two limits)")
     console.log(`hand-mutants: ${states.length} mutants, ${count("KILLED")} killed, ${count("SURVIVED")} survived, ${count("ERROR")} errors; green before and after, the worktree is unchanged`)
     return count("ERROR") > 0 ? 2 : count("SURVIVED") > 0 ? 1 : 0
   } catch (error) {

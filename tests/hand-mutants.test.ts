@@ -254,6 +254,7 @@ async function answers(root: string, rows: readonly Row[]) {
   }
   const count = (state: string) => rows.filter((row) => row[1] === state).length
   expect(output).toContain(`${rows.length} mutants, ${count("KILLED")} killed, ${count("SURVIVED")} survived, ${count("ERROR")} errors; green before and after, the worktree is unchanged`)
+  expect(output.includes("may be no kill: run that mutant alone")).toBe(count("KILLED") > 0)
   expect(code).toBe(count("ERROR") > 0 ? 2 : count("SURVIVED") > 0 ? 1 : 0)
   expect(source(root)).toBe(SOURCE)
   expect(records(root)).toEqual([])
@@ -360,7 +361,7 @@ describe.concurrent("hand-mutants: the answers", { timeout: 120_000 }, () => {
   it("says with --help what the list holds", () => {
     const { status, stdout } = spawnSync(process.execPath, [RUNNER, "--help"], { encoding: "utf8" })
     expect(status).toBe(0)
-    for (const text of ['"mutants": [', '"old": "a < b"', "SURVIVED: ", "Exit 0: "]) expect(stdout).toContain(text)
+    for (const text of ['"mutants": [', '"old": "a < b"', "SURVIVED: ", "Two limits: ", "Exit 0: "]) expect(stdout).toContain(text)
     expect(stdout).not.toContain("import ")
   })
 
