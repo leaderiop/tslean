@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-397, T-P6-373, T-P6-374]
+depends_on: [T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-397, T-P6-374]
 human_gate: null
 touches:
   - ".plan/reports/P6-build-tool-trial.md"
@@ -34,7 +34,7 @@ Turborepo shares its local cache between worktrees without setup. On the code of
 ## Instructions
 1. Set it up on a branch: tasks for types, tests and the check steps, with their inputs.
 2. Replay the last 100 merges with it, and with our own results per file. Try Nx only if Turborepo fails for a reason Nx does not share.
-3. Stop rule: it must skip at least 40 % of the test time, never skip a test that would have failed, and slow a change that affects everything by no more than 5 %. It must also save more than our own results per file, or it is one more thing to maintain.
+3. Stop rule: it must skip at least 40 % of the test time, never skip a test that would have failed, and slow a change that affects everything by no more than 5 %. It must also save more than our own results per file, or it is one more thing to maintain. Judge it by the table in the log of T-P6-373 (dropped): a tool that reruns whole package suites asks for 95 to 99 % of the test time, and results per file for 57 % (70 % when `src` changes).
 
 ## Acceptance criteria
 - [ ] The report has the numbers of the stop rule and the decision

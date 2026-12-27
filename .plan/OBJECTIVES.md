@@ -32,7 +32,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 
 ## O2 — Smaller parts
 
-**Done when:** The three big files are split, no import cycles, layers are packages. No change of behaviour.
+**Done when:** The three big files are split, and there are no import cycles: a test holds the layers. No change of behaviour. (Layers as packages were measured and dropped: T-P6-373.)
 
 Cases:
 - T-P6-360 — Split `translate/src/expr.ts` (4,350 lines) into one module per kind of expression, without changing one byte of output
@@ -44,6 +44,7 @@ Cases:
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `tests/import-layers-translate.test.ts` did not see a dynamic import with a comment inside its brackets when the reviewer of T-P6-372 planted it in `names.ts`; the same line in `loops.ts` was seen. Read imports from the syntax tree, for the front end too (T-P6-371).
+- `packages/front/src/lower/module.ts` is the largest file (2,551 lines, 21 tasks since 2026-12-14). Split it by the kind of declaration, after the open slice of O5: fewer conflicts, not faster tests.
 
 ## O3 — Fast checks
 
@@ -76,6 +77,8 @@ Cases:
 Found on the way (one line each: the program, what happens, what should happen):
 - The gate before a merge is a page of prose (PROTOCOL §9.2 rule 3) that each reviewer turns into commands by hand. Three red checks of main in the night of 2026-12-27 were rules nobody had listed, and T-P6-360 was merged after `main` had moved, before the reruns §9 asks for. It should be one command: it reads the diff, picks the checks, runs the independent ones side by side, records the tree it judged, and the merge refuses when `main` has gained anything but plan commits since. T-P6-375 decides which tests; this decides which checks.
 - DECIDED, NOT TO DO: `experimental.fsModuleCache` of vitest 5.0.1 kept between runs. It saves about 1 to 3 processor seconds per small run, but it can answer from an older text (shown by obj-O3-rev-392, log of T-P6-392): a file edited while a run reads it and then put back stays wrong as long as the cache lives (3 of 20 caches in the trial), and a change of tsconfig, of `imports`/`exports` in a package.json, or a new file that wins an import is not seen. A cache that lives for one call, as in T-P6-392, is fine.
+- Two check-steps that run only the front end run more often than they need to. `71-census-freshness` (63 to 117 s) loads `packages/front/src/extract.ts`, and its inputs hold `packages/*/src`: with front and tsir only, 112 of the 302 landings since 2026-12-01 that change `src` would have reused it. `14-determinism` (17 to 49 s) declares no inputs and always runs. Trace what each opens first (`scripts/check-steps/README.md`).
+- 36 test files can have no key and always run: 16.5 % of the test time (records of T-P6-375 at 9a0308ee4). The most is lost by "lists the processes of the machine" (791 s) and "reads how busy the machine is" (193 s); the longest are `analyze-lean-replay` (246 s), `analyze` (187 s) and `tsrunner` (154 s). Give the tests that do not need it no view of the other processes.
 
 ## O4 — Values of type unknown
 

@@ -6,14 +6,14 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 203 |
+| `todo` | 202 |
 | `claimed` | 22 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
 | `review` | 0 |
 | `done` | 665 |
-| `dropped` | 20 |
+| `dropped` | 21 |
 | **total** | **926** |
 
 Sizes: S = 418, M = 366, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
@@ -846,11 +846,11 @@ Sizes: S = 418, M = 366, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-370](phases/P6-generality/tasks/T-P6-370-cli-drt-recorded-tsir.md) | CLI and DRT tests that only need TSIR read the recording | evidence | M | ★ | T-P6-363 |  | `done` | wf198-impl-T-P6-370 |
 | [T-P6-371](phases/P6-generality/tasks/T-P6-371-front-import-cycle.md) | Break the import cycle of 19 files in the front end, and keep it broken | front | M | ★ | T-P6-361 |  | `claimed` | obj-O2 |
 | [T-P6-372](phases/P6-generality/tasks/T-P6-372-translate-import-cycle.md) | Break the import cycle of 7 files in the translator, and keep it broken | translate | M | ★ | T-P6-360, T-P6-362 |  | `done` | obj-O2 |
-| [T-P6-373](phases/P6-generality/tasks/T-P6-373-layer-packages.md) | Turn the layers of the front end and the translator into packages | process | M |  | T-P6-371, T-P6-372 |  | `todo` | — |
+| [T-P6-373](phases/P6-generality/tasks/T-P6-373-layer-packages.md) | Turn the layers of the front end and the translator into packages | process | M |  | T-P6-371, T-P6-372 |  | `dropped` | — |
 | [T-P6-374](phases/P6-generality/tasks/T-P6-374-test-file-results-shadow.md) | Know which test files a change can affect: results per test file, in shadow mode | process | L | ★ | — |  | `done` | wf198-impl-T-P6-374 |
 | [T-P6-375](phases/P6-generality/tasks/T-P6-375-test-file-results-on.md) | Use the results per test file in the pre-merge gate and in the check of main | process | M | ★ | T-P6-374, T-P6-363 |  | `claimed` | obj-O3-375 |
 | [T-P6-376](phases/P6-generality/tasks/T-P6-376-stress-test-lane.md) | Run the 11 stress-test files in a lane of their own | process | M | ★ | — |  | `done` | wf198-impl-T-P6-376 |
-| [T-P6-377](phases/P6-generality/tasks/T-P6-377-build-tool-trial.md) | Trial of Turborepo with a stop rule | process | M |  | T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-397, T-P6-373, T-P6-374 |  | `todo` | — |
+| [T-P6-377](phases/P6-generality/tasks/T-P6-377-build-tool-trial.md) | Trial of Turborepo with a stop rule | process | M |  | T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-397, T-P6-374 |  | `todo` | — |
 | [T-P6-378](phases/P6-generality/tasks/T-P6-378-speed-measure.md) | Measure the development speed again, and decide the number of agents | process | S |  | T-P6-360, T-P6-361, T-P6-362, T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-397, T-P6-375, T-P6-376 |  | `todo` | — |
 | [T-P6-379](phases/P6-generality/tasks/T-P6-379-callers-leave-no-state.md) | The callers of the unsound programs leave no state in a module, so false-theorems and unsound-programs pass in one worker | translate | S |  | — |  | `done` | wf200-impl-T-P6-379 |
 | [T-P6-380](phases/P6-generality/tasks/T-P6-380-generic-union-mapped-once.md) | A generic tagged union is mapped again on every path to it: the extraction takes a time exponential in the depth of generic unions that mention another twice | front | M |  | — |  | `done` | obj-O7 |
