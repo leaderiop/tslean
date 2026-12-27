@@ -125,6 +125,11 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     expect(shape(await start(at(DATA, { reads: [FIXTURES] }))).vitest).toEqual([DATA])
   })
 
+  it("that names a file which is not there gives no key, and the log says which", async () => {
+    expect(shape(await start(at(DATA, list("gone.txt")))).vitest).toEqual([DATA])
+    expect(out.join("\n")).toContain(`spoiled: gone.txt is declared for ${DATA} and is not there`)
+  })
+
   it("that has a file too few gives no key: the log and the record say so, and the file runs each time until its declaration changes", async () => {
     const short = at(DATA, list("packages/p/src/"))
     const reuse = await start(short)

@@ -118,7 +118,12 @@ const sameCounts = (a, b) => ["passed", "failed", "skipped"].every((state) => (a
 const testsIn = (counts) => Object.values(counts).reduce((sum, count) => sum + count, 0)
 
 /** The first lines of a red run that say what failed. */
-const failureIn = (output) => output.replace(/\x1b\[[0-9;]*m/g, "").split("\n").map((line) => line.trim()).filter((line) => /^FAIL |^\w*Error\b/.test(line)).slice(0, 2).join(" | ")
+const failureIn = (output) => {
+  const lines = output.replace(/\x1b\[[0-9;]*m/g, "").split("\n").map((line) => line.trim()).filter((line) => line !== "")
+  const named = lines.filter((line) => /^FAIL |^\w*Error\b/.test(line))
+  // A run that did not start has only its reason.
+  return (named.length > 0 ? named.slice(0, 2) : lines.slice(0, 1)).join(" | ")
+}
 
 /** Runs `work` over `items`, `jobs` at a time. */
 export async function eachOf(items, jobs, work) {

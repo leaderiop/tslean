@@ -64,7 +64,7 @@ These files start checks, queues and tracers, so the tracer finds a reason again
 ## Acceptance criteria
 - [x] Rows that leave something out of a declaration: a file, a file that only has to be there, the names of a folder, git, what Lean built; each gives no key
 - [x] Mutants made by hand are killed
-- [ ] Processor seconds of the declared files before and after, for a change none of them can see
+- [x] Processor seconds of the declared files before and after, for a change none of them can see
 - [ ] It lands shortly before the daily run of main, announced to the coordinator
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -81,3 +81,16 @@ These files start checks, queues and tracers, so the tracer finds a reason again
 - **What nobody sees:** a file outside the list whose content the test needs, if the test gives the same green answer with it, with a spoiled one and without it. The load, the disk and the clock are waived by judgement, named in the file; for a list by hand without a shifted date only the age of a record (3 days) bounds what a date can change.
 - **Not declared:** gate, run-check, suite-record, check-slots, check-plan, and others that ask git about the whole repository or read all tests. They run each time an input changes. Their wide rows would have to move out first.
 - **Landing:** the two commits of T-P6-409 under this one end every record once.
+
+### 2026-12-27T22:24Z — obj-O1-rev-262, after a1633c41cdf09db76 — review
+- **Repaired** (c6f7fce85, ee1b6b49a, 1390dc731 before the rebase, and the commit of this entry), each with a row:
+  - A list by hand got a key without the second run when only a tool script had changed, so a script that newly asks whether an unlisted file is there, or reads what git ignores, was skipped wrongly. Both runs are made each time.
+  - The waived change of `.reports/tmp` hid a second path that came and went.
+  - A waived file whose run gives no reason had the plain key and was never reused.
+  - A list by hand did not hold the programs its tests start by name (git, cc, bwrap, a shell): another version kept the record up to its age.
+  - The tracer cut the name of a socket at 100 characters, which made `test-record` red under a measurement in a folder with a long name, and could take a foreign socket for one of the run.
+  - A run that could not start gave no reason in the log.
+  - Rows for a test green only at a later try, one that depends on the date, and a name that comes into the root: no row had covered these.
+- **Tried:** all 13 files have a key and give the same counts with everything outside their list spoiled, `heavy-queue` also with another git. The seven with a list by hand are green with the home folder hidden but for elan, nvm and the repository. The rows of `hand-mutants` are the same before and after the split, none twice.
+- **Mutants:** 14 of a1633c41cdf09db76 (one alive, `lake-not-empty`: it weakens no key, as the second run has no `.lake` either), 11 more of this review and 6 more of obj-O3, all killed.
+- **Processor seconds** of the 13 declared files (obj-O3; user and system time, 406 tests), for a change none of them sees, one empty line at the end of `docs/cli.md`. Before, all 13 in vitest with 3 workers: 278 + 140 = 418 s, 171 s of time, at load 37 to 47. After, all 13 from their records: 1.6 + 0.9 = 2.5 s, 3 s of time. The first run, which makes the keys and the proofs, costs 498 + 404 = 902 s, 434 s of time, at load 61 to 69. One run each. The first run was made at a higher load than the one before it, so the two are not a fair pair. Time of a process that outlives its parent is not in these numbers.
