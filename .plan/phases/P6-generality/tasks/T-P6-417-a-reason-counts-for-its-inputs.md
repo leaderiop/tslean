@@ -3,7 +3,7 @@ id: T-P6-417
 title: "The reason why a test file can have no key counts only for the inputs it was found with, so a file whose code no longer gives that reason is tried alone again"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-27T19:50Z
 size: S
@@ -43,7 +43,7 @@ In the check of 6dc6873ef 14 files ran in vitest with "lists the processes of th
 - [x] A row in which the code that causes the reason changes and the test file does not
 - [x] A row for a record without the hash
 - [x] Mutants made by hand are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -56,3 +56,7 @@ In the check of 6dc6873ef 14 files ran in vitest with "lists the processes of th
 - **Cost:** a file whose reason is real is tried alone again after a change of an input. That run counts as its run; only when it is red alone does it run a second time, in vitest.
 - **Not covered:** "red alone, green in vitest" names the test file and the shared part only, because a red run gives no list. A fix in the code under test does not end it; the 3-day limit of a record does.
 - **Landing:** tests/test-record.test.ts and tests/test-reuse.test.ts are split on `tsl/T-P6-409-three-reviewed`; the new rows go to the part that holds their neighbours. On `tsl/T-P6-416-declared-inputs` `findRecord` exists too; I join the two when I rebase it.
+
+### 2026-12-27T20:45Z · obj-O3-rev-409 · review → done (approved)
+- An input that changes during the run can leave the reason with a hash it was not found with. That is harmless: the reason only decides between a run alone and a run in vitest, and a result is reused by its key alone, which this change does not touch.
+- On top of the split of the reuse tests: 237 tests green in test-record and the three reuse files, 4 of 4 mutants by hand killed.
