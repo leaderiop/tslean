@@ -89,6 +89,46 @@ touches:
   - "packages/translate/test/text-cast-to-a-tag.test.ts"
   - "packages/translate/test/fixtures/text-cast-to-a-tag/input.ts"
   - "spec/components/005-tsir-v0.md"
+  - "fixtures/golden/tsir/**"
+  - ".reports/tsl/drt/pr.json"
+  - "packages/front/src/lower/expr/member-sources.ts"
+  - "packages/front/src/lower/expr/object.ts"
+  - "packages/front/test/adapter-effect.test.ts"
+  - "packages/front/test/call-flows.test.ts"
+  - "packages/front/test/checker-string-fidelity.test.ts"
+  - "packages/front/test/fixtures/call-flows/input.ts"
+  - "packages/front/test/fixtures/effect-adapter/rows.ts"
+  - "packages/front/test/fixtures/literal-union-keyed-record-access/refused/input.ts"
+  - "packages/front/test/fixtures/untagged-presence-test/input.ts"
+  - "packages/front/test/literal-union-keyed-record-access.test.ts"
+  - "packages/front/test/optional-tag-is-no-variant.test.ts"
+  - "packages/front/test/optional-undefined-marker.test.ts"
+  - "packages/front/test/ownership-exact.test.ts"
+  - "packages/front/test/spread-with-an-empty-array.test.ts"
+  - "packages/front/test/synthesized-names.test.ts"
+  - "packages/front/test/type-decl-spans.test.ts"
+  - "packages/front/test/type-map-checkpoint.test.ts"
+  - "packages/front/test/untagged-presence-test.test.ts"
+  - "packages/translate/test/conversion-point-guard.test.ts"
+  - "packages/translate/test/effect-type-alias.test.ts"
+  - "packages/translate/test/fixtures/effect-type-alias/input.ts"
+  - "packages/translate/test/fixtures/literal-union-keyed-record-access/input.ts"
+  - "packages/translate/test/fixtures/narrowed-constant/input.ts"
+  - "packages/translate/test/literal-union-keyed-record-access.test.ts"
+  - "packages/translate/test/lone-surrogate-literals.test.ts"
+  - "packages/translate/test/narrowed-constant.test.ts"
+  - "packages/translate/test/support/conversion-rows.ts"
+  - "packages/tsir/src/decls.ts"
+  - "packages/tsir/src/schema.ts"
+  - "packages/tsir/src/version.ts"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/record-constants.test.ts"
+  - "packages/tsir/test/rest-migration.test.ts"
+  - "packages/tsir/test/sample.tsir.json"
+  - "packages/tsir/test/version.test.ts"
+  - "spec/components/011-effect-adapter.md"
+  - ".reports/tsl/verify/report.json"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -150,3 +190,6 @@ T-P6-208 decides the record of a member from the unions the module declares, and
 
 ### 2026-12-27T10:20Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the modules of the old front `expr.ts` that this task edits (T-P6-361); the files that look up a field of a record by its name and must see its constants too (`call-flows.ts`, `claimed-results.ts`, `adapters/effect.ts`, `effect-types.ts`); the tests whose expectation follows the rule of the constants of a type.
+
+### 2026-12-27T13:08Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the second review asks that no text of the program goes raw into a name and that the text grows with the constants, so a record says its constants in TSIR (`tsir/0.20`): the schema, its reader, the goldens, the DRT pin, the verify report and its digest, and the tests that pin a name or a version. T-P6-382 and T-P6-302 hold some of these files too; the later one regenerates.

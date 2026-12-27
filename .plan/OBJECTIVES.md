@@ -148,6 +148,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 - `interface Box<T> { readonly v: T }`, `function wrap<T>(x: T): Box<T> { return { v: x } }`, called with a number and with a string: the instance for `string` has the result `Box__num`, and it and its callers are refused TSL-E512. It should be `Box__str`. The table `instances` of `types/context.ts` is keyed by the type `Box<T>` alone, not by what `T` is bound to.
 - `type Fork = { kind: "fork"; l: Leaf | Fork; r: Leaf | Fork }` with no alias of `Leaf | Fork` is refused TSL-E118, a union that leads back to itself with no name. It should have a declaration, as with `type Tree = Leaf | Fork`.
 - A contained panic while an alias of a union is read makes the front end give the union the name of another alias, without a refusal: `unionAliases` of `front/src/types/map-type.ts` skips an alias that was set aside. The sweep passes only because an earlier target takes these lines: `PANIC_FIXTURES=panic-survivors npx vitest run packages/front/test/lower-panic-classes.test.ts -t "unionParts|typeAt"` fails on `bothGone`, whose type is then `BothNil` and not `Both` (main of 2026-12-27, found by T-P6-383).
+- A file whose path has a `#` (`src/a#b.ts`) stops the extraction of the whole project with a schema error: `#` separates the path and the name of an id. It should be written another way in the id, or the file refused with its path.
 
 ## O6 — Lean accepts what we accept
 
@@ -172,6 +173,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 - A recursive function that is called in the callback or the generator of an Effect value (`const loop = (n: number): Effect.Effect<number> => n <= 0 ? Effect.succeed(0) : Effect.flatMap(Effect.succeed(n - 1), (x) => loop(x))`) made Lean reject the module; refused TSL-E500 since T-P6-358. It should be emitted: an Effect value is in no order that knows the function inside it.
 - A recursive function given to an optional callback parameter (`f?: Step`), in a record (`{ step: f }`) or in a list is refused TSL-E500 since T-P6-358 (Lean rejected the module). A lemma for a callback in `some` and in the field of a record would accept the first two.
 - A recursive function that gives itself a function which calls it (`sums(n - 1, (a) => sums(n - 2, (b) => k(a + b)))`, continuations) is refused TSL-E500 since T-P6-358 (Lean rejected the module): it is monotone only together with its own lemma.
+- `Object.assign({ k: "a" }, x)` with a literal that has a constant (T-P6-279, on `main` before it too): the Lean text does not compile. It should be the spread `{ k: "a", ...x }`, or refused.
 
 ## O7 — No slow programs
 
