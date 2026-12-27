@@ -31,6 +31,8 @@ A run that asks the oracle never meets a half written one, whoever builds it at 
 ## Why
 In a trial of T-P6-418 two runner files of drt were red once and green when tried again; `.lake/build/bin/tsl-oracle` was linked again during that trial, as the base had moved. That the link was the cause is a guess: it was not reproduced. Two checks in one worktree could meet the same.
 
+Measured since: Lake removes the oracle and links it again. In 4 of 4 rounds it was not there for 1.4 to 1.8 s, and in no poll (one each ms or so) was it there and not whole. So a run can miss it, but nothing says it can meet a half written one. The red run is better explained by something else: the base had moved, so the first scenario had to build the whole corpus at a load near 90, with 30 s for a test. That was not reproduced either.
+
 ## Read first
 - `packages/cli/src/pipeline/oracle-build.ts`, `withProxy` in `features/step-definitions/DrtSteps.ts`, T-P6-418.
 
