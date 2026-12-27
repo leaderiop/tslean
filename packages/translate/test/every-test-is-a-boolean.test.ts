@@ -39,7 +39,7 @@ const fixture = async (): Promise<TsirModule> => (await recorded(`${DIR}/tsconfi
 
 function guard(text: string, name: string, arg: number, node: unknown): string {
   const errors = new RegExp(`\\bdef ${name} \\{ε`).test(text) ? "(ε := Empty) " : ""
-  const arm = node === THROWS ? "| some (.error _) => true" : `| some (.ok v) => v == TsLean.JsString.ofUtf16 ${JSON.stringify(node)}`
+  const arm = node === THROWS ? "| some (.error (.thrown _)) => true" : `| some (.ok v) => v == TsLean.JsString.ofUtf16 ${JSON.stringify(node)}`
   return `#guard (match (${name} ${errors}(TsLean.JsNum.int (${arg}))).run with ${arm} | _ => false)`
 }
 
