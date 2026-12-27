@@ -21,6 +21,8 @@ touches:
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
   - "fixtures/README.md"
+  - "packages/translate/test/recorded/49167fbb27bcb4437265d2fe730f947ea37406e791f785d527a8de729d0ad1e8.json.gz"
+  - "packages/translate/test/recorded/requests/cli/drt-tag-of-an-encoded-variant.json"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
