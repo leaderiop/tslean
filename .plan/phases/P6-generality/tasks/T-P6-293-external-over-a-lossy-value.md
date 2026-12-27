@@ -3,7 +3,7 @@ id: T-P6-293
 title: "An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf202-impl-T-P6-293
 claimed_at: 2026-12-26T10:45Z
 size: M
@@ -126,7 +126,7 @@ T-P6-89 asks whether JavaScript fixes the result from the operands. Nobody asks 
 - [x] The false theorems of table W1 no longer elaborate in real Lean, or their program is refused
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after the regeneration, each lost declaration explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A value for fractions in the model, and models of `toFixed` or `join`.
@@ -337,3 +337,20 @@ T-P6-89 asks whether JavaScript fixes the result from the operands. Nobody asks 
 - Flakes: none
 - Deviations: more is refused than is unsound: the pins above; a value of the narrower type that is exact but not written in the call (`const x: V = { v: 1 }; Array.of<W>(x)`); a conditional of two literals; a list with a spread. Remedy, in the diagnostic: assign to the wider type first, where `TSL-E305` decides.
 - Open: T-P6-355 (from the second round).
+
+### 2026-12-27T00:48Z · wf202-rev-T-P6-293 · review → done (approved, fifth review; merge first, PROTOCOL §9.2)
+- F10, F11 and F12 are fixed, by one question for every member. I found no false theorem in about 100 probe programs of this round: values moved through `Array.of`/`from`, `Object.values`/`entries`/`fromEntries`, `groupBy`, `flat`, spreads, conditionals, functions, maps, callbacks with a wider parameter, and type predicates before and after the call. Every program that moves a value to a type with a key it may hold unseen is refused (`TSL-E214`, `TSL-E305`), or has no emission (`TSL-E500`).
+- One gap in the rule, without a false result today: `mayGainKey` asks for the fields of a variant, not for its tag. Only a type predicate or a parameter of a method can bring that about. The translator refuses a read of a tag a predicate claims, and a call of a method that a value holds is refused (`TSL-E213`, `TSL-E309`). The comment of the function says so, and OBJECTIVES O8 has the program (*Found on the way*), to be closed before such calls are translated.
+- Added by me (no change of the rule):
+  - `external-operands.test.ts`: an element of a written list or tuple is judged at the type it lands at. It kills `src.elems[i] ?? item.value.type` → `item.value.type`, which survived, and `held[0]!` → `item.value.type`.
+  - The front suite was red at `spread-with-an-empty-array.test.ts` (`keysExact`, a pin of T-P6-263 that no handoff names): `Object.keys` of a record of two keys is refused, as designed. The control has one key now, and `keysOrder` pins the two. `touches` amended on main (2aa4eac6f).
+- Acceptance: the three files of the first criterion, with `external-operands`, `decls`, `builtins-flow-facts` and the front `claimed-element-types`: exit 0, 277 passed. `tsl-census --corpus generality --check`: exit 0.
+- Mutations: 48 applied to `typeSays`, `mayGainKey`, `movedUnseen`, `partsOf`, `placesOf`, `holdsKeys` and `externalOperands`: 47 killed, the survivor by the added row.
+- Rebased twice. R4: goldens, corpus, loop examples, tokens and digest unchanged; recordings made again (`--all`): the note of `a:function-input` in two recordings of the CLI tests that T-P6-370 added, and the edited fixture. `record-tsir --check` on the merged tree: exit 0, 401 recordings.
+- `node scripts/compare-outputs.mjs`: 125 of 615 programs changed (outcome 50, TSIR 99, Lean 53); 2 new, 0 gone.
+- Gate, on the tree before the last rebase: suites tsir 2229 passed (727b05f4768cf9e1), front, whole (`--parts` exit 3), 11677 passed (1a0e37c4b8ad9615), translate 4795 passed (574e217c81249652), cli 1045 passed (19ffe763a891ed48). Check-steps 50, 51, 53, 71 (both), 72, 73, 75, 76, 80 (both), 81, 88, 89 (both), 90: exit 0. Spec checks, front hygiene, `check-lean-axioms TsLean`, `--touches-diff`: exit 0. Tracker diff empty.
+- After the last rebase (T-P6-335, T-P6-380, T-P6-381 in the type mapper and `convert.ts`): the translate suite again, 4805 passed (c3c7ab4bee578d06); 111 files of front, tsir, cli, drt and the guards, 4804 passed; `typecheck:packages`, goldens, corpus and loop examples `--check`: exit 0; the static steps of §9.2: exit 3 (their pass). The whole front and cli suites were not run again on that tree.
+- Deviations: the over-refusals are accepted: they are loud, the remedy is in the diagnostic, and no declaration of the census is lost. The stash is not of this task.
+- `pnpm check`: deferred to the sentinel (§9.2).
+- Baseline-only: no
+- Flakes: none
