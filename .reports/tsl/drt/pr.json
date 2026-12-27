@@ -163,7 +163,7 @@
     },
     {
       "path": "apps/schema-struct-widening.ts",
-      "tsirHash": "43c2427fb2885c07a8e46cf4d04e1e3f8019d5c0f5560d638748b27b6d489878"
+      "tsirHash": "04d6b4bc1bf8a07bf448a18712fe2fd6f28c5334f5415be8cd0b922f276971a4"
     },
     {
       "path": "apps/schema-union-widening.ts",
@@ -179,7 +179,7 @@
     },
     {
       "path": "apps/signature-history.ts",
-      "tsirHash": "18912d710ac02e95b5d7088e7cc56d10ad10bceea1fce5f657c133b80067c5f0"
+      "tsirHash": "3b5b53e3050a0d7312ad2e9e3b8eacf13450686421bc4a4016890a217c85276b"
     },
     {
       "path": "apps/simplify-policy.ts",
@@ -218,13 +218,13 @@
   "totals": {
     "functions": 142,
     "cases": 27604,
-    "agree": 24719,
-    "ok": 23325,
+    "agree": 24707,
+    "ok": 23313,
     "throw": 1394,
-    "outOfModel": 2885,
+    "outOfModel": 2897,
     "outside": {
-      "fail:nonIntegral": 1978,
-      "fail:unsafeNumber": 873,
+      "fail:nonIntegral": 1991,
+      "fail:unsafeNumber": 872,
       "fail:unsupported": 34
     },
     "divergences": 0,
@@ -539,7 +539,7 @@
       "key": "v:apps/inline-object-param.ts#makeStamp",
       "seed": 2066506642,
       "cases": 200,
-      "distinctInputs": 189,
+      "distinctInputs": 198,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1262,7 +1262,7 @@
       "key": "v:apps/policy-field-options.ts#hasRole",
       "seed": 1964974871,
       "cases": 200,
-      "distinctInputs": 190,
+      "distinctInputs": 189,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1275,7 +1275,7 @@
       "key": "v:apps/policy-history-options.ts#hasActed",
       "seed": 658055115,
       "cases": 200,
-      "distinctInputs": 187,
+      "distinctInputs": 190,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1288,7 +1288,7 @@
       "key": "v:apps/policy-relationship-signature.ts#hasRelationship",
       "seed": 1430484660,
       "cases": 200,
-      "distinctInputs": 193,
+      "distinctInputs": 195,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1301,7 +1301,7 @@
       "key": "v:apps/policy-relationship-signature.ts#hasSignature",
       "seed": 1471464180,
       "cases": 200,
-      "distinctInputs": 187,
+      "distinctInputs": 190,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1712,15 +1712,15 @@
       "key": "v:apps/schema-struct-widening.ts#describeSignature",
       "seed": 812347512,
       "cases": 200,
-      "distinctInputs": 200,
-      "ok": 124,
+      "distinctInputs": 199,
+      "ok": 112,
       "throw": 0,
-      "outOfModel": 76,
+      "outOfModel": 88,
       "outside": {
-        "fail:nonIntegral": 39,
-        "fail:unsafeNumber": 37
+        "fail:nonIntegral": 52,
+        "fail:unsafeNumber": 36
       },
-      "outOfModelRatio": 0.38,
+      "outOfModelRatio": 0.44,
       "divergences": 0,
       "harness": 0
     },
@@ -2524,6 +2524,7 @@
     "the sign of zero: -0 and 0 compare equal (EL-COMP-009 §2); sign-observing operations are refused by the translator",
     "an optional record field that is absent and one holding undefined compare equal (EL-COMP-009 §7.4)",
     "outcomes outside the model (Lean fail/none/timeout/crash, Node call-stack RangeError) are counted, not compared",
+    "a compiled answer where the model has none: Lean's compiler drops a call of a recursion that never ends when the call's value is not used (Lean issue 16887), so an agreement says that the model gives this value or none, never that it gives one; a translation defect that only makes the model run for ever may pass (EL-COMP-009 §7.2, T-P6-315)",
     "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
     "only exported declarations run: the rest are reached only through the exported ones",
     "class members (`Class.constructor`, methods, get accessors, statics) are not run on their own: they are reached through the module functions that use the class (T-P6-49)",

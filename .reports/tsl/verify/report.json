@@ -10011,7 +10011,7 @@
         "codes": [],
         "status": "extracted"
       },
-      "id": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690",
+      "id": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-d25a5d94f7a6",
       "kind": "type",
       "modelFault": "none",
       "module": "apps/schema-struct-widening.ts",
@@ -10025,7 +10025,7 @@
       ],
       "translation": {
         "codes": [],
-        "lean": "TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002D118ce9b7c690",
+        "lean": "TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002Dd25a5d94f7a6",
         "status": "translated"
       }
     },
@@ -22106,7 +22106,7 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690"
+        "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-d25a5d94f7a6"
       ],
       "extraction": {
         "codes": [],
@@ -24962,7 +24962,7 @@
       },
       {
         "path": "apps/schema-struct-widening.ts",
-        "tsirHash": "43c2427fb2885c07a8e46cf4d04e1e3f8019d5c0f5560d638748b27b6d489878"
+        "tsirHash": "04d6b4bc1bf8a07bf448a18712fe2fd6f28c5334f5415be8cd0b922f276971a4"
       },
       {
         "path": "apps/schema-union-widening.ts",
@@ -24978,7 +24978,7 @@
       },
       {
         "path": "apps/signature-history.ts",
-        "tsirHash": "18912d710ac02e95b5d7088e7cc56d10ad10bceea1fce5f657c133b80067c5f0"
+        "tsirHash": "3b5b53e3050a0d7312ad2e9e3b8eacf13450686421bc4a4016890a217c85276b"
       },
       {
         "path": "apps/simplify-policy.ts",
@@ -25013,8 +25013,8 @@
     "scope": "fixtures/apps",
     "sourceRoot": "fixtures",
     "tsconfig": "fixtures/tsconfig.json",
-    "tsirProducedVersion": "tsir/0.18",
-    "tsirSchemaVersion": "tsir/0.18"
+    "tsirProducedVersion": "tsir/0.19",
+    "tsirSchemaVersion": "tsir/0.19"
   },
   "steps": [
     {
@@ -25024,7 +25024,7 @@
       "step": "extract"
     },
     {
-      "detail": "52 modules (TSIR tsir/0.18, strict decoder), 399 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "52 modules (TSIR tsir/0.19, strict decoder), 399 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
@@ -52691,7 +52691,7 @@
     },
     {
       "about": [
-        "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-118ce9b7c690",
+        "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-d25a5d94f7a6",
         "v:apps/schema-struct-widening.ts#describeSignature"
       ],
       "assumptions": [
