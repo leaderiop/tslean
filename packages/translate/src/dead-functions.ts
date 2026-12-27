@@ -1,4 +1,4 @@
-import { exprParts, placeExprs, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { exprParts, metAgain, placeExprs, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { constantBySpelling, formById } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirFunction, TsirPart, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { backwardModeOf } from "./backward-mode.ts"
@@ -115,7 +115,7 @@ class DeadFunctions {
   }
 
   #declare(id: string, type: TsirType): void {
-    if (this.#holdsFunction(type, new Set())) this.#holders.set(id, type)
+    if (this.#holdsFunction(type)) this.#holders.set(id, type)
   }
 
   #declareIn(part: TsirPart): void {
@@ -189,9 +189,10 @@ class DeadFunctions {
 
   /** Whether a value of the type can hold a function, in a record or a union too. (Not in a map: what makes one is a call, which is
    * given the function and is not taken out.) */
-  #holdsFunction(type: TsirType, seen: Set<string>): boolean {
+  #holdsFunction(type: TsirType, seen = new Set<string>(), met = new Set<object>()): boolean {
     const t = unaliased(type, { resolve: (id) => this.#program.facts.types.get(id) })
-    const inner = (next: TsirType): boolean => this.#holdsFunction(next, seen)
+    if (metAgain(t, met)) return false
+    const inner = (next: TsirType): boolean => this.#holdsFunction(next, seen, met)
     switch (t.k) {
       case "fn":
         return true
@@ -328,7 +329,7 @@ class DeadFunctions {
       if (callee?.kind !== "function" || callee.node.throws !== null) return true
     }
     if (e.k === "libCall" && e.form !== null && formById(e.form).throws !== undefined) return true
-    if ((e.k === "call" || e.k === "libCall") && e.args.some((arg) => this.#holdsFunction(arg.type, new Set()))) return true
+    if ((e.k === "call" || e.k === "libCall") && e.args.some((arg) => this.#holdsFunction(arg.type))) return true
     return (exprParts(e) as readonly TsirExpr[]).some((inner) => this.#canThrow(inner))
   }
 
