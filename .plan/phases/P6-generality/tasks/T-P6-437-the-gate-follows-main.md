@@ -3,7 +3,7 @@ id: T-P6-437
 title: "gate.mjs --merge refuses as soon as main has gained code, and a person rebases and starts the gate again: it rebases by itself, judges the merged tree again and merges"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-27T21:43Z
 size: S
@@ -42,10 +42,21 @@ Every landing of code makes each other branch rebase by hand and start its gate 
 4. A branch that was not green before its rebase is not merged: the first gate stays a step of the reviewer.
 
 ## Acceptance criteria
-- [ ] Rows in repositories of their own: main gains code that breaks nothing, that breaks the branch, that conflicts; main moves during the second gate; both sides change a setting
-- [ ] Hand mutants of each refusal
-- [ ] The cost of a second gate for merges since 2026-12-24, by the checks that become old
+- [x] Rows in repositories of their own: main gains code that breaks nothing, that breaks the branch, that conflicts; main moves during the second gate; both sides change a setting
+- [x] Hand mutants of each refusal
+- [x] The cost of a second gate for merges since 2026-12-24, by the checks that become old
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T21:50Z — obj-O3-375 — claimed → review
+- **Did:** when main has gained code, `gate.mjs --merge` asks first that the branch is green as it stands, rebases, and starts the `gate.mjs` of the rebased tree, which judges that tree and merges it. It runs what an ordinary gate would run after a rebase by hand, so nothing is judged less than before. Main may move again meanwhile: five rounds, then it gives up. The lock is held for the fast-forward and the trackers.
+- **It stops** with the branch as it was: a conflict, new packages to install, a file no rule knows changed on both sides, a branch that was not green. Red on the merged tree: exit code 1, the branch is rebased, main untouched. A stress part that still reads the worktree ends before the rebase.
+- **The cost, replayed over 161 pairs of landings since 2026-12-24** (each branch with the one before it as what main gained):
+  - By the seconds in the table of checks, 922 of 1,139 are asked for again at the median. The quick checks run every time.
+  - The suites reuse each test file whose inputs are the same. Of 10,545 s of run time in the 922 records of that evening, 3,637 s at the median are in files that read something from both sides (3,075 at the first quartile, 6,295 at the third). Most of it comes from `packages/translate/src/expr.ts`, `model-run.ts` and `stmt.ts`, which most tests of translate and cli read. Those have to run; a gate runs the part of them its table asks for.
+  - Neither of the two stops for files would have come up in the 161 pairs. How many rebases had a conflict was not counted.
+- **What this gives and what not:** nobody has to notice that main moved and start the gate again. The second gate itself is not cheap, and with landings a median of 15 minutes apart several branches that wait make each other run again. One gate for several branches together would save that; it is not part of this task.
+- **Tests:** `tests/gate.test.ts`, 68 green, 11 of them new; two old rows that wanted the refusal are gone and one now expects the merge. Eight hand mutants, all killed. The whole check was not run, and no real branch was merged with it yet.
+- **Base:** c6bc79976 (T-P6-418), because it uses `main-lock.mjs`.
