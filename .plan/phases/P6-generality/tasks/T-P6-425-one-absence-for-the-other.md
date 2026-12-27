@@ -56,3 +56,14 @@ The model holds `undefined` and `null` as one absent value wherever a type has o
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T20:57Z · obj-O1 · done → review (CCR-EL-462)
+- **Base**: `83e52ed82`, with nothing of T-P6-303 or T-P6-298.
+- **The rule** (`nonRecordPart`, `packages/front/src/ownership/exact.ts`): a flow, at any depth, of a value whose type admits `null` or `undefined` into a type that admits only the other one, or only the absence, is refused `TSL-E305`. A place that holds an `unknown` takes both. The left operand of `??` and `||` is asked without its absences.
+- **False before, over Lean, with no value from outside** (`t425.ts` of `unsound-programs`; Node `false`, Lean `true`): `castToNull`, `castToUndefined`, `castOfField`, `nullAtOptional`, `undefinedAtNull`.
+- **Evidence**: `packages/front/test/other-absence.test.ts` → 29 passed; with the old `exact.ts` its first 26 rows were 16 red, 10 green (the rows of what stays accepted). `packages/translate/test/unsound-programs.test.ts` over Lean → 20 passed; with the old `exact.ts` 1 failed, with the five programs above. `npx tsc -p packages/tsconfig.json --noEmit` → exit 0.
+- **Mutants by hand**: 9, all killed by the front test. Two conditions that no program needed are left out (a nested option, the rule of the site beside its path).
+- **Lost**: a cast between `S | undefined` and `S | null` where the value is there; a literal that writes the absence its type does not say.
+- The recordings of `unsound-programs` and `false-theorems` (it reads the same sources) are made again, and no other.
+- **Not run, by the coordinator's hold on load**: `record-tsir.mjs --check` over all recordings, and `compare-outputs`. Both ran for the same rule on the branch of T-P6-298: no program lost among 643, but on another base. `pnpm check` is deferred (§9.2).
+- **For the rebase of T-P6-298**: this rule replaces its copy (`OTHER_NIL`, the test in `nonRecordPart`, the left operand). T-P6-298 keeps `pairs.keysOnly` in that test, and its own wider `nilsOf`.

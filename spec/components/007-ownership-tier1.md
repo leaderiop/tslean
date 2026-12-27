@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.55 |
+> | Revision | 1.56 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.56 (2026-12-27): CCR-EL-462 — T-P6-425 (soundness; TSL-S2) adds to §6 *One absence for the other*: a value whose type admits `null` or `undefined`, where the type of its place admits only the other one, is refused `TSL-E305`. `(s as string \| null) === null` of `s: string \| undefined` was `true` in Lean and is `false` in Node, and so was `{ ...x, b: null }.b === undefined` of `x: T`. |
 > | Change History | 1.55 (2026-12-27): CCR-EL-459 — T-P6-423 (soundness; TSL-S2) adds to §10 *An object without a prototype*: a declaration that calls `Object.groupBy` is refused `TSL-E214` where the object it makes can get to an `in` of an `unknown` value. It was accepted, and `"toString" in v` was proven `true` where Node answers `false`. |
 > | Change History | 1.54 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2) §9 *A value read after code outside*: a function literal calls the parameters of the function it is in, not the operands of its own call. |
 > | Change History | 1.53 (2026-12-27): CCR-EL-431 — T-P6-322 (TSL-C3) §8: whether a built-in called after a mutation is a throw site is judged on the call (`n.toFixed(2)` throws nothing, `n.toFixed(d)` can throw a `RangeError`), by the same answer as the thrown types of the function. §10 states the ninth realm assumption: no text, list, `Map`, `Set` or `bigint` grows past the greatest size the engine allows. |
@@ -878,6 +879,12 @@ kept in a local first, or returned by a named function with no declared result t
 argument of a library call is related in the same way. A field that every member
 requires is none of this: its key is in every value. Nor is an optional field of a value whose type is itself an open record,
 since the rule held where that value was built.
+
+*One absence for the other (T-P6-425).* The model holds `undefined` and `null` as one absent value wherever the type has only one of them.
+A cast (`s as string | null` of a `string | undefined`), and an object literal that spreads a value of a type parameter (`{ ...x, f: null }` is a
+`T & { f: null }`, so it is a `T` whatever `T` says of `f`), give a value the absence that its type does not say, and `=== undefined` would answer for
+the wrong one. A flow, at any depth, of a value whose type admits `undefined` or `null` into a type that admits the other and not this one is refused
+`TSL-E305`. The left operand of `??` and `||` lands with a value, so its absences are not asked.
 
 A field that every member requires is read as in any record. A value into the union follows *Widening*: `{ date: S }` leaves
 `time` out, so it is refused unless exact, and a value of the member that declares every field is not. The rule is wider than

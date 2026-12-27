@@ -948,6 +948,13 @@ function nonRecordKind(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>)
   }
 }
 
+/** The absences a value of a type can be. */
+function nilsOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly undef: boolean; readonly nil: boolean } {
+  const at = unaliased(type, decls)
+  if (at.k !== "option") return { undef: at.k === "undef" || at.k === "void", nil: at.k === "null" }
+  return { undef: at.none !== "null", nil: at.none !== "undef" }
+}
+
 /** Where a value of type `from` flowing into a place of type `to` holds a value
  * whose runtime kind is not an object record at a type naming a declared
  * record (T-P3-15): `const v: Len = xs` with `interface Len { length: number }`
@@ -978,6 +985,13 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
   const inner = (a: TsirType, b: TsirType, step: string, below: readonly Origin[] = [typeOrigin(a, decls)]): { readonly path: string; readonly kind: string } | undefined => {
     const found = nonRecordPart(a, b, decls, pairs, below)
     return found === undefined ? undefined : { path: found.path === "" ? step : `${step}.${found.path}`, kind: found.kind }
+  }
+  // One absence taken for the other: a cast (`x as S | null`) and a literal that spreads a value of a type parameter
+  // (`{ ...x, f: null }`) are at a type with a place for one of them, and the model holds both as no value.
+  if ((dst.k === "option" || dst.k === "undef" || dst.k === "null") && !(dst.k === "option" && isUnknownType(unaliased(dst.some, decls)))) {
+    const [held, said] = [nilsOf(src, decls), nilsOf(dst, decls)]
+    if (held.nil && !said.nil) return { path: "", kind: OTHER_NIL.null }
+    if (held.undef && !said.undef) return { path: "", kind: OTHER_NIL.undefined }
   }
   if (dst.k === "option") {
     if (NIL_KINDS.has(src.k)) return undefined
@@ -1082,6 +1096,9 @@ const UNDECLARED_FIELD = "of any type"
 /** What a value may be at a field of records with no tag that some member leaves out (`nilKey`). */
 const NIL_KEY = "a key that may hold `undefined` or `null`"
 
+/** What a value may be where the type of the place says the other absence, or a value (`nonRecordFlow`). */
+const OTHER_NIL = { null: "the value there may be `null`", undefined: "the value there may be `undefined`" } as const
+
 /** Why `NIL_KEY` is refused, after what names the field. */
 const NIL_KEY_REASON =
   "the key may be there and hold `undefined` or `null`, where the presence test `in` answers `true`: the record of the union has the key only with a value, so it would say that the key is absent: leave the key out instead, `...(v !== undefined ? { f: v } : {})` (records with no tag, spec 007 §6, T-P6-297)"
@@ -1092,6 +1109,8 @@ export const flowReason = (kind: string): string =>
     ? "a member of the value's union does not declare the field, so the value there may be of any type (records with no tag, spec 007 §6, T-P6-160)"
     : kind === NIL_KEY
     ? NIL_KEY_REASON
+    : kind === OTHER_NIL.null || kind === OTHER_NIL.undefined
+    ? `${kind}, which the type of the place does not say, and the model would hold it as the absence that the type does say (spec 007 §6, One absence for the other)`
     : `the value there is ${kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them)`
 
 /** The first optional field of the open record `source` (records with no tag, T-P6-160) that `target` declares: a member of
@@ -1592,7 +1611,10 @@ export function analyzeExactness(
       violations.push({ decl, code: "TSL-E305", message })
     }
     for (const site of sitesOf(decl)) {
-      const found = nonRecordFlow(site.value.type, site.to, decls, originsOf(site.value, decls))
+      // The left operand of `??` and `||` lands with a value: its absences choose the other operand.
+      const left = site.path.endsWith(".l")
+      const given = left ? presentPart(site.value.type, decls) : site.value.type
+      const found = left && NIL_KINDS.has(given.k) ? undefined : nonRecordFlow(given, site.to, decls, originsOf(site.value, decls))
       if (found !== undefined) {
         const at = found.path === "" ? "" : ` at \`${found.path}\``
         report(`structural flow of ${describeValue(site.value)} into ${describeType(site.to, decls)}${at}: ${flowReason(found.kind)} and the translation has no conversion to it (spec 007 R-Exact, T-P3-15)`)
