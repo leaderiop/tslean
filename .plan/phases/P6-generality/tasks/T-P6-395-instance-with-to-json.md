@@ -12,10 +12,11 @@ depends_on: [T-P6-277]
 human_gate: null
 touches:
   - "packages/front/src/ownership/exact.ts"
-  - "packages/front/src/lower/expr/lib-call.ts"
+  - "packages/front/src/specs.ts"
   - "packages/front/test/instance-with-to-json.test.ts"
   - "packages/front/test/fixtures/instance-with-to-json/**"
-  - "packages/translate/test/instance-with-to-json.test.ts"
+  - "packages/translate/test/fixtures/unsound-programs/**"
+  - "packages/translate/test/recorded/**"
   - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
   - "fixtures/README.md"
@@ -55,7 +56,7 @@ The type `In`, written in place, has the shape of `Q`, so it is mapped to the re
 2. One rule, of the VALUE and not of the type at the call: a value built by the constructor of a class with a `toJSON` is not exact for the deep reading. The class's functions are in the program (`Class.toJSON`), a refused one included: decide where that fact comes from so that a refused `toJSON` still counts.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/instance-with-to-json.test.ts packages/translate/test/instance-with-to-json.test.ts` → exit 0, red before the fix
+- [ ] `npx vitest run packages/front/test/instance-with-to-json.test.ts packages/translate/test/unsound-programs.test.ts` → exit 0, red before the fix
 - [ ] Hand-applied mutants of the changed rule are killed
 - [ ] An instance of a class without `toJSON` is accepted wherever it is today
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
@@ -71,3 +72,6 @@ The type `In`, written in place, has the shape of `Q`, so it is mapped to the re
 
 ### 2026-12-27T21:03Z · obj-O1 · claim
 - Branch `tsl/O1-instance-with-to-json`, worktree `../tsl-O1-instance-with-to-json`, on beeb03bc8 (`tsl/train-303-358-382`). `exact.ts` and `lib-call.ts` are held by T-P6-344, 382, 406, 334 (in the trains) and T-P6-371 too: the coordinator orders this task on the head of the second train, before T-P6-371, whose owner agrees; it is rebased when the train lands.
+
+### 2026-12-27T21:17Z · obj-O1 · plan amendment (PROTOCOL §6.3)
+- `touches`: `lib-call.ts` is not changed; `specs.ts` is (what `a:exact` says). The programs over Lean are rows of `unsound-programs` (`t395.ts`), which runs them in Node and in Lean, so they have no test file of their own; the first criterion names that test.
