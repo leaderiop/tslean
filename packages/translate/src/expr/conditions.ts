@@ -1,13 +1,15 @@
+import { logicLeftFlows } from "@ts-lean/tsir"
 import type { TsirExpr } from "@ts-lean/tsir"
-import { arg, bindMonadic, conditionalBinding, render } from "../emission.ts"
+import { declResolver } from "@ts-lean/tsir/builtins"
+import { arg, bindMonadic, conditionalBinding, declsOf, render, tyOf } from "../emission.ts"
 import type { ConversionOverride, Emission, TestEmission } from "../emission.ts"
 import { binop, decided, ident, paren, raw } from "../leandoc.ts"
 import { TranslatorRefusal } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { isBoolType } from "./declared-types.ts"
-import { heldType, testsHeldUnion } from "./held.ts"
+import { heldAs, heldType, testsHeldUnion } from "./held.ts"
 import { emitOperand } from "./operand.ts"
-import { testDoc } from "./truthiness.ts"
+import { testDoc, truthiness } from "./truthiness.ts"
 
 /* A value read only for its truthiness: every tested position. */
 
@@ -41,7 +43,9 @@ function conditionOf(expr: TsirExpr, ctx: DeclarationScope, override: Conversion
   if (expr.k !== "logic" || expr.op === "nullish") return asValue()
   // Only the truthiness of a `&&` / `||` over a narrowed option of a union (`x || y`, T-P6-92) is read: the condition form,
   // each operand tested where it is held, needs no narrowing of the payload (`narrowedPayload`, a fallible binding).
-  if (!testsHeldUnion(expr, ctx)) {
+  // So it is with an `&&` that yields its left operand for a nil only (`u && n`): its value would ask what a type predicate claims of a
+  // present `u`, and the test does not (`model-run/expr/logic.ts#testsHeld`).
+  if (!testsHeldUnion(expr, ctx) && !holdsNilOnly(expr, ctx)) {
     try {
       return asValue()
     } catch (error) {
@@ -56,6 +60,19 @@ function conditionOf(expr: TsirExpr, ctx: DeclarationScope, override: Conversion
   const left: TestEmission = r.bindings.length === 0 ? l : { bindings: l.bindings, doc: decided(raw(`(${render(l.doc)} : Bool)`)) }
   return boolLogic(expr.op, left, r, ctx)
 }
+
+/** Is `a && b` an `a` of another Lean type than the result, whose one falsy value is its nil, which the result holds as its own
+ * (`o && [1]`, of an option of a record, a list or a map; T-P6-334)? */
+export function yieldsNilOnly(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): boolean {
+  if (expr.op !== "and" || logicLeftFlows(expr) || tyOf(expr.l.type, ctx) === tyOf(expr.type, ctx)) return false
+  const types = declResolver(declsOf(ctx))
+  const [from, into] = [types.resolve(heldAs(expr.l, expr.l.type, ctx)), types.resolve(heldAs(expr, expr.type, ctx))]
+  return from.k === "option" && into.k === "option" && from.none === into.none && truthiness("v", from.some, ctx) === "true"
+}
+
+/** Does the `&&` / `||` `expr` hold one that {@link yieldsNilOnly}, itself included? */
+const holdsNilOnly = (expr: TsirExpr, ctx: DeclarationScope): boolean =>
+  expr.k === "logic" && expr.op !== "nullish" && (yieldsNilOnly(expr, ctx) || holdsNilOnly(expr.l, ctx) || holdsNilOnly(expr.r, ctx))
 
 /** `a || b` / `a && b` over boolean operands, a boolean too, from the operands' emissions: `b` runs only on the path that reaches it. */
 export function boolLogic(op: "and" | "or", l: TestEmission, r: TestEmission, ctx: DeclarationScope): TestEmission {

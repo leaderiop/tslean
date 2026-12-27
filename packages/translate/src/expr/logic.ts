@@ -11,7 +11,7 @@ import { TranslatorRefusal, refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { memberTagOf, memberTags, typeofCtorName, typeofUnionOf } from "../typeof-unions.ts"
 import { isNilType, isOptionType } from "../types.ts"
-import { boolLogic } from "./conditions.ts"
+import { boolLogic, yieldsNilOnly } from "./conditions.ts"
 import { bothOption, isBoolType, neverNullish, presentType } from "./declared-types.ts"
 import { FLAT_CHAIN_MIN, flatChains, thunkList, writesLocal } from "./flat-chains.ts"
 import { heldAs } from "./held.ts"
@@ -289,9 +289,7 @@ function valueLogic(
   // (`logicLeftFlows`, T-FLOW-32: `c && p`, converted there to the result); otherwise it must already be a value of
   // the result's Lean type.
   if (expr.op === "and" && tyOf(landed, ctx) !== tyOf(expr.type, ctx)) {
-    // `o && [1]`: of an option of a value that is always truthy, `a && b` yields the nil only, which the result holds (T-P6-334).
-    const [held, result] = [heldAs(expr.l, expr.l.type, ctx), heldAs(expr, expr.type, ctx)]
-    if (yieldsNilOnly(held, result, ctx)) return falsyLogic(l, held, r, result, ctx)
+    if (yieldsNilOnly(expr, ctx)) return falsyLogic(l, heldAs(expr.l, expr.l.type, ctx), r, heldAs(expr, expr.type, ctx), ctx)
     return refuse("TSL-E500", `\`&&\` over a \`${expr.l.type.k}\` and a \`${expr.r.type.k}\` value with a \`${expr.type.k}\` result has no single Lean carrier`)
   }
   // A left operand with no flow site is held as its place stores it, which a type predicate may claim is more (T-P6-223).
@@ -325,12 +323,6 @@ function valueLogic(
   const leftLines = optionL ? [`${left}.getDM (${NARROW_FAIL})`] : [`pure ${left}`]
   const [thenLines, elseLines] = expr.op === "or" ? [leftLines, rLines] : [rLines, leftLines]
   return { bindings: [...bindings, ...conditionalBinding(bound, test, thenLines, elseLines)], doc: ident(bound.name) }
-}
-
-/** Is each value of `held` its one nil, which `result` holds as its own, or truthy (a record, a list, a map)? */
-function yieldsNilOnly(held: TsirType, result: TsirType, ctx: DeclarationScope): boolean {
-  const [from, into] = [declResolver(declsOf(ctx)).resolve(held), declResolver(declsOf(ctx)).resolve(result)]
-  return from.k === "option" && into.k === "option" && from.none === into.none && truthiness("v", from.some, ctx) === "true"
 }
 
 /** `a && b` where `a` is held at another Lean type, `held`, than the result, `result` (T-P6-223). It yields `a` only when it is falsy
