@@ -85,6 +85,14 @@ export function sumOfPairs(xs: readonly HeldPair[]): number {
   for (const p of pairs(xs)) sum += p.left.from.x + p.left.to.x * 10 + p.right.from.x * 100 + p.right.to.x * 1000
   return sum
 }
+// One type taken to three, and two types taken to one: four pairs, each met twice.
+interface HeldSpot { readonly x: number | undefined; readonly y: number | undefined }
+interface HeldHalf { readonly x: number; readonly y: number | undefined }
+interface KeptY { readonly x: number | undefined; readonly y: number }
+interface KeptSpot { readonly x: number; readonly y: number }
+interface HeldMixed { readonly a: HeldSpot; readonly b: HeldSpot; readonly c: HeldSpot; readonly d: HeldSpot; readonly e: HeldSpot; readonly f: HeldSpot; readonly g: HeldHalf; readonly h: HeldHalf }
+interface KeptMixed { readonly a: HeldHalf; readonly b: KeptY; readonly c: HeldHalf; readonly d: KeptY; readonly e: KeptSpot; readonly f: KeptSpot; readonly g: KeptSpot; readonly h: KeptSpot }
+export function mixed(xs: readonly HeldMixed[], all: boolean): readonly KeptMixed[] { return xs.filter((x): x is KeptMixed => all) }
 
 // Each container on the way to a record, and a tag that is claimed.
 interface HeldLeaf { readonly kind: "a" | "b"; readonly n: number | null; readonly name: string }

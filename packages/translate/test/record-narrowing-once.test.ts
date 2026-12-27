@@ -62,6 +62,9 @@ const sevenOf = (n: number | undefined, last: number | undefined): unknown => Ob
 const pairOf = (a?: number, b?: number, c?: number, d?: number): unknown => ({ left: { from: { x: a }, to: { x: b } }, right: { from: { x: c }, to: { x: d } } })
 const pointsOf = (last: number | undefined): unknown => [...[1, 2, 3, 4, 5, 6, 7, 8].map((x) => ({ x })), { x: last }]
 const lineOf = (v: number | undefined): unknown => [0, 1, 2, 3, 4, 5, 6, 7].reduce<unknown>((next) => ({ next }), { v })
+const spot = (x: number | undefined, y: number | undefined): unknown => ({ x, y })
+/** Each value is another number, and each number that may be absent is. */
+const MIXED = { a: spot(1, undefined), b: spot(undefined, 2), c: spot(3, 4), d: spot(5, 6), e: spot(7, 8), f: spot(9, 10), g: spot(11, 12), h: spot(13, 14) }
 const leaf = (n: number | null, kind = "a"): unknown => ({ kind, n, name: `leaf ${n}` })
 const middle = (n: number | null, list: readonly unknown[], perhaps?: unknown): unknown => ({ one: leaf(n), list, pair: [leaf(n === null ? null : n + 1), 7, leaf(5)], perhaps, other: "o" })
 const top = (first: unknown, rest: readonly unknown[], last: unknown = leaf(9)): unknown => ({ first, rest, last })
@@ -85,6 +88,7 @@ const ROWS: readonly Row[] = [
   ["eight", [sevenOf(3, 4), sevenOf(undefined, 4)]], ["eight", [sevenOf(3, undefined)]],
   ["tuples", [pointsOf(4)], true], ["tuples", [pointsOf(4), pointsOf(undefined)], true], ["tuples", [pointsOf(undefined)], false],
   ["line", [lineOf(3)], true], ["line", [lineOf(undefined)], true],
+  ["mixed", [MIXED], true], ["mixed", [{ ...MIXED, c: spot(undefined, 4) }], true], ["mixed", [{ ...MIXED, d: spot(5, undefined) }], true], ["mixed", [{ ...MIXED, h: spot(13, undefined) }], true],
   ["pairs", [pairOf(1, 2, 3, 4), pairOf(undefined, 2)]], ["pairs", [pairOf(1, 2, 3)]],
   ["sumOfPairs", [pairOf(1, 2, 3, 4), pairOf(5, 6, 7, 8)]],
   ["whole", eightOf(5, 6)], ["whole", eightOf(5, undefined)], ["wholePair", pairOf(1, 2, 3, 4)], ["wholePair", pairOf(1, 2, undefined, 4)], ["wholePair", pairOf()],
@@ -138,6 +142,8 @@ describe("the narrowing of a record that several paths lead to (T-P6-400)", () =
     expect(shape("pairs")).toEqual([0, 7])
     expect(shape("whole")).toEqual([1, 1])
     expect(shape("tuples")).toEqual([1, 0])
+    // A pair is what it takes and what it gives: neither alone says which function.
+    expect(shape("mixed")).toEqual([4, 1])
     // Large, and no pair is met again: the text stays.
     expect(shape("line")).toEqual([0, 9])
     expect(textOf(text, "line")).not.toMatch(/ do\n +do\n/)
@@ -149,7 +155,7 @@ describe("the narrowing of a record that several paths lead to (T-P6-400)", () =
     const mod = await fixture()
     const text = moduleText(mod).join("\n")
     const guards = ROWS.map((row) => guard(mod, text, row))
-    expect(guards.filter((g) => g.includes(".error (.model .unsupported)"))).toHaveLength(7 + 3 * LIES.length)
+    expect(guards.filter((g) => g.includes(".error (.model .unsupported)"))).toHaveLength(10 + 3 * LIES.length)
     const open = `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\nopen Std.Do`
     const head = `${HEADER([mod])}\n${text}\n${open}`
     const { status, output } = await lean(`${head}\n${guards.join("\n")}\n${THEOREMS}\n`, { name: "RecordNarrowingOnce", runTimeoutMs: 600000 })
