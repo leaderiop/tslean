@@ -17,6 +17,10 @@ touches:
   - "tests/recorded-tsir-faults.test.ts"
   - "tests/record-tsir.test.ts"
   - "tests/support/recorded-shares.ts"
+  - "tests/recorded-tsir-shares.test.ts"
+  - "tests/support/recorded-tsir-copy.ts"
+  - "packages/translate/test/recorded-tsir.test.ts"
+  - "packages/translate/test/support/recorded-program.ts"
   - "fixtures/README.md"
   - "vitest.config.ts"
 kpis: []
