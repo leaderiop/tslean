@@ -54,7 +54,8 @@ const script = (name: string, text: string): string => {
   chmod(path, 0o755)
   return path
 }
-const busyLake = (pids: string): string => script("lake", `#!/bin/sh\n/bin/sh -c 'echo $$ >> ${pids}; while :; do :; done' &\necho $$ >> ${pids}\nwhile :; do :; done\n`)
+const fakeLake = (text: string): string => script("lake.sh", text)
+const busyLake = (pids: string): string => fakeLake(`#!/bin/sh\n/bin/sh -c 'echo $$ >> ${pids}; while :; do :; done' &\necho $$ >> ${pids}\nwhile :; do :; done\n`)
 
 function parent(args: readonly string[], options: { readonly env?: Readonly<Record<string, string>> } = {}): { readonly child: Parent; readonly ended: Promise<{ readonly code: number | null; readonly signal: string | null }>; readonly errors: () => string } {
   const child = spawn(host.execPath, ["--experimental-strip-types", "--no-warnings", ...args], { ...options, stdio: ["ignore", "ignore", "pipe"] })
@@ -127,7 +128,7 @@ describe("lake and its lean, both in an endless loop, end with the parent", { ti
   }
   it("SIGKILL when lake itself is gone and its lean still holds the output: the group is killed", async () => {
     const pids = pidFile()
-    const lake = script("lake", `#!/bin/sh\n/bin/sh -c 'echo $$ >> ${pids}; while :; do :; done' &\nexit 0\n`)
+    const lake = fakeLake(`#!/bin/sh\n/bin/sh -c 'echo $$ >> ${pids}; while :; do :; done' &\nexit 0\n`)
     const { child, ended } = parent([program(lake, "{}", `await lean.buildAsync(cwd, [])`)])
     try {
       await vi.waitFor(() => expect(pidsOf(pids)).toHaveLength(1), { timeout: 30_000, interval: 20 })
@@ -151,7 +152,7 @@ describe("lake and its lean, both in an endless loop, end with the parent", { ti
     }
   })
   it("a build works after the watchdog was killed, before the parent has seen that", async () => {
-    const lake = script("lake", `#!/bin/sh\necho built\n`)
+    const lake = fakeLake(`#!/bin/sh\necho built\n`)
     const { ended, errors } = parent([program(lake, "{}", `const { execFileSync } = await import("node:child_process")
 lean.build(cwd, [])
 const dog = execFileSync("ps", ["-A", "-o", "pid=", "-o", "ppid=", "-o", "args="], { encoding: "utf8" }).split("\\n").map((l) => l.trim().split(/\\s+/)).find((l) => l[1] === String(process.pid) && l.at(-1) === "tsl-helper-watch")
@@ -169,21 +170,21 @@ describe("the watchdog changes nothing for lake itself", { timeout: 60_000 }, ()
     return [["build", async () => lean.build(cwd, ["a b", "$c"])], ["buildAsync", () => lean.buildAsync!(cwd, ["a b", "$c"])]]
   }
   it("it is a child of this process, no shell between them, with its arguments and without the watchdog's pipe", async () => {
-    const lake = script("lake", `#!/bin/sh\necho "parent $PPID"\nprintf '<%s>' "$@"\necho\n( : >&3 ) 2>/dev/null && echo "descriptor 3 is open"\nexit 0\n`)
+    const lake = fakeLake(`#!/bin/sh\necho "parent $PPID"\nprintf '<%s>' "$@"\necho\n( : >&3 ) 2>/dev/null && echo "descriptor 3 is open"\nexit 0\n`)
     for (const [name, build] of call(lake)) expect(await build(), name).toEqual({ exit: 0, diagnostics: [], lines: [`parent ${host.pid}`, "<build><a b><$c>"] })
   })
   it("a signal still ends it, PIPE included, and the call says which", async () => {
     for (const signal of ["PIPE", "TERM"]) {
-      for (const [name, build] of call(script("lake", `#!/bin/sh\nkill -s ${signal} $$\necho survived\n`))) await expect(build(), name).rejects.toThrow(`lake was terminated by SIG${signal}`)
+      for (const [name, build] of call(fakeLake(`#!/bin/sh\nkill -s ${signal} $$\necho survived\n`))) await expect(build(), name).rejects.toThrow(`lake was terminated by SIG${signal}`)
     }
   })
   it("a lake that ran and ended with 126 or 127 is an answer, not a failed start", async () => {
     for (const exit of [126, 127]) {
-      for (const [name, build] of call(script("lake", `#!/bin/sh\n[ "$1" = --version ] && exit 0\necho ran\nexit ${exit}\n`))) expect(await build(), name).toEqual({ exit, diagnostics: [], lines: ["ran"] })
+      for (const [name, build] of call(fakeLake(`#!/bin/sh\n[ "$1" = --version ] && exit 0\necho ran\nexit ${exit}\n`))) expect(await build(), name).toEqual({ exit, diagnostics: [], lines: ["ran"] })
     }
   })
   it("the same when that lake does not answer the question whether it can be started", async () => {
-    for (const [name, build] of call(script("lake", `#!/bin/sh\n[ "$1" = --version ] && exec sleep 1000\nexit 127\n`))) expect(await build(), name).toEqual({ exit: 127, diagnostics: [], lines: [] })
+    for (const [name, build] of call(fakeLake(`#!/bin/sh\n[ "$1" = --version ] && exec sleep 1000\nexit 127\n`))) expect(await build(), name).toEqual({ exit: 127, diagnostics: [], lines: [] })
   })
   it("a lake that cannot be started is an error that names it, with the system's reason", async () => {
     const plain = fresh("not-executable")
@@ -192,8 +193,8 @@ describe("the watchdog changes nothing for lake itself", { timeout: 60_000 }, ()
     for (const [lake, cwd, reason] of [
       [missing, dir, `${missing} ENOENT`],
       [plain, dir, `${plain} EACCES`],
-      [script("lake", "#!/nonexistent/interpreter\n"), dir, "ENOENT"],
-      [script("lake", "#!/bin/sh\n"), join(dir, "no-such-directory"), "ENOENT"],
+      [fakeLake("#!/nonexistent/interpreter\n"), dir, "ENOENT"],
+      [fakeLake("#!/bin/sh\n"), join(dir, "no-such-directory"), "ENOENT"],
     ] as const) {
       for (const [name, build] of call(lake, cwd)) {
         const error = await build().then(() => null, (e: unknown) => e as Error)
@@ -207,7 +208,7 @@ describe("the watchdog changes nothing for lake itself", { timeout: 60_000 }, ()
   })
   it("what lake leaves in its process group when it ends is killed", async () => {
     const pids = pidFile()
-    const lake = script("lake", `#!/bin/sh\nsleep 1000 < /dev/null > /dev/null 2>&1 &\necho $! >> ${pids}\n`)
+    const lake = fakeLake(`#!/bin/sh\nsleep 1000 < /dev/null > /dev/null 2>&1 &\necho $! >> ${pids}\n`)
     const lean = processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 600_000 })
     expect(lean.build(dir, []).exit).toBe(0)
     expect((await lean.buildAsync!(dir, [])).exit).toBe(0)
