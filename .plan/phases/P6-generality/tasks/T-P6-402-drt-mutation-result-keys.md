@@ -15,6 +15,7 @@ touches:
   - "scripts/drt-mutation.d.mts"
   - "scripts/lib/drt-mutant-run.mjs"
   - "scripts/lib/drt-goldens.mjs"
+  - "scripts/check-plan.mjs"
   - "scripts/lib/drt-mutation-key.mjs"
   - "scripts/check-steps/86-drt-mutation-fresh.mjs"
   - "tests/drt-mutation-key.test.ts"
