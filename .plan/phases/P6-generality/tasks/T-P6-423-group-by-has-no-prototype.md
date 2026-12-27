@@ -84,6 +84,6 @@ A program in which an object without a prototype that it makes itself can get to
 - Regenerated artifacts: `packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json`; it differs by the new fact alone, `true` for `Object.groupBy` only
 - Flakes: none
 - Evidence: this entry
-- Deviations: 1. A group by a union of names is a record and stops the way; only the translator (`TSL-E512`) keeps it from an `unknown`. Accepted, and pinned by the reviewer's test.
+- Deviations: 1. A group by a union of names is a record and stops the way; only the translator (`TSL-E512`) keeps it from an `unknown`. Accepted, and pinned by the reviewer's test. 2. The comments in the code and the tests name T-P6-421, under which the work was made; the spec names T-P6-423.
 - Open: values that come from outside the program: T-P6-421.
 - Next: whoever gives a record a conversion to `unknown` or to a dictionary changes `#canHold` first.

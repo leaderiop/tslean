@@ -9,7 +9,7 @@
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.55 (2026-12-27): CCR-EL-459 — T-P6-421 (soundness; TSL-S2) adds to §10 *An object without a prototype*: a declaration that calls `Object.groupBy` is refused `TSL-E214` where the object it makes can get to an `in` of an `unknown` value. It was accepted, and `"toString" in v` was proven `true` where Node answers `false`. |
+> | Change History | 1.55 (2026-12-27): CCR-EL-459 — T-P6-423 (soundness; TSL-S2) adds to §10 *An object without a prototype*: a declaration that calls `Object.groupBy` is refused `TSL-E214` where the object it makes can get to an `in` of an `unknown` value. It was accepted, and `"toString" in v` was proven `true` where Node answers `false`. |
 > | Change History | 1.54 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2) §9 *A value read after code outside*: a function literal calls the parameters of the function it is in, not the operands of its own call. |
 > | Change History | 1.53 (2026-12-27): CCR-EL-431 — T-P6-322 (TSL-C3) §8: whether a built-in called after a mutation is a throw site is judged on the call (`n.toFixed(2)` throws nothing, `n.toFixed(d)` can throw a `RangeError`), by the same answer as the thrown types of the function. §10 states the ninth realm assumption: no text, list, `Map`, `Set` or `bigint` grows past the greatest size the engine allows. |
 > | Change History | 1.52 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2; EL-COMP-011 revision 1.23, EL-COMP-013 revision 1.30) adds to §9 *A value read after code outside*: a value that a declaration reads after code the program does not show can have run, and that a name outside the declaration can reach, is a located `external` assumption `a:unwritten.<name>.<n>`, and so is each module constant such code can write. `twice = (o, f) => { const a = o.v; f(); return o.v - a }` was 0 for every `f`, with no entry that says what `f` must not do. §10 and `TSL-E308` no longer say that every shared mutable value live across an `await` is refused: a module-level `let` or `var` is, the rest is assumed. Nothing more is refused. |
@@ -1246,7 +1246,7 @@ does not admit `undefined` is mapped.
 > console.log(w({ a: 1 })) // JS: false
 > ```
 
-*An object without a prototype* (T-P6-421). The model holds a plain object with string keys, and an ordinary
+*An object without a prototype* (T-P6-423). The model holds a plain object with string keys, and an ordinary
 object typed `unknown`, as one whose prototype is `Object.prototype`, so `"toString" in v` is `true` of it.
 A built-in whose catalogue row has `facts.nullPrototype` makes an object without one: `Object.groupBy`
 (ECMA-262 §20.1.2.11, OrdinaryObjectCreate(null)). The declaration that calls it is refused with `TSL-E214`,
