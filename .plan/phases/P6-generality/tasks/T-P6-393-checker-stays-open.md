@@ -3,19 +3,36 @@ id: T-P6-393
 title: "Tests that open the same program many times keep one checker open"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-27T02:54Z
 size: L
 priority: critical-path
-depends_on: [T-P6-389, T-P6-361]
+depends_on: [T-P6-389]
 human_gate: null
 touches:
-  - "packages/front/src/tsapi.ts"
-  - "packages/front/src/project.ts"
-  - "packages/front/test/support/lower-panic-sweep.ts"
-  - "packages/front/test/support/open-checker.ts"
-  - "packages/front/test/open-checker.test.ts"
+  - "packages/front/test/anonymous-outcome-id.test.ts"
+  - "packages/front/test/call-flows.test.ts"
+  - "packages/front/test/effects-trust.test.ts"
+  - "packages/front/test/extract-cache.test.ts"
+  - "packages/front/test/instance-id-user-collision.test.ts"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/lower-stmt.test.ts"
+  - "packages/front/test/memo-in-tests.test.ts"
+  - "packages/front/test/merged-declaration-outcome.test.ts"
+  - "packages/front/test/mutation-mono.test.ts"
+  - "packages/front/test/mutation-ownership-params-captures.test.ts"
+  - "packages/front/test/ownership-exact.test.ts"
+  - "packages/front/test/ownership-local.test.ts"
+  - "packages/front/test/schema-union-text-mapper.test.ts"
+  - "packages/front/test/sibling-declarators.test.ts"
+  - "packages/front/test/support/extract-cache.ts"
+  - "packages/front/test/support/kept-checker.ts"
+  - "packages/front/test/support/reuse.ts"
+  - "packages/front/test/sweep-program-reuse.test.ts"
+  - "packages/front/test/throws.test.ts"
+  - "packages/front/test/tuple-types.test.ts"
+  - "packages/front/test/types.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -56,3 +73,10 @@ Opening the panic fixture again costs 105 to 113 ms of checker time in a new pro
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T02:54Z · obj-O7 · todo → claimed, and narrowed
+- **What is left:** T-P6-383 did the panic sweeps (one checker process, `support/kept-checker.ts`). Here: tests only. A test that extracts one project again with the same arguments reads one shared, frozen result (`extractCached`, now with options). A test that reads the live checker opens its project in the kept process (`onKeptChecker` and a synchronous form of it).
+- `touches` −= `tsapi.ts`, `project.ts`, `lower-panic-sweep.ts`, `open-checker.ts`, `open-checker.test.ts`: nothing of the product changes. += the 16 test files, the two helpers, the switch (`support/reuse.ts`) and the tests of the helpers.
+- `depends_on` −= T-P6-361: it was there for `lower-panic-sweep.ts`; none of the files named now is in its touches.
+- Shared with T-P6-322 (claimed): `effects-trust.test.ts` and `throws.test.ts`. Here only the calls that extract change; who merges second rebases.
+- The start is the draft of the earlier agent (`~/.local/state/tslean-drafts/reuse-393/`), judged and tested again here.

@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 210 |
-| `claimed` | 19 |
+| `todo` | 209 |
+| `claimed` | 20 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -866,7 +866,7 @@ Sizes: S = 417, M = 363, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-390](phases/P6-generality/tasks/T-P6-390-compare-outputs-tool.md) | One shared tool that compares the output of every program before and after a change | process | M | ★ | — |  | `done` | wf199-impl-T-P6-390 |
 | [T-P6-391](phases/P6-generality/tasks/T-P6-391-helpers-end-with-their-parent.md) | A helper program never outlives the test or command that started it | drt | M | ★ | — |  | `done` | wf199-impl-T-P6-391 |
 | [T-P6-392](phases/P6-generality/tasks/T-P6-392-hand-mutant-runner.md) | One shared runner for hand-made mutants that keeps the test process warm | process | M | ★ | — |  | `claimed` | obj-O3 |
-| [T-P6-393](phases/P6-generality/tasks/T-P6-393-checker-stays-open.md) | Tests that open the same program many times keep one checker open | front | L | ★ | T-P6-389, T-P6-361 |  | `todo` | — |
+| [T-P6-393](phases/P6-generality/tasks/T-P6-393-checker-stays-open.md) | Tests that open the same program many times keep one checker open | front | L | ★ | T-P6-389 |  | `claimed` | obj-O7 |
 | [T-P6-394](phases/P6-generality/tasks/T-P6-394-json-parse-in-a-carrying-try.md) | `JSON.parse` in a `try` that carries a local is emitted, and Lean rejects the project | translate | S |  | — |  | `todo` | — |
 | [T-P6-395](phases/P6-generality/tasks/T-P6-395-instance-with-to-json.md) | `JSON.stringify` of a class instance held at a plain type ignores its `toJSON`: a false equality is proved | front | S | ★ | T-P6-277 |  | `todo` | — |
 | [T-P6-396](phases/P6-generality/tasks/T-P6-396-map-of-converted-values.md) | `new Map<K, V>(entries)` and `new Map<K, V>(m)` whose values are records of another declaration than `V` are refused TSL-E205, where the same flow converts elsewhere | translate | S |  | T-P6-277 |  | `todo` | — |
