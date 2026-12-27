@@ -3,28 +3,46 @@ id: T-P6-322
 title: "A modelled built-in counts as one that may throw anything: `out.push(x)` beside a `throw`, and `toFixed` inside a `try`, are refused (TSL-E240, TSL-E239)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf200-impl-T-P6-322
+claimed_at: 2026-12-27T03:06:48+01:00
 size: M
 priority: normal
 depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/throws.ts"
+  - "packages/front/src/effects.ts"
+  - "packages/front/src/ownership/params.ts"
   - "packages/tsir/src/builtins/catalogue.ts"
-  - "packages/tsir/src/builtins/flow-facts.ts"
+  - "packages/tsir/src/builtins/throws.ts"
+  - "packages/tsir/src/builtins/index.ts"
+  - "packages/tsir/src/builtins/es/array.ts"
+  - "packages/tsir/src/builtins/es/collections.ts"
+  - "packages/tsir/src/builtins/es/date-regexp.ts"
+  - "packages/tsir/src/builtins/es/globals.ts"
+  - "packages/tsir/src/builtins/es/members.ts"
+  - "packages/tsir/src/builtins/es/misc.ts"
+  - "packages/tsir/src/builtins/es/number.ts"
+  - "packages/tsir/src/builtins/es/object.ts"
+  - "packages/tsir/src/builtins/es/string.ts"
+  - "packages/tsir/test/built-ins-that-cannot-throw.test.ts"
   - "packages/front/test/built-ins-that-cannot-throw.test.ts"
   - "packages/front/test/fixtures/built-ins-that-cannot-throw/**"
+  - "packages/front/test/builtins-lib.test.ts"
+  - "packages/front/test/ownership-params.test.ts"
+  - "packages/front/test/throws.test.ts"
+  - "packages/front/test/effects-trust.test.ts"
   - "packages/translate/test/built-ins-that-cannot-throw.test.ts"
   - "packages/translate/test/fixtures/built-ins-that-cannot-throw/**"
   - "fixtures/README.md"
+  - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-431                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-322 — A modelled built-in counts as one that may throw anything: `out.push(x)` beside a `throw`, and `toFixed` inside a `try`, are refused (TSL-E240, TSL-E239)
