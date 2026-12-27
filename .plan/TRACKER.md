@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 204 |
-| `claimed` | 23 |
+| `todo` | 203 |
+| `claimed` | 24 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -16,7 +16,7 @@
 | `dropped` | 20 |
 | **total** | **924** |
 
-Sizes: S = 418, M = 364, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 417, M = 365, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -858,7 +858,7 @@ Sizes: S = 418, M = 364, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-382](phases/P6-generality/tasks/T-P6-382-nested-tuples-written-out.md) | A tuple type that mentions another twice is written out at every place: the TSIR type of a chain of tuple aliases has a size exponential in its depth | front | M |  | — |  | `todo` | — |
 | [T-P6-383](phases/P6-generality/tasks/T-P6-383-sweeps-open-a-program-once.md) | The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once | front | M |  | T-P6-376 |  | `done` | obj-O7 |
 | [T-P6-384](phases/P6-generality/tasks/T-P6-384-false-non-null-reached-by-a-literal.md) | The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws | front | S | ★ | T-P6-360, T-P6-361 |  | `todo` | — |
-| [T-P6-385](phases/P6-generality/tasks/T-P6-385-gate-of-the-recorded-tsir.md) | The pre-merge gate names the freshness test of the recorded TSIR | process | S | ★ | T-P6-363, T-P6-376 |  | `todo` | — |
+| [T-P6-385](phases/P6-generality/tasks/T-P6-385-gate-of-the-recorded-tsir.md) | The gate before a merge is one command | process | M | ★ | T-P6-363, T-P6-376 |  | `claimed` | obj-O3 |
 | [T-P6-386](phases/P6-generality/tasks/T-P6-386-empty-list-as-an-argument.md) | A literal with an empty list as the argument of `push`, `unshift` or `Map.set` is refused TSL-E305 | front | S |  | T-P6-263 |  | `todo` | — |
 | [T-P6-387](phases/P6-generality/tasks/T-P6-387-paths-base-in-the-content-hash.md) | The content hash of a program with `paths` depends on where the checkout is | front | S |  | T-P6-326 |  | `todo` | — |
 | [T-P6-388](phases/P6-generality/tasks/T-P6-388-claimed-tags-once.md) | `claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end | translate | S | ★ | T-P6-360 |  | `done` | obj-O7 |
