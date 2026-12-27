@@ -165,3 +165,19 @@ export function made(t: string): A { return JSON.parse(JSON.stringify({ _tag: t,
 - Mutants, by hand, of the reading of a record's own constants: 7, all killed; the 23 of the entry of 11:02Z were of the same code and were not run again.
 - Flakes: none. Deferred: `pnpm check` (§9.2).
 - Next: one review with the slice of O5; then T-P6-262.
+
+### 2026-12-27T15:25Z · obj-O1 · review, on top of tsl/O5-one-type-of-a-union at b3687389a (B3, B4 and N2 repaired)
+- `tagsLeftOut` is on the branch of O5 now and gone from this one; `withTags`, `checkLeftOut` and `tagsBeside` stay here. EL-COMP-009 has revision 1.39. No other change of code.
+- **Every reader of the fields of a record in the packages of this task, judged** (lines of this tree). B3 and B4 were two false theorems from readers that looked at the fields and meant the properties.
+  - Means the properties, and takes the constants: `drt/src/arbitrary.ts` `taggedRecord` (429), which both makers of a record go through, `smallestDecl` and `buildRecordAt`; `drt/src/compare.ts` `recordParts` (617, the own keys a value may have); `smt/src/reify.ts` `recordValue` (130), which `defaultOf` and `decodeModelValue` go through; `tsir/src/value.ts` at the record and at the union, for encoding (`checkLeftOut`) and decoding (`withTags`).
+  - Means the fields, since it reads an encoding, which holds no constant: `compare.ts` `cmp` (336 to 340: the constants of the Node value were compared when it was encoded); `value.ts` `encodeRecordAt` (833), `checkRecord` (959 to 965), `decodeRecord` (1118, its caller adds the constants).
+  - Means the fields, since it reads a value of the solver, whose datatype has the fields only: `reify.ts` `recordItems` (144, 157) and `inputClass` (779). A constant takes one value, so it neither tells two models apart nor needs a term.
+  - Asks which types a field leads to, and a constant leads to none: `arbitrary.ts` `declGraph` (195) and `finiteRanks` (266: a constant is one finite value, it raises no rank); `value.ts` `scanDecl` (645) and `recordForm` (747, the parts of the codec that the translator writes).
+  - `arbitrary.ts` `recordFieldsOf` (438) and `slotsOf` (782, 783): a constant is no place that a tie may write or read; the tie of the whole record copies it with the record.
+  - `encodeUntyped` and `decodeUntypedValue` have no type: they take the own keys that are there. `packages/cli/src` and `scripts` read no fields of a record.
+- Evidence, on this tree:
+  - `node scripts/record-tsir.mjs --all` → nothing to write; the 2 recordings of this test are as they were. `npx tsc -p packages/tsconfig.json` → exit 0.
+  - the files of the entry of 14:40Z → exit 0, 2629 passed. `node scripts/run-check.mjs --step 80-drt-pr` → passed (exit 3 is a partial run), 27604 cases, the pin of the branch of O5 as it is.
+  - `node scripts/compare-outputs.mjs --base b3687389a` → `0 of 629 programs changed (outcome 0, TSIR 0, Lean 0); 1 new, 0 gone`.
+- Not done: the full run of the DRT mutation report. It comes once, on this tree, after T-P6-402 is on `main` and both branches stand on it.
+- Next: wait for that; then the review with O5.
