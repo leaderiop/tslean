@@ -343,5 +343,5 @@ One handoff for T-P6-279, T-P6-305, T-P6-349, T-P6-398 and T-P6-341. The entry o
   - 9e27facb8 (on 78787491e): front whole 11896 passed, translate whole 4920 passed.
   - ee4e7cf5f: the report of the mutation run has the verdict it had before for each of its 600 mutants; `--check-fresh`, with and without `--scope program` → fresh.
   - The commit of this entry: `node scripts/gate.mjs` with the six tasks, before the merge.
-- Repaired by me: nothing in the source.
+- Repaired by me: nothing in the source. One test, `tests/check-builtin-ids.test.ts`, named two lines of `packages/smt/src/reify.ts` by number, which T-P6-352 moved; it finds them by their text now and still demands two (36 passed).
 - `pnpm check` → deferred to the sentinel (§9.2)
