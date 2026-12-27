@@ -12,6 +12,7 @@ depends_on: [T-P6-302, T-P6-303]
 human_gate: null
 touches:
   - "packages/cli/src/claims.ts"
+  - "packages/front/src/external-reads.ts"
   - "packages/cli/test/assumption-texts.test.ts"
   - "packages/cli/test/fixtures/assumption-texts/**"
   - "spec/components/013-tsl-report.md"
@@ -44,6 +45,7 @@ In S10 to S13 the recorded text is true of the counterexample, or nothing is rec
 3. Correct the texts of rows 20, 21, 25 to 28 of appendix H.
 4. A new kind with no counterexample row fails the test.
 5. A function of a module whose loading can throw or fault answers today with NO assumption. Record one, with the place of the throw: that is a missing assumption, not a matter of display.
+6. `a:function-input` excludes a function "that tells apart values the model holds as one". Its text names two fractions, the order of keys and two functions with the same body. Name the others too, each with its program: two symbols or two bigints typed `unknown` (`Unknown.other`), an own key that holds `undefined`, a field that the type does not declare. Check by a run whether a `Date` and a value of an unmodelled library type belong to them (found by the reviewer of T-P6-322; the text is in `packages/front/src/external-reads.ts`).
 
 ## Acceptance criteria
 - [ ] the test enumerates the kinds from the code, not from a copied list
