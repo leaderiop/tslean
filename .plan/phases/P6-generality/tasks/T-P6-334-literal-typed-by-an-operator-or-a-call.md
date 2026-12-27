@@ -11,6 +11,8 @@ priority: normal
 depends_on: [T-P6-263, T-P6-361]
 human_gate: null
 touches:
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - "packages/front/src/lower/expr/landing.ts"
   - "packages/front/src/lower/expr/object-type.ts"
   - "packages/front/test/empty-list-below-an-operator.test.ts"
@@ -86,3 +88,6 @@ Since T-P6-263 a literal, a list, a conditional and a function that hold such a 
 
 ### 2026-12-27T18:50Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the calls, the translation of `&&`, and the panic sweep, which gets a target for the reads of `callback-place.ts`.
+
+### 2026-12-27T20:16Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
+- `touches`: the mutation scope and its test, which list each source file of the front end; `callback-place.ts` is new.
