@@ -17,6 +17,7 @@ touches:
   - "packages/drt/src/arbitrary.ts"
   - "packages/drt/src/compare.ts"
   - "packages/tsir/test/tag-of-an-encoded-variant.test.ts"
+  - "packages/tsir/test/literal-tag-unions.test.ts"
   - "packages/drt/test/tag-of-an-encoded-variant.test.ts"
   - "packages/cli/test/drt-tag-of-an-encoded-variant.test.ts"
   - "packages/cli/test/fixtures/tag-of-an-encoded-variant/**"
