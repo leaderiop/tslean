@@ -129,6 +129,15 @@ describe("the table (T-P6-385)", () => {
     expect(affecting(CHECKS.find(({ name }) => name === "cli-suite")!, ["packages/cli/test/report.test.ts"])).toHaveLength(1)
   })
 
+  it("a changed support file runs the tests of other packages that use it, also through another support file", () => {
+    const run = commandsOf("support-readers", "packages/translate/test/support/recorded-program.ts").flat()
+    expect(run).toEqual(expect.arrayContaining(["packages/cli/test/clock-reads.test.ts", "packages/cli/test/analyze.test.ts"]))
+    expect(run.filter((file) => /^(?:tests|packages\/translate)\//.test(file))).toEqual([])
+    expect(commandsOf("support-readers", "packages/drt/test/unknown-lean.ts").flat()).toContain("packages/translate/test/unknown-inspection.test.ts")
+    expect(names("lean/TsLean/Tests/Value.lean")).toContain("tsir-suite")
+    expect(names("lean/TsLean/Tests/Map.lean")).not.toContain("tsir-suite")
+  })
+
   it("a changed script runs the tests that reach it: by its name, through an import, through a script that names it", () => {
     const of = (...files: string[]): string[] => testsNaming(files)
     expect(of("scripts/check-report-claims.mjs")).toEqual(expect.arrayContaining(["packages/cli/test/report.test.ts", "packages/cli/test/claims.test.ts"]))

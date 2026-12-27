@@ -64,13 +64,13 @@ const LEFT_TO_THE_SENTINEL = "Of a change elsewhere the sentinel runs it, on eve
 const READ_THE_FOLDER = ["check-dod-table", "check-step-10-adapter", "longest-first-order", "pipe-11-lean-run"].map((name) => `tests/${name}.test.ts`)
 
 /**
- * The test files, of every package, that reach one of the changed files of scripts/ or tests/: they name it, or a script that imports it,
- * or a script that names one of those in its code. The records of T-P6-374 hold no test that this misses.
+ * The test files, of every package, that reach one of the changed files of scripts/, tests/ or a package's test/support/: they name it, or
+ * one of these that imports it, or one that names one of those in its code. The records of T-P6-374 hold no test that this misses.
  */
 export function testsNaming(files) {
   const code = (file) => readFileSync(file, "utf8").replace(/^\s*(?:\/\/|\/?\*).*$/gm, "")
   // This table names scripts as the commands of its checks, not as something it reads.
-  const scripts = new Map(globSync("scripts/**/*.{mjs,mts,ts}").filter((file) => !file.endsWith("gate-rules.mjs")).map((file) => [file, code(file)]))
+  const scripts = new Map(globSync(["scripts/**/*.{mjs,mts,ts}", "packages/*/test/support/*.ts"]).filter((file) => !file.endsWith("gate-rules.mjs")).map((file) => [file, code(file)]))
   const imports = new Map([...scripts].map(([file, text]) => [file, [...text.matchAll(/(?:\bfrom|\bimport|\bimport\()\s*"(\.[^"]+)"/g)].map(([, to]) => path.posix.join(path.posix.dirname(file), to))]))
   const withImporters = (found) => {
     for (let size = -1; size !== found.size; ) {
@@ -186,6 +186,19 @@ export const CHECKS = [
     ["report-claims", "90-report-claims", 164, [...ON_THE_CORPUS, "proof/", "fixtures/generality/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], `Each claim of the report survives the check that reads it. ${THROUGH_THE_CORPUS}`],
   ].map(([name, step, seconds, when, why]) => ({ name, seconds, builds: true, when, reads: SOURCES, run: [steps(step)], why })),
   {
+    name: "foreign-extracts", seconds: 30, when: ["fixtures/generality/"], reads: SOURCES, run: [queued(vitest("packages/cli/test/extract-crash-freedom.test.ts"))],
+    why: "It extracts the foreign projects.",
+  },
+  {
+    name: "support-readers", seconds: 60, builds: true, when: ["packages/*/test/support/", "packages/drt/test/unknown-lean.ts"], reads: CODE,
+    run: ({ paths }) => {
+      const own = paths.map((file) => file.split("/").slice(0, 2).join("/") + "/")
+      const files = runnable(testsNaming(paths)).filter((file) => file.startsWith("packages/") && !own.some((folder) => file.startsWith(folder)))
+      return files.length === 0 ? [] : [queued(vitest(...files))]
+    },
+    why: "The tests of other packages that use a changed support file; its own package runs whole.",
+  },
+  {
     name: "front-suite", seconds: 600, when: [FRONT, "packages/front/test/", "!packages/front/test/*.test.ts", TSIR], reads: ["packages/tsir/test/", TRANSLATE, "packages/translate/test/fixtures/", CLI, "fixtures/", "spec/"],
     run: FRONT_SUITE.whole,
     why: "The suite of a package the change touches; packages/front is built on packages/tsir. Whole, or its first part when `heavy.mjs --parts` allows it.",
@@ -204,8 +217,8 @@ export const CHECKS = [
     run: [suite("drt")], why: "The suite of a package the change touches.",
   },
   {
-    name: "tsir-suite", seconds: 20, when: ["packages/tsir/src/", "packages/tsir/test/", "!packages/tsir/test/*.test.ts"], reads: [...SOURCES, "fixtures/golden/", "spec/", ".reports/", "lean/TsLean/"],
-    run: [suite("tsir")], why: "The suite of a package the change touches.",
+    name: "tsir-suite", seconds: 20, when: ["packages/tsir/src/", "packages/tsir/test/", "!packages/tsir/test/*.test.ts", "lean/TsLean/Tests/Value.lean"], reads: [...SOURCES, "fixtures/golden/", "spec/", ".reports/", "lean/TsLean/"],
+    run: [suite("tsir")], why: "The suite of a package the change touches. It holds Tests/Value.lean against what packages/tsir writes.",
   },
   {
     name: "smt-suite", seconds: 40, when: ["packages/smt/src/", "packages/smt/test/", "!packages/smt/test/*.test.ts"], reads: ["packages/", "fixtures/golden/"],
