@@ -1,17 +1,19 @@
 import { spawn, spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 
 /**
  * scripts/hand-mutants.mjs (T-P6-392): what it answers for each kind of mutant, and that the file comes back on every end. Each
- * test has a small git repository of its own in the temporary directory, with vitest linked into it.
+ * test has a small git repository of its own in the temporary directory, with vitest linked into it, and
+ * they run side by side.
  */
 const RUNNER = path.resolve(import.meta.dirname, "../scripts/hand-mutants.mjs")
 
-const SOURCE = `import { existsSync, writeFileSync } from "node:fs"
+const SOURCE = `import { spawn } from "node:child_process"
+import { existsSync, writeFileSync } from "node:fs"
 export const less = (a: number, b: number): boolean => a < b
 export const count = (n: number): number => {
   let i = 0
@@ -28,14 +30,17 @@ export const nobodyAsks = "a"
 
 const FILES = {
   ".gitignore": "node_modules\n*.scratch\n",
-  "package.json": '{ "type": "module" }\n',
+  "package.json": '{ "type": "module", "imports": { "#size": "./src/one.ts" } }\n',
   "vitest.config.ts": 'export default { test: { include: ["test/*.test.ts"], pool: "threads", isolate: false, globalSetup: ["src/whole.ts"] } }\n',
+  "src/one.ts": "export const size = 1\n",
+  "src/two.ts": "export const size = 2\n",
   "tsconfig.json": '{ "compilerOptions": { "target": "es2022", "useDefineForClassFields": true } }\n',
   "src/whole.ts": "export const teardown = (): void => {}\n",
   "src/a.ts": SOURCE,
   "src/data.json": '{ "size": 1 }\n',
   "src/M.lean": "def x := 1\n",
   "src/twice.ts": "export const two = [1, 1]\n",
+  "src/three.ts": 'export const three = "aaa"\n',
   "test/a.test.ts": `import { beforeAll, describe, expect, it } from "vitest"
 import * as a from "../src/a.ts"
 beforeAll(() => a.setup())
@@ -61,6 +66,35 @@ it("defines a field", () => {
 `,
   "test/data.test.ts": 'import { expect, it } from "vitest"\nimport data from "../src/data.json"\nit("has a size", () => expect(data.size).toBe(1))\n',
   "test/lean.test.ts": 'import { readFileSync } from "node:fs"\nimport { expect, it } from "vitest"\nit("compiles", () => expect(readFileSync("src/M.lean", "utf8")).toBe("def x := 1\\n"))\n',
+  "test/imports.test.ts": 'import { expect, it } from "vitest"\nimport { size } from "#size"\nit("is one", () => expect(size).toBe(1))\n',
+  "test/snapshot.test.ts": 'import { expect, it } from "vitest"\nimport { nobodyAsks } from "../src/a.ts"\nit("is a", () => { if (nobodyAsks !== "a") expect(nobodyAsks).toMatchSnapshot() })\n',
+  "test/dynamic.test.ts": 'import { expect, it } from "vitest"\nit("loads", async () => expect((await import("../src/loaded.ts")).size).toBe(1))\n',
+  "src/loaded.ts": 'export * from "./one.ts"\n',
+  "test/pair.test.ts": `import { expect, it } from "vitest"
+import { less, waits } from "../src/a.ts"
+it.concurrent("ends", () => waits(), 1000)
+it.concurrent("compares", async () => {
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(less(1, 2)).toBe(true)
+})
+`,
+  // A mutant of `less` leaves something behind that fails every later run.
+  "test/leaves.test.ts": `import { existsSync, writeFileSync } from "node:fs"
+import { expect, it } from "vitest"
+import { less } from "../src/a.ts"
+import place from "../src/place.json"
+it("finds nothing", () => {
+  if (!less(1, 2)) writeFileSync(place.left, "")
+  expect(existsSync(place.left)).toBe(false)
+})
+`,
+  "src/place.json": '{ "left": "left.scratch" }\n',
+  // Two seconds of processor time in a child process.
+  "test/child.test.ts": `import { execFileSync } from "node:child_process"
+import { it } from "vitest"
+import "../src/one.ts"
+it("computes", () => { execFileSync(process.execPath, ["-e", "while (process.cpuUsage().user < 2e6);"]) }, 60_000)
+`,
   "test/red.test.ts": 'import { it } from "vitest"\nit("is red", () => { throw new Error("always") })\n',
   // With a mutant in place it says so and waits, so that the runner can be killed or the file edited.
   "test/held.test.ts": `import { existsSync, writeFileSync } from "node:fs"
@@ -94,10 +128,10 @@ const isAlive = (pid: number): boolean => {
 const roots: string[] = []
 /** The process groups a test started: every runner, and the tests that stood still in `held`. */
 const groups: number[] = []
-afterEach(() => {
+afterAll(() => {
   // What a failed assertion or a timeout left running. A runner that is killed takes its tests with it.
-  for (const pid of groups.splice(0)) if (isAlive(pid)) process.kill(-pid, "SIGKILL")
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  for (const pid of groups) if (isAlive(pid)) process.kill(-pid, "SIGKILL")
+  for (const root of roots) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 })
 
 function repository(): string {
@@ -116,10 +150,11 @@ function repository(): string {
 const source = (root: string): string => readFileSync(path.join(root, "src/a.ts"), "utf8")
 const records = (root: string): string[] => (existsSync(path.join(root, ".git/hand-mutants")) ? readdirSync(path.join(root, ".git/hand-mutants")) : [])
 
-function start(root: string, mutants: readonly Mutant[], tests: readonly string[] = ["test/a.test.ts"]) {
+function start(root: string, mutants: readonly Mutant[], tests: readonly string[] = ["test/a.test.ts"], through: readonly string[] = []) {
   const list = path.join(root, "list.scratch")
   writeFileSync(list, JSON.stringify({ tests, mutants }))
-  const child = spawn(process.execPath, [RUNNER, list], { cwd: root, env: environment, detached: true })
+  const [command, ...rest] = [...through, process.execPath, RUNNER]
+  const child = spawn(command as string, [...rest, list], { cwd: root, env: environment, detached: true })
   groups.push(child.pid as number)
   let output = ""
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (text) => (output += text))
@@ -152,57 +187,155 @@ const guardOf = (runner: number): number => {
   return Number(line?.trim().split(/\s+/)[0])
 }
 
-describe("hand-mutants: the answers", { timeout: 120_000 }, () => {
-  it("tells a kill, a survivor and an error apart, and leaves the tree as it was", async () => {
+type Row = readonly [Mutant, "KILLED" | "SURVIVED" | "ERROR", string]
+
+const a = (id: string, old: string, text: string, ...tests: readonly string[]): Mutant => ({ id, file: "src/a.ts", old, new: text, ...(tests.length > 0 ? { tests } : {}) })
+const later = (id: string, body: string): Mutant => a(id, "later = (): void => {}", `later = (): void => { ${body} }`)
+const waits = (id: string, body: string, ...tests: readonly string[]): Mutant => a(id, "waits = async (): Promise<void> => {}", `waits = async (): Promise<void> => { ${body} }`, ...tests)
+const never = "await new Promise(() => {})"
+
+const TABLES: ReadonlyArray<readonly [string, readonly Row[]]> = [
+  ["a failure of the code is a kill", [
+    [a("assertion", "a < b", "a > b"), "KILLED", "compares: expected false to be true"],
+    [a("hook", "setup = (): void => {}", 'setup = (): void => { throw new Error("in the hook") }'), "KILLED", "in the hook"],
+    [a("hook inside", "setupInside = (): void => {}", 'setupInside = (): void => { throw new Error("in the hook inside") }'), "KILLED", "a hook of inside: in the hook inside"],
+    [later("escaped", 'void Promise.reject(new Error("nobody waits"))'), "KILLED", "an error outside the tests: nobody waits"],
+    [a("endless", "i += 1", "i += 0"), "KILLED", "the tests do not end"],
+    [a("equal", "a < b", "a <= b"), "SURVIVED", "3 tests passed"],
+  ]],
+  ["a file that is no TypeScript", [
+    [{ id: "json", file: "src/data.json", old: "1", new: "2", tests: ["test/data.test.ts"] }, "KILLED", "has a size"],
+    [{ id: "dollar", file: "src/data.json", old: "1", new: '"$&"', tests: ["test/data.test.ts"] }, "KILLED", "expected '$&' to be 1"],
+    [{ id: "not parsed", file: "src/M.lean", old: "def x", new: "def def x", tests: ["test/lean.test.ts"] }, "KILLED", ".lean is not parsed here: check that the mutant compiles"],
+    [{ id: "tsconfig", file: "tsconfig.json", old: "true", new: "false", tests: ["test/fields.test.ts"] }, "KILLED", "defines a field"],
+    [{ id: "package", file: "package.json", old: "one", new: "two", tests: ["test/imports.test.ts"] }, "KILLED", "expected 2 to be 1"],
+  ]],
+  ["a mutant that is not there", [
+    [a("not there", "a << b", "a"), "ERROR", "does not apply: the old text is not in the file"],
+    [{ id: "twice", file: "src/twice.ts", old: "1", new: "2" }, "ERROR", "the old text is 2 times in the file"],
+    [{ id: "over itself", file: "src/three.ts", old: "aa", new: "b" }, "ERROR", "the old text is 2 times in the file"],
+    [a("same", "a < b", "a < b"), "ERROR", "does not change the file"],
+    [a("no syntax", "a < b", "a < < b"), "ERROR", "does not parse"],
+    [{ id: "no json", file: "src/data.json", old: "1", new: "1,", tests: ["test/data.test.ts"] }, "ERROR", "does not parse"],
+    [{ id: "no file", file: "src/b.ts", old: "1", new: "2" }, "ERROR", "there is no file src/b.ts"],
+    [{ id: "outside", file: "../b.ts", old: "1", new: "2" }, "ERROR", "there is no file ../b.ts"],
+    [{ id: "link", file: "src/link.ts", old: "1", new: "2" }, "ERROR", "src/link.ts is no file of this worktree"],
+    [{ id: "installed", file: "node_modules/own.js", old: "1", new: "2" }, "ERROR", "node_modules/own.js is no file of this worktree"],
+    [{ id: "latin", file: "src/latin.ts", old: "1", new: "2" }, "ERROR", "src/latin.ts is not a text in UTF-8"],
+  ]],
+  ["no test ran to its end", [
+    [{ id: "after the tests", file: "src/whole.ts", old: "=> {}", new: '=> { throw new Error("in the teardown") }' }, "ERROR", "after green tests"],
+    [a("no test left", "enabled = true", "enabled = false"), "ERROR", "no test ran"],
+    [a("does not load", 'nobodyAsks = "a"', 'nobodyAsks = "a"\nthrow new Error("at the top")'), "ERROR", "a test file does not load"],
+    [later("process gone", 'process.kill(process.pid, "SIGKILL")'), "ERROR", "the test process died: SIGKILL"],
+    [later("disk full", 'throw Object.assign(new Error("no space"), { code: "ENOSPC" })'), "ERROR", "the machine refused: "],
+  ]],
+  ["a module that a test imports", [
+    [{ id: "gone", file: "src/loaded.ts", old: "./one.ts", new: "./gone.ts", tests: ["test/dynamic.test.ts"] }, "ERROR", "a module does not load: "],
+    [{ id: "no package", file: "src/loaded.ts", old: "./one.ts", new: "nobody", tests: ["test/dynamic.test.ts"] }, "ERROR", "a module does not load: "],
+    [{ id: "throws", file: "src/loaded.ts", old: "\n", new: '\nthrow new Error("at the top")\n', tests: ["test/dynamic.test.ts"] }, "KILLED", "loads: at the top"],
+  ]],
+  ["a timeout", [
+    [waits("always late", never), "ERROR", "not answered, the tests timed out: "],
+    [waits("late once", `if (!existsSync("late.scratch")) { writeFileSync("late.scratch", ""); ${never} }`), "SURVIVED", "3 tests passed"],
+    [{ ...waits("late beside a failure", never, "test/pair.test.ts"), old: SOURCE.slice(SOURCE.indexOf("a < b"), SOURCE.indexOf("export const nobodyAsks")), new: SOURCE.slice(SOURCE.indexOf("a < b"), SOURCE.indexOf("export const nobodyAsks")).replace("a < b", "a > b").replace("Promise<void> => {}", `Promise<void> => { ${never} }`) }, "KILLED", "compares: expected false to be true"],
+  ]],
+]
+
+/** Runs the rows in a repository and compares every answer. */
+async function answers(root: string, rows: readonly Row[]) {
+  const { code, output } = await run(root, rows.map(([mutant]) => mutant))
+  const lines = output.split("\n")
+  for (const [mutant, state, why] of rows) {
+    const line = lines.find((text) => text.includes(`  ${mutant.id}  `))
+    expect(line, output).toMatch(new RegExp(`^${state} `))
+    expect(line).toContain(why)
+  }
+  const count = (state: string) => rows.filter((row) => row[1] === state).length
+  expect(output).toContain(`${rows.length} mutants, ${count("KILLED")} killed, ${count("SURVIVED")} survived, ${count("ERROR")} errors; green before and after, the worktree is unchanged`)
+  expect(code).toBe(count("ERROR") > 0 ? 2 : count("SURVIVED") > 0 ? 1 : 0)
+  expect(source(root)).toBe(SOURCE)
+  expect(records(root)).toEqual([])
+  return output
+}
+
+describe.concurrent("hand-mutants: the answers", { timeout: 120_000 }, () => {
+  it.each(TABLES)("%s", async (_, rows) => {
     const root = repository()
-    const a = (id: string, old: string, text: string): Mutant => ({ id, file: "src/a.ts", old, new: text })
-    const expected: ReadonlyArray<readonly [Mutant, string, string]> = [
-      [a("assertion", "a < b", "a > b"), "KILLED", "compares: expected false to be true"],
-      [a("hook", "setup = (): void => {}", 'setup = (): void => { throw new Error("in the hook") }'), "KILLED", "in the hook"],
-      [a("hook inside", "setupInside = (): void => {}", 'setupInside = (): void => { throw new Error("in the hook inside") }'), "KILLED", "a hook of inside: in the hook inside"],
-      [{ id: "tsconfig", file: "tsconfig.json", old: "true", new: "false", tests: ["test/fields.test.ts"] }, "KILLED", "defines a field"],
-      [a("escaped", "later = (): void => {}", 'later = (): void => { void Promise.reject(new Error("nobody waits")) }'), "KILLED", "an error outside the tests: nobody waits"],
-      [a("endless", "i += 1", "i += 0"), "KILLED", "the tests do not end"],
-      [a("always late", "waits = async (): Promise<void> => {}", "waits = (): Promise<void> => new Promise(() => {})"), "KILLED", "timed out"],
-      [a("late once", "waits = async (): Promise<void> => {}", 'waits = async (): Promise<void> => { if (!existsSync("late.scratch")) { writeFileSync("late.scratch", ""); await new Promise(() => {}) } }'), "SURVIVED", "3 tests passed"],
-      [a("equal", "a < b", "a <= b"), "SURVIVED", "3 tests passed"],
-      [a("not there", "a << b", "a"), "ERROR", "does not apply: the old text is not in the file"],
-      [{ id: "twice", file: "src/twice.ts", old: "1", new: "2" }, "ERROR", "the old text is 2 times in the file"],
-      [a("same", "a < b", "a < b"), "ERROR", "does not change the file"],
-      [a("no syntax", "a < b", "a < < b"), "ERROR", "does not parse"],
-      [{ id: "no json", file: "src/data.json", old: "1", new: "1,", tests: ["test/data.test.ts"] }, "ERROR", "does not parse"],
-      [{ id: "json", file: "src/data.json", old: "1", new: "2", tests: ["test/data.test.ts"] }, "KILLED", "has a size"],
-      [{ id: "not parsed", file: "src/M.lean", old: "def x", new: "def def x", tests: ["test/lean.test.ts"] }, "KILLED", ".lean is not parsed here: check that the mutant compiles"],
-      [{ id: "no file", file: "src/b.ts", old: "1", new: "2" }, "ERROR", "there is no file src/b.ts"],
-      [{ id: "outside", file: "../b.ts", old: "1", new: "2" }, "ERROR", "there is no file ../b.ts"],
-      [{ id: "link", file: "src/link.ts", old: "1", new: "2" }, "ERROR", "src/link.ts is no file of this worktree"],
-      [{ id: "installed", file: "node_modules/own.js", old: "1", new: "2" }, "ERROR", "node_modules/own.js is no file of this worktree"],
-      [{ id: "after the tests", file: "src/whole.ts", old: "=> {}", new: '=> { throw new Error("in the teardown") }' }, "ERROR", "after green tests"],
-      [a("no test left", "enabled = true", "enabled = false"), "ERROR", "no test ran"],
-      [a("does not load", 'nobodyAsks = "a"', 'nobodyAsks = "a"\nthrow new Error("at the top")'), "ERROR", "a test file does not load"],
-      [a("process gone", "later = (): void => {}", 'later = (): void => { process.kill(process.pid, "SIGKILL") }'), "ERROR", "the test process died: SIGKILL"],
-    ]
-    const elsewhere = path.join(repository(), "src/twice.ts")
-    symlinkSync(elsewhere, path.join(root, "src/link.ts"))
+    symlinkSync(path.join(repository(), "src/twice.ts"), path.join(root, "src/link.ts"))
     writeFileSync(path.join(root, "node_modules/own.js"), "export default 1\n")
-    const { code, output } = await run(root, expected.map(([mutant]) => mutant))
-    const lines = output.split("\n")
-    for (const [mutant, state, why] of expected) {
-      const line = lines.find((text) => text.includes(`  ${mutant.id}  `))
-      expect(line, output).toMatch(new RegExp(`^${state} `))
-      expect(line).toContain(why)
-    }
-    expect(output).toContain("24 mutants, 9 killed, 2 survived, 13 errors; the worktree is unchanged")
+    writeFileSync(path.join(root, "src/latin.ts"), Buffer.from("// \xe9\nexport default 1\n", "latin1"))
+    await answers(root, rows)
+  })
+
+  it.each(["threads", "forks", "vmThreads", "vmForks"])("a worker of the pool %s that dies is an error, also beside green tests", async (pool) => {
+    const root = repository()
+    writeFileSync(path.join(root, "vitest.config.ts"), FILES["vitest.config.ts"].replace("threads", pool))
+    await answers(root, [[{ ...later("gone", "(process as any).reallyExit(4)"), tests: ["test/a.test.ts", "test/data.test.ts"] }, "ERROR", "a worker of the tests died: "]])
+  })
+
+  it("a new snapshot is not written", async () => {
+    await answers(repository(), [[a("snapshot", 'nobodyAsks = "a"', 'nobodyAsks = "b"', "test/snapshot.test.ts"), "KILLED", "Snapshot"]])
+  })
+
+  it("gives a mutant ten times the processor time of the run without one, child processes counted", async () => {
+    const root = repository()
+    const output = await answers(root, [[{ id: "comment", file: "src/one.ts", old: "1", new: "1 // one", tests: ["test/child.test.ts"] }, "SURVIVED", "1 test passed"]])
+    const [, used, bound] = /, (\d+) s of processor time; a mutant gets (\d+) s/.exec(output) ?? []
+    expect(Number(used)).toBeGreaterThanOrEqual(2)
+    expect(Number(bound)).toBeGreaterThanOrEqual(20)
+    expect(Math.abs(Number(bound) - 10 * Number(used))).toBeLessThanOrEqual(5)
+  })
+
+  it("ends what the tests left running", async () => {
+    const root = repository()
+    await answers(root, [[later("leaves a process", 'const child = spawn("sleep", ["600"], { stdio: "ignore" }); child.unref(); writeFileSync("child.scratch", String(child.pid))'), "SURVIVED", "3 tests passed"]])
+    const child = Number(readFileSync(path.join(root, "child.scratch"), "utf8"))
+    expect(child).toBeGreaterThan(1)
+    await until("the process is gone", () => !isAlive(child))
+  })
+
+  it("stops at once when a mutant left an ignored file that fails the tests", async () => {
+    const root = repository()
+    const { code, output } = await run(root, [
+      { id: "before", file: "src/data.json", old: "1", new: "2", tests: ["test/data.test.ts"] },
+      { ...HELD, id: "leaves", tests: ["test/leaves.test.ts"] },
+      { ...a("harmless", 'nobodyAsks = "a"', 'nobodyAsks = "b"'), tests: ["test/leaves.test.ts"] },
+    ])
+    expect(output).toContain("the tests are not green any more without a mutant: test/leaves.test.ts > finds nothing: ")
+    expect(output).toContain("The run of leaves changed files git ignores: left.scratch. These kills do not count, their tests were not green again after them: before, leaves\n")
+    expect(output).not.toContain("harmless")
     expect(code).toBe(2)
     expect(source(root)).toBe(SOURCE)
-    expect(records(root)).toEqual([])
+  })
+
+  it("names the kills that do not count when the tests are red at the end", async () => {
+    const root = repository()
+    // A place that neither of the two looks at the files sees.
+    writeFileSync(path.join(root, "src/place.json"), '{ "left": ".git/left" }\n')
+    const { code, output } = await run(root, [
+      { id: "survivor", file: "src/place.json", old: "{ ", new: "{", tests: ["test/leaves.test.ts"] },
+      { ...HELD, id: "leaves", tests: ["test/leaves.test.ts"] },
+      { ...a("harmless", 'nobodyAsks = "a"', 'nobodyAsks = "b"'), tests: ["test/leaves.test.ts"] },
+      { id: "other tests", file: "src/data.json", old: "1", new: "2", tests: ["test/data.test.ts"] },
+    ])
+    expect(output).toMatch(/^KILLED {2}harmless /m)
+    expect(output).toContain("the tests are not green any more without a mutant: test/leaves.test.ts > finds nothing: ")
+    expect(output).toContain("These kills do not count, their tests were not green again after them: leaves, harmless\n")
+    expect(code).toBe(2)
+  })
+
+  it("reports ignored files the tests left, when the tests stay green", async () => {
+    const root = repository()
+    const output = await answers(root, [[later("writes", 'writeFileSync("more.scratch", ""); throw new Error("x")'), "KILLED", "x"]])
+    expect(output).toContain("hand-mutants: the tests created or changed files git ignores: more.scratch\n")
   })
 
   it("exits 1 for a survivor and 0 when every mutant is killed; `name` chooses the tests", async () => {
     const root = repository()
     const killed: Mutant = { id: "x", file: "src/a.ts", old: "a < b", new: "a > b" }
     const both = await run(root, [killed, { ...killed, id: "y", name: "ends" }])
-    expect(both.output).toMatch(/^KILLED {2}x .*\nSURVIVED {2}y .* 1 test passed\n/)
+    expect(both.output).toMatch(/^KILLED {2}x .*\nSURVIVED {2}y .* 1 test passed\n/m)
     expect(both.code).toBe(1)
     expect((await run(root, [killed])).code).toBe(0)
   })
@@ -251,7 +384,7 @@ describe("hand-mutants: the answers", { timeout: 120_000 }, () => {
   })
 })
 
-describe("hand-mutants: the file comes back", { timeout: 120_000 }, () => {
+describe.concurrent("hand-mutants: the file comes back", { timeout: 120_000 }, () => {
   it.each([
     ["the runner", 1],
     ["its whole process group", -1],
@@ -287,6 +420,44 @@ describe("hand-mutants: the file comes back", { timeout: 120_000 }, () => {
     expect(output).toContain("1 killed")
     expect(code).toBe(0)
     expect(source(root)).toBe(SOURCE)
+    expect(records(root)).toEqual([])
+  })
+
+  it("also when the process id of the killed runner belongs to another process now", async () => {
+    const root = repository()
+    const record = path.join(root, ".git/hand-mutants", `${process.pid} at another time`)
+    mkdirSync(record, { recursive: true })
+    writeFileSync(path.join(record, "original"), SOURCE)
+    for (const file of [path.join(record, "mutant"), path.join(root, "src/a.ts")]) writeFileSync(file, MUTATED)
+    writeFileSync(path.join(record, "target"), path.join(root, "src/a.ts"))
+    await answers(root, [[{ id: "x", file: "src/data.json", old: "1", new: "2", tests: ["test/data.test.ts"] }, "KILLED", "has a size"]])
+  })
+
+  it("newer than the mutant, whose mode is that of the file", async () => {
+    const root = repository()
+    const file = path.join(root, "src/a.ts")
+    chmodSync(file, 0o755)
+    utimesSync(file, 1, 1)
+    const { ended } = await held(root)
+    const mutant = statSync(file)
+    expect(mutant.mode & 0o777).toBe(0o755)
+    writeFileSync(path.join(root, "go.scratch"), "")
+    await ended
+    expect(source(root)).toBe(SOURCE)
+    expect(statSync(file).mode & 0o777).toBe(0o755)
+    expect(statSync(file).mtimeMs).toBeGreaterThanOrEqual(mutant.mtimeMs)
+  })
+
+  it("or never went away when the mutant cannot be written, as on a full disk", async () => {
+    const root = repository()
+    const text = `1${"x".repeat(12 << 20)}`
+    writeFileSync(path.join(root, "src/large.txt"), text)
+    // The shell bounds the size of a file: the write fails in the middle.
+    const limited = 'trap "" XFSZ; ulimit -f 16384; exec "$@"'
+    const { code, output } = await run(root, [{ id: "large", file: "src/large.txt", old: "1", new: "2".repeat(6 << 20) }], undefined, ["bash", "-c", limited, "bash"])
+    expect(output).toContain("large was not put in place, src/large.txt is as it was: EFBIG")
+    expect(code).toBe(2)
+    expect(readFileSync(path.join(root, "src/large.txt"), "utf8") === text).toBe(true)
     expect(records(root)).toEqual([])
   })
 
@@ -329,7 +500,7 @@ describe("hand-mutants: the file comes back", { timeout: 120_000 }, () => {
     writeFileSync(path.join(root, "go.scratch"), "")
     const { code, output } = await ended
     expect(output).toContain("src/data.json was changed by somebody else during the run")
-    expect(output).toMatch(/^KILLED {2}held .*\nhand-mutants: /)
+    expect(output).toMatch(/^KILLED {2}held .*\nhand-mutants: /m)
     expect(code).toBe(2)
     expect(source(root)).toBe(SOURCE)
     expect(readFileSync(path.join(root, "src/data.json"), "utf8")).toBe('{ "size": 1, "more": 1 }\n')

@@ -9,13 +9,23 @@
  * A mutant may have `tests` and `name` of its own; `name` is the `-t` of vitest. `old` must be in the file exactly once.
  *
  * What it does: runs the tests without a mutant first, and stops when one is red. Then, for each mutant, it changes the file in
- * this worktree, runs the tests up to the first failure and puts the file back.
+ * this worktree, runs the tests up to the first failure and puts the file back. At the end the tests of every kill must be green
+ * again without a mutant: a mutant may leave something that fails the tests of the next ones. When they are red, every kill since
+ * they were last green is named as one that does not count. A run that changed a file git ignores is followed by such a check at once.
  *
- * - KILLED: a test or a hook failed, an error escaped the tests, or the tests did not end (a bound of processor time, so
- *   that a full machine changes no answer). A run whose only failures are timeouts is made a second time.
+ * - KILLED: a test ran, and an assertion or an error of the code failed it or a hook, or an error escaped it; or the tests used
+ *   more processor time than an endless loop would leave room for (ten times that of the run without a mutant, at least 30 s; child
+ *   processes count in both).
  * - SURVIVED: tests ran and none failed.
- * - ERROR, never a kill: the mutant does not apply, does not change the file or does not parse (TypeScript, JavaScript and JSON;
- *   a kill in a file of another language, Lean for one, says that it was not parsed), no test ran, a test file no longer loads, or the test process died.
+ * - ERROR, never a kill: everything else, with its reason.
+ *   - The mutant does not apply, does not change the file or does not parse (TypeScript, JavaScript and JSON; a kill in a file of
+ *     another language, Lean for one, says that it was not parsed).
+ *   - No test ran, a test file does not load, or a worker or the whole test process died.
+ *   - A module is not found or cannot be compiled, also by an `import()` inside a test: nothing of the mutant ran. A module
+ *     that is found and throws while a test imports it is a kill; when a test file itself imports it, no test ran.
+ *   - Not answered: the tests timed out twice without that much processor time. A busy machine does that too, and so does a promise
+ *     that never settles: decide by hand. Of `expect.poll` and time limits a test makes itself this script knows nothing.
+ *   - The machine refused: no space, no memory, too many open files.
  *
  * Processor time: for the length of one call vitest keeps the transformed text of the files on disk, by their content, which saves
  * a third of a run. A mutant in a package.json or tsconfig does without: they decide how other files are transformed. A living
@@ -26,7 +36,8 @@
  * should both be killed, the next run does it. A file that somebody else changed meanwhile is not overwritten. At the end every
  * file of the worktree git does not ignore is compared with the start by hash. Do not edit or commit in the worktree during a run.
  *
- * Exit 0: every mutant was killed. 1: some survived, and no error. 2: a mutant is an error, or the run cannot be trusted.
+ * Exit 0: every mutant was killed. 1: some survived, and no error. 2: a mutant is an error, or the run cannot be trusted; then the
+ * last line says why, and which kills do not count.
  */
 import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
@@ -116,7 +127,7 @@ function guard(dir) {
   process.stdin.on("data", (text) => (heard = (heard + text).slice(-100)))
   process.stdin.on("end", () => {
     stopGroup(Number(heard.trimEnd().split("\n").at(-1)))
-    if (existsSync(dir) && restore(dir) === null) rmSync(dir, { recursive: true, force: true })
+    if (restore(dir) === null) rmSync(dir, { recursive: true, force: true })
   })
 }
 
@@ -151,6 +162,25 @@ function treeOf(root) {
   return tree
 }
 
+/** Every file git ignores, but for installed packages → its time and size. */
+function ignoredOf(root) {
+  const ignored = new Map()
+  const visit = (file) => {
+    if (path.basename(file) === "node_modules") return
+    const place = path.join(root, file)
+    const stat = lstatSync(place, { throwIfNoEntry: false })
+    if (stat === undefined) return
+    if (!stat.isDirectory()) return ignored.set(file, `${stat.mtimeMs} ${stat.size} ${stat.ino}`)
+    try {
+      for (const name of readdirSync(place)) visit(path.join(file, name))
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error // it went away meanwhile
+    }
+  }
+  for (const file of git(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").split("\0")) if (file !== "") visit(path.normalize(file).replace(/\/$/, ""))
+  return ignored
+}
+
 const changedBetween = (from, to) => [...new Set([...from.keys(), ...to.keys()])].filter((file) => from.get(file) !== to.get(file)).sort()
 
 // ---------------------------------------------------------------------------
@@ -174,30 +204,43 @@ function syntaxError(parseAst, { place, original, text: mutant }) {
   return parse === null || problem(original) !== null ? null : problem(mutant)
 }
 
-const TIMED_OUT = /^(?:Test|Hook) timed out in \d+ms/
 const firstLine = (error) => String(error?.message ?? error).split("\n")[0].slice(0, 200)
+
+/** Why an error is no answer of the code under test; null when it is one. */
+function noAnswer({ code, message } = {}) {
+  if (/^(?:Test|Hook) timed out in \d+ms/.test(message)) return "timeout"
+  if (/^\[vitest-(?:pool|worker)/.test(message)) return "a worker of the tests died"
+  if (/^(?:ENOSPC|EDQUOT|ENOMEM|EMFILE|ENFILE|EAGAIN|ERR_WORKER_OUT_OF_MEMORY)$/.test(code)) return "the machine refused"
+  if (/^(?:ERR_)?MODULE_NOT_FOUND$|^ERR_PACKAGE_PATH_NOT_EXPORTED$/.test(code)) return "a module does not load"
+  if (/^(?:Transform failed with |Unknown variable dynamic import: |Failed to (?:resolve import|load url) )|does not provide an export named/.test(message)) return "a module does not load"
+  return null
+}
 
 /** What one run of vitest says, as data. */
 function verdictOf(testModules, unhandledErrors, root) {
   const failures = []
   const broken = []
   let passed = 0
+  const fail = (test, errors) => {
+    const none = errors.find((error) => noAnswer(error) !== null)
+    failures.push({ why: `${test}: ${firstLine(none ?? errors[0])}`, none: noAnswer(none) })
+  }
   for (const module of testModules) {
     const file = path.relative(root, module.moduleId)
     const tests = [...module.children.allTests()]
-    const fail = (name, errors) => failures.push({ test: `${file} > ${name}`, message: firstLine(errors[0]), timeout: errors.length > 0 && errors.every((error) => TIMED_OUT.test(error?.message)) })
     for (const test of tests) {
       const { state, errors } = test.result()
       if (state === "passed") passed += 1
-      if (state === "failed") fail(test.fullName, errors ?? [])
+      if (state === "failed") fail(`${file} > ${test.fullName}`, errors)
     }
-    for (const suite of module.children.allSuites()) if (suite.errors().length > 0) fail(`a hook of ${suite.fullName}`, suite.errors())
+    for (const suite of module.children.allSuites()) if (suite.errors().length > 0) fail(`${file} > a hook of ${suite.fullName}`, suite.errors())
     if (module.errors().length > 0) {
-      if (tests.length > 0) fail("a hook of the file", module.errors())
+      if (tests.length > 0) fail(`${file} > a hook of the file`, module.errors())
       else broken.push(`${file}: ${firstLine(module.errors()[0])}`)
     }
   }
-  return { files: testModules.map(({ moduleId }) => path.relative(root, moduleId)), failures, broken, passed, unhandled: unhandledErrors.map(firstLine) }
+  for (const error of unhandledErrors) fail("an error outside the tests", [error])
+  return { files: testModules.map(({ moduleId }) => path.relative(root, moduleId)), failures, broken, passed }
 }
 
 /** This file is also the reporter of the vitest it starts: it writes the verdict where the run waits for it. */
@@ -206,8 +249,7 @@ export default class {
     this.root = vitest.config.root
   }
   onTestRunEnd(testModules, unhandledErrors) {
-    const { user, system } = process.cpuUsage()
-    writeFileSync(process.env.HAND_MUTANTS_ANSWER, JSON.stringify({ ...verdictOf(testModules, unhandledErrors, this.root), used: (user + system) / 1e6 }))
+    writeFileSync(process.env.HAND_MUTANTS_ANSWER, JSON.stringify({ ...verdictOf(testModules, unhandledErrors, this.root), used: usedBy(process.pid) }))
   }
 }
 
@@ -261,17 +303,32 @@ function planned(root, mutant) {
   const bytes = readFileSync(place)
   const original = bytes.toString("utf8")
   if (!Buffer.from(original).equals(bytes)) return { error: `${mutant.file} is not a text in UTF-8` }
-  const times = original.split(mutant.old).length - 1
+  let times = 0
+  for (let at = original.indexOf(mutant.old); at !== -1; at = original.indexOf(mutant.old, at + 1)) times += 1
   if (times !== 1) return { error: times === 0 ? "does not apply: the old text is not in the file" : `does not apply: the old text is ${times} times in the file; give more of the text around it` }
   const at = original.indexOf(mutant.old)
   const text = original.slice(0, at) + mutant.new + original.slice(at + mutant.old.length)
   return text === original ? { error: "does not change the file" } : { place, original, text }
 }
 
-/** Seconds of processor time the living processes of a group have used. */
+/** Seconds of processor time the processes of a group have used, with that of the children they have waited for. */
 function usedBy(group) {
-  const { stdout } = spawnSync("ps", ["-A", "-o", "pgid=,time="], { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } })
   let used = 0
+  if (process.platform === "linux") {
+    // `ps S` of procps 4 leaves the children out.
+    for (const pid of readdirSync("/proc")) {
+      if (!/^\d+$/.test(pid)) continue
+      try {
+        const stat = readFileSync(`/proc/${pid}/stat`, "utf8")
+        const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ").map(Number) // from the third field on
+        if (fields[2] === group) used += (fields[11] + fields[12] + fields[13] + fields[14]) / 100
+      } catch {
+        // it is gone
+      }
+    }
+    return used
+  }
+  const { stdout } = spawnSync("ps", ["-S", "-A", "-o", "pgid=,time="], { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } })
   for (const line of (stdout ?? "").split("\n")) {
     const [pgid, time] = line.trim().split(/\s+/)
     if (Number(pgid) !== group) continue
@@ -315,18 +372,21 @@ async function runTests({ root, dir, cached = true, tests, name, limit, started 
   return end !== "exit 0" && judge(verdict).state === "SURVIVED" ? { died: `${end} after green tests, ${last}` } : verdict
 }
 
-/** The answer of a run with a mutant in place: a kill needs a test that ran. */
-function judge({ failures = [], broken = [], passed = 0, unhandled = [], endless, died }) {
+/** The answer of a run with a mutant in place: a kill needs a test that ran, and an answer of the code. */
+function judge({ failures = [], broken = [], passed = 0, endless, died }) {
   if (endless !== undefined) return { state: "KILLED", why: `the tests do not end: stopped after ${Math.round(endless)} s of processor time` }
   if (died !== undefined) return { state: "ERROR", why: `the test process died: ${died}` }
-  if (failures.length > 0) return { state: "KILLED", why: `${failures[0].test}: ${failures[0].message}` }
+  const outside = (failure) => failure.why.startsWith("an error outside the tests")
+  const kill = failures.find((failure) => failure.none === null && (!outside(failure) || passed > 0))
+  if (kill !== undefined) return { state: "KILLED", why: kill.why }
+  const [none] = failures.filter((failure) => failure.none !== null)
+  if (none !== undefined) return { state: "ERROR", why: none.none === "timeout" ? `not answered, the tests timed out: ${none.why}` : `${none.none}: ${none.why}` }
   if (broken.length > 0) return { state: "ERROR", why: `a test file does not load, so no test of it ran: ${broken[0]}` }
-  if (passed === 0) return { state: "ERROR", why: `no test ran${unhandled.length > 0 ? `: ${unhandled[0]}` : ""}` }
-  if (unhandled.length > 0) return { state: "KILLED", why: `an error outside the tests: ${unhandled[0]}` }
+  if (passed === 0) return { state: "ERROR", why: `no test ran${failures.length > 0 ? `: ${failures[0].why}` : ""}` }
   return { state: "SURVIVED", why: `${passed} test${passed === 1 ? "" : "s"} passed` }
 }
 
-const onlyTimeouts = ({ failures = [] }) => failures.length > 0 && failures.every(({ timeout }) => timeout)
+const timedOut = (answer) => judge(answer).why.startsWith("not answered")
 
 /** Runs the mutants of `text` in the worktree `root` and gives their states. `say` gets every answer at once. */
 async function runMutants(root, text, say) {
@@ -366,28 +426,70 @@ async function runMutants(root, text, say) {
     const missing = mutant.tests.filter((test) => !answer.files.includes(test))
     if (missing.length > 0) throw new CannotRun(`not a test file of vitest: ${missing.join(", ")}`)
     limits.set(keyOf(mutant), Math.max(MIN_LIMIT, 10 * answer.used))
+    say(`GREEN  without a mutant  ${why}, ${Math.round(answer.used)} s of processor time; a mutant gets ${Math.round(limits.get(keyOf(mutant)))} s  ${mutant.tests.join(" ")}`)
   }
+
   const states = []
+  /** The kills whose tests were not green since: key of the tests → ids. */
+  const open = new Map()
+  const stop = (why) => {
+    const ids = [...open.values()].flat()
+    return new CannotRun(`${why}${ids.length === 0 ? "" : `. These kills do not count, their tests were not green again after them: ${ids.join(", ")}`}`)
+  }
+  /** Runs the tests of `mutant` without a mutant. Null when they are green, or why they are not. */
+  const greenAgain = async (mutant) => {
+    const more = { limit: limits.get(keyOf(mutant)) }
+    let answer = await run(mutant, more)
+    if (timedOut(answer)) answer = await run(mutant, more)
+    const { state, why } = judge(answer)
+    if (state !== "SURVIVED") return `the tests are not green any more without a mutant: ${why}`
+    open.delete(keyOf(mutant))
+    return null
+  }
+  const ignoredAtStart = ignoredOf(root)
+  let ignored = ignoredAtStart
   for (const [index, mutant] of mutants.entries()) {
     const plan = plans[index]
     let verdict = { state: "ERROR", why: plan.error }
     if (plan.error === undefined) {
-      apply(dir, plan)
-      const more = { limit: limits.get(keyOf(mutant)), cached: !/^(?:package|tsconfig.*)\.json$/.test(path.basename(plan.place)) }
+      const key = keyOf(mutant)
+      try {
+        apply(dir, plan)
+      } catch (error) {
+        throw stop(error instanceof CannotRun ? error.message : `${mutant.id} was not put in place, ${mutant.file} is as it was: ${error.message}`)
+      }
+      const more = { limit: limits.get(key), cached: !/^(?:package|tsconfig.*)\.json$/.test(path.basename(plan.place)) }
       let answer = await run(mutant, more)
-      if (onlyTimeouts(answer)) answer = await run(mutant, more)
-      const problem = restore(dir)
-      if (problem !== null) throw new CannotRun(`${mutant.id} has no answer, and the mutants after it did not run`) // the end of the process says why
+      if (timedOut(answer)) answer = await run(mutant, more)
+      if (restore(dir) !== null) throw stop(`${mutant.id} has no answer, and the mutants after it did not run`) // the end of the process says why
       verdict = judge(answer)
       if (verdict.state === "KILLED" && !isParsed(plan.place)) verdict.why += ` (${path.extname(plan.place) || "this file"} is not parsed here: check that the mutant compiles, or this is no kill)`
+      if (verdict.state === "KILLED") open.set(key, [...(open.get(key) ?? []), mutant.id])
     }
     states.push(verdict.state)
     say([verdict.state, mutant.id, mutant.file, verdict.why].join("  "))
+    if (plan.error !== undefined) continue
+    const now = ignoredOf(root)
+    if (changedBetween(ignored, now).length > 0) {
+      const red = await greenAgain(mutant)
+      if (red !== null) throw stop(`${red}. The run of ${mutant.id} changed files git ignores: ${some(changedBetween(ignored, now))}`)
+      ignored = ignoredOf(root)
+    }
   }
+  const red = []
+  for (const mutant of mutants) {
+    const why = open.has(keyOf(mutant)) && !red.some(({ key }) => key === keyOf(mutant)) ? await greenAgain(mutant) : null
+    if (why !== null) red.push({ key: keyOf(mutant), why })
+  }
+  if (red.length > 0) throw stop(red[0].why)
   const others = changedBetween(before, treeOf(root))
   if (others.length > 0) throw new CannotRun(`the worktree is not what it was at the start, by a test or by somebody else: ${others.join(", ")}`)
+  const left = changedBetween(ignoredAtStart, ignoredOf(root))
+  if (left.length > 0) say(`hand-mutants: the tests created or changed files git ignores: ${some(left)}`)
   return states
 }
+
+const some = (files) => `${files.slice(0, 5).join(", ")}${files.length > 5 ? ` and ${files.length - 5} more` : ""}`
 
 async function main([source, ...rest]) {
   if (source === "--help" || source === "-h") {
@@ -403,7 +505,7 @@ async function main([source, ...rest]) {
     const text = readFileSync(source === "-" ? 0 : source, "utf8")
     const states = await runMutants(realpathSync(git(process.cwd(), "rev-parse", "--show-toplevel").trimEnd()), text, (line) => console.log(line))
     const count = (state) => states.filter((other) => other === state).length
-    console.log(`hand-mutants: ${states.length} mutants, ${count("KILLED")} killed, ${count("SURVIVED")} survived, ${count("ERROR")} errors; the worktree is unchanged`)
+    console.log(`hand-mutants: ${states.length} mutants, ${count("KILLED")} killed, ${count("SURVIVED")} survived, ${count("ERROR")} errors; green before and after, the worktree is unchanged`)
     return count("ERROR") > 0 ? 2 : count("SURVIVED") > 0 ? 1 : 0
   } catch (error) {
     console.error(`hand-mutants: ${error instanceof CannotRun ? error.message : error.stack}`)
