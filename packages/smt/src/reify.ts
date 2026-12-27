@@ -9,8 +9,8 @@
 // replay results, so an auditor can re-derive the judgement.
 
 import type { TsirExpr, TsirFunction, TsirModule, TsirParam, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import type { DeclTable } from "@ts-lean/tsir"
-import { RESULT_LOCAL, fromCharCodes, programTypeTable, pushAll, recordOf } from "@ts-lean/tsir"
+import type { DeclTable, TypeTable } from "@ts-lean/tsir"
+import { RESULT_LOCAL, fromCharCodes, programTypeTable, pushAll, recordOf, tagsLeftOut } from "@ts-lean/tsir"
 import { resolve } from "node:path"
 import { bindInputs, withResult, withoutResult } from "./bindings.ts"
 import { recordDeclsOf, selectorOf, smtName } from "./encode.ts"
@@ -106,16 +106,30 @@ interface DecodeState {
   readonly fractions: Map<string, number>
   readonly set: FractionDecoding
   /** The module's type declarations, for record inputs (T-PS-15). */
-  readonly types: DeclTable
+  readonly types: ModuleDecls
+}
+
+/** The type declarations of a module, by id as the lens reads them, and as the table that knows the variants of its unions. */
+interface ModuleDecls extends Extract<DeclTable, { readonly resolve: unknown }> {
+  readonly table: TypeTable
 }
 
 type RecordTypeDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
 
 /** The declarations of the module a model value's type may name, as the lens reads them
  * (`recordOf` follows aliases; an alias cycle or an unknown id has no record). */
-function declsOf(tsir: TsirModule | undefined): DeclTable {
-  const types = programTypeTable(tsir === undefined ? [] : [tsir])
-  return { resolve: (id) => types.decl(id) }
+function declsOf(tsir: TsirModule | undefined): ModuleDecls {
+  const table = programTypeTable(tsir === undefined ? [] : [tsir])
+  return { table, resolve: (id) => table.decl(id) }
+}
+
+/** The object of the record `record` with the field values `valueOf` gives, in declaration order, and with the tags the declaration
+ * leaves out: without its tag it is no value of the variant, and the program was never called with one (T-P6-352). */
+function recordValue(record: RecordTypeDecl, types: ModuleDecls, valueOf: (field: RecordTypeDecl["fields"][number], i: number) => unknown): unknown {
+  return Object.fromEntries([
+    ...record.fields.map((field, i) => [field.name, valueOf(field, i)] as const),
+    ...tagsLeftOut(record, types.table).map(({ field, tag }) => [field, tag] as const),
+  ])
 }
 
 /** The field values of a model record value `(<ctor> v1 … vn)` (the bare
@@ -337,7 +351,7 @@ export interface ReifiedInputs {
 }
 
 /** The deterministic default of an unconstrained parameter's type. */
-function defaultOf(type: TsirType, what: string, types: DeclTable): unknown {
+function defaultOf(type: TsirType, what: string, types: ModuleDecls): unknown {
   switch (type.k) {
     case "num": return 0
     case "bigint": return 0n
@@ -347,9 +361,7 @@ function defaultOf(type: TsirType, what: string, types: DeclTable): unknown {
     case "array": return []
     default: {
       const record = recordOf(type, types)
-      if (record !== undefined) {
-        return Object.fromEntries(record.fields.map((field) => [field.name, defaultOf(field.type, `${what}.${field.name}`, types)]))
-      }
+      if (record !== undefined) return recordValue(record, types, (field) => defaultOf(field.type, `${what}.${field.name}`, types))
       throw new EncoderBug(`${what}: no default for an unbound ${type.k} input`)
     }
   }
@@ -415,7 +427,7 @@ function decodeModelValue(value: string, type: TsirType, what: string, state: De
       const record = recordOf(type, state.types)
       if (record === undefined) throw new EncoderBug(`${what}: model sort for ${type.k} is not decodable`)
       const items = recordItems(value, record, what)
-      return Object.fromEntries(record.fields.map((field, i) => [field.name, decodeModelValue(items[i]!, field.type, `${what}.${field.name}`, state)]))
+      return recordValue(record, state.types, (field, i) => decodeModelValue(items[i]!, field.type, `${what}.${field.name}`, state))
     }
   }
 }

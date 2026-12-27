@@ -3,9 +3,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
-import type { TsirExpr, TsirFunction, TsirModule } from "@ts-lean/tsir"
+import type { TsirExpr, TsirFunction, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { RESULT_LOCAL } from "@ts-lean/tsir"
 import { runCheck } from "../src/check.ts"
+import { recordCtorSymbol } from "../src/names.ts"
 import {
   EncoderBug,
   evalEnsures,
@@ -147,6 +148,27 @@ describe("reifyArgs", () => {
       { name: "flag", type: BOOL },
     ])
     expect(reifyInputs("(define-fun |v:l:input.ts_f_x| () JsNum\n  (jsInt 3))", fn)).toEqual({ args: [3, 0, "", false], defaulted: ["missing", "s", "flag"], fractions: [] })
+  })
+
+  it("makes a variant with the tag its record leaves out, read from the model, nested and by default (T-P6-352)", () => {
+    const id = (name: string) => `t:input.ts#${name}` as const
+    const ref = (name: string): TsirType => ({ k: "ref", decl: id(name) })
+    const record = (name: string, ...fields: (readonly [string, TsirType])[]): TsirTypeDecl => ({ k: "record", id: id(name), name, exact: true, fields: fields.map(([n, type]) => ({ name: n, type, optional: false })) })
+    const module: TsirModule = {
+      path: "input.ts", functions: [], constants: [], externals: [], assumptions: [],
+      types: [
+        record("A", ["v", NUM]), record("No", ["a", ref("A")]), record("Plain", ["v", NUM]),
+        { k: "union", id: id("U"), name: "U", tagField: "_tag", variants: [{ tag: "A", record: id("A") }] },
+        { k: "union", id: id("R"), name: "R", tagField: "ok", variants: [{ tag: false, record: id("No") }] },
+        // The record leaves out two properties: a value has both.
+        { k: "union", id: id("S"), name: "S", tagField: "kind", variants: [{ tag: "no", record: id("No") }] },
+      ],
+    }
+    const fn = scalarFn([{ name: "x", type: ref("No") }, { name: "xs", type: { k: "array", elem: ref("A"), readonly: true } }, { name: "plain", type: ref("Plain") }, { name: "missing", type: ref("No") }])
+    const a = (n: number) => `(${recordCtorSymbol(id("A"))} (jsInt ${n}))`
+    const bound = (name: string, sort: string, value: string) => `(define-fun |v:l:input.ts_f_${name}| () ${sort}\n  ${value})`
+    const model = [bound("x", "R", `(${recordCtorSymbol(id("No"))} ${a(1)})`), bound("xs", "(Seq R)", `(seq.unit ${a(2)})`), bound("plain", "R", `(${recordCtorSymbol(id("Plain"))} (jsInt 3))`)].join("\n")
+    expect(reifyArgs(model, fn, module)).toEqual([{ ok: false, kind: "no", a: { _tag: "A", v: 1 } }, [{ _tag: "A", v: 2 }], { v: 3 }, { ok: false, kind: "no", a: { _tag: "A", v: 0 } }])
   })
 
   it("never defaults a parameter that is present with an undecodable value", () => {

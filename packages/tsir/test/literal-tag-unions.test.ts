@@ -15,8 +15,11 @@ const ref = (name: string): TsirType => ({ k: "ref", decl: T(name) })
 const decls: TsirTypeDecl[] = [
   { k: "record", id: T("Ok"), name: "Ok", fields: [{ name: "data", type: { k: "num" }, optional: false }], exact: true },
   { k: "record", id: T("Err"), name: "Err", fields: [{ name: "error", type: { k: "str" }, optional: false }], exact: true },
+  // Records of their own: a record that two unions tell by two tags has both, and the values below have one (T-P6-352).
+  { k: "record", id: T("Valid"), name: "Valid", fields: [{ name: "data", type: { k: "num" }, optional: false }], exact: true },
+  { k: "record", id: T("Aborted"), name: "Aborted", fields: [{ name: "error", type: { k: "str" }, optional: false }], exact: true },
   { k: "union", id: T("Safe"), name: "Safe", tagField: "success", variants: [{ tag: true, record: T("Ok") }, { tag: false, record: T("Err") }] },
-  { k: "union", id: T("Status"), name: "Status", tagField: "status", variants: [{ tag: "valid", record: T("Ok") }, { tag: "aborted", record: T("Err") }] },
+  { k: "union", id: T("Status"), name: "Status", tagField: "status", variants: [{ tag: "valid", record: T("Valid") }, { tag: "aborted", record: T("Aborted") }] },
 ]
 const codec = valueCodec(typeTable(new Map(decls.map((d) => [d.id, d]))))
 

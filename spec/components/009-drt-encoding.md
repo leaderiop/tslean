@@ -9,6 +9,7 @@
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.39 (2026-12-27): CCR-EL-429 — T-P6-352 (ADR-EL-014, TSL-S2): §4 *The constants of a record* (new). The record of a variant leaves its tag out, and so does each record its constants (EL-COMP-018), and the codec did not compare them: `{ _tag: "Q", v: 1 }` read at the variant `A` had the encoding of an `A`, so a model that was wrong in the tag alone agreed with Node, and Node was called with a variant that had no tag. The value now must have every constant, and a decoded or drawn one has them. No encoding of a value of its type changes. |
 > | Change History | 1.38 (2026-12-27): CCR-EL-425 — T-P6-279 (soundness; ADR-EL-014; EL-COMP-018 revision 1.17, `tsir/0.20`): §7.3, the encoding of a value thrown under the opaque carrier has each constant that a record's structure leaves out, at every depth. `throw [{ type: "a", v }]` and the same with `"b"` were one value in Lean and are two in Node. The typed encoder, the decoder and the wire form do not change. Tests: `packages/translate/test/throw-values.test.ts`, `packages/cli/test/drt-thrown-constants.test.ts` |
 > | Change History | 1.37 (2026-12-26): CCR-EL-406 — T-P6-277 (TSL-S3; ADR-EL-014; EL-COMP-005 revision 1.45, `tsir/0.19`): §8.7 states how an optional record field is drawn. A present key held `undefined` in half the cases whatever its type, so a right translation of a spread of `{ k?: T }` was reported as a divergence under `exactOptionalPropertyTypes`; it now holds `undefined` only where the declared type admits it. No encoding, bucket or equivalence changes |
 > | Change History | 1.36 (2026-12-26): CCR-EL-419 — T-P6-315 (ADR-EL-014, ADR-EL-010): §7.2 *A compiled answer and the model* (new) states what the DRT may conclude from the oracle's answer. Lean's compiler takes a `partial_fixpoint` for a function that always ends, and drops a call whose value is not used (Lean issue 16887, present in 4.34.0): the compiled code then answers where the generated definition is `none`. An agreement therefore says that the model gives this value or none. §8.6 names the blind spot. No answer, bucket or report key changes. |
@@ -141,6 +142,19 @@ and set members keep insertion order. Map and set keys are primitive values
 encoded with the same value forms (ADR-EL-012's identity rule: primitives
 only). Keys that decode to `-0` fold to `int 0` in the Lean key vocabulary
 (EL-COMP-006 §2, EL-COMP-015 SameValueZero).
+
+**The constants of a record.** A record leaves out each property that its type fixes to one string or boolean (EL-COMP-005 §3, EL-COMP-018),
+one tag for each union that has it, and so does its encoding. At a union, `{variant}` names one of them, the tag of that union, which tells
+the variant. The encoding has no place for the others, nor for any at the record alone, so the codec answers for them:
+
+- a JavaScript value MUST have every one of them, of the same kind (`false` is not `"false"`), at the record and at each union that has it.
+  A value with another, or without one, is no value of the type and has no encoding;
+- a value decoded at the record or at a union of it, a value the DRT draws there, and an argument made from a counterexample (EL-COMP-010)
+  MUST have every one;
+- a declaration table that cannot say which unions have a record MUST NOT encode at it.
+
+So a result or a thrown value of Node with another constant than its type says is `unencodable`, a divergence (§8.1), and never agreement with
+the variant the model answers; an argument whose constant the call changed is a mutation (§8.3).
 
 ## 5. Shared references
 

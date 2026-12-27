@@ -1,5 +1,5 @@
 import * as fc from "fast-check"
-import { TslValueError, memberKindOf, minOf, typeofOfKind } from "@ts-lean/tsir"
+import { TslValueError, memberKindOf, minOf, tagsLeftOut, typeofOfKind } from "@ts-lean/tsir"
 import type { KeyForm, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec, ValueForm } from "@ts-lean/tsir"
 
 /** Arbitrary-derivation options. `maxDepth` bounds how deeply `{ref}` types
@@ -410,11 +410,23 @@ function leafArb(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<unknow
   }
 }
 
-/** A union's tag field and variants, from its form (`unionForm`). */
-function unionFormOf(decl: Extract<TsirTypeDecl, { readonly k: "union" }>, b: Builder): { readonly tagField: string; readonly variants: readonly { readonly tag: TsirTag; readonly record: TypeId }[] } {
+/** A union's variants, from its form (`unionForm`). */
+function variantsOf(decl: Extract<TsirTypeDecl, { readonly k: "union" }>, b: Builder): readonly { readonly tag: TsirTag; readonly record: TypeId }[] {
   const form = b.codec.unionForm(decl.id)
-  if (form.tagField === undefined || form.variants === undefined) throw new TslValueError("refused" in form ? form.refused : `type ${decl.name} has no union form`, "$")
-  return { tagField: form.tagField, variants: form.variants }
+  if (form.variants === undefined) throw new TslValueError("refused" in form ? form.refused : `type ${decl.name} has no union form`, "$")
+  return form.variants
+}
+
+/** The values of a union's variant: those of its record with the tag it has in this union, which is not the record's own where two variants
+ * share one. */
+function variantArb(decl: Extract<TsirTypeDecl, { readonly k: "union" }>, tag: TsirTag, record: fc.Arbitrary<unknown>): fc.Arbitrary<unknown> {
+  return record.map((fields) => ({ ...(fields as Record<string, unknown>), [decl.tagField]: tag }))
+}
+
+/** The records `model` draws, each with the tags its declaration leaves out: a value without its tag is none of the variant (T-P6-352). */
+function taggedRecord(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, model: fc.Arbitrary<Record<string, unknown>>, b: Builder): fc.Arbitrary<unknown> {
+  const tags = Object.fromEntries(tagsLeftOut(decl, b.codec.types).map(({ field, tag }) => [field, tag]))
+  return model.map((fields) => ({ ...tags, ...fields }))
 }
 
 /** A record's declared fields in declaration order, from its form
@@ -470,12 +482,8 @@ function smallestDecl(id: TypeId, b: Builder): fc.Arbitrary<unknown> {
       arb = smallestType(decl.target, b)
       break
     case "union": {
-      const form = unionFormOf(decl, b)
-      const lowest = form.variants.filter((variant) => b.ranks.get(variant.record) === rank - 1)
-      arb = fc.oneof(...lowest.map((variant) =>
-        smallestDecl(variant.record, b).map(
-          (inner) => ({ [form.tagField]: variant.tag, ...(inner as Record<string, unknown>) }),
-        )))
+      const lowest = variantsOf(decl, b).filter((variant) => b.ranks.get(variant.record) === rank - 1)
+      arb = fc.oneof(...lowest.map((variant) => variantArb(decl, variant.tag, smallestDecl(variant.record, b))))
       break
     }
     case "record": {
@@ -483,7 +491,7 @@ function smallestDecl(id: TypeId, b: Builder): fc.Arbitrary<unknown> {
       for (const field of recordFieldsOf(decl, b)) {
         if (!field.optional) model[field.name] = smallestType(field.type, b, b.literals.fields?.[field.name])
       }
-      arb = fc.record(model)
+      arb = taggedRecord(decl, fc.record(model), b)
       break
     }
   }
@@ -557,14 +565,8 @@ function buildDeclAt(decl: TsirTypeDecl, level: number, b: Builder): fc.Arbitrar
 }
 
 function buildUnionAt(decl: Extract<TsirTypeDecl, { readonly k: "union" }>, level: number, b: Builder): fc.Arbitrary<unknown> {
-  const form = unionFormOf(decl, b)
   // A variant whose record has no finite value is never generated.
-  const tagged = form.variants
-    .filter((variant) => b.ranks.has(variant.record))
-    .map((variant) =>
-      b.tie(refKey(variant.record, level)).map(
-        (inner) => ({ [form.tagField]: variant.tag, ...(inner as Record<string, unknown>) }),
-      ))
+  const tagged = variantsOf(decl, b).filter((variant) => b.ranks.has(variant.record)).map((variant) => variantArb(decl, variant.tag, b.tie(refKey(variant.record, level))))
   return fc.oneof(...tagged)
 }
 
@@ -588,7 +590,7 @@ function buildRecordAt(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, le
       required.push(field.name)
     }
   }
-  return fc.record(model, { requiredKeys: required })
+  return taggedRecord(decl, fc.record(model, { requiredKeys: required }), b)
 }
 
 /** Build a fast-check arbitrary for every `TsirType` the model supports.

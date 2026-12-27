@@ -1,4 +1,4 @@
-import { fromJson, memberKindOf, resolveShared, variantName } from "@ts-lean/tsir"
+import { fromJson, memberKindOf, resolveShared, tagsLeftOut, variantName } from "@ts-lean/tsir"
 import type { TslValue, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
 import { NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
 
@@ -604,19 +604,18 @@ function recordParts(x: unknown, ty: TsirType | null, types: TypeTable, path: st
       for (const key of Object.keys(o)) walk(o[key], r.value, `${at}.${key}`, depth + 1)
       return
     }
-    let part: RecordPart | undefined
-    const held = recordDeclOf(decl, types)
-    if (held !== undefined) part = { at, value: o, record: held, allowed: new Set(held.fields.map((f) => f.name)) }
-    else if (decl?.k === "union") {
+    let held = recordDeclOf(decl, types)
+    if (decl?.k === "union") {
       const tag = o[decl.tagField]
       const variant = typeof tag === "string" || typeof tag === "boolean" ? decl.variants.find((c) => c.tag === tag) : undefined
       const rec = variant === undefined ? undefined : types.decl(variant.record)
       if (rec?.k !== "record") return
-      part = { at, value: o, record: rec, allowed: new Set([decl.tagField, ...rec.fields.map((f) => f.name)]) }
+      held = rec
     }
-    if (part === undefined) return
-    out.push(part)
-    for (const f of part.record.fields) if (f.name in o) walk(o[f.name], f.type, `${at}.${f.name}`, depth + 1)
+    if (held === undefined) return
+    // A variant's record leaves its tag out, and the value has it, also where it is read at the variant alone (T-P6-352).
+    out.push({ at, value: o, record: held, allowed: new Set([...tagsLeftOut(held, types).map((tag) => tag.field), ...held.fields.map((f) => f.name)]) })
+    for (const f of held.fields) if (f.name in o) walk(o[f.name], f.type, `${at}.${f.name}`, depth + 1)
   }
   walk(x, ty, path, 0)
   return out

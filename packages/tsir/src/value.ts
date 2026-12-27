@@ -500,6 +500,12 @@ export function tagsLeftOut(decl: Extract<TsirTypeDecl, { readonly k: "record" }
   return tags.filter((tag) => decl.fields.every((f) => f.name !== tag.field))
 }
 
+/** `out` with each of `tags`. */
+function withTags(out: Record<string, unknown>, tags: readonly VariantTag[]): Record<string, unknown> {
+  for (const { field, tag } of tags) out[field] = tag
+  return out
+}
+
 type DeclOutcome = { readonly refused: string } | { readonly ok: true }
 interface DeclDep { readonly id: string; readonly wrap: (why: string) => string }
 interface Mismatch { readonly path: string; readonly reason: string; readonly outside?: true }
@@ -807,6 +813,17 @@ export function valueCodec(types: TypeTable): ValueCodec {
     return { k: "rec", fields: Object.entries(x).map(([k, v]) => [k, encodeUntypedAt(v, `${path}.${k}`, inner)] as const) }
   }
 
+  /** `x` has each of `tags`. The encoding holds none of them, so nothing later can tell that the value had another, or none (T-P6-352). */
+  const checkLeftOut = (x: Record<string, unknown>, decl: Extract<TsirTypeDecl, { readonly k: "record" }>, tags: readonly VariantTag[], path: string): void => {
+    for (const { field, tag } of tags) {
+      const own = x[field]
+      if (own !== tag) fail(`expected the tag ${JSON.stringify(tag)} of the variant ${decl.name}, got ${typeof own === "string" || typeof own === "boolean" ? JSON.stringify(own) : describeJs(own)}`, `${path}.${field}`)
+    }
+  }
+
+  /** What the record of a variant of `union` leaves out beside the tag that told the variant. */
+  const tagsBeside = (record: Extract<TsirTypeDecl, { readonly k: "record" }>, union: { readonly tagField: string }): readonly VariantTag[] => tagsLeftOut(record, types).filter((tag) => tag.field !== union.tagField)
+
   const encodeRecordAt = (x: unknown, decl: Extract<TsirTypeDecl, { k: "record" }>, path: string): TslValue => {
     const info = recordForm(decl.id)
     if ("refused" in info) return fail(FORM_REFUSALS.noCodec(decl.name, info.refused), path)
@@ -898,7 +915,11 @@ export function valueCodec(types: TypeTable): ValueCodec {
           case "enum":
             if (typeof x !== "string" || !decl.members.includes(x)) return fail(`expected a member of ${decl.name}, got ${typeof x === "string" ? JSON.stringify(x) : describeJs(x)}`, path)
             return { k: "str", value: x }
-          case "record": return encodeRecordAt(x, decl, path)
+          case "record": {
+            const value = encodeRecordAt(x, decl, path)
+            checkLeftOut(x as Record<string, unknown>, decl, tagsLeftOut(decl, types), path)
+            return value
+          }
           case "typeofUnion": {
             const formed = form(ty)
             if ("refused" in formed) return fail(formed.refused, path)
@@ -917,7 +938,9 @@ export function valueCodec(types: TypeTable): ValueCodec {
             const variant = decl.variants.find((v) => v.tag === tag)
             const record = variant === undefined ? undefined : variantRecord(variant.record)
             if (variant === undefined || record === undefined) return fail(`unknown tag ${JSON.stringify(tag)} of union ${decl.name}`, `${path}.${decl.tagField}`)
-            return { k: "variant", tag: variantName(variant.tag), value: encodeRecordAt(x, record, path) }
+            const value = encodeRecordAt(x, record, path)
+            checkLeftOut(x as Record<string, unknown>, record, tagsBeside(record, decl), path)
+            return { k: "variant", tag: variantName(variant.tag), value }
           }
         }
       }
@@ -1127,12 +1150,15 @@ export function valueCodec(types: TypeTable): ValueCodec {
         const decl = r.decl
         switch (decl.k) {
           case "enum": return (v as { value: unknown }).value
-          case "record": return decodeRecord(v, decl)
+          case "record": {
+            return withTags(decodeRecord(v, decl), tagsLeftOut(decl, types))
+          }
           case "typeofUnion": return decodeChecked(v, memberOf(decl, valueKind(v))!)
           case "union": {
             const variant = v as Extract<TslValue, { k: "variant" }>
             const own = decl.variants.find((c) => variantName(c.tag) === variant.tag)!
-            return { ...decodeRecord(variant.value, variantRecord(own.record)!), [decl.tagField]: own.tag }
+            const record = variantRecord(own.record)!
+            return withTags(decodeRecord(variant.value, record), [{ field: decl.tagField, tag: own.tag }, ...tagsBeside(record, decl)])
           }
         }
       }
