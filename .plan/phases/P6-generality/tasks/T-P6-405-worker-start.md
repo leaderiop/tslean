@@ -3,7 +3,7 @@ id: T-P6-405
 title: "The start of a worker of the TypeScript runner costs what a thread costs"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: obj-O2
 claimed_at: 2026-12-27T14:28Z
 size: M
@@ -126,3 +126,10 @@ A call that runs alone (`isolation: "per-call"`) starts a worker thread. The sta
 - `check-plan --touches-diff` compares with main and so names the files of the train; against fcc25970b only files of `touches` and this one change.
 - Deviations: the first entry is copied from the branch `tsl/T-P6-405-worker-start`, which is not needed any more. `packages/drt` is an input of every DRT mutation result: land it with the train.
 - Next: the reviewer runs the package suite.
+
+### 2026-12-27 · obj-O2-rev-405 · review → in-progress
+- Reviewed e1b2c88c2 on fcc25970b. **Changes requested: one defect (F1) and three missing rows.** Patch and rows, both tried: `/home/yopu/.local/state/tslean-drafts/worker-review/` (`f1.patch`, `not-begun.test.ts`, the gate program `program.ts`, `oracle.mjs`, `g.ts`).
+- [ ] **F1, a call that was never made is given a timeout, and the gate passes.** One worker for all calls: `export function rare(n: number): number { if (n === 5e-323) setTimeout(() => { for (;;) {} }, 0); return 7 }`. The call after it is sent to a worker that no longer reads. `died()` knows that case, `fault()` does not, so the call has `timeout`, nothing is in `faults()`, the retry in a fresh worker agrees, and the verdict is `pass`: 7 of 12 runs, and 6 of 12 on the old runner. With the check of `died()` in `fault()` as well: `fail fault` in 12 of 12. The hole is older than this task; that the call is not made at all is new when calls are queued.
+- [ ] The row of T-P6-281 in `tsrunner.test.ts`, "a timer that blocks the worker before the next call starts is that call's timeout, as before", states the old answer. The new one: the call returns 1, and the block is one fault after call 0. The text of `TsRunner.faults` says "dies while it is idle"; it must say "or blocks".
+- [ ] Rows of `not-begun.test.ts` (5). Each kills a change that all rows of `worker-isolation`, `compile-cache` and `tsrunner` let live: the death between two calls is not recorded; a call asked of a running worker sends the head again, so a call is made twice (T-P6-408 asks one by one); `served` is not reset, so a worker is started for ever.
+- [ ] Comment of `compile-cache.ts`: Node does not compare the content, it compares the length and a CRC-32. A program edited in place to a text with both equal gets the old code (made by hand: answers 1, must be 2). By chance 1 in 4 billion for each such edit, and only within one process: accepted, but the comment must say so.
