@@ -174,7 +174,7 @@ console.error(JSON.stringify(lean.build(cwd, [])))`)])
 
 /** Lines of a fake lake: what its descriptors 3 to 9 are. */
 const DESCRIPTORS = 'for n in 3 4 5 6 7 8 9; do readlink "/proc/$$/fd/$n"; done\n'
-const HAS_FLOCK = spawnSync("flock", ["--version"]).status === 0
+const HAS_FLOCK = spawnSync("flock", ["--version"], { encoding: "utf8" }).status === 0
 /** A build holds a lock on the folder of its workspace (T-P6-422), where there is a `flock`. */
 const lockOf = (workspace: string): readonly string[] => (HAS_FLOCK ? [realpathSync(workspace)] : [])
 
