@@ -87,3 +87,30 @@ That was one rule of many: PROTOCOL §9.2 rule 3 has grown to a page of prose th
   1. `main` gained code twice during my own runs. A gate that waits long is refused then, and repeats what the new files can affect; for the suite of translate that is nearly every merge. T-P6-375 makes that cheap (only the test files that read the change), and the gate uses it as soon as it is merged, because it calls `heavy.mjs --kind suite`.
   2. The lists `reads` of the suites come from the records of T-P6-374 of today; a new kind of input needs a new entry. The table says so.
 - Next: review with `node scripts/gate.mjs --list`, then the command itself.
+
+### 2026-12-27T15:15Z · obj-O3 · review → review (second round, asked for by the orchestrator)
+- Did: the table narrowed, then made simpler after the merge of T-P6-375. The gate writes down the processor time of each check.
+  - Steps 88 and 89 run only for a change of the foreign projects, their census and its scripts, or the proofs. The reason of each row says that the sentinel runs them on every check before a push. The reasons of 80, 81 and 90 hold the argument about the committed corpus.
+  - A changed script runs the tests that name it, or something that uses it (`testsNaming`), not all of `tests/`.
+  - Suites run whole and keep no list of what they read: any change of code starts one again, and T-P6-375 reuses its unchanged test files.
+  - A gate has three checks at a time in the queue, and those that need no place there do not wait behind them.
+- **It saves no processor time.** Over the 184 merges since 2026-12-24, at the prices measured below, one pass of the gate costs 115 h with the reuse of T-P6-375 (130 h without; the first version 160 h). The suites alone, over the 161 merges with a recorded suite run and each suite once per merge: 69 h as people ran them, 74 h as the table picks them. Other checks: 38 h in the gate; those I recognise in the handoffs come to 20 h, a lower bound, because single test files that people ran are not counted. People also repeated suites (117 h of green runs against 82 h, without reuse); what the reuse now saves of that is not measured. The shares are an estimate from the records of what each test file reads.
+- What it gives: one command, a choice that forgets no known rule, a merge that is refused when `main` moved or a check is missing. A test file without its line in `SPAWNING_TESTS` is found by `vitest-projects`, which runs on every change.
+- By row (picked, processor hours with the reuse): front suite 78, 43.1; translate suite 141, 26.2; recorded-tsir 83, 7.4; cli suite 17, 6.6; script-tests 56, 4.7; cli-pins 139, 3.5; outcomes 75, 3.2; every other row below 2.5.
+- Reds: the table still picks the failing check for all twelve that had a cause in the code. Nine are caught by the quick checks, which take about 100 s of processor time.
+- Measured (processor seconds; wall seconds without the queue): front suite 2154/672, cli suite 1785/418, translate suite 899/243, library after a Lean change 721/531, drt suite 514/179, recorded-tsir 319/80, drt-mutation 313/168, features 287/359, lean-scenarios 241/74, step 89 238/118, step 88 230/103, outcomes 154/175, report-claims 136/141, cli-pins 90/58, digest 63/54, drt-pr 62/79, lean-build 59/55 (53 when nothing changed). All before the reuse, on a busy machine.
+- Acceptance, code at b14808ae3:
+  - `node scripts/gate.mjs` on this branch → GREEN, 8 checks, 292 s of processor time. `tests/gate.test.ts` (53 tests) ran whole in it.
+  - `npx vitest run tests/check-plan.test.ts` and three more files → exit 0, 320 passed, before the rebase onto T-P6-375
+  - `pnpm check` → not run, deferred to the sentinel (§9.2)
+- Every slow row ran for real, on two throwaway commits. Red in the first trial: `script-tests` (two faults, below), and the suite of tsir by my own comment in a generated file. `foreign-extracts` was started by hand with the command of its row; `support-readers` never ran, its command is only checked to name the right files. The trials ran before the rebase onto T-P6-375, so the gate has not yet started a suite with the reuse.
+- Found by the trials: `run-check.mjs --vitest-only` is never green without the files of the known failures, so a chosen list of tests was always red; and three waiting suites kept the checks idle that need no place.
+- Found by holding the table against the records of T-P6-375: tests that read `Tests/Value.lean`, support files of other packages, the foreign projects, or every file of the repository. They have rows now.
+- Probes: 26 more mutants; four survived first and got rows; all killed at the end.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none
+- Open:
+  1. Known gap: about 70 test files outside the package read the source of front, 78 that of translate, 128 that of tsir (mostly cli and drt). The gate runs `cli-pins`, and `digest` for tsir, in their place, as in the first round; the sentinel runs all. To run them costs up to 4,600 s of test time a merge.
+  2. The local branch `trial/T-P6-385-every-row` holds a throwaway commit. It is not merged, so `git branch -d` refuses it, and I did not force it.
+- Next: review with `node scripts/gate.mjs --list`, then the command itself.
