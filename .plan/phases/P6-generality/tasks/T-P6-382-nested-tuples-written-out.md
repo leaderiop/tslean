@@ -3,21 +3,48 @@ id: T-P6-382
 title: "A tuple type that mentions another twice is written out at every place: the TSIR type of a chain of tuple aliases has a size exponential in its depth"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-27T11:17Z
 size: M
 priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "packages/tsir/src/shared-types.ts"
+  - "packages/tsir/src/index.ts"
+  - "packages/tsir/src/canonical.ts"
+  - "packages/tsir/src/flows.ts"
+  - "packages/tsir/test/shared-types.test.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/lower/context.ts"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/ownership/realm.ts"
+  - "packages/front/src/types/context.ts"
+  - "packages/front/src/types/naming.ts"
   - "packages/front/src/types/structural.ts"
   - "packages/front/src/types/map-type.ts"
   - "packages/front/test/nested-tuples-written-out.test.ts"
+  - "packages/translate/src/translation.ts"
+  - "packages/translate/src/types.ts"
+  - "packages/translate/src/type-decls.ts"
+  - "packages/translate/src/shapes.ts"
+  - "packages/translate/src/lean-key.ts"
+  - "packages/translate/src/codec.ts"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/test/shared-types.test.ts"
+  - "packages/translate/test/fixtures/shared-types/**"
+  - "packages/translate/test/recorded/**"
+  - "packages/drt/src/arbitrary.ts"
+  - "packages/drt/src/run.ts"
+  - "spec/README.md"
+  - "spec/components/005-tsir-v0.md"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-438                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-382 — a chain of tuples, not written out
@@ -50,3 +77,13 @@ The time and the size of an extraction do not double with each level of a chain 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T11:17Z · obj-O7 · claimed, with the decision on the output
+Measured on small programs and on the 661 recordings and the goldens, with each tuple and each function type of a program put under a name by force.
+- **What gets a name.** Only a type of two or more parts can double: a tuple and a function type. A list, an option, a map and a set hold one, and pass on what is inside.
+- **Where the name comes from.** The content: `Tuple-<12 hex digits>`, `Function-<…>`, the digest of `canonicalJson` through `structuralName`, the functions `recordKey` uses, so "the same type" keeps one meaning when O5 and T-P6-277 change what a record's key holds. `-` is in no TypeScript identifier, so no name of the user is met. The user's own alias is not used: two aliases of one type would be two types in every comparison, and renaming one would change proofs elsewhere.
+- **When.** By the type alone, never by how often this module meets it: a type that is named because a second function mentions it would change the text of the first one. The rule: it is written with 16 nodes or more, and something in it that has parts of its own stands there twice. A type inside it that has a name counts as one node. The largest such type in every recording and golden has 9 nodes, so no program changes; without a repeat a long tuple keeps its text, since it does not grow.
+- **What is not shared with the `let` of T-P6-400.** The idea is the same (count what is written, share what is met again), but that rule may ask how often *this claim* meets a pair, because a `let` is local. A type's name is read by other declarations and by proofs, so it may not. The units differ too (steps, nodes).
+- **Where the names live.** TSIR has `alias` declarations and the format does not change. The front end works on shared objects and writes the names last; the translator turns them back into shared objects first. Working on the references instead was tried: of the 207 recordings with such a type, 57 of the 94 that hold a tuple changed, among them an oracle for a value typed `unknown`, which has none, and new refusals (a check of `.k` that does not look through an alias).
+- **What a proof needs.** An `abbrev`, as records and unions have: reducible, so `simp`, `rfl`, `DecidableEq`, `BEq`, `Repr` and `Inhabited` see the pair. In `Shapes.lean` the name is of the canonical type, one for all modules.
+- Shared: `shapes.ts`, `types.ts`, `codec.ts`, `translation.ts` with T-P6-262 (the Lean type of a void; here a type of two or more parts) and `shapes.ts` with T-P6-349; `naming.ts`, `structural.ts`, `map-type.ts`, `context.ts` with T-P6-277, T-P6-279, T-P6-305 and T-P6-371 (here only walks that visit one shared type more than once); `translation.ts` with T-P6-358.

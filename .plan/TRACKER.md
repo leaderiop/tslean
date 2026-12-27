@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 203 |
-| `claimed` | 23 |
+| `todo` | 202 |
+| `claimed` | 24 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -855,7 +855,7 @@ Sizes: S = 417, M = 365, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-379](phases/P6-generality/tasks/T-P6-379-callers-leave-no-state.md) | The callers of the unsound programs leave no state in a module, so false-theorems and unsound-programs pass in one worker | translate | S |  | — |  | `done` | wf200-impl-T-P6-379 |
 | [T-P6-380](phases/P6-generality/tasks/T-P6-380-generic-union-mapped-once.md) | A generic tagged union is mapped again on every path to it: the extraction takes a time exponential in the depth of generic unions that mention another twice | front | M |  | — |  | `done` | obj-O7 |
 | [T-P6-381](phases/P6-generality/tasks/T-P6-381-type-arguments-inferred-once.md) | `unifyAgainst` compares the same two types again for every member of a union: the inference of type arguments takes a time exponential in the depth of generic unions | front | M |  | — |  | `done` | obj-O7 |
-| [T-P6-382](phases/P6-generality/tasks/T-P6-382-nested-tuples-written-out.md) | A tuple type that mentions another twice is written out at every place: the TSIR type of a chain of tuple aliases has a size exponential in its depth | front | M |  | — |  | `todo` | — |
+| [T-P6-382](phases/P6-generality/tasks/T-P6-382-nested-tuples-written-out.md) | A tuple type that mentions another twice is written out at every place: the TSIR type of a chain of tuple aliases has a size exponential in its depth | front | M |  | — |  | `claimed` | obj-O7 |
 | [T-P6-383](phases/P6-generality/tasks/T-P6-383-sweeps-open-a-program-once.md) | The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once | front | M |  | T-P6-376 |  | `done` | obj-O7 |
 | [T-P6-384](phases/P6-generality/tasks/T-P6-384-false-non-null-reached-by-a-literal.md) | The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws | front | S | ★ | T-P6-360, T-P6-361 |  | `todo` | — |
 | [T-P6-385](phases/P6-generality/tasks/T-P6-385-gate-of-the-recorded-tsir.md) | The gate before a merge is one command | process | M | ★ | T-P6-363, T-P6-376 |  | `claimed` | obj-O3 |
