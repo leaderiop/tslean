@@ -41,6 +41,9 @@ const suite = (name, ...flags) => queued(vitest(`packages/${name}`), ...flags)
 /** Of these test files, those that are there and that this check profile runs. */
 const runnable = (files) => files.filter((file) => file.endsWith(".test.ts") && existsSync(file) && !excludedTests(checkProfile()).includes(file))
 
+/** `--vitest-only` holds the run against the whole list of known failures: without their test files it is never green. */
+const withKnownFailures = (files) => [...new Set([...files, ...JSON.parse(readFileSync("tests/known-failures.json", "utf8")).map(({ id }) => id.split(" > ")[0])])]
+
 /** Each package by name: a new one has no suite in this table yet, so it asks for everything. */
 const PACKAGES = ["cli", "drt", "front", "smt", "translate", "tsir"]
 const SOURCES = PACKAGES.map((name) => `packages/${name}/src/`)
@@ -214,7 +217,7 @@ export const CHECKS = [
   },
   {
     name: "script-tests", seconds: 120, builds: true, when: ["scripts/", "tests/", "stryker.config*"], reads: CODE,
-    run: ({ paths }) => [["node", "scripts/run-check.mjs", "--vitest-only", ...(paths.length === 0 ? ["tests/"] : runnable([...paths, ...testsNaming(paths.filter((file) => !file.endsWith(".test.ts")))]))]],
+    run: ({ paths }) => [["node", "scripts/run-check.mjs", "--vitest-only", ...(paths.length === 0 ? ["tests/"] : withKnownFailures(runnable([...paths, ...testsNaming(paths.filter((file) => !file.endsWith(".test.ts")))])))]],
     why: "The changed test files of tests/, and the tests that name a changed script or one that uses it. Under the list of known failures, as in the full check.",
   },
   {

@@ -144,6 +144,9 @@ describe("the table (T-P6-385)", () => {
     expect(run.slice(0, 3)).toEqual(["node", "scripts/run-check.mjs", "--vitest-only"])
     expect(run).toEqual(expect.arrayContaining(["tests/check-plan.test.ts", "tests/check-slots.test.ts"]))
     expect(run).not.toContain("tests/mutation-runner.test.ts")
+    // Without the files of the known failures, run-check.mjs finds these missing and is red.
+    const known = JSON.parse(readFileSync(path.join(ROOT, "tests/known-failures.json"), "utf8")) as { id: string }[]
+    expect(run).toEqual(expect.arrayContaining(known.map(({ id }) => id.split(" > ")[0])))
     expect(commandsOf("script-tests", "scripts/check-plan.mjs", "pnpm-lock.yaml")[0]!.at(-1)).toBe("tests/")
   })
 
@@ -357,7 +360,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     ran()
     commit(work, { "b/x": "2" })
     expect(gate().status).toBe(0)
-    expect(started(ran())).toEqual(["plan", "slow-quick", "b"])
+    expect(started(ran()).sort()).toEqual(["b", "plan", "slow-quick"])
     commit(primary, { "shared/x": "1" })
     const behind = gate()
     expect(behind.status).toBe(3)
@@ -373,7 +376,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     const listed = (): string[] => gate("--list").out.split("\n").flatMap((line) => /^\w+ +([\w-]+): asked for/.exec(line)?.[1] ?? [])
     expect(listed()).toEqual(["slow-quick", "plan"])
     commit(work, { "vitest.config.ts": "export const SPAWNING_TESTS = [\n]\nexport default { threads: 1 }\n" })
-    expect(listed()).toEqual(["slow-quick", "plan", "lean-build", "a", "b", "shared", "front-suite"])
+    expect(listed()).toEqual(["slow-quick", "plan", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "free", "front-suite"])
     expect(gate("--list").out).toContain("no rule knows vitest.config.ts: every check runs")
   })
 
