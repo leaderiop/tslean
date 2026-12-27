@@ -184,7 +184,7 @@ export function leanEncoder(form: ValueForm, view: CodecView, mode: "typed" | "s
       // The member's own encoding: of a primitive the same in both modes, of the record member (T-P6-135) the record's.
       const union = typeofUnionDecl(form.decl, view)
       const arms = form.members.map((m) => `| ${typeofCtorName(view.names, union, m.tag)} v => ${leanEncoder(m.form, view, mode)} v`)
-      return `(fun (u : ${view.names.ref(union.id, "typeofUnion")}) => match u with ${arms.join(" ")})`
+      return `(fun (x : ${view.names.ref(union.id, "typeofUnion")}) => match x with ${arms.join(" ")})`
     }
     case "raw": return `${O}.encRaw`
   }

@@ -270,7 +270,7 @@ describe("the encoder and decoder of each value form (leanEncoder, leanDecoder)"
     const { view, program } = viewOf()
     const form = (program.facts.codec.form(R("SN")) as { readonly form: ValueForm }).form
     const SN = "TsLeanCorpus.P.Sum_SN"
-    const enc = `(fun (u : ${SN}) => match u with | ${SN}.string v => ${O}.encStr v | ${SN}.number v => ${O}.encNum v | ${SN}.boolean v => ${O}.encBool v)`
+    const enc = `(fun (x : ${SN}) => match x with | ${SN}.string v => ${O}.encStr v | ${SN}.number v => ${O}.encNum v | ${SN}.boolean v => ${O}.encBool v)`
     expect(leanEncoder(form, view)).toBe(enc)
     expect(leanEncoder(form, view, "structural")).toBe(enc)
     expect(leanDecoder(form, view)).toBe(
