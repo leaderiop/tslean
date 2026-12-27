@@ -978,7 +978,7 @@ describe("PROTOCOL §8 and the exported lists", () => {
     }
   })
 
-  it("names the DRT mutation report in §8 as outside the regenerated class, with its generator, gate and rules M1 to M5 (D-22)", () => {
+  it("names the DRT mutation report in §8 as outside the regenerated class, with its generator, gate and rules M1 to M5 (D-22, D-35)", () => {
     const start = section8.indexOf("**Not in the class: the DRT mutation report**")
     expect(start).toBeGreaterThan(section8.indexOf("**Regenerated artifacts**"))
     const note = section8.slice(start, section8.indexOf("### 8.1 "))
@@ -986,9 +986,9 @@ describe("PROTOCOL §8 and the exported lists", () => {
       expect(note, token).toContain(token)
     }
     const rules: Record<string, readonly string[]> = {
-      M1: ["exit 1, read before the report is regenerated and on a branch whose base exits 0", "exit 2 (missing or malformed) is never fresh", "does not cover the corpus `Oracle.lean` files"],
+      M1: ["exit 1, read before the report is regenerated and on a branch whose base exits 0", "exit 2 (missing or malformed) is never fresh", "`node scripts/drt-mutation.mjs --check-fresh --scope program` decides, as check-step 86 runs it", "a task that changes only shared inputs owes no run", "it must exit 0 before a phase exit and before a release"],
       M2: ["before the generator is started", "§6 step 3(c) applies: `depends_on` that task and block"],
-      M3: ["The implementer commits one complete run per final corpus text", "generator exit 0", "The run is repeated if a later edit changes the corpus text, the mutant list or the `EQUIVALENT` register", "`--jobs 3` by default, up to `--jobs 6`"],
+      M3: ["The implementer commits the report of a run made on the final branch rebased onto `main`", "generator exit 0", "*each result is what the default run gives that mutant under the inputs its key names.*", "The run is repeated if a later edit changes such a key or the mutant list", "`--jobs 3` by default, up to `--jobs 6`"],
       M4: ["on the rebased tree", "the run stands while `--check-fresh` exits 0", "never a hand merge", "A merge train never runs the generator: a conflict on the report, or a red step 86, takes the branch off the train"],
       M5: [
         "Only the generator writes the report, with the default profile, seed and cases and no `--only`; it is never hand-edited",
@@ -1008,7 +1008,7 @@ describe("PROTOCOL §8 and the exported lists", () => {
     const row = readme.split("\n").find((l) => l.startsWith("| Regenerated artifacts (D-11) |"))
     for (const token of [
       "The DRT mutation report `.reports/tsl/drt/mutation.json` is **not** in it (D-22): it is exclusive",
-      "commits one complete `node scripts/drt-mutation.mjs --jobs 3` run per final corpus text",
+      "commits the report of `node scripts/drt-mutation.mjs --jobs 3` on its final branch, which repeats only the stale results (D-35)",
       "passes `--out` with a scratch path",
     ]) {
       expect(row, token).toContain(token)
