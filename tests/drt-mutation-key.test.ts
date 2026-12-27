@@ -1,11 +1,15 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { APP_PATH, MODULE, PROGRAM_SOURCES, appCorpus } from "../packages/cli/test/support/drt-post-state-program.ts"
 import * as program from "../packages/cli/test/support/drt-post-state-program.ts"
+import { TsirModule } from "../packages/tsir/src/index.ts"
 import { DEFAULT_OUT, MUTANT_LEAN, checkFresh, corpusFiles, enumerateMutants, leanCorpus, main, scopeOf } from "../scripts/drt-mutation.mjs"
 import type { KeyedReport, Mutant } from "../scripts/drt-mutation.mjs"
+import { runGoldens } from "../scripts/lib/drt-goldens.mjs"
+import { drtRun } from "../scripts/lib/drt-mutant-run.mjs"
 import { HARNESS_ENTRIES, codeClosure, mutantKeys, setHash } from "../scripts/lib/drt-mutation-key.mjs"
 import type { MutantKey } from "../scripts/lib/drt-mutation-key.mjs"
 import { run as step86 } from "../scripts/check-steps/86-drt-mutation-fresh.mjs"
@@ -50,7 +54,7 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
   let unchanged: ReturnType<typeof scopeOf> = () => ({ modules: [], declarations: null })
   beforeAll(() => {
     root = tempDir("tsl-drt-key-")
-    for (const path of ["lean", "lean-toolchain", "lakefile.toml", "lake-manifest.json", "pnpm-lock.yaml", "fixtures/apps", "fixtures/golden/tsir", "fixtures/tsconfig.json", "scripts/lib/drt-mutant-run.mjs", "scripts/lib/lean-run.mjs", "packages/translate/src/index.ts",
+    for (const path of ["lean", "lean-toolchain", "lakefile.toml", "lake-manifest.json", "pnpm-lock.yaml", "fixtures/apps", "fixtures/golden/tsir", "fixtures/tsconfig.json", "scripts/lib/drt-mutant-run.mjs", "scripts/lib/drt-goldens.mjs", "scripts/lib/lean-run.mjs", "packages/translate/src/index.ts",
       ...["cli", "drt", "tsir"].flatMap((p) => [`packages/${p}/src`, `packages/${p}/package.json`]), "packages/cli/test/support", ...PROGRAM_SOURCES]) cpSync(join(REPO, path), join(root, path), { recursive: true })
     ;({ mutants, keys: before } = keysNow())
     unchanged = scopeOf(leanCorpus(corpusFiles(root)))
@@ -173,15 +177,58 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
     rmSync(join(root, "fixtures/apps/planted.ts"))
   })
 
+  const LATTICE = "apps__label-lattice.tsir.json"
+  const goldens = "fixtures/golden/tsir"
+  const edited = (change: (document: Record<string, unknown>) => object) => (text: string): string => JSON.stringify(change(JSON.parse(text) as Record<string, unknown>))
+
+  /** The code of a module, one line further down. */
+  const moveCode = edited((m) => ({ ...m, functions: JSON.parse(JSON.stringify(m.functions).replace(/"line":(\d+)/, (_, n: string) => `"line":${Number(n) + 1}`)) as unknown }))
+
   it("the TSIR of a module: its mutants; the same TSIR written another way: none", () => {
     const golden = "fixtures/golden/tsir/apps__label-lattice.tsir.json"
-    const stale = plant(golden, (s) => s.replace(/"line":(\s*)(\d+)/, (_, gap: string, n: string) => `"line":${gap}${Number(n) + 1}`))
+    const stale = plant(golden, moveCode)
     expect(staleIds(stale, "program")).toEqual(covering("LabelLattice"))
     expect(stale.size).toBe(covering("LabelLattice").length)
     expect(plant(golden, append("\n\n")).size).toBe(0)
     // A module whose declarations another one names.
-    const named = plant("fixtures/golden/tsir/apps__permission-support.tsir.json", (s) => s.replace(/"line":(\s*)(\d+)/, (_, gap: string, n: string) => `"line":${gap}${Number(n) + 1}`))
+    const named = plant("fixtures/golden/tsir/apps__permission-support.tsir.json", moveCode)
     expect([...named.keys()].some((id) => id.startsWith("apps/iterative-role-names.ts#"))).toBe(true)
+  })
+
+  it("the assumptions of a module, and what the manifest says of the project: none; its versions are an input of every mutant of the corpus", () => {
+    expect(plant(`${goldens}/${LATTICE}`, edited((m) => ({ ...m, assumptions: [] }))).size).toBe(0)
+    expect(plant(`${goldens}/${LATTICE}`, edited((m) => ({ ...m, assumptions: [...(m.assumptions as object[]), { id: "a:planted", k: "realm", note: "planted" }] }))).size).toBe(0)
+    expect(plant(`${goldens}/manifest.json`, edited((m) => ({ ...m, source: "planted", realmReliances: [] }))).size).toBe(0)
+    const { lean, all } = enumerateMutants(root, corpusFiles(root))
+    const keys = mutantKeys({ repo: root, root, corpus: lean, scope: scopeOf(lean), prog: program, mutantLean: MUTANT_LEAN, settings })
+    const { goldenVersion, schemaVersion } = JSON.parse(readFileSync(join(root, goldens, "manifest.json"), "utf8")) as Record<string, string>
+    for (const m of all.filter((x) => !synthetic(x))) expect(keys.inputs.shared[keys.keyOf(m, { escalated: false, node: "v0" }).shared]!["the versions of the TSIR"]).toBe(`${goldenVersion} ${schemaVersion}`)
+  })
+
+  it("the key is the digest of the text a run is given, which leaves out the assumptions and no other field, one that the schema gets later included", () => {
+    const { lean, all } = enumerateMutants(root, corpusFiles(root))
+    const keys = mutantKeys({ repo: root, root, corpus: lean, scope: scopeOf(lean), prog: program, mutantLean: MUTANT_LEAN, settings })
+    const mutant = all.find((m) => m.id.startsWith("apps/label-lattice.ts#"))!
+    const digest = (text: string): string => createHash("sha256").update(text).digest("hex").slice(0, 16)
+    expect(keys.inputs.program[keys.keyOf(mutant, { escalated: false, node: "v0" }).program]!["TSIR of apps/label-lattice.ts"]).toBe(digest(runGoldens(join(root, goldens)).get(LATTICE)!))
+
+    const dir = tempDir("tsl-drt-goldens-")
+    const textOf = (document: object): string => {
+      writeFileSync(join(dir, LATTICE), JSON.stringify(document))
+      return runGoldens(dir).get(LATTICE)!
+    }
+    const module = JSON.parse(readFileSync(join(root, goldens, LATTICE), "utf8")) as Record<string, unknown>
+    const fields = Object.keys((TsirModule as unknown as { readonly fields: object }).fields)
+    expect(Object.keys(module).sort()).toEqual([...fields].sort())
+    expect([...fields, "aFieldOfLater"].filter((field) => textOf({ ...module, [field]: "planted" }) === textOf(module))).toEqual(["assumptions"])
+  })
+
+  it("the gate is run on that text: the command reads the directory the run wrote", async () => {
+    const repo = tempDir("tsl-drt-cli-")
+    write(repo, "packages/cli/src/main.ts", 'import { writeFileSync } from "node:fs"\nwriteFileSync(`${process.argv[process.argv.indexOf("--out") + 1]}/pr.json`, JSON.stringify(process.argv))\n')
+    const { report } = await drtRun(repo, "/root", "/scratch", ["apps/a.ts"], { profile: "pr", seed: null, cases: null, tsir: "/copy" })
+    const argv = report as unknown as string[]
+    expect(argv[argv.indexOf("--tsir") + 1]).toBe("/copy")
   })
 
   it("the declarations of a module as the gate sees them, here the schema an argument is drawn from: its mutants", () => {
@@ -284,8 +331,11 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
    * the text decides. Some mutants of the second module are seen only by the nightly profile. `runs`: the PR runs on a changed tree. `during`: called at each of them. */
   const gate = (root: string, during: () => void = () => {}) => {
     const plain = (modules: readonly string[]): string => sources(root, modules).join("\0")
-    const state = { runs: 0 }
-    const drt = async (_repo: string, _root: string, dir: string, modules: readonly string[], args: { profile: string }) => {
+    const state = { runs: 0, raw: false, copies: new Set<string>() }
+    const drt = async (_repo: string, _root: string, dir: string, modules: readonly string[], args: { profile: string; tsir: string }) => {
+      // Every run, that of the unmutated tree and the nightly ones too, is given the copy the keys are made of.
+      state.copies.add(JSON.stringify([...runGoldens(args.tsir)]))
+      state.raw ||= readdirSync(args.tsir).some((name) => readFileSync(join(args.tsir, name), "utf8") !== runGoldens(args.tsir).get(name))
       const text = sources(dir, modules).join("\0")
       const mutated = text !== plain(modules)
       if (mutated) {
@@ -312,7 +362,7 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
     const lines: string[] = []
     const spies = (["log", "error"] as const).map((k) => vi.spyOn(console, k).mockImplementation((...a) => void lines.push(a.join(" "))))
     try {
-      return { code: await main(["--root", root, "--jobs", "2", ...argv], deps), runs: state.runs, text: lines.join("\n") }
+      return { code: await main(["--root", root, "--jobs", "2", ...argv], deps), runs: state.runs, copies: state.copies, raw: state.raw, text: lines.join("\n") }
     } finally {
       for (const spy of spies) spy.mockRestore()
     }
@@ -328,6 +378,8 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
     expect(first.code).toBe(0)
     const r = reportOf(root)
     expect(first.runs).toBe(reachable(r))
+    expect([...first.copies]).toEqual([JSON.stringify([...runGoldens(join(root, "fixtures/golden/tsir"))])])
+    expect(first.raw).toBe(false)
     // A result of the nightly profile depends on the nightly case count, and says so.
     const nightly = r.mutants.filter((m) => m.profile === "nightly")
     expect(nightly.length).toBeGreaterThan(0)

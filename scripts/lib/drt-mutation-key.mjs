@@ -6,9 +6,10 @@
  * - `mutation`: what the run does. The edit as text, the modules it runs, the declarations it is judged on, and the module
  *   of buggy definitions when the edit imports it.
  * - `program`: the inputs that differ from module to module. For each module of the run: its Lean files and those of the
- *   corpus modules it imports, its oracle and that oracle's entry in the table, its TSIR and the TSIR it refers to, its
+ *   corpus modules it imports, its oracle and that oracle's entry in the table, its TSIR and the TSIR it refers to as the
+ *   gate gets them (`drt-goldens.mjs`: without the assumptions, which no run is given), its
  *   declarations as the gate sees them, and its TypeScript with what that imports.
- * - `shared`: the inputs (nearly) every result has. The modules of `lean/TsLean` that the oracles import, `Shapes.lean`
+ * - `shared`: the inputs (nearly) every result has. The versions of the TSIR and of its goldens. The modules of `lean/TsLean` that the oracles import, `Shapes.lean`
  *   and `External.lean`, the frame of the table, the Lean version and the lake files, the harness (the code that runs and
  *   judges a mutant, with the value codec), the npm packages, Node, and the seed, the profile and the case count.
  *
@@ -23,12 +24,13 @@
  * answers (D-22, condition 1).
  */
 import { createHash } from "node:crypto"
-import { existsSync, readFileSync, readdirSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join, posix } from "node:path"
 import { load as parseYaml } from "js-yaml"
-import { readTsirGoldens } from "../../packages/cli/src/corpus.ts"
 import { corpusFunctions, profileCases } from "../../packages/cli/src/pipeline/drt-corpus.ts"
 import { CORPUS } from "../../packages/cli/src/pipeline/layout.ts"
+import { decodeGoldens, goldenFileName } from "../../packages/tsir/src/goldens.ts"
+import { runGoldens } from "./drt-goldens.mjs"
 
 const sha = (text) => createHash("sha256").update(text).digest("hex").slice(0, 16)
 /** The value of an input that is not there: its appearance is a change. */
@@ -155,20 +157,23 @@ const ofModule = /TsLeanCorpus\.(?:Oracle\.)?Apps\./
 /** The linking root without its lines of single modules: those are inputs of their module. */
 const oracleFrame = (text) => text.split("\n").filter((l) => !ofModule.test(l)).join("\n")
 
-/** The corpus as the gate sees it: each declaration as `corpusFunctions` gives it (without the absolute path), by module.
+/** The corpus as the gate sees it, read from the files a run is given ({@link runGoldens}): each declaration as `corpusFunctions` gives it (without the absolute path), by module.
  * Null when the root has no goldens. Computed once for one text of the goldens: it translates the corpus (about two
  * seconds). */
 const views = new Map()
 function gateView(root) {
   const dir = join(root, CORPUS.goldens)
   if (!existsSync(dir)) return null
-  const files = readdirSync(dir).filter((f) => f.endsWith(".json")).sort().map((f) => [f, readFileSync(join(dir, f), "utf8")])
-  const id = sha(JSON.stringify(files))
+  const files = runGoldens(dir)
+  const id = sha(JSON.stringify([...files]))
   if (!views.has(id)) {
-    const goldens = readTsirGoldens(dir)
+    const goldens = decodeGoldens({ list: () => [...files.keys()], read: (name) => {
+      if (!files.has(name)) throw new Error(`${join(dir, name)} is missing`)
+      return files.get(name)
+    } })
     const modules = goldens.modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
     const { functions } = corpusFunctions(modules, join(root, CORPUS.sourceRoot), { effects: "run" })
-    const texts = new Map(modules.map((m) => [m.path, JSON.stringify(m)]))
+    const texts = new Map(modules.map((m) => [m.path, files.get(goldenFileName(m.path))]))
     const declarations = new Map()
     for (const { modulePath: _absolute, ...f } of functions) declarations.set(f.module, [...(declarations.get(f.module) ?? []), f])
     views.set(id, {
@@ -176,6 +181,7 @@ function gateView(root) {
       texts,
       declarations,
       domains: goldens.manifest.schemaDomains ?? [],
+      versions: [goldens.manifest.goldenVersion, goldens.manifest.schemaVersion],
     })
   }
   return views.get(id)
@@ -260,7 +266,7 @@ export function mutantKeys({ repo, root, corpus, scope, prog, mutantLean, settin
   const libraryOf = memo((modules, buggy) => {
     const files = new Set(modules.replace(/^!/, "").split(" ").filter((m) => m !== "").flatMap(leanFilesOf))
     for (const f of leanClosure(read, [...leanImports(oracleFrame(read.text(ROOT_ORACLE) ?? "")), ...(buggy ? leanImports(mutantLean) : [])])) files.add(f)
-    return { ...hashes(read, [...files].filter((f) => !isCorpus(f))), [`${ROOT_ORACLE} without its modules`]: sha(oracleFrame(read.text(ROOT_ORACLE) ?? ABSENT)) }
+    return { ...hashes(read, [...files].filter((f) => !isCorpus(f))), [`${ROOT_ORACLE} without its modules`]: sha(oracleFrame(read.text(ROOT_ORACLE) ?? ABSENT)), "the versions of the TSIR": (gateView(root)?.versions ?? [ABSENT]).join(" ") }
   })
 
   /** The generated files of the synthetic program (every one its oracle is built from) and what it is made of. */

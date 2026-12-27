@@ -13,7 +13,9 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
+import { CORPUS } from "../../packages/cli/src/pipeline/layout.ts"
 import { outsideDrift } from "../../packages/drt/src/run.ts"
+import { writeRunGoldens } from "./drt-goldens.mjs"
 import { leanRunText } from "./lean-run.mjs"
 
 /** The Lean toolchain (D-12 L1: through the port), resolved on first use. */
@@ -88,11 +90,12 @@ const buildTree = async (dir) => {
  * or a `lean` was killed, the disk is full. That says nothing about the mutant. */
 const refusedByLean = (log) => /^error: \S+\.lean:\d+:\d+: /m.test(log)
 
-/** Run the real gate (this repository's `packages/cli`) on `modules` of the corpus under `root` against the oracle of `dir`. */
-function drtRun(repo, root, dir, modules, args) {
+/** Run the real gate (this repository's `packages/cli`) on `modules` of the corpus under `root` against the oracle of `dir`. It reads the TSIR
+ * from `args.tsir`, the copy the keys are made of. */
+export function drtRun(repo, root, dir, modules, args) {
   return new Promise((done) => {
     const out = mkdtempSync(join(tmpdir(), "tsl-drt-mutation-out-"))
-    const argv = ["--experimental-strip-types", "packages/cli/src/main.ts", "drt", "--root", root, "--profile", args.profile, "--oracle", join(dir, ".lake/build/bin/tsl-oracle"), "--no-build", "--out", out]
+    const argv = ["--experimental-strip-types", "packages/cli/src/main.ts", "drt", "--root", root, "--tsir", args.tsir, "--profile", args.profile, "--oracle", join(dir, ".lake/build/bin/tsl-oracle"), "--no-build", "--out", out]
     if (args.seed !== null) argv.push("--seed", args.seed)
     if (args.cases !== null) argv.push("--cases", args.cases)
     for (const m of modules) argv.push("--only", `v:${m}`)
@@ -284,7 +287,7 @@ async function runMutant(tools, repo, root, dir, mutant, byFile, scope, args, ba
  * Resolves to the results by mutant id, with the seed and the case count of the unmutated run of the corpus and of the
  * synthetic program (null: there was none), or to null when nothing could
  * be judged (the reason is printed). */
-export async function runMutants({ mutants: selected, repo, root, prog, mutantLean, byFile, scope, args, tools }) {
+export async function runMutants({ mutants: selected, repo, root, prog, mutantLean, byFile, scope, args: options, tools }) {
   const build = tools.build ?? buildTree
   const drt = tools.drt ?? drtRun
   const corpusSelected = selected.filter((m) => m.program !== "synthetic")
@@ -299,7 +302,10 @@ export async function runMutants({ mutants: selected, repo, root, prog, mutantLe
   }
   let baseline = null
   let syntheticBaseline = null
+  const tsir = mkdtempSync(join(tmpdir(), "tsl-drt-mutation-tsir-"))
+  const args = { ...options, tsir }
   try {
+    writeRunGoldens(join(root, CORPUS.goldens), tsir)
     // The null mutant: the unmutated scratch oracle must pass the gate, or no
     // kill means anything.
     let base = null
@@ -369,7 +375,7 @@ export async function runMutants({ mutants: selected, repo, root, prog, mutantLe
     const of = (report) => (report == null ? null : { seed: report.seed, casesPerFunction: report.casesPerFunction })
     return { results, corpus: of(baseline?.report), synthetic: of(syntheticBaseline) }
   } finally {
-    if (!args.keep) for (const dir of trees) rmSync(dir, { recursive: true, force: true })
-    else console.log(`drt-mutation: kept ${trees.join(", ")}`)
+    if (!args.keep) for (const dir of [tsir, ...trees]) rmSync(dir, { recursive: true, force: true })
+    else console.log(`drt-mutation: kept ${[tsir, ...trees].join(", ")}`)
   }
 }
