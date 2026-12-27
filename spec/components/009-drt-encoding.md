@@ -9,7 +9,7 @@
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.39 (2026-12-27): CCR-EL-429 — T-P6-352 (ADR-EL-014, TSL-S2): §4 *The constants of a record* (new). The record of a variant leaves its tag out, and so does each record its constants (EL-COMP-018), and the codec did not compare them: `{ _tag: "Q", v: 1 }` read at the variant `A` had the encoding of an `A`, so a model that was wrong in the tag alone agreed with Node, and Node was called with a variant that had no tag. The value now must have every constant, and a decoded or drawn one has them. No encoding of a value of its type changes. |
+> | Change History | 1.39 (2026-12-27): CCR-EL-429 — T-P6-352 (ADR-EL-014, TSL-S2): §4 *The constants of a record* (new). The record of a variant leaves its tag out, and so does each record its constants (EL-COMP-018), and the codec did not compare them: `{ _tag: "Q", v: 1 }` read at the variant `A` had the encoding of an `A`, so a model that was wrong in the tag alone agreed with Node, and Node was called with a variant that had no tag. The value now must have every constant, and a decoded or drawn one has them. No encoding of a value of its type changes. §8.7 *What a result holds for* (new; D-35, with the format `tsl-drt-mutation/1` of T-P6-402): the keys of the results of the harness mutation report, what a run repeats and what `--check-fresh` accepts; a report of the format `tsl-drt-mutation/0` is no longer accepted (K6). |
 > | Change History | 1.38 (2026-12-27): CCR-EL-425 — T-P6-279 (soundness; ADR-EL-014; EL-COMP-018 revision 1.17, `tsir/0.20`): §7.3, the encoding of a value thrown under the opaque carrier has each constant that a record's structure leaves out, at every depth. `throw [{ type: "a", v }]` and the same with `"b"` were one value in Lean and are two in Node. The typed encoder, the decoder and the wire form do not change. Tests: `packages/translate/test/throw-values.test.ts`, `packages/cli/test/drt-thrown-constants.test.ts` |
 > | Change History | 1.37 (2026-12-26): CCR-EL-406 — T-P6-277 (TSL-S3; ADR-EL-014; EL-COMP-005 revision 1.45, `tsir/0.19`): §8.7 states how an optional record field is drawn. A present key held `undefined` in half the cases whatever its type, so a right translation of a spread of `{ k?: T }` was reported as a divergence under `exactOptionalPropertyTypes`; it now holds `undefined` only where the declared type admits it. No encoding, bucket or equivalence changes |
 > | Change History | 1.36 (2026-12-26): CCR-EL-419 — T-P6-315 (ADR-EL-014, ADR-EL-010): §7.2 *A compiled answer and the model* (new) states what the DRT may conclude from the oracle's answer. Lean's compiler takes a `partial_fixpoint` for a function that always ends, and drops a call whose value is not used (Lean issue 16887, present in 4.34.0): the compiled code then answers where the generated definition is `none`. An agreement therefore says that the model gives this value or none. §8.6 names the blind spot. No answer, bucket or report key changes. |
@@ -1165,7 +1165,7 @@ of one `TsLean` definition to a buggy copy: number as `Nat` (subtraction,
 addition and negation saturating at 0, EV-04), code-point string order
 (EV-11), `Int.emod` for `%`, an off-by-one `slice` end, `includes` with
 strict NaN, `??` lowered like `||`, right-to-left `find`. The report
-`.reports/tsl/drt/mutation.json` (`tsl-drt-mutation/0`, no timings) states
+`.reports/tsl/drt/mutation.json` (`tsl-drt-mutation/1`, no timings) states
 each mutant's status: `killed` (with the first divergence and the case
 index that found it), `survived`, `uncompared` (in the unmutated run no
 case of the modules that can reach it is compared: every case is outside
@@ -1188,3 +1188,26 @@ entry that names no current mutant, fails the run. The score is killed /
 states the kill rate over every applicable non-equivalent mutant, with
 `uncompared` and `outside-only` counted as missed (they are the gate's
 coverage limits, not generator power).
+
+**What a result holds for (D-35).** Each result has a `key` of three hashes:
+`mutation` (the edit, and the modules and declarations of its run), `program`
+(what differs by module: the generated Lean of those modules and of the modules
+they import, their oracles, their TSIR, their declarations as the gate sees
+them, their TypeScript) and `shared` (what all results have: the modules of
+`lean/TsLean` that are imported, the frame of the oracle, the Lean version and
+the lake files, the harness with this codec, its npm packages, Node, the seed,
+the profile and the case count). `inputs` names every input behind each hash. A
+result is what the default run gives its mutant under the inputs its key names;
+the results need not come from one run. `claim` says so in the report, and
+`olderThanShared` lists the results that a run with `--scope program` kept
+although an input all results share had changed, with those inputs. The default
+run repeats the mutants whose key changed and those that ended in `error`, and
+keeps the others; `--all` repeats every one. An input that changes during a run
+stops it, and nothing is written.
+
+`--check-fresh` compares the key of every result with the current one, and
+fails on each that differs, on a report that is partial, failed or not of the
+default run, and on a report of another format. With `--scope program`, as
+check-step 86 runs it, a result that is older only than a shared input is
+counted and named and does not fail; before a phase exit and before a release
+the check without `--scope` MUST pass.
