@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-360, T-P6-361]
 human_gate: null
 touches:
+  - "packages/translate/test/conversion-point-guard.test.ts"
   - "packages/translate/src/expr/assume-cast.ts"
   - "packages/translate/src/expr/emit.ts"
   - "packages/translate/src/scope.ts"
@@ -92,3 +93,6 @@ The chain and the `!` share one nil in the emitted term, so a nil of the element
 
 ### 2026-12-27T13:02Z · obj-O1 · claimed with T-P6-384 (slice of O1)
 - The way: the `!` of a chain takes the receiver of its last link apart. A nil receiver skips the chain, as before; with a receiver that is there, a nil under the `!` is the same model failure as under a `!` outside a chain. A chain with no `!` is not touched. `touches` narrowed to that.
+
+### 2026-12-27T20:38Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
+- `touches`: the guard that lists who imports from `convert.ts`; `expr/assume-cast.ts` does now.

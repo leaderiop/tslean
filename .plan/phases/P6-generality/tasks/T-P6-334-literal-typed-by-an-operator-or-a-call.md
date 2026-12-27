@@ -11,6 +11,8 @@ priority: normal
 depends_on: [T-P6-263, T-P6-361]
 human_gate: null
 touches:
+  - "packages/translate/test/callee-option-unwrap.test.ts"
+  - "packages/translate/test/fixtures/callee-option-unwrap/input.ts"
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
   - "packages/front/src/lower/expr/landing.ts"
@@ -91,3 +93,6 @@ Since T-P6-263 a literal, a list, a conditional and a function that hold such a 
 
 ### 2026-12-27T20:16Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
 - `touches`: the mutation scope and its test, which list each source file of the front end; `callback-place.ts` is new.
+
+### 2026-12-27T20:38Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
+- `touches`: the test that expected `g && g(n)` to be refused; it is accepted now and gets rows.
