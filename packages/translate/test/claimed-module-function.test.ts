@@ -59,7 +59,7 @@ describe("a function of the module, read or called at another type than it is de
     const translation = translate(modules)
     expect([...translation.declarations].filter(([, d]) => d.status !== "emitted")).toEqual([])
     const functions = Object.entries(node).filter(([name, v]) => typeof v === "function" && !name.startsWith("constant")) as [string, (n: number) => number][]
-    expect([functions.length, functions.filter(([name]) => name.startsWith("lied")).length]).toEqual([58, 23])
+    expect([functions.length, functions.filter(([name]) => name.startsWith("lied")).length]).toEqual([68, 23])
     const guards = functions.flatMap(([name, f]) => [1, 2, 3].map((n) => guard(name, n, name.startsWith("lied") && n === 1 ? "model failure" : f(n))))
     const constants = Object.entries(node).filter(([, v]) => typeof v === "number").map(([name, v]) => `#guard ${name} == TsLean.JsNum.int ${v as number}`)
     expect(constants).toHaveLength(4)

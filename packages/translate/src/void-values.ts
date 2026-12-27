@@ -179,10 +179,14 @@ class KnownVoids {
     return { ...own, result: { k: "undef" } }
   }
 
-  /** `expr`, of a type that {@link #known} changed to `type`, with that type for each function literal it may be. */
+  /** `expr`, of a type that {@link #known} changed to `type`. Each function literal it may be gives `undefined` too, and keeps its own
+   * parameters: it may take fewer than its place says, or wider ones, and the flow into the place converts it. */
   #retyped(expr: TsirExpr, type: TsirType): TsirExpr {
     if (expr.type === type) return expr
-    if (expr.k === "lambda") return { ...expr, type } as TsirExpr
+    if (expr.k === "lambda") {
+      const own = unaliased(expr.type, this.#decls)
+      return (own.k === "fn" ? { ...expr, type: { ...own, result: { k: "undef" } } } : expr) as TsirExpr
+    }
     if (expr.k === "cond") return { ...expr, type, then: this.#retyped(expr.then, type), else: this.#retyped(expr.else, type) }
     if (expr.k === "assumeCast") return { ...expr, type, to: type, arg: this.#retyped(expr.arg, type) }
     return expr

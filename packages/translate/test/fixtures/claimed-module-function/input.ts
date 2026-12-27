@@ -155,3 +155,19 @@ export function carried(n: number): number { let s = 0; try { s = one(n, 2); s =
 export function carriedPassed(n: number): number { let s = n; try { s = s + takesTwo(one); s = s + takesTwo((a, b) => loud(a - 2, b)) } catch { s = s + 100 } return s }
 export function library(n: number): number { const xs = [n, 5, 2]; const ys = [...xs].sort(level); return ys.length + xs.reduce(one, 0) + xs.map(plain).length + (xs.map(plain)[1] ?? 0) }
 export function optionalConstant(n: number): number { return takesOptional(direct) + n }
+
+// ---- A function literal that gives nothing keeps its own parameters: its place may give it more, or only some of what it takes. ----
+type Take = (a: number) => void
+type TakeTwo = (a: number, b: string) => void
+export function voidOfNone(n: number): number { const g: (a: number) => void = () => {}; g(n); return g(n) === undefined ? n : 0 }
+export function voidOfNoneTyped(n: number): number { const g: Take = (): void => {}; g(n); return n + 1 }
+export function voidOfOne(n: number): number { let seen = 0; const xs: number[] = []; const g: TakeTwo = (a: number): void => { if (a > 1) return }; g(n, "x"); xs.push(n); seen += xs.length; return g(n, "y") === undefined ? seen + n : 0 }
+export function voidChosen(n: number): number { const g: Take = n > 1 ? ((a: number): void => { if (a > 2) return }) : ((): void => {}); g(n); return g(n) === undefined ? n + 2 : 0 }
+export function voidChosenNamed(n: number): number { const none = (): void => {}; const g: Take = n > 1 ? none : ((): void => {}); return g(n) === undefined ? n + 3 : 0 }
+export function voidCast(n: number): number { const g = (() => {}) as Take; return g(n) === undefined ? n + 4 : 0 }
+export function voidWider(n: number): number { const g: Take = (_a: number | string): void => {}; return g(n) === undefined ? n + 5 : 0 }
+export function voidOptional(n: number): number { const g: Take = (_a?: number): void => {}; return g(n) === undefined ? n + 6 : 0 }
+export function voidNested(n: number): number { const f = (): number => { const g: TakeTwo = () => {}; g(n, "x"); return n + 7 }; return f() }
+const nothingOf: Take = () => {}
+const nothingOfTwo: TakeTwo = (_a) => {}
+export function voidConstant(n: number): number { nothingOf(n); nothingOfTwo(n, "x"); return nothingOf(n) === undefined && nothingOfTwo(n, "y") === undefined ? n + 9 : 0 }
