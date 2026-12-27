@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
+import { degradedOf } from "../scripts/check-steps/71-census-freshness.mjs"
 import { WorkerStopped, requireEnded, workerResult } from "../scripts/lib/worker-result.mjs"
 
 /**
@@ -106,6 +107,11 @@ describe("tsl-census.mjs", () => {
       ["line.ts", 1, undefined],
     ])
     expect(run.stdout).toMatch(/fails\.ts degraded \(extraction-failed\): exit code 1, signal none, stderr:\n[^]*Error: the extraction of fails/)
+    // Check-step 71 prints this and not the rest of what the census says.
+    const degraded = degradedOf(run.stdout)
+    expect(degraded[0]).toMatch(/fails\.ts degraded \(extraction-failed\): exit code 1/)
+    expect(degraded.some((line) => line.trim() === "Error: the extraction of fails")).toBe(true)
+    expect(degraded.slice(1).every((line) => line.startsWith("    "))).toBe(true)
   })
 
   // `serverMisses`: the front end contains a failed query, so a killed server can leave answers that look whole.

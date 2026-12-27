@@ -81,6 +81,9 @@ function scratchRepo(dir) {
   }
 }
 
+/** What a replay printed of each module it lost: the line of the module and the indented stderr of its worker below it. */
+export const degradedOf = (stdout) => stdout.match(/^.* degraded \(.*(?:\n {4}.*)*/gm)?.flatMap((entry) => entry.split("\n")) ?? []
+
 function moduleDelta(committed, replay) {
   const rows = new Map()
   for (const m of committed.modules ?? []) rows.set(m.source, { before: m })
@@ -143,8 +146,7 @@ export function run() {
       }
       const replay = JSON.parse(fs.readFileSync(replayPath, "utf8"))
       fs.rmSync(replayPath)
-      const degraded = (census.stdout ?? "").split("\n").filter((line) => line.includes(" degraded ("))
-      return { replay, replayText: JSON.stringify(replay, null, 2) + "\n", degraded }
+      return { replay, replayText: JSON.stringify(replay, null, 2) + "\n", degraded: degradedOf(census.stdout) }
     }
     let result = replayOnce()
     if (result === undefined) return 1
