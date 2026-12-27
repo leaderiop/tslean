@@ -1678,7 +1678,7 @@ describe("D-19 (T-TRK-42): PROTOCOL §8.1 shared hubs and the exported list", ()
     const listLines = section81.split("\n").filter((line) => /^`[^`]+`(?: · `[^`]+`)+\.$/.test(line.trim()))
     expect(listLines).toHaveLength(1)
     const listed = [...listLines[0]!.matchAll(/`([^`]+)`/g)].map((match) => match[1])
-    expect(listed).toHaveLength(3)
+    expect(listed).toHaveLength(2)
     expect(HUBS).toEqual(listed)
   })
 
@@ -1697,7 +1697,7 @@ describe("D-19 (T-TRK-42): PROTOCOL §8.1 shared hubs and the exported list", ()
 })
 
 describe("D-19 (T-TRK-42): hub_exclusive validation", () => {
-  const hub = "packages/front/src/lower/expr.ts"
+  const hub = "packages/tsir/src/builtins/forms.ts"
 
   it("accepts an absent, empty or valid hub_exclusive in both roots", () => {
     expect(errorsOf(makePlan([{ id: "T-M0-01", touches: [hub], hub_exclusive: [hub] }], own({ id: "T-TRK-01", touches: ["a.ts"], hub_exclusive: [] })))).toEqual([])
@@ -1810,13 +1810,13 @@ describe("D-19 (T-TRK-42): shared hubs in eligibility, V8 and V10", () => {
 
   it("names each hub's active holders as k/2 or exclusive", () => {
     const root = makePlan(
-      [{ id: "T-M0-01", touches: [hub], ...active("p") }, { id: "T-M0-02", touches: ["packages/front/src/lower/expr.ts"], hub_exclusive: ["packages/front/src/lower/expr.ts"], ...active("r") }],
+      [{ id: "T-M0-01", touches: [hub], ...active("p") }, { id: "T-M0-02", touches: ["packages/tsir/src/builtins/forms.ts"], hub_exclusive: ["packages/tsir/src/builtins/forms.ts"], ...active("r") }],
       own({ id: "T-TRK-01", touches: [hub], ...active("q") }),
     )
     const section = eligibleNow(root)
     expect(section).toContain(`- \`${hub}\`: 2/${HUB_CAP} (T-M0-01, T-TRK-01)`)
-    expect(section).toContain("- `packages/front/src/lower/expr.ts`: exclusive (T-M0-02)")
-    expect(section).toContain(`- \`packages/tsir/src/builtins/forms.ts\`: 0/${HUB_CAP}`)
+    expect(section).toContain("- `packages/tsir/src/builtins/forms.ts`: exclusive (T-M0-02)")
+    expect(eligibleNow(makePlan([{ id: "T-M0-01", touches: [hub], ...active("p") }]))).toContain(`- \`packages/tsir/src/builtins/forms.ts\`: 0/${HUB_CAP}`)
   })
 
   it("V8: two open .tasks tasks sharing only a hub pass; a hub plus a non-hub file, or an exclusive hub, fail", () => {
@@ -1852,7 +1852,7 @@ describe("T-TRK-43: the split packages/front/src/types.ts is an ordinary file, n
 
   it("is not in HUBS", () => {
     expect(HUBS).not.toContain(types)
-    expect(HUBS).toHaveLength(3)
+    expect(HUBS).toHaveLength(2)
   })
 
   it("V8: two open .tasks tasks both listing it need a depends_on edge", () => {

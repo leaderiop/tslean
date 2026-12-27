@@ -76,7 +76,6 @@ export const REGENERATED = [
  * The front-end type mapper's entry file left the list on 2026-12-17 (T-TRK-43): T-P0-80 split it into per-concern
  * modules under `packages/front/src/types/`, and a task lists the module it edits. */
 export const HUBS = [
-  "packages/front/src/lower/expr.ts",
   "packages/tsir/src/builtins/forms.ts",
   "packages/translate/src/facade.ts",
 ]
