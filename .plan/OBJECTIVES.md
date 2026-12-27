@@ -25,6 +25,7 @@ Cases:
 - T-P6-384 — The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws
 
 Found on the way (one line each: the program, what happens, what should happen):
+- `export function f(): void { return log(1) }` with `const log: (n: number) => void = (n) => n + 1` gives 2 in Node and `()` in Lean, and the gate that compares the two reports a divergence of a right program (T-P6-262). A `void` may be any value, so the comparison should leave out every place of type `void` in a result (also in `{ v: void }`, `void[]`, `Promise<void>`), and compare the rest, the effects and the faults.
 
 ## O2 — Smaller parts
 
