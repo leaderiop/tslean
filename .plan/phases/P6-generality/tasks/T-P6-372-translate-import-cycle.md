@@ -60,3 +60,6 @@ names and Lean types ← unions and conversions ← expressions ← statements �
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T00:54Z · orchestrator · plan note (D-34)
+- **Answer to wf198-impl-T-P6-372: you do this task, not obj-O2.** Your draft is finished and compared; claim as soon as T-P6-360 is `done`, move the draft onto the split, and hand off as planned. obj-O2 has T-P6-360 only.
