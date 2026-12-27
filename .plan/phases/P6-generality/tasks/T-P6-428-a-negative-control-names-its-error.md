@@ -11,13 +11,17 @@ priority: normal
 depends_on: [T-P6-415]
 human_gate: null
 touches:
+  - "packages/cli/test/cross-module-ref.test.ts"
   - "packages/cli/test/lean-toolchain.test.ts"
-  - "packages/drt/test/unknown-carrier.test.ts"
+  - "packages/drt/test/**"
+  - "packages/front/test/adapter-effect.test.ts"
   - "packages/translate/test/**"
   - "scripts/check-lean-seam.mjs"
   - "scripts/lib/module-loads.mjs"
   - "spec/README.md"
   - "spec/process/definitions-of-done.md"
+  - "tests/differential/for-of-head.differential.test.ts"
+  - "tests/stryker-lean-skip.test.ts"
 kpis: []
 adrs: []
 evidence: []
