@@ -171,10 +171,10 @@ Cases:
 - T-P6-381 — `unifyAgainst` compares the same two types again for every member of a union: the inference of type arguments takes a time exponential in the depth of generic unions
 - T-P6-382 — A tuple type that mentions another twice is written out at every place: the TSIR type of a chain of tuple aliases has a size exponential in its depth
 - T-P6-388 — `claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end
+- T-P6-400 — The narrowing of a record inside a claimed type is written out on every path to it: the Lean text has a size exponential in the depth of the type
 
 Found on the way (one line each: the program, what happens, what should happen):
 
-- `elementNarrowing` of `translate/src/expr/element-narrowing.ts` writes the term of a record out on every path to it: a list of a record under n levels that each mention the next twice, filtered by a predicate that claims `v: number` of `v: number | undefined` at the end, gives 0.17 MB of Lean for 8 levels, 3.0 MB for 12 and 12.8 MB for 14 (found by T-P6-388). Each pair of records should be narrowed by one definition or `let`.
 - Of T-P6-382 the second half stays once T-P6-380 is in: the front end maps a tuple or a function type once, but TSIR and Lean still write out the tree (13 levels: 1.9 MB of TSIR).
 - A chain over an instantiation with an argument that does not map and that no field reads (`interface P<T> { readonly n: number }`, `P<any>` or `P<symbol>` under 12 levels of `type N<T> = readonly [M<T>, M<T>]`) is still mapped once per path: 69 629 reads of a type (57 342 before T-P6-380), where `P<number>` takes 136 (36 867 before). It should be mapped once: the name of `P<any>` drops a refusal, and `mappedOnce` keeps no answer whose mapping met one, whatever caused it.
 - `check-front-hygiene` keeps the test seams of `front/src/tsapi.ts` (`probeNativeReads`, `startCheckersWith`) out of the product by name, but a source outside the tests may import a helper of `packages/front/test/support` that uses one (`kept-checker.ts`, `lower-panic-sweep.ts`), and `scripts/**` is not read at all. Nothing does so today. A source that is no test should not import from a test directory (found by the review of T-P6-383).
