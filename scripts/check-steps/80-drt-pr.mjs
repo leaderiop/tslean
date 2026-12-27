@@ -18,7 +18,9 @@ export const title = "ts-lean drt --profile pr (DRT gate: Node vs the Lean oracl
  * T-P4-13 (EL-COMP-009 §8.6): the run is held to the committed PR report
  * (`--pin`): a declaration whose outside count of a reason rises above it
  * fails the gate, so a translation defect whose only effect is a model
- * failure is caught. A change that legitimately raises an outside count
+ * failure is caught. A declaration with more cases stopped early than the pin
+ * has fails too: a rise could be hidden in one (T-P6-408, `--full-limits`
+ * decides). A change that legitimately raises an outside count
  * re-pins by regenerating the report (`ts-lean drt --profile pr`, then commit
  * `.reports/tsl/drt/pr.json`) and justifies the rise in its handoff. */
 /** The committed PR report the run is held to (the outside pin). */

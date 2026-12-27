@@ -142,3 +142,12 @@ A case with no answer waits the limit (5 s) and is tried again on fresh processe
 - Deviations: the time of a process is now read with its threads and children at each request, about 32 µs for `tsl-oracle`.
 - Open: the comment of `scripts/check-steps/80-drt-pr.mjs` does not name the new reason to fail; the file is not in `touches`, and the help and the spec say it.
 - Next: read `processTime`, `OracleProcess.judge`, the `unscripted` branch of `classifyEffect` and `outsideDrift`.
+
+### 2026-12-27T17:30Z · obj-O7-rev-408 · second review: the code is approved, not merged yet
+- Read: the difference f2ee22a64..560a0de14. The three findings are repaired, and the pin fails on more cut cases than it has, as the coordinator decided.
+- `processTime` with descendants: a parent is read before its children, so a child that ends in between makes a reading too small, not too large. Where a reading is too small at the start of a request, the limit is too short by that child's time; that needs a wrapper whose child ends in those microseconds. Accepted.
+- 18 mutants, all killed: the 12 that lived in the first review (as the code is now) and six on the new code.
+- `endless-cases`, `effect-gate`, `run`, `mutation` → 102 passed; `drt-gate` → 46 passed; `drt --profile pr --jobs 2 --pin` → the bytes of `pr.json`, 142 held, 0 rises.
+- Repaired here: the comment of `scripts/check-steps/80-drt-pr.mjs` names the new reason to fail (added to `touches`).
+- Not run: the pre-merge gate of §9.2.
+- Next: the rebase and the gate, in the train that makes the mutation results older and before the complete run.
