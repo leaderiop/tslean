@@ -55,20 +55,19 @@ describe("every remaining emission invariant of the translator is real (T-OUT-08
   })
 
   it("refusal.ts assertNever: a node kind the schema does not have is an internal error, never a dropped node (D-05 Decision 1)", () => {
-    expect(() => translateOne({ expr: e({ k: "bogusKind" }) })).toThrow('ts-lean internal error: no emission for TSIR expression "bogusKind"')
-    expect(() => translateOne({ stmts: [stmt({ k: "bogusKind" })] })).toThrow('ts-lean internal error: no emission for TSIR statement "bogusKind"')
-    // `held-types.ts` is the first reader of a program, and names the node itself: a later stage that does is no guard of it
-    const pass = (...body: TsirStmt[]) => () => atHeldTypes([moduleOf("input.ts", { functions: [functionOf("input.ts", "f", { result: NUM, body })] })])
-    expect(pass(stmt({ k: "return", value: e({ k: "bogusKind" }) }))).toThrow('ts-lean internal error: no emission for TSIR expression "bogusKind"')
-    expect(pass(stmt({ k: "bogusKind" }))).toThrow('ts-lean internal error: no emission for TSIR statement "bogusKind"')
-    // inside another node: a statement of a branch, an operand, a source of a literal, the base of a place
-    expect(() => translateOne({ stmts: [stmt({ k: "if", cond: e({ k: "lit", value: true }, { k: "bool" }), then: [stmt({ k: "bogusKind" })], else: [] })] })).toThrow('ts-lean internal error: no emission for TSIR statement "bogusKind"')
-    expect(() => translateOne({ expr: e({ k: "num", op: "neg", args: [e({ k: "bogusKind" })] }) })).toThrow('ts-lean internal error: no emission for TSIR expression "bogusKind"')
-    expect(() => translateOne({ expr: merge(ref("Out"), { k: "bogusKind" }) }, { types: [OUT] })).toThrow('ts-lean internal error: no emission for object source "bogusKind"')
-    const assign = (target: unknown): TsirStmt => stmt({ k: "assign", target, value: num(1) })
-    for (const target of [{ k: "bogusKind" }, { k: "field", base: { k: "bogusKind" }, name: "p" }]) {
-      expect(() => translateOne({ stmts: [assign(target)] })).toThrow('ts-lean internal error: no emission for assignment place "bogusKind"')
+    // `void-values.ts` is the first reader of a program, and its walk names the node. `held-types.ts` reads what it gives, and names the
+    // node itself: a later stage that does is no guard of it.
+    const refused = (what: string, body: TsirStmt[], types: TsirTypeDecl[] = []): void => {
+      expect(() => translateOne({ stmts: body }, { types })).toThrow(/^ts-lean internal error: .*"?bogusKind"/)
+      expect(() => atHeldTypes([moduleOf("input.ts", { types, functions: [functionOf("input.ts", "f", { result: NUM, body })] })])).toThrow(`ts-lean internal error: no emission for ${what} "bogusKind"`)
     }
+    refused("TSIR expression", [stmt({ k: "return", value: e({ k: "bogusKind" }) })])
+    refused("TSIR statement", [stmt({ k: "bogusKind" })])
+    // inside another node: a statement of a branch, an operand, a source of a literal, the base of a place
+    refused("TSIR statement", [stmt({ k: "if", cond: e({ k: "lit", value: true }, { k: "bool" }), then: [stmt({ k: "bogusKind" })], else: [] })])
+    refused("TSIR expression", [stmt({ k: "return", value: e({ k: "num", op: "neg", args: [e({ k: "bogusKind" })] }) })])
+    refused("object source", [stmt({ k: "return", value: merge(ref("Out"), { k: "bogusKind" }) })], [OUT])
+    for (const target of [{ k: "bogusKind" }, { k: "field", base: { k: "bogusKind" }, name: "p" }]) refused("assignment place", [stmt({ k: "assign", target, value: num(1) })])
   })
 
   it("stmt.ts: a `return` in a `for` update (an inline frame) has no Lean jump; the front lowers only expressions there", () => {

@@ -32,7 +32,7 @@ const nums = (xs: readonly number[]): string => `[${xs.map(num).join(", ")}]`
 const numss = (xss: readonly (readonly number[])[]): string => `[${xss.map(nums).join(", ")}]`
 const numsss = (xsss: readonly (readonly (readonly number[])[])[]): string => `[${xsss.map(numss).join(", ")}]`
 const strss = (xss: readonly (readonly string[])[]): string => `[${xss.map((xs) => `[${xs.map((x) => `(TsLean.JsString.ofUtf16 ${JSON.stringify(x)})`).join(", ")}]`).join(", ")}]`
-const ok = (call: string, expected: string): string => `#guard (match (${call}).run with | some (.ok v) => v == ${expected} | _ => false)`
+const ok = (call: string, expected: string): string => `#guard (match (${call} : TsLean.JsResult Empty _).run with | some (.ok v) => v == ${expected} | _ => false)`
 
 function program(mod: TsirModule, guards: readonly string[]): string {
   const header = HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
