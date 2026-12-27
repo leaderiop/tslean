@@ -904,7 +904,7 @@
     {
       "stage": "extract",
       "code": "TSL-E103",
-      "construct": "union of primitive members",
+      "construct": "union of object, primitive members",
       "class": "construct",
       "declarations": 2,
       "diagnostics": 2,
@@ -914,7 +914,7 @@
       "examples": {
         "zod@ca42965": {
           "decl": "t:src/ZodError.ts#ZodInvalidUnionDiscriminatorIssue",
-          "message": "interface ZodInvalidUnionDiscriminatorIssue is refused, field options: The union is not discriminated: string | number | bigint | symbol | false | true"
+          "message": "interface ZodInvalidUnionDiscriminatorIssue is refused, field options: The union is not discriminated: type Primitive is refused by its module src/helpers/typeAliases.ts: The union is not discriminated: string | number | symbol | bigint | false | true"
         }
       },
       "rank": 21
@@ -1192,7 +1192,7 @@
     {
       "stage": "extract",
       "code": "TSL-E103",
-      "construct": "union of object, primitive members",
+      "construct": "union of primitive members",
       "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
@@ -1201,8 +1201,8 @@
       },
       "examples": {
         "zod@ca42965": {
-          "decl": "t:src/types.ts#ArrayKeys",
-          "message": "The union is not discriminated: number | \"at\" | \"concat\" | \"copyWithin\" | \"entries\" | \"every\" | \"fill\" | \"filter\" | \"find\" | \"findIndex\" | \"findLast\" | \"findLastIndex\" | \"flat\" | \"flatMap\" | \"forEach\" | \"includes\" | \"indexOf\" | \"join\" | \"keys\" | \"lastIndexOf\" | \"length\" | \"map\" | \"pop\" | \"push\" | \"reduce\" | \"reduceRight\" | \"reverse\" | \"shift\" | \"slice\" | \"some\" | \"sort\" | \"splice\" | \"toLocaleString\" | \"toReversed\" | \"toSorted\" | \"toSpliced\" | \"toString\" | \"unshift\" | \"values\" | \"with\" | unique symbol | unique symbol"
+          "decl": "t:src/helpers/typeAliases.ts#Primitive",
+          "message": "The union is not discriminated: string | number | symbol | bigint | false | true"
         }
       },
       "rank": 37

@@ -103,7 +103,7 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 18 | extract | TSL-E100 | `any` reached through another declaration | 2 | 2 | 1 | 0 | 0 | 2 |
 | 19 | extract | TSL-E100 | implicit `any` of a variable declared without a type <name> an initializer | 2 | 2 | 1 | 2 | 0 | 0 |
 | 20 | extract | TSL-E103 | union of intersection members | 2 | 2 | 1 | 0 | 0 | 2 |
-| 21 | extract | TSL-E103 | union of primitive members | 2 | 2 | 1 | 0 | 0 | 2 |
+| 21 | extract | TSL-E103 | union of object, primitive members | 2 | 2 | 1 | 0 | 0 | 2 |
 | 22 | extract | TSL-E107 | Class types are outside the verified subset | 2 | 2 | 1 | 0 | 0 | 2 |
 | 23 | extract | TSL-E108 | intersection with a non-object member | 2 | 2 | 1 | 0 | 0 | 2 |
 | 24 | extract | TSL-E121 | class <name> member is a mutable field | 2 | 2 | 1 | 0 | 0 | 2 |
@@ -119,7 +119,7 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 34 | extract | TSL-E313 | `Date#setMonth` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
 | 35 | extract | TSL-E313 | `Date#setUTCFullYear` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
 | 36 | extract | TSL-E309 | calendarDiff hands the parameter `<name>` to the function <name> `<name>`, whose body is not in the program | 1 | 3 | 1 | 0 | 1 | 0 |
-| 37 | extract | TSL-E103 | union of object, primitive members | 1 | 1 | 1 | 0 | 0 | 1 |
+| 37 | extract | TSL-E103 | union of primitive members | 1 | 1 | 1 | 0 | 0 | 1 |
 | 38 | extract | TSL-E115 | tuple with a rest member | 1 | 1 | 1 | 0 | 0 | 1 |
 | 39 | extract | TSL-E115 | tuple with an optional member | 1 | 1 | 1 | 0 | 1 | 0 |
 | 40 | extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 1 | 0 | 0 | 1 |
