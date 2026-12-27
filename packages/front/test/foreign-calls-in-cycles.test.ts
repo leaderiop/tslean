@@ -1,0 +1,184 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterAll, describe, expect, it } from "vitest"
+import type { TsirFunction, TsirProgram } from "@ts-lean/tsir"
+import { EFFECT_APPLICATIONS } from "../src/adapters/effect.ts"
+import { extractProgram } from "../src/extract.ts"
+import { foreignWriteAssumptions } from "../src/foreign-writes.ts"
+
+/** T-P6-302: whether a function of the program runs code the program does not show, and whether it keeps a function it is given, is found
+ * once for each function (EL-COMP-007 §9). An answer found while a caller was still open would hide what the caller reaches; the time
+ * was cubic in the length of a chain of calls while each question walked the chain again. */
+const dirs: string[] = []
+afterAll(() => {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+})
+async function programOf(files: Readonly<Record<string, string>>): Promise<TsirProgram> {
+  const dir = mkdtempSync(join(tmpdir(), "tslean-foreign-"))
+  dirs.push(dir)
+  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, `${name}.ts`), text)
+  const { program, outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+  expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
+  return program
+}
+/** The functions `ask…` of each file with an entry, by file. */
+function withEntry(program: TsirProgram): Readonly<Record<string, readonly string[]>> {
+  const found = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, () => undefined)
+  return Object.fromEntries(program.modules.map((m) => [m.path.replace(/\.ts$/, ""), [...new Set((found.get(m.path) ?? []).map((a) => /^a:unwritten\.(.*)\.\d+$/.exec(a.id)![1]!))].filter((name) => name.startsWith("ask")).sort()]))
+}
+
+const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i)
+const TYPES = "interface V { v: number }\ninterface Box { run: () => void }\nfunction nop(): void {}\n"
+/** `ask<i>` reads `o` again after the member `i` has run: it has an entry when that ran code the program does not show. The one in
+ * `first` is asked first. */
+const askers = (size: number, first: number, call: (i: number) => string): string =>
+  range(size).map((at) => (first + at) % size).map((i) => `export function ask${i}(o: V, b: Box, g: () => void): number { const x = o.v; ${call(i)}; return o.v - x }\n`).join("")
+/** Each member of a cycle of `size` calls the next one. `at`: the one that also does `does`. */
+const ring = (size: number, at: number, does: string): string =>
+  range(size).map((i) => `function c${i}(b: Box, g: () => void, k: number): void { if (k > 0) c${(i + 1) % size}(b, g, k - 1)${i === at ? `; ${does}` : ""} }\n`).join("")
+const OWN = "const r = b.run; r()"
+
+describe("foreign code reached through functions that call each other", () => {
+  it("in any member, whichever is asked first: every member reaches it", async () => {
+    const files: Record<string, string> = {}
+    for (const size of [2, 3]) for (const at of range(size)) for (const first of range(size)) for (const before of [true, false]) {
+      const asks = askers(size, first, (i) => `c${i}(b, nop, 3)`)
+      files[`c${size}${at}${first}${before ? "b" : "a"}`] = TYPES + (before ? asks : "") + ring(size, at, OWN) + (before ? "" : asks)
+    }
+    const found = withEntry(await programOf(files))
+    expect(Object.keys(found)).toHaveLength(26)
+    for (const [file, names] of Object.entries(found)) expect([file, names]).toEqual([file, range(Number(file[1])).map((i) => `ask${i}`)])
+  }, 120_000)
+
+  it("through a parameter: only for a caller that hands foreign code over", async () => {
+    const files: Record<string, string> = {}
+    for (const size of [2, 3]) for (const at of range(size)) for (const first of range(size)) for (const [name, given] of [["g", "g"], ["n", "nop"], ["l", "() => { g() }"], ["m", "() => { nop() }"]] as const) {
+      files[`c${size}${at}${first}${name}`] = TYPES + ring(size, at, "g()") + askers(size, first, (i) => `c${i}(b, ${given}, 3)`)
+    }
+    for (const [file, names] of Object.entries(withEntry(await programOf(files)))) {
+      expect([file, names]).toEqual([file, "gl".includes(file[4]!) ? range(Number(file[1])).map((i) => `ask${i}`) : []])
+    }
+  }, 120_000)
+
+  it("two cycles that share a function, a parameter that goes round in another place, and a function that hands itself over", async () => {
+    const program = await programOf({
+      // c0 <-> c1 <-> c2, and only c2 runs it.
+      shared: `${TYPES}function c0(b: Box, k: number): void { if (k > 0) c1(b, k - 1) }
+function c1(b: Box, k: number): void { if (k > 0) c0(b, k - 1); if (k > 1) c2(b, k - 1) }
+function c2(b: Box, k: number): void { if (k > 0) c1(b, k - 1); ${OWN} }
+${askers(3, 0, (i) => `c${i}(b, 3)`)}`,
+      // Only its second parameter is called, and the first gets there.
+      turned: `${TYPES}function c0(p: () => void, q: () => void, k: number): void { if (k > 0) c1(q, p, k - 1) }
+function c1(p: () => void, q: () => void, k: number): void { if (k > 0) c0(p, q, k - 1); q() }
+${askers(2, 1, (i) => `c${i}(g, nop, 3)`)}`,
+      itself: `${TYPES}function c0(p: () => void, k: number): void { if (k > 0) c0(() => { c0(p, k - 1) }, k - 1); p() }
+function c1(b: Box, p: () => void, k: number): void { if (k > 0) c1(b, () => { c1(b, nop, k - 1) }, k - 1); if (k > 5) c2(b, k) }
+function c2(b: Box, k: number): void { c1(b, nop, k); ${OWN} }
+export function ask0(o: V, g: () => void): number { const x = o.v; c0(g, 3); return o.v - x }
+export function ask1(o: V, b: Box): number { const x = o.v; c1(b, nop, 3); return o.v - x }`,
+    })
+    expect(withEntry(program)).toEqual({ shared: ["ask0", "ask1", "ask2"], turned: ["ask0", "ask1"], itself: ["ask0", "ask1"] })
+  }, 120_000)
+
+  it("found after the functions that call one another were looked at: each of them has it", async () => {
+    const LATE = `const fns = new Map<string, () => void>()\nfunction z(): void { const r = fns.get("a"); if (r !== undefined) r() }\nfunction y(p: () => void): void { p() }\n`
+    const ask = (name: string, call: string): string => `export function ask${name}(o: V, g: () => void): number { const x = o.v; ${call}; return o.v - x }\n`
+    const program = await programOf({
+      // c1 and c2 wait for c0, and c0 for z.
+      two: `${TYPES}${LATE}function c0(k: number): void { z(); if (k > 0) c1(k - 1); if (k > 1) c2(k - 1) }
+function c1(k: number): void { if (k > 0) c0(k - 1) }
+function c2(k: number): void { if (k > 0) c0(k - 1) }
+${ask("0", "c0(3)")}${ask("1", "c1(3)")}${ask("2", "c2(3)")}`,
+      // The function that is handed over calls the one that hands it over; `c` hands it over too.
+      value: `${TYPES}${LATE}let n = 3\nfunction a(): void { z(); y(q) }
+function q(): void { if (n > 0) a() }
+function c(): void { y(q) }
+${ask("A", "a()")}${ask("C", "c()")}`.replace("let n = 3", "const n: number = 3"),
+      // What a function of the program hands over itself, and what it leaves out.
+      handed: `${TYPES}${LATE}function own(): void { y(() => { z() }) }
+function harmless(): void { y(() => { nop() }) }
+function opt(p?: () => void): void { if (p !== undefined) p() }
+function left(): void { opt() }
+${ask("Own", "own()")}${ask("Harmless", "harmless()")}${ask("Left", "left()")}`,
+    })
+    expect(withEntry(program)).toEqual({ two: ["ask0", "ask1", "ask2"], value: ["askA", "askC"], handed: ["askLeft", "askOwn"] })
+  }, 120_000)
+})
+
+describe("a function that functions which call each other are given", () => {
+  /** `ask<i>` hands a literal that reads `o` to the member `i`: kept, it is called at a later time, and has an entry. */
+  const ringOf = (size: number, at: number, does: string): string =>
+    range(size).map((i) => `function c${i}(h: () => number, xs: (() => number)[], k: number): number { ${i === at ? does : ""} return k > 0 ? c${(i + 1) % size}(h, xs, k - 1) : h() }\n`).join("")
+  const asks = (size: number, first: number): string => range(size).map((i) => (first + i) % size).map((i) => `export const ask${i} = (o: V): number => c${i}(() => o.v, [], 3)\n`).join("")
+
+  it("is kept when any member keeps it, whichever is asked first, and not when all only call it or hand it on", async () => {
+    const files: Record<string, string> = {}
+    for (const size of [2, 3]) for (const first of range(size)) {
+      for (const at of range(size)) files[`k${size}${at}${first}`] = TYPES + ringOf(size, at, "const all = [h]; if (k > 5) return all.length;") + asks(size, first)
+      files[`n${size}x${first}`] = TYPES + ringOf(size, -1, "") + asks(size, first)
+    }
+    for (const [file, names] of Object.entries(withEntry(await programOf(files)))) {
+      expect([file, names]).toEqual([file, file[0] === "k" ? range(Number(file[1])).map((i) => `ask${i}`) : []])
+    }
+  }, 120_000)
+
+  it("is kept through a function that is asked about later, and at a place the function has no parameter for, and not by a member that calls it", async () => {
+    const program = await programOf({
+      later: `${TYPES}${ringOf(2, 1, "const all = [h]; if (k > 5) return all.length;")}function outer(h: () => number): number { return c0(h, [], 1) }
+${asks(2, 0)}export const askOuter = (o: V): number => outer(() => o.v)`,
+      rest: `${TYPES}function rest(k: number, ...hs: (() => number)[]): number { return k + hs.length }
+export const askRest = (o: V): number => rest(1, () => 1, () => o.v)`,
+      member: `${TYPES}function each(h: (n: number) => number): number { return [1, 2].map(h).length }
+export const askEach = (o: V): number => each((n) => o.v + n)`,
+    })
+    expect(withEntry(program)).toEqual({ later: ["ask0", "ask1", "askOuter"], rest: ["askRest"], member: [] })
+  }, 120_000)
+})
+
+describe("the work grows with the program, not with the length of a chain of calls", () => {
+  const chain = (of: (i: number, next: string | undefined) => string) => (n: number): string => TYPES + range(n).map((i) => `${of(i, i === 0 ? undefined : `f${i - 1}`)}\n`).join("")
+  const SHAPES: Readonly<Record<string, (n: number) => string>> = {
+    "each calls the previous one": chain((i, next) => `export const f${i} = (n: number): number => ${next === undefined ? "n" : `${next}(n) + 1`}`),
+    "each hands a function on": chain((i, next) => `export const f${i} = (g: () => number): number => ${next ?? ""}${next === undefined ? "g()" : "(g)"}`),
+    "each hands an object and a function on, and stands before the one it calls": (n) => TYPES + range(n).map((i) => `export function f${i}(o: V, g: (o: V) => void): number { ${i === n - 1 ? "g(o)" : `f${i + 1}(o, g)`}; return o.v }\n`).join(""),
+    "each calls two others": chain((i) => `export const f${i} = (g: () => number): number => ${i < 2 ? "g()" : `f${i - 1}(g) + f${i - 2}(g)`}`),
+    "a literal is handed down": chain((i, next) => `const f${i} = (g: () => number): number => ${next === undefined ? "g()" : `${next}(g)`}\nexport const h${i} = (o: V): number => f${i}(() => o.v)`),
+  }
+  /** How often the parameters of a function are read, up to `most`: a walk that starts again at each call is stopped there. */
+  const reads = (program: TsirProgram, most: number): number => {
+    let count = 0
+    const read = (fn: TsirFunction) => (): TsirFunction["params"] => {
+      if (count++ >= most) throw new Error(`the parameters of the functions are read more than ${most} times`)
+      return fn.params
+    }
+    const counted = (fn: TsirFunction): TsirFunction => Object.defineProperty({ ...fn }, "params", { enumerable: true, get: read(fn) })
+    foreignWriteAssumptions({ ...program, modules: program.modules.map((m) => ({ ...m, functions: m.functions.map(counted) })) }, EFFECT_APPLICATIONS, () => undefined)
+    return count
+  }
+  it.each(Object.entries(SHAPES))("%s", async (_, source) => {
+    const small = reads(await programOf({ index: source(25) }), 2500)
+    expect(small).toBeGreaterThan(25)
+    reads(await programOf({ index: source(100) }), 5 * small)
+  }, 120_000)
+
+  it("a chain of 2,000 calls needs no stack of that depth, in either order", async () => {
+    const program = await programOf({ down: chain((i, next) => `function f${i}(b: Box, g: () => void): void { ${next === undefined ? OWN : `${next}(b, g)`} }`)(2000) + askers(1, 0, () => "f1999(b, g)") })
+    expect(withEntry(program)).toEqual({ down: ["ask0"] })
+    const reversed = { ...program, modules: program.modules.map((m) => ({ ...m, functions: [...m.functions].reverse() })) }
+    expect(withEntry(reversed)).toEqual({ down: ["ask0"] })
+  }, 120_000)
+
+  it("nor does a chain of 8,000 functions that each answer what the next one answers, and what it answers is known", async () => {
+    // One link is extracted, and the others are copies of it: the front end itself takes a time that grows with the square here.
+    const answers = (last: string): string => `${TYPES}export function ask(o: V, g: () => void): number { const a = f1000(o); g(); return a.v }\nfunction f1000(o: V): V { return f1001(o) }\nfunction f1001(o: V): V { return ${last} }\n`
+    const program = await programOf({ own: answers("{ v: 1 }"), given: answers("o") })
+    const longer = { ...program, modules: program.modules.map((m) => {
+      const [link, last] = ["f1000", "f1001"].map((name) => JSON.stringify(m.functions.find((fn) => fn.name === name)))
+      const links = range(8000).map((i) => JSON.parse(link!.replaceAll("f1001", `f${1001 + i}`).replaceAll("f1000", `f${1000 + i}`)) as TsirFunction)
+      return { ...m, functions: [...m.functions.filter((fn) => fn.name === "ask"), ...links, JSON.parse(last!.replaceAll("f1001", "f9000")) as TsirFunction] }
+    }) }
+    expect(withEntry(longer)).toEqual({ own: [], given: ["ask"] })
+  }, 120_000)
+})

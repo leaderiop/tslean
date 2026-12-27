@@ -117,7 +117,8 @@ export class Reach {
       if ("body" in decl) this.#anyone(decl, this.#out)
       else this.#constant(id).add({ to: this.#out, body: null, how: gives(decl) })
     }
-    for (let grown = true; grown; ) {
+    // Each round goes the other way: a chain of calls is known after two of them, whichever end of it is written first.
+    for (let grown = true; grown; this.#calls.reverse()) {
       this.#known = new Map()
       grown = false
       for (const call of this.#calls) if (call()) grown = true

@@ -90,9 +90,27 @@ interface Runs {
   readonly params: ReadonlySet<number>
   readonly calls: readonly ProgramCall[]
 }
+/** What a body runs with all it calls: code the program does not show, whatever it is given, and the parameters of its declaration. */
+interface Foreign {
+  foreign: boolean
+  readonly params: Set<number>
+}
+/** A function of the program, at the parameter it is handed something at. */
+interface Handed {
+  readonly to: TsirFunction
+  readonly at: number
+}
+/** What a function does with a parameter that is a function, besides calling it. */
+interface ParamUse {
+  /** It has another use of it: it stores, answers or captures it, or gives it to code outside. */
+  kept: boolean
+  readonly handed: Handed[]
+}
+const keep = (use: ParamUse | undefined): void => {
+  if (use !== undefined) use.kept = true
+}
 /** The id of a value that is got where `e` is. */
 const placeOf = (e: TsirExpr): string => `${e.span.start}:${e.span.end}`
-const isParam = (e: TsirExpr, param: TsirParam): boolean => e.k === "var" && e.ref === param.id
 
 /** How code that is no part of the program reaches a declaration by its name, or `undefined`. `kept`: the declarations of its module that
  * are in the program. The TSIR does not say: `exported` is only the keyword on the declaration, and a refused one has left. */
@@ -119,6 +137,17 @@ export function foreignWriteAssumptions(program: TsirProgram, library: LibraryAp
   return out
 }
 
+/** So many declarations wait for the summary of another one on the stack at most. */
+const MOST_OPENED = 100
+/** The summary of `decl` is to be found out before those that wait for it. */
+class TooDeep extends Error {
+  readonly decl: Decl
+  constructor(decl: Decl) {
+    super(`the summary of ${decl.id} is needed`)
+    this.decl = decl
+  }
+}
+
 /** What the declarations of a program share. */
 class Analysis {
   readonly library: LibraryApplications
@@ -126,7 +155,12 @@ class Analysis {
   readonly #types: ReturnType<typeof typeTable>
   readonly #decls = new Map<string, Decl>()
   readonly #summaries = new Map<string, Summary | "open">()
+  /** The declarations whose summary is being found out on this stack; `undefined`: none. */
+  #opened: Set<string> | undefined
   readonly #runs = new Map<Body, Runs>()
+  readonly #foreign = new Map<Body, Foreign>()
+  readonly #uses = new Map<TsirFunction, readonly ParamUse[]>()
+  readonly #keeps = new Map<TsirFunction, boolean[]>()
   /** The declarations code outside the program reaches by their name, with how. */
   readonly #byName = new Map<string, string>()
   readonly #reach: Reach
@@ -162,9 +196,35 @@ class Analysis {
   summary(decl: Decl): Summary {
     const known = this.#summaries.get(decl.id)
     if (known !== undefined && known !== "open") return known
+    if (this.#opened !== undefined) return this.#summarize(decl, this.#opened)
+    // A chain of calls can be longer than the stack is deep: the one that is too deep is followed first, with the others still open, and
+    // then what waits for it again.
+    const waiting = [{ decl, opened: new Set<string>() }]
+    try {
+      for (let next = waiting.at(-1); next !== undefined; next = waiting.at(-1)) {
+        for (const id of next.opened) if (this.#summaries.get(id) === "open") this.#summaries.delete(id)
+        next.opened.clear()
+        this.#opened = next.opened
+        try {
+          this.#summarize(next.decl, next.opened)
+          waiting.pop()
+        } catch (failure) {
+          if (!(failure instanceof TooDeep)) throw failure
+          waiting.push({ decl: failure.decl, opened: new Set() })
+        }
+      }
+    } finally {
+      this.#opened = undefined
+    }
+    return this.#summaries.get(decl.id) as Summary
+  }
+  #summarize(decl: Decl, opened: Set<string>): Summary {
+    if (opened.size >= MOST_OPENED) throw new TooDeep(decl)
+    opened.add(decl.id)
     this.#summaries.set(decl.id, "open")
     const summary = new Reader(this, decl).run()
     this.#summaries.set(decl.id, summary)
+    opened.delete(decl.id)
     return summary
   }
 
@@ -239,28 +299,60 @@ class Analysis {
 
   /** Whether running a body can run code the program does not show, in it or in a function of the program it calls. `given`: which of
    * the parameters of its declaration hold such code; any other function is judged where the caller has it. */
-  runsForeign(source: Known, given: (param: number) => boolean = () => true, open: ReadonlySet<string> = new Set()): boolean {
-    const { foreign, params, calls } = this.#runsOf(source)
-    if (foreign || [...params].some(given)) return true
-    return calls.some((call) => {
-      const at = `${call.at.start}:${call.at.end} ${call.scope.owner} ${call.args.map((_, i) => Number(this.#handsForeign(call, i, given, open))).join("")}`
-      return !open.has(at) && this.runsForeign(call.of, (i) => this.#handsForeign(call, i, given, open), new Set([...open, at]))
-    })
-  }
-  /** Whether the function a call hands over at `i` can be, or run, code the program does not show. */
-  #handsForeign({ args, scope }: ProgramCall, i: number, given: (param: number) => boolean, open: ReadonlySet<string>): boolean {
-    const arg = args[i]
-    if (arg === undefined) return true
-    const param = this.#paramOf(arg, scope)
-    return param !== undefined ? given(param) : this.canRunForeign(arg, scope, open)
+  runsForeign(source: Known, given: (param: number) => boolean = () => true): boolean {
+    const { foreign, params } = this.#foreignOf(source)
+    return foreign || [...params].some(given)
   }
   /** Whether a function value can be, or run, code the program does not show. */
-  canRunForeign(value: TsirExpr, scope: Scope, open: ReadonlySet<string> = new Set()): boolean {
-    return this.origins.of(value, scope).some((source) => {
-      if (source === "unknown") return true
-      const at = `${value.span.start}:${value.span.end} ${scope.owner}`
-      return !open.has(at) && this.runsForeign(source, () => true, new Set([...open, at]))
-    })
+  canRunForeign(value: TsirExpr, scope: Scope): boolean {
+    return this.origins.of(value, scope).some((source) => source === "unknown" || this.runsForeign(source))
+  }
+  /** What a body runs with all it calls: the least answer that agrees with every call. A body is solved once, together with all that it
+   * can reach and that has no answer yet, so functions that call each other need no order, and a chain of calls no stack. */
+  #foreignOf(source: Known): Foreign {
+    const known = this.#foreign.get(source.body)
+    if (known !== undefined) return known
+    interface Step {
+      readonly by: Body
+      readonly call: ProgramCall
+      /** What the call hands over: a parameter of the caller's declaration, or what the function value can be. */
+      readonly args: readonly (number | readonly Source[])[]
+    }
+    const steps: Step[] = []
+    /** The calls that the answer of a body counts for. */
+    const uses = new Map<Body, Step[]>()
+    const reached = [source]
+    for (const one of reached) {
+      if (this.#foreign.has(one.body)) continue
+      const { foreign, params, calls } = this.#runsOf(one)
+      this.#foreign.set(one.body, { foreign, params: new Set(params) })
+      for (const call of calls) {
+        const args = call.args.map((arg) => this.#paramOf(arg, call.scope) ?? this.origins.of(arg, call.scope))
+        const step = { by: one.body, call, args }
+        steps.push(step)
+        for (const next of [call.of, ...args.flatMap((arg) => (typeof arg === "number" ? [] : arg))]) {
+          if (next === "unknown") continue
+          reached.push(next)
+          const known = uses.get(next.body)
+          if (known === undefined) uses.set(next.body, [step])
+          else known.push(step)
+        }
+      }
+    }
+    const canRun = (value: Source): boolean => value === "unknown" || this.runsForeign(value)
+    for (let step = steps.pop(); step !== undefined; step = steps.pop()) {
+      const caller = this.#foreign.get(step.by)!
+      const callee = this.#foreign.get(step.call.of.body)!
+      const before = caller.params.size + Number(caller.foreign)
+      if (callee.foreign) caller.foreign = true
+      for (const i of [...callee.params]) {
+        const arg = step.args[i]
+        if (typeof arg === "number") caller.params.add(arg)
+        else if (arg === undefined || arg.some(canRun)) caller.foreign = true
+      }
+      if (caller.params.size + Number(caller.foreign) > before) pushAll(steps, uses.get(step.by) ?? [])
+    }
+    return this.#foreign.get(source.body)!
   }
   /** The parameter of its declaration a function value is, whatever the body does. */
   #paramOf(value: TsirExpr, scope: Scope): number | undefined {
@@ -305,26 +397,60 @@ class Analysis {
   }
 
   /** Whether a function of the program can still have, once it has answered, the function it is given at `i`: all it does with one it
-   * does not keep is call it, or give it to code that does no more. */
-  keeps(decl: TsirFunction, i: number, open: ReadonlySet<string> = new Set()): boolean {
-    const param = decl.params[i]
-    const at = `${decl.id} ${i}`
-    if (param === undefined) return true
-    if (open.has(at)) return false
-    const next = new Set([...open, at])
-    const called = new Set<TsirExpr>()
-    let kept = false
+   * does not keep is call it, or give it to code that does no more. Solved as {@link #foreignOf}. */
+  keeps(decl: TsirFunction, i: number): boolean {
+    const known = this.#keeps.get(decl)?.[i]
+    if (known !== undefined) return known
+    const reached: Handed[] = [{ to: decl, at: i }]
+    const givers = new Map<TsirFunction, Handed[][]>()
+    const keeping: Handed[] = []
+    for (const one of reached) {
+      const { to, at } = one
+      const answers = this.#keeps.get(to) ?? []
+      this.#keeps.set(to, answers)
+      if (answers[at] !== undefined) continue
+      const { kept, handed } = this.#usesOf(to)[at] ?? { kept: true, handed: [] }
+      answers[at] = false
+      if (kept) keeping.push(one)
+      for (const next of handed) {
+        // One that was solved before keeps its answer.
+        if (this.#keeps.get(next.to)?.[next.at] === true) keeping.push(one)
+        reached.push(next)
+        const by = givers.get(next.to) ?? []
+        givers.set(next.to, by)
+        ;(by[next.at] ??= []).push(one)
+      }
+    }
+    for (let one = keeping.pop(); one !== undefined; one = keeping.pop()) {
+      const answers = this.#keeps.get(one.to)!
+      if (answers[one.at] === true) continue
+      answers[one.at] = true
+      pushAll(keeping, givers.get(one.to)?.[one.at] ?? [])
+    }
+    return this.#keeps.get(decl)![i]!
+  }
+
+  /** What a function does itself with each of its parameters. */
+  #usesOf(decl: TsirFunction): readonly ParamUse[] {
+    const known = this.#uses.get(decl)
+    if (known !== undefined) return known
+    const uses = new Map(decl.params.map((param): [string, ParamUse] => [param.id, { kept: false, handed: [] }]))
+    const judged = new Set<TsirExpr>()
     walkBody(decl.body, {
       expr: (e) => {
         if (e.k === "call") {
           const callee = this.#decls.get(e.callee)
-          if (callee !== undefined && "params" in callee) e.args.forEach((arg, j) => void (isParam(arg, param) && !this.keeps(callee, j, next) && called.add(arg)))
-        } else if (e.k === "libCall" || e.k === "extCall") for (const operand of this.applied(e).operands) called.add(operand)
-        else if (e.k === "lambda" && e.captures.includes(param.id)) kept = true
+          if (callee !== undefined && "params" in callee) e.args.forEach((arg, at) => {
+            if (arg.k === "var" && uses.get(arg.ref)?.handed.push({ to: callee, at }) !== undefined) judged.add(arg)
+          })
+        } else if (e.k === "libCall" || e.k === "extCall") for (const operand of this.applied(e).operands) judged.add(operand)
+        else if (e.k === "lambda") for (const id of e.captures) keep(uses.get(id))
       },
     })
-    walkBody(decl.body, { expr: (e) => void (isParam(e, param) && !called.has(e) && (kept = true)) })
-    return kept
+    walkBody(decl.body, { expr: (e) => void (e.k === "var" && !judged.has(e) && keep(uses.get(e.ref))) })
+    const all = decl.params.map((param) => uses.get(param.id)!)
+    this.#uses.set(decl, all)
+    return all
   }
 
   /** Every call of an async function of the program is the operand of an `await` (EL-COMP-011 §11). */
