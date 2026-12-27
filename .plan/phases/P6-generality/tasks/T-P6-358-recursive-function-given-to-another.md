@@ -22,6 +22,10 @@ touches:
   - "lean/TsLean.lean"
   - "packages/translate/src/monotone.ts"
   - "packages/translate/src/translation.ts"
+  - "packages/translate/src/dead-functions.ts"
+  - "packages/translate/src/expr/cond.ts"
+  - "packages/translate/test/random-recursion.test.ts"
+  - "packages/translate/test/support/random-recursion.ts"
   - "packages/translate/src/funs.ts"
   - "packages/translate/src/scope.ts"
   - "packages/translate/src/emission.ts"
@@ -85,3 +89,6 @@ const down = (n: number): number => (n <= 0 ? 0 : app(down, n - 1))
 
 ### 2026-12-27T14:22Z · obj-O6 · amend
 - `touches`, for the findings of the review: whether the text of a test has the value of its operand is decided where the test is written (`conditions.ts`, `type-test.ts`, `eq.ts`, through one function of `emission.ts`; the set is in the scope, and `model-run/questions.ts` builds one). `funs.ts` is edited after all: two fields of `FunctionEmission` and the return line of `emitFunction`, none of the lines T-P6-262 needs.
+
+### 2026-12-27T16:19Z · obj-O6 · amend
+- `touches`, for the hole of the second review: a function the body holds and never uses is taken out of the body before it is emitted (`dead-functions.ts`, new), `cond.ts` notes a choice that is written as a step, and the random programs are a test.
