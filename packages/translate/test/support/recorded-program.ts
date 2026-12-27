@@ -14,7 +14,7 @@ import type { SourceSpan, TsirProgram } from "@ts-lean/tsir"
  * read, each `package.json` from there up to the root, and the name and version of every package it names and of all they
  * depend on. So an edited program has another name and its old recording answers for nothing, and two branches never
  * write different text to one name. What the name cannot hold is the front end itself:
- * `tests/recorded-tsir-fresh.test.ts` makes every recording again and compares it.
+ * `tests/recorded-tsir-fresh-*.test.ts` makes every recording again and compares it.
  *
  * Which files a program reads is decided here without TypeScript, by a rule that takes too many rather than too few:
  * every path a string literal of a file can mean, whether it is an import or not, but none that only a comment names. The

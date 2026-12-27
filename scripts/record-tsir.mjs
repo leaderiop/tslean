@@ -15,11 +15,12 @@
  * program the first form is enough: a list names a program by its tsconfig, not by its content.
  *
  * `--check` is what makes a recording as good as the front end: it runs the front end on every program again and compares
- * the texts. It runs in every full check (`tests/recorded-tsir-fresh.test.ts`) and before the merge of every change of
+ * the texts. It runs in every full check (`tests/recorded-tsir-fresh-*.test.ts`, one share each) and before the merge of every change of
  * `packages/front`, `packages/tsir` or the TypeScript version. When it reports stale recordings, look at what changed in
  * them before `--all`: that is the change of the front end as the translator will see it.
  */
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -153,9 +154,13 @@ const readList = (directory, file) => JSON.parse(readFileSync(path.join(director
 /** Does the test file still read recordings? */
 const reads = (test) => existsSync(path.join(REPO, test)) && /\brecordings\(\s*import\.meta\.url\s*\)/.test(readFileSync(path.join(REPO, test), "utf8"))
 
+/** The share, 1 to `of`, that an entry of a list falls on: by the path of its tsconfig, which an edit of the program does not change. */
+export const shareOf = (entry, of) => 1 + (createHash("sha256").update(entry.tsconfig ?? entry.recording).digest().readUInt32BE() % of)
+
 /** What the lists ask for, those of `only` or all, and what the directory holds: `wanted` by recording name, with the
- * tests that ask. */
-export function survey(directory, only) {
+ * tests that ask. With a `share` (`{ number, of }`) only the programs that fall on it, and no other one is looked at: what is
+ * `unused` is then not known, and empty. */
+export function survey(directory, only, share) {
   const wanted = new Map()
   const deadLists = []
   const broken = []
@@ -173,6 +178,7 @@ export function survey(directory, only) {
       continue
     }
     for (const entry of readList(directory, file)) {
+      if (share !== undefined && shareOf(entry, share.of) !== share.number) continue
       if ("recording" in entry) want(entry.recording, test, undefined)
       else {
         try {
@@ -182,6 +188,10 @@ export function survey(directory, only) {
         }
       }
     }
+  }
+  if (share !== undefined) {
+    const missing = [...wanted].filter(([name]) => !existsSync(path.join(directory, recordingFile(name)))).map(([name, row]) => ({ name, ...row }))
+    return { wanted, unused: [], missing, deadLists, broken }
   }
   const present = existsSync(directory) ? readdirSync(directory).filter((file) => file !== "requests").sort() : []
   const unused = present.filter((file) => !wanted.has(file.replace(/\.json\.gz$/, "")) || !file.endsWith(".json.gz"))
@@ -216,9 +226,10 @@ const short = (value) => {
 }
 
 /** Everything wrong with the recordings of `directory`, each with the command that puts it right. Runs the front end on
- * every program that is asked for. */
-export async function check(directory = path.join(REPO, RECORDED_DIR), jobs = defaultJobs()) {
-  const { wanted, unused, missing, deadLists, broken } = survey(directory)
+ * every program that is asked for, or on those of one `share` (see `survey`).
+ * @param {string} [directory] @param {number} [jobs] @param {{ readonly number: number, readonly of: number }} [share] */
+export async function check(directory = path.join(REPO, RECORDED_DIR), jobs = defaultJobs(), share) {
+  const { wanted, unused, missing, deadLists, broken } = survey(directory, undefined, share)
   const problems = [
     ...broken,
     ...missing.map(({ name, tests, request }) =>
