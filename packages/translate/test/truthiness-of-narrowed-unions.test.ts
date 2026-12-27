@@ -8,6 +8,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -138,7 +139,7 @@ describe("the truthiness of an absent value of a narrowed union (T-P6-92)", () =
   it("control: a guard claiming the empty string is truthy is rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor({ fn: "stringNull", args: [""] }, 0, e)]), { name: "TruthinessOfNarrowedUnionsControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
   })
 
   it("the payload is tested as the declared union, through `val?` for `T | null | undefined`, and a tested `||` in the condition form", async () => {

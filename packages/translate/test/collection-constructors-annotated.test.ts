@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -67,7 +68,7 @@ describe("the empty Map/Set constructors elaborate in Lean (T-BLT-25, C03.25)", 
     const header = HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
     const wrong = `#guard (emptySize (ε := Empty)).run = some (.ok (TsLean.JsNum.int 1))`
     const result = await lean(`${header}\n${moduleText(mod).join("\n")}\nopen ${prefixUnder(REL, DEFAULT_LEAN_ROOT)}\n${wrong}`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })
 

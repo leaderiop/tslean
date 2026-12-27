@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -224,6 +225,6 @@ describe("unions of primitive members agree with Node in the real Lean compiler 
     // `describe(1)` is "n:2" in Node; claiming the string branch's result must fail.
     const wrong = `#guard (match (describe (ε := Empty) (Sum_StringOrNumber.number (TsLean.JsNum.int 1))).run with | some (.ok v) => v == ${str("s:1")} | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`, { name: "PrimitiveUnionsControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

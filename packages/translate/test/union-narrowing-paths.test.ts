@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -139,6 +140,6 @@ describe("a union value narrowed through a property path is read through its var
     // `pa({ inner: { _tag: "Ok", data: 5 }, z: 7 })` is 5 in Node; claiming the `else` branch's `o.z` (7) must fail.
     const wrong = `#guard (match (pa (ε := Empty) ${term("O", { inner: { _tag: "Ok", data: 5 }, z: 7 })}).run with | some (.ok v) => v == ${num(7)} | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`, { name: "UnionNarrowingPathsControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

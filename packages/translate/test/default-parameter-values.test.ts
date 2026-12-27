@@ -5,6 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -140,6 +141,6 @@ describe("a parameter with a default value is `T | undefined` at the call and `x
     // `inc 3 none` is 4 (the default 1 taken); asserting 3 (the default dropped) must fail.
     const wrong = "#guard (match (inc (ε := Empty) (TsLean.JsNum.int 3) none).run with | some (.ok v) => decide (v = TsLean.JsNum.int 3) | _ => false)"
     const result = await lean(program(mod, [wrong]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

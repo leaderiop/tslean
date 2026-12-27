@@ -7,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -280,7 +281,7 @@ describe("a call whose callee has an Option type unwraps it with the narrowing u
     const { mod } = await extracted()
     const wrong = "#guard (match (paramAbsent (ε := Empty) (TsLean.JsNum.int 3)).run with | some (.ok v) => decide (v = TsLean.JsNum.int 6) | _ => false)"
     const result = await lean(program(mod, [wrong]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("a library method read as a value is refused with a located code; a property, a call and a record field of function type are unchanged", async () => {

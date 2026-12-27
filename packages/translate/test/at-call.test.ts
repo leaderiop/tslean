@@ -7,6 +7,7 @@ import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -210,10 +211,10 @@ describe("`xs.at(i)` / `s.at(i)` are their own row, in the real Lean compiler ag
     const emitted = moduleText(mod).join("\n")
     const run = (guard: string) => lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guard}\n`)
     const wrongLast = "#guard (match (last (ε := Empty) [TsLean.JsNum.int 1, TsLean.JsNum.int 2, TsLean.JsNum.int 3]).run with | some (.ok v) => decide (v = none) | _ => false)"
-    expect((await run(wrongLast)).status).not.toBe(0)
+    expectRejected(await run(wrongLast), FALSE_GUARD)
     // and a pair that says both constructs agree
     const wrongPair = "#guard (match (bothArr (ε := Empty) [TsLean.JsNum.int 1, TsLean.JsNum.int 2, TsLean.JsNum.int 3]).run with | some (.ok v) => decide (v = (some (TsLean.JsNum.int 3), some (TsLean.JsNum.int 3))) | _ => false)"
-    expect((await run(wrongPair)).status).not.toBe(0)
+    expectRejected(await run(wrongPair), FALSE_GUARD)
     // the right values pass the same probe
     const rightLast = "#guard (match (last (ε := Empty) [TsLean.JsNum.int 1, TsLean.JsNum.int 2, TsLean.JsNum.int 3]).run with | some (.ok v) => decide (v = some (TsLean.JsNum.int 3)) | _ => false)"
     expect((await run(rightLast)).status).toBe(0)
@@ -331,6 +332,6 @@ describe("`.at()` on the value of an optional chain (T-BLT-12's helper), in the 
     const externals = collectExternalSignatures([mod]).map(standIn)
     const wrong = `#guard (match (chainLast none).run with | some (.ok v) => decide (v = some (TsLean.JsNum.int 1)) | _ => false)`
     const text = [withoutOpaques(mod), `namespace TsLeanCorpus.External`, ...externals, `end TsLeanCorpus.External`, moduleText(mod).join("\n"), `open ${namespacePrefix(CHAIN_REL)}`, wrong].join("\n")
-    expect((await lean(text)).status).not.toBe(0)
+    expectRejected(await lean(text), FALSE_GUARD)
   })
 })

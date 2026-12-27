@@ -5,6 +5,7 @@ import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -145,7 +146,7 @@ describe("an option of a tagged union narrowed to one variant (T-P6-140)", () =>
   it("control: a guard that gives `null` for `undefined`, or the wrong tag, is rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor({ fn: "valueBoth", args: [undefined] }, null, e), guardFor({ fn: "rest", args: [A] }, "B", e)]), { name: "NarrowedNilableVariantControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(2)
   })
 

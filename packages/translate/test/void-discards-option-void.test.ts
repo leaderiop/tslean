@@ -6,6 +6,7 @@ import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -151,7 +152,7 @@ describe("a function declared void discards the value of an optional void call (
     const ranAbsent = `#guard (match (loopAbsent ${num(3)}).run with | some (.error _) => true | _ => false)`
     for (const wrong of [skipped, ranAbsent]) {
       const result = await lean(program(mod, [wrong]))
-      expect(result.status, wrong).not.toBe(0)
+      expectRejected(result, FALSE_GUARD, { about: wrong })
     }
   })
 

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -126,6 +127,6 @@ describe("`trim`, `trimStart` and `trimEnd` are their own rows, in the real Lean
     const mod = await fixture()
     const wrong = guardFor({ fn: "trimmed", args: ["​a"] }, "a", mod)
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${wrong}\n`, { name: "StringTrimControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

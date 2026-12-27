@@ -7,6 +7,7 @@ import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -197,7 +198,7 @@ describe("a narrowed member is the variant record of its own union, not of an ea
     // `nData({ _tag: "A", data: 4 })` is 4 in Node; claiming the other branch's -1 must fail, and only that guard.
     const wrong = `#guard (match ${callOf(mod, "nData", [{ _tag: "A", data: 4 }])}.run with | some (.ok v) => v == ${num(-1)} | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${prefixUnder(INPUT, DEFAULT_LEAN_ROOT)}\n${wrong}\n`, { name: "SharedMemberVariantsControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
     expect(result.output).toContain("did not evaluate to `true`")
   })
 })

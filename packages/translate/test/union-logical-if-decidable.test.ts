@@ -5,6 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -139,6 +140,6 @@ describe("an `if` over a fallible `&&` / `||` VALUE over a union or numbers buil
     // `unionAnd("a", "", 0)` is 0 in Node (`boomN(0)` is falsy).
     const wrong = `#guard (match (unionAnd ${union("a")} ${union("")} ${term(0)}).run with | some (.ok v) => decide (v = (TsLean.JsNum.int 1)) | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

@@ -8,6 +8,7 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -139,7 +140,7 @@ describe("an overload implementation read from its own signature agrees with Nod
   it("control: a guard claiming `null` selects the default is rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor(["orNull", null], "default0", e)]), { name: "OverloadImplementationsControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output).toContain("did not evaluate to `true`")
   })
 })

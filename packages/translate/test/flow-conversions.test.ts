@@ -7,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { siteOf } from "../src/convert.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -265,7 +266,7 @@ describe("every flow site converts or is refused (T-FLOW-05)", () => {
     const { mod } = await extracted()
     const wrong = "#guard (match (idxNonNull (ε := Empty) [(TsLean.JsNum.int 10)] []).run with | some (.ok v) => decide (v = none) | _ => false)"
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })
 

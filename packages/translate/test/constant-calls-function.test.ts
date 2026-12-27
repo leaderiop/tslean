@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -172,7 +173,7 @@ describe("a constant whose initialiser calls a total, pure module function is a 
   it("control: a wrong value is rejected by the same probe", { timeout: 900000 }, async () => {
     const mod = await extracted()
     const result = await lean(program(mod, [`#guard decide (CALLED = ${num(43)})`]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("control: the proof rejects a computation that does not complete normally (a model failure, divergence), so no value is invented", { timeout: 900000 }, async () => {
@@ -191,8 +192,7 @@ describe("a constant whose initialiser calls a total, pure module function is a 
       bad[callLine + 1] = "      pure x"
       bad[0] = "def BAD : TsLean.JsNum :="
       const result = await lean(program(mod, []).replace(`\nopen ${namespacePrefix(REL)}`, `\n${bad.join("\n")}\nopen ${namespacePrefix(REL)}`))
-      expect({ label, status: result.status }).not.toEqual({ label, status: 0 })
-      expect(result.output, label).toMatch(message)
+      expectRejected(result, message, { about: label })
     }
   })
 })
@@ -494,7 +494,7 @@ describe("a constant that reads a `const` function declared after it is refused 
   it("control: a wrong value is rejected by the same probe", { timeout: 900000 }, async () => {
     const mod = await extracted(`${DIR}/dead-function-ok`)
     const result = await lean(program(mod, ["#guard decide (FROM_HOISTED = [TsLean.JsNum.int 9])"]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("coverage limit, pinned: a constant with bindings whose stored lambda names a later arrow is refused by the transitive evaluation rule, though Node loads it (sound, over-cautious: the walk of evaluationBlocker is by reference, not by position)", async () => {
@@ -550,7 +550,7 @@ describe("a constant that calls a module function using a modelled, pure library
 
   it("control: a wrong value is rejected by the same probe", { timeout: 900000 }, async () => {
     const result = await lean(program(await extracted(dir), [`#guard decide (H = ${num(6)})`]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("an unmodelled library call in the callee stays refused TSL-E502, and the detail names it; a run that leaves the model stays T-OUT-17's located refusal", async () => {

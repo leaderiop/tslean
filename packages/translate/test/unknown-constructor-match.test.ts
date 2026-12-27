@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { leanNum, leanStr, leanUnknown, shownUnknown } from "../../drt/test/unknown-lean.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
@@ -203,6 +204,6 @@ describe("a constructor test of an `unknown` local is a match on the carrier (T-
     // `strLen("ab")` is 2 in Node.
     const wrong = `#guard (match (strLen (ε := Empty) (TsLean.Unknown.str (TsLean.JsString.ofUtf16 "ab"))).run with | some (.ok v) => v == (TsLean.JsNum.int 3) | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${wrong}\n`, { name: "UnknownConstructorMatchControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

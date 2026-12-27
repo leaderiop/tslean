@@ -7,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -191,7 +192,7 @@ describe("a function that reads a function value out of a record field has the e
     const { mod } = await extracted()
     const wrong = "#guard (match (localDbl (TsLean.JsNum.int 3)).run with | some (.ok v) => decide (v = TsLean.JsNum.int 7) | _ => false)"
     const result = await lean(program(mod, [wrong]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("the index decides it on hand-built TSIR: through an alias (and a cyclic one), not through a record or a plain alias", () => {
@@ -236,7 +237,7 @@ describe("a function that reads a function value out of a record field has the e
     const generic = `${text.slice(0, start)}def ${name} {ε : Type} ${text.slice(start + `def ${name} `.length, end).replaceAll("TsLean.TslValue", "ε")}${text.slice(end)}`
     expect(generic).not.toBe(text)
     const result = await lean(generic)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
     expect(result.output).toContain("Type mismatch")
   })
 })

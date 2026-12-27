@@ -31,7 +31,14 @@
  *            test the scripts, which use `index.ts`. Nor is an `import()` of a
  *            computed name, with which many tests load the fixture they run.
  *
- * L6 and L7 use TypeScript's parser (`lib/module-loads.mjs`), and a file with a
+ *   L8       a test of these packages that can start Lean, or one under `tests/`
+ *            that imports `lean-probe.ts`, does not ask for "not 0" or for 1
+ *            alone. That Lean rejects a text is said with `expectRejected`
+ *            (`packages/translate/test/support/rejected.ts`), which asks for the
+ *            error: a module that is not there gives "not 0" too (T-P6-428).
+ *            The code is read by its name, `status`.
+ *
+ * L6, L7 and L8 use TypeScript's parser (`lib/module-loads.mjs`), and a file with a
  * syntax error stops them; the other
  * rules read patterns in the text.
  *
@@ -46,7 +53,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { loadsStarter, STARTERS } from "./lib/command-starters.mjs"
-import { loadedBy } from "./lib/module-loads.mjs"
+import { bareFailures, loadedBy } from "./lib/module-loads.mjs"
 
 const MODULE_DIR = "packages/cli/src/lean"
 const MODULE_DOOR = `${MODULE_DIR}/index.ts`
@@ -66,6 +73,8 @@ export const WATCHED_TESTS = new Map([
   ["packages/drt/test/mutation.test.ts", "the scripts of the mutation run"],
   ["packages/drt/test/zone-window.test.ts", "an oracle that stays, in a workspace of its own"],
 ])
+/** The helper that says which error a rejected text has. */
+const REJECTED = "packages/translate/test/support/rejected.ts"
 const SOURCE = /\.(?:ts|mts|mjs|js|cjs)$/
 
 /** Files that still spell a lake path or spawn lake themselves. Each entry
@@ -183,11 +192,18 @@ export function findViolations(root, files) {
   return [...violations, ...loadedTooMuch(root, files)]
 }
 
-/** L6 and L7, over what each file loads when it runs. */
+/** A file under `tests/` that asks Lean through the probe of the translator's tests. */
+const usesProbe = (root, file) => file.startsWith("tests/") && SOURCE.test(file) && existsSync(path.join(root, file)) && /\bfrom\s*["'][^"']*\/lean-probe\.ts["']/.test(readFileSync(path.join(root, file), "utf8"))
+
+/** L6, L7 and L8, over what each file loads when it runs. */
 function loadedTooMuch(root, files) {
   const door = (name) => `${MODULE_DIR}/${name}`
   const tests = files.filter((name) => isForeignTest(name) && name.endsWith(".test.ts"))
-  const loads = loadedBy(root, [...[...DOORS.keys()].map(door), ...tests])
+  const codes = new Map()
+  const loads = loadedBy(root, [...[...DOORS.keys()].map(door), ...files.filter((name) => (isForeignTest(name) || usesProbe(root, name)) && /\.[cm]?[jt]s$/.test(name) && !name.includes("/fixtures/"))], (file, source) => {
+    const places = bareFailures(source)
+    if (places.length > 0) codes.set(file, places.map((at) => source.text.slice(0, at).split("\n").length))
+  })
   const violations = []
   for (const [name, allowed] of DOORS) {
     const { files: all, computed } = loads.get(door(name))
@@ -200,6 +216,10 @@ function loadedTooMuch(root, files) {
     const watched = loads.get(file).files.has(WATCHDOG)
     if (watched && !WATCHED_TESTS.has(file)) violations.push(`${file}: L7 loads ${WATCHDOG}, so it runs again after each change of it; start Lean through ${MODULE_DIR}/start.ts`)
     if (!watched && WATCHED_TESTS.has(file)) violations.push(`${file}: L7 does not load ${WATCHDOG} any more; take it off WATCHED_TESTS`)
+  }
+  for (const [file, lines] of codes) {
+    if (!(isForeignTest(file) || usesProbe(root, file)) || file === REJECTED || ![...loads.get(file).files].some((one) => one === door("start.ts") || one === MODULE_DOOR)) continue
+    for (const line of lines) violations.push(`${file}:${line}: L8 asks only that the exit code is not 0; a missing module or a wrong path gives that too, so say which error Lean gives, with expectRejected of ${REJECTED}`)
   }
   return violations
 }

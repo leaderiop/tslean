@@ -5,6 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -152,6 +153,6 @@ describe("`||`, `&&` and `??` beside an operand that may be null and undefined (
     const wrong = guard(emitted, "zeroLeft", [0], 0)
     const result = await lean(probe(mod, emitted, [wrong]))
     expect(result.output).toContain("did not evaluate to `true`")
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

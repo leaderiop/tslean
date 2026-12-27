@@ -7,6 +7,7 @@ import { isMonadic } from "../src/expr.ts"
 import { declaredIndexKeepsOption } from "../src/convert.ts"
 import { FIELD_BUILDERS, fieldPositions, span } from "../../tsir/test/support/positions.ts"
 import { REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import * as js from "./fixtures/tuples/input.ts"
 
@@ -323,7 +324,7 @@ describe("fixed tuples through the translator (T-CHK-06, T-P0-67)", () => {
     expect(js.middle([1, "a", true, 2])).toBe("a")
     for (const row of wrong) {
       const result = await lean(`${prefix}${row}\n`)
-      expect(result.status, row).not.toBe(0)
+      expectRejected(result, FALSE_GUARD, { about: row })
     }
   })
 })

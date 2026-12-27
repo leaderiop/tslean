@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -120,6 +121,6 @@ describe("`s.includes(t, position?)` is the `String.includes` row, in the real L
     const mod = await fixture()
     const wrong = `#guard (match (has (ε := Empty) ${units("\u{1F600}")} ${units("\uDE00")}).run with | some (.ok v) => v == false | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${wrong}\n`, { name: "StringIncludesControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

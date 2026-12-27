@@ -6,6 +6,7 @@ import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { arrayOf, body, fails, letOf, libCall, lit, local, one, outcome, ret, undef } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
@@ -114,7 +115,7 @@ describe("Map#get is a library row (T-P2-138)", () => {
 
   it("control: a guard that contradicts Node fails (a stored `undefined` is not a present value)", { timeout: 600000 }, async () => {
     const wrong = ok(`maybeStr ⟨[(.str ${S("a")}, some ${N(1)})]⟩ ${S("a")}`, "none")
-    expect((await lean(program(await fixture(), [wrong]))).status).not.toBe(0)
+    expectRejected(await lean(program(await fixture(), [wrong])), FALSE_GUARD)
   })
 })
 

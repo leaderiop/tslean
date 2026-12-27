@@ -1,6 +1,7 @@
 import * as fc from "fast-check"
 import { describe, expect, it } from "vitest"
 import { lean } from "../../translate/test/support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "../../translate/test/support/rejected.ts"
 import { isPlainRecord, leanStr, leanUnknown, shownUnknown } from "./unknown-lean.ts"
 
 /* T-P0-45: the `TsLean.Unknown` carrier against Node. Values of every constructor are drawn (a fixed seed, PROTOCOL
@@ -133,6 +134,6 @@ describe("the `unknown` carrier agrees with Node (T-P0-45)", () => {
 
   it("control: a wrong `typeof` is rejected by the same probe", { timeout: 600000 }, async () => {
     const result = await lean(`import TsLean\nimport TsLean.Value\n\n#guard TsLean.Unknown.typeOf TsLean.Unknown.null == TsLean.JsString.ofString "null"\n`, { name: "UnknownCarrierControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

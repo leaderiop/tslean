@@ -4,6 +4,7 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import * as input from "./fixtures/claimed-element-types/input.ts"
 
 /** T-P6-301: `Array.from<number>({ length: 1 }).every((x) => typeof x === "number")` was emitted with the test as the constant `true`, so
@@ -56,6 +57,6 @@ describe("a test of an element that only the library's declaration types (T-P6-3
     expect(input.maybe()).toBe(false)
     const open = await lean([text, neverFalse("maybe", "", "maybe", externalOf("maybe"))].join("\n"), { name: "ClaimedElementMaybe", runTimeoutMs: 600000 })
     expect(open.output).toContain("error")
-    expect(open.status).not.toBe(0)
+    expectRejected(open, FALSE_GUARD)
   })
 })

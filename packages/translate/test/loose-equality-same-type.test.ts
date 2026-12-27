@@ -6,6 +6,7 @@ import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -126,7 +127,7 @@ describe("loose equality over one primitive type in the real Lean compiler again
       { fn: "boolTrue", args: [false], node: true },
     ] satisfies Row[]) {
       const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${guardFor(wrong, generic)}\n`)
-      expect(result.status, JSON.stringify(wrong)).not.toBe(0)
+      expectRejected(result, FALSE_GUARD, { about: JSON.stringify(wrong) })
     }
   })
 })

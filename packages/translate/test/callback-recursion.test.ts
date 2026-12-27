@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -78,7 +79,7 @@ describe("read-only array callbacks are the facade everywhere, mutual recursion 
     const opaque = "opaque extMap {ε : Type} {α β : Type} (f : α → JsResult ε β) (xs : List α) : JsResult ε (List β)"
     const body = moduleText(mod).join("\n").replaceAll("TsLean.Array.mapM ", "extMap ")
     const result = await lean(`${HEADER([mod])}\n${opaque}\n${body}\n`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
     expect(result.output).toMatch(/monotone/)
   })
 
@@ -86,6 +87,6 @@ describe("read-only array callbacks are the facade everywhere, mutual recursion 
     const mod = await fixture()
     const wrong = "#guard (folderSize (ε := Empty) outer).run = some (.ok (n 17))\n"
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${S}\n${wrong}`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

@@ -78,8 +78,41 @@ function loadsOf(source) {
   return loads
 }
 
-/** The loads of each of `texts`, a map from file to text, in one run of the parser. */
-export function moduleLoads(texts) {
+const NUMBERS = new Set([K.NumericLiteral, K.PrefixUnaryExpression])
+const COMPARES = new Set([K.EqualsEqualsToken, K.EqualsEqualsEqualsToken, K.ExclamationEqualsToken, K.ExclamationEqualsEqualsToken, K.LessThanToken, K.GreaterThanToken, K.LessThanEqualsToken, K.GreaterThanEqualsToken])
+const isStatus = (node) => (node?.kind === K.Identifier && node.text === "status") || (node?.kind === K.PropertyAccessExpression && node.name.text === "status")
+
+/** The places in the source file where an exit code (`status`) is only expected to be 1, or not to be a number:
+ * `expect(x.status).not.toBe(0)`, `expect(x.status).toBe(1)`, `expect(x.status !== 0)…`, `expect(x).toMatchObject({ status: 1 })`.
+ * Another code (Lean gives none) says which program ended how, and an object with the whole `output` says it too. */
+export function bareFailures(source) {
+  const places = []
+  /** The argument of the `expect(…)` that a matcher is called on, and whether `.not` stands between. */
+  const expected = (callee) => {
+    let negated = false
+    for (let node = callee.expression; node !== undefined; node = node.expression) {
+      if (node.kind === K.PropertyAccessExpression && node.name.text === "not") negated = true
+      if (node.kind === K.CallExpression) return nameOf(bare(node.expression)) === "expect" ? { value: bare(node.arguments[0]), negated } : null
+    }
+    return null
+  }
+  each(source, (node) => {
+    if (node.kind !== K.CallExpression || node.expression.kind !== K.PropertyAccessExpression) return
+    const found = expected(node.expression)
+    if (found === null || found.value === undefined) return
+    const to = bare(node.arguments[0])
+    const bareCode = (code) => NUMBERS.has(code?.kind) && (found.negated || code.text === "1")
+    let wrong = isStatus(found.value) && bareCode(to)
+    if (isStatus(found.value) && /^toBe(?:Greater|Less)Than/.test(node.expression.name.text)) wrong ||= NUMBERS.has(to?.kind)
+    if (found.value.kind === K.BinaryExpression && COMPARES.has(found.value.operatorToken.kind)) wrong ||= [found.value.left, found.value.right].some((side) => isStatus(bare(side))) && [found.value.left, found.value.right].some((side) => NUMBERS.has(bare(side).kind))
+    if (to?.kind === K.ObjectLiteralExpression && !to.properties.some((one) => one.name?.text === "output")) wrong ||= to.properties.some((one) => one.kind === K.PropertyAssignment && one.name.text === "status" && bareCode(bare(one.initializer)))
+    if (wrong) places.push(node.getStart(source))
+  })
+  return places
+}
+
+/** The loads of each of `texts`, a map from file to text, in one run of the parser; `look` sees each source file too. */
+export function moduleLoads(texts, look = () => {}) {
   const names = [...texts.keys()]
   if (names.length === 0) return new Map()
   const at = (file) => `/repository/${file}`
@@ -93,6 +126,7 @@ export function moduleLoads(texts) {
     return new Map(names.map((file) => {
       const source = program.getSourceFile(at(file))
       if (source === undefined) throw new Error(`${file} was not read`)
+      look(file, source)
       return [file, loadsOf(source)]
     }))
   } finally {
@@ -121,8 +155,8 @@ export function loadedFile(root, from, name) {
 }
 
 /** For each of `roots` what it loads, itself included, at any distance: `files`, and `computed`, the places `file:line` whose
- * module name only a run knows. The parser runs once for each distance, over the files that are new there. */
-export function loadedBy(root, roots) {
+ * module name only a run knows. The parser runs once for each distance, over the files that are new there, and `look` sees each. */
+export function loadedBy(root, roots, look) {
   const known = new Map()
   for (let next = new Set(roots); next.size > 0;) {
     const texts = new Map()
@@ -131,7 +165,7 @@ export function loadedBy(root, roots) {
       if (/\.[cm]?[jt]sx?$/.test(file) && isFile(path.join(root, file))) texts.set(file, readFileSync(path.join(root, file), "utf8"))
     }
     next = new Set()
-    for (const [file, loads] of moduleLoads(texts)) {
+    for (const [file, loads] of moduleLoads(texts, look)) {
       for (const { name, at } of loads) {
         if (name === null) known.get(file).computed.push(`${file}:${texts.get(file).slice(0, at).split("\n").length}`)
         const to = name === null ? null : loadedFile(root, file, name)

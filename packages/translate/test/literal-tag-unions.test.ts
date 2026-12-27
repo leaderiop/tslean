@@ -5,6 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, canonicalText, declaredAs, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -222,6 +223,6 @@ describe("unions discriminated by any common literal-typed property agree with N
     // `unwrap({ success: true, data: 9 })` is 9 in Node; claiming the failure branch's `error.length` (3) must fail.
     const wrong = `#guard (match (unwrap (ε := Empty) ${term("Safe", { success: true, data: 9 })}).run with | some (.ok v) => v == ${num(3)} | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`, { name: "LiteralTagUnionsControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

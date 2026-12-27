@@ -7,6 +7,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -147,7 +148,7 @@ describe("the tag of a value a type predicate narrowed (T-P6-145)", () => {
   it("control: a guard claiming the claimed variant's tag is rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor({ fn: "localTag", args: [B] }, "A", e)]), { name: "TagOfAClaimedVariantControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output).toContain("did not evaluate to `true`")
   })
 })

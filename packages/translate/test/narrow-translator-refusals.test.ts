@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction, TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -124,6 +125,6 @@ describe("narrowed translator refusals (T-P2-36)", () => {
     const mod = withTypeTests(await fixture())
     const wrong = `#guard (countCodePoints (ε := Empty) (s "a😀b")).run = some (.ok (n 4))\n`
     const result = await lean(probe(mod, wrong))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

@@ -7,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -190,7 +191,7 @@ describe("a constant that names a function is emitted after it (T-OUT-13)", () =
     const [moved] = lines.splice(constant, 1)
     lines.splice(fn, 0, moved!)
     const result = await lean(lines.join("\n"))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
     expect(result.output).toMatch(/unknown (identifier|constant)/i)
   })
 
@@ -198,7 +199,7 @@ describe("a constant that names a function is emitted after it (T-OUT-13)", () =
     const { mod } = await extracted()
     const wrong = "#guard (match (useHandler (ε := Empty) (TsLean.JsNum.int 3)).run with | some (.ok v) => decide (v = TsLean.JsNum.int 7) | _ => false)"
     const result = await lean(program(mod, [wrong]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })
 

@@ -8,6 +8,7 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -132,7 +133,7 @@ describe("a present index read bound to an optional type (T-P6-129)", () => {
   it("control: a guard claiming another value is rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor({ fn: "bound", args: [["ab"]] }, undefined, e)]), { name: "PresentIndexOptionalBindingControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output).toContain("did not evaluate to `true`")
   })
 

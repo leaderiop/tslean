@@ -9,6 +9,7 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -165,7 +166,7 @@ describe("an overload set agrees with Node in the real Lean compiler (T-P6-85)",
   it("control: a guard claiming an omitted date is not the epoch is rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor([CALLS, "sameDayOne", at(0)], false, e)]), { name: "OverloadedFunctionsControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output).toContain("did not evaluate to `true`")
   })
 })

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -77,7 +78,7 @@ describe("an empty array literal bound to a typed local elaborates in Lean (T-BL
   it("control: a guard that contradicts Node fails (the empty local has no element)", { timeout: 600000 }, async () => {
     const { mod } = await fixture()
     const result = await lean(program(mod, [ok(`plainEmpty (ε := Empty) ${leanNum(3)}`, leanNum(4))]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })
 
@@ -150,6 +151,6 @@ describe("an empty array literal into an optional or nullable slot lands as `som
   it("control: a guard that reads the empty optional local as absent fails", { timeout: 600000 }, async () => {
     const { mod } = await fixture()
     const result = await lean(program(mod, [ok(`optUndefEmpty (ε := Empty) ${leanNum(3)}`, "(TsLean.JsNum.int (-1))")]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

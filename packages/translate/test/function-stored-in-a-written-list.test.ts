@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -71,7 +72,7 @@ describe("a function stored in a local that is written later (T-P6-270)", () => 
   it("control: guards with a wrong outcome are rejected by the same probe", { timeout: 900000 }, async () => {
     const wrong = [guardFor("pushed", 1, { value: 2 }), guardFor("mayThrow", 0, { value: 0 }), guardFor("entered", 1, { thrown: true })]
     const outcome = await lean(probe(wrong), { name: "FunctionStoredControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
   })
 

@@ -5,6 +5,7 @@ import type { TsirExpr, TsirModule, TsirStmt } from "@ts-lean/tsir"
 import { localBuilderRebindings } from "../src/builders.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { DIR, EXTRACTED, REL } from "./support/builder-frames.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
@@ -87,7 +88,7 @@ describe("owned local builders in a lambda body are rebindings in the lambda's f
   it("control: a guard that contradicts Node fails (a builder shared across the lambda's calls would accumulate)", { timeout: 600000 }, async () => {
     const { mod } = await fixture()
     const result = await lean(program(mod, [ok(`insideLambda ${nums([1, 2])}`, numss([[1], [1, 2]]))]), { name: "LambdaBuildersControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("a node kind the schema does not have is left to the emitter, which refuses it by name (D-05 Decision 1)", () => {

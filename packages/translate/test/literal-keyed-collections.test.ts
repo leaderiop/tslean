@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -83,7 +84,7 @@ describe("a set of one literal and a map keyed by one (T-P6-171)", () => {
     const { mod, text } = await fixture()
     const wrong = [guardFor("spreadNum", [new Set([1])], 0), guardFor("spreadTrue", [new Set([true])], 0), guardFor("mapNum", [new Map([[1, 7]])], 0)]
     const outcome = await lean(probe(mod, text, wrong), { name: "LiteralKeyedControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
   })
 

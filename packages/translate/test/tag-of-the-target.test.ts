@@ -8,6 +8,7 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { unionOf } from "../src/unions.ts"
 import { REPO } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { probeScope } from "./support/probe-scope.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
@@ -39,7 +40,7 @@ describe("the union a value goes to decides its tag (T-P6-398)", () => {
     expect(ran).toHaveLength(63)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
-    expect(wrong.status).not.toBe(0)
+    expectRejected(wrong, FALSE_GUARD)
     expect(wrong.output.match(/error/g)).toHaveLength(1)
   })
 

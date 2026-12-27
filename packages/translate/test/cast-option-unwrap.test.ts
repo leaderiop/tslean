@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -320,6 +321,6 @@ describe("`x as T` from an option to its payload is the total unwrap of `x!` (T-
     const { mod } = await extracted()
     const wrong = "#guard (match (okAt (ε := Empty) [(TsLean.JsNum.int 1)] (TsLean.JsNum.int 5)).run with | some (.ok _) => true | _ => false)"
     const result = await lean(program(mod, [wrong]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

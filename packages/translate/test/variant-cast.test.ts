@@ -5,6 +5,7 @@ import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -204,7 +205,7 @@ describe("`s as Circle` projects a union arm with the total unwrap of `x!` (T-FL
     const { mod } = await extracted()
     const wrong = `#guard (match (radius (ε := Empty) ${shape(S)}).run with | some (.ok _) => true | _ => false)`
     const result = await lean(program(mod, [wrong]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })
 // The report side (the cast listed ASSUMED, a theorem resting on it) is `packages/cli/test/cast-assumption-report.test.ts`

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -95,7 +96,7 @@ describe("lookups in a collection keyed by a literal type (T-P6-181)", () => {
     const { mod, text } = await fixture()
     const wrong = [guardFor("hasOne", [new Set([1])], false), guardFor("getText", [new Map([["a", 7]])], 0), guardFor("entriesLast", [[[1, 7], [1, 8]]], 7)]
     const outcome = await lean(probe(mod, text, wrong), { name: "LiteralLookupControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
   })
 

@@ -2,6 +2,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import { REPO, lean } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 
 /** T-P0-32 (gate H-11, option A): `apps/permission-provenance.ts#visit` keys
  * its `seen` guard on the primitive `name` (`r.name === role.name`) instead of
@@ -116,6 +117,6 @@ describe("permission-provenance: the name-keyed visit (T-P0-32, H-11 option A)",
   it("control: a guard holding the reference-comparison answer for the twins fails in Lean", { timeout: 900000 }, async () => {
     const wrong = list(provenanceByReference(twins).map(grantLit))
     const result = await leanRun(`${PRELUDE}\n#guard okOf (permissionProvenance (ε := Empty) ${roleLit(twins)}).run == some ${wrong}\n`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

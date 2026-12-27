@@ -5,6 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -152,6 +153,6 @@ describe("every `match … | some <binder>` arm binds a fresh name: a source loc
   it("control: a guard that contradicts Node (`plainNullish(3)` is 5, not 6) is rejected by the same probe", { timeout: 900000 }, async () => {
     const { mod } = await extracted()
     const result = await lean(program(mod, [`#guard (match (plainNullish ${num(3)}).run with | some (.ok v) => decide (v = ${num(6)}) | _ => false)`]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

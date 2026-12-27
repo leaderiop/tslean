@@ -8,6 +8,7 @@ import { isMonadic } from "../src/expr.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { readsCarrierElement } from "../src/types.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -143,7 +144,7 @@ describe("a name bound to an element of `unknown[]` (T-P6-100)", () => {
   it("control: a guard claiming an out-of-range element is not `undefined` is rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor({ fn: "isUndef", args: [VALUES, 99] }, 0, e)]), { name: "UnknownElementNamesControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
   })
 
   it("the name is the carrier, matched on its constructor; a read in place is narrowed through its kind", async () => {

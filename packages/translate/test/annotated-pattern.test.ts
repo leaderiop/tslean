@@ -7,6 +7,7 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -88,7 +89,7 @@ describe.each(Object.entries(CONFIGS))("annotated destructuring declarations, `n
 
   it("control: a guard that asserts a wrong value is rejected by the same probe", { timeout: 900000 }, async () => {
     const result = await lean(source(mod, [guard(mod, "recordMember", [1], "string")]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
     expect(result.output).toContain("did not evaluate to `true`")
   })
 })

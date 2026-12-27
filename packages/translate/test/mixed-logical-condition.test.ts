@@ -5,6 +5,7 @@ import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
@@ -160,7 +161,7 @@ describe("a mixed `&&` / `||` read only for its truthiness translates (T-P6-50)"
     // `checkIdentifier([1], [])` is -1 in Node.
     const wrong = `#guard (match (checkIdentifier (ε := Empty) ${identifiers([1])} ${identifiers([])}).run with | some (.ok v) => decide (v = (TsLean.JsNum.int 0)) | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })
 

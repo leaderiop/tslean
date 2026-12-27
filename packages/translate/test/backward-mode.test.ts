@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { B, BOOL, C, namespacePrefix, COUNTER, FN, FUNCTIONS, INNER, MODULE, NUM, NUMS, OPT, OUTER, PAIR, REL, SPAN, STR, TYPES, VOID, assign, at, attempt, bumpCounter, call, cn, counterOf, e, field, fn, innerOf, kk, lambda, let_, lit, local, loop, num, object, rec, record, ret, run, strictEq, sub, thr, tid, when } from "./support/backward-module.ts"
 
@@ -492,6 +493,6 @@ describe("backward mode: the translation agrees with Node in the real Lean compi
   it("control: a guard that contradicts Node fails (the throw path carries the mutated value, not the entry value)", { timeout: 600000 }, async () => {
     const wrong = [...prelude, guardOf("outer (counter 0)", `some (.error (.thrown (.str t, p))) => t == s "x" && p.n == n 0`)]
     const result = await lean([header(), moduleText(MODULE).join("\n"), ...wrong].join("\n"))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

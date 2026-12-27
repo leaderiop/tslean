@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { leanNum, leanStr, leanUnknown, shownUnknown } from "../../drt/test/unknown-lean.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
@@ -266,6 +267,6 @@ describe("inspected `unknown` values agree with Node in the real Lean compiler (
     // `isPlainObject(new Point(1))` is `true` in Node (an object, not null, not an array).
     const wrong = `#guard (match (isPlainObject (ε := Empty) (TsLean.Unknown.other TsLean.UnknownTag.object)).run with | some (.ok v) => v == false | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${wrong}\n`, { name: "UnknownInspectionControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

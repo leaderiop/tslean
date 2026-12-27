@@ -8,6 +8,7 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -155,7 +156,7 @@ describe("a union narrowed to some of its variants (T-P6-164)", () => {
     const guards = [guardFor({ fn: "wide", args: [A] }, { k: "c", n: 1 }, e), guardFor({ fn: "liedLocal", args: [B] }, A, e)]
     for (const guard of guards) {
       const outcome = await lean(probe(e, [guard]), { name: "NarrowedToSomeVariantsControl" })
-      expect(outcome.status).not.toBe(0)
+      expectRejected(outcome, FALSE_GUARD)
       expect(outcome.output).toContain("did not evaluate to `true`")
     }
   })

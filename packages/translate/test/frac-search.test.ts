@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -88,7 +89,7 @@ describe("number search and Set keys over erased fractional values (T-P1-21)", (
     const mod = program.modules.find((m) => m.path === REL) as TsirModule
     const wrong = `#guard (incFrac (ε := Empty)).run = some (.ok true)\n`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("no committed corpus declaration uses a pure number equality (search rows or numeric Set keys)", () => {

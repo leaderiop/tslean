@@ -6,6 +6,7 @@ import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { derivable } from "../src/shapes.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -122,7 +123,7 @@ describe("explicit stacks of holder records and taking calls (T-P0-79)", () => {
   it("control: a guard that contradicts Node fails (a pop that took the first frame would visit depth-first from the left)", { timeout: 600000 }, async () => {
     const { mod } = await fixture()
     const result = await lean(program(mod, [ok(`takeEnds (ε := Empty) [${[1, 2, 3, 4].map(n).join(", ")}]`, n(142))]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })
 

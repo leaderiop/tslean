@@ -5,6 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -178,7 +179,7 @@ describe("an index read evaluates its container, then its index, in the real Lea
     const right = wrong.replace('\\"B\\"', '\\"A\\"')
     const rel = translate([mod]).modules.get(mod.path)!.lean
     const header = `${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${rel}\n`
-    expect((await lean(`${header}${wrong}\n`)).status).not.toBe(0)
+    expectRejected(await lean(`${header}${wrong}\n`), FALSE_GUARD)
     expect((await lean(`${header}${right}\n`)).status).toBe(0)
   })
 })

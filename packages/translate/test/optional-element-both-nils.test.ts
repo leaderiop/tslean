@@ -8,6 +8,7 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -206,7 +207,7 @@ describe("an element or a property read through an optional chain on `T | null |
   it("control: a guard that keeps `null` as the chain's value is rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture("input")
     const outcome = await lean(probe(e, [guardFor({ fn: "widened", args: [null] }, { value: null }, e)]), { name: "OptionalElementBothNilsControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output).toContain("did not evaluate to `true`")
   })
 

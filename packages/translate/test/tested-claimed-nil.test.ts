@@ -6,6 +6,7 @@ import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -166,7 +167,7 @@ describe("a value claimed a nil and only tested (T-P6-191)", () => {
   it("control: a guard with the claimed nil's answer and one with a model failure of a true claim are rejected", { timeout: 900000 }, async () => {
     const { mod, text } = await emitted()
     const outcome = await lean(probe(mod, text, [guard("isNil", ["q"], "true", mod, text), guard("isNil", [null], undefined, mod, text)]), { name: "TestedClaimedNilControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(2)
   })
 

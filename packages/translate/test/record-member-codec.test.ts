@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -91,7 +92,7 @@ describe("the Lean codec of a union with a record member (T-P6-135)", () => {
     expect(outcome.status).toBe(0)
     // Control: a value of the other member is not what the record decodes to.
     const wrong = await lean(text([`#guard (match (${leanDecoder(formOf(param("textOf")), view)}) ${term(rec(["text", { k: "str", value: "a" }]))} with | .ok y => ${writes(leanEncoder(formOf(param("textOf")), view), { k: "str", value: "a" })} | _ => false)`]), { name: "RecordMemberCodecControl" })
-    expect(wrong.status).not.toBe(0)
+    expectRejected(wrong, FALSE_GUARD)
     expect(wrong.output).toContain("did not evaluate to `true`")
   })
 

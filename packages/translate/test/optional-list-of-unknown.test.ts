@@ -6,6 +6,7 @@ import { fieldValueType, isUnknownType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -179,7 +180,7 @@ describe("an optional list, or record, of `unknown` values read through `?.` (T-
   it("control: a guard that reads a nil as `null` is rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture("input")
     const outcome = await lean(probe(e, [guard(e, "returned", [null], { value: null }), guard(e, "field", [null], { value: null })]), { name: "OptionalListOfUnknownControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(2)
   })
 })

@@ -5,6 +5,7 @@ import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -127,7 +128,7 @@ describe("`Date` setters on an owned local receiver in the real Lean compiler ag
     const { mod } = await fixture()
     const dropped = `#guard (match (addDayUtc (ε := Empty) (TsLean.JsDate.cellOfInt 0) (TsLean.JsNum.int 1)).run with | some (.ok v) => v == TsLean.JsDate.cellOfInt 0 | _ => false)`
     const outcome = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${dropped}\n`, { name: "DateSettersLocalControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
   })
 })
 

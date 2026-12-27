@@ -8,6 +8,7 @@ import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix as prefixUnder } from "..
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -237,6 +238,6 @@ describe("unions of a string and arrays of strings agree with Node in the real L
     // `segLength(["ab"])` is 1 in Node (the array's length); claiming the string's length 2 must fail.
     const wrong = `#guard (match (segLength (ε := Empty) ${term("SA", ["ab"], sums)}).run with | some (.ok v) => v == ${num(2)} | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${wrong}\n`, { name: "StringOrArrayUnionsControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

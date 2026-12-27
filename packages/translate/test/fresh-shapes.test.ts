@@ -7,6 +7,7 @@ import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import * as js from "./fixtures/fresh-shapes/input.ts"
 import * as shapes from "../../front/test/fixtures/fresh-shapes/input.ts"
 import { recordings } from "./support/recorded-tsir.ts"
@@ -156,7 +157,7 @@ describe("T-SRC-04 admitted shapes agree with Node", () => {
     ]
     for (const row of wrong) {
       const result = await lean(`${HEADER([input])}\n${moduleText(input).join("\n")}\nopen ${namespacePrefix(INPUT)}\n${row}\n`)
-      expect(result.status, row).not.toBe(0)
+      expectRejected(result, FALSE_GUARD, { about: row })
     }
   })
 
@@ -199,7 +200,7 @@ describe("T-SRC-04 admitted shapes agree with Node", () => {
     expect(result.status).toBe(0)
     // control: a dropped push would return the slice alone
     const wrong = ok(`${call("sliceFresh")} ${nums([3])}`, nums([3]))
-    expect((await lean(`${prelude}\n${wrong}\n`)).status).not.toBe(0)
+    expectRejected(await lean(`${prelude}\n${wrong}\n`), FALSE_GUARD)
   })
 })
 
@@ -382,6 +383,6 @@ describe("T-P0-48 re-admitted interior assignment: Lean agrees with Node", () =>
     // Control: the value from before the update (`readmitBump().n` = 0) is rejected by the same probe.
     const wrong = `#guard (match ${interiorCall("readmitBump", [], generic)}.run with | some (.ok v) => decide (v.n = ${interiorTerm(0)}) | _ => false)`
     const control = await lean(`${HEADER([mod])}\n${emitted}\n${open}\n${wrong}\n`, { name: "ProbeInteriorAssignment" })
-    expect(control.status).not.toBe(0)
+    expectRejected(control, FALSE_GUARD)
   })
 })

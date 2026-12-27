@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { at, arrayOf, big, lambda, lit, option, outcome as runOf, undef, BOOL, NUM, VOID } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -137,7 +138,7 @@ describe("the element a find narrowed (T-P6-161)", () => {
   it("control: a guard claiming the claimed variant's tag for a B is rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor({ fn: "tag", arg: [B, A], lied: false }, "A", e)]), { name: "NarrowingFindControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output).toContain("did not evaluate to `true`")
   })
 

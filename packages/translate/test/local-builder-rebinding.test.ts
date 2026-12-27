@@ -8,6 +8,7 @@ import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -158,7 +159,7 @@ describe("local builders are rebindings (T-P2-31)", () => {
     const { mod } = await fixture()
     const dropped = ok(`groupByHead (ε := Empty) [[(s "a"), (s "x")], [(s "b"), (s "y")], [(s "a"), (s "z")]]`, `(⟨[(sk "a", [[(s "x")]]), (sk "b", [[(s "y")]])]⟩ : JsMap _)`)
     const result = await lean(program(mod, [dropped]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("every Lean name a rebinding row emits exists", { timeout: 600000 }, async () => {

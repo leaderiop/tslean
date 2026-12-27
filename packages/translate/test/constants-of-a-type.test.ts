@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
 
@@ -29,7 +30,7 @@ describe("the constants of a type (T-P6-279)", () => {
     expect(ran).toHaveLength(87)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
-    expect(wrong.status).not.toBe(0)
+    expectRejected(wrong, FALSE_GUARD)
     expect(wrong.output.match(/error/g)).toHaveLength(1)
   })
 

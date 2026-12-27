@@ -8,6 +8,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -161,7 +162,7 @@ describe("the value of an absent value of a narrowed union (T-P6-97)", () => {
   it("control: a guard claiming an absent value is present is rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor({ fn: "retNull", args: [null] }, "", e)]), { name: "ValueOfNarrowedUnionsControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
   })
 
   it("a value read narrows the payload once; a truthiness, a nil or a type test reads the declared option", async () => {

@@ -8,6 +8,7 @@ import type { Translation } from "../src/translation.ts"
 import { indexProgram } from "../src/program.ts"
 import { besideDeclarations, capturableNames, capturableTypeNames, freeNames } from "./support/core-heads.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
@@ -146,7 +147,7 @@ describe("references across modules are qualified and imported (T-P2-55)", () =>
       `example : ${prefix(B)}.OTHER = ${prefix(B)}.LIMIT := rfl`,
     ]) {
       const result = await lean(`${programText(modules)}\n${wrong}\n`)
-      expect(result.status, wrong).not.toBe(0)
+      expectRejected(result, FALSE_GUARD, { about: wrong })
     }
   })
 

@@ -8,6 +8,7 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -112,7 +113,7 @@ describe("a variant of a tagged union in a tuple (T-P6-166)", () => {
     const e = await fixture()
     for (const guard of [guardFor({ fn: "one", args: [2] }, [{ _tag: "B", b: "bee" }, 2], e), guardFor({ fn: "withBoth", args: [0] }, [undefined, 0], e)]) {
       const outcome = await lean(probe(e, [guard]), { name: "VariantInTupleControl" })
-      expect(outcome.status).not.toBe(0)
+      expectRejected(outcome, FALSE_GUARD)
       expect(outcome.output).toContain("did not evaluate to `true`")
     }
   })

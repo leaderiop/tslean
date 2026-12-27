@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../
 import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -164,7 +165,7 @@ describe("`.length` under an optional chain, in the real Lean compiler against f
     const mod = await fixture()
     const wrong = `#guard (match (optLen (ε := Empty) (some ({ a := [] } : ${recordAliases(mod).optLen}))).run with | some (.ok v) => decide (v = TsLean.JsNum.int 1) | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("a method call on a chain receiver (`o?.a.map(f)`) is emitted, no longer refused TSL-E500 (T-BLT-12; the Node-vs-Lean differential is optional-chain-calls.test.ts)", async () => {

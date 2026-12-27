@@ -12,6 +12,7 @@ import { typeofCtorName, typeofNarrowing } from "../src/typeof-unions.ts"
 import type { TypeofUnionDecl } from "../src/typeof-unions.ts"
 import { emitTypes } from "../src/type-decls.ts"
 import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordMemberSources } from "./support/conversion-rows.ts"
 import { probeScope } from "./support/probe-scope.ts"
 import { recordings } from "./support/recorded-tsir.ts"
@@ -173,7 +174,7 @@ describe("a union of primitive members and one record agrees with Node in the re
   it("control: a guard claiming the record is an instance of `Date` is rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor({ fn: "formatIsDate", args: [{ date: "2020" }] }, true, e)]), { name: "PrimitiveOrRecordUnionControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
   })
 
   it("the record is its own constructor; `instanceof Date` tests the `Date`'s; `Array.isArray` is `false`; a recursive union is in its family's block", async () => {

@@ -7,6 +7,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -162,7 +163,7 @@ describe("a write through `?.` to a local that may be nil (T-P6-127)", () => {
     const e = twinModule((await fixture()).mod)
     const wrong = [guardFor({ fn: "nullOne", args: [[1], 7] }, [1], e), guardFor({ fn: "nullBoth", args: [null, 7] }, undefined, e)]
     const outcome = await lean(probe(e, wrong), { name: "NilableLocalWritesControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(2)
   })
 

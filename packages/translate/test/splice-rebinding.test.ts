@@ -5,6 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { REBINDINGS } from "../src/builders.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -104,7 +105,7 @@ describe("Array#splice on an owned local builder is a rebinding (T-P2-139)", () 
   it("control: a guard that contradicts Node fails (an unclamped negative start would remove nothing)", { timeout: 600000 }, async () => {
     const { mod } = await fixture()
     const result = await lean(program(mod, [ok(`removeAt (ε := Empty) ${nums(XS)} ${num(-1)}`, nums(XS))]), { name: "SpliceRebindingControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("the row: the omitted count deletes to the end, the items are a list, a missing start is +0 with nothing deleted", () => {

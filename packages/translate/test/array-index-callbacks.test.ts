@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import * as js from "./fixtures/array-index-callbacks/input.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
@@ -174,7 +175,7 @@ describe("index callbacks and read-only slice through the facade (T-P2-30)", () 
     ]
     for (const row of wrong) {
       const result = await lean(`${HEADER([input])}\n${moduleText(input).join("\n")}\nopen ${namespacePrefix(INPUT)}\n${row}\n`)
-      expect(result.status, row).not.toBe(0)
+      expectRejected(result, FALSE_GUARD, { about: row })
     }
   })
 

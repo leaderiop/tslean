@@ -596,6 +596,19 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
   ])("L7: this loads nothing: %s", (text) => {
     expect(gate(tree({ "packages/translate/test/t.test.ts": `${text}\n` })).stderr).not.toContain("L7")
   })
+  const PROBE = { "packages/translate/test/support/lean-probe.ts": `import { x } from "../../../cli/src/lean/start.ts"\n` }
+  const BARE = ["expect(r.status).not.toBe(0)", "expect((await lean(t)).status, t).not.toEqual(0)", "expect(status).not.toStrictEqual(0)", "expect(r.status).toBe(1)", "expect(r.status !== 0).toBe(true)", "expect(0 === r.status).toBe(false)", "expect(r.status).toBeGreaterThan(0)", "expect(r).toMatchObject({ status: 1 })", "expect(r).not.toMatchObject({ status: 0 })", "expect(r.status)\n  .not // no\n  .toBe(0)"]
+  it.each(BARE)("L8: where a test can start Lean this is refused: %s", (text) => {
+    const files = { ...PROBE, "packages/drt/test/t.test.ts": `import "../../translate/test/support/lean-probe.ts"\n${text}\n`, "tests/t.test.ts": `import { lean } from "../packages/translate/test/support/lean-probe.ts"\n${text}\n` }
+    const { code, stderr } = gate(tree(files))
+    expect(code).toBe(1)
+    for (const file of ["packages/drt/test/t.test.ts", "tests/t.test.ts"]) expect(stderr).toContain(`${file}:2: L8 asks only`)
+    // The same text where no Lean starts is another program's exit code.
+    expect(gate(tree({ "packages/drt/test/t.test.ts": `${text}\n`, "tests/t.test.ts": `${text}\n` })).stderr).not.toContain("L8")
+  })
+  it.each(["expect(r.status).toBe(0)", "expect(r.status).not.toBeNull()", "expect(r.status).toBe(3)", `expect(r).toEqual({ status: 1, output: "x" })`, `expect(r.status).not.toBe("refused")`, "// expect(r.status).not.toBe(0)", "expectRejected(r, FALSE_GUARD)"])("L8: this is not refused: %s", (text) => {
+    expect(gate(tree({ ...PROBE, "packages/drt/test/t.test.ts": `import "../../translate/test/support/lean-probe.ts"\n${text}\n` })).stderr).not.toContain("L8")
+  })
   it("a file with a syntax error stops the gate, with its name and line", () => {
     const r = gate(tree({ "packages/translate/test/t.test.ts": `const s = 1\nconst t = \`never closed\nawait import("${INDEX}")\n` }))
     expect(r.code).toBe(1)

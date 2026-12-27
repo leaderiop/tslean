@@ -7,6 +7,7 @@ import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import { generateSweep } from "../../front/test/fixtures/switch-clause-exits/sweep-generator.ts"
 import { recordings } from "./support/recorded-tsir.ts"
@@ -413,7 +414,7 @@ describe("a switch clause whose every path leaves, against fresh Node runs in th
     const wrongs = [guard("nestedAllReturn", 1, 1, 7020), guard("nestedAllReturn", 1, 1, 12), guard("whileTrueReturn", 1, 0, 7004)]
     for (const wrong of wrongs) {
       const bad = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(EXITS_REL)}\n${wrong}\n`)
-      expect(bad.status, wrong).not.toBe(0)
+      expectRejected(bad, FALSE_GUARD, { about: wrong })
     }
     const good = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(EXITS_REL)}\n${rights.join("\n")}\n`)
     expect(good.output).not.toContain("error")

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { recordings } from "./support/recorded-tsir.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 
 /** T-P6-349: a union written with some of the variants of a named union was the named one in the module that has it, and a union of its
  * own in any other, so Lean rejected a caller. `packages/front/test/subset-of-a-named-union.test.ts` says which union a type has. */
@@ -20,7 +21,7 @@ describe("a union that is part of a named union (T-P6-349)", () => {
     expect(ran).toHaveLength(11)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
-    expect(wrong.status).not.toBe(0)
+    expectRejected(wrong, FALSE_GUARD)
     expect(wrong.output.match(/error/g)).toHaveLength(1)
   })
 })

@@ -6,6 +6,7 @@ import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -98,7 +99,7 @@ describe("a call that omits a parameter which holds only `undefined` passes `und
     const { mod } = await fixture()
     const wrong = [...["omitted", "genericUndef", "undef", "omittedVoid"].map((fn) => guardFor({ fn, args: [] }, { value: 9 }, mod)), guardFor({ fn: "throwing", args: [6] }, { value: 6 }, mod)]
     const outcome = await lean(probe(mod, wrong), { name: "OmittedUndefinedArgumentControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(wrong.length)
   })
 

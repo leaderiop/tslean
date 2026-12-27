@@ -6,6 +6,7 @@ import { fieldValueType, isUnknownType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -202,7 +203,7 @@ describe("an element of an `unknown` value narrowed by `Array.isArray` (T-P6-215
     const e = await fixture()
     const wrong = [guard(e, "ofParameter", [[null]], { value: "undefined" }), guard(e, "bound", [[]], { value: "null" }), guard(e, "kept", [[null]], { value: ["null"] })]
     const outcome = await lean(probe(e, wrong), { name: "ElementOfNarrowedUnknownControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
   })
 })

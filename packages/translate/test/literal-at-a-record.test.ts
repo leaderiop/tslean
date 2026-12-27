@@ -9,6 +9,7 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -154,7 +155,7 @@ describe("an object literal at a string-keyed plain object (T-P6-185)", () => {
       guardFor({ fn: "lit", args: [2] }, { k: 3 }, e),
     ]
     const outcome = await lean(probe(e, wrong), { name: "LiteralAtARecordControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(wrong.length)
   })
 

@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { programReadsLocalTime, ZONE_VARIABLE } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 // @ts-expect-error -- a plain ES module of the grid generators, with no declaration file
 import { readSnapshot, ZONES } from "../../../scripts/grids/date-zones.mjs"
 import { recordings } from "./support/recorded-tsir.ts"
@@ -186,6 +187,6 @@ describe("the Date Time String Format parse in the real Lean compiler against No
       `#guard (match (parseTime (ε := Empty) (TsLean.JsString.ofString "2020-01-01T10:00")).run with | some (.ok v) => v == TsLean.JsNum.int 1577872800000 | _ => false)`,
     ].join("\n")
     const outcome = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${wrong}\n`, { name: "DateStringParseControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
   })
 })

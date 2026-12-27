@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -193,7 +194,7 @@ describe("a container claimed to hold something else (T-P6-197)", () => {
   it("control: a guard with the answer of the false claim and one with a failure of a true claim are rejected", { timeout: 900000 }, async () => {
     const mod = await fixture(REL)
     const outcome = await lean(probe(REL, mod, moduleText(mod).join("\n"), [guard("forAll", [["q"]], "(TsLean.JsNum.int 1)", mod), guard("forAll", [[null]], undefined, mod)]), { name: "ArrayClaimedNilsControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(2)
   })
 

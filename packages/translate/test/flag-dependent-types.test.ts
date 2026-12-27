@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -183,6 +184,6 @@ describe("clause (e) with both flags off: the kept declarations agree with Node 
     const { mod } = await extracted()
     const wrong = "#guard (match (returnsOption (ε := Empty) [(TsLean.JsNum.int 10)] (TsLean.JsNum.int 1)).run with | some (.ok v) => decide (v = some (TsLean.JsNum.int 10)) | _ => false)"
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`, { name: "FlagDependentTypesControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

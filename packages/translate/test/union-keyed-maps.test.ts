@@ -5,6 +5,7 @@ import { programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -100,7 +101,7 @@ describe("maps keyed by a union of string literals or a string enum (T-P6-186)",
     const wrong = [guardFor("getUnion", [A, "a"], 0), guardFor("listKeys", [BOTH], ["a", "b"]), guardFor("entriesGet", [PAIRS, "a"], 1),
       guardFor("grouped", [["a", "a"]], new Map([["a", ["a"]]]))]
     const outcome = await lean(probe(mod, text, wrong), { name: "UnionKeyedControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(4)
   })
 

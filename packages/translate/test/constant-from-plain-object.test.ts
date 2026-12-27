@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { OBJECT_PROTOTYPE_KEYS, reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -85,7 +86,7 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
   it("control: a guard with another value is rejected by the same probe", { timeout: 600000 }, async () => {
     const mod = (await extracted("tsconfig.json")).find((m) => m.path === file("input"))!
     const outcome = await lean(text(mod, ["#guard own == none"]), { name: "ConstantFromPlainObjectControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output).toContain("did not evaluate to `true`")
   })
 

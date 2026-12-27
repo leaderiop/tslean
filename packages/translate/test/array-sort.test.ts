@@ -3,6 +3,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import * as js from "./fixtures/array-sort/input.ts"
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -175,7 +176,7 @@ describe("Array#sort through the facade (T-P2-29)", () => {
     const mod = program.modules.find((m) => m.path === INPUT) as TsirModule
     const wrong = ok(`sortStrs (ε := Empty) ${strs(["～", "😀"])}`, strs(["～", "😀"]))
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(INPUT)}\n${wrong}\n`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("keeps every shape the facade does not model the opaque external, and refuses a non-fresh receiver", async () => {

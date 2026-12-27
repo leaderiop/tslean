@@ -6,6 +6,7 @@ import { fieldValueType, isUnknownType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -154,7 +155,7 @@ describe("a field declared `unknown` read by a literal key (T-P6-214)", () => {
     const e = await fixture()
     const wrong = [guard(e, "notUndefined", [{ v: null, n: 0 }], { value: "absent" }), guard(e, "chainNotNull", [null], { value: "is null" })]
     const outcome = await lean(probe(e, wrong), { name: "UnknownFieldByKeyControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(2)
   })
 })

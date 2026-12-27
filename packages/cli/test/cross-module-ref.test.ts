@@ -10,6 +10,7 @@ import type { ModuleSourceMap } from "@ts-lean/translate"
 import { ProjectRefused, leanCorpusFiles } from "../src/corpus.ts"
 import type { ProjectLayout } from "../src/pipeline/layout.ts"
 import { indexMaps, locateLean } from "../src/pipeline/locate.ts"
+import { expectRejected } from "../../translate/test/support/rejected.ts"
 
 /* T-P2-55: `ts-lean verify --project` on projects whose modules refer to one
  * another. Before, a reference to another module's constant was emitted as
@@ -153,7 +154,7 @@ describe("ts-lean verify --project: references across modules (T-P2-55)", () => 
     expect(lean).toContain("let add_1 ← TsLean.JsNum.add n TsLeanProject.A.LIMIT\n")
     // Control: the probe does reject the answer the bare name gave.
     const wrong = leanIn(ws, `${importsOf(probes)}\nexample : TsLeanProject.B.OTHER = TsLeanProject.B.LIMIT := rfl\n`)
-    expect(wrong.status).not.toBe(0)
+    expectRejected(wrong, "Type mismatch", { times: 1 })
   }, 900000)
 
   it("the loud case: a constant read from another module elaborates (it was `Unknown identifier`), every step passes, Node and Lean agree", async () => {

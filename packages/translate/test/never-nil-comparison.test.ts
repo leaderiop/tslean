@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -129,7 +130,7 @@ describe("a nil comparison and a negation at types that have none (T-P6-183)", (
     const { mod, text } = await fixture("input.ts", "tsconfig.json")
     const wrong = [guard("fnParam", [INC], 1), guard("dateNull", [DAY], true), guard("negString", [str("12")], 12), guard("called", [num(1)], undefined), guard("called", [num(-1)], false)]
     const outcome = await lean(probe("input.ts", mod, text, wrong), { name: "NeverNilControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(wrong.length)
   })
 })

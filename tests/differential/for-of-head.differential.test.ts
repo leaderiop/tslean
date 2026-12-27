@@ -5,6 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../packages/front/src/extract.ts"
 import { translate } from "../../packages/translate/src/index.ts"
 import { HEADER, REPO, lean, moduleText } from "../../packages/translate/test/support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "../../packages/translate/test/support/rejected.ts"
 
 /** T-CHK-10 (C09.8): a `for (let x of xs)` head whose body assigns `x` is
  * extracted, so the emitted Lean must agree with a FRESH Node run of the same
@@ -78,6 +79,6 @@ describe("a mutated `let` for…of head agrees with Node on the real Lean compil
     const { mod, generic, namespace } = await fixture()
     const wrong = `#guard (match ${callOf({ fn: "arrayUntouched", args: [[1, 2, 3]], node: 0 }, generic)}.run with | some (.ok v) => decide (v = ${term(600)}) | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespace}\n${wrong}\n`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

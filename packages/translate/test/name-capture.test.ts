@@ -10,6 +10,7 @@ import { DEFAULT_LEAN_ROOT, EMITTER_VOCABULARY, declLeanName, declarationNames, 
 import { withEmissionNames } from "../src/scoped-names.ts"
 import { capturableNames, capturableTypeNames } from "./support/core-heads.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { declarationLines } from "./support/translate-one.ts"
 import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
 
@@ -182,7 +183,7 @@ describe("a source local spelled like an invented name, in the real Lean compile
     const modules = program.modules.filter((m) => m.path.startsWith(DIR))
     const wrong = `#guard (match (${namespacePrefix(PROBE)}.tempClash (ε := Empty) (TsLean.JsNum.int 1)).run with | some (.ok v) => decide (v = TsLean.JsNum.int 4) | _ => false)`
     const result = await lean(`${HEADER(modules)}\n${modules.map((m) => moduleText(m).join("\n")).join("\n")}\n${wrong}\n`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("the emitted names: each clashing local keeps its spelling, the invented one moves", async () => {

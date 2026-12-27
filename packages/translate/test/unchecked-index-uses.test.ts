@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -150,7 +151,7 @@ describe("index reads at uses that take `undefined` agree with Node in the real 
 
   it("control: a wrong answer for an absent element is rejected", { timeout: 600000 }, async () => {
     const result = await run([guardFor("numberOfString", [["1"], 1], 0)], "UncheckedIndexUsesControl")
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
     expect(result.output.match(/error/g)).toHaveLength(1)
     expect(result.output).toContain("did not evaluate to `true`")
   })

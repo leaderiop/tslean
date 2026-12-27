@@ -5,6 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -126,6 +127,6 @@ describe("an option's truthiness test is a well-typed `if` condition after a `so
   it("control: a guard that contradicts Node (`reassignedOr(3, false)` is [7], not [5]) is rejected by the same probe", { timeout: 900000 }, async () => {
     const { mod } = await extracted()
     const result = await lean(program(mod, [`#guard (match (reassignedOr (ε := Empty) ${num(3)} false).run with | some (.ok v) => decide (v = ${nums([5])}) | _ => false)`]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

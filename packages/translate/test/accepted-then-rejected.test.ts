@@ -7,6 +7,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 /** T-P6-296: programs that were extracted and emitted, and whose module Lean then rejected. A field write on a `let` of a union
@@ -103,7 +104,7 @@ describe("a field write on a `let` of a union (T-P6-296)", () => {
     const e = await fixture()
     for (const guard of [guardFor("own", [], 1, e), guardFor("smallMember", [], { kind: "c", r: 0, n: 4 }, e)]) {
       const outcome = await lean(probe(e, [guard]), { name: "AcceptedThenRejectedControl" })
-      expect(outcome.status).not.toBe(0)
+      expectRejected(outcome, FALSE_GUARD)
       expect(outcome.output).toContain("did not evaluate to `true`")
     }
   })

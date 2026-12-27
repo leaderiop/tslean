@@ -6,6 +6,7 @@ import { collectExternalSignatures } from "../src/externals.ts"
 import type { ExternalSignature } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -163,7 +164,7 @@ describe("an assertion that removes both nils (T-P6-132)", () => {
   it("control: a guard with a wrong value, and one that a nil has a value, are rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture()
     const outcome = await lean(probe(e, [returns({ fn: "bangVar", args: [7] }, 8, e), returns({ fn: "bangVar", args: [null] }, 0, e), fails({ fn: "bangVar", args: [7] }, e)]), { name: "NilableAssertionsControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
   })
 

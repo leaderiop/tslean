@@ -10,6 +10,7 @@ import { translate } from "../src/translation.ts"
 import { EFFECT_MODEL, NEVER_MODEL } from "../src/types.ts"
 import { C, COUNTER, NUM, REL as BACKWARD_REL, TYPES, assign, at, call, cn, counterOf, e, fn, let_, lit, local, num as numOp, ret, sub } from "./support/backward-module.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
@@ -116,7 +117,7 @@ describe("clock reads in the real Lean compiler (T-P6-60)", () => {
     // the two orders of the same two values give different answers, so the positions are the evaluation order
     const elapsed = ROWS.filter((r) => r.fn === "elapsed")
     const bad = await lean([HEADER([mod]), module, UTC, guard(elapsed[0]!, -5)].join("\n"), { runTimeoutMs: 600000 })
-    expect(bad.status).not.toBe(0)
+    expectRejected(bad, FALSE_GUARD)
     expect(bad.output).toContain("did not evaluate to `true`")
   })
 
@@ -146,7 +147,7 @@ describe("clock reads in the real Lean compiler (T-P6-60)", () => {
       `theorem always (c : TsLean.JsDate.Clock) : ${ok(`${ns}.sameDayNow c`)} = some true := rfl`,
     ]) {
       const failed = await lean([HEADER([mod]), module, UTC, claim].join("\n"), { runTimeoutMs: 600000 })
-      expect(failed.status, claim).not.toBe(0)
+      expectRejected(failed, FALSE_GUARD, { about: claim })
       expect(failed.output, claim).toMatch(/error/)
     }
   })

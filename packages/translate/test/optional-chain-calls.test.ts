@@ -8,6 +8,7 @@ import { atKnownVoids } from "../src/void-values.ts"
 import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 
 /** T-BLT-12: a method call on the value of an optional chain (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`)
  * is the plain call mapped over the chain's `Option`, inside the `some` branch: the arguments are evaluated only when
@@ -266,7 +267,7 @@ describe("method calls on an optional chain, in the real Lean compiler against f
     const wrong = `#guard (match (mapped ${term({ a: [1] }, mapped.params[0]!.type, mod)}).run with | some (.ok v) => decide (v = none) | _ => false)`
     const text = [withoutOpaques(mod), `namespace TsLeanCorpus.External`, ...externals, `end TsLeanCorpus.External`, moduleText(mod).join("\n"), `open ${namespacePrefix(REL)}`, wrong].join("\n")
     const result = await lean(text)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("a void member on a chain is unit-valued; what stays refused is named (hand-built TSIR)", () => {
@@ -560,6 +561,6 @@ describe("calls on an optional chain's payload are libCalls with rows, in the re
     const wrong = `#guard (match (reduceOpt ${term(A1, fn.params[0]!.type, mod)}).run with | some (.ok v) => decide (v = none) | _ => false)`
     const text = [withoutOpaques(mod), `namespace TsLeanCorpus.External`, ...externals, `end TsLeanCorpus.External`, moduleText(mod).join("\n"), `open ${namespacePrefix(BROAD)}`, wrong].join("\n")
     const result = await lean(text)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

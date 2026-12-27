@@ -6,6 +6,7 @@ import { isUnknownType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -150,7 +151,7 @@ describe("a member of a library value read by a string key (T-P6-235)", () => {
     const e = await fixture()
     const wrong = [guard(e, "listKey", [7, 8], 1), guard(e, "setChainKey", undefined, 0), guard(e, "elementKey", [7, 8], 8)]
     const outcome = await lean(probe(e, wrong), { name: "LibraryMemberByKeyControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
   })
 })

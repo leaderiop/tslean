@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { type Translation, translate } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 /** T-P6-295: every module declared its own `inductive` for a union it reads, so a record with a field of a union was
@@ -62,7 +63,7 @@ describe("a union is one Lean type in a program (T-P6-295)", () => {
     const translation = translate(modules)
     const ref = (translation.declarations.get(`v:${path("user")}#inferred`) as { readonly lean: string }).lean
     const result = await lean(`${programText(modules, translation)}\n${guardFor(ref, 2, 7)}\n`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
     expect(result.output.match(/error/g)).toHaveLength(1)
   })
 

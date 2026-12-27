@@ -7,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 
 /** T-P6-297: the presence of a key in a value of a union of records with no tag is the presence it has in Node. Each row runs the
  * fixture function in Node (this process imports the fixture) and becomes a `#guard` on the emitted Lean, through the real
@@ -100,6 +101,6 @@ describe("the keys of a value of a union of records with no tag are the keys it 
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor(["leftOutTest", 3, undefined], true, e)]), { name: "NilKeyAtOpenUnionControl" })
     expect(outcome.output).toContain("did not evaluate to `true`")
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
   })
 })

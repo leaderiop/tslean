@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -130,14 +131,14 @@ describe("an `unknown` value passed through a parameter, a required field and an
   it("control: a guard that contradicts Node fails (an omitted `params` is an absent key, not a stored `undefined`)", { timeout: 600000 }, async () => {
     const { mod } = await fixture()
     const result = await lean(program(mod, [holds(`hasCustom ${s("n")} TsLean.Unknown.undef none`, "r.params == (some TsLean.Unknown.undef)")]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
     expect(result.output).toContain("did not evaluate to `true`")
   })
 
   it("control: a key written with `undefined` is present, not absent", { timeout: 600000 }, async () => {
     const { mod } = await fixture()
     const result = await lean(program(mod, [holds(`withPresent ${s("p")} TsLean.Unknown.undef`, "r.params == none")]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
     expect(result.output).toContain("did not evaluate to `true`")
   })
 })

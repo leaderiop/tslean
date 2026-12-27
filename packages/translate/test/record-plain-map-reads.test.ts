@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
@@ -161,7 +162,7 @@ describe("a property read of a string-keyed plain object is the modelled own-pro
     ]
     for (const r of wrong) {
       const result = await lean(`${HEADER([module])}\n${moduleText(module).join("\n")}\nopen ${NS}\n${r}\n`)
-      expect(result.status, r).not.toBe(0)
+      expectRejected(result, FALSE_GUARD, { about: r })
     }
   })
 })

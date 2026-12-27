@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -106,7 +107,7 @@ describe("type parameter defaults, in the real Lean compiler against fresh Node 
       const wrong = emitted.replaceAll(from, to)
       expect(wrong, `${from} is called in the emitted module`).not.toBe(emitted)
       const result = await lean(`${HEADER([mod])}\n${wrong}\nopen ${namespacePrefix(REL)}\n${guardFor(row, node)}\n`)
-      expect(result.status, `${row.fn}: Lean must reject the wrong binding`).not.toBe(0)
+      expectRejected(result, FALSE_GUARD, { about: `${row.fn}: Lean must reject the wrong binding` })
       expect(result.output, `${row.fn}: rejected as a type mismatch at the wrapper, not for another reason`).toMatch(/mismatch/i)
     }
   })
@@ -115,6 +116,6 @@ describe("type parameter defaults, in the real Lean compiler against fresh Node 
     const mod = await fixture(`${DIR}/tsconfig.json`, REL)
     const wrong = guardFor({ fn: "useG", shape: { opt: "num" } }, 8)
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

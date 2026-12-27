@@ -6,6 +6,7 @@ import { decodeTsirModule, decodeTsirProgram, encodeTsirProgram, withContentHash
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -142,7 +143,7 @@ describe("a constant that calls a hoisted function declared below it is a value 
 
   it("control: a wrong value is rejected by the same probe", { timeout: 900000 }, async () => {
     const result = await lean(program(await extracted("ok"), [`#guard decide (A = ${num(3)})`]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("control: a hoisted function that reads a constant declared BEFORE the constant is a value in Lean too (Node: 8)", { timeout: 900000 }, async () => {

@@ -5,6 +5,7 @@ import { indexProgram } from "../src/program.ts"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import type { Key } from "./fixtures/array-to-sorted/alias.ts"
 import * as js from "./fixtures/array-to-sorted/input.ts"
 import { moduleOf } from "./support/translate-one.ts"
@@ -237,7 +238,7 @@ describe("Array#toSorted through the facade (T-P2-53)", () => {
     const mod = program.modules.find((m) => m.path === INPUT) as TsirModule
     const wrong = ok(`toSortedKeys (ε := Empty) ${strs(["～", "😀"])}`, strs(["～", "😀"]))
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(INPUT)}\n${wrong}\n`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 
   it("keeps every shape the facade does not model the opaque external, and refuses a side-effecting comparator", async () => {

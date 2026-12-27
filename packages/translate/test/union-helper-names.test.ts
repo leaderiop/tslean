@@ -7,6 +7,7 @@ import { isLeanDerivedName, mangleIdent } from "../src/names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { asFnName, ctorName, tagFnName } from "../src/unions.ts"
 import { HEADER, REPO, lean, moduleText, canonicalText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -218,6 +219,6 @@ describe("the declarations under a union's name are distinct (T-P2-93)", () => {
     // `derivedValue({ kind: "rec", a: 1 })` is 1 in Node; claiming 101 (the `rec'` row's result) must fail.
     const wrong = `#guard (match (derivedValue (ε := Empty) ${ctor("Derived", "rec", { a: 1 })}).run with | some (.ok v) => v == ${num(101)} | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`, { name: "UnionHelperNamesControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

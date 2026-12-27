@@ -5,6 +5,7 @@ import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { DATE_VALUE_TYPE, ERROR_VALUE_TYPE, isDateValueType } from "@ts-lean/tsir/builtins"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { DATE_NO_CODEC, mentionsDate } from "../src/codec.ts"
 import { translate } from "../src/translation.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
@@ -162,7 +163,7 @@ describe("`Date` objects (realm.7) in the real Lean compiler against fresh Node 
     const mod = await fixture()
     const wrong = `#guard (match (utcFields (ε := Empty) (TsLean.JsDate.cellOfInt 0)).run with | some (.ok v) => v == [TsLean.JsNum.int 1970, TsLean.JsNum.int 0, TsLean.JsNum.int 1, TsLean.JsNum.int 3, TsLean.JsNum.int 0, TsLean.JsNum.int 0, TsLean.JsNum.int 0, TsLean.JsNum.int 0] | _ => false)`
     const outcome = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${wrong}\n`, { name: "DateObjectsControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
   })
 })
 

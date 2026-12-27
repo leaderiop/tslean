@@ -5,6 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -180,6 +181,6 @@ describe("a narrowed member shared with an earlier union's variant is the varian
     // `sharedSecondData({ _tag: "Ok", data: 12 })` is 12 in Node; claiming the `Bad` branch's `-code` must fail.
     const wrong = `#guard (match (sharedSecondData (ε := Empty) ${term("SS", { _tag: "Ok", data: 12 })}).run with | some (.ok v) => v == ${num(-12)} | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`, { name: "VariantShapeCollisionControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

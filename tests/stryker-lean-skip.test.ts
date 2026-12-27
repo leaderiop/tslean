@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { LEAN_PROBE_ENV, REPO, lean, leanBuild } from "../packages/translate/test/support/lean-probe.ts"
+import { expectRejected } from "../packages/translate/test/support/rejected.ts"
 import { configDefaults } from "vitest/config"
 import { ISOLATED_PACKAGES, LEAN_PROBE, LEAN_PROBE_ONLY_TESTS, SKIP_SETUP, SKIP_TESTS_ENV, SOURCE_TEXT_TESTS, configOf, isLeanProbeOnly, mutationRunOf } from "../stryker.config.vitest.mjs"
 import { SPAWNING_TESTS } from "../vitest.config.ts"
@@ -18,13 +19,12 @@ import { SPAWNING_TESTS } from "../vitest.config.ts"
 describe("lean probe targets", () => {
   it("lean(): a fixture known to fail Lean fails", { timeout: 400_000 }, async () => {
     const out = await lean("example : (1 : Nat) = 2 := rfl\n", { name: "StrykerLeanSkipProbe" })
-    expect(out.status).not.toBe(0)
-    expect(out.output).toContain("error")
+    expectRejected(out, "Type mismatch", { times: 1 })
   })
 
   it("leanBuild(): a target that does not exist fails", { timeout: 400_000 }, () => {
     const out = leanBuild(REPO, ["StrykerLeanSkipNoSuchTarget"])
-    expect(out.status).not.toBe(0)
+    expect(out.output).toContain("unknown target `StrykerLeanSkipNoSuchTarget`")
   })
 })
 
@@ -60,7 +60,7 @@ describe("TSL_LEAN_PROBE switch", () => {
     const saved = process.env[LEAN_PROBE_ENV]
     process.env[LEAN_PROBE_ENV] = ""
     try {
-      expect(leanBuild(REPO, ["StrykerLeanSkipNoSuchTarget"]).status).not.toBe(0)
+      expect(leanBuild(REPO, ["StrykerLeanSkipNoSuchTarget"]).output).toContain("unknown target `StrykerLeanSkipNoSuchTarget`")
     } finally {
       if (saved === undefined) delete process.env[LEAN_PROBE_ENV]
       else process.env[LEAN_PROBE_ENV] = saved

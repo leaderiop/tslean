@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -83,7 +84,7 @@ describe("a local that holds functions no use of which fixes their type (T-P6-17
     const { mod, text } = await fixture()
     const wrong = [guardFor("arrayUncalled", 7, { value: 8 }, mod), guardFor("tryAndAfter", 0, { value: 0 }, mod), guardFor("nilNot", 1, { value: 1 }, mod), guardFor("returned", 1, { thrown: true }, mod)]
     const outcome = await lean(probe(mod, text, wrong), { name: "OpenFunctionTypesControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(4)
   })
 

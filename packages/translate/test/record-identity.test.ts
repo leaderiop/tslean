@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -107,7 +108,7 @@ describe("same field names, different field types: two Lean records (T-CHK-11)",
     const swapped = `#guard (match (sumNums (ε := Empty) ({ a := ${list([num(1)])} } : ${strRec})).run with | some (.ok _) => true | _ => false)`
     const text = (guardLine: string): string => `${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${guardLine}\n`
     const result = await lean(text(swapped))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
     expect(result.output).toMatch(/mismatch|type|expected/i)
     // The unswapped line is accepted: the rejection is the swap, not the harness.
     const fine = `#guard (match (sumNums (ε := Empty) ({ a := ${list([num(1)])} } : ${numRec})).run with | some (.ok _) => true | _ => false)`

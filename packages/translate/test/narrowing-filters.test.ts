@@ -10,6 +10,7 @@ import { translate } from "../src/translation.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -176,7 +177,7 @@ describe("a filter or find that narrows its elements (T-P6-134)", () => {
     const guards = [guardFor({ fn: "texts", args: [["a", 1]] }, ["b"], e), "#guard (match (liedText (ε := Empty) [Sum_StringOrNumber.number (.int 1)]).run with | some (.ok _) => true | _ => false)"]
     for (const guard of guards) {
       const outcome = await lean(probe(e, [guard]), { name: "NarrowingFiltersControl" })
-      expect(outcome.status).not.toBe(0)
+      expectRejected(outcome, FALSE_GUARD)
       expect(outcome.output).toContain("did not evaluate to `true`")
     }
   })

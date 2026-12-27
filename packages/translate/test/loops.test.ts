@@ -6,6 +6,7 @@ import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -337,7 +338,7 @@ describe("loops in the real Lean compiler against fresh Node runs (T-P2-32)", ()
       "#guard (match (doContinue (ε := Empty) (TsLean.JsNum.int 0)).run with | some (.ok v) => decide (v = TsLean.JsNum.int 3) | _ => false)",
     ]) {
       const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`)
-      expect(result.status, wrong).not.toBe(0)
+      expectRejected(result, FALSE_GUARD, { about: wrong })
     }
   })
 })
@@ -422,7 +423,7 @@ describe("a middle default that jumps, against fresh Node runs in the real Lean 
     const right = "#guard (match (middleBreak (ε := Empty) (TsLean.JsNum.int (-1)) true).run with | some (.ok v) => decide (v = TsLean.JsNum.int 1009) | _ => false)"
     const emitted = moduleText(mod).join("\n")
     const bad = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(MIDDLE_REL)}\n${wrong}\n`)
-    expect(bad.status).not.toBe(0)
+    expectRejected(bad, FALSE_GUARD)
     const good = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(MIDDLE_REL)}\n${right}\n`)
     expect(good.output).not.toContain("error")
     expect(good.status).toBe(0)
@@ -521,7 +522,7 @@ describe("a negative integer case label, against fresh Node runs in the real Lea
     const guard = (x: number, answer: number): string => `#guard (match (signCode (ε := Empty) (TsLean.JsNum.int (${x}))).run with | some (.ok v) => decide (v = TsLean.JsNum.int ${answer}) | _ => false)`
     for (const wrong of [guard(-1, 300), guard(1, 100), guard(-1, 0)]) {
       const bad = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(NEG_REL)}\n${wrong}\n`)
-      expect(bad.status, wrong).not.toBe(0)
+      expectRejected(bad, FALSE_GUARD, { about: wrong })
     }
     const good = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(NEG_REL)}\n${guard(-1, 100)}\n${guard(1, 300)}\n`)
     expect(good.output).not.toContain("error")
@@ -670,7 +671,7 @@ describe("a try that assigns enclosing locals, against fresh Node runs in the re
     expect(result.status).toBe(0)
     for (const bad of wrong) {
       const rejected = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(TRY_REL)}\n${bad}\n`)
-      expect(rejected.status, bad).not.toBe(0)
+      expectRejected(rejected, FALSE_GUARD, { about: bad })
     }
   })
 
@@ -683,7 +684,7 @@ describe("a try that assigns enclosing locals, against fresh Node runs in the re
       guardFor({ fn: "forOfInTry", args: [[1, 2, 0]], node: 0 }, 0, generic),
     ]) {
       const bad = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(TRY_REL)}\n${wrong}\n`)
-      expect(bad.status, wrong).not.toBe(0)
+      expectRejected(bad, FALSE_GUARD, { about: wrong })
     }
   })
 })

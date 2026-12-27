@@ -6,6 +6,7 @@ import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -273,9 +274,9 @@ describe("an array of optionals never reaches Lean as a nested option (T-BLT-15)
     const n = (k: number): string => `(TsLean.JsNum.int ${k})`
     const xs = `[some ${n(1)}, none]`
     const wrong = `#guard (match (isUndefDirect (ε := Empty) ${xs} ${n(1)}).run with | some (.ok v) => v = false | _ => false)`
-    expect((await run(mod, REL, wrong)).status).not.toBe(0)
+    expectRejected(await run(mod, REL, wrong), FALSE_GUARD)
     const wrongAt = `#guard (match (atPlain (ε := Empty) ${xs} ${n(1)}).run with | some (.ok v) => v = some none | _ => false)`
-    expect((await run(mod, REL, wrongAt)).status).not.toBe(0)
+    expectRejected(await run(mod, REL, wrongAt), FALSE_GUARD)
     const right = `#guard (match (isUndefDirect (ε := Empty) ${xs} ${n(1)}).run with | some (.ok v) => v = true | _ => false)`
     expect((await run(mod, REL, right)).status).toBe(0)
   })
@@ -587,7 +588,7 @@ describe("the option shapes Lean rejected translate with the JavaScript semantic
       `#guard (match (filterLie (ε := Empty) [none]).run with | some (.ok _) => true | _ => false)`,
       `#guard (match (nullishLazy (ε := Empty) [] ${n(0)} ${n(1)}).run with | some (.ok _) => true | _ => false)`,
     ]
-    for (const guard of wrong) expect((await run(mod, GAPS_REL, guard)).status, guard).not.toBe(0)
+    for (const guard of wrong) expectRejected(await run(mod, GAPS_REL, guard), FALSE_GUARD, { about: guard })
     const right = `#guard (match (nullishOpt (ε := Empty) [none] ${n(0)} (some ${n(7)})).run with | some (.ok v) => v = some ${n(7)} | _ => false)`
     expect((await run(mod, GAPS_REL, right)).status).toBe(0)
   })

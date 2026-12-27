@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -50,7 +51,7 @@ describe("a read of the size of a map beside a write-back (T-P6-201)", () => {
   it("control: a wrong size, and a push that is lost, are rejected by the same probe", { timeout: 900000 }, async () => {
     const wrong = [guardFor("sizeAfter", ["a", "a"], 2), guardFor("sizePushed", ["a", "a"], new Map([["a", [0]]])), guardFor("sizeBetween", ["b", "a", "b"], new Map([["b", [0]], ["a", [1]]]))]
     const outcome = await probe(wrong, "MapSizeControl")
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(wrong.length)
   })
 

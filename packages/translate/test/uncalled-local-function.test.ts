@@ -7,6 +7,7 @@ import { externalSignature } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { COUNTER, FN, NUM, REL as BACKWARD_REL, STR, TYPES, assign, at, call, e, field, fn, lambda, let_, lit, local, num, ret, sub, thr } from "./support/backward-module.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { moduleOf } from "./support/translate-one.ts"
 
 /** T-P6-169: a local function that nothing calls, or that only throws and whose calls do not name its result type, is
@@ -100,7 +101,7 @@ describe("a local function no use of which fixes its type (T-P6-169)", () => {
     const { mod, text } = await fixture()
     const wrong = [guardFor("uncalled", [7], { value: 8 }, mod), guardFor("throwsMember", [1], { value: 1 }, mod), guardFor("throwsVoid", [1], { thrown: true }, mod)]
     const outcome = await lean(probe(mod, text, wrong), { name: "UncalledLocalFunctionControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
   })
 

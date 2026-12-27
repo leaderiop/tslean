@@ -6,6 +6,7 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 
 /** T-CHK-25 (C09.24, CCR-EL-239): a rest parameter is an ordinary LIST parameter of the Lean function, flagged `rest` in TSIR, so a call packs
  * its trailing arguments into one list (`sum(a, b, c)` is `sum [a, b, c]`, `sum()` is `sum []`, `sum(...ys)` is `sum ys`, `sum(a, ...ys)` is
@@ -102,7 +103,7 @@ describe("rest parameters: packed at the call, adapted at the flow site, and Lea
     const header = HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
     const wrong = `#guard (match (callLiteral (ε := Empty) ${num(1)} ${num(2)} ${num(3)}).run with | some (.ok r) => decide (r = ${num(7)}) | _ => false)`
     const result = await lean([header, moduleText(mod).join("\n"), `open ${namespacePrefix(REL)}`, wrong].join("\n"))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })
 

@@ -16,6 +16,7 @@ import { NEVER, embedsError, embedsRequirements, mapEffectType, serviceTable } f
 import { boundedToolchain, resolveLake } from "../../cli/src/lean/start.ts"
 import type { LeanRun } from "../../cli/src/lean/start.ts"
 import { extractCached } from "./support/extract-cache.ts"
+import { FALSE_GUARD, expectRejected } from "../../translate/test/support/rejected.ts"
 
 /** T-P5-02 — the Effect adapter, front-end half (EL-COMP-011, ADR-EL-016).
  *
@@ -648,8 +649,7 @@ describe("T-P5-02 tagged data classes: Node against the emitted Lean", () => {
       "",
     ].join("\n")
     const result = await leanProbe(text, "TsLeanCorpus.Apps.TaggedDataUnion")
-    expect(result.status).not.toBe(0)
-    expect(result.output).toContain("error")
+    expectRejected(result, FALSE_GUARD)
   })
 })
 

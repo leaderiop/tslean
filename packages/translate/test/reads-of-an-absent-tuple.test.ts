@@ -10,6 +10,7 @@ import { translate } from "../src/translation.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -208,7 +209,7 @@ describe("a tuple that may be absent read through `?.` (T-P6-216)", () => {
     const e = await fixture("input")
     const wrong = [guard(e, "member", [null], { value: 0 }), guard(e, "length", [null], { value: 2 }), guard(e, "unknownMember", [null], { value: null })]
     const outcome = await lean(probe(e, wrong), { name: "ReadsOfAnAbsentTupleControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
   })
 

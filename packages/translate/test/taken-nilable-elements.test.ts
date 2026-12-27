@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -98,7 +99,7 @@ describe("an element taken out of an array whose elements may be nil (T-P6-138)"
     const { mod, text } = await fixture()
     const wrong = [guardFor({ fn: "popNull", args: [[null]] }, undefined, mod), guardFor({ fn: "popNull", args: [[]] }, null, mod), guardFor({ fn: "popBoth", args: [[undefined]] }, null, mod)]
     const outcome = await lean(probe(mod, text, wrong), { name: "TakenNilableElementsControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
   })
 

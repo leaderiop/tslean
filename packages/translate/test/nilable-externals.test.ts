@@ -8,6 +8,7 @@ import { atKnownVoids } from "../src/void-values.ts"
 import type { ExternalSignature } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -175,7 +176,7 @@ describe("an external whose signature holds `T | null | undefined` (T-P6-131)", 
   it("control: a guard that reads a stored `null` as `undefined` is rejected by the same probe", { timeout: 900000 }, async () => {
     const e = await fixture()
     const outcome = await lean(probe(e, standIn, [guardFor({ fn: "plainAt", args: [[null]] }, { value: undefined }, e)]), { name: "NilableExternalsControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output).toContain("did not evaluate to `true`")
   })
 

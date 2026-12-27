@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { REGEXP_NO_CODEC } from "../src/codec.ts"
 import { mentionsRegExp } from "../src/regex-term.ts"
@@ -153,7 +154,7 @@ describe("regular-expression literals run the modelled engine, in the real Lean 
     const mod = await fixture()
     const wrong = `#guard (match (codePoint (ε := Empty) ${units("\uD83D\uD83D")}).run with | some (.ok v) => v == true | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${wrong}\n`, { name: "RegexLiteralControl" })
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })
 

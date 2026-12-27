@@ -5,6 +5,7 @@ import type { TsirField, TsirModule, TsirType } from "@ts-lean/tsir"
 import { collectExternalSignatures, type ExternalSignature } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -183,6 +184,6 @@ describe("a flatMap callback is declared at the calling type the translator conv
     const guard = guardFor(row, exports.lrFlatAlias!(...row.args), mod)
     const wrong = collectExternalSignatures([mod]).map((s) => standIn(s).replace("rs.flatten", "rs.head!"))
     const text = [withoutOpaques(mod), "namespace TsLeanCorpus.External", ...wrong, "end TsLeanCorpus.External", moduleText(mod).join("\n"), `open ${namespacePrefix(REL)}`, guard].join("\n")
-    expect((await lean(text)).status).not.toBe(0)
+    expectRejected(await lean(text), FALSE_GUARD)
   })
 })

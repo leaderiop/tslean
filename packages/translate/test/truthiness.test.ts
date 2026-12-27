@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
@@ -274,7 +275,7 @@ describe("`||` / `&&` with a `boolean` left operand and a `boolean | undefined` 
     const fn = generic.has("orVal") ? "orVal (ε := Empty)" : "orVal"
     // Node: `true || undefined` is `true`; the guard claims `undefined`.
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${translate([mod]).modules.get(mod.path)!.lean}\n#guard (match (${fn} true (none : Option Bool)).run with | some (.ok v) => decide (v = (none : Option Bool)) | _ => false)\n`)
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
     // Rejected by the guard itself, in a module that elaborates.
     expect(result.output).toMatch(/did not evaluate to `true`/)
     expect(result.output.match(/error:/g)?.length, result.output).toBe(1)

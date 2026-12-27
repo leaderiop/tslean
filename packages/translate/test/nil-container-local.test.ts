@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
@@ -118,7 +119,7 @@ describe("a local whose initialiser holds only nils (T-P6-163)", () => {
     const { mod, text } = await fixture()
     const wrong = [guardFor("arrayUndef", [7], 7, mod), guardFor("conditional", [2], false, mod), guardFor("functionInTry", [2], 3, mod)]
     const outcome = await lean(probe(mod, text, wrong), { name: "NilContainerLocalControl" })
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
   })
 

@@ -5,6 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -174,6 +175,6 @@ describe("`a ?? b` over a non-option `a` is `a`: the right operand is dead (T-FL
     const { mod } = await extracted()
     const wrong = "#guard (match (bangL (ε := Empty) none [(TsLean.JsNum.int 7)] (TsLean.JsNum.int 0)).run with | some (.ok _) => true | _ => false)"
     const result = await lean(program(mod, [wrong]))
-    expect(result.status).not.toBe(0)
+    expectRejected(result, FALSE_GUARD)
   })
 })

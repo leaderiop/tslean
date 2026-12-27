@@ -5,6 +5,7 @@ import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { leanType } from "../src/types.ts"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
@@ -191,7 +192,7 @@ describe("null and undefined stay distinct in the real compiler (T-P0-37)", () =
       "#guard (typeofNullUndef (ε := Empty) none).run = some (.ok true)",
     ]) {
       const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${translate([mod]).modules.get(mod.path)!.lean}\n${S}\n${wrong}\n`)
-      expect(result.status, wrong).not.toBe(0)
+      expectRejected(result, FALSE_GUARD, { about: wrong })
     }
   })
 })

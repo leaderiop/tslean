@@ -9,6 +9,7 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -166,6 +167,6 @@ describe("a type test of an option a type predicate narrowed (T-P6-179)", () => 
     const e = await fixture()
     const outcome = await lean(probe(e, [guardFor({ fn: "localNull", args: [3], fails: false }, true, e)]), { name: "TypeofOfNarrowedOptionControl" })
     expect(outcome.output).toContain("error")
-    expect(outcome.status).not.toBe(0)
+    expectRejected(outcome, FALSE_GUARD)
   })
 })

@@ -7,6 +7,7 @@ import { collectExternalSignatures, type ExternalSignature } from "../src/extern
 import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 
 /** T-FLOW-21: a `flatMap` callback's result is `U | readonly U[]`, flattened one level, and each arm lands in the call's
  * result element `U` (`flattenedResult`, `@ts-lean/tsir`'s `BUILTIN_FLOW_FACTS`). Where the arm differs from `U` only by an
@@ -180,7 +181,7 @@ describe("a flatMap callback result lands in the call's result element (T-FLOW-2
     const signatures = collectExternalSignatures([mod]).filter((s) => !s.name.includes("ReadonlyArray_prototype_flatMap_f8563a1a"))
     const wrong = signatures.map((s) => standIn(s).replace("rs.flatten", "rs.head!"))
     const text = [withoutOpaques(mod), "namespace TsLeanCorpus.External", ...wrong, "end TsLeanCorpus.External", moduleText(mod).join("\n"), `open ${namespacePrefix(REL)}`, guard].join("\n")
-    expect((await lean(text)).status).not.toBe(0)
+    expectRejected(await lean(text), FALSE_GUARD)
   })
 
   it("the refused shape: a tuple receiver stays refused, with the code it had", async () => {
