@@ -225,9 +225,10 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
 
   it("what is made or removed behind a link in its path counts at its own place", () => {
     symlinkSync("../a", path.join(root, "b/folder"))
-    const { looks, none } = trace("mkdir b/folder/new; echo x > a/new/f; cat a/new/f; rm b/folder/one.txt")
+    const { looks, lists, none } = trace("mkdir b/folder/new; ls a/new; rm b/folder/one.txt")
     expect(looks).toContain("a/one.txt")
-    expect(looks.filter((name: string) => name.startsWith("a/new"))).toEqual([])
+    expect(looks.filter((name: string) => name.startsWith("b/folder/") || name.startsWith("a/new"))).toEqual([])
+    expect(lists).not.toContain("a/new")
     expect(none).toBe("removes a file it did not write")
   })
 

@@ -72,6 +72,8 @@ For the red runs, the files that failed were measured again at the last green co
 
 `nightly-workflow` and `report-wide` are the two that the tool prints as wrong. Both hit the 30 s limit in a check with so many red files that nothing was run again. Run alone at the same commits they pass (28 tests at load 35, 25 tests at load 38). Their result came from the load, not from the change.
 
+The reviewer judged the nine runs with a red test again with the lists of all test files, not only of the red ones: the keys would have skipped 72, 169, 386, 395, 269, 178, 773, 170 and 269 files (in the order of the table), and the same two are printed as wrong. Both passed again alone at their commits, at load 70.
+
 ## The hand-made changes
 
 `node scripts/test-record.mjs edits 200` chooses 200 tracked files and changes one line in each: 20 settings, 50 fixtures, 40 Lean files, 90 sources. `prove` then runs each test file with a key in a view of the repository where
@@ -90,10 +92,11 @@ Lean builds are not made again in this view. That a build product counts as its 
 
 1. **State in a shared worker.** What one test file leaves in the memory of a vitest worker is in no list (`isolate: false`). T-P6-379 works on it. Until then only a run without reuse finds it.
 2. **Timeouts.** A test that fails only on a slow machine can be skipped while it would have failed. The key says nothing about speed.
-3. **The date.** One other date is tried, not all. A key also ends after 3 days.
+3. **The date.** One other date is tried, not all, and only in Node programs: Lean, git or a shell see the real one. A key also ends after 3 days.
 4. **The environment** is part of the key. Two sessions with other variables do not share results; how often that happens is not measured (T-P6-375, instruction 6).
 5. The tracer works on Linux x86-64 only. Elsewhere there is no key.
 6. A measurement runs a file twice at most and is slower than a normal run; the first one of all files took about 80 minutes, with waits in the queue of heavy runs.
+7. The tracer sees the calls that open, ask about, list, start, move and remove a path. It does not see a call that only changes the rights, the times or the length of a file by its path, or watches it (`chmod`, `utimensat`, `truncate`, `inotify_add_watch`, `statfs`). In 18 test files the reviewer traced with these calls added, none was made on a path of the repository.
 
 ## Run it
 
