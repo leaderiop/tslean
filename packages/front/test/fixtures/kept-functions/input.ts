@@ -128,3 +128,6 @@ export const onlyEffectMapNamed = (n: number): Effect.Effect<number> => Effect.m
 export const onlyFlatMap = (n: number): Effect.Effect<number> => Effect.flatMap(Effect.succeed<Dict>({ y: n }), (d) => Effect.succeed(d["x"] ?? 0))
 const failing = (d: Dict): Effect.Effect<number, Dict> => Effect.fail(d)
 export const onlyCatch = (n: number): Effect.Effect<number> => Effect.catch(failing({ y: n }), (d) => Effect.succeed(d["x"] ?? 0))
+/* `d` goes into one computation, and another that has nothing of it is read: what a computation only runs is not called from anywhere. */
+export const onlySync = (d: Dict, n: number): Effect.Effect<number> => Effect.flatMap(Effect.sync(() => d), () => Effect.map(Effect.sync((): Dict => ({ y: n })), (r) => r["x"] ?? 0))
+export const onlyGen = (d: Dict, n: number): Effect.Effect<number> => Effect.flatMap(Effect.gen(function* () { yield* Effect.succeed(1); return d }), () => Effect.map(Effect.gen(function* () { yield* Effect.succeed(1); const made: Dict = { y: n }; return made }), (r) => r["x"] ?? 0))

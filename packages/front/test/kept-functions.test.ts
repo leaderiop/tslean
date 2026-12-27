@@ -123,7 +123,7 @@ describe("a function that something keeps, and an object from outside (T-P6-421,
     expect(await entries(name)).toEqual([[`${PROTOTYPE_PREFIX}reads.1`, KEY]])
     expect([kept(name)({}), kept(name)(FROM())]).toEqual([0, 5])
   })
-  it.each(["onlyMap", "onlyFilter", "onlySome", "keptBeside", "onlyEffectMap", "onlyEffectMapNamed", "onlyFlatMap", "onlyCatch"])("%s: no entry", async (name) => {
+  it.each(["onlyMap", "onlyFilter", "onlySome", "keptBeside", "onlyEffectMap", "onlyEffectMapNamed", "onlyFlatMap", "onlyCatch", "onlySync", "onlyGen"])("%s: no entry", async (name) => {
     expect(await entries(name)).toEqual([])
   })
 })
