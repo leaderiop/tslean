@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: critical-path
-depends_on: [T-P6-308, T-P6-309, T-P6-310, T-P6-311, T-P6-313, T-P6-212, T-P6-243, T-P6-266, T-P6-293, T-P6-297, T-P6-298, T-P6-300, T-P6-301, T-P6-302, T-P6-303, T-P6-337, T-P6-340, T-P6-352, T-P6-384, T-P6-395, T-P6-305, T-P6-388, T-P6-401, T-P6-407, T-P6-421, T-P6-423, T-P6-425, T-P6-430, T-P6-432, T-P6-434]
+depends_on: [T-P6-308, T-P6-309, T-P6-310, T-P6-311, T-P6-313, T-P6-212, T-P6-243, T-P6-266, T-P6-293, T-P6-297, T-P6-298, T-P6-300, T-P6-301, T-P6-302, T-P6-303, T-P6-337, T-P6-340, T-P6-352, T-P6-384, T-P6-395, T-P6-305, T-P6-388, T-P6-401, T-P6-407, T-P6-421, T-P6-423, T-P6-425, T-P6-430, T-P6-432, T-P6-434, T-P6-440]
 human_gate: null
 touches:
   - ".plan/reports/P6-soundness-gate.md"
@@ -68,3 +68,6 @@ D-31: no feature that widens the accepted code is merged before this gate. A per
 
 ### 2026-12-27T21:31Z · obj-O9 · plan amendment (PROTOCOL §6.3)
 - `depends_on` += T-P6-434, split off T-P6-421, and T-P6-432, a false result (`d["x"]` of a dictionary from outside) that had no edge here.
+
+### 2026-12-27T21:57Z · obj-O9 · plan amendment (PROTOCOL §6.3)
+- `depends_on` += T-P6-440, a false result on main through a function that a built-in keeps: the hole of T-P6-423.

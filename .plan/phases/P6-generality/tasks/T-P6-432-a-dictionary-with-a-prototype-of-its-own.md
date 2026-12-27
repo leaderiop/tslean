@@ -8,7 +8,7 @@ owner: obj-O9
 claimed_at: 2026-12-27T21:26Z
 size: M
 priority: critical-path
-depends_on: [T-P6-421]
+depends_on: [T-P6-421, T-P6-440]
 human_gate: null
 touches:
   - "packages/front/src/no-prototype.ts"
@@ -57,3 +57,6 @@ What Lean proves about a key read of a dictionary from outside rests on an assum
 - 393 fixtures of the tests (13,569 functions): 39 entries with one per read; 58 with one per value, 25 of them from calls of `Effect`, to be shown false alarms one by one; 33 without those, one for each declaration. No value there gets to both an `in` and a read by key.
 - Choice, agreed with the coordinator: one entry per value from outside, joined with `a:prototype` of T-P6-421. Two commits: the entry first, with the false alarms, then the calls of `Effect`.
 - `d["toString"]` and the other 11 names of `Object.prototype`: Node answers the inherited member, the model stops (`JsMap.ownGetM`, run in Lean). No false value.
+
+### 2026-12-27T21:57Z · obj-O9 · plan amendment (PROTOCOL §6.3)
+- `depends_on` += T-P6-440: a function that a built-in keeps can ask too, and had no entry (`fs.push((d) => …)`). The same rule goes on this branch.

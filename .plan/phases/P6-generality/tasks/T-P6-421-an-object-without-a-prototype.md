@@ -8,7 +8,7 @@ owner: obj-O9
 claimed_at: 2026-12-27T19:55Z
 size: L
 priority: critical-path
-depends_on: [T-P6-412, T-P6-423]
+depends_on: [T-P6-412, T-P6-423, T-P6-440]
 human_gate: null
 touches:
   - "packages/cli/src/commands/verify.ts"
@@ -87,3 +87,6 @@ Instruction 6, a corpus module with one function per question, is T-P6-434 since
 - Deviations: 1. What a call without a body is given is taken to get to every other such call, so an entry can name an `in` the value never gets to. T-P6-432 takes that away for the calls of `Effect` that have a model. 2. The package of `no-prototype-package.test.ts` is one written for the test: `js-yaml` (no types) and the headers of `effect` are refused before the rule.
 - Open: T-P6-432 (`d["x"]` of a dictionary from outside has no entry); T-P6-434.
 - Next: after each rebase `node scripts/record-tsir.mjs --check`, then the four test files under `touches`.
+
+### 2026-12-27T21:57Z · obj-O9 · plan amendment (PROTOCOL §6.3)
+- `depends_on` += T-P6-440: a function that a built-in keeps can ask too, and had no entry (`fs.push((d) => …)`). The same rule goes on this branch.
