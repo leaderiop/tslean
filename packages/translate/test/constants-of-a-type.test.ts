@@ -26,7 +26,7 @@ describe("the constants of a type (T-P6-279)", () => {
     expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
     const names = ["uses", "two", "generic", "places", "reads"]
     const { ran, agrees, wrong } = await runsAsNode(program.modules, DIR, names, Object.fromEntries(names.map((name) => [name, functionsOf(name)])))
-    expect(ran).toHaveLength(65)
+    expect(ran).toHaveLength(66)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
     expect(wrong.status).not.toBe(0)

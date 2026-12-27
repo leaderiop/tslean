@@ -33,3 +33,9 @@ export function keyOfD(n: number): number { return ofD(key(n), n) }
 export function keyOfVariant(n: number): number { return variantBeside(key(n), n) }
 export function keyOfAbsent(n: number): number { return mayBeAbsent(key(n), n) }
 export function keyOfTwoUnions(n: number): number { return twoUnions(key(n), n) }
+
+// A list of records at a list of a union of classes: the variant is the one that the tag of that union names, not another constant.
+class OfP { readonly c = "x"; readonly d = "p"; readonly n: number = 1 }
+class OfX { readonly d = "x"; readonly n: number = 1 }
+const classes = (xs: readonly P[]): readonly (OfP | OfX)[] => xs
+export function asClass(n: number): number { return classes([{ c: "x", d: "p", n }]).filter((x) => x.d === "p").length }
