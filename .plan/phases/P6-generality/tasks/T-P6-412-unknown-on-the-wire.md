@@ -3,7 +3,7 @@ id: T-P6-412
 title: "A function that takes or returns an `unknown` value is never compared with Node: the value has no form on the wire"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-27T19:15Z
 size: L
@@ -44,7 +44,7 @@ touches:
   - "tests/drt-mutation-survivors.test.ts"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
-evidence: []
+evidence: ["deaaed862", ".reports/tsl/drt/"]
 ccr: CCR-EL-455
 ---
 
@@ -71,11 +71,11 @@ Every exported function that takes or returns an `unknown` value is compared wit
 5. Lower the ceilings of T-P6-411 in the same commit.
 
 ## Acceptance criteria
-- [ ] The three new test files → exit 0, red before the change
-- [ ] Each of the 31 functions runs, or its remaining reason is named
-- [ ] Each of the 171 mutants has a verdict from compared cases, or the reason is named; the share of cases outside the model per function is in the handoff
-- [ ] A row for each kind of value in item 2, in both directions
-- [ ] Hand-applied mutants of each new branch are killed
+- [x] The three new test files → exit 0, red before the change
+- [x] Each of the 31 functions runs, or its remaining reason is named
+- [x] Each of the 171 mutants has a verdict from compared cases, or the reason is named; the share of cases outside the model per function is in the handoff
+- [x] A row for each kind of value in item 2, in both directions
+- [x] Hand-applied mutants of each new branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -83,3 +83,19 @@ Every exported function that takes or returns an `unknown` value is compared wit
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T20:48Z · obj-O9 · claimed → review
+- Did: a value typed `unknown` has a form on the wire (`packages/tsir/src/value.ts`, `packages/translate/src/codec.ts`, `lean/TsLean/Oracle.lean`); what has no form (a function, a symbol, a bigint, a `Date`, a `Map`, a class instance, an object with another prototype) is refused by name. The generator (`packages/drt/src/arbitrary.ts`) draws such values and takes keys and paths of the same case from them. Two mutants of the model were added (`unknown-includes-no-nan`, `unknown-includes-nullish`), 28 equivalence claims, specs 008 and 009 (CCR-EL-455).
+- **Owed before a phase exit: one complete run of `scripts/drt-mutation.mjs`.** `.reports/tsl/drt/mutation.json` is not from one run. 474 of its 602 results are older than the last change of the generator. They were kept, not repeated, and this entry does not claim that they still hold. Run again under the last generator: 94 results and the 34 equivalence claims.
+- Acceptance: DRT, PR profile: 173 of 173 exported functions compared, 33,207 cases, 0 divergences; all ceilings are 0. The three new test files are green and could not run before the change (the codec was not there). 263 tests of the related files pass, `tests/drt-mutation-survivors.test.ts` 17. Steps 50, 74, 75, 77, 80 (both parts), 81, 86 and 90 exit 0. No `pnpm check`.
+- Mutants of the report: 602: 561 killed (15 of them only by the nightly profile), 0 survived, 34 equivalent, 5 met only cases outside the model, 2 unreachable; 93.19 %.
+- Cases outside the model, per function (63 of 173 have any; the others have none): json-keys auditEntry 98 of 200; json-keys labelledScores 94 of 200; predicate-agreement explainAll2 90 of 200; json-keys pointLineYFirst 89 of 200; schema-struct-widening describeSignature 88 of 200; json-keys amountField 88 of 200; predicate-agreement explainAny2 87 of 200; json-keys scoresLine 86 of 200; workflow-effect-rows syncRow 84 of 200; predicate-agreement explainCompare 83 of 200; payment-service makeReceipt 83 of 200; json-keys pointLine 83 of 200; predicate-agreement explainNegate 72 of 200; workflow-effect-rows optionRow 69 of 200; volume-quote quote 69 of 200; json-keys settingsLine 69 of 200; workflow-effect-rows flatMapRow 67 of 200; workflow-effect-rows genRow 64 of 200; workflow-effect-rows catchRow 64 of 200; workflow-effect-rows resultRow 63 of 200; workflow-effect-rows catchTagRow 62 of 200; volume-quote totalOrZero 62 of 200; volume-quote total 62 of 200; label-lattice meetLabel 62 of 200; volume-quote bulkTotal 60 of 200; label-lattice labelDominates 58 of 200; label-lattice compareLabels 57 of 200; json-keys countOrNull 57 of 200; workflow-effect-rows mapRow 56 of 200; predicate-agreement evalAll2 51 of 200; security-label join 50 of 200; label-lattice joinLabel 50 of 200; security-label meet 48 of 200; security-label compareLabels 47 of 200; number-guard-erasure isBoundedValue 46 of 200; predicate-agreement runAll2 45 of 200; json-depth-guard exceedsJsonDepth 45 of 200; security-label labelDominates 43 of 200; iterative-json-depth-guard exceedsJsonDepth 43 of 200; predicate-agreement evalAny2 40 of 200; predicate-agreement evalNegate 36 of 200; predicate-agreement runAny2 35 of 200; predicate-agreement evalMatcher 33 of 200; predicate-agreement runFilter 28 of 200; ledger-service transfer 28 of 200; json-predicates containsValue 28 of 200; ledger-service applyCredit 26 of 200; predicate-agreement runNegate 24 of 200; policy-trees evalChain 21 of 200; field-path-shape compareShapes 15 of 200; volume-quote basePrice 14 of 200; workflow-effect-rows lookup 13 of 200; json-parse tagCount 11 of 200; json-parse scoreOf 11 of 200; json-parse settingsRetries 10 of 200; predicate-tree evalTree 9 of 200; matcher-eval evaluateMExpr 8 of 200; json-parse settingsLabel 7 of 200; volume-quote handlingFee 6 of 200; decision-fold evalNode 6 of 200; predicate-tree evalTreeDirect 5 of 200; json-parse isObjectText 3 of 200; json-parse retryCount 2 of 200.
+- Tree: 5583e3b9b0f04c8e63f646eccdc25ec4164aa5e6 (deaaed862); base eccb8f8a6 of T-P6-411.
+- Baseline-only: no
+- Probes: 44 mutants by hand before the first review: 2 could not be applied, 2 survived and were then killed by new rows. 15 of the generator repair: 14 killed; one was found by no test because the condition was tested twice, and that test was removed (b3e7395e6).
+- Regenerated artifacts: changed: `pr.json`, `divergences.json`, `ceilings.json`, `mutation.json`, `report.json`, `corpus.report.digest.json`, and the oracles and modules of the corpus that hold an `unknown`.
+- Flakes: none seen
+- Evidence: 49f3873c4 to deaaed862; `.reports/tsl/drt/`
+- Deviations: 1. The mutation report is merged from partial runs (above). 2. `nightly.json` is still in format 1 and was not made again.
+- Open: `unknown-includes-nullish` survives the PR profile and is killed only by nightly case 1193; a small fixed case for it is being tried in T-P6-421. An object without a prototype is the matter of T-P6-423 and T-P6-421. The comparison covers what the corpus asks of an unknown value; 7 of the 28 defects that the reviewer put into `TsLean.Unknown` were not found by it. The module with one function per question, in T-P6-421, is for these.
+- Next: merges after T-P6-411, whose branch has moved since eccb8f8a6: rebase, make the reports again where their inputs changed, and count again how many results are older.

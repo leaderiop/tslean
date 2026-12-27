@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 192 |
-| `claimed` | 41 |
+| `claimed` | 39 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
-| `review` | 0 |
+| `review` | 2 |
 | `done` | 681 |
 | `dropped` | 21 |
 | **total** | **951** |
@@ -885,7 +885,7 @@ Sizes: S = 424, M = 380, L = 147 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-409](phases/P6-generality/tasks/T-P6-409-cost-of-the-script-tests.md) | The check script-tests of the gate cost 750 processor seconds for 7 changed lines: cut what its test files repeat, and take from a record what did not change | process | M | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-410](phases/P6-generality/tasks/T-P6-410-long-programs.md) | The cost of a program grows with the square or the cube of its length for chains of functions over an object and for many literals in one function, and a walk over calls overflows the stack | front | L |  | — |  | `claimed` | obj-O7 |
 | [T-P6-411](phases/P6-generality/tasks/T-P6-411-nothing-compared.md) | `ts-lean drt` prints PASS and exits 0 when it compared no case, and no summary says how many functions, theorems and mutants were never compared with Node | drt | M | ★ | — |  | `claimed` | obj-O9 |
-| [T-P6-412](phases/P6-generality/tasks/T-P6-412-unknown-on-the-wire.md) | A function that takes or returns an `unknown` value is never compared with Node: the value has no form on the wire | drt | L | ★ | T-P6-411 |  | `claimed` | obj-O9 |
+| [T-P6-412](phases/P6-generality/tasks/T-P6-412-unknown-on-the-wire.md) | A function that takes or returns an `unknown` value is never compared with Node: the value has no form on the wire | drt | L | ★ | T-P6-411 |  | `review` | obj-O9 |
 | [T-P6-413](phases/P6-generality/tasks/T-P6-413-recursive-type-of-another-module.md) | A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration | front | L | ★ | — |  | `claimed` | obj-O5 |
 | [T-P6-414](phases/P6-generality/tasks/T-P6-414-one-command-for-the-lock-over-main.md) | The lock over main is taken by shell that every agent writes again, and one was left behind for 15 minutes: one command takes and releases it | process | S |  | — |  | `claimed` | obj-O3-375 |
 | [T-P6-415](phases/P6-generality/tasks/T-P6-415-the-watchdog-only-where-a-helper-stays.md) | A change of the watchdog of the Lean helpers makes 356 test files run again: who only starts Lean and reads its answer does not load it | process | M |  | — |  | `claimed` | obj-O2 |
@@ -896,7 +896,7 @@ Sizes: S = 424, M = 380, L = 147 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-420](phases/P6-generality/tasks/T-P6-420-where-the-tracer-spends-its-time.md) | A run under the tracer takes about twice as long (28.8 s against 14.9 s for one verify): measure where the time goes, before any repair | process | S |  | — |  | `todo` | — |
 | [T-P6-421](phases/P6-generality/tasks/T-P6-421-an-object-without-a-prototype.md) | `"toString" in v` of an `unknown` value is `true` in Lean and `false` in Node for `Object.create(null)`, and no assumption says so | front | L | ★ | T-P6-412, T-P6-423 |  | `claimed` | obj-O9 |
 | [T-P6-422](phases/P6-generality/tasks/T-P6-422-the-oracle-is-linked-in-one-move.md) | Two checks at once can meet an oracle that is being linked: a drt run was red once while the oracle was linked again; the oracle appears whole or not at all | process | S |  | — |  | `claimed` | obj-O3-375 |
-| [T-P6-423](phases/P6-generality/tasks/T-P6-423-group-by-has-no-prototype.md) | `"toString" in v` of what `Object.groupBy` makes was proven `true`, and Node answers `false` | front | M | ★ | — |  | `claimed` | obj-O9 |
+| [T-P6-423](phases/P6-generality/tasks/T-P6-423-group-by-has-no-prototype.md) | `"toString" in v` of what `Object.groupBy` makes was proven `true`, and Node answers `false` | front | M | ★ | — |  | `review` | obj-O9 |
 | [T-P6-424](phases/P6-generality/tasks/T-P6-424-the-audited-library-is-not-replayed-again.md) | Every audit replays the 3,756 declarations of TsLean through the kernel again: a library that is the audited one, byte for byte, is taken over, and the report says so | process | M |  | T-P6-419 |  | `todo` | — |
 | [T-P6-425](phases/P6-generality/tasks/T-P6-425-one-absence-for-the-other.md) | `(s as string \| null) === null` of a `string \| undefined` was proven `true`, and Node answers `false` | front | S | ★ | — |  | `claimed` | obj-O1 |
 | [T-P6-426](phases/P6-generality/tasks/T-P6-426-operand-of-a-spread.md) | The operand of a spread in a list or in the arguments of a call has no place: a literal with an empty list there is refused TSL-E116, and the entries of a spread map TSL-E512 | front | M |  | T-P6-334, T-P6-396 |  | `claimed` | obj-O5 |
