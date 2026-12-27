@@ -3,7 +3,7 @@ id: T-P6-405
 title: "The start of a worker of the TypeScript runner costs what a thread costs"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-27T14:28Z
 size: M
@@ -51,9 +51,9 @@ A call that runs alone (`isolation: "per-call"`) starts a worker thread. The sta
 6. **The coordinator's decision of 2026-12-27, above the stop rule:** a call is made exactly as often as it is asked for (200 asked, 200 made, counted from outside), and the workers use Node's compile cache. No thread is started ahead. The docs of `ts-lean drt` say where a case is meant to run again. The code lands with the train that makes the DRT mutation results older anyway.
 
 ## Acceptance criteria
-- [ ] The handoff has the parts of a start, the counts, the ceiling, and the time a user waits for `ts-lean drt --profile pr`, old and new
-- [ ] `npx vitest run packages/drt/test/worker-isolation.test.ts` → exit 0, with a row for each property
-- [ ] The reports of step 80 by the old and the new runner are equal
+- [x] The handoff has the parts of a start, the counts, the ceiling, and the time a user waits for `ts-lean drt --profile pr`, old and new
+- [x] `npx vitest run packages/drt/test/worker-isolation.test.ts` → exit 0, with a row for each property
+- [x] The reports of step 80 by the old and the new runner are equal
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -61,3 +61,67 @@ A call that runs alone (`isolation: "per-call"`) starts a worker thread. The sta
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T15:06Z · obj-O2 · claimed → review
+- **Did: measured, and stopped by the stop rule. No code is on this branch.** The draft is the local branch `tsl/T-P6-405-trial`, commit c4ca54187. It lies far above the rule for step 80 and a full mutation run, so the coordinator should decide on it again (Next).
+- Where a start goes, processor milliseconds of the whole process, `volume-quote.ts`, 80 starts each:
+
+  | Part | ms |
+  |---|---|
+  | A bare thread | 13 |
+  | Node loads its type stripper and strips the file again, in each thread | 27 |
+  | The import itself, from the compile cache of Node | 5 |
+  | **An import as it is today** | **45** |
+
+  The worker loads none of our modules, only the program. A program that imports `effect` costs 266 ms for each start, and 220 with the cache. The 0.08 s in the log of T-P6-403 also held the comparison and the oracle, so it was too much for the start alone.
+- How many starts (a temporary line in the runner):
+
+  | Where | Starts | of them one for each call | Processor time of the threads |
+  |---|---|---|---|
+  | The test files that read `tsrunner.ts`: 105 of 108; three that run Lean were left out | 8,414 | 7,151 | 459 s |
+  | Step 80 | 1,240 | 1,199 or more | 37 s |
+  | One full `drt-mutation` run, from its report | at least 46,000 | all | not run |
+
+  In the tests: `drt-primitive-unions` 2,520, `tsrunner.property` 1,802, `tsrunner` 1,517, `drt-derived-field-names` 1,401. The number for the mutation run is the cases of the 33 mutants that run `volume-quote.ts`; the starts for confirming and shrinking are not in it.
+- **The rule.** The two largest files were measured with the cache alone, old and new, one run each: 107 → 54 s and 155 → 81 s, 0.03 s for each start. For 8,414 starts that is about 270 s. The whole test part is estimated at 7,200 to 10,100 processor seconds: 10,128 s of recorded wall time, and 0.71 s of processor for each such second in ten DRT files; the upper end takes it as 1. **So 2.7 to 3.7 %, under the 5 %.** Both ends are estimates.
+- What a user waits for, `ts-lean drt --profile pr` on a busy machine, warm, old and new one after the other, with the cache alone:
+
+  | Pair | Wall | Processor |
+  |---|---|---|
+  | 1 | 55 → 35 s | 56 → 38 s |
+  | 2 | 124 → 59 s | 65 → 42 s |
+
+  With a thread started ahead as well: 42 s against 48 s with the cache alone, one run each, which is inside the noise of this machine.
+- **Found: the isolation has a hole today.** A per-call worker is sent every waiting call, and goes on with the next ones until it is stopped. Of 200 calls asked, 756 more were made (`logs/twice.mts`). Their answers are thrown away, so no outcome is wrong by it; but a call that writes a file or asks a server does so several times, and a long call costs its time again. The draft sends one call to each worker: none beyond the 200.
+- Acceptance:
+  - `ts-lean drt --profile pr`, old and draft: `pr.json` and `divergences.json` are equal byte for byte
+  - On the trial branch `npx vitest run` of `tsrunner`, `tsrunner.property`, `starved-worker` and `probe` → exit 0, 197 passed, the rows for time limits, deaths and settles among them
+  - **Not done:** `worker-isolation.test.ts`, and the comparison over all fixtures
+  - `pnpm check`: not run; nothing but this file changes
+- What the isolation keeps. Rows exist for: module state, a call that never ends, timers and what they raise, `process.exit`, removed handlers. **No row exists for:** changed globals and prototypes, changed modules of Node, memory used up, a program edited between two calls, calls made more than once. The draft keeps a new thread for each call, so nothing in it should lose one of these, but no test shows it.
+- Baseline-only: not measured. Probes: none. Regenerated artifacts: unchanged. Flakes: none.
+- Evidence: `/home/yopu/.local/state/tslean-drafts/worker/` (`forms.mjs`, `bench.mts`, `sum.py`, `logs/`).
+- Deviations: `touches` names files that are not changed.
+- Next: if the draft is wanted, the parts are independent: one call for each worker (the hole), the cache (nearly all of the gain), the thread started ahead (small, may be left out). The missing rows come first. T-P6-408 changes `TsCall.timeoutMs`, `armTimer` and `send`; the draft touches none of the three.
+
+### 2026-12-27T16:21Z · obj-O2 · in-progress → review
+- **Did**, on the coordinator's decision (instruction 6), on fcc25970b:
+  - **A call is made once.** `tsrunner.ts` sends a worker the call at the head of the queue and no other, in both isolations. Before, 200 calls asked were 888 to 1,912 made in the rows with a worker for each call. With one worker for all, no row showed an extra call before; the form is the same, so that a timeout declared while the worker goes on cannot make one.
+  - A worker that dies between two calls (a timer that ends the process) no longer costs the next call its outcome: that call was not begun, so a fresh worker makes it, and the death is a fault after the call before. Found by the counting rows: 196 made of 200.
+  - **The compile cache**, `compile-cache.ts`: `tsl-runner-<random>` in the temporary directory, mode 700, one for each process, never shared between runs. The last runner that closes removes it, or the exit of the process; after a kill it stays for the system to clean, and nothing reads it. No thread is started ahead.
+  - `docs/cli.md`: how often a function runs, and where a case runs again on purpose (retry, confirmation, shrinking).
+- Rows: `worker-isolation.test.ts` 32, `compile-cache.test.ts` 15. The isolation rows were green on the old runner; only the 7 counting rows were red there. Cache: directory missing, removed, replaced by a file; entries empty, cut, garbage, exchanged, one byte of the program changed; switched off; six runners at once; two processes at once; a program edited with the same length and time.
+  - No row for another version of Node: only one is installed. The entries lie in a folder that Node names after its version, and no directory outlives its process.
+- Probes, 10 changes by hand, all red in the end: one worker for all calls, every waiting call sent, a stopped worker that lives on, the unbegun call lost, the program kept by its path, the cache not dropped, not removed at the exit, shared by all runs, not written by the first worker, an error when it cannot be made. **"Not written" survived at first:** Node also writes when a worker is taken down. The write is needed for another reason: without it 2 and 5 of 200 short runners left their directory behind, with it 0. The comment says so and a row was added.
+- Old against new:
+  - Step 80, two alternating pairs: `pr.json` and `divergences.json` byte-equal. Wall 74 → 33 s and 80 → 50 s, processor 83 → 35 s and 58 → 37 s, other runs on the machine.
+  - The 157 reports that the 24 test files with a DRT run make: 154 equal without times and temporary names. The other 3: a time limit that differs (800, 820 ms) and that I take to be computed by the test, not traced; a clock value; and the call after which a timer's fault surfaces, which the old runner also gave as 0, 1, 4 or 6 in one series.
+  - 234 pairs of export and isolation of `tsrunner.fixtures.ts` with a limit of 400 ms, two runs each: 23 differ between two runs of the old runner. Of the others 2 differ from the new one in both runs: `exitThenThrow` (the next call is no longer blamed for the exit) and `workThenChain` (the same four faults, counted after an earlier call).
+  - One worker for all calls, a trivial function, 20,000 calls: 0.20 → 0.37 s wall, 0.32 → 0.40 s processor. That is the price of one call at a time.
+- The tracer of T-P6-375: `probe` and `tsrunner.property` measured with the old and the new runner. The only new names are `compile-cache.ts` and the `tsconfig.json` look-up beside it; `probe` keeps its key, the other had none before.
+- Verified: `tsc -p packages/tsconfig.json --noEmit` → no error; `worker-isolation`, `compile-cache`, `tsrunner`, `tsrunner.property`, `starved-worker`, `probe` → 244 passed. Before the last commit (comment, docs, one row) also `run`, `effect`, `effect-gate`, `error-throws`, `clock-reads`, `replay-target`.
+- With T-P6-408 (4fc000a91): merges without conflict, local branch `tsl/T-P6-405-with-408`; 339 of 340 passed there (`run`, `drt-gate`, `vitest-projects` and others). Its three places in `tsrunner.ts` are not changed here.
+- **Red on the base, not from here:** `tests/vitest-projects.test.ts` row (d). `packages/cli/test/drt-thrown-constants.test.ts` (T-P6-279) and `packages/drt/test/tag-of-an-encoded-variant.test.ts` (T-P6-352) are not in `SPAWNING_TESTS`.
+- `pnpm check`: not run (PROTOCOL §9.2). Baseline-only: as said above. Regenerated artifacts: unchanged. Flakes: none seen.
+- Deviations: the first entry is copied from the branch `tsl/T-P6-405-worker-start`, which is not needed any more. `packages/drt` is an input of every DRT mutation result: land it with the train.
+- Next: the reviewer runs the package suite.
