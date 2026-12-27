@@ -39,6 +39,7 @@ Cases:
 - T-P6-373 — Turn the layers of the front end and the translator into packages
 
 Found on the way (one line each: the program, what happens, what should happen):
+- `tests/import-layers-translate.test.ts` did not see a dynamic import with a comment inside its brackets when the reviewer of T-P6-372 planted it in `names.ts`; the same line in `loops.ts` was seen. Read imports from the syntax tree, for the front end too (T-P6-371).
 
 ## O3 — Fast checks
 
