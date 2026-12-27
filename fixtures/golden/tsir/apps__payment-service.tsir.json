@@ -131,6 +131,30 @@
         "line": 61,
         "start": 1911
       }
+    },
+    {
+      "id": "a:unwritten.processPayment.1",
+      "k": "external",
+      "note": "no write from outside (EL-COMP-007 §9, ASSUMED): the parameter `state` is read here after the computation was made, which code outside runs when it wants (line 61); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about this declaration",
+      "span": {
+        "column": 34,
+        "end": 2052,
+        "file": "apps/payment-service.ts",
+        "line": 63,
+        "start": 2047
+      }
+    },
+    {
+      "id": "a:unwritten.initialPaymentState.1",
+      "k": "external",
+      "note": "no write from outside (EL-COMP-007 §9, ASSUMED): the module constant `initialPaymentState` is an object that can be written, and another module can import it: no code outside the program is assumed to write it, or an object it holds, at any time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about a declaration that reads it",
+      "span": {
+        "column": 1,
+        "end": 1396,
+        "file": "apps/payment-service.ts",
+        "line": 42,
+        "start": 1318
+      }
     }
   ],
   "constants": [

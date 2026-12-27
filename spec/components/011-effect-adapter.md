@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.22 |
+> | Revision | 1.23 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.23 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2; EL-COMP-007 revision 1.52) corrects §11: the refusals do not secure that nothing the function reads changes across an `await`, since code outside the program can write the object a parameter or a module constant is. Each such value has the entry `a:unwritten.<name>.<n>`, and the note of `a:realm.4.<name>` says so. |
 > | Change History | 1.22 (2026-12-27): CCR-EL-425 — T-P6-279 (EL-COMP-018 revision 1.17): §4, a failure that is one record goes to another declaration of it (the record of a literal leaves its constants out, the one of an interface holds them); §12, the decoder of `JSON.parse(s) as T` compares every constant of a record, in a union or in none. |
 > | Change History | 1.21 (2026-12-26): CCR-EL-420 — T-P6-340 (soundness; TSL-S2) states in §12 that the decoder of `JSON.parse(s) as T` compares the tag of each record of `T` that is a variant of a tagged union. The Lean record leaves the tag out, and an object with another tag, or none, was the variant. |
 > | Change History | 1.20 (2026-12-26): CCR-EL-418 — T-P6-259 (TSL-C3) states in §10 that a function a module constant holds is called in an Effect computation as a declared one is: its error type is known from the constant. Only a function that a local holds is refused. |
@@ -618,8 +619,9 @@ sequential semantics:
   called, in JavaScript and in the model alike, so they are not restricted.)
 
 **Admission (refusals).** The semantics above is exact only when nothing can
-run between the creation of a promise and its `await`, and nothing shared can
-change across an `await`. The adapter refuses, located:
+run between the creation of a promise and its `await`, and nothing the function
+reads can change across an `await`. The adapter secures the first and refuses,
+located:
 
 | Construct | Code |
 | --- | --- |
@@ -632,11 +634,17 @@ change across an `await`. The adapter refuses, located:
 | `setTimeout`, `setInterval`, `setImmediate`, `queueMicrotask`, `requestAnimationFrame`, `requestIdleCallback` (a global that is no local and no declaration of the program), `addEventListener`/`removeEventListener`/`dispatchEvent` | `TSL-E407` |
 | a function that awaits and reads or writes a module-level `let`/`var` (realm assumption 4 of EL-COMP-007 §10, enforced) | `TSL-E308` |
 
-Async lambdas and methods being refused, a module-level binding is the only
-state an async body can share with another job; a parameter cannot be written
-in place (`TSL-E300`, `TSL-E313`, `TSL-E314`), and a module-level `let`/`var`
-is itself refused (`TSL-E231`), so the `TSL-E308` rule names the state the
-function relies on.
+The second is not secured by refusals. The program writes no value that another
+name holds (`TSL-E300`, `TSL-E313`, `TSL-E314`), and a module-level `let`/`var`
+is itself refused (`TSL-E231`); but code outside the program can hold the object
+a parameter is, or the one of a module constant, and write it while the function
+waits. Each value the function reads after an `await` and that such code can
+write is an assumption of its own, `a:unwritten.<name>.<n>` (EL-COMP-007 §9,
+*A value read after code outside*).
+
+> Example. For `gap = async (o: { v: number }) => { const a = o.v; await tick(); return o.v - a }`
+> Lean proves that the answer is 0. `const p = gap(o); o.v = 5; await p` is 4 for `{ v: 1 }`: this
+> caller breaks `a:unwritten.gap.1`.
 
 **Assumption.** Every async function that survives extraction carries one
 located `realm` assumption `a:realm.4.<name>` (the realm assumption "no
@@ -645,8 +653,9 @@ states that no concurrent interleaving is modelled: ECMAScript runs the
 continuation of an `await` in a later job (the PromiseReactionJob of the
 awaited promise), and other jobs may run in between; the verified function is
 the sequential one, which is the function JavaScript computes whenever those
-jobs touch none of its state, which the refusals above guarantee for every
-state the program can name. Concurrency is out of scope (P8+).
+jobs write nothing it reads afterwards: the refusals above guarantee it for the
+code of the program, and the `a:unwritten.<name>.<n>` entries name the values
+of which it is assumed for any other code. Concurrency is out of scope (P8+).
 
 **Lean and translator.** Nothing is added: the lowered body is the sequential
 one, and the translator's `JsResult` bind is `await`. A module constant whose

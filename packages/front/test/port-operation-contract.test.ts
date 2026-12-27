@@ -33,7 +33,7 @@ const lineOf = (anchor: string, text: string): number => {
   return index + 1
 }
 // The other `external` assumptions are the function inputs' (T-P6-91): each port operation call has one as well.
-const isPortContract = (a: Assumption): boolean => a.k === "external" && !a.id.startsWith("a:function-input.")
+const isPortContract = (a: Assumption): boolean => a.k === "external" && !/^a:(function-input|unwritten)\./.test(a.id)
 const portContracts = (program: TsirProgram): Assumption[] => program.modules.flatMap((m) => m.assumptions.filter(isPortContract))
 /** The program with its port-contract assumptions replaced by `edit` (dropped when it answers undefined). */
 const withAssumptions = (program: TsirProgram, edit: (a: Assumption) => Assumption | undefined): TsirProgram => ({

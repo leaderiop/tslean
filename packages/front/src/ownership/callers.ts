@@ -11,6 +11,8 @@ import { spanKey, type Callers, type CallersOf } from "./external.ts"
 
 /** The mentions of one name in one file. The declaration of a function or a variable of that name is none, but gives the name its entry. */
 interface Mentions {
+  /** Where each mention starts, those of an export statement left out. */
+  readonly at: number[]
   /** The span of each call whose callee is the name. */
   readonly calls: string[]
   /** Whether an export statement names it. */
@@ -26,13 +28,21 @@ const same = (a: Node | undefined, b: Node): boolean => a !== undefined && a.kin
 function mentionsOf(file: SourceFile, repoRoot: string): ReadonlyMap<string, Mentions> {
   const found = new Map<string, Mentions>()
   const mention = (node: Node, parent: View): void => {
+    if ((parent.kind === SyntaxKind.FunctionDeclaration || parent.kind === SyntaxKind.VariableDeclaration) && same(parent.name, node)) return void entry(node)
+    const of = entry(node)
+    if (parent.kind === SyntaxKind.ExportSpecifier || parent.kind === SyntaxKind.ExportAssignment) {
+      of.exported = true
+      return
+    }
+    of.at.push(node.getStart(file))
+    if (parent.kind === SyntaxKind.CallExpression && same(parent.expression, node)) of.calls.push(spanKey(spanOf(parent, file, repoRoot)))
+    else of.other = true
+  }
+  const entry = (node: Node): Mentions => {
     const text = (node as unknown as { readonly text: string }).text
     let of = found.get(text)
-    if (of === undefined) found.set(text, (of = { calls: [], exported: false, other: false }))
-    if (parent.kind === SyntaxKind.CallExpression && same(parent.expression, node)) of.calls.push(spanKey(spanOf(parent, file, repoRoot)))
-    else if (parent.kind === SyntaxKind.ExportSpecifier || parent.kind === SyntaxKind.ExportAssignment) of.exported = true
-    else if ((parent.kind === SyntaxKind.FunctionDeclaration || parent.kind === SyntaxKind.VariableDeclaration) && same(parent.name, node)) return
-    else of.other = true
+    if (of === undefined) found.set(text, (of = { at: [], calls: [], exported: false, other: false }))
+    return of
   }
   const walk = (parent: Node): void => {
     parent.forEachChild((child) => {
@@ -53,6 +63,26 @@ function isModule(file: SourceFile): boolean {
     if (statement.kind === SyntaxKind.ImportDeclaration || /^export\b/.test(statement.getText(file))) found = true
   })
   return found
+}
+
+type Declared = { readonly name: string; readonly exported: boolean; readonly span: { readonly file: string; readonly start: number; readonly end: number } }
+
+/** How code that is no part of the program reaches a declaration by its name, or `undefined` when none does: another module imports it
+ * (its statement exports it, an export statement of its file names it, or its file is a script, whose names every other script sees),
+ * or a declaration of its file that the program lost uses it. `kept` are the declarations of the program in that file. */
+export function reachedInSource(files: ReadonlyMap<string, SourceFile>, repoRoot: string): (decl: Declared, kept: readonly Declared[]) => string | undefined {
+  const names = new Map<SourceFile, ReadonlyMap<string, Mentions> | "script">()
+  return (decl, kept) => {
+    const file = files.get(decl.span.file)
+    if (decl.exported || file === undefined) return "another module can import it"
+    let known = names.get(file)
+    if (known === undefined) names.set(file, (known = isModule(file) ? mentionsOf(file, repoRoot) : "script"))
+    if (known === "script") return "every other script of the project can name it"
+    const mentions = known.get(decl.name)
+    if (mentions?.exported === true) return "another module can import it"
+    const shown = (at: number): boolean => kept.some(({ span }) => span.start <= at && at < span.end)
+    return mentions?.at.every(shown) === true ? undefined : "code of its module that is refused uses it"
+  }
 }
 
 /** {@link CallersOf} over the project's files, by module path. Each file is walked at most once, and only when it is asked about. */

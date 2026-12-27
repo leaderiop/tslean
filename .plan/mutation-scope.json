@@ -3,6 +3,8 @@
     "packages/front/src/adapters/effect.ts",
     "packages/front/src/effects.ts",
     "packages/front/src/external-reads.ts",
+    "packages/front/src/foreign-reach.ts",
+    "packages/front/src/foreign-writes.ts",
     "packages/front/src/lower/call-flows.ts",
     "packages/front/src/lower/claimed-results.ts",
     "packages/front/src/lower/module-init.ts",

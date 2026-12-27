@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.51 |
+> | Revision | 1.52 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.52 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2; EL-COMP-011 revision 1.23, EL-COMP-013 revision 1.30) adds to §9 *A value read after code outside*: a value that a declaration reads after code the program does not show can have run, and that a name outside the declaration can reach, is a located `external` assumption `a:unwritten.<name>.<n>`, and so is each module constant such code can write. `twice = (o, f) => { const a = o.v; f(); return o.v - a }` was 0 for every `f`, with no entry that says what `f` must not do. §10 and `TSL-E308` no longer say that every shared mutable value live across an `await` is refused: a module-level `let` or `var` is, the rest is assumed. Nothing more is refused. |
 > | Change History | 1.51 (2026-12-27): CCR-EL-433 — T-P6-344 (TSL-C3): §6 *A key without a value*, what a library call builds of its receiver, its arguments and what its callback returns is known as if it were written in place (`BuiltinFacts.elements`), so `bs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))` is admitted at `readonly U[]`. CCR-EL-434 — T-P6-299 (TSL-C3): §4a *The owned local builder*, `return Object.freeze(out)`, `Object.seal(out)` and `Object.preventExtensions(out)` move the builder out as `return out` does, and the result is restricted storage for the caller. |
 > | Change History | 1.50 (2026-12-26): CCR-EL-406 — T-P6-277 (TSL-C3; EL-COMP-005 revision 1.45) states in §6 at which other types an exact value stays exact: those that declare the same keys in the same order, nested values included for `JSON.stringify`. `{ n?: T }` and `{ n?: T \| undefined }` written in place are two records since `tsir/0.19`, so `const b: { n?: number \| undefined } = made(s); JSON.stringify(b)` would have been refused, which it was not. Two interfaces of the same fields follow from the same rule. An instance of a class is excepted for `JSON.stringify`: the other record does not say that the instance has a `toJSON` |
 > | Change History | 1.49 (2026-12-26): CCR-EL-424 — T-P6-296 (TSL-C3; EL-COMP-008 revision 1.130) states in §4a, R-InteriorAssignment, which field write is carried and how: the write into the one record a `let` is known to hold, which for a `let` of a union is the rebuild of that record. |
@@ -1134,6 +1135,63 @@ no part of the contract (§2).
 > console.log(JSON.stringify(box)) // JS: {"v":2}
 > ```
 
+*A value read after code outside (T-P6-302, CCR-EL-436, `packages/front/src/foreign-writes.ts`, `packages/front/src/foreign-reach.ts`).* The rules above judge what the
+program writes and what it hands over. They say nothing of code outside the program that already holds a value: the caller that
+passes `o` and `f` to an export can write `o.v` in `f`. The model holds `o` as the value the declaration got, so
+`twice = (o, f) => { const a = o.v; f(); return o.v - a }` is 0 for every Lean `f`. Such code can run
+
+- in a call of a function value whose body the program does not show, in a library member that calls one, in the handler of a port
+  operation, in a `yield*`, and in a call of a function of the program that does one of these with what it is given;
+- in any `await`, and between the end of an async function and the job that reads its answer;
+- at any time after the declaration has answered, or handed over, a function or a computation that reads the value when it is run.
+
+Every value the declaration reads after such a point, and that a name outside the declaration can reach, is one located `external`
+assumption `a:unwritten.<name>.<n>`, at the first such read, one for each source (a parameter, `this`, the answer of a function the
+program does not show, a caught value): no code outside the declaration writes it, or an object it holds, until the declaration has
+read it for the last time. To answer the value, to pass it on and to iterate over it are reads of it. `readonly` changes nothing
+(§2). There is no entry for
+
+- a primitive, a function, an enum; a copy that holds only these (`{ ...o }`, `xs.slice()`);
+- a value read only before the point, or got at that very point (`const c = f(); return c.v`);
+- a value the declaration built and gave to no one (*What keeps a value*). Where it handed the value to a function, the entry of that
+  call says that the function keeps none of it (*A supplied function*).
+
+A call of a function literal is one such point, at the call: what `const g = () => f()` answers at one call is read after the point
+when `g()` was called again since.
+
+*A module constant.* The object of a module constant can be written from the end of the module's load on, so every read of it is one
+after such a point. It has one entry, `a:unwritten.<constant>.<n>` at the constant, when code outside the program can reach it: its
+module exports it (`export { c }` and a script file included), a refused declaration of its module uses it, or some use of it does
+not keep it (*What keeps a value*). The note names one way, one with the fewest steps. A theorem about a declaration that reads the
+constant lists the entry, as it reaches the constant. There is no entry for a constant that every use keeps: the program shows every
+write of it, and refuses it. Nor for one that no type-valid code can write: a primitive, a `readonly` array of values that
+cannot be written, a literal under `Object.freeze` all the way down. (A `readonly` tuple has one: the TSIR does not say which tuples
+are.) A `readonly` property is no such promise, since TypeScript
+assigns `{ readonly v: number }` to `{ v: number }`.
+
+*What keeps a value.* Code outside the program is held to reach an object unless every use of it is one of these:
+
+- a read of a property or an element whose own type is a primitive, a test, a comparison, a place's index, or a statement that drops
+  the value;
+- an operand of a modelled built-in whose result shares nothing with it (`xs.length`, a copy of a list of primitives) and which hands
+  it to no function, or only to functions of the program that keep it;
+- an argument of a function of the program, or of a function literal, whose parameter is itself kept;
+- a value bound to a local, stored in a new object, answered by a function, or held by a closure, where every use of that local, that
+  object, the result of that call, or the answer of that closure keeps it.
+
+Everything else gives the object away: an argument of a function the program does not show, an operand of a library call that no
+model says anything about, a `throw`, the answer of a declaration that code outside can call, and a write into an object that another
+name can reach. What a parameter can reach is found for each function, for all its calls, as the least set closed under these rules; a
+function the program calls with a function of its own is judged with that function. What a function hands to a function it was given
+leaves at every position, one past its own parameters included. So a use that no rule names makes an entry too many, and never a claim
+with no entry.
+
+The same default holds for what is followed: a local, or the variable of a `for...of`, is an object of the declaration, unless its value
+is only what another name holds, a part of that, or the answer of code outside, which has its own entry. A caught value and a parameter
+of a function literal are always held to be reachable.
+
+Nothing is refused by this rule, and nothing is said of what happens when the assumption is broken: interleaving is not modelled.
+
 ## 10. Realm assumptions
 
 Every verification report states the following realm assumptions verbatim:
@@ -1154,9 +1212,10 @@ is a call to a reflected realm operation (a catalogue row whose `facts.realm` is
 `defineProperties`/`setPrototypeOf`, and `new Proxy`/`Proxy.revocable` — whatever its operand
 (a fresh temporary included: the refusal does not depend on R-ReceiverMutation's freshness
 test). Both are recognised by resolved origin only (ADR-EL-005), never callee text, so a user
-value shadowing a realm name (a local object called `Reflect`) is unaffected. A shared mutable
-value live across an `await` boundary in an async function is refused with `TSL-E308` (the
-resumption order is not modeled in v0). The remaining assumptions are reported, not enforced.
+value shadowing a realm name (a local object called `Reflect`) is unaffected. A module-level
+`let` or `var` that an async function which awaits uses is refused with `TSL-E308` (the
+resumption order is not modeled in v0); every other value that another job can write and the function
+reads after an `await` has a located entry (§9, *A value read after code outside*). The remaining assumptions are reported, not enforced.
 A record field with the name of an `Object.prototype` member (ECMA-262 §20.1.3 and §B.2.2:
 `constructor`, `hasOwnProperty`, `toString`, `__proto__`, …) that is optional or admits
 `undefined` is refused with `TSL-E310` too (T-P6-144, T-P6-147). A value without its own field
@@ -1383,7 +1442,7 @@ allocation, all in the `ownership` block:
 | `TSL-E305` | R-Exact | a reflective operation on a type that is not exact, or a non-record value flowing into a record type |
 | `TSL-E306` | R-LiveIteration | the iterated array is mutated inside its own loop |
 | `TSL-E307` | R-ThrowPath | post-state on the throw path cannot be carried to a rebinding owner |
-| `TSL-E308` | realm | shared mutable state live across an `await` boundary |
+| `TSL-E308` | realm | a module-level `let`/`var` used by a function that awaits |
 | `TSL-E309` | R-External | a call hands a value to an external without the matching contract clause |
 | `TSL-E310` | realm | a data type requires an accessor or `valueOf` observable by the model, or has a field its objects may inherit from `Object.prototype` (§10) |
 | `TSL-E311` | §10 | `this`-mutation without a uniquely-owned receiver at every call site |

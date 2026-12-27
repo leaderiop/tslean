@@ -131,6 +131,18 @@
         "line": 54,
         "start": 1898
       }
+    },
+    {
+      "id": "a:unwritten.activate.1",
+      "k": "external",
+      "note": "no write from outside (EL-COMP-007 §9, ASSUMED): the value this `yield*` answers (line 49) is read here after a `yield*`, which runs code the program does not show (line 53); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about this declaration",
+      "span": {
+        "column": 54,
+        "end": 1928,
+        "file": "apps/service-port.ts",
+        "line": 54,
+        "start": 1924
+      }
     }
   ],
   "constants": [

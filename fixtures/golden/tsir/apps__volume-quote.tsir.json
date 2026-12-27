@@ -171,7 +171,7 @@
     {
       "id": "a:realm.4.basePrice",
       "k": "realm",
-      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)",
+      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: a module-level `let` or `var` that a function which awaits uses is refused, TSL-E308, and every other value that such a job can write and the function reads after an `await` has an entry of its own, `a:unwritten.<declaration>.<n>`)",
       "span": {
         "column": 26,
         "end": 562,
@@ -183,7 +183,7 @@
     {
       "id": "a:realm.4.bulkTotal",
       "k": "realm",
-      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)",
+      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: a module-level `let` or `var` that a function which awaits uses is refused, TSL-E308, and every other value that such a job can write and the function reads after an `await` has an entry of its own, `a:unwritten.<declaration>.<n>`)",
       "span": {
         "column": 26,
         "end": 1384,
@@ -195,7 +195,7 @@
     {
       "id": "a:realm.4.handlingFee",
       "k": "realm",
-      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)",
+      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: a module-level `let` or `var` that a function which awaits uses is refused, TSL-E308, and every other value that such a job can write and the function reads after an `await` has an entry of its own, `a:unwritten.<declaration>.<n>`)",
       "span": {
         "column": 28,
         "end": 654,
@@ -207,7 +207,7 @@
     {
       "id": "a:realm.4.quote",
       "k": "realm",
-      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)",
+      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: a module-level `let` or `var` that a function which awaits uses is refused, TSL-E308, and every other value that such a job can write and the function reads after an `await` has an entry of its own, `a:unwritten.<declaration>.<n>`)",
       "span": {
         "column": 22,
         "end": 838,
@@ -219,7 +219,7 @@
     {
       "id": "a:realm.4.total",
       "k": "realm",
-      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)",
+      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: a module-level `let` or `var` that a function which awaits uses is refused, TSL-E308, and every other value that such a job can write and the function reads after an `await` has an entry of its own, `a:unwritten.<declaration>.<n>`)",
       "span": {
         "column": 22,
         "end": 961,
@@ -231,7 +231,7 @@
     {
       "id": "a:realm.4.totalOrZero",
       "k": "realm",
-      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)",
+      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: a module-level `let` or `var` that a function which awaits uses is refused, TSL-E308, and every other value that such a job can write and the function reads after an `await` has an entry of its own, `a:unwritten.<declaration>.<n>`)",
       "span": {
         "column": 28,
         "end": 1102,

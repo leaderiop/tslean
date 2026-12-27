@@ -143,6 +143,30 @@
         "line": 41,
         "start": 1702
       }
+    },
+    {
+      "id": "a:unwritten.signatureCount.1",
+      "k": "external",
+      "note": "no write from outside (EL-COMP-007 §9, ASSUMED): the parameter `query` is read here after the computation was made, which code outside runs when it wants (line 82); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about this declaration",
+      "span": {
+        "column": 62,
+        "end": 3428,
+        "file": "apps/signature-history.ts",
+        "line": 86,
+        "start": 3423
+      }
+    },
+    {
+      "id": "a:unwritten.SignatureHistory.signaturesFor.1",
+      "k": "external",
+      "note": "no write from outside (EL-COMP-007 §9, ASSUMED): the parameter `query` is read here after the function was made, which other code can call at any later time (line 41); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about this declaration",
+      "span": {
+        "column": 49,
+        "end": 1723,
+        "file": "apps/signature-history.ts",
+        "line": 41,
+        "start": 1718
+      }
     }
   ],
   "constants": [],

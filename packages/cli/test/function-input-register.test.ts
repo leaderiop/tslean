@@ -32,6 +32,14 @@ const SOURCE = [
   "export async function later<T>(x: T): Promise<T> { return x }",
   "export async function laterNumber(): Promise<number> { return await later(1) }",
   "export async function laterString(): Promise<string> { return await later(\"a\") }",
+  // T-P6-302: what code outside must not write.
+  "export const cfg: { v: number } = { v: 0 }",
+  "export const readCfg = (): number => cfg.v",
+  "export const twice = (o: { v: number }, f: () => void): number => { f(); return o.v }",
+  "export const callsTwice = (f: () => void): number => twice({ v: 1 }, f)",
+  "export function late<T>(xs: readonly T[], f: () => void): number { f(); return xs.length }",
+  "export const lateNumber = (f: () => void): number => late([1], f)",
+  "export const lateString = (f: () => void): number => late([\"a\"], f)",
   "",
 ].join("\n")
 
@@ -41,6 +49,8 @@ type Report = {
   theorems: { name: string; assumptions: string[] }[]
 }
 const steps: ReportStep[] = (["extract", "translate", "build", "audit", "theorems"] as const).map((step) => ({ step, status: "pass", detail: "", failures: [] }))
+/** What a declaration of the probes reaches. */
+const REACHES: Readonly<Record<string, string>> = { caller: "viaFn", readCfg: "cfg", callsTwice: "twice" }
 const id = (name: string): string => `v:input.ts#${name}`
 let dir = ""
 let report: Report
@@ -68,9 +78,9 @@ beforeAll(async () => {
     maps,
     intro: {
       kernel: { ok: true, checked: 3, error: null },
-      decls: modules.flatMap((m) => m.functions.map((f) => ({ lean: lean(f.name), present: true, deps: f.name === "caller" ? [lean("viaFn")] : [], fault: false, opaques: [] }))),
+      decls: modules.flatMap((m) => [...m.functions, ...m.constants].map((f) => ({ lean: lean(f.name), present: true, deps: f.name in REACHES ? [lean(REACHES[f.name]!)] : [], fault: false, opaques: [] }))),
       hypotheses: [],
-      theorems: ["viaFn", "caller", "plain"].map(theorem),
+      theorems: ["viaFn", "caller", "plain", "readCfg", "twice", "callsTwice"].map(theorem),
     },
   } as unknown as Parameters<typeof assembleReport>[0], steps) as Report
 }, 120_000)
@@ -93,6 +103,15 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
     expect(validateReport(report)).toEqual([])
   })
 
+  it("a theorem lists what code outside must not write: of a constant it reaches, of a parameter, of a declaration it calls (T-P6-302)", () => {
+    const unwritten = (name: string): readonly string[] => report.theorems.find((t) => t.name === `TsLeanProofs.Probe.${name}`)!.assumptions.filter((a) => a.startsWith("a:unwritten."))
+    expect(unwritten("readCfg")).toEqual(["a:unwritten.cfg.1"])
+    expect(unwritten("twice")).toEqual(["a:unwritten.twice.1"])
+    expect(unwritten("callsTwice")).toEqual(["a:unwritten.twice.1"])
+    expect(unwritten("plain")).toEqual([])
+    expect(report.assumptions.find((a) => a.id === "a:unwritten.cfg.1")).toMatchObject({ kind: "external", level: "ASSUMED", scope: "declaration", decls: [id("cfg")] })
+  })
+
   it("the DRT report says that no case tests the reliance", () => {
     expect(BLIND_SPOTS.filter((b) => b.startsWith("a function or a port operation that answers two equal calls differently: no case holds one") && b.includes("a:function-input."))).toHaveLength(1)
   })
@@ -102,10 +121,12 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
     ["use__str", "a:function-input.use__str.1"],
     ["wrap__num", "a:effect.sequential.wrap__num"],
     ["wrap__str", "a:effect.sequential.wrap__str"],
+    ["late__num", "a:unwritten.late__num.1"],
+    ["late__str", "a:unwritten.late__str.1"],
     ["later__num", "a:realm.4.later__num"],
     ["later__str", "a:realm.4.later__str"],
   ])("the instance %s has its own entry, not its sibling's", (name, entry) => {
-    const named = (assumptions: readonly string[]): readonly string[] => assumptions.filter((a) => /^a:(function-input|effect\.sequential|realm\.4)\../.test(a))
+    const named = (assumptions: readonly string[]): readonly string[] => assumptions.filter((a) => /^a:(function-input|unwritten|effect\.sequential|realm\.4)\../.test(a) && !(entry.startsWith("a:unwritten.") && a.startsWith("a:function-input.")))
     expect(named(report.declarations.find((d) => d.id === id(name))!.assumptions)).toEqual([entry])
     expect(report.assumptions.find((a) => a.id === entry)!.decls).toEqual([id(name)])
   })

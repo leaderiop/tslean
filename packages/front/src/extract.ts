@@ -13,7 +13,7 @@ import type { LoadedProject } from "./project.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome, type LateRefusal } from "./lower/module.ts"
 import type { HandOffReliance } from "./ownership/external.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
-import { callersInSource } from "./ownership/callers.ts"
+import { callersInSource, reachedInSource } from "./ownership/callers.ts"
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
 import { programWritableResults } from "./ownership/local.ts"
 import { provisionalBuilderRefusals, rebuildUnionWrites, uncarriedWriteRefusal } from "./lower/receiver-mutation.ts"
@@ -23,6 +23,7 @@ import { EFFECT_APPLICATIONS, effectAssumptions } from "./adapters/effect.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { clockRefusals, refineMutationEffects, refineThrowEffects } from "./effects.ts"
 import { externalReadRefusals, functionInputAssumptions } from "./external-reads.ts"
+import { foreignWriteAssumptions } from "./foreign-writes.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
 import { anyAssumptions, numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments, type AnyScan, type Declarator, type UnknownNode } from "./trust.ts"
 import { attachSpecAnnotations, collectExactBoundaries } from "./specs.ts"
@@ -176,7 +177,8 @@ export async function extractProgram(
       // ownership passes run again over what is left.
       let moduleStateChecked = false
       // Who can call a function (D-30), read off the source: a refused declaration's calls are no longer in the program.
-      const callers = callersInSource(new Map(project.sourceFiles.map((file) => [relPathOf(options.repoRoot, file.fileName), file])), options.repoRoot)
+      const files = new Map(project.sourceFiles.map((file) => [relPathOf(options.repoRoot, file.fileName), file]))
+      const callers = callersInSource(files, options.repoRoot)
       let handOffs: readonly HandOffReliance[] = []
       for (;;) {
         const findings = ownershipFindings(program, { registry, exactParamNames: boundaries.paramNames, callers })
@@ -248,6 +250,8 @@ export async function extractProgram(
       // equally, one located assumption each, read off the final program. One that hands the function a value it could write also
       // states that it does not (D-30, EL-COMP-007 §9).
       const functionInputs = functionInputAssumptions(program, EFFECT_APPLICATIONS, handOffs)
+      // Every value read after code the program does not show has run, and every module constant such code can write (T-P6-302).
+      const foreignWrites = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, reachedInSource(files, options.repoRoot))
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
         const own = (id: string): boolean => idModule(id) === module.path
@@ -260,6 +264,7 @@ export async function extractProgram(
         // (T-P5-17, EL-COMP-011 §7, located).
         pushAll(assumptions, effectAssumptions(module))
         pushAll(assumptions, functionInputs.get(module.path) ?? [])
+        pushAll(assumptions, foreignWrites.get(module.path) ?? [])
         pushAll(assumptions, module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []))
       }
       pushAll(program.diagnostics as unknown as Diagnostic[], boundaries.diagnostics)

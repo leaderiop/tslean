@@ -131,6 +131,18 @@
         "line": 48,
         "start": 1665
       }
+    },
+    {
+      "id": "a:unwritten.transfer.1",
+      "k": "external",
+      "note": "no write from outside (EL-COMP-007 §9, ASSUMED): the parameter `accounts` is read here after the computation was made, which code outside runs when it wants (line 48); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about this declaration",
+      "span": {
+        "column": 32,
+        "end": 1864,
+        "file": "apps/ledger-service.ts",
+        "line": 56,
+        "start": 1856
+      }
     }
   ],
   "constants": [],

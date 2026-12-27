@@ -131,6 +131,18 @@
         "line": 70,
         "start": 2353
       }
+    },
+    {
+      "id": "a:unwritten.checkout.1",
+      "k": "external",
+      "note": "no write from outside (EL-COMP-007 §9, ASSUMED): the parameter `state` is read here after the computation was made, which code outside runs when it wants (line 63); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about this declaration",
+      "span": {
+        "column": 34,
+        "end": 2171,
+        "file": "apps/payment-port.ts",
+        "line": 65,
+        "start": 2166
+      }
     }
   ],
   "constants": [],

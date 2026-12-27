@@ -18,7 +18,7 @@
  * refused: each such call relies on the function answering equal calls equally, a located `external` assumption
  * ({@link functionInputAssumptions}). Equal is equal in the model there too, so the assumption also says that the function
  * tells apart no two values the model holds as one (T-P6-293): `f(0.25) - f(0.75)` is 0 for every Lean `f`. */
-import { idName, programTypeTable, pushAll, typeTable, walkExpr, walkStmts, type Assumption, type DeclId, type LibModelId, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type TypeTable } from "@ts-lean/tsir"
+import { idName, programTypeTable, pushAll, typeTable, walkExpr, walkStmts, type Assumption, type DeclId, type LibModelId, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type TypeTable } from "@ts-lean/tsir"
 import { builtinCallOf, externalFixity, externalOperands, type OperandLoss } from "@ts-lean/tsir/builtins"
 import type { LateRefusal } from "./lower/module.ts"
 import { listExactConstantReflection } from "./ownership/exact.ts"
@@ -104,7 +104,7 @@ export interface LibraryApplications {
 /** What the locals of one declaration are bound to: every initialiser and assigned value (`bindings`). They are all a name can
  * be only when a `let` of the declaration declares it (`lets`). Any other name (a parameter, a loop or a catch binding) is also
  * given a value from elsewhere, whatever the body assigns to it. The lowering gives each local of a declaration its own id. */
-interface Scope {
+export interface Scope {
   readonly owner: string
   readonly lets: ReadonlySet<string>
   readonly bindings: ReadonlyMap<string, readonly TsirExpr[]>
@@ -129,10 +129,10 @@ function scopeOf(owner: string, walk: (visitor: TsirVisitor) => void): Scope {
   return { owner, lets, bindings }
 }
 
-type Body = readonly TsirStmt[] | TsirExpr
+export type Body = readonly TsirStmt[] | TsirExpr
 
 /** The values a function answers: its body's own value, or its own `return` statements', those of the lambdas in it left out. */
-function answersOf(body: Body): readonly TsirExpr[] {
+export function answersOf(body: Body): readonly TsirExpr[] {
   if (!Array.isArray(body)) return [body as TsirExpr]
   const nested = new Set<TsirStmt>()
   const returns: (TsirStmt & { readonly k: "return" })[] = []
@@ -149,23 +149,22 @@ function answersOf(body: Body): readonly TsirExpr[] {
 
 /** Where a function or a computation can come from: a function of the program, by its body, or code the program does not
  * show. A computation a judged call answers has no source: what is assumed of it is assumed at that call. */
-type Source = "unknown" | { readonly body: Body; readonly scope: Scope }
+export type Source = "unknown" | { readonly body: Body; readonly scope: Scope }
 
-/** Every reliance of the program on a function input (T-P6-91; EL-COMP-013 §3), by module path: one located assumption
- * per call of a function value whose body the program does not show, whoever makes the call. The call is
- *
- *  - the program's own (`f()`, `f` a parameter, a field, an element, or the result of a call of one of these);
- *  - a library function's, which calls the operand it is handed (`xs.sort(f)`);
- *  - an adapter's (`library`): a port operation, whose handler is bound outside the program, an operand a row calls, or the
- *    run of a computation the program does not build (`yield* e`): the model holds one as a function of its services, so
- *    two runs of it are equal like two calls of a function.
- *
- * A function value is KNOWN, and has no entry, when every value it can be is a lambda or a function of the program: the
- * calls in that body are judged where they are, and a theorem about a caller lists them (`deps`).
- *
- * `handOffs`: the calls R-External admits because the function comes from the caller of an export (D-30, EL-COMP-007 §9).
- * The entry of such a call also states that the function neither writes nor keeps what it is handed. */
-export function functionInputAssumptions(program: TsirProgram, library: LibraryApplications, handOffs: readonly HandOffReliance[] = []): ReadonlyMap<string, readonly Assumption[]> {
+/** Where the function values and the computations of a program come from. */
+export interface FunctionSources {
+  /** What a value of this type is applied as: a function, a computation, or neither. */
+  readonly appliedAs: (type: TsirType) => "function" | "computation" | null
+  /** The scope of a function or a module constant of the program. */
+  readonly scopeOf: (decl: TsirFunction | TsirConst) => Scope
+  /** Where the values `e` can be come from. */
+  readonly of: (e: TsirExpr, scope: Scope) => readonly Source[]
+  /** Where the values the name can be come from. */
+  readonly ofName: (ref: string, scope: Scope) => readonly Source[]
+}
+
+/** {@link FunctionSources} of `program`. */
+export function functionSources(program: TsirProgram, library: LibraryApplications): FunctionSources {
   const functions = new Map<string, TsirFunction>()
   const constants = new Map<string, TsirExpr>()
   const decls: TsirTypeDecl[] = []
@@ -244,12 +243,48 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
     if (constant !== undefined) return sourcesOf(constant, scopeOf(ref, (visitor) => walkExpr(constant, visitor)), seen)
     return (scope.bindings.get(ref) ?? []).flatMap((value) => sourcesOf(value, scope, seen))
   }
+  const scopeOfConstant = (constant: TsirConst): Scope => scopeOf(constant.id, (visitor) => walkExpr(constant.value, visitor))
+  return {
+    appliedAs,
+    scopeOf: (decl) => ("body" in decl ? scopeOfFunction(decl) : scopeOfConstant(decl)),
+    of: (e, scope) => sourcesOf(e, scope, new Set()),
+    ofName: (ref, scope) => sourcesOfName(ref, scope, new Set()),
+  }
+}
+
+/** The function operands a library call calls, and what calls them. The catalogue names the operands a member stores
+ * (`xs.push(f)`); any other is taken for one it calls, a member whose callbacks it does not list included (`s.replace("a", f)`). */
+export function calledOperands(e: Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>, origins: FunctionSources): { readonly by: string; readonly operands: readonly TsirExpr[] } {
+  const builtin = builtinCallOf(e)
+  const stored = (i: number): boolean => builtin?.row.facts.valueArgs.some((flow) => (flow.rest ? i >= flow.arg : i === flow.arg)) === true
+  return {
+    by: builtin === undefined ? "the library function" : `\`${builtin.ref.spelledOwner}${builtin.ref.placement === "instance" ? "#" : "."}${builtin.ref.member}\``,
+    operands: e.args.filter((arg, i) => !stored(i) && origins.appliedAs(arg.type) === "function"),
+  }
+}
+
+/** Every reliance of the program on a function input (T-P6-91; EL-COMP-013 §3), by module path: one located assumption
+ * per call of a function value whose body the program does not show, whoever makes the call. The call is
+ *
+ *  - the program's own (`f()`, `f` a parameter, a field, an element, or the result of a call of one of these);
+ *  - a library function's, which calls the operand it is handed (`xs.sort(f)`);
+ *  - an adapter's (`library`): a port operation, whose handler is bound outside the program, an operand a row calls, or the
+ *    run of a computation the program does not build (`yield* e`): the model holds one as a function of its services, so
+ *    two runs of it are equal like two calls of a function.
+ *
+ * A function value is KNOWN, and has no entry, when every value it can be is a lambda or a function of the program: the
+ * calls in that body are judged where they are, and a theorem about a caller lists them (`deps`).
+ *
+ * `handOffs`: the calls R-External admits because the function comes from the caller of an export (D-30, EL-COMP-007 §9).
+ * The entry of such a call also states that the function neither writes nor keeps what it is handed. */
+export function functionInputAssumptions(program: TsirProgram, library: LibraryApplications, handOffs: readonly HandOffReliance[] = []): ReadonlyMap<string, readonly Assumption[]> {
+  const origins = functionSources(program, library)
 
   const ANSWERS = `answers equal calls equally (any ${library.noun} it returns has the same outcome on each run)`
   const RUNS = "has the same outcome on each run with the same services"
   /** Whether a function of `sources` answers a computation the program does not build. */
   const answersUnbuilt = (sources: readonly Source[]): boolean =>
-    sources.some((source) => source !== "unknown" && answersOf(source.body).some((value) => appliedAs(value.type) === "computation" && sourcesOf(value, source.scope, new Set()).includes("unknown")))
+    sources.some((source) => source !== "unknown" && answersOf(source.body).some((value) => origins.appliedAs(value.type) === "computation" && origins.of(value, source.scope).includes("unknown")))
   const callKey = (decl: string, span: SourceSpan): string => `${decl} ${spanKey(span)}`
   const relied = new Set(handOffs.map(({ decl, span }) => callKey(decl, span)))
   const stated = new Set<string>()
@@ -269,9 +304,9 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
        * answers (`Effect.flatMap(a, () => e)`). */
       const applied = (operands: readonly TsirExpr[], by: string, span: SourceSpan, runs: boolean): void => {
         for (const operand of operands) {
-          const as = appliedAs(operand.type)
+          const as = origins.appliedAs(operand.type)
           if (as === null) continue
-          const sources = sourcesOf(operand, scope, new Set())
+          const sources = origins.of(operand, scope)
           const unknown = sources.includes("unknown")
           if (as === "function" && unknown) assume(span, `the function value${label(operand)}, which ${by} calls and whose body the program does not show, ${ANSWERS}`)
           else if (unknown) assume(span, `the ${library.noun} value${label(operand)}, which ${by} runs and the program does not build, ${RUNS}`)
@@ -281,7 +316,7 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
       walk({
         expr: (e) => {
           if (e.k === "call") {
-            if (!sourcesOfName(e.callee, scope, new Set()).includes("unknown")) return
+            if (!origins.ofName(e.callee, scope).includes("unknown")) return
             assume(e.span, `the function value \`${idName(e.callee)}\`, whose body the program does not show, ${ANSWERS}`)
           } else if (e.k === "yieldStar") {
             applied([e.arg], "this `yield*`", e.span, false)
@@ -292,20 +327,16 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
               else applied(adapted.operands, adapted.by, e.span, true)
               return
             }
-            // The catalogue names the operands a member stores (`xs.push(f)`); any other function operand is taken for one it
-            // calls, a member whose callbacks it does not list included (`s.replace("a", f)`).
-            const builtin = builtinCallOf(e)
-            const stored = (i: number): boolean => builtin?.row.facts.valueArgs.some((flow) => (flow.rest ? i >= flow.arg : i === flow.arg)) === true
-            const by = builtin === undefined ? "the library function" : `\`${builtin.ref.spelledOwner}${builtin.ref.placement === "instance" ? "#" : "."}${builtin.ref.member}\``
-            applied(e.args.filter((arg, i) => !stored(i) && appliedAs(arg.type) === "function"), by, e.span, false)
+            const { by, operands } = calledOperands(e, origins)
+            applied(operands, by, e.span, false)
           }
         },
       })
     }
-    for (const fn of module.functions) judge(fn.name, scopeOfFunction(fn), (visitor) => walkStmts(fn.body, visitor))
+    for (const fn of module.functions) judge(fn.name, origins.scopeOf(fn), (visitor) => walkStmts(fn.body, visitor))
     for (const constant of module.constants) {
       const walk = (visitor: TsirVisitor): void => walkExpr(constant.value, visitor)
-      judge(constant.name, scopeOf(constant.id, walk), walk)
+      judge(constant.name, origins.scopeOf(constant), walk)
     }
     if (found.length > 0) out.set(module.path, found)
   }

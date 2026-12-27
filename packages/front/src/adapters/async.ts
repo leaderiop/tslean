@@ -2,7 +2,8 @@
  *
  * Sequential semantics: an `async` function is extracted as the function its body computes, `await` is bind, and the
  * function's result is the awaited type. That is sound exactly when nothing can run between the moment a promise is
- * created and the moment it is awaited, and nothing shared can change across an `await`. The adapter keeps it so:
+ * created and the moment it is awaited, and nothing the function reads changes across an `await`. The adapter keeps the first,
+ * and the second for the program's own code; for any other code it is assumed, value by value (`foreign-writes.ts`, T-P6-302):
  *
  * - **a Promise value exists only as the operand of `await`** (TSL-E406): the awaited call lowers to the call itself,
  *   typed by the awaited type; a call of an async function that is not awaited (an expression statement, a binding,
@@ -20,10 +21,9 @@
  *   `withResolvers`/`try`, `new Promise`, `then`/`catch`/`finally`, the timers and `queueMicrotask`, and the event
  *   registrations, keyed by resolved origin (the ES `Promise`) or, for the host globals no ES library declares, by
  *   the name of a global that is neither a local nor a declaration of the program;
- * - **no shared mutable state across an `await`** (TSL-E308, spec 007 §10 realm assumption 4): a function that awaits
- *   and reads or writes a module-level mutable binding (`let`/`var`) is refused, located at the reference. Async
- *   lambdas and methods are refused, so module-level bindings are the only state an async body can share; a
- *   parameter cannot be written in place (TSL-E300/E313/E314).
+ * - **no module-level binding across an `await`** (TSL-E308, spec 007 §10 realm assumption 4): a function that awaits
+ *   and reads or writes a module-level mutable binding (`let`/`var`) is refused, located at the reference. The
+ *   program writes no other value that is shared (TSL-E300/E313/E314); a caller outside it can write the object it passed.
  *
  * Every async function that survives carries the located assumption `a:realm.4.<name>`: no concurrent interleaving
  * is modelled ({@link asyncAssumptions}). The translator needs no adapter: the lowered body is the sequential one,
@@ -58,7 +58,7 @@ export const ASYNC_ASSUMPTION_PREFIX = "a:realm.4."
 
 /** The note of {@link asyncAssumptions}. */
 export const ASYNC_ASSUMPTION_NOTE =
-  "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
+  "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: a module-level `let` or `var` that a function which awaits uses is refused, TSL-E308, and every other value that such a job can write and the function reads after an `await` has an entry of its own, `a:unwritten.<declaration>.<n>`)"
 
 // --- state ------------------------------------------------------------------
 

@@ -1,0 +1,825 @@
+/** Values that code the program does not show may write before the program reads them (T-P6-302; EL-COMP-007 §9).
+ *
+ * The model holds an object as the value it had when the function got it. JavaScript reads it again each time, and between two
+ * reads other code can run: a function the program is given (`f()`), any job while an `await` is pending, a caller after the
+ * function has returned a closure or a computation. `twice = (o, f) => { const a = o.v; f(); return o.v - a }` is 0 in Lean for
+ * every `f`, and 4 in Node for one that writes `o.v`. The program itself is refused such a write; code outside it is not seen.
+ *
+ * So each value a declaration READS AFTER such a point, and that a name outside the declaration can reach, is one located
+ * `external` assumption, `a:unwritten.<declaration>.<n>`: nothing wrote it meanwhile. No assumption is made of a value the
+ * declaration owns (what it built and gave to no one: a call that hands it over has its own entry), of one read before or got at
+ * that very point, or of a value that cannot be written (a primitive).
+ *
+ * A module constant that holds an object is state for every module that can reach it, from the end of the module's load. It has one
+ * entry, at the constant, when its module exports it or the program gives it away; every reader's claim lists that entry, as it
+ * reaches the constant. */
+import { exprParts, idName, placeExprs, pushAll, typeTable, walkExpr, walkStmts, type Assumption, type Place, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor } from "@ts-lean/tsir"
+import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import { answersOf, calledOperands, functionSources, type Body, type FunctionSources, type LibraryApplications, type Scope, type Source } from "./external-reads.ts"
+import { baseOfPlace, Reach, type Given } from "./foreign-reach.ts"
+import { valueShape, writeCallOf } from "./value-sources.ts"
+
+/** The id prefix of the entry of a value that other code must not write. */
+export const UNWRITTEN_PREFIX = "a:unwritten."
+
+type Call = Extract<TsirExpr, { readonly k: "call" }>
+type LibraryCall = Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>
+type Decl = TsirFunction | TsirConst
+
+const bodyOf = (decl: Decl): Body => ("body" in decl ? decl.body : decl.value)
+const isExpr = (body: Body): body is TsirExpr => !Array.isArray(body)
+const walkBody = (body: Body, visitor: TsirVisitor): void => (isExpr(body) ? walkExpr(body, visitor) : walkStmts(body, visitor))
+
+/** A place code the program does not show ran at: what ran it, for the note. One object for each place. */
+interface Point {
+  readonly what: string
+  readonly line: number
+}
+/** The last such places on the ways that lead here; `null` stands for a way with none. Empty: no way leads here. */
+type State = ReadonlySet<Point | null>
+const START: State = new Set([null])
+const NOWHERE: State = new Set()
+const join = (...states: readonly State[]): State => new Set(states.flatMap((state) => [...state]))
+
+/** A value some name outside the declaration may reach. */
+interface Root {
+  /** The place the value comes from: a local, a call, or a module constant. */
+  readonly id: string
+  readonly label: string
+  /** The parameter of the function it is, if it is one. */
+  readonly param?: number
+  /** It is a module constant, which has an entry of its own. */
+  readonly constant?: true
+  /** The declaration built it itself, in this body: it matters only when that body, or one in it, gives it away. */
+  readonly home?: Body
+  /** It went through a name that is assigned, or into an object that is written: it may be the value of an earlier turn of a loop,
+   * so the place it was got at says nothing. */
+  readonly kept?: true
+}
+type Roots = ReadonlyMap<string, Root>
+const NONE: Roots = new Map()
+const rootsOf = (...roots: readonly Root[]): Roots => new Map(roots.map((root) => [root.kept === true ? `${root.id} kept` : root.id, root]))
+const union = (...all: readonly Roots[]): Roots => {
+  const some = all.filter((roots) => roots.size > 0)
+  return some.length < 2 ? (some[0] ?? NONE) : new Map(some.flatMap((roots) => [...roots]))
+}
+const kept = (roots: Roots): Roots => rootsOf(...[...roots.values()].map((root): Root => ({ ...root, kept: true })))
+
+interface Found {
+  readonly root: Root
+  readonly span: SourceSpan
+  readonly after: Point
+}
+/** What is known of a declaration: the values it reads too late, and those it answers that a name outside it can reach. */
+interface Summary {
+  readonly found: readonly Found[]
+  readonly answers: Roots
+}
+
+type Known = Exclude<Source, "unknown">
+/** A call of a function of the program. */
+interface ProgramCall {
+  readonly of: Known
+  readonly args: readonly TsirExpr[]
+  readonly scope: Scope
+  readonly at: SourceSpan
+}
+/** What a body runs itself: code the program does not show, parameters of its declaration, and functions of the program. */
+interface Runs {
+  readonly foreign: boolean
+  readonly params: ReadonlySet<number>
+  readonly calls: readonly ProgramCall[]
+}
+/** The id of a value that is got where `e` is. */
+const placeOf = (e: TsirExpr): string => `${e.span.start}:${e.span.end}`
+const isParam = (e: TsirExpr, param: TsirParam): boolean => e.k === "var" && e.ref === param.id
+
+/** How code that is no part of the program reaches a declaration by its name, or `undefined`. `kept`: the declarations of its module that
+ * are in the program. The TSIR does not say: `exported` is only the keyword on the declaration, and a refused one has left. */
+export type ReachedByName = (decl: Decl, kept: readonly Decl[]) => string | undefined
+
+/** The assumptions of `program`, by module path. */
+export function foreignWriteAssumptions(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName): ReadonlyMap<string, readonly Assumption[]> {
+  const analysis = new Analysis(program, library, reachedByName)
+  const shared = analysis.sharedConstants()
+  const out = new Map<string, readonly Assumption[]>()
+  for (const module of program.modules) {
+    const found: Assumption[] = []
+    for (const decl of [...module.functions, ...module.constants]) {
+      const notes = analysis.summary(decl).found.map(({ root, span, after }) => ({
+        span,
+        note: `${root.label} is read here after ${after.what} (line ${after.line}); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (\`o.v = 5\`, \`xs.push(x)\`) breaks every claim about this declaration`,
+      }))
+      const how = shared.get(decl.id)
+      if (how !== undefined) notes.push({ span: decl.span, note: `the module constant \`${decl.name}\` is an object that can be written, and ${how}: no code outside the program is assumed to write it, or an object it holds, at any time; one write (\`o.v = 5\`, \`xs.push(x)\`) breaks every claim about a declaration that reads it` })
+      notes.forEach(({ span, note }, i) => found.push({ id: `${UNWRITTEN_PREFIX}${decl.name}.${i + 1}`, k: "external", span, note: `no write from outside (EL-COMP-007 §9, ASSUMED): ${note}` }))
+    }
+    if (found.length > 0) out.set(module.path, found)
+  }
+  return out
+}
+
+/** What the declarations of a program share. */
+class Analysis {
+  readonly library: LibraryApplications
+  readonly origins: FunctionSources
+  readonly #types: ReturnType<typeof typeTable>
+  readonly #decls = new Map<string, Decl>()
+  readonly #summaries = new Map<string, Summary | "open">()
+  readonly #runs = new Map<Body, Runs>()
+  /** The declarations code outside the program reaches by their name, with how. */
+  readonly #byName = new Map<string, string>()
+  readonly #reach: Reach
+
+  constructor(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName) {
+    this.library = library
+    this.origins = functionSources(program, library)
+    const types: TsirTypeDecl[] = []
+    const modules: (readonly Decl[])[] = []
+    for (const module of program.modules) {
+      pushAll(types, module.types)
+      const kept = [...module.functions, ...module.constants]
+      modules.push(kept)
+      for (const decl of kept) this.#decls.set(decl.id, decl)
+    }
+    this.#types = typeTable(types)
+    for (const kept of modules) for (const decl of kept) {
+      const how = reachedByName(decl, kept)
+      if (how !== undefined) this.#byName.set(decl.id, how)
+    }
+    this.#reach = new Reach(this.#decls, this.#byName.keys(), this.origins, library, { carries: (type) => this.#carries(type), holds: (type) => this.holds(type, (t) => this.#carries(t)) })
+  }
+
+  decl(id: string): Decl | undefined {
+    return this.#decls.get(id)
+  }
+
+  /** What is known of a declaration; `undefined` while it is being found out, for one that calls itself. */
+  known(decl: Decl): Summary | undefined {
+    return this.#summaries.get(decl.id) === "open" ? undefined : this.summary(decl)
+  }
+
+  summary(decl: Decl): Summary {
+    const known = this.#summaries.get(decl.id)
+    if (known !== undefined && known !== "open") return known
+    this.#summaries.set(decl.id, "open")
+    const summary = new Reader(this, decl).run()
+    this.#summaries.set(decl.id, summary)
+    return summary
+  }
+
+  /** Whether a value of this type is, or holds, an object some code can write. `readonly` is no such promise: another name of the
+   * object may have the mutable type (EL-COMP-007 §2). `only`: every name of the object comes from a name of this type, so a
+   * `readonly` list, which no mutable type takes without a cast, is written by nobody. A `readonly` property is: TypeScript
+   * lets a mutable type take it. */
+  writable(type: TsirType, only = false, open: ReadonlySet<string> = new Set()): boolean {
+    const inside = (t: TsirType, next = open): boolean => this.writable(t, only, next)
+    switch (type.k) {
+      case "option":
+        return inside(type.some)
+      case "array":
+        return !(only && type.readonly) || inside(type.elem)
+      // The TSIR does not say which tuples are `readonly`.
+      case "tuple":
+      case "map":
+      case "set":
+      case "opaque":
+        return true
+      case "lib":
+        return type.args.some((arg) => inside(arg))
+      case "ref": {
+        const resolved = this.#types.resolve(type)
+        if (resolved.k === "type") return inside(resolved.ty)
+        if (resolved.k !== "decl") return true
+        const { decl } = resolved
+        if (decl.k === "enum" || open.has(decl.id)) return false
+        if (decl.k !== "typeofUnion") return true
+        return decl.members.some((member) => inside(member, new Set([...open, decl.id])))
+      }
+      default:
+        return false
+    }
+  }
+
+  /** Whether a value of this type is, or holds, an object some code can write, or a function, which can answer one. A function whose
+   * result is claimed `void` can answer anything. */
+  #carries(type: TsirType): boolean {
+    return type.k === "void" || this.origins.appliedAs(type) !== null || this.writable(type)
+  }
+
+  /** Whether an object of this type can hold a value that `of` accepts: another one that some code can write. */
+  holds(type: TsirType, of: (type: TsirType) => boolean = (t) => this.writable(t)): boolean {
+    switch (type.k) {
+      case "array":
+      case "set":
+        return of(type.elem)
+      case "tuple":
+        return type.elems.some((elem) => of(elem))
+      case "map":
+        return of(type.value)
+      case "ref": {
+        const resolved = this.#types.resolve(type)
+        if (resolved.k === "type") return this.holds(resolved.ty, of)
+        return resolved.k !== "decl" || resolved.decl.k !== "record" || resolved.decl.fields.some((field) => of(field.type))
+      }
+      default:
+        return true
+    }
+  }
+
+  /** The port operation a library call runs the handler of, which is bound outside the program, or `undefined`. */
+  handler(e: LibraryCall): string | undefined {
+    const adapted = e.k === "libCall" ? this.library.applied(e) : undefined
+    return adapted !== undefined && "handler" in adapted ? adapted.handler : undefined
+  }
+  /** The function operands a library call calls before it answers. What an adapter's call builds runs later, and what is in it too. */
+  applied(e: LibraryCall): { readonly by: string; readonly operands: readonly TsirExpr[] } {
+    return e.k === "libCall" && this.library.applied(e) !== undefined ? { by: "", operands: [] } : calledOperands(e, this.origins)
+  }
+
+  /** Whether running a body can run code the program does not show, in it or in a function of the program it calls. `given`: which of
+   * the parameters of its declaration hold such code; any other function is judged where the caller has it. */
+  runsForeign(source: Known, given: (param: number) => boolean = () => true, open: ReadonlySet<string> = new Set()): boolean {
+    const { foreign, params, calls } = this.#runsOf(source)
+    if (foreign || [...params].some(given)) return true
+    return calls.some((call) => {
+      const at = `${call.at.start}:${call.at.end} ${call.scope.owner} ${call.args.map((_, i) => Number(this.#handsForeign(call, i, given, open))).join("")}`
+      return !open.has(at) && this.runsForeign(call.of, (i) => this.#handsForeign(call, i, given, open), new Set([...open, at]))
+    })
+  }
+  /** Whether the function a call hands over at `i` can be, or run, code the program does not show. */
+  #handsForeign({ args, scope }: ProgramCall, i: number, given: (param: number) => boolean, open: ReadonlySet<string>): boolean {
+    const arg = args[i]
+    if (arg === undefined) return true
+    const param = this.#paramOf(arg, scope)
+    return param !== undefined ? given(param) : this.canRunForeign(arg, scope, open)
+  }
+  /** Whether a function value can be, or run, code the program does not show. */
+  canRunForeign(value: TsirExpr, scope: Scope, open: ReadonlySet<string> = new Set()): boolean {
+    return this.origins.of(value, scope).some((source) => {
+      if (source === "unknown") return true
+      const at = `${value.span.start}:${value.span.end} ${scope.owner}`
+      return !open.has(at) && this.runsForeign(source, () => true, new Set([...open, at]))
+    })
+  }
+  /** The parameter of its declaration a function value is, whatever the body does. */
+  #paramOf(value: TsirExpr, scope: Scope): number | undefined {
+    return value.k === "var" ? this.#paramNamed(value.ref, scope) : undefined
+  }
+  #paramNamed(ref: string, scope: Scope): number | undefined {
+    const decl = this.#decls.get(scope.owner)
+    const i = decl === undefined || !("params" in decl) || scope.bindings.has(ref) ? -1 : decl.params.findIndex((p) => p.id === ref)
+    return i < 0 ? undefined : i
+  }
+
+  /** What a body runs itself. */
+  #runsOf({ body, scope }: Known): Runs {
+    const known = this.#runs.get(body)
+    if (known !== undefined) return known
+    const params = new Set<number>()
+    const calls: ProgramCall[] = []
+    let foreign = false
+    const from = (sources: readonly Source[], param: number | undefined, args: readonly TsirExpr[], at: SourceSpan): void => {
+      if (param !== undefined) return void params.add(param)
+      for (const source of sources) {
+        if (source === "unknown") foreign = true
+        else calls.push({ of: source, args, scope, at })
+      }
+    }
+    // A function literal only makes a function or, of a generator, a computation: it is judged where it is called or handed over.
+    const later = new Set<TsirExpr>()
+    walkBody(body, {
+      expr: (e) => {
+        if (later.has(e)) return
+        if (e.k === "lambda") walkBody(e.body, { expr: (inside) => void later.add(inside) })
+        else if (e.k === "call") from(this.origins.ofName(e.callee, scope), this.#paramNamed(e.callee, scope), e.args, e.span)
+        else if (e.k === "libCall" || e.k === "extCall") {
+          if (this.handler(e) !== undefined) foreign = true
+          for (const operand of this.applied(e).operands) from(this.origins.of(operand, scope), this.#paramOf(operand, scope), [], e.span)
+        }
+      },
+    })
+    const runs = { foreign, params, calls }
+    this.#runs.set(body, runs)
+    return runs
+  }
+
+  /** Whether a function of the program can still have, once it has answered, the function it is given at `i`: all it does with one it
+   * does not keep is call it, or give it to code that does no more. */
+  keeps(decl: TsirFunction, i: number, open: ReadonlySet<string> = new Set()): boolean {
+    const param = decl.params[i]
+    const at = `${decl.id} ${i}`
+    if (param === undefined) return true
+    if (open.has(at)) return false
+    const next = new Set([...open, at])
+    const called = new Set<TsirExpr>()
+    let kept = false
+    walkBody(decl.body, {
+      expr: (e) => {
+        if (e.k === "call") {
+          const callee = this.#decls.get(e.callee)
+          if (callee !== undefined && "params" in callee) e.args.forEach((arg, j) => void (isParam(arg, param) && !this.keeps(callee, j, next) && called.add(arg)))
+        } else if (e.k === "libCall" || e.k === "extCall") for (const operand of this.applied(e).operands) called.add(operand)
+        else if (e.k === "lambda" && e.captures.includes(param.id)) kept = true
+      },
+    })
+    walkBody(decl.body, { expr: (e) => void (isParam(e, param) && !called.has(e) && (kept = true)) })
+    return kept
+  }
+
+  /** Every call of an async function of the program is the operand of an `await` (EL-COMP-011 §11). */
+  awaited(e: Call): boolean {
+    const callee = this.#decls.get(e.callee)
+    return callee !== undefined && "body" in callee && callee.effects.async
+  }
+
+  /** How an object that `body` of a declaration built and bound to `local` gets out ({@link Reach.local}). */
+  given(decl: Decl, local: string, body: Body): Given | undefined {
+    return this.#reach.local(decl.id, local, body)
+  }
+
+  /** The constants whose object code outside the program can write, by id, with how it reaches it: by its name, if it can. */
+  sharedConstants(): ReadonlyMap<string, string> {
+    const shared = new Map<string, string>()
+    for (const decl of this.#decls.values()) {
+      if ("body" in decl || !this.writable(decl.type, true) || this.#frozen(decl.value)) continue
+      const how = this.#byName.get(decl.id) ?? this.#reach.constant(decl.id)
+      if (how !== undefined) shared.set(decl.id, how)
+    }
+    return shared
+  }
+
+  /** A literal under `Object.freeze`, and every object in it too. */
+  #frozen(value: TsirExpr): boolean {
+    if (!this.writable(value.type)) return true
+    const write = writeCallOf(value)
+    if (write === undefined || write.ref.owner !== "Object" || write.ref.member !== "freeze") return false
+    const literal = write.operand
+    if (literal?.k === "object") return literal.fields.every((field) => this.#frozen(field.value))
+    return literal?.k === "array" && literal.items.every((item) => item.k === "item" && this.#frozen(item.value))
+  }
+}
+
+/** Follows one declaration in the order JavaScript runs it. */
+class Reader {
+  readonly #all: Analysis
+  readonly #decl: Decl
+  readonly #scope: Scope
+  /** What each local can be, whatever the order. */
+  readonly #env = new Map<string, Roots>()
+  /** Where each value was got: read there, it is as it was. */
+  readonly #births = new Map<string, State>()
+  readonly #points = new Map<string, Point>()
+  /** The points passed, in order. */
+  readonly #passed: Point[] = []
+  /** The function literals of the declaration, by body, with their parameters. */
+  readonly #literals = new Map<Body, readonly TsirParam[]>()
+  /** The states each body was followed from, and the points it passes. */
+  readonly #followed = new Map<Body, { readonly from: Set<Point | null>; readonly passes: Set<Point>; open: boolean; again: boolean }>()
+  readonly #reads: (Found & { readonly by: Body })[] = []
+  #body: Body
+  /** The computation the `yield*` being followed runs at once. */
+  #ranHere: TsirExpr | undefined
+
+  constructor(all: Analysis, decl: Decl) {
+    this.#all = all
+    this.#decl = decl
+    this.#body = bodyOf(decl)
+    this.#scope = all.origins.scopeOf(decl)
+  }
+
+  run(): Summary {
+    const body = bodyOf(this.#decl)
+    this.#bindAll(body)
+    if ("params" in this.#decl) for (const p of this.#decl.params) this.#births.set(p.id, START)
+    if (isExpr(body)) {
+      this.#expr(body, START)
+      this.#answerLater(body)
+    } else {
+      this.#stmts(body, START)
+    }
+    const found = new Map<string, Found>()
+    for (const read of this.#reads.sort((a, b) => a.span.start - b.span.start || a.span.end - b.span.end)) {
+      const { root, by } = read
+      // What the body that built it hands over, the entry of that call covers; what it answers, nobody has before it ends.
+      if (root.home !== undefined && this.#given(root) !== "late" && (by === root.home || this.#given(root) === undefined)) continue
+      if (!found.has(root.id)) found.set(root.id, read)
+    }
+    const answers = union(...answersOf(body).map((value) => this.#roots(value)))
+    return { found: [...found.values()], answers: rootsOf(...[...answers.values()].filter((root) => root.home === undefined || this.#given(root) === "late")) }
+  }
+
+  #given(root: Root): Given | undefined {
+    return this.#all.given(this.#decl, root.id, root.home!)
+  }
+
+  /* ---------------- what each name can be ---------------- */
+
+  #bindAll(body: Body): void {
+    const flows: { readonly id: string; readonly from: () => Roots; readonly kept: boolean }[] = []
+    const flow = (id: string | undefined, from: TsirExpr, kept: boolean): void => void (id !== undefined && flows.push({ id, from: () => this.#roots(from), kept }))
+    const literals: Body[] = []
+    walkBody(body, {
+      expr: (e) => {
+        if (e.k === "lambda") {
+          literals.push(e.body)
+          this.#literals.set(e.body, e.params)
+          for (const p of e.params) if (this.#outsideWrites(p.type)) this.#env.set(p.id, rootsOf({ id: p.id, label: `${parameter(p)} of the function literal` }))
+        } else if (e.k === "libCall" || e.k === "extCall") {
+          const operand = writeCallOf(e)?.operand
+          if (operand !== undefined && operand !== null) walkExpr(operand, { expr: (into) => void (into.k === "var" && e.args.forEach((arg) => arg !== operand && flow(into.ref, arg, true))) })
+        }
+      },
+      stmt: (s) => {
+        if (s.k === "let" && s.init !== null) flow(s.id, s.init, false)
+        else if (s.k === "assign") flow(baseOfPlace(s.target), s.value, true)
+        else if (s.k === "forOf") flow(s.binding, s.iterable, false)
+        else if (s.k === "try" && s.catchBinding !== null) this.#env.set(s.catchBinding, rootsOf({ id: s.catchBinding, label: `the caught value \`${idName(s.catchBinding)}\`` }))
+      },
+    })
+    if ("params" in this.#decl) this.#decl.params.forEach((p, i) => {
+      if (this.#outsideWrites(p.type)) this.#env.set(p.id, rootsOf({ id: p.id, label: p.name === "self" && this.#decl.name.includes(".") ? "the object `this`" : parameter(p), param: i }))
+    })
+    // What the declaration builds and binds to a name is its own until it gives it away. A literal comes after the one it is in.
+    for (const home of [body, ...literals]) {
+      const own = (id: string, values: readonly TsirExpr[]): void => {
+        if (!values.every((value) => this.#isNamed(value))) this.#env.set(id, rootsOf({ id, label: `the local \`${idName(id)}\``, home }))
+      }
+      walkBody(home, {
+        stmt: (s) => {
+          if (s.k === "let") own(s.id, this.#scope.bindings.get(s.id) ?? [])
+          else if (s.k === "forOf") own(s.binding, [s.iterable])
+        },
+      })
+    }
+    for (let grown = true; grown; ) {
+      grown = false
+      for (const { id, from, kept: written } of flows) {
+        const known = this.#env.get(id) ?? NONE
+        const next = union(known, written ? kept(from()) : from())
+        if (next.size === known.size) continue
+        this.#env.set(id, next)
+        grown = true
+      }
+    }
+  }
+
+  /** Whether a parameter of this type is a value other code can write. What a given computation answers is assumed not to change
+   * already (EL-COMP-013 §3). */
+  #outsideWrites(type: TsirType): boolean {
+    return this.#all.writable(type) && this.#all.origins.appliedAs(type) !== "computation"
+  }
+
+  /** Whether every object the value of `expr` is or is a part of has a root already: another name holds it, or code outside made it
+   * ({@link #got}). Of any other value the name it is bound to is the root, so a form nobody thought of gets one too. */
+  #isNamed(expr: TsirExpr): boolean {
+    if (expr.k === "var" || expr.k === "yieldStar") return true
+    if (expr.k === "call" && this.#all.origins.ofName(expr.callee, this.#scope).includes("unknown")) return true
+    const shape = valueShape(expr)
+    return !shape.allocates && shape.sources.every((source) => "of" in source && this.#isNamed(source.of))
+  }
+
+  /* ---------------- where a value comes from ---------------- */
+
+  /** What the value of `expr` can be, be a part of, or hold, that a name outside can reach. */
+  #roots(expr: TsirExpr): Roots {
+    if (!this.#all.writable(expr.type)) return NONE
+    if (expr.k === "var" && !expr.ref.startsWith("l:")) {
+      const decl = this.#all.decl(expr.ref)
+      return decl === undefined || "body" in decl ? NONE : rootsOf({ id: decl.id, label: `the module constant \`${decl.name}\``, constant: true })
+    }
+    if (expr.k === "call") return this.#answeredBy(expr)
+    const shape = valueShape(expr)
+    // A copy of a list or a record of primitives (`{ ...o }`, `xs.slice()`) shares nothing with it.
+    if (shape.allocates && !this.#all.holds(expr.type)) return NONE
+    const parts: Roots[] = []
+    for (const source of shape.sources) {
+      if (source.k === "local" || source.k === "captured") parts.push(this.#env.get(source.local) ?? NONE)
+      else if (source.k !== "opaque") parts.push(this.#roots(source.of))
+    }
+    if (expr.k === "yieldStar") parts.push(this.#got(expr))
+    if (expr.k === "libCall" || expr.k === "extCall") {
+      if (builtinCallOf(expr) === undefined && this.#all.origins.appliedAs(expr.type) !== "computation") parts.push(this.#got(expr))
+      // What a callback answers is in the result (`xs.map(f)`).
+      for (const arg of expr.args) if (arg.type.k === "fn" && this.#all.writable(arg.type.result)) parts.push(...this.#all.origins.of(arg, this.#scope).map((source) => this.#answersFrom(source, expr, [])))
+    }
+    return union(...parts)
+  }
+
+  /** The value code outside answers at `expr`. */
+  #got(expr: TsirExpr): Roots {
+    const what = expr.k === "call" ? `the result of \`${idName(expr.callee)}\`` : expr.k === "yieldStar" ? "the value this `yield*` answers" : "the result of the library call"
+    return rootsOf({ id: placeOf(expr), label: `${what} (line ${expr.span.line})` })
+  }
+
+  #answeredBy(expr: Call): Roots {
+    const decl = this.#all.decl(expr.callee)
+    if (decl !== undefined && "body" in decl) return this.#answersOfDecl(decl, expr, expr.args)
+    return union(...this.#all.origins.ofName(expr.callee, this.#scope).map((source) => this.#answersFrom(source, expr, expr.args)))
+  }
+  #answersOfDecl(decl: Decl, at: TsirExpr, args: readonly TsirExpr[]): Roots {
+    const summary = this.#all.known(decl)
+    // One that calls itself answers what it is handed, or what no one has looked at yet.
+    if (summary === undefined) return union(this.#got(at), ...args.map((arg) => this.#roots(arg)))
+    return union(...[...summary.answers.values()].map((root): Roots => {
+      if (root.constant === true) return rootsOf(root)
+      const arg = root.param === undefined ? undefined : args[root.param]
+      return arg === undefined ? this.#got(at) : this.#roots(arg)
+    }))
+  }
+  /** The ids of the values that calls in the literal `body` answer ({@link #got}). */
+  #gotIn(body: Body): ReadonlySet<string> {
+    const known = this.#gotInside.get(body)
+    if (known !== undefined) return known
+    const inside = new Set<string>()
+    walkBody(body, { expr: (e) => void inside.add(placeOf(e)) })
+    this.#gotInside.set(body, inside)
+    return inside
+  }
+  readonly #gotInside = new Map<Body, ReadonlySet<string>>()
+  readonly #answering = new Set<Body>()
+  #answersFrom(source: Source, at: TsirExpr, args: readonly TsirExpr[]): Roots {
+    if (source === "unknown") return this.#got(at)
+    const given = args.map((arg) => this.#roots(arg))
+    if (source.scope.owner !== this.#scope.owner) return union(this.#got(at), ...given)
+    if (this.#answering.has(source.body)) return NONE
+    this.#answering.add(source.body)
+    try {
+      // What code outside answers in the literal is got anew at each call of it.
+      const answers = union(...answersOf(source.body).map((value) => this.#roots(value)))
+      const inside = this.#gotIn(source.body)
+      // What the literal built, the caller has as what the call answers.
+      const others = [...answers.values()].filter((root) => root.home !== source.body || this.#given(root) === "late")
+      return union(...given, ...others.map((root) => (inside.has(root.id) ? this.#got(at) : rootsOf(root))))
+    } finally {
+      this.#answering.delete(source.body)
+    }
+  }
+
+  /* ---------------- what is read, and when ---------------- */
+
+  #read(expr: TsirExpr, state: State): void {
+    for (const root of this.#roots(expr).values()) {
+      if (root.constant === true) continue
+      const births = root.kept === true ? undefined : this.#births.get(root.id)
+      for (const point of state) if (point !== null && births?.has(point) !== true) this.#reads.push({ root, span: expr.span, after: point, by: this.#body })
+    }
+  }
+  /** `expr` answers a value here. */
+  #birth(expr: TsirExpr, state: State): State {
+    this.#births.set(placeOf(expr), state)
+    return state
+  }
+
+  #reach(at: SourceSpan, what: string): State {
+    const key = `${at.start}:${at.end} ${what}`
+    const point = this.#points.get(key) ?? { what, line: at.line }
+    this.#points.set(key, point)
+    this.#passed.push(point)
+    return new Set([point])
+  }
+  /** Where a way that left the statements since `start` can be: any of them may have ended it. */
+  #since(start: number, before: State): State {
+    return join(before, new Set(this.#passed.slice(start)))
+  }
+
+  #stmts(statements: readonly TsirStmt[], from: State): State {
+    let state = from
+    for (const s of statements) if (state.size > 0) state = this.#stmt(s, state)
+    return state
+  }
+
+  /** A loop: what one turn passes is passed before the next one reads. */
+  #loop(from: State, turn: (from: State) => void): State {
+    const start = this.#passed.length
+    turn(from)
+    const again = this.#since(start, from)
+    if (again.size > from.size) turn(again)
+    return again
+  }
+
+  #stmt(s: TsirStmt, state: State): State {
+    switch (s.k) {
+      case "let": {
+        const after = s.init === null ? state : this.#expr(s.init, state, true)
+        this.#births.set(s.id, after)
+        return after
+      }
+      case "assign": {
+        let after = state
+        for (const index of placeExprs(s.target)) after = this.#expr(index, after)
+        return this.#expr(s.value, after, true)
+      }
+      case "expr":
+        return this.#expr(s.expr, state)
+      case "if": {
+        const after = this.#expr(s.cond, state)
+        return join(this.#stmts(s.then, after), this.#stmts(s.else, after))
+      }
+      case "switch": {
+        const after = this.#expr(s.scrutinee, state)
+        const start = this.#passed.length
+        for (const one of s.cases) this.#stmts(one.body, after)
+        this.#stmts(s.default ?? [], after)
+        // A `break` leaves from inside.
+        return this.#since(start, after)
+      }
+      case "forOf": {
+        const after = this.#expr(s.iterable, state)
+        this.#births.set(s.binding, after)
+        return this.#loop(after, (from) => {
+          // Each turn asks the iterable for its next element.
+          this.#read(s.iterable, from)
+          this.#stmts(s.body, from)
+        })
+      }
+      case "loop":
+        return this.#loop(this.#stmts(s.init, state), (from) => {
+          const tested = s.cond === null || s.kind === "doWhile" ? from : this.#expr(s.cond, from)
+          this.#stmts(s.body, tested)
+          // What the turn passed before a `continue` is passed when the loop is followed again.
+          const next = this.#stmts(s.update, tested)
+          if (s.kind === "doWhile" && s.cond !== null) this.#expr(s.cond, next)
+        })
+      case "return":
+        if (s.value !== null) {
+          this.#expr(s.value, state)
+          this.#answerLater(s.value)
+        }
+        return NOWHERE
+      case "throw":
+        this.#expr(s.value, state)
+        this.#answerLater(s.value)
+        return NOWHERE
+      case "break":
+      case "continue":
+        return NOWHERE
+      case "try": {
+        const start = this.#passed.length
+        const done = this.#stmts(s.body, state)
+        const caught = this.#since(start, state)
+        if (s.catchBinding !== null) this.#births.set(s.catchBinding, caught)
+        const handled = s.handler === null ? NOWHERE : this.#stmts(s.handler, caught)
+        if (s.finalizer === null) return join(done, handled)
+        const ended = this.#stmts(s.finalizer, this.#since(start, state))
+        return done.size + handled.size === 0 ? NOWHERE : ended
+      }
+      case "genBlock":
+        // The body is run by whoever runs the computation, once the declaration has answered it.
+        this.#stmts(s.body, this.#reach(this.#decl.span, "the computation was made, which code outside runs when it wants"))
+        return NOWHERE
+    }
+  }
+
+  /** What an async function answers is read when its promise is awaited, in a later job. */
+  #answerLater(value: TsirExpr): void {
+    if (this.#body === bodyOf(this.#decl) && "effects" in this.#decl && this.#decl.effects.async) this.#later(value, "its promise was settled, whose value is read in a later job")
+  }
+  /** `value` is read at any later time, by code that then finds it as it is. */
+  #later(value: TsirExpr, what: string): void {
+    const start = this.#passed.length
+    this.#read(value, this.#reach(value.span, what))
+    this.#passed.splice(start)
+  }
+
+  /** Evaluates `expr` from `state`. `named`: a function value it answers is only bound to a name, and judged where the name is used. */
+  #expr(expr: TsirExpr, state: State, named = false): State {
+    switch (expr.k) {
+      case "lambda":
+        if (!named) this.#hold(expr)
+        return state
+      case "var":
+        if (this.#all.origins.appliedAs(expr.type) !== "function") this.#read(expr, state)
+        else if (!named) this.#hold(expr)
+        return state
+      case "logic":
+      case "cond": {
+        const [first, ...rest] = exprParts(expr) as readonly TsirExpr[]
+        const after = this.#expr(first!, state, named)
+        return join(...(expr.k === "logic" ? [after] : []), ...rest.map((part) => this.#expr(part, after, named)))
+      }
+      case "assumeCast":
+        return this.#expr(expr.arg, state, named)
+      case "eq":
+        return this.#operands([expr.l, expr.r].filter((side) => side.k !== "var"), state)
+      case "typeTest":
+        // Which object a name holds is nothing another name can change; its tag is.
+        return expr.arg.k === "var" && expr.op !== "tagEq" ? state : this.#expr(expr.arg, state)
+      case "call":
+        return this.#call(expr, state)
+      case "libCall":
+      case "extCall":
+        return this.#libraryCall(expr, state)
+      case "yieldStar":
+        this.#ranHere = expr.arg
+        this.#operands([expr.arg], state)
+        return this.#birth(expr, this.#reach(expr.span, "a `yield*`, which runs code the program does not show"))
+      default:
+        return this.#operands(exprParts(expr) as readonly TsirExpr[], state)
+    }
+  }
+
+  /** Evaluates operands one after the other. What was evaluated before code outside ran is read after it, by what takes them. */
+  #operands(operands: readonly TsirExpr[], state: State): State {
+    let after = state
+    operands.forEach((operand, i) => {
+      const start = this.#passed.length
+      after = this.#expr(operand, after)
+      if (this.#passed.length > start) for (const earlier of operands.slice(0, i)) this.#read(earlier, after)
+    })
+    return after
+  }
+
+  #call(expr: Call, state: State): State {
+    const name = idName(expr.callee)
+    const callee = this.#all.decl(expr.callee)
+    // A function literal that a function of the program only calls runs during this call.
+    const during = callee !== undefined && "params" in callee ? expr.args.filter((arg, i) => arg.k === "lambda" && !this.#all.keeps(callee, i)) : []
+    let after = this.#operands(expr.args.filter((arg) => !during.includes(arg)), state)
+    const sources = this.#all.origins.ofName(expr.callee, this.#scope)
+    if (this.#all.awaited(expr)) after = this.#reach(expr.span, "an `await`, during which any other code can run")
+    else if (sources.includes("unknown")) {
+      after = this.#reach(expr.span, `\`${name}\`, whose body the program does not show, has run`)
+    } else after = this.#runAll(sources, after, expr, `\`${name}\` has run code the program does not show`)
+    const literals = during.flatMap((arg) => this.#all.origins.of(arg, this.#scope))
+    return this.#birth(expr, this.#loop(after, (from) => void this.#runAll(literals, from, expr, `\`${name}\` has run code the program does not show`)))
+  }
+
+  #libraryCall(expr: LibraryCall, state: State): State {
+    const { by, operands: called } = this.#all.applied(expr)
+    const operands = [...(expr.receiver === undefined || expr.receiver === null ? [] : [expr.receiver]), ...expr.args].filter((operand) => !called.includes(operand))
+    const ranHere = this.#ranHere === expr
+    let after = this.#operands(operands, state)
+    // A computation holds its operands until it is run.
+    if (!ranHere && this.#all.origins.appliedAs(expr.type) === "computation") for (const operand of operands) this.#later(operand, "the computation that holds it was made, which can be run at any later time")
+    const handler = this.#all.handler(expr)
+    const unshown = called.some((operand) => this.#all.origins.of(operand, this.#scope).includes("unknown"))
+    const foreign = handler !== undefined ? `the handler of the port operation \`${handler}\` has run` : unshown ? `${by} has called a function whose body the program does not show` : undefined
+    const start = this.#passed.length
+    if (foreign !== undefined) {
+      after = join(after, this.#reach(expr.span, foreign))
+    }
+    const sources = called.flatMap((operand) => this.#all.origins.of(operand, this.#scope))
+    after = this.#loop(after, (from) => void this.#runAll(sources, from, expr, `${by} has called a function that runs code the program does not show`))
+    // The member reads its operands again for each call it makes.
+    if (this.#passed.length > start) for (const operand of operands) this.#read(operand, after)
+    return this.#birth(expr, after)
+  }
+
+  /** Runs function values of the program: a literal of this declaration where it is called, any other as one step. */
+  #runAll(sources: readonly Source[], state: State, at: Call | LibraryCall, foreign: string): State {
+    return sources.length === 0 ? state : join(...sources.map((source) => {
+      if (source === "unknown") return state
+      if (source.scope.owner === this.#scope.owner && source.body !== bodyOf(this.#decl)) {
+        // A place in the literal is passed at each call of it: the next call is another one.
+        const start = this.#passed.length
+        this.#follow(source.body, state)
+        return this.#passed.length > start ? this.#reach(at.span, foreign) : state
+      }
+      const hands = (i: number): boolean => at.k !== "call" || at.args[i] === undefined || this.#all.origins.appliedAs(at.args[i].type) !== "function" || this.#all.canRunForeign(at.args[i], this.#scope)
+      return this.#all.runsForeign(source, hands) ? this.#reach(at.span, foreign) : state
+    }))
+  }
+
+  /** Runs a function literal of this declaration from `state`. */
+  #follow(body: Body, state: State): State {
+    const known = this.#followed.get(body) ?? { from: new Set<Point | null>(), passes: new Set<Point>(), open: false, again: false }
+    this.#followed.set(body, known)
+    // One that calls itself runs again what it passes later.
+    if (known.open) known.again = true
+    const fresh = [...state].some((point) => !known.from.has(point))
+    for (const point of state) known.from.add(point)
+    // A literal is handed its parameters when it is called.
+    for (const p of this.#literals.get(body) ?? []) this.#births.set(p.id, known.from)
+    if (fresh && !known.open) {
+      const [outer, start] = [this.#body, this.#passed.length]
+      this.#body = body
+      known.open = true
+      for (let before = -1; before < known.from.size + known.passes.size; ) {
+        before = known.from.size + known.passes.size
+        known.again = false
+        if (isExpr(body)) this.#expr(body, new Set(known.from))
+        else this.#stmts(body, new Set(known.from))
+        for (const point of this.#passed.splice(start)) known.passes.add(point)
+        if (!known.again) break
+      }
+      known.open = false
+      this.#body = outer
+    }
+    pushAll(this.#passed, [...known.passes])
+    return join(state, known.passes)
+  }
+
+  /** A function value is stored, answered or handed over: it is called later, or by code outside. */
+  #hold(value: TsirExpr): void {
+    for (const source of this.#all.origins.of(value, this.#scope)) {
+      if (source === "unknown" || source.scope.owner !== this.#scope.owner) continue
+      const start = this.#passed.length
+      this.#follow(source.body, this.#reach(value.span, "the function was made, which other code can call at any later time"))
+      this.#passed.splice(start)
+    }
+  }
+}
+
+/** A pattern has a name that no program can write. */
+const parameter = (p: TsirParam): string => (p.name.endsWith("'") ? "the parameter that a pattern takes apart" : `the parameter \`${p.name}\``)

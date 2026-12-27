@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.29 |
+> | Revision | 1.30 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.30 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2; EL-COMP-007 revision 1.52): §3 *A value is as it was when it is read again* and §4 have the entry `a:unwritten.<name>.<n>`, an `external` assumption of the declaration or the module constant `<name>`. |
 > | Change History | 1.29 (2026-12-27): CCR-EL-426 — T-P6-317 (D-31; TSL-C3): §1.2 *A build that fails says what it built*: a generated module Lean rejects, and those that import it, are `not-built` (a new value of a row's `build`, §2.1); every other module is asked of `lake` again and keeps its rows. Before, one Lean error made every declaration of the library `not-determined`, so its score was 0. The step still fails, names the rejected module and claims no theorem. §6 and §7: the invariants a document with such rows is held to. No byte of a report whose build passes changes |
 > | Change History | 1.28 (2026-12-26): CCR-EL-408 — T-P6-293 (soundness; EL-COMP-008 revision 1.132): §3 *An external is applied to encodings*: two operands the model holds as one (two fractions, the two zeros, two key orders, two tags of a variant, two functions it cannot run) no longer give one Lean term where the member tells them apart. The detail is part of the constant's name, or ends the run in a model fault, or the call is refused `TSL-E214`. What only a type says of an operand or of the result (a tag, which nil) is in the name for every member. An operand that may hold a key its type does not declare is refused where the result declares it. Before, `(0.25).toFixed(2) === (0.75).toFixed(2)` was provably `true` whenever it answers. The entry `a:function-input.<name>.<n>` states the same reliance of a function the program is given. No key, kind or id of the report changes. |
 > | Change History | 1.27 (2026-12-24): CCR-EL-379 — T-P6-110 (D-30; EL-COMP-007 revision 1.39 §9): §3 *A supplied function writes nothing it is handed*: the entry `a:function-input.<name>.<n>` of a call that hands such a function a value it could write also states that it neither writes nor keeps it. No key, kind or id of the report changes, and no entry of the corpus report. |
@@ -485,6 +486,15 @@ assumed to write nothing it is handed here and to keep none of it". There is one
 entry for the call, not two. An admitted call that no entry would state is an
 internal error of the front end.
 
+**A value is as it was when it is read again (T-P6-302).** Code outside the
+program can also write a value it was not handed: the caller holds `o` when it
+passes `o` and `f`. The front end records one `external` assumption,
+`a:unwritten.<name>.<n>`, for each value a declaration reads after such code can
+have run, and one for each module constant such code can write; EL-COMP-007 §9
+(*A value read after code outside*) has the rule. The note names the value, what
+ran before the read, and what must not happen. Differential testing cannot test
+it: no case writes a value while the function runs.
+
 **Rests on.** A theorem's `assumptions` are the union, over the declarations
 it is about and every corpus declaration they reach (`deps`), of those
 declarations' assumptions, plus its external hypotheses. `boundaries` holds
@@ -501,7 +511,7 @@ such inputs only as far as its statement says.
 | `realm-reliance` | `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>`, `a:realm.8.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11, T-P6-52, T-P6-54) |
 | `input-domain` | `s:<module>#<fn>.<param name>` | `<fn>` (scope `declaration`) | manifest `schemaDomains` (EL-COMP-005 §8.2, T-P5-12): a parameter declared with an Effect schema's decoded type, of an extracted declaration; carries a `discharge` (below) |
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
-| `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`), else each whose TSIR holds its `assumeCast` node, else each with the smallest span that contains it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
+| `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`), else each whose TSIR holds its `assumeCast` node, else each with the smallest span that contains it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
 | `fixture-deviation` | `d:fixture.<module>` | the module | a `fixtures/README.md` provenance row saying the fixture **Deviates from** its origin, with its human gate (e.g. H-11); the row is cited by the module in the id, and `source` is the file (`line: 1, column: 1`), never a line of the README (T-TRK-19) |
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
 | `model-boundary` | `b:model-fault` | the theorems it bounds | §3 |
@@ -515,7 +525,7 @@ it per property). A report whose entry says anything else is refused (§6).
 A TSIR module assumption's `source` is `null` only for the module-wide
 `a:realm.<n>`: an entry located at one declaration has its location, of kind
 `realm` too (`a:realm.4.<name>`, `a:effect.sequential.<name>`; T-P6-79). These
-two and `a:function-input.<name>.<n>` are of the declaration `<name>`, whatever
+two, `a:function-input.<name>.<n>` and `a:unwritten.<name>.<n>` are of the declaration `<name>`, whatever
 their span: the instances of one generic share theirs (T-P6-91).
 
 **Declarations that share a span (T-P6-101).** The instances of one generic
@@ -523,14 +533,14 @@ share a span, and so do the names of one `const` statement, so a span does not
 say in which of them an assumption was recorded. A cast or a non-null assertion
 is of the declaration whose TSIR holds the `assumeCast` node with its id, in a
 body, an initialiser or a `//@` line. An assumption no node names (`any`,
-`tsIgnore`, `numberInput`, an `external` that is no function input, or the cast
+`tsIgnore`, `numberInput`, an `external` that names no declaration, or the cast
 of a declaration that was refused) is of **every** declaration with the
 smallest span that contains it. An instance can then list a trust point of its
 sibling; none loses its own.
 
 **One id in several modules (T-P6-78, T-P6-79).** A TSIR assumption id that
 names a declaration (`a:realm.<n>.<name>…`, `a:exact.<fn>.<param>`,
-`a:effect.sequential.<name>`, `a:function-input.<name>.<n>`, `a:spec.<fn>.…`) or is counted within its module
+`a:effect.sequential.<name>`, `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:spec.<fn>.…`) or is counted within its module
 (`a:cast.<n>`, `a:nonNull.<n>`, …: a kind and a number, no name) does not name
 its module, so two modules can carry the same id. Its register id is the
 TSIR's when one verified module carries it, and `<id>@<module>`
