@@ -28,7 +28,8 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "n
 import { availableParallelism, tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { checkingToolchain, decodeScenario, encodeScenario, materializeScenario, processToolchain, recordingToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
+import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
+import { checkingToolchain, decodeScenario, encodeScenario, materializeScenario, recordingToolchain } from "../packages/cli/src/lean/recording.ts"
 import { DRIVERS } from "../packages/cli/test/fixtures/lean/drivers.ts"
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")

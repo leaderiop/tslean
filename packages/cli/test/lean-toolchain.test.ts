@@ -316,7 +316,15 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
   const MOD = "packages/cli/src/lean"
   const tree = (files: Readonly<Record<string, string>>): string => {
     const root = temp()
-    for (const [name, text] of Object.entries({ [`${MOD}/index.ts`]: `export * from "./a.ts"\n`, [`${MOD}/a.ts`]: `import { join } from "node:path"\nexport const a = join\n`, ...files })) {
+    const doors = {
+      "index.ts": ["adapter", "diagnostics", "discovery", "helper-watch", "lakefile", "toolchain", "version", "workspace"],
+      "start.ts": ["adapter", "diagnostics", "discovery", "lakefile"],
+    }
+    const module = Object.entries(doors).flatMap(([door, loads]) => [
+      [`${MOD}/${door}`, loads.map((name) => `export * from "./${name}.ts"\n`).join("")] as const,
+      ...loads.map((name) => [`${MOD}/${name}.ts`, `import { join } from "node:path"\nexport const a = join\n`] as const),
+    ])
+    for (const [name, text] of Object.entries({ ...Object.fromEntries(module), ...files })) {
       mkdirSync(join(root, name, ".."), { recursive: true })
       writeFileSync(join(root, name), text)
     }
@@ -440,10 +448,10 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     const { EXEMPT_UNTIL } = (await import(pathToFileURL(SEAM).href)) as { EXEMPT_UNTIL: ReadonlyMap<string, string> }
     expect([...EXEMPT_UNTIL.keys()]).toEqual(["src/"])
   })
-  it("every rule names itself in its message: L1 to L5 (T-PIPE-06)", () => {
+  it("every rule names itself in its message: L1 to L5 (L6 and L7 below) (T-PIPE-06)", () => {
     expect(gate(tree({ "scripts/m.mjs": `const l = "${[".elan", "bin", "lake"].join("/")}"\n` })).stderr).toMatch(/scripts\/m\.mjs:1: L1 /)
     expect(gate(tree({ [`${MOD}/b.ts`]: `import x from "effect"\n` })).stderr).toMatch(/b\.ts:1: L2 /)
-    expect(gate(tree({ "scripts/m.mjs": `import "../${MOD}/discovery.ts"\n` })).stderr).toMatch(/scripts\/m\.mjs:1: L3 imports .*discovery\.ts" directly.*use index\.ts/)
+    expect(gate(tree({ "scripts/m.mjs": `import "../${MOD}/discovery.ts"\n` })).stderr).toMatch(/scripts\/m\.mjs:1: L3 imports .*discovery\.ts" directly.*use one of index\.ts, start\.ts, judge\.ts, recording\.ts /)
     expect(gate(tree({ "packages/translate/src/m.ts": `import "../../cli/src/lean/index.ts"\n` })).stderr).toMatch(/m\.ts:1: L4 /)
     expect(gate(tree({ "packages/drt/test/m.test.ts": `import "../../cli/src/corpus.ts"\n` })).stderr).toMatch(/m\.test\.ts:1: L5 .*rule \(c\)/)
   })
@@ -463,7 +471,38 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     const r = gate(tree({ "packages/translate/src/index.ts": `export * from "../../cli/src/lean/index.ts"\n` }))
     expect(r.code).toBe(1)
     expect(r.stderr).toContain("L4")
-    expect(gate(tree({ "packages/translate/test/t.test.ts": `import "../../cli/src/lean/index.ts"\n` })).code).toBe(0)
+    expect(gate(tree({ "packages/translate/test/t.test.ts": `import "../../cli/src/lean/start.ts"\n` })).code).toBe(0)
+  })
+  it.each([
+    ["itself", { [`${MOD}/start.ts`]: `export * from "./adapter.ts"\nexport * from "./diagnostics.ts"\nexport * from "./discovery.ts"\nexport * from "./lakefile.ts"\nexport { x } from "./helper-watch.ts"\n` }],
+    ["through a module it may load", { [`${MOD}/adapter.ts`]: `import { x } from "./version.ts"\nimport { y } from "./helper-watch.ts"\n` }],
+  ])("L6: a door that loads more than its list fails, naming the module (%s)", (_, files) => {
+    const { code, stderr } = gate(tree(files))
+    expect(code).toBe(1)
+    expect(stderr).toContain(`${MOD}/start.ts: L6 loads helper-watch.ts`)
+  })
+  it("L6: a type is not loaded; a list that is longer than what the door loads fails", () => {
+    expect(gate(tree({ [`${MOD}/adapter.ts`]: `import type { X } from "./helper-watch.ts"\n` })).code).toBe(0)
+    const r = gate(tree({ [`${MOD}/start.ts`]: `export * from "./adapter.ts"\nexport * from "./diagnostics.ts"\nexport * from "./discovery.ts"\n` }))
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain(`${MOD}/start.ts: L6 does not load lakefile.ts any more`)
+  })
+  it("L7: a test outside packages/cli that loads the watchdog fails, at any distance; one of packages/cli may", () => {
+    const direct = gate(tree({ "packages/translate/test/t.test.ts": `import "../../cli/src/lean/index.ts"\n` }))
+    expect(direct.code).toBe(1)
+    expect(direct.stderr).toContain("packages/translate/test/t.test.ts: L7")
+    const support = { "packages/translate/test/support/a.ts": `import { x } from "./b.ts"\n`, "packages/translate/test/support/b.ts": `import { x } from "../../../cli/src/lean/index.ts"\n` }
+    const far = gate(tree({ ...support, "packages/translate/test/t.test.ts": `import { x } from "./support/a.ts"\n` }))
+    expect(far.code).toBe(1)
+    expect(far.stderr.match(/L\d.*/g)).toEqual([expect.stringContaining("L7 loads packages/cli/src/lean/helper-watch.ts")])
+    expect(gate(tree({ "packages/cli/test/t.test.ts": `import "../src/lean/index.ts"\n` })).code).toBe(0)
+  })
+  it("L7: a file on the list may, and is taken off it when it does not any more", () => {
+    const file = "packages/drt/test/zone-window.test.ts"
+    expect(gate(tree({ [file]: `import "../../cli/src/lean/index.ts"\n` })).code).toBe(0)
+    const r = gate(tree({ [file]: `import "../../cli/src/lean/start.ts"\n` }))
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain(`${file}: L7 does not load`)
   })
   it("(c) a test outside packages/cli importing a cli source fails, naming file and line; L5 exempts the module's door only", () => {
     const r = gate(tree({ "packages/drt/test/tmp.test.ts": `import { x } from "../../cli/src/pipeline/drt-corpus.ts"\n` }))
@@ -473,7 +512,7 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     expect(gate(tree({ "packages/front/test/tmp.test.ts": `export const m = import("../../cli/src/corpus.ts")\n` })).code).toBe(1)
     // a bare specifier that spells the path is caught too (it does not resolve relative to the file).
     expect(gate(tree({ "packages/smt/test/tmp.test.ts": `import "@ts-lean/cli/src/corpus.ts"\n` })).code).toBe(1)
-    expect(gate(tree({ "packages/drt/test/tmp.test.ts": `import "../../cli/src/lean/index.ts"\n` })).code).toBe(0)
+    expect(gate(tree({ "packages/drt/test/tmp.test.ts": `import "../../cli/src/lean/start.ts"\n` })).code).toBe(0)
     // behind the door is still refused (L3), and a cli test may import its own sources.
     expect(gate(tree({ "packages/drt/test/tmp.test.ts": `import "../../cli/src/lean/discovery.ts"\n` })).code).toBe(1)
     expect(gate(tree({ "packages/cli/test/tmp.test.ts": `import "../src/pipeline/drt-corpus.ts"\n` })).code).toBe(0)
@@ -490,7 +529,7 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     expect(dotdot.code).toBe(1)
     expect(dotdot.stderr).toContain("rule (c)")
     // the same spellings aimed at the module's door are L5-exempt, and into the cli's own tests are not a cli source.
-    expect(gate(tree({ "packages/drt/test/tmp.test.ts": `import "../../cli/./src/lean/index.ts"\n` })).code).toBe(0)
+    expect(gate(tree({ "packages/drt/test/tmp.test.ts": `import "../../cli/./src/lean/start.ts"\n` })).code).toBe(0)
     expect(gate(tree({ "packages/drt/test/tmp.test.ts": `import "../../cli/./test/helper.ts"\n` })).code).toBe(0)
   })
   it("(c) a test file is not exempt from (c) by name: packages/drt/test/run.test.ts importing a cli source fails (T-PIPE-09)", () => {

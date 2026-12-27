@@ -187,7 +187,10 @@ describe.each(DOORS)("lake itself notices nothing ($door)", { timeout: 60_000 },
   })
   it("a signal still ends it, PIPE included, and the call says which", async () => {
     for (const signal of ["PIPE", "TERM"]) {
-      for (const [name, build] of call(fakeLake(`#!/bin/sh\nkill -s ${signal} $$\necho survived\n`))) await expect(build(), name).rejects.toThrow(`lake was terminated by SIG${signal}`)
+      for (const [name, build] of call(fakeLake(`#!/bin/sh\nkill -s ${signal} $$\necho survived\n`))) {
+        if (door === "index.ts") await expect(build(), name).rejects.toThrow(`lake was terminated by SIG${signal}`)
+        else expect(await build(), name).toEqual({ exit: signal === "PIPE" ? 141 : 143, diagnostics: [], lines: [] })
+      }
     }
   })
   it("a lake that ran and ended with 126 or 127 is an answer, not a failed start", async () => {

@@ -2,19 +2,10 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import {
-  SCENARIO_FORMAT,
-  UnrecordedLeanCall,
-  checkingToolchain,
-  decodeScenario,
-  encodeScenario,
-  materializeScenario,
-  normalizeRun,
-  recordedToolchain,
-  recordingToolchain,
-  sha256,
-} from "../src/lean/index.ts"
-import type { LeanAudit, LeanProgram, LeanRun, LeanScenario, LeanToolchain, RecordedCall } from "../src/lean/index.ts"
+import { SCENARIO_FORMAT, UnrecordedLeanCall, checkingToolchain, decodeScenario, encodeScenario, materializeScenario, normalizeRun, recordedToolchain, recordingToolchain, sha256 } from "../src/lean/recording.ts"
+import type { LeanProgram, LeanRun, LeanToolchain } from "../src/lean/index.ts"
+import type { LeanAudit } from "../src/lean/judge.ts"
+import type { LeanScenario, RecordedCall } from "../src/lean/recording.ts"
 import { DRIVERS } from "./fixtures/lean/drivers.ts"
 import type { LeanStepsResult } from "./fixtures/lean/drivers.ts"
 

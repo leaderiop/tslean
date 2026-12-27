@@ -2,8 +2,9 @@ import { execFile } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { auditLibrary, formatAuditFinding, processToolchain, resolveLake } from "../src/lean/index.ts"
-import type { LeanAudit } from "../src/lean/index.ts"
+import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import { auditLibrary, formatAuditFinding } from "../src/lean/judge.ts"
+import type { LeanAudit } from "../src/lean/judge.ts"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 /* T-P2-45: the Lean audit (`auditLibrary`, `packages/cli/src/lean/audit.ts`;

@@ -83,7 +83,7 @@ cli       → front, translate, drt, smt, tsir
 
 **Why:** the Charon lesson (a stable IR contract decouples front-end churn from the translator) and the TS-API-is-"unstable" risk (R-2): one package absorbs TypeScript API changes.
 
-- **Lean toolchain: only `packages/cli/src/lean/` (a dependency-free leaf, one door `index.ts`) spawns `lake`/`lean`.** Tests of any package and scripts may import it; no other package's `src/` may (D-12, rules L1 to L5, check step 82: `scripts/check-lean-seam.mjs`). Promote it to a package only if a second package needs Lean in shipped code, or `@ts-lean/*` is published.
+- **Lean toolchain: only `packages/cli/src/lean/` (a dependency-free leaf, four doors) spawns `lake`/`lean`.** Tests of any package and scripts may import it; no other package's `src/` may (D-12, rules L1 to L7, check step 82: `scripts/check-lean-seam.mjs`). `index.ts` runs Lean, `start.ts` starts it once and waits, `judge.ts` judges a built library, `recording.ts` replays recorded runs; each has a closed list of what it loads, because a test runs again when anything it loads has changed (T-P6-415. Promote it to a package only if a second package needs Lean in shipped code, or `@ts-lean/*` is published.
 
 ## 4. Lean library layout rules
 

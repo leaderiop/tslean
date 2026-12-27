@@ -15,7 +15,7 @@ import { stopsProblems } from "./model-stops.ts"
 import type { ModelStop } from "./model-stops.ts"
 import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
 import { idModule, toCanonicalJson } from "@ts-lean/tsir"
-import { ALLOWED_AXIOMS } from "./lean/index.ts"
+import { ALLOWED_AXIOMS } from "./lean/judge.ts"
 
 export type Claim =
   | { readonly level: "PROVEN" }

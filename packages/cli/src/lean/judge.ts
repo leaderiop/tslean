@@ -1,0 +1,20 @@
+/** The door of the Lean toolchain module for who judges a library Lean has built: the audit, the scan of the sources, and the
+ * introspection. Each takes the toolchain to ask, so none of them is loaded to start Lean. */
+export { auditLibrary, formatAuditFinding } from "./audit.ts"
+export type { LeanAudit, LeanAuditFinding } from "./audit.ts"
+export { ALLOWED_AXIOMS, kernelAuditProgram, parseKernelAudit } from "./kernel-audit.ts"
+export type { AuditFinding, AuditSummary, KernelAudit } from "./kernel-audit.ts"
+export { scanSources, sourceFiles, moduleSources } from "./source-scan.ts"
+export type { SourceFinding } from "./source-scan.ts"
+export { introspect, introspectionProgram, parseIntrospection } from "./introspect.ts"
+export type {
+  Introspection,
+  IntrospectionFailure,
+  IntrospectionRequest,
+  IntrospectedDecl,
+  IntrospectedHypDef,
+  IntrospectedHypothesis,
+  IntrospectedKernel,
+  IntrospectedStops,
+  IntrospectedTheorem,
+} from "./introspect.ts"

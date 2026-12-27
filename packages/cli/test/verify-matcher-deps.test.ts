@@ -2,8 +2,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { introspect, processToolchain, resolveLake } from "../src/lean/index.ts"
-import type { IntrospectedDecl, Introspection } from "../src/lean/index.ts"
+import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import { introspect } from "../src/lean/judge.ts"
+import type { IntrospectedDecl, Introspection } from "../src/lean/judge.ts"
 
 /* T-P2-157: the `ts-lean verify` dependency closure (`closure` in
  * `packages/cli/src/lean/introspect.ts`) follows a Lean match auxiliary (the

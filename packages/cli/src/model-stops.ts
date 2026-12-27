@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
 import type { SourceOperation } from "@ts-lean/translate"
-import type { IntrospectedStops } from "./lean/index.ts"
+import type { IntrospectedStops } from "./lean/judge.ts"
 
 /* Where the model may stop, and why (T-P6-429, EL-COMP-013 §2.2). Lean says of the built definition which of its operations can give
  * which reason; the translator says which expression of the source has the operation. This file joins the two. */

@@ -161,7 +161,11 @@ describe("one input changed on its own is a miss", () => {
 
   it("the code that renders the result", () => {
     const names = harnessFiles().map((f) => f.slice(REPO.length + 1))
-    for (const f of ["packages/translate/test/support/lean-probe.ts", "packages/translate/test/support/lean-probe-cache.ts", "packages/cli/src/lean/toolchain.ts", "packages/cli/src/lean/diagnostics.ts"]) expect(names).toContain(f)
+    // All of the port that the probe loads, and no more: a file on this list is an input of every test that asks Lean.
+    expect(names).toEqual([
+      ...["lean-probe.ts", "lean-probe-cache.ts"].map((f) => `packages/translate/test/support/${f}`),
+      ...["adapter.ts", "diagnostics.ts", "discovery.ts", "lakefile.ts", "start.ts"].map((f) => `packages/cli/src/lean/${f}`),
+    ])
     write("harness.ts", "a")
     const key = () => probeKey(request(), {}, [join(dir, "harness.ts")])
     const before = key()
@@ -239,9 +243,9 @@ describe("only a verdict on the text is recorded", () => {
     expect(entries()).toEqual([])
   })
 
-  it("a signal is not", async () => {
-    elaboration("kill -9 $$\n")
-    await expect(run()).rejects.toThrow(LeanToolchainError)
+  it("a signal is not, and what was printed before is kept", async () => {
+    elaboration("echo 'before the end'\nkill -9 $$\n")
+    expect(await run()).toEqual({ status: 137, output: "before the end\n" })
     expect(entries()).toEqual([])
   })
 

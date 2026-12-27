@@ -2,8 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { auditLibrary, auditPackages, formatAuditFinding, introspect, readLakefile } from "../src/lean/index.ts"
-import type { LeanAuditFinding, LeanDiagnostic, LeanProgram, LeanRun, LeanToolchain } from "../src/lean/index.ts"
+import { auditPackages, readLakefile } from "../src/lean/index.ts"
+import { auditLibrary, formatAuditFinding, introspect } from "../src/lean/judge.ts"
+import type { LeanDiagnostic, LeanProgram, LeanRun, LeanToolchain } from "../src/lean/index.ts"
+import type { LeanAuditFinding } from "../src/lean/judge.ts"
 
 /* T-PIPE-02: the Lean audit returns data. No Lean is needed: the toolchain
  * is a stub that answers `elaborate` with the lines the audit program prints,

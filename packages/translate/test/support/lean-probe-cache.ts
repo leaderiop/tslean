@@ -154,13 +154,14 @@ function closureOf(workspace: string, targets: readonly string[]): Map<string, s
   return closure
 }
 
-/** The code between the compiler's output and the recorded text: this directory's two probe files and the Lean port. */
+/** The code between the compiler's output and the recorded text: this directory's two probe files, and the door of the Lean port
+ * they use with all it loads. Not the whole port: every file read here is an input of each test that asks Lean (T-P6-415). */
 export function harnessFiles(): readonly string[] {
-  const port = resolve(import.meta.dirname, "../../../cli/src/lean")
-  return [
-    ...["lean-probe.ts", "lean-probe-cache.ts"].map((f) => join(import.meta.dirname, f)),
-    ...readdirSync(port).filter((f) => f.endsWith(".ts")).sort().map((f) => join(port, f)),
-  ]
+  const port = new Set([resolve(import.meta.dirname, "../../../cli/src/lean/start.ts")])
+  for (const file of port) {
+    for (const [, types, next] of readFileSync(file, "utf8").matchAll(/^(?:import|export)( type)? [^"]*"(\.[^"]+)"/gm)) if (types === undefined) port.add(resolve(file, "..", next!))
+  }
+  return [...["lean-probe.ts", "lean-probe-cache.ts"].map((f) => join(import.meta.dirname, f)), ...[...port].sort()]
 }
 
 /** The variables that change which compiler runs, what it finds, or how it runs. */

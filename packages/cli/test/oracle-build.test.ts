@@ -6,8 +6,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { corpusOracle, corpusOracleAsync, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_SECONDS } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle, defaultRepositoryRoot, processProgramOracle, processProgramOracleAsync, unavailableBecause } from "../src/pipeline/oracle-build.ts"
-import { LeanToolchainError, LeanToolchainTimeout, SCENARIO_FORMAT, processToolchain, recordedToolchain, resolveLake } from "../src/lean/index.ts"
-import type { LeanRun, LeanScenario, LeanToolchain, RecordedCall } from "../src/lean/index.ts"
+import { LeanToolchainError, LeanToolchainTimeout, processToolchain, resolveLake } from "../src/lean/index.ts"
+import { SCENARIO_FORMAT, recordedToolchain } from "../src/lean/recording.ts"
+import type { LeanRun, LeanToolchain } from "../src/lean/index.ts"
+import type { LeanScenario, RecordedCall } from "../src/lean/recording.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 
 const recordedTsir = recordings(import.meta.url)

@@ -39,7 +39,8 @@
  * the order the audit reports them, and the success line on stdout. Exit 0
  * clean, 1 findings or an audit that did not complete, 2 usage. */
 
-import { LeanToolchainError, LeanToolchainMissing, auditLibrary, formatAuditFinding, processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
+import { LeanToolchainError, LeanToolchainMissing, processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
+import { auditLibrary, formatAuditFinding } from "../packages/cli/src/lean/judge.ts"
 
 const fail = (message) => {
   console.error(`check-lean-axioms: ${message}`)

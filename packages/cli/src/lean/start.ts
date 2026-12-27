@@ -19,18 +19,14 @@ export type { Lakefile } from "./lakefile.ts"
 const SPARE_S = 5
 
 /** The shell between `timeout` and lake. On SIGTERM it kills the whole process group, also what ignores SIGTERM. When lake ends, so
- * does what it left in the group (with its output still open, the caller would wait for that); then the shell ends as lake did. */
+ * does what it left in the group (with its output still open, the caller would wait for that). The shell exits with lake's code, and
+ * with 128 + n for a lake that signal n ended: a shell cannot tell the two apart, and the output says what happened. */
 const LEAD = `trap 'kill -s KILL 0' TERM
 "$@" &
 wait $!
 code=$?
 trap '' TERM
 kill -s TERM 0
-if [ $code -gt 128 ]; then
-  ulimit -c 0
-  trap - $((code - 128))
-  kill -$((code - 128)) $$
-fi
 exit $code`
 
 /** The two programs of Linux that replace the watchdog, or `null` where one of them is missing. */

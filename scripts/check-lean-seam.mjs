@@ -10,16 +10,22 @@
  *            its own tests), except the frozen `EXEMPT_UNTIL` list.
  *   L2       a leaf: the module imports `node:` built-ins and files inside
  *            itself only.
- *   L3       one door: code outside the module imports it through
- *            `packages/cli/src/lean/index.ts` only.
+ *   L3       its doors: code outside the module imports it through one of the
+ *            four files of `DOORS` only.
  *   L4       who may import it: `packages/cli/src/**`, `packages/<p>/test/**`,
  *            `scripts/**`, `spec/scripts/**`, `tests/**`; never another
  *            package's `src/` (ADR-EL-002: the translator does not invoke Lean).
  *   (c)      tests do not reach into the CLI (C07.7, ADR-EL-002): no file under
  *            `packages/<p>/test/**` with `<p>` other than `cli` imports a path
  *            containing `packages/cli/src` or `cli/src/`.
- *   L5       the one exemption to (c): `packages/cli/src/lean/index.ts`, which
- *            by L2 pulls in nothing of the CLI composition.
+ *   L5       the one exemption to (c): the doors, which by L2 pull in nothing
+ *            of the CLI composition.
+ *   L6       what a door loads: the modules `DOORS` lists for it, each through
+ *            its imports of values (T-P6-415). A test file runs again when
+ *            anything it loads has changed, so a door loads what its callers use.
+ *   L7       a test file outside `packages/cli` starts Lean through `start.ts`:
+ *            nothing it loads, at any distance, is the watchdog of the module,
+ *            except in the files of `WATCHED_TESTS`.
  *
  * Scans the tracked and untracked-but-not-ignored `.ts/.mts/.mjs/.js/.cjs`
  * files (markdown is documentation and is not scanned). Exit 1 lists each
@@ -31,9 +37,26 @@ import { execFileSync } from "node:child_process"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
+import { staticImports, worktree } from "./lib/test-record.mjs"
 
 const MODULE_DIR = "packages/cli/src/lean"
 const MODULE_DOOR = `${MODULE_DIR}/index.ts`
+/** The doors of the module, and what each may load. A longer list makes more tests run again after a change: 270 test files load
+ * `start.ts`, about 70 `index.ts`, about 25 `judge.ts` (T-P6-415). */
+export const DOORS = new Map([
+  ["index.ts", ["adapter.ts", "diagnostics.ts", "discovery.ts", "helper-watch.ts", "lakefile.ts", "toolchain.ts", "version.ts", "workspace.ts"]],
+  ["start.ts", ["adapter.ts", "diagnostics.ts", "discovery.ts", "lakefile.ts"]],
+  ["judge.ts", ["audit.ts", "introspect.ts", "kernel-audit.ts", "lakefile.ts", "source-scan.ts"]],
+  ["recording.ts", ["recorded.ts", "scenario.ts"]],
+])
+const WATCHDOG = `${MODULE_DIR}/helper-watch.ts`
+/** The test files outside `packages/cli` that load the watchdog, with what they need it for. */
+export const WATCHED_TESTS = new Map([
+  ["packages/drt/test/clock-reads.test.ts", "an oracle that stays, in a workspace of its own"],
+  ["packages/drt/test/date-zones.test.ts", "an oracle that stays, in a workspace of its own"],
+  ["packages/drt/test/mutation.test.ts", "the scripts of the mutation run"],
+  ["packages/drt/test/zone-window.test.ts", "an oracle that stays, in a workspace of its own"],
+])
 const SOURCE = /\.(?:ts|mts|mjs|js|cjs)$/
 
 /** Files that still spell a lake path or spawn lake themselves. Each entry
@@ -136,15 +159,33 @@ export function findViolations(root, files) {
         // Rule (c): the module's own door is the one allowed way in (L5); a path into any other cli source is not.
         const resolved = target === null ? null : path.relative(root, target).split(path.sep).join("/")
         if (isForeignTest(file) && (CLI_SOURCE.test(spec) || (resolved !== null && resolved.startsWith("packages/cli/src/")))) {
-          violations.push(`${file}:${line}: L5 imports "${spec}"; a test outside packages/cli must not import packages/cli/src, except ${MODULE_DOOR} (rule (c))`)
+          violations.push(`${file}:${line}: L5 imports "${spec}"; a test outside packages/cli must not import packages/cli/src, except the doors of ${MODULE_DIR} (rule (c))`)
         }
         continue
       }
       if (!inside && !mayImport(file)) violations.push(`${file}:${line}: L4 imports the Lean module; only packages/cli/src, packages/*/test, scripts, spec/scripts and tests may`)
-      if (!inside && path.relative(root, target).split(path.sep).join("/").replace(/\.ts$/, "") !== MODULE_DOOR.replace(/\.ts$/, "")) {
-        violations.push(`${file}:${line}: L3 imports "${spec}" directly (behind the door); use index.ts: import ${MODULE_DOOR}`)
+      if (!inside && !DOORS.has(`${path.relative(leanDir, target).split(path.sep).join("/").replace(/\.ts$/, "")}.ts`)) {
+        violations.push(`${file}:${line}: L3 imports "${spec}" directly (behind the door); use one of ${[...DOORS.keys()].join(", ")} of ${MODULE_DIR}`)
       }
     }
+  }
+  return [...violations, ...loadedTooMuch(root, files)]
+}
+
+/** L6 and L7, over the imports of values that `staticImports` follows, as the records of the tests do. */
+function loadedTooMuch(root, files) {
+  const tree = worktree(root)
+  const known = new Map()
+  const violations = []
+  for (const [door, allowed] of DOORS) {
+    const loaded = [...staticImports(tree, `${MODULE_DIR}/${door}`, known)].map((file) => path.posix.relative(MODULE_DIR, file)).filter((file) => file !== door)
+    for (const file of loaded.filter((name) => !allowed.includes(name))) violations.push(`${MODULE_DIR}/${door}: L6 loads ${file}; every test that uses this door would run again after a change of it`)
+    if (existsSync(path.join(root, MODULE_DIR, door))) for (const file of allowed.filter((name) => !loaded.includes(name))) violations.push(`${MODULE_DIR}/${door}: L6 does not load ${file} any more; take it off the list in DOORS`)
+  }
+  for (const file of files.filter((name) => isForeignTest(name) && name.endsWith(".test.ts"))) {
+    const watched = staticImports(tree, file, known).has(WATCHDOG)
+    if (watched && !WATCHED_TESTS.has(file)) violations.push(`${file}: L7 loads ${WATCHDOG}, so it runs again after each change of it; start Lean through ${MODULE_DIR}/start.ts`)
+    if (!watched && WATCHED_TESTS.has(file)) violations.push(`${file}: L7 does not load ${WATCHDOG} any more; take it off WATCHED_TESTS`)
   }
   return violations
 }
