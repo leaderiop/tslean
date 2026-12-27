@@ -5,7 +5,7 @@ import * as fc from "fast-check"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl, TslValue, ValueCodec } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, decodeTsirProgram, fromJson, toJson } from "@ts-lean/tsir"
-import { argumentDecoder, EFFECT_DATA_NO_CODEC, UNKNOWN_NO_CODEC } from "../src/oracle.ts"
+import { argumentDecoder } from "../src/oracle.ts"
 import { translate } from "../src/translation.ts"
 import { EFFECT_NO_CODEC } from "../src/types.ts"
 import { lean, leanBuild } from "./support/lean-probe.ts"
@@ -84,7 +84,15 @@ function generator(rand: () => number, decls: ReadonlyMap<string, TsirTypeDecl>,
       case "tuple": return type.elems.map((e) => gen(e, depth - 1))
       case "option": return depth <= 0 || rand() < 0.3 ? undefined : gen(type.some, depth - 1)
       case "set": return new Set(Array.from({ length: Math.floor(rand() * 3) }, () => gen(type.elem, depth - 1)))
-      case "map": return new Map(Array.from({ length: Math.floor(rand() * 3) }, () => [gen(type.key, depth - 1), gen(type.value, depth - 1)]))
+      case "map": return (type.plain === true ? Object.fromEntries : (e: [unknown, unknown][]) => new Map(e))(Array.from({ length: Math.floor(rand() * 3) }, () => [gen(type.key, depth - 1), gen(type.value, depth - 1)]))
+      // The corpus has one such type, `unknown` (T-P6-412): any other fails the encoding below as ill-typed.
+      case "opaque": {
+        const inner = (): unknown => gen(type, depth - 1)
+        const kind = Math.floor(rand() * (depth <= 0 ? 5 : 7))
+        if (kind === 5) return Array.from({ length: Math.floor(rand() * 4) }, inner)
+        if (kind === 6) return Object.fromEntries(Array.from({ length: Math.floor(rand() * 4) }, () => [pick(pools.strings), inner()]))
+        return [undefined, null, rand() < 0.5, pick(pools.numbers), pick(pools.strings)][kind]
+      }
       case "ref": {
         const d = decls.get(type.decl)
         if (d === undefined) throw new Error(`no decl ${type.decl}`)
@@ -128,19 +136,15 @@ describe("oracle generation (T-P4-02)", () => {
     const table = translate(modules, { root: DEFAULT_LEAN_ROOT }).oracle
     const expected = modules.flatMap((m) => [...m.functions.map((f) => f.id as string), ...m.constants.map((c) => c.id as string)]).sort()
     expect(table.map((e) => e.key).sort()).toEqual(expected)
-    // The only corpus refusals are the positions that hold an `unknown` value (T-P0-45: no tsl-value/0 codec), itself or
-    // in a record field (T-P0-46: the reason names the codec chain down to that field); each carries its reason. Every
+    // No corpus entry is refused: a value typed `unknown` has a form since T-P6-412. Every
     // Effect computation is answered (T-P5-14, EL-COMP-009 §7.6), the two whose success channel holds an Effect
     // `Option`/`Result` value too (T-P5-18: its tagged-record wire form): no entry is refused `EFFECT_NO_CODEC` or
     // `EFFECT_DATA_NO_CODEC`.
     // T-P5-21: no entry is refused for a port's data field any more (the optional `name` of `SignatureHistoryShape` is
     // absent on both sides, EL-COMP-009 §7.6); the two SignatureHistory entries are answered (the list below).
     expect(table.filter((e) => (e.refused ?? "").includes("is not a required function"))).toEqual([])
-    const refused = table.filter((e) => e.refused !== null)
-    const unknownField = /the field `[^`]+` holds a value typed `unknown`, which has no tsl-value\/0 codec \(T-P0-45\)$/
-    expect(refused.filter((e) => e.refused !== UNKNOWN_NO_CODEC && !unknownField.test(e.refused ?? "")).map((e) => e.key)).toEqual([])
-    // That each does hold one, as the front end finds it: `oracle-parity-end-to-end.test.ts`.
-    expect(refused.filter((e) => e.refused === EFFECT_NO_CODEC || (e.refused ?? "").includes(EFFECT_DATA_NO_CODEC))).toEqual([])
+    expect(table.filter((e) => e.refused !== null).map((e) => [e.key, e.refused])).toEqual([])
+    // That some do hold an `unknown`, as the front end finds it: `oracle-parity-end-to-end.test.ts`.
     expect(table.filter((e) => e.effect !== undefined && e.refused === null).map((e) => e.key).sort()).toEqual([
       "v:apps/authorization-service.ts#authorize",
       "v:apps/class-service-port.ts#Directory.findUser",
@@ -168,7 +172,6 @@ describe("oracle generation (T-P4-02)", () => {
       "v:apps/workflow-effect-rows.ts#succeedRow",
       "v:apps/workflow-effect-rows.ts#syncRow",
     ])
-    expect(refused.some((e) => e.refused === UNKNOWN_NO_CODEC) && refused.some((e) => unknownField.test(e.refused ?? ""))).toBe(true)
     const byKey = new Map(table.map((e) => [e.key, e]))
     // `Number.isNaN` is interpreted (T-P2-26): `clampDepth` reaches no external; the external witness is the native fixture's `safeOrZero`.
     expect(byKey.get("v:apps/number-guard-erasure.ts#clampDepth")).toMatchObject({ reachesExternal: false, throws: null })

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { FORM_REFUSALS, UNKNOWN_TYPE } from "@ts-lean/tsir"
 import { DATE_VALUE_TYPE, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
-import { DATE_NO_CODEC, EFFECT_NO_CODEC, REGEXP_NO_CODEC, UNKNOWN_NO_CODEC } from "../src/codec.ts"
+import { DATE_NO_CODEC, EFFECT_NO_CODEC, REGEXP_NO_CODEC, UNKNOWN_NO_CODEC, UNKNOWN_THROWN } from "../src/codec.ts"
 import { translate } from "../src/translation.ts"
 import { EFFECT_MODEL, NEVER_MODEL } from "../src/types.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
@@ -66,9 +66,7 @@ function verdicts(type: TsirType, types: readonly TsirTypeDecl[] = []): Verdicts
 
 const everywhere = (why: string | null): Verdicts => ({ parameter: why, result: why, thrown: why })
 
-/** The reason a record field reports: the carrier's own, `unknown` in the shorter words the corpus has carried since
- * T-P0-79 (`oracle.test.ts` pins them). */
-const UNKNOWN_FIELD = "a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+/** The reason a record field reports: the carrier's own. */
 const fieldReason = (field: string, why: string): string => `the field \`${field}\` holds ${why}`
 
 /** Every position of a value's type that can hold a carrier (T-P6-146: the element of a set and the key of a map included). */
@@ -90,7 +88,8 @@ const FN_HOLDERS: typeof HOLDERS = [
 
 const EFFECT = lib(EFFECT_MODEL, [NUM, NEVER, NEVER])
 const CARRIERS: readonly { readonly name: string; readonly type: TsirType; readonly why: string; readonly field: string; readonly run?: true }[] = [
-  { name: "unknown", type: UNKNOWN_TYPE, why: UNKNOWN_NO_CODEC, field: UNKNOWN_FIELD },
+  // A value typed `unknown` has a form (T-P6-412, its own rows below), but not where no codec reaches it.
+  { name: "a set of unknown", type: setOf(UNKNOWN_TYPE), why: UNKNOWN_NO_CODEC, field: UNKNOWN_NO_CODEC },
   { name: "RegExp", type: REGEXP_VALUE_TYPE, why: REGEXP_NO_CODEC, field: REGEXP_NO_CODEC },
   { name: "Date", type: DATE_VALUE_TYPE, why: DATE_NO_CODEC, field: DATE_NO_CODEC },
   { name: "Effect", type: EFFECT, why: EFFECT_NO_CODEC, field: EFFECT_NO_CODEC, run: true },
@@ -124,7 +123,7 @@ describe("no tsl-value/0 codec: one verdict and one reason at every position (T-
     })
   }
 
-  it("two carriers in one value: the order is unknown, RegExp, Date, Effect at every position", () => {
+  it("two carriers in one value: the order is a set of unknown, RegExp, Date, Effect at every position", () => {
     for (const [i, first] of CARRIERS.entries()) {
       for (const second of CARRIERS.slice(i + 1)) {
         const label = `${first.name} before ${second.name}`
@@ -148,6 +147,31 @@ describe("no tsl-value/0 codec: one verdict and one reason at every position (T-
       const { text: _record, ...record } = verdicts(arrayOf(HOLDER), [holder([bigint, type])])
       expect(record, name).toEqual(everywhere(FORM_REFUSALS.noCodec("Holder", `field f0: ${FORM_REFUSALS.bigint}`)))
     }
+  })
+
+  describe("a value typed `unknown` (T-P6-412): encoded where a type says it is one, refused where none does", () => {
+    const REACHED = new Set(["an array's element", "a tuple's component", "an option", "a map's value"])
+    for (const [position, inside] of [["alone", (type: TsirType) => type] as const, ...HOLDERS, ...FN_HOLDERS]) {
+      const reached = position === "alone" || REACHED.has(position)
+      it(position, () => {
+        const { text: _text, ...got } = verdicts(inside(UNKNOWN_TYPE))
+        expect(got).toEqual(reached ? { parameter: null, result: null, thrown: UNKNOWN_THROWN } : everywhere(UNKNOWN_NO_CODEC))
+      })
+    }
+
+    it("in a record field", () => {
+      for (const [position, inside] of [["alone", (type: TsirType) => type] as const, ...HOLDERS]) {
+        const { text, ...got } = verdicts(arrayOf(HOLDER), [holder([NUM, inside(UNKNOWN_TYPE)])])
+        const reached = position === "alone" || REACHED.has(position)
+        expect(text.includes("-- no codec for Holder"), position).toBe(!reached)
+        expect(got, position).toEqual(reached ? { parameter: null, result: null, thrown: UNKNOWN_THROWN } : everywhere(FORM_REFUSALS.noCodec("Holder", fieldReason("f1", UNKNOWN_NO_CODEC))))
+      }
+    })
+
+    it("beside a carrier that has none, or a type with no form: that one's reason", () => {
+      for (const { name, type, why } of CARRIERS) expect(verdicts(tupleOf(UNKNOWN_TYPE, type)), name).toMatchObject(everywhere(why))
+      expect(verdicts(tupleOf(UNKNOWN_TYPE, { k: "bigint" } as TsirType))).toMatchObject(everywhere(FORM_REFUSALS.bigint))
+    })
   })
 
   it("a type that holds none of them keeps the form's own verdict at every position", () => {

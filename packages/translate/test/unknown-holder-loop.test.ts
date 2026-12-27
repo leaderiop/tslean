@@ -88,9 +88,9 @@ describe("explicit stacks of holder records and taking calls (T-P0-79)", () => {
     expect(body).toContain("let next := (_root_.List.head? queue)\n")
     expect(body).toContain("queue := (_root_.List.tail queue)")
     expect(body).toMatch(/let value_kind_\d+ ← \(TsLean\.Unknown\.asArr frame_some_\d+\.value\)\.getDM/)
-    // The holder record derives `Repr` and `BEq` (the carrier does) and has no codec (the carrier has none).
+    // The holder record derives `Repr` and `BEq` (the carrier does) and has a codec (T-P6-412).
     expect(HEADER([mod])).toMatch(/structure Shape_depth_value_\w+ where\n {2}depth : TsLean\.JsNum\n {2}value : TsLean\.Unknown\n {2}deriving Repr, BEq/)
-    expect(body).not.toMatch(/enc_Record_RecordDepthValue/)
+    expect(body).toMatch(/def enc_Record_RecordDepthValue\S* .*\n.*\("value", TsLean\.Oracle\.encUnknown _?x\.value\)/)
     // No update and no taken element is emitted as the external it names.
     expect(body).not.toMatch(/ext_es_Array_prototype_(push|unshift|pop|shift)_/)
   })

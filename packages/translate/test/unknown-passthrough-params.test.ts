@@ -72,7 +72,7 @@ describe("an `unknown` value passed through a parameter, a required field and an
     )
   })
 
-  it("the optional field is `Option TsLean.Unknown`, set to `none` or `some` of the parameter by the conditional spread; no codec", async () => {
+  it("the optional field is `Option TsLean.Unknown`, set to `none` or `some` of the parameter by the conditional spread; its codec has it", async () => {
     const { mod } = await fixture()
     const header = HEADER([mod])
     expect(header).toMatch(/structure Shape_tag_fields_name_params_\w+ where\n {2}_tag : TsLean\.JsString\n {2}fields : \(Option \(List TsLean\.JsString\)\)\n {2}name : TsLean\.JsString\n {2}params : \(Option TsLean\.Unknown\)\n {2}deriving Repr, BEq/)
@@ -82,7 +82,8 @@ describe("an `unknown` value passed through a parameter, a required field and an
     expect(body).toContain("if (TsLean.Unknown.isUndef params) then")
     expect(body).toContain("params := none")
     expect(body).toContain("params := (some params)")
-    expect(body).toMatch(/no codec for CustomPolicy: the field `params` holds a value typed `unknown`/)
+    expect(body).not.toContain("no codec for")
+    expect(body).toContain('TsLean.Oracle.optField fields "params" TsLean.Oracle.decUnknown')
   })
 
   it("type-checks with the real compiler and evaluates to the Node results", { timeout: 600000 }, async () => {

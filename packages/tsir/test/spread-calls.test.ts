@@ -215,10 +215,12 @@ const BOUNDED: ReadonlyArray<{ readonly file: string; readonly call: string; rea
   ...[
     "fc.constantFrom(...SPECIAL_NUMBERS)",
     "fc.constantFrom(...ASTRAL_CHARS)",
+    "fc.constantFrom(...PLAIN_OBJECT_KEYS)",
     'fc.constantFrom("a", "z", ...HIGH_BMP_CHARS, ...ASTRAL_CHARS)',
   ].map((call) => ({ file: "packages/drt/src/arbitrary.ts", call, why: "a constant table of the generator" })),
   ...[
     "fc.constantFrom(...pool)",
+    "fc.constantFrom(...named)",
     "fc.constantFrom(...parts)",
     "fc.constantFrom(...lasts)",
     "fc.constantFrom(...separators)",
