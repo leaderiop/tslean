@@ -3,7 +3,7 @@ id: T-P6-418
 title: "The scenarios of ts-lean verify run one after another in one file, 530 s alone at the end of a check: a runner file for each, and the gherkin files beside the others"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-27T19:50Z
 size: M
@@ -46,10 +46,21 @@ In the check of 6dc6873ef `features/ts_lean_verify.steps.test.ts` took 530 s and
 3. Gherkin files run beside the others where each file has a process of its own.
 
 ## Acceptance criteria
-- [ ] The guard is red for a scenario that is missing, one that is there twice, and a new one
-- [ ] The files side by side, several at once, at a load above 40: green
-- [ ] Seconds per file before and after
+- [x] The guard is red for a scenario that is missing, one that is there twice, and a new one
+- [x] The files side by side, several at once, at a load above 40: green
+- [x] Seconds per file before and after
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T20:16Z — obj-O3-375 — claimed → review
+- **Did:** the ten scenarios of verify are in eight runner files and the six of analyze in two; the runner chooses with `partOf(feature, ids)` (`features/step-definitions/PartOfFeature.ts`). No scenario and no step changed. `scripts/lib/test-reuse.mjs` runs the gherkin files beside the others when they run alone; in vitest they stay one at a time (`vitest.config.ts` is as it was).
+- **Why not the tag filter of `describeFeature`:** it leaves the `Rule:` blocks of the other scenarios empty, and vitest calls an empty block red.
+- **Guard:** `tests/feature-runners.test.ts`: every scenario of a feature with a runner is in exactly one file; red for one that is missing, twice, new, or without an id; a runner in a form it cannot read is refused.
+- **Side by side:** all `ts_lean_*` runner files at once, 13 at a time, traced, three times. Every file ended green. Load 52 to 65: the longest 75 s. Load 58 to 71: 85 s. Load 86 to 90: 119 s. Before, one after the other in the check of 6dc6873ef: 530 + 69 s.
+- **Found by the third run:** the two halves into which I had split drt were red once and green when tried again without the shifted date; six later runs of the pair were all green. The oracle was linked again during that run (the base had moved). The second half only asks whether an oracle is there, so it can meet an old or a half written one. I take that as the cause and did not reproduce it. drt is one file again (about 25 s).
+- **Not reached:** 60 s per file. Files with one scenario took 70 to 75 s at load 52 to 65. What is left in them is one `verify` with proofs; T-P6-419 (the audit) and T-P6-420 (the tracer) are what can cut it.
+- **Changed expectation:** the row "the files of the gherkin project run after all others and one at a time" now holds that they run beside the others.
+- **Tests:** test-reuse (all parts), feature-runners, vitest-projects, longest-first-order, test-tree-purity, spread-calls: 145 passed, 1 red: rule (d) of vitest-projects, for two files of T-P6-411, since repaired on its branch and not run again by me. Typecheck of the packages and front hygiene green. 6 mutants made by hand and one runner file taken away: all found. The whole check was not run.
+- **For the spec:** `spec/traceability.md` and `features/README.md` name `ts_lean_verify.steps.test.ts` and `ts_lean_analyze.steps.test.ts` for scenarios that are now in the files beside them. I left both, as a change there needs a CCR.
