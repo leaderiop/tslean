@@ -1,5 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirType } from "@ts-lean/tsir"
 import { withProject, type LoadedProject } from "../src/project.ts"
@@ -23,9 +24,10 @@ function withSource<T>(source: string, use: (project: LoadedProject) => T): T {
 
 /** `use` of the project of these files. */
 function withFiles<T>(files: Readonly<Record<string, string>>, use: (project: LoadedProject) => T): T {
-  mkdirSync(join(root, ".tmp"), { recursive: true })
-  const dir = mkdtempSync(join(root, ".tmp/mapped-once-"))
+  const dir = mkdtempSync(join(tmpdir(), "tsl-mapped-once-"))
   try {
+    // The sources that import `effect` find it there.
+    symlinkSync(join(root, "node_modules"), join(dir, "node_modules"))
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", module: "nodenext", moduleResolution: "nodenext", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, types: [] }, include: ["*.ts"] }))
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
     return withProject({ repoRoot: dir, tsconfig: "tsconfig.json" }, use)
@@ -66,7 +68,7 @@ const mapParameter = (source: string, maxDepth?: number): Mapped =>
   withSource(source, (project) => {
     const { adapter, most } = counted(project.adapter)
     const file = project.sourceFiles.find((f) => f.fileName.endsWith("/input.ts"))!
-    const ctx = createTypeMapContext({ adapter, sourceFile: file, sourceFiles: project.sourceFiles, repoRoot: root, ...(maxDepth === undefined ? {} : { maxDepth }) })
+    const ctx = createTypeMapContext({ adapter, sourceFile: file, sourceFiles: project.sourceFiles, repoRoot: dirname(file.fileName), ...(maxDepth === undefined ? {} : { maxDepth }) })
     collectTypeDecls(ctx, [file])
     const statements = (file as unknown as { readonly statements: readonly Node[] }).statements
     const { parameters } = statements.at(-1) as unknown as { readonly parameters: readonly Node[] }
@@ -154,7 +156,7 @@ interface MappedModule {
 /** What the types of the module `file` map to and declare. Not `reuse`: every type is mapped where it is met, as no answer is found. */
 const mappedModule = (project: LoadedProject, name: string, reuse: boolean, maxDepth: number): MappedModule => {
   const file = project.sourceFiles.find((f) => f.fileName.endsWith(`/${name}`))!
-  const ctx = createTypeMapContext({ adapter: project.adapter, sourceFile: file, sourceFiles: project.sourceFiles, repoRoot: root, maxDepth })
+  const ctx = createTypeMapContext({ adapter: project.adapter, sourceFile: file, sourceFiles: project.sourceFiles, repoRoot: dirname(file.fileName), maxDepth })
   let taken = 0
   for (const table of Object.values(caches(ctx).answers)) {
     const get = table.get.bind(table)
@@ -226,7 +228,7 @@ describe("a kept answer is the one the mapping would give at its place (T-P6-380
       const statements = (file as unknown as { readonly statements: readonly { readonly parameters?: readonly (Node & { readonly name: Node; readonly type: Node })[] }[] }).statements
       const [named, deep] = statements.flatMap(({ parameters }) => parameters ?? [])
       for (const order of [[named!, named!, deep!], [deep!, named!, named!]]) {
-        const ctx = createTypeMapContext({ adapter, sourceFile: file, sourceFiles, repoRoot: root })
+        const ctx = createTypeMapContext({ adapter, sourceFile: file, sourceFiles, repoRoot: dirname(file.fileName) })
         collectTypeDecls(ctx, [file])
         const mapped = new Map(order.map((parameter) => [parameter, mapType(ctx, adapter.typeAt(parameter)!, parameter === named ? parameter.type : parameter.name)]))
         expect(mapped.get(named!)).toMatchObject({ k: "option" })
@@ -273,7 +275,7 @@ const withContext = (use: (ctx: TypeMapContext, at: readonly Node[], types: read
   withSource(SITE_NODES, ({ adapter, sourceFiles }) => {
     const file = sourceFiles.find((f) => f.fileName.endsWith("/input.ts"))!
     const { parameters } = (file as unknown as { readonly statements: readonly { readonly parameters: readonly Node[] }[] }).statements[0]!
-    use(createTypeMapContext({ adapter, sourceFile: file, sourceFiles, repoRoot: root }), parameters, parameters.map((p) => adapter.typeAt(p)!))
+    use(createTypeMapContext({ adapter, sourceFile: file, sourceFiles, repoRoot: dirname(file.fileName) }), parameters, parameters.map((p) => adapter.typeAt(p)!))
   })
 
 const record = (id: string) => ({ k: "record", id, name: "R", fields: [], exact: true }) as never
@@ -345,7 +347,7 @@ describe("when the answer of a type is taken again (mappedOnce)", () => {
     const answersAt = (aliases: readonly string[]): number =>
       withSource("type A = { readonly a: number }\ntype B = { readonly b: number }\nexport function f(a: A, b: B): void {}", ({ adapter, sourceFiles }) => {
         const file = sourceFiles.find((f) => f.fileName.endsWith("/input.ts"))!
-        const ctx = createTypeMapContext({ adapter, sourceFile: file, sourceFiles, repoRoot: root })
+        const ctx = createTypeMapContext({ adapter, sourceFile: file, sourceFiles, repoRoot: dirname(file.fileName) })
         for (const alias of aliases) caches(ctx).aliases.set(alias, ANSWER)
         const { parameters } = (file as unknown as { readonly statements: readonly { readonly parameters: readonly { readonly type: Node }[] }[] }).statements[2]!
         const type = adapter.typeAt(parameters[0]!.type)!
@@ -404,7 +406,7 @@ describe("when the answer of a type is taken again (mappedOnce)", () => {
       const [small, large] = parameters.map((p) => ({ symbolId: 1, name: "G", args: [adapter.typeAt(p)!], home: file }))
       /** How often a type is mapped that asks about the instantiation 7 at the larger argument, first under `first`, then beside 9 at the smaller. */
       const times = (first: boolean): number => {
-        const ctx = createTypeMapContext({ adapter, sourceFile: file, sourceFiles, repoRoot: root })
+        const ctx = createTypeMapContext({ adapter, sourceFile: file, sourceFiles, repoRoot: dirname(file.fileName) })
         const { expanding, expandingInstances, asked } = caches(ctx)
         const expand = (id: number, instance: typeof small) => (expanding.add(id), expandingInstances.set(id, instance!))
         let n = 0

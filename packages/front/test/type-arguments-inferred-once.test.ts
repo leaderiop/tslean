@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirType } from "@ts-lean/tsir"
@@ -9,8 +10,6 @@ import { collectTypeDecls, createTypeMapContext, mapType } from "../src/types.ts
 
 /** T-P6-381: the type arguments of a call are inferred by comparing two types once, not once per path that leads to them. The bound is
  * on how often the inference reads a type, never on the time. */
-
-const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 
 interface Inferred {
   /** What each generic was called at, by the name of the generic: its instances, or why there is none. */
@@ -23,8 +22,7 @@ interface Inferred {
 
 /** The plan of the one file `source`; the mapper reads the types through another adapter, so its reads do not count. */
 function infer(source: string): Inferred {
-  mkdirSync(join(root, ".tmp"), { recursive: true })
-  const dir = mkdtempSync(join(root, ".tmp/inferred-once-"))
+  const dir = mkdtempSync(join(tmpdir(), "tsl-inferred-once-"))
   try {
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", module: "nodenext", moduleResolution: "nodenext", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, types: [] }, include: ["input.ts"] }))
     writeFileSync(join(dir, "input.ts"), source)
