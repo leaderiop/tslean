@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { acquireSlot, capTestWorkers, heldAdmission, MAX_START_PRESSURE, ownerProvablyDead, processStart, readAvailableMemory, readMemoryPressure, START_MEMORY, testWorkers } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, heldAdmission, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, ownerProvablyDead, processStart, readAvailableMemory, readMemoryPressure, START_MEMORY, testWorkers } from "../scripts/lib/check-slots.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
 
 useCompileCache()
@@ -85,6 +85,7 @@ describe("the order of the queue (T-P6-376)", () => {
     const front = ["--", "npx", "vitest", "run", "packages/front"]
     start(["--kind", "full", "--", ...step("full")])
     await until(() => expect(log()).toEqual(["in full"]))
+    for (const name of ["slot-suite-2", "slot-suite-3"]) mkdirSync(path.join(slots, name)) // two more live runs, so one place is left
     start(["--kind", "suite", "--", ...step("held")])
     await until(() => expect(log()).toContain("in held"))
     start(["--kind", "suite", "--part", "stress", ...front], env)
@@ -103,21 +104,21 @@ describe("the order of the queue (T-P6-376)", () => {
 })
 
 describe("heavy.mjs: limits and order", () => {
-  it("three suites run together, the fourth waits; a full check waits for all but one", async () => {
-    for (const label of ["a", "b", "c", "d"]) {
+  it("four suites run together, the fifth waits; a full check waits for all but one", async () => {
+    for (const label of ["a", "b", "c", "e", "d"]) {
       start(["--kind", "suite", "--", ...step(label)])
-      await until(() => expect(names("slot-").length + names("wait-").length).toBe("abcd".indexOf(label) + 1))
+      await until(() => expect(names("slot-").length + names("wait-").length).toBe("abced".indexOf(label) + 1))
     }
-    await until(() => expect(log().sort()).toEqual(["in a", "in b", "in c"]))
+    await until(() => expect(log().sort()).toEqual(["in a", "in b", "in c", "in e"]))
     start(["--kind", "full", "--", ...step("full")])
     await until(() => expect(names("wait-")).toHaveLength(2))
     await settle()
-    expect(log()).toHaveLength(3)
-    expect(names("slot-suite-")).toHaveLength(3)
+    expect(log()).toHaveLength(4)
+    expect(names("slot-suite-")).toHaveLength(4)
     go("a")
     await until(() => expect(log()).toContain("in d"))
-    go("b")
-    await until(() => expect(log()).toContain("out b"))
+    for (const label of ["b", "e"]) go(label)
+    await until(() => expect(log()).toEqual(expect.arrayContaining(["out b", "out e"])))
     await settle()
     expect(log()).not.toContain("in full")
     go("c")
@@ -129,25 +130,26 @@ describe("heavy.mjs: limits and order", () => {
     expect(readdirSync(path.join(slots, "gate"))).toEqual([])
   }, 60_000)
 
-  it("beside a live full check one suite runs; a second full check waits; the train goes before runs that came first", async () => {
+  it("beside a live full check three suites run; a second full check waits; the train goes before runs that came first", async () => {
     start(["--kind", "full", "--", ...step("first")])
     await until(() => expect(log()).toEqual(["in first"]))
     start(["--kind", "full", "--", ...step("second")])
     await until(() => expect(names("wait-")).toHaveLength(1))
-    start(["--kind", "suite", "--", ...step("suite")])
-    await until(() => expect(log()).toContain("in suite"))
+    const suites = ["suite", "suite2", "suite3"]
+    for (const label of suites) start(["--kind", "suite", "--", ...step(label)])
+    await until(() => expect(log()).toHaveLength(4))
     start(["--kind", "suite", "--", ...step("late")])
     await until(() => expect(names("wait-")).toHaveLength(2))
     start(["--kind", "full", "--train", "--", ...step("train")])
     await until(() => expect(names("wait-")).toHaveLength(3))
     const status = heavy(["--status"]).stdout.split("\n")
-    expect(status.filter((line) => line.startsWith("slot-"))).toHaveLength(2)
-    expect(status.find((line) => line.startsWith("waiting 1"))).toMatch(/^waiting 1: full \(train\) pid \d+ sh -c .*; no place beside the live runs \(full: 1, suite: 1\)$/)
+    expect(status.filter((line) => line.startsWith("slot-"))).toHaveLength(4)
+    expect(status.find((line) => line.startsWith("waiting 1"))).toMatch(/^waiting 1: full \(train\) pid \d+ sh -c .*; no place beside the live runs \(full: 1, suite: 3\)$/)
     expect(status.find((line) => line.startsWith("waiting 2")), "only the head has a reason").not.toContain("no place")
-    go("suite")
-    await until(() => expect(log()).toContain("out suite"))
+    for (const label of suites) go(label)
+    await until(() => expect(log()).toHaveLength(7))
     await settle()
-    expect(log()).toHaveLength(3)
+    expect(log(), "nothing passes the waiting train").toHaveLength(7)
     go("first")
     await until(() => expect(log()).toContain("in train"))
     await settle()
@@ -159,16 +161,16 @@ describe("heavy.mjs: limits and order", () => {
   }, 60_000)
 
   it("many waiters that find the same free place never admit more than the limit", async () => {
-    // The first runs stay until three are in (10 s at most), so a slow start on a busy machine is not read as a smaller limit.
-    const threeAreIn = `n=0; until [ "$(grep -c in "${dir}/log")" -ge 3 ] || [ $n -ge 200 ]; do n=$((n+1)); sleep 0.05; done`
-    const command = ["sh", "-c", `echo in >> "${dir}/log"; ${threeAreIn}; sleep 0.15; echo out >> "${dir}/log"`]
+    // The first runs stay until four are in (10 s at most), so a slow start on a busy machine is not read as a smaller limit.
+    const fourAreIn = `n=0; until [ "$(grep -c in "${dir}/log")" -ge 4 ] || [ $n -ge 200 ]; do n=$((n+1)); sleep 0.05; done`
+    const command = ["sh", "-c", `echo in >> "${dir}/log"; ${fourAreIn}; sleep 0.15; echo out >> "${dir}/log"`]
     for (let index = 0; index < 8; index++) start(["--kind", "suite", "--", ...command], { TSL_HEAVY_POLL_MS: "10" })
     await Promise.all(children.map(exited))
     let running = 0
     let peak = 0
     for (const line of log()) peak = Math.max(peak, (running += line === "in" ? 1 : -1))
     expect(log()).toHaveLength(16)
-    expect(peak).toBe(3)
+    expect(peak).toBe(4)
   }, 60_000)
 })
 
@@ -458,13 +460,22 @@ describe("the memory guard (T-P6-157)", () => {
       const waiting = () => heavy(["--status"], little).stdout.trimEnd().split("\n").slice(1)
       await until(() => expect(waiting()).toEqual([expect.stringContaining(because(full - 1, full))]))
       expect(heavy(["--status"], little).stdout).toContain(` idle over the last 2 s (a run starts at 0 % or more over 0.1 s), 1-minute load `)
-      expect(heavy(["--status"], little).stdout.split("\n")[0]).toMatch(new RegExp(`, ${full - 1}\\.0 GiB of memory available \\(a full check starts at ${full} or more, a suite at ${suite}\\), memory pressure cannot be read$`))
+      expect(heavy(["--status"], little).stdout.split("\n")[0]).toMatch(new RegExp(`, ${full - 1}\\.0 GiB of memory available \\(a full check starts at ${full} or more, a suite at ${suite}, and ${MEMORY_PER_LIVE_SUITE} more for each live suite\\), memory pressure cannot be read$`))
       // A train goes to the head: what the first run wrote when it was next no longer holds.
       const train = start(["--kind", "suite", "--train", "--", ...step("train")], machine(suite - 1))
       await until(() => expect(waiting()).toEqual([expect.stringContaining(because(suite - 1, suite)), expect.stringMatching(new RegExp(` in ${process.cwd()}$`))]))
       expect(log()).toEqual([])
       for (const run of [child, train]) run.kill("SIGTERM")
       await Promise.all([child, train].map(exited))
+    }, 60_000)
+    it("a suite needs more beside a live one (T-P6-433)", async () => {
+      start(["--kind", "suite", "--", ...step("live")], machine(suite))
+      await until(() => expect(log()).toEqual(["in live"]))
+      const child = start(["--kind", "suite", "--", ...step("next")], machine(suite))
+      await until(() => expect(heavy(["--status"], guard).stdout).toContain(`; ${suite}.0 GiB of memory available, below ${(suite + MEMORY_PER_LIVE_SUITE).toFixed(1)} GiB (it waits`))
+      child.kill("SIGTERM")
+      await exited(child)
+      go("live")
     }, 60_000)
     it("starts after the longest wait, and prints what it lacked", () => {
       const waited = heavy(["--kind", "suite", "--", "true"], { ...machine(1), TSL_HEAVY_MEMORY_WAIT_MS: "60" })

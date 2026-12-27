@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { acquireSlot, arrange, defaultSlotDir, idleMeter, idleShare, MAX_START_PRESSURE, memoryMeter, nextInQueue, readAvailableMemory, readCpuTimes, readMemoryPressure, SlotTimeoutError, STRESS_YIELD_MS } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, arrange, defaultSlotDir, idleMeter, idleShare, MAX_START_PRESSURE, MIN_START_IDLE, memoryMeter, nextInQueue, readAvailableMemory, readCpuTimes, readMemoryPressure, RUN_LIMITS, SlotTimeoutError, STRESS_YIELD_MS } from "../scripts/lib/check-slots.mjs"
 import { pathWithFixedStartTimes } from "./support/start-times.ts"
 
 /** Which waiting run of the heavy-run queue is next and when it may start (scripts/lib/check-slots.mjs). Every reading of the processor, the
@@ -59,14 +59,17 @@ describe("which run is next", () => {
   const train: Run = { kind: "full", train: true, token: "train" }
   const next = (live: string[], waiting: Run[]) => nextInQueue(live, waiting)?.token ?? null
 
-  it("one full check, three suites, one suite beside a live full check", () => {
+  it("four runs, one full check among them at most (T-P6-433)", () => {
     expect(next([], [])).toBe(null)
     expect(next([], [full])).toBe("full")
     expect(next(["full"], [full])).toBe(null)
-    expect(next(["suite", "suite"], [suite])).toBe("suite")
-    expect(next(["suite", "suite", "suite"], [suite])).toBe(null)
-    expect(next(["full"], [suite])).toBe("suite")
-    expect(next(["full", "suite"], [suite])).toBe(null)
+    expect(next(["suite", "suite", "suite"], [suite])).toBe("suite")
+    expect(next(["suite", "suite", "suite", "suite"], [suite])).toBe(null)
+    expect(next(["full", "suite", "suite"], [suite])).toBe("suite")
+    expect(next(["full", "suite", "suite", "suite"], [suite])).toBe(null)
+  })
+  it("no more than the guard can let start on a machine that does nothing else", () => {
+    expect(RUN_LIMITS.together * MIN_START_IDLE).toBe(1)
   })
   it("a full check starts beside at most one live suite", () => {
     expect(next(["suite"], [full])).toBe("full")
@@ -74,12 +77,18 @@ describe("which run is next", () => {
   })
   it("suites do not pass a full check that waits for suites, so a stream of suites cannot starve it", () => {
     expect(next(["suite", "suite"], [full, suite])).toBe(null)
+    expect(next(["suite"], [full, suite])).toBe("full")
+  })
+  it("a suite of a gate goes before the runs that came first, a full check too", () => {
+    const gate: Run = { kind: "suite", train: true, token: "gate" }
+    const arrived = [full, suite, gate].map((run, index) => ({ stress: false, startedAt: index, ...run }))
+    expect(next(["suite", "suite"], arrange(arrived, 10))).toBe("gate")
   })
   it("a suite passes a second full check while the first one runs, and never a waiting train", () => {
     expect(next(["full"], [full, suite])).toBe("suite")
-    expect(next(["full", "suite"], [full, suite])).toBe(null)
+    expect(next(["full", "suite", "suite", "suite"], [full, suite])).toBe(null)
     expect(next(["full"], [train, suite])).toBe(null)
-    expect(next(["suite", "suite", "suite"], [suite, full])).toBe(null)
+    expect(next(["suite", "suite", "suite", "suite"], [suite, full])).toBe(null)
   })
 })
 
@@ -391,6 +400,32 @@ describe("the memory guard (T-P6-157)", () => {
     }
     expect([meter(), after(10, 30), after(10, 20), after(1, 25), after(19, 25), after(1, 40)]).toEqual([5, 5, 5, 20, 20, 25])
     expect([after(1, null), after(1, 60)]).toEqual([null, 60])
+  })
+})
+
+describe("the memory beside live suites (T-P6-433)", () => {
+  /** Live runs whose owner cannot be read: they count. */
+  const live = (...names: string[]) => {
+    for (const name of names) {
+      mkdirSync(path.join(slots, name), { recursive: true })
+      writeFileSync(path.join(slots, name, "owner.json"), "")
+    }
+  }
+  const guarded = (kind: string, free: () => number) =>
+    acquireSlot({ dir: slots, kind, maxLoad: 24, readLoad: () => 0, settleMs: 0, pollMs: 20, idleWindowMs: 100, minMemory: 10, memoryPerLiveSuite: 4, readMemory: free, timeoutMs: 15_000 })
+
+  it("a suite needs more for each suite that is live, whose peak may still come", async () => {
+    live("slot-full-0", "slot-suite-0", "slot-suite-1")
+    await heldBackBy(/^17\.9 GiB of memory available, below 18\.0 GiB/, (stoppable) => guarded("suite", stoppable(() => 17.9)))
+    const slot = await guarded("suite", () => 18)
+    expect(slot.name).toBe("slot-suite-2")
+    slot.release()
+  })
+  it("a full check does not: its own amount has room for the one suite that may be live", async () => {
+    live("slot-suite-0")
+    const slot = await guarded("full", () => 10)
+    expect(slot.name).toBe("slot-full-0")
+    slot.release()
   })
 })
 

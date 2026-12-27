@@ -60,8 +60,12 @@ export function defaultSlotDir(env = process.env) {
 }
 
 export const RUN_KINDS = ["full", "suite"]
-/** Live runs of each kind at one time; `suiteBesideFull` is the suite limit while a full check is live. */
-export const RUN_LIMITS = { full: 1, suite: 3, suiteBesideFull: 1 }
+/**
+ * How many runs may be live at one time (T-P6-433). What holds a suite back is the guard below: the idle processor and the memory.
+ * `together` is its upper bound: each start needs `MIN_START_IDLE` of the processor, so a machine that does nothing else carries this many. One of
+ * them at most is a full check, and that starts beside at most `besideStartingFull` suites.
+ */
+export const RUN_LIMITS = { full: 1, together: 4, besideStartingFull: 1 }
 /**
  * PROTOCOL §14, the guard of the heavy-run queue (T-P6-136): a run starts when at least this share of the processor was
  * idle over the last IDLE_WINDOW_MS. The load average is no measure of that: many short threads hold it far above the
@@ -121,6 +125,8 @@ export function idleMeter(windowMs, read = readCpuTimes, now = () => performance
  * Measurements: scripts/check-steps/README.md.
  */
 export const START_MEMORY = { full: 24, suite: 16 }
+/** GiB that each live suite adds to that for the next suite: the peak of a package suite, which it may still have before it. */
+export const MEMORY_PER_LIVE_SUITE = 4.2
 /**
  * A run starts when at most this share of the working time of the machine was lost to waits for memory over the last minute (T-P6-282):
  * memory that is only available while the swap is being read is no memory for a test with a time limit. Measurements: scripts/check-steps/README.md.
@@ -359,7 +365,7 @@ function queue(dir) {
 export function nextInQueue(live, waiting, limits = RUN_LIMITS) {
   const full = live.filter((kind) => kind === "full").length
   const suite = live.filter((kind) => kind === "suite").length
-  const fits = (kind) => (kind === "full" ? full < limits.full && suite <= limits.suiteBesideFull : suite < (full > 0 ? limits.suiteBesideFull : limits.suite))
+  const fits = (kind) => full + suite < limits.together && (kind !== "full" || (full < limits.full && suite <= limits.besideStartingFull))
   for (const run of waiting) {
     if (fits(run.kind)) return run
     if (run.train === true || run.kind !== "full" || full < limits.full) return null
@@ -421,7 +427,7 @@ export class SlotTimeoutError extends Error {}
  * optional: with `minIdle` the run also waits until at least that share of the processor was idle over the last
  * `idleWindowMs`; with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
  * `maxLoad`. Both also wait until `settleMs` have passed since the last start. With `minMemory` the run waits as well until
- * that many GiB of memory were available over the last `idleWindowMs`, and with `maxPressure` until at most that share of the last
+ * that many GiB of memory (a suite: `memoryPerLiveSuite` more for each live one) were available over the last `idleWindowMs`, and with `maxPressure` until at most that share of the last
  * minute was lost to waits for memory. It does so for at most `memoryWaitMs` for both together, counting only the time in which
  * nothing else held it back; a reading that cannot be taken holds nothing back. `slot.measure` is what the guard read; the owner
  * record keeps it as `measure`.
@@ -431,7 +437,7 @@ export async function acquireSlot(opts = {}) {
   const dir = opts.dir ?? defaultSlotDir()
   const kind = opts.kind ?? null
   if (kind !== null && !RUN_KINDS.includes(kind)) throw new RangeError(`run kind must be one of ${RUN_KINDS.join(", ")}, got "${kind}"`)
-  const slots = kind === null ? (opts.slots ?? slotCapacity()) : RUN_LIMITS[kind]
+  const slots = kind === null ? (opts.slots ?? slotCapacity()) : kind === "full" ? RUN_LIMITS.full : RUN_LIMITS.together
   if (!Number.isInteger(slots) || slots < 1) throw new RangeError(`slot capacity must be an integer >= 1, got ${slots}`)
   const log = opts.log ?? (() => {})
   const timeoutMs = opts.timeoutMs ?? null // null = wait forever; run-check passes a bound
@@ -506,8 +512,9 @@ export async function acquireSlot(opts = {}) {
     const waiting = queue(dir)
     if (nextInQueue(live.map((run) => run.kind), waiting)?.token !== token) return `place ${waiting.findIndex((run) => run.token === token) + 1} of ${waiting.length} in the queue`
     if (meter === null && opts.maxLoad === undefined) return null
+    const minMemory = opts.minMemory + (kind === "suite" ? (opts.memoryPerLiveSuite ?? 0) * live.filter((run) => run.kind === "suite").length : 0)
     const memoryReadings = [
-      ...(free === null ? [] : [{ reading: `${gib(free)} of memory available`, lack: free >= opts.minMemory ? "" : `, below ${gib(opts.minMemory)}` }]),
+      ...(free === null ? [] : [{ reading: `${gib(free)} of memory available`, lack: free >= minMemory ? "" : `, below ${gib(minMemory)}` }]),
       ...(pressure === null ? [] : [{ reading: `${percent(pressure)} of the last minute lost to waits for memory`, lack: pressure <= opts.maxPressure ? "" : `, above ${percent(opts.maxPressure)}` }]),
     ]
     let processor

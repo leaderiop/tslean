@@ -206,6 +206,8 @@ describe("heavy.mjs --kind suite: reuse", () => {
     const wait = path.join(dir, "go")
     children.push(spawn(process.execPath, [HEAVY, "--kind", "full", "--train", "--", "sh", "-c", `echo > "${dir}/up"; while [ ! -e "${wait}" ]; do sleep 0.02; done`], { cwd: root, env: environment() as NodeJS.ProcessEnv, stdio: "ignore" }))
     await vi.waitFor(() => expect(existsSync(path.join(dir, "up"))).toBe(true), { timeout: 20_000 })
+    const others = ["slot-suite-2", "slot-suite-3"] // two more live runs beside the full check, so one place is left
+    for (const name of others) mkdirSync(path.join(dir, "slots", name))
     const slow = { DURING: `while [ ! -e "${wait}-suite" ]; do sleep 0.02; done` }
     const outputs = [0, 1].map(() => {
       const child = spawn(process.execPath, [HEAVY, "--kind", "suite", "--", ...SUITE], { cwd: root, env: environment(slow) as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "ignore"] })
@@ -214,7 +216,7 @@ describe("heavy.mjs --kind suite: reuse", () => {
       child.stdout!.on("data", (chunk) => (text += chunk))
       return new Promise<string>((resolve) => child.on("close", () => resolve(text)))
     })
-    const slots = () => readdirSync(path.join(dir, "slots"))
+    const slots = () => readdirSync(path.join(dir, "slots")).filter((name) => !others.includes(name))
     await vi.waitFor(() => expect([slots().filter((name) => name.startsWith("wait-")).length, runs()]).toEqual([1, 1]), { timeout: 20_000 })
     writeFileSync(`${wait}-suite`, "")
     const texts = await Promise.all(outputs)
