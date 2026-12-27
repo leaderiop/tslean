@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.17 · **Date:** 2026-12-27
+> **Document ID:** EL-COMP-018 · **Revision:** 1.18 · **Date:** 2026-12-27
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212); revision 1.15: CCR-EL-413 (T-P6-295); revision 1.16: CCR-EL-423 (T-P6-337); revision 1.17: CCR-EL-425 (T-P6-279, T-P6-305, T-P6-349), CCR-EL-432 (T-P6-398, T-P6-341) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212); revision 1.15: CCR-EL-413 (T-P6-295); revision 1.16: CCR-EL-423 (T-P6-337); revision 1.17: CCR-EL-425 (T-P6-279, T-P6-305, T-P6-349), CCR-EL-432 (T-P6-398, T-P6-341); revision 1.18: CCR-EL-456 (T-P6-413) |
 
 ## What maps
 
@@ -384,8 +384,24 @@ pattern and for `simp` and `unfold`. Field notation is not: `u.tsTag` for a `u :
 alias and does not pass `u` to it. Write `Union_X.tsTag u`, as the emission does.
 
 A declaration that reaches itself, or a type that is not declared, has no canonical form. It stays
-in its module and derives no class. The front end refuses a recursive type of another module
-(`TSL-E118`), so two copies of it do not meet.
+in its module and derives no class, and so does every declaration that reaches one.
+
+### A type that stays in another module
+
+*(Revision 1.18, CCR-EL-456.)* The type of a use of such a declaration in another module is a reference
+to that declaration: `t:<declaring file>#<name>`. The declaration decides, never the way the use names it
+(an import, a renamed or default import, `import type`, a namespace, `import("./m").T`, a re-export, or a
+type of a third module that holds it). It holds for an interface, a union, a variant of the union, what a
+test leaves of the union, an object type that no declaration names, and an instantiation of a generic that
+its module declares. No other module declares the type. Two modules that each declare a type of one name
+and one shape have two types, and a value of one is no value of the other (`TSL-E512`).
+
+A module knows these declarations before it maps a type of its own. They are what the declaring module's
+own type collection found. Three uses are refused, and each refusal names the declaring module:
+
+- a type that its module refuses has the code of that refusal;
+- a recursive type of a module on a cycle of modules whose types name each other is `TSL-E118`;
+- an instantiation of a recursive generic that the generic's module does not declare is `TSL-E118`.
 
 ## What still refuses (revision 1.4)
 
@@ -393,5 +409,6 @@ in its module and derives no class. The front end refuses a recursive type of an
 | --- | --- |
 | recursion that closes a cycle through a Map/Set value or a function type | `TSL-E109` |
 | a generic or anonymous recursive type (no non-generic declaration to refer to) | `TSL-E118`, at the first re-entry |
+| a recursive type of a module on a cycle of modules whose types name each other | `TSL-E118`, names the module |
 | a union member field that does not map (`unknown`, an Effect-typed method) | that field's code, message names union, member, field |
 | a function or constant that uses a refused declaration | `TSL-E217` |
