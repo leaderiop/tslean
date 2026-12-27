@@ -153,3 +153,15 @@ export function made(t: string): A { return JSON.parse(JSON.stringify({ _tag: t,
 - Regenerated artifacts: the two recordings and the request list of the end-to-end test. Touches amended on `main` (d5545bc6f); `vitest.config.ts` gains a line of `SPAWNING_TESTS` only.
 - Flakes: none. Deferred: `pnpm check` (§9.2).
 - Next: one review with the slice of O5. After T-P6-277: rebase, add the test, record again.
+
+### 2026-12-27T14:40Z · obj-O1 · in-progress → review (on top of tsl/O5-one-type-of-a-union at ae2b63862, tsir/0.20)
+- Did: rebased onto the final form of O5, no conflict. A record now says its own constants, and `variantTags` gives them with the tags of its unions; `tagsLeftOut` reads that alone, so no place that reads, makes or draws a record changed. New rows hold a record that says a constant itself, in no union: compared, given back, drawn, allowed as a field, and made in a counterexample. One commit has the recordings of the end-to-end test.
+- **What rests on this harness, and what it shows.** The counts of `.reports/tsl/drt/pr.json` do not change (27604 cases), so no agreement of the corpus rested on the missing comparison. The DRT mutation report was not run: one run is due for this task, T-P6-262 and T-P6-322 together.
+- Evidence, on this tree:
+  - `npx tsc -p packages/tsconfig.json` → exit 0. `node scripts/record-tsir.mjs --check` → 415 recordings are what the front end gives, before the 2 of this test were added.
+  - the test files of `packages/tsir`, 11 of `packages/drt`, `packages/smt/test/reify.test.ts` and 5 of `packages/cli`, the end-to-end test over real Lean among them → exit 0, 2628 passed.
+  - `node scripts/run-check.mjs --step 80-drt-pr` → the step passed (exit 3 is a partial run), the tree clean after it.
+  - `node scripts/compare-outputs.mjs --base ae2b63862` → `0 of 629 programs changed (outcome 0, TSIR 0, Lean 0); 1 new, 0 gone`.
+- Mutants, by hand, of the reading of a record's own constants: 7, all killed; the 23 of the entry of 11:02Z were of the same code and were not run again.
+- Flakes: none. Deferred: `pnpm check` (§9.2).
+- Next: one review with the slice of O5; then T-P6-262.
