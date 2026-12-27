@@ -3,7 +3,7 @@ id: T-P6-266
 title: "A member that comes to a type by an added `extends`, copied by a mapped type (`Readonly<G>` after another file writes `interface G extends Added {}`), is taken for a member of the copy"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-27T17:32Z
 size: S
@@ -52,9 +52,9 @@ The same for `T & Pick<String, "w">` after `interface String extends Added {}`. 
 3. Keep `Record<"z", number>` and a mapped type over keys of its own: the member is the copy's.
 
 ## Acceptance criteria
-- [ ] The question of the amendment of 2026-12-26T12:28Z (is a value wrong?) is decided by runs in Node against Lean, with the names that Lean's own types have (`isEmpty`, `head`, `length`, `reverse`, `fst`)
-- [ ] `npx vitest run packages/translate/test/copied-added-member.test.ts` → exit 0: no read of a copied added member is emitted, at each kind of value the model holds
-- [ ] Hand-applied mutants of the translator's refusal are killed by it
+- [x] The question of the amendment of 2026-12-26T12:28Z (is a value wrong?) is decided by runs in Node against Lean, with the names that Lean's own types have (`isEmpty`, `head`, `length`, `reverse`, `fst`)
+- [x] `npx vitest run packages/translate/test/copied-added-member.test.ts` → exit 0: no read of a copied added member is emitted, at each kind of value the model holds
+- [x] Hand-applied mutants of the translator's refusal are killed by it
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -76,3 +76,12 @@ The same for `T & Pick<String, "w">` after `interface String extends Added {}`. 
 - First step done: no value is wrong. The predicate says that a list or a text has the member; the model holds the list as it is, and the translator refuses a field that the stored value does not have (TSL-E500, T-P6-244), whatever the member is called and whoever wrote it. The front end's TSL-E214 says the same thing earlier for a member written in the type itself.
 - The checker's API has no query for the type a mapped type copies, and its declaration and alias arguments do not give it for an alias of a copy (`type C = Readonly<G>`) or in a generic. Instruction 2 leaves the choice then: today's outcome stays, since both are refusals and a guess would be wrong for some copies.
 - So the task holds that outcome by a test that no reader of the front end can weaken. `touches` and the criteria say so.
+
+### 2026-12-27T17:36Z · obj-O1 · done → review, no value is wrong
+- Probes in Node and in Lean, at base ed6da11ec: a copied added member claimed of a list, a text, a pair, a set, a map, a function, a number, a boolean, a bigint, a record, a union, a dictionary and an optional list, with the names `isEmpty`, `head`, `reverse`, `fst`, `snd`, `length`, `size` that Lean's own types or the model's rows have. None is emitted but `length` of a list and a text and `size` of a set, which those values have; those give what Node gives. Where the copy is the declared type (`x: Readonly<Pick<Date, "units">>`) the model holds the field, and the answers agree.
+- So this was no false statement, and T-P6-316 need not have waited for it. No code is changed.
+- The test holds it at 25 reads: by `Pick`, `Readonly`, `Partial`, `Omit`, a mapped type of the program, a copy of a copy, and an interface that extends a copy. The library's `Date` stands for the type that is added to; the translator does not ask who wrote it.
+- Not done, on purpose: the earlier message `TSL-E214` for these reads. The checker gives no way to the copied type; the message of `TSL-E500` says what is wrong ("a type predicate or an intersection claims it").
+- Mutants by hand of `packages/translate/src/expr/field.ts`: 5 (the check of the stored value's fields gone, for a list, for a text, for the others; the tuple's refusal), each fails the test.
+- Evidence: `npx tsc -p packages/tsconfig.json` → exit 0. `npx vitest run packages/translate/test/copied-added-member.test.ts` → 28 passed. The one recording is new; no other changed. `compare-outputs` was not run, as no source is changed.
+- Deferred: `pnpm check` (§9.2).
