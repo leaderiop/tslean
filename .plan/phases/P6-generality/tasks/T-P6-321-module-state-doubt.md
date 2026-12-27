@@ -20,6 +20,8 @@ touches:
   - "packages/translate/test/fixtures/module-state-doubt/**"
   - "packages/translate/test/recorded/**"
   - "packages/front/test/module-init-names.test.ts"
+  - "packages/front/test/refused-class-record-row.test.ts"
+  - "packages/translate/test/module-statements.test.ts"
   - "vitest.config.ts"
   - ".reports/tsl/census/generality/**"
   - "spec/README.md"
@@ -76,3 +78,6 @@ acc[x] = 1                                 // on an `any` value: E244 in another
 - Taken by O6 at the coordinator's request for the most common reason a module of `fixtures/generality` is still refused. Counted there: the three forms O6 named (a recursive function given to an optional parameter, in a record or a list; in an Effect callback; as a continuation) do not occur in the code of the libraries. TSL-E244 refuses 21 declarations, each for the sake of another one, and without the doubt 18 more of the scored ones extract (std-semver 2, tempo 3, zod 13), the most of the causes no later phase owns.
 - The other side of the same rule, found by the first probe, a false result: a method that writes its argument is seen only when its name is one of the library's. `export const K = { x: 1 }`, a refused `w = (o) => { o.x = 2 }` and a refused `go = (f) => { …; f(K) }`: `go(w)` writes `K.x`, and `read = () => K.x` is extracted as 1. T-P6-302 is about code outside the program; here both are code of the program. It is repaired here.
 - The branch stands on `tsl/O6-recursive-callbacks` (T-P6-358, in review) and shares no line with it but the lists of tests.
+
+### 2026-12-27T19:51Z · obj-O6 · amend
+- `touches`: two tests whose expected message or refusal names a reason of TSL-E244 that this task changes.
