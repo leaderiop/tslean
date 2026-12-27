@@ -62,6 +62,7 @@ touches:
   - "tests/drt-ceilings.test.ts"
   - "tests/drt-mutation-fresh.test.ts"
   - "tests/drt-mutation-key.test.ts"
+  - "tests/drt-mutation-post-state.test.ts"
   - "tests/drt-mutation-survivors-nightly-baseline.test.ts"
   - "tests/drt-mutation-survivors.test.ts"
   - "tests/id-grammar-callers.test.ts"
