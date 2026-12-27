@@ -56,5 +56,14 @@ export function required(n: number): number {
 // A function whose result is narrower.
 export function called(n: number): number {
   const v: { readonly f: (x: number) => number | null } & { readonly f: (x: number) => number } = { f: (x) => x + 1 }
-  return v.f(n)
+  const narrow: { readonly f: (x: number) => number } = v
+  const f = narrow.f
+  return f(n)
+}
+
+// An optional field of a narrower type that is never a present `undefined`.
+export function optional(n: number): number {
+  const v: { readonly q?: 1 } & { readonly q?: number | undefined } = n > 1 ? { q: 1 } : {}
+  const wide: { readonly q?: number | undefined } = v
+  return (v.q ?? 5) * 10 + (wide.q ?? 7)
 }
