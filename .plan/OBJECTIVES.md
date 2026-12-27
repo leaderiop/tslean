@@ -97,6 +97,7 @@ Cases:
 - T-P6-422 — a run never meets an oracle that is being linked
 - T-P6-431 — the recordings of the front end are checked in shares, one file each
 - T-P6-433 — the idle processor and the memory decide how many suites run, not a fixed count
+- T-P6-436 — the tracer does not look again at a call it has recorded
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `node scripts/record-tsir.mjs <test file>` left a recording at the old TSIR version in place (`record-narrowing-once`, tsir/0.18 after the rebase over tsir/0.19); only `--check` reported it, and it was made again after the file had been deleted by hand. It should record again what `--check` calls stale.
