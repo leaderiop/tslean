@@ -21,6 +21,10 @@ touches:
   - "packages/translate/test/recorded/**"
   - "packages/front/test/module-init-names.test.ts"
   - "packages/front/test/refused-class-record-row.test.ts"
+  - "packages/front/test/regex-match.test.ts"
+  - "packages/front/test/regexp-constants.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/panic-module-state/**"
   - "packages/translate/test/module-statements.test.ts"
   - "vitest.config.ts"
   - ".reports/tsl/census/generality/**"
@@ -81,3 +85,6 @@ acc[x] = 1                                 // on an `any` value: E244 in another
 
 ### 2026-12-27T19:51Z · obj-O6 · amend
 - `touches`: two tests whose expected message or refusal names a reason of TSL-E244 that this task changes.
+
+### 2026-12-27T20:39Z · obj-O6 · amend
+- `touches`: two tests that expect a doubt which has no ground (`RE.test` read and not called on `RE`), and the sweep of checker panics with a fixture that reaches the new reads of the analysis.
