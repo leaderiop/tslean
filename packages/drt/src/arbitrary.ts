@@ -974,7 +974,7 @@ export function correlateKeys(args: readonly unknown[], params: readonly TsirTyp
       names.push(name)
       at = (at as Record<string, unknown>)[name]
     }
-    if (read.end === "missing" && separator !== undefined && read.target % 2 === 1) names.push("_")
+    if (read.end === "missing" && read.target % 2 === 1) names.push("_")
     else if (read.end === "missing") names[names.length - 1] += "_"
     if (read.end === "literal" && lasts.length > 0) names[separator === undefined ? 0 : Math.max(1, names.length - 1)] = lasts[read.pick % lasts.length]!
     strings[read.target % strings.length]!.set(names.join(separator ?? ""))
