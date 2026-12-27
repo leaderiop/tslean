@@ -3,9 +3,9 @@ id: T-P6-448
 title: "A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which does not end"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-27T23:43Z
 size: M
 priority: normal
 depends_on: [T-P6-382, T-P6-412, T-P6-435]
@@ -88,3 +88,20 @@ Hand-written files with a chain of pairs, `lean` 4.34.0 alone, one at a time, on
 
 ### 2026-12-28T01:00Z · obj-O7 · split
 - By the coordinator's decision the refusal, the bound of `drt` and `defaultOf` stay here, and the structures are T-P6-450. The refusal ends with it, for tuples.
+
+### 2026-12-27T23:43Z · obj-O7 · claimed; the limit is measured
+Branch `tsl/T-P6-448-large-types`, on T-P6-435. `lean` 4.34.0 alone, nice 19, one run at a time, on a busy machine, `def f (x : T) : T := x`. Parts: a pair, a list, an option and a leaf are one each, a tuple of n members is n - 1 pairs.
+
+| Chain | Largest that builds | Smallest that fails |
+| --- | --- | --- |
+| pairs | 19 levels, 1,048,575 parts, 9.8 s | 1,179,647 parts, 9.7 s |
+| triples | 12 levels, 1,062,881 parts, 8.8 s | 13 levels, 3.2 million, 11.9 s |
+| tuples of five | 8 levels, 781,249 parts, 6.7 s | 9 levels, 3.9 million, 14.2 s |
+| lists of pairs | 18 levels, 786,430 parts, 8.4 s | 1,179,646 parts, 11.2 s |
+| options of pairs | 18 levels, 786,430 parts, 7.8 s | 19 levels, 1.6 million, 15.5 s |
+| function types | 17 levels, 262,143 parts, 5.4 s | 18 levels, 524,287 parts, 9.8 s |
+
+- Every failure is the error of the heartbeats of a declaration (200000), which count work and not time: the limit does not depend on the machine. The time to the error doubles for each level (24 levels of pairs: 2 minutes, 2.6 GB); 30 did not end in 4 minutes.
+- So the limit is 1,179,645 parts: the smallest size that failed, less one. For a chain of function types between 524,287 parts and the limit it is Lean that gives the error, at the declaration, in about 10 s.
+- With the refusal switched off and 20 levels, `verify` fails for a record field, a parameter and a list of the type, and passes for an alias that nothing uses; that one is not refused.
+- Files outside `touches` that the branch changes, held by other tasks and amended when those land: `packages/translate/src/{codec,funs,translation,type-decls}.ts`, the new `packages/translate/src/large-types.ts` and its test, `packages/drt/src/run.ts`, `packages/drt/test/run.test.ts`, `tests/import-layers-translate.test.ts`.

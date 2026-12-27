@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 191 |
-| `claimed` | 51 |
+| `todo` | 190 |
+| `claimed` | 52 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -921,7 +921,7 @@ Sizes: S = 433, M = 392, L = 150 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-445](phases/P6-generality/tasks/T-P6-445-types-across-modules.md) | Modules whose recursive types name each other are refused TSL-E118: their types are collected together | front | L |  | T-P6-413, T-P6-426, T-P6-438 |  | `claimed` | obj-O5 |
 | [T-P6-446](phases/P6-generality/tasks/T-P6-446-a-worker-is-judged-by-its-result.md) | The census reads a line of the TypeScript server as a failed module, and a worker that was killed as a property of the module | process | S | ★ | — |  | `claimed` | obj-O1-rev-430 |
 | [T-P6-447](phases/P6-generality/tasks/T-P6-447-a-landing-goes-before-work-that-can-wait.md) | Work that can wait holds back a landing: suites outside the queue and without --train run at a low priority, and the queue counts their processor time as free for a landing | process | M |  | T-P6-444 |  | `claimed` | obj-O3-375 |
-| [T-P6-448](phases/P6-generality/tasks/T-P6-448-types-that-many-paths-lead-through.md) | A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which does not end | drt | M |  | T-P6-382, T-P6-412, T-P6-435 |  | `todo` | — |
+| [T-P6-448](phases/P6-generality/tasks/T-P6-448-types-that-many-paths-lead-through.md) | A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which does not end | drt | M |  | T-P6-382, T-P6-412, T-P6-435 |  | `claimed` | obj-O7 |
 | [T-P6-449](phases/P6-generality/tasks/T-P6-449-mutating-member-taken-by-a-pattern.md) | A constant is written by a member taken with a destructuring assignment, and the read stays proven: `({ assign: p } = Object); p(K, { x: 2 })` | front | S | ★ | — |  | `claimed` | obj-O1 |
 | [T-P6-450](phases/P6-generality/tasks/T-P6-450-tuples-as-structures.md) | A tuple type that many paths lead through is a product in Lean, whose compiler writes it out: a chain of 18 levels takes seconds and one of 30 does not end | translate | L |  | T-P6-382, T-P6-412, T-P6-413, T-P6-426, T-P6-448 |  | `todo` | — |
 | [T-P6-451](phases/P6-generality/tasks/T-P6-451-a-field-name-read-as-ours.md) | A record field named `l` is taken for the left operand of `??`: `{ ...x, l: null }` at `l?: string` is proven `undefined`, and Node has `null` | front | S | ★ | — |  | `claimed` | obj-O1-rev-430 |
