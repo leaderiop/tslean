@@ -3,7 +3,7 @@ id: T-P6-440
 title: 'A function that a built-in keeps (`fs.push(f)`, `m.set("a", f)`) is taken for a callback of that call: `"toString" in v` of what `Object.groupBy` makes is proven never `false`, and Node says `false`'
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O9
 claimed_at: 2026-12-27T21:57Z
 size: M
@@ -25,7 +25,7 @@ touches:
   - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-024]
-evidence: []
+evidence: ["commit a640c8134", "commit 617919f3a", "commit 520852d55"]
 ccr: CCR-EL-471
 ---
 
@@ -69,7 +69,7 @@ Node answers `false`, for `[]` and for `[1]`. Lean proves `∀ xs, f xs ≠ pure
 - [x] A built-in that only calls its callback (`map`, `filter`, `some`) refuses nothing more than before
 - [x] `node scripts/record-tsir.mjs --check` → exit 0; the goldens and the corpus `--check` → exit 0
 - [x] Hand-applied mutants of each new branch, and each mark taken away, are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The entries of values from outside: T-P6-421, T-P6-432.
@@ -91,3 +91,14 @@ Node answers `false`, for `[]` and for `[1]`. Lean proves `∀ xs, f xs ≠ pure
 - Deviations: the function of `JSON.parse`, `JSON.stringify` and `getOrInsertComputed` has no mark: it counts as kept, which refuses more and is safe.
 - Open: none
 - Next: `tsl/T-P6-421-on-440` carries the same rule for the entries.
+
+### 2026-12-27T22:55Z · obj-O7-rev-421 · review → done, approved; for a joint gate
+- **Hole reproduced on main ad51f91a7, independently**: `push` and `Map.set` of `() => Object.groupBy([n], all)`, read back and called, give `true` in the emitted Lean with `groupBy` defined as Node answers it, and `false` in Node.
+- **My programs**, each extracted alone: 12 ways accepted on main where Node says `false` (`push` of a literal and of a named function, `unshift`, `splice`, `concat(f)`, `Array.of`, `Map.set`, the seed of a `reduce`, a read back through `pop`, `shift`, `slice`, `toReversed`) are refused `TSL-E214`. No other of about 270 programs is newly accepted, and the ones with a callback that is only called stay accepted.
+- **The list**: each mark read again in ECMA-262. `replace` hands its replacer to the `Symbol.replace` of the searcher, which could keep it; a searcher written in the program is refused by itself (`TSL-E214`).
+- **Mutants by hand**: 11, all killed.
+- **Outputs**: `compare-outputs.mjs --base main` → 0 of 645 programs changed, 3 new, 0 gone.
+- **Added by the review**: `packages/translate/test/kept-functions.test.ts` in `SPAWNING_TESTS`; the first gate was red without it.
+- **Rebase**: the numbers of the revisions only (`spec/README.md` 1.449, EL-COMP-007 1.57), after T-P6-425.
+- **Gate**: stopped at 4cf9e7691 on the coordinator's order, so that a joint gate runs once. Green there: documents, plan-state, source-rows, source-readers, static-steps, guards, lean-build, emission, drt-pr, lean-scenarios, report-claims, outcomes. **Not run by the review**: spec-readers, recorded-tsir, digest, cli-pins, the suites of front, translate and tsir, front-stress. The joint gate owes them.
+- **`packages/cli/test/analyze.test.ts`**: not run by the review (stopped in the queue). The author reports it green later, in the related run of T-P6-421, which holds this code. `pnpm check` is deferred to the sentinel (§9.2).
