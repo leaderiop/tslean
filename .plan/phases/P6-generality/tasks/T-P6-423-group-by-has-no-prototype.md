@@ -13,10 +13,11 @@ human_gate: null
 touches:
   - "packages/front/src/extract.ts"
   - "packages/front/src/no-prototype.ts"
-  - "packages/front/test/fixtures/no-prototype/"
+  - "packages/front/test/fixtures/no-prototype/**"
   - "packages/front/test/no-prototype.test.ts"
-  - "packages/translate/test/fixtures/no-prototype-record/"
+  - "packages/translate/test/fixtures/no-prototype-record/**"
   - "packages/translate/test/no-prototype-record.test.ts"
+  - "packages/translate/test/recorded/**"
   - "packages/tsir/src/builtins/catalogue.ts"
   - "packages/tsir/src/builtins/es/object.ts"
   - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
