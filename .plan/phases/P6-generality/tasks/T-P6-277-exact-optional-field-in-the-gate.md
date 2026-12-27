@@ -4,11 +4,11 @@ title: "The DRT gate gives a spread source an explicit `undefined` in an optiona
 phase: P6
 lane: drt
 status: blocked
-owner: wf188-impl-T-P6-277
+owner: wf196-impl-T-P6-277
 claimed_at: 2026-12-26T07:16Z
 size: S
 priority: critical-path
-depends_on: [T-P6-208, T-P6-293, T-P6-295]
+depends_on: [T-P6-208, T-P6-279, T-P6-293, T-P6-295, T-P6-305, T-P6-349, T-P6-383]
 human_gate: null
 touches:
   - "packages/drt/src/arbitrary.ts"
@@ -113,3 +113,10 @@ Under `exactOptionalPropertyTypes` the gate calls it with `[{ rec: 0 }, { rec: u
 
 ### 2026-12-26T20:49Z · wf196-impl-T-P6-277 · plan amendment (PROTOCOL §6.3)
 - `touches` += `packages/front/src/ownership/exact.ts`, `spec/components/007-ownership-tier1.md`: two types in place that differ by the marker are two records, so a value made at one and read by `JSON.stringify` or `Object.keys` at the other was refused TSL-E305, and it was accepted before. The same for the argument of `new Map` is T-P6-396.
+
+### 2026-12-27T01:03Z · wf196-impl-T-P6-277 · stays blocked (PROTOCOL §6.3 (c))
+- T-P6-293 and T-P6-295 are done. While this task was blocked its files were free, and two other owners claimed some of them:
+  - `obj-O5`: T-P6-279, T-P6-305, T-P6-349 hold `types/map-type.ts`, `types/naming.ts`, `types/structural.ts`, `lower-panic-sweep.ts`. Their branch `tsl/O5-one-type-of-a-union` rewrites `recordKey`, `anonymousRecordIdentity` and `mapUnion`, which the marker of this task passes through.
+  - `obj-O7`: T-P6-383 holds `packages/front/src/tsapi.ts` and `lower-panic-sweep.ts`.
+- **Unblocking condition:** T-P6-279, T-P6-305, T-P6-349 and T-P6-383 `done`. Then set this task `claimed` in the first plan commit, so that its files are held.
+- The fix is written and is on `tsl/T-P6-277-exact-optional-field`, rebased onto `main` at 8c5b9d42a.
