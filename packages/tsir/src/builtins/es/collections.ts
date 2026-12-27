@@ -21,7 +21,7 @@ const rows: RowSeed[] = [
   { owner: "Map", member: "get", placement: "instance", facts: {}, forms: ["Map.get"], spec: "ECMA-262 §24.1.3.6" },
   // The constructors have no entry in the throw table (a non-iterable argument is a TypeError, an iterable one runs its
   // iterator). A `libCall` is judged by its selected FORM (`libCallThrows`),
-  // and the modelled forms cannot throw: `new Map()`, `new Map(m)` (a Map of the same key and value types),
+  // and the modelled forms cannot throw: `new Map()`, `new Map(m)` (a Map of the same key type),
   // `new Map(entries)` (an array of [K, V] tuples), `new Set()`, `new Set(xs)` (an array) and `new Set(s)` (a Set of the
   // same element type). Every other argument (a string, an iterator, a non-array iterable, a mismatched element type) is
   // refused by the forms' `accepts` with the argument's kind (D-03 §4, T-BLT-08).

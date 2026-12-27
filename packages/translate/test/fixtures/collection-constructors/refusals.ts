@@ -16,10 +16,13 @@ export const mapFromNull = (): number => new Map<string, number>(null).size
 export const setFromUndefined = (): number => new Set<string>(undefined).size
 export const mapFromOptional = (m: ReadonlyMap<string, number> | undefined): number => new Map<string, number>(m).size
 
-// A mismatched element type: the argument's key/value (element) type is not the constructed collection's.
+// The values land at the constructed map's value type, where they are converted (T-P6-396): not refused.
 export const mapCopyWiderValue = (m: ReadonlyMap<string, number>): number => new Map<string, number | undefined>(m).size
-export const mapCopyWiderKey = (m: ReadonlyMap<string, number>): number => new Map<string | number, number>(m).size
 export const mapEntriesWiderValue = (xs: ReadonlyArray<[string, number]>): number => new Map<string, number | undefined>(xs).size
+
+// A mismatched element type: the argument's key/value (element) type is not the constructed collection's.
+export const mapCopyWiderKey = (m: ReadonlyMap<string, number>): number => new Map<string | number, number>(m).size
+export const mapEntriesWiderKey = (xs: ReadonlyArray<[string, number]>): number => new Map<string | number, number>(xs).size
 export const mapEntriesNotPairs = (xs: ReadonlyArray<readonly [string, number, boolean]>): number => new Map<string, number>(xs).size
 export const setCopyWider = (s: ReadonlySet<number>): number => new Set<number | string>(s).size
 

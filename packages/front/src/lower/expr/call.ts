@@ -15,7 +15,9 @@ import { refuseElementName } from "./absentable.ts"
 import { lowerRestArguments, numberArgument, restCallOf, userCallType } from "./arguments.ts"
 import type { CallSite } from "./arguments.ts"
 import { lowerClassConstruction, lowerStaticMethodCall } from "./class-members.ts"
+import { callTypeAtItsPlace } from "./demanded-type.ts"
 import { lowerExtCall } from "./ext-call.ts"
+import { landsIf } from "./landing.ts"
 import { lowerLibCall } from "./lib-call.ts"
 import { libConstUndefined } from "./lib-const.ts"
 import { lowerExpr } from "./lower.ts"
@@ -263,10 +265,13 @@ function lowerOriginCall(ctx: LowerContext, site: CallSite, origin: Origin): Low
 
   if (ref !== undefined && origin.k === "lib") {
     const modelled = lowerLibCall(ctx, site, origin, ref, receiver)
-    if (modelled !== undefined) return modelled
+    if (modelled !== undefined) return atItsPlace(ctx, site.node, modelled)
   }
-  return origin.k === "package" || origin.k === "lib" ? lowerExtCall(ctx, site, origin, receiverNode, receiver) : undefined
+  return origin.k === "package" || origin.k === "lib" ? atItsPlace(ctx, site.node, lowerExtCall(ctx, site, origin, receiverNode, receiver)) : undefined
 }
+
+/** The call `lowered`, noted as landed where it has the type of its place and not the checker's (T-P6-334): so is what holds it. */
+const atItsPlace = (ctx: LowerContext, node: Node, lowered: Lowered): Lowered => (isDiagnostic(lowered) ? lowered : landsIf(callTypeAtItsPlace(ctx, node) !== undefined, lowered))
 
 /** A call of a function of the program: the callee names a collected declaration or a local. */
 function lowerProgramCall(ctx: LowerContext, site: CallSite): Lowered {

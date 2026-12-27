@@ -6,6 +6,7 @@ import type { Node } from "../../tsapi.ts"
 import { declarations, mapType } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
 import type { LowerContext } from "../context.ts"
+import { callAtItsPlace, demandedOfCallback, fixedByItsPlace } from "./callback-place.ts"
 import { typeAt } from "./lowered.ts"
 import type { TypeAt } from "./lowered.ts"
 import { childOf, isPartOfValue, sameNode, useOf } from "./syntax.ts"
@@ -63,9 +64,19 @@ export function isConstAssertion(ctx: LowerContext, node: Node): boolean {
   return demanded === undefined || asserted === undefined || ctx.adapter.typeId(demanded) !== ctx.adapter.typeId(asserted)
 }
 
-/** The checker's contextual type of an expression, unmapped. */
+/** The checker's contextual type of an expression, unmapped; below a call that takes its type from its callback, what the place of the
+ * call demands there ({@link demandedOfCallback}). */
 export function checkerContextualType(ctx: LowerContext, node: Node): CheckerType | undefined {
-  return certain(() => ctx.adapter.contextualType(node))
+  return demandedOfCallback(ctx, node, (call) => checkerContextualType(ctx, call)) ?? certain(() => ctx.adapter.contextualType(node))
+}
+
+/** {@link fixedByItsPlace}, by the contextual type of the call. */
+export const typeArgumentAtItsPlace = (ctx: LowerContext, call: Node, index: number): ReturnType<typeof fixedByItsPlace> => fixedByItsPlace(ctx, call, index, (at) => checkerContextualType(ctx, at))
+
+/** The type of a call that the checker types by its callback, when the place of the call demands one ({@link callAtItsPlace}). */
+export function callTypeAtItsPlace(ctx: LowerContext, call: Node): TypeAt | undefined {
+  const type = callAtItsPlace(ctx, call, (at) => checkerContextualType(ctx, at))
+  return type === undefined ? undefined : { type }
 }
 
 /** The mapped contextual type of an expression (declared return type,

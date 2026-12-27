@@ -517,17 +517,29 @@ function sameSetElement(source: TsirType, result: TsirType, types: TypeResolver)
 const NOT_A_MAP = "a mismatched element type: the constructed Map's key or value type is not one the model represents (a Map key or value that maps to no TSIR type)"
 const NOT_A_SET = "a mismatched element type: the constructed Set's element type is not one the model represents (an element that maps to no TSIR type)"
 
+/** May a value of a map's argument land at the constructed map's value type, where its flow site converts it (`resultEntries`,
+ * `flow-facts.ts`; T-P6-396)? Two scalars of different kinds never do. A flow with no conversion is refused by the translator. */
+function mayLand(source: TsirType, result: TsirType, types: TypeResolver): boolean {
+  const [from, to] = [conversionKind(source, types), conversionKind(result, types)]
+  return from === undefined || to === undefined || from === to
+}
+
 /** Whether `arg` is an array of `[K, V]` tuples whose keys are carried as the constructed map's (`conversionKind`: a kind
- * the facade wraps in a `JsKey`, a literal of it included, T-P6-181) and whose values are of its value type: `"ok"` or
- * `"mismatch"`. */
+ * the facade wraps in a `JsKey`, a literal of it included, T-P6-181) and whose values may land at its value type: `"ok"`
+ * or `"mismatch"`. */
 function entriesOf(arg: TsirType, result: Extract<TsirType, { readonly k: "map" }>, types: TypeResolver): "ok" | "mismatch" {
   const source = types.resolve(arg)
   if (source.k !== "array") return "mismatch"
   const entry = types.resolve(source.elem)
   if (entry.k !== "tuple" || entry.elems.length !== 2) return "mismatch"
-  if (!sameType(entry.elems[1]!, result.value, types)) return "mismatch"
-  const kind = conversionKind(result.key, types)
-  return kind !== undefined && conversionKind(entry.elems[0]!, types) === kind ? "ok" : "mismatch"
+  if (!mayLand(entry.elems[1]!, result.value, types)) return "mismatch"
+  return sameKeyKind(entry.elems[0]!, result.key, types) ? "ok" : "mismatch"
+}
+
+/** Are both keys carried as one kind of `JsKey` (a literal and an enum of it included, T-P6-181)? */
+function sameKeyKind(source: TsirType, result: TsirType, types: TypeResolver): boolean {
+  const kind = conversionKind(result, types)
+  return kind !== undefined && conversionKind(source, types) === kind
 }
 
 /** Why a `Map#get` call is not the `Map.get` form, or `undefined` (T-P2-138). The key is one the facade wraps (`JsKey`) and
@@ -1260,7 +1272,7 @@ const FORMS: Record<FormId, CallForm> = {
       const result = types.resolve(call.result)
       if (arg === undefined || result.k !== "map") return constructorRefusalReason("Map", call.args, types) ?? NOT_A_MAP
       const source = types.resolve(arg)
-      return source.k === "map" && sameType(source.key, result.key, types) && sameType(source.value, result.value, types) ? undefined : mapConstructorRejection(arg, result, types)
+      return source.k === "map" && (sameType(source.key, result.key, types) || sameKeyKind(source.key, result.key, types)) && mayLand(source.value, result.value, types) ? undefined : mapConstructorRejection(arg, result, types)
     },
   },
   "Map.new:entries": {

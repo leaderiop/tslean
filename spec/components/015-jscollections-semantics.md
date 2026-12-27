@@ -64,8 +64,8 @@ the `Map` rows:
 | --- | --- | --- |
 | `Map.get` | `m.get(k)`, `m` a `Map`/`ReadonlyMap` whose key type has a kind (string, number or boolean, below) and whose values are never `null`, `k` of the key's kind | `JsMap.get m (JsKey.<kind> k)`; `JsMap.getM` when the key is a number (§1); joined (`Option.join`) when the value type is `V \| undefined` |
 | `Map.new` | `new Map()` | `JsMap.empty` |
-| `Map.new:copy` | `new Map(m)`, `m` a `Map`/`ReadonlyMap` of the constructed map's key and value types | `JsMap.copy m` |
-| `Map.new:entries` | `new Map(entries)`, `entries` an array (or read-only array) of `[K, V]` tuples, `V` the constructed map's value type, `K` of the kind of its key type (string, number or boolean, below) | `JsMap.ofEntries (List.map (Prod.map key id) xs)`; `JsMap.ofEntriesM` when `K` is number (two erased `frac` keys cannot be told apart, §1) |
+| `Map.new:copy` | `new Map(m)`, `m` a `Map`/`ReadonlyMap` whose keys are of the constructed map's key type, or of its kind | `JsMap.copy m` |
+| `Map.new:entries` | `new Map(entries)`, `entries` an array (or read-only array) of `[K, V]` tuples, `K` of the kind of its key type (string, number or boolean, below) | `JsMap.ofEntries (List.map (Prod.map key id) xs)`; `JsMap.ofEntriesM` when `K` is number (two erased `frac` keys cannot be told apart, §1) |
 
 The **kind** of a type is that of the Lean value that carries it: a string literal, a union of
 string literals and a string enum are strings, a number literal is a number, a boolean literal
@@ -87,12 +87,18 @@ duplicated key keeps the key's **first** position and its **last** value (the ro
 keys found). Under value semantics the copy is the same value: `JsMap.copy` is the
 identity (`@[simp] copy_eq`, `rfl`), a named function so the row has a name to emit.
 
+The values land at the constructed map's value type (T-P6-396), as the elements of an
+assigned list land at its element type: a record of another declaration, a variant at its
+union or a value at an option is converted, before the map is built. The flow is judged by
+EL-COMP-007 §6 (a value that may have a key the new type reads is `TSL-E305`), and one
+without a conversion is `TSL-E512`.
+
 Every other argument is refused **TSL-E205** (EL-COMP-008) with a detail that names its
 kind: a string (iterating one, code units or code points, is EL-COMP-012's decision), an
 iterator or other non-array iterable (a `Set`, a `Map` as entries, `m.keys()`), an
 undefined, null or optional argument, a non-`[K, V]` array, or a mismatched element type
-(an argument whose key or value type differs from the constructed map's; the keys of an
-entries array differ when their kind does). A `tsir/0.2`
+(the keys differ when their kind does, and the values when both have a kind and the kinds
+differ). A `tsir/0.2`
 document is decoded by the same rules (EL-COMP-005 §8.2).
 
 ## 3. `Set`

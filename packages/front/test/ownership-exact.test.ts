@@ -1005,12 +1005,12 @@ describe("a non-record value handed to a library or external call expecting a re
     expect(result.realmReliances.filter((r) => r.decl === `v:${REL}#extRecordsFrom`).map((r) => r.id)).toEqual(["a:realm.6.extRecordsFrom.1"])
   })
 
-  it("`new Map(m)`: a mismatched element type is refused by the catalogue before the flow relation runs; the copy of a Map of the same types is extracted (T-BLT-08)", async () => {
+  it("`new Map(m)`: a list among the values that land at a record is refused by the flow relation (T-P6-396); the copy of a Map of the same types is extracted (T-BLT-08)", async () => {
     const result = await enforcedResult()
-    // `ReadonlyMap<string, number[]>` into `Map<string, Len>`: the form's mismatched-element reason, a located TSL-E205.
-    expect(outcomeOf(result, "nrExtMapFromMap")).toEqual({ status: "refused", codes: ["TSL-E205"] })
-    const diagnostic = result.program.diagnostics.find((d) => d.code === "TSL-E205" && d.span.file === REL && d.span.line === 537)
-    expect(diagnostic?.message).toContain("new Map: a mismatched element type")
+    // `ReadonlyMap<string, number[]>` into `Map<string, Len>`: each value lands at `Len`, a located TSL-E305.
+    expect(outcomeOf(result, "nrExtMapFromMap")).toEqual({ status: "refused", codes: ["TSL-E305"] })
+    const diagnostic = result.program.diagnostics.find((d) => d.code === "TSL-E305" && d.span.file === REL && d.span.line === 537)
+    expect(diagnostic?.message).toContain("the value there is an array, not an object record")
     // `ReadonlyMap<string, Rule>` into `Map<string, Rule>` is the `Map.new:copy` form: the same value, extracted.
     expect(outcomeOf(result, "extRecordMapFromMap")).toEqual({ status: "extracted", codes: [] })
   })
@@ -1469,11 +1469,11 @@ describe("a flatMap callback result lands in the result element (T-FLOW-21)", ()
     expect(result.exactnessFindings.filter((f) => f.decl === `v:${REL}#${name}`)).toEqual([])
   })
 
-  it("a union result (`c ? r : [r]`) and an empty literal are refused at the lowering, as before (TSL-E103, TSL-E116): TSIR has no `U | U[]`", async () => {
+  it("a union result (`c ? r : [r]`) is refused at the lowering, as before (TSL-E103): TSIR has no `U | U[]`; an empty literal is a list of `U`, which the type argument (T-P6-386) or the place of the call (T-P6-334) says", async () => {
     const result = await enforcedResult()
     expect(outcomeOf(result, "fmUnion")).toEqual({ status: "refused", codes: ["TSL-E103"] })
-    expect(outcomeOf(result, "fmEmpty")).toEqual({ status: "refused", codes: ["TSL-E116"] })
-    expect(outcomeOf(result, "fmEmptyControl")).toEqual({ status: "refused", codes: ["TSL-E116"] })
+    expect(outcomeOf(result, "fmEmpty")).toEqual({ status: "extracted", codes: [] })
+    expect(outcomeOf(result, "fmEmptyControl")).toEqual({ status: "extracted", codes: [] })
   })
 
   // T-FLOW-30 (C01.24, D-02 Decision 6): a lambda at a widening function site is judged by the values it RETURNS, each

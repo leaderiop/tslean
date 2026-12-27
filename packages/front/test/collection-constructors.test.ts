@@ -84,9 +84,8 @@ describe("the constructor argument forms (T-BLT-08)", () => {
       ["mapFromNull", "an undefined or null argument"],
       ["setFromUndefined", "an undefined or null argument"],
       ["mapFromOptional", "an optional argument"],
-      ["mapCopyWiderValue", "a mismatched element type"],
       ["mapCopyWiderKey", "a mismatched element type"],
-      ["mapEntriesWiderValue", "a mismatched element type"],
+      ["mapEntriesWiderKey", "a mismatched element type"],
       ["mapEntriesNotPairs", "a mismatched element type"],
       ["setCopyWider", "a mismatched element type"],
       ["mapEntriesBigintKeys", "a mismatched element type"],
@@ -102,16 +101,20 @@ describe("the constructor argument forms (T-BLT-08)", () => {
       })
     }
 
+    it.each(["mapCopyWiderValue", "mapEntriesWiderValue"])("%s: the values are converted to the value type of the constructed map (T-P6-396)", (name) => {
+      expect(outcome(BAD, name)).toMatchObject({ status: "extracted", codes: [] })
+    })
+
     it("the string case names the decision (code units or code points), the argument kinds are not interchangeable", () => {
       expect(diagnostic("setFromString")?.message).toContain("EL-COMP-012")
       expect(diagnostic("setFromMapKeys")?.message).not.toContain("a string argument")
       expect(diagnostic("setFromMap")?.message).not.toContain("a mismatched element type")
     })
 
-    it("a mismatched element type is told apart from a mismatched kind: the key-kind case names the key", () => {
+    it("a mismatched element type is told apart from a mismatched kind: a constructed Map with a key of two kinds is named", () => {
       expect(diagnostic("mapEntriesNotPairs")?.message).toContain("[key, value] tuples")
-      expect(diagnostic("mapEntriesWiderValue")?.message).toContain("entries' key or value type")
-      expect(diagnostic("mapCopyWiderValue")?.message).toContain("argument Map's key or value type")
+      expect(diagnostic("mapEntriesWiderKey")?.message).toContain("the constructed Map's key or value type is not one the model represents")
+      expect(diagnostic("mapCopyWiderKey")?.message).toContain("the constructed Map's key or value type is not one the model represents")
     })
   })
 })

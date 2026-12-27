@@ -11,6 +11,7 @@ import type { LowerContext } from "../context.ts"
 import { isTested, testsElementOption, truthOf } from "./absentable.ts"
 import { dateNumberHint } from "./date-operand.ts"
 import { LOOSE_EQUALITY_REFUSAL, sameTypeLooseEquality, typeTestFromComparison } from "./eq.ts"
+import { landedType, landsIf } from "./landing.ts"
 import { lowerExpr } from "./lower.ts"
 import { ctxSpan, deferredType, isDiagnostic, typeAt } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
@@ -146,7 +147,10 @@ export function lowerBinary(ctx: LowerContext, node: Node): Lowered {
     if (op !== "nullish" && !flagEvidence(ctx).indexReads && (testsElementOption(ctx, l) || testsElementOption(ctx, r)) && isTested(ctx, node)) {
       return { k: "logic", op, l: truthOf(l), r: truthOf(r), type: { k: "bool" }, span: ctxSpan(ctx, node) }
     }
-    return { k: "logic", op, l, r, type, span: ctxSpan(ctx, node) }
+    // `o && { n, kids: [] }`: the checker's type of the whole holds its own type of the literal, which is lowered at the type of the
+    // place (T-P6-334).
+    const landed = landedType(ctx, node, [l, r])
+    return landsIf(landed !== undefined, { k: "logic", op, l, r, type: landed ?? type, span: ctxSpan(ctx, node) })
   }
   if (operator === SyntaxKind.AsteriskAsteriskEqualsToken) {
     return refuseExpr(ctx, "TSL-E215", node, "`**=` is not lowered: write the assignment `x = x ** e`")

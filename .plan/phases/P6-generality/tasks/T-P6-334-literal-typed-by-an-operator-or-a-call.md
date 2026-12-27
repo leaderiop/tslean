@@ -3,7 +3,7 @@ id: T-P6-334
 title: "A literal with an empty list as the right side of `&&`, or returned by a callback without a result type, is refused TSL-E116"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-27T17:38Z
 size: S
@@ -73,9 +73,9 @@ Since T-P6-263 a literal, a list, a conditional and a function that hold such a 
 3. The callback: the type parameter that only the callback fixes is the element the place of the call demands, when the call has such a place. Without one it stays refused. If the two parts have no common rule, split the task.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/empty-list-below-an-operator.test.ts packages/translate/test/empty-list-below-an-operator.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/empty-list-below-an-operator.test.ts packages/translate/test/empty-list-below-an-operator.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -92,6 +92,9 @@ Since T-P6-263 a literal, a list, a conditional and a function that hold such a 
 
 ### 2026-12-27T18:50Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the calls, the translation of `&&`, and the panic sweep, which gets a target for the reads of `callback-place.ts`.
+
+### 2026-12-27T18:37Z · obj-O5 · handoff (claimed → review)
+- In the entry of T-P6-306: one branch, one handoff.
 
 ### 2026-12-27T20:16Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
 - `touches`: the mutation scope and its test, which list each source file of the front end; `callback-place.ts` is new.

@@ -187,6 +187,16 @@ function operandCallingType(call: CallExpr, builtin: NonNullable<ReturnType<type
 /** The calling type at the place of a function that may be absent. */
 const placed = (calling: FnType, { none }: FunctionOperand): TsirType => (none === undefined ? calling : { k: "option", some: calling, none })
 
+/** The place of what `new Map(…)` takes its entries from (`resultEntries`, T-P6-396): the constructed map where it is a map, and a list
+ * of the constructed map's entries where it is a list of pairs. Each value is converted there as an assigned one is. */
+function entriesPlace(call: CallExpr, builtin: NonNullable<ReturnType<typeof builtinCallOf>>, given: TsirType | undefined, arg: number, decls: DeclTable): TsirType | undefined {
+  const built = unaliased(call.type, decls)
+  if (call.k !== "libCall" || given === undefined || built.k !== "map" || !builtin.row.facts.valueArgs.some((flow) => flow.into === "resultEntries" && flow.arg === arg)) return undefined
+  const from = unaliased(given, decls)
+  if (from.k === "map") return built
+  return from.k === "array" ? { k: "array", elem: { k: "tuple", elems: [built.key, built.value], readonly: true }, readonly: true } : undefined
+}
+
 function parameterTypes(call: CallExpr, types?: TypeTable): readonly (TsirType | undefined)[] | undefined {
   const builtin = builtinCallOf(call)
   if (builtin === undefined) return undefined
@@ -197,7 +207,10 @@ function parameterTypes(call: CallExpr, types?: TypeTable): readonly (TsirType |
     const calling = operand === undefined ? undefined : operandCallingType(call, builtin, i, operand.fn, decls)
     return calling === undefined ? undefined : placed(calling, operand!)
   })
-  if (receiver === null) return decided.every((type) => type === undefined) ? undefined : decided
+  if (receiver === null) {
+    const typed = call.args.map((arg, i) => decided[i] ?? entriesPlace(call, builtin, typeOf(arg), i, decls))
+    return typed.every((type) => type === undefined) ? undefined : typed
+  }
   const recorded = typeOf(receiver)
   if (recorded === undefined) return undefined
   // A call on the payload of an optional chain (`o?.a.map(f)`, `xs?.map(f)`; T-BLT-31): its receiver is the chain's
@@ -268,8 +281,7 @@ function parameterTypes(call: CallExpr, types?: TypeTable): readonly (TsirType |
           // `concat` flattens an array argument one level and appends any other.
           out[i] = flow.spread !== undefined ? (t.k === "array" || t.k === "tuple" ? result : resultElement) : resultElement
           return
-        // The constructors' iterables (`resultEntries`, `resultValues`) and `resultSelf` have no receiver: opaque,
-        // their forms are T-BLT-08's.
+        // The constructors' iterables (`resultEntries`: `entriesPlace`; `resultValues`) and `resultSelf` have no receiver.
         default:
           return
       }

@@ -3,7 +3,7 @@ id: T-P6-396
 title: "`new Map<K, V>(entries)` and `new Map<K, V>(m)` whose values are records of another declaration than `V` are refused TSL-E205, where the same flow converts elsewhere"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-27T15:36Z
 size: S
@@ -62,8 +62,8 @@ Measured. The forms `Map.new:entries` and `Map.new:copy` ask for one type (`same
 2. One rule: the argument lands at the entry type of the constructed map, so the exactness check sees the flow and the translator converts it. A flow with no conversion stays refused.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/map-of-converted-values.test.ts packages/translate/test/map-of-converted-values.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/map-of-converted-values.test.ts packages/translate/test/map-of-converted-values.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -74,6 +74,9 @@ Measured. The forms `Map.new:entries` and `Map.new:copy` ask for one type (`same
 
 ### 2026-12-27T15:46Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the tests of the forms and EL-COMP-015 state the rule that changes.
+
+### 2026-12-27T17:35Z · obj-O5 · handoff (claimed → review)
+- In the entry of T-P6-386: one branch, one handoff.
 
 ### 2026-12-27T20:05Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
 - `touches`: the test of `new Map<string, Len>(m)` with a map of lists, refused `TSL-E305` where its values land and no longer `TSL-E205`.

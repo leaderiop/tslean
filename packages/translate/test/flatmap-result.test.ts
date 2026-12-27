@@ -39,7 +39,7 @@ const each = <T>(values: readonly T[], fn: string, ...rest: unknown[]): Row[] =>
 const pairs = <T, U>(as: readonly T[], bs: readonly U[], fn: string): Row[] => as.flatMap((a) => bs.map((b) => ({ fn, args: [a, b] })))
 
 const ROWS: Row[] = [
-  ...["primArray", "primElement", "primIndex", "primExplicit", "primTuple", "emptyLocal", "sumFlat"].flatMap((fn) => each(NUMS, fn)),
+  ...["primArray", "primElement", "primChoice", "primIndex", "primExplicit", "primTuple", "emptyLocal", "sumFlat"].flatMap((fn) => each(NUMS, fn)),
   ...pairs(NUMS, NUMS, "primReadonly"),
   ...pairs(NUMS, NUMS, "primCaptured"),
   ...each(NUM_LISTS, "primNested"),
@@ -129,8 +129,8 @@ async function fixture(): Promise<TsirModule> {
   return program.modules.find((m) => m.path === REL) as TsirModule
 }
 
-/** The fixture functions the front or the translator refuses by design (an unmappable `never`, a tuple receiver). */
-const REFUSED = new Set(["primChoice", "tupleReceiver"])
+/** The fixture functions the front or the translator refuses by design (a tuple receiver). */
+const REFUSED = new Set(["tupleReceiver"])
 
 /** The stand-in of one `flatMap` external, chosen by the callback's result type R and the call's result `List U`:
  * `R = List U` flattens; `R = Option (List U)` flattens, an absent result being the one element `none`; a pair flattens as
@@ -183,10 +183,9 @@ describe("a flatMap callback result lands in the call's result element (T-FLOW-2
     expect((await lean(text)).status).not.toBe(0)
   })
 
-  it("the refused shapes: an unmappable `never` and a tuple receiver stay refused, with the codes they had", async () => {
+  it("the refused shape: a tuple receiver stays refused, with the code it had", async () => {
     const { outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     const byName = new Map(outcomes.map((o) => [o.decl.split("#")[1], o] as const))
-    expect(byName.get("primChoice")?.codes.map(String)).toEqual(["TSL-E116"])
     // A tuple receiver has no emission, so the callback cannot be run on its elements either (T-P6-293).
     expect(byName.get("tupleReceiver")?.codes.map(String)).toEqual(["TSL-E214"])
   })

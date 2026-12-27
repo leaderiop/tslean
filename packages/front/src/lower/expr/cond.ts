@@ -2,11 +2,10 @@ import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import type { Node } from "../../tsapi.ts"
 import type { LowerContext } from "../context.ts"
 import { builtTypeAt, contextualType } from "./demanded-type.ts"
-import { landedType, landsIf } from "./landing.ts"
+import { commonType, holdsLanded, landedType, landsIf } from "./landing.ts"
 import { lowerExpr } from "./lower.ts"
 import { ctxSpan, isDiagnostic, refuseType } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
-import { isTypeDiagnostic } from "./type-facts.ts"
 
 /* Conditional expressions. */
 
@@ -27,14 +26,14 @@ export function lowerConditional(ctx: LowerContext, node: Node): Lowered {
     // The checker types `c ? {} : { a }` as a union that is not a mappable
     // tagged union. The conditional's value is one of its branches, so the
     // type is the branches' common type, else the type the context demands.
-    const common = JSON.stringify(thenBranch.type) === JSON.stringify(elseBranch.type) ? thenBranch.type : undefined
-    const resolved = common !== undefined && !isTypeDiagnostic(common) ? common : contextualType(ctx, node)
+    const resolved = commonType([thenBranch, elseBranch]) ?? contextualType(ctx, node)
     if (resolved === undefined) return refuseType(ctx, typed)
     type = resolved
   } else {
     type = typed.type
   }
-  return landsIf(landed !== undefined, { k: "cond", test, then: nilsAt(thenBranch, type), else: nilsAt(elseBranch, type), type, span: ctxSpan(ctx, node) })
+  // With no type of the checker's, one that holds a landed value is at the type of its arms or of its context (T-P6-386).
+  return landsIf(landed !== undefined || ("refusal" in typed && holdsLanded([thenBranch, elseBranch])), { k: "cond", test, then: nilsAt(thenBranch, type), else: nilsAt(elseBranch, type), type, span: ctxSpan(ctx, node) })
 }
 
 /** An arm of a conditional of type `type` that is itself a conditional between `null` and `undefined`, at `type` (T-P6-152).

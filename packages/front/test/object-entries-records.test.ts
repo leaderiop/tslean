@@ -134,7 +134,9 @@ describe("the shapes the forms do not model keep their outcome (T-P6-46)", () =>
 
   it("an `[]` argument of a user function with an iterable parameter is not typed by the `Object.fromEntries` rule", { timeout: 120000 }, async () => {
     const x = await extracted()
-    expect(x.status("userEmpty")).toBe("refused:TSL-E116")
+    // The list is one of what the parameter names (T-P6-386); the function called is itself refused.
+    expect(x.status("userEmpty")).toBe("refused:TSL-E217")
+    expect(x.diagnosticsAt("userEmpty").map((d) => d.message).join()).toContain("fromEntriesOf")
   })
 
   it("number keys keep the opaque external (ToPropertyKey is not modelled)", { timeout: 120000 }, async () => {

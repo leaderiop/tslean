@@ -367,6 +367,16 @@ describe("the Map and Set constructor forms (T-P2-63)", () => {
     expect(newMap(map(str, num))).toBe("Map.new:copy")
     expect(newMap(map(str, str))).toBe("refused: a mismatched element type: the argument Map's key or value type differs from the constructed Map's")
     expect(newMap(map(num, num))).toBe("refused: a mismatched element type: the argument Map's key or value type differs from the constructed Map's")
+    // the copy's keys are compared by their Lean carrier too, and any other key by its type (T-P6-396)
+    expect(newMap(map(lit("a"), num))).toBe("Map.new:copy")
+    expect(newMap(map(lit(1), num))).toBe("refused: a mismatched element type: the argument Map's key or value type differs from the constructed Map's")
+    expect(newMap(map(ref("t:a.ts#R"), num), map(ref("t:a.ts#R"), num))).toBe("Map.new:copy")
+    expect(newMap(map(ref("t:a.ts#R"), num), map(ref("t:a.ts#S"), num))).toBe("refused: a mismatched element type: the argument Map's key or value type differs from the constructed Map's")
+    // the values land at the constructed map's value type, where the translator converts them (T-P6-396)
+    for (const [value, landed] of [[ref("t:a.ts#R"), ref("t:a.ts#S")], [num, { k: "option", some: num, none: "undef" } as TsirType], [lit("a"), str], [arr(num), ref("t:a.ts#S")]] as const) {
+      expect(newMap(map(str, value), map(str, landed))).toBe("Map.new:copy")
+      expect(newMap(arr(tuple(str, value)), map(str, landed))).toBe("Map.new:entries")
+    }
     expect(newMap(arr(tuple(str, num)))).toBe("Map.new:entries")
     expect(newMap(arr(tuple(num, num)), map(num, num))).toBe("Map.new:entries")
     expect(newMap(arr(tuple(bool, num)), map(bool, num))).toBe("Map.new:entries")
@@ -374,7 +384,7 @@ describe("the Map and Set constructor forms (T-P2-63)", () => {
     expect(newMap(arr(str))).toBe("refused: a mismatched element type: the array's elements are not [key, value] tuples")
     expect(newMap(arr(tuple(str, str)))).toBe("refused: a mismatched element type: the entries' key or value type differs from the constructed Map's")
     expect(newMap(arr(tuple(num, num)))).toBe("refused: a mismatched element type: the entries' key or value type differs from the constructed Map's")
-    // the keys are compared by their Lean carrier (T-P6-181), the values by their type
+    // the keys are compared by their Lean carrier (T-P6-181), the values by what may land there
     for (const [value, kind] of [[1, num], ["a", str], [true, bool]] as const) {
       expect(newMap(arr(tuple(lit(value), num)), map(lit(value), num))).toBe("Map.new:entries")
       expect(newMap(arr(tuple(lit(value), num)), map(kind, num))).toBe("Map.new:entries")

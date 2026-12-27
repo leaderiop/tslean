@@ -4,11 +4,13 @@ import { holdsOpenRecord, typeKey } from "../../ownership/exact.ts"
 import { certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
 import { declarations, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape } from "../../types.ts"
+import type { CheckerType } from "../../types.ts"
 import { unionMembers } from "../../types/substitution.ts"
 import { refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import { staticPropertyKey } from "../literal-text.ts"
-import { contextualType } from "./demanded-type.ts"
+import { suppliedElementType } from "./checker-types.ts"
+import { checkerContextualType, contextualType } from "./demanded-type.ts"
 import { holdsLanded } from "./landing.ts"
 import { typeAt } from "./lowered.ts"
 import type { TypeAt } from "./lowered.ts"
@@ -26,7 +28,20 @@ export function literalRecordType(ctx: LowerContext, node: Node, sources: readon
   const typed = typeAt(ctx, node)
   const landed = holdsLanded(writtenValues(sources))
   const built = "type" in typed && typed.type.k === "ref" && !landed && !holdsOpenRecord(typed.type, declarations(ctx.types))
-  return { typed, demanded: built ? undefined : demandedRecord(ctx, contextualType(ctx, node), sources) }
+  return { typed, demanded: built ? undefined : demandedRecord(ctx, contextualType(ctx, node) ?? besideLists(ctx, node), sources) }
+}
+
+/** The type the position of an object literal demands where it takes a list of such values too, which the literal is not (`T |
+ * ConcatArray<T>` of `concat`, T-P6-386): `T`, when it has a TSIR type. */
+function besideLists(ctx: LowerContext, node: Node): TsirType | undefined {
+  const context = checkerContextualType(ctx, node)
+  const ids = (members: readonly CheckerType[]): string => members.map((member) => ctx.adapter.typeId(member)).sort().join()
+  const members = context === undefined ? [] : unionMembers(ctx.adapter, context)
+  const list = members.find((member) => suppliedElementType(ctx, member) !== undefined)
+  const elem = list === undefined ? undefined : suppliedElementType(ctx, list)
+  const named = elem !== undefined && ids(unionMembers(ctx.adapter, elem)) === ids(members.filter((member) => member !== list))
+  const mapped = named ? mapType(ctx.types, elem, node, 0) : undefined
+  return mapped === undefined || isTypeDiagnostic(mapped) ? undefined : mapped
 }
 
 /** The record that an object literal with these sources is at a position of type `context`: the record itself, also under a nil,

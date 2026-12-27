@@ -255,8 +255,23 @@ describe("opaque callees", () => {
     expect(BUILTIN_FLOW_FACTS.parameterTypes(external)).toEqual([fnT([REC, NUM, SELF, UNDEF!], STR)])
   })
 
-  it("a static (receiver-less) call that calls nothing and a constructor have no facts here (T-BLT-08's forms)", () => {
+  it("a static (receiver-less) call that calls nothing has no facts here", () => {
     expect(typesOf(libCall("Array", "of", null, [v("x", REC)], arr(REC)))).toBeUndefined()
+  })
+
+  it("what `new Map` takes its entries from lands at the constructed map, or at a list of its entries (T-P6-396)", () => {
+    const pairs = (key: TsirType, value: TsirType): TsirType => ({ k: "tuple", elems: [key, value], readonly: true })
+    const built = (from: TsirType | undefined, type: TsirType, owner = "Map"): Call => libCall(owner, "constructor", null, [from === undefined ? ({ k: "null", type: { k: "null" }, span } as unknown as TsirExpr) : v("from", from)], type)
+    const result: TsirType = { k: "map", key: STR, value: REC }
+    expect(typesOf(built({ k: "map", key: STR, value: OTHER }, result))).toEqual([result])
+    expect(typesOf(built(arr(pairs(STR, OTHER)), result))).toEqual([{ k: "array", elem: pairs(STR, REC), readonly: true }])
+    // `Map.groupBy` builds a map too, and its list is no list of entries
+    expect(typesOf(libCall("Map", "groupBy", null, [v("xs", SELF), v("cb", fnT([REC], STR))], { k: "map", key: STR, value: SELF }))).toEqual([undefined, fnT([REC, NUM], STR)])
+    // any other argument, another constructor, another result and an external call have none
+    expect(typesOf(built({ k: "set", elem: pairs(STR, OTHER) }, result))).toBeUndefined()
+    expect(typesOf(built(arr(OTHER), { k: "set", elem: REC }, "Set"))).toBeUndefined()
+    expect(typesOf(built(arr(pairs(STR, OTHER)), REC))).toBeUndefined()
+    expect(typesOf({ ...built(arr(pairs(STR, OTHER)), result), k: "extCall", ext: "x:es/Map#constructor" } as unknown as Call)).toBeUndefined()
   })
 
   it("an id that is not an ES built-in (a package or Effect adapter id) is opaque", () => {

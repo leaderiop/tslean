@@ -5,11 +5,6 @@ export const noPlace = (q: F): number => ({ ...q, kids: [] }).n
 export const noPlacePlain = (q: F): number => ({ n: q.n, kids: [] }).n
 export const inferred = (q: F): number => { const x = { ...q, kids: [] }; return x.n }
 
-// The function, or the operator, that holds the literal is typed by the checker alone.
-export const callback = (qs: readonly F[]): readonly F[] => qs.map((q) => ({ ...q, kids: [] }))
-export const callbackPlain = (qs: readonly F[]): readonly F[] => qs.map((q) => ({ n: q.n, kids: [] }))
-export const andThen = (q: F, o: F | undefined): F | undefined => o && { ...q, kids: [] }
-
 // A cast to a record that does not declare a key the literal writes, or that has one the literal may not give.
 export const castDrops = (r: Rest): Rest => ({ ...r, kids: [] }) as Rest
 export const castDropsPlain = (r: Rest): Rest => ({ n: r.n, kids: [] }) as Rest

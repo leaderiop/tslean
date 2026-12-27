@@ -1134,7 +1134,7 @@ function lowerSwitchCases(ctx: LowerContext, scrutinee: TsirExpr, clauses: reado
  * for every shape it does not decide. A wrong `false` would lower a clause that falls through in JavaScript as one that
  * does not (the next clause's body silently not run), so every rule below is the ECMAScript completion of the statement,
  * read conservatively. */
-function completesNormally(stmts: readonly TsirStmt[]): boolean {
+export function completesNormally(stmts: readonly TsirStmt[]): boolean {
   return !stmts.some(cannotComplete)
 }
 

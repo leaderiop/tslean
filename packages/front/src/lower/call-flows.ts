@@ -6,6 +6,8 @@ import { throughSubstitution } from "../types/substitution.ts"
 import { describeType, elementOrigins, fieldOrigins, flowReason, nonRecordFlow, originsOf, resultOrigins, type Origin } from "../ownership/exact.ts"
 import { spanOf } from "../span.ts"
 import { refuseExpr, type LowerContext } from "./context.ts"
+import { typeArgumentAtItsPlace } from "./expr/demanded-type.ts"
+import { LANDED } from "./expr/landing.ts"
 import type { Lowered } from "./expr.ts"
 
 /** Non-record values passed to a library or external call (T-P3-15, spec 007
@@ -290,7 +292,11 @@ function argumentConstituents(walk: Walk, site: Site): readonly Site[] {
 /** One constituent of the argument against the constituents of a union parameter. */
 function relateToUnion(walk: Walk, site: Site, parts: readonly CheckerType[], depth: number): Settled {
   const checker = site.source
-  const assignable = checker === undefined ? [] : parts.filter((part) => certain(() => walk.adapter.isAssignable(checker, standsFor(walk, part))) !== false)
+  const decided = checker === undefined ? [] : parts.filter((part) => certain(() => walk.adapter.isAssignable(checker, standsFor(walk, part))) !== false)
+  // A constituent that mentions a substituted type parameter (`readonly U[]`) takes no value by the checker, whatever it stands for. The
+  // argument was accepted, so it is a value of the only such one when it is assignable to no other (T-P6-334).
+  const undecided = checker === undefined || decided.length > 0 ? [] : parts.filter((part) => standsFor(walk, part) === part && mentionsSubstituted(walk, part))
+  const assignable = undecided.length === 1 ? undecided : decided
   let flow: Settled | undefined
   let residual: Settled | undefined
   for (const part of assignable.length > 0 ? assignable : parts) {
@@ -485,8 +491,11 @@ function signatureRule(walk: Walk, site: Site, param: CheckerType, depth: number
       if (rest?.k === "array" && i >= last) targets.push(rest.elem)
       else if (i < own.length) targets.push(own[i] as TsirType)
       if (targets.length === 0) continue
-      const passed = i < passedCount ? certain(() => walk.adapter.parameterType(signature, i)) : undefined
-      if (passed === undefined) continue
+      const declared = i < passedCount ? certain(() => walk.adapter.parameterType(signature, i)) : undefined
+      if (declared === undefined) continue
+      // A type parameter of the callee that the call instantiates is passed as what it stands for (`T` of `Array.from`, T-P6-334).
+      const substitute = walk.substitution?.get(walk.adapter.typeId(declared))
+      const passed = substitute?.k === "instantiation" ? substitute.type : declared
       const supplied = walk.scratch.map(passed, walk.at)
       if (supplied === undefined) {
         // An unmapped value the callee passes could be anything, at any depth below it (`any`, `unknown`, a value in an array,
@@ -939,6 +948,12 @@ function substitutedThrough(adapter: CheckerAdapter, call: Node, signature: Sign
   return substitution === undefined ? { k: "instantiated", param: instantiated } : { k: "substituted", param: declaredParam, substitution }
 }
 
+/** What each own type parameter of the callee stands for at a call whose place fixes `placed`, which the checker inferred from a callback. */
+function placedSubstitution(adapter: CheckerAdapter, call: Node, signature: SignatureRef, placed: { readonly parameter: CheckerType; readonly type: CheckerType }): Substitution {
+  const inferred = certain(() => adapter.typeArgumentsOf(signature, call)).flatMap(({ parameter, argument }) => (argument === undefined ? [] : [{ parameter, type: argument }]))
+  return new Map([...inferred, placed].map(({ parameter, type }) => [adapter.typeId(parameter), { k: "instantiation", parameter, type }]))
+}
+
 /** What each own type parameter stands for where `declared` mentions a constrained or unanswered one (`Substitution`), else undefined. */
 function substitutionOf(adapter: CheckerAdapter, call: Node, signature: SignatureRef, own: readonly CheckerType[], declared: CheckerType): Substitution | undefined {
   if (own.length === 0) return undefined
@@ -985,16 +1000,21 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string, l
       // against the requirement channel (E405), so the program relates them there, each at its own position, not here at the call.
       if (isGeneratorFunction(at)) continue
       // An argument the mapper does not map is related by its checker type, never skipped (T-FLOW-33, C01.27).
-      const argMapped = scratch.map(argType, at)
+      // One that is lowered at the type its place demands (`{ n, kids: [] }` at a record) is of that type (T-P6-386).
       const place = spanOf(loweredNode(at), ctx.sf, ctx.repoRoot)
       const value = lowered.find((operand) => operand.span.start === place.start && operand.span.end === place.end)
-      const through: Through = signature === undefined ? { k: "instantiated", param: paramType } : parameterThrough(ctx.adapter, node, signature, i, paramType)
+      const argMapped = value !== undefined && LANDED.has(value) ? value.type : scratch.map(argType, at)
+      let through: Through = signature === undefined ? { k: "instantiated", param: paramType } : parameterThrough(ctx.adapter, node, signature, i, paramType)
+      // `qs.map((q) => ({ ...q, kids: [] }))` at an `F[]`: the type parameter stands for `F`, not for what the checker inferred (T-P6-334).
+      const placed = value !== undefined && LANDED.has(value) ? typeArgumentAtItsPlace(ctx, node, i) : undefined
+      const declaredParam = placed === undefined ? undefined : certain(() => ctx.adapter.parameterType(ctx.adapter.declaredSignature(signature!)!, i))
+      if (placed !== undefined && declaredParam !== undefined) through = { k: "substituted", param: declaredParam, substitution: placedSubstitution(ctx.adapter, node, signature!, placed) }
       let relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, through.param, at, through.k === "substituted" ? through.substitution : through.k === "constraint" && signature !== undefined ? recursionOf(ctx.adapter, node, signature, through.param) : undefined, value, through.k === "constraint")
       const named = through.k === "constraint" ? through.typeParameter : relation.k === "flow" ? relation.through : undefined
       let via = named === undefined ? "" : ` (the constraint of its type parameter \`${named}\`)`
       // An unanswered constraint is related by the type parameter itself: its residual decides (at the top, or where the declared type mentions it).
       const unanswered = relation.k === "residual" && (through.k === "unanswered" || (through.k === "substituted" && relation.kind === UNANSWERED))
-      if (through.k !== "instantiated" && relation.k !== "flow" && !unanswered) {
+      if (through.k !== "instantiated" && placed === undefined && relation.k !== "flow" && !unanswered) {
         // The constraint finds nothing (it relates the argument, or it is a residual the relation cannot take apart: `Effect<any, any, any>`,
         // `object`, a second type parameter of the callee as in `Object.freeze`'s `{ [idx: string]: U | null | undefined | object }`), so the
         // reading T-FLOW-11 gave decides: the constraint adds FLOWS and never lifts a refusal. It is not the argument's own type when the

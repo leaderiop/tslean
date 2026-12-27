@@ -1,11 +1,13 @@
 import { UNKNOWN_TYPE, stmtParts } from "@ts-lean/tsir"
 import type { ArrayItem, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { SyntaxKind } from "../../tsapi.ts"
+import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
+import { mapType } from "../../types.ts"
 import { unionMembers } from "../../types/substitution.ts"
 import { findEmbeddedDiagnostic } from "../context.ts"
 import type { LowerContext } from "../context.ts"
-import { arrayElementType } from "./checker-types.ts"
+import { arrayElementType, suppliedElementType } from "./checker-types.ts"
+import { resultAtItsPlace } from "./callback-place.ts"
 import { checkerContextualType, contextualType, demandingSite, isConstAssertion, isDiscarded } from "./demanded-type.ts"
 import { holderOf, isAssignment, isPartOfValue, takesTheValue, useOf } from "./syntax.ts"
 import { UNKNOWN_LIST_TYPE, presentType } from "./type-facts.ts"
@@ -90,13 +92,37 @@ export function landsIf(lands: boolean, expr: TsirExpr): TsirExpr {
 
 /** The type the position of `node` demands, when a part of it is landed ({@link LANDED}); else `undefined`. */
 export function landedType(ctx: LowerContext, node: Node, parts: readonly TsirExpr[]): TsirType | undefined {
-  const demanded = !holdsLanded(parts) ? undefined : landsAtUnknown(ctx, node) ? UNKNOWN_TYPE : unknownListPlaceOf(ctx, node) !== undefined ? UNKNOWN_LIST_TYPE : contextualType(ctx, node)
+  const demanded = !holdsLanded(parts) ? undefined : landsAtUnknown(ctx, node) ? UNKNOWN_TYPE : unknownListPlaceOf(ctx, node) !== undefined ? UNKNOWN_LIST_TYPE : demandedWithNils(ctx, node)
   return demanded === undefined || findEmbeddedDiagnostic(demanded) !== undefined ? undefined : demanded
+}
+
+/** The type the position of `node` demands, with the nils that the checker gives the value itself: of those that a `||` or a `??` around it
+ * replaces, the contextual type, that of the whole, says nothing: `(o && { ...o, kids: [] }) ?? f` at an `F` (T-P6-334). */
+function demandedWithNils(ctx: LowerContext, node: Node): TsirType | undefined {
+  const demanded = contextualType(ctx, node)
+  const own = certain(() => ctx.adapter.typeAt(node))
+  if (demanded === undefined || own === undefined) return demanded
+  const facts = unionMembers(ctx.adapter, own).map((member) => ctx.adapter.typeFacts(member))
+  const given = demanded.k === "option" ? demanded.none : undefined
+  const undef = given === "undef" || given === "both" || facts.some((fact) => fact.has("undefined"))
+  const nil = given === "null" || given === "both" || facts.some((fact) => fact.has("null"))
+  if (!undef && !nil) return demanded
+  return { k: "option", some: demanded.k === "option" ? demanded.some : demanded, none: undef && nil ? "both" : undef ? "undef" : "null" }
+}
+
+/** The list an array literal is where its position takes anything that gives elements (`Iterable<readonly [K, V]>` of `new Map`, `T |
+ * ConcatArray<T>` of `concat`), which has no TSIR type: one of the elements the position names (T-P6-386). */
+export function iterableListType(ctx: LowerContext, node: Node): TsirType | undefined {
+  const context = checkerContextualType(ctx, node)
+  const elems = context === undefined ? [] : unionMembers(ctx.adapter, context).flatMap((member) => suppliedElementType(ctx, member) ?? [])
+  const mapped = elems.length === 1 ? mapType(ctx.types, elems[0]!, node, 0) : undefined
+  return mapped === undefined || findEmbeddedDiagnostic(mapped) !== undefined ? undefined : { k: "array", elem: mapped as TsirType, readonly: true }
 }
 
 /** The type of an array literal that holds a landed value: the list, or the tuple of its length, its position demands. */
 export function landedListType(ctx: LowerContext, node: Node, items: readonly ArrayItem[]): TsirType | undefined {
-  const demanded = landedType(ctx, node, items.map((item) => item.value))
+  const values = items.map((item) => item.value)
+  const demanded = landedType(ctx, node, values) ?? (holdsLanded(values) ? iterableListType(ctx, node) : undefined)
   const present = demanded === undefined ? undefined : presentType(ctx, demanded)
   return present?.k === "array" || (present?.k === "tuple" && present.elems.length === items.length) ? present : undefined
 }
@@ -110,19 +136,31 @@ export function unknownListType(ctx: LowerContext, node: Node): TsirType | undef
 /** The type of a function that returns a landed value: its parameters as they are lowered, which are those of its signature,
  * and the result its position demands. The checker's own type of it is not asked: when the literals have different keys
  * (`(x) => (x > 0 ? { k: x } : { l: x })`) its result is a union of records with no tag, which has no TSIR type. A
- * function with a result annotation keeps its own type: what it returns lands at the annotation. */
-export function landedFunctionType(ctx: LowerContext, node: Node, params: readonly { readonly type: TsirType; readonly rest?: true }[], body: TsirExpr | readonly TsirStmt[]): TsirType | undefined {
+ * function with a result annotation keeps its own type: what it returns lands at the annotation. Where the position demands no
+ * type that is mapped (`U | readonly U[]` of the callback of `flatMap`), the result is the one the place of
+ * the call demands (T-P6-334), or the one type of all it returns, unless one of its ways
+ * gives no value: `ends`, its body can be left at the end, or a `return` alone (T-P6-386). */
+export function landedFunctionType(ctx: LowerContext, node: Node, params: readonly { readonly type: TsirType; readonly rest?: true }[], body: TsirExpr | readonly TsirStmt[], ends: boolean): TsirType | undefined {
   if ((node as unknown as { readonly type?: Node }).type !== undefined) return undefined
-  const demanded = landedType(ctx, node, Array.isArray(body) ? returnedValues(body as readonly TsirStmt[]) : [body as TsirExpr])
+  const ways = Array.isArray(body) ? returnedValues(body as readonly TsirStmt[]) : [body as TsirExpr]
+  const returned = ways.filter((value) => value !== null)
+  const demanded = landedType(ctx, node, returned)
   const present = demanded === undefined ? undefined : presentType(ctx, demanded)
-  if (present?.k !== "fn") return undefined
-  return { k: "fn", params: params.map((p) => p.type), result: present.result, throws: null, ...(params.some((p) => p.rest === true) ? { rest: true } : {}) }
+  const result = present?.k === "fn" ? present.result : !ends && returned.length === ways.length && holdsLanded(returned) ? (resultAtItsPlace(ctx, node, (call) => checkerContextualType(ctx, call)) ?? commonType(returned)) : undefined
+  if (result === undefined) return undefined
+  return { k: "fn", params: params.map((p) => p.type), result, throws: null, ...(params.some((p) => p.rest === true) ? { rest: true } : {}) }
 }
 
-/** The values the statements return, those of a nested function left out. */
-function returnedValues(statements: readonly TsirStmt[]): TsirExpr[] {
+/** The one type of all of `values`, when it is mapped. */
+export function commonType([first, ...others]: readonly TsirExpr[]): TsirType | undefined {
+  if (first === undefined || findEmbeddedDiagnostic(first.type) !== undefined) return undefined
+  return others.every((value) => JSON.stringify(value.type) === JSON.stringify(first.type)) ? first.type : undefined
+}
+
+/** The values the statements return, those of a nested function left out; `null` for a `return` alone. */
+function returnedValues(statements: readonly TsirStmt[]): (TsirExpr | null)[] {
   return statements.flatMap((s) => {
-    if (s.k === "return") return s.value === null || s.value === undefined ? [] : [s.value]
+    if (s.k === "return") return [s.value]
     return stmtParts(s).flatMap((part) => (Array.isArray(part) ? returnedValues(part as readonly TsirStmt[]) : []))
   })
 }

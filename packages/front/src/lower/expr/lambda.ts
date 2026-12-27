@@ -10,7 +10,7 @@ import { mapType, restListOf } from "../../types.ts"
 import { bindCarrierName, bindLocal, findEmbeddedDiagnostic, localSourceName, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, withLocalScope } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import { lowerDefaultParameter, lowerPatternParameter, prependHeadBindings } from "../default-params.ts"
-import { lowerFunctionBody } from "../stmt.ts"
+import { completesNormally, lowerFunctionBody } from "../stmt.ts"
 import { landedFunctionType, landsIf } from "./landing.ts"
 import { lowerExpr } from "./lower.ts"
 import { ctxSpan, deferredType, typeAt } from "./lowered.ts"
@@ -172,7 +172,7 @@ export function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   // A callback over a list of `unknown` values (T-P0-45): the checker's type names `any` for the parameter the lowering
   // typed as the carrier; the lambda's type is its own parameters' and the checker's result.
   const own = "refusal" in typed && params.some((p) => isUnknownType(p.type)) ? (unknownLambdaType(ctx, node, params) ?? deferredType(typed)) : deferredType(typed)
-  const landed = landedFunctionType(ctx, node, params, body as TsirExpr | readonly TsirStmt[])
+  const landed = landedFunctionType(ctx, node, params, body as TsirExpr | readonly TsirStmt[], blockBody && completesNormally(body as readonly TsirStmt[]))
   // The default bindings run first, in parameter order; an expression body becomes the block that returns it.
   const withDefaults: TsirExpr | readonly TsirStmt[] = head.length === 0
     ? (body as TsirExpr | TsirStmt[])
