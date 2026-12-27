@@ -27,6 +27,7 @@ touches:
   - "packages/drt/test/endless-cases.test.ts"
   - "packages/drt/test/mutation.test.ts"
   - "packages/drt/test/run.test.ts"
+  - "scripts/check-steps/80-drt-pr.mjs"
   - "scripts/lib/drt-mutant-run.mjs"
   - "scripts/lib/drt-mutation-key.mjs"
   - "spec/behaviors/006-p4-drt.md"
