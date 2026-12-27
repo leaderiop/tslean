@@ -335,13 +335,21 @@ function occupants(dir) {
 export const STRESS_YIELD_MS = 15 * 60_000
 
 /**
- * The tickets in the order of the queue: trains first, then by arrival, and behind them the stress parts that have waited for
+ * How long the trains go before a full check that has no `--train` (T-P6-433). Every suite of a gate is a train, and the full check of the sentinel,
+ * which is what pushes main, starts beside one suite at most: without an end a stream of gates would keep it out for good.
+ */
+export const FULL_YIELD_MS = 15 * 60_000
+
+/**
+ * The tickets in the order of the queue: a full check that has waited for `FULL_YIELD_MS`, trains, then by arrival, and behind them the stress parts that have waited for
  * less than `STRESS_YIELD_MS`. Every waiter must see the same order, or two of them could each wait for the other: while the
- * ticket of a `heavy.mjs` from before that rule is there, which goes by arrival alone, all go by arrival.
+ * ticket of a `heavy.mjs` from before that rule is there, which goes by arrival alone, all go by arrival. For the full check its own
+ * ticket says that it knows the rule (`ages`): one that does not would wait for a train while the train waits for it.
  */
 export function arrange(tickets, now = Date.now()) {
   const known = tickets.every((run) => typeof run.stress === "boolean")
-  const rank = (run) => (run.train === true ? 0 : known && run.stress && now - run.startedAt < STRESS_YIELD_MS ? 2 : 1)
+  const overdue = (run) => run.kind === "full" && run.ages === true && now - run.startedAt >= FULL_YIELD_MS
+  const rank = (run) => (overdue(run) ? -1 : run.train === true ? 0 : known && run.stress && now - run.startedAt < STRESS_YIELD_MS ? 2 : 1)
   return tickets.toSorted((a, b) => rank(a) - rank(b) || a.startedAt - b.startedAt || (a.token < b.token ? -1 : 1))
 }
 
@@ -422,7 +430,7 @@ export class SlotTimeoutError extends Error {}
  * and only ever removes the directory that carries this call's own token. The slot is also
  * released on process exit, SIGINT and SIGTERM (`signals: false` leaves the two signals to the caller).
  *
- * With `kind` ("full" or "suite") the call goes through the heavy-run queue: `train: true` goes to its head, `stress: true`
+ * With `kind` ("full" or "suite") the call goes through the heavy-run queue: `train: true` goes to its head (but see `FULL_YIELD_MS`), `stress: true`
  * lets the other runs pass for a time (`arrange`). A guard is
  * optional: with `minIdle` the run also waits until at least that share of the processor was idle over the last
  * `idleWindowMs`; with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
@@ -448,7 +456,7 @@ export async function acquireSlot(opts = {}) {
   const token = randomBytes(8).toString("hex")
   let owner = {
     ...(opts.owner ?? {}),
-    ...(kind === null ? {} : { kind, train: opts.train === true, stress: opts.stress === true }),
+    ...(kind === null ? {} : { kind, train: opts.train === true, stress: opts.stress === true, ages: true }),
     token,
     pid: process.pid,
     host: os.hostname(),
