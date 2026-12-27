@@ -213,3 +213,55 @@ describe("the work grows with the program, not with the length of a chain of cal
     expect(withEntry(longer)).toEqual({ own: [], given: ["ask"] })
   }, 120_000)
 })
+
+describe("a value written into an object is in every name of it", () => {
+  it("also in one it gets later, in the same function, in a loop or through another function, and in none that code outside never has", async () => {
+    const program = await programOf({ index: `interface V { v: number }
+type Out = (xs: readonly V[]) => void
+const same: V = { v: 0 }
+export function giveSame(out: Out): void { const xs: V[] = []; xs.push(same); const ys = [...xs]; out(ys) }
+const looped: V = { v: 0 }
+export function giveLooped(out: Out): void { const xs: V[] = []; for (const n of [1, 2]) { const ys: V[] = []; if (n > 1) ys.push(looped); for (const y of ys) xs.push(y) } out([...xs]) }
+const beside: V = { v: 0 }
+export function giveBeside(out: Out): void { const xs: V[] = []; const ys: (readonly V[])[] = []; xs.push(beside); ys.push([...xs]); for (const y of ys) out(y) }
+const through: V = { v: 0 }
+function passes(xs: readonly V[], out: Out): void { out(xs) }
+export function giveThrough(out: Out): void { const xs: V[] = []; xs.push(through); passes([...xs], out) }
+const mapped: V = { v: 0 }
+export function giveMapped(out: (x: V | undefined) => void): void { const m = new Map<number, V>(); m.set(1, mapped); out(m.get(1)) }
+const kept: V = { v: 0 }
+export function keepsIt(out: Out): number { const xs: V[] = []; const ys: V[] = []; ys.push({ v: 1 }); xs.push(kept); out([...ys]); return xs.length }
+export function reads(): number { return same.v + looped.v + beside.v + through.v + mapped.v + kept.v }` })
+    const constants = program.modules.flatMap((m) => m.constants.map((c) => c.name)).sort()
+    expect(constants).toEqual(["beside", "kept", "looped", "mapped", "same", "through"])
+    const notes = [...foreignWriteAssumptions(program, EFFECT_APPLICATIONS, (decl) => (decl.exported ? "it is exported" : undefined)).values()].flat().filter((a) => constants.some((name) => a.id === `a:unwritten.${name}.1`))
+    expect(notes.map((a) => a.id.slice("a:unwritten.".length, -2)).sort()).toEqual(["beside", "looped", "mapped", "same", "through"])
+  }, 120_000)
+
+  const STORES: Readonly<Record<string, (n: number) => string>> = {
+    "into a list": (n) => `export function f(): number { const xs: number[] = []; ${range(n).map((i) => `xs.push(${i})`).join("; ")}; return xs.length }`,
+    "objects into a list": (n) => `${TYPES}export function f(g: () => void): number { const xs: V[] = []; ${range(n).map((i) => `xs.push({ v: ${i} })`).join("; ")}; g(); return xs.length }`,
+    "into a map": (n) => `${TYPES}export function f(): number { const m = new Map<number, V>(); ${range(n).map((i) => `m.set(${i}, { v: ${i} })`).join("; ")}; return m.size }`,
+    "into two lists, the one of the other": (n) => `${TYPES}export function f(): number { const xs: V[] = []; const ys: V[] = []; ${range(n).map(() => "xs.push({ ...(ys[0] ?? { v: 1 }) }); ys.push({ ...(xs[0] ?? { v: 1 }) })").join("; ")}; return xs.length + ys.length }`,
+  }
+  /** How often the search adds to a set; more than `most`, it is stopped. */
+  const steps = (program: TsirProgram, most: number): number => {
+    let count = 0
+    const { add } = Set.prototype
+    Set.prototype.add = function (value) {
+      if (count++ >= most) throw new Error(`the search takes more than ${most} steps`)
+      return Reflect.apply(add, this, [value]) as Set<unknown>
+    }
+    try {
+      foreignWriteAssumptions(program, EFFECT_APPLICATIONS, () => undefined)
+    } finally {
+      Set.prototype.add = add
+    }
+    return count
+  }
+  it.each(Object.entries(STORES))("and n values written %s take a time that grows with n", async (_, source) => {
+    const small = steps(await programOf({ index: source(25) }), 10_000)
+    expect(small).toBeGreaterThan(25)
+    steps(await programOf({ index: source(100) }), 5 * small)
+  }, 120_000)
+})

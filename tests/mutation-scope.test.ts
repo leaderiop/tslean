@@ -19,7 +19,7 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
 /** The D-16 front-core members (decision 2a), expanded, plus every later new front source file (core by default, decision 2a):
  * `types/brand.ts` (T-P6-71, new code, not part of the `types.ts` split), `types/substitution.ts` (T-P6-65, new code),
  * `external-reads.ts` (T-P6-89, new code), `ownership/callers.ts` (T-P6-110, new code), `lower/claimed-results.ts`
- * (T-P6-301, new code), `foreign-writes.ts` and `foreign-reach.ts` (T-P6-302, new code). */
+ * (T-P6-301, new code), `foreign-writes.ts`, `foreign-reach.ts` and `object-names.ts` (T-P6-302, new code). */
 const FRONT_CORE = front([
   "adapters/effect.ts",
   "effects.ts",
@@ -32,6 +32,7 @@ const FRONT_CORE = front([
   "lower/receiver-mutation.ts",
   "lower/unknown-uses.ts",
   "lower/visited-set.ts",
+  "object-names.ts",
   "ownership/callers.ts",
   "ownership/captures.ts",
   "ownership/exact.ts",

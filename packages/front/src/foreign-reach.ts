@@ -12,6 +12,7 @@
 import { exprParts, placeExprs, type Place, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import { calledOperands, type Body, type FunctionSources, type LibraryApplications, type Scope, type Source } from "./external-reads.ts"
+import { Names, Node, endsOf, type End } from "./object-names.ts"
 import { valueShape, writeCallOf } from "./value-sources.ts"
 
 type Decl = TsirFunction | TsirConst
@@ -25,40 +26,6 @@ export interface Carriers {
   readonly holds: (type: TsirType) => boolean
 }
 
-interface Edge {
-  readonly to: Node
-  /** The body the use is in; `null` for one a function of the program makes after the call that gives it the object. */
-  readonly body: Body | null
-  /** How the object gets out, on an edge to {@link OUT}. */
-  readonly how?: string
-}
-/** A place an object can be in. */
-class Node {
-  readonly out: Edge[] = []
-  readonly in: Node[] = []
-  readonly #to = new Map<Node, Set<Body | null>>()
-  /** Another name of the object is outside: a parameter, a module constant, or a value code outside made. */
-  readonly foreign: boolean
-  constructor(foreign = false) {
-    this.foreign = foreign
-  }
-  /** Whether the edge is new. */
-  add(edge: Edge): boolean {
-    const bodies = this.#to.get(edge.to) ?? new Set()
-    if (bodies.has(edge.body)) return false
-    this.#to.set(edge.to, bodies.add(edge.body))
-    this.out.push(edge)
-    edge.to.in.push(this)
-    return true
-  }
-}
-
-/** Where a way from a parameter ends, for the calls of the function. `late`: on a way through a body that runs after the call. */
-interface End {
-  readonly to: Node
-  readonly late: boolean
-  readonly how?: string
-}
 /** The operand a function gives to its own parameter `of`, at the position `at` (`null`: at any). */
 interface HandOver {
   readonly decl: string
@@ -173,18 +140,7 @@ export class Reach {
     const known = this.#known.get(start)
     if (known !== undefined) return known
     const answer = body === undefined ? undefined : this.#answer(body)
-    const ends: End[] = []
-    const seen = [new Set<Node>(), new Set<Node>()]
-    const next: { readonly node: Node; readonly late: boolean }[] = [{ node: start, late: false }]
-    seen[0]!.add(start)
-    for (const { node, late } of next) for (const edge of node.out) {
-      const after = late || edge.body !== body
-      if (seen[Number(after)]!.has(edge.to)) continue
-      seen[Number(after)]!.add(edge.to)
-      if (edge.to === this.#out) ends.push({ to: edge.to, late: after, how: edge.how! })
-      else if (edge.to === answer || (body !== undefined && this.#handOverOf.has(edge.to))) ends.push({ to: edge.to, late: after })
-      else next.push({ node: edge.to, late: after })
-    }
+    const ends = endsOf(start, body, this.#out, (node) => node === answer || (body !== undefined && this.#handOverOf.has(node)))
     this.#known.set(start, ends)
     return ends
   }
@@ -207,17 +163,8 @@ export class Reach {
   }
 
   /** `value` is written into the object `into` holds, or into one that holds it: every name of that object holds it now. */
-  #store(value: Node, into: Node, at: Within): void {
-    this.#calls.push(() => {
-      let grown = false
-      const seen = new Set([into])
-      for (const node of seen) {
-        if (node.foreign) grown = this.#giveOut(value, "writes it into an object that another name can reach", at) || grown
-        else grown = value.add({ to: node, body: at.body }) || grown
-        for (const from of node.in) if (from !== value) seen.add(from)
-      }
-      return grown
-    })
+  #store(value: Node, into: Node, { decl, body }: Within): void {
+    value.add({ to: Names.of(into), body, how: `\`${decl.name}\` writes it into an object that another name can reach` })
   }
 
   /** The parameters of `source` that the operand at `at` becomes. */
