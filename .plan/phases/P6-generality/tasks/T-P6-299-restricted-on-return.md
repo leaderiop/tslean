@@ -3,7 +3,7 @@ id: T-P6-299
 title: "A local builder that is frozen or sealed as it is returned is refused: `return Object.freeze(out)`"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-27T03:30:04+01:00
 size: S
@@ -57,8 +57,8 @@ The call hands the local out exactly as `return out` does (a move): no statement
 3. The result is restricted: `writableResults` must leave the function out for an array, so a caller that pushes to the result stays refused.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/restricted-on-return.test.ts packages/front/test/sealed-builders.test.ts` → exit 0, red before the change, every row run in Node
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/restricted-on-return.test.ts packages/front/test/sealed-builders.test.ts` → exit 0, red before the change, every row run in Node
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -69,3 +69,6 @@ The call hands the local out exactly as `return out` does (a move): no statement
 
 ### 2026-12-27T14:15Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the move out of the frame is one function (`returnedLocal`), read by the lowering, the ownership analysis and the fact of writable results.
+
+### 2026-12-27T14:38Z · obj-O5 · claimed → review
+The handoff is in T-P6-344: one branch, `tsl/O5-built-by-calls`, and one entry for both tasks. `readInFinally` stays refused, `TSL-E239`: the call may throw, and that is the reason, not the read.
