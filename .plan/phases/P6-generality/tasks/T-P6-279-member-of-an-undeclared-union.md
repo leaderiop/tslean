@@ -163,6 +163,7 @@ touches:
   - "packages/tsir/test/external-operands.test.ts"
   - "spec/components/009-drt-encoding.md"
   - "lean/TsLean/Examples/EmittedLoops.lean"
+  - ".reports/tsl/census/generality/census.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
