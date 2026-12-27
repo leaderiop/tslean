@@ -1,3 +1,4 @@
+import Std
 import TsLean.Result
 import TsLean.Void
 import TsLean.Spec
@@ -31,4 +32,8 @@ import TsLean.External
 The root module for the TsLean foundational library.
 
 Submodules are imported here as the library grows.
+
+`Std` is here for the proofs about generated code, which import this module only: the lemmas of its collections and
+of bit vectors. No module of the library imports `Lean` as a whole (T-P6-419): that is the compiler, 1,100 modules more,
+loaded by every build and twice by every audit. A proof that needs a part of it says `import Lean`.
 -/

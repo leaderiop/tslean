@@ -8,6 +8,7 @@ import TsLean.Tests.GridNumBoundary
 import TsLean.Tests.GridCollections
 import TsLean.Tests.Value
 import TsLean.Tests.Facade
+import TsLean.Tests.ProofTactics
 import TsLean.Tests.Effect
 import TsLean.Tests.MathCallee
 import TsLean.Tests.Oracle

@@ -125,6 +125,24 @@ verify: verdict fail
 The error names the proof file and line, the theorem, and the TypeScript
 declaration the theorem is about. `verify` exits with 1.
 
+A generated module brings in the TsLean library and Lean's standard library
+`Std`. The tactics of Lean work with that: `simp`, `omega`, `decide`,
+`grind`, `mvcgen`, and macros made of them. (`bv_decide` runs too, but like
+`native_decide` it trusts compiled code, so `verify` does not accept a proof
+that uses it.) Two things need one line more at the top of the proof file: a
+macro that passes a name on where a tactic expects a pattern (such as
+`rcases h with ⟨$x, _⟩`), and a lemma about a type of Lean's compiler:
+
+```lean
+import Lean
+```
+
+Until December 2026 the library brought the whole compiler in, so a proof
+written before may have used it without that line. It then fails with an
+error such as ``Unknown identifier `Lean.RBMap.find?` `` or a mismatch of two
+kinds of `Lean.TSyntax`, and `verify` names the line to add. Elaborators and
+simprocs of your own are refused by the audit, with that line and without it.
+
 ## 5. When code is outside the subset
 
 A declaration that ts-lean does not support is refused with a `TSL-E` code

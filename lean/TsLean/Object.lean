@@ -1,4 +1,4 @@
-import Lean
+import Lean.Parser.Term
 import TsLean.Num
 /-!
 The v0 model of `Object.keys` / `Object.values` / `Object.entries` /

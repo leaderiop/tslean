@@ -161,6 +161,25 @@ export function failedTargets(run: LeanRun): { readonly target: string; readonly
   return out
 }
 
+/** What a proof can miss because `TsLean` does not import Lean's compiler (T-P6-419): a name of it, or a rule between two kinds of
+ * its syntax. Only what the error names is judged; a tactic of Lean itself, such as `simp`, never needs this import. */
+const OF_THE_COMPILER = /\bUnknown (?:identifier|constant|namespace) `Lean\.|\bLean\.TSyntax\b|\bunknown (?:parser|attribute)\b[^\n]*\bLean\./i
+/** Programs of the elaborator: the import alone does not help, the audit refuses them (`source-scan.ts`). */
+const OF_THE_ELABORATOR = /`Lean\.(?:Elab|Meta)\b/
+const IMPORTS_LEAN = /^\s*(?:public\s+)?(?:meta\s+)?import\s+(?:all\s+)?Lean\s*(?:--.*)?$/m
+
+/** The remedy for an error of `file`, when a missing `import Lean` can be its cause; else nothing. */
+function missingImport(message: string, lakeRoot: string, file: string, leanRoot: string): string {
+  if (!OF_THE_COMPILER.test(message) || leanModuleOf(leanRoot, file) !== null) return ""
+  try {
+    if (IMPORTS_LEAN.test(readFileSync(join(lakeRoot, file), "utf8"))) return ""
+  } catch {
+    return ""
+  }
+  const refused = OF_THE_ELABORATOR.test(message) ? "; the audit accepts no elaborator and no simproc in a proof, only macros" : ""
+  return ` (the proof uses a part of Lean's compiler, which \`TsLean\` does not import: add \`import Lean\` at the top of the file${refused})`
+}
+
 /** A failed `lake build`'s error diagnostics → located failures. Each message
  * is the first line of the diagnostic's (a continuation is not reported). A
  * target `lake` lists as failed with no located error is a failure too, by its
@@ -171,7 +190,7 @@ export function lakeFailures(run: LeanRun, lakeRoot: string, index: SourceIndex,
     if (d.severity !== "error") continue
     const lean = { file: d.file, line: d.line, column: d.column }
     const { theorem, ts } = locateLean(index, lakeRoot, lean, layout)
-    out.push({ message: (d.message.split("\n")[0] ?? "").trim(), lean, theorem, ts })
+    out.push({ message: `${(d.message.split("\n")[0] ?? "").trim()}${missingImport(d.message, lakeRoot, d.file, layout.leanRoot)}`, lean, theorem, ts })
   }
   for (const { target, unlocated } of failedTargets(run)) {
     const file = `${target.split(".").join("/")}.lean`

@@ -1,3 +1,4 @@
+import Lean.Elab.Tactic.RCases
 import TsLean
 import TsLeanCorpus.External
 import TsLeanCorpus.Apps.SimplifyPolicy

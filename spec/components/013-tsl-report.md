@@ -178,7 +178,12 @@ each other without case:
    the proof library (`--proofs <LeanLib> --proof-dir <dir>`: the library's
    source directory, holding `<LeanLib>.lean`); `lake build <Root>
    [<LeanLib>]` succeeds. The workspace's `lean-toolchain` is the
-   repository's.
+   repository's. A generated module brings `TsLean` and `Std` in, not Lean's
+   compiler: a proof that needs a part of it (a macro that converts one kind
+   of syntax into another, a lemma about a type of the compiler) says `import
+   Lean`, and the message of a failure in a proof file that names a part of
+   the compiler, without that import, ends with this advice. Elaborators and
+   simprocs stay refused by the audit, with the import and without it.
 4. **audit** — the Lean audit (`auditLibrary`,
    `packages/cli/src/lean/audit.ts`; `scripts/check-lean-axioms.mjs` runs the
    same audit and prints its findings) on `<Root>` and the proof library, in

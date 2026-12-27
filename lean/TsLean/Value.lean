@@ -1,4 +1,4 @@
-import Lean
+import Lean.Data.Json
 import TsLean.Num
 import TsLean.String
 import TsLean.Map
