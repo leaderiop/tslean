@@ -162,6 +162,7 @@ Cases:
 - T-P6-396 — `new Map<K, V>(entries)` and `new Map<K, V>(m)` whose values are records of another declaration than `V` are refused TSL-E205
 - T-P6-398 — The union a value goes to decides its tag: a member with the tags of two unions is refused TSL-E500, and a union told apart by another property TSL-E512
 - T-P6-413 — A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration
+- T-P6-426 — The operand of a spread in a list or in the arguments of a call has no place: a literal with an empty list there is refused TSL-E116, and the entries of a spread map TSL-E512
 - T-P6-406 — `Object.freeze` of a literal that holds a list, a `Map` or a `Date` is refused TSL-E305
 
 Found on the way (one line each: the program, what happens, what should happen):
@@ -171,8 +172,6 @@ Found on the way (one line each: the program, what happens, what should happen):
 - A contained panic while an alias of a union is read makes the front end give the union the name of another alias, without a refusal: `unionAliases` of `front/src/types/map-type.ts` skips an alias that was set aside. The sweep passes only because an earlier target takes these lines: `PANIC_FIXTURES=panic-survivors npx vitest run packages/front/test/lower-panic-classes.test.ts -t "unionParts|typeAt"` fails on `bothGone`, whose type is then `BothNil` and not `Both` (main of 2026-12-27, found by T-P6-383).
 - A file whose path has a `#` (`src/a#b.ts`) stops the extraction of the whole project with a schema error: `#` separates the path and the name of an id. It should be written another way in the id, or the file refused with its path.
 - `Object.freeze({ us: texts.map(…), one: { a: n } })` at a declared record type is refused (TSL-E305); the same record without the freeze is accepted. The overload of `freeze` for a literal has `object` in the constraint of its type parameter, which is read as a record with no fields, and a list is refused there: T-P6-406.
-- `new Map<K, V>([...m])` with `m` a map whose values are of another type is refused TSL-E512; `new Map<K, V>(m)` converts them (T-P6-396). The entries a spread of a map gives should be converted as those of a list are.
-- `[...fs, ...gs.map((g) => ({ ...g, kids: [] }))]` and `[...(c ? [{ n: 1, kids: [] }] : [])]` at a `readonly F[]` are refused TSL-E116: the checker gives the operand of a spread in a list no contextual type. It should be the list its literal is demanded at.
 
 ## O6 — Lean accepts what we accept
 
