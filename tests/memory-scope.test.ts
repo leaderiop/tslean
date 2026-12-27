@@ -199,19 +199,23 @@ describe("a check nobody put into a scope", () => {
     mkdirSync(steps)
     writeFileSync(path.join(steps, "70-eats.mjs"), `
       import { spawnSync } from "node:child_process"
+      import { existsSync } from "node:fs"
       export const title = "eats"
       export const inputs = { files: ["package.json"] }
-      export function run() { console.log("RAN", spawnSync(process.execPath, ["-e", ${JSON.stringify(EATS)}]).signal); return 0 }`)
+      export function run() { if (!existsSync(${JSON.stringify(path.join(dir, "calm"))})) console.log("RAN", spawnSync(process.execPath, ["-e", ${JSON.stringify(EATS)}]).signal); return 0 }`)
     const check = () => {
       const { status, stdout, stderr } = spawnSync(process.execPath, ["scripts/run-check.mjs", "--step", "70-eats"], { encoding: "utf8", timeout: 60_000, env: environment({ TSL_CHECK_STEPS_DIR: steps, TSL_PARTIAL_OK: "1", TSL_CHECK_FRESH: "", GITHUB_ACTIONS: "", XDG_CACHE_HOME: path.join(dir, "cache") }) })
       return { status, out: `${stdout}${stderr}` }
     }
-    for (const _ of [1, 2]) {
-      const { status, out } = check()
-      expect(out).toContain("RAN SIGKILL")
-      expect(out).toContain("run-check: RED, ended for its memory: the limit is 0.4 GiB")
-      expect(out).not.toContain("all steps passed")
-      expect(status).toBe(137)
-    }
+    const records = () => (existsSync(path.join(dir, "cache/tslean/check-steps")) ? readdirSync(path.join(dir, "cache/tslean/check-steps")) : [])
+    const { status, out } = check()
+    expect(out).toContain("RAN SIGKILL")
+    expect(out).toContain("run-check: RED, ended for its memory: the limit is 0.4 GiB")
+    expect(out).not.toContain("all steps passed")
+    expect(status).toBe(137)
+    expect(records()).toEqual([])
+    writeFileSync(path.join(dir, "calm"), "")
+    expect(check().status).toBe(0)
+    expect(records(), "a step that ends well has one").toHaveLength(1)
   })
 })
