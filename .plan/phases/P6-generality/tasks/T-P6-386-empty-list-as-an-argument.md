@@ -25,6 +25,9 @@ touches:
   - "packages/front/src/lower/expr/checker-types.ts"
   - "packages/front/src/lower/expr/landing.ts"
   - "packages/front/src/lower/expr/object-type.ts"
+  - "packages/front/src/lower/expr/lambda.ts"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/translate/test/flatmap-result.test.ts"
 kpis: [TSL-C3]
 adrs: []
