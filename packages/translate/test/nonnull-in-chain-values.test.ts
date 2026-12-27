@@ -105,11 +105,11 @@ const ROWS: Readonly<Record<string, readonly (readonly Arg[])[]>> = {
   chosenByNumber: [[num(1)], [num(2)]],
   byExternal: [[NONE, num(0)], [some(HAS), num(0)], [some(HAS), num(5)]],
 }
-/** What `byExternal` calls, for the text "ab". */
+/** What `byExternal` calls, for the text "ab". Neither throws, so each has any error type (T-P6-322). */
 const EXTERNALS = `namespace TsLeanCorpus.External
-def ext_es_String_prototype_codePointAt_01a51312 (_ : TsLean.JsString) (i : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue (Option TsLean.JsNum) :=
+def ext_es_String_prototype_codePointAt_01a51312 {ε : Type} (_ : TsLean.JsString) (i : TsLean.JsNum) : TsLean.JsResult ε (Option TsLean.JsNum) :=
   pure (match i with | .int 0 => some (.int 97) | _ => none)
-def ext_es_Number_prototype_toString_933768cb (_ : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue TsLean.JsString := pure (TsLean.JsString.ofString "97")
+def ext_es_Number_prototype_toString_933768cb {ε : Type} (_ : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsString := pure (TsLean.JsString.ofString "97")
 end TsLeanCorpus.External`
 
 type Fn = (...args: readonly unknown[]) => unknown
