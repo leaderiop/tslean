@@ -129,6 +129,40 @@ touches:
   - "spec/components/011-effect-adapter.md"
   - ".reports/tsl/verify/report.json"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - "lean/TsLeanCorpus/Apps/LedgerService.lean"
+  - "lean/TsLeanCorpus/Apps/LedgerService.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/MatcherUnion.lean"
+  - "lean/TsLeanCorpus/Apps/MatcherUnion.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/PaymentService.lean"
+  - "lean/TsLeanCorpus/Apps/PaymentService.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/RulePolicyMutual.lean"
+  - "lean/TsLeanCorpus/Apps/RulePolicyMutual.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/SchemaUnionWidening.lean"
+  - "lean/TsLeanCorpus/Apps/SchemaUnionWidening.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean"
+  - "lean/TsLeanCorpus/Apps/SimplifyPolicy.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/TaggedDataUnion.lean"
+  - "lean/TsLeanCorpus/Apps/TaggedDataUnion.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/WorkflowEffectRows.lean"
+  - "lean/TsLeanCorpus/Apps/WorkflowEffectRows.sourcemap.json"
+  - "packages/cli/test/drt-thrown-constants.test.ts"
+  - "packages/front/src/lower/receiver-mutation.ts"
+  - "packages/front/test/flow-relations-below.test.ts"
+  - "packages/smt/src/encode.ts"
+  - "packages/smt/test/encode.test.ts"
+  - "packages/translate/src/codec.ts"
+  - "packages/translate/src/external-operands.ts"
+  - "packages/translate/test/external-lossy-arguments.test.ts"
+  - "packages/translate/test/fixtures/external-lossy-arguments/input.ts"
+  - "packages/translate/test/fixtures/throw-values/input.ts"
+  - "packages/translate/test/held-types-compared-once.test.ts"
+  - "packages/translate/test/mutation-convert-codec.test.ts"
+  - "packages/translate/test/throw-values.test.ts"
+  - "packages/tsir/src/builtins/flow-facts.ts"
+  - "packages/tsir/src/value.ts"
+  - "packages/tsir/test/external-operands.test.ts"
+  - "spec/components/009-drt-encoding.md"
+  - ".reports/tsl/drt/mutation.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -193,3 +227,6 @@ T-P6-208 decides the record of a member from the unions the module declares, and
 
 ### 2026-12-27T13:08Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the second review asks that no text of the program goes raw into a name and that the text grows with the constants, so a record says its constants in TSIR (`tsir/0.20`): the schema, its reader, the goldens, the DRT pin, the verify report and its digest, and the tests that pin a name or a version. T-P6-382 and T-P6-302 hold some of these files too; the later one regenerates.
+
+### 2026-12-27T13:43Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: findings B3, B4 and N2 of the review ask that every reader of a record's fields sees its constants: the operands of the library calls, the encoder of a thrown value, the SMT encoder, and their tests. The encoder changes eight modules of the Lean corpus, so the DRT mutation report is run again. T-P6-352 is built on this branch and shares `value.ts` and EL-COMP-009.
