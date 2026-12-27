@@ -122,6 +122,15 @@ export const truthyAbsent = (n: number): number => truthy(undefined, n)
 export const andCall = (g: Fn | undefined, n: number): number | undefined => g && g(n)
 export const andPresent = (n: number): number | undefined => andCall(dbl, n)
 export const andAbsent = (n: number): number | undefined => andCall(undefined, n)
+// Which nil the absent callee gives: 1 `null`, 2 `undefined`, 0 neither.
+export const nilOf = (r: number | null | undefined): number => (r === null ? 1 : r === undefined ? 2 : 0)
+export const andNullCall = (g: Fn | null, n: number): number | null => g && g(n)
+export const andNull = (n: number): number | null => andNullCall(null, n)
+export const andNullAsked = (n: number): number => { const r = andNullCall(null, n); return r === null ? 1 : r === undefined ? 2 : 0 }
+export const andUndefinedAsked = (n: number): number => { const r = andCall(undefined, n); return r === null ? 1 : r === undefined ? 2 : 0 }
+export const andPresentAsked = (n: number): number => { const r = andNullCall(dbl, n); return r === null ? 1 : r === undefined ? 2 : 0 }
+export const andBothNull = (n: number): number => nilOf(andNullCall(null, n))
+export const andBothUndefined = (n: number): number => nilOf(andCall(undefined, n))
 
 // ---- a record argument that needs widening: the unwrapped callee's parameter type is the target ---------------------------
 // The argument is fresh (a `Wide` built at the call): `g`'s body is not in the program, so handing it a record another name

@@ -68,7 +68,9 @@ const ROWS: readonly Row[] = [
   // narrowing shapes
   ...[3, 0].flatMap((n) => [{ fn: "earlyPresent", args: [n] }, { fn: "earlyAbsent", args: [n] }, { fn: "nePresent", args: [n] }, { fn: "neAbsent", args: [n] }, { fn: "truthyPresent", args: [n] }, { fn: "truthyAbsent", args: [n] }]),
   // `g && g(n)`: the absent callee is the value (T-P6-334)
-  ...[3, 0].flatMap((n) => [{ fn: "andPresent", args: [n] }, { fn: "andAbsent", args: [n] }]),
+  ...[3, 0].flatMap((n) => [{ fn: "andPresent", args: [n] }, { fn: "andAbsent", args: [n] }, { fn: "andNull", args: [n] }]),
+  // ... which nil it is, asked with `=== null` and `=== undefined`
+  ...[3, 0].flatMap((n) => ["andNullAsked", "andUndefinedAsked", "andPresentAsked", "andBothNull", "andBothUndefined"].map((fn) => ({ fn, args: [n] }))),
   // a local initialised by a conditional, a lambda parameter, a callee passed on
   ...[3, -3].map((n) => ({ fn: "localCond", args: [n] })),
   { fn: "lambdaParam", args: [3] },
@@ -139,6 +141,8 @@ const ROWS: readonly Row[] = [
 
 /** The entry points whose Lean result is `Option JsNum`. */
 const OPTIONAL_RESULT = new Set(["optPresent", "optAbsent", "optNullPresent", "optNullAbsent", "optOptSome", "optOptNone", "optOptAbsent", "optLocalPresent", "andPresent", "andAbsent"])
+/** Those whose absent value is `null`, by their type. */
+const NULL_RESULT = new Set(["andNull"])
 
 function run(f: Fn, args: readonly unknown[]): { readonly threw: true; readonly value: unknown } | { readonly value: unknown } {
   try {
@@ -163,7 +167,7 @@ function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>): string {
     return `-- ${row.fn}(${shown}) — Node throws ${json}\n#guard (match ${call}.run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false)`
   }
   const v = outcome.value
-  const expected = OPTIONAL_RESULT.has(row.fn) ? (v === undefined ? "none" : `(some ${term(v)})`) : term(v)
+  const expected = OPTIONAL_RESULT.has(row.fn) && v === undefined || NULL_RESULT.has(row.fn) && v === null ? "none" : OPTIONAL_RESULT.has(row.fn) || NULL_RESULT.has(row.fn) ? `(some ${term(v)})` : term(v)
   return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(v) ?? "undefined"}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${expected}) | _ => false)`
 }
 
