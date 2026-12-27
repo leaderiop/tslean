@@ -84,25 +84,23 @@ Among eligible tasks, prefer: (a) `priority: critical-path`, then (b) the lowest
 
 ## 5. Claiming (the lock)
 
-Git on `main` is the lock. In the **primary checkout** (not a worktree):
+Git on `main` is the lock. ANY mutation of `main` runs under `scripts/with-main-lock.mjs`. From whichever worktree it is called, it runs the command in the **primary checkout**, records the holder (§11 rule 8), and releases the lock however the command ends:
 
 ```sh
-# atomic mutex for ANY mutation of main
-until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done
-# record the holder (§11 rule 8)
-echo "<agent> claim $(date +%s)" > .git/tsl-main.lock/owner
-git switch main || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "git switch main failed: clean or stash the primary checkout, then redo from the top"; exit 1; }
-grep -q '^status: todo$' <task-file> || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "not claimable"; exit 1; }
+node scripts/with-main-lock.mjs --who <agent> --what claim -- bash -eu -s <<'SH'
+git switch main || { echo "git switch main failed: clean or stash the primary checkout, then redo from the top"; exit 1; }
+grep -q '^status: todo$' <task-file> || { echo "not claimable"; exit 1; }
 # edit ONLY the task file: status: claimed, owner, claimed_at, and ccr (the next free CCR-EL-NNN) if it will touch spec/
 # regenerates BOTH trackers (.plan/TRACKER.md and .tasks/TRACKER.md)
 node scripts/check-plan.mjs --write
 git commit -m "plan(claim): <task-id> <title> [<your-id>]" -- <task-file> .plan/TRACKER.md .tasks/TRACKER.md
 git show HEAD~1:<task-file> | grep -q '^status: todo$' || echo "RACE: revert your claim and re-pick"
-# must exit 0 before you release the lock (both trackers fresh)
+# must exit 0 (both trackers fresh)
 node scripts/check-plan.mjs --check-trackers
-# release only a lock you created
-rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock
+SH
 ```
+
+The command exits as what it ran, and with 3 when it did not run it: the lock was not free for 10 minutes, or it was left by a killed command and the primary checkout is not clean. A lock left by a killed command is taken over only when the checkout is clean, and the output says so.
 
 Every shell snippet in this protocol and in `.tasks/README.md` is run as a script (`bash -c '...'`, `zsh -c '...'`, or a saved file), never pasted into a long-lived interactive shell: `exit 1` in a guard would close that shell, and an interactive zsh without `interactive_comments` treats a `#` comment as arguments (a parse error on a guard line, a backticked comment executed).
 
@@ -142,12 +140,12 @@ Every shell snippet in this protocol and in `.tasks/README.md` is run as a scrip
 
 2. Set `status: in-progress` in the task file on your branch. It's merged later.
 3. Follow the task's **Instructions**. Stay inside `touches` as they are **on `main`**. **Before the first edit** of a path P that is not in them, work from the primary checkout:
-   (a) take the §5 lock and check P against the `touches` (on `main`) of every task currently `claimed` / `in-progress` / `review`, with the exemptions of §3 rule 4;
-   (b) if P is free, or is a §8.1 hub within its cap: add P to the task file on `main`, run `node scripts/check-plan.mjs --write`, commit `plan(amend): <id> touches +P (<reason>) [<your-id>]` with the task file and both trackers by path, check that `node scripts/check-plan.mjs --check-trackers` exits 0, release the lock, and only then edit P on the branch;
+   (a) under the §5 lock, in one script, check P against the `touches` (on `main`) of every task currently `claimed` / `in-progress` / `review`, with the exemptions of §3 rule 4;
+   (b) if P is free, or is a §8.1 hub within its cap: add P to the task file on `main`, run `node scripts/check-plan.mjs --write`, commit `plan(amend): <id> touches +P (<reason>) [<your-id>]` with the task file and both trackers by path, check that `node scripts/check-plan.mjs --check-trackers` exits 0, and only then edit P on the branch;
    (c) if an active task X holds P (and P is not a hub within its cap): do not edit P. Choose one: finish without it; or, in the same kind of plan commit, add X to `depends_on`, set `status: blocked` (unblocking condition: X `done`) and resume by rebasing onto `main` after X merges; or file a follow-up task that depends on both (§6 step 5).
    A `touches` edit made only on the task branch is void. On a rebase conflict in the `touches` block, `main`'s block wins. If a run of amendments adds more than 3 `src` files or a second package, log it as `estimate miss` in the handoff. If more than 30 % of a wave's tasks amend into a file another task holds, the orchestrator files wider in the next wave. (Amended 2026-12-15, D-19: `main` is the only authority for `touches`.)
 4. Commit early and often, with messages `T-P0-04: <imperative summary>`.
-5. If you discover missing work, **don't silently expand scope**. File it, add it to your `depends_on` if it blocks you, and log it. Filing is a plan commit on `main`, taken under the §5 lock from the primary checkout (never on your task branch, where a tracker must not change), and, like every plan commit on `main` (§5, §8), it regenerates and commits both trackers:
+5. If you discover missing work, **don't silently expand scope**. File it, add it to your `depends_on` if it blocks you, and log it. Filing is a plan commit on `main`, made by the command of §5 (never on your task branch, where a tracker must not change), and, like every plan commit on `main` (§5, §8), it regenerates and commits both trackers:
 
    ```sh
    # 1. create the new task file from the template (next free id in its phase or epic, status: todo)
@@ -158,7 +156,7 @@ Every shell snippet in this protocol and in `.tasks/README.md` is run as a scrip
    # a new file must be added by path first (see the sentence after this block)
    git add <new task file>
    git commit -m "plan(tasks): <what you filed> [<your-id>]" -- <new task file> <every other file you edited in steps 1 and 2> .plan/TRACKER.md .tasks/TRACKER.md
-   # must exit 0 before you release the lock
+   # must exit 0
    node scripts/check-plan.mjs --check-trackers
    ```
 
@@ -279,21 +277,20 @@ A **shared hub** is a source file that many independent features extend. The lis
      The merge and its tracker commit are one plan operation, under the §5 lock, from the primary checkout (hold it for seconds, never during a check):
 
      ```sh
-     until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done
-     echo "<agent> merge $(date +%s)" > .git/tsl-main.lock/owner
-     git switch main || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "git switch main failed: clean or stash the primary checkout, then redo from the top"; exit 1; }
-     git merge --ff-only tsl/<task-id>-<slug> || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "ff-only failed: rebase onto main and redo the §9 step 5 checks"; exit 1; }
+     node scripts/with-main-lock.mjs --who <agent> --what merge -- bash -euc '
+     git switch main || { echo "git switch main failed: clean or stash the primary checkout, then redo from the top"; exit 1; }
+     git merge --ff-only tsl/<task-id>-<slug> || { echo "ff-only failed: rebase onto main and redo the §9 step 5 checks"; exit 1; }
      # regenerates BOTH trackers
      node scripts/check-plan.mjs --write
      git commit -m "<task-id>: regenerate both trackers (done)" -- .plan/TRACKER.md .tasks/TRACKER.md
      # must exit 0 on the merge result (check-step 10 on main fails otherwise)
      node scripts/check-plan.mjs --check-trackers
-     rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock
+     '
      ```
 
      The branch already carries `status: done` and the handoff entry; for a `fulfils` pair, merge both. After `git merge --squash` use `git add .plan/TRACKER.md .tasks/TRACKER.md` and a plain `git commit -m "<task-id>: <summary> (CCR-EL-NNN)"` in place of the commit line: `-- <paths>` would commit only the two trackers and leave the squashed changes staged. Run the snippet as a script, never pasted (see §5).
 
-     If the `--ff-only` merge fails, `main` moving after the full run is the usual cause; the guard releases the lock this agent created before `--write` can regenerate trackers for an unchanged `main`, and the reviewer follows the "If `main` moved" rule above.
+     If the `--ff-only` merge fails, `main` moving after the full run is the usual cause; the guard stops the command, and with it the lock, before `--write` can regenerate trackers for an unchanged `main`, and the reviewer follows the "If `main` moved" rule above.
 
    - **Changes requested:** set `status: in-progress`, list the findings as a checklist in the handoff log.
 4. `main` must stay green. If a merge breaks `pnpm check`, the merger reverts immediately and reopens the task. Under §9.2 the sentinel finds the break and rule 5 there applies.
@@ -345,7 +342,7 @@ This section applies to every wave whose prompt names it, and it then replaces t
 5. No network-dependent tests; no timestamps or randomness in committed outputs (seeded randomness only, with the seed recorded).
 6. Never `git push`, `git reset --hard`, `git clean -fd`, `git branch -D` or force-push without explicit human instruction.
 7. Keep secrets out of the repo, logs and handoff entries.
-8. Never remove, edit or `rmdir` `.git/tsl-main.lock` by hand (release only a lock you created, with the snippet in §5), and never take it from inside a worktree (inside a worktree `.git` is a file; take it from the primary checkout). Hold it for the claim commit and for the final merge only, never while a check is running. Write the holder into it right after `mkdir`: `echo "<agent> <operation> $(date +%s)" > .git/tsl-main.lock/owner`. A lock older than 10 minutes whose holder has no live process is reported to the human owner, not removed.
+8. The lock `.git/tsl-main.lock` is taken and released by `scripts/with-main-lock.mjs` (§5) and `scripts/gate.mjs --merge` only, never by hand. Hold it for the claim commit and for the final merge only, never while a check is running. Its file `owner` names the holder and its process. Who finds the lock of a dead process takes it over with the same command when the primary checkout is clean; every other lock that stays is reported to the human owner, not removed.
 9. Never edit a file in the primary checkout except in a plan commit under the §5 lock (claim, filing, merge tracker regeneration, stale-claim release). Task-file, handoff and status edits for your own task happen in its worktree.
 10. Never approve with an unexplained failing test. A failure outside the known baseline is re-run alone once. A full check does that itself: quote its `LOAD-FLAKES` block, and take its exit code as the verdict (0 when every failure was a load flake, else 1). In any other run do it by hand; if it passes alone, say so in the handoff with the machine load average at both runs (§7, *Load flakes*).
 

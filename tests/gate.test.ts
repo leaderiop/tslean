@@ -275,7 +275,7 @@ function world(files: Record<string, string> = { "a/x": "1" }): World {
   git(primary, "config", "user.name", "t")
   git(primary, "config", "user.email", "t@example.invalid")
   put(primary, "fake.mjs", FAKE)
-  for (const file of ["scripts/gate.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/stress-lane.mjs"]) {
+  for (const file of ["scripts/gate.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/stress-lane.mjs"]) {
     put(primary, file, "")
     copyFileSync(path.join(ROOT, file), path.join(primary, file))
   }

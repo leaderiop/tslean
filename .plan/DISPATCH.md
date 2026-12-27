@@ -34,7 +34,7 @@ Your agent id: <agent-id>.
 Do exactly this:
 1. Pick ONE eligible task in your lane per PROTOCOL §3 (status todo, all depends_on done, no human gate
    pending, no `touches` overlap with active tasks). Prefer ★ critical-path tasks.
-2. Claim it per PROTOCOL §5: take the `.git/tsl-main.lock` mutex, commit only the task file and both TRACKER files (`node scripts/check-plan.mjs --write` regenerates them), verify there was no race, release the lock. Reserve a CCR number in the claim if the task touches spec/.
+2. Claim it per PROTOCOL §5: under `node scripts/with-main-lock.mjs`, commit only the task file and both TRACKER files (`node scripts/check-plan.mjs --write` regenerates them), verify there was no race. Reserve a CCR number in the claim if the task touches spec/.
 3. Work in a git worktree on branch tsl/<task-id>-<slug> per PROTOCOL §6. Follow the task file's
    Instructions. Read every file in its "Read first" list before writing code.
 4. Meet every Acceptance criterion and the PROTOCOL §7 Definition of Done. Record each command and result

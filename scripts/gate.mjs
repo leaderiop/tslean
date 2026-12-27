@@ -29,13 +29,14 @@
  * containment, recursion depth or growth). Exit codes: 0 green or merged, 1 a red check, 2 usage, 3 refused.
  */
 import { spawn, spawnSync } from "node:child_process"
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs"
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
 import { affecting, ALWAYS, CHECKS, CONFIG_ROWS, FRONT_SUITE, isPlan, leftToTheSentinel, pick, unknownPaths } from "./lib/gate-rules.mjs"
 import { processStart } from "./lib/check-slots.mjs"
+import { LockRefused, primaryCheckout, withMainLock } from "./lib/main-lock.mjs"
 import { changesOf, waitsForStress } from "./lib/stress-lane.mjs"
 
 class Refused extends Error {}
@@ -286,32 +287,6 @@ async function gate(values) {
 
 // --- the merge -------------------------------------------------------------
 
-/** Holds the lock of PROTOCOL §5 while `work` runs. */
-async function locked(primary, task, work) {
-  const lock = path.join(primary, ".git", "tsl-main.lock")
-  for (;;) {
-    try {
-      mkdirSync(lock)
-      break
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error
-      await setTimeout(1000)
-    }
-  }
-  const release = () => {
-    rmSync(path.join(lock, "owner"), { force: true })
-    if (existsSync(lock)) rmdirSync(lock)
-  }
-  process.once("exit", release) // also when a signal ends this process
-  try {
-    writeFileSync(path.join(lock, "owner"), `gate merge ${task} ${Math.floor(Date.now() / 1000)}\n`)
-    return work()
-  } finally {
-    process.removeListener("exit", release)
-    release()
-  }
-}
-
 function requireDone(task) {
   const files = git(root, "ls-files", "--", `.plan/**/${task}-*.md`, `.tasks/**/${task}-*.md`).split("\n").filter(Boolean)
   if (files.length !== 1) refuse(`${files.length} task files of ${task}`)
@@ -333,7 +308,7 @@ async function requireGreen(base, tasks, values) {
 async function merge(values) {
   const tasks = tasksOf(values)
   const task = tasks.join(", ")
-  const primary = git(root, "worktree", "list", "--porcelain").split("\n")[0].slice("worktree ".length)
+  const primary = primaryCheckout(root)
   if (path.resolve(primary) === path.resolve(root)) refuse("this is the primary checkout: run it in the worktree of the branch")
   for (let round = 1; ; round++) {
     requireCommitted()
@@ -350,7 +325,7 @@ async function merge(values) {
     }
     await requireGreen(main, tasks, values)
     const head = git(root, "rev-parse", "HEAD")
-    const merged = await locked(primary, task, () => {
+    const merged = await withMainLock({ primary, who: "gate", what: `merge ${task}`, say }, () => {
       if (git(root, "rev-parse", "main") !== main) return false
       if (git(primary, "branch", "--show-current") !== "main") refuse("the primary checkout is not on main")
       git(primary, "merge", "--ff-only", head)
@@ -394,7 +369,7 @@ try {
   else if (values.stress) await runStress()
   else await gate(values)
 } catch (error) {
-  if (!(error instanceof Refused)) throw error
+  if (!(error instanceof Refused || error instanceof LockRefused)) throw error
   console.error(`gate: REFUSED: ${error.message}`)
   process.exitCode = 3
 }

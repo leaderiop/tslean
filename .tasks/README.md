@@ -49,12 +49,10 @@ The root holds **programmes** (PROTOCOL §15; the `PROGRAMMES` table of `scripts
 The claim, worktree, review and merge steps are exactly `.plan/PROTOCOL.md` §3–§9 (lock and holder rules: §11 rules 8–9; review order and the single full run: §9; machine limits: §14). Substitute the task path. One command, `node scripts/check-plan.mjs --write`, regenerates **both** `.plan/TRACKER.md` and `.tasks/TRACKER.md`, and every plan commit on `main` (claim, filing, merge, status change, stale-claim reclaim) commits both by explicit path and needs `node scripts/check-plan.mjs --check-trackers` to exit 0 afterwards; a plan commit that skips it makes the next `pnpm check` on `main` fail (check-step 10). Never edit either tracker on a task branch. Every snippet below is run as a script, never pasted into a long-lived interactive shell (see §5 of `.plan/PROTOCOL.md`). The claim:
 
 ```sh
-# from the PRIMARY checkout, never from a worktree
-until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done
-# record the holder
-echo "<your-id> claim $(date +%s)" > .git/tsl-main.lock/owner
-git switch main || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "git switch main failed: clean or stash the primary checkout, then redo from the top"; exit 1; }
-grep -q '^status: todo$' .tasks/epics/<EPIC>/tasks/<id>-*.md || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "not claimable: the task is not status todo (claimed by someone else, or the id is wrong)"; exit 1; }
+# from any worktree: it runs in the PRIMARY checkout, under the lock
+node scripts/with-main-lock.mjs --who <your-id> --what claim -- bash -eu -s <<'SH'
+git switch main || { echo "git switch main failed: clean or stash the primary checkout, then redo from the top"; exit 1; }
+grep -q '^status: todo$' .tasks/epics/<EPIC>/tasks/<id>-*.md || { echo "not claimable: the task is not status todo (claimed by someone else, or the id is wrong)"; exit 1; }
 # edit ONLY the task file (status: claimed, owner, claimed_at, ccr if spec/ changes)
 # if the task has a fulfils list (fulfils: [T-…]), set that .plan task to claimed with the SAME owner in the same commit
 # regenerates both trackers
@@ -62,28 +60,26 @@ node scripts/check-plan.mjs --write
 git commit -m "plan(claim): <id> <title> [<your-id>]" -- <task-file> [<fulfilled .plan task file>] .plan/TRACKER.md .tasks/TRACKER.md
 # must exit 0
 node scripts/check-plan.mjs --check-trackers
-# release only a lock you created, and never remove a lock another agent holds
-rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock
+SH
 git worktree add ../tsl-<id> -b tsl/<id>-<slug> main
 ```
 
 The merge (the reviewer, after the full run of PROTOCOL §9; the branch already carries `status: done` and the handoff entry, edited in the worktree; for a `fulfils` pair both tasks are `done` and merge together):
 
 ```sh
-# from the PRIMARY checkout
-until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done
-echo "<your-id> merge $(date +%s)" > .git/tsl-main.lock/owner
-git switch main || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "git switch main failed: clean or stash the primary checkout, then redo from the top"; exit 1; }
-git merge --ff-only tsl/<id>-<slug> || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "ff-only failed: rebase onto main and redo the §9 step 5 checks"; exit 1; }
+# from any worktree: it runs in the PRIMARY checkout, under the lock
+node scripts/with-main-lock.mjs --who <your-id> --what merge -- bash -eu -s <<'SH'
+git switch main || { echo "git switch main failed: clean or stash the primary checkout, then redo from the top"; exit 1; }
+git merge --ff-only tsl/<id>-<slug> || { echo "ff-only failed: rebase onto main and redo the §9 step 5 checks"; exit 1; }
 # regenerates both trackers
 node scripts/check-plan.mjs --write
 git commit -m "<id>: regenerate both trackers (done)" -- .plan/TRACKER.md .tasks/TRACKER.md
 # must exit 0 on the merge result
 node scripts/check-plan.mjs --check-trackers
-rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock
+SH
 ```
 
-Filing a gap you discovered (a plan commit on `main`, never on your task branch; PROTOCOL §6 step 5): create the task file from `templates/TASK.md` (next free number in its epic, `status: todo`), add the finding row to the register of the epic's programme (`FINDINGS.md` for R1, as in the snippet; `FINDINGS-R2.md` for R2), list the task in `epics/<EPIC>/README.md`, add it to the `depends_on` of `T-<EPIC>-EXIT`, then, under the same lock:
+Filing a gap you discovered (a plan commit on `main`, never on your task branch; PROTOCOL §6 step 5): create the task file from `templates/TASK.md` (next free number in its epic, `status: todo`), add the finding row to the register of the epic's programme (`FINDINGS.md` for R1, as in the snippet; `FINDINGS-R2.md` for R2), list the task in `epics/<EPIC>/README.md`, add it to the `depends_on` of `T-<EPIC>-EXIT`, then, under the same lock (`node scripts/with-main-lock.mjs`):
 
 ```sh
 # regenerates both trackers

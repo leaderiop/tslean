@@ -1,0 +1,238 @@
+import { type ChildProcess, spawn, spawnSync } from "node:child_process"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
+
+/**
+ * The lock over `main` (T-P6-414): scripts/with-main-lock.mjs in a repository of its own, with a primary checkout and a worktree. Two
+ * dangers: two holders at once, and a lock that stays when its holder is gone.
+ */
+
+const ROOT = path.resolve(import.meta.dirname, "..")
+const children: ChildProcess[] = []
+/** The groups that outlived their killed holder. */
+const orphans: number[] = []
+const endGroup = (group: number) => process.kill(-group, "SIGKILL")
+let dir: string
+let primary: string
+let work: string
+let lock: string
+
+const git = (cwd: string, ...args: string[]): string => {
+  const { status, stdout, stderr } = spawnSync("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd, encoding: "utf8" })
+  if (status !== 0) throw new Error(stderr)
+  return stdout.trim()
+}
+beforeEach(() => {
+  dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "main-lock-")))
+  primary = path.join(dir, "main")
+  work = path.join(dir, "work")
+  lock = path.join(primary, ".git/tsl-main.lock")
+  mkdirSync(path.join(primary, "scripts/lib"), { recursive: true })
+  for (const file of ["scripts/with-main-lock.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/check-slots.mjs"]) copyFileSync(path.join(ROOT, file), path.join(primary, file))
+  writeFileSync(path.join(primary, "tracked"), "1\n")
+  git(primary, "init", "-q", "-b", "main")
+  git(primary, "config", "user.name", "t")
+  git(primary, "config", "user.email", "t@example.invalid")
+  git(primary, "add", "-A")
+  git(primary, "commit", "-qm", "1")
+  git(primary, "worktree", "add", "-q", "-b", "other", work)
+})
+afterEach(async () => {
+  orphans.splice(0).forEach(endGroup)
+  for (const child of children.splice(0)) {
+    if (child.exitCode !== null || child.signalCode !== null) continue
+    child.kill("SIGTERM")
+    await new Promise((resolve) => child.once("exit", resolve))
+  }
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const words = (who: string, ...command: string[]) => ["scripts/with-main-lock.mjs", "--who", who, "--what", "test", ...command]
+const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "TSL_MAIN_LOCK_HELD"))
+const run = (args: string[]) => {
+  const { status, stdout, stderr } = spawnSync("node", args, { cwd: work, encoding: "utf8", env })
+  return { status, stdout, stderr }
+}
+/** One that goes on while the row does something else. `ended` resolves to its exit code or signal, and what it said. */
+const start = (args: string[]) => {
+  const child = spawn("node", args, { cwd: work, env, stdio: ["ignore", "ignore", "pipe"] })
+  children.push(child)
+  const said: string[] = []
+  child.stderr!.on("data", (data: Buffer) => said.push(data.toString()))
+  return { child, ended: new Promise<{ code: number | NodeJS.Signals | null; said: string }>((resolve) => child.once("close", (code, signal) => resolve({ code: code ?? signal, said: said.join("") }))) }
+}
+const until = async (ready: () => boolean) => {
+  const end = Date.now() + 60_000
+  while (!ready()) {
+    if (Date.now() > end) throw new Error("waited for a minute")
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+const owner = () => JSON.parse(readFileSync(path.join(lock, "owner"), "utf8")) as { who: string; pid: number; group?: number }
+const isGone = (pid: number) => {
+  try {
+    process.kill(pid, 0)
+    return false
+  } catch {
+    return true
+  }
+}
+/** Holds the lock, says so in `<name>.in`, and ends when `<name>.out` is there. */
+const holding = (name: string) => ["--", "sh", "-c", `touch '${dir}/${name}.in'; while [ ! -e '${dir}/${name}.out' ]; do sleep 0.05; done`]
+const isIn = (name: string) => () => existsSync(path.join(dir, `${name}.in`))
+const letGo = (name: string) => writeFileSync(path.join(dir, `${name}.out`), "")
+/** A holder that was killed without a chance to release, with what it had started. */
+const killed = async () => {
+  const { child } = start(words("first", ...holding("first")))
+  await until(() => isIn("first")() && owner().group !== undefined)
+  const { group } = owner()
+  orphans.push(group!)
+  // Its output stays open: what it started has it too.
+  const gone = new Promise((resolve) => child.once("exit", resolve))
+  child.kill("SIGKILL")
+  await gone
+  return { end: () => endGroup(orphans.pop()!) }
+}
+
+describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
+  it("runs the command in the primary checkout from a worktree, under a lock that names the holder, and releases it", () => {
+    const { status, stdout } = run(words("me", "--", "sh", "-c", "pwd; git branch --show-current; cat .git/tsl-main.lock/owner"))
+    expect(status).toBe(0)
+    const [place, branch, text] = stdout.trim().split("\n")
+    expect([place, branch]).toEqual([primary, "main"])
+    expect(JSON.parse(text!)).toMatchObject({ who: "me", what: "test", pid: expect.any(Number), at: expect.stringMatching(/^\d{4}-/) })
+    expect(existsSync(lock)).toBe(false)
+  })
+
+  it("takes its script from the standard input, as PROTOCOL §5 shows it, and stops at the first red line", () => {
+    const { status, stdout } = spawnSync("node", words("me", "--", "bash", "-eu", "-s"), { cwd: work, encoding: "utf8", env, input: "echo one\nfalse\necho two\n" })
+    expect({ status, stdout }).toEqual({ status: 1, stdout: "one\n" })
+    expect(existsSync(lock)).toBe(false)
+  })
+
+  it.each([
+    ["is red", ["sh", "-c", "exit 7"], 7],
+    ["goes to another folder", ["sh", "-c", "cd /; exit 0"], 0],
+    ["goes to another folder and is red", ["bash", "-c", "cd /tmp; false"], 1],
+    ["is ended by a signal", ["sh", "-c", "kill -9 $$"], 137],
+    ["does not exist", ["no-such-program"], 3],
+  ] as const)("a command that %s leaves no lock, and its exit code is passed on", (_what, command, code) => {
+    expect(run(words("me", "--", ...command)).status).toBe(code)
+    expect(existsSync(lock)).toBe(false)
+  })
+
+  it("two at once: the second waits, says for whom, and runs when the first has ended", async () => {
+    const first = start(words("first", ...holding("first")))
+    await until(isIn("first"))
+    const second = start(words("second", ...holding("second")))
+    let said = ""
+    second.child.stderr!.on("data", (data: Buffer) => (said += data.toString()))
+    await until(() => said.includes("waiting for the lock of first (test, process"))
+    expect(isIn("second")()).toBe(false)
+    letGo("first")
+    expect((await first.ended).code).toBe(0)
+    await until(isIn("second"))
+    expect(owner().who).toBe("second")
+    letGo("second")
+    expect((await second.ended).code).toBe(0)
+  })
+
+  it("twenty at once: each reads and writes the same number, and none is lost", async () => {
+    writeFileSync(path.join(dir, "count"), "0")
+    const all = Array.from({ length: 20 }, (_, i) => start(words(`a${i}`, "--", "sh", "-c", `n=$(cat '${dir}/count'); sleep 0.05; echo $((n + 1)) > '${dir}/count'`)))
+    expect((await Promise.all(all.map(({ ended }) => ended))).map(({ code }) => code)).toEqual(Array(20).fill(0))
+    expect(readFileSync(path.join(dir, "count"), "utf8").trim()).toBe("20")
+  })
+
+  it.each(["SIGTERM", "SIGINT", "SIGHUP"] as const)("%s ends the command with all it started, and releases the lock", async (signal) => {
+    const { child, ended } = start(words("me", "--", "sh", "-c", `sleep 300 & echo $! > '${dir}/pid'; touch '${dir}/me.in'; wait`))
+    await until(isIn("me"))
+    child.kill(signal)
+    expect((await ended).code).toBe(128 + os.constants.signals[signal])
+    expect(existsSync(lock)).toBe(false)
+    await until(() => isGone(Number(readFileSync(path.join(dir, "pid"), "utf8"))))
+  })
+
+  it("kill -9 of the owner: the lock is taken over, which is said, but not before what it had started has ended", async () => {
+    const { end } = await killed()
+    const second = start(words("second", ...holding("second")))
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+    expect(isIn("second")(), "the command of the dead owner still runs").toBe(false)
+    end()
+    await until(isIn("second"))
+    expect(owner().who).toBe("second")
+    letGo("second")
+    const { code, said } = await second.ended
+    expect(code).toBe(0)
+    expect(said).toMatch(/took over the lock of first \(test\): its process \d+ is gone, and the primary checkout is clean/)
+    expect(existsSync(lock)).toBe(false)
+  })
+
+  it("kill -9 of the owner, and ten wait: one takes over, and there is never more than one", async () => {
+    const { end } = await killed()
+    end()
+    writeFileSync(path.join(dir, "count"), "0")
+    const all = Array.from({ length: 10 }, (_, i) => start(words(`a${i}`, "--", "sh", "-c", `n=$(cat '${dir}/count'); sleep 0.05; echo $((n + 1)) > '${dir}/count'`)))
+    const results = await Promise.all(all.map(({ ended }) => ended))
+    expect(results.map(({ code }) => code)).toEqual(Array(10).fill(0))
+    expect(results.filter(({ said }) => said.includes("took over"))).toHaveLength(1)
+    expect(readFileSync(path.join(dir, "count"), "utf8").trim()).toBe("10")
+  })
+
+  it("another one that waits was faster, between the look at the dead owner and the takeover: it keeps the lock", async () => {
+    const { end } = await killed()
+    end()
+    // The takeover asks git whether the checkout is clean. This git puts the new owner there first: the process of this test, which lives.
+    const live = JSON.stringify({ ...owner(), who: "faster", pid: process.pid, procStart: undefined, group: undefined })
+    const bin = path.join(dir, "bin")
+    mkdirSync(bin)
+    writeFileSync(path.join(bin, "git"), `#!/bin/sh\n[ "$1" = status ] && echo '${live}' > '${lock}/owner'\nPATH='${env.PATH}' exec git "$@"\n`, { mode: 0o755 })
+    const { status, stderr } = spawnSync("node", ["scripts/with-main-lock.mjs", "--who", "late", "--what", "test", "--wait", "1", "--", "touch", path.join(dir, "ran")], { cwd: work, encoding: "utf8", env: { ...env, PATH: `${bin}:${env.PATH}` } })
+    expect(status, stderr).toBe(3)
+    expect(stderr).toContain("is still held by faster")
+    expect(stderr).not.toContain("took over")
+    expect(existsSync(path.join(dir, "ran"))).toBe(false)
+    expect(readdirSync(lock)).toEqual(["owner"])
+    expect(owner().who).toBe("faster")
+  })
+
+  it.each([
+    ["a change of a tracked file", () => writeFileSync(path.join(primary, "tracked"), "2\n"), "M tracked"],
+    ["a lock of git", () => writeFileSync(path.join(primary, ".git/index.lock"), ""), ".git/index.lock"],
+  ])("kill -9 of the owner that left %s: no takeover, at once, with what to look at", async (_what, leave, named) => {
+    const { end } = await killed()
+    end()
+    leave()
+    const { status, stderr } = run(words("second", "--", "touch", path.join(dir, "ran")))
+    expect(status).toBe(3)
+    expect(stderr).toContain("was left by first (test)")
+    expect(stderr).toContain(named)
+    expect(existsSync(path.join(dir, "ran"))).toBe(false)
+    expect(owner().who).toBe("first")
+  })
+
+  it.each([
+    ["without a process, as the old snippet wrote it", "agent claim 1766860000\n"],
+    ["that is not there", null],
+    ["of another machine", JSON.stringify({ who: "far", what: "test", pid: 999_999_999, procStart: "x", host: "another-host" })],
+  ])("an owner %s is never taken over: it waits, then gives up and leaves the lock", (_what, text) => {
+    mkdirSync(lock)
+    if (text !== null) writeFileSync(path.join(lock, "owner"), text)
+    const { status, stderr } = run(["scripts/with-main-lock.mjs", "--who", "me", "--what", "test", "--wait", "1", "--", "touch", path.join(dir, "ran")])
+    expect(status).toBe(3)
+    expect(stderr).toMatch(/is still held by .+ after 1 s/)
+    expect(existsSync(path.join(dir, "ran"))).toBe(false)
+    expect(readdirSync(lock)).toEqual(text === null ? [] : ["owner"])
+  })
+
+  it("refuses to wait for itself, and a call without a command or a name", () => {
+    const inner = run(words("me", "--", "node", ...words("me", "--wait", "2", "--", "true")))
+    expect(inner).toMatchObject({ status: 3, stderr: expect.stringContaining("held for this command already") })
+    for (const args of [words("me"), words("me", "--"), ["scripts/with-main-lock.mjs", "--who", "me", "--", "true"], words("me", "--force", "--", "true")]) {
+      expect(run(args), args.join(" ")).toMatchObject({ status: 3, stderr: expect.stringContaining("Usage: ") })
+    }
+    expect(existsSync(lock)).toBe(false)
+  })
+})

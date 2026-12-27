@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+/**
+ * Runs a command under the lock over `main` (PROTOCOL §5), IN THE PRIMARY CHECKOUT, from whichever worktree it is called:
+ *
+ *   node scripts/with-main-lock.mjs --who <agent> --what <operation> -- <command> [argument ...]
+ *   node scripts/with-main-lock.mjs --who <agent> --what claim -- bash -eu -s <<'SH'
+ *   ...
+ *   SH
+ *
+ * It waits for the lock, says for whom, and gives up after 10 minutes (`--wait <seconds>`). The lock is released however the command
+ * ends. A lock whose owner was killed is taken over when the primary checkout is clean, see `scripts/lib/main-lock.mjs`.
+ *
+ * Exit code: that of the command; 128 and the number of the signal when one ended it; 3 when the command did not run.
+ */
+import { spawn } from "node:child_process"
+import os from "node:os"
+import path from "node:path"
+import { parseArgs } from "node:util"
+import { HELD, LockRefused, primaryCheckout, WAIT_MS, withMainLock } from "./lib/main-lock.mjs"
+
+const say = (line) => console.error(`with-main-lock: ${line}`)
+/** How long a command may take to end after a signal. */
+const END_MS = 10_000
+
+function options() {
+  const at = process.argv.indexOf("--")
+  const usage = "node scripts/with-main-lock.mjs --who <agent> --what <operation> [--wait <seconds>] -- <command>"
+  if (at === -1 || at === process.argv.length - 1) throw new LockRefused(`no command. Usage: ${usage}`)
+  let values
+  try {
+    ;({ values } = parseArgs({ args: process.argv.slice(2, at), options: { who: { type: "string" }, what: { type: "string" }, wait: { type: "string" } } }))
+  } catch (error) {
+    throw new LockRefused(`${error.message}. Usage: ${usage}`)
+  }
+  if (!values.who || !values.what) throw new LockRefused(`--who and --what are needed: who waits reads them. Usage: ${usage}`)
+  const waitMs = values.wait === undefined ? WAIT_MS : Number(values.wait) * 1000
+  if (!(waitMs >= 0)) throw new LockRefused("--wait takes seconds")
+  return { who: values.who, what: values.what, waitMs, command: process.argv.slice(at + 1) }
+}
+
+/** The command in a process group of its own, so that a signal reaches all it started. Resolves to the exit code. */
+function run([program, ...args], { cwd, lock, follow }) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(program, args, { cwd, stdio: "inherit", detached: true, env: { ...process.env, PWD: cwd, [HELD]: lock } })
+    const send = (signal) => {
+      try {
+        process.kill(-child.pid, signal)
+      } catch {
+        // It has ended.
+      }
+    }
+    let ended = null
+    let timer
+    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+      process.on(signal, () => {
+        if (child.pid === undefined) return
+        ended ??= signal
+        send(signal)
+        timer ??= setTimeout(() => send("SIGKILL"), END_MS)
+      })
+    }
+    child.on("error", (error) => reject(new LockRefused(`${program} did not start: ${error.message}`)))
+    child.on("exit", (code, signal) => {
+      clearTimeout(timer)
+      // What the command left running in its group would go on without the lock.
+      send("SIGTERM")
+      resolve(ended !== null || code === null ? 128 + os.constants.signals[ended ?? signal] : code)
+    })
+    if (child.pid !== undefined) follow(child.pid)
+  })
+}
+
+try {
+  const { who, what, waitMs, command } = options()
+  const primary = primaryCheckout(import.meta.dirname)
+  process.exitCode = await withMainLock({ primary, who, what, waitMs, say }, (held) => run(command, { cwd: primary, ...held }))
+} catch (error) {
+  if (!(error instanceof LockRefused)) throw error
+  say(`REFUSED: ${error.message}`)
+  process.exitCode = 3
+}

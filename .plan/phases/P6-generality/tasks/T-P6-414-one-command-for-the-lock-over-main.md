@@ -3,7 +3,7 @@ id: T-P6-414
 title: "The lock over main is taken by shell that every agent writes again, and one was left behind for 15 minutes: one command takes and releases it"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-27T19:15Z
 size: S
@@ -45,10 +45,20 @@ On 2026-12-27 a trap with a relative path after a `cd` left `.git/tsl-main.lock`
 3. `gate.mjs --merge` uses the same module. PROTOCOL and `.tasks/README.md` show only this command.
 
 ## Acceptance criteria
-- [ ] Rows: two at once, `kill -9` of the owner, a `cd` in the command, a red command
-- [ ] `tests/check-plan.test.ts` and `tests/gate.test.ts` are green before and after
-- [ ] Mutants made by hand are killed
+- [x] Rows: two at once, `kill -9` of the owner, a `cd` in the command, a red command
+- [x] `tests/check-plan.test.ts` and `tests/gate.test.ts` are green before and after
+- [x] Mutants made by hand are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T19:16Z · obj-O3-375 · ready for review
+- `scripts/lib/main-lock.mjs` holds the lock, `scripts/with-main-lock.mjs` holds it for a command, `scripts/gate.mjs --merge` uses the same module. Making the folder is still what takes the lock, so the old snippets and the sentinel work beside it.
+- The command runs IN THE PRIMARY CHECKOUT, whatever the folder of the caller, and in a process group of its own. A signal ends the group, after 10 s with `SIGKILL`.
+- Takeover: only when the owner and the group of its command are gone. The folder stays; the file `owner` is moved away, which only one of all that wait can do. A late one that gets the file of the new owner puts it back.
+- NOT CLOSED: a process killed between making the folder and writing its name leaves a lock without a process. Nobody takes it over; it is a few system calls wide.
+- New: who waits says for whom each 30 s and gives up after 10 minutes with exit 3 (`gate.mjs --merge`: refused). Before, both waited without end.
+- 21 rows. Mutants by hand: 8 of 8 killed. One, the check of the late one, lived at first; the row "another one that waits was faster" was written for it.
+- The plan commit that filed this task was made through the command from a worktree. A first try was red, undone by its script, and left no lock.
+- `pnpm check`: left to the sentinel.
