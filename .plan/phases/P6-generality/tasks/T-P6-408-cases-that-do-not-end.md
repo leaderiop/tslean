@@ -3,7 +3,7 @@ id: T-P6-408
 title: "A case that does not end waits 5 s and then 30 s, at every case: five DRT mutants hold a complete run for hours, and a user whose function does not end waits as long"
 phase: P6
 lane: drt
-status: review
+status: in-progress
 owner: obj-O7
 claimed_at: 2026-12-27T15:01Z
 size: M
@@ -151,3 +151,11 @@ A case with no answer waits the limit (5 s) and is tried again on fresh processe
 - Repaired here: the comment of `scripts/check-steps/80-drt-pr.mjs` names the new reason to fail (added to `touches`).
 - Not run: the pre-merge gate of §9.2.
 - Next: the rebase and the gate, in the train that makes the mutation results older and before the complete run.
+
+### 2026-12-27T17:42Z · obj-O7-rev-408 · joint trial with T-P6-404 and T-P6-405 → in-progress
+- Tree: tsl/O7-drt-harness-train at 79d5f50d2, on e99b6734b (T-P6-402 on O5 with T-P6-352). 66 test files: 1,009 passed, 1 failed; `drt --profile pr --pin` with `--jobs` 1 and 4: the bytes of `pr.json`.
+- **The red row is a fault of the rule, which both reviews missed.** "lanes and shards change nothing" gave `div?` 3 and no `cutShort` in one run and `div?` 4 with `cutShort` 1 in another. An answer that has arrived when the limit is looked at counts, whatever processor time it took. With the full limit the second try makes that harmless. A case with the short limit has no second try, so a DRT process that is kept waiting longer than the case needs compares it, and one that is not cuts it: the report depends on the load.
+- Shown with the short limit of 30 ms, a case of 200 ms, and the parent blocked for 1 s after the request: `timeout` without the block and an answer with it, on the Lean side and on the Node side (`/tmp/claude-1002/s/134881042551/scratchpad/rev/408/stall.test.ts`).
+- Reach: only a declaration with three confirmed endless cases, and there only a case that needs more than 0.5 s. No committed report has one.
+- Proposed: with the short limit the time is judged when the answer comes too, on both sides. Lean: a request with the short limit is sent only when it is at the head, and none behind it before its answer; then the time of the process at the answer is that of the request alone, and one above the limit is `timeout` (and `missed`). Node: the worker says in its reply what the call was given (`given` after `credit()`), and the runner compares it with a limit that is a function. Rows: the two of the file above.
+- Next: the repair on this branch, where `tsrunner.ts` has the changes of T-P6-405 too; then a review of that difference.
