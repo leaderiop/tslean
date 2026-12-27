@@ -21,6 +21,7 @@ touches:
   - ".tasks/decisions/D-35-drt-mutation-result-keys.md"
   - ".tasks/decisions/D-22-drt-mutation-report-class.md"
   - "spec/process/definitions-of-done.md"
+  - "spec/README.md"
   - "vitest.config.ts"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
