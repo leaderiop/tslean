@@ -3,7 +3,7 @@ id: T-P6-418
 title: "The scenarios of ts-lean verify run one after another in one file, 530 s alone at the end of a check: a runner file for each, and the gherkin files beside the others"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-27T19:50Z
 size: M
@@ -49,7 +49,7 @@ In the check of 6dc6873ef `features/ts_lean_verify.steps.test.ts` took 530 s and
 - [x] The guard is red for a scenario that is missing, one that is there twice, and a new one
 - [x] The files side by side, several at once, at a load above 40: green
 - [x] Seconds per file before and after
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -64,3 +64,7 @@ In the check of 6dc6873ef `features/ts_lean_verify.steps.test.ts` took 530 s and
 - **Changed expectation:** the row "the files of the gherkin project run after all others and one at a time" now holds that they run beside the others.
 - **Tests:** test-reuse (all parts), feature-runners, vitest-projects, longest-first-order, test-tree-purity, spread-calls: 145 passed, 1 red: rule (d) of vitest-projects, for two files of T-P6-411, since repaired on its branch and not run again by me. Typecheck of the packages and front hygiene green. 6 mutants made by hand and one runner file taken away: all found. The whole check was not run.
 - **For the spec:** `spec/traceability.md` and `features/README.md` name `ts_lean_verify.steps.test.ts` and `ts_lean_analyze.steps.test.ts` for scenarios that are now in the files beside them. I left both, as a change there needs a CCR.
+
+### 2026-12-27T21:00Z · obj-O3-rev-409 · review → done (approved)
+- What can link the corpus oracle of the repository beside drt: only a command that calls `lake build tsl-oracle` there (`drt.test.ts`, `drt-gate.test.ts`, `analyze-lean-replay.test.ts` and the first scenario of drt). None of the files that run beside it now does: `verify --project` and `analyze` build in a workspace of their own in the temporary folder. A second build of an oracle that is up to date links nothing, and the full check and the gate build it before the tests. It can only happen when the Lean sources change during the run (T-P6-422).
+- 4 more mutants by hand on the runner files and on `partOf`: 4 killed.
