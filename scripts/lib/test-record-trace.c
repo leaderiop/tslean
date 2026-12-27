@@ -10,7 +10,8 @@
  *   v  the view of the file system changed (mount, chroot): paths no longer mean what they meant
  *   x  started as a program          d  created as a directory                          m  put in place (rename, link: second path is the source)
  *   u  removed                       n  a socket of a network (path: `family:` and its number), or a connection to a local
- *                                       one (path: `unix:` and its address)
+ *                                       one (path: `unix:` and its address), or memory, a semaphore or a queue that is found by a
+ *                                       key or a name and has no path (`shared:`)
  *
  * A hook in Node would miss what a child process reads: the TypeScript compiler is a static Go program, Lean and Lake are
  * C++. So the calls are caught in the kernel's own interface: a seccomp filter stops only the calls below, ptrace reads
@@ -42,6 +43,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/prctl.h>
+#include <sys/ipc.h>
 #include <sys/ptrace.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -111,6 +113,8 @@ static const struct call CALLS[] = {
     {SYS_fanotify_mark, 'i', 3, 4, -1, -1}, {SYS_statfs, 'f', -1, 0, -1, -1},       {SYS_fstatfs, 'f', 0, -1, -1, -1},
     {SYS_mount, 'v', -1, 1, -1, -1},        {SYS_umount2, 'v', -1, 0, -1, -1},      {SYS_move_mount, 'v', 2, 3, -1, -1},
     {SYS_open_tree, 'v', 0, 1, -1, -1},     {SYS_chroot, 'v', -1, 0, -1, -1},       {SYS_pivot_root, 'v', -1, 0, -1, -1},
+    {SYS_shmget, 'n', -1, 0, -1, -1},       {SYS_semget, 'n', -1, 0, -1, -1},       {SYS_msgget, 'n', -1, 0, -1, -1},
+    {SYS_mq_open, 'n', -1, 0, -1, -1},
 };
 #define COUNT ((int)(sizeof CALLS / sizeof *CALLS))
 
@@ -343,6 +347,11 @@ static void enter(pid_t tid, const struct user_regs_struct *regs) {
     /* Whatever is done with a socket of a network, it was made first. Netlink asks this kernel. */
     t->path[0] = 0;
     if ((int)args[0] != AF_UNIX && (int)args[0] != AF_NETLINK) snprintf(t->path, sizeof t->path, "family:%d", (int)args[0]);
+    return;
+  }
+  if (t->call->number == SYS_shmget || t->call->number == SYS_semget || t->call->number == SYS_msgget || t->call->number == SYS_mq_open) {
+    /* Without a key it is new, for this process and its children. */
+    snprintf(t->path, sizeof t->path, "%s", t->call->number != SYS_mq_open && (int)args[0] == IPC_PRIVATE ? "" : "shared:");
     return;
   }
   if (t->call->kind == 'n') {

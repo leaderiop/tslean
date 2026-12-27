@@ -125,6 +125,31 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     expect(trace("mv a c; ls c").none).toContain("moves a folder of the repository")
   })
 
+  it("no key: a file outside the repository that is removed or moved away; what the run made there may go", () => {
+    const outside = path.join(dir, "outside")
+    const given = () => (rmSync(outside, { recursive: true, force: true }), mkdirSync(outside), writeFileSync(path.join(outside, "given"), "1\n"))
+    for (const script of ['rm "$OUTSIDE/given"', 'mv "$OUTSIDE/given" "$OWN/x"']) {
+      given()
+      expect(trace(`cat "$OUTSIDE/given"; ${script}`, { env: { OUTSIDE: outside } }), script).toMatchObject({ status: 0, none: "removes a file it did not write" })
+    }
+    given()
+    expect(trace('echo x > "$OUTSIDE/new"; mkdir "$OUTSIDE/d"; rm -r "$OUTSIDE/new" "$OUTSIDE/d"; cat "$OUTSIDE/given"', { env: { OUTSIDE: outside } })).toMatchObject({ status: 0, none: null })
+    // The kept answers of Lean are named by a hash of their inputs; a run that keeps one more may drop an old one.
+    expect(readLog(Buffer.from(["u", "0", "/tools/old", "", ""].join("\0")), { root, tools: ["/tools"] }).none).toBeNull()
+  })
+
+  // Each asks for something that is not there, so nothing stays in the kernel.
+  it.each<readonly [string, string, string | null]>([
+    ["shmget", "0x74736c, 0L, 0", "uses memory, a semaphore or a queue that other processes can find"],
+    ["semget", "0x74736c, 0, 0", "uses memory, a semaphore or a queue that other processes can find"],
+    ["msgget", "0x74736c, 0", "uses memory, a semaphore or a queue that other processes can find"],
+    ["mq_open", '"tsl-none", O_RDONLY, 0, 0L', "uses memory, a semaphore or a queue that other processes can find"],
+    // IPC_PRIVATE, of no size: refused.
+    ["shmget", "0, 0L, 01600", null],
+  ])("what processes share without a path, by the call %s with %s", (call, args, reason) => {
+    expect(calling(`SYS_${call}, ${args}`).none).toBe(reason)
+  })
+
   it("no key: git about this repository, but not about another one; the load of the machine; a connection", () => {
     git("init", "-q")
     expect(trace("git status").none).toBe("asks git about this repository")

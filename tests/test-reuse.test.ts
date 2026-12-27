@@ -166,6 +166,13 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     expect((await start(quiet)).vitest).toEqual([LEAF])
   })
 
+  it("a test that is red runs alone once, not again with the real date: vitest does that", async () => {
+    const runs = path.join(dir, "runs")
+    test(LEAF, `  fs.appendFileSync(${JSON.stringify(runs)}, "x")\n  expect(new Date().getTime()).toBeLessThan(Date.UTC(2028, 0, 1))`)
+    expect((await start({ select: (file) => file === LEAF })).vitest).toEqual([LEAF])
+    expect(readFileSync(runs, "utf8")).toBe("x")
+  })
+
   it("a file that was called red is measured again when it is repaired", async () => {
     const quiet = { select: (file: string) => file === LEAF, loadNow: () => 0 }
     await start(quiet)

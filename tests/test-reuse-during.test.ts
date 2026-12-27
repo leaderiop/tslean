@@ -19,7 +19,9 @@ describe.runIf(linux)("what a run leaves", () => {
     const count = path.join(dir, "count")
     test(LEAF, `  fs.appendFileSync(${JSON.stringify(count)}, "x")\n  expect(fs.readFileSync(${JSON.stringify(count)}, "utf8").length % 2).toBe(0)`)
     const select = (file: string) => file === LEAF
-    expect(names((await start({ select })).alone)).toEqual([LEAF])
+    const first = await start({ select })
+    expect(shape(first)).toEqual({ vitest: [LEAF], reused: [], alone: [] })
+    await first.settle(green())
     expect(readRecord(store, LEAF)).toMatchObject({ key: null })
     expect(shape(await start({ select }))).toEqual({ vitest: [LEAF], reused: [], alone: [] })
   })

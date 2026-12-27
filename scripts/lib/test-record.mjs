@@ -254,7 +254,8 @@ const THROUGH_PROC = /^\/proc\/[^/]+\/(?:task\/[^/]+\/)?(?:cwd|root|fd\/\d+)\/./
 
 /**
  * The parts of the machine every key names already (`shared`), or that belong to the process itself. Not `/dev/shm`: files like all
- * others are there.
+ * others are there. NOT SEEN: the limits of the group of processes under `/sys/fs/cgroup`. Every Node reads its own there when it
+ * starts, so that can be no reason against a key; the number of processors it may use is in the key.
  */
 const MACHINE = /^\/(?:proc|sys|dev(?!\/shm(?:\/|$)))(?:\/|$)/
 
@@ -287,6 +288,8 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
       if (dir === path.dirname(dir)) return false
     }
   }
+  /** Was it there before the run, and an input? At the end, when its state is taken, a removed one looks like one that never was. */
+  const isGiven = (file) => !isOwn(file) && !under(file, `${root}/.lake`) && !tools.some((dir) => under(file, dir))
   const look = (file, into = looks) => {
     if (isOwn(file)) return
     if (file === "/proc" && into === lists) reasons.add("lists the processes of the machine")
@@ -318,7 +321,8 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
   for (let i = 0; i + 3 < fields.length; i += 4) {
     const [operation, error, first, second] = fields.slice(i, i + 4)
     if (operation === "n") {
-      if (first.startsWith("family:") || !isOwn(first.slice("unix:".length))) reasons.add(`connects (${first})`)
+      if (first === "shared:") reasons.add("uses memory, a semaphore or a queue that other processes can find")
+      else if (first.startsWith("family:") || !isOwn(first.slice("unix:".length))) reasons.add(`connects (${first})`)
       continue
     }
     const file = path.normalize(first).replace(/(.)\/$/, "$1")
@@ -339,11 +343,11 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
         if (!isOwn(end) && under(end, root) && statSync(file, { throwIfNoEntry: false })?.isDirectory()) reasons.add("moves a folder of the repository")
       }
       // A file that is moved away is gone at the end, when its state is taken.
-      if (operation === "m" && end !== null && !isOwn(end) && under(end, root) && !under(end, `${root}/.lake`) && !existsSync(end)) reasons.add("removes a file it did not write")
+      if (operation === "m" && end !== null && isGiven(end) && !existsSync(end)) reasons.add("removes a file it did not write")
       if (operation === "w" && !isOwn(file) && end !== null) written.add(end)
       written.add(file)
     } else {
-      if (operation === "u" && error === "0" && !isOwn(file) && under(file, root) && !under(file, `${root}/.lake`)) reasons.add("removes a file it did not write")
+      if (operation === "u" && error === "0" && isGiven(file)) reasons.add("removes a file it did not write")
       look(file)
       if (end !== null) look(end)
     }
@@ -696,12 +700,12 @@ export function commitOf(root) {
 
 /**
  * Measures `file` and returns its record, or `{ file, red }` with the end of the output. The run is made under another date;
- * when only that makes it red, it is made again under the right one, and the record says that there is no key.
+ * when only that makes it red, it is made again under the right one, and the record says that there is no key. Without `again` it is made once.
  */
-export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal }) {
+export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true }) {
   let run = await runAlone({ root, file, settings, env, tracer, signal })
   let dated = null
-  if (!run.green) {
+  if (!run.green && again) {
     dated = "depends on the date"
     run = await runAlone({ root, file, settings, env, tracer, clock: false, signal })
   }

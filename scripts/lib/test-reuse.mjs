@@ -233,7 +233,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const running = new Map()
   const run = async ({ file }) => {
     running.set(file, Date.now())
-    const record = await measure({ root, file, settings: files.get(file), shared, texts, tracer, env, signal }).catch((error) => ({ red: error.message }))
+    const record = await measure({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, again: false }).catch((error) => ({ red: error.message }))
     const since = running.get(file)
     const took = Date.now() - since
     running.delete(file)
