@@ -33,7 +33,7 @@
  *   bridge        a call of a raw-checker bridge (the bridge is deleted; it cannot return)
  *   augmentation  `declare module "…tsapi…|…typescript…"`, `declare global {`, `declare namespace ts`
  *   brand-closed  (this file only) `TypeRef`/`SymbolRef`/`SignatureRef` stay the closed brand `{ readonly [<own unique symbol>]: "<Name>" }`
- *   test-seam     `probeNativeReads` anywhere in a non-test source of `packages/**`
+ *   test-seam     `probeNativeReads` or `startCheckersWith` anywhere in a non-test source of `packages/**`
  *                 except this file (the T-CHK-04 injection seam is for tests only)
  *   computed-seam a computed key built by `+`, a template or `join`, `Reflect.get` and the descriptor readers (`packages/front/**`)
  *   tsapi-namespace a `* as` import, `export *`, `import x = require` or `import()` of this module: only named imports exist, so every use of the seam is visible by name

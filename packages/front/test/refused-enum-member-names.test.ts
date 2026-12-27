@@ -71,6 +71,7 @@ describe("a panic at an enum refuses the members of its parts in other files (T-
     const read = new RegExp(`at (?:Object\\.)?${query} `)
     let reads = 0
     probeNativeReads(() => {
+      // For speed only: after the panic no other read can be the `n`-th.
       if (n > 0 && reads === n) return
       const stack = stackOfNames()
       if (!stack.includes("collectTypeDeclsOnce") || !read.test(stack)) return

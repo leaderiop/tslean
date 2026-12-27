@@ -266,6 +266,7 @@ describe("a type is at one record (T-P6-208)", () => {
     const extractWithPanic = async (n: number) => {
       let reads = 0
       probeNativeReads(() => {
+        // For speed only: after the panic no other read can be the `n`-th.
         if (n > 0 && reads === n) return
         const stack = wholeStack()
         if (!stack.includes("collectTypeDeclsOnce") || !/at (?:Object\.)?typeOfSymbol /.test(stack)) return
