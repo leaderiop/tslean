@@ -176,9 +176,10 @@ export const SETTLE_SLACK_MS = 1000
 const MAX_FAULT_LOG = 1000
 /** The shortest wait (ms) before the runner asks again how much of its budget the worker was given. */
 const RECHECK_MS = 10
-/** The ledger the worker shares with the runner: what it was given in the running phase, which phase that is, and how many timers and requests
- * the module held when the last call ended, or when the running async call began. */
-const LEDGER = { offset: 0, phase: 1, left: 2, length: 3 } as const
+/** The ledger the worker shares with the runner: what it was given in the running phase, which phase that is, how many timers and requests
+ * the module held when the last call ended (`left`) and when the running async call began (`before`), and, once a call is over, one more than
+ * the time (microseconds) it was given in all (`total`; 0: it runs). */
+const LEDGER = { offset: 0, phase: 1, left: 2, before: 3, total: 4, length: 5 } as const
 /** No phase has started on this worker. */
 const NO_PHASE = -1
 /** The two phases of a call: its run, and the settle a per-call worker adds after it. A `settle()` request (id < 0) has only the first. */
@@ -321,13 +322,16 @@ let given = 0
 let seenAt = 0
 let seenCpu = 0
 const publish = () => { store(workerData.ledger, ${LEDGER.offset}, toBig(round(given - seenCpu))) }
+let ended = true
 function beginPhase(phase) {
   given = 0
+  ended = false
   seenAt = clock()
   if (cpuClock !== null) {
     seenCpu = cpuNow()
     publish()
   }
+  store(workerData.ledger, ${LEDGER.total}, 0n)
   store(workerData.ledger, ${LEDGER.phase}, toBig(phase))
 }
 function credit() {
@@ -340,6 +344,18 @@ function credit() {
   seenCpu = cpu
   publish()
 }
+// The call is over: what it was given, once and for all (T-P6-408). The host judges it by this number, whether it asks before the reply has arrived or reads
+// the reply late, so that it makes no difference how long the host itself was kept waiting.
+function endPhase() {
+  ended = true
+  if (cpuClock === null) return undefined
+  credit()
+  const total = round(given)
+  store(workerData.ledger, ${LEDGER.total}, toBig(total + 1))
+  return total
+}
+// A call may end its worker itself.
+onProcess("exit", () => { if (!ended) endPhase() })
 // While a call waits the thread uses no processor: the beat counts that time. Unref'd: it holds nothing open, and no settle sees it.
 beatEvery(credit, BEAT_MS).unref()
 // The settle (T-RUN-03 review F1): after the user's code returned, wait until the worker holds no pending timer, immediate or I/O request, or until it was given \`ms\` (the beat counts, so to within BEAT_MS). A fault raised by anything armed in time is then reported before the reply, not lost with the worker. It looks at what is armed, not at the clock: only a timer within the poll granularity of the bound is scheduling-dependent.
@@ -366,7 +382,7 @@ async function drain() {
   while (queue.length > 0) {
     const call = queue.shift()
     // Before the phase: the host reads it for a call that has begun. Only an async call can be interrupted by a timer that was left behind.
-    if (call.async || call.services !== undefined) store(workerData.ledger, ${LEDGER.left}, toBig(pending()))
+    if (call.async || call.services !== undefined) store(workerData.ledger, ${LEDGER.before}, toBig(pending()))
     beginPhase(call.phase)
     let reply
     if (loadError !== null) {
@@ -420,9 +436,10 @@ async function drain() {
       try {
         post(message)
       } catch (failure) {
-        post({ id: call.id, runner: "uncloneable", message: describe(failure), held: message.held })
+        post({ id: call.id, runner: "uncloneable", message: describe(failure), held: message.held, given: message.given })
       }
     }
+    if (call.kind !== "settle") reply = { ...reply, given: endPhase() }
     if (holds) {
       send({ ...reply, held: true })
       beginPhase(call.settlePhase)
@@ -471,6 +488,8 @@ interface WorkerReply {
   readonly settled?: boolean
   /** Resources (timers, requests) the module still held at the settle bound. */
   readonly pending?: number
+  /** The time (microseconds) the call was given, from its start to its end. */
+  readonly given?: number
 }
 
 /** The runner's own request to a per-module worker: settle, then reply (it consumes no call id and settles no call). */
@@ -627,6 +646,11 @@ class Runner implements TsRunner {
         }
         const head = this.queue[0]
         if (head === undefined || head.id !== reply.id) return
+        if (typeof reply.given === "number" && this.watch !== null && reply.given / 1000 >= this.watch.budget) {
+          // The answer took more than the budget. It is here only because this thread did not look in time, which must not decide.
+          this.fault({ k: "timeout", ms: this.watch.budget })
+          return
+        }
         if (typeof reply.pending === "number") this.maxPending = Math.max(this.maxPending, reply.pending)
         if (reply.held === true) {
           // The call is over; its worker now settles. The outcome is kept, and only the settle is timed.
@@ -664,7 +688,9 @@ class Runner implements TsRunner {
 
   /** A worker death: during the load nothing can run, so every queued call gets it; later, the head call gets it and the rest re-run on a fresh worker. */
   private died(message: string): void {
-    const outcome: AnyOutcome = { k: "runner", cause: "died", message }
+    const total = this.held === null && this.queue[0] !== undefined && this.queue[0].id >= 0 ? this.totalOf(this.watch) : null
+    const over = total !== null && total >= this.watch!.budget
+    const outcome: AnyOutcome = over ? { k: "timeout", ms: this.watch!.budget } : { k: "runner", cause: "died", message }
     if (this.queue.length === 0) {
       // No call was running, so the module's own timer or request ended the worker after the last reply (T-P6-196). A worker the runner stops
       // itself (`close`, a recycle, a timeout) is of an older generation when its exit arrives, and never comes here.
@@ -752,6 +778,13 @@ class Runner implements TsRunner {
     })
   }
 
+  /** What the phase of `watch` was given in all (ms), when the worker has ended it. */
+  private totalOf(watch: Watch | null): number | null {
+    if (watch === null || Number(Atomics.load(this.ledger, LEDGER.phase)) !== watch.phase) return null
+    const total = Number(Atomics.load(this.ledger, LEDGER.total))
+    return total === 0 ? null : (total - 1) / 1000
+  }
+
   /** How much time (ms) the worker was given since the phase of `watch` began. Never rejects. */
   private async givenMs(watch: Watch): Promise<number> {
     const worker = this.worker as CpuReading | null
@@ -771,6 +804,7 @@ class Runner implements TsRunner {
         given = 0 // the worker is gone, and its exit is on its way
       }
     }
+    if (this.measured()) given = this.totalOf(watch) ?? given
     // One turn of the host's loop: a reply the worker posted before this answer is read before the call is judged.
     await new Promise<void>((resolve) => setTimeout(resolve, 0))
     return given
@@ -834,7 +868,8 @@ class Runner implements TsRunner {
       return
     }
     const next = this.queue[0]!
-    const begun = Number(Atomics.load(this.ledger, LEDGER.phase)) === runPhase(next.id)
+    const phase = Number(Atomics.load(this.ledger, LEDGER.phase))
+    const begun = phase === runPhase(next.id) || phase === settlePhase(next.id)
     const left = Atomics.load(this.ledger, LEDGER.left) > 0n
     if (this.served && this.held === null && next.id >= 0 && !begun) {
       // The module's own timer ended or blocked the worker between the last reply and the call that was sent since: that call was not begun, so a
@@ -844,7 +879,7 @@ class Runner implements TsRunner {
       this.recycle()
       return
     }
-    if (outcome.k === "timeout" && this.suspect === null && this.held === null && begun && canBeInterrupted(next.call) && left) {
+    if (outcome.k === "timeout" && this.suspect === null && this.held === null && begun && canBeInterrupted(next.call) && Atomics.load(this.ledger, LEDGER.before) > 0n) {
       // The call was waiting, and a timer or request that was there before it may be what blocks the worker. A call that is given a timeout is made again by
       // the gate, and an answer there would hide the block. So it is made again here: in a worker where nothing was left behind, with the same budget.
       this.suspect = this.blockOf(outcome)

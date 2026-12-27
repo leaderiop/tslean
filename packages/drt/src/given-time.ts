@@ -7,7 +7,9 @@ import * as nodeFs from "node:fs"
  * process of its own, and the system counts for it: `processTime`.
  *
  * `CaseBudget` is the limit of each case of one declaration: the full one, and a tenth of it once a few cases had no
- * answer. Which verdict such a case gets is decided afterwards (`runFunction`), in the order of the cases. */
+ * answer. Which verdict such a case gets is decided afterwards (`runFunction`), in the order of the cases. A case with the
+ * short limit has no second try. So on both sides an answer is judged by the time it took, not by whether this process saw it
+ * in time: `OracleProcess.answer`, and `given` in the reply of the TypeScript worker. */
 
 /** The kernel's unit of `utime` and `stime` in `/proc/<pid>/stat` (USER_HZ is 100 on every Linux that Node runs on). */
 const TICK_MS = 10
@@ -59,6 +61,12 @@ export function processTime(pid: number | undefined, proc = "/proc"): ProcessTim
   return { used, queued }
 }
 
+/** The processor time (ms) of all children of this process that have ended and were awaited, with theirs; `null` as above. */
+export function endedChildrenTime(proc = "/proc"): number | null {
+  const stat = readProc(`${proc}/self/stat`)
+  return stat === null ? null : stat.slice(stat.lastIndexOf(")") + 2).split(" ").slice(13, 15).reduce((sum, ticks) => sum + Number(ticks), 0) * TICK_MS
+}
+
 /** So many cases of one declaration must have the same confirmed verdict of no answer before another is cut short. */
 export const CONFIRMED_ENDLESS = 3
 /** The full limit of a case over the short one. */
@@ -78,8 +86,11 @@ export class CaseBudget {
     this.cut = cut
   }
 
+  /** Whether the next case gets the short limit. Such a case has no second try, so what it was given must be known exactly. */
+  readonly short = (): boolean => this.cut && this.unanswered >= CONFIRMED_ENDLESS
+
   /** The limit of the next case. */
-  readonly next = (): number => (this.cut && this.unanswered >= CONFIRMED_ENDLESS ? shortLimit(this.timeoutMs) : this.timeoutMs)
+  readonly next = (): number => (this.short() ? shortLimit(this.timeoutMs) : this.timeoutMs)
 
   /** The last case had no answer within its limit. */
   readonly missed = (): void => {

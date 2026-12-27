@@ -11,7 +11,7 @@ import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { DEFAULT_PATIENCE_MS, DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import { CLOCK_READ, classify, parseLeanLine, recordClassPaths, stuckText, undeclaredFields, verdictLabel } from "./compare.ts"
-import { CONFIRMED_ENDLESS, CaseBudget, processTime, shortLimit } from "./given-time.ts"
+import { CONFIRMED_ENDLESS, CaseBudget, endedChildrenTime, processTime, shortLimit } from "./given-time.ts"
 import type { ProcessTime } from "./given-time.ts"
 import { helperEnded, helperStarted } from "./helper-watch.ts"
 import { openDifferentialProbe, patienceOf } from "./probe.ts"
@@ -388,6 +388,18 @@ interface Watch {
   readonly limit: number
   readonly base: ProcessTime | null
   late: { readonly at: number; readonly time: ProcessTime } | null
+  /** The process had nothing behind this request when its time began: what it used since then is the request's. */
+  readonly alone: boolean
+}
+/** The time of ended children when the last oracle ended (`endedTime`). */
+let endedBefore: number | null = null
+/** The time that the oracle whose exit is being read had in all: the system adds it to its parent's account. Of several that
+ * ended before this process could look, the first is given the time of all. */
+function endedTime(): number {
+  const now = endedChildrenTime() ?? 0
+  const time = now - (endedBefore ?? now)
+  endedBefore = now
+  return time
 }
 /** The least wait (ms) before the time of the process is read again. */
 const RECHECK_MS = 10
@@ -409,11 +421,21 @@ export const oracleStartFailure = (answer: LeanAnswer): string | null => (answer
  * machine. A process that exits with requests pending answers the
  * head `crash`. Either way the process is replaced and the requests behind
  * the head are re-sent (answers carry no request id, so a late answer must
- * never be paired with a later request). */
+ * never be paired with a later request).
+ *
+ * A request with a short limit has no second try, so its verdict must not depend on when this process looks. It is sent
+ * alone, to a process that has answered before (the start is not its time), and the next one after its answer. What the process used from
+ * then on is what the request took, and it is read again when the answer arrives: one that took the limit or more is `div?`,
+ * like one that was stopped there. The same is done for every request that is alone. */
 export class OracleProcess {
   private child: DrtChild | null = null
   private generation = 0
   private readonly queue: Pending[] = []
+  /** How many requests of the queue the process has. */
+  private sent = 0
+  /** The process has answered; or it cannot be made to before a request with a short limit, so nobody tries. */
+  private warm = false
+  private warmable = true
   private buffer = ""
   private stderrTail = ""
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -439,6 +461,9 @@ export class OracleProcess {
 
   private start(): void {
     const gen = ++this.generation
+    endedBefore ??= endedChildrenTime()
+    this.sent = 0
+    this.warm = false
     const child = (spawn as unknown as DrtSpawn)(this.spec.command, this.spec.args, { cwd: this.spec.cwd, detached: true, stdio: ["pipe", "pipe", "pipe"] })
     // It leads a process group: what an oracle behind a proxy leaves goes with it, and it ends with this process.
     helperStarted(child.pid)
@@ -451,13 +476,13 @@ export class OracleProcess {
       this.buffer += chunk
       let nl = this.buffer.indexOf("\n")
       if (nl < 0) return
-      while (nl >= 0) {
+      while (nl >= 0 && gen === this.generation) {
         const line = this.buffer.slice(0, nl)
         this.buffer = this.buffer.slice(nl + 1)
         this.answer(parseLeanLine(line))
         nl = this.buffer.indexOf("\n")
       }
-      this.armTimer()
+      if (gen === this.generation) this.advance()
     })
     child.stderr.setEncoding("utf8")
     child.stderr.on("data", (chunk: string) => {
@@ -465,9 +490,12 @@ export class OracleProcess {
     })
     child.on("exit", (code: number | null, signal: string | null) => {
       helperEnded(child.pid)
+      const used = endedTime()
       if (gen !== this.generation) return
       this.child = null
-      if (this.queue.length > 0) this.fault({ k: "crash", detail: `oracle exited (code ${code}, signal ${signal})${this.stderrTail === "" ? "" : `: ${this.stderrTail.trim()}`}` })
+      const watch = this.watch
+      if (watch?.alone === true && watch.base !== null && used - watch.base.used >= watch.limit) this.over(watch)
+      else if (this.queue.length > 0) this.fault({ k: "crash", detail: `oracle exited (code ${code}, signal ${signal})${this.stderrTail === "" ? "" : `: ${this.stderrTail.trim()}`}` })
     })
     child.stdin.on("error", () => {
       // EPIPE after a crash: the exit handler classifies the head request.
@@ -481,11 +509,32 @@ export class OracleProcess {
     })
   }
 
-  private armTimer(): void {
+  /** The queue has another head: its time begins, and the process gets what it may have. */
+  private advance(): void {
     this.clearTimer()
-    const head = this.queue[0]
+    let head = this.queue[0]
     if (head === undefined) return
-    const watch: Watch = { limit: head.budget?.next() ?? this.timeoutMs, base: this.clock(this.child?.pid), late: null }
+    if (this.sent === 0 && !this.warm && this.warmable && head.budget?.short() === true) {
+      const probe = syncProbe("start", 0)
+      head = { line: probe.request, done: (a) => { if (a.k === "crash" || a.k === "timeout" || a.k === "stuck") this.warmable = false } }
+      this.queue.unshift(head)
+    }
+    // The account is read before the request goes out.
+    const base = this.clock(this.child?.pid)
+    this.send()
+    this.armTimer(head, base, this.sent === 1)
+  }
+
+  /** Sends the requests of the queue that the process may have now: a request with a short limit is alone with it. */
+  private send(): void {
+    const from = this.sent
+    const short = (p: Pending | undefined): boolean => p?.budget?.short() === true
+    while (this.sent < this.queue.length && (this.sent === 0 || !(short(this.queue[0]) || short(this.queue[this.sent])))) this.sent += 1
+    if (this.sent > from) this.child!.stdin.write(this.queue.slice(from, this.sent).map((p) => `${p.line}\n`).join(""))
+  }
+
+  private armTimer(head: Pending, base: ProcessTime | null, alone: boolean): void {
+    const watch: Watch = { limit: head.budget?.next() ?? this.timeoutMs, base, late: null, alone }
     this.watch = watch
     this.timer = setTimeout(() => this.judge(watch), watch.limit)
   }
@@ -506,8 +555,7 @@ export class OracleProcess {
       const left = now === null ? 0 : watch.limit - (now.used - watch.base!.used)
       // No account from the beginning: the clock on the wall is the limit.
       if (now === null || left <= 0) {
-        this.queue[0]?.budget?.missed()
-        this.fault({ k: "timeout", ms: watch.limit })
+        this.over(watch)
         return
       }
       watch.late ??= { at: performance.now(), time: now }
@@ -518,8 +566,26 @@ export class OracleProcess {
     }, 0)
   }
 
+  /** The head request has used its limit. */
+  private over(watch: Watch): void {
+    this.queue[0]?.budget?.missed()
+    this.fault({ k: "timeout", ms: watch.limit })
+  }
+
   private answer(a: LeanAnswer): void {
+    const watch = this.watch
+    if (watch?.alone === true && this.sent === 1 && watch.base !== null) {
+      // The answer is here, but it may have taken more than the limit while this process was kept from looking.
+      const now = this.clock(this.child?.pid)
+      if (now !== null && now.used - watch.base.used >= watch.limit) {
+        this.over(watch)
+        return
+      }
+    }
+    this.clearTimer()
+    this.warm = true
     const head = this.queue.shift()
+    if (head !== undefined) this.sent -= 1
     if (head === undefined) {
       // More answer lines than requests: the one-line-per-request protocol
       // is broken, so every pairing is suspect (reported as harness).
@@ -535,11 +601,8 @@ export class OracleProcess {
     this.kill()
     this.restarts += 1
     head?.done(a)
-    if (this.queue.length > 0) {
-      this.start()
-      for (const p of this.queue) this.child!.stdin.write(`${p.line}\n`)
-    }
-    this.armTimer()
+    if (this.queue.length > 0) this.start()
+    this.advance()
   }
 
   private kill(): void {
@@ -560,8 +623,8 @@ export class OracleProcess {
     if (this.child === null) this.start()
     const wasIdle = this.queue.length === 0
     const answers = lines.map((line, i) => new Promise<LeanAnswer>((done) => this.queue.push({ line, done, ...(budget !== undefined && i < budgeted ? { budget } : {}) })))
-    this.child!.stdin.write(lines.map((l) => `${l}\n`).join(""))
-    if (wasIdle) this.armTimer()
+    if (wasIdle) this.advance()
+    else this.send()
     return Promise.all(answers)
   }
 

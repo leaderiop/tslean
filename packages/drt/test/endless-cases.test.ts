@@ -8,6 +8,8 @@ import { CaseBudget, processTime } from "../src/given-time.ts"
 import type { ProcessTime } from "../src/given-time.ts"
 import { OracleProcess, functionSeed, generateCases, mergeReports, runDrt } from "../src/run.ts"
 import type { DrtFunction, DrtOptions, DrtReport } from "../src/run.ts"
+import { openTsRunner } from "../src/tsrunner.ts"
+import type { TsOutcome } from "../src/tsrunner.ts"
 
 /* T-P6-408: cases that have no end. The oracle is a shell script that is told what to do for each request, and takes its
  * time in processor time, so the rows do not depend on the load of the machine. The limits: 300 ms, 1.8 s for the retry,
@@ -17,7 +19,7 @@ const STR: TsirType = { k: "str" }
 const NUM: TsirType = { k: "num" }
 const codec = valueCodec(typeTable([]))
 /** What a side does with a case: answer, loop for ever, stop or end its own process, or answer after so many ms of processor time. */
-type Way = "ends" | "endless" | "stops" | "dies" | number
+type Way = "ends" | "endless" | "stops" | "dies" | "pauses" | number
 const chmod = chmodSync as unknown as (path: string, mode: number) => void
 
 const quote = (s: string): string => `'${s.replaceAll("'", "'\\''")}'`
@@ -28,11 +30,14 @@ spin() { used; local end=$((u + $1)); while [ $u -lt $end ]; do used; done; }
 ok='{"ok":{"int":"7"}}'
 while IFS= read -r line; do
   case "$line" in
-${ways.filter(([, way]) => way !== "ends").map(([request, way]) => `    ${quote(request)}) ${way === "endless" ? "while :; do :; done" : way === "stops" ? "kill -STOP $$" : way === "dies" ? "exit 1" : `spin ${way}; echo "$ok"`} ;;`).join("\n")}
+${ways.filter(([, way]) => way !== "ends").map(([request, way]) => `    ${quote(request)}) ${way === "endless" ? "while :; do :; done" : way === "stops" ? "kill -STOP $$" : way === "dies" ? "exit 1" : way === "pauses" ? `(sleep 1; kill -CONT $$) & kill -STOP $$; echo "$ok"` : `spin ${way}; echo "$ok"`} ;;`).join("\n")}
     *stops*) kill -STOP $$ ;;
     *sleeps*) sleep 1.5; echo "$ok" ;;
     *leaves*) sleep 0.6; exit 3 ;;
     *uses200*) spin 200; echo "$ok" ;;
+    *uses60*) spin 60; echo "$ok" ;;
+    *uses140*) spin 140; echo "$ok" ;;
+    *fails200*) spin 200; exit 3 ;;
     *tsl-drt-sync*) f="\${line#*\\"fn\\":\\"}"; echo "{\\"error\\":\\"unknown function \${f%%\\"*}\\"}" ;;
     *) echo "$ok" ;;
   esac
@@ -138,6 +143,134 @@ describe("cases with no end on the Lean side (T-P6-408, EL-COMP-009 §8.5)", () 
     expect(two).toEqual(one)
     expect(mergeReports([first, second])).toEqual(one)
   }, 240000)
+})
+
+/** Keeps this process from its event loop. */
+const block = (ms: number): void => { for (const end = performance.now() + ms; performance.now() < end; ) { /* nothing else runs here */ } }
+const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
+
+describe("a DRT process that is kept waiting changes no verdict (T-P6-408, EL-COMP-009 §8.5)", () => {
+  // The short limit is 100 ms, far from both the 60 and the 140 ms that a case takes, and from the unit of the system's account (10 ms).
+  const FULL = 1000
+  const cut = (): CaseBudget => {
+    const budget = new CaseBudget(FULL, true)
+    for (let i = 0; i < 3; i += 1) budget.missed()
+    return budget
+  }
+  const PLACES = ["nowhere", "before the request", "while the answer waits", "all the time"] as const
+  type Place = (typeof PLACES)[number]
+  /** Holds this process up for a second at `place`, around the start of `ask`. */
+  const heldUp = async <T>(place: Place, ask: () => Promise<T>): Promise<T> => {
+    if (place === "before the request") setTimeout(() => block(1000), 0)
+    if (place === "before the request") await pause(0)
+    const answer = ask()
+    if (place === "while the answer waits") {
+      await pause(20)
+      block(1000)
+    }
+    const timer = place === "all the time" ? setInterval(() => block(300), 1) : null
+    try {
+      return await answer
+    } finally {
+      if (timer !== null) clearInterval(timer)
+    }
+  }
+
+  it.each(PLACES)("the oracle, held up %s: a request below the short limit is answered, one above it is not, in any order", async (place) => {
+    const oracle = new OracleProcess(oracleOf([]), FULL)
+    try {
+      const answers = await heldUp(place, () => oracle.ask(["uses60 a", "uses140 b", "uses60 c", "uses60 d", "uses140 e", "uses60 f", "uses140 g", "uses140 last"], cut(), 7))
+      expect(answers.map((a) => a.k)).toEqual(["ok", "timeout", "ok", "ok", "timeout", "ok", "timeout", "ok"])
+      expect(answers[1]).toEqual({ k: "timeout", ms: 100 })
+    } finally {
+      oracle.close()
+    }
+  }, 60000)
+
+  it.each(PLACES)("an oracle that ends after the short limit without an answer, held up %s: the request has no end within it, one that ends before it is a crash", async (place) => {
+    const oracle = new OracleProcess(oracleOf([["at once", "dies"]]), FULL)
+    try {
+      expect((await heldUp(place, () => oracle.ask(["uses60 a", "fails200 b", "at once", "uses60 c", "fails200 d"], cut()))).map((a) => a.k)).toEqual(["ok", "timeout", "crash", "ok", "timeout"])
+    } finally {
+      oracle.close()
+    }
+  }, 60000)
+
+  it("the start of an oracle is not the time of the case that follows it", async () => {
+    const { command } = oracleOf([])
+    const text = script([]).replace("while IFS=", "spin 200\nwhile IFS=")
+    writeFileSync(command, text)
+    const oracle = new OracleProcess({ command, args: [], cwd: dir }, FULL)
+    try {
+      expect((await oracle.ask(["uses60 a", "uses140 b", "uses60 c"], cut())).map((a) => a.k)).toEqual(["ok", "timeout", "ok"])
+    } finally {
+      oracle.close()
+    }
+  }, 60000)
+
+  it.each([["at once", false], ["and waits", true]] as const)("a call above the limit that leaves a timer behind, answers %s, and is read late: made once, no fault of the module", async (_, async) => {
+    const file = join(dir, `leaves${count++}.ts`)
+    writeFileSync(file, `const used = (): number => { const { user, system } = process.threadCpuUsage(); return (user + system) / 1000 }
+const spin = (ms: number): void => { for (const end = used() + ms; used() < end; ) { /* uses the processor */ } }
+export function now(ms: number): number { setTimeout(() => {}, 60000); spin(ms); return 7 }
+export async function later(ms: number): Promise<number> { spin(ms); setTimeout(() => {}, 60000); return 7 }
+export function first(): number { return 1 }
+`)
+    const runner = openTsRunner(file, { timeoutMs: FULL, isolation: "per-module" })
+    try {
+      await runner.run([{ exportName: "first", kind: "function", async: false, args: [] }])
+      expect(await heldUp("while the answer waits", () => runner.run([{ exportName: async ? "later" : "now", kind: "function", async, args: [140], timeoutMs: cut().next }]))).toEqual([{ k: "timeout", ms: 100 }])
+      expect(runner.faults()).toEqual([])
+      expect(runner.restarts).toBe(1)
+    } finally {
+      runner.close()
+    }
+  }, 60000)
+
+  it("an oracle that cannot be asked before the case is asked for the case alone", async () => {
+    const oracle = new OracleProcess(oracleOf([["{\"fn\":\"v:tsl-drt-sync#start@0\",\"args\":[]}", "dies"]]), FULL)
+    try {
+      expect((await oracle.ask(["uses60 a", "uses200 b", "uses60 c"], cut())).map((a) => a.k)).toEqual(["ok", "timeout", "ok"])
+    } finally {
+      oracle.close()
+    }
+  }, 60000)
+
+  it.each(PLACES.flatMap((place) => [["per-module", place], ["per-call", place]] as const))("the TypeScript runner (%s), held up %s: the same", async (isolation, place) => {
+    const file = join(dir, `held${count++}.ts`)
+    writeFileSync(file, `const used = (): number => { const { user, system } = process.threadCpuUsage(); return (user + system) / 1000 }
+export function f(ms: number, exits: boolean): number { for (const end = used() + ms; used() < end; ) { /* uses the processor */ } if (exits) process.exit(3); return 7 }
+`)
+    const runner = openTsRunner(file, { timeoutMs: FULL, isolation })
+    const budget = cut()
+    const call = (ms: number, exits = false): Promise<readonly TsOutcome[]> => runner.run([{ exportName: "f", kind: "function", async: false, args: [ms, exits], timeoutMs: budget.next }])
+    try {
+      const outcomes = (await heldUp(place, () => Promise.all([call(60), call(140), call(60), call(140), call(140), call(140, true), call(60), call(1, true)]))).flat()
+      expect(outcomes.map((o) => o.k)).toEqual(["returned", "timeout", "returned", "timeout", "timeout", "timeout", "returned", "runner"])
+      expect(outcomes[1]).toEqual({ k: "timeout", ms: 100 })
+      expect(runner.faults()).toEqual([])
+    } finally {
+      runner.close()
+    }
+  }, 60000)
+
+  it.each(["lean", "node"] as const)("the report of a run that is held up again and again is that of one that is not (%s)", async (side) => {
+    const ways: Way[] = ["endless", "endless", "endless", 200, "ends", 200, "ends"]
+    const all = options([{ [side]: ways }], { maxShrinks: 0 })
+    const free = await runDrt(all)
+    expect(free.functions[0]).toMatchObject({ ok: 2, cutShort: 2 })
+    const timer = setInterval(() => block(150), 50)
+    try {
+      expect(await runDrt(all)).toEqual(free)
+    } finally {
+      clearInterval(timer)
+    }
+  }, 240000)
+
+  it("an oracle that is held up instead is given its time: nothing is cut for it", async () => {
+    const report = await run({ lean: ["endless", "endless", "endless", "pauses", "ends", 200, "pauses"] })
+    expect(report.functions[0]).toMatchObject({ ok: 3, outside: { "div?": 4 }, cutShort: 1, harness: 0 })
+  }, 120000)
 })
 
 describe("cases with no end on the Node side (T-P6-408)", () => {
