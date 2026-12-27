@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 191 |
-| `claimed` | 52 |
+| `claimed` | 51 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 3 |
-| `done` | 687 |
+| `done` | 688 |
 | `dropped` | 21 |
 | **total** | **969** |
 
@@ -898,7 +898,7 @@ Sizes: S = 430, M = 390, L = 149 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-422](phases/P6-generality/tasks/T-P6-422-the-oracle-is-linked-in-one-move.md) | Two checks at once can meet an oracle that is being linked: a drt run was red once while the oracle was linked again; the oracle appears whole or not at all | process | S |  | T-P6-415 |  | `claimed` | obj-O3-375 |
 | [T-P6-423](phases/P6-generality/tasks/T-P6-423-group-by-has-no-prototype.md) | `"toString" in v` of what `Object.groupBy` makes was proven `true`, and Node answers `false` | front | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-424](phases/P6-generality/tasks/T-P6-424-the-audited-library-is-not-replayed-again.md) | Every audit replays the 3,756 declarations of TsLean through the kernel again: a library that is the audited one, byte for byte, is taken over, and the report says so | process | M |  | T-P6-419 |  | `todo` | — |
-| [T-P6-425](phases/P6-generality/tasks/T-P6-425-one-absence-for-the-other.md) | `(s as string \| null) === null` of a `string \| undefined` was proven `true`, and Node answers `false` | front | S | ★ | — |  | `claimed` | obj-O1 |
+| [T-P6-425](phases/P6-generality/tasks/T-P6-425-one-absence-for-the-other.md) | `(s as string \| null) === null` of a `string \| undefined` was proven `true`, and Node answers `false` | front | S | ★ | — |  | `done` | obj-O1 |
 | [T-P6-426](phases/P6-generality/tasks/T-P6-426-operand-of-a-spread.md) | The operand of a spread in a list or in the arguments of a call has no place: a literal with an empty list there is refused TSL-E116, and the entries of a spread map TSL-E512 | front | M |  | T-P6-334, T-P6-396 |  | `claimed` | obj-O5 |
 | [T-P6-427](phases/P6-generality/tasks/T-P6-427-one-printer-for-node-and-lean.md) | Tests that compare Lean with Node print two different values as one word: null and undefined both `none`, NaN as a fraction, a throw as a model failure | translate | L | ★ | — |  | `claimed` | a091f9b5d6dddef27 |
 | [T-P6-428](phases/P6-generality/tasks/T-P6-428-a-negative-control-names-its-error.md) | A negative control passes for any reason: about 148 tests ask only that Lean's exit code is not 0, which a missing module, a broken import or a wrong path gives too | process | M |  | T-P6-415 |  | `claimed` | obj-O2 |
