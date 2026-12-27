@@ -3,7 +3,7 @@ id: T-P6-360
 title: "Split `translate/src/expr.ts` (4,350 lines) into one module per kind of expression, without changing one byte of output"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: obj-O2
 claimed_at: 2026-12-27T00:50Z
 size: L
@@ -93,12 +93,12 @@ ccr: CCR-EL-427
 7. `packages/translate/test/conversion-point-guard.test.ts` names a file by its last part (`path.basename`): a new `expr/stmt.ts` or `model-run/expr.ts` would get the permissions of `src/stmt.ts` or `src/expr.ts`. Name each file by its path below `src` instead, in `violationsIn` and `importViolationsIn`, with a test that a file of the same name in a directory has no permission (found by T-P6-362, whose modules have no such name and no import of `convert.ts`).
 
 ## Acceptance criteria
-- [ ] Output is byte-identical: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` then `git diff --exit-code fixtures/golden` → exit 0, and the emitted Lean text of every translator fixture is the same before and after (compare a hash per fixture, made by one script on both trees)
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
-- [ ] `pnpm typecheck:packages` exits 0
-- [ ] Every guard test and script that names the old file by path covers every new module: put a forbidden line in one new module and see the guard fail
-- [ ] No new file above about 1,000 lines and no function above about 150
-- [ ] The handoff has a table: old function → new module, for every exported name and every case. The orchestrator re-points the open tasks with it
+- [x] Output is byte-identical: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` then `git diff --exit-code fixtures/golden` → exit 0, and the emitted Lean text of every translator fixture is the same before and after (compare a hash per fixture, made by one script on both trees)
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+- [x] `pnpm typecheck:packages` exits 0
+- [x] Every guard test and script that names the old file by path covers every new module: put a forbidden line in one new module and see the guard fail
+- [x] No new file above about 1,000 lines and no function above about 150
+- [x] The handoff has a table: old function → new module, for every exported name and every case. The orchestrator re-points the open tasks with it
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -110,3 +110,101 @@ ccr: CCR-EL-427
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T00:56Z · obj-O2 · in-progress → review
+- Did: `expr.ts` (4,358 lines) is a thin entry (19 lines, the same 36 exported names) over 44 modules in `packages/translate/src/expr/`. `expr/emit.ts` has `emitExpr` and the dispatch `emitExprInner`, one function for each kind, exhaustive by type. `field` was over 150 lines and is three functions. All else is the old text: apart from the wrappers of the cases, imports, `export` and the module comments, two comments changed (they named a `case` and a place "below").
+- The move is a script (`move.mjs`, `layout.mjs`, `edit.mjs`, `build.sh`; kept in `/home/yopu/.local/state/tslean-drafts/split-360/`); a second run gives the same bytes. `iteratedList`, which T-P6-293 added, is in `iteration.ts`.
+- Old → new (242 top-level names and 23 cases of the old file, none missing):
+
+  | Case of `emitExprInner` | Function | Module of `packages/translate/src/expr/` |
+  |---|---|---|
+  | `lit` | `emitLit` | `lit.ts` |
+  | `libConst` | `emitLibConst` | `lib-const.ts` |
+  | `var` | `emitVar` | `var.ts` |
+  | `num` | `emitNum` | `num.ts` |
+  | `assumeCast` | `emitAssumeCast` | `assume-cast.ts` |
+  | `strConcat` | `emitStrConcat` | `str-concat.ts` |
+  | `eq` | `emitEq` | `eq.ts` |
+  | `not` | `emitNot` | `not.ts` |
+  | `logic` | `emitLogic` | `logic.ts` |
+  | `cond` | `emitCond` | `cond.ts` |
+  | `field` | `emitField` (its two halves: `emitChainedField`, `emitPresentField`) | `field.ts` |
+  | `call` | `emitCall` | `call.ts` |
+  | `libCall` | `emitLibCall` | `lib-call.ts` |
+  | `extCall` | `emitExtCall` | `ext-call.ts` |
+  | `object` | `emitObject` | `object.ts` |
+  | `spreadUpdate` | `emitSpreadUpdate` | `spread-update.ts` |
+  | `array` | `emitArray` | `array.ts` |
+  | `lambda` | `emitLambda` | `lambda.ts` |
+  | `typeTest` | `emitTypeTest` | `type-test.ts` |
+  | `index` | `emitIndex` | `index-read.ts` |
+  | `spreadMerge` | `emitSpreadMerge` | `spread-merge.ts` |
+  | `rel` | `emitRel` | `rel.ts` |
+  | `yieldStar`, `default` | `effect.ts#emitYieldStar`, `assertNever` | `emit.ts` |
+
+  | Module | The names of the old file it has (**bold**: exported by `expr.ts`, as before) |
+  |---|---|
+  | `absentable.ts` | `emitAbsentableRead`, `carrierAt` |
+  | `arguments.ts` | `emitArgs`, `atDeclaredError`, `refuseDroppedLocalWrite` |
+  | `assume-cast.ts` | `typedNone` |
+  | `call.ts` | `clockArgument`, `optionCallee`, `assertCalleeApplicable`, `calleeParams`, `omittedArguments`, `emitSettledCall` |
+  | `claims.ts` | `claimedContainer`, `claimedRead`, **`checksResult`**, `claimedResult`, `checkHeldRecord`, **`namedType`** |
+  | `cond.ts` | `matchedConditional`, `conditional`, `EmittedConditional`, `flatConditional`, `conditionalRungs` |
+  | `conditions.ts` | **`emitTest`**, `conditionOf`, `boolLogic` |
+  | `declared-types.ts` | `localType`, `RecordDecl`, `recordDecl`, `presentType`, `ofPresent`, `fieldNames`, `recordMember`, `fieldTypeOf`, `isOptionFieldOf`, `typeName`, `lengthRowOf`, `hasProperty`, `isBoolType`, `isNumberPayload`, `comparedType`, `TupleType`, `tupleOf`, `receiverTuple`, `MapType`, `plainObjectOf`, `mapReceiver`, `NilKind`, `chainPayload`, `isBothNils`, `bothOption`, `neverNullish`, `leanIsOption`, `assertNoNestedOption`, `isContainer`, `moduleFunctionSig`, `constLocalIndex`, `constLocals`, `initialiserOf` |
+  | `element-narrowing.ts` | `NarrowingStep`, `predicateNarrowing`, `elementNarrowing`, `kindsNarrowing`, `narrowingSteps`, `refuseNarrowing`, `contentsNarrowing`, `tagCheck`, `valueCheck`, `kindOfTag` |
+  | `emission.ts` | **`Emission`**, **`ConversionOverride`**, **`tyOf`**, **`declsOf`**, `pure`, `render`, `arg`, `numLit`, **`indentBlock`**, `bindMonadic`, `conditionalBinding`, `recordTerm`, `ascribed` |
+  | `emit.ts` | **`emitExpr`**, `emitOperand`, `typedFunctions`, `resultOf`, `emitExprInner`, **`emitExprDo`** |
+  | `eq.ts` | `optionalNumberComparison`, `nilConstKind`, `nilOperandKind`, `optionNone`, `nilableCarrier`, `typeofUnionEquality` |
+  | `fallible.ts` | **`NUM_OP_TABLE`**, **`NUM_OPS`**, **`allNumOpsCovered`**, `NO_DECLS`, **`isMonadic`**, `readsCarrierOffKind`, **`namesCarrier`**, `testedCarrier`, `holdsCarrier`, `isStringOperand` |
+  | `field.ts` | `memberFieldReceiver` |
+  | `flat-chains.ts` | **`FLAT_CHAIN_MIN`**, **`flatChains`**, **`writesLocal`**, **`thunkList`**, **`JOIN_RUN`**, `joined`, `appended`, **`someHolds`** |
+  | `held.ts` | `storedType`, `presentStored`, `storedValue`, `storedReceiver`, `claimedRecord`, `claimedPlace`, `heldRecord`, `storedRecord`, `claimsUnion`, `heldKinds`, **`ofHeldKind`**, `heldAs`, `heldType`, `testsHeldUnion`, `heldNilLands`, `assignedType`, `refuseField`, `requireField` |
+  | `index-read.ts` | **`emitIndex`** |
+  | `iteration.ts` | **`iterableList`**, **`iteratedList`**, **`iterableElem`**, `codePoints`, `mapEntries`, `setValues` |
+  | `landing.ts` | `LandingClaims`, `landingClaims`, `assertedType`, `Conditional`, `landsUnchanged`, **`checkedClaims`** |
+  | `lib-call.ts` | `ROW_RECEIVER`, `emitClockRead` |
+  | `lib-const.ts` | `undefinedDoc` |
+  | `logic.ts` | `emitLeft`, `optionNullish`, **`consumedAt`**, `nilableLogic`, `memberTest`, `nullishOf`, `chainOperands`, `flatChain`, `valueLogic`, `falsyLogic`, `falsyPart`, `landedTest` |
+  | `narrowing.ts` | `optionRef`, `narrow`, `UnionDecl`, `variantNarrowing`, `VariantNarrowing`, `classNarrowing`, `MemberNarrowing`, `memberNarrowing`, `memberNarrowed`, `refuseMemberWhole`, `narrowedVariant`, `variantsNarrowing`, `someVariants`, `narrowedKind`, `optionOfNarrowed`, `presentNarrowing`, `presentNarrowed`, `narrowedNil`, `narrowedPayload` |
+  | `optional-chain.ts` | `chainOption`, `refuseChainOfBothNils`, `emitOptionalChainCall`, `elementOptionOf`, `flattenOption` |
+  | `plain-object.ts` | `emitPlainObjectRead` |
+  | `rebinding.ts` | `emitRebinding`, `emitNilableRebinding`, `emitTakenRead`, `joinTaken` |
+  | `rel.ts` | `emitRel` |
+  | `spread-merge.ts` | `Supplier`, `emitSpreadMerge` |
+  | `str-concat.ts` | `concatenated`, **`stringPart`** |
+  | `tag-reads.ts` | `storedUnionTag`, `tagFieldComparison`, `optionTagFn`, `optionTagOf`, `emitOptionTag`, `optionRecordTag` |
+  | `tags.ts` | `GivenField`, `checkedTags`, `givenTags`, **`assignedTag`**, **`tagOfPlace`**, **`isVariantTag`**, `placeType`, `writesTag`, `MergeItem`, `MergedTag`, `TagGiver`, `mergedTag` |
+  | `truthiness.ts` | **`truthiness`**, `optionTest`, **`testDoc`** |
+  | `tuple.ts` | **`tupleProjection`**, `emitTupleRead`, `emitChainedTupleRead`, `emitTupleLiteral` |
+  | `type-relations.ts` | `sameCalls`, `sameTypeText`, `sameLeanType`, `heldTag`, **`recordTags`**, `claimedTags`, `landingRecords`, `parameterAt`, `claimsTag`, `claimsRecordTag`, `sameHeldType`, `sameShape`, `UNINTERPRETED`, `valueKind`, `claimsAnotherKind`, `claimedFunction`, `refuseKind` |
+  | `type-test.ts` | `typeofTag`, `typeofUnionOperand`, `typeofTerm`, `unionIsArrayTerm`, `instanceofDateTerm`, `typeofDecision`, `typeTestDecision` |
+
+- Import cycle: before, one of 44 files with `expr.ts` in it; now the same one with its 44 modules (88), and no second one. Inside `expr/` the only edges that close a cycle are those back into `emit.ts` (an operand is an expression). T-P6-372 breaks it.
+- Guards that name or scan the old file:
+  - `conversion-point-guard`: files are named by their path below `src` (instruction 7), with tests that a file of the same name in a directory has no permission; the permissions of `expr.ts` are given to the modules that use them, name by name.
+  - `call-callee-guard`: scans the whole of `src` (it read 7 files).
+  - `t-p5-08-adapter-boundary`, BEH-EL-025, INV-EL-021, `spec/traceability.md`: the seam `expr.ts` is `expr/call.ts`, `emit.ts`, `ext-call.ts`, `lib-call.ts` (CCR-EL-427).
+  - `.plan/mutation-scope.json` and its test list front files only: not touched, out of `touches`.
+- Acceptance (code commit, tree 0bb893c385ff, base affa3ba4d):
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → exit 0; `git diff --exit-code fixtures/golden` → exit 0; `gen-corpus-lean.mjs --check` → exit 0; `gen-loop-examples.mjs --check` → exit 0
+  - `node scripts/compare-outputs.mjs` → exit 0: `0 of 615 programs changed (outcome 0, TSIR 0, Lean 0); 0 new, 0 gone; 1 without an end on both sides; 1 with an error thrown on both sides; affa3ba4d → worktree; before 615 run, 0 from the store; after 615 run, 0 from the store`. So 613 have an output to compare. A space planted in `expr/not.ts` turns it red (1 of 1 on `fixtures/truthiness/`).
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - `pnpm typecheck:packages` → exit 0
+  - `npx vitest run --maxWorkers=4` over the 28 test files that name `expr.ts` or a module of it and the 14 guard and source-reading files (41 files, one is in both) → exit 0, 1,353 passed
+  - A forbidden line planted in `expr/plain-object.ts`, each red and naming the module: `translate-form-guard`, `builtin-facts-guard`, `declaration-lens-guard`, `id-grammar-guard`, `t-p5-08-adapter-boundary`, `conversion-point-guard` (R2, R3, import), `call-callee-guard`, `core-name-guard`, `walk-guard`, `check-builtin-ids`, `module-load-order`
+  - Largest module: `logic.ts`, 427 lines. Longest function: `emitEq`, 119.
+  - `check-front-hygiene`, `check-translate-imports`, `check-builtin-ids`, `check-plan`, `check-plan --touches-diff T-P6-360`, `check-registries`, `check-links`, `check-ccr` → exit 0
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Baseline-only: not measured (no full run).
+- Probes: the case `not` taken out of the dispatch → compile error TS2345 at `assertNever`; the planted lines and the space above.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: this entry.
+- Deviations:
+  1. §7(c) asks the implementer for the full check and the package suites on a rewiring; neither was run, on the coordinator's instruction. The reviewer runs the suite of `packages/translate`.
+  2. The claim was made at 9.5 % idle processor, below the 25 % of §14: the status was printed but not read before the claim.
+  3. The touches were amended once on `main` (affa3ba4d): `expr/places.ts` became `expr/declared-types.ts`.
+  4. The hub entry of §8.1 is not removed here: the list changes only by a plan commit, and `check-plan` refuses the `hub_exclusive` of an active task that names no hub. The change is ready and tested with this task at `done` (`tests/check-plan.test.ts` 255 passed): `git apply /home/yopu/.local/state/tslean-drafts/split-360/hub-after-merge.patch`.
+- Open: comments elsewhere in `packages/translate` still say `expr.ts#name` for names that are now in a module (`held-types.ts`, `convert.ts`, `model-run/**`, tests). Those files are outside the touches; the table resolves each.
+- Next: a task that edits a kind takes its module from the first table, and `emit.ts` only for a new kind.
