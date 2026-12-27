@@ -3,15 +3,19 @@ id: T-P6-383
 title: "The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-27T00:29Z
 size: M
 priority: normal
 depends_on: [T-P6-376]
 human_gate: null
 touches:
   - "packages/front/src/project.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/test/refused-enum-member-names.test.ts"
+  - "packages/front/test/library-container-names.test.ts"
+  - "packages/front/test/result-annotated-variant.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/panic-survivors.test.ts"
   - "packages/front/test/sweep-program-reuse.test.ts"
@@ -59,3 +63,7 @@ Measured on 2026-12-26 with a log line in `withProject` (the eight stress files 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T00:29Z · obj-O7 · todo → claimed
+- `packages/front/test/support/lower-panic-sweep.ts` is held by T-P6-279 (obj-O5) too: that task only adds entries to the list of targets, this one edits the rest. The orchestrator allows both at once.
+- Touches: `packages/front/src/tsapi.ts` (`withApi` opens the checker, not `project.ts`), and the three test files of the line under O3 "Found on the way", which walk every read that may panic.
