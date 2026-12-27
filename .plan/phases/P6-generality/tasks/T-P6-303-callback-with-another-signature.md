@@ -62,3 +62,6 @@ Both callers are type-valid with no cast: TypeScript lets a function return more
 
 ### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `depends_on` += T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.
+
+### 2026-12-27T03:02Z · obj-O1 · plan amendment (PROTOCOL §6.3)
+- The `void` half of this task (`voidCb`, the first sentence of instruction 2) is done in T-P6-262: a `void` may be any value, and a read of it is refused unless it is shown to be `undefined`. What stays here is the index and the further arguments a library gives a callback (`xs.map(g)`).
