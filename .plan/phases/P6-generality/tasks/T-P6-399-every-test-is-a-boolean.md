@@ -3,7 +3,7 @@ id: T-P6-399
 title: "A test that is not a boolean is emitted raw in a conditional spread (`...(x.o ? { b: x.o } : {})`), and Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-27T03:12Z
 size: S
@@ -88,3 +88,30 @@ Lean stops with `Option JsNum` where a `Prop` is expected, and the whole module 
 - **Mutants** (by hand, each killed by `every-test-is-a-boolean`, but the seventh by `concatenation-of-many-parts`): raw test in `emitFrom`; raw test in `emitConditionals`; no ascription; ascription also where the binding says its type; ascription of every test; `held` dropped in the reference run; wrong operand type in `flatChain`; wrong type of the left and of the right operand of a boolean `&&`; the `!` of a loop test dropped.
 - **Reference run:** the test of a conditional spread is read where it is held, as the test of `? :` is (`FROM_CLAIM` of the fixture).
 - **Deviations:** `spreadMerge` in `expr/spread-merge.ts` is shared with T-P6-341; only the two lines of the test, the type of `Conditional.test` and the two calls of `conditionalBinding` changed. The three tests that build an `if` by hand now say `decided(…)`; what they expect is unchanged. A string enum is not in the fixture (its member is refused TSL-E213 as a value there); its places were elaborated in the table. No whole suite and no `pnpm check` (§9.2).
+
+### 2026-12-27T11:22Z · obj-O6-rev-1 · review → done
+- Did: independent review; approved and merged. Two repairs in the test file, none in the code of the translator.
+- **Can a raw value reach a test?** Not past the type without a cast. The calls of `decided` were read one by one: a value whose type is a boolean (`truthiness.ts`, `str-concat.ts`), a truth term of `truthiness`, `&&` / `||` / `!` over tests, a term with `: Bool` written on it, the `or` of the strict comparisons of a `switch`, and the name an `if` over booleans is bound to. Each is a `Bool`. The source test could be got past in three ways; repair 1.
+- Repairs:
+  1. The source test now also sees `if (${…})`, `"if " + …`, `decided` imported under another name or through a namespace, and `as any` / `as never` / `as TestEmission`.
+  2. A row that throws in Node must throw in Lean (`.error (.thrown _)`); a failure of the model passed for one.
+- **ToBoolean and the late types, my own programs** (not committed): 46 functions that run on 0 to 9, and 8 calls with a string enum, an optional one and a `bigint` as parameters. 464 of 468 rows agree with Node, and the other four are the false cast below; on 2c5ee0f3d Lean rejects at least 16 of these functions, and the translator refuses 3 more. In them: `NaN`, `-0`, `0.5`, `""`, `"0"`, `"false"`, empty lists, maps, sets and functions, each optional; null apart from undefined; unions of kinds and of records; narrowing after the test; a throw at each place of a test in turn; loops, `continue`, `try`/`catch`/`finally`, async, generics, methods, recursion, patterns, a ladder of nine; six spreads with tests that throw. The only difference is a false cast (`(u as number)` of a text): a failure of the model, no other answer.
+- **The rows no one could decide:** the external members (`some`, `every`, `find`, `filter`) are opaque, and only their result is missing; the callback gets the value as it is. With those members defined in Lean by hand, 60 of 60 rows agree with Node.
+- **The reference run:** it reads the test as `? :` and `!` read theirs, with its own ToBoolean on its own values, and shares no code with the emission for it. The other branch taken there turns `model-run-forms` red.
+- Mutants of my own, 15 in the code, all killed: `NaN` truthy, `""` truthy, the nil test alone, the arms of a union always true, the branches of the stopped `&&` / `||`, no ascription of the left test, no ascription of `let _`, the declared type and not the held one, the raw test in the first form, the lines of a test dropped in either form, the branches of the second form exchanged, the test of a `&&` value negated, the falsy part always true, the other branch in the reference run. Four were killed by other tests than this task's (`many-conditional-spreads`, `model-run-forms`, `field-added-by-predicate`, `mixed-logical-condition`). Four plants in the sources, each red.
+- Gate, on the branch rebased onto 5dafb8cc3 (the suite on 51a17e56d; what `main` gained since is in the tests of `packages/front` alone):
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 348 files, 4,899 passed
+  - the static steps of §9.2 rule 3 → exit 3 (its pass)
+  - `node scripts/compare-outputs.mjs --package translate`, alone → 0 of 617 programs changed (outcome 0, TSIR 0, Lean 0); 1 new, 0 gone; on deaa481a8, and no source of a package has changed since
+  - all guards, the layer test, the adapter boundary, `vitest-projects`, `spread-calls`, `suite-record`, `mutation-scope`, `front-hygiene` → exit 0, 1,035 passed
+  - `scale-bound`, `pipeline`, `module-isolation`, `claims` and `report` of `packages/cli` → exit 0, 311 passed (311); the report digest of `verify.test.ts` → exit 0
+  - `record-tsir.mjs --check` → exit 0, 405 recordings
+  - `check-plan --touches-diff T-P6-399`, `check-registries`, `check-links`, `check-ccr` → exit 0
+  - `test-tree-purity` and `unsound-programs-open-tasks` at status `done` → exit 0 (with the guards and the project lists, 403 passed)
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Baseline-only: not measured (no full run).
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: this entry.
+- Deviations: none of my own; the author's are accepted.
+- Next: none.
