@@ -24,6 +24,7 @@ touches:
   - "packages/front/test/library-container-names.test.ts"
   - "packages/front/test/result-annotated-variant.test.ts"
   - "packages/front/test/sweep-program-reuse.test.ts"
+  - "packages/front/test/src-memo-order.test.ts"
 kpis: []
 adrs: []
 evidence: []
