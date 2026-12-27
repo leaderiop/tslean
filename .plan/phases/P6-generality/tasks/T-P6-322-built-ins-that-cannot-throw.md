@@ -11,6 +11,12 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "proof/TsLeanProofs/IterativeRoleNames.lean"
+  - "proof/TsLeanProofs/IterativeJsonDepthGuard.lean"
+  - "proof/TsLeanProofs/GroupByHead.lean"
+  - "proof/TsLeanProofs/FieldPathProject.lean"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "lean/TsLeanCorpus/**"
   - "packages/translate/src/program.ts"
   - "packages/translate/test/unknown-holder-loop.test.ts"
   - "packages/translate/test/taken-nilable-elements.test.ts"
