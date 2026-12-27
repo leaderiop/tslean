@@ -167,6 +167,23 @@ export function enterScope(limit) {
   }
 }
 
+/** How many processes the kernel has ended for memory in the group that this process is in, and which group that is; null when nobody can tell. */
+export function memoryKills() {
+  const group = /^0::(.*)$/m.exec(text("/proc/self/cgroup") ?? "")?.[1]
+  const count = group === undefined ? undefined : /^oom_kill (\d+)$/m.exec(text(path.join("/sys/fs/cgroup", group, "memory.events")) ?? "")?.[1]
+  return count === undefined ? null : `${count} in ${group}`
+}
+
+/**
+ * To ask before something runs below this process; the answer is a question for its end, true when the kernel has ended no process of the group meanwhile.
+ * Else what ran leaves no record, however green it is: it may have overlooked that its child was gone. So it is when nobody can tell, and when this process
+ * was moved to another group. A death counts for all that ran beside it.
+ */
+export function unharmedSince(kills = memoryKills) {
+  const before = kills()
+  return () => before !== null && kills() === before
+}
+
 /** Notes that this process runs the test file `file`, for the message of a run that dies. Returns what takes the note away. */
 export function noteLive(file, dir = process.env[LIVE_DIR]) {
   if (!dir) return () => {}

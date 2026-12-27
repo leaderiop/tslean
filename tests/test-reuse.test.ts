@@ -4,6 +4,7 @@ import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { readRecord, readRecords, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
+import { scoped } from "../scripts/lib/memory-scope.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
 import { DAILY_MS, dailyReason, isOfMain, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
 import { ALL, commit, DATA, dir, environment, GIT, git, green, LEAF, LEAN, linux, names, type Options, out, PACKAGE, pathWithTools, put, recorded, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
@@ -323,6 +324,61 @@ describe.runIf(linux)("a run without reuse", () => {
     expect(offReason(store)).toBeNull()
     writeFileSync(path.join(store, "OFF"), "")
     expect(offReason(store)).toContain("OFF is there")
+  })
+})
+
+describe.runIf(linux)("a test file that was live when the kernel ended a process for its memory (T-P6-444)", () => {
+  it.skipIf(scoped(1) === null)("is green and has no record, so the next check runs it again: the kernel really ends the child", () => {
+    const eats = "const all = []; const more = () => { all.push(Buffer.alloc(5e7, 1)); if (all.length < 100) setTimeout(more, 5) }; more()"
+    test(LEAF, `  spawnSync(process.execPath, ["-e", ${JSON.stringify(eats)}])\n  expect(leaf).toBe(7)`, 'import { spawnSync } from "node:child_process"\nimport { leaf } from "../src/leaf.ts"')
+    // A process of its own, as a check is one: this one here must not move into a scope.
+    const script = `
+      import { enterScope } from ${JSON.stringify(path.resolve("scripts/lib/memory-scope.mjs"))}
+      import { startReuse } from ${JSON.stringify(path.resolve("scripts/lib/test-reuse.mjs"))}
+      const scope = enterScope(Number(process.argv[1]))
+      if (scope?.inside !== true) throw new Error("no scope")
+      const { reused, alone } = await startReuse({ root: process.cwd(), directory: ${JSON.stringify(store)}, jobs: 1, select: (file) => file === ${JSON.stringify(LEAF)}, log: () => {} })
+      console.log(JSON.stringify({ reused: [...reused.keys()], alone: [...alone.keys()], died: scope.kills() > 0 }))`
+    const check = (limit: string) => {
+      const { stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", script, limit], { cwd: root, encoding: "utf8", env: environment() as NodeJS.ProcessEnv, timeout: 120_000 })
+      expect(stdout, stderr).not.toBe("")
+      return JSON.parse(stdout) as unknown
+    }
+    expect(check("1.5")).toEqual({ reused: [], alone: [LEAF], died: true })
+    expect(check("8"), "the second check runs it again").toEqual({ reused: [], alone: [LEAF], died: false })
+    expect(check("8"), "and keeps that one").toEqual({ reused: [LEAF], alone: [], died: false })
+  })
+
+  it("the others keep theirs, those that ended before and those that began after; the output says who has none and why", async () => {
+    // It is asked once for the whole run, then at the start and at the end of each file: the fifth time at the end of the second one.
+    let asked = 0
+    const kills = () => (++asked >= 5 ? "1 in here" : "0 in here")
+    expect(names((await start({ jobs: 1, kills })).alone)).toEqual(ALL)
+    expect(out).toContainEqual(expect.stringMatching(new RegExp(`${LEAF} .*no record: the kernel ended a process for its memory while it ran`)))
+    expect(out.filter((line) => line.includes("no record: "))).toHaveLength(1)
+    expect(shape(await start({ jobs: 1 }))).toEqual({ vitest: [GIT], reused: ALL.filter((file) => file !== GIT && file !== LEAF), alone: [LEAF] })
+  })
+
+  it("nobody can count the deaths, or the group is another one at the end: no file has a record", async () => {
+    let asked = 0
+    for (const unknown of [() => null, () => `0 in group ${asked++}`]) {
+      expect(names((await start({ kills: unknown })).alone)).toEqual(ALL)
+      expect(names((await start({ kills: unknown })).alone)).toEqual(ALL)
+    }
+  })
+
+  it("a daily run with such a death is not the one of the day: the next check compares again", async () => {
+    await recorded()
+    let died = false
+    const kills = () => `${died ? 1 : 0} in here`
+    const run = await start({ ofMain: true, kills })
+    died = true
+    expect(await run.settle(green())).toEqual([])
+    expect(existsSync(path.join(store, "daily.json"))).toBe(false)
+    const next = await start({ ofMain: true, kills })
+    expect(next.vitest).toBeNull()
+    await next.settle(green())
+    expect(existsSync(path.join(store, "daily.json"))).toBe(true)
   })
 })
 

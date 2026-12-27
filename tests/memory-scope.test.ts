@@ -194,6 +194,18 @@ describe("a check nobody put into a scope", () => {
     const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 30_000 })
     expect(JSON.parse(result.stdout)).toEqual([0, "SIGKILL", 1, true, true])
   })
+  it.skipIf(!HAS_SYSTEMD)("cannot say that nothing died when it was moved to another scope in between: the counts are of two groups", () => {
+    const script = `
+      import { enterScope, unharmedSince } from ${JSON.stringify(path.resolve("scripts/lib/memory-scope.mjs"))}
+      const answers = []
+      enterScope(1)
+      const [across, within] = [unharmedSince(), unharmedSince()]
+      answers.push(within())
+      enterScope(1)
+      console.log(JSON.stringify([...answers, across()]))`
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 30_000 })
+    expect(JSON.parse(result.stdout), result.stderr).toEqual([true, false])
+  })
   it.skipIf(!HAS_SYSTEMD)("is red also when its step overlooks the death of a child, and that step has no record", () => {
     const steps = path.join(dir, "steps")
     mkdirSync(steps)

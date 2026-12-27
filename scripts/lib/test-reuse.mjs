@@ -30,6 +30,7 @@ import path from "node:path"
 import { MAX_START_LOAD } from "./check-slots.mjs"
 import { canSpoil, DECLARED, declaredMark, keysOf, measureFile, startViews } from "./declared-inputs.mjs"
 import { loadsDuring, sampleLoad } from "./load-flakes.mjs"
+import { unharmedSince } from "./memory-scope.mjs"
 import { buildTracer, commitOf, dropRecord, lookUp, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./test-record.mjs"
 
 /** A little less than a day, so that a check at the same hour is not a minute too early. */
@@ -144,9 +145,10 @@ export async function eachOf(items, jobs, work) {
  * - `settle(results, { excused })`: to call with what vitest did (`resultsOf`, or null when it left no report). `excused` says that
  *   every failure was a load flake. Resolves to the reasons why the check is red although its tests may be green.
  *
- * `sayMs`: how often the log names what runs; `loadNow`: another load, for the tests. `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
+ * `sayMs`: how often the log names what runs; `loadNow` and `kills`: another load and another count of the processes ended for memory, for the tests. `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
  */
-export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED }) {
+export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills }) {
+  const unharmed = unharmedSince(kills)
   const everything = (reason, more = {}, settle = async () => []) => {
     log(`test-reuse: every test file runs in vitest: ${reason}`)
     return { vitest: null, env: more, reused: new Map(), alone: new Map(), settle }
@@ -196,7 +198,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         writeFileSync(path.join(directory, OFF), JSON.stringify({ at: new Date().toISOString(), commit: commitOf(root), differences }))
         return differences.map((what) => `A RECORD WAS WRONG, the reuse is now OFF on this machine, tell the owner: ${what}`)
       }
-      if (daily) writeFileSync(path.join(directory, DAILY), JSON.stringify({ at: now, commit: commitOf(root) }))
+      if (daily && !unharmed()) log("test-reuse: the kernel ended a process of this run for its memory: the next check of main compares again")
+      else if (daily) writeFileSync(path.join(directory, DAILY), JSON.stringify({ at: now, commit: commitOf(root) }))
       return []
     })
   }
@@ -249,7 +252,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   let views = null
   const run = async ({ file }) => {
     running.set(file, Date.now())
-    const record = await measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, again: false, declared, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
+    const record = await measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, declared, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
     const since = running.get(file)
     const took = Date.now() - since
     running.delete(file)
@@ -273,7 +276,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     alone.set(file, record.counts)
     const before = readRecords(directory, file).filter(({ memory }) => memory !== undefined).sort((a, b) => b.endedAt - a.endedAt)[0]?.memory
     if (hasGrown(record.memory, before)) log(`test-reuse: MEMORY: ${file} took ${record.memory} MiB at its peak, ${before} MiB the last time`)
-    line(file, record.counts, `${Math.round(record.ms)}ms alone${record.memory === undefined ? "" : `, ${record.memory} MiB`}${record.none === null ? "" : `, no key: ${record.none}`}`)
+    line(file, record.counts, `${Math.round(record.ms)}ms alone${record.memory === undefined ? "" : `, ${record.memory} MiB`}${record.none === null ? "" : `, no key: ${record.none}`}${record.harmed === undefined ? "" : `, no record: ${record.harmed}`}`)
   }
   // The longest first, so that none is left running at the end.
   todo.sort((a, b) => (a.ms === b.ms ? 0 : b.ms - a.ms))

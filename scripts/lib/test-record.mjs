@@ -35,7 +35,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
-import { LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
+import { LIVE_DIR, noteLive, unharmedSince, watchTree } from "./memory-scope.mjs"
 import { environment, git, installedPackages, isInstalled, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
 
 export { git, MAX_AGE_MS }
@@ -501,7 +501,8 @@ export function lookUp(dir, file, tree, keyOf, now = Date.now()) {
 }
 
 /** Keeps a green record, or one that says why there is no key. */
-export function writeRecord(dir, { looks, lists, ...rest }) {
+export function writeRecord(dir, { looks, lists, harmed, ...rest }) {
+  if (harmed !== undefined) return
   const folder = folderOf(dir, rest.file)
   mkdirSync(folder, { recursive: true })
   const list = listHash({ looks, lists })
@@ -705,11 +706,15 @@ export function commitOf(root) {
   }
 }
 
+const HARMED = "the kernel ended a process for its memory while it ran"
+
 /**
  * Measures `file` and returns its record, or `{ file, red }` with the end of the output. The run is made under another date;
- * when only that makes it red, it is made again under the right one, and the record says that there is no key. Without `again` it is made once.
+ * when only that makes it red, it is made again under the right one, and the record says that there is no key. Without `again` it is made once. With `harmed`, a reason, it is no record at
+ * all, and `writeRecord` keeps none: the file runs again.
  */
-export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true, ignores = () => false }) {
+export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true, ignores = () => false, kills }) {
+  const unharmed = unharmedSince(kills)
   let run = await runAlone({ root, file, settings, env, tracer, signal })
   let dated = null
   if (!run.green && again) {
@@ -736,7 +741,7 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
     built ? null : STALE_BUILD,
   ].filter((reason) => reason !== null)
   const record = { file, counts: run.counts, ms: run.ms, memory: run.memory, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists }
-  return { ...record, key: record.none === null ? key : null }
+  return { ...record, key: record.none === null ? key : null, ...(unharmed() ? {} : { harmed: HARMED }) }
 }
 
 /** A file system stamps with the time of the last clock tick, a few ms ago. A folder that is only there has no content to change. */

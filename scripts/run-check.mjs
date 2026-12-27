@@ -81,7 +81,7 @@ import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkJobs, runPool } from "./lib/check-pool.mjs"
 import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, slotCapacity, SlotTimeoutError } from "./lib/check-slots.mjs"
-import { describeDeath, describeUse, enterScope, LIVE_DIR, liveFiles, MEMORY_LIMITS } from "./lib/memory-scope.mjs"
+import { describeDeath, describeUse, enterScope, LIVE_DIR, liveFiles, MEMORY_LIMITS, unharmedSince } from "./lib/memory-scope.mjs"
 import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsMutation, skipsStep } from "./lib/check-profile.mjs"
 import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
@@ -407,10 +407,10 @@ async function runCheckStep(step, { reuse = true } = {}) {
   }
   if (record.note !== null) console.log(`run-check: ${name} is not recorded: ${record.note}`)
   let returned
+  const unharmed = unharmedSince()
   const status = await timed(name, async () => (returned = await step.run()))
   // Only an explicit 0 is recorded: a step that threw, returned nothing or set an exit code is not known to be green.
-  // A step may overlook that the kernel ended its child: then its green is no record.
-  record.settle(returned === 0 && !process.exitCode && (memoryScope?.kills() ?? 0) === 0)
+  record.settle(returned === 0 && !process.exitCode && unharmed())
   if (status !== 0) finish(status)
 }
 

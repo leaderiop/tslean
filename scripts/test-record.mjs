@@ -105,7 +105,7 @@ async function measureAll() {
       return
     }
     writeRecord(directory, withInputs(record, keyOf))
-    console.log(`  ${record.none === null ? "key  " : "none "} ${file} ${seconds(record.ms)}, ${record.looks.length} paths, ${record.lists.length} folders${record.none === null ? "" : `: ${record.none}`}`)
+    console.log(`  ${record.none === null ? "key  " : "none "} ${file} ${seconds(record.ms)}, ${record.looks.length} paths, ${record.lists.length} folders${record.none === null ? "" : `: ${record.none}`}${record.harmed === undefined ? "" : `, no record: ${record.harmed}`}`)
   }))
   await measuring.finally(() => views?.remove())
   console.log(`test-record: ${todo.length - red.length} measured, ${red.length} red (no record)`)
