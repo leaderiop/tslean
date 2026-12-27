@@ -3,7 +3,8 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import os from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, FRONT_SUITE, leftToTheSentinel, pick, testsNaming, unknownPaths } from "../scripts/lib/gate-rules.mjs"
+import { REGENERATED } from "../scripts/check-plan.mjs"
+import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, leftToTheSentinel, pick, testsNaming, unjudged, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 
 /** T-P6-385: the table of the gate before a merge, and its runner on fake checks in repositories of their own. */
 
@@ -143,6 +144,18 @@ describe("the table (T-P6-385)", () => {
     expect(flags(FRONT_SUITE.stress)).toEqual(["--kind suite --part stress"])
   })
 
+  it("each generated file names a check of the table, or none, and the checks it names cover the class of PROTOCOL §8 (T-P6-437)", () => {
+    const all = CHECKS.map(({ name }) => name)
+    for (const [file, name] of GENERATED) if (name !== null) expect(all, String(file)).toContain(name)
+    const artifacts = REGENERATED.map(({ glob }) => glob.replace("**", "x")).filter((file) => !file.endsWith("/TRACKER.md"))
+    expect(artifacts.length).toBeGreaterThanOrEqual(5)
+    expect(unjudged(artifacts, all)).toEqual([])
+    expect(unjudged([...artifacts, "packages/front/src/a.ts", "fixtures/README.md"], [])).toEqual(artifacts)
+    expect(unjudged([".reports/tsl/verify/report.json", ".reports/tsl/drt/pr.json"], all)).toHaveLength(2)
+    // `digest` runs inside the suite that contains it.
+    expect(unjudged(["packages/cli/test/golden/corpus.report.digest.json"], ["cli-suite"])).toEqual([])
+  })
+
   it("a changed support file runs the tests of other packages that use it, also through another support file", () => {
     const run = commandsOf("support-readers", "packages/translate/test/support/recorded-program.ts").flat()
     expect(run).toEqual(expect.arrayContaining(["packages/cli/test/clock-reads.test.ts", "packages/cli/test/analyze.test.ts"]))
@@ -262,6 +275,8 @@ const enough = [".plan/", ".tasks/", "ran", CONFIG_ROWS]
 export const unknownPaths = (paths) => real.unknownPaths(paths, CHECKS, enough)
 export const pick = (paths) => real.pick(paths, CHECKS, enough)
 export const affecting = (check, paths) => real.affecting(check, paths, CHECKS, enough)
+const generated = [["a/made-by-a", "a"], ["a/made-by-b", "b"], ["a/made-by-none", null]]
+export const unjudged = (paths, names) => real.unjudged(paths, names, generated, CHECKS)
 `
 const CHECK_PLAN = `
 import { appendFileSync, existsSync, writeFileSync } from "node:fs"
@@ -694,6 +709,30 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     expect(git(made.work, "status", "--porcelain")).toBe("")
     expect(git(made.primary, "rev-parse", "main")).toBe(made.theirs)
     expect(made.ran()).toEqual([])
+  })
+  it.each<[string, boolean]>([["a/made-by-a", true], ["a/made-by-b", false], ["a/made-by-none", false]])("a generated file that both sides changed, without a conflict: %s, merged %s", (file, merged) => {
+    const lines = (first: string, last: string): string => [first, ..."bcdefghij", last, ""].join("\n")
+    const { gate, primary, work, commit, ran } = world({ "a/x": "1", ...DONE })
+    commit(primary, { [file]: lines("a", "k") })
+    git(work, "rebase", "-q", "main")
+    commit(work, { [file]: lines("mine", "k") })
+    expect(gate().status).toBe(0)
+    const head = git(work, "rev-parse", "HEAD")
+    const theirs = commit(primary, { [file]: lines("a", "theirs") })
+    ran()
+    const { status, out } = gate("--merge")
+    if (merged) {
+      expect(out).toContain("MERGED")
+      expect(checks(ran())).toContain("a")
+      expect(readFileSync(path.join(primary, file), "utf8")).toBe(lines("mine", "theirs"))
+    } else {
+      expect([status, out]).toEqual([3, expect.stringContaining(`both changed ${file}, which a command writes`)])
+      expect([git(work, "rev-parse", "HEAD"), git(primary, "rev-parse", "main"), ran()]).toEqual([head, theirs, []])
+    }
+  })
+  it("a generated file that one side changed alone does not stop the merge", () => {
+    const { gate } = behind({ "b/x": "1" }, { "a/made-by-none": "1" })
+    expect(gate("--merge")).toEqual({ status: 0, out: expect.stringContaining("MERGED") })
   })
   it("a file no rule knows on one side only: every check of the change runs on the merged tree", () => {
     const { gate, ran } = behind({ "odd/x": "1" }, { "a/x": "1", "b/x": "1" })

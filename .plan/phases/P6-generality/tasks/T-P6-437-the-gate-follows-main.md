@@ -60,3 +60,8 @@ Every landing of code makes each other branch rebase by hand and start its gate 
 - **What this gives and what not:** nobody has to notice that main moved and start the gate again. The second gate itself is not cheap, and with landings a median of 15 minutes apart several branches that wait make each other run again. One gate for several branches together would save that; it is not part of this task.
 - **Tests:** `tests/gate.test.ts`, 68 green, 11 of them new; two old rows that wanted the refusal are gone and one now expects the merge. Eight hand mutants, all killed. The whole check was not run, and no real branch was merged with it yet.
 - **Base:** c6bc79976 (T-P6-418), because it uses `main-lock.mjs`.
+
+### 2026-12-27T21:56Z — obj-O3-375 — a generated file that both sides changed (condition of the coordinator)
+- **Did:** `GENERATED` in `scripts/lib/gate-rules.mjs` names what a command of the repository writes and the check that makes it again. When both sides changed such a file without a conflict and that check is not one of the change, or the table has none, the merge stops, with the branch as it was. None: `.reports/`, but for the generality census, `qadi.json` and the DRT mutation report.
+- **Rows:** merged when the check runs; stopped when the check exists and is not asked for, and when there is none; not stopped when one side alone changed the file; every glob of the class of PROTOCOL §8 has a check in the table.
+- **Not seen:** a generated file that nobody put on the list. A row holds the list against `REGENERATED` of check-plan; the other entries I found by reading the scripts that write.

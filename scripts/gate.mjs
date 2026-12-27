@@ -16,7 +16,8 @@
  * `--merge` refuses when a check is missing, red or out of date, and when the task is not `done`. When `main` has gained commits it
  * rebases over them and runs again what they can affect: the quick checks that read the plan, or after code the gate on the merged
  * tree (T-P6-437), with exit code 1 when that is red. What lands is always a tree the gate has judged. A person rebases when there is a
- * conflict, when `main` changed the packages to install, and when both sides changed a file no rule knows. Then, under the lock of
+ * conflict, when `main` changed the packages to install, and when both sides changed files no rule knows, or one generated file that no
+ * check of the change makes again (`GENERATED`). Then, under the lock of
  * PROTOCOL §5: the merge (fast-forward only), both trackers, their commit, `--check-trackers`.
  *
  * The stress part of the front suite, when `heavy.mjs --parts` lets the merge go without it, is started and left running. Wait for it
@@ -36,7 +37,7 @@ import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
-import { affecting, ALWAYS, CHECKS, CONFIG_ROWS, FRONT_SUITE, isPlan, leftToTheSentinel, pick, unknownPaths } from "./lib/gate-rules.mjs"
+import { affecting, ALWAYS, CHECKS, CONFIG_ROWS, FRONT_SUITE, isPlan, leftToTheSentinel, pick, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
 import { processStart } from "./lib/check-slots.mjs"
 import { LockRefused, primaryCheckout, withMainLock } from "./lib/main-lock.mjs"
 import { changesOf, waitsForStress } from "./lib/stress-lane.mjs"
@@ -327,8 +328,11 @@ async function followMain(main, gained, tasks, values, round) {
   if (round === MAX_ROUNDS) refuse(`main gained code ${MAX_ROUNDS} times while the gate ran: try again`)
   const install = gained.filter(asksForInstall)
   if (install.length > 0) refuse(`main changed ${install.join(", ")}: rebase, run pnpm install, then the gate`)
-  const both = [changedPaths(base, treeNow()), changedPaths(base, main)].map((paths) => unknownPaths(paths))
+  const [mine, theirs] = [changedPaths(base, treeNow()), changedPaths(base, main)]
+  const both = [mine, theirs].map((paths) => unknownPaths(paths))
   if (both.every((unknown) => unknown.length > 0)) refuse(`this branch changed ${both[0].join(", ")} and main ${both[1].join(", ")}, which no rule knows: rebase, look at them together, then run the gate`)
+  const made = unjudged(mine.filter((file) => theirs.includes(file)), checksOf(base, tasks, values).jobs.map(({ name }) => name))
+  if (made.length > 0) refuse(`this branch and main both changed ${made.join(", ")}, which a command writes and no check here makes again: rebase, run that command, then the gate`)
   if (known(STRESS, treeNow()).state === "running") {
     say("the stress part of the front suite reads this worktree: the rebase waits for its end")
     while (known(STRESS, treeNow()).state === "running") await setTimeout(2000)

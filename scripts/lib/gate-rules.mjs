@@ -267,6 +267,35 @@ export function leftToTheSentinel(paths, jobs) {
 /** Paths that ask for nothing beyond the checks that always run: documents, evidence, and rows of lists those checks read. */
 export const ALWAYS_IS_ENOUGH = [".plan/", ".tasks/", ".reports/", ".research/", "docs/", "spec/", "fixtures/README.md", "scripts/check-steps/README.md", CONFIG_ROWS]
 
+/**
+ * What a command of the repository writes, and the check that makes it again and compares: `null` when no check of the table does. Two changes of such
+ * a file can merge without a conflict into one that no command would write (T-P6-437). The first row that matches counts.
+ */
+export const GENERATED = [
+  ["fixtures/golden/tsir/", "outcomes"],
+  ["lean/TsLeanCorpus/", "static-steps"],
+  ["lean/TsLeanCorpus.lean", "static-steps"],
+  ["lean/TsLean/Examples/EmittedLoops.lean", "emission"],
+  ["lean/TsLean/Tests/Grid*.lean", "library"],
+  ["packages/translate/test/recorded/", "recorded-tsir"],
+  ["packages/translate/src/lean-tokens.ts", "translate-suite"],
+  ["packages/tsir/test/fixtures/mutation-catalogue/", "tsir-suite"],
+  ["packages/cli/test/golden/corpus.report.digest.json", "digest"],
+  [".reports/tsl/census/generality/", "generality-census"],
+  [".reports/tsl/census/qadi.json", "outcomes"],
+  [".reports/tsl/drt/mutation.json", "static-steps"],
+  [".reports/", null], // step 80 refuses a rise over drt/pr.json, and does not compare the file
+]
+
+/** Of the paths that both sides changed, the generated ones that none of the checks `names` makes again. */
+export function unjudged(paths, names, generated = GENERATED, checks = CHECKS) {
+  const runs = (name) => names.includes(name) || names.includes(checks.find((check) => check.name === name)?.within)
+  return paths.filter((file) => {
+    const row = generated.find(([pattern]) => matches(pattern, file))
+    return row !== undefined && !(row[1] !== null && runs(row[1]))
+  })
+}
+
 const compiled = new Map()
 function matches(pattern, file) {
   if (!compiled.has(pattern)) {
