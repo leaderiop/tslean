@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-RTM |
-> | Revision       | 1.17 |
+> | Revision       | 1.18 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Traceability Matrix |
+> | Change History | 1.18 (2026-12-27): CCR-EL-458 — T-P6-418: the four `ts_lean_*` rows of §4 name the feature file, and the tag in each row names the scenario, in the place of the runner file: a feature may have several runner files. The rows for unit tests and every link from a behavior to a scenario are as they were. |
 > | Change History | 1.17 (2026-12-27): CCR-EL-428 — T-P6-361: the BEH-EL-025 row names the seven modules `packages/front/src/lower/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/field.ts`, `expr/index-read.ts`, `expr/union-key.ts`, `expr/var.ts`, `expr/wider-record.ts` and `expr/yield-star.ts`, in the place of that file. Nothing else reaches it, and no statement changes. The BEH-EL-013 and BEH-EL-016 rows name `expr/lambda.ts` and `expr/to-string.ts`. |
 > | Change History | 1.16 (2026-12-27): CCR-EL-430 — T-P6-372: the BEH-EL-025 row gains `packages/translate/src/effect-types.ts`: what the translator's adapter says of a type or of a row, with no emission of an expression, moved out of `packages/translate/src/effect.ts` so that the conversions do not import the emission. The twenty-five core seams are the same files; `convert.ts`, `held-types.ts`, `stmt.ts` and `expr/ext-call.ts` reach the new module instead of `effect.ts`. |
 > | Change History | 1.15 (2026-12-27): CCR-EL-427 — T-P6-360: the BEH-EL-025 row names the four modules `packages/translate/src/expr.ts` was split into that reach the adapter, `expr/call.ts`, `expr/emit.ts`, `expr/ext-call.ts` and `expr/lib-call.ts`, in the place of that file. Nothing else reaches it, and no statement changes: twenty-five seams. |
@@ -148,10 +149,10 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | `tests/t-p5-08-adapter-boundary.test.ts` | BEH-EL-025 (INV-EL-021) |
 | `packages/front/test/adapter-effect.test.ts`, `effect-adapter-golden.test.ts`, `effect-row-handoff.test.ts`, `origin.test.ts` | BEH-EL-026, BEH-EL-027, BEH-EL-028 (INV-EL-022, INV-EL-023) |
 | `packages/translate/test/effect-gen-emission.test.ts`, `lean/TsLean/Tests/Effect.lean` | BEH-EL-027 (INV-EL-023) |
-| `features/ts_lean_extract.steps.test.ts` | BEH-EL-008, BEH-EL-009 (REQ-EL-011); BEH-EL-013..016 (REQ-EL-011 BDD-S52..S56, INV-EL-013..015); BEH-EL-026..028 (REQ-EL-011 BDD-S40, S66, S67, INV-EL-022, INV-EL-023) |
-| `features/ts_lean_verify.steps.test.ts` | BEH-EL-009 (REQ-EL-012 BDD-S44); the `tsl-report/1` claim levels of EL-COMP-013 (REQ-EL-012 BDD-S41..S43, S45); BEH-EL-017..020 (REQ-EL-012 BDD-S57..S61, INV-EL-016, INV-EL-017, INV-EL-003) |
-| `features/ts_lean_analyze.steps.test.ts` | BEH-EL-011 (REQ-EL-013 BDD-S46..S50, INV-EL-012); the `ts-lean report` half of BEH-EL-010 (REQ-EL-013 BDD-S51, INV-EL-011) |
-| `features/ts_lean_drt.steps.test.ts` | BEH-EL-021..024 (REQ-EL-014 BDD-S62..S65, INV-EL-018, INV-EL-019, INV-EL-020) |
+| `features/ts_lean_extract.feature`, run by `features/ts_lean_extract*.steps.test.ts` | BEH-EL-008, BEH-EL-009 (REQ-EL-011); BEH-EL-013..016 (REQ-EL-011 BDD-S52..S56, INV-EL-013..015); BEH-EL-026..028 (REQ-EL-011 BDD-S40, S66, S67, INV-EL-022, INV-EL-023) |
+| `features/ts_lean_verify.feature`, run by `features/ts_lean_verify*.steps.test.ts` | BEH-EL-009 (REQ-EL-012 BDD-S44); the `tsl-report/1` claim levels of EL-COMP-013 (REQ-EL-012 BDD-S41..S43, S45); BEH-EL-017..020 (REQ-EL-012 BDD-S57..S61, INV-EL-016, INV-EL-017, INV-EL-003) |
+| `features/ts_lean_analyze.feature`, run by `features/ts_lean_analyze*.steps.test.ts` | BEH-EL-011 (REQ-EL-013 BDD-S46..S50, INV-EL-012); the `ts-lean report` half of BEH-EL-010 (REQ-EL-013 BDD-S51, INV-EL-011) |
+| `features/ts_lean_drt.feature`, run by `features/ts_lean_drt*.steps.test.ts` | BEH-EL-021..024 (REQ-EL-014 BDD-S62..S65, INV-EL-018, INV-EL-019, INV-EL-020) |
 | `tests/tsl-census-e2e.test.ts` | TSL-C1 end to end: `scripts/tsl-census.mjs --translate` (lean-checked / lean-failed / lean-blocked attribution through the source maps) |
 
 ## §5 Acceptance scenario traceability

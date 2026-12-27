@@ -5,12 +5,14 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-00 |
-> | Revision       | 1.449 |
+> | Revision       | 1.450 |
 > | Effective Date | 2026-10-07 |
+> | Change History | 1.450 (2026-12-27): CCR-EL-458 — T-P6-418 (EL-RTM revision 1.18 §4; EL-FEAT revision 1.9): a scenario is traced to its feature file and its tag, and a runner file is named by a pattern. The scenarios of `ts-lean verify` and `ts-lean analyze` run in several files side by side; one file with all of verify took 530 s at the end of a check. No scenario, step or requirement changed. |
 > | Change History | 1.449 (2026-12-27): CCR-EL-454 — T-P6-411 (TSL-S3; ADR-EL-014, ADR-EL-015; EL-COMP-009 revision 1.44 §8.6 and §8.7, EL-COMP-013 revision 1.33 §3 and §7, EL-BEH-006 revision 1.7): nothing compared is no agreement. `ts-lean drt` printed PASS and exited 0 when it compared no case, as in 8 of the 50 corpus modules. It now says "compared n of N exported functions", and has the verdict `nothing-compared` and exit 3 when n is 0 and N is not. A PROVEN theorem about a function that was never compared carries the boundary `not-compared`. The mutation check says how many mutants were not compared and has no score without them. Three ceilings in `.reports/tsl/drt/ceilings.json` hold these numbers in both directions |
 > | Change History | 1.448 (2026-12-27): CCR-EL-462 — T-P6-425 (soundness; TSL-S2; EL-COMP-007 revision 1.56 §6): a value that may be `undefined`, at a type that admits only `null`, or the reverse, was held as the absence the type says, so Lean proved `(s as string \| null) === null` where Node answers `false`. It is refused. |
 > | Change History | 1.447 (2026-12-27): CCR-EL-459 — T-P6-423 (soundness; TSL-S2; EL-COMP-007 revision 1.55 §10): an object that `Object.groupBy` makes has no prototype, so the declaration that makes one is refused where it can get to an `in` of an `unknown` value. |
 > | Change History | 1.447 (2026-12-27): CCR-EL-459 — T-P6-421 (soundness; TSL-S2; EL-COMP-007 revision 1.55 §10): an object that `Object.groupBy` makes has no prototype, so the declaration that makes one is refused where it can get to an `in` of an `unknown` value. |
+> | Effective Date | 2026-10-07 |
 > | Effective Date | 2026-10-07 |
 > | Effective Date | 2026-10-07 |
 > | Change History | 1.446 (2026-12-27): CCR-EL-436 — T-P6-302 (soundness; TSL-S2; EL-COMP-007 revision 1.54 §9): `h = (f) => { const g = (n) => { f() }; g(1) }` runs what `h` is given, so a value read after a call of `h` has its entry `a:unwritten`. |
