@@ -93,8 +93,8 @@ describe("the table (T-P6-385)", () => {
     expect(commands.flat()).toContain(word)
   })
 
-  it("red db14dcb31, two branches green alone: what `main` gained makes the suite old", () => {
-    expect(affecting(CHECKS.find(({ name }) => name === "translate-suite")!, ["packages/translate/src/regex-term.ts"])).toHaveLength(1)
+  it("a pattern is the whole path: no other folder, no deeper one, no other character for a dot", () => {
+    for (const file of ["old/packages/front/src/a.ts", "tests/deep/a.test.ts", "tests/gate.test.tsx", "fixtures/READMEXmd", "packages/front/srcs/a.ts"]) expect(unknownPaths([file]), file).toEqual([file])
   })
 
   it("a contained check does not run beside the one that contains it, and a check that starts Lean brings the build", () => {
@@ -158,6 +158,7 @@ appendFileSync(process.env.GATE_NOTES + "/ran.txt", "end " + name + "\\n")
 process.exit(existsSync(process.env.GATE_NOTES + "/red-" + name) ? 1 : 0)
 `
 const RULES = `
+import { existsSync } from "node:fs"
 import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-rules.mjs"))}
 export const { ALWAYS, CODE, CONFIG_ROWS, isPlan } = real
 const fake = (name, ms = 0) => ["node", "fake.mjs", name, String(ms)]
@@ -166,7 +167,7 @@ export const CHECKS = [
   { name: "slow-quick", first: true, seconds: 9, when: ALWAYS, reads: CODE, run: [fake("slow-quick")], why: "w" },
   { name: "plan", first: true, seconds: 1, when: ALWAYS, run: ({ task }) => [["node", "fake.mjs", "plan", "0", task]], why: "w" },
   { name: "lean-build", seconds: 5, when: ["lean/"], run: [fake("lean-build", 200)], why: "w" },
-  { name: "a", seconds: 30, builds: true, when: ["a/"], reads: ["shared/"], run: [fake("a", 700)], why: "the reason of a" },
+  { name: "a", seconds: 30, builds: true, when: ["a/"], reads: ["shared/"], run: () => (existsSync("fake.mjs") ? [fake("a", 700)] : []), why: "the reason of a" },
   { name: "b", seconds: 20, when: ["b/"], reads: ["shared/"], run: [fake("b", 700)], why: "w" },
   { name: "shared", seconds: 20, when: ["shared/"], run: [fake("shared")], why: "w" },
   { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
@@ -334,6 +335,12 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(gate("--list").out).toMatch(/green +a: asked for/)
   })
 
+  it("runs from a folder of the worktree as from its root", () => {
+    const { dir, work } = world()
+    const there = spawnSync("node", ["../scripts/gate.mjs"], { cwd: path.join(work, "a"), encoding: "utf8", env: { ...process.env, GATE_NOTES: dir } })
+    expect(there.stdout).toContain("GREEN: 4 checks")
+  })
+
   it("refuses a worktree with an edit, a branch without a change, and a branch that names no task", () => {
     const { work, gate, ran } = world()
     writeFileSync(path.join(work, "a/x"), "edit")
@@ -477,6 +484,20 @@ describe("node scripts/gate.mjs --merge (T-P6-385)", { timeout: 120_000 }, () =>
     ran()
     expect(gate("--merge").out).toContain("MERGED")
     expect(ran()).toEqual(["start plan", "end plan", "--write locked", "--check-trackers locked"])
+  })
+
+  it("a plan commit that lands while it waits for the lock is taken in by another round", async () => {
+    const { primary, start, gate, commit } = world({ "a/x": "1", ...DONE })
+    gate()
+    const lock = path.join(primary, ".git/tsl-main.lock")
+    mkdirSync(lock)
+    const child = start("--merge")
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+    const theirs = commit(primary, { ".plan/other.md": "1" })
+    rmSync(lock, { recursive: true })
+    expect(await ended).toBe(0)
+    expect(git(primary, "rev-parse", "main~2")).toBe(theirs)
   })
 
   it("waits for a lock it did not make and leaves it alone; code that reached main meanwhile refuses the merge", async () => {

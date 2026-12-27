@@ -151,7 +151,7 @@ export const CHECKS = [
   {
     name: "translate-suite", seconds: 420, builds: true, when: ["packages/translate/src/", "packages/translate/test/", TSIR, "lean/TsLean/", "lean/TsLean.lean"], reads: ["packages/", "lean/", "proof/", "fixtures/", "spec/", "scripts/grids/", "scripts/gen-lean-tokens.mjs"],
     run: [suite("translate")],
-    why: "The suite of a package the change touches; it is built on packages/tsir and the Lean library. Red db14dcb31 was two branches green alone: the refusal of a merge after `main` has moved is its rule.",
+    why: "The suite of a package the change touches; it is built on packages/tsir and the Lean library. (Red db14dcb31, an import cycle that failed in some load orders only, could be green here.)",
   },
   {
     name: "cli-suite", seconds: 600, builds: true, when: ["packages/cli/src/", "packages/cli/test/"], reads: ["packages/", "lean/", "proof/", "fixtures/", "spec/", ".reports/", "scripts/"],

@@ -59,6 +59,7 @@ function git(cwd, ...args) {
 }
 
 const root = git(process.cwd(), "rev-parse", "--show-toplevel")
+process.chdir(root) // the table names files from here
 const records = path.resolve(root, git(root, "rev-parse", "--git-path", "tsl-gate"))
 const treeNow = () => git(root, "rev-parse", "HEAD^{tree}")
 
