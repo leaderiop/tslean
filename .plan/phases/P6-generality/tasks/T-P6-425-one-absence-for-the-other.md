@@ -23,7 +23,7 @@ touches:
   - "fixtures/README.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
-evidence: []
+evidence: ["56cdd165f", "103900077"]
 ccr: CCR-EL-462
 ---
 
