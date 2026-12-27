@@ -3,7 +3,7 @@ id: T-P6-402
 title: "The DRT mutation report has one key for all its results, and the key misses most of what a result depends on"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-27T12:15Z
 size: M
@@ -50,14 +50,29 @@ The report has one digest, over the generated corpus modules and the synthetic p
 4. The report without keys stays valid under the old rule until the next complete run.
 
 ## Acceptance criteria
-- [ ] `npx vitest run tests/drt-mutation-key.test.ts` → exit 0: for each kind of input one planted change that makes exactly the right mutants stale and one that makes none stale
-- [ ] A partial run gives the bytes of a full one on a small selection, in real Lean
-- [ ] `node scripts/drt-mutation.mjs --check-fresh` → exit 0 on the committed report without keys
-- [ ] `npx vitest run tests/drt-mutation-fresh.test.ts tests/drt-mutation-post-state.test.ts` → exit 0
-- [ ] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2)
+- [x] `npx vitest run tests/drt-mutation-key.test.ts` → exit 0: for each kind of input one planted change that makes exactly the right mutants stale and one that makes none stale
+- [x] A partial run gives the bytes of a full one on a small selection, in real Lean
+- [x] `node scripts/drt-mutation.mjs --check-fresh` → exit 0 on the committed report without keys
+- [x] `npx vitest run tests/drt-mutation-fresh.test.ts tests/drt-mutation-post-state.test.ts` → exit 0
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2)
 
 ## Out of scope
 - The complete run itself: it is made once, for T-P6-262 and T-P6-322.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T13:33Z · obj-O9 · claimed → review
+- Did: `scripts/lib/drt-mutation-key.mjs` makes the key of a result (`mutation`, `program`, `shared`); `scripts/lib/drt-mutant-run.mjs` takes over, unchanged in what it does, what decides a result, so that the rest of `scripts/drt-mutation.mjs` is an input of none. The generator repeats what is stale, `--check-fresh` compares every key, check-step 86 runs it with `--scope program`. D-35 changes D-22 M1, M3 and M5; CCR-EL-439.
+- **For the reviewer to judge:** D-35 K4 and K5 (a result that is stale only by a shared input is counted and named by step 86, not failed). `main` had 111 commits in two weeks that change a shared input.
+- Acceptance:
+  - `npx vitest run tests/drt-mutation-key.test.ts` exit 0, 31 tests: 23 plant changes and compare the keys of all 600 mutants, 8 run `main()` with the build and the gate stubbed.
+  - Real Lean, `--jobs 6`, 10 mutants: complete run 77 s; one module changed: 4 repeated in 28 s, the bytes of the complete run of 70 s (`cmp`). 5 mutants with the program's runner changed: the 4 synthetic ones repeated, same bytes.
+  - `node scripts/drt-mutation.mjs --check-fresh` exit 0 on the committed report without keys. The same report given keys in a scratch edit: exit 0, 600 keys, 1.1 MB, about 3 s from a cold start.
+  - `tests/drt-mutation-fresh.test.ts`, `-survivors`, `-survivors-nightly-baseline`, `packages/drt/test/mutation.test.ts` exit 0; `TSL_CHECK_PROFILE=local npx vitest run tests/drt-mutation-post-state.test.ts` exit 0, 45 tests (real oracles).
+  - `pnpm check`: deferred to the sentinel, not run. No complete drt-mutation run was made.
+- Probes: 46 hand mutants, 34 killed; 7 more by tests added after; 1 was redundant code and is gone. The 4 left: one keeps the text of a table line instead of its hash, one drops that text but keeps the count of lines, one was no change (`[] && x`), and one is the seed written when only synthetic mutants are repeated, which the real run above shows (1592606800).
+- Test changed: the first case of `tests/drt-mutation-fresh.test.ts` accepts a committed report with keys, so that the complete run lands alone.
+- Regenerated artifacts: unchanged.
+- Deviations: (1) EL-COMP-009 §8.7 says `tsl-drt-mutation/0`; T-P6-262 and T-P6-352 hold the file. (2) PROTOCOL §8 repeats D-22 M1, M3, M5; T-P6-385 holds it. Both need one paragraph after those merge.
+- Next: the complete run (for T-P6-262 and T-P6-322) writes all keys and removes the old rule from `checkFresh` (D-35 K6).
