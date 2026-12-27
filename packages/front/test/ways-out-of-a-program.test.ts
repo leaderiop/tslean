@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt } from "@ts-lean/tsir"
 import { EFFECT_APPLICATIONS } from "../src/adapters/effect.ts"
 import { foreignWriteAssumptions, UNWRITTEN_PREFIX } from "../src/foreign-writes.ts"
-import { extractCached, type Extraction } from "./support/extract-cache.ts"
+import { extractCached, memoInTests, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P6-302 (EL-COMP-007 §9): an object the program can write counts as given to code outside unless every use of it keeps it. The
  * fixture has one object for each way out, `gone…`, and one for each use that keeps it, `kept…`: a new kind of use belongs there. */
@@ -118,8 +118,9 @@ describe("the ways an object leaves a program (T-P6-302)", () => {
   let program!: Extraction["program"]
   let outcomes!: Extraction["outcomes"]
   let module!: TsirModule
-  beforeAll(async () => {
-    ;({ program, outcomes } = await extractCached(FIXTURE, ROOT))
+  const extracted = memoInTests(() => extractCached(FIXTURE, ROOT))
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extracted())
     module = program.modules[0]!
   })
   const notesOf = (assumptions: TsirModule["assumptions"], name: string): readonly string[] =>
