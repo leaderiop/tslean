@@ -11,6 +11,7 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "packages/front/src/call-throws.ts"
   - "packages/front/src/throws.ts"
   - "packages/front/src/effects.ts"
   - "packages/front/src/ownership/params.ts"
