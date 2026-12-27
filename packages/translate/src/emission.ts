@@ -1,4 +1,4 @@
-import type { TsirType } from "@ts-lean/tsir"
+import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { decided, paren, raw } from "./leandoc.ts"
 import type { LeanDoc, LeanTest } from "./leandoc.ts"
 import { leanNumLiteral, print } from "./print.ts"
@@ -70,6 +70,23 @@ export const render = (doc: LeanDoc): string => print(doc)
 
 /** A term as an application argument. */
 export const arg = (doc: LeanDoc): string => render(paren(doc))
+
+/** `answer`, what a test of the value `value` of `operand` is written as. Where the type of the operand decides the test, the text of the
+ * value is not in it: the operand is noted ({@link DeclarationScope.unread}), and it is no use of what the value is (`monotone.ts`). Its
+ * bindings stay in the text. */
+export function answering<E extends Emission>(operand: TsirExpr, value: Emission, answer: E, ctx: DeclarationScope): E {
+  if (!mentions(render(answer.doc), render(value.doc))) ctx.unread.add(operand)
+  return answer
+}
+
+/** Whether `text` has the term `term`, not as a part of a longer name. */
+function mentions(text: string, term: string): boolean {
+  for (let at = text.indexOf(term); at >= 0; at = text.indexOf(term, at + 1)) {
+    if (!NAME_PART.test(text[at - 1] ?? "") && !NAME_PART.test(text[at + term.length] ?? "")) return true
+  }
+  return false
+}
+const NAME_PART = /[\p{L}\p{N}_.'!?]/u
 
 /** A numeric literal as a `JsNum` term (lean/TsLean/Num.lean): an integral
  * value is `JsNum.int n` (decimal digits, so `1e21` is not printed as

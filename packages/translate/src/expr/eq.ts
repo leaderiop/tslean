@@ -1,7 +1,7 @@
 import { isUnknownType } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
-import { arg, bindMonadic, declsOf, pure } from "../emission.ts"
+import { answering, arg, bindMonadic, declsOf, pure } from "../emission.ts"
 import type { Emission } from "../emission.ts"
 import { binop, ident, raw } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
@@ -42,7 +42,10 @@ export function emitEq(expr: Extract<TsirExpr, { readonly k: "eq" }>, ctx: Decla
   const l = rawSide(left)
   const r = rawSide(right)
   const bindings = [...l.bindings, ...r.bindings]
-  const truth = (same: boolean): Emission => ({ bindings, doc: ident(same !== expr.negate ? "true" : "false") })
+  const truth = (same: boolean): Emission => {
+    const answer: Emission = { bindings, doc: ident(same !== expr.negate ? "true" : "false") }
+    return answering(expr.l, l, answering(expr.r, r, answer, ctx), ctx)
+  }
   if (lNil !== undefined || rNil !== undefined) {
     if (lNil !== undefined && rNil !== undefined) return truth(lNil === rNil)
     const nil = (rNil ?? lNil) as NilKind

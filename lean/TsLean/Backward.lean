@@ -83,7 +83,7 @@ open Lean.Order in
 /-- `settle` is monotone in the call it settles, so a backward function may
 call itself (or its mutual partners) under `partial_fixpoint`. -/
 @[partial_fixpoint_monotone]
-theorem monotone_settle {γ : Type} [PartialOrder γ]
+theorem monotone_settle {γ : Sort w} [PartialOrder γ]
     (m : γ → JsResult (ε × P) (α × P)) (hm : monotone m) :
     monotone (fun g => (settle (m g) : JsResult ε' (Except (ε × P) (α × P)))) := by
   intro g₁ g₂ hg
@@ -92,7 +92,7 @@ theorem monotone_settle {γ : Type} [PartialOrder γ]
 open Lean.Order in
 /-- `lift` is monotone in the computation it lifts. -/
 @[partial_fixpoint_monotone]
-theorem monotone_lift {γ : Type} [PartialOrder γ]
+theorem monotone_lift {γ : Sort w} [PartialOrder γ]
     (m : γ → JsResult ε α) (post : P) (hm : monotone m) :
     monotone (fun g => lift (m g) post) := by
   intro g₁ g₂ hg

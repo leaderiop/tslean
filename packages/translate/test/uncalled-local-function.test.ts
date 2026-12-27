@@ -107,7 +107,9 @@ describe("a local function no use of which fixes its type (T-P6-169)", () => {
   it("the function carries its declared type, and one whose type a use fixes keeps its text", async () => {
     const { text, names } = await fixture()
     // `uncalledSibling`: the second of its two functions is fixed by a use, which says nothing of the first.
-    const expected = (name: string): readonly boolean[] => (name === "uncalledSibling" ? [true, false] : [!name.startsWith("fixed")])
+    // T-P6-358: a local that holds a function the caller gave, and that nothing reads, is not in the text.
+    const takenOut = ["fixedParameter", "fixedConditionalParameter"]
+    const expected = (name: string): readonly boolean[] => (takenOut.includes(name) ? [] : name === "uncalledSibling" ? [true, false] : [!name.startsWith("fixed")])
     expect(Object.fromEntries(names.map((name) => [name, ascribed(text, name).map((t) => t !== undefined)]))).toEqual(Object.fromEntries(names.map((name) => [name, expected(name)])))
     expect(["uncalled", "uncalledOption", "uncalledVoid", "throwsMember", "throwsInTry"].map((name) => ascribed(text, name)[0])).toEqual([
       "(TsLean.JsNum → TsLean.JsResult ε TsLean.JsNum)",

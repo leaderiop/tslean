@@ -9,7 +9,8 @@ import { print } from "./print.ts"
 import { mangleIdent } from "./names.ts"
 import type { DeclRefusal, ProgramIndex } from "./program.ts"
 import { assignedOuterLocals } from "./loops.ts"
-import type { LeanNames } from "./lean-names.ts"
+import { asksHolder, withoutDeadFunctions } from "./dead-functions.ts"
+import type { DeclarationNames, LeanNames } from "./lean-names.ts"
 import { declarationScope, errorTypeOf, writtenBackOf } from "./scope.ts"
 import type { ErrorType } from "./scope.ts"
 import { refuse } from "./refusal.ts"
@@ -55,6 +56,11 @@ export interface FunctionEmission {
   readonly invented: readonly string[]
   /** What the text of each expression adds (T-P6-429). */
   readonly operations: readonly SourceOperation[]
+  /** The function the lines are made of, its locals renamed, with the operands whose value is not in them ({@link DeclarationScope.unread})
+   * and the conditionals that are a step of them ({@link DeclarationScope.chosenByStep}). */
+  readonly source: TsirFunction
+  readonly unread: ReadonlySet<TsirExpr>
+  readonly chosenByStep: ReadonlySet<TsirExpr>
 }
 
 /** A constant that reads one whose value the reference run cannot tell (the verdict `blocked`, T-P6-209): the constants on the
@@ -74,85 +80,105 @@ export interface ConstantEmission {
   readonly unproven?: UnprovenRead
 }
 
+const NONE: ReadonlySet<TsirExpr> = new Set()
+
 /** Emit one function. Recursive functions (self or mutual) carry the
  * `partial_fixpoint` clause after the body and no termination evidence. */
 export function emitFunction(source: TsirFunction, recursive: boolean, program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): FunctionEmission {
   // Every local is emitted under a name no visible binding shares (T-P0-58).
-  const names = lean.forDeclaration(source.id as string)
-  const fn = names.source as TsirFunction
-  // The effect summary is the ownership contract the translator consumes (T-P3-08, T-OUT-03, spec 007 §4): a write
-  // into a parameter's value is an update the caller observes in JavaScript, which a forward `def` returning only the
-  // result would drop. A function whose every written parameter is proven uniquely owned (and does not escape) is
-  // emitted in BACKWARD mode (`backward-mode.ts`): it returns the parameters with the result and on the throw
-  // channel. Any other producer of a written parameter gets a loud refusal (`TSL-E501`, and `TSL-E507` for its
-  // users), never a silent forward def. (`mutatesCaptures` is not consulted: the front-end sets it for any local
-  // reassignment, and R-Capture is enforced at lowering, TSL-E302.)
-  const mode = backwardModeOf(fn)
-  if (mode.k === "refused") refuse("TSL-E501", mode.detail)
-  const mutated = mode.k === "backward" ? mode.mutated : []
-  // A lambda that can throw carries the post-state at its creation: refused when a write can come after it.
-  if (mode.k === "backward") refuseLateWriteLambdas(fn, mutated, program)
-  // The locals a call of a backward function writes back to (the caller's `let mut`s), and the parameters among them:
-  // a parameter the function writes back to but does not return would lose the update to its own caller.
-  const writtenBack = writtenBackOf(fn, program)
-  for (const p of fn.params) {
-    if (writtenBack.has(String(p.id)) && !mutated.includes(String(p.id))) {
-      refuse("TSL-E501", `passes its parameter \`${p.name}\` (${String(p.id)}) at a mutated position of a backward function, but is not itself a backward function over it: the update would not reach its caller (spec 007 §4)`)
+  const own = lean.forDeclaration(source.id as string)
+  const used = withoutDeadFunctions(own.source as TsirFunction, program)
+  // A local that is only asked for what its type decides (`typeof g === "function"`) is not in the text of the test, which a first
+  // emission shows; its names are thrown away.
+  const asked = asksHolder(used, program) ? probe(used) : NONE
+  return emitted({ ...own, source: asked.size === 0 ? used : withoutDeadFunctions(used, program, asked) })
+
+  /** The operands the text of `fn` does not have. A function that is refused is refused by its real emission, which takes its names. */
+  function probe(fn: TsirFunction): ReadonlySet<TsirExpr> {
+    let names = 0
+    try {
+      return emitted({ ...own, source: fn, fresh: (base) => `${base}_probe${++names}`, invented: new Set() }).unread
+    } catch {
+      return NONE
     }
   }
-  // A parameter the body reassigns (`n = n - 1`) is a JS local: it becomes a
-  // `let mut` copy (a Lean parameter is immutable). So is a parameter a backward call writes back to, and each
-  // mutated parameter (rebound at entry, the value the function returns).
-  const paramNames = new Set(fn.params.map((p) => names.local(String(p.id)) || p.name))
-  const reassigned = assignedOuterLocals(fn.body, names.local, (call) => writeBacksOf(call, program)).filter((name) => paramNames.has(name))
-  const mutatedNames = mutated.map((id) => names.local(id) || fn.params.find((p) => String(p.id) === id)!.name)
-  // Invented names avoid every name of the declaration (T-P2-40): `names.fresh`.
-  const scope = declarationScope(names, program, lean, flowContext, EMITTERS)
-  refuseVoidReads(fn, program.facts.types)
-  const { backward } = scope
-  const kind = errorTypeOf(fn, program.fixedError(fn.id as string), program.meetsFunctionField(fn.id as string))
-  const params = fn.params.map((p) => {
-    const name = names.local(String(p.id)) || p.name
-    scope.locals.set(String(p.id), p.type)
-    return { name, text: `(${mangleIdent(name)} : ${tyOf(p.type, scope)})` }
-  })
-  // A function that reads the clock takes the reads of its run first (T-P6-60): every theorem about it quantifies over them.
-  const binder = `${kind === "generic" ? "{ε : Type} " : ""}${scope.clock === null ? "" : `(${scope.clock.name} : TsLean.JsDate.Clock) `}`
-  const resultType = tyOf(fn.result, scope)
-  const signature = backward === null
-    ? `def ${lean.site(fn.id as string)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${scope.errName} ${resultType} :=`
-    : `def ${lean.site(fn.id as string)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${scope.errName} (${resultType} × ${backward.postType}) :=`
-  const lines: string[] = [signature.replace(/ +:/, " :")]
-  // The end of the body, where control can reach it: forward, the unreachable-end failure (or nothing for a void
-  // body); backward, a void body completes with `((), post)`.
-  const closing = (): readonly string[] => {
-    if (backward === null) return unreachableEnd(fn.body, fn.result)
-    if (!completesNormally(fn.body)) return []
-    if (isNilType(fn.result) || fn.result.k === "void" || isOptionType(fn.result)) return [`pure (${isOptionType(fn.result) ? "none" : "()"}, ${postTerm(backward, scope)})`]
-    return ["TsLean.failModel TsLean.ModelError.unsupported"]
+
+  function emitted(names: DeclarationNames): FunctionEmission {
+    const fn = names.source as TsirFunction
+    // The effect summary is the ownership contract the translator consumes (T-P3-08, T-OUT-03, spec 007 §4): a write
+    // into a parameter's value is an update the caller observes in JavaScript, which a forward `def` returning only the
+    // result would drop. A function whose every written parameter is proven uniquely owned (and does not escape) is
+    // emitted in BACKWARD mode (`backward-mode.ts`): it returns the parameters with the result and on the throw
+    // channel. Any other producer of a written parameter gets a loud refusal (`TSL-E501`, and `TSL-E507` for its
+    // users), never a silent forward def. (`mutatesCaptures` is not consulted: the front-end sets it for any local
+    // reassignment, and R-Capture is enforced at lowering, TSL-E302.)
+    const mode = backwardModeOf(fn)
+    if (mode.k === "refused") refuse("TSL-E501", mode.detail)
+    const mutated = mode.k === "backward" ? mode.mutated : []
+    // A lambda that can throw carries the post-state at its creation: refused when a write can come after it.
+    if (mode.k === "backward") refuseLateWriteLambdas(fn, mutated, program)
+    // The locals a call of a backward function writes back to (the caller's `let mut`s), and the parameters among them:
+    // a parameter the function writes back to but does not return would lose the update to its own caller.
+    const writtenBack = writtenBackOf(fn, program)
+    for (const p of fn.params) {
+      if (writtenBack.has(String(p.id)) && !mutated.includes(String(p.id))) {
+        refuse("TSL-E501", `passes its parameter \`${p.name}\` (${String(p.id)}) at a mutated position of a backward function, but is not itself a backward function over it: the update would not reach its caller (spec 007 §4)`)
+      }
+    }
+    // A parameter the body reassigns (`n = n - 1`) is a JS local: it becomes a
+    // `let mut` copy (a Lean parameter is immutable). So is a parameter a backward call writes back to, and each
+    // mutated parameter (rebound at entry, the value the function returns).
+    const paramNames = new Set(fn.params.map((p) => names.local(String(p.id)) || p.name))
+    const reassigned = assignedOuterLocals(fn.body, names.local, (call) => writeBacksOf(call, program)).filter((name) => paramNames.has(name))
+    const mutatedNames = mutated.map((id) => names.local(id) || fn.params.find((p) => String(p.id) === id)!.name)
+    // Invented names avoid every name of the declaration (T-P2-40): `names.fresh`.
+    const scope = declarationScope(names, program, lean, flowContext, EMITTERS)
+    refuseVoidReads(fn, program.facts.types)
+    const { backward } = scope
+    const kind = errorTypeOf(fn, program.fixedError(fn.id as string), program.meetsFunctionField(fn.id as string))
+    const params = fn.params.map((p) => {
+      const name = names.local(String(p.id)) || p.name
+      scope.locals.set(String(p.id), p.type)
+      return { name, text: `(${mangleIdent(name)} : ${tyOf(p.type, scope)})` }
+    })
+    // A function that reads the clock takes the reads of its run first (T-P6-60): every theorem about it quantifies over them.
+    const binder = `${kind === "generic" ? "{ε : Type} " : ""}${scope.clock === null ? "" : `(${scope.clock.name} : TsLean.JsDate.Clock) `}`
+    const resultType = tyOf(fn.result, scope)
+    const signature = backward === null
+      ? `def ${lean.site(fn.id as string)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${scope.errName} ${resultType} :=`
+      : `def ${lean.site(fn.id as string)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${scope.errName} (${resultType} × ${backward.postType}) :=`
+    const lines: string[] = [signature.replace(/ +:/, " :")]
+    // The end of the body, where control can reach it: forward, the unreachable-end failure (or nothing for a void
+    // body); backward, a void body completes with `((), post)`.
+    const closing = (): readonly string[] => {
+      if (backward === null) return unreachableEnd(fn.body, fn.result)
+      if (!completesNormally(fn.body)) return []
+      if (isNilType(fn.result) || fn.result.k === "void" || isOptionType(fn.result)) return [`pure (${isOptionType(fn.result) ? "none" : "()"}, ${postTerm(backward, scope)})`]
+      return ["TsLean.failModel TsLean.ModelError.unsupported"]
+    }
+    if (fn.body.length === 0 && backward === null) {
+      lines.push("  pure ()")
+    } else {
+      lines.push("  do")
+      // A local builder's update is an assignment of the local (T-P2-31): loops and `try` carry it like any other.
+      const body = emitStmts(rebindStatements(fn.body, scope.rebindings), scope)
+      const copies = [...new Set([...mutatedNames, ...reassigned])].map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`)
+      const all = [...copies, ...body.lines, ...closing()]
+      // T-OUT-21: a block Lean's `do` elaborator cannot reach the end of is refused here, at the function, not left to fail
+      // the whole module in Lean.
+      const deep = tooDeep(all)
+      if (deep !== null) refuse("TSL-E500", `has a body too deep for Lean to elaborate: ${deep}; split it into smaller functions`)
+      for (const line of all.length === 0 ? ["pure ()"] : all) lines.push(`    ${line}`)
+    }
+    // A clock read with no position of its own (T-P6-60, H-18): the front end refuses it; a TSIR from elsewhere may hold one.
+    // Judged after the emission, so a node the emitter does not know is reported by the emitter.
+    for (const use of clockUses(fn.body, program.clockReaders)) {
+      const problem = clockUseProblem(use)
+      if (problem !== null) refuse("TSL-E500", problem)
+    }
+    if (recursive) lines.push("partial_fixpoint")
+    return { name: fn.name, lines, errorType: kind, backward: backward === null ? null : mutated, invented: [...names.invented], source: fn, unread: scope.unread, chosenByStep: scope.chosenByStep, operations: scope.operations.operations(fn.body) }
   }
-  if (fn.body.length === 0 && backward === null) {
-    lines.push("  pure ()")
-  } else {
-    lines.push("  do")
-    // A local builder's update is an assignment of the local (T-P2-31): loops and `try` carry it like any other.
-    const body = emitStmts(rebindStatements(fn.body, scope.rebindings), scope)
-    const copies = [...new Set([...mutatedNames, ...reassigned])].map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`)
-    const all = [...copies, ...body.lines, ...closing()]
-    // T-OUT-21: a block Lean's `do` elaborator cannot reach the end of is refused here, at the function, not left to fail
-    // the whole module in Lean.
-    const deep = tooDeep(all)
-    if (deep !== null) refuse("TSL-E500", `has a body too deep for Lean to elaborate: ${deep}; split it into smaller functions`)
-    for (const line of all.length === 0 ? ["pure ()"] : all) lines.push(`    ${line}`)
-  }
-  // A clock read with no position of its own (T-P6-60, H-18): the front end refuses it; a TSIR from elsewhere may hold one.
-  // Judged after the emission, so a node the emitter does not know is reported by the emitter.
-  for (const use of clockUses(fn.body, program.clockReaders)) {
-    const problem = clockUseProblem(use)
-    if (problem !== null) refuse("TSL-E500", problem)
-  }
-  if (recursive) lines.push("partial_fixpoint")
-  return { name: fn.name, lines, errorType: kind, backward: backward === null ? null : mutated, invented: [...names.invented], operations: scope.operations.operations(fn.body) }
 }
 
 /** Why Lean cannot elaborate the `do` block `block` ({@link elaborationDepth}), or `null`. */

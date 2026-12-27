@@ -160,10 +160,10 @@ def keepsBeforeThrow (n : Nat) : JsResult String Nat := do
 #guard TsLean.run (keepsBeforeThrow 7) = some (.ok 7)
 
 -- the lift tags a throw with the most recent instance's state, and leaves values and model failures alone
-#guard TsLean.run (@liftM (JsResult String) (JsResult (String × Nat)) (Carry.tag 3) _ (guardNat 0)) =
+#guard TsLean.run (@liftM (JsResult String) (JsResult (String × Nat)) (Carry.tag 3).toMonadLiftT _ (guardNat 0)) =
   some (.error (.thrown ("Zero", 3)))
-#guard TsLean.run (@liftM (JsResult String) (JsResult (String × Nat)) (Carry.tag 3) _ (guardNat 2)) = some (.ok 2)
-#guard TsLean.run (@liftM (JsResult String) (JsResult (String × Nat)) (Carry.tag 3) _ (failModel .nonIntegral : JsResult String Nat)) =
+#guard TsLean.run (@liftM (JsResult String) (JsResult (String × Nat)) (Carry.tag 3).toMonadLiftT _ (guardNat 2)) = some (.ok 2)
+#guard TsLean.run (@liftM (JsResult String) (JsResult (String × Nat)) (Carry.tag 3).toMonadLiftT _ (failModel .nonIntegral : JsResult String Nat)) =
   some (.error (.model .nonIntegral))
 -- `Carry.run` drops the state of an escaping throw; `Carry.nest` re-tags it for the enclosing `try`
 #guard TsLean.run (Carry.run (throwJs ("x", 4) : JsResult (String × Nat) Nat)) = some (.error (.thrown "x"))

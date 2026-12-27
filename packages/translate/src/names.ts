@@ -29,7 +29,8 @@ const isIdRest = (u: number): boolean => isIdFirst(u) || (0x30 <= u && u <= 0x39
  * plain identifier naming itself: every character is in Lean's identifier
  * alphabet, it is not `_` (the hole), and it is not a token of the pinned
  * toolchain (`LEAN_IDENT_TOKENS`, generated from its token table: a token
- * at least as long as the identifier wins, T-P2-46). */
+ * at least as long as the identifier wins, T-P2-46), nor a word its parsers
+ * read as syntax where a name is written (`let rec`; the same table, T-P6-276). */
 export function isPlainLeanIdent(name: string): boolean {
   if (name === "_" || LEAN_IDENT_TOKENS.has(name)) return false
   const cps = Array.from(name, (c) => c.codePointAt(0) ?? 0)

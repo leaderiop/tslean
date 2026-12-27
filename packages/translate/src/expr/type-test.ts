@@ -1,7 +1,7 @@
 import { isUnknownType, recordOf } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver, isDateValueType } from "@ts-lean/tsir/builtins"
-import { arg, declsOf } from "../emission.ts"
+import { answering, arg, declsOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
 import { binop, ident, paren, proj, raw } from "../leandoc.ts"
 import { jsStringTerm } from "../print.ts"
@@ -75,7 +75,7 @@ export function emitTypeTest(expr: Extract<TsirExpr, { readonly k: "typeTest" }>
   // `typeof x` itself, and `typeof x === "…"` a comparison of it with the literal.
   if (expr.op === "typeof") {
     const tag = typeofTerm(held, arg(a.doc), ctx)
-    if (tag !== undefined && expr.value === null) return { bindings: a.bindings, doc: raw(tag) }
+    if (tag !== undefined && expr.value === null) return answering(expr.arg, a, { bindings: a.bindings, doc: raw(tag) }, ctx)
     // Of the type the operand is held at: narrowed to one kind (`x: string | null`), a type predicate may have claimed it
     // falsely, and the value still has its own constructor (T-P6-179).
     if (tag !== undefined && typeofUnionOperand(held, ctx)) {
@@ -107,7 +107,7 @@ export function emitTypeTest(expr: Extract<TsirExpr, { readonly k: "typeTest" }>
       const test = `(${arg(a.doc)}).isNone`
       return { bindings: a.bindings, doc: raw(decided === "none" ? test : `(!${test})`) }
     }
-    return { bindings: a.bindings, doc: ident(decided ? "true" : "false") }
+    return answering(expr.arg, a, { bindings: a.bindings, doc: ident(decided ? "true" : "false") }, ctx)
   }
   // A runtime type test the static type does not decide (an operand of an
   // opaque or library type, or an option of one) would need a dynamic

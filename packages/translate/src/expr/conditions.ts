@@ -1,7 +1,7 @@
 import { logicLeftFlows } from "@ts-lean/tsir"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
-import { arg, bindMonadic, conditionalBinding, declsOf, render, tyOf } from "../emission.ts"
+import { answering, arg, bindMonadic, conditionalBinding, declsOf, render, tyOf } from "../emission.ts"
 import type { ConversionOverride, Emission, TestEmission } from "../emission.ts"
 import { binop, decided, ident, paren, raw } from "../leandoc.ts"
 import { TranslatorRefusal } from "../refusal.ts"
@@ -38,7 +38,7 @@ function conditionOf(expr: TsirExpr, ctx: DeclarationScope, override: Conversion
     // operand (T-P6-50 F1). An operand of the condition form is a `Bool` argument of `&&` / `||` or of `pure`, or is
     // ascribed there (`boolLogic`), so its text is unchanged; a pure value is a term, and its text is unchanged too.
     const bound = outer && e.doc.k === "ident" && !isBoolType(expr.type)
-    return { bindings: e.bindings, doc: bound ? decided(raw(`(${render(test)} : Bool)`)) : test }
+    return answering(expr, e, { bindings: e.bindings, doc: bound ? decided(raw(`(${render(test)} : Bool)`)) : test }, ctx)
   }
   if (expr.k !== "logic" || expr.op === "nullish") return asValue()
   // Only the truthiness of a `&&` / `||` over a narrowed option of a union (`x || y`, T-P6-92) is read: the condition form,

@@ -102,7 +102,7 @@ itself from inside a translated loop (ADR-EL-010). Proved by fixpoint
 induction on the loop of the smaller body against the unfolding of the
 larger one. -/
 @[partial_fixpoint_monotone]
-theorem monotone_run {γ ε σ ρ : Type} [PartialOrder γ]
+theorem monotone_run {γ : Sort w} {ε σ ρ : Type} [PartialOrder γ]
     (body : γ → σ → JsResult ε (Step σ ρ)) (s : σ)
     (hmono : monotone body) : monotone (fun g => run (body g) s) := by
   intro g₁ g₂ hg
@@ -646,7 +646,7 @@ open Lean.Order in
 /-- `tryCatch` is monotone in both parts: a `partial_fixpoint` function may
 call itself from a `try` block or its handler (ADR-EL-010). -/
 @[partial_fixpoint_monotone]
-theorem monotone_tryCatch {γ ε α : Type} [PartialOrder γ]
+theorem monotone_tryCatch {γ : Sort w} {ε α : Type} [PartialOrder γ]
     (computation : γ → JsResult ε α) (handler : γ → ε → JsResult ε α)
     (hc : monotone computation) (hh : monotone handler) :
     monotone (fun g => tryCatch (computation g) (handler g)) := by
@@ -671,7 +671,7 @@ theorem monotone_tryCatch {γ ε α : Type} [PartialOrder γ]
 open Lean.Order in
 /-- `tryFinally` is monotone in both parts (ADR-EL-010). -/
 @[partial_fixpoint_monotone]
-theorem monotone_tryFinally {γ ε α : Type} [PartialOrder γ]
+theorem monotone_tryFinally {γ : Sort w} {ε α : Type} [PartialOrder γ]
     (computation : γ → JsResult ε α) (finalizer : γ → JsResult ε Unit)
     (hc : monotone computation) (hf : monotone finalizer) :
     monotone (fun g => tryFinally (computation g) (finalizer g)) := by
@@ -734,9 +734,12 @@ finalizer, as in `tryCatch` and `tryFinally`. Divergence is `none`. -/
 
 namespace Carry
 
+open Lean.Order in
 /-- How a block of a carrying `try` lifts a `JsResult ε` step: the class of
-the local instances `tag` (T-P2-33). -/
-abbrev Lift (ε σ : Type) := MonadLiftT (JsResult ε) (JsResult (ε × σ))
+the local instances `tag` (T-P2-33). It says that the lift is monotone, so
+that a proof about a step needs no value of the local instance (T-P6-358). -/
+class Lift (ε σ : Type) extends MonadLiftT (JsResult ε) (JsResult (ε × σ)) where
+  monotone_lift {α : Type} : monotone (monadLift : JsResult ε α → JsResult (ε × σ) α)
 
 /-- A step of a carrying block whose carried locals are `s`: a thrown value
 carries `s`; a value and a model failure are unchanged. -/
@@ -746,6 +749,7 @@ carries `s`; a value and a model failure are unchanged. -/
     | .ok a => .ok a
     | .error (.thrown e) => .error (.thrown (e, s))
     | .error (.model e) => .error (.model e)
+  monotone_lift _ _ h := Lean.Order.MonoBind.bind_mono_left (m := Option) h
 
 /-- Leave a carrying `try`: a thrown pair is the JavaScript value again. -/
 def run {ε σ α : Type} (c : JsResult (ε × σ) α) : JsResult ε α :=
@@ -773,10 +777,10 @@ def nest {ε σ τ α : Type} (k : τ → σ) (c : JsResult (ε × τ) α) : JsR
 
 /-- A throw through the lift carries the state of the instance. -/
 @[simp] theorem tag_thrown {ε σ α : Type} (s : σ) (e : ε) :
-    TsLean.run (@liftM (JsResult ε) (JsResult (ε × σ)) (tag s) α (throwJs e)) = some (.error (.thrown (e, s))) := rfl
+    TsLean.run (@liftM (JsResult ε) (JsResult (ε × σ)) (tag s).toMonadLiftT α (throwJs e)) = some (.error (.thrown (e, s))) := rfl
 
 @[simp] theorem tag_model {ε σ α : Type} (s : σ) (m : ModelError) :
-    TsLean.run (@liftM (JsResult ε) (JsResult (ε × σ)) (tag s) α (failModel m)) = some (.error (.model m)) := rfl
+    TsLean.run (@liftM (JsResult ε) (JsResult (ε × σ)) (tag s).toMonadLiftT α (failModel m)) = some (.error (.model m)) := rfl
 
 end Carry
 
@@ -806,19 +810,26 @@ def tryFinallyState {ε σ α : Type} (body : JsResult (ε × σ) (α × σ)) (f
         | .error f => some (.error f) := rfl
 
 open Lean.Order in
-/-- A step lifted through `Carry.tag` is monotone in the step: a
+/-- A step lifted by a carrying block (`Carry.tag`) is monotone in the step: a
 `partial_fixpoint` function may call itself from a carrying block
 (ADR-EL-010). -/
 @[partial_fixpoint_monotone]
-theorem monotone_carryTag {γ ε σ α : Type} [PartialOrder γ] (s : σ) (c : γ → JsResult ε α) (hc : monotone c) :
-    monotone (fun g => @liftM (JsResult ε) (JsResult (ε × σ)) (Carry.tag s) α (c g)) := by
-  intro g₁ g₂ hg
-  exact MonoBind.bind_mono_left (m := Option) (hc g₁ g₂ hg)
+theorem monotone_carryLift {γ : Sort w} {ε σ α : Type} [PartialOrder γ] (lift : Carry.Lift ε σ) (c : γ → JsResult ε α) (hc : monotone c) :
+    monotone (fun g => @liftM (JsResult ε) (JsResult (ε × σ)) lift.toMonadLiftT α (c g)) :=
+  monotone_compose hc lift.monotone_lift
+
+open Lean.Order in
+/-- The same where the lift is written in its place: the state is a part of the
+pair a handler is given, and Lean has taken the pair apart. -/
+@[partial_fixpoint_monotone]
+theorem monotone_carryTag {γ : Sort w} {ε σ α : Type} [PartialOrder γ] (s : σ) (c : γ → JsResult ε α) (hc : monotone c) :
+    monotone (fun g => @liftM (JsResult ε) (JsResult (ε × σ)) (Carry.tag s).toMonadLiftT α (c g)) :=
+  monotone_carryLift (Carry.tag s) c hc
 
 open Lean.Order in
 /-- `Carry.run` is monotone in the `try` (ADR-EL-010). -/
 @[partial_fixpoint_monotone]
-theorem monotone_carryRun {γ ε σ α : Type} [PartialOrder γ] (c : γ → JsResult (ε × σ) α) (hc : monotone c) :
+theorem monotone_carryRun {γ : Sort w} {ε σ α : Type} [PartialOrder γ] (c : γ → JsResult (ε × σ) α) (hc : monotone c) :
     monotone (fun g => Carry.run (c g)) := by
   intro g₁ g₂ hg
   exact MonoBind.bind_mono_left (m := Option) (hc g₁ g₂ hg)
@@ -826,7 +837,7 @@ theorem monotone_carryRun {γ ε σ α : Type} [PartialOrder γ] (c : γ → JsR
 open Lean.Order in
 /-- `Carry.nest` is monotone in the `try` (ADR-EL-010). -/
 @[partial_fixpoint_monotone]
-theorem monotone_carryNest {γ ε σ τ α : Type} [PartialOrder γ] (k : τ → σ) (c : γ → JsResult (ε × τ) α)
+theorem monotone_carryNest {γ : Sort w} {ε σ τ α : Type} [PartialOrder γ] (k : τ → σ) (c : γ → JsResult (ε × τ) α)
     (hc : monotone c) : monotone (fun g => Carry.nest k (c g)) := by
   intro g₁ g₂ hg
   exact MonoBind.bind_mono_left (m := Option) (hc g₁ g₂ hg)
@@ -834,7 +845,7 @@ theorem monotone_carryNest {γ ε σ τ α : Type} [PartialOrder γ] (k : τ →
 open Lean.Order in
 /-- `tryFinallyState` is monotone in both parts (ADR-EL-010). -/
 @[partial_fixpoint_monotone]
-theorem monotone_tryFinallyState {γ ε σ α : Type} [PartialOrder γ]
+theorem monotone_tryFinallyState {γ : Sort w} {ε σ α : Type} [PartialOrder γ]
     (body : γ → JsResult (ε × σ) (α × σ)) (finalizer : γ → σ → JsResult (ε × σ) σ)
     (hb : monotone body) (hf : monotone finalizer) :
     monotone (fun g => tryFinallyState (body g) (finalizer g)) := by

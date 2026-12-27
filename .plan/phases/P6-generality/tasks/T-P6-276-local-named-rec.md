@@ -3,7 +3,7 @@ id: T-P6-276
 title: "A local named `rec` (`const rec = r.n`) is emitted `let rec := …`, which Lean reads as a recursive definition: Lean rejects the module"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-27T10:21Z
 size: S
@@ -49,10 +49,10 @@ is emitted with `let rec := …`: "'let rec' expressions must be named". Measure
 2. Measure which other words Lean reads specially at a place where the emission writes a name, without a token for them (`nonReservedSymbol` in Lean's parsers), and give all of them one home beside the token list.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/local-named-rec.test.ts` → exit 0, red before the fix, with rows that run in Node and in Lean
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `npx vitest run packages/translate/test/local-named-rec.test.ts` → exit 0, red before the fix, with rows that run in Node and in Lean
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2), not run
 
 ## Out of scope
 - A field of that name (T-P6-254).
@@ -62,3 +62,6 @@ is emitted with `let rec := …`: "'let rec' expressions must be named". Measure
 
 ### 2026-12-27T10:21Z · obj-O6 · todo → claimed
 - One branch with T-P6-358 (its own commit); handoff of the slice in the file of T-P6-358.
+
+### 2026-12-27T12:44Z · obj-O6 · claimed → review
+- The handoff of the slice, with the results of these criteria, is in the file of T-P6-358.

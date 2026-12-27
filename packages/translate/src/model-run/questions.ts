@@ -57,6 +57,8 @@ export function questionScope(home: TsirFunction | TsirConst, program: ProgramIn
     resultType: { k: "void" },
     locals,
     matched: new Map(),
+    unread: new Set(),
+    chosenByStep: new Set(),
     clock: null,
     operations: new OperationLog(),
   }

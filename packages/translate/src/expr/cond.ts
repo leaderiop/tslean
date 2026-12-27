@@ -24,6 +24,7 @@ export function emitCond(expr: Extract<TsirExpr, { readonly k: "cond" }>, ctx: D
   // Each branch is a value of the conditional's type: its flow site converts it (`emitExpr`).
   const rungs = (chain ?? [expr]).map((rung) => ({ test: emitTest(rung.test, ctx), then: ctx.emit.expr(rung.then, ctx) }))
   const otherwise = ctx.emit.expr((chain?.at(-1) ?? expr).else, ctx)
+  if ([...rungs.slice(1).map((rung) => rung.test), ...rungs.map((rung) => rung.then), otherwise].some((e) => e.bindings.length > 0)) ctx.chosenByStep.add(expr)
   return (chain === undefined ? undefined : flatConditional(expr, rungs, otherwise, ctx)) ?? rungs.reduceRight((rest, rung) => conditional(rung.test, rung.then, rest, expr.type, ctx), otherwise)
 }
 
@@ -38,6 +39,7 @@ function matchedConditional(expr: Extract<TsirExpr, { readonly k: "cond" }>, gua
   if (a.bindings.length === 0 && b.bindings.length === 0) {
     return pure(raw(`(match ${subject} with | ${pattern} => ${arg(a.doc)} | _ => ${arg(b.doc)})`))
   }
+  ctx.chosenByStep.add(expr)
   const bound = bindMonadic("cond", "", ctx)
   const branch = (e: Emission): string[] => [...e.bindings, `pure ${arg(e.doc)}`]
   return {

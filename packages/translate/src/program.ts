@@ -1,4 +1,4 @@
-import type { TsirConst, TsirExpr, TsirFunction, TsirModule, TsirType, TsirTypeDecl, ValueCodec } from "@ts-lean/tsir"
+import type { TsirConst, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl, ValueCodec } from "@ts-lean/tsir"
 import type { TypeDecls } from "./types.ts"
 import type { TranslatorCode } from "./refusal.ts"
 import type { FixedDetails } from "./externals.ts"
@@ -692,6 +692,28 @@ function callsForm(value: unknown, test: (form: CallForm) => boolean): boolean {
   const form = node["k"] === "libCall" ? formOfValue(node["form"]) : undefined
   if (form !== undefined && test(form)) return true
   return Object.keys(node).some((key) => callsForm(node[key], test))
+}
+
+const STATEMENTS: ReadonlySet<string> = new Set(["let", "assign", "expr", "if", "switch", "forOf", "loop", "break", "continue", "return", "throw", "try", "genBlock"] satisfies readonly TsirStmt["k"][])
+const isBlock = (list: readonly unknown[]): list is readonly TsirStmt[] => list.length > 0 && STATEMENTS.has((list[0] as { readonly k?: string }).k ?? "")
+
+/** A TSIR node with every outermost block of statements in it given to `rewrite` (T-P6-358); the node itself where none changed. */
+export function withBlocks<T>(node: T, rewrite: (block: readonly TsirStmt[]) => readonly TsirStmt[]): T {
+  const within = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      const list = value as readonly unknown[]
+      if (isBlock(list)) return rewrite(list)
+      const items = list.map(within)
+      return items.every((item, i) => item === list[i]) ? list : items
+    }
+    if (typeof value !== "object" || value === null) return value
+    const changed = Object.entries(value).filter(([key]) => key !== "type" && key !== "span" && key !== "params").flatMap(([key, part]) => {
+      const now = within(part)
+      return now === part ? [] : [[key, now] as const]
+    })
+    return changed.length === 0 ? value : { ...value, ...Object.fromEntries(changed) }
+  }
+  return within(node) as T
 }
 
 /** The line that binds the zone in a function block or an oracle of a program that reads local time (T-P6-54). */

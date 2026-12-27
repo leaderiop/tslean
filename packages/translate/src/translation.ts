@@ -12,6 +12,8 @@ import type { LeanNames } from "./lean-names.ts"
 import { renderProgramOracle } from "./oracle.ts"
 import type { OracleEntry, OracleView } from "./oracle.ts"
 import type { SourceOperation } from "./operations.ts"
+import { recursiveUses } from "./monotone.ts"
+import type { RecursiveUses } from "./monotone.ts"
 import { lineCommentText } from "./print.ts"
 import { indexProgram, programReadsLocalTime, ZONE_VARIABLE } from "./program.ts"
 import type { DeclRefusal, EmitGroup, Linked, ProgramIndex } from "./program.ts"
@@ -194,8 +196,9 @@ function withUnprovenReads(program: ProgramIndex, emissions: Iterable<ModuleEmis
 }
 
 /** A module's declaration block: defs callee-first over constants and functions (mutual blocks grouped and ordered by id), a refused
- * declaration being its refusal line. `sites` holds the 0-based line of each declaration within `lines`. */
-function assembleFunctions(emission: ModuleEmission, linked: Linked): { readonly lines: readonly string[]; readonly sites: ReadonlyMap<string, number> } {
+ * declaration being its refusal line, and after a group the lemmas of the members that a recursive function is given to
+ * (`monotone.ts`). `sites` holds the 0-based line of each declaration within `lines`. */
+function assembleFunctions(emission: ModuleEmission, linked: Linked, uses: RecursiveUses, lean: LeanNames): { readonly lines: readonly string[]; readonly sites: ReadonlyMap<string, number> } {
   const { module } = emission
   const lines: string[] = []
   const sites = new Map<string, number>()
@@ -215,7 +218,8 @@ function assembleFunctions(emission: ModuleEmission, linked: Linked): { readonly
       if (refusal !== undefined) place(id, [refusalLine(refusal.code, kinds.get(id)!, names.get(id)!, refusal.detail)])
       else {
         const emitted = kinds.get(id) === "constant" ? emission.constants.get(id) : emission.functions.get(id)
-        kept.push({ id, lines: (emitted as { readonly emitted: { readonly lines: readonly string[] } }).emitted.lines })
+        const text = (emitted as { readonly emitted: { readonly lines: readonly string[] } }).emitted.lines
+        kept.push({ id, lines: uses.named.has(id) ? [...text.slice(0, -1), `${text.at(-1)!} monotonicity by tsl_mono`] : text })
       }
     }
     if (group.members.length > 1 && kept.length > 0) {
@@ -224,6 +228,12 @@ function assembleFunctions(emission: ModuleEmission, linked: Linked): { readonly
       lines.push("end")
     } else {
       for (const member of kept) place(member.id, member.lines)
+    }
+    for (const { id } of kept) {
+      const params = uses.takers.get(id)
+      if (params === undefined) continue
+      const generic = (emission.functions.get(id) as { readonly emitted: FunctionEmission }).emitted.errorType === "generic"
+      lines.push(`tsl_monotone ${lean.site(id)}${generic ? " {ε}" : ""} (${params.map((given) => (given ? "f" : "_")).join(" ")})`)
     }
   }
   return { lines, sites }
@@ -262,6 +272,9 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
       for (const [id, tried] of table) if ("refusal" in tried) local.set(id, tried.refusal)
     }
   }
+  const emitted = new Map([...emissions.values()].flatMap((emission) => [...emission.functions].flatMap(([id, tried]) => ("emitted" in tried ? [[id, tried.emitted] as const] : []))))
+  const uses = recursiveUses(program, emitted)
+  for (const [id, refusal] of uses.refusals) if (!local.has(id)) local.set(id, refusal)
   const linked = withUnprovenReads(program, emissions.values(), local)
   if (linked.typeOnlyCycles.length > 0) {
     return refusedTranslation(root, linked.typeOnlyCycles.flatMap((cycle) => cycle.map((path): ProjectRefusal => ({
@@ -300,7 +313,7 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
     const imports = ["TsLean", "TsLean.Value", lean.external, lean.shapes, ...dependencies]
 
     const types = typesOf.get(module.path)!
-    const functions = assembleFunctions(emission, linked)
+    const functions = assembleFunctions(emission, linked, uses, lean)
     const inShapes = sharedAt.get(module.path)
     const typeLines = inShapes === undefined ? typeSection(module, types) : [headerLine(`the types of ${module.path} are in ${shapesFile}: a module that it imports names one`), ""]
     const funBlock = namespaceBlock(prefix, [headerLine(`generated from ${module.path} — do not edit`), ...zone, ...functions.lines])

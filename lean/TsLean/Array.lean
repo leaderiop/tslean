@@ -297,7 +297,7 @@ callback; identical to `map` then `flat` at depth 1. -/
 def flatMap (f : α → List β) (xs : List α) : List β :=
   xs.flatMap f
 
-variable {γ : Type}
+variable {γ : Sort w}
 
 /-- JS `a.map(f)` with a monadic callback (§6). -/
 def mapM (f : α → JsResult ε β) : List α → JsResult ε (List β)

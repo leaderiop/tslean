@@ -210,7 +210,7 @@ describe("a source local spelled like an invented name, in the real Lean compile
  * oracle-free `_`): no source term is ever in their scope. */
 const CLOSED_BINDERS: ReadonlySet<string> = new Set(["x", "o", "k", "v", "_"])
 
-const LEAN_KEYWORDS = new Set(["let", "mut", "fun", "do", "if", "then", "else", "match", "with", "return", "for", "in", "break", "continue", "def", "partial_fixpoint", "mutual", "end", "type_of", "true", "false", "structure", "where", "abbrev", "deriving", "inductive", "namespace", "open", "Type", "unit"])
+const LEAN_KEYWORDS = new Set(["let", "mut", "fun", "do", "if", "then", "else", "match", "with", "return", "for", "in", "break", "continue", "def", "partial_fixpoint", "monotonicity", "by", "tsl_mono", "mutual", "end", "type_of", "true", "false", "structure", "where", "abbrev", "deriving", "inductive", "namespace", "open", "Type", "unit"])
 
 /** The completion proof of a module constant (`funs.ts#emitConstant`). Its words are the syntax of a tactic, not identifiers: a
  * declaration or a local named `decide`, `kernel` or `by` does not capture them (`constant-long-text.test.ts`, `proofWords`). Only
@@ -300,7 +300,10 @@ function checkModule(mod: TsirModule, translation: Translation, problems: string
     if (outcome.module !== mod.path || outcome.kind === "type" || outcome.status !== "emitted") continue
     declarations++
     inventedCount += outcome.invented.length
-    const chunk = declarationLines(translation, outcome, text).join("\n")
+    // The lemma of a function that a recursive one is given to (T-P6-358) names that function, and binds nothing the source can meet.
+    const written = declarationLines(translation, outcome, text)
+    const lemma = new RegExp(`^tsl_monotone (?:${COMPONENT})(?: \\{ε\\})? \\([f_](?: [f_])*\\)$`, "u")
+    const chunk = written.filter((line) => !lemma.test(line)).join("\n")
     const head = new RegExp(`^\\s*def (${COMPONENT}(?:\\.${COMPONENT})*)`, "u").exec(chunk)
     if (head === null) {
       problems.push(`${label} ${outcome.id}: its text starts with no \`def\`, so no name of it is judged`)
