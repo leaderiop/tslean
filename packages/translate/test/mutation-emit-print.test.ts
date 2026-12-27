@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { decided } from "../src/leandoc.ts"
 import type { LeanDoc } from "../src/leandoc.ts"
 import { docCommentText, isWellFormedUtf16, jsStringTerm, leanNumLiteral, leanStringLiteral, lineCommentText, print } from "../src/print.ts"
 
@@ -25,7 +26,7 @@ const doBlock = (...body: LeanDoc[]): LeanDoc => ({ k: "do", body })
 const match = (subject: LeanDoc, ...arms: [string, LeanDoc][]): LeanDoc => ({ k: "match", subject, arms: arms.map(([pattern, body]) => ({ pattern, body })) })
 const lambda = (params: string[], body: LeanDoc): LeanDoc => ({ k: "lambda", params, body })
 const letIn = (name: string, value: LeanDoc, body: LeanDoc): LeanDoc => ({ k: "let", name, value, body })
-const ifThen = (cond: LeanDoc, thenExpr: LeanDoc, elseExpr: LeanDoc): LeanDoc => ({ k: "if", cond, thenExpr, elseExpr })
+const ifThen = (cond: LeanDoc, thenExpr: LeanDoc, elseExpr: LeanDoc): LeanDoc => ({ k: "if", cond: decided(cond), thenExpr, elseExpr })
 
 describe("identifiers", () => {
   it("joins parts with dots, splitting a dotted part into its segments", () => {

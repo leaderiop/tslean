@@ -19,7 +19,7 @@ export function evalSpreadMerge(run: Run, e: Extract<TsirExpr, { readonly k: "sp
         if (isNil(v)) continue
         if (!isRec(v)) throw new Undecided("a spread of a value that is not a record")
         for (const [k, x] of v.f) f.set(k, x)
-      } else apply(run.test(ev(run, source.test, scope, fr)) ? source.then : source.else)
+      } else apply(run.test(ev(run, source.test, scope, fr, { held: true })) ? source.then : source.else)
     }
   }
   apply(e.sources)

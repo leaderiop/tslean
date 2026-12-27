@@ -1,8 +1,8 @@
 import type { TsirType } from "@ts-lean/tsir"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { arg, declsOf, tyOf } from "../emission.ts"
-import { raw } from "../leandoc.ts"
-import type { LeanDoc } from "../leandoc.ts"
+import { decided, raw } from "../leandoc.ts"
+import type { LeanDoc, LeanTest } from "../leandoc.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { memberTags } from "../typeof-unions.ts"
@@ -103,8 +103,8 @@ export function optionTest(term: string, payload: string, held: TsirType, some: 
 
 /** A tested value (`if`, `? :`, a loop test, `!`) as a Lean `Bool`: itself
  * when it is one, else its `ToBoolean`; refused when the model has none. */
-export function testDoc(doc: LeanDoc, type: TsirType, ctx: DeclarationScope): LeanDoc {
-  if (isBoolType(type)) return doc
+export function testDoc(doc: LeanDoc, type: TsirType, ctx: DeclarationScope): LeanTest {
+  if (isBoolType(type)) return decided(doc)
   const t = truthiness(arg(doc), type, ctx)
-  return t === undefined ? refuse("TSL-E500", `the truthiness of a \`${type.k}\` value is not decided by its static type`) : raw(t)
+  return t === undefined ? refuse("TSL-E500", `the truthiness of a \`${type.k}\` value is not decided by its static type`) : decided(raw(t))
 }

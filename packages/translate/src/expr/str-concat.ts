@@ -1,8 +1,8 @@
 import { pushAll, typeTable } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
-import { arg, bindMonadic, declsOf } from "../emission.ts"
+import { arg, bindMonadic, declsOf, ifThen } from "../emission.ts"
 import type { Emission } from "../emission.ts"
-import { raw } from "../leandoc.ts"
+import { decided, raw } from "../leandoc.ts"
 import { jsStringTerm, leanStringLiteral } from "../print.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
@@ -53,7 +53,7 @@ export function stringPart(term: string, type: TsirType, ctx: DeclarationScope, 
     case "num":
       return { monadic: `TsLean.JsNum.toJsString ${term}` }
     case "bool":
-      return { pure: `(if ${term} then ${str("true")} else ${str("false")})` }
+      return { pure: `(${ifThen(decided(raw(term)))} ${str("true")} else ${str("false")})` }
     case "bigint":
       return { pure: `(TsLean.JsString.ofUtf16 (_root_.Int.repr ${term}))` }
     case "lit":

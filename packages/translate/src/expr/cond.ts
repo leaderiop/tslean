@@ -1,8 +1,8 @@
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import { flatLadderFits } from "../elaboration.ts"
-import { arg, bindMonadic, conditionalBinding, declsOf, indentBlock, pure, render, tyOf } from "../emission.ts"
-import type { Emission } from "../emission.ts"
+import { arg, bindMonadic, conditionalBinding, declsOf, ifThen, indentBlock, pure, render, tyOf } from "../emission.ts"
+import type { Emission, TestEmission } from "../emission.ts"
 import { ident, leanIf, paren, raw } from "../leandoc.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { carrierGuard, readsNarrowed, withMatched } from "../unknown-match.ts"
@@ -47,7 +47,7 @@ function matchedConditional(expr: Extract<TsirExpr, { readonly k: "cond" }>, gua
 }
 
 /** A conditional from its emissions: `then` and `otherwise` run only on the path that reaches them. */
-function conditional(test: Emission, then: Emission, otherwise: Emission, type: TsirType, ctx: DeclarationScope): Emission {
+function conditional(test: TestEmission, then: Emission, otherwise: Emission, type: TsirType, ctx: DeclarationScope): Emission {
   // A conditional whose arms are both the absent value (`cb?.()` over a callback that returns `void`: the present
   // arm's value converts to `none` too) leaves the payload type of its `Option` to nothing: Lean cannot infer it, so
   // the result type is ascribed (T-FLOW-17). Any other conditional has an arm that fixes the type, and is unchanged.
@@ -56,11 +56,11 @@ function conditional(test: Emission, then: Emission, otherwise: Emission, type: 
   if (a.bindings.length === 0 && b.bindings.length === 0) return { bindings: test.bindings, doc: paren(leanIf(test.doc, a.doc, b.doc)) }
   const bound = bindMonadic("cond", "", ctx)
   const branch = (e: Emission): string[] => [...e.bindings, `pure ${arg(e.doc)}`]
-  return { bindings: [...test.bindings, ...conditionalBinding(bound, render(test.doc), branch(a), branch(b))], doc: ident(bound.name) }
+  return { bindings: [...test.bindings, ...conditionalBinding(bound, test.doc, branch(a), branch(b))], doc: ident(bound.name) }
 }
 
 interface EmittedConditional {
-  readonly test: Emission
+  readonly test: TestEmission
   readonly then: Emission
 }
 
@@ -84,7 +84,7 @@ function flatConditional(expr: Conditional, rungs: readonly EmittedConditional[]
   if (later.some((test) => writesLocal(test.bindings)) || !flatLadderFits(arms)) return undefined
   const selected = bindMonadic("sel", "", ctx)
   const bound = bindMonadic("cond", "", ctx)
-  const tests = rungs.map(({ test }, k) => ({ bindings: k === 0 ? [] : test.bindings, value: `(if ${render(test.doc)} then some ${k} else none)` }))
+  const tests = rungs.map(({ test }, k) => ({ bindings: k === 0 ? [] : test.bindings, value: `(${ifThen(test.doc)} some ${k} else none)` }))
   return {
     bindings: [
       ...first!.bindings,

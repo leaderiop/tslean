@@ -1,6 +1,6 @@
 import type { TsirType } from "@ts-lean/tsir"
-import { paren, raw } from "./leandoc.ts"
-import type { LeanDoc } from "./leandoc.ts"
+import { decided, paren, raw } from "./leandoc.ts"
+import type { LeanDoc, LeanTest } from "./leandoc.ts"
 import { leanNumLiteral, print } from "./print.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { leanType } from "./types.ts"
@@ -13,6 +13,11 @@ export interface Emission {
   readonly bindings: readonly string[]
   /** The final term. */
   readonly doc: LeanDoc
+}
+
+/** A test, emitted. */
+export interface TestEmission extends Emission {
+  readonly doc: LeanTest
 }
 
 export interface StmtEmission {
@@ -89,10 +94,22 @@ export function bindMonadic(base: string, doc: string, ctx: DeclarationScope): {
   return { binding: `let ${name} ← ${doc}`, name }
 }
 
+/** `if <test> then`: every `if` that is written as text, not as a {@link LeanDoc}, starts with it. */
+export const ifThen = (test: LeanTest): string => `if ${render(test)} then`
+
+/** `test` as the test of the `if` that `binding` names. Where the binding does not say its type (`let o ← if …`, whose branches make a
+ * record or a list), Lean puts the `if` off, and then reads a bare `match` of truth values as a `Prop` it cannot decide
+ * (`Decidable (match x with | 0 => False …)`, T-P6-399): the ascription keeps it the `Bool` it is. Any other test has its type from the
+ * head of its term. */
+function testOf(binding: string, test: LeanTest): LeanTest {
+  const text = render(test)
+  return text.startsWith("(match ") && /^let \S+ ← $/.test(binding) ? decided(raw(`(${text} : Bool)`)) : test
+}
+
 /** `let x ← if <test> then do … else do …` as relative-indented lines. */
-export function conditionalBinding(bound: { readonly binding: string }, test: string, thenLines: readonly string[], elseLines: readonly string[]): readonly string[] {
+export function conditionalBinding(bound: { readonly binding: string }, test: LeanTest, thenLines: readonly string[], elseLines: readonly string[]): readonly string[] {
   return [
-    `${bound.binding}if ${test} then do`,
+    `${bound.binding}${ifThen(testOf(bound.binding, test))} do`,
     ...indentBlock(thenLines, 4),
     "  else do",
     ...indentBlock(elseLines, 4),

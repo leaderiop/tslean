@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { app, binop, ident, lambda, leanDo, leanIf, leanLet, leanMatch, lit, paren, proj, raw } from "../src/leandoc.ts"
+import { app, binop, decided, ident, lambda, leanDo, leanIf, leanLet, leanMatch, lit, paren, proj, raw } from "../src/leandoc.ts"
 
 /** In-process coverage of the LeanDoc constructors (`src/leandoc.ts`) for the Stryker run (T-P2-75): each builds the
  * node its interface describes, with its kind tag and its fields as given (the printer, `print.ts`, reads exactly
@@ -32,7 +32,7 @@ describe("LeanDoc constructors", () => {
   it("match, if, projection, parentheses, raw text", () => {
     const arms = [{ pattern: "none", body: one }, { pattern: "some v", body: x }]
     expect(leanMatch(x, arms)).toEqual({ k: "match", subject: x, arms })
-    expect(leanIf(x, one, x)).toEqual({ k: "if", cond: x, thenExpr: one, elseExpr: x })
+    expect(leanIf(decided(x), one, x)).toEqual({ k: "if", cond: x, thenExpr: one, elseExpr: x })
     expect(proj(x, "f")).toEqual({ k: "proj", expr: x, field: "f" })
     expect(paren(one)).toEqual({ k: "paren", inner: one })
     expect(raw("sorry")).toEqual({ k: "raw", text: "sorry" })

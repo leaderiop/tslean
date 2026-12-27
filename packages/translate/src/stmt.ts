@@ -1,7 +1,7 @@
 import { UNKNOWN_TYPE, baseTypeOf, exprParts, maxOf, pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { isEffectScope } from "./effect-types.ts"
-import type { LeanDoc } from "./leandoc.ts"
-import { leanDo, paren, raw } from "./leandoc.ts"
+import type { LeanDoc, LeanTest } from "./leandoc.ts"
+import { decided, leanDo, paren, raw } from "./leandoc.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder, noCodecReason } from "./codec.ts"
 import { FLAT_CHAIN_MIN, assignedTag, isVariantTag, someHolds, emitExpr, emitTest, flatChains, emitIndex, iterableElem, iterableList, namedType, namesCarrier, thunkList, tupleProjection, writesLocal } from "./expr.ts"
@@ -16,8 +16,8 @@ import { assertNever, refuse } from "./refusal.ts"
 import { flatLadderFits } from "./elaboration.ts"
 import { placeRootId, thrownErrName, withPost, writeBacksOf } from "./backward-mode.ts"
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { tyOf, declsOf, indentBlock, renderDoc } from "./emission.ts"
-import type { Emission, StmtEmission } from "./emission.ts"
+import { tyOf, declsOf, ifThen, indentBlock, renderDoc } from "./emission.ts"
+import type { Emission, StmtEmission, TestEmission } from "./emission.ts"
 import { completesNormally } from "./block-end.ts"
 import { assignPlace } from "./place-text.ts"
 
@@ -909,7 +909,7 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
       const elseLines = stmt.else.length === 0 ? [] : emitBlock(stmt.else, ctx, flow).lines
       return [
         ...cond.bindings,
-        `if ${renderDoc(cond.doc)} then`,
+        ifThen(cond.doc),
         ...block(thenLines),
         ...(stmt.else.length === 0 ? [] : ["else", ...block(elseLines)]),
       ]
@@ -1002,8 +1002,7 @@ function ladderOf(stmt: Extract<TsirStmt, { readonly k: "if" }>): Ladder {
 function emitLadder(ladder: Ladder, ctx: DeclarationScope, flow: Flow): readonly string[] {
   const rungs = ladder.rungs.map((rung) => {
     const tested = emitTest(rung.cond, ctx)
-    const test = renderDoc(tested.doc)
-    return { bindings: tested.bindings, test, then: emitBlock(rung.then, ctx, flow).lines }
+    return { bindings: tested.bindings, test: tested.doc, then: emitBlock(rung.then, ctx, flow).lines }
   })
   const last = ladder.last.length === 0 ? [] : emitBlock(ladder.last, ctx, flow).lines
   if (rungs.some((rung) => writesLocal(rung.bindings)) || !flatLadderFits([...rungs.map((rung) => rung.then), last])) {
@@ -1011,7 +1010,7 @@ function emitLadder(ladder: Ladder, ctx: DeclarationScope, flow: Flow): readonly
     const nested = (k: number): readonly string[] => {
       const rung = rungs[k]!
       const rest = k + 1 < rungs.length ? nested(k + 1) : last
-      return [...rung.bindings, `if ${rung.test} then`, ...block(rung.then), ...(k + 1 < rungs.length || ladder.last.length > 0 ? ["else", ...block(rest)] : [])]
+      return [...rung.bindings, ifThen(rung.test), ...block(rung.then), ...(k + 1 < rungs.length || ladder.last.length > 0 ? ["else", ...block(rest)] : [])]
     }
     return nested(0)
   }
@@ -1021,7 +1020,7 @@ function emitLadder(ladder: Ladder, ctx: DeclarationScope, flow: Flow): readonly
 /** A ladder's rung, emitted: the test's bindings, the test, and the block it guards. */
 interface EmittedRung {
   readonly bindings: readonly string[]
-  readonly test: string
+  readonly test: LeanTest
   readonly then: readonly string[]
 }
 
@@ -1031,7 +1030,7 @@ interface EmittedRung {
  * T-OUT-26) both go through it. The caller has checked that no test's bindings write a local ({@link writesLocal}). */
 function flatLadder(rungs: readonly EmittedRung[], last: readonly string[], ctx: DeclarationScope): readonly string[] {
   const selected = ctx.names.fresh("sel")
-  const lines = [...thunkList(`let ${selected} ← _root_.List.findSomeM? (fun x => x ())`, rungs.map((rung, k) => ({ bindings: rung.bindings, value: `(if ${rung.test} then some ${k} else none)` })))]
+  const lines = [...thunkList(`let ${selected} ← _root_.List.findSomeM? (fun x => x ())`, rungs.map((rung, k) => ({ bindings: rung.bindings, value: `(${ifThen(rung.test)} some ${k} else none)` })))]
   lines.push(`match ${selected} with`)
   rungs.forEach((rung, k) => {
     lines.push(`| some ${k} =>`)
@@ -1126,7 +1125,7 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Decl
       // T-P0-35): its bindings run before the `if` that reads it, inside the
       // `else` of the previous arm.
       bindings: tests.flatMap((t) => t.bindings),
-      joined: someHolds(tests.map((t) => renderDoc(t.doc))),
+      joined: decided(raw(someHolds(tests.map((t) => renderDoc(t.doc))))),
       then: emitBlock(stripSwitchBreaks(c.body), ctx, inner).lines,
     }
   })
@@ -1150,12 +1149,12 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Decl
   arms.forEach((arm, i) => {
     if (i === 0) {
       pushAll(lines, arm.bindings)
-      lines.push(`if ${arm.joined} then`)
-    } else if (arm.bindings.length === 0) pushAll(lines, pad([`else if ${arm.joined} then`]))
+      lines.push(ifThen(arm.joined))
+    } else if (arm.bindings.length === 0) pushAll(lines, pad([`else ${ifThen(arm.joined)}`]))
     else {
       pushAll(lines, pad(["else"]))
       depth += 1
-      pushAll(lines, pad([...arm.bindings, `if ${arm.joined} then`]))
+      pushAll(lines, pad([...arm.bindings, ifThen(arm.joined)]))
     }
     pushAll(lines, pad(block(arm.then)))
   })
@@ -1289,7 +1288,7 @@ function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: Declarat
     lines.push("  )")
   }
   const state = tuple(stateVars)
-  const cond = (): Emission | null => {
+  const cond = (): TestEmission | null => {
     if (stmt.cond === null) return null
     return emitTest(stmt.cond, ctx)
   }
@@ -1298,7 +1297,7 @@ function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: Declarat
     if (stmt.kind === "doWhile") {
       const c = cond()
       if (c === null) return [`${keyword} (TsLean.Loop.Step.next ${state})`]
-      return [...c.bindings, `${keyword} (if ${renderDoc(c.doc)} then TsLean.Loop.Step.next ${state} else TsLean.Loop.Step.done .normal ${state})`]
+      return [...c.bindings, `${keyword} (${ifThen(c.doc)} TsLean.Loop.Step.next ${state} else TsLean.Loop.Step.done .normal ${state})`]
     }
     // (an update that assigns a carried local re-declares the lift, so a fallible step after it in the update carries it)
     return [...emitIn(stmt.update, ctx, { ...flow, frame: newFrame("inline", null, "()", null, flow.frame.carry) }).lines, `${keyword} (TsLean.Loop.Step.next ${state})`]
@@ -1312,7 +1311,7 @@ function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: Declarat
     const c = cond()
     if (c !== null) {
       pushAll(iteration, c.bindings)
-      iteration.push(`if !${renderDoc(paren(c.doc))} then`, `  return (TsLean.Loop.Step.done .normal ${state})`)
+      iteration.push(ifThen(decided(raw(`!${renderDoc(paren(c.doc))}`))), `  return (TsLean.Loop.Step.done .normal ${state})`)
     }
   }
   pushAll(iteration, emitBlock(stmt.body, ctx, inner).lines)

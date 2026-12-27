@@ -66,7 +66,7 @@ export interface LeanMatch {
 /** `if cond then thenExpr else elseExpr` */
 export interface LeanIf {
   readonly k: "if"
-  readonly cond: LeanDoc
+  readonly cond: LeanTest
   readonly thenExpr: LeanDoc
   readonly elseExpr: LeanDoc
 }
@@ -104,6 +104,11 @@ export type LeanDoc =
   | LeanParen
   | LeanRaw
 
+declare const decides: unique symbol
+/** A term that Lean can decide on: a `Bool`, or a comparison. An `if` takes nothing else, so a value that TypeScript tests (a number, a
+ * string, an option) cannot be written there as it is, which Lean rejects with the whole module (T-P6-399). */
+export type LeanTest = LeanDoc & { readonly [decides]: true }
+
 // -- constructors --
 
 export const ident = (...parts: string[]): LeanIdent => ({ k: "ident", parts })
@@ -114,7 +119,10 @@ export const lambda = (params: readonly string[], body: LeanDoc): LeanLambda => 
 export const leanLet = (name: string, value: LeanDoc, body: LeanDoc): LeanLet => ({ k: "let", name, value, body })
 export const leanDo = (body: readonly LeanDoc[]): LeanDo => ({ k: "do", body })
 export const leanMatch = (subject: LeanDoc, arms: readonly { readonly pattern: string; readonly body: LeanDoc }[]): LeanMatch => ({ k: "match", subject, arms })
-export const leanIf = (cond: LeanDoc, thenExpr: LeanDoc, elseExpr: LeanDoc): LeanIf => ({ k: "if", cond, thenExpr, elseExpr })
+/** `doc`, which the caller knows to be a `Bool` or a comparison. The value of an expression of the program is none: its test is
+ * `expr/conditions.ts#emitTest`. The files that may say so are listed in `every-test-is-a-boolean.test.ts`. */
+export const decided = (doc: LeanDoc): LeanTest => doc as LeanTest
+export const leanIf = (cond: LeanTest, thenExpr: LeanDoc, elseExpr: LeanDoc): LeanIf => ({ k: "if", cond, thenExpr, elseExpr })
 export const proj = (expr: LeanDoc, field: string): LeanProj => ({ k: "proj", expr, field })
 export const paren = (inner: LeanDoc): LeanParen => ({ k: "paren", inner })
 export const raw = (text: string): LeanRaw => ({ k: "raw", text })

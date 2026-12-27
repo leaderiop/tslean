@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { LeanDoc } from "../src/leandoc.ts"
-import { app, binop, ident, leanDo, leanIf, leanLet, leanMatch, lambda, lit, paren, proj, raw } from "../src/leandoc.ts"
+import { app, binop, decided, ident, leanDo, leanIf, leanLet, leanMatch, lambda, lit, paren, proj, raw } from "../src/leandoc.ts"
 import { print } from "../src/print.ts"
 
 describe("print: identifiers and literals", () => {
@@ -89,7 +89,7 @@ describe("print: do blocks and layout", () => {
   })
 
   it("prints nested do with if inside do (layout-sensitive)", () => {
-    const inner = leanIf(ident("cond"), lit(1), lit(2))
+    const inner = leanIf(decided(ident("cond")), lit(1), lit(2))
     const doc = leanDo([
       ident("entry"),
       inner,

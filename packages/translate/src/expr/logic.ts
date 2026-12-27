@@ -3,9 +3,9 @@ import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import { NARROW_FAIL } from "../convert.ts"
-import { arg, bindMonadic, conditionalBinding, declsOf, indentBlock, render, tyOf } from "../emission.ts"
-import type { ConversionOverride, Emission } from "../emission.ts"
-import { app, ident, lambda, paren, raw } from "../leandoc.ts"
+import { arg, bindMonadic, conditionalBinding, declsOf, ifThen, indentBlock, render, tyOf } from "../emission.ts"
+import type { ConversionOverride, Emission, TestEmission } from "../emission.ts"
+import { app, decided, ident, lambda, paren, raw } from "../leandoc.ts"
 import { holdsFunction, opensErrorType } from "../open-functions.ts"
 import { TranslatorRefusal, refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
@@ -16,7 +16,7 @@ import { bothOption, isBoolType, neverNullish, presentType } from "./declared-ty
 import { FLAT_CHAIN_MIN, flatChains, thunkList, writesLocal } from "./flat-chains.ts"
 import { heldAs } from "./held.ts"
 import { emitOperand } from "./operand.ts"
-import { optionTest, truthiness } from "./truthiness.ts"
+import { optionTest, testDoc, truthiness } from "./truthiness.ts"
 import { sameLeanType } from "./type-relations.ts"
 
 /* `&&`, `||` and `??` (ECMA-262 §13.13). */
@@ -93,8 +93,11 @@ export function emitLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx:
   // non-optional result is consumed as the `Option` of the result instead, and tested at its own type below.
   const landed = logicLeftFlows(expr) ? expr.type : expr.l.type
   if (!isBoolType(expr.l.type) || !isBoolType(expr.r.type)) return valueLogic(expr, l, r, landed, ctx)
-  return boolLogic(expr.op, l, r, ctx)
+  return boolLogic(expr.op, asTest(l, expr.l.type, ctx), asTest(r, expr.r.type, ctx), ctx)
 }
+
+/** The value `e` of type `type` as a test: a boolean is one. */
+const asTest = (e: Emission, type: TsirType, ctx: DeclarationScope): TestEmission => ({ bindings: e.bindings, doc: testDoc(e.doc, type, ctx) })
 
 /** The left operand of a `&&`, a `||` or a `??`. It lands at its flow site. One of a `&&` that has none (`logicLeftFlows`) lands nowhere
  * as a whole: it is tested as it is held, and only what is falsy of it is yielded, at the type of the result ({@link falsyLogic}).
@@ -246,7 +249,8 @@ function flatChain(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Declar
   const rest = emitted.slice(1)
   const op = expr.op
   if (rest.some((e) => writesLocal(e.bindings))) {
-    return rest.reduce((acc, r) => (op === "nullish" ? nullishOf(acc, r, expr.type, ctx) : boolLogic(op, acc, r, ctx)), emitted[0]!)
+    if (op === "nullish") return rest.reduce((acc, r) => nullishOf(acc, r, expr.type, ctx), emitted[0]!)
+    return emitted.map((e, i) => asTest(e, operands[i]!.type, ctx)).reduce((acc, r) => boolLogic(op, acc, r, ctx))
   }
   if (rest.every((e) => e.bindings.length === 0)) {
     const items = emitted.map((e) => render(e.doc)).join(", ")
@@ -301,11 +305,12 @@ function valueLogic(
     return refuse("TSL-E500", `the left operand of \`${expr.op === "or" ? "||" : "&&"}\` (\`${tyOf(expr.l.type, ctx)}\`) lands at the result's \`${optionL ? `(Option ${tyOf(expr.type, ctx)})` : tyOf(landed, ctx)}\`, neither its own Lean type, an \`Option\` of it, nor a variant of a union: no single Lean carrier`)
   }
   const left = ctx.names.fresh(`${expr.op}_l`)
-  const test = landedTestOf(left)
-  if (test === undefined) return refuse("TSL-E500", `the truthiness of a \`${expr.l.type.k}\` value is not decided by its static type`)
+  const truth = landedTestOf(left)
+  if (truth === undefined) return refuse("TSL-E500", `the truthiness of a \`${expr.l.type.k}\` value is not decided by its static type`)
+  const test = decided(raw(truth))
   const bindings = [...l.bindings, `let ${left} := ${render(l.doc)}`]
   if (!optionL && r.bindings.length === 0) {
-    const doc = expr.op === "or" ? `(if ${test} then ${left} else ${arg(r.doc)})` : `(if ${test} then ${arg(r.doc)} else ${left})`
+    const doc = expr.op === "or" ? `(${ifThen(test)} ${left} else ${arg(r.doc)})` : `(${ifThen(test)} ${arg(r.doc)} else ${left})`
     return { bindings, doc: raw(doc) }
   }
   // The binding carries the result's Lean type (T-P6-64): both arms are values of it (the left one unwrapped when
@@ -355,7 +360,7 @@ function falsyPart(value: string, held: TsirType, result: TsirType, ctx: Declara
     if (!claimed.includes(tag)) return []
     const truth = truthiness(v, from!.members[i]!, ctx) ?? refuse("TSL-E500", `the truthiness of a \`${tag}\` value is not decided by its static type`)
     const ctor = pattern(`${typeofCtorName(ctx.lean, from!, tag)} ${truth === "true" ? "_" : v}`)
-    return [`  | ${ctor} => pure ${truth === "true" ? "none" : `(if ${truth} then none else some (${pattern(`${typeofCtorName(ctx.lean, into!, tag)} ${v}`)}))`}`]
+    return [`  | ${ctor} => pure ${truth === "true" ? "none" : `(${ifThen(decided(raw(truth)))} none else some (${pattern(`${typeofCtorName(ctx.lean, into!, tag)} ${v}`)}))`}`]
   })
   return [
     `match ${value} with`,

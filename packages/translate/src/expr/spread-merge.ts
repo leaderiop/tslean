@@ -4,10 +4,11 @@ import { spreadPresentAt, spreadReadAt } from "../convert.ts"
 import { arg, bindMonadic, conditionalBinding, recordTerm, render, tyOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
 import { ident, leanIf, paren, raw } from "../leandoc.ts"
-import type { LeanDoc } from "../leandoc.ts"
+import type { LeanDoc, LeanTest } from "../leandoc.ts"
 import { projName } from "../names.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
+import { emitTest } from "./conditions.ts"
 import { fieldNames, recordDecl, tupleOf } from "./declared-types.ts"
 import type { RecordDecl } from "./declared-types.ts"
 import { FLAT_CHAIN_MIN, JOIN_RUN, flatChains, writesLocal } from "./flat-chains.ts"
@@ -130,7 +131,7 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
     for (const [index, source] of sources.entries()) {
       if (source.k !== "when") items.push(emitSource(source, bindings, lets, lets.length))
       else {
-        const test = ctx.emit.expr(source.test, ctx)
+        const test = emitTest(source.test, ctx)
         pushAll(bindings, test.bindings)
         const rest = sources.slice(index + 1)
         const a = emitFrom([...source.then, ...rest], items, lets)
@@ -140,7 +141,7 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
         }
         const bound = bindMonadic("merge", "", ctx)
         const branch = (e: Emission): string[] => [...e.bindings, `pure ${arg(e.doc)}`]
-        return { bindings: [...bindings, ...conditionalBinding(bound, render(test.doc), branch(a), branch(b))], doc: ident(bound.name) }
+        return { bindings: [...bindings, ...conditionalBinding(bound, test.doc, branch(a), branch(b))], doc: ident(bound.name) }
       }
     }
     // A later source may replace the tag an earlier one gives, so the tag of the record is checked once every source has given its own.
@@ -169,7 +170,7 @@ interface Sources {
 /** The spread of a conditional, emitted: the lines after the first `at` of the ones around it run after it. */
 interface Conditional {
   readonly k: "when"
-  readonly test: LeanDoc
+  readonly test: LeanTest
   readonly then: Sources
   readonly else: Sources
   readonly at: number
@@ -209,7 +210,7 @@ function emitConditionals(
         named += lets.length - before
         return item
       }
-      const test = ctx.emit.expr(source.test, ctx)
+      const test = emitTest(source.test, ctx)
       pushAll(bindings, test.bindings)
       return { k: "when", test: test.doc, then: emitted(source.then), else: emitted(source.else), at: bindings.length }
     })
@@ -290,7 +291,7 @@ function emitConditionals(
       const bound = slots.length === 0 ? { binding: "let _ ← ", name: "_" } : bindMonadic("given", "", ctx)
       const types = slots.length === 0 ? "Unit" : slots.map((slot, i) => (both[i]! ? typeOf(slot) : `_root_.Option ${typeOf(slot)}`)).join(" × ")
       const branch = (of: typeof a, values: readonly string[]): string[] => [...of.lines, ...of.lets, `pure (${values.length === 1 ? values[0]! : `(${values.join(", ")})`} : ${types})`]
-      pushAll(lines, conditionalBinding(bound, render(item.test), branch(a, inThen), branch(b, inElse)))
+      pushAll(lines, conditionalBinding(bound, item.test, branch(a, inThen), branch(b, inElse)))
       slots.forEach((slot, i) => found.get(slot)!.push({ always: both[i]!, text: tupleProjection(bound.name, i, slots.length) }))
     }
     pushAll(lines, all.bindings.slice(done))
