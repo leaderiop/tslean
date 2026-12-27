@@ -18,6 +18,8 @@ touches:
   - "tests/heavy-queue.test.ts"
   - "tests/heavy-guards.test.ts"
   - "tests/suite-record.test.ts"
+  - "scripts/lib/gate-rules.mjs"
+  - "tests/gate.test.ts"
 kpis: []
 adrs: []
 evidence: []
