@@ -11,6 +11,10 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "fixtures/golden/tsir/apps__json-parse.tsir.json"
+  - "fixtures/golden/tsir/apps__iterative-role-names.tsir.json"
+  - "fixtures/golden/tsir/apps__iterative-json-depth-guard.tsir.json"
+  - "fixtures/golden/tsir/apps__group-by-head.tsir.json"
   - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
   - "packages/front/test/fixtures/error-constructors/input.ts"
   - "packages/front/test/fixtures/throws/input.ts"
