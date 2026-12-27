@@ -39,7 +39,7 @@ interface Point {
 type State = ReadonlySet<Point | null>
 const START: State = new Set([null])
 const NOWHERE: State = new Set()
-const join = (...states: readonly State[]): State => new Set(states.flatMap((state) => [...state]))
+const join = (states: readonly State[]): State => new Set(states.flatMap((state) => [...state]))
 
 /** A value some name outside the declaration may reach. */
 interface Root {
@@ -58,12 +58,12 @@ interface Root {
 }
 type Roots = ReadonlyMap<string, Root>
 const NONE: Roots = new Map()
-const rootsOf = (...roots: readonly Root[]): Roots => new Map(roots.map((root) => [root.kept === true ? `${root.id} kept` : root.id, root]))
-const union = (...all: readonly Roots[]): Roots => {
+const rootsOf = (roots: readonly Root[]): Roots => new Map(roots.map((root) => [root.kept === true ? `${root.id} kept` : root.id, root]))
+const union = (all: readonly Roots[]): Roots => {
   const some = all.filter((roots) => roots.size > 0)
   return some.length < 2 ? (some[0] ?? NONE) : new Map(some.flatMap((roots) => [...roots]))
 }
-const kept = (roots: Roots): Roots => rootsOf(...[...roots.values()].map((root): Root => ({ ...root, kept: true })))
+const kept = (roots: Roots): Roots => rootsOf([...roots.values()].map((root): Root => ({ ...root, kept: true })))
 
 interface Found {
   readonly root: Root
@@ -405,8 +405,8 @@ class Reader {
       if (root.home !== undefined && this.#given(root) !== "late" && (by === root.home || this.#given(root) === undefined)) continue
       if (!found.has(root.id)) found.set(root.id, read)
     }
-    const answers = union(...answersOf(body).map((value) => this.#roots(value)))
-    return { found: [...found.values()], answers: rootsOf(...[...answers.values()].filter((root) => root.home === undefined || this.#given(root) === "late")) }
+    const answers = union(answersOf(body).map((value) => this.#roots(value)))
+    return { found: [...found.values()], answers: rootsOf([...answers.values()].filter((root) => root.home === undefined || this.#given(root) === "late")) }
   }
 
   #given(root: Root): Given | undefined {
@@ -424,7 +424,7 @@ class Reader {
         if (e.k === "lambda") {
           literals.push(e.body)
           this.#literals.set(e.body, e.params)
-          for (const p of e.params) if (this.#outsideWrites(p.type)) this.#env.set(p.id, rootsOf({ id: p.id, label: `${parameter(p)} of the function literal` }))
+          for (const p of e.params) if (this.#outsideWrites(p.type)) this.#env.set(p.id, rootsOf([{ id: p.id, label: `${parameter(p)} of the function literal` }]))
         } else if (e.k === "libCall" || e.k === "extCall") {
           const operand = writeCallOf(e)?.operand
           if (operand !== undefined && operand !== null) walkExpr(operand, { expr: (into) => void (into.k === "var" && e.args.forEach((arg) => arg !== operand && flow(into.ref, arg, true))) })
@@ -434,16 +434,16 @@ class Reader {
         if (s.k === "let" && s.init !== null) flow(s.id, s.init, false)
         else if (s.k === "assign") flow(baseOfPlace(s.target), s.value, true)
         else if (s.k === "forOf") flow(s.binding, s.iterable, false)
-        else if (s.k === "try" && s.catchBinding !== null) this.#env.set(s.catchBinding, rootsOf({ id: s.catchBinding, label: `the caught value \`${idName(s.catchBinding)}\`` }))
+        else if (s.k === "try" && s.catchBinding !== null) this.#env.set(s.catchBinding, rootsOf([{ id: s.catchBinding, label: `the caught value \`${idName(s.catchBinding)}\`` }]))
       },
     })
     if ("params" in this.#decl) this.#decl.params.forEach((p, i) => {
-      if (this.#outsideWrites(p.type)) this.#env.set(p.id, rootsOf({ id: p.id, label: p.name === "self" && this.#decl.name.includes(".") ? "the object `this`" : parameter(p), param: i }))
+      if (this.#outsideWrites(p.type)) this.#env.set(p.id, rootsOf([{ id: p.id, label: p.name === "self" && this.#decl.name.includes(".") ? "the object `this`" : parameter(p), param: i }]))
     })
     // What the declaration builds and binds to a name is its own until it gives it away. A literal comes after the one it is in.
     for (const home of [body, ...literals]) {
       const own = (id: string, values: readonly TsirExpr[]): void => {
-        if (!values.every((value) => this.#isNamed(value))) this.#env.set(id, rootsOf({ id, label: `the local \`${idName(id)}\``, home }))
+        if (!values.every((value) => this.#isNamed(value))) this.#env.set(id, rootsOf([{ id, label: `the local \`${idName(id)}\``, home }]))
       }
       walkBody(home, {
         stmt: (s) => {
@@ -456,7 +456,7 @@ class Reader {
       grown = false
       for (const { id, from, kept: written } of flows) {
         const known = this.#env.get(id) ?? NONE
-        const next = union(known, written ? kept(from()) : from())
+        const next = union([known, written ? kept(from()) : from()])
         if (next.size === known.size) continue
         this.#env.set(id, next)
         grown = true
@@ -486,7 +486,7 @@ class Reader {
     if (!this.#all.writable(expr.type)) return NONE
     if (expr.k === "var" && !expr.ref.startsWith("l:")) {
       const decl = this.#all.decl(expr.ref)
-      return decl === undefined || "body" in decl ? NONE : rootsOf({ id: decl.id, label: `the module constant \`${decl.name}\``, constant: true })
+      return decl === undefined || "body" in decl ? NONE : rootsOf([{ id: decl.id, label: `the module constant \`${decl.name}\``, constant: true }])
     }
     if (expr.k === "call") return this.#answeredBy(expr)
     const shape = valueShape(expr)
@@ -501,28 +501,28 @@ class Reader {
     if (expr.k === "libCall" || expr.k === "extCall") {
       if (builtinCallOf(expr) === undefined && this.#all.origins.appliedAs(expr.type) !== "computation") parts.push(this.#got(expr))
       // What a callback answers is in the result (`xs.map(f)`).
-      for (const arg of expr.args) if (arg.type.k === "fn" && this.#all.writable(arg.type.result)) parts.push(...this.#all.origins.of(arg, this.#scope).map((source) => this.#answersFrom(source, expr, [])))
+      for (const arg of expr.args) if (arg.type.k === "fn" && this.#all.writable(arg.type.result)) for (const source of this.#all.origins.of(arg, this.#scope)) parts.push(this.#answersFrom(source, expr, []))
     }
-    return union(...parts)
+    return union(parts)
   }
 
   /** The value code outside answers at `expr`. */
   #got(expr: TsirExpr): Roots {
     const what = expr.k === "call" ? `the result of \`${idName(expr.callee)}\`` : expr.k === "yieldStar" ? "the value this `yield*` answers" : "the result of the library call"
-    return rootsOf({ id: placeOf(expr), label: `${what} (line ${expr.span.line})` })
+    return rootsOf([{ id: placeOf(expr), label: `${what} (line ${expr.span.line})` }])
   }
 
   #answeredBy(expr: Call): Roots {
     const decl = this.#all.decl(expr.callee)
     if (decl !== undefined && "body" in decl) return this.#answersOfDecl(decl, expr, expr.args)
-    return union(...this.#all.origins.ofName(expr.callee, this.#scope).map((source) => this.#answersFrom(source, expr, expr.args)))
+    return union(this.#all.origins.ofName(expr.callee, this.#scope).map((source) => this.#answersFrom(source, expr, expr.args)))
   }
   #answersOfDecl(decl: Decl, at: TsirExpr, args: readonly TsirExpr[]): Roots {
     const summary = this.#all.known(decl)
     // One that calls itself answers what it is handed, or what no one has looked at yet.
-    if (summary === undefined) return union(this.#got(at), ...args.map((arg) => this.#roots(arg)))
-    return union(...[...summary.answers.values()].map((root): Roots => {
-      if (root.constant === true) return rootsOf(root)
+    if (summary === undefined) return union([this.#got(at), ...args.map((arg) => this.#roots(arg))])
+    return union([...summary.answers.values()].map((root): Roots => {
+      if (root.constant === true) return rootsOf([root])
       const arg = root.param === undefined ? undefined : args[root.param]
       return arg === undefined ? this.#got(at) : this.#roots(arg)
     }))
@@ -541,16 +541,16 @@ class Reader {
   #answersFrom(source: Source, at: TsirExpr, args: readonly TsirExpr[]): Roots {
     if (source === "unknown") return this.#got(at)
     const given = args.map((arg) => this.#roots(arg))
-    if (source.scope.owner !== this.#scope.owner) return union(this.#got(at), ...given)
+    if (source.scope.owner !== this.#scope.owner) return union([this.#got(at), ...given])
     if (this.#answering.has(source.body)) return NONE
     this.#answering.add(source.body)
     try {
       // What code outside answers in the literal is got anew at each call of it.
-      const answers = union(...answersOf(source.body).map((value) => this.#roots(value)))
+      const answers = union(answersOf(source.body).map((value) => this.#roots(value)))
       const inside = this.#gotIn(source.body)
       // What the literal built, the caller has as what the call answers.
       const others = [...answers.values()].filter((root) => root.home !== source.body || this.#given(root) === "late")
-      return union(...given, ...others.map((root) => (inside.has(root.id) ? this.#got(at) : rootsOf(root))))
+      return union([...given, ...others.map((root) => (inside.has(root.id) ? this.#got(at) : rootsOf([root])))])
     } finally {
       this.#answering.delete(source.body)
     }
@@ -580,7 +580,7 @@ class Reader {
   }
   /** Where a way that left the statements since `start` can be: any of them may have ended it. */
   #since(start: number, before: State): State {
-    return join(before, new Set(this.#passed.slice(start)))
+    return join([before, new Set(this.#passed.slice(start))])
   }
 
   #stmts(statements: readonly TsirStmt[], from: State): State {
@@ -614,7 +614,7 @@ class Reader {
         return this.#expr(s.expr, state)
       case "if": {
         const after = this.#expr(s.cond, state)
-        return join(this.#stmts(s.then, after), this.#stmts(s.else, after))
+        return join([this.#stmts(s.then, after), this.#stmts(s.else, after)])
       }
       case "switch": {
         const after = this.#expr(s.scrutinee, state)
@@ -660,7 +660,7 @@ class Reader {
         const caught = this.#since(start, state)
         if (s.catchBinding !== null) this.#births.set(s.catchBinding, caught)
         const handled = s.handler === null ? NOWHERE : this.#stmts(s.handler, caught)
-        if (s.finalizer === null) return join(done, handled)
+        if (s.finalizer === null) return join([done, handled])
         const ended = this.#stmts(s.finalizer, this.#since(start, state))
         return done.size + handled.size === 0 ? NOWHERE : ended
       }
@@ -696,7 +696,7 @@ class Reader {
       case "cond": {
         const [first, ...rest] = exprParts(expr) as readonly TsirExpr[]
         const after = this.#expr(first!, state, named)
-        return join(...(expr.k === "logic" ? [after] : []), ...rest.map((part) => this.#expr(part, after, named)))
+        return join([...(expr.k === "logic" ? [after] : []), ...rest.map((part) => this.#expr(part, after, named))])
       }
       case "assumeCast":
         return this.#expr(expr.arg, state, named)
@@ -757,7 +757,7 @@ class Reader {
     const foreign = handler !== undefined ? `the handler of the port operation \`${handler}\` has run` : unshown ? `${by} has called a function whose body the program does not show` : undefined
     const start = this.#passed.length
     if (foreign !== undefined) {
-      after = join(after, this.#reach(expr.span, foreign))
+      after = join([after, this.#reach(expr.span, foreign)])
     }
     const sources = called.flatMap((operand) => this.#all.origins.of(operand, this.#scope))
     after = this.#loop(after, (from) => void this.#runAll(sources, from, expr, `${by} has called a function that runs code the program does not show`))
@@ -768,7 +768,7 @@ class Reader {
 
   /** Runs function values of the program: a literal of this declaration where it is called, any other as one step. */
   #runAll(sources: readonly Source[], state: State, at: Call | LibraryCall, foreign: string): State {
-    return sources.length === 0 ? state : join(...sources.map((source) => {
+    return sources.length === 0 ? state : join(sources.map((source) => {
       if (source === "unknown") return state
       if (source.scope.owner === this.#scope.owner && source.body !== bodyOf(this.#decl)) {
         // A place in the literal is passed at each call of it: the next call is another one.
@@ -807,7 +807,7 @@ class Reader {
       this.#body = outer
     }
     pushAll(this.#passed, [...known.passes])
-    return join(state, known.passes)
+    return join([state, known.passes])
   }
 
   /** A function value is stored, answered or handed over: it is called later, or by code outside. */
