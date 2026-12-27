@@ -139,6 +139,7 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
   it("the Lean version and the lake file: all", () => {
     expect(staleIds(plant("lean-toolchain", () => "leanprover/lean4:v4.99.0\n"), "shared")).toEqual(everyId())
     expect(staleIds(plant("lakefile.toml", append("\n# planted\n")), "shared")).toEqual(everyId())
+    expect(staleIds(plant("lake-manifest.json", append("\n")), "shared")).toEqual(everyId())
   })
 
   it.each([
@@ -247,6 +248,8 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
     const read = { text: (file: string): string | null => (existsSync(join(REPO, file)) ? readFileSync(join(REPO, file), "utf8") : null), hash: () => "" }
     const { files, packages } = codeClosure(read, HARNESS_ENTRIES)
     expect(() => codeClosure({ ...read, text: (f) => (f === "packages/drt/src/zones.ts" ? null : read.text(f)) }, HARNESS_ENTRIES)).toThrow("packages/drt/src/zones.ts")
+    const small: Readonly<Record<string, string>> = { "a.mjs": 'const late = () => import("./b.mjs")\n', "b.mjs": "" }
+    expect(codeClosure({ text: (f) => small[f] ?? null, hash: () => "" }, ["a.mjs"]).files).toEqual(["a.mjs", "b.mjs"])
     expect(files.filter((f) => /^packages\/(translate|front|smt)\//.test(f))).toEqual([])
     expect([...new Set(packages.map(([, name]) => name))].sort()).toEqual(["effect", "fast-check"])
     // Each loads the module under test (its TypeScript is in the key), `effect` as that module resolves it, the command

@@ -22,9 +22,9 @@ D-22 M5 allows one thing in `.reports/tsl/drt/mutation.json`: one complete defau
 
 **K1 (the key).** Each result carries a key of three hashes: `mutation` (the edit, the modules and declarations of its run), `program` (what differs by module: the Lean of the modules it runs and of those they import, their oracles, their TSIR, their declarations as the gate sees them, their TypeScript) and `shared` (what all results have: the imported modules of `lean/TsLean`, `Shapes.lean`, `External.lean`, the frame of the oracle, the Lean version and lake files, the harness with the value codec, the npm packages, Node, the seed, the profile, the case count). `inputs` in the report names every input behind each hash. The files are found by following imports.
 
-**K2 (what a run does).** The default run repeats the mutants whose key changed, and those that ended in an error, and keeps the others with their key. `--all` repeats every one. An input that changes during the run stops it: nothing is written.
+**K2 (what a run does).** The default run repeats the mutants whose key changed, and those that ended in an error, and keeps the others with their key. `--all` repeats every one. An input that changes during the run stops it: nothing is written. A build that fails without an error of Lean at a line of a file (lake was killed, the disk is full) is an error too, not a mutant without a program (`stillborn`).
 
-**K3 (what the report claims; replaces "one complete run" in M3 and M5).** *Each result is what the default run gives that mutant under the inputs its key names.* The results need not come from one run. The report no longer claims that all of them were measured on the commit that holds it: `--check-fresh` says for which ones that is so.
+**K3 (what the report claims; replaces "one complete run" in M3 and M5).** *Each result is what the default run gives that mutant under the inputs its key names.* The results need not come from one run. The report no longer claims that all of them were measured on the commit that holds it: `--check-fresh` says for which ones that is so. The report says it to a reader who opens it: `claim` is this rule, and `olderThanShared` lists the results that a run with `--scope program` kept although a shared input had changed, with those inputs.
 
 **K4 (when a stale result fails the gate).** `--check-fresh` compares every key and fails on each that changed. Check-step 86 runs it with `--scope program`: it fails on a changed `mutation` or `program` part, and it *counts and names* the results that are older than a change of a shared input, without failing.
 
@@ -65,4 +65,5 @@ So a gate that failed on shared inputs would ask for about eight complete runs a
 |---|---|
 | The library or the harness changes and the report is green with results of before. | Said by the gate at each check, with the count and the files. Before, nothing said it. |
 | A slow machine turns an answer into `div?` (D-22, condition 1), and such a result is now kept longer. | An error is never kept. `--all` repeats everything; the reviewer's sample (M4) never reads the committed results. |
+| The environment of the run is in no key: `TSL_LAKE`, `ELAN_TOOLCHAIN`, `NODE_OPTIONS`. | None is set in a default run. |
 | A hand edit of a result with its key left alone passes. | As in D-22: the sample and the exit runs. |

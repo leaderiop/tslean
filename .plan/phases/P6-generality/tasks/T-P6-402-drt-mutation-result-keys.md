@@ -3,7 +3,7 @@ id: T-P6-402
 title: "The DRT mutation report has one key for all its results, and the key misses most of what a result depends on"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-27T12:15Z
 size: M
@@ -76,3 +76,16 @@ The report has one digest, over the generated corpus modules and the synthetic p
 - Regenerated artifacts: unchanged.
 - Deviations: (1) EL-COMP-009 §8.7 says `tsl-drt-mutation/0`; T-P6-262 and T-P6-352 hold the file. (2) PROTOCOL §8 repeats D-22 M1, M3, M5; T-P6-385 holds it. Both need one paragraph after those merge.
 - Next: the complete run (for T-P6-262 and T-P6-322) writes all keys and removes the old rule from `checkFresh` (D-35 K6).
+
+### 2026-12-27T13:53Z · obj-O9-rev-402 · review → done
+- Did: independent review, **approved**. The question was whether a kept result could come out differently.
+  - *Every file a run reads.* All files of the repository that `drt` and its workers load, traced in a real process for each of the 48 different sets of modules, compared with the key: none is missing but `schema-alias-widening.ts`, which every run loads for a schema that only its own module uses (there it is in the key), and the two parts that are in the key by value.
+  - *Partial equals full, real Lean, 16 mutants of my choice* (five modules and `post-short`): complete 88 s; nothing changed: 0 repeated, same bytes; a Lean module and a TypeScript file changed: 5 repeated in 17 s, the bytes of `--all` (62 s); the library and one module with `--scope program`: 3 repeated, 13 listed as older.
+  - *Step 86* on the committed 600 results given keys: silent when current; after a change of `Num.lean` or `compare.ts` 600, of `Shapes.lean` 583 results older, the file named, exit 0, strict 1; after a change of `JsonKeys.lean` exit 1.
+- Repaired here: (1) a build that dies for a reason of the machine was `stillborn`, a result that is kept and fails nothing; it is an `error` now and is repeated. (2) The report says what it claims and lists the results that are older than a shared input (`claim`, `olderThanShared`, D-35 K3). (3) A nightly case count that changes during a run stops it, as every other input. (4) Rows for the text of a table line, `lake-manifest.json` and a dynamic import.
+- Probes: 16 faults with `scripts/hand-mutants.mjs`: 14 killed; `manifest-out` and `dynamic-import-out` survived, got a row and are killed. The author's 4 survivors: the hash or the text of a table line is no difference; the count of lines alone is killed by the new row; `[] && x` is no change; the seed of a run of synthetic mutants alone is right by reading, without a row.
+- Acceptance: `npx vitest run tests/drt-mutation-key.test.ts` → exit 0, 33 passed. The gate of §9.2 ran on the tree rebased onto main before the merge. `pnpm check`: deferred to the sentinel (§9.2).
+- Regenerated artifacts: none. No complete drt-mutation run was made.
+- Flakes: none.
+- Open: the environment of a run is in no key (D-35, risks); a run that is stopped writes nothing, so hours are lost with it; a divergence of kind `timeout/*` that load confirmed twice would be kept as a kill (none in the committed report). EL-COMP-009 §8.7 and PROTOCOL §8 as the author says.
+- Next: the complete run.
