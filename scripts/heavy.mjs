@@ -20,7 +20,8 @@
  *
  * Without such a record, each test file of the suite that was green with exactly the inputs it has now is reused, and the others
  * run (T-P6-375, scripts/lib/test-reuse.mjs): the queue then starts `node scripts/test-record.mjs run` in place of vitest, and
- * the output says for each file whether it ran. `--fresh` and `TSL_CHECK_FRESH=1` run every file.
+ * the output says for each file whether it ran. `--fresh` and `TSL_CHECK_FRESH=1` run every file, and no test
+ * shares its work with another (`TSL_TEST_FRESH=1`).
  *
  * `--parts` is asked first, and is about the suite of packages/front only (T-P6-376, scripts/lib/stress-lane.mjs, PROTOCOL §9.2 rule 3):
  * exit 3, the merge of the changes since <base> (main) waits for all of that suite, which then runs whole; exit 0, it waits
@@ -40,6 +41,7 @@ import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY } from "./lib/check-slots.mjs"
 import { freshReason } from "./lib/step-record.mjs"
+import { FRESH_TESTS } from "./lib/test-reuse.mjs"
 import { changesOf, PARTS, partArgument, SPLIT_PACKAGE, waitsForStress } from "./lib/stress-lane.mjs"
 import { describeRecord, greenCounts, isPackageSuite, readRecord, recordDirectory, suiteKey, unchangedSince, writeRecord } from "./lib/suite-record.mjs"
 
@@ -261,7 +263,7 @@ const slot = await acquireSlot({
 // The wait may have been long: the worktree may be another one now, and another run may have recorded this suite.
 const startedAt = Date.now()
 const suite = lookUp()
-const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token }
+const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token, ...(records !== null && everyFile ? FRESH_TESTS : {}) }
 const workers = capTestWorkers(env, kind)
 console.error(`heavy: ${slot.name} after ${Math.round((Date.now() - queued) / 1000)} s (${slot.measure}), load ${os.loadavg()[0].toFixed(1)}, ${workers} vitest workers: ${command.join(" ")}`)
 

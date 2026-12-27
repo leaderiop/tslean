@@ -606,6 +606,8 @@ async function runTests(runTmp) {
     always: listedFiles(loadKnownFailures(KNOWN_FAILURES_FILE)),
     signal: interrupt.signal,
   })
+  // Also for the second run of a load flake.
+  Object.assign(process.env, reuse.env)
   let last = null
   const status = reuse.vitest?.length === 0 ? 0 : await runVitest(runTmp, reuse.vitest ?? [], (run) => (last = run))
   const report = last?.report ?? null

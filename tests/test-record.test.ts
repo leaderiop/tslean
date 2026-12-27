@@ -301,7 +301,7 @@ describe("from a log to a list", () => {
 
   it("leaves out what every key has: the packages, the tools, the machine", () => {
     const found = read(["r", 0, "/r/tree/node_modules/a/x.js"], ["r", 0, "/r/tree/packages/p/node_modules/b/y.js"], ["r", 0, "/opt/lean/bin/lean"], ["r", 0, "/proc/self/maps"], ["s", 0, "/sys/devices"], ["r", 0, "/dev/null"])
-    expect(found).toEqual({ looks: [], lists: [], none: null })
+    expect(found).toMatchObject({ looks: [], lists: [], none: null })
   })
 
   it("keeps a path outside the repository, whole", () => {
@@ -740,7 +740,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   })
 
   it("the temporary folder and the caches of a run are its own and empty", async () => {
-    test("own", '  const [t, c] = [process.env.TMPDIR!, process.env.XDG_CACHE_HOME!]\n  expect(fs.readdirSync(c)).toEqual(["tslean"])\n  expect(fs.readdirSync(`${c}/tslean`)).toEqual(["lean-probe"])\n  expect(t).toMatch(/\\/tsl-measure-\\w+\\/tmp$/)\n  fs.writeFileSync(`${c}/left`, "")')
+    test("own", '  const [t, c] = [process.env.TMPDIR!, process.env.XDG_CACHE_HOME!]\n  expect(fs.readdirSync(c)).toEqual(["tslean"])\n  expect(fs.readdirSync(`${c}/tslean`)).toEqual(["lean-probe"])\n  expect(t).toMatch(/\\/tsl-measure-\\d+-\\w+\\/tmp$/)\n  fs.writeFileSync(`${c}/left`, "")')
     for (const _ of [1, 2]) expect((await runAlone({ root, file: "tests/own.test.ts", settings })).green).toBe(true)
   })
 

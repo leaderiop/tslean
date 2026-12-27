@@ -42,7 +42,7 @@ import path from "node:path"
 import { parseArgs } from "node:util"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import { freshReason } from "./lib/step-record.mjs"
-import { buildTracer, committed, dropRecord, git, judge, keyMaker, lookUp, measure, readCheckLog, readRecord, recordDirectory, runAlone, sharedPart, testFiles, worktree, writeRecord } from "./lib/test-record.mjs"
+import { buildTracer, committed, dropRecord, git, judge, keyMaker, lookUp, measure, readCheckLog, readRecord, recordDirectory, runAlone, settingsOf, sharedPart, testFiles, worktree, writeRecord } from "./lib/test-record.mjs"
 import { eachOf, listedFiles, resultsOf, startReuse, turnOn } from "./lib/test-reuse.mjs"
 
 const { values, positionals } = parseArgs({
@@ -84,6 +84,7 @@ const finish = (result, code) => {
 }
 
 async function measureAll() {
+  const texts = settingsOf(worktree(root))
   const files = await testFiles(root)
   const shared = sharedPart(root)
   const tracer = buildTracer(directory)
@@ -94,7 +95,7 @@ async function measureAll() {
   console.log(`test-record: ${todo.length} of ${files.size} test files to measure, ${jobs} at a time`)
   const red = []
   await eachOf(todo, jobs, async (file) => {
-    const record = await measure({ root, file, settings: files.get(file), shared, tracer })
+    const record = await measure({ root, file, settings: files.get(file), shared, texts, tracer })
     if (record.red !== undefined) {
       dropRecord(directory, file)
       red.push(record)
@@ -343,7 +344,7 @@ async function run() {
     let results = new Map()
     if (left.length > 0) {
       const report = path.join(place, "report.json")
-      const child = spawn("npx", ["vitest", "run", "--reporter=default", "--reporter=json", `--outputFile.json=${report}`, ...left], { cwd: root, stdio: "inherit" })
+      const child = spawn("npx", ["vitest", "run", "--reporter=default", "--reporter=json", `--outputFile.json=${report}`, ...left], { cwd: root, stdio: "inherit", env: { ...process.env, ...reuse.env } })
       code = await new Promise((resolve, reject) => child.on("error", reject).on("exit", (status) => resolve(status ?? 1)))
       results = existsSync(report) ? resultsOf(JSON.parse(readFileSync(report, "utf8")), root) : null
     }

@@ -34,6 +34,7 @@ import { existsSync, globSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, r
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
+import { resolveLake } from "../../packages/cli/src/lean/index.ts"
 import { environment, git, installedPackages, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
 
 export { git, MAX_AGE_MS }
@@ -256,7 +257,8 @@ const under = (file, dir) => file === dir || file.startsWith(dir === "/" ? dir :
 /**
  * What a log of the tracer says: `{ looks, lists, none }`. `looks` are the paths whose state counts, `lists` the folders
  * whose names count, relative to `root` or absolute; `none` is why there can be no key, or null. `own` are folders that were
- * empty before the run.
+ * empty before the run. For the check that nothing changed meanwhile: `installed` are the paths of installed packages, and `seen`
+ * says of a path in `root` whether it was found (true), missing (false), or both.
  */
 export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
   const fields = log.toString("utf8").split("\0")
@@ -264,6 +266,8 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
   const lists = new Set()
   const written = new Set(own)
   const reasons = new Set()
+  const installed = new Set()
+  const seen = new Map()
   const isOwn = (file) => {
     for (let dir = file; ; dir = path.dirname(dir)) {
       if (written.has(dir)) return true
@@ -290,10 +294,11 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
     }
     const inside = file.slice(root.length + 1)
     // The installed packages are a part of every key.
+    if (inside.split("/").includes("node_modules")) installed.add(inside)
     if (inside.split("/").includes("node_modules") || inside === ".git" || inside === ".lake") return
     into.add(inside)
   }
-  if ((fields.length - 1) % 4 !== 0) return { looks: [], lists: [], none: "the log of the run is not whole" }
+  if ((fields.length - 1) % 4 !== 0) return { looks: [], lists: [], none: "the log of the run is not whole", installed: new Set(), seen: new Map() }
   for (let i = 0; i + 3 < fields.length; i += 4) {
     const [operation, error, first, second] = fields.slice(i, i + 4)
     if (operation === "n") {
@@ -302,6 +307,11 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
     }
     const file = path.normalize(first).replace(/(.)\/$/, "$1")
     const end = second === "" ? null : path.normalize(second)
+    // Whether something was there. Not of a change (rename, removal), whose error may be about the other path.
+    if ("rslix".includes(operation) && ["0", String(os.constants.errno.ENOENT)].includes(error) && under(file, root) && !isOwn(file)) {
+      const name = file.slice(root.length + 1)
+      seen.set(name, (seen.get(name) ?? new Set()).add(error === "0"))
+    }
     // The state of a path says neither how full its disk is, nor what a path means after a mount.
     if (operation === "f" && !MACHINE.test(file)) reasons.add("asks how full a disk is")
     if (operation === "v") reasons.add(`changes its view of the files (${file})`)
@@ -322,7 +332,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
       if (end !== null) look(end)
     }
   }
-  return { looks: [...looks].sort(compare), lists: [...lists].sort(compare), none: reasons.size === 0 ? null : [...reasons].sort(compare).join("; ") }
+  return { looks: [...looks].sort(compare), lists: [...lists].sort(compare), none: reasons.size === 0 ? null : [...reasons].sort(compare).join("; "), installed, seen }
 }
 
 // --- keys -------------------------------------------------------------------
@@ -358,15 +368,20 @@ export function sharedPart(root, env = process.env) {
   return sha256(JSON.stringify({
     scripts: [keyScript(), ...["test-record.mjs", "test-record-run.mjs", "test-record-clock.mjs", "test-record-trace.c"].map((name) => sha256(readFileSync(path.join(HERE, name))))],
     installed: installedPackages(root),
-    tools: toolVersions(root, runEnvironment(env)),
+    // The run is started with this Node; the programs a test starts by name get the one of the PATH.
+    tools: [process.versions, toolVersions(root, runEnvironment(env))],
+    // What is installed says what a test meets. A lockfile that asks for something else is a change nobody has installed yet.
+    lockfile: worktree(root).state("pnpm-lock.yaml"),
     machine: machine(),
     env: environment(root, runEnvironment(env)),
   }))
 }
 
+/** The settings files with their texts. A check reads the settings of its runs once, so the keys it writes hold the texts of that time. */
+export const settingsOf = (tree) => sharedSettings(tree).map((file) => [file, tree.text(file)])
+
 /** Makes keys over one tree: `keyOf(record)` for each of many records. */
-export function keyMaker(tree, shared) {
-  const settings = sharedSettings(tree).map((file) => [file, tree.text(file)])
+export function keyMaker(tree, shared, settings = settingsOf(tree)) {
   return ({ file, looks, lists }) => {
     const hash = createHash("sha256")
     hash.update(JSON.stringify([shared, file, settings.map(([name, text]) => [name, text === null ? null : sha256(settingsText(text, file))])]))
@@ -488,6 +503,26 @@ export function pruneRecords(dir, now = Date.now()) {
 
 // --- a measurement ----------------------------------------------------------
 
+/** Why such a run leaves no key. */
+const STALE_BUILD = "read a build of Lean that is not made from the sources"
+
+/** Where each run has a folder of its own: inside the worktree, so that a program written there finds the installed packages. */
+const SCRATCH = ".tmp"
+const MEASURE = "tsl-measure-"
+
+/** Removes the folders of runs whose process was killed before it could do so. */
+export function pruneRuns(root) {
+  for (const name of namesIn(path.join(root, SCRATCH))) {
+    const pid = Number(new RegExp(`^${MEASURE}(\\d+)-`).exec(name)?.[1])
+    if (!(pid > 0)) continue
+    try {
+      process.kill(pid, 0)
+    } catch (error) {
+      if (error.code === "ESRCH") rmSync(path.join(root, SCRATCH, name), { recursive: true, force: true })
+    }
+  }
+}
+
 /** Builds the tracer for this machine, once per text of its source. Throws where it cannot be built: nothing is measured there. */
 export function buildTracer(dir) {
   const source = path.join(HERE, "test-record-trace.c")
@@ -517,7 +552,11 @@ const finished = (command, args, options) =>
  * command before the run (`prove` of scripts/test-record.mjs); without `tracer` nothing is logged; `signal` ends the run.
  */
 export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [], signal }) {
-  const own = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-measure-")))
+  // Not in TMPDIR: a check removes its own at the end, and every test looks at the folders above its temporary ones, for a
+  // package.json or a tsconfig.json. This place is in every worktree, so what is found there is the same the next time.
+  const place = path.join(root, SCRATCH)
+  mkdirSync(place, { recursive: true })
+  const own = realpathSync(mkdtempSync(path.join(place, `${MEASURE}${process.pid}-`)))
   try {
     const log = path.join(own, "trace.log")
     const temporary = path.join(own, "tmp")
@@ -592,6 +631,24 @@ export function completeList(root, tree, file, { looks, lists }, known = { impor
   return { looks: [...allLooks].sort(compare), lists: [...allLists].sort(compare) }
 }
 
+/**
+ * Is what a run read under `.lake/build` made from the sources as they are? A list names the sources in its place, so a test that
+ * starts an old program, or imports an old module, without a build of its own says nothing about them. Lake itself answers.
+ */
+function builtFromSources(root, tree, looks, env) {
+  const targets = new Set()
+  for (const name of looks) {
+    if (!name.startsWith(".lake/build/") || [ABSENT, FOLDER].includes(tree.state(name))) continue
+    const [, program] = /^\.lake\/build\/bin\/([^./]+)/.exec(name) ?? []
+    const [, module] = /^\.lake\/build\/(?:lib\/lean|ir)\/([^.]+)\.[\w.]+$/.exec(name) ?? []
+    if (program !== undefined) targets.add(program)
+    // What was built from a source that is gone, or by nobody knows what, is still found by the programs that look for it.
+    else if (module === undefined || LEAN_ROOTS.every((dir) => tree.text(`${dir}/${module}.lean`) === null)) return false
+    else targets.add(`+${module.replaceAll("/", ".")}`)
+  }
+  return targets.size === 0 || spawnSync(resolveLake(runEnvironment(env)).path, ["build", "--no-build", ...targets], { cwd: root, env: runEnvironment(env), stdio: "ignore" }).status === 0
+}
+
 /** The commit of a worktree, with a mark when its files are not those of the commit; null where there is none. */
 export function commitOf(root) {
   try {
@@ -605,7 +662,7 @@ export function commitOf(root) {
  * Measures `file` and returns its record, or `{ file, red }` with the end of the output. The run is made under another date;
  * when only that makes it red, it is made again under the right one, and the record says that there is no key.
  */
-export async function measure({ root, file, settings, shared, tracer, env = process.env, signal }) {
+export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal }) {
   let run = await runAlone({ root, file, settings, env, tracer, signal })
   let dated = null
   if (!run.green) {
@@ -616,15 +673,29 @@ export async function measure({ root, file, settings, shared, tracer, env = proc
   const log = readLog(run.log, { root, own: [run.own], gitFolders: gitFoldersOf(root), tools: toolFolders(env) })
   const tree = worktree(root)
   const { looks, lists } = completeList(root, tree, file, log)
-  const changed = [...looks, ...lists].find((name) => changedSince(path.resolve(root, name), run.startedAt, lists.includes(name)))
-  const none = [dated, log.none, changed === undefined ? null : `${changed || "the root"} changed while it ran`].filter((reason) => reason !== null)
+  // First the texts, then whether one of them changed after the start, also when it was put back: a change in between is seen.
+  const key = keyMaker(tree, shared, texts)({ file, looks, lists })
+  const built = builtFromSources(root, tree, log.looks, env)
+  const listed = new Set(lists)
+  const changed =
+    [...looks, ...lists, ...log.installed].find((name) => changedSince(path.resolve(root, name), run.startedAt, listed.has(name))) ??
+    // It came or went in the meantime, and has no time of change that says so.
+    [...log.seen].find(([name, found]) => !under(name, ".lake") && (found.size > 1 || (found.has(true) ? tree.state(name) === ABSENT : !/^-$|^link .* -$/.test(tree.state(name)))))?.[0]
+  const none = [
+    dated,
+    log.none,
+    changed === undefined ? null : `${changed || "the root"} changed while it ran`,
+    built ? null : STALE_BUILD,
+  ].filter((reason) => reason !== null)
   const record = { file, counts: run.counts, ms: run.ms, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists }
-  return { ...record, key: record.none === null ? keyMaker(tree, shared)(record) : null }
+  return { ...record, key: record.none === null ? key : null }
 }
 
 /** A file system stamps with the time of the last clock tick, a few ms ago. A folder that is only there has no content to change. */
 function changedSince(place, startedAt, listed) {
   try {
+    // A link that was turned elsewhere and back.
+    if (lstatSync(place).ctimeMs >= startedAt - 20 && lstatSync(place).isSymbolicLink()) return true
     const stat = statSync(place)
     return (listed || !stat.isDirectory()) && stat.ctimeMs >= startedAt - 20
   } catch {

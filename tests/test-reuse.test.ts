@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { greenCounts } from "../scripts/lib/suite-record.mjs"
-import { readRecord, writeRecord } from "../scripts/lib/test-record.mjs"
+import { resolveLake } from "../packages/cli/src/lean/index.ts"
+import { keyMaker, readRecord, sharedPart, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { DAILY_MS, isOfMain, offReason, resultsOf, startReuse, turnOn } from "../scripts/lib/test-reuse.mjs"
 
 /**
@@ -34,7 +35,7 @@ const git = (...args: string[]): string => {
 }
 const commit = (message: string) => {
   git("add", "-A")
-  git("commit", "-qm", message)
+  git("commit", "-q", "--allow-empty", "-m", message)
   return git("rev-parse", "HEAD")
 }
 const environment = (extra: Record<string, string> = {}): Record<string, string | undefined> => {
@@ -139,6 +140,292 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const back = await start()
     expect(back.reused.has(file)).toBe(true)
     expect(out).toContain(` = |unit| ${file} (1 tests) reused from ${at}`)
+  })
+
+  /** A plant that changes what the test sees; without the reuse the test would be red, or could be. */
+  interface Plant {
+    readonly name: string
+    readonly file: string
+    readonly before?: () => void
+    readonly plant: () => void
+    readonly options?: () => Options
+    /** What the run after the plant says about the file, when it is not red. */
+    readonly says?: string
+  }
+  const tool = (name: string, version: string) => {
+    mkdirSync(path.join(dir, "tools/bin"), { recursive: true })
+    writeFileSync(path.join(dir, "tools/bin", name), `#!/bin/sh\necho '${version}'\n`, { mode: 0o755 })
+  }
+  const withTools = (): Options => ({ env: environment({ PATH: `${dir}/tools/bin:${process.env.PATH}`, ELAN_HOME: `${dir}/tools` }) })
+  const LEAN_VERSION = (version: string) => `Lean (version ${version}, x86_64-unknown-linux-gnu, commit 0000000000000000000000000000000000000000, Release)`
+  const plants: readonly Plant[] = [
+    {
+      name: "a source that is read only through a re-export",
+      file: LEAF,
+      before: () => put("packages/p/src/leaf.ts", 'export * from "./middle.ts"\nexport { deep as leaf } from "./middle.ts"\n') ?? put("packages/p/src/middle.ts", 'export * from "./deep.ts"\n'),
+      plant: () => put("packages/p/src/deep.ts", "export const deep = 8\n"),
+    },
+    {
+      name: "a file that is gone, of which only the presence was asked",
+      file: LEAF,
+      before: () => put("packages/p/src/mark", "") ?? test(LEAF, '  expect(fs.existsSync("packages/p/src/mark")).toBe(true)'),
+      plant: () => rmSync(path.join(root, "packages/p/src/mark")),
+    },
+    {
+      name: "a file that was not there and now is",
+      file: LEAF,
+      before: () => test(LEAF, '  expect(fs.existsSync("packages/p/src/mark")).toBe(false)'),
+      plant: () => put("packages/p/src/mark", ""),
+    },
+    {
+      name: "a deleted file of a folder that is listed",
+      file: DATA,
+      before: () => put("packages/p/test/fixtures/more.json", "7\n") ?? test(DATA, '  expect(fs.readdirSync("packages/p/test/fixtures")).toHaveLength(2)'),
+      plant: () => rmSync(path.join(root, "packages/p/test/fixtures/more.json")),
+    },
+    {
+      name: "a file that only a child of a child process reads",
+      file: LEAF,
+      before: () => put("packages/p/src/child.txt", "7") ?? test(LEAF, '  expect(execFileSync("sh", ["-c", "sh -c \'cat packages/p/src/child.txt\'"], { encoding: "utf8" })).toBe("7")'),
+      plant: () => put("packages/p/src/child.txt", "8"),
+    },
+    {
+      name: "a file outside the repository",
+      file: LEAF,
+      before: () => writeFileSync(path.join(dir, "outside"), "7") ?? test(LEAF, `  expect(fs.readFileSync(${JSON.stringify("../outside")}, "utf8")).toBe("7")`),
+      plant: () => writeFileSync(path.join(dir, "outside"), "8"),
+    },
+    ...(["packages/p/tsconfig.json", "packages/p/base.json"] as const).map((name) => ({
+      name: `useDefineForClassFields in ${name}`,
+      file: LEAF,
+      before: () => {
+        put("packages/p/base.json", '{ "compilerOptions": { "target": "ES2022", "useDefineForClassFields": false } }\n')
+        put("packages/p/tsconfig.json", '{ "extends": "./base.json", "compilerOptions": { "strict": true } }\n')
+        put("packages/p/src/leaf.ts", "class A { constructor() { (this as unknown as { x: number }).x = 7 } }\nclass B extends A { declare y: number; x!: number }\nexport const leaf = new B().x\n")
+      },
+      plant: () => put(name, `{ ${name.endsWith("tsconfig.json") ? '"extends": "./base.json", ' : ""}"compilerOptions": { "target": "ES2022", "strict": true, "useDefineForClassFields": true } }\n`),
+    })),
+    {
+      name: "the imports of a package.json",
+      file: LEAF,
+      before: () => {
+        put("packages/p/package.json", '{ "type": "module", "imports": { "#leaf": "./src/deep.ts" } }')
+        put("packages/p/src/eight.ts", "export const deep = 8\n")
+        test(LEAF, "  expect(deep).toBe(7)", 'import { deep } from "#leaf"')
+      },
+      plant: () => put("packages/p/package.json", '{ "type": "module", "imports": { "#leaf": "./src/eight.ts" } }'),
+    },
+    {
+      name: "the exports of a package of the workspace",
+      file: LEAF,
+      before: () => {
+        put("packages/w/package.json", '{ "name": "w", "type": "module", "exports": "./seven.ts" }')
+        put("packages/w/seven.ts", "export const deep = 7\n")
+        put("packages/w/eight.ts", "export const deep = 8\n")
+        mkdirSync(path.join(root, "packages/p/node_modules"), { recursive: true })
+        symlinkSync("../../w", path.join(root, "packages/p/node_modules/w"))
+        test(LEAF, "  expect(deep).toBe(7)", 'import { deep } from "w"')
+      },
+      plant: () => put("packages/w/package.json", '{ "name": "w", "type": "module", "exports": "./eight.ts" }'),
+    },
+    {
+      name: "a new file that wins an import over the index of a folder",
+      file: LEAF,
+      before: () => put("packages/p/src/m/index.ts", "export const deep = 7\n") ?? test(LEAF, "  expect(deep).toBe(7)", 'import { deep } from "../src/m"'),
+      plant: () => put("packages/p/src/m.ts", "export const deep = 8\n"),
+    },
+    {
+      name: "a new file that import.meta.glob finds",
+      file: LEAF,
+      before: () => put("packages/p/src/some/a.ts", "export {}\n") ?? test(LEAF, '  expect(Object.keys((import.meta as unknown as { glob: (of: string) => object }).glob("../src/some/*.ts"))).toHaveLength(1)'),
+      plant: () => put("packages/p/src/some/b.ts", "export {}\n"),
+    },
+    {
+      name: "a new file that fs.globSync finds in a folder below",
+      file: LEAF,
+      before: () => put("packages/p/src/some/x/a.txt", "") ?? test(LEAF, '  expect(fs.globSync("packages/p/src/some/**/*.txt")).toHaveLength(1)'),
+      plant: () => put("packages/p/src/some/x/b.txt", ""),
+    },
+    { name: "the version of Lean, for a test that starts none", file: LEAF, before: () => tool("lake", LEAN_VERSION("4.0.0")), plant: () => tool("lake", LEAN_VERSION("4.0.1")), options: withTools, says: "alone" },
+    { name: "the version of Node on the path", file: LEAF, before: () => tool("node", '{"node":"1"}'), plant: () => tool("node", '{"node":"2"}'), options: withTools, says: "alone" },
+    { name: "the program of an installed package, as tsgo is one", file: LEAF, before: () => put("node_modules/.pnpm/tsgo/lib/tsgo", "1"), plant: () => put("node_modules/.pnpm/tsgo/lib/tsgo", "2"), says: "alone" },
+    { name: "the lockfile, although nobody installed it", file: LEAF, before: () => put("pnpm-lock.yaml", "a: 1\n"), plant: () => put("pnpm-lock.yaml", "a: 2\n"), says: "alone" },
+    { name: "vitest.config.ts", file: LEAF, plant: () => put("vitest.config.ts", readFileSync(path.join(root, "vitest.config.ts"), "utf8").replace("testTimeout: 30000", "testTimeout: 30001")), says: "alone" },
+    {
+      name: "a file that vitest.config.ts imports",
+      file: LEAF,
+      before: () => put("settings.ts", "export const limit = 30000\n") ?? put("vitest.config.ts", `import { limit } from "./settings.ts"\n${readFileSync(path.join(root, "vitest.config.ts"), "utf8").replace("testTimeout: 30000", "testTimeout: limit")}`),
+      // The process that decides has the module of before in its memory; the text counts.
+      plant: () => put("settings.ts", "export const limit = 30001\n"),
+      says: "alone",
+    },
+    { name: "a variable of the environment", file: LEAF, before: () => test(LEAF, "  expect(process.env.SOME_LIMIT).toBeUndefined()"), plant: () => {}, options: () => ({ env: environment({ SOME_LIMIT: "1" }) }) },
+    { name: "the state of git", file: GIT, before: () => test(GIT, '  expect(execFileSync("git", ["log", "--oneline"], { encoding: "utf8" }).trim().split("\\n")).toHaveLength(2)'), plant: () => git("commit", "-q", "--allow-empty", "-m", "3"), says: "runs in vitest: asks git about this repository" },
+  ]
+  it.each(plants)("not reused after a change of $name", async ({ file, before, plant, options, says }) => {
+    before?.()
+    commit("before")
+    const tools = options === withTools ? withTools() : {}
+    const select = (each: string) => each === file
+    const one = await start({ select, ...tools })
+    expect(names(one.alone)).toEqual([file])
+    // Without the plant the record counts, or this row shows nothing.
+    if (file !== GIT) expect(names((await start({ select, ...tools })).reused)).toEqual([file])
+    plant()
+    const two = await start({ select, ...options?.() })
+    expect(two.reused.size).toBe(0)
+    if (says === "alone") expect(names(two.alone)).toEqual([file])
+    else expect(out).toContain(` > |unit| ${file} ${says ?? "runs in vitest: it was red alone"}`)
+  })
+
+  it("a record of another worktree with other content is not used", async () => {
+    await start()
+    const other = path.join(dir, "other")
+    git("worktree", "add", "-q", "--detach", other)
+    spawnSync("cp", ["-r", path.join(root, "node_modules"), other])
+    writeFileSync(path.join(other, "packages/p/src/deep.ts"), "export const deep = 8\n")
+    const there = await start({ root: other })
+    expect(there.reused.has(LEAF)).toBe(false)
+    expect(there.vitest).toContain(LEAF)
+    expect(there.reused.has(DATA)).toBe(true)
+  })
+
+  it("a test that passes only the second time is not green: it has no key, and runs each time", async () => {
+    const count = path.join(dir, "count")
+    test(LEAF, `  fs.appendFileSync(${JSON.stringify(count)}, "x")\n  expect(fs.readFileSync(${JSON.stringify(count)}, "utf8").length % 2).toBe(0)`)
+    const select = (file: string) => file === LEAF
+    expect(names((await start({ select })).alone)).toEqual([LEAF])
+    expect(readRecord(store, LEAF)).toMatchObject({ key: null })
+    expect(shape(await start({ select }))).toEqual({ vitest: [LEAF], reused: [], alone: [] })
+  })
+
+  it("a check that is stopped half way leaves only whole records, and a record that is cut off is none", async () => {
+    const select = (file: string) => file === LEAF
+    await start({ select })
+    const place = path.join(store, LEAF.replaceAll("/", "__"))
+    const [record] = readdirSync(place).filter((name) => name.split(".").length === 3)
+    const text = readFileSync(path.join(place, record!), "utf8")
+    writeFileSync(path.join(place, record!), text.slice(0, -20))
+    expect((await start({ select })).reused.size).toBe(0)
+    writeFileSync(path.join(place, record!), text.replace('"passed":1', '"passed":2'))
+    expect((await start({ select })).reused.size).toBe(0)
+  })
+
+  it("the folder for the temporary files of a check is no input: the next check has another one", async () => {
+    // As TypeScript does: it asks for the settings in every folder above.
+    test(LEAF, '  for (let at = process.env.TMPDIR!; at !== "/"; at = at.slice(0, at.lastIndexOf("/")) || "/") fs.existsSync(`${at}/tsconfig.json`)')
+    const select = (file: string) => file === LEAF
+    const check = async (name: string) => {
+      const place = path.join(root, ".reports/tmp", name)
+      mkdirSync(place, { recursive: true })
+      vi.stubEnv("TMPDIR", place)
+      try {
+        return await start({ select })
+      } finally {
+        vi.unstubAllEnvs()
+        rmSync(place, { recursive: true })
+      }
+    }
+    expect((await check("check-1")).alone.size).toBe(1)
+    expect((await check("check-2")).reused.size).toBe(1)
+    expect(readdirSync(path.join(root, ".tmp"))).toEqual([])
+    put(".tmp/tsconfig.json", "{}")
+    expect((await start({ select })).reused.size, "a file in that place is an input").toBe(0)
+  })
+
+  it("what a killed check left in the worktree is removed, and not what another one uses", async () => {
+    const gone = spawnSync("true").pid
+    for (const pid of [gone, process.pid]) put(`.tmp/tsl-measure-${pid}-abc/tmp/x`, "")
+    await start({ select: () => false })
+    expect(readdirSync(path.join(root, ".tmp"))).toEqual([`tsl-measure-${process.pid}-abc`])
+  })
+
+  it("a test that uses a build of Lean older than its sources leaves no key", async () => {
+    const PROGRAM = '\n[[lean_exe]]\nname = "say"\nsrcDir = "lean"\nroot = "Say"\n'
+    put("lakefile.toml", `${readFileSync(path.join(root, "lakefile.toml"), "utf8")}${PROGRAM}`)
+    put("lean/Say.lean", 'def main : IO Unit := IO.println "7"\n')
+    test(LEAF, '  expect(execFileSync(".lake/build/bin/say", { encoding: "utf8" })).toBe("7\\n")')
+    const select = (file: string) => file === LEAF
+    const build = () => {
+      const { status, stderr } = spawnSync(resolveLake().path, ["build", "say"], { cwd: root, encoding: "utf8" })
+      expect(status, stderr).toBe(0)
+    }
+    build()
+    await start({ select })
+    expect((await start({ select })).reused.size).toBe(1)
+    // The old program still says 7; the sources do not.
+    put("lean/Say.lean", 'def main : IO Unit := IO.println "8"\n')
+    expect((await start({ select })).alone.size).toBe(1)
+    expect(out).toContainEqual(expect.stringMatching(/alone, no key: read a build of Lean that is not made from the sources$/))
+    build()
+    const after = await start({ select })
+    expect(after.reused.size).toBe(0)
+  })
+
+  /** Runs LEAF, which reads `read`, and calls `edit` when it has started and `undo` before it ends. */
+  const during = async (body: string, edit: () => void, undo: () => void) => {
+    // The signals are in the folder of the run itself, which is no input.
+    const wait = (name: string) => `  while (!fs.existsSync(\`\${process.env.TMPDIR}/${name}\`)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10)\n`
+    const say = (name: string) => `  fs.writeFileSync(\`\${process.env.TMPDIR}/${name}\`, "")\n`
+    test(LEAF, `${say("started")}${wait("edited")}${body}\n${say("read")}${wait("undone")}`)
+    const until = async (name: string) => {
+      for (;;) {
+        const [place] = globSync(path.join(root, ".tmp/tsl-measure-*/tmp", name))
+        if (place !== undefined) return path.dirname(place)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+    }
+    const run = start({ select: (file) => file === LEAF })
+    const place = await until("started")
+    edit()
+    writeFileSync(path.join(place, "edited"), "")
+    await until("read")
+    undo()
+    writeFileSync(path.join(place, "undone"), "")
+    const done = await run
+    expect(names(done.alone), out.join("\n")).toEqual([LEAF])
+    return out.join("\n")
+  }
+  const DEEP = '"packages/p/src/deep.ts"'
+  const index = () => path.join(root, "node_modules/dep/index.js")
+  it.each<readonly [string, string, () => void, () => void, string]>([
+    ["a file that is edited and put back", `  fs.readFileSync(${DEEP})`, () => put("packages/p/src/deep.ts", "8"), () => put("packages/p/src/deep.ts", "export const deep = 7\n"), "packages/p/src/deep.ts"],
+    ["a file that comes and goes", '  fs.existsSync("packages/p/src/new.ts")', () => put("packages/p/src/new.ts", ""), () => rmSync(path.join(root, "packages/p/src/new.ts")), "packages/p/src/new.ts"],
+    ["a folder that is moved away and back", `  fs.existsSync(${DEEP})`, () => renameSync(path.join(root, "packages/p/src"), path.join(dir, "away")), () => renameSync(path.join(dir, "away"), path.join(root, "packages/p/src")), "packages/p/src/deep.ts"],
+    ["an installed file that is edited and put back", '  fs.readFileSync("node_modules/dep/index.js")', () => writeFileSync(index(), "8"), () => writeFileSync(index(), "export const seven = 7\n"), "node_modules/dep/index.js"],
+  ])("no key for a run beside %s", async (_, body, edit, undo, name) => {
+    expect(await during(body, edit, undo)).toContain(`${name} changed while it ran`)
+    expect(readRecord(store, LEAF)).toMatchObject({ key: null })
+  })
+  it("settings that change during the run are not in its key: the run had the old ones", async () => {
+    const text = readFileSync(path.join(root, "vitest.config.ts"), "utf8")
+    const other = text.replace("testTimeout: 30000", "testTimeout: 1")
+    await during("", () => put("vitest.config.ts", other), () => {})
+    const record = readRecord(store, LEAF)!
+    const keyNow = () => keyMaker(worktree(root), sharedPart(root, environment()))(record)
+    expect(record.key).not.toBe(keyNow())
+    put("vitest.config.ts", text)
+    expect(record.key).toBe(keyNow())
+  })
+
+  it("packages that change during the run leave no record", async () => {
+    test(LEAF, '  fs.writeFileSync("node_modules/dep/index.js", "export const seven = 9\\n")')
+    const select = (file: string) => file === LEAF
+    expect((await start({ select })).alone.size).toBe(1)
+    expect(out).toContain("test-reuse: the packages, the tools or the scripts changed during the run: no record is kept")
+    expect(readRecord(store, LEAF)).toBeNull()
+  })
+
+  it("the Node that runs the tests is in the key, not only the one of the path", () => {
+    const one = sharedPart(root, environment())
+    expect(sharedPart(root, environment())).toBe(one)
+    const versions = process.versions
+    try {
+      Object.defineProperty(process, "versions", { value: { ...versions, node: "0" }, configurable: true })
+      expect(sharedPart(root, environment())).not.toBe(one)
+    } finally {
+      Object.defineProperty(process, "versions", { value: versions, configurable: true })
+    }
   })
 
   it("a test that is red alone runs in vitest every time, and one that is green there is not tried alone again until it changes", async () => {
