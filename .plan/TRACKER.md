@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 193 |
-| `claimed` | 35 |
+| `claimed` | 33 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
 | `review` | 0 |
-| `done` | 679 |
+| `done` | 681 |
 | `dropped` | 21 |
 | **total** | **944** |
 
@@ -878,10 +878,10 @@ Sizes: S = 422, M = 377, L = 145 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-402](phases/P6-generality/tasks/T-P6-402-drt-mutation-result-keys.md) | The DRT mutation report has one key for all its results, and the key misses most of what a result depends on | drt | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-403](phases/P6-generality/tasks/T-P6-403-kept-oracle-builds.md) | A Lean program that was built from the same text is not built again: trial on ten test files, with a stop rule | process | M |  | — |  | `done` | obj-O2 |
 | [T-P6-404](phases/P6-generality/tasks/T-P6-404-tests-that-can-have-no-key.md) | 36 test files can have no key and always run: give each its own processes, folders, clock and repository, so that its result can be reused | process | M | ★ | — |  | `done` | obj-O7 |
-| [T-P6-405](phases/P6-generality/tasks/T-P6-405-worker-start.md) | The start of a worker of the TypeScript runner costs what a thread costs | process | M |  | — |  | `claimed` | obj-O2 |
+| [T-P6-405](phases/P6-generality/tasks/T-P6-405-worker-start.md) | The start of a worker of the TypeScript runner costs what a thread costs | process | M |  | — |  | `done` | obj-O2 |
 | [T-P6-406](phases/P6-generality/tasks/T-P6-406-object-in-a-constraint.md) | `Object.freeze` of a literal that holds a list, a `Map` or a `Date` is refused TSL-E305 | front | S |  | T-P6-344 |  | `claimed` | obj-O5 |
 | [T-P6-407](phases/P6-generality/tasks/T-P6-407-value-of-a-claimed-literal.md) | A number, a depth or a member name is read off a literal type, which a cast or a type predicate can claim of any other value | front | M |  | T-P6-352 |  | `claimed` | obj-O9 |
-| [T-P6-408](phases/P6-generality/tasks/T-P6-408-cases-that-do-not-end.md) | A case that does not end waits 5 s and then 30 s, at every case: five DRT mutants hold a complete run for hours, and a user whose function does not end waits as long | drt | M |  | — |  | `claimed` | obj-O7 |
+| [T-P6-408](phases/P6-generality/tasks/T-P6-408-cases-that-do-not-end.md) | A case that does not end waits 5 s and then 30 s, at every case: five DRT mutants hold a complete run for hours, and a user whose function does not end waits as long | drt | M |  | — |  | `done` | obj-O7 |
 | [T-P6-409](phases/P6-generality/tasks/T-P6-409-cost-of-the-script-tests.md) | The check script-tests of the gate cost 750 processor seconds for 7 changed lines: cut what its test files repeat, and take from a record what did not change | process | M | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-410](phases/P6-generality/tasks/T-P6-410-long-programs.md) | The cost of a program grows with the square or the cube of its length for chains of functions over an object and for many literals in one function, and a walk over calls overflows the stack | front | L |  | — |  | `claimed` | obj-O7 |
 | [T-P6-411](phases/P6-generality/tasks/T-P6-411-nothing-compared.md) | `ts-lean drt` prints PASS and exits 0 when it compared no case, and no summary says how many functions, theorems and mutants were never compared with Node | drt | M | ★ | — |  | `claimed` | obj-O9 |
