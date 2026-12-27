@@ -136,7 +136,8 @@ describe("the table (T-P6-385)", () => {
     // run-check.mjs names the reporter; no test does.
     expect(of("scripts/lib/vitest-error-reporter.mjs")).toContain("tests/run-check.test.ts")
     expect(of("tests/fixtures/mutation-policy/a/input.json")).toContain("tests/mutation-gate.test.ts")
-    expect(of("scripts/new.mjs")).toEqual(["tests/check-dod-table.test.ts", "tests/check-step-10-adapter.test.ts", "tests/longest-first-order.test.ts", "tests/pipe-11-lean-run.test.ts"])
+    // Nobody names it; written in two halves, or this file would.
+    expect(of(`scripts/${"nob"}ody.mjs`)).toEqual(["tests/check-dod-table.test.ts", "tests/check-step-10-adapter.test.ts", "tests/longest-first-order.test.ts", "tests/pipe-11-lean-run.test.ts"])
     const run = commandsOf("script-tests", "scripts/check-plan.mjs", "tests/mutation-runner.test.ts", "tests/check-slots.test.ts")[0]!
     expect(run.slice(0, 3)).toEqual(["node", "scripts/run-check.mjs", "--vitest-only"])
     expect(run).toEqual(expect.arrayContaining(["tests/check-plan.test.ts", "tests/check-slots.test.ts"]))
