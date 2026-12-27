@@ -287,6 +287,26 @@ export const GENERATED = [
   [".reports/", null], // step 80 refuses a rise over drt/pr.json, and does not compare the file
 ]
 
+const strip = (script) => ["node", "--experimental-strip-types", script]
+const CORPUS_CODE = [TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/"]
+/** What in the digest of the corpus report claims nothing (PROTOCOL §8.1 R3): the size and the sum of the report move with every line of it. */
+const NO_CLAIM = /^\s*"(?:bytes|sha256)":/
+/**
+ * The commands that write such files, in the order in which one reads what another wrote (T-P6-443): scripts/gate-together.mjs runs them on the tree of several
+ * branches before it is judged. `check` is the one that compares the files, `reads` the generator map of PROTOCOL §7. `writes`: each pattern with the lines that
+ * may move unread, `null` for none and `true` for all. Without a row: what takes hours (`drt/mutation.json`), and what follows a foreign project (`census/qadi.json`).
+ */
+export const MAKERS = [
+  { check: "outcomes", reads: [FRONT, ...CORPUS_CODE, "fixtures/apps/", "fixtures/tsconfig.json"], writes: [["fixtures/golden/tsir/", null]], run: strip("scripts/gen-tsir-goldens.mjs") },
+  { check: "static-steps", reads: ["fixtures/golden/tsir/", TRANSLATE, ...CORPUS_CODE], writes: [["lean/TsLeanCorpus/", null], ["lean/TsLeanCorpus.lean", null]], run: strip("scripts/gen-corpus-lean.mjs") },
+  { check: "emission", reads: ["packages/translate/test/fixtures/loops/", FRONT, TRANSLATE, ...CORPUS_CODE], writes: [["lean/TsLean/Examples/EmittedLoops.lean", null]], run: strip("scripts/gen-loop-examples.mjs") },
+  { check: "library", reads: ["scripts/grids/", "packages/drt/src/zones.ts", "packages/translate/test/fixtures/date-local-time/"], writes: [["lean/TsLean/Tests/Grid*.lean", null]], run: strip("scripts/gen-lean-grids.mjs") },
+  { check: "translate-suite", reads: ["lean-toolchain", "lakefile.toml", "lean/TsLean.lean", "lean/TsLean/", "lean/TsLeanCorpus/External.lean", "lean/TsLeanCorpus/Shapes.lean", LEAN_RUNNER, "scripts/lib/lean-run.mjs"], writes: [["packages/translate/src/lean-tokens.ts", null]], run: strip("scripts/gen-lean-tokens.mjs") },
+  { check: "recorded-tsir", reads: ["packages/translate/test/", FRONT, TSIR], writes: [["packages/translate/test/recorded/", null]], run: queued(["node", "scripts/record-tsir.mjs", "--all"]) },
+  { check: "generality-census", reads: ["fixtures/generality/"], writes: [[".reports/tsl/census/generality/", null]], run: queued(["node", "scripts/tsl-census.mjs", "--corpus", "generality"]) },
+  { check: "digest", reads: [...ON_THE_CORPUS, "proof/", "fixtures/golden/tsir/"], writes: [["packages/cli/test/golden/corpus.report.digest.json", NO_CLAIM], [".reports/tsl/verify/report.json", true]], run: queued(["pnpm", "ts-lean", "verify", "--gate", "--report", ".reports/tsl/verify/report.json", "--digest", "packages/cli/test/golden/corpus.report.digest.json"]) },
+]
+
 /** Of the paths that both sides changed, the generated ones that none of the checks `names` makes again. */
 export function unjudged(paths, names, generated = GENERATED, checks = CHECKS) {
   const runs = (name) => names.includes(name) || names.includes(checks.find((check) => check.name === name)?.within)
@@ -304,7 +324,7 @@ function matches(pattern, file) {
   }
   return compiled.get(pattern).test(file)
 }
-const matchesAny = (patterns, file) => patterns.some((pattern) => matches(pattern, file))
+export const matchesAny = (patterns, file) => patterns.some((pattern) => matches(pattern, file))
 
 /** The changed paths no row knows. One of them asks for every check. */
 export const unknownPaths = (paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) =>

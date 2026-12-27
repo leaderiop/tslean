@@ -6,6 +6,8 @@
  *   node scripts/gate.mjs --merge [--task <id>]... [--without <commit>]...   merge into main what the gate has judged
  *   node scripts/gate.mjs --wait                          wait for the check no merge waits for, and say how it ended
  *
+ * Several finished branches: scripts/gate-together.mjs judges and lands them with one gate.
+ *
  * The table is scripts/lib/gate-rules.mjs. The quick checks run first, and a red one stops the gate. Then Lean's libraries are
  * built, if a check needs them, and the others run side by side; the queue of scripts/heavy.mjs admits them. Everything must be
  * committed, and rebased onto `main` when `main` has gained more than changes of the plan: a gate on another tree is wasted.
@@ -38,25 +40,22 @@ import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
-import { affecting, ALWAYS, CHECKS, CONFIG_ROWS, FRONT_SUITE, isPlan, leftToTheSentinel, pick, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
+import { asksForInstall, changedPaths, codeOnMain, git, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
+import { affecting, ALWAYS, CHECKS, FRONT_SUITE, isPlan, leftToTheSentinel, pick, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
 import { processStart } from "./lib/check-slots.mjs"
 import { goneLandings, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { LockRefused, primaryCheckout, withMainLock } from "./lib/main-lock.mjs"
-import { changesOf, waitsForStress } from "./lib/stress-lane.mjs"
 
-class Refused extends Error {}
-const refuse = (message) => {
-  throw new Refused(message)
-}
 const say = (message) => console.log(`gate: ${message}`)
 const seconds = (ms) => `${Math.round(ms / 1000)} s`
 
 function options() {
   const flag = { type: "boolean", default: false }
   try {
-    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, round: { type: "string" }, for: { type: "string" }, without: { type: "string", multiple: true }, help: flag } })
+    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, only: { type: "string" }, "asked-by": { type: "string" }, round: { type: "string" }, for: { type: "string" }, without: { type: "string", multiple: true }, help: flag } })
     if ([values.list, values.merge, values.wait, values.stress].filter(Boolean).length > 1) throw new Error("--list, --merge and --wait are three commands")
     if (values.round !== undefined && !(values.merge && /^[1-5]$/.test(values.round))) throw new Error("--round is what --merge gives its next round")
+    if ((values.only === undefined) !== (values["asked-by"] === undefined)) throw new Error("--only is how scripts/gate-together.mjs asks for one check of --asked-by")
     return values
   } catch (error) {
     console.error(`gate: ${error.message}; node scripts/gate.mjs --help`)
@@ -64,51 +63,20 @@ function options() {
   }
 }
 
-function git(cwd, ...args) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 28 })
-  if (result.status !== 0) refuse(`git ${args.join(" ")} failed: ${(result.stderr || result.error?.message || "").trim()}`)
-  return result.stdout.trimEnd()
-}
-
 const root = git(process.cwd(), "rev-parse", "--show-toplevel")
 process.chdir(root) // the table names files from here
-const records = path.resolve(root, git(root, "rev-parse", "--git-path", "tsl-gate"))
+const records = recordsOf(root)
 const treeNow = () => git(root, "rev-parse", "HEAD^{tree}")
 
-/** The paths that differ between two trees. A change of `vitest.config.ts` that only edits rows of its lists has a name of its own. */
-function changedPaths(from, to) {
-  if (from === to) return []
-  return git(root, "diff", "--name-only", "--no-renames", "-z", from, to).split("\0").filter(Boolean).map((file) => {
-    if (file !== "vitest.config.ts") return file
-    const diff = git(root, "diff", "--unified=0", "--no-renames", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", from, to, "--", file)
-    return waitsForStress(changesOf(diff), { tests: new Set(), text: "" }).length === 0 ? CONFIG_ROWS : file
-  })
-}
-
-function requireCommitted() {
-  const dirty = git(root, "status", "--porcelain")
-  if (dirty !== "") refuse(`commit first, the gate judges a tree of git:\n${dirty}`)
-}
-
-/** What `main` has that this branch has not, outside the plan. */
-function codeOnMain(main) {
-  return git(root, "diff", "--name-only", "--no-renames", "-z", git(root, "merge-base", main, "HEAD"), main).split("\0").filter((file) => file !== "" && !isPlan(file))
-}
 function refuseBehind(main) {
-  const gained = codeOnMain(main)
+  const gained = codeOnMain(root, main)
   if (gained.length > 0) refuse(`main has gained ${gained.length} file(s) outside the plan (${gained.slice(0, 3).join(", ")}…): rebase onto main, then run the gate again; it repeats only what they can affect`)
 }
 
 // --- the results -----------------------------------------------------------
 
 const fileOf = (name, kind) => path.join(records, `${name}.${kind}`)
-function readRecord(name) {
-  try {
-    return JSON.parse(readFileSync(fileOf(name, "json"), "utf8"))
-  } catch {
-    return null // none, or half of one: the check runs
-  }
-}
+const readRecord = (name) => readJson(fileOf(name, "json"))
 function writeRecord(name, record) {
   mkdirSync(records, { recursive: true })
   const draft = `${fileOf(name, "json")}.${process.pid}`
@@ -123,12 +91,12 @@ function known({ name, check, commands }, now) {
   if (JSON.stringify(record.commands) !== JSON.stringify(commands)) return { state: "missing", detail: "its command is another one now" }
   let changed
   try {
-    changed = affecting(check, changedPaths(record.tree, now))
+    changed = affecting(check, changedPaths(root, record.tree, now))
   } catch {
     return { state: "missing", detail: "the tree it judged is gone" }
   }
   if (changed.length > 0) return { state: "stale", detail: `since then ${changed.slice(0, 2).join(", ")}${changed.length > 2 ? ` and ${changed.length - 2} more` : ""} changed`, changed }
-  if (record.ok === null) return processStart(record.pid) === record.started ? { state: "running", detail: `pid ${record.pid}` } : { state: "missing", detail: "it was interrupted" }
+  if (record.ok === null) return runs(record) ? { state: "running", detail: `pid ${record.pid}` } : { state: "missing", detail: "it was interrupted" }
   return { state: record.ok ? "green" : "red", detail: `${seconds(record.ms)}, ${Math.round(record.processor)} s of processor time, at ${record.commit.slice(0, 9)}, ${fileOf(name, "log")}` }
 }
 
@@ -140,9 +108,9 @@ function tasksOf(values) {
   return task === undefined ? refuse("the name of the branch holds no task: give it, or each of a slice, with --task <id>") : [task]
 }
 
-/** The checks of the change from `base` to HEAD: `[{ name, check, paths, commands, later }]`. */
-function checksOf(base, tasks, values) {
-  const paths = changedPaths(base, treeNow())
+/** The checks of the change from `base` to `to`, HEAD if not given: `[{ name, check, paths, commands, later }]`. */
+function checksOf(base, tasks, values, to = treeNow()) {
+  const paths = changedPaths(root, base, to)
   const jobs = pick(paths).map(({ check, paths: own, everything }) => ({ name: check.name, check, paths: own, commands: typeof check.run === "function" ? check.run({ paths: own, tasks, everything }) : check.run }))
   const front = jobs.find(({ name }) => name === "front-suite")
   if (front !== undefined && !values["whole-front"]) {
@@ -217,7 +185,7 @@ async function runCheck({ name, check, commands }) {
   closeSync(log)
   // A result is about the tree it began with: it is none when what the check reads has changed by now, by a commit or an edit.
   const edited = git(root, "status", "--porcelain", "-z", "--no-renames").split("\0").filter(Boolean).map((line) => line.slice(3))
-  const moved = affecting(check, [...changedPaths(record.tree, treeNow()), ...edited]).length > 0
+  const moved = affecting(check, [...changedPaths(root, record.tree, treeNow()), ...edited]).length > 0
   if (moved) rmSync(fileOf(name, "json"), { force: true })
   else writeRecord(name, { ...record, ok, ms: Date.now() - started, processor })
   const verdict = moved ? "NO RESULT, the worktree changed while it ran" : ok ? "green" : "RED"
@@ -262,11 +230,22 @@ function describe(jobs, now) {
 
 async function gate(values) {
   if (!values.list) {
-    requireCommitted()
+    requireCommitted(root)
     refuseBehind(git(root, "rev-parse", "main"))
   }
   const ok = await judge(values)
   process.exitCode = ok ? 0 : 1
+}
+
+/**
+ * For scripts/gate-together.mjs, which looks for the branch at fault: the one check `only` on the tree of now, with the commands that the change up to the
+ * commit `asked-by` has. It judges no change, and writes the record of that check for this tree like any other run.
+ */
+async function only(values) {
+  requireCommitted(root)
+  const { jobs } = checksOf(git(root, "merge-base", "main", "HEAD"), tasksOf(values), values, git(root, "rev-parse", `${values["asked-by"]}^{tree}`))
+  const job = [...jobs, STRESS].find(({ name }) => name === values.only)
+  process.exitCode = job === undefined || known(job, treeNow()).state === "green" || (await runCheck(job)) ? 0 : 1
 }
 
 /** Runs the checks of the change that are not green on the tree of now, or lists them. True when none is red. */
@@ -317,8 +296,6 @@ async function requireGreen(base, tasks, values) {
   if (!(await runAll(again))) refuse("red on the plan as it is now")
 }
 
-/** What `pnpm install` reads: after a change of it the worktree has the wrong packages. */
-const asksForInstall = (file) => /(?:^|\/)(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.pnpmfile\.cjs)$/.test(file)
 const MAX_ROUNDS = 5
 
 /**
@@ -330,7 +307,7 @@ async function followMain(main, gained, tasks, values, round) {
   if (round === MAX_ROUNDS) refuse(`main gained code ${MAX_ROUNDS} times while the gate ran: try again`)
   const install = gained.filter(asksForInstall)
   if (install.length > 0) refuse(`main changed ${install.join(", ")}: rebase, run pnpm install, then the gate`)
-  const [mine, theirs] = [changedPaths(base, treeNow()), changedPaths(base, main)]
+  const [mine, theirs] = [changedPaths(root, base, treeNow()), changedPaths(root, base, main)]
   const both = [mine, theirs].map((paths) => unknownPaths(paths))
   if (both.every((unknown) => unknown.length > 0)) refuse(`this branch changed ${both[0].join(", ")} and main ${both[1].join(", ")}, which no rule knows: rebase, look at them together, then run the gate`)
   const made = unjudged(mine.filter((file) => theirs.includes(file)), checksOf(base, tasks, values).jobs.map(({ name }) => name))
@@ -376,11 +353,11 @@ async function merge(values) {
     return
   }
   for (let round = first; ; round++) {
-    requireCommitted()
+    requireCommitted(root)
     tasks.forEach(requireDone)
     const main = git(root, "rev-parse", "main")
     requireLandings(main, tasks, values)
-    const gained = codeOnMain(main)
+    const gained = codeOnMain(root, main)
     if (gained.length > 0) {
       process.exitCode = await followMain(main, gained, tasks, values, round)
       return
@@ -435,6 +412,7 @@ try {
   else if (values.merge) await merge(values)
   else if (values.wait) await waitForStress()
   else if (values.stress) await runStress()
+  else if (values.only !== undefined) await only(values)
   else await gate(values)
 } catch (error) {
   if (!(error instanceof Refused || error instanceof LockRefused)) throw error

@@ -1,9 +1,9 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process"
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import os from "node:os"
+import { spawnSync } from "node:child_process"
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { afterEach, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { lostBetween, rebaseOnto } from "../scripts/lib/gate-rebase.mjs"
+import { DONE, git, put, started, TASK_FILE, until, world, type World } from "./support/gate-world.ts"
 import { REGENERATED } from "../scripts/check-plan.mjs"
 import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, leftToTheSentinel, pick, testsNaming, unjudged, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 
@@ -217,155 +217,6 @@ describe("the table (T-P6-385)", () => {
 })
 
 // --- the runner, on fake checks --------------------------------------------
-
-const dirs: string[] = []
-const children: ChildProcess[] = []
-afterEach(() => {
-  for (const child of children.splice(0)) child.kill("SIGKILL")
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
-})
-
-const git = (cwd: string, ...args: string[]): string => {
-  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd, encoding: "utf8" })
-  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`)
-  return result.stdout.trim()
-}
-const put = (dir: string, file: string, text: string): void => {
-  mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
-  writeFileSync(path.join(dir, file), text)
-}
-
-/**
- * Each fake check notes its name in `ran.txt` beside the repositories, and is red while the file `red-<name>` is there. Only the rows that
- * look at the time put the file `slow` there, and `hold-<name>` keeps a check running: then `a` and `b` last, `a` leaves a child, and the build uses a second of the processor.
- */
-const FAKE = `
-import { spawn } from "node:child_process"
-import { appendFileSync, existsSync } from "node:fs"
-const [name, ms] = process.argv.slice(2)
-const slow = existsSync(process.env.GATE_NOTES + "/slow")
-if (slow && name === "a") spawn(process.execPath, ["-e", "setTimeout(() => fs.appendFileSync(process.env.GATE_NOTES + '/ran.txt', 'child of a\\\\n'), 500)"], { stdio: "ignore" })
-appendFileSync(process.env.GATE_NOTES + "/ran.txt", "start " + name + "\\n")
-console.log("output of " + name)
-if (slow && name === "lean-build") while (process.cpuUsage().user < 1_000_000) for (let i = 0; i < 1e6; i++);
-while (existsSync(process.env.GATE_NOTES + "/hold-" + name)) await new Promise((done) => setTimeout(done, 50))
-if (slow || !["a", "b", "lean-build"].includes(name)) await new Promise((done) => setTimeout(done, Number(ms)))
-appendFileSync(process.env.GATE_NOTES + "/ran.txt", "end " + name + "\\n")
-process.exit(existsSync(process.env.GATE_NOTES + "/red-" + name) ? 1 : 0)
-`
-const RULES = `
-import { existsSync } from "node:fs"
-import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-rules.mjs"))}
-export const { ALWAYS, CODE, CONFIG_ROWS, isPlan, leftToTheSentinel } = real
-const fake = (name, ms = 0) => ["node", "fake.mjs", name, String(ms)]
-export const FRONT_SUITE = { whole: [fake("whole")], first: [fake("first")], stress: [fake("stress", 1500)] }
-export const CHECKS = [
-  { name: "slow-quick", first: true, seconds: 9, when: ALWAYS, reads: CODE, run: [fake("slow-quick")], why: "w" },
-  { name: "plan", first: true, seconds: 1, when: ALWAYS, run: ({ tasks }) => [["node", "fake.mjs", "plan", "0", ...tasks]], why: "w" },
-  { name: "lean-build", seconds: 5, when: ["lean/"], run: [fake("lean-build", 200)], why: "w" },
-  { name: "a", seconds: 30, builds: true, when: ["a/"], reads: ["shared/"], run: () => (existsSync("fake.mjs") ? [fake("a", 700)] : []), why: "the reason of a" },
-  { name: "b", seconds: 20, when: ["b/"], reads: ["shared/"], run: [fake("b", 700)], why: "w" },
-  { name: "shared", seconds: 20, when: ["shared/"], run: ({ everything }) => [fake(everything ? "all-shared" : "shared")], why: "w" },
-  ...[1, 2, 3, 4].map((n) => ({ name: "queued-" + n, seconds: n, when: ["q/"], run: [[...fake("queued-" + n, 1000), "scripts/heavy.mjs"]], why: "w" })),
-  { name: "variables", seconds: 1, when: ["variables/"], run: [["node", "-e", "require('fs').writeFileSync(process.env.GATE_NOTES + '/variables', JSON.stringify(process.env))"]], why: "w" },
-  { name: "partial", seconds: 1, when: ["variables/"], run: [["node", "scripts/run-check.mjs"]], why: "w" },
-  { name: "free", seconds: 50, when: ["q/"], run: [fake("free")], why: "w" },
-  { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
-]
-const enough = [".plan/", ".tasks/", "ran", CONFIG_ROWS]
-export const unknownPaths = (paths) => real.unknownPaths(paths, CHECKS, enough)
-export const pick = (paths) => real.pick(paths, CHECKS, enough)
-export const affecting = (check, paths) => real.affecting(check, paths, CHECKS, enough)
-const generated = [["a/made-by-a", "a"], ["a/made-by-b", "b"], ["a/made-by-none", null]]
-export const unjudged = (paths, names) => real.unjudged(paths, names, generated, CHECKS)
-`
-const CHECK_PLAN = `
-import { appendFileSync, existsSync, writeFileSync } from "node:fs"
-appendFileSync(process.env.GATE_NOTES + "/ran.txt", process.argv[2] + (existsSync(".git/tsl-main.lock/owner") ? " locked" : " NOT LOCKED") + "\\n")
-if (process.argv[2] === "--write") for (const dir of [".plan", ".tasks"]) writeFileSync(dir + "/TRACKER.md", "made again\\n")
-`
-const HEAVY = `
-import { existsSync } from "node:fs"
-process.exit(existsSync(process.env.GATE_NOTES + "/first-is-enough") ? 0 : 3)
-`
-const TASK_FILE = ".plan/phases/P0/tasks/T-P0-01-x.md"
-
-interface World {
-  readonly dir: string
-  readonly primary: string
-  readonly work: string
-  readonly gate: (...args: string[]) => { status: number | null; out: string }
-  readonly start: (...args: string[]) => ChildProcess
-  /** What ran since the last call. */
-  readonly ran: () => string[]
-  readonly commit: (cwd: string, files: Record<string, string>) => string
-}
-
-function world(files: Record<string, string> = { "a/x": "1" }): World {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "gate-"))
-  dirs.push(dir)
-  const primary = path.join(dir, "main")
-  const work = path.join(dir, "work")
-  mkdirSync(primary)
-  git(primary, "init", "-q", "-b", "main")
-  git(primary, "config", "user.name", "t")
-  git(primary, "config", "user.email", "t@example.invalid")
-  put(primary, "fake.mjs", FAKE)
-  for (const file of ["scripts/gate.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/stress-lane.mjs"]) {
-    put(primary, file, "")
-    copyFileSync(path.join(ROOT, file), path.join(primary, file))
-  }
-  put(primary, "scripts/lib/gate-rules.mjs", RULES)
-  put(primary, "scripts/check-plan.mjs", CHECK_PLAN)
-  put(primary, "scripts/heavy.mjs", HEAVY)
-  put(primary, "scripts/run-check.mjs", "process.exit(process.env.TSL_PARTIAL_OK === '1' ? 0 : 3)\n")
-  put(primary, ".gitignore", ".tmp/\n")
-  put(primary, "vitest.config.ts", "export const SPAWNING_TESTS = [\n]\nexport default {}\n")
-  put(primary, TASK_FILE, "---\nid: T-P0-01\nstatus: review\n---\n")
-  put(primary, ".plan/TRACKER.md", "old\n")
-  put(primary, ".tasks/TRACKER.md", "old\n")
-  const commit = (cwd: string, contents: Record<string, string>): string => {
-    for (const [file, text] of Object.entries(contents)) put(cwd, file, text)
-    git(cwd, "add", "-A")
-    git(cwd, "commit", "-q", "-m", "c\n\nCo-Authored-By: A <a@example.invalid>")
-    return git(cwd, "rev-parse", "HEAD")
-  }
-  commit(primary, { "a/x": "0", "b/x": "0", "shared/x": "0", "front/x": "0" })
-  git(primary, "worktree", "add", "-q", "-b", "tsl/T-P0-01-x", work)
-  commit(work, files)
-  const env = { ...process.env, GATE_NOTES: dir }
-  return {
-    dir,
-    primary,
-    work,
-    gate: (...args) => {
-      const { status, stdout, stderr } = spawnSync("node", ["scripts/gate.mjs", ...args], { cwd: work, encoding: "utf8", env })
-      return { status, out: stdout + stderr }
-    },
-    start: (...args) => {
-      const child = spawn("node", ["scripts/gate.mjs", ...args], { cwd: work, stdio: "ignore", env })
-      children.push(child)
-      return child
-    },
-    ran: () => {
-      const notes = path.join(dir, "ran.txt")
-      if (!existsSync(notes)) return []
-      const lines = readFileSync(notes, "utf8").trim().split("\n")
-      rmSync(notes)
-      return lines
-    },
-    commit,
-  }
-}
-const started = (lines: string[]): string[] => lines.filter((line) => line.startsWith("start ")).map((line) => line.slice(6))
-const DONE = { [TASK_FILE]: "---\nid: T-P0-01\nstatus: done\n---\n" }
-const until = async (ready: () => boolean): Promise<void> => {
-  const end = Date.now() + 60_000
-  while (!ready()) {
-    if (Date.now() > end) throw new Error("waited for a minute")
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
-}
 
 describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
   it("runs the quick checks, then the build of Lean, then the others side by side, and keeps what it judged", () => {

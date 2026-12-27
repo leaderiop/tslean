@@ -1,0 +1,240 @@
+/** The world of the tests of the gate: repositories of their own, with a table of fake checks (T-P6-385, T-P6-443). */
+import { type ChildProcess, spawn, spawnSync } from "node:child_process"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterEach } from "vitest"
+
+const ROOT = path.resolve(import.meta.dirname, "../..")
+
+const dirs: string[] = []
+const children: ChildProcess[] = []
+afterEach(() => {
+  for (const child of children.splice(0)) child.kill("SIGKILL")
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+export const git = (cwd: string, ...args: string[]): string => {
+  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd, encoding: "utf8" })
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`)
+  return result.stdout.trim()
+}
+export const put = (dir: string, file: string, text: string): void => {
+  mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
+  writeFileSync(path.join(dir, file), text)
+}
+
+/**
+ * Each fake check notes its name in `ran.txt` beside the repositories, and is red while the file `red-<name>` is there. Only the rows that
+ * look at the time put the file `slow` there, and `hold-<name>` keeps a check running: then `a` and `b` last, `a` leaves a child, and the build uses a second of the processor. For the
+ * shared gate (T-P6-443) the content decides: a check is red where the file `<name>/bad` is, or `<name>/half` beside `shared/half`.
+ */
+const FAKE = `
+import { spawn } from "node:child_process"
+import { appendFileSync, existsSync, rmSync } from "node:fs"
+const [name, ms] = process.argv.slice(2)
+const slow = existsSync(process.env.GATE_NOTES + "/slow")
+if (slow && name === "a") spawn(process.execPath, ["-e", "setTimeout(() => fs.appendFileSync(process.env.GATE_NOTES + '/ran.txt', 'child of a\\\\n'), 500)"], { stdio: "ignore" })
+appendFileSync(process.env.GATE_NOTES + "/ran.txt", "start " + name + "\\n")
+console.log("output of " + name)
+if (slow && name === "lean-build") while (process.cpuUsage().user < 1_000_000) for (let i = 0; i < 1e6; i++);
+while (existsSync(process.env.GATE_NOTES + "/hold-" + name)) await new Promise((done) => setTimeout(done, 50))
+if (slow || !["a", "b", "lean-build"].includes(name)) await new Promise((done) => setTimeout(done, Number(ms)))
+appendFileSync(process.env.GATE_NOTES + "/ran.txt", "end " + name + "\\n")
+const together = existsSync(name + "/half") && existsSync("shared/half") // two changes, each of them right alone
+const once = process.env.GATE_NOTES + "/red-once-" + name
+if (existsSync(once)) {
+  rmSync(once)
+  process.exit(1)
+}
+process.exit(existsSync(process.env.GATE_NOTES + "/red-" + name) || existsSync(name + "/bad") || together ? 1 : 0)
+`
+const RULES = `
+import { existsSync } from "node:fs"
+import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-rules.mjs"))}
+export const { ALWAYS, CODE, CONFIG_ROWS, isPlan, leftToTheSentinel, matchesAny } = real
+const fake = (name, ms = 0) => ["node", "fake.mjs", name, String(ms)]
+export const FRONT_SUITE = { whole: [fake("whole")], first: [fake("first")], stress: [fake("stress", 1500)] }
+export const CHECKS = [
+  { name: "slow-quick", first: true, seconds: 9, when: ALWAYS, reads: CODE, run: [fake("slow-quick")], why: "w" },
+  { name: "plan", first: true, seconds: 1, when: ALWAYS, run: ({ tasks }) => [["node", "fake.mjs", "plan", "0", ...tasks]], why: "w" },
+  { name: "lean-build", seconds: 5, when: ["lean/"], run: [fake("lean-build", 200)], why: "w" },
+  { name: "a", seconds: 30, builds: true, when: ["a/"], reads: ["shared/"], run: () => (existsSync("fake.mjs") ? [fake("a", 700)] : []), why: "the reason of a" },
+  { name: "b", seconds: 20, when: ["b/"], reads: ["shared/"], run: [fake("b", 700)], why: "w" },
+  { name: "shared", seconds: 20, when: ["shared/"], run: ({ everything }) => [fake(everything ? "all-shared" : "shared")], why: "w" },
+  ...[1, 2, 3, 4].map((n) => ({ name: "queued-" + n, seconds: n, when: ["q/"], run: [[...fake("queued-" + n, 1000), "scripts/heavy.mjs"]], why: "w" })),
+  { name: "variables", seconds: 1, when: ["variables/"], run: [["node", "-e", "require('fs').writeFileSync(process.env.GATE_NOTES + '/variables', JSON.stringify(process.env))"]], why: "w" },
+  { name: "partial", seconds: 1, when: ["variables/"], run: [["node", "scripts/run-check.mjs"]], why: "w" },
+  { name: "free", seconds: 50, when: ["q/"], run: [fake("free")], why: "w" },
+  { name: "made", seconds: 1, when: ["in/", "made/"], run: [["node", "make.mjs", "--check"]], why: "w" },
+  { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
+]
+const enough = [".plan/", ".tasks/", "ran", CONFIG_ROWS]
+export const unknownPaths = (paths) => real.unknownPaths(paths, CHECKS, enough)
+export const pick = (paths) => real.pick(paths, CHECKS, enough)
+export const affecting = (check, paths) => real.affecting(check, paths, CHECKS, enough)
+export const MAKERS = [{ check: "made", reads: ["in/"], run: ["node", "make.mjs"], writes: [["made/", /^sum /]] }]
+export const GENERATED = [["made/", "made"]]
+const generated = [["a/made-by-a", "a"], ["a/made-by-b", "b"], ["a/made-by-none", null]]
+export const unjudged = (paths, names) => real.unjudged(paths, names, generated, CHECKS)
+`
+const CHECK_PLAN = `
+import { appendFileSync, existsSync, writeFileSync } from "node:fs"
+appendFileSync(process.env.GATE_NOTES + "/ran.txt", process.argv[2] + (existsSync(".git/tsl-main.lock/owner") ? " locked" : " NOT LOCKED") + "\\n")
+if (process.argv[2] === "--write") for (const dir of [".plan", ".tasks"]) writeFileSync(dir + "/TRACKER.md", "made again\\n")
+`
+/** What a command writes: a line for each file of `in/` but `quiet`, and one that every change moves, as the digest of a report has. */
+const MAKE = `
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+const names = existsSync("in") ? readdirSync("in").sort() : []
+if (names.includes("breaks")) throw new Error("the generator fails")
+const text = names.filter((name) => name !== "quiet").map((name) => name + " " + readFileSync("in/" + name, "utf8") + "\\n").join("") + "sum " + names.length + "\\n"
+if (process.argv.includes("--check")) process.exit(readFileSync("made/list", "utf8") === text ? 0 : 1)
+mkdirSync("made", { recursive: true })
+writeFileSync("made/list", text)
+`
+const HEAVY = `
+import { existsSync } from "node:fs"
+process.exit(existsSync(process.env.GATE_NOTES + "/first-is-enough") ? 0 : 3)
+`
+export const TASK_FILE = ".plan/phases/P0/tasks/T-P0-01-x.md"
+
+export interface World {
+  readonly dir: string
+  readonly primary: string
+  readonly work: string
+  readonly gate: (...args: string[]) => { status: number | null; out: string }
+  readonly start: (...args: string[]) => ChildProcess
+  /** What ran since the last call. */
+  readonly ran: () => string[]
+  readonly commit: (cwd: string, files: Record<string, string>) => string
+}
+
+export function world(files: Record<string, string> = { "a/x": "1" }): World {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gate-"))
+  dirs.push(dir)
+  const primary = path.join(dir, "main")
+  const work = path.join(dir, "work")
+  mkdirSync(primary)
+  git(primary, "init", "-q", "-b", "main")
+  git(primary, "config", "user.name", "t")
+  git(primary, "config", "user.email", "t@example.invalid")
+  put(primary, "fake.mjs", FAKE)
+  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/stress-lane.mjs"]) {
+    put(primary, file, "")
+    copyFileSync(path.join(ROOT, file), path.join(primary, file))
+  }
+  put(primary, "scripts/lib/gate-rules.mjs", RULES)
+  put(primary, "scripts/check-plan.mjs", CHECK_PLAN)
+  put(primary, "make.mjs", MAKE)
+  put(primary, "made/list", "sum 0\n")
+  put(primary, "scripts/heavy.mjs", HEAVY)
+  put(primary, "scripts/run-check.mjs", "process.exit(process.env.TSL_PARTIAL_OK === '1' ? 0 : 3)\n")
+  put(primary, ".gitignore", ".tmp/\n")
+  put(primary, "vitest.config.ts", "export const SPAWNING_TESTS = [\n]\nexport default {}\n")
+  put(primary, TASK_FILE, "---\nid: T-P0-01\nstatus: review\n---\n")
+  put(primary, ".plan/TRACKER.md", "old\n")
+  put(primary, ".tasks/TRACKER.md", "old\n")
+  const commit = (cwd: string, contents: Record<string, string>): string => {
+    for (const [file, text] of Object.entries(contents)) put(cwd, file, text)
+    git(cwd, "add", "-A")
+    git(cwd, "commit", "-q", "--allow-empty", "-m", "c\n\nCo-Authored-By: A <a@example.invalid>")
+    return git(cwd, "rev-parse", "HEAD")
+  }
+  commit(primary, { "a/x": "0", "b/x": "0", "shared/x": "0", "front/x": "0" })
+  git(primary, "worktree", "add", "-q", "-b", "tsl/T-P0-01-x", work)
+  commit(work, files)
+  const env = { ...process.env, GATE_NOTES: dir }
+  return {
+    dir,
+    primary,
+    work,
+    gate: (...args) => {
+      const { status, stdout, stderr } = spawnSync("node", ["scripts/gate.mjs", ...args], { cwd: work, encoding: "utf8", env })
+      return { status, out: stdout + stderr }
+    },
+    start: (...args) => {
+      const child = spawn("node", ["scripts/gate.mjs", ...args], { cwd: work, stdio: "ignore", env })
+      children.push(child)
+      return child
+    },
+    ran: () => {
+      const notes = path.join(dir, "ran.txt")
+      if (!existsSync(notes)) return []
+      const lines = readFileSync(notes, "utf8").trim().split("\n")
+      rmSync(notes)
+      return lines
+    },
+    commit,
+  }
+}
+export const started = (lines: string[]): string[] => lines.filter((line) => line.startsWith("start ")).map((line) => line.slice(6))
+export const DONE = { [TASK_FILE]: "---\nid: T-P0-01\nstatus: done\n---\n" }
+export const until = async (ready: () => boolean): Promise<void> => {
+  const end = Date.now() + 60_000
+  while (!ready()) {
+    if (Date.now() > end) throw new Error("waited for a minute")
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+}
+
+/** A branch of the shared gate: its task, what its commits hold, and the front matter that is not usual. */
+export interface Branch {
+  readonly task: string
+  readonly commits: readonly Record<string, string>[]
+  readonly status?: string
+  readonly priority?: string
+  readonly depends?: string
+  /** The branch it starts from; `main` when there is none. */
+  readonly on?: string
+}
+export interface Joint extends World {
+  /** `scripts/gate-together.mjs` in the worktree of its own. */
+  readonly together: (...args: string[]) => { status: number | null; out: string }
+  readonly startTogether: (...args: string[]) => ChildProcess
+  readonly joint: string
+  /** Of main, the oldest first, without the first commits: what each commit says. */
+  readonly landed: () => string[]
+}
+const fileOf = (task: string): string => `.plan/phases/P0/tasks/${task}-x.md`
+const frontMatter = ({ task, status = "done", priority = "normal", depends = "" }: Branch): string => `---\nid: ${task}\nstatus: ${status}\npriority: ${priority}\ndepends_on: [${depends}]\n---\n`
+export const branchOf = (task: string): string => `tsl/${task}-x`
+
+/** A world with these branches beside each other, each finished, and a worktree of its own for them together. */
+export function joint(branches: readonly Branch[]): Joint {
+  const made = world()
+  const { dir, primary, commit } = made
+  commit(primary, Object.fromEntries(branches.map((branch) => [fileOf(branch.task), frontMatter({ ...branch, status: "review" })])))
+  const start = git(primary, "rev-parse", "main")
+  const build = path.join(dir, "build")
+  git(primary, "worktree", "add", "-q", "--detach", build)
+  const says = (subject: string): string => git(build, "commit", "-q", "--amend", "--allow-empty", "-m", subject, "-m", "Co-Authored-By: A <a@example.invalid>")
+  for (const branch of branches) {
+    git(build, "switch", "-q", "-c", branchOf(branch.task), branch.on === undefined ? start : branchOf(branch.on))
+    branch.commits.forEach((files, at) => {
+      commit(build, files)
+      says(`${branch.task}: ${at + 1}`)
+    })
+    commit(build, { [fileOf(branch.task)]: frontMatter(branch) })
+    says(`${branch.task}: done`)
+  }
+  git(primary, "worktree", "remove", "--force", build)
+  const own = path.join(dir, "joint")
+  git(primary, "worktree", "add", "-q", "-b", "tsl/together", own)
+  const env = { ...process.env, GATE_NOTES: dir }
+  const command = (args: string[]): string[] => ["scripts/gate-together.mjs", ...args]
+  return {
+    ...made,
+    joint: own,
+    together: (...args) => {
+      const { status, stdout, stderr } = spawnSync("node", command(args), { cwd: own, encoding: "utf8", env })
+      return { status, out: stdout + stderr }
+    },
+    startTogether: (...args) => {
+      const child = spawn("node", command(args), { cwd: own, stdio: "ignore", env })
+      children.push(child)
+      return child
+    },
+    landed: () => git(primary, "log", "--reverse", "--format=%s", `${start}..main`).split("\n"),
+  }
+}
