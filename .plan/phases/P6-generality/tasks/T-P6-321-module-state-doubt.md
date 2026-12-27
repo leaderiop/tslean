@@ -3,7 +3,7 @@ id: T-P6-321
 title: "Module state is doubted for the wrong reason: a method named `add`, a `typeof window`, or one refused write refuses functions in other files (TSL-E244)"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-27T12:53Z
 size: M
@@ -24,6 +24,8 @@ touches:
   - "packages/front/test/regex-match.test.ts"
   - "packages/front/test/regexp-constants.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/lower-panic-fixtures.test.ts"
+  - "packages/front/test/fixtures/panic-built-code/**"
   - "packages/front/test/fixtures/panic-module-state/**"
   - "packages/translate/test/module-statements.test.ts"
   - "vitest.config.ts"
@@ -61,11 +63,11 @@ acc[x] = 1                                 // on an `any` value: E244 in another
 4. Show for each relaxed rule a program where the doubt is still right.
 
 ## Acceptance criteria
-- [ ] the three programs of report section 2.3 extract, with values equal to Node
-- [ ] a real write through each relaxed form is still refused
-- [ ] `npx vitest run packages/front/test/module-state-doubt.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] the three programs of report section 2.3 extract, with values equal to Node — `packages/translate/test/module-state-doubt.test.ts`: Node, then `#guard` on the emitted Lean
+- [x] a real write through each relaxed form is still refused — the list `DOUBTED` of the test, and `writes.ts`, where Node shows the change
+- [x] `npx vitest run packages/front/test/module-state-doubt.test.ts` → exit 0, red before the change — 197 passed
+- [x] Hand-applied mutants of each changed rule are killed — but for the second lines named in the handoff
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -88,3 +90,57 @@ acc[x] = 1                                 // on an `any` value: E244 in another
 
 ### 2026-12-27T20:39Z · obj-O6 · amend
 - `touches`: two tests that expect a doubt which has no ground (`RE.test` read and not called on `RE`), and the sweep of checker panics with a fixture that reaches the new reads of the analysis.
+
+### 2026-12-27T20:39Z · obj-O6 · claimed → review
+- Did, in `packages/front/src/lower/module-init.ts`: what a write can change decides the doubt.
+  - A write is of any object, of the values of one container of the library, of one name, or of an instance. A member is judged by its declaration, not by its name (`cart.add(1)` of the program is no write). The containers and their writing members come from the catalogue.
+  - What a constant holds is read from the literal that makes it. A write that cannot reach it leaves it alone. `typeof window` and a read of a global write nothing.
+  - The other side, false results of main that are refused now: state that code the model does not run hands on (to a function it is given, to a place other code reads, or to a client) counts as written where some such code writes. `export const K = { x: 1 }`, `w = (o) => { o.x = 2 }` and `go = (f) => f(K)`: `go(w)` writes `K`, and `read` was extracted as 1.
+  - The rule is in the spec (EL-COMP-005 §2.1, revision 1.48, CCR-EL-440).
+- Effect: 44 declarations are extracted that were refused, and none is lost (`compare-outputs`, both directions). TSL-C3 goes from 23.62 % to 26.48 % (124 to 139 of 525): std-semver 30 to 32, tempo 72 to 74, zod 22 to 33. One constant of zod is extracted and then refused by the translator (TSL-E502, no model for the call in its initialiser), loud.
+- Acceptance:
+  - 56 test files (all that name TSL-E244 or `module-init`, the module, panic and regular-expression tests, every guard, the unsound and the false-theorems suite, purity, `spread-calls`, `vitest-projects`) → 1,576 passed, 1 failed: `tests/builtin-facts-guard.test.ts`, a written list of containers. The list comes from the catalogue now. Then that guard, both `module-state-doubt` tests and `lower-panic-fixtures` → 375 passed; and `module-state-doubt.test.ts` alone on the last source → 197 passed. The 56 files were not run again after that repair.
+  - `record-tsir.mjs --check` → 413 recordings fresh, before that repair; `compare-outputs` gives the same counts of changes before and after it.
+  - static steps 12, 60 → ok; 70, 83, 84 → ok after one variable was renamed. The other steps, `verify`, `scale-bound` and `pipeline` come with the gate.
+- Tree: 83b4cfab978ed7e7b5b4139e2e9f152b403ddaa6; it stands on an old state of T-P6-358 and T-P6-276 (merge-base with main 2ea997a47). Not rebased, no gate, as ordered.
+- Outputs: `compare-outputs: 20 of 627 programs changed (outcome 12, TSIR 19, Lean 4); 5 new, 0 gone; 1 with an error thrown on both sides; 2ea997a47 → worktree`. LOST 0, WON 44. `library-impure` is `«rec»` of T-P6-276, below this branch. Where only the TSIR changed, a refusal has another message.
+- Baseline-only: no full run (§9.2).
+- Probes: about 220 hand mutants of the changed code, judged in one pass over the 197 programs of the test. These survive, and stay:
+  - a second line for state that is refused for another reason anyway: K2, K3, K4 and N1 (a list that is not new, or a `let`), F9 (a method named `slice` of the program is judged in its own body; the check stays so that a declaration decides and not a name), C3 and C5 (no member of the catalogue makes a difference today);
+  - D18 and E13: no program that extracts reaches them;
+  - R13: what stays in a module whose code the checker could not read. The panic test compares with a run that keeps the state, so it cannot see it;
+  - U4: a line that was there before.
+- Regenerated artifacts: the generality census; nine recordings.
+- Flakes: none.
+- Evidence: this entry; `.reports/tsl/census/generality/report.md`.
+- Deviations:
+  1. Three constants expected as TSL-E244 are extracted (`DETACHED`, `PASSED`, `HANDED` of `regex-match` and `DETACHED` of `regexp-constants`): `RE.test` is read and not called on `RE`. A call of it throws a TypeError in Node and leaves `RE` as it is; the test shows that now.
+  2. `refused-class-record-row` and `module-statements`: a list that is only read stays; each has a written one beside it that is refused.
+  3. The sweep of checker panics has one more fixture, `panic-module-state`, for the reads this analysis added.
+- Open:
+  - A client outside the program that calls a refused `w(K)` itself is not covered, on main neither: one line under O6.
+  - `spec/README.md`: main has another 1.435, so the entry gets a new number at the rebase.
+  - Recordings and the census are to be made again at the rebase (main is at tsir/0.20).
+- Next: review `git diff 32695a796..HEAD -- packages spec`. First `memberWrite`, `contents`, `changes`, `callsStranger` and `namesStranger`: a hole there is a false result.
+
+### 2026-12-27T22:52Z · obj-O6 · review → review
+- Did: the findings F1, F2 and F3 of the review (a4acaf9379d5cf3d7) are repaired, all in `module-init.ts`; EL-COMP-005 §2.1 says each rule.
+  - F1, a write to `this`: it is one of an instance only in a static member, or where the class itself makes `this` (no base, a base that allocates, or a base of a package). Under a base that returns its argument it is a write of any object, and so are the fields and parameter properties the class defines there. A method read off its object is a function that is handed on, a static one too. Where the code gives a member of the library the object a callback runs on (`thisArg`, by the parameter the library declares), an instance written elsewhere counts as any object.
+  - F2, what a client can get: what is exported by a declaration, a list, a default or a namespace, and what such a declaration names other than by calling it.
+  - F3, members of the library that run code of the program: `Proxy`, a member of `Reflect`, `x instanceof c` of an unknown `c`, and a member whose name a class or an object literal of the program has too, unless the code makes the receiver in place. Nothing of F3 is left to file.
+  - Two filters of the catalogue left typed arrays out: a typed array is a container like the others now.
+- Acceptance: `packages/front/test/module-state-doubt.test.ts` → 262 passed, with the reviewer's programs as rows. The 59 files (the 56 and what names the same files now) → 1,737 passed, on 4144b2985. After that the last rule of F3 was widened from classes with a heritage clause to every class and object literal, and 25 files ran again (both `module-state-doubt`, the panic sweep, every guard, the unsound and false-theorems suites, `spread-calls`, `vitest-projects`) → 787 passed. The other 34 of the 59 were not run again. Static steps 10, 12, 13, 60, 70, 82, 83, 84 → ok.
+- Tree: eaca583e725ebf89623c0d33300f286137433dec, head ec17134ce, on 2711ccdd8.
+- Outputs, on the last source: `compare-outputs: 19 of 645 programs changed (outcome 11, TSIR 19, Lean 3); 4 new, 0 gone; 2711ccdd8 → worktree`. LOST 0, WON 44. `record-tsir --check`: 428 fresh. The generality census was made again before that widening and did not change; it was not made after it.
+- Baseline-only: no full run (§9.2).
+- Probes: 36 mutants of the new guards, all killed. Five old survivors, looked at again:
+  - R13 was a real gap of the tests: `panic-built-code` with a panic at each read of the checker kills it now.
+  - C3 (the first of that name, of the member a value hides) is killed by a new row. C3 (the second) adds `Atomics` and `Reflect` to the containers. It survives; I found no program that tells it apart, and `Reflect` is also counted as a write of any object where it is used as a value.
+  - C5 left typed arrays out on purpose; the filter is gone, so there is no such mutant.
+  - D18 (an iterated value that is no list or tuple) and E13 (a function with properties of its own, read out of a table): both survive. The programs I wrote for them are refused for another reason first. This is no proof that none exists; both checks refuse more, not less.
+- Regenerated artifacts: none new.
+- Flakes: none.
+- Evidence: this entry.
+- Deviations: none.
+- Open: none.
+- Next: the second look of the review; then the gate of §9.2.

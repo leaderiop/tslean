@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 191 |
-| `claimed` | 53 |
+| `claimed` | 52 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 3 |
+| `review` | 4 |
 | `done` | 688 |
 | `dropped` | 21 |
 | **total** | **971** |
@@ -794,7 +794,7 @@ Sizes: S = 431, M = 391, L = 149 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-318](phases/P6-generality/tasks/T-P6-318-claim-levels-per-declaration.md) | The report gives each declaration a level from L0 to L5 and names every opaque built-in its result rests on | evidence | M | ★ | T-P6-314 |  | `todo` | — |
 | [T-P6-319](phases/P6-generality/tasks/T-P6-319-fault-on-reach.md) | An unsupported expression refuses its whole function, where only the runs that reach it are unknown | front | L |  | T-P6-318, T-P6-317, T-P6-316, T-P6-360, T-P6-361 |  | `todo` | — |
 | [T-P6-320](phases/P6-generality/tasks/T-P6-320-score-definition.md) | TSL-C3 counts the code that runs, at level L3, and is not valid while a false statement is open (D-32) | evidence | M | ★ | T-P6-318, T-P6-317, T-P6-309, T-P6-310 |  | `todo` | — |
-| [T-P6-321](phases/P6-generality/tasks/T-P6-321-module-state-doubt.md) | Module state is doubted for the wrong reason: a method named `add`, a `typeof window`, or one refused write refuses functions in other files (TSL-E244) | front | M |  | — |  | `claimed` | obj-O6 |
+| [T-P6-321](phases/P6-generality/tasks/T-P6-321-module-state-doubt.md) | Module state is doubted for the wrong reason: a method named `add`, a `typeof window`, or one refused write refuses functions in other files (TSL-E244) | front | M |  | — |  | `review` | obj-O6 |
 | [T-P6-322](phases/P6-generality/tasks/T-P6-322-built-ins-that-cannot-throw.md) | A modelled built-in counts as one that may throw anything: `out.push(x)` beside a `throw`, and `toFixed` inside a `try`, are refused (TSL-E240, TSL-E239) | front | M |  | T-P6-277 |  | `done` | obj-O9 |
 | [T-P6-323](phases/P6-generality/tasks/T-P6-323-false-any.md) | A bigint literal, `const m: Map<K, V> = new Map()` and an unannotated `let x;` are refused as `any` (TSL-E100) | front | M |  | T-P6-361 |  | `todo` | — |
 | [T-P6-324](phases/P6-generality/tasks/T-P6-324-last-switch-clause.md) | The last clause of a `switch` with no `break`, and `case 2: default:`, are refused as fall-through (TSL-E235) | front | S |  | — |  | `done` | wf196-impl-T-P6-324 |
