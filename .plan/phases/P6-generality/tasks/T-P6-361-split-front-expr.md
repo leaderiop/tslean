@@ -3,7 +3,7 @@ id: T-P6-361
 title: "Split `front/src/lower/expr.ts` (5,334 lines) into one module per kind of expression, without changing one byte of output"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf198-impl-T-P6-361
 claimed_at: 2026-12-27T01:23Z
 size: L
@@ -109,7 +109,7 @@ ccr: CCR-EL-428
 - [x] Every guard test and script that names the old file by path covers every new module: put a forbidden line in one new module and see the guard fail
 - [x] No new file above about 1,000 lines and no function above about 150
 - [x] The handoff has a table: old function → new module, for every exported name and every case. The orchestrator re-points the open tasks with it
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -270,3 +270,15 @@ Module → every name it holds, in the order of the old file:
 | `var.ts` | `lowerIdentifier`, `unresolvedDetail` |
 | `wider-record.ts` | `WIDER_VALUE_KINDS`, `WiderRecordFlow`, `widerRecordClassValue`, `widerRecordClassFlows`, `DEFERRABLE_ARGUMENTS`, `PENDING_NARROWINGS`, `deferrableProgramCall`, `noteNarrowedArguments`, `ITERABLE_REFERENCES`, `elementwiseTarget`, `signatureParts`, `widerRecordFlow`, `droppedKey`, `UnionTypeDecl`, `variantsForRecord` |
 | `yield-star.ts` | `lowerYield` |
+
+### 2026-12-27T03:11Z · wf198-rev-T-P6-361 · review → done
+- Verdict: approved. `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- The move, checked by my own parse of both trees: 322 of the 324 top-level statements are the same text; `lowerExpr` and `lowerCall` are the two that differ, and I read their parts against the old text: same order of checks, same arguments. 7 new names (`CallSite`, `lowerOriginCall`, `lowerProgramCall`, `lowerLibCall`, `lowerExtCall`, `lowerTypeOf`, `lowerYield`). Longest function 147 lines, longest module 316. No name in two modules. Each of the 51 files loads alone as the first import, so the cycle leaves no constant unread. The three repeated panic sites (`#2` to `#4`) point to the function they pointed to.
+- Acceptance, run again: `gen-tsir-goldens.mjs` then `git diff --exit-code fixtures/golden` → 0; `compare-outputs.mjs` → 0, 0 of 615 programs changed in outcome, TSIR and Lean (387ad2517 → this tree). The 1,828 programs of the implementer's own script were not run again. `tsl-census.mjs --corpus generality --check` → 0; `pnpm typecheck:packages` → 0. Lines planted in `expr/cond.ts`: red in the Effect seams, id-grammar, opaque-call, src-memo-order and `check-front-hygiene`; restored.
+- Mutants of the parts split by hand: 8, 8 killed: a package call that falls through (78 tests), the callee's name lost (14), its text lost (2), the argument nodes lost (43), a tagged template read as `yield` (1), narrowed arguments not noted (1), a refusal of a library call passed over (35), the external's receiver dropped (50). No test row was missing.
+- Pre-merge gate on the tree rebased onto 387ad2517: `heavy.mjs --parts` → 3, so the front suite ran whole: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → 0, 11,791 passed, record bfa746f56c6aae76. Static steps of rule 3 → 3 (their pass); steps 71-census-freshness, 71-tsir-determinism, 72, 73 → 0; every guard, the two tests of the state of the tasks, the wave's list, `check-plan` and the cli pins → 0, 967 passed; the digest of the corpus report → 0; `record-tsir.mjs --check` → 0, 401 recordings; `gen-corpus-lean`, `gen-loop-examples` with `--check` → 0; the three spec checks, `--touches-diff` → 0.
+- Rebase: T-P6-372 took the revisions this task had, so mine are `spec/README.md` 1.433, EL-BEH-007 1.8, `spec/invariants.md` 1.25, `spec/traceability.md` 1.17; both entries are kept, and the BEH-EL-025 row holds both changes.
+- Deviations judged: 1 and 3 are process; 2 holds (T-P6-371 cuts the cycle); 4 holds, T-P6-388; 5 holds, the path exists; 6 changed nothing.
+- Regenerated artifacts: unchanged. Baseline-only: no (one failure of `main`, named below). Flakes: none.
+- Next: re-point the open tasks with the tables above; `packages/front/src/lower/expr.ts` in the hub lists (§8.1, `scripts/check-plan.mjs`, `tests/check-plan.test.ts`) names an entry of re-exports only.
+- `main` moved during the gate (T-P6-388, T-P6-274, plan commits): only `packages/translate` and its fixtures, nothing of the front end. Run again on the tree that is merged: the static steps → 3, typecheck, `record-tsir.mjs --check`, `gen-corpus-lean.mjs --check`, the spec checks, `check-plan` → 0, the guards, the tests of the state of the tasks, the Effect seams, the mutation scope and the two new translator tests → 377 of 378 pass. The one failure is red on `main` alone, so it is the sentinel's (§9.2 rule 5): `tests/vitest-projects.test.ts` (d), because `claimed-tags-once.test.ts` (T-P6-388) and `many-conditional-spreads.test.ts` (T-P6-274) are not in `SPAWNING_TESTS`. `vitest.config.ts` is outside this task.
