@@ -1,10 +1,10 @@
-import { readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect, it } from "vitest"
 import { REPO, packRecording, recordingFile } from "../packages/translate/test/support/recorded-program.ts"
 import { check, shareOf, survey } from "../scripts/record-tsir.mjs"
 import { SHARES } from "./support/recorded-shares.ts"
-import { CONFIG, DIRECTORY, NAME, copy, text, useScratch } from "./support/recorded-tsir-copy.ts"
+import { CONFIG, DIRECTORY, LIST, NAME, copy, scratch, text, useScratch } from "./support/recorded-tsir-copy.ts"
 
 /** T-P6-431: the shares together are every recording, and none is missing or unused. */
 useScratch()
@@ -32,4 +32,16 @@ it("a stale and a missing recording are a fault of the share of their program, a
   expect(await faults()).toEqual(only('"afterwards" is now "after"'))
   rmSync(join(dir, recordingFile(NAME)))
   expect(await faults()).toEqual(only("missing recording of "))
+})
+
+it("each share sees a damaged recording of its own, and none of another", { timeout: 120_000 }, async () => {
+  const dir = scratch()
+  mkdirSync(join(dir, "requests/translate"), { recursive: true })
+  const own = Array.from({ length: SHARES }, (_, i) => [...survey(DIRECTORY, undefined, { number: i + 1, of: SHARES }).wanted].find(([, { request }]) => request !== undefined)!)
+  writeFileSync(join(dir, LIST), JSON.stringify(own.map(([, { request }]) => request)))
+  for (const [name] of own) writeFileSync(join(dir, recordingFile(name)), "damaged")
+  for (const [i, [name]] of own.entries()) {
+    const { problems } = await check(dir, 1, { number: i + 1, of: SHARES })
+    expect(problems, `share ${i + 1}`).toEqual([expect.stringContaining(recordingFile(name))])
+  }
 })
