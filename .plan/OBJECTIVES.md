@@ -30,6 +30,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 - `const r = xs.flat((one() + 1) as 1); typeof r[0]` on a list three levels deep is `"number"` in Node, and in Lean it can only be `"object"` or `"undefined"`: `countedDepth` of `packages/front/src/lower/claimed-results.ts` takes the depth from the type of the argument. With `(one() - 1) as 1` on `[[1, 2], [3]]` it is the other way round. The depth should be one the program computes, else the call is refused.
 - `const PUSH = str("push") as "at"; const did = LIST[PUSH](7)` at the top of a module: `LIST.length` is 2 in Node and 1 in Lean. `computedKey` of `packages/front/src/lower/module-init.ts` takes the name of the member from the type of the key, so the write while the module loads is not seen. The same with `M[str("clear") as "keys"]()` on a `Map`.
 - `export const T: readonly [number, number] = [1, 1]` has an entry `a:unwritten.T.1` it does not need (T-P6-302): the TSIR records `readonly: false` for every tuple (EL-COMP-005), so each counts as one that can be written. Not false, one assumption too many.
+- A thrown dictionary (a value of a type with an index signature, thrown under the opaque carrier) is written as a record on one side of the comparison and as a map on the other: 27 of 60 cases of the DRT diverge, on main too (program `mp` of the reviewer of T-P6-305). Find out whether a false statement about the thrown value can be proved; if not, the comparison should agree.
 
 ## O2 — Smaller parts
 
@@ -176,6 +177,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 - A recursive function that gives itself a function which calls it (`sums(n - 1, (a) => sums(n - 2, (b) => k(a + b)))`, continuations) is refused TSL-E500 since T-P6-358 (Lean rejected the module): it is monotone only together with its own lemma.
 - `Object.assign({ k: "a" }, x)` with a literal that has a constant (T-P6-279, on `main` before it too): the Lean text does not compile. It should be the spread `{ k: "a", ...x }`, or refused.
 - `function made(o: C): () => C { return () => o }`, `export function g(o: C): { readonly get: () => C } { return { get: made(o) } }`: Lean rejects the module (`Unit → JsResult ε C` against `Unit → JsResult TslValue C`). `g` is emitted for every error type `ε`, and the field of the record holds functions of the error type `TslValue` only. With the result bound to a local first (`const h = made(o); return { get: h }`) `g` is emitted at `TslValue` and Lean accepts it, so a call in a field should fix the error type as a local does.
+- `Object.entries({ x: r }).length` with a record `r` gives Lean text that does not elaborate, on main too.
 
 ## O7 — No slow programs
 
