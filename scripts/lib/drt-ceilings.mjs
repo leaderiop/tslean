@@ -16,7 +16,7 @@ export const COUNTED = {
   modulesWithNothingCompared: "modules with nothing compared",
   mutantsNotCompared: "mutants not compared",
   mutantsOutsideOnly: "mutants seen only as cases without an answer",
-  mutantsUnreachable: "mutants that no exported function reaches",
+  mutantsUnreachable: "mutants of a definition that the corpus does not use",
 }
 
 /** The two numbers of a DRT report. */

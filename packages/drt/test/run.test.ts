@@ -316,7 +316,7 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
       functions: [
         fn("echo", [{ k: "bigint" }], NUM), fn("quarter", [{ k: "fn", params: [], result: NUM, throws: null }], NUM),
         fn("negZero", [{ k: "option", some: NUM, none: "null" }], NUM), fn("typeError", [{ k: "opaque", origin: "unknown" as never }], NUM),
-        fn("counter", [{ k: "ref", decl: LOOP }], NUM),
+        fn("counter", [{ k: "ref", decl: LOOP }], NUM), { ...fn("pure", [NUM], NUM), refused: "the oracle has no entry" },
       ],
       codec: loopCodec, oracle, modules: MODULES, seed: SEED, casesPerFunction: 5, timeoutMs: 2000, profile: "test",
     })
@@ -326,7 +326,10 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     expect(reason("negZero")).toBe(`no oracle: ${FORM_REFUSALS.option("null")}`)
     expect(reason("typeError")).toBe("no generator: no generator for a raw position")
     expect(reason("counter")).toMatch(/^no generator: tsl-value: type Loop has no finite value/)
-    expect(report.totals.cases).toBe(0)
+    expect(reason("pure")).toBe("no oracle: the oracle has no entry")
+    // Each is exported, so the run owed it a comparison (T-P6-411).
+    expect(report.notRun.map((n) => n.exported)).toEqual(Array(6).fill(true))
+    expect([report.verdict, report.totals.exported, report.totals.compared, report.totals.cases]).toEqual(["nothing-compared", 6, 0, 0])
     // ADR-EL-014 as amended by CCR-EL-284: the report states both generator properties it does not have.
     expect(report.blindSpots.filter((b) => b.startsWith("function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run"))).toHaveLength(1)
     expect(report.blindSpots.filter((b) => b.startsWith("argument aliasing: inputs are trees"))).toHaveLength(1)
