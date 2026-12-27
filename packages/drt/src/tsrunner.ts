@@ -34,6 +34,10 @@ export type { EffectCall, EffectExit, EffectOutcome, EffectRunnerCause, EffectSe
  * counter makes a late message from a terminated worker unable to settle a
  * newer call.
  *
+ * A call is made once (T-P6-405). The worker gets the call at the head of the queue and no other, and the next one when that has its
+ * outcome: a worker that is stopped (a recycle, a timeout) may already have come to every call it was sent. A second run of a case
+ * is the gate's own decision (EL-COMP-009 §8.5) and a call of its own.
+ *
  * A deadline is a question, not a verdict (T-P6-281). The system may leave the worker without a processor for as long as
  * it likes, and by the clock on the wall that worker looks like one whose module loops. When a budget has passed, the runner
  * asks how much of it the worker was GIVEN: the processor time it used since the call (or the settle) started, and, for
@@ -306,9 +310,10 @@ const publish = () => { store(workerData.ledger, ${LEDGER.offset}, toBig(round(g
 function beginPhase(phase) {
   given = 0
   seenAt = clock()
-  if (cpuClock === null) return
-  seenCpu = cpuNow()
-  publish()
+  if (cpuClock !== null) {
+    seenCpu = cpuNow()
+    publish()
+  }
   store(workerData.ledger, ${LEDGER.phase}, toBig(phase))
 }
 function credit() {
@@ -501,6 +506,8 @@ class Runner implements TsRunner {
   private lastReplied = -1
   private worker: Worker | null = null
   private ready = false
+  /** Whether this worker has answered a call. */
+  private served = false
   private generation = 0
   private nextId = 0
   private closed = false
@@ -554,6 +561,7 @@ class Runner implements TsRunner {
   private start(): void {
     const gen = ++this.generation
     this.ready = false
+    this.served = false
     this.ledger = new BigInt64Array(new SharedArrayBuffer(LEDGER.length * BigInt64Array.BYTES_PER_ELEMENT))
     this.ledger[LEDGER.phase] = BigInt(NO_PHASE)
     let worker: Worker
@@ -581,7 +589,7 @@ class Runner implements TsRunner {
         const reply = (payload ?? {}) as WorkerReply
         if (reply.ready === true) {
           this.ready = true
-          for (const q of [...this.queue]) this.send(q)
+          this.sendHead()
           this.armTimer()
           return
         }
@@ -602,11 +610,15 @@ class Runner implements TsRunner {
         const outcome = reply.settled === true ? this.held : outcomeOf(reply)
         this.held = null
         if (outcome === null) return
+        this.served = true
         if (head.id >= 0) this.lastReplied = head.id
         this.queue.shift()
         head.done(outcome)
         if (this.perCall) this.recycle()
-        else this.armTimer()
+        else {
+          this.sendHead()
+          this.armTimer()
+        }
       })
     })
     worker.on("error", (payload: unknown) => {
@@ -631,6 +643,14 @@ class Runner implements TsRunner {
       this.stop() // the next run() starts a fresh worker
       return
     }
+    const head = this.queue[0]!
+    if (this.served && this.held === null && head.id >= 0 && Number(Atomics.load(this.ledger, LEDGER.phase)) !== runPhase(head.id)) {
+      // The same death, between the last reply and the call that was sent since: that call was not begun, so a fresh worker makes it. Only a worker
+      // that answered before may do so: a module that ends every worker before its first call would be started for ever.
+      this.recordSettleFault(outcome)
+      this.recycle()
+      return
+    }
     if (!this.ready) {
       this.restarts += 1
       this.failAll(outcome)
@@ -645,6 +665,15 @@ class Runner implements TsRunner {
       const at = this.queue.indexOf(q)
       if (at >= 0) this.queue.splice(at, 1)
       q.done({ k: "runner", cause: "uncloneable", message: `the arguments cannot be copied to the worker: ${messageOf(failure)}` })
+    }
+  }
+
+  /** Sends the call that is next, and no other: a worker that is stopped may have come to every call it was sent, and a call is made exactly as often
+   * as it was asked for (T-P6-405). A call that cannot be sent has its outcome, and the one after it is next. */
+  private sendHead(): void {
+    for (let head = this.queue[0]; head !== undefined; head = this.queue[0]) {
+      this.send(head)
+      if (this.queue[0] === head) return
     }
   }
 
@@ -804,7 +833,7 @@ class Runner implements TsRunner {
         this.queue.push(q)
       }))
       if (this.worker === null) this.start()
-      else if (this.ready) for (const q of this.queue.slice(this.queue.length - calls.length)) this.send(q)
+      else if (this.ready && wasIdle) this.sendHead()
       if (wasIdle) this.armTimer()
       return Promise.all(results)
     } catch (failure) {
@@ -823,8 +852,10 @@ class Runner implements TsRunner {
       const done = new Promise<void>((resolve) => {
         const q: QueuedCall = { id: this.nextSettleId--, call, done: () => resolve() }
         this.queue.push(q)
-        if (this.ready) this.send(q)
-        if (this.queue.length === 1) this.armTimer()
+        if (this.queue.length === 1) {
+          if (this.ready) this.send(q)
+          this.armTimer()
+        }
       })
       return done
     } catch {

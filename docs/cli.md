@@ -228,6 +228,16 @@ counts such modules; it changes no verdict. `totals.divergences`
 counts cases, so the `drt:` summary line adds `(+ N runner fault(s) ...)` when
 the gate failed through fault records.
 
+How often your function runs: `ts-lean drt` calls the real TypeScript, so a
+function that writes a file or asks a server does so. A case is one call, made
+once. It is made again on purpose in three places, each on fresh processes: a
+case that timed out or crashed runs once more with six times the budget (with
+the exception below); a
+divergence is confirmed on its first case (and once more when that times out);
+and it is then shrunk, which calls the function with smaller inputs until none
+diverges (EL-COMP-009 §8.5). A module whose functions change its own state gets
+a fresh worker for each call.
+
 A function that does not end is tried with the timeout (5 s) and then with six
 times as much. After three cases of one function had no end, its other cases get
 a tenth of the timeout, and those that still have no answer are counted as
