@@ -172,8 +172,8 @@ and `decUnknown` in `lean/TsLean/Oracle.lean`; the carrier is
 | --- | --- |
 | `undefined`, `null`, a boolean, a number, a string | as in §1 |
 | an array | `{arr}`, each element a value typed `unknown` |
-| a plain object, one whose prototype is `Object.prototype` or `null` | `{map}`: a string key and a value typed `unknown` for each own property, in the order of `Object.keys` |
-| any other: a function, a symbol, a `bigint`, a `Date`, a `Map`, a `Set`, an instance of a class | none; the refusal names what it is |
+| a plain object, one whose prototype is `Object.prototype` | `{map}`: a string key and a value typed `unknown` for each own property, in the order of `Object.keys` |
+| any other: a function, a symbol, a `bigint`, a `Date`, a `Map`, a `Set`, an instance of a class, an object without a prototype | none; the refusal names what it is |
 
 - The form has what the model has: the own enumerable properties with a string
   key, and the elements of an array. What it leaves out of a value that Node
@@ -183,8 +183,8 @@ and `decUnknown` in `lean/TsLean/Oracle.lean`; the carrier is
   properties of them. Two equal keys are refused.
 - Key order is part of the value, integer keys first, since `Object.keys`
   shows it.
-- The model holds an object without a prototype and one with
-  `Object.prototype` as one value; a decoded object has `Object.prototype`.
+- `"toString" in v` is true of an object with `Object.prototype` and false of
+  one without a prototype, so only the first has the form (T-P6-421).
 - The carrier has a value `other`, of which it knows the `typeof` tag only. No
   decoder makes one. The encoder writes
   `{variant: ["TsLean.Unknown.other", tag]}`, which Node never writes, so a

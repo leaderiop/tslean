@@ -58,6 +58,8 @@ describe("a value typed `unknown` on the wire (T-P6-412)", () => {
     ["a Map", new Map([["a", 1]]), "an instance of Map"],
     ["a Set", new Set([1]), "an instance of Set"],
     ["a class instance", new (class Point { x = 1 })(), "an instance of Point"],
+    ["an object without a prototype", Object.create(null), "an object without a prototype"],
+    ["one with a member on its prototype", Object.create({ x: 1 }), "an object with another prototype"],
     ["an instance of an unnamed class", new (class {})(), "an instance of an anonymous class"],
   ])("%s has no form: refused by name, inside a list and an object too", (_name, value, what) => {
     const reason = `${what} typed \`unknown\` has no tsl-value/0 encoding: the model keeps only its \`typeof\` (\`TsLean.Unknown.other\`, EL-COMP-009 §1)`

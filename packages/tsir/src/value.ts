@@ -500,10 +500,12 @@ const ownKeyOrder = (keys: readonly string[]): readonly string[] => [
 const describeJs = (x: unknown): string =>
   x === null ? "null" : Array.isArray(x) ? "an array" : x instanceof Map ? "a Map" : x instanceof Set ? "a Set" : `a ${typeof x}`
 
-/** The name of the constructor an object has, for a message. */
-const constructorName = (x: object): string => {
+/** What an object is whose prototype is not `Object.prototype`, for a message. */
+const notPlain = (x: object): string => {
+  if (Object.getPrototypeOf(x) === null) return "an object without a prototype"
   const ctor = (x as { readonly constructor?: unknown }).constructor
-  return typeof ctor === "function" && ctor.name !== "" ? ctor.name : "an anonymous class"
+  if (ctor === Object) return "an object with another prototype"
+  return `an instance of ${typeof ctor === "function" && ctor.name !== "" ? ctor.name : "an anonymous class"}`
 }
 
 /** The first mismatch `f` finds in `xs`. */
@@ -842,7 +844,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
 
   /** A value typed `unknown` (T-P6-412), as `TsLean.Unknown` holds it: a primitive, `null`, an array, or a plain object with its own
    * enumerable string keys in [[OwnPropertyKeys]] order. Anything else (a function, a symbol, a bigint, a `Date`, a `Map`, a class
-   * instance) is refused by name. An object that is there twice is written twice: the carrier has no identity. */
+   * instance, an object without a prototype, of which `"toString" in x` is false) is refused by name. An object that is there twice is written twice: the carrier has no identity. */
   const encodeUnknownAt = (x: unknown, path: string, stack: ReadonlySet<object>): TslValue => {
     if (x === undefined) return { k: "undef" }
     if (x === null) return { k: "null" }
@@ -853,7 +855,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
     if (stack.has(x)) return fail("a cyclic value has no tsl-value/0 encoding", path)
     const inner = new Set(stack).add(x)
     if (Array.isArray(x)) return { k: "arr", items: Array.from(x, (e, i) => encodeUnknownAt(e, `${path}[${i}]`, inner)) }
-    if (!isOrdinaryObjectValue(x)) return fail(FORM_REFUSALS.other(`an instance of ${constructorName(x)}`), path)
+    if (Object.getPrototypeOf(x) !== Object.prototype) return fail(FORM_REFUSALS.other(notPlain(x)), path)
     const o = x as Record<string, unknown>
     return { k: "map", entries: Object.keys(o).map((k, i) => [{ k: "str", value: k }, encodeUnknownAt(o[k], `${path}[${i}].value`, inner)] as const) }
   }
