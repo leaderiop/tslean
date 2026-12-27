@@ -27,7 +27,7 @@ touches:
   - "spec/components/007-ownership-tier1.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
-evidence: ["2a168d7df", "0dd17df36", "0e079a271"]
+evidence: ["d6848c49b", "a622b0a47", "248d3b695"]
 ccr: CCR-EL-459
 ---
 
