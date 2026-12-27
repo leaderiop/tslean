@@ -11,6 +11,8 @@ priority: normal
 depends_on: [T-P6-277]
 human_gate: null
 touches:
+  - "features/ts_lean_extract.feature"
+  - "features/step-definitions/ExtractSteps.ts"
   - "fixtures/golden/tsir/**"
   - "packages/front/src/ownership/realm.ts"
   - "packages/front/test/ownership-realm.test.ts"
