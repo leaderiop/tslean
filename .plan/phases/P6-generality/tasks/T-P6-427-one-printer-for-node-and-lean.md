@@ -12,6 +12,8 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/cli/test/cross-module-ref.test.ts"
+  - "packages/front/test/restricted-on-return.test.ts"
+  - "packages/front/test/sealed-builders.test.ts"
   - "packages/front/test/set-of-nils.test.ts"
   - "packages/front/test/tuple-builders.test.ts"
   - "packages/translate/test/array-claimed-nils.test.ts"
@@ -30,9 +32,12 @@ touches:
   - "packages/translate/test/narrowed-to-some-variants.test.ts"
   - "packages/translate/test/narrowing-filters.test.ts"
   - "packages/translate/test/narrowing-find.test.ts"
+  - "packages/translate/test/nilable-chain-calls.test.ts"
+  - "packages/translate/test/nilable-externals.test.ts"
   - "packages/translate/test/nilable-operand-of-or.test.ts"
   - "packages/translate/test/nullish-binder.test.ts"
   - "packages/translate/test/open-function-types.test.ts"
+  - "packages/translate/test/optional-chain-calls.test.ts"
   - "packages/translate/test/present-index-optional-binding.test.ts"
   - "packages/translate/test/spread-with-an-empty-array.test.ts"
   - "packages/translate/test/support/value-printer.ts"
