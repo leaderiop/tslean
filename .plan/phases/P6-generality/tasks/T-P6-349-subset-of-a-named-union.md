@@ -11,8 +11,6 @@ priority: normal
 depends_on: [T-P6-279, T-P6-295]
 human_gate: null
 touches:
-  - "packages/front/src/types/structural.ts"
-  - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/program-unions.ts"
   - "packages/front/test/subset-of-a-named-union.test.ts"
   - "packages/front/test/unknown-field-by-union-key.test.ts"
@@ -66,3 +64,6 @@ In `shared.ts` the result of `mk` is `Union_Shape`: `namedUnionOf` takes a named
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T02:50Z · obj-O1-277 · plan amendment (PROTOCOL §6.3)
+- `touches` −= `packages/front/src/types/map-type.ts`, `packages/front/src/types/structural.ts` for now, by a decision of the orchestrator: T-P6-277 goes first and this task rebases over it. `obj-O5` goes on in its own worktree and adds the files back as shared after the claim of T-P6-277.

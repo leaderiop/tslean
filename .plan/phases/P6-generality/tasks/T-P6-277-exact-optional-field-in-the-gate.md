@@ -3,12 +3,12 @@ id: T-P6-277
 title: "The DRT gate gives a spread source an explicit `undefined` in an optional field, which its type does not allow: a false divergence"
 phase: P6
 lane: drt
-status: blocked
-owner: wf196-impl-T-P6-277
-claimed_at: 2026-12-26T07:16Z
+status: claimed
+owner: obj-O1-277
+claimed_at: 2026-12-27T02:50Z
 size: S
 priority: critical-path
-depends_on: [T-P6-208, T-P6-279, T-P6-293, T-P6-295, T-P6-305, T-P6-349, T-P6-383]
+depends_on: [T-P6-208, T-P6-293, T-P6-295, T-P6-383]
 human_gate: null
 touches:
   - "packages/drt/src/arbitrary.ts"
@@ -131,3 +131,7 @@ Under `exactOptionalPropertyTypes` the gate calls it with `[{ rec: 0 }, { rec: u
 - **Mutants by hand:** `exact.ts` 19, 17 killed, 2 equivalent (`none-kind`, `tagField`). The marker and the generator 29, 26 killed; `present-nonundef-none` is equivalent; `same-named` and `signature` guard one thing twice and are killed together.
 - **Lost programs:** `new Map<K, V>(entries)` where the two value types differ by the marker (`TSL-E205`, loud): T-P6-396. **Found:** `JSON.stringify` of a class instance held at a plain type ignores `toJSON`, silent: T-P6-395.
 - **Left, in order:** (1) wait for the three tasks of `obj-O5`; (2) claim in the first plan commit, so that the files are held; (3) rebase. `recordKey` must keep both parts, the marker of a field and `tagged` of a variant; take the recordings of `main` and run `record-tsir.mjs --all`; (4) `--check-fresh`; (5) regenerate the digest, `verify/report.json` and `drt/pr.json`, none of which is done, and list each change of the claims part against `main`; (6) the affected tests and the check-steps again, with 75, 80, 81, 86 and 88; (7) hand off. No acceptance criterion is ticked yet.
+
+### 2026-12-27T02:50Z · obj-O1-277 · blocked → claimed
+- By a decision of the orchestrator this task goes before the slice of `obj-O5`, which is being rebuilt: T-P6-279, T-P6-305 and T-P6-349 leave `depends_on`, and give up `types/map-type.ts`, `types/naming.ts`, `types/structural.ts` and `lower-panic-sweep.ts` for now.
+- Shared, by the same decision: `packages/drt/src/arbitrary.ts` with T-P6-352, the function `buildRecordAt` included (this task merges first, T-P6-352 rebases over it); `packages/front/src/ownership/exact.ts` with T-P6-344 and T-P6-398, `spec/components/007-ownership-tier1.md` with T-P6-299, T-P6-322 and T-P6-344, and `spec/components/009-drt-encoding.md` with T-P6-352, in other functions and sections.

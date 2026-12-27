@@ -68,3 +68,6 @@ export function made(t: string): A { return JSON.parse(JSON.stringify({ _tag: t,
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T02:50Z · obj-O1-277 · note for the rebase over T-P6-277 (asked by the orchestrator)
+- `buildRecordAt` in `packages/drt/src/arbitrary.ts` has two changes that git merges cleanly but that meet in meaning: T-P6-277 draws an optional field absent, present, or present as `undefined`, and this task then gives the record its tag. If the tag property itself is optional, or the variant has an optional field, both must hold: this task needs a test that draws such a variant after its rebase.

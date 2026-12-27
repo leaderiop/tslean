@@ -11,11 +11,8 @@ priority: normal
 depends_on: [T-P6-208, T-P6-212]
 human_gate: null
 touches:
-  - "packages/front/src/types/map-type.ts"
-  - "packages/front/src/types/structural.ts"
   - "packages/front/src/types/program-unions.ts"
   - "packages/front/src/types/context.ts"
-  - "packages/front/src/types/naming.ts"
   - "packages/front/src/types.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/translate/src/expr/narrowing.ts"
@@ -25,7 +22,6 @@ touches:
   - "packages/translate/src/model-run/places.ts"
   - "packages/front/test/member-of-an-undeclared-union.test.ts"
   - "packages/front/test/support/extracted-types.ts"
-  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/generic-union-mapped-once.test.ts"
   - "packages/front/test/result-annotated-variant.test.ts"
   - "packages/front/test/type-parameters-in-bodies.test.ts"
@@ -93,3 +89,6 @@ T-P6-208 decides the record of a member from the unions the module declares, and
 
 ### 2026-12-27T00:57Z · orchestrator · plan amendment (PROTOCOL §6.3)
 - `touches` −= `packages/front/test/lower-panic.test.ts`, `packages/front/test/panic-survivors.test.ts`, `packages/front/test/support/lower-panic-sweep.ts` for now, so that the split T-P6-361 can claim: 33 tasks wait for it. The owner goes on working on these files in its own worktree. When T-P6-361 is claimed, it adds the files it really changed back, shared by this decision: the split only renames the paths of the sites, this task changes other lines. Who merges second rebases.
+
+### 2026-12-27T02:50Z · obj-O1-277 · plan amendment (PROTOCOL §6.3)
+- `touches` −= `packages/front/src/types/map-type.ts`, `packages/front/src/types/naming.ts`, `packages/front/src/types/structural.ts`, `packages/front/test/support/lower-panic-sweep.ts` for now, by a decision of the orchestrator: T-P6-277 goes first and this task rebases over it. `obj-O5` goes on in its own worktree and adds the files back as shared after the claim of T-P6-277.
