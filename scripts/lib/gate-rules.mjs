@@ -5,7 +5,8 @@
  *
  * - `when`: the changed paths that ask for it. `ALWAYS`: every change does.
  * - `reads`: what else can change its result. A green result stays good until a path of `when` or `reads` changes, so this list
- *   may be too long, never too short. Those of the suites are taken from the records of what each test reads (T-P6-374).
+ *   may be too long, never too short. A suite names no list:
+ *   any change of code starts it again, and T-P6-375 runs only its test files whose inputs changed.
  * - `run`: its commands, or a function that makes them of `{ paths, task, everything }`: the paths are those that asked for it, and
  *   `everything` says that one no row knows asked for all.
  * - `first`: a check of seconds. These run before all others, and a red one stops the gate.
@@ -15,8 +16,7 @@
  * - `builds`: it starts Lean, so the libraries are built first (`lean-build`): no two of them then build at once.
  * - `why`: the reason, with the red `main` that taught it.
  *
- * A pattern is a path. `*` stands for a part of one name, and a `/` at the end for everything in that folder. A `!` in front, in `when`,
- * takes a path out again.
+ * A pattern is a path. `*` stands for a part of one name, and a `/` at the end for everything in that folder.
  * A PATH THAT NO ROW KNOWS ASKS FOR EVERY CHECK. So a file that decides how everything runs has no row, on purpose: the lockfile, a
  * `package.json`, a `tsconfig`, `vitest.config.ts` (but see `CONFIG_ROWS`), `lakefile.toml`, `lean-toolchain`. And the corpus: 85 test
  * files and most check-steps read `fixtures/apps/`.
@@ -134,14 +134,6 @@ export const CHECKS = [
     why: "The Lean library, the corpus and the proofs build, and every check that starts Lean beside another one finds them built.",
   },
   // --- side by side ---
-  ...PACKAGES.map((name) => ({
-    name: `${name}-tests`, seconds: 30, builds: true, when: [`packages/${name}/test/*.test.ts`], reads: CODE, within: `${name}-suite`,
-    run: ({ paths }) => {
-      const files = runnable(paths)
-      return files.length === 0 ? [] : [queued(vitest(...files))]
-    },
-    why: "The test files that the change edits. No other test of the suite reads them, but those that run always, and lower-panic.test.ts, which asks its three siblings for one line.",
-  })),
   {
     name: "spec-readers", seconds: 40, builds: true, when: ["spec/"], reads: ["packages/", "lean/", "scripts/"],
     run: [
@@ -205,29 +197,29 @@ export const CHECKS = [
     why: "The tests of other packages that use a changed support file; its own package runs whole.",
   },
   {
-    name: "front-suite", seconds: 670, when: [FRONT, "packages/front/test/", "!packages/front/test/*.test.ts", TSIR], reads: ["packages/tsir/test/", TRANSLATE, "packages/translate/test/fixtures/", CLI, "fixtures/", "spec/"],
+    name: "front-suite", seconds: 670, when: [FRONT, "packages/front/test/", TSIR], reads: CODE,
     run: FRONT_SUITE.whole,
     why: "The suite of a package the change touches; packages/front is built on packages/tsir. Whole, or its first part when `heavy.mjs --parts` allows it.",
   },
   {
-    name: "translate-suite", seconds: 240, builds: true, when: [TRANSLATE, "packages/translate/test/", "!packages/translate/test/*.test.ts", TSIR, "lean/TsLean/", "lean/TsLean.lean"], reads: [...SOURCES, "packages/front/test/", "packages/drt/test/", "packages/tsir/test/support/", "lean/", "proof/", "fixtures/", "spec/", "scripts/grids/", "scripts/gen-lean-tokens.mjs"],
+    name: "translate-suite", seconds: 240, builds: true, when: [TRANSLATE, "packages/translate/test/", TSIR, "lean/TsLean/", "lean/TsLean.lean"], reads: CODE,
     run: [suite("translate")],
     why: "The suite of a package the change touches; it is built on packages/tsir and the Lean library. (Red db14dcb31, an import cycle that failed in some load orders only, could be green here.)",
   },
   {
-    name: "cli-suite", seconds: 600, builds: true, when: ["packages/cli/src/", "packages/cli/test/", "!packages/cli/test/*.test.ts"], reads: ["packages/", "lean/", "proof/", "fixtures/", "spec/", ".reports/", "scripts/"],
+    name: "cli-suite", seconds: 600, builds: true, when: ["packages/cli/src/", "packages/cli/test/"], reads: CODE,
     run: [suite("cli")], why: "The suite of a package the change touches.",
   },
   {
-    name: "drt-suite", seconds: 180, builds: true, when: ["packages/drt/src/", "packages/drt/test/", "!packages/drt/test/*.test.ts"], reads: ["packages/", "lean/", "proof/", "fixtures/", "scripts/grids/", "scripts/drt-mutation.mjs"],
+    name: "drt-suite", seconds: 180, builds: true, when: ["packages/drt/src/", "packages/drt/test/"], reads: CODE,
     run: [suite("drt")], why: "The suite of a package the change touches.",
   },
   {
-    name: "tsir-suite", seconds: 5, when: ["packages/tsir/src/", "packages/tsir/test/", "!packages/tsir/test/*.test.ts", "lean/TsLean/Tests/Value.lean"], reads: [...SOURCES, "fixtures/golden/", "spec/", ".reports/", "lean/TsLean/"],
+    name: "tsir-suite", seconds: 5, when: ["packages/tsir/src/", "packages/tsir/test/", "lean/TsLean/Tests/Value.lean"], reads: CODE,
     run: [suite("tsir")], why: "The suite of a package the change touches. It holds Tests/Value.lean against what packages/tsir writes.",
   },
   {
-    name: "smt-suite", seconds: 12, when: ["packages/smt/src/", "packages/smt/test/", "!packages/smt/test/*.test.ts"], reads: ["packages/", "fixtures/golden/"],
+    name: "smt-suite", seconds: 12, when: ["packages/smt/src/", "packages/smt/test/"], reads: CODE,
     run: [suite("smt")], why: "The suite of a package the change touches.",
   },
   {
@@ -265,8 +257,7 @@ function matches(pattern, file) {
   }
   return compiled.get(pattern).test(file)
 }
-const isException = (pattern) => pattern.startsWith("!")
-const matchesAny = (patterns, file) => patterns.some((pattern) => matches(pattern, file)) && !patterns.some((pattern) => isException(pattern) && matches(pattern.slice(1), file))
+const matchesAny = (patterns, file) => patterns.some((pattern) => matches(pattern, file))
 
 /** The changed paths no row knows. One of them asks for every check. */
 export const unknownPaths = (paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) =>
@@ -290,6 +281,6 @@ export function affecting(check, paths, checks = CHECKS, enough = ALWAYS_IS_ENOU
   return paths.filter((file) => {
     if (check.reads === CODE) return !isPlan(file)
     if (check.when === ALWAYS) return true
-    return unknown.has(file) || matchesAny([...check.when.filter((pattern) => !isException(pattern)), ...(check.reads ?? [])], file)
+    return unknown.has(file) || matchesAny([...check.when, ...(check.reads ?? [])], file)
   })
 }

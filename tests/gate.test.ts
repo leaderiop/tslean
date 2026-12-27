@@ -32,7 +32,7 @@ describe("the table (T-P6-385)", () => {
     for (const { name, when, reads, within, why } of CHECKS) {
       expect(why, name).not.toBe("")
       if (within !== undefined) expect(all, name).toContain(within)
-      for (const pattern of [...(when === ALWAYS ? [] : when.map((entry) => entry.replace(/^!/, ""))), ...(Array.isArray(reads) ? reads : []), ...ALWAYS_IS_ENOUGH.filter((entry) => entry !== CONFIG_ROWS)] as string[]) {
+      for (const pattern of [...(when === ALWAYS ? [] : when), ...(Array.isArray(reads) ? reads : []), ...ALWAYS_IS_ENOUGH.filter((entry) => entry !== CONFIG_ROWS)] as string[]) {
         expect(existsSync(path.join(ROOT, pattern.split("*")[0]!.replace(/[^/]*$/, (tail) => (pattern.includes("*") ? "" : tail)))), `${name}: ${pattern}`).toBe(true)
       }
     }
@@ -117,16 +117,11 @@ describe("the table (T-P6-385)", () => {
     return typeof check.run === "function" ? check.run({ paths, task: "T-X-1", everything }) : check.run
   }
 
-  it("a changed test file of a package runs without the rest of its suite; one that is gone, or that this profile leaves out, runs nothing", () => {
-    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "lean-build", "cli-tests"])
-    expect(commandsOf("cli-tests", "packages/cli/test/report.test.ts", "packages/cli/test/gone.test.ts")[0]!.slice(-3)).toEqual(["vitest", "run", "packages/cli/test/report.test.ts"])
-    expect(commandsOf("cli-tests", "packages/cli/test/gone.test.ts")).toEqual([])
-    for (const other of ["packages/cli/test/support/x.ts", "packages/cli/test/fixtures/a/input.ts", "packages/cli/src/a.ts"]) {
-      const picked = names("packages/cli/test/report.test.ts", other)
-      expect(picked, other).toContain("cli-suite")
-      expect(picked, other).not.toContain("cli-tests")
-    }
-    expect(affecting(CHECKS.find(({ name }) => name === "cli-suite")!, ["packages/cli/test/report.test.ts"])).toHaveLength(1)
+  it("a changed test file runs the suite of its package; any change of code starts a green suite again, one of the plan does not", () => {
+    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "lean-build", "cli-suite"])
+    const suites = CHECKS.filter(({ name }) => name.endsWith("-suite"))
+    expect(suites.length).toBe(6)
+    for (const suite of suites) expect(affecting(suite, ["tests/a.test.ts", ".plan/TRACKER.md"]), suite.name).toEqual(["tests/a.test.ts"])
   })
 
   it("a changed support file runs the tests of other packages that use it, also through another support file", () => {
@@ -165,12 +160,10 @@ describe("the table (T-P6-385)", () => {
 
   it("what makes a result old: a path of the row, a path nobody knows, but not a document of the plan", () => {
     const old = (name: string, file: string): boolean => affecting(CHECKS.find((check) => check.name === name)!, [file]).length === 1
-    expect(old("tsir-suite", "packages/tsir/src/a.ts")).toBe(true)
-    expect(old("tsir-suite", "packages/front/test/a.test.ts")).toBe(false)
-    expect(old("tsir-suite", "pnpm-lock.yaml")).toBe(true)
-    // A front test reads programs of packages/translate/test/fixtures, none of its test files.
-    expect(old("front-suite", "packages/translate/test/fixtures/a/input.ts")).toBe(true)
-    expect(old("front-suite", "packages/translate/test/a.test.ts")).toBe(false)
+    expect(old("outcomes", "packages/front/src/a.ts")).toBe(true)
+    expect(old("outcomes", "packages/smt/src/a.ts")).toBe(true) // of `reads` alone
+    expect(old("outcomes", "packages/front/test/a.test.ts")).toBe(false)
+    expect(old("outcomes", "pnpm-lock.yaml")).toBe(true)
     expect(old("guards", ".plan/TRACKER.md")).toBe(false)
     expect(old("guards", "docs/a.md")).toBe(true)
     expect(old("plan-state", ".plan/TRACKER.md")).toBe(true)
