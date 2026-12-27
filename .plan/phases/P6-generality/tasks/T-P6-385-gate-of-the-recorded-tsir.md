@@ -15,7 +15,9 @@ touches:
   - "vitest.config.ts"
   - "scripts/gate.mjs"
   - "scripts/lib/gate-rules.mjs"
+  - "scripts/check-plan.mjs"
   - "tests/gate.test.ts"
+  - "tests/check-plan.test.ts"
 kpis: []
 adrs: []
 evidence: []
