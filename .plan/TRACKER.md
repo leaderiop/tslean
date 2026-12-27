@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 216 |
-| `claimed` | 14 |
+| `todo` | 215 |
+| `claimed` | 15 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -845,7 +845,7 @@ Sizes: S = 417, M = 362, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-369](phases/P6-generality/tasks/T-P6-369-recorded-tsir-batch-6.md) | Move translator tests onto recorded TSIR, batch 6 of 6 | translate | M | ★ | T-P6-363 |  | `done` | wf198-impl-T-P6-369 |
 | [T-P6-370](phases/P6-generality/tasks/T-P6-370-cli-drt-recorded-tsir.md) | CLI and DRT tests that only need TSIR read the recording | evidence | M | ★ | T-P6-363 |  | `done` | wf198-impl-T-P6-370 |
 | [T-P6-371](phases/P6-generality/tasks/T-P6-371-front-import-cycle.md) | Break the import cycle of 19 files in the front end, and keep it broken | front | M | ★ | T-P6-361 |  | `todo` | — |
-| [T-P6-372](phases/P6-generality/tasks/T-P6-372-translate-import-cycle.md) | Break the import cycle of 7 files in the translator, and keep it broken | translate | M | ★ | T-P6-360, T-P6-362 |  | `todo` | — |
+| [T-P6-372](phases/P6-generality/tasks/T-P6-372-translate-import-cycle.md) | Break the import cycle of 7 files in the translator, and keep it broken | translate | M | ★ | T-P6-360, T-P6-362 |  | `claimed` | obj-O2 |
 | [T-P6-373](phases/P6-generality/tasks/T-P6-373-layer-packages.md) | Turn the layers of the front end and the translator into packages | process | M |  | T-P6-371, T-P6-372 |  | `todo` | — |
 | [T-P6-374](phases/P6-generality/tasks/T-P6-374-test-file-results-shadow.md) | Know which test files a change can affect: results per test file, in shadow mode | process | L | ★ | — |  | `done` | wf198-impl-T-P6-374 |
 | [T-P6-375](phases/P6-generality/tasks/T-P6-375-test-file-results-on.md) | Use the results per test file in the pre-merge gate and in the check of main | process | M | ★ | T-P6-374, T-P6-363 |  | `claimed` | wf198-impl-T-P6-375 |
