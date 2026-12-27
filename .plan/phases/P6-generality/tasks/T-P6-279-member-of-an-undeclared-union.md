@@ -162,7 +162,7 @@ touches:
   - "packages/tsir/src/value.ts"
   - "packages/tsir/test/external-operands.test.ts"
   - "spec/components/009-drt-encoding.md"
-  - ".reports/tsl/drt/mutation.json"
+  - "lean/TsLean/Examples/EmittedLoops.lean"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -229,4 +229,4 @@ T-P6-208 decides the record of a member from the unions the module declares, and
 - `touches`: the second review asks that no text of the program goes raw into a name and that the text grows with the constants, so a record says its constants in TSIR (`tsir/0.20`): the schema, its reader, the goldens, the DRT pin, the verify report and its digest, and the tests that pin a name or a version. T-P6-382 and T-P6-302 hold some of these files too; the later one regenerates.
 
 ### 2026-12-27T13:43Z · obj-O5 · plan amendment (PROTOCOL §6.3)
-- `touches`: findings B3, B4 and N2 of the review ask that every reader of a record's fields sees its constants: the operands of the library calls, the encoder of a thrown value, the SMT encoder, and their tests. The encoder changes eight modules of the Lean corpus, so the DRT mutation report is run again. T-P6-352 is built on this branch and shares `value.ts` and EL-COMP-009.
+- `touches`: findings B3, B4 and N2 of the review ask that every reader of a record's fields sees its constants: the operands of the library calls, the encoder of a thrown value, the SMT encoder, and their tests. The encoder changes eight modules of the Lean corpus, and a record name in the emitted loops of the proofs. The DRT mutation report is made once, on the tree with T-P6-352. T-P6-352 is built on this branch and shares `value.ts` and EL-COMP-009.
