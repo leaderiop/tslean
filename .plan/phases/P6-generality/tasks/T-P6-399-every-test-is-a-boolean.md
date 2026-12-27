@@ -11,6 +11,9 @@ priority: normal
 depends_on: [T-P6-274]
 human_gate: null
 touches:
+  - "packages/translate/test/print.test.ts"
+  - "packages/translate/test/mutation-names-leandoc.test.ts"
+  - "packages/translate/test/mutation-emit-print.test.ts"
   - "packages/translate/src/model-run/expr/spread-merge.ts"
   - "packages/translate/src/expr/str-concat.ts"
   - "packages/translate/src/leandoc.ts"
