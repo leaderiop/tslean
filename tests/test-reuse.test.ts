@@ -682,6 +682,15 @@ it("a commit of main is one that main has", () => {
   expect(isOfMain(root)).toBe(false)
 })
 
+it("a folder inside a worktree of main is no commit of main", () => {
+  // The full check keeps the scratch projects of the tests inside its own worktree: git finds the repository above them.
+  const inside = path.join(root, "scratch")
+  mkdirSync(inside)
+  expect(isOfMain(inside)).toBe(false)
+  expect(dailyReason({ root: inside, directory: store, now: Date.now() })).toBeNull()
+  expect(dailyReason({ root, directory: store, now: Date.now() })).not.toBeNull()
+})
+
 it("the results of a report: a file with a failed test or a failed hook is red; what did not run is skipped", () => {
   const file = (name: string, status: string, ...states: string[]) => ({ name: `/r/${name}`, status, assertionResults: states.map((state) => ({ status: state })) })
   expect([...resultsOf({ testResults: [file("a", "passed", "passed", "skipped", "todo", "pending"), file("b", "failed", "passed", "failed"), file("c", "failed", "passed")] }, "/r")]).toEqual([

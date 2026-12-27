@@ -68,8 +68,11 @@ const isDue = (directory, now) => {
 /** The test files that a list of known failures names: vitest runs them always, so that the list is judged. */
 export const listedFiles = (list) => new Set(list.map(({ id }) => id.split(" > ")[0]))
 
-/** Is the commit of this worktree one of main? */
-export const isOfMain = (root) => spawnSync("git", ["merge-base", "--is-ancestor", "HEAD", "main"], { cwd: root }).status === 0
+/** Is the commit of this worktree one of main? A folder inside a worktree is none: the scratch projects of the tests lie in the one that the check runs in. */
+export const isOfMain = (root) => {
+  const top = spawnSync("git", ["rev-parse", "--show-prefix"], { cwd: root, encoding: "utf8" })
+  return top.status === 0 && top.stdout.trim() === "" && spawnSync("git", ["merge-base", "--is-ancestor", "HEAD", "main"], { cwd: root }).status === 0
+}
 
 const ONCE_A_DAY = "once a day the check of main reuses nothing"
 
