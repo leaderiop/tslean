@@ -401,7 +401,7 @@ class Reader {
     const found = new Map<string, Found>()
     for (const read of this.#reads.sort((a, b) => a.span.start - b.span.start || a.span.end - b.span.end)) {
       const { root, by } = read
-      // What the body that built it hands over, the entry of that call covers; what it answers, nobody has before it ends.
+      // What the body that built it hands over, the entry of that call says; what it answers, nobody has before it ends.
       if (root.home !== undefined && this.#given(root) !== "late" && (by === root.home || this.#given(root) === undefined)) continue
       if (!found.has(root.id)) found.set(root.id, read)
     }
@@ -635,11 +635,12 @@ class Reader {
       }
       case "loop":
         return this.#loop(this.#stmts(s.init, state), (from) => {
-          const tested = s.cond === null || s.kind === "doWhile" ? from : this.#expr(s.cond, from)
+          const testedFirst = s.kind !== "doWhile"
+          const tested = s.cond === null || !testedFirst ? from : this.#expr(s.cond, from)
           this.#stmts(s.body, tested)
           // What the turn passed before a `continue` is passed when the loop is followed again.
           const next = this.#stmts(s.update, tested)
-          if (s.kind === "doWhile" && s.cond !== null) this.#expr(s.cond, next)
+          if (!testedFirst && s.cond !== null) this.#expr(s.cond, next)
         })
       case "return":
         if (s.value !== null) {
