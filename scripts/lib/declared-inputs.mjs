@@ -41,6 +41,8 @@ const TOOLS = ["scripts/", "tests/support/", "packages/cli/src/lean/", "tests/kn
 /** @type {Record<string, { waives: string[] } | { reads: string[], clock?: true }>} */
 export const DECLARED = {
   "tests/hand-mutants.test.ts": { waives: ["lists the processes of the machine", LOAD] },
+  "tests/hand-mutants-answers.test.ts": { waives: ["lists the processes of the machine", LOAD] },
+  "tests/hand-mutants-file.test.ts": { waives: ["lists the processes of the machine", LOAD] },
   "tests/pipe-12-lean-scripts.test.ts": { waives: [DISK, LOAD] },
   "tests/run-check-known-failures.test.ts": { waives: [DISK, LOAD, `${SCRATCH} changed while it ran`] },
   "tests/load-flakes.test.ts": { reads: TOOLS },
