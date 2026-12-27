@@ -41,7 +41,7 @@ import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY } from "./lib/check-slots.mjs"
-import { describeDeath, diedOfMemory, LIVE_DIR, liveFiles, machineMemory, MEMORY_LIMITS, reportsLive, scoped, watchTree } from "./lib/memory-scope.mjs"
+import { describeDeath, describeUse, diedOfMemory, killTree, LIVE_DIR, liveFiles, machineMemory, MEMORY_LIMITS, reportsLive, scoped, watchScope, watchTree } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { FRESH_TESTS } from "./lib/test-reuse.mjs"
 import { changesOf, PARTS, partArgument, SPLIT_PACKAGE, waitsForStress } from "./lib/stress-lane.mjs"
@@ -278,6 +278,7 @@ const limit = Math.min(knob("TSL_HEAVY_MEMORY_LIMIT", MEMORY_LIMITS[kind]), mach
 const live = path.join(dir, `.tmp-${process.pid}-live`)
 process.on("exit", () => rmSync(live, { recursive: true, force: true }))
 env[LIVE_DIR] = live
+delete env.INVOCATION_ID // of the unit this runs in: no part of a run
 const plain = commandOfSuite()
 // A command that is missing starts in no scope: the error of `spawn` below names it.
 const missing = spawnSync("sh", ["-c", 'command -v -- "$1"', "sh", plain[0]], { stdio: "ignore" }).status !== 0
@@ -300,16 +301,16 @@ if (running.pid !== undefined) {
   let peak = null // of a run that died of its memory
   const stopWatch = scope !== null ? () => {} : watchTree(running.pid, { limit, over: (seen) => {
     peak = seen
-    try {
-      process.kill(-running.pid, "SIGKILL")
-    } catch {
-      // the group is gone: its exit is on the way
-    }
+    killTree(running.pid)
   } })
+  const stopUse = scope === null ? () => null : watchScope(running.pid, scope.unit)
   slot.update({ group: running.pid, groupStart: processStart(running.pid) })
   running.on("exit", async (status, signal) => {
     stopWatchdog()
-    stopWatch()
+    const seen = stopWatch()
+    const use = stopUse()
+    if (use !== null) console.error(`heavy: ${describeUse(use, limit)}`)
+    else if (seen !== undefined) console.error(`heavy: its processes held at most ${seen.toFixed(1)} GiB of memory, limit ${limit}`)
     if (scope !== null) peak = await diedOfMemory(scope.unit, signal === "SIGKILL" || status === 128 + os.constants.signals.SIGKILL)
     if (peak !== null) {
       // Whatever the command said before: a part of it was ended.

@@ -123,7 +123,7 @@ export const machine = () => [os.hostname(), os.release(), os.arch(), os.cpus().
 export const keyScript = () => sha256(readFileSync(import.meta.filename))
 
 /** Variables that name the calling session. Every other variable counts, also one nobody thought of. */
-export const SESSION_ENV = /^(?:_|OLDPWD|SHLVL|AI_AGENT|CLAUDECODE|CLAUDE_\w+|HC_\w+|GPG_TTY|LS_COLORS|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_SESSION_\w+|SSH_\w+|MOTD_SHOWN)$/
+export const SESSION_ENV = /^(?:_|OLDPWD|SHLVL|AI_AGENT|CLAUDECODE|CLAUDE_\w+|HC_\w+|GPG_TTY|LS_COLORS|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_SESSION_\w+|SSH_\w+|INVOCATION_ID|MOTD_SHOWN)$/
 
 /** The variables of `env` a key holds, the same text in every worktree. */
 export function environment(root, env) {

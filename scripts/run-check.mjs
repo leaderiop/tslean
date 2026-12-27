@@ -81,7 +81,7 @@ import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkJobs, runPool } from "./lib/check-pool.mjs"
 import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, slotCapacity, SlotTimeoutError } from "./lib/check-slots.mjs"
-import { describeDeath, enterScope, LIVE_DIR, liveFiles, MEMORY_LIMITS } from "./lib/memory-scope.mjs"
+import { describeDeath, describeUse, enterScope, LIVE_DIR, liveFiles, MEMORY_LIMITS } from "./lib/memory-scope.mjs"
 import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsMutation, skipsStep } from "./lib/check-profile.mjs"
 import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
@@ -307,6 +307,8 @@ function finish(code) {
   if (finished) return
   finished = true
   const kills = memoryScope?.kills() ?? 0
+  const use = memoryScope?.stop() ?? null
+  if (use !== null) console.error(`run-check: ${describeUse(use, MEMORY_LIMITS.full)}`)
   if (kills > 0) {
     console.error(`run-check: ${describeDeath({ limit: MEMORY_LIMITS.full, peak: null, live: liveFiles(liveDir) })} The kernel ended ${kills} of its processes.`)
     code = OUT_OF_MEMORY
@@ -533,6 +535,7 @@ async function enterHeavyPhase(runTmp, originalTmp, slotDir, kind = null) {
   process.env[LIVE_DIR] = liveDir
   memoryScope = enterScope(MEMORY_LIMITS.full)
   if (memoryScope === null) console.error("run-check: no scope of systemd here: nothing limits the memory of this check")
+  else if (!memoryScope.inside) console.error("run-check: systemd has not moved this check into its scope in 10 s: what starts before that has no limit on its memory")
   console.log(`run-check: heavy phase holds ${slot.name}${kind === null ? ` of ${slots}` : ""} in ${slotDir}`)
 }
 

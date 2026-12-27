@@ -32,7 +32,7 @@ const environment = (extra: Record<string, string>) => ({
   TSL_SLOT_DIR: path.join(dir, "slots"),
   TSL_CHECK_SLOT_HELD: "",
   TSL_HEAVY_TOKEN: "",
-  TSL_LIVE_DIR: "",
+  TSL_HEAVY_LIVE_DIR: "",
   TSL_HEAVY_MAX_LOAD: "1000000",
   TSL_HEAVY_SETTLE_MS: "0",
   TSL_HEAVY_POLL_MS: "50",
@@ -82,6 +82,38 @@ describe.each(WAYS)("a run that needs more than its limit, %s", (_way, way) => {
     expect(both.out()).toContain("RED, ended for its memory")
     await vi.waitFor(() => expect(alive(Number(readFileSync(path.join(dir, "other"), "utf8")))).toBe(false), { timeout: 5000 })
   })
+  it("a child with a group of its own dies with it", async () => {
+    const child = `const { spawn } = require("node:child_process"); const one = spawn(process.execPath, ["-e", ${JSON.stringify(`${EATS}; setInterval(() => {}, 1000)`)}], { detached: true, stdio: "ignore" }); require("node:fs").writeFileSync(${JSON.stringify(path.join(dir, "eater"))}, String(one.pid)); setTimeout(() => {}, 15000)`
+    const both = run([process.execPath, "-e", child], way)
+    expect(await both.ended).toBe(137)
+    const eater = Number(readFileSync(path.join(dir, "eater"), "utf8"))
+    try {
+      await vi.waitFor(() => expect(alive(eater)).toBe(false), { timeout: 5000 })
+    } finally {
+      if (alive(eater)) process.kill(eater, "SIGKILL")
+    }
+  })
+  it("the command has the keys of its records as without a run of the queue, each time", async () => {
+    const code = `
+      const { sharedPart } = await import(${JSON.stringify(path.resolve("scripts/lib/test-record.mjs"))})
+      const { stepHash } = await import(${JSON.stringify(path.resolve("scripts/lib/step-record.mjs"))})
+      const root = process.cwd()
+      console.log("KEYS", sharedPart(root), stepHash({ file: "x", path: "package.json", inputs: { files: ["package.json"] } }, { root }), process.env.INVOCATION_ID ?? "")`
+    const command = [process.execPath, "--input-type=module", "-e", code]
+    const keys = (text: string) => /KEYS .*/.exec(text)?.[0]
+    const plain = keys(spawnSync(command[0]!, command.slice(1), { encoding: "utf8", env: { ...environment(way), INVOCATION_ID: undefined } }).stdout)
+    expect(plain).toMatch(/^KEYS [0-9a-f]{64} [0-9a-f]{64} $/)
+    for (const _ of [1, 2]) {
+      const queued = run(command, { ...way, INVOCATION_ID: "of a unit around the queue" })
+      expect(await queued.ended, queued.out()).toBe(0)
+      expect(keys(queued.out())).toBe(plain)
+    }
+  })
+  it("says how much memory a green run took", async () => {
+    const green = run([process.execPath, "-e", "const a = Buffer.alloc(2e8, 1); setTimeout(() => a, 2500)"], way)
+    expect(await green.ended).toBe(0)
+    expect(green.out()).toMatch(/heavy: (?:at most 0\.[2-3] GiB of memory counted, 0\.[2-3] of it held|its processes held at most 0\.[2-3] GiB of memory), limit 0\.4\n/)
+  })
   it("starts the command as it is written, and says when there is none", async () => {
     const said = run([process.execPath, "-e", "console.log(process.argv.slice(1).join('|'))", "$HOME", "$$", "a  b", "${PATH}", "%n", "*"], way)
     expect(await said.ended).toBe(0)
@@ -125,6 +157,7 @@ describe("scripts/lib/memory-scope.mjs", () => {
     expect(liveFiles(live)).toEqual([])
     expect(liveFiles(path.join(dir, "none"))).toEqual([])
     expect(describeDeath({ limit: 16, peak: null, live: ["a", "b"] })).toBe("RED, ended for its memory: the limit is 16 GiB. Live test files: a, b. Nothing of this run counts as green.")
+    expect(describeDeath({ limit: 16, peak: 3, live: [] })).toMatch(/^RED, ended for the memory of the machine, not for its own: the limit is 16 GiB, its peak was 3\.0 GiB\./)
   })
   it.each<[string, string[], number]>([
     ["npx vitest", ["npx", "vitest", "run", "packages/front"], 2],
@@ -146,8 +179,8 @@ describe("a check nobody put into a scope", () => {
       const scope = enterScope(0.4)
       const before = scope.kills()
       const { signal } = spawnSync(process.execPath, ["-e", ${JSON.stringify(EATS)}])
-      console.log(JSON.stringify([before, signal, scope.kills()]))`
+      console.log(JSON.stringify([before, signal, scope.kills(), scope.inside, scope.stop().peak > 0.3]))`
     const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 30_000 })
-    expect(JSON.parse(result.stdout)).toEqual([0, "SIGKILL", 1])
+    expect(JSON.parse(result.stdout)).toEqual([0, "SIGKILL", 1, true, true])
   })
 })

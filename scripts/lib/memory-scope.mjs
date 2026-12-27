@@ -18,7 +18,7 @@ const GIB = 2 ** 30
 export const MEMORY_LIMITS = { suite: 16, full: 40 }
 
 /** The folder where the runs of a queue note the test files they have started and not ended: `noteLive`. */
-export const LIVE_DIR = "TSL_LIVE_DIR"
+export const LIVE_DIR = "TSL_HEAVY_LIVE_DIR"
 
 const text = (file) => {
   try {
@@ -41,6 +41,17 @@ function treeOf(pid) {
     for (const thread of threads) found.push(...(text(`/proc/${one}/task/${thread}/children`) ?? "").split(" ").filter(Boolean).map(Number))
   }
   return found
+}
+
+/** Ends `pid` with its group and all below it, a child with a group of its own too. */
+export function killTree(pid) {
+  for (const one of [-pid, ...treeOf(pid)]) {
+    try {
+      process.kill(one, "SIGKILL")
+    } catch {
+      // ended meanwhile
+    }
+  }
 }
 
 /** GiB of memory that the process `pid` and all below it hold for themselves, in swap too. Files the kernel keeps in memory do not count: it can drop them. */
@@ -73,7 +84,8 @@ const limitsOf = (gib) => ({ max: Math.round(gib * GIB), swap: 0 })
 
 /**
  * The words that start a command in a scope of its own with `limit` GiB, or null when the user has no systemd. The command keeps the process id, the
- * folder, the environment and the open files, and one that is missing ends with 127 as in a shell. The kernel ends the whole scope when it needs more.
+ * folder, the environment and the open files, but for `INVOCATION_ID`,
+ * which is another one in each scope and would end every record. The kernel ends the whole scope when it needs more.
  */
 export function scoped(limit) {
   // Without the last option systemd puts the values of variables into the words of the command.
@@ -81,12 +93,12 @@ export function scoped(limit) {
   if (spawnSync("systemd-run", [...start, "--", "true"], { stdio: "ignore", timeout: 10_000 }).status !== 0) return null
   const unit = `tsl-run-${process.pid}-${randomBytes(4).toString("hex")}.scope`
   const { max, swap } = limitsOf(limit)
-  return { unit, words: ["systemd-run", ...start, `--unit=${unit}`, "-p", `MemoryMax=${max}`, "-p", `MemorySwapMax=${swap}`, "-p", "OOMPolicy=kill", "--", "sh", "-c", 'exec "$@"', "sh"] }
+  return { unit, words: ["systemd-run", ...start, `--unit=${unit}`, "-p", `MemoryMax=${max}`, "-p", `MemorySwapMax=${swap}`, "-p", "OOMPolicy=kill", "--", "sh", "-c", 'unset INVOCATION_ID; exec "$@"', "sh"] }
 }
 
 /** The peak in GiB of a scope that the kernel ended for its memory, else null. `killed`: its command died of SIGKILL, so systemd may still be writing it down. */
 export async function diedOfMemory(unit, killed) {
-  for (let left = killed ? 20 : 1; left > 0; left--) {
+  for (let left = killed ? 100 : 1; left > 0; left--) {
     const said = systemctl("show", unit, "-p", "Result", "-p", "MemoryPeak").stdout ?? ""
     if (/^Result=oom-kill$/m.test(said)) {
       systemctl("reset-failed", unit)
@@ -97,9 +109,41 @@ export async function diedOfMemory(unit, killed) {
   return null
 }
 
+/** The folder of the group that `pid` is in when that is the scope `unit`, else null. */
+function folderOf(pid, unit) {
+  const group = /^0::(.*)$/m.exec(text(`/proc/${pid}/cgroup`) ?? "")?.[1]
+  return group?.endsWith(`/${unit}`) ? path.join("/sys/fs/cgroup", group) : null
+}
+
+/**
+ * Follows what the kernel counts for the scope `unit` of `pid`. `stop()` returns `{ peak, held }` in GiB, or null when it was never read: the peak of all, and the
+ * most that could not be dropped, which is what the processes hold and the files of a `/tmp` in memory.
+ */
+export function watchScope(pid, unit, everyMs = 1000) {
+  let seen = null
+  const look = () => {
+    const folder = folderOf(pid, unit)
+    const peak = folder === null ? null : text(path.join(folder, "memory.peak"))
+    if (peak === null) return
+    const held = [...(text(path.join(folder, "memory.stat")) ?? "").matchAll(/^(?:anon|shmem) (\d+)$/gm)].reduce((sum, [, value]) => sum + Number(value), 0) / GIB
+    seen = { peak: Number(peak) / GIB, held: Math.max(held, seen?.held ?? 0) }
+  }
+  const timer = setInterval(look, everyMs)
+  timer.unref()
+  return () => {
+    clearInterval(timer)
+    look()
+    return seen
+  }
+}
+
+/** One line about the memory of a run that has ended. */
+export const describeUse = ({ peak, held }, limit) => `at most ${peak.toFixed(1)} GiB of memory counted, ${held.toFixed(1)} of it held, limit ${limit}`
+
 /**
  * Puts this process, and with it every child it starts from now on, into a scope with `limit` GiB: for a run nobody started in one. Returns null without
- * systemd, else `kills()`: how many processes the kernel has ended in it. It ends the largest one, so this process lives on and can say so.
+ * systemd, else `{ inside, kills(), stop }`: whether it was moved in time, how many processes the kernel has ended in it, and that of `watchScope`. The
+ * kernel ends the largest process, so this one lives on and can say so.
  */
 export function enterScope(limit) {
   const { max, swap } = limitsOf(limit)
@@ -107,16 +151,13 @@ export function enterScope(limit) {
   const properties = ["PIDs", "au", "1", String(process.pid), "MemoryMax", "t", String(max), "MemorySwapMax", "t", String(swap), "OOMPolicy", "s", "continue"]
   const call = spawnSync("busctl", ["--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))", unit, "fail", "4", ...properties, "0"], { stdio: "ignore", timeout: 10_000 })
   if (call.status !== 0) return null
-  // systemd answers before it has moved the process.
-  for (let left = 100; left > 0; left--) {
-    const group = /^0::(.*)$/m.exec(text("/proc/self/cgroup") ?? "")?.[1]
-    if (group?.endsWith(`/${unit}`)) {
-      const folder = path.join("/sys/fs/cgroup", group)
-      return { kills: () => Number(/^oom_kill (\d+)$/m.exec(text(path.join(folder, "memory.events")) ?? "")?.[1] ?? 0) }
-    }
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)
+  // systemd answers before it has moved the process, and a child started before that stays outside.
+  for (let left = 500; left > 0 && folderOf("self", unit) === null; left--) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)
+  return {
+    inside: folderOf("self", unit) !== null,
+    kills: () => Number(/^oom_kill (\d+)$/m.exec(text(path.join(folderOf("self", unit) ?? "/", "memory.events")) ?? "")?.[1] ?? 0),
+    stop: watchScope("self", unit),
   }
-  return null
 }
 
 /** Notes that this process runs the test file `file`, for the message of a run that dies. Returns what takes the note away. */
@@ -141,9 +182,11 @@ export function liveFiles(dir) {
   }
 }
 
-/** What a run says that died of its memory. */
-export const describeDeath = ({ limit, peak, live }) =>
-  `RED, ended for its memory: the limit is ${limit} GiB${peak === null ? "" : `, its peak was ${peak.toFixed(1)} GiB`}. ${live.length === 0 ? "No test file is known to have been live" : `Live test files: ${live.join(", ")}`}. Nothing of this run counts as green.`
+/** What a run says that died of its memory. Far below its limit it was ended for the machine: `systemd-oomd` ends a scope when all of them wait for memory. */
+export const describeDeath = ({ limit, peak, live }) => {
+  const early = peak !== null && peak < 0.9 * limit
+  return `RED, ended for ${early ? "the memory of the machine, not for its own" : "its memory"}: the limit is ${limit} GiB${peak === null ? "" : `, its peak was ${peak.toFixed(1)} GiB`}. ${live.length === 0 ? "No test file is known to have been live" : `Live test files: ${live.join(", ")}`}. Nothing of this run counts as green.`
+}
 
 /** The arguments that let a command of vitest note its live files, or none for another command or one that chooses its reporters itself. */
 export function reportsLive(command) {
