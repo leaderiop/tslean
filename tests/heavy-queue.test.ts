@@ -228,7 +228,9 @@ describe("heavy.mjs: limits and order", () => {
   }, 60_000)
 
   it("many waiters that find the same free place never admit more than the limit", async () => {
-    const command = ["sh", "-c", `echo in >> "${dir}/log"; sleep 0.15; echo out >> "${dir}/log"`]
+    // The first runs stay until three are in (10 s at most), so a slow start on a busy machine is not read as a smaller limit.
+    const threeAreIn = `n=0; until [ "$(grep -c in "${dir}/log")" -ge 3 ] || [ $n -ge 200 ]; do n=$((n+1)); sleep 0.05; done`
+    const command = ["sh", "-c", `echo in >> "${dir}/log"; ${threeAreIn}; sleep 0.15; echo out >> "${dir}/log"`]
     for (let index = 0; index < 8; index++) start(["--kind", "suite", "--", ...command], { TSL_HEAVY_POLL_MS: "10" })
     await Promise.all(children.map(exited))
     let running = 0
