@@ -130,7 +130,7 @@ function taskOf(values) {
 /** The checks of the change from `base` to HEAD: `[{ name, check, paths, commands, later }]`. */
 function checksOf(base, task, values) {
   const paths = changedPaths(base, treeNow())
-  const jobs = pick(paths).map(({ check, paths: own }) => ({ name: check.name, check, paths: own, commands: typeof check.run === "function" ? check.run({ paths: own, task }) : check.run }))
+  const jobs = pick(paths).map(({ check, paths: own, everything }) => ({ name: check.name, check, paths: own, commands: typeof check.run === "function" ? check.run({ paths: own, task, everything }) : check.run }))
   const front = jobs.find(({ name }) => name === "front-suite")
   if (front !== undefined && !values["whole-front"]) {
     const whole = known(front, treeNow()).state === "green"

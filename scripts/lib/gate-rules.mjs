@@ -6,7 +6,8 @@
  * - `when`: the changed paths that ask for it. `ALWAYS`: every change does.
  * - `reads`: what else can change its result. A green result stays good until a path of `when` or `reads` changes, so this list
  *   may be too long, never too short. Those of the suites are taken from the records of what each test reads (T-P6-374).
- * - `run`: its commands, or a function that makes them of `{ paths, task }`, the paths being those that asked for it.
+ * - `run`: its commands, or a function that makes them of `{ paths, task, everything }`: the paths are those that asked for it, and
+ *   `everything` says that one no row knows asked for all.
  * - `first`: a check of seconds. These run before all others, and a red one stops the gate.
  * - `seconds`: about how long it takes on a busy machine. The order of the checks, nothing else.
  * - `within`: another check that contains this one, so it does not run beside it.
@@ -65,7 +66,8 @@ const READ_THE_FOLDER = ["check-dod-table", "check-step-10-adapter", "longest-fi
 
 /**
  * The test files, of every package, that reach one of the changed files of scripts/, tests/ or a package's test/support/: they name it, or
- * one of these that imports it, or one that names one of those in its code. The records of T-P6-374 hold no test that this misses.
+ * one of these that imports it, or one that names one of those in its code. Of the tests with a record (T-P6-375) this misses only those that
+ * read the whole repository.
  */
 export function testsNaming(files) {
   const code = (file) => readFileSync(file, "utf8").replace(/^\s*(?:\/\/|\/?\*).*$/gm, "")
@@ -83,7 +85,10 @@ export function testsNaming(files) {
   const near = [...withImporters(new Set(files.map(own)))].map((file) => path.basename(file))
   const reached = withImporters(new Set([...files.map(own), ...[...scripts].filter(([file, text]) => near.includes(path.basename(file)) || near.some((name) => text.includes(name))).map(([file]) => file)]))
   const names = [...reached].map((file) => path.basename(file))
-  const tests = globSync(["tests/**/*.test.ts", "packages/*/test/**/*.test.ts"]).filter((file) => names.some((name) => readFileSync(file, "utf8").includes(name)))
+  const tests = globSync(["tests/**/*.test.ts", "packages/*/test/**/*.test.ts"]).filter((file) => {
+    const text = code(file)
+    return names.some((name) => text.includes(name))
+  })
   return [...new Set([...READ_THE_FOLDER, ...tests])].sort()
 }
 
@@ -113,7 +118,7 @@ export const CHECKS = [
   },
   {
     name: "source-readers", first: true, seconds: 15, when: ALWAYS, reads: CODE,
-    run: [vitest("packages/tsir/test/spread-calls.test.ts", "tests/vitest-projects.test.ts", "tests/test-tree-purity.test.ts", "tests/t-p5-08-adapter-boundary.test.ts", "tests/check-extract-callers.test.ts", "tests/check-translate-imports.test.ts")],
+    run: [vitest("packages/tsir/test/spread-calls.test.ts", "tests/vitest-projects.test.ts", "tests/test-tree-purity.test.ts", "tests/t-p5-08-adapter-boundary.test.ts", "tests/check-extract-callers.test.ts", "tests/check-translate-imports.test.ts", "tests/longest-first-order.test.ts", "tests/stress-lane.test.ts", "packages/front/test/memo-in-tests.test.ts")],
     why: "The other test files that list the sources or the tests of every package (red 464e4f6f1 and 49fc35ff4: vitest-projects, spread-calls; red 38d7bd4b3: test-tree-purity).",
   },
   {
@@ -134,7 +139,7 @@ export const CHECKS = [
       const files = runnable(paths)
       return files.length === 0 ? [] : [queued(vitest(...files))]
     },
-    why: "Test files that the change edits, and nothing else of the suite: no other test reads one, but those that run always.",
+    why: "The test files that the change edits. No other test of the suite reads them, but those that run always, and lower-panic.test.ts, which asks its three siblings for one line.",
   })),
   {
     name: "spec-readers", seconds: 60, builds: true, when: ["spec/"], reads: ["packages/", "lean/", "scripts/"],
@@ -230,7 +235,7 @@ export const CHECKS = [
   },
   {
     name: "script-tests", seconds: 120, builds: true, when: ["scripts/", "tests/", "stryker.config*"], reads: CODE,
-    run: ({ paths }) => [["node", "scripts/run-check.mjs", "--vitest-only", ...(paths.length === 0 ? ["tests/"] : withKnownFailures(runnable([...paths, ...testsNaming(paths.filter((file) => !file.endsWith(".test.ts")))])))]],
+    run: ({ paths, everything }) => [["node", "scripts/run-check.mjs", "--vitest-only", ...(everything ? ["tests/"] : withKnownFailures(runnable([...paths, ...testsNaming(paths.filter((file) => !file.endsWith(".test.ts")))])))]],
     why: "The changed test files of tests/, and the tests that name a changed script or one that uses it. Under the list of known failures, as in the full check.",
   },
   {
@@ -266,14 +271,16 @@ const matchesAny = (patterns, file) => patterns.some((pattern) => matches(patter
 export const unknownPaths = (paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) =>
   paths.filter((file) => !matchesAny(enough, file) && !checks.some(({ when }) => when !== ALWAYS && matchesAny(when, file)))
 
-/** The checks a change asks for: `[{ check, paths }]` in the order of the table, `paths` being those that ask for it (none: it always runs, or a path no row knows asked for all). */
+/**
+ * The checks a change asks for: `[{ check, paths, everything }]` in the order of the table, `paths` being those that ask for it (none: it always runs, or a
+ * path no row knows asked for `everything`). */
 export function pick(paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) {
   const everything = unknownPaths(paths, checks, enough).length > 0
   const asked = checks.map((check) => ({ check, paths: check.when === ALWAYS ? [] : paths.filter((file) => matchesAny(check.when, file)) }))
   const wanted = asked.filter(({ check, paths: own }) => everything || check.when === ALWAYS || own.length > 0)
   const names = new Set(wanted.map(({ check }) => check.name))
   if (wanted.some(({ check }) => check.builds)) names.add("lean-build")
-  return asked.filter(({ check }) => names.has(check.name) && !names.has(check.within)).map((entry) => (everything ? { ...entry, paths: [] } : entry))
+  return asked.filter(({ check }) => names.has(check.name) && !names.has(check.within)).map((entry) => ({ ...entry, everything }))
 }
 
 /** The changed paths that can change the result of `check`. */

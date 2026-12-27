@@ -113,8 +113,8 @@ describe("the table (T-P6-385)", () => {
   })
 
   const commandsOf = (name: string, ...files: string[]): string[][] => {
-    const { check, paths } = pick(files).find(({ check: { name: own } }) => own === name)!
-    return typeof check.run === "function" ? check.run({ paths, task: "T-X-1" }) : check.run
+    const { check, paths, everything } = pick(files).find(({ check: { name: own } }) => own === name)!
+    return typeof check.run === "function" ? check.run({ paths, task: "T-X-1", everything }) : check.run
   }
 
   it("a changed test file of a package runs without the rest of its suite; one that is gone, or that this profile leaves out, runs nothing", () => {
@@ -157,6 +157,8 @@ describe("the table (T-P6-385)", () => {
     const known = JSON.parse(readFileSync(path.join(ROOT, "tests/known-failures.json"), "utf8")) as { id: string }[]
     expect(run).toEqual(expect.arrayContaining(known.map(({ id }) => id.split(" > ")[0])))
     expect(commandsOf("script-tests", "scripts/check-plan.mjs", "pnpm-lock.yaml")[0]!.at(-1)).toBe("tests/")
+    // What the row runs is what the change edits, also when everything runs.
+    expect(commandsOf("changed-steps", "scripts/check-steps/87-mutation-demo-copy.mjs", "pnpm-lock.yaml").flat()).toContain("87-mutation-demo-copy")
   })
 
   it("what makes a result old: a path of the row, a path nobody knows, but not a document of the plan", () => {
