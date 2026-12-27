@@ -54,6 +54,7 @@ describe("an object without a prototype that the program makes (T-P6-421)", () =
     ["written", "TSL-E214"],
     ["matched", "TSL-E247"],
     ["space", "TSL-E213"],
+    ["ofModule", "TSL-E214"],
   ])("%s: another way to one is refused too, %s", (name, code) => {
     expect(outcome(name)).toEqual(["refused", [code]])
   })
