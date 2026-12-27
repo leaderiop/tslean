@@ -1,11 +1,11 @@
 import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
+import { chmodSync, copyFileSync, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { greenCounts } from "../scripts/lib/suite-record.mjs"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
-import { keyMaker, readRecord, sharedPart, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
+import { buildTracer, keyMaker, readRecord, sharedPart, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { DAILY_MS, isOfMain, offReason, resultsOf, startReuse, turnOn } from "../scripts/lib/test-reuse.mjs"
 
 /**
@@ -54,12 +54,24 @@ const PACKAGE = "packages/q/test/package.test.ts"
 const GIT = "packages/q/test/git.test.ts"
 const ALL = [DATA, LEAF, LEAN, GIT, PACKAGE]
 
+// Compiled once: each row has records of its own.
+let compiled: string
+beforeAll(() => {
+  if (linux) compiled = buildTracer(mkdtempSync(path.join(os.tmpdir(), "tsl-tracer-")))
+})
+afterAll(() => {
+  if (linux) rmSync(path.dirname(compiled), { recursive: true, force: true })
+})
 beforeEach(() => {
   dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-test-reuse-")))
   root = path.join(dir, "tree")
   store = path.join(dir, "cache/tslean/test-record")
   out = []
   mkdirSync(root)
+  if (linux) {
+    mkdirSync(store, { recursive: true })
+    copyFileSync(compiled, path.join(store, path.basename(compiled)))
+  }
   put("package.json", '{ "type": "module" }\n')
   put("vitest.config.ts", 'export default { test: { isolate: false, pool: "threads", projects: [{ test: { name: "unit", include: ["packages/*/test/*.test.ts"], exclude: [], testTimeout: 30000, hookTimeout: 30000 } }] } }\n')
   put("node_modules/.pnpm/lock.yaml", "")
