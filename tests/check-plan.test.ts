@@ -1947,6 +1947,21 @@ describe("D-19 (T-TRK-42): --touches-diff <id> against the task file on main", (
     expect(cli.out).toEqual(["error check-plan: error: touches-diff: src/b.ts is outside the touches of T-TRK-01 on main"])
   })
 
+  it("takes the cases of a slice together (PROTOCOL §16): inside the touches of one of them, both task files ignored", () => {
+    const root = makePlan([], own({ id: "T-TRK-01", touches: ["x"] }, { id: "T-TRK-02", touches: ["x"] }))
+    const second = ".tasks/epics/TRK/tasks/T-TRK-02-fixture.md"
+    const { git } = fakeGit({
+      [`show main:${taskFile}`]: frontMatter(["src/a.ts"]),
+      [`show main:${second}`]: frontMatter(["src/b.ts"]),
+      "diff --name-only --no-renames main...HEAD": `src/a.ts\nsrc/b.ts\n${taskFile}\n${second}\n`,
+    })
+    expect(touchesDiff(["T-TRK-01", "T-TRK-02"], { root, git })).toMatchObject({ code: 0, outside: [] })
+    expect(touchesDiff("T-TRK-01", { root, git })).toMatchObject({ code: 1, outside: ["src/b.ts", second] })
+    expect(touchesDiff(["T-TRK-01", "T-TRK-77"], { root, git }).code).toBe(2)
+    const cli = capture(() => checkPlanMain(["--touches-diff", "T-TRK-01", "T-TRK-02"], root, { git }))
+    expect(cli).toEqual({ code: 0, out: ["log check-plan: touches-diff: T-TRK-01, T-TRK-02: 4 changed path(s), all inside its touches on main"] })
+  })
+
   it("ignores a branch-side touches edit: only the task file on main counts", () => {
     const { root, git, calls } = setup(["src/a.ts", "src/b.ts"], ["src/a.ts"], ["src/a.ts", "src/b.ts"])
     expect(touchesDiff("T-TRK-01", { root, git })).toMatchObject({ code: 1, outside: ["src/b.ts"] })

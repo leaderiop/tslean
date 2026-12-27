@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import os from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, pick, testsNaming, unknownPaths } from "../scripts/lib/gate-rules.mjs"
+import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, leftToTheSentinel, pick, testsNaming, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 
 /** T-P6-385: the table of the gate before a merge, and its runner on fake checks in repositories of their own. */
 
@@ -41,7 +41,7 @@ describe("the table (T-P6-385)", () => {
   it("each named test file and check-step is there, and each check-step but 68 has a row", () => {
     const named = new Set<string>()
     for (const { name, run } of CHECKS) {
-      for (const command of typeof run === "function" ? run({ paths: [], task: "T-X-1" }) : run) {
+      for (const command of typeof run === "function" ? run({ paths: [], tasks: ["T-X-1"] }) : run) {
         for (const word of command) {
           if (/^(?:packages|tests|spec|scripts)\/.*\.(?:ts|mjs)$/.test(word)) expect(existsSync(path.join(ROOT, word)), `${name}: ${word}`).toBe(true)
           if (/^\d\d-/.test(word)) named.add(`${word}.mjs`)
@@ -95,7 +95,7 @@ describe("the table (T-P6-385)", () => {
     ["49fc35ff4", "T-P6-361", ["packages/front/src/lower/expr/call.ts"], "source-readers", "packages/tsir/test/spread-calls.test.ts"],
   ])("red %s (%s) is seen before the merge", (_commit, _task, paths, name, word) => {
     const { check, paths: own } = pick(paths).find((entry) => entry.check.name === name)!
-    const commands = typeof check.run === "function" ? check.run({ paths: own, task: "T-X-1" }) : check.run
+    const commands = typeof check.run === "function" ? check.run({ paths: own, tasks: ["T-X-1"] }) : check.run
     expect(commands.flat()).toContain(word)
   })
 
@@ -114,7 +114,7 @@ describe("the table (T-P6-385)", () => {
 
   const commandsOf = (name: string, ...files: string[]): string[][] => {
     const { check, paths, everything } = pick(files).find(({ check: { name: own } }) => own === name)!
-    return typeof check.run === "function" ? check.run({ paths, task: "T-X-1", everything }) : check.run
+    return typeof check.run === "function" ? check.run({ paths, tasks: ["T-X-1"], everything }) : check.run
   }
 
   it("a changed test file runs the suite of its package; any change of code starts a green suite again, one of the plan does not", () => {
@@ -156,6 +156,19 @@ describe("the table (T-P6-385)", () => {
     expect(commandsOf("script-tests", "scripts/check-plan.mjs", "pnpm-lock.yaml")[0]!.at(-1)).toBe("tests/")
     // What the row runs is what the change edits, also when everything runs.
     expect(commandsOf("changed-steps", "scripts/check-steps/87-mutation-demo-copy.mjs", "pnpm-lock.yaml").flat()).toContain("87-mutation-demo-copy")
+  })
+
+  it("a change of what starts Lean for every package runs the suites that go through it (290 test files read it)", () => {
+    expect(names("packages/cli/src/lean/source-scan.ts")).toEqual(expect.arrayContaining(["library", "cli-suite", "translate-suite", "drt-suite"]))
+    expect(names("packages/cli/src/report.ts")).not.toContain("translate-suite")
+  })
+
+  it("says which tests of other packages it leaves to the sentinel, and only when it leaves some", () => {
+    const left = (...paths: string[]): string[] => leftToTheSentinel(paths, pick(paths).map(({ check }) => check))
+    expect(left("packages/translate/src/a.ts")).toEqual([expect.stringMatching(/the tests of packages\/cli, packages\/drt, features\/ that use packages\/translate\/src,[^]*sentinel/)])
+    expect(left("packages/front/src/a.ts", "packages/cli/src/a.ts")).toEqual([expect.stringContaining("the tests of features/ that use packages/cli/src, packages/front/src,")])
+    expect(left("packages/front/test/a.test.ts", "scripts/gate.mjs", "lean/TsLean/Num.lean")).toEqual([])
+    expect(left("packages/translate/src/a.ts", "pnpm-lock.yaml")).toEqual([])
   })
 
   it("what makes a result old: a path of the row, a path nobody knows, but not a document of the plan", () => {
@@ -205,17 +218,19 @@ process.exit(existsSync(process.env.GATE_NOTES + "/red-" + name) ? 1 : 0)
 const RULES = `
 import { existsSync } from "node:fs"
 import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-rules.mjs"))}
-export const { ALWAYS, CODE, CONFIG_ROWS, isPlan } = real
+export const { ALWAYS, CODE, CONFIG_ROWS, isPlan, leftToTheSentinel } = real
 const fake = (name, ms = 0) => ["node", "fake.mjs", name, String(ms)]
 export const FRONT_SUITE = { whole: [fake("whole")], first: [fake("first")], stress: [fake("stress", 1500)] }
 export const CHECKS = [
   { name: "slow-quick", first: true, seconds: 9, when: ALWAYS, reads: CODE, run: [fake("slow-quick")], why: "w" },
-  { name: "plan", first: true, seconds: 1, when: ALWAYS, run: ({ task }) => [["node", "fake.mjs", "plan", "0", task]], why: "w" },
+  { name: "plan", first: true, seconds: 1, when: ALWAYS, run: ({ tasks }) => [["node", "fake.mjs", "plan", "0", ...tasks]], why: "w" },
   { name: "lean-build", seconds: 5, when: ["lean/"], run: [fake("lean-build", 200)], why: "w" },
   { name: "a", seconds: 30, builds: true, when: ["a/"], reads: ["shared/"], run: () => (existsSync("fake.mjs") ? [fake("a", 700)] : []), why: "the reason of a" },
   { name: "b", seconds: 20, when: ["b/"], reads: ["shared/"], run: [fake("b", 700)], why: "w" },
   { name: "shared", seconds: 20, when: ["shared/"], run: ({ everything }) => [fake(everything ? "all-shared" : "shared")], why: "w" },
   ...[1, 2, 3, 4].map((n) => ({ name: "queued-" + n, seconds: n, when: ["q/"], run: [[...fake("queued-" + n, 1000), "scripts/heavy.mjs"]], why: "w" })),
+  { name: "variables", seconds: 1, when: ["variables/"], run: [["node", "-e", "require('fs').writeFileSync(process.env.GATE_NOTES + '/variables', JSON.stringify(process.env))"]], why: "w" },
+  { name: "partial", seconds: 1, when: ["variables/"], run: [["node", "scripts/run-check.mjs"]], why: "w" },
   { name: "free", seconds: 50, when: ["q/"], run: [fake("free")], why: "w" },
   { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
 ]
@@ -263,6 +278,7 @@ function world(files: Record<string, string> = { "a/x": "1" }): World {
   put(primary, "scripts/lib/gate-rules.mjs", RULES)
   put(primary, "scripts/check-plan.mjs", CHECK_PLAN)
   put(primary, "scripts/heavy.mjs", HEAVY)
+  put(primary, "scripts/run-check.mjs", "process.exit(process.env.TSL_PARTIAL_OK === '1' ? 0 : 3)\n")
   put(primary, ".gitignore", ".tmp/\n")
   put(primary, "vitest.config.ts", "export const SPAWNING_TESTS = [\n]\nexport default {}\n")
   put(primary, TASK_FILE, "---\nid: T-P0-01\nstatus: review\n---\n")
@@ -382,7 +398,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     const listed = (): string[] => gate("--list").out.split("\n").flatMap((line) => /^\w+ +([\w-]+): asked for/.exec(line)?.[1] ?? [])
     expect(listed()).toEqual(["slow-quick", "plan"])
     commit(work, { "vitest.config.ts": "export const SPAWNING_TESTS = [\n]\nexport default { threads: 1 }\n" })
-    expect(listed()).toEqual(["slow-quick", "plan", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "free", "front-suite"])
+    expect(listed()).toEqual(["slow-quick", "plan", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "variables", "partial", "free", "front-suite"])
     expect(gate("--list").out).toContain("no rule knows vitest.config.ts: every check runs")
     expect(gate().status).toBe(0)
     expect(started(ran())).toContain("all-shared")
@@ -394,6 +410,21 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(ran()).toEqual([])
     gate()
     expect(gate("--list").out).toMatch(/green +a: asked for/)
+  })
+
+  it("gives a check no variable but TMPDIR, or the sentinel could not reuse its test files; a partial run that passed is green", () => {
+    const { dir, gate } = world({ "variables/x": "1" })
+    expect(gate().status).toBe(0)
+    const given = JSON.parse(readFileSync(path.join(dir, "variables"), "utf8")) as Record<string, string>
+    const mine: Record<string, string | undefined> = { ...process.env, GATE_NOTES: dir }
+    expect(Object.keys(given).filter((name) => given[name] !== mine[name] && !["TMPDIR", "PWD", "OLDPWD", "SHLVL", "_"].includes(name))).toEqual([])
+    expect(given["TMPDIR"]).toMatch(/work\/\.tmp$/)
+  })
+
+  it("names what it leaves to the sentinel, in --list and after a green gate", () => {
+    const { gate } = world({ "packages/tsir/src/x.ts": "1" })
+    expect(gate("--list").out).toMatch(/NOT RUN HERE: the tests of [^\n]*packages\/drt/)
+    expect(gate().out).toMatch(/GREEN[^\n]*\n[^\n]*NOT RUN HERE/)
   })
 
   it("runs from a folder of the worktree as from its root", () => {
@@ -492,6 +523,21 @@ describe("node scripts/gate.mjs --merge (T-P6-385)", { timeout: 120_000 }, () =>
     expect(git(primary, "status", "--porcelain")).toBe("")
     expect(readFileSync(path.join(primary, ".tasks/TRACKER.md"), "utf8")).toBe("made again\n")
     expect(existsSync(path.join(primary, ".git/tsl-main.lock"))).toBe(false)
+  })
+
+  it("a slice names each of its tasks: all go to the check of the touches, all have to be done, and the commit names them", () => {
+    const other = ".plan/phases/P0/tasks/T-P0-02-y.md"
+    const { primary, work, gate, commit } = world({ "a/x": "1", ...DONE, [other]: "---\nid: T-P0-02\nstatus: review\n---\n" })
+    git(work, "branch", "-m", "tsl/O3-slice")
+    const both = ["--task", "T-P0-01", "--task", "T-P0-02"]
+    expect(gate("--task", "T-P0-01").status).toBe(0)
+    // The green result for one task is none for the two.
+    expect(gate("--list", ...both).out).toMatch(/missing +plan:[^\n]*\n[^\n]*\n +its command is another one now/)
+    expect(gate(...both).status).toBe(0)
+    expect(gate("--merge", ...both)).toEqual({ status: 3, out: expect.stringContaining("status of T-P0-02 is review") })
+    commit(work, { [other]: "---\nid: T-P0-02\nstatus: done\n---\n" })
+    expect(gate("--merge", ...both).out).toContain("MERGED T-P0-01, T-P0-02")
+    expect(git(primary, "log", "-1", "--format=%s")).toBe("T-P0-01, T-P0-02: regenerate both trackers (done)")
   })
 
   /** Each row makes one thing wrong after a green gate; nothing may reach main. */

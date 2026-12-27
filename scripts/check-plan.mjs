@@ -1259,42 +1259,47 @@ function spawningTestsOnly(git) {
 /** `--touches-diff <id>` (PROTOCOL §7, D-19): every path of `git diff --name-only main...HEAD` must match a `touches`
  * entry of the task file **as it is on `main`** (`git show main:<task-file>`): a branch-side `touches` edit is void
  * (§6 step 3). The TRACKERs, the task's own file and a `SPAWNING_TESTS`-only `vitest.config.ts` change are ignored.
+ * The cases of a slice (PROTOCOL §16) are given together, `ids`: a path has to be inside the touches of one of them.
  * `git` is injectable (`gitRunner(root)` by default). Returns `{ code, outside, changed, message }`: code 0 when every
  * path is inside, 1 when one is not, 2 for an unknown id or a task file `main` does not have. */
-export function touchesDiff(id, { root = process.cwd(), git = gitRunner(root) } = {}) {
-  const task = loadPlan(root).tasks.find((candidate) => candidate.id === id)
-  if (task === undefined) return { code: 2, outside: [], changed: [], message: `unknown task id ${id}` }
-  let touches
-  try {
-    const onMain = parseFrontMatter(`main:${task.file}`, git(["show", `main:${task.file}`]))
-    touches = Array.isArray(onMain.touches) ? onMain.touches.filter((entry) => typeof entry === "string") : []
-  } catch (error) {
-    return { code: 2, outside: [], changed: [], message: `${id}: cannot read ${task.file} on main (${String(error?.message ?? error).split("\n")[0]})` }
+export function touchesDiff(ids, { root = process.cwd(), git = gitRunner(root) } = {}) {
+  const { tasks } = loadPlan(root)
+  const touches = []
+  const ignored = new Set(TOUCHES_DIFF_IGNORED)
+  for (const id of [ids].flat()) {
+    const task = tasks.find((candidate) => candidate.id === id)
+    if (task === undefined) return { code: 2, outside: [], changed: [], message: `unknown task id ${id}` }
+    ignored.add(task.file)
+    try {
+      const onMain = parseFrontMatter(`main:${task.file}`, git(["show", `main:${task.file}`]))
+      if (Array.isArray(onMain.touches)) touches.push(...onMain.touches.filter((entry) => typeof entry === "string"))
+    } catch (error) {
+      return { code: 2, outside: [], changed: [], message: `${id}: cannot read ${task.file} on main (${String(error?.message ?? error).split("\n")[0]})` }
+    }
   }
+  const named = [ids].flat().join(", ")
   const changed = git(["diff", "--name-only", "--no-renames", "main...HEAD"]).split("\n").filter((line) => line.length > 0)
-  const ignored = new Set([...TOUCHES_DIFF_IGNORED, task.file])
   const matchers = touches.map((entry) => (/[*?]/.test(entry) ? (file) => globRegex(entry).test(file) : (file) => file === entry))
   const inside = (file) => matchers.some((matches) => matches(file))
   const outside = changed.filter((file) => !ignored.has(file) && !inside(file) && !(file === VITEST_CONFIG && spawningTestsOnly(git)))
-  const message = outside.length === 0 ? `${id}: ${changed.length} changed path(s), all inside its touches on main` : `${id}: ${outside.length} path(s) outside its touches on main`
+  const message = outside.length === 0 ? `${named}: ${changed.length} changed path(s), all inside its touches on main` : `${named}: ${outside.length} path(s) outside its touches on main`
   return { code: outside.length === 0 ? 0 : 1, outside, changed, message }
 }
 
 export function main(argv = process.argv.slice(2), root = process.cwd(), { git } = {}) {
   const diffAt = argv.indexOf("--touches-diff")
   if (diffAt !== -1) {
-    const id = argv[diffAt + 1]
-    const rest = argv.filter((_, index) => index !== diffAt && index !== diffAt + 1)
-    if (id === undefined || id.startsWith("--") || rest.length > 0) {
-      console.error("check-plan: usage: node scripts/check-plan.mjs --touches-diff <task-id> (no other argument)")
+    const ids = argv.slice(diffAt + 1)
+    if (diffAt !== 0 || ids.length === 0 || ids.some((id) => id.startsWith("--"))) {
+      console.error("check-plan: usage: node scripts/check-plan.mjs --touches-diff <task-id>... (no other argument)")
       return 1
     }
-    const result = touchesDiff(id, { root, git: git ?? gitRunner(root) })
+    const result = touchesDiff(ids, { root, git: git ?? gitRunner(root) })
     if (result.code === 2) {
       console.error(`check-plan: touches-diff: ${result.message}`)
       return 2
     }
-    for (const file of result.outside) console.error(`check-plan: error: touches-diff: ${file} is outside the touches of ${id} on main`)
+    for (const file of result.outside) console.error(`check-plan: error: touches-diff: ${file} is outside the touches of ${ids.join(", ")} on main`)
     if (result.code === 0) console.log(`check-plan: touches-diff: ${result.message}`)
     return result.code
   }

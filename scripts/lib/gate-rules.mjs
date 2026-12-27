@@ -7,7 +7,7 @@
  * - `reads`: what else can change its result. A green result stays good until a path of `when` or `reads` changes, so this list
  *   may be too long, never too short. A suite names no list:
  *   any change of code starts it again, and T-P6-375 runs only its test files whose inputs changed.
- * - `run`: its commands, or a function that makes them of `{ paths, task, everything }`: the paths are those that asked for it, and
+ * - `run`: its commands, or a function that makes them of `{ paths, tasks, everything }`: the paths are those that asked for it, and
  *   `everything` says that one no row knows asked for all.
  * - `first`: a check of seconds. These run before all others, and a red one stops the gate.
  * - `seconds`: how long its commands took on a busy machine, without the wait in the queue (2026-12-27). The order of the
@@ -53,6 +53,8 @@ const FRONT = "packages/front/src/"
 const TSIR = "packages/tsir/src/"
 const TRANSLATE = "packages/translate/src/"
 const CLI = "packages/cli/src/"
+/** It starts Lean for the tests of every package. */
+const LEAN_RUNNER = "packages/cli/src/lean/"
 /**
  * What a check about the corpus reads: the committed TSIR and Lean of the corpus, the library, and the code that runs on them. The source
  * of the front end and of the translator reaches it only through the committed files, and steps 72 and 74 compare those with what that
@@ -104,8 +106,8 @@ export const CHECKS = [
   },
   {
     name: "plan-state", first: true, seconds: 5, when: ALWAYS,
-    run: ({ task }) => [["node", "scripts/check-plan.mjs", "--touches-diff", task], vitest("tests/unsound-programs-open-tasks.test.ts")],
-    why: "The diff stays inside the touches of its task; no list of open false results names a closed one (red 38d7bd4b3: T-P6-296 had closed).",
+    run: ({ tasks }) => [["node", "scripts/check-plan.mjs", "--touches-diff", ...tasks], vitest("tests/unsound-programs-open-tasks.test.ts")],
+    why: "The diff stays inside the touches of its tasks; no list of open false results names a closed one (red 38d7bd4b3: T-P6-296 had closed).",
   },
   {
     name: "static-steps", first: true, seconds: 30, when: ALWAYS,
@@ -202,17 +204,17 @@ export const CHECKS = [
     why: "The suite of a package the change touches; packages/front is built on packages/tsir. Whole, or its first part when `heavy.mjs --parts` allows it.",
   },
   {
-    name: "translate-suite", seconds: 240, builds: true, when: [TRANSLATE, "packages/translate/test/", TSIR, "lean/TsLean/", "lean/TsLean.lean"], reads: CODE,
+    name: "translate-suite", seconds: 240, builds: true, when: [TRANSLATE, "packages/translate/test/", TSIR, "lean/TsLean/", "lean/TsLean.lean", LEAN_RUNNER], reads: CODE,
     run: [suite("translate")],
-    why: "The suite of a package the change touches; it is built on packages/tsir and the Lean library. (Red db14dcb31, an import cycle that failed in some load orders only, could be green here.)",
+    why: "The suite of a package the change touches; it is built on packages/tsir and the Lean library, and 260 of its test files start Lean through packages/cli/src/lean. (Red db14dcb31, an import cycle that failed in some load orders only, could be green here.)",
   },
   {
     name: "cli-suite", seconds: 600, builds: true, when: ["packages/cli/src/", "packages/cli/test/"], reads: CODE,
     run: [suite("cli")], why: "The suite of a package the change touches.",
   },
   {
-    name: "drt-suite", seconds: 180, builds: true, when: ["packages/drt/src/", "packages/drt/test/"], reads: CODE,
-    run: [suite("drt")], why: "The suite of a package the change touches.",
+    name: "drt-suite", seconds: 180, builds: true, when: ["packages/drt/src/", "packages/drt/test/", LEAN_RUNNER], reads: CODE,
+    run: [suite("drt")], why: "The suite of a package the change touches; it starts Lean through packages/cli/src/lean.",
   },
   {
     name: "tsir-suite", seconds: 5, when: ["packages/tsir/src/", "packages/tsir/test/", "lean/TsLean/Tests/Value.lean"], reads: CODE,
@@ -245,6 +247,22 @@ export const CHECKS = [
     why: "A check-step that the change edits (68 runs on no gate, D-21).",
   },
 ]
+
+/** Whose tests use the source of a package, beside its own: from the records of what each test file reads (T-P6-375). */
+const USED_BY = { cli: ["features"], drt: ["cli", "features"], front: ["cli", "features"], smt: ["cli", "features"], translate: ["cli", "drt", "features"], tsir: ["cli", "drt", "smt", "features"] }
+
+/**
+ * THE KNOWN GAP, for whoever uses the command: `[]`, or one sentence that names the tests that use what the change edits and that the
+ * gate leaves to the sentinel. To run them all costs up to 77 minutes of test time a merge.
+ */
+export function leftToTheSentinel(paths, jobs) {
+  const picked = new Set(jobs.map(({ name }) => name))
+  const changed = PACKAGES.filter((name) => paths.some((file) => file.startsWith(`packages/${name}/src/`)))
+  const folders = [...new Set(changed.flatMap((name) => USED_BY[name]))].filter((name) => !picked.has(name === "features" ? name : `${name}-suite`))
+  if (folders.length === 0) return []
+  const tests = folders.sort().map((name) => (name === "features" ? "features/" : `packages/${name}`)).join(", ")
+  return [`NOT RUN HERE: the tests of ${tests} that use ${changed.map((name) => `packages/${name}/src`).join(", ")}, but for those a check above names. The sentinel runs every test after the merge; what turns red there is a red main (PROTOCOL §9.2 rule 5). When you expect the change to reach them, run them by hand.`]
+}
 
 /** Paths that ask for nothing beyond the checks that always run: documents, evidence, and rows of lists those checks read. */
 export const ALWAYS_IS_ENOUGH = [".plan/", ".tasks/", ".reports/", ".research/", "docs/", "spec/", "fixtures/README.md", "scripts/check-steps/README.md", CONFIG_ROWS]
