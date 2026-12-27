@@ -1,0 +1,364 @@
+/**
+ * The gate before a merge, as one command (T-P6-385, PROTOCOL §9.2 rule 3). Run it in the worktree of the branch.
+ *
+ *   node scripts/gate.mjs [--task <id>] [--whole-front]   run the checks the change waits for
+ *   node scripts/gate.mjs --list                          say which they are, why, and what is known of them; run nothing
+ *   node scripts/gate.mjs --merge [--task <id>]           merge into main what the gate has judged
+ *   node scripts/gate.mjs --wait                          wait for the check no merge waits for, and say how it ended
+ *
+ * The table is scripts/lib/gate-rules.mjs. The quick checks run first, and a red one stops the gate. Then Lean's libraries are
+ * built, if a check needs them, and the others run side by side; the queue of scripts/heavy.mjs admits them. Everything must be
+ * committed, and rebased onto `main` when `main` has gained more than changes of the plan: a gate on another tree is wasted.
+ *
+ * The result of each check is kept with the tree it judged, in the git directory of the worktree (`tsl-gate/`, its output beside
+ * it). A second call runs only the checks that are missing or red, or whose result a change since then can affect.
+ *
+ * `--merge` refuses when a check is missing, red or out of date, when `main` has gained anything but changes of the plan, and when
+ * the task is not `done`. It rebases over changes of the plan and runs the quick checks that read them again. Then, under the lock
+ * of PROTOCOL §5: the merge (fast-forward only), both trackers, their commit, `--check-trackers`.
+ *
+ * The stress part of the front suite, when `heavy.mjs --parts` lets the merge go without it, is started and left running. Wait for it
+ * (`--wait`) before the worktree is removed: a red one is a red main.
+ *
+ * The task is the one the branch names. `--whole-front` runs the front suite whole, whatever `--parts` says (a task about panics,
+ * containment, recursion depth or growth). Exit codes: 0 green or merged, 1 a red check, 2 usage, 3 refused.
+ */
+import { spawn, spawnSync } from "node:child_process"
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { setTimeout } from "node:timers/promises"
+import { parseArgs } from "node:util"
+import { affecting, ALWAYS, CHECKS, CONFIG_ROWS, FRONT_SUITE, isPlan, pick, unknownPaths } from "./lib/gate-rules.mjs"
+import { processStart } from "./lib/check-slots.mjs"
+import { changesOf, waitsForStress } from "./lib/stress-lane.mjs"
+
+class Refused extends Error {}
+const refuse = (message) => {
+  throw new Refused(message)
+}
+const say = (message) => console.log(`gate: ${message}`)
+const seconds = (ms) => `${Math.round(ms / 1000)} s`
+
+function options() {
+  const flag = { type: "boolean", default: false }
+  try {
+    const { values } = parseArgs({ options: { task: { type: "string" }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, help: flag } })
+    if ([values.list, values.merge, values.wait, values.stress].filter(Boolean).length > 1) throw new Error("--list, --merge and --wait are three commands")
+    return values
+  } catch (error) {
+    console.error(`gate: ${error.message}; node scripts/gate.mjs --help`)
+    process.exit(2)
+  }
+}
+
+function git(cwd, ...args) {
+  const result = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 28 })
+  if (result.status !== 0) refuse(`git ${args.join(" ")} failed: ${(result.stderr || result.error?.message || "").trim()}`)
+  return result.stdout.trimEnd()
+}
+
+const root = git(process.cwd(), "rev-parse", "--show-toplevel")
+const records = path.resolve(root, git(root, "rev-parse", "--git-path", "tsl-gate"))
+const treeNow = () => git(root, "rev-parse", "HEAD^{tree}")
+
+/** The paths that differ between two trees. A change of `vitest.config.ts` that only edits rows of its lists has a name of its own. */
+function changedPaths(from, to) {
+  if (from === to) return []
+  return git(root, "diff", "--name-only", "--no-renames", "-z", from, to).split("\0").filter(Boolean).map((file) => {
+    if (file !== "vitest.config.ts") return file
+    const diff = git(root, "diff", "--unified=0", "--no-renames", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", from, to, "--", file)
+    return waitsForStress(changesOf(diff), { tests: new Set(), text: "" }).length === 0 ? CONFIG_ROWS : file
+  })
+}
+
+function requireCommitted() {
+  const dirty = git(root, "status", "--porcelain")
+  if (dirty !== "") refuse(`commit first, the gate judges a tree of git:\n${dirty}`)
+}
+
+/** What `main` has that this branch has not, outside the plan. */
+function codeOnMain(main) {
+  return git(root, "diff", "--name-only", "--no-renames", "-z", git(root, "merge-base", main, "HEAD"), main).split("\0").filter((file) => file !== "" && !isPlan(file))
+}
+function refuseBehind(main) {
+  const gained = codeOnMain(main)
+  if (gained.length > 0) refuse(`main has gained ${gained.length} file(s) outside the plan (${gained.slice(0, 3).join(", ")}…): rebase onto main, then run the gate again; it repeats only what they can affect`)
+}
+
+// --- the results -----------------------------------------------------------
+
+const fileOf = (name, kind) => path.join(records, `${name}.${kind}`)
+function readRecord(name) {
+  try {
+    return JSON.parse(readFileSync(fileOf(name, "json"), "utf8"))
+  } catch {
+    return null // none, or half of one: the check runs
+  }
+}
+function writeRecord(name, record) {
+  mkdirSync(records, { recursive: true })
+  const draft = `${fileOf(name, "json")}.${process.pid}`
+  writeFileSync(draft, JSON.stringify(record))
+  renameSync(draft, fileOf(name, "json"))
+}
+
+/** What is known of one check for the tree `now`: `{ state: "green" | "red" | "missing" | "stale" | "running", detail, changed }`. */
+function known({ name, check, commands }, now) {
+  const record = readRecord(name)
+  if (record === null) return { state: "missing", detail: "never run here" }
+  if (JSON.stringify(record.commands) !== JSON.stringify(commands)) return { state: "missing", detail: "its command is another one now" }
+  let changed
+  try {
+    changed = affecting(check, changedPaths(record.tree, now))
+  } catch {
+    return { state: "missing", detail: "the tree it judged is gone" }
+  }
+  if (changed.length > 0) return { state: "stale", detail: `since then ${changed.slice(0, 2).join(", ")}${changed.length > 2 ? ` and ${changed.length - 2} more` : ""} changed`, changed }
+  if (record.ok === null) return processStart(record.pid) === record.started ? { state: "running", detail: `pid ${record.pid}` } : { state: "missing", detail: "it was interrupted" }
+  return { state: record.ok ? "green" : "red", detail: `${seconds(record.ms)}, at ${record.commit.slice(0, 9)}, ${fileOf(name, "log")}` }
+}
+
+// --- which checks ----------------------------------------------------------
+
+function taskOf(values) {
+  const task = values.task ?? /\bT-(?:[A-Z][A-Z0-9]*-)+\d+[a-z]?\b/.exec(git(root, "branch", "--show-current"))?.[0]
+  return task ?? refuse("the name of the branch holds no task: give it with --task <id>")
+}
+
+/** The checks of the change from `base` to HEAD: `[{ name, check, paths, commands, later }]`. */
+function checksOf(base, task, values) {
+  const paths = changedPaths(base, treeNow())
+  const jobs = pick(paths).map(({ check, paths: own }) => ({ name: check.name, check, paths: own, commands: typeof check.run === "function" ? check.run({ paths: own, task }) : check.run }))
+  const front = jobs.find(({ name }) => name === "front-suite")
+  if (front !== undefined && !values["whole-front"]) {
+    const whole = known(front, treeNow()).state === "green"
+    const parts = whole ? null : spawnSync("node", ["scripts/heavy.mjs", "--parts", base], { cwd: root, encoding: "utf8" })
+    if (parts !== null && parts.status !== 0 && parts.status !== 3) refuse(`heavy.mjs --parts failed: ${parts.stderr}`)
+    if (parts?.status === 0) {
+      front.commands = FRONT_SUITE.first
+      jobs.push({ ...STRESS, paths: front.paths })
+    }
+  }
+  return { paths, jobs: jobs.filter(({ commands }) => commands.length > 0) }
+}
+
+// --- running ---------------------------------------------------------------
+
+const running = new Set()
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(signal, () => {
+    for (const child of running) child.kill(signal === "SIGINT" ? "SIGTERM" : signal)
+    process.exit(128 + os.constants.signals[signal])
+  })
+}
+
+function environment() {
+  mkdirSync(path.join(root, ".tmp"), { recursive: true })
+  return { ...process.env, TMPDIR: path.join(root, ".tmp"), TSL_PARTIAL_OK: "1", PATH: `${path.join(os.homedir(), ".elan", "bin")}:${process.env.PATH}` }
+}
+
+async function runCheck({ name, check, commands }) {
+  const started = Date.now()
+  const record = { commands, tree: treeNow(), commit: git(root, "rev-parse", "HEAD"), ok: null, pid: process.pid, started: processStart(process.pid) }
+  writeRecord(name, record)
+  const log = openSync(fileOf(name, "log"), "w")
+  let ok = true
+  for (const [program, ...args] of commands) {
+    writeFileSync(log, `$ ${program} ${args.join(" ")}\n`)
+    ok = await new Promise((resolve) => {
+      const child = spawn(program, args, { cwd: root, env: environment(), stdio: ["ignore", log, log] })
+      running.add(child)
+      child.on("error", (error) => {
+        running.delete(child)
+        writeFileSync(log, `cannot start: ${error.message}\n`)
+        resolve(false)
+      })
+      child.on("exit", (code) => {
+        running.delete(child)
+        resolve(code === 0)
+      })
+    })
+    if (!ok) break
+  }
+  closeSync(log)
+  // A result is about the tree it began with: it is none when what the check reads has changed by now, by a commit or an edit.
+  const edited = git(root, "status", "--porcelain", "-z", "--no-renames").split("\0").filter(Boolean).map((line) => line.slice(3))
+  const moved = affecting(check, [...changedPaths(record.tree, treeNow()), ...edited]).length > 0
+  if (moved) rmSync(fileOf(name, "json"), { force: true })
+  else writeRecord(name, { ...record, ok, ms: Date.now() - started })
+  const verdict = moved ? "NO RESULT, the worktree changed while it ran" : ok ? "green" : "RED"
+  say(`${verdict}  ${name}  ${seconds(Date.now() - started)}${ok ? "" : `  ${fileOf(name, "log")}`}`)
+  if (!ok) console.log(readFileSync(fileOf(name, "log"), "utf8").trimEnd().split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))
+  return ok && !moved
+}
+
+/** Runs the jobs: the quick ones, the build of Lean, then the others at once. True when all are green. */
+async function runAll(jobs) {
+  const byTime = [...jobs].sort((a, b) => a.check.seconds - b.check.seconds)
+  const build = byTime.filter(({ name }) => name === "lean-build")
+  const quick = byTime.filter(({ check }) => check.first)
+  const stages = [quick, build, byTime.filter((job) => !quick.includes(job) && !build.includes(job))]
+  for (const stage of stages) {
+    const queue = [...stage]
+    // Three quick ones at a time, as many as the queue has places for suites; the others wait in that queue themselves.
+    const lanes = stage === quick ? 3 : queue.length
+    const results = []
+    const lane = async () => {
+      for (let job = queue.shift(); job !== undefined; job = queue.shift()) results.push(await runCheck(job))
+    }
+    await Promise.all(Array.from({ length: lanes }, lane))
+    if (results.includes(false)) return false
+  }
+  return true
+}
+
+function describe(jobs, now) {
+  for (const job of jobs) {
+    const { name, check, paths, later } = job
+    const asked = check.when === ALWAYS ? "every change" : paths.length === 0 ? "a path no rule knows, or a check that needs it" : `${paths[0]}${paths.length > 1 ? ` and ${paths.length - 1} more` : ""}`
+    const { state, detail } = known(job, now)
+    console.log(`${state.padEnd(8)} ${name}${later ? " (no merge waits for it)" : ""}: asked for by ${asked}\n           ${check.why}\n           ${detail}`)
+  }
+}
+
+async function gate(values) {
+  const main = git(root, "rev-parse", "main")
+  if (!values.list) {
+    requireCommitted()
+    refuseBehind(main)
+  }
+  const base = git(root, "merge-base", main, "HEAD")
+  const { paths, jobs } = checksOf(base, taskOf(values), values)
+  if (paths.length === 0) refuse("no change to main")
+  const unknown = unknownPaths(paths)
+  if (unknown.length > 0) say(`no rule knows ${unknown.join(", ")}: every check runs`)
+  if (values.list) return describe(jobs, treeNow())
+  const states = jobs.map((job) => ({ job, ...known(job, treeNow()) }))
+  const busy = states.filter(({ job, state }) => state === "running" && !job.later)
+  if (busy.length > 0) refuse(`another gate runs in this worktree: ${busy[0].job.name}, ${busy[0].detail}`)
+  for (const { job, state } of states) if (state === "green" || state === "running") say(`kept   ${job.name} (${state})`)
+  const open = states.filter(({ state }) => state !== "green" && state !== "running").map(({ job }) => job)
+  if (open.some(({ later }) => later)) {
+    spawn(process.execPath, [import.meta.filename, "--stress"], { cwd: root, detached: true, stdio: "ignore" }).unref()
+    while (["missing", "stale"].includes(known(STRESS, treeNow()).state)) await setTimeout(100)
+    say("the stress part of the front suite runs on its own: `node scripts/gate.mjs --wait` before the worktree is removed")
+  }
+  const ok = await runAll(open.filter(({ later }) => !later))
+  say(ok ? `GREEN: ${jobs.length} checks on tree ${treeNow().slice(0, 9)}` : "RED: a check above is red, and the later ones did not run")
+  process.exitCode = ok ? 0 : 1
+}
+
+// --- the merge -------------------------------------------------------------
+
+/** Holds the lock of PROTOCOL §5 while `work` runs. */
+async function locked(primary, task, work) {
+  const lock = path.join(primary, ".git", "tsl-main.lock")
+  for (;;) {
+    try {
+      mkdirSync(lock)
+      break
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error
+      await setTimeout(1000)
+    }
+  }
+  const release = () => {
+    rmSync(path.join(lock, "owner"), { force: true })
+    if (existsSync(lock)) rmdirSync(lock)
+  }
+  process.once("exit", release) // also when a signal ends this process
+  try {
+    writeFileSync(path.join(lock, "owner"), `gate merge ${task} ${Math.floor(Date.now() / 1000)}\n`)
+    return work()
+  } finally {
+    process.removeListener("exit", release)
+    release()
+  }
+}
+
+function requireDone(task) {
+  const files = git(root, "ls-files", "--", `.plan/**/${task}-*.md`, `.tasks/**/${task}-*.md`).split("\n").filter(Boolean)
+  if (files.length !== 1) refuse(`${files.length} task files of ${task}`)
+  const status = /^status: *(\S+)/m.exec(readFileSync(path.join(root, files[0]), "utf8"))?.[1]
+  if (status !== "done") refuse(`the status of ${task} is ${status}, not done (${files[0]})`)
+}
+
+/** Refuses unless every check of the change is green; only what the plan alone made old runs again. */
+async function requireGreen(base, task, values) {
+  const states = checksOf(base, task, values).jobs.map((job) => ({ job, ...known(job, treeNow()) }))
+  const byPlan = ({ state, changed }) => state === "stale" && changed.every(isPlan)
+  const open = states.filter((entry) => entry.state !== "green" && !byPlan(entry) && !(entry.job.later && entry.state === "running"))
+  if (open.length > 0) refuse(`not judged, run the gate:\n${open.map(({ job, state, detail }) => `  ${state} ${job.name}: ${detail}`).join("\n")}`)
+  const again = states.filter(byPlan).map(({ job }) => job)
+  if (again.length > 0) say(`the plan changed: ${again.map(({ name }) => name).join(", ")} again`)
+  if (!(await runAll(again))) refuse("red on the plan as it is now")
+}
+
+async function merge(values) {
+  const task = taskOf(values)
+  const primary = git(root, "worktree", "list", "--porcelain").split("\n")[0].slice("worktree ".length)
+  if (path.resolve(primary) === path.resolve(root)) refuse("this is the primary checkout: run it in the worktree of the branch")
+  for (let round = 1; ; round++) {
+    requireCommitted()
+    requireDone(task)
+    const main = git(root, "rev-parse", "main")
+    refuseBehind(main)
+    if (git(root, "merge-base", main, "HEAD") !== main) {
+      const rebase = spawnSync("git", ["rebase", main], { cwd: root, encoding: "utf8" })
+      if (rebase.status !== 0) {
+        spawnSync("git", ["rebase", "--abort"], { cwd: root })
+        refuse(`the rebase over the changes of the plan has a conflict: ${rebase.stderr.trim()}`)
+      }
+      requireDone(task)
+    }
+    await requireGreen(main, task, values)
+    const head = git(root, "rev-parse", "HEAD")
+    const merged = await locked(primary, task, () => {
+      if (git(root, "rev-parse", "main") !== main) return false
+      if (git(primary, "branch", "--show-current") !== "main") refuse("the primary checkout is not on main")
+      git(primary, "merge", "--ff-only", head)
+      const plan = (flag) => {
+        const result = spawnSync("node", ["scripts/check-plan.mjs", flag], { cwd: primary, encoding: "utf8" })
+        if (result.status !== 0) refuse(`${task} IS MERGED, but check-plan.mjs ${flag} failed: repair the trackers now\n${result.stderr}`)
+      }
+      plan("--write")
+      const authors = git(primary, "log", "-1", "--format=%(trailers:key=Co-Authored-By)", head) // those of the last commit of the task
+      const trackers = [".plan/TRACKER.md", ".tasks/TRACKER.md"]
+      if (git(primary, "status", "--porcelain", "--", ...trackers) !== "") git(primary, "commit", "-q", "-m", `${task}: regenerate both trackers (done)${authors === "" ? "" : `\n\n${authors}`}`, "--", ...trackers)
+      plan("--check-trackers")
+      return true
+    })
+    if (merged) return say(`MERGED ${task} as ${head.slice(0, 9)}`)
+    if (round === 5) refuse("main moved five times in a row: try again")
+    say("main moved: once more")
+  }
+}
+
+// --- the check no merge waits for --------------------------------------------
+
+const STRESS = { name: "front-stress", check: CHECKS.find(({ name }) => name === "front-suite"), commands: FRONT_SUITE.stress, later: true }
+
+async function runStress() {
+  await runCheck(STRESS)
+}
+
+async function waitForStress() {
+  while (known(STRESS, treeNow()).state === "running") await setTimeout(2000)
+  const { state, detail } = known(STRESS, treeNow())
+  say(`${state === "red" ? "RED, and so is main if this is merged (PROTOCOL §9.2 rule 5): " : ""}${state} front-stress: ${detail}`)
+  process.exitCode = state === "green" ? 0 : 1
+}
+
+const values = options()
+try {
+  if (values.help) console.log(readFileSync(import.meta.filename, "utf8").split("*/")[0].replace(/^\/\*\*\n|^ \* ?/gm, "").trimEnd())
+  else if (values.merge) await merge(values)
+  else if (values.wait) await waitForStress()
+  else if (values.stress) await runStress()
+  else await gate(values)
+} catch (error) {
+  if (!(error instanceof Refused)) throw error
+  console.error(`gate: REFUSED: ${error.message}`)
+  process.exitCode = 3
+}
