@@ -145,7 +145,8 @@ describe("the unwrap has one home (T-FLOW-17)", () => {
   const sources = new Map(under("").map((f) => [f, withoutComments(readFileSync(join(SRC, f), "utf8"))]))
   const count = (needle: string): number => [...sources.values()].reduce((n, source) => n + source.split(needle).length - 1, 0)
 
-  it("`optionCallee(` and `assertCalleeApplicable(` are each defined once and called once, both inside `emitCall`", () => {
+  // `case "call"` of the dispatch is `expr/call.ts#emitCall`. `stryker.config.skip.json` names this test by its title.
+  it("`optionCallee(` and `assertCalleeApplicable(` are each defined once and called once, both inside `case \"call\"`", () => {
     for (const name of ["optionCallee", "assertCalleeApplicable"]) {
       expect(count(`function ${name}(`), `${name} definitions`).toBe(1)
       expect(count(`${name}(`), `${name} uses`).toBe(2)
