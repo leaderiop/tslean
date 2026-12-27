@@ -57,3 +57,6 @@ The report says of each function where the model may stop and why, and says of n
 - Arithmetic of fractions: T-P11-04, T-P11-05.
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T23:10Z · obj-O9 · note
+- T-P6-441 (`tsl/O1-constant-given-out`) changes the same printing in `verify.ts`: each declaration has one row for each of its theorems, with status and assumptions. Build on it: the mark of a function that can stop goes in the row of the declaration, a fact about a theorem in the row it has.

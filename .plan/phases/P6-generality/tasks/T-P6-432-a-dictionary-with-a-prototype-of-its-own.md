@@ -18,6 +18,7 @@ touches:
   - "packages/front/test/fixtures/kept-functions/**"
   - "packages/front/test/kept-functions.test.ts"
   - "packages/front/test/fixtures/no-prototype-package/**"
+  - "packages/front/test/mutation-registry.test.ts"
   - "packages/front/test/no-prototype-package.test.ts"
   - "packages/translate/test/fixtures/no-prototype-record/**"
   - "packages/translate/test/no-prototype-record.test.ts"
@@ -50,9 +51,9 @@ What Lean proves about a key read of a dictionary from outside rests on an assum
 3. A dictionary the program makes itself needs no entry. `JSON.parse` neither.
 
 ## Acceptance criteria
-- [ ] `packages/front/test/dictionary-prototype.test.ts` → exit 0, red before the change
-- [ ] The text is false of `Object.create({ x: 1 })` and true of `{}`
-- [ ] Hand-applied mutants of each branch are killed
+- [x] `packages/front/test/dictionary-prototype.test.ts` → exit 0, red before the change
+- [x] The text is false of `Object.create({ x: 1 })` and true of `{}`
+- [x] Hand-applied mutants of each branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 ## Out of scope
 - An `in` of an `unknown` value: T-P6-421.
@@ -67,3 +68,17 @@ What Lean proves about a key read of a dictionary from outside rests on an assum
 
 ### 2026-12-27T21:57Z · obj-O9 · plan amendment (PROTOCOL §6.3)
 - `depends_on` += T-P6-440: a function that a built-in keeps can ask too, and had no entry (`fs.push((d) => …)`). The same rule goes on this branch.
+
+### 2026-12-27T23:10Z · obj-O9 · claimed → claimed (ready for review; the reviewer sets `done`)
+- Did: a value from outside that can get to a read by key of a dictionary has one entry, joined with the one for an `in`; the text says for each question what breaks it. A modelled call of `Effect` hands on what it is given and is no value from outside. `EFFECT_ROWS` has `onlyCalls`, the functions a row only runs: `succeed` and `fail` hold theirs, so `Effect.succeed((d) => d["x"] ?? 0)` has its entry.
+- Commits, on f20b0506b of T-P6-421: 7c3c91fd2 (the joined entry, which can land alone), then 62feb6feb, 1248ca83a, 744659399 and 6daa84f0b (`Effect`, and the functions that are kept).
+- Acceptance: branch `tsl/T-P6-432-kept`, 6daa84f0b. On 744659399: `node scripts/record-tsir.mjs --check` exit 0, 430 recordings; 268 related test files, 12,946 passed and 1 failed, the pinned table of the rows, which lacked the new column; 6daa84f0b repairs that test and changes nothing else, and it passes. On 1248ca83a, the same source: goldens 53 and corpus 158 byte-identical.
+- Tree: 98679f6d48e03811d7211dd28e91d518661bb390
+- Baseline-only: no
+- Probes: 28 mutants by hand before the kept functions, and 11 after; all killed, two of the 11 after the rows `onlySync` and `onlyGen` were added
+- Regenerated artifacts: recorded TSIR
+- Flakes: none
+- Evidence: the commits above. The 25 false alarms of `Effect` are shown one by one in `dictionary-prototype.test.ts`.
+- Deviations: none
+- Open: count the entries again when more of qadi is extracted.
+- Next: T-P6-440 and T-P6-421 land first. T-P6-442 changes names of instances: make the recordings again after the rebase.
