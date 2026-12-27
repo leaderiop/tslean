@@ -110,6 +110,7 @@ Cases:
 - T-P6-284 — A constant whose computation narrows an object literal to `Record<string, unknown>` is refused TSL-E502
 - T-P6-286 — `v?.k` and `v?.[k]` of an `unknown` value that a test leaves an object or a nil is a model failure where Node reads `undefined`
 - T-P6-307 — A record, a tuple and a union of tagged records are refused TSL-E512 at a place typed `unknown`
+- T-P6-412 — A function that takes or returns an `unknown` value is never compared with Node: the value has no form on the wire
 
 Found on the way (one line each: the program, what happens, what should happen):
 
@@ -260,6 +261,8 @@ Cases:
 - T-P6-359 — A line break in the tag of a union moves the source map of every declaration below it: the doc comment of the record holds the break as it is
 - T-P6-402 — The DRT mutation report has one key for all its results, and the key misses most of what a result depends on
 - T-P6-408 — A case that does not end waits 5 s and then 30 s, at every case: five DRT mutants hold a complete run for hours
+- T-P6-411 — `ts-lean drt` prints PASS and exits 0 when it compared no case, and no summary says how many functions, theorems and mutants were never compared with Node
+- T-P6-412 (a case of O4) — All 171 DRT mutants that are not compared have one cause: `unknown` has no form on the wire
 
 Found on the way (one line each: the program, what happens, what should happen):
 - 14 of the 29 named kills of `packages/front/test/lower-panic.test.ts` fail for no change: with the `certain` they name removed, the test at their read still passes (the read numbers are old). Each should name a read that fails.
