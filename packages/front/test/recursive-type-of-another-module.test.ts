@@ -105,6 +105,14 @@ describe("a recursive type of another module (T-P6-413)", () => {
     expect(["h-class", "h-size"].map((name) => moduleOf(name).types.map((t) => t.name))).toEqual([["Node2", "T"], ["S"]])
   })
 
+  it("a module that needs another only for a value, which holds its type, is no cycle of types", async () => {
+    const { program } = await loadRoutes()
+    const back = program.modules.find((m) => m.path === `${ROUTES}/use-value-back.ts`)!
+    expect(back.functions[0]!.params[0]!.type).toEqual({ k: "ref", decl: `t:${ROUTES}/o-holder.ts#Holder` })
+    expect(back.functions[0]!.result).toEqual({ k: "ref", decl: `t:${ROUTES}/p-recursive.ts#R` })
+    expect(back.types).toEqual([])
+  })
+
   it.each([
     ["space", 2, "class K of another module"],
     ["alias", 2, "class L of another module"],
