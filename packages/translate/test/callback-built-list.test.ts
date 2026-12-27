@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { recordings } from "./support/recorded-tsir.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { runsAsNode, type Externals } from "./support/runs-as-node.ts"
 
 /** T-P6-344: what a call of the library builds of what the program writes in its arguments has the keys that Node gives it. The front
@@ -37,7 +38,6 @@ describe("what a library call builds of what is written in it (T-P6-344)", () =>
     expect(ran).toHaveLength(30)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
-    expect(wrong.status).not.toBe(0)
-    expect(wrong.output.match(/error/g)).toHaveLength(1)
+    expectRejected(wrong, FALSE_GUARD, { times: 1 })
   })
 })
