@@ -231,3 +231,13 @@ ccr: CCR-EL-427
 - Deviations: none of my own; the implementer's four are accepted.
 - Open: none.
 - Next: the hub entry of §8.1 goes in a plan commit after the merge.
+
+### 2026-12-27T01:51Z · obj-O2-rev-360 · done → done (correction)
+- Did: the entry above says that `main` moved after the suite "by plan commits only". That is wrong: T-P6-391 (003f776b4, code and tests of `packages/cli` and `packages/drt`, tests of `packages/translate`, `vitest.config.ts`) had merged as well, and this task was merged onto it before the checks it can affect were run again. They were run right after the merge, on the merged tree (ef3e2a311).
+- Acceptance: all green.
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4,854 passed in 345 files (record ed735401feb2f52a)
+  - the static steps of §9.2 rule 3 → exit 3 (its pass)
+  - the test files T-P6-391 changed, `tests/vitest-projects.test.ts`, `module-load-order` and all guards → exit 0, 467 passed
+  - `scale-bound` and `pipeline` of `packages/cli` → exit 0, 71 passed; the report digest of `verify.test.ts` → exit 0
+- Deviations: the merge came before these runs, against §9 step 3.
+- Next: the hub entry of §8.1 is gone (e95feb49b).
