@@ -22,6 +22,8 @@ touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/recursive-type-of-another-module.test.ts"
   - "packages/front/test/recursive-types.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/other-modules/**"
   - "packages/translate/src/shapes.ts"
   - "packages/translate/src/type-decls.ts"
   - "packages/translate/src/program.ts"
@@ -73,3 +75,6 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T19:36Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the panic sweep, which gets a target for the reads of `other-modules.ts`, and the program of that target and of the front test.
