@@ -3,17 +3,15 @@ id: T-P6-427
 title: "Tests that compare Lean with Node print two different values as one word: null and undefined both `none`, NaN as a fraction, a throw as a model failure"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: a091f9b5d6dddef27
+claimed_at: 2026-12-27T20:47:33Z
 size: L
 priority: critical-path
 depends_on: []
 human_gate: null
 touches:
   - "packages/cli/test/cross-module-ref.test.ts"
-  - "packages/front/test/restricted-on-return.test.ts"
-  - "packages/front/test/sealed-builders.test.ts"
   - "packages/front/test/set-of-nils.test.ts"
   - "packages/front/test/tuple-builders.test.ts"
   - "packages/translate/test/array-claimed-nils.test.ts"
@@ -28,26 +26,19 @@ touches:
   - "packages/translate/test/function-stored-in-a-written-list.test.ts"
   - "packages/translate/test/function-value-in-place.test.ts"
   - "packages/translate/test/mixed-logical-condition.test.ts"
-  - "packages/translate/test/name-capture.test.ts"
   - "packages/translate/test/narrowed-constant.test.ts"
   - "packages/translate/test/narrowed-to-some-variants.test.ts"
   - "packages/translate/test/narrowing-filters.test.ts"
   - "packages/translate/test/narrowing-find.test.ts"
-  - "packages/translate/test/nilable-chain-calls.test.ts"
-  - "packages/translate/test/nilable-externals.test.ts"
   - "packages/translate/test/nilable-operand-of-or.test.ts"
-  - "packages/translate/test/nonnull-in-chain-values.test.ts"
   - "packages/translate/test/nullish-binder.test.ts"
   - "packages/translate/test/open-function-types.test.ts"
-  - "packages/translate/test/optional-chain-calls.test.ts"
   - "packages/translate/test/present-index-optional-binding.test.ts"
   - "packages/translate/test/spread-with-an-empty-array.test.ts"
-  - "packages/translate/test/support/hidden-arguments.ts"
   - "packages/translate/test/support/value-printer.ts"
   - "packages/translate/test/switch-default-only.test.ts"
   - "packages/translate/test/truthiness.test.ts"
   - "packages/translate/test/typeof-value-in-constants.test.ts"
-  - "packages/translate/test/uncalled-local-function.test.ts"
   - "packages/translate/test/unchecked-element-as-unknown.test.ts"
   - "packages/translate/test/union-logical-if-decidable.test.ts"
   - "packages/translate/test/union-value-binding-type.test.ts"
@@ -134,3 +125,7 @@ By pattern over 314 test and support files, in the tree 73a6a3b21 of `tsl/train-
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T20:47:33Z — a091f9b5d6dddef27 — claim
+- Touches narrowed: nine files that claimed tasks hold are left out, and come back by a `plan(amend)` when those tasks are done: `hidden-arguments.ts` (T-P6-303), nonnull-in-chain-values (T-P6-308), name-capture and uncalled-local-function (T-P6-358), nilable-chain-calls, nilable-externals and optional-chain-calls (T-P6-262), front restricted-on-return and sealed-builders (T-P6-299). The acceptance criteria that name them stay.
+- Base: `tsl/train-308-to-334`, on the coordinator's order.
