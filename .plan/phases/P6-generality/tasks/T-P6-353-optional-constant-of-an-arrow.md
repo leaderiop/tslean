@@ -3,9 +3,9 @@ id: T-P6-353
 title: "A constant of an optional function type whose initialiser is an arrow (`const f: F | undefined = (n) => n + 1`) is emitted as a function, and Lean rejects every test or use of it as an optional value"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-27T22:54:08Z
 size: S
 priority: normal
 depends_on: [T-P6-259]
@@ -15,6 +15,8 @@ touches:
   - "packages/translate/test/optional-constant-of-an-arrow.test.ts"
   - "packages/translate/test/fixtures/optional-constant-of-an-arrow/**"
   - "fixtures/README.md"
+  - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -64,3 +66,6 @@ export function read(n: number): number { return mk(n).z ?? 0 } // refused by T-
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T22:54Z · obj-O6 · todo → claimed
+- `packages/front/src/lower/module.ts` is named by other claimed tasks too (T-P6-303, 371, 382, 410, 413, 441). This one changes `lowerConstDeclarator` and the result in `lowerFunctionLikeBound` only.
