@@ -179,3 +179,11 @@ Judged at bcd13f3d5. The findings of 13:12Z are answered, finding 4 and its sent
 ### 2026-12-27T15:50Z · obj-O1 · four rules of the repository that the rebased branch broke
 - `packages/tsir/test/spread-calls.test.ts` was red: 13 calls of `foreign-writes.ts` spread a list of the size of the program into a call. `join`, `rootsOf` and `union` take a list. `packages/tsir/test/form-migration.test.ts` and `rest-migration.test.ts` were red: the golden of `apps/evaluator-kernels.ts` has the entry `a:unwritten.ERROR_CODES.1`, which the documents from before it cannot have; it is left out there as the seventh and eighth realm assumptions are (`withoutLaterAssumptions`). No test of the first look ran these files.
 - `record-tsir.mjs --check` → 420 recordings are what the front end gives: no answer changed. 10 test files, the guards and the two of this task among them → 466 passed; `npx tsc -p packages/tsconfig.json` → exit 0.
+
+### 2026-12-27T15:45Z · obj-O1-rev-302 · the rebased branch: approved at cd7bf23f6
+- 460582eb9 changes the same 2825 lines of source, tests, scripts and Lean as 4938d3eac, which was approved. cd7bf23f6 passes lists where it spread them, in the same order, and the two migration tests leave out `a:unwritten.*`.
+- Leaving them out is right: the entries are statements of the module, and the older fixtures were written before them. Only that prefix is left out. With a wrong name planted in the golden of `evaluator-kernels` the two tests stay green, and `gen-tsir-goldens.mjs --check` (step 72) fails; `reads-across-foreign-code.test.ts` pins the rule. `check-regeneration.mjs` does not see it, for the Lean text has no entry.
+- Evidence: the three files that were red and `reads-across-foreign-code.test.ts` → 321 passed; step 72 passes.
+- An entry that is not needed: `const c = ap(() => ({ v: 1 })); f(); return c.v`. What `ap` answers was just built and no code outside holds it. The entry assumes more than it must, and no value is wrong.
+- `divergences.json` is not in the commit: the pr run wrote its profile over the nightly one, which is the file that is kept (4edc4afa9).
+- Next: the merge after O5, T-P6-352 and slice 3 of O5. The gate then runs the whole suites of front, tsir and translate, since lists of single files missed the three.
