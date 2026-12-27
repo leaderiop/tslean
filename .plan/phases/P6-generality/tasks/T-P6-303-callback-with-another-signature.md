@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-361]
 human_gate: null
 touches:
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - ".plan/mutation-scope.json"
   - "fixtures/README.md"
   - "packages/front/src/callback-arguments.ts"
@@ -98,3 +99,6 @@ Both callers are type-valid with no cast: TypeScript lets a function return more
 ### 2026-12-27T16:02Z · obj-O1 · claimed (slice of O1)
 - Found red first, and with no assumption: `const f: (a: number) => number = (...a: readonly number[]) => a.length; [5, 5].map(f)` is `[1, 1]` in Lean and `[3, 3]` in Node.
 - The way: a function that is given more arguments than its type shows. Where the program does not show its body, the entry of the call, or one at the place where its type takes on a further parameter, says that it reads none of them. Where the body is in the program and reads them, the place is refused.
+
+### 2026-12-27T21:32Z · obj-O1-rev-401 · plan amendment (PROTOCOL §6.3)
+- `touches`: the panic sweep, whose list has one more read of the refused overloads.
