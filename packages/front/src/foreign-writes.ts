@@ -38,7 +38,7 @@ interface Point {
 /** The last such places on the ways that lead here; `null` stands for a way with none. Empty: no way leads here. */
 type State = ReadonlySet<Point | null>
 const START: State = new Set([null])
-const NOWHERE: State = new Set()
+const NOWHERE: ReadonlySet<Point | null> = new Set()
 const join = (states: readonly State[]): State => new Set(states.flatMap((state) => [...state]))
 
 /** A value some name outside the declaration may reach. */
@@ -57,7 +57,7 @@ interface Root {
   readonly kept?: true
 }
 type Roots = ReadonlyMap<string, Root>
-const NONE: Roots = new Map()
+const NONE: ReadonlyMap<string, Root> = new Map()
 const rootsOf = (roots: readonly Root[]): Roots => new Map(roots.map((root) => [root.kept === true ? `${root.id} kept` : root.id, root]))
 const union = (all: readonly Roots[]): Roots => {
   const some = all.filter((roots) => roots.size > 0)
