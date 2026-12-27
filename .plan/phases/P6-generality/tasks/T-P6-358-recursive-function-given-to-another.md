@@ -22,6 +22,13 @@ touches:
   - "lean/TsLean.lean"
   - "packages/translate/src/monotone.ts"
   - "packages/translate/src/translation.ts"
+  - "packages/translate/src/funs.ts"
+  - "packages/translate/src/scope.ts"
+  - "packages/translate/src/emission.ts"
+  - "packages/translate/src/model-run/questions.ts"
+  - "packages/translate/src/expr/conditions.ts"
+  - "packages/translate/src/expr/type-test.ts"
+  - "packages/translate/src/expr/eq.ts"
   - "packages/translate/test/recursive-function-given-to-another.test.ts"
   - "packages/translate/test/fixtures/recursive-function-given-to-another/**"
   - "packages/translate/test/recorded/**"
@@ -75,3 +82,6 @@ const down = (n: number): number => (n <= 0 ? 0 : app(down, n - 1))
 
 ### 2026-12-27T12:10Z · obj-O6 · amend
 - `touches`: `funs.ts` is not edited after all, it is T-P6-262's alone. The lemma is a macro and no elaborator, because the axiom audit refuses one; for that a carrying `try` says itself that its lift is monotone (`Loop.lean`, and three `#guard`s of its test name the class). A new source file has a layer; the new word `tsl_monotone` is a token.
+
+### 2026-12-27T14:22Z · obj-O6 · amend
+- `touches`, for the findings of the review: whether the text of a test has the value of its operand is decided where the test is written (`conditions.ts`, `type-test.ts`, `eq.ts`, through one function of `emission.ts`; the set is in the scope, and `model-run/questions.ts` builds one). `funs.ts` is edited after all: two fields of `FunctionEmission` and the return line of `emitFunction`, none of the lines T-P6-262 needs.
