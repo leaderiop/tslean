@@ -733,7 +733,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     ["the date, in a program it starts", '  expect(Number(execFileSync(process.execPath, ["-p", "Date.now()"], { encoding: "utf8" }))).toBeLessThan(Date.UTC(2028, 0, 1))', "depends on the date"],
     ["git", '  expect(execFileSync("git", ["log", "--oneline"], { encoding: "utf8" })).not.toBe("")', "asks git about this repository"],
     ["the load", '  expect(fs.readFileSync("/proc/loadavg", "utf8")).not.toBe("")', "reads how busy the machine is (/proc/loadavg)"],
-    ["luck: it is green at the second try", '  expect(1).toBe(1)\n})\nit("luck", { retry: 1 }, () => {\n  const file = `${process.env.TMPDIR}/n`\n  fs.appendFileSync(file, "x")\n  expect(fs.readFileSync(file, "utf8")).toHaveLength(2)', "a test was green only at a later try"],
+    ["luck: it is green at the second try", '  expect(1).toBe(1)\n})\nit("luck", { retry: 1 }, () => {\n  fs.appendFileSync(`${process.env.TMPDIR}/n`, "x")\n  expect(fs.readFileSync(`${process.env.TMPDIR}/n`, "utf8")).toHaveLength(2)', "a test was green only at a later try"],
     ["a file that changes while it runs", '  expect(fs.readFileSync("data/in.txt", "utf8")).toBe("7\\n")\n  fs.writeFileSync("data/in.txt", "7\\n")', "data/in.txt changed while it ran"],
     ["a folder that changes while it runs", '  expect(fs.readdirSync("data")).toHaveLength(2)\n  fs.writeFileSync("data/new.txt", "7\\n")\n  fs.rmSync("data/new.txt")', "data changed while it ran"],
   ])("no key for a test that depends on %s", async (_, body, reason) => {
