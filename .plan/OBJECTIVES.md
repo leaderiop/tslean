@@ -197,6 +197,8 @@ Cases:
 
 Found on the way (one line each: the program, what happens, what should happen):
 
+- `Array.from<{ f(v: V): string }>(xs)` with `xs: { f(z: Z): string }[]`, `V = { v: number }`, `Z` a union told apart by a tag `k`: accepted, although the method reads a tag that `V` does not declare (TypeScript compares the parameters of a method both ways). `mayGainKey` (`packages/tsir/src/builtins/external-operands.ts`) asks for the fields of a variant, not for its tag; the same program with an optional key in place of the tag is refused TSL-E214. No false result today: a call of a method a value holds is refused (TSL-E213, TSL-E309). It must be refused, or asked at a flow site, before such a call is translated (found in the review of T-P6-293)
+
 ## O9 — Honest reports
 
 **Done when:** Each message, level and score says what is true, in words a TypeScript user understands.

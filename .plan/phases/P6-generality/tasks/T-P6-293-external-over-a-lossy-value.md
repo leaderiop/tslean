@@ -73,6 +73,8 @@ touches:
   - "packages/front/test/flag-dependent-types.test.ts"
   - "packages/front/test/rest-function-types.test.ts"
   - "packages/front/test/rest-params.test.ts"
+  - "packages/front/test/spread-with-an-empty-array.test.ts"
+  - "packages/translate/test/fixtures/spread-with-an-empty-array/refused.ts"
   - "packages/translate/test/claimed-element-types.test.ts"
   - "packages/translate/test/fixtures/claimed-element-types/input.ts"
   - "packages/translate/test/rest-params.test.ts"
