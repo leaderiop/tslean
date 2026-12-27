@@ -3,19 +3,23 @@ id: T-P6-341
 title: "The spread of a variant into a wider record (`const w: W = { ...a, w: 1 }`) is Lean that does not compile, and with a second spread the translator throws"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-27
 size: S
 priority: normal
-depends_on: [T-P6-243, T-P6-360]
+depends_on: [T-P6-243, T-P6-360, T-P6-274]
 human_gate: null
 touches:
   - "packages/translate/src/expr/spread-merge.ts"
-  - "packages/translate/src/expr/held.ts"
   - "packages/translate/test/spread-of-a-variant.test.ts"
   - "packages/translate/test/fixtures/spread-of-a-variant/**"
   - "fixtures/README.md"
+  - "packages/translate/src/expr/tags.ts"
+  - "packages/translate/src/expr/spread-update.ts"
+  - "packages/translate/test/recorded/**"
+  - "tests/translate-front-free-guard.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -66,3 +70,7 @@ The Lean record of `A` leaves its tag out, and that of `W` holds it. `wider` and
 
 ### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/spread-merge.ts`, `expr/held.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
+
+### 2026-12-27T04:10Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- One branch, `tsl/O5-one-type-of-a-union`, and one handoff, in T-P6-279, for T-P6-279, T-P6-305, T-P6-349, T-P6-398 and T-P6-341 (decision of the orchestrator after the review of slice 1).
+- `expr/spread-merge.ts` is shared with T-P6-274, which changes `emitSpreadMerge` too: this branch starts from its branch, so it goes first (`depends_on`).

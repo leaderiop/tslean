@@ -85,3 +85,7 @@ The record of a variant leaves its tag out. Where two unions leave out different
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T04:10Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- One branch, `tsl/O5-one-type-of-a-union`, and one handoff, in T-P6-279, for T-P6-279, T-P6-305, T-P6-349, T-P6-398 and T-P6-341 (decision of the orchestrator after the review of slice 1).
+- A member of two unions holds the tag of neither, so nothing has to exchange one for the other: what is left of this task is the conversion of a union to one told apart by another property.

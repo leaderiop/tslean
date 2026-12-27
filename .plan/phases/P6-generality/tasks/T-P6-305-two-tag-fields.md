@@ -63,3 +63,7 @@ The same cause gives a **false result** (obj-O5, 2026-12-27): the record says no
 
 ### 2026-12-27T02:50Z · obj-O1-277 · plan amendment (PROTOCOL §6.3)
 - `touches` −= `packages/front/src/types/naming.ts` for now, by a decision of the orchestrator: T-P6-277 goes first and this task rebases over it. `obj-O5` goes on in its own worktree and adds the files back as shared after the claim of T-P6-277.
+
+### 2026-12-27T04:10Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- One branch, `tsl/O5-one-type-of-a-union`, and one handoff, in T-P6-279, for T-P6-279, T-P6-305, T-P6-349, T-P6-398 and T-P6-341 (decision of the orchestrator after the review of slice 1).
+- `types/naming.ts` is held by T-P6-279 again.

@@ -11,7 +11,6 @@ priority: normal
 depends_on: [T-P6-208, T-P6-212]
 human_gate: null
 touches:
-  - "packages/front/src/types/program-unions.ts"
   - "packages/front/src/types/context.ts"
   - "packages/front/src/types.ts"
   - "packages/front/src/lower/module.ts"
@@ -40,6 +39,23 @@ touches:
   - "fixtures/README.md"
   - "spec/components/009-discriminated-unions.md"
   - "spec/README.md"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/naming.ts"
+  - "packages/front/src/types/structural.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/tsir/src/flows.ts"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/src/builtins/external-operands.ts"
+  - "packages/tsir/test/flows.test.ts"
+  - "packages/translate/src/held-types.ts"
+  - "packages/translate/src/adapters/json.ts"
+  - "packages/translate/src/expr/field.ts"
+  - "packages/translate/src/expr/type-test.ts"
+  - "packages/translate/src/expr/tags.ts"
+  - "packages/translate/test/mutation-emit-types.test.ts"
+  - "packages/translate/test/constants-of-a-type.test.ts"
+  - "packages/translate/test/fixtures/constants-of-a-type/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -92,3 +108,9 @@ T-P6-208 decides the record of a member from the unions the module declares, and
 
 ### 2026-12-27T02:50Z · obj-O1-277 · plan amendment (PROTOCOL §6.3)
 - `touches` −= `packages/front/src/types/map-type.ts`, `packages/front/src/types/naming.ts`, `packages/front/src/types/structural.ts`, `packages/front/test/support/lower-panic-sweep.ts` for now, by a decision of the orchestrator: T-P6-277 goes first and this task rebases over it. `obj-O5` goes on in its own worktree and adds the files back as shared after the claim of T-P6-277.
+
+### 2026-12-27T04:10Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- One branch, `tsl/O5-one-type-of-a-union`, and one handoff, in T-P6-279, for T-P6-279, T-P6-305, T-P6-349, T-P6-398 and T-P6-341 (decision of the orchestrator after the review of slice 1).
+- The rule: an object type that no declaration names leaves every required property whose type is one string or boolean literal out of its record, and says it. The type alone decides; no list of the unions of the program (`program-unions.ts` goes).
+- `types/map-type.ts`, `types/naming.ts`, `types/structural.ts` come back as shared: T-P6-277 is claimed and goes first, this branch rebases over it (message of the orchestrator, 2026-12-27). T-P6-277 changes `recordKey` (the marker of an optional field); this task changes what the key says of the tag.
+- `lower/expr.ts` is split by T-P6-361, which goes first: four functions change here (`kindsOf`, `keptUnion`, `variantsForRecord`, `recordElementKey`), carried to their new modules at the rebase. `expr/type-relations.ts` and `held-types.ts` are shared with T-P6-262, other functions.
