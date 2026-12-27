@@ -164,6 +164,7 @@ touches:
   - "spec/components/009-drt-encoding.md"
   - "lean/TsLean/Examples/EmittedLoops.lean"
   - ".reports/tsl/census/generality/census.json"
+  - "packages/front/test/receiver-mutation.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
