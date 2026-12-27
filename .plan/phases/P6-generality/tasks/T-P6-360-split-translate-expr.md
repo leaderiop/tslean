@@ -3,28 +3,71 @@ id: T-P6-360
 title: "Split `translate/src/expr.ts` (4,350 lines) into one module per kind of expression, without changing one byte of output"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O2
+claimed_at: 2026-12-27T00:50Z
 size: L
 priority: critical-path
 depends_on: [T-P6-293]
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
-  - "packages/translate/src/expr/**"
-  - ".plan/mutation-scope.json"
-  - "tests/mutation-scope.test.ts"
-  - "tests/t-p5-08-adapter-boundary.test.ts"
-  - "tests/translate-form-guard.test.ts"
+  - "packages/translate/src/expr/absentable.ts"
+  - "packages/translate/src/expr/arguments.ts"
+  - "packages/translate/src/expr/array.ts"
+  - "packages/translate/src/expr/assume-cast.ts"
+  - "packages/translate/src/expr/call.ts"
+  - "packages/translate/src/expr/claims.ts"
+  - "packages/translate/src/expr/cond.ts"
+  - "packages/translate/src/expr/conditions.ts"
+  - "packages/translate/src/expr/element-narrowing.ts"
+  - "packages/translate/src/expr/emission.ts"
+  - "packages/translate/src/expr/emit.ts"
+  - "packages/translate/src/expr/eq.ts"
+  - "packages/translate/src/expr/ext-call.ts"
+  - "packages/translate/src/expr/fallible.ts"
+  - "packages/translate/src/expr/field.ts"
+  - "packages/translate/src/expr/flat-chains.ts"
+  - "packages/translate/src/expr/held.ts"
+  - "packages/translate/src/expr/index-read.ts"
+  - "packages/translate/src/expr/iteration.ts"
+  - "packages/translate/src/expr/lambda.ts"
+  - "packages/translate/src/expr/landing.ts"
+  - "packages/translate/src/expr/lib-call.ts"
+  - "packages/translate/src/expr/lib-const.ts"
+  - "packages/translate/src/expr/lit.ts"
+  - "packages/translate/src/expr/logic.ts"
+  - "packages/translate/src/expr/narrowing.ts"
+  - "packages/translate/src/expr/not.ts"
+  - "packages/translate/src/expr/num.ts"
+  - "packages/translate/src/expr/object.ts"
+  - "packages/translate/src/expr/optional-chain.ts"
+  - "packages/translate/src/expr/places.ts"
+  - "packages/translate/src/expr/plain-object.ts"
+  - "packages/translate/src/expr/rebinding.ts"
+  - "packages/translate/src/expr/rel.ts"
+  - "packages/translate/src/expr/spread-merge.ts"
+  - "packages/translate/src/expr/spread-update.ts"
+  - "packages/translate/src/expr/str-concat.ts"
+  - "packages/translate/src/expr/tag-reads.ts"
+  - "packages/translate/src/expr/tags.ts"
+  - "packages/translate/src/expr/truthiness.ts"
+  - "packages/translate/src/expr/tuple.ts"
+  - "packages/translate/src/expr/type-relations.ts"
+  - "packages/translate/src/expr/type-test.ts"
+  - "packages/translate/src/expr/var.ts"
   - "packages/translate/test/conversion-point-guard.test.ts"
-  - "tests/builtin-facts-guard.test.ts"
-  - "tests/declaration-lens-guard.test.ts"
+  - "packages/translate/test/call-callee-guard.test.ts"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
+  - "spec/behaviors/007-p5-library-adapters.md"
+  - "spec/invariants.md"
+  - "spec/traceability.md"
+  - "spec/README.md"
 hub_exclusive: ["packages/translate/src/expr.ts"]
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-427
 ---
 
 # T-P6-360 — Split `translate/src/expr.ts` (4,350 lines) into one module per kind of expression, without changing one byte of output
