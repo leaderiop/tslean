@@ -135,6 +135,8 @@ describe("the table (T-P6-385)", () => {
     expect(of("scripts/lib/check-slots.mjs")).toEqual(expect.arrayContaining(["tests/check-slots.test.ts", "tests/heavy-queue.test.ts", "tests/gate.test.ts"]))
     // run-check.mjs names the reporter; no test does.
     expect(of("scripts/lib/vitest-error-reporter.mjs")).toContain("tests/run-check.test.ts")
+    // The census imports a module that imports the pin.
+    expect(of("scripts/qadi-pin.mjs")).toContain("tests/census-generality-fresh.test.ts")
     expect(of("tests/fixtures/mutation-policy/a/input.json")).toContain("tests/mutation-gate.test.ts")
     // Nobody names it; written in two halves, or this file would.
     expect(of(`scripts/${"nob"}ody.mjs`)).toEqual(["tests/check-dod-table.test.ts", "tests/check-step-10-adapter.test.ts", "tests/longest-first-order.test.ts", "tests/pipe-11-lean-run.test.ts"])
@@ -186,6 +188,7 @@ const [name, ms] = process.argv.slice(2)
 if (name === "a") spawn(process.execPath, ["-e", "setTimeout(() => fs.appendFileSync(process.env.GATE_NOTES + '/ran.txt', 'child of a\\\\n'), 500)"], { stdio: "ignore" })
 appendFileSync(process.env.GATE_NOTES + "/ran.txt", "start " + name + "\\n")
 console.log("output of " + name)
+if (name === "lean-build") while (process.cpuUsage().user < 1_200_000);
 await new Promise((done) => setTimeout(done, Number(ms)))
 appendFileSync(process.env.GATE_NOTES + "/ran.txt", "end " + name + "\\n")
 process.exit(existsSync(process.env.GATE_NOTES + "/red-" + name) ? 1 : 0)
@@ -301,7 +304,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
   it("runs the quick checks, then the build of Lean, then the others side by side, and keeps what it judged", () => {
     const { gate, ran } = world({ "a/x": "1", "b/x": "1" })
     const first = gate()
-    expect(first.out).toMatch(/green {2}a {2}\d+ s, \d+ s of processor time\n/)
+    expect(first.out).toMatch(/green {2}lean-build {2}\d+ s, [1-9]\d* s of processor time\n/)
     expect(first.out).toMatch(/GREEN: 5 checks on tree [0-9a-f]{9}/)
     expect(first.status).toBe(0)
     const lines = ran()
