@@ -691,6 +691,45 @@ function declarationViolations(doc: Readonly<Record<string, unknown>>): string[]
   return out
 }
 
+/** What the rows of a document say together about the build (T-P6-317). A module is built whole or not at all, so one
+ * module never has a row that is `not-built` beside one that is in the environment; and theorems are read only after
+ * a passing build, so a failed one has none, whichever modules it built. */
+function moduleBuildViolations(rows: readonly unknown[], buildStep: unknown): string[] {
+  const out: string[] = []
+  const notBuilt = new Map<string, number>()
+  rows.forEach((r, i) => {
+    if (obj(r) && r.build === "not-built" && typeof r.module === "string" && !notBuilt.has(r.module)) notBuilt.set(r.module, i)
+  })
+  rows.forEach((r, i) => {
+    if (!obj(r)) return
+    const at = typeof r.module === "string" ? notBuilt.get(r.module) : undefined
+    if (at !== undefined && (r.build === "built" || r.build === "missing")) out.push(`declarations[${i}].build: ${recorded(r.build)} but declarations[${at}] of the same module is not-built`)
+    if (buildStep !== undefined && buildStep !== "pass" && Array.isArray(r.theorems) && r.theorems.length > 0) out.push(`declarations[${i}].theorems: theorems of a built environment but the recorded verify step build is ${String(buildStep)}`)
+  })
+  return out
+}
+
+/** A build failure located in the generated Lean text of a declaration is in that declaration's module, which was then
+ * not built: no declaration of the module may be recorded as `built` (T-P6-317). A failure in a proof file names
+ * declarations too, of modules that may well be built: its file is not theirs. */
+function locatedBuildViolations(rows: readonly unknown[], failures: readonly unknown[]): string[] {
+  const rowOf = new Map(rows.flatMap((r) => (obj(r) && typeof r.id === "string" ? [[r.id, r] as const] : [])))
+  const failed = new Map<unknown, string>()
+  for (const f of failures) {
+    if (!obj(f) || !obj(f.lean) || typeof f.lean.file !== "string") continue
+    const file = f.lean.file
+    for (const t of arr(f.ts)) {
+      const row = obj(t) && typeof t.decl === "string" ? rowOf.get(t.decl) : undefined
+      const lean = row !== undefined && obj(row.translation) ? row.translation.lean : undefined
+      if (row === undefined || typeof lean !== "string") continue
+      const path = `/${file.replace(/\.lean$/, "")}`
+      const parts = lean.split(".")
+      if (parts.some((_, n) => n > 0 && path.endsWith(`/${parts.slice(0, n).join("/")}`))) failed.set(row.module, file)
+    }
+  }
+  return rows.flatMap((r, i) => (obj(r) && r.build === "built" && failed.has(r.module) ? [`declarations[${i}].build: "built" but the build failed in its module (${failed.get(r.module)!})`] : []))
+}
+
 function verifyViolations(doc: Readonly<Record<string, unknown>>): string[] {
   const out: string[] = []
   const project = obj(doc.project) ? doc.project : undefined
@@ -721,6 +760,9 @@ function verifyViolations(doc: Readonly<Record<string, unknown>>): string[] {
     })
   }
   pushAll(out, declarationViolations(doc))
+  const buildStep = arr(doc.steps).filter(obj).find((s) => s.step === "build")
+  pushAll(out, moduleBuildViolations(arr(doc.declarations), buildStep?.status))
+  pushAll(out, locatedBuildViolations(arr(doc.declarations), arr(buildStep?.failures)))
   if (!Array.isArray(doc.assumptions)) out.push("assumptions: missing or not an array")
   else {
     doc.assumptions.forEach((a, i) => {
@@ -1096,7 +1138,7 @@ export function rowStatusViolations(
   const trCodes = arr(tr.codes)
   if (exStatus !== "extracted" && exStatus !== "refused") out.push(`${at}.extraction.status: ${recorded(exStatus)} is not extracted or refused`)
   if (!["translated", "refused", "not-reached", "missing"].includes(String(trStatus))) out.push(`${at}.translation.status: ${recorded(trStatus)} is not translated, refused, not-reached or missing`)
-  if (!["built", "missing", "not-reached", "not-determined"].includes(String(build))) out.push(`${at}.build: ${recorded(build)} is not built, missing, not-reached or not-determined`)
+  if (!["built", "missing", "not-built", "not-reached", "not-determined"].includes(String(build))) out.push(`${at}.build: ${recorded(build)} is not built, missing, not-built, not-reached or not-determined`)
   if (out.length > 0) return out
   const stepStatus = (name: string): string => steps.get(name) ?? "absent"
   const needStep = (what: string, name: string): void => {
@@ -1126,8 +1168,10 @@ export function rowStatusViolations(
   }
   if (build === "built" || build === "missing") {
     if (!moduleHashes.has(row.module)) out.push(`${at}: ${build} but module ${row.module} has no modules[] hash entry`)
-    needStep(`build ${build}`, "build")
+    // A failed build still says which modules it built (T-P6-317); one that did not run says nothing.
+    if (stepStatus("build") !== "fail") needStep(`build ${build}`, "build")
   }
+  if (build === "not-built" && stepStatus("build") !== "fail") out.push(`${at}.build: not-built but the recorded verify step build is ${stepStatus("build")}`)
   if (build === "not-determined" && stepStatus("build") === "pass") out.push(`${at}.build: not-determined but the recorded verify step build is pass`)
   return out
 }
@@ -1658,6 +1702,7 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
   if (!Array.isArray(doc.declarations)) return [...out, "declarations: missing or not an array"]
   pushAll(out, declarationShapeViolations(doc.declarations))
   if (out.length > 0) return out
+  pushAll(out, moduleBuildViolations(doc.declarations, steps.get("build")))
   // freshness, re-derived from the hashes the evidence recorded
   if (inputs !== undefined && isHashList((inputs.smt as Readonly<Record<string, unknown>>)?.modules) && isHashList((inputs.drt as Readonly<Record<string, unknown>>)?.modules) && isHashList(doc.modules)) {
     const expected = [

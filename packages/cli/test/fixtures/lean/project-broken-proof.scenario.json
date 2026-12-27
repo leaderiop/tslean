@@ -45,6 +45,37 @@
           "error: build failed"
         ]
       }
+    },
+    {
+      "op": "build",
+      "workspace": "workspace",
+      "targets": [
+        "TsLeanProject.External",
+        "TsLeanProject.Shapes",
+        "TsLeanProject.Index"
+      ],
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": []
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": "workspace",
+      "program": {
+        "name": "introspection",
+        "file": "Introspect.lean",
+        "sha256": "1079b37a97171299f59ee1a46a7bff308daeb1e645e41b4be0854b4f8f1fd9f6"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
+          "TSL_DECL {\"deps\":[],\"fault\":true,\"lean\":\"TsLeanProject.Index.double\",\"opaques\":[],\"present\":true}"
+        ]
+      }
     }
   ]
 }

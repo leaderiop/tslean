@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.28 |
+> | Revision | 1.29 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.29 (2026-12-27): CCR-EL-426 — T-P6-317 (D-31; TSL-C3): §1.2 *A build that fails says what it built*: a generated module Lean rejects, and those that import it, are `not-built` (a new value of a row's `build`, §2.1); every other module is asked of `lake` again and keeps its rows. Before, one Lean error made every declaration of the library `not-determined`, so its score was 0. The step still fails, names the rejected module and claims no theorem. §6 and §7: the invariants a document with such rows is held to. No byte of a report whose build passes changes |
 > | Change History | 1.28 (2026-12-26): CCR-EL-408 — T-P6-293 (soundness; EL-COMP-008 revision 1.132): §3 *An external is applied to encodings*: two operands the model holds as one (two fractions, the two zeros, two key orders, two tags of a variant, two functions it cannot run) no longer give one Lean term where the member tells them apart. The detail is part of the constant's name, or ends the run in a model fault, or the call is refused `TSL-E214`. What only a type says of an operand or of the result (a tag, which nil) is in the name for every member. An operand that may hold a key its type does not declare is refused where the result declares it. Before, `(0.25).toFixed(2) === (0.75).toFixed(2)` was provably `true` whenever it answers. The entry `a:function-input.<name>.<n>` states the same reliance of a function the program is given. No key, kind or id of the report changes. |
 > | Change History | 1.27 (2026-12-24): CCR-EL-379 — T-P6-110 (D-30; EL-COMP-007 revision 1.39 §9): §3 *A supplied function writes nothing it is handed*: the entry `a:function-input.<name>.<n>` of a call that hands such a function a value it could write also states that it neither writes nor keeps it. No key, kind or id of the report changes, and no entry of the corpus report. |
 > | Change History | 1.26 (2026-12-23): CCR-EL-373 — T-P6-101 (soundness; EL-COMP-011 revision 1.16): §4 states whose an assumption is when declarations share a span: a cast or a non-null assertion is of the declaration whose TSIR holds its node, and an assumption no node names is of every declaration of the smallest span around it. Before, it was the first of them: the second instance of a generic and the second name of a `const` statement lost theirs, and so did the theorems about them. No key of the report changes, and no entry of the corpus report. |
@@ -147,6 +148,23 @@ steps, always in this order, and record each as `pass`, `fail` or
 A step whose input failed is `skipped` (audit and theorems need the build),
 never assumed. The verdict is `pass` exactly when every step passed.
 
+**A build that fails says what it built (T-P6-317).** `lake` goes on with every
+module that does not import the one Lean rejected. After a failed build of the
+generated library, each of its modules is one of three
+(`packages/cli/src/pipeline/module-builds.ts`): *rejected*, when an error is
+located in its file or `lake` lists it as failed (Lean crashed on it, for
+example); *blocked*, when it imports a rejected one at any depth; *built*, when
+a further `lake build` of exactly the remaining modules exits 0. So `built` is
+always the answer of a passing `lake build`, never the absence of an error, and
+never an `.olean` an earlier run left in the workspace. When that build fails
+too, the modules it names are rejected and the rest is asked again; when it
+names none, or cannot answer, no module has a status. The declarations of the
+built modules are then read from the environment of those modules (presence,
+`modelFault`, `opaques`, `deps`). The step stays `fail`, with the Lean error at
+the TypeScript line; its detail counts the built modules and names the rejected
+and the blocked ones; audit and theorems stay `skipped`, so no theorem is
+claimed. A failed target with no located error is a failure of its own, by name.
+
 | Exit | Meaning |
 | --- | --- |
 | 0 | verdict `pass` |
@@ -271,8 +289,11 @@ never absent. Per row:
 - `extraction`: `extracted`, or `refused` with the `TSL-E` codes;
 - `translation`: `translated` (with the Lean name), `refused` by the
   translator (codes), `not-reached` (refused before TSIR), or `missing`;
-- `build`: `built` (present in the built environment), `missing`,
-  `not-reached`, or `not-determined` (the build did not pass);
+- `build`: `built` (its module was built and the declaration is in the
+  environment), `missing` (its module was built without it), `not-built` (Lean
+  rejects its module or one the module imports, §1.2), `not-reached` (not
+  translated), or `not-determined` (the build did not run, gave no answer for
+  the module, or the environment could not be read);
 - `modelFault`: `possible` when the definition's dependency closure through
   `TsLeanCorpus` and `TsLean` reaches `TsLean.JsFault.model` or an opaque
   constant, `none` when no such path exists (a syntactic over-approximation),
@@ -544,6 +565,11 @@ not a claim level: the entry's `level` stays `ASSUMED` (D-08), and the text
 summary prints `verify: input domain <id>: ASSUMED → <after> (<detail>)` for
 each entry, in gate mode too.
 
+**Modules not built, in the score (T-P6-317).** The TSL-C3 line counts the
+declarations of the built modules, whether or not the build step passed, and
+ends with the TypeScript modules that have a translated declaration at
+`not-built`. The generality census prints and records the same list.
+
 **Realm-reliance count (T-P6-59, D-17).** After its TSL-C3 line the text
 summary prints, in gate mode too, `verify: realm reliances: <r>/<e> (realm.6:
 <a>, realm.7: <b>, realm.8: <c>) extracted declarations rest on a located
@@ -580,7 +606,10 @@ and `axioms`, every register entry's level must be ASSUMED, every
 `input-domain` entry must carry a `discharge` whose `before` is `ASSUMED`,
 whose `evidence` is `null` or a well-formed record and whose `after` and
 `reason` are what `judgeInputDomain` says of that evidence, no other entry may
-carry a `discharge` (§4), `project.claimLevels`
+carry a `discharge` (§4), the rows must agree about the build (a module has no
+row at `not-built` beside one at `built` or `missing`; no row is `built` in a
+module whose generated file holds a build failure; a failed or skipped build
+has no theorem in any row), `project.claimLevels`
 must be `CLAIM_LEVEL_DEFINITIONS`, and `project.modules` must be sorted, unique
 and non-empty on a `pass`, with 64-hex hashes. It refuses any `format` other
 than `tsl-report/1`: a `tsl-report/0` document is answered with `report.format:
@@ -698,9 +727,11 @@ recomputed from a freshly extracted corpus (below).
 id, the smt row's `v:<module>#<fn>`, the DRT `key`) carries:
 
 - `extraction`, `translation` and `build`: verify's recorded row statuses,
-  bound to verify's recorded `steps` (a row claiming extracted, translated or
-  built needs the module's hash entry and a passing `extract`, `translate`
-  or `build` step; a refused declaration is `not-reached` after it) and to
+  bound to verify's recorded `steps` (a row claiming extracted or translated
+  needs the module's hash entry and a passing `extract` or `translate` step;
+  one claiming `built` or `missing` the hash entry and a `build` step that
+  ran, `not-built` one that failed (§1.2); a theorem needs a passing `build`; a
+  refused declaration is `not-reached` after it) and to
   the codes and Lean name of the row;
 - `spec`: the judgement of the declaration's smt queries. The `spec` and
   `no-fail` queries of one source combine by the weakest (`judgeSpec`:

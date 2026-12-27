@@ -421,7 +421,9 @@ describe("runVerifyPipeline on the real extraction and translation (no Lean)", (
     const evidence = await runVerifyPipeline(target(p.tsconfig, workspace), { toolchain: stop })
     expect(evidence.refused).toBe(false)
     expect(evidence.steps.map((s) => [s.step, s.status])).toEqual([["extract", "pass"], ["translate", "pass"], ["build", "fail"], ["audit", "skipped"], ["theorems", "skipped"]])
-    expect(asked).toEqual([`${workspace} TsLeanProject`])
+    // The library, then its modules one by one (T-P6-317): this lake names none as failed and builds none.
+    expect(asked).toEqual([`${workspace} TsLeanProject`, `${workspace} TsLeanProject.External,TsLeanProject.Shapes,TsLeanProject.Index`])
+    expect(evidence.moduleBuilds).toBeNull()
     expect(evidence.introspection).toBeNull()
     expect(readFileSync(join(workspace, "lakefile.toml"), "utf8")).toContain(`path = ${JSON.stringify(REPO)}`)
     expect(exists(join(workspace, "TsLeanProject.lean"))).toBe(true)
@@ -514,7 +516,7 @@ const withFixedFront = (base: VerifyTarget, over: Partial<VerifyTarget>): Verify
   ...base,
   translateNeedsExtract: false,
   extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),
-  translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map() }),
+  translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map(), leanImports: new Map() }),
   ...over,
 })
 
@@ -781,12 +783,12 @@ describe("the verify-pipeline scenarios, through runVerifyPipeline and the repor
       theorem: "double_two_wrong",
       ts: [{ decl: "v:index.ts#double", file: "index.ts", line: lineOf(scenario.files["project/index.ts"]!, /export function double/), column: 1 }],
     })
-    // Nothing downstream of a failed build is claimed.
+    // Nothing downstream of a failed build is claimed; the module the proof is about was built all the same (T-P6-317).
     expect(report.theorems).toEqual([])
-    expect(report.declarations.filter((d) => d.build === "built")).toEqual([])
-    expect(evidence.introspection).toBeNull()
+    expect(report.declarations.map((d) => [d.id, d.build])).toEqual([["v:index.ts#double", "built"]])
+    expect(evidence.introspection).toMatchObject({ theorems: [] })
     expect(evidence.audits).toEqual([])
-    expect(scenario.calls.map((c) => c.op)).toEqual(["build"])
+    expect(scenario.calls.map((c) => c.op)).toEqual(["build", "build", "elaborate"])
   })
 
   it("project-sorry: the build passes; the audit fails at the proof file's line; the theorem is UNPROVEN; the others are not PROVEN either", async () => {

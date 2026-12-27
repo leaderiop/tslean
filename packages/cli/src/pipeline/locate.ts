@@ -90,9 +90,9 @@ export function locateLean(
   const root = layout.leanRoot
   const asTs = (e: SourceMapEntry): ReportFailure["ts"][number] | null =>
     e.ts === null ? null : { decl: e.tsirId, file: tsPath(layout.sourceRoot, e.ts.file), line: e.ts.line, column: e.ts.column }
-  const corpusMatch = new RegExp(`(?:^|/)${root}/(.+)\\.lean$`).exec(loc.file)
-  if (corpusMatch !== null) {
-    const map = index.byModule.get(`${root}.${corpusMatch[1]!.split("/").join(".")}`)
+  const generated = leanModuleOf(root, loc.file)
+  if (generated !== null) {
+    const map = index.byModule.get(generated)
     const entry = map?.entries.filter((e) => e.leanLine <= loc.line).sort((a, b) => b.leanLine - a.leanLine)[0]
     const ts = entry === undefined ? null : asTs(entry)
     return { theorem: null, ts: ts === null ? [] : [ts] }
@@ -129,8 +129,40 @@ export function locateLean(
   return { theorem, ts: [...found.values()].sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : 0)) }
 }
 
+/** The generated Lean module whose file is `file`, or `null` when the file is not one of the library `root`'s. */
+export function leanModuleOf(root: string, file: string): string | null {
+  const m = new RegExp(`(?:^|/)${root}/(.+)\\.lean$`).exec(file)
+  return m === null ? null : `${root}.${m[1]!.split("/").join(".")}`
+}
+
+/** The targets a failed `lake build` lists as failed (after `Some required targets logged failures:`), in its order,
+ * each with the errors `lake` printed for it without a source position (Lean crashed, was killed, or a file is
+ * missing). A module that was only not built because of an import is not in the list. */
+export function failedTargets(run: LeanRun): { readonly target: string; readonly unlocated: readonly string[] }[] {
+  const at = run.lines.lastIndexOf("Some required targets logged failures:")
+  if (at < 0) return []
+  const unlocated = new Map<string, string[]>()
+  let job: string[] | null = null
+  for (const line of run.lines.slice(0, at)) {
+    const head = /^\S+ \[\d+\/\d+\] \S+ (\S+)/u.exec(line)
+    if (head !== null) {
+      job = unlocated.get(head[1]!) ?? []
+      unlocated.set(head[1]!, job)
+    } else if (line.startsWith("error: ")) job?.push(line.slice("error: ".length))
+  }
+  const out: { target: string; unlocated: readonly string[] }[] = []
+  for (const line of run.lines.slice(at + 1)) {
+    const target = /^- (\S+)$/.exec(line)?.[1]
+    if (target === undefined) break
+    out.push({ target, unlocated: unlocated.get(target) ?? [] })
+  }
+  return out
+}
+
 /** A failed `lake build`'s error diagnostics → located failures. Each message
- * is the first line of the diagnostic's (a continuation is not reported). */
+ * is the first line of the diagnostic's (a continuation is not reported). A
+ * target `lake` lists as failed with no located error is a failure too, by its
+ * name: the crash of one module is never hidden by the errors of another. */
 export function lakeFailures(run: LeanRun, lakeRoot: string, index: SourceIndex, layout: ProjectLayout): ReportFailure[] {
   const out: ReportFailure[] = []
   for (const d of run.diagnostics) {
@@ -138,6 +170,11 @@ export function lakeFailures(run: LeanRun, lakeRoot: string, index: SourceIndex,
     const lean = { file: d.file, line: d.line, column: d.column }
     const { theorem, ts } = locateLean(index, lakeRoot, lean, layout)
     out.push({ message: (d.message.split("\n")[0] ?? "").trim(), lean, theorem, ts })
+  }
+  for (const { target, unlocated } of failedTargets(run)) {
+    const file = `${target.split(".").join("/")}.lean`
+    if (out.some((f) => f.lean !== null && (f.lean.file === file || f.lean.file.endsWith(`/${file}`)))) continue
+    out.push({ message: `${target} was not built: ${unlocated.length === 0 ? "lake gives no reason" : unlocated.join(" | ")}`, lean: null, theorem: null, ts: [] })
   }
   if (out.length === 0) {
     out.push({ message: run.lines.slice(-5).join(" | "), lean: null, theorem: null, ts: [] })

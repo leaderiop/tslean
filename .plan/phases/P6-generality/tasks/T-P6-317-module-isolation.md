@@ -3,7 +3,7 @@ id: T-P6-317
 title: "One module that Lean rejects sets its whole library to 0 in the score and fails `verify`"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf200-impl-T-P6-317
 claimed_at: 2026-12-27T00:49Z
 size: M

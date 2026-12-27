@@ -38,9 +38,11 @@ const lit = (s: string): string => JSON.stringify(s)
 /** The metaprogram for a proof library (`null`: none, so no theorem is
  * listed and the kernel replay has nothing to check) over the translated
  * declarations `corpusNames`, all under the root namespace `root` (the
- * generated library's name: `TsLeanCorpus` for the corpus, T-P2-43). */
-export function introspectionProgram(proofLib: string | null, corpusNames: readonly string[], root = "TsLeanCorpus"): string {
-  return `${proofLib === null ? "" : `import ${proofLib}\n`}import ${root}
+ * generated library's name: `TsLeanCorpus` for the corpus, T-P2-43).
+ * `imports` are the modules read: the whole library, or those of it that were
+ * built (T-P6-317). */
+export function introspectionProgram(proofLib: string | null, corpusNames: readonly string[], root = "TsLeanCorpus", imports: readonly string[] = [root]): string {
+  return `${[...(proofLib === null ? [] : [proofLib]), ...imports].map((m) => `import ${m}`).join("\n")}
 import Lean
 ${KERNEL_AUDIT_LEAN}
 open Lean Meta Elab Command
@@ -309,6 +311,8 @@ export interface IntrospectionRequest {
   readonly corpusNames: readonly string[]
   /** The generated library's root namespace. */
   readonly root: string
+  /** The modules of the generated library to read (default: all of it, through its root module). */
+  readonly imports?: readonly string[]
 }
 
 /** Run the introspection metaprogram against the BUILT libraries of
@@ -317,7 +321,7 @@ export interface IntrospectionRequest {
  * when Lean prints an info message with no header, as lines): both streams
  * are read. A failing run is `{ failure }` (the last five output lines). */
 export function introspect(tc: LeanToolchain, workspace: string, request: IntrospectionRequest): Introspection | IntrospectionFailure {
-  const run = tc.elaborate(workspace, { name: "introspection", file: "Introspect.lean", text: introspectionProgram(request.proofs, request.corpusNames, request.root) })
+  const run = tc.elaborate(workspace, { name: "introspection", file: "Introspect.lean", text: introspectionProgram(request.proofs, request.corpusNames, request.root, request.imports) })
   const text = [...run.diagnostics.map((d) => d.message), ...run.lines].join("\n")
   if (run.exit === 0) return parseIntrospection(text)
   return { failure: text.trim().split("\n").slice(-5).join(" | ") }

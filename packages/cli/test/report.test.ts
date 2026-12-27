@@ -226,7 +226,7 @@ describe("scripts/check-report-claims.mjs <document>", () => {
     const build = plain(combine(world()))
     build.steps.find((s: any) => s.step === "build").status = "fail"
     expect(checkFile(build)).toBe(1)
-    expect(err.join("\n")).toContain("built but the recorded verify step build is fail")
+    expect(err.join("\n")).toContain("theorems of a built environment but the recorded verify step build is fail")
     const sum = plain(combine(world()))
     sum.summary.PROVEN = Number.NaN
     expect(checkFile(JSON.parse(JSON.stringify(sum)))).toBe(1)

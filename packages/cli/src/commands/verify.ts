@@ -15,6 +15,7 @@ import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../pipeline/layout.ts"
 import type { ProjectLayout } from "../pipeline/layout.ts"
 import { byString, entryOf, indexMaps, toPosix, tsPath } from "../pipeline/locate.ts"
 import type { SourceIndex } from "../pipeline/locate.ts"
+import type { ModuleBuild } from "../pipeline/module-builds.ts"
 import type { Location, ReportFailure, StepName, StepStatus } from "../pipeline/steps.ts"
 import { corpusTarget, projectTarget } from "../pipeline/target.ts"
 import type { VerifyTarget } from "../pipeline/target.ts"
@@ -275,7 +276,7 @@ interface DeclRow {
   readonly span: SourceSpan | null
   readonly extraction: { readonly status: "extracted" | "refused"; readonly codes: readonly string[] }
   readonly translation: { readonly status: "translated" | "refused" | "not-reached" | "missing"; readonly codes: readonly string[]; readonly lean: string | null }
-  build: "built" | "missing" | "not-reached" | "not-determined"
+  build: "built" | "missing" | "not-built" | "not-reached" | "not-determined"
   modelFault: "possible" | "none" | "not-determined"
   opaques: readonly string[]
   deps: readonly string[]
@@ -375,6 +376,9 @@ export interface BuildContext {
   /** The Lean module name of each TS module (`Translation.modules`), by TS module path. */
   readonly leanModules: ReadonlyMap<string, string>
   readonly intro: Introspection | null
+  /** What each generated Lean module's build came to (`VerifyEvidence.moduleBuilds`); absent or `null`: not known when
+   * the build step did not pass, all built when it did. */
+  readonly moduleBuilds?: ReadonlyMap<string, ModuleBuild> | null
   /** The DRT evidence of the schema input domains (T-P5-12): the report read (repository-relative) and its parsed
    * document (`null`: missing or unreadable). Absent: no DRT evidence (a project's run), every domain stays ASSUMED. */
   readonly drt?: { readonly report: string; readonly doc: unknown } | null
@@ -384,7 +388,14 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const layout = ctx.layout ?? CORPUS.layout
   const EXTERNAL_PREFIX = externalPrefix(layout.leanRoot)
   const index = indexMaps(ctx.maps, ctx.leanModules)
-  const buildPassed = steps.find((s) => s.step === "build")?.status === "pass" && ctx.intro !== null
+  const buildPassed = steps.find((s) => s.step === "build")?.status === "pass"
+  /** The build of one translated declaration: its module's, and for a built module what the environment holds. */
+  const buildOf = (module: string, present: boolean): DeclRow["build"] => {
+    const status = buildPassed ? "built" : ctx.moduleBuilds?.get(ctx.leanModules.get(module) ?? "")
+    if (status === "rejected" || status === "blocked") return "not-built"
+    if (status === undefined || ctx.intro === null) return "not-determined"
+    return present ? "built" : "missing"
+  }
   const declInfo = new Map((ctx.intro?.decls ?? []).map((d) => [d.lean, d]))
   const register = new Map<string, RegisterEntry>()
   const addRegister = (e: Omit<RegisterEntry, "modules" | "decls">, module: string | null, decls: readonly string[]): string => {
@@ -420,7 +431,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
         translation: entry !== undefined
           ? { status: "translated", codes: [], lean: entry.lean }
           : codes !== undefined ? { status: "refused", codes, lean: null } : { status: "missing", codes: [], lean: null },
-        build: entry === undefined ? "not-reached" : !buildPassed ? "not-determined" : info?.present === true ? "built" : "missing",
+        build: entry === undefined ? "not-reached" : buildOf(mod.path, info?.present === true),
         modelFault: info?.present !== true ? "not-determined" : info.fault === true || (info.opaques ?? []).length > 0 ? "possible" : "none",
         opaques: info?.opaques ?? [],
         deps: [...new Set((info?.deps ?? []).map((l) => entryOf(index, l)?.tsirId).filter((x): x is string => x !== undefined && x !== d.id))].sort(byString),
@@ -727,7 +738,7 @@ export function validateReport(report: unknown): string[] {
     oneOf(`${at}.kind`, d.kind, ["function", "constant", "type", "value"])
     if (keys(`${at}.extraction`, d.extraction, ["status", "codes"])) oneOf(`${at}.extraction.status`, d.extraction.status, ["extracted", "refused"])
     if (keys(`${at}.translation`, d.translation, ["status", "codes", "lean"])) oneOf(`${at}.translation.status`, d.translation.status, ["translated", "refused", "not-reached", "missing"])
-    oneOf(`${at}.build`, d.build, ["built", "missing", "not-reached", "not-determined"])
+    oneOf(`${at}.build`, d.build, ["built", "missing", "not-built", "not-reached", "not-determined"])
     oneOf(`${at}.modelFault`, d.modelFault, ["possible", "none", "not-determined"])
     strArr(`${at}.opaques`, d.opaques)
     strArr(`${at}.deps`, d.deps)
@@ -843,7 +854,7 @@ export function evidenceContext(root: string, target: Pick<VerifyTarget, "layout
   const intro = evidence.introspection !== null && !("failure" in evidence.introspection) ? evidence.introspection : null
   // The corpus' DRT evidence is its committed PR report (T-P5-12); a project has none.
   const drt = target.layout === CORPUS.layout ? { report: DRT_EVIDENCE, doc: readJson(join(root, DRT_EVIDENCE)) } : null
-  return { root, lakeRoot: target.workspace, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, intro, drt }
+  return { root, lakeRoot: target.workspace, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, moduleBuilds: evidence.moduleBuilds, intro, drt }
 }
 
 /** A JSON file's value, or `null` when it is missing or not JSON. */

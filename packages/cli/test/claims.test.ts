@@ -1009,7 +1009,15 @@ describe("combineClaims: contradictions, freshness, the cross-property boundary,
       resum(w)
     })
     expect(flipped.verdict).toBe("fail")
-    expect(flipped.verdictReasons.some((r) => r.includes("built but the recorded verify step build is fail"))).toBe(true)
+    // A failed build still names the modules it built (T-P6-317), but no theorem is read after one.
+    expect(flipped.verdictReasons).toContain("verify input: declarations[1].theorems: theorems of a built environment but the recorded verify step build is fail")
+    expect(flipped.verdictReasons.some((r) => r.includes("built but the recorded verify step build"))).toBe(false)
+    const notRun = build((w) => {
+      w.verify.steps.find((s: any) => s.step === "build").status = "skipped"
+      w.verify.verdict = "fail"
+      resum(w)
+    })
+    expect(notRun.verdictReasons.some((r) => r.includes("built but the recorded verify step build is skipped"))).toBe(true)
     const translatedWithoutStep = build((w) => {
       w.verify.steps.find((s: any) => s.step === "translate").status = "skipped"
       resum(w)
@@ -1147,7 +1155,17 @@ describe("tsl-claims/0 invariants refuse forged documents", () => {
     const extractedFlip = forge((d) => (decl(d, "v:b.ts#r").extraction = { status: "extracted", codes: [] }))
     expect(has(extractedFlip, "translation.status: not-reached for an extracted declaration")).toBe(true)
     const failedBuild = forge((d) => (d.steps.find((s: any) => s.step === "build").status = "fail"))
-    expect(has(failedBuild, "built but the recorded verify step build is fail")).toBe(true)
+    expect(has(failedBuild, "theorems of a built environment but the recorded verify step build is fail")).toBe(true)
+    const buildNotRun = forge((d) => (d.steps.find((s: any) => s.step === "build").status = "skipped"))
+    expect(has(buildNotRun, "built but the recorded verify step build is skipped")).toBe(true)
+    const notBuilt = forge((d) => (decl(d, "v:b.ts#h").build = "not-built"))
+    expect(has(notBuilt, "not-built but the recorded verify step build is pass")).toBe(true)
+    // One module is built whole or not at all (T-P6-317).
+    const halfBuilt = forge((d) => {
+      d.steps.find((s: any) => s.step === "build").status = "fail"
+      decl(d, "v:a.ts#g").build = "not-built"
+    })
+    expect(has(halfBuilt, "of the same module is not-built")).toBe(true)
     const skipped = forge((d) => (d.steps.find((s: any) => s.step === "translate").status = "skipped"))
     expect(has(skipped, "translated but the recorded verify step translate is skipped")).toBe(true)
     const undetermined = forge((d) => (decl(d, "v:a.ts#g").build = "not-determined"))

@@ -10,12 +10,17 @@
  *     front end synthesizes has no outcome and is never a declaration.
  *   - Denominator: every outcome except re-exports.
  *   - Numerator: extracted (or type-only), translated to a Lean declaration
- *     of its own id, and in the Lean-typechecked build (`build: "built"`).
+ *     of its own id, and in the Lean-typechecked build (`build: "built"`): a
+ *     module Lean rejects, and those that import it, count nothing and are
+ *     listed ({@link TslC3.notBuilt}); the others keep their count (T-P6-317).
  *   - Type-only outcomes are reported on their own line ({@link TslC3.types}).
  *
- * Pure and dependency-free: `scripts/lib/census-generality.mjs` imports it
- * from plain Node (type stripping), the CLI from TypeScript.
+ * Pure; its one import is the parser of declaration ids.
+ * `scripts/lib/census-generality.mjs` imports it from plain Node (type
+ * stripping), the CLI from TypeScript.
  */
+
+import { idModule } from "@ts-lean/tsir"
 
 export const TSL_C3_DEFINITION = "H-15"
 
@@ -43,6 +48,15 @@ export interface TslC3 {
   readonly values: { readonly declarations: number; readonly extracted: number; readonly translated: number; readonly endToEnd: number; readonly frontRefused: number; readonly translatorRefused: number }
   /** `t:` declarations, on their own line: type-only, of which translated and end to end; refused by the front end. */
   readonly types: { readonly declarations: number; readonly typeOnly: number; readonly translated: number; readonly endToEnd: number; readonly refused: number }
+  /** The TypeScript modules with a translated declaration Lean did not build, because it rejects the module or one it
+   * imports; sorted. Absent when there is none. */
+  readonly notBuilt?: readonly string[]
+}
+
+/** The key of {@link TslC3.notBuilt}: present only when a module is named. */
+const listed = (modules: Iterable<string>): { readonly notBuilt?: readonly string[] } => {
+  const names = [...new Set(modules)].sort()
+  return names.length === 0 ? {} : { notBuilt: names }
 }
 
 const rate = (n: number, d: number): number => (d === 0 ? 0 : Number((n / d).toFixed(4)))
@@ -57,6 +71,7 @@ export function tslC3(rows: readonly C3Declaration[]): TslC3 {
   const seen = new Set<string>()
   const values = { declarations: 0, extracted: 0, translated: 0, endToEnd: 0, frontRefused: 0, translatorRefused: 0 }
   const types = { declarations: 0, typeOnly: 0, translated: 0, endToEnd: 0, refused: 0 }
+  const notBuilt: string[] = []
   let reexports = 0
   for (const d of rows) {
     if (seen.has(d.id)) throw new Error(`tslC3: declaration ${d.id} is counted twice`)
@@ -67,6 +82,7 @@ export function tslC3(rows: readonly C3Declaration[]): TslC3 {
     }
     const ok = isEndToEnd(d)
     const translated = d.extraction !== "refused" && d.translation === "translated"
+    if (translated && d.build === "not-built") notBuilt.push(idModule(d.id) ?? d.id)
     if (d.id.startsWith("t:")) {
       types.declarations += 1
       if (d.extraction === "refused") types.refused += 1
@@ -84,7 +100,7 @@ export function tslC3(rows: readonly C3Declaration[]): TslC3 {
   }
   const declarations = values.declarations + types.declarations
   const endToEnd = values.endToEnd + types.endToEnd
-  return { definition: TSL_C3_DEFINITION, declarations, endToEnd, rate: rate(endToEnd, declarations), reexports, values, types }
+  return { definition: TSL_C3_DEFINITION, declarations, endToEnd, rate: rate(endToEnd, declarations), reexports, values, types, ...listed(notBuilt) }
 }
 
 /** TSL-C3 over several libraries: summed numerators over summed denominators (pure). */
@@ -95,7 +111,7 @@ export function combineTslC3(parts: readonly TslC3[]): TslC3 {
   const types = sum((c) => c.types, ["declarations", "typeOnly", "translated", "endToEnd", "refused"] as const)
   const declarations = values.declarations + types.declarations
   const endToEnd = values.endToEnd + types.endToEnd
-  return { definition: TSL_C3_DEFINITION, declarations, endToEnd, rate: rate(endToEnd, declarations), reexports: parts.reduce((n, c) => n + c.reexports, 0), values, types }
+  return { definition: TSL_C3_DEFINITION, declarations, endToEnd, rate: rate(endToEnd, declarations), reexports: parts.reduce((n, c) => n + c.reexports, 0), values, types, ...listed(parts.flatMap((c) => c.notBuilt ?? [])) }
 }
 
 /** The declarations of a census measurement: the front-end outcomes, each with the stages its `tsl-report/1` row records (none: not reached). */
@@ -136,7 +152,7 @@ const pct = (r: number): string => `${(r * 100).toFixed(2)} %`
 export function tslC3Line(c: TslC3): string {
   const v = c.values
   const t = c.types
-  return `TSL-C3 (${c.definition}): ${c.endToEnd}/${c.declarations} declarations end to end (${pct(c.rate)}): extracted, translated and Lean-typechecked, re-exports out of the denominator; values ${v.endToEnd}/${v.declarations} (${v.extracted} extracted, ${v.translated} translated; ${v.frontRefused} refused by the front end, ${v.translatorRefused} by the translator); type-only ${t.endToEnd}/${t.typeOnly} end to end (${t.translated} translated), ${t.refused} type declarations refused`
+  return `TSL-C3 (${c.definition}): ${c.endToEnd}/${c.declarations} declarations end to end (${pct(c.rate)}): extracted, translated and Lean-typechecked, re-exports out of the denominator; values ${v.endToEnd}/${v.declarations} (${v.extracted} extracted, ${v.translated} translated; ${v.frontRefused} refused by the front end, ${v.translatorRefused} by the translator); type-only ${t.endToEnd}/${t.typeOnly} end to end (${t.translated} translated), ${t.refused} type declarations refused${c.notBuilt === undefined ? "" : `; not built by Lean, so not counted: ${c.notBuilt.join(", ")}`}`
 }
 
 /** The realm assumptions the front end locates per declaration (EL-COMP-007 §10; the `assumption` of a manifest

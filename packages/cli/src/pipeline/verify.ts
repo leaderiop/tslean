@@ -4,8 +4,10 @@ import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
 import { judgeTheorem } from "../claims.ts"
 import { LeanToolchainError, LeanToolchainTimeout, auditLibrary, formatAuditFinding, introspect } from "../lean/index.ts"
-import type { Introspection, IntrospectionFailure, LeanAudit, LeanToolchain } from "../lean/index.ts"
+import type { Introspection, IntrospectionFailure, LeanAudit, LeanRun, LeanToolchain } from "../lean/index.ts"
 import { byString, entryOf, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
+import { moduleBuilds, moduleBuildsDetail } from "./module-builds.ts"
+import type { ModuleBuild } from "./module-builds.ts"
 import { runSteps, step } from "./steps.ts"
 import type { ReportFailure, StepOutcome } from "./steps.ts"
 import type { ExtractedTsir, TranslatedLean, VerifyTarget } from "./target.ts"
@@ -27,7 +29,11 @@ export interface VerifyEvidence {
   readonly leanModules: ReadonlyMap<string, string>
   /** The Lean audit of each audited library, in order (an audit that could not run is a step failure, not an entry). */
   readonly audits: readonly LeanAudit[]
-  /** `null`: the build did not pass. */
+  /** What each generated Lean module's build came to, by Lean name (T-P6-317): all `built` when the build passed.
+   * `null`: the build did not run, or `lake` gave no answer per module. */
+  readonly moduleBuilds: ReadonlyMap<string, ModuleBuild> | null
+  /** Of a passing build: the theorems and every translated declaration. Of a failed one: the declarations of the
+   * modules that were built, and no theorem (the audit did not run). `null`: no module was built, or it is not known. */
   readonly introspection: Introspection | IntrospectionFailure | null
   /** The exit-2 refusal: nothing was checked (the project was refused, or the corpus' TSIR could not be read). */
   readonly refused: boolean
@@ -80,11 +86,29 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
   const { layout } = target
   const audits: LeanAudit[] = []
   let introspection: Introspection | IntrospectionFailure | null = null
+  let modulesBuilt: ReadonlyMap<string, ModuleBuild> | null = null
   let index = indexMaps([], new Map())
   const located = (e: SourceMapEntry): ReportFailure["ts"][number] => ({ decl: e.tsirId, file: tsPath(layout.sourceRoot, e.ts!.file), line: e.ts!.line, column: e.ts!.column })
   const tsOf = (about: readonly string[]): ReportFailure["ts"] => {
     const ts = about.map((l) => entryOf(index, l)).filter((e): e is SourceMapEntry => e !== undefined && e.ts !== null).map(located)
     return [...new Map(ts.map((x) => [x.decl, x])).values()]
+  }
+
+  const lakeBuild = async (cwd: string, targets: readonly string[]): Promise<LeanRun> =>
+    tc.buildAsync === undefined ? tc.build(cwd, targets) : await tc.buildAsync(cwd, targets, signal === undefined ? {} : { signal })
+  /** Reads the declarations `maps` name (and the theorems of `proofs`) from the environment of the built `imports`. */
+  const introspected = async (translated: TranslatedLean, request: { readonly proofs: string | null; readonly imports?: readonly string[] }): Promise<Introspection | IntrospectionFailure> => {
+    const wanted = request.imports === undefined ? null : new Set(request.imports)
+    const maps = translated.maps.filter((m) => wanted === null || wanted.has(translated.leanModules.get(m.module)!))
+    let read: Introspection | IntrospectionFailure
+    try {
+      read = introspect(tc, target.workspace, { ...request, corpusNames: maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), root: layout.leanRoot })
+    } catch (error) {
+      if (!(error instanceof LeanToolchainError)) throw error
+      read = { failure: lakeCallProblem("the theorem introspection (lake env lean)", error) }
+    }
+    await yieldForSignal(signal)
+    return read
   }
 
   const steps = await runSteps<ExtractedTsir, TranslatedLean, Built>({
@@ -97,30 +121,43 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const problem = target.prepare()
       if (problem !== null) return step("build", "fail", problem.problem, [{ message: problem.problem, lean: null, theorem: null, ts: [] }])
       const failures: ReportFailure[] = []
-      for (const b of target.builds) {
-        let r
+      const graph = translated.leanImports
+      /** Adds the failures of a run, each once: a further run repeats what an earlier one said. */
+      const failed = (run: LeanRun, cwd: string): void => {
+        const known = new Set(failures.map((f) => JSON.stringify(f)))
+        pushAll(failures, lakeFailures(run, cwd, index, layout).filter((f) => !known.has(JSON.stringify(f))))
+      }
+      /** `lake build`, or `null` when it gave no answer (then a failure of the step). */
+      const built = async (cwd: string, targets: readonly string[]): Promise<LeanRun | null> => {
         try {
-          r = tc.buildAsync === undefined ? tc.build(b.cwd, b.targets) : await tc.buildAsync(b.cwd, b.targets, signal === undefined ? {} : { signal })
+          return await lakeBuild(cwd, targets)
         } catch (error) {
           if (signal?.aborted === true || !(error instanceof LeanToolchainError)) throw error
-          const message = lakeCallProblem(`lake build ${b.targets.join(" ")}`, error)
-          failures.push({ message, lean: null, theorem: null, ts: [] })
-          continue
+          failures.push({ message: lakeCallProblem(`lake build ${targets.join(" ")}`, error), lean: null, theorem: null, ts: [] })
+          return null
         }
-        if (r.exit !== 0) pushAll(failures, lakeFailures(r, b.cwd, index, layout))
+      }
+      for (const b of target.builds) {
+        const run = await built(b.cwd, b.targets)
+        if (run !== null && run.exit !== 0) failed(run, b.cwd)
+        if (run === null || graph.size === 0 || !b.targets.includes(layout.leanRoot)) continue
+        // The library's build: what it says of each generated module, whatever became of the others (T-P6-317).
+        modulesBuilt = run.exit === 0
+          ? new Map([...graph.keys()].map((name) => [name, "built"]))
+          : await moduleBuilds(graph, layout.leanRoot, run, (targets) => built(b.cwd, targets), (r) => failed(r, b.cwd))
       }
       const passed = failures.length === 0
-      const detail = `lake build ${target.builds.flatMap((b) => b.targets).join(" ")}: ${passed ? "ok" : `${failures.length} error(s)`}`
-      if (!passed) return step("build", "fail", detail, failures)
+      const detail = `lake build ${target.builds.flatMap((b) => b.targets).join(" ")}: ${passed ? "ok" : `${failures.length} error(s)${modulesBuilt === null ? "" : moduleBuildsDetail(modulesBuilt)}`}`
+      if (!passed) {
+        const ok = [...translated.leanModules.values()].filter((name) => modulesBuilt?.get(name) === "built")
+        if (ok.length === 0) return step("build", "fail", detail, failures)
+        introspection = await introspected(translated, { proofs: null, imports: ok })
+        if ("failure" in introspection) failures.push({ message: `introspection of the built modules failed: ${introspection.failure}`, lean: null, theorem: null, ts: [] })
+        return step("build", "fail", detail, failures)
+      }
       // Theorem introspection (needs the build): computed before the audit so
       // the audit's failures can be located through the theorems.
-      try {
-        introspection = introspect(tc, target.workspace, { proofs: target.proofs, corpusNames: translated.maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), root: layout.leanRoot })
-      } catch (error) {
-        if (!(error instanceof LeanToolchainError)) throw error
-        introspection = { failure: lakeCallProblem("the theorem introspection (lake env lean)", error) }
-      }
-      await yieldForSignal(signal)
+      introspection = await introspected(translated, { proofs: target.proofs })
       return step<Built>("build", "pass", detail, [], { introspection })
     },
     // 4. audit: no forbidden token, no disallowed axiom (the Lean audit).
@@ -184,6 +221,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     maps: translation?.maps ?? [],
     leanModules: translation?.leanModules ?? new Map(),
     audits,
+    moduleBuilds: modulesBuilt,
     introspection,
     refused: steps[0].value === null && translation === null,
   }
