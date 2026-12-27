@@ -172,6 +172,7 @@ Cases:
 - T-P6-398 — The union a value goes to decides its tag: a member with the tags of two unions is refused TSL-E500, and a union told apart by another property TSL-E512
 - T-P6-413 — A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration
 - T-P6-426 — The operand of a spread in a list or in the arguments of a call has no place: a literal with an empty list there is refused TSL-E116, and the entries of a spread map TSL-E512
+- T-P6-438 — An intersection that narrows a field of a record is refused TSL-E108: `Trace & { readonly allowed: true }`
 - T-P6-406 — `Object.freeze` of a literal that holds a list, a `Map` or a `Date` is refused TSL-E305
 
 Found on the way (one line each: the program, what happens, what should happen):
@@ -269,6 +270,7 @@ Cases:
 
 Found on the way (one line each: the program, what happens, what should happen):
 
+- `xs.push(...ys)`, `Math.max(...xs)` and `xs.concat(...[ys])`, and `new Box(...xs)` or `box.add(...xs)` of a class with a rest parameter, are refused TSL-E214 at the spread: only the call of a function packs its arguments into the rest list (T-P6-426). A built-in with a rest parameter and a constructor or a method with one should take a spread too.
 - `Array.from<{ f(v: V): string }>(xs)` with `xs: { f(z: Z): string }[]`, `V = { v: number }`, `Z` a union told apart by a tag `k`: accepted, although the method reads a tag that `V` does not declare (TypeScript compares the parameters of a method both ways). `mayGainKey` (`packages/tsir/src/builtins/external-operands.ts`) asks for the fields of a variant, not for its tag; the same program with an optional key in place of the tag is refused TSL-E214. No false result today: a call of a method a value holds is refused (TSL-E213, TSL-E309). It must be refused, or asked at a flow site, before such a call is translated (found in the review of T-P6-293)
 - `if (n < 0) throw new Error("negative"); return Object.assign({ a: 1 }, { a: n }).a`: refused TSL-E240, because `Object.assign`, `Object.groupBy`, an opaque `Object.fromEntries` and the members of `WeakMap` and the typed arrays have no entry in the table of throws (`THROWS`, `packages/tsir/src/builtins/catalogue.ts`), so each can throw anything. No false result. `Object.assign` of plain records into a fresh plain record throws nothing; its row needs a condition on the target (no setter, no list whose `length` is written) and one on each source (left by T-P6-322).
 - An external inside a `try` that carries an updated local (`let r = 0; try { (1.5).toFixed(200); r += 1 } catch { r += 10 } return r`) is elaborated by Lean with the error type `TslValue × JsNum`: it may throw with any value of `r`, so nothing can be proved of `r` after the catch, and the stand-in externals of the unsound suite never throw there. Writing `(ε := TslValue)` at the call of an external should repair both (not tried).
