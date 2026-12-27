@@ -723,7 +723,7 @@ export interface Tie {
 /** How many times a group of positions of this type is offered to a tie
  * (default: 2 for other leaves, 1 for structures). Numbers weigh most: a
  * number comparison is where a boundary operator differs from its sibling. */
-const GROUP_WEIGHT: Readonly<Record<string, number>> = { num: 4, unknown: 4 }
+const GROUP_WEIGHT: Readonly<Record<string, number>> = { num: 4, unknown: 8 }
 
 /** The share (per 100 cases) of cases with at least one tie. */
 export const TIE_WEIGHT = 75
@@ -859,11 +859,11 @@ function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec
   return out
 }
 
-/** The `n`-th of `slots`; of the values typed `unknown`, every second `n` picks among those at `level` only, if there are any. Most
+/** The `n`-th of `slots`; of the values typed `unknown`, three `n` of four pick among those at `level` only, if there are any. Most
  * values in one are deep in it, but a function reads it from the outside: `xs.includes(x)` meets the elements, a path starts at the root. */
-function half(slots: readonly Slot[], n: number, level: number): Slot {
-  const near = n % 2 === 0 ? slots.filter((s) => s.level === level) : []
-  return near.length === 0 ? slots[n % slots.length]! : near[(n / 2) % near.length]!
+function nearest(slots: readonly Slot[], n: number, level: number): Slot {
+  const near = n % 4 === 3 ? [] : slots.filter((s) => s.level === level)
+  return near.length === 0 ? slots[n % slots.length]! : near[Math.floor(n / 4) % near.length]!
 }
 
 /** Apply `ties` to a COPY of `args` (fast-check keeps the original for
@@ -883,9 +883,9 @@ export function correlate(args: readonly unknown[], params: readonly TsirType[],
     if (choices.length === 0) break
     const group = choices[tie.group % choices.length]!
     const targets = group.filter((s) => !s.pinned)
-    const target = half(targets, tie.target, 0)
+    const target = nearest(targets, tie.target, 0)
     const others = group.filter((s) => s !== target)
-    const source = half(others, tie.source, 1)
+    const source = nearest(others, tie.source, 1)
     const v = source.get()
     const shifted = (): unknown => (typeof v === "number" ? (tie.delta === 0 ? v : v + tie.delta) : structuredClone(v))
     // A broadcast writes leaves only: overwriting nested structures in
@@ -899,7 +899,7 @@ export function correlate(args: readonly unknown[], params: readonly TsirType[],
 
 /** One read of a case (T-P6-412): the `target`-th string of the case becomes the names on a way into one of its plain objects, `steps`
  * deep, a name being chosen by `picks`. `end` says what the last name is: the one on the way, one that is not there, or a literal the
- * module compares with (`"*"`). */
+ * module compares with (`"*"`), after the first name of a path. */
 export interface KeyTie {
   readonly target: number
   readonly holder: number
@@ -938,7 +938,7 @@ export function correlateKeys(args: readonly unknown[], params: readonly TsirTyp
   const separators = (literals?.strings ?? []).filter((s) => isSeparator(s) && s <= "~" && !lasts.includes(s))
   for (const read of reads) {
     const separator = separators[read.pick % separators.length]
-    let at = half(holders, read.holder, 0).get()
+    let at = nearest(holders, read.holder, 0).get()
     const names: string[] = []
     for (const pick of separator === undefined ? read.picks.slice(0, 1) : read.picks) {
       if (!isKeyed(at)) break
@@ -948,7 +948,7 @@ export function correlateKeys(args: readonly unknown[], params: readonly TsirTyp
       at = (at as Record<string, unknown>)[name]
     }
     if (read.end === "missing") names[names.length - 1] += "_"
-    if (read.end === "literal" && lasts.length > 0) names[names.length - 1] = lasts[read.pick % lasts.length]!
+    if (read.end === "literal" && lasts.length > 0) names[separator === undefined ? 0 : Math.max(1, names.length - 1)] = lasts[read.pick % lasts.length]!
     strings[read.target % strings.length]!.set(names.join(separator ?? ""))
   }
   return value
