@@ -4,8 +4,8 @@ title: "A change of the watchdog of the Lean helpers makes 356 test files run ag
 phase: P6
 lane: process
 status: claimed
-owner: obj-O3-375
-claimed_at: 2026-12-27T19:15Z
+owner: obj-O2
+claimed_at: 2026-12-27T19:53Z
 size: M
 priority: normal
 depends_on: []
