@@ -3,7 +3,7 @@ id: T-P6-404
 title: "36 test files can have no key and always run: give each its own processes, folders, clock and repository, so that its result can be reused"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-27T12:55Z
 size: M
@@ -69,7 +69,7 @@ In the records of 9a0308ee4, 39 of 870 test files have no key: 1,734 s of 11,111
 - [x] The handoff lists every file with its seconds, its reason, and what became of it
 - [x] Files and seconds without a key, before and after, measured with the tracer of T-P6-375
 - [x] For each changed test a planted defect that it catches, with the command
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - `tests/generality-proofs-step.test.ts` and the builds of Lean (T-P6-403); the files of T-P6-375, its tests included.
@@ -130,3 +130,6 @@ In the records of 9a0308ee4, 39 of 870 test files have no key: 1,734 s of 11,111
 - 15 mutants: 14 killed. "Only the children of the main thread" survived.
 - Repaired here: a row for a child that another thread of the helper started (it kills that mutant), one line in the comment of both copies of `helper-watch.ts`.
 - Next: the rebase onto main once O5 and T-P6-352 are in, then the gate of §9.2 and the merge.
+
+### 2026-12-27T18:20Z · obj-O3-rev-409 · onto main, status done
+- The verdict is that of obj-O7-rev-404. The only conflict was in the list of `vitest.config.ts`, where `tests/gate.test.ts` had come beside `tests/heavy-guards.test.ts`: both stay.

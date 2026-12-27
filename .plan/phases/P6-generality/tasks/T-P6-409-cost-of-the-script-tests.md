@@ -3,7 +3,7 @@ id: T-P6-409
 title: "The check script-tests of the gate cost 750 processor seconds for 7 changed lines: cut what its test files repeat, and take from a record what did not change"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-27T16:43Z
 size: M
@@ -62,11 +62,11 @@ For the merge 29f15ff60, 7 lines in `scripts/lib/test-reuse.mjs` and one test, `
 4. In a commit of its own, because it ends every record once: a run that removes a file it did not write, outside the repository too, gets no record; nor does one that uses shared memory, semaphores or queues of the system.
 
 ## Acceptance criteria
-- [ ] Before and after per file, in processor seconds, measured the same way, two runs each
-- [ ] The reds of `main` since 2026-12-24, each with what the new rule does
-- [ ] Mutants made by hand show that no changed test is weaker
-- [ ] The commit of item 4 is announced to the coordinator before its merge
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] Before and after per file, in processor seconds, measured the same way, two runs each
+- [x] The reds of `main` since 2026-12-24, each with what the new rule does
+- [x] Mutants made by hand show that no changed test is weaker
+- [x] The commit of item 4 is announced to the coordinator before its merge
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The files of T-P6-404 until it is on `main`: `tests/step-record.test.ts`, `tests/heavy-queue.test.ts`, `vitest.config.ts`.
@@ -110,3 +110,12 @@ Three branches, to be merged in this order, each by itself:
 - Branch 3, count: 165 of the 181 files with a key that remove something were traced with the new rule, all green, none loses its key. The other 16 take over 60 s and were not traced. Limits of a cgroup are not seen; every Node reads them.
 - Mutants by hand: gate.mjs 5 of 5 killed (process group, times, change while it runs); test-reuse.mjs 19, run-check.mjs 7, step-record.mjs 2, test-record.mjs and the tracer 12, all killed. Dropping the comparison of the key in `lookUp` lives in test-reuse.test.ts and is killed by test-record.test.ts.
 - `pnpm check`: left to the sentinel.
+
+### 2026-12-27T18:20Z · obj-O3-rev-409 · review, approved, status done; branch 3 waits
+- Branches 1 and 2 land with T-P6-404. Branch 3 is approved too and lands under this task shortly before the daily run of 2026-12-28, by the order of the coordinator, who knows that it ends every record: `tsl/T-P6-409-key-reviewed`.
+- The rule of the gate: for each of the 299 tracked files of scripts/ and tests/ as the only change, every name that `script-tests` gives is a test file `--tests-only` knows. A file is reused only by its whole key, as in the full check.
+- A red run alone: it is never made green without a green run of vitest over the same files, as before. The other way there is a limit: the load is a mean of one minute, so a short burst below the guard, or changed code that depends on the date (branch 3), can be called red once; the next check asks vitest.
+- Added: a row for `test-record.mjs run` and `run-check.mjs --tests-only` when the only red file does not run again. The row of the queue took either way, by the load.
+- Repaired in branch 3: a run that read a file outside the repository, replaced it and removed it kept a key, over a state it never saw. 14 other ways of removing or moving were right.
+- Branches 1 and 2 end no key of another test file by the shared parts (all 886 compared). Branch 1 ends the records of the 7 check-steps once: `step-record.mjs` is in their hash.
+- 446 tests of the five changed files passed over the three branches together. Mutants: 19 of 19 killed, among them the kept hash of node without its times.
