@@ -1678,7 +1678,7 @@ describe("D-19 (T-TRK-42): PROTOCOL §8.1 shared hubs and the exported list", ()
     const listLines = section81.split("\n").filter((line) => /^`[^`]+`(?: · `[^`]+`)+\.$/.test(line.trim()))
     expect(listLines).toHaveLength(1)
     const listed = [...listLines[0]!.matchAll(/`([^`]+)`/g)].map((match) => match[1])
-    expect(listed).toHaveLength(4)
+    expect(listed).toHaveLength(3)
     expect(HUBS).toEqual(listed)
   })
 
@@ -1768,7 +1768,7 @@ describe("D-19 (T-TRK-42): V11 file-granular touches (PROTOCOL §5.1)", () => {
 })
 
 describe("D-19 (T-TRK-42): shared hubs in eligibility, V8 and V10", () => {
-  const hub = "packages/translate/src/expr.ts"
+  const hub = "packages/translate/src/facade.ts"
   const active = (owner: string) => ({ status: "in-progress", owner, claimed_at: "2026-12-15" })
   const eligibleNow = (root: string) => tasksTrackerSection(renderTasksTracker(loadPlan(root)), "2. Eligible now")
 
@@ -1852,7 +1852,7 @@ describe("T-TRK-43: the split packages/front/src/types.ts is an ordinary file, n
 
   it("is not in HUBS", () => {
     expect(HUBS).not.toContain(types)
-    expect(HUBS).toHaveLength(4)
+    expect(HUBS).toHaveLength(3)
   })
 
   it("V8: two open .tasks tasks both listing it need a depends_on edge", () => {

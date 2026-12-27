@@ -77,7 +77,6 @@ export const REGENERATED = [
  * modules under `packages/front/src/types/`, and a task lists the module it edits. */
 export const HUBS = [
   "packages/front/src/lower/expr.ts",
-  "packages/translate/src/expr.ts",
   "packages/tsir/src/builtins/forms.ts",
   "packages/translate/src/facade.ts",
 ]
