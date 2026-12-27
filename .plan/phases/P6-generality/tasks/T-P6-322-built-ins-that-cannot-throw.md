@@ -11,6 +11,13 @@ priority: normal
 depends_on: [T-P6-277]
 human_gate: null
 touches:
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/drt/mutation.json"
+  - ".reports/tsl/verify/report.json"
+  - "packages/front/test/restricted-on-return.test.ts"
+  - "packages/translate/test/restricted-on-return.test.ts"
+  - "packages/translate/test/fixtures/restricted-on-return/**"
+  - "vitest.config.ts"
   - "features/ts_lean_extract.feature"
   - "features/step-definitions/ExtractSteps.ts"
   - "fixtures/golden/tsir/**"
