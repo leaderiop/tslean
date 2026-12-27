@@ -1,121 +1,102 @@
 /**
- * What a TypeScript or JavaScript file loads when it runs, read from TypeScript's own tokens (T-P6-415): `import` and `export …
- * from` of values, `import()`, `require()`, `createRequire(…)()`, `import x = require()`, and `importActual` / `importMock` of
- * vitest. A comment, a string or a line break between the words changes nothing. An import of types only loads nothing; one of
- * `{ type X }` loads the module, as Node does it. `new URL(…)`, `new Worker(…)` and a module that another process loads are not
- * read.
+ * What the TypeScript and JavaScript files of a repository load when they run, read by TypeScript's own parser (T-P6-415):
+ * `import` and `export … from` of values, `import()`, `require()`, `createRequire(…)()`, `import x = require()`, and
+ * `importActual` / `importMock` of vitest. An import of types only loads nothing; one of `{ type X }` loads the module, as Node
+ * does it. A file with a syntax error is an error, never a shorter list.
+ *
+ * Not read: `new URL(…)`, `new Worker(…)`, a module that another process loads, and a loader that is kept in an object or handed on.
  */
 import { readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { SyntaxKind as K } from "typescript/unstable/ast"
-import { createScanner } from "typescript/unstable/ast/scanner"
+import { createVirtualFileSystem } from "typescript/unstable/fs"
+import { API } from "typescript/unstable/sync"
 
-/** After one of these a `/` divides; after anything else it starts a regular expression. */
-const ENDS_VALUE = new Set([K.Identifier, K.NumericLiteral, K.BigIntLiteral, K.StringLiteral, K.NoSubstitutionTemplateLiteral, K.TemplateTail, K.RegularExpressionLiteral, K.CloseParenToken, K.CloseBracketToken, K.CloseBraceToken, K.ThisKeyword, K.SuperKeyword, K.NullKeyword, K.TrueKeyword, K.FalseKeyword, K.PlusPlusToken, K.MinusMinusToken])
-
-function tokensOf(text) {
-  const scanner = createScanner(true, 0, text)
-  const out = []
-  /** For each open `{`: whether it is the hole of a template. */
-  const open = []
-  /** `x! / 2` divides, `!/x/` does not. */
-  const divides = (i) => ENDS_VALUE.has(out[i]?.kind) || (out[i]?.kind === K.ExclamationToken && ENDS_VALUE.has(out[i - 1]?.kind))
-  for (let kind = scanner.scan(); kind !== K.EndOfFile; kind = scanner.scan()) {
-    if ((kind === K.SlashToken || kind === K.SlashEqualsToken) && !divides(out.length - 1)) kind = scanner.reScanSlashToken()
-    if (kind === K.OpenBraceToken) open.push(false)
-    if (kind === K.TemplateHead) open.push(true)
-    if (kind === K.CloseBraceToken && open.pop() === true) {
-      kind = scanner.reScanTemplateToken(false)
-      if (kind === K.TemplateMiddle) open.push(true)
-    }
-    // The scanner stands still at what is no token here: then this reading of the file is wrong, and nothing is said of it.
-    if (scanner.getTokenEnd() === scanner.getTokenStart()) throw new Error(`cannot be read at line ${text.slice(0, scanner.getTokenStart()).split("\n").length}`)
-    out.push({ kind, value: scanner.getTokenValue(), text: scanner.getTokenText(), at: scanner.getTokenStart() })
+const WRAPPERS = new Set([K.ParenthesizedExpression, K.AsExpression, K.SatisfiesExpression, K.NonNullExpression, K.TypeAssertionExpression])
+/** The expression without parentheses, assertions of type and what stands before a comma. */
+const bare = (node) => {
+  while (node !== undefined) {
+    if (WRAPPERS.has(node.kind)) node = node.expression
+    else if (node.kind === K.BinaryExpression && node.operatorToken.kind === K.CommaToken) node = node.right
+    else break
   }
-  return out
+  return node
 }
 
-/** `{ name, at }` for each module the file loads, `at` the position in the text; `name` is null where it is computed. */
-export function moduleLoads(text) {
-  const tokens = tokensOf(text)
-  const is = (i, ...kinds) => kinds.includes(tokens[i]?.kind)
-  const isName = (i, name) => tokens[i]?.text === name && !is(i, K.StringLiteral, K.NoSubstitutionTemplateLiteral)
-  /** The position after the `)` that closes the `(` at `i`. */
-  const closed = (i) => {
-    let depth = 0
-    do {
-      if (is(i, K.OpenParenToken)) depth += 1
-      if (is(i, K.CloseParenToken)) depth -= 1
-      i += 1
-    } while (depth > 0 && i < tokens.length)
-    return i
-  }
-  const loads = []
-  const add = (i, name) => loads.push({ name, at: tokens[i].at })
-  /** The first argument of the call whose `(` is at `i`: a text, or texts with `+` between them. */
-  const argument = (i) => {
-    let name = ""
-    for (let j = i + 1; is(j, K.StringLiteral, K.NoSubstitutionTemplateLiteral); j += 2) {
-      name += tokens[j].value
-      if (is(j + 1, K.CloseParenToken, K.CommaToken)) return name
-      if (!is(j + 1, K.PlusToken)) return null
-    }
-    return null
-  }
-  /** Where the type arguments of a call end (`importActual<typeof import("./x.ts")>(…)`), or `i` when there are none. */
-  const afterTypes = (i) => {
-    if (!is(i, K.LessThanToken)) return i
-    let depth = 0
-    do {
-      if (is(i, K.LessThanToken)) depth += 1
-      else if (is(i, K.GreaterThanToken)) depth -= 1
-      i = is(i, K.OpenParenToken) ? closed(i) : i + 1
-    } while (depth > 0 && i < tokens.length)
-    return i
-  }
-  /** The names that hold what `createRequire` gave. */
-  const requires = new Set(["require"])
-  for (let i = 0; i < tokens.length; i += 1) {
-    if (isName(i, "createRequire") && is(i + 1, K.OpenParenToken)) {
-      const start = is(i - 1, K.DotToken) ? i - 2 : i
-      if (is(start - 1, K.EqualsToken) && is(start - 2, K.Identifier)) requires.add(tokens[start - 2].text)
-    }
-  }
-  for (let i = 0; i < tokens.length; i += 1) {
-    const member = is(i - 1, K.DotToken, K.QuestionDotToken)
-    if (is(i, K.ImportKeyword) && !member) {
-      if (is(i + 1, K.OpenParenToken)) {
-        // `typeof import("x")`, and `import("x").T` where a type stands, load nothing; only the first can be told from here.
-        if (!is(i - 1, K.TypeOfKeyword)) add(i, argument(i + 1))
-      } else if (is(i + 1, K.StringLiteral)) add(i, tokens[i + 1].value)
-      else if (!is(i + 1, K.DotToken)) from(i)
-    } else if (is(i, K.ExportKeyword) && !member) {
-      if (is(i + 1, K.AsteriskToken, K.OpenBraceToken) || (is(i + 1, K.TypeKeyword) && is(i + 2, K.AsteriskToken, K.OpenBraceToken))) from(i)
-    } else if (tokens[i].kind === K.Identifier || is(i, K.RequireKeyword)) {
-      if (isName(i, "createRequire") && is(i + 1, K.OpenParenToken)) {
-        const next = closed(i + 1)
-        if (is(next, K.OpenParenToken)) add(i, argument(next))
-      } else if (isName(i, "importActual") || isName(i, "importMock")) {
-        const call = afterTypes(i + 1)
-        if (is(call, K.OpenParenToken)) add(i, argument(call))
-      } else if (!member && requires.has(tokens[i].text) && is(i + 1, K.OpenParenToken)) add(i, argument(i + 1))
-    }
-  }
-  return loads
+/** The text that an expression is, or null where only a run knows it. */
+const textOf = (expression) => {
+  const node = bare(expression)
+  if (node?.kind === K.StringLiteral || node?.kind === K.NoSubstitutionTemplateLiteral) return node.text
+  if (node?.kind !== K.BinaryExpression || node.operatorToken.kind !== K.PlusToken) return null
+  const [left, right] = [textOf(node.left), textOf(node.right)]
+  return left === null || right === null ? null : left + right
+}
 
-  /** A declaration `import … from "x"` or `export … from "x"` that starts at `i`; `import x = require("x")` is a `require`. */
-  function from(i) {
-    const type = is(i + 1, K.TypeKeyword) && !is(i + 2, K.FromKeyword, K.CommaToken, K.EqualsToken)
-    let j = type ? i + 2 : i + 1
-    if (type && is(j + 1, K.EqualsToken) && isName(j + 2, "require")) {
-      tokens[j + 2] = { ...tokens[j + 2], kind: K.Unknown }
-      return
+/** The last name of what is called: `f`, `a.f`, `a["f"]`. */
+const nameOf = (callee) =>
+  callee?.kind === K.Identifier ? callee.text : callee?.kind === K.PropertyAccessExpression ? callee.name.text : callee?.kind === K.ElementAccessExpression ? textOf(callee.argumentExpression) : null
+
+const each = (node, visit) => {
+  visit(node)
+  node.forEachChild((child) => {
+    each(child, visit)
+  })
+}
+
+/** `{ name, at }` for each module the source file loads; `name` is null where it is computed. */
+function loadsOf(source) {
+  /** What the file calls `createRequire` and `require`. */
+  const makers = new Set(["createRequire"])
+  const loaders = new Set(["require"])
+  const makes = (node) => node?.kind === K.CallExpression && makers.has(nameOf(bare(node.expression)))
+  const isLoader = (node) => makes(node) || (node?.kind === K.Identifier && loaders.has(node.text))
+  const names = (target, value) => {
+    if (target?.kind !== K.Identifier) return
+    if (makers.has(nameOf(value))) makers.add(target.text)
+    else if (isLoader(value)) loaders.add(target.text)
+  }
+  each(source, (node) => {
+    if (node.kind === K.ImportSpecifier && node.propertyName?.text === "createRequire") makers.add(node.name.text)
+    if (node.kind === K.VariableDeclaration) names(node.name, bare(node.initializer))
+    if (node.kind === K.BinaryExpression && node.operatorToken.kind === K.EqualsToken) names(node.left, bare(node.right))
+  })
+  const loads = []
+  const add = (node, name) => loads.push({ name, at: node.getStart(source) })
+  each(source, (node) => {
+    if (node.kind === K.ImportDeclaration) {
+      if (node.importClause?.phaseModifier !== K.TypeKeyword) add(node, textOf(node.moduleSpecifier))
+    } else if (node.kind === K.ExportDeclaration) {
+      if (node.moduleSpecifier !== undefined && !node.isTypeOnly) add(node, textOf(node.moduleSpecifier))
+    } else if (node.kind === K.ImportEqualsDeclaration) {
+      if (node.moduleReference.kind === K.ExternalModuleReference && !node.isTypeOnly) add(node, textOf(node.moduleReference.expression))
+    } else if (node.kind === K.CallExpression) {
+      const callee = bare(node.expression)
+      const name = nameOf(callee)
+      if (callee.kind === K.ImportKeyword || isLoader(callee) || name === "importActual" || name === "importMock" || (callee.kind === K.PropertyAccessExpression && name === "require" && nameOf(callee.expression) === "module")) add(node, textOf(node.arguments[0]))
     }
-    while (is(j, K.Identifier, K.CommaToken, K.AsteriskToken, K.AsKeyword, K.OpenBraceToken, K.TypeKeyword) || (tokens[j] !== undefined && !is(j, K.FromKeyword, K.EqualsToken, K.SemicolonToken))) {
-      if (is(j, K.OpenBraceToken)) while (j < tokens.length && !is(j, K.CloseBraceToken)) j += 1
-      j += 1
-    }
-    if (is(j, K.FromKeyword) && is(j + 1, K.StringLiteral) && !type) add(i, tokens[j + 1].value)
+  })
+  return loads
+}
+
+/** The loads of each of `texts`, a map from file to text, in one run of the parser. */
+export function moduleLoads(texts) {
+  const names = [...texts.keys()]
+  if (names.length === 0) return new Map()
+  const at = (file) => `/repository/${file}`
+  const config = at("tsconfig.json")
+  const settings = { files: names, compilerOptions: { noLib: true, noResolve: true, types: [], allowJs: true, allowImportingTsExtensions: true, noEmit: true, module: "esnext", target: "esnext" } }
+  const api = new API({ cwd: "/repository", fs: createVirtualFileSystem({ [config]: JSON.stringify(settings), ...Object.fromEntries(names.map((file) => [at(file), texts.get(file)])) }) })
+  try {
+    const { program } = api.updateSnapshot({ openProjects: [config] }).getProject(config)
+    const [broken] = program.getSyntacticDiagnostics()
+    if (broken !== undefined) throw new Error(`${broken.fileName?.slice(at("").length)} cannot be read at line ${texts.get(broken.fileName?.slice(at("").length))?.slice(0, broken.pos).split("\n").length}: ${broken.text}`)
+    return new Map(names.map((file) => {
+      const source = program.getSourceFile(at(file))
+      if (source === undefined) throw new Error(`${file} was not read`)
+      return [file, loadsOf(source)]
+    }))
+  } finally {
+    api.close()
   }
 }
 
@@ -139,24 +120,30 @@ export function loadedFile(root, from, name) {
   return typeof target === "string" ? path.posix.join("packages", own, target) : null
 }
 
-/** What `file` loads, itself included, at any distance: `files`, and `computed`, the places `file:line` whose module name only a
- * run knows. `known` keeps what was read, for the next call. */
-export function loadedBy(root, file, known = new Map()) {
-  const files = new Set([file])
-  const computed = []
-  for (const from of files) {
-    if (!known.has(from)) {
-      const text = /\.[cm]?[jt]s$/.test(from) && isFile(path.join(root, from)) ? readFileSync(path.join(root, from), "utf8") : ""
-      try {
-        known.set(from, moduleLoads(text).map(({ name, at }) => (name === null ? { at: `${from}:${text.slice(0, at).split("\n").length}` } : { file: loadedFile(root, from, name) })))
-      } catch (error) {
-        throw new Error(`${from}: ${error.message}`)
+/** For each of `roots` what it loads, itself included, at any distance: `files`, and `computed`, the places `file:line` whose
+ * module name only a run knows. The parser runs once for each distance, over the files that are new there. */
+export function loadedBy(root, roots) {
+  const known = new Map()
+  for (let next = new Set(roots); next.size > 0;) {
+    const texts = new Map()
+    for (const file of next) {
+      known.set(file, { files: [], computed: [] })
+      if (/\.[cm]?[jt]sx?$/.test(file) && isFile(path.join(root, file))) texts.set(file, readFileSync(path.join(root, file), "utf8"))
+    }
+    next = new Set()
+    for (const [file, loads] of moduleLoads(texts)) {
+      for (const { name, at } of loads) {
+        if (name === null) known.get(file).computed.push(`${file}:${texts.get(file).slice(0, at).split("\n").length}`)
+        const to = name === null ? null : loadedFile(root, file, name)
+        if (to === null) continue
+        known.get(file).files.push(to)
+        if (!known.has(to)) next.add(to)
       }
     }
-    for (const load of known.get(from)) {
-      if (load.at !== undefined) computed.push(load.at)
-      else if (load.file !== null) files.add(load.file)
-    }
   }
-  return { files, computed }
+  return new Map([...roots].map((start) => {
+    const files = new Set([start])
+    for (const file of files) for (const to of known.get(file).files) files.add(to)
+    return [start, { files, computed: [...files].flatMap((file) => known.get(file).computed) }]
+  }))
 }

@@ -506,14 +506,25 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     `const { x } = require("${INDEX}")`, `createRequire(import.meta.url)("${INDEX}")`, `const load = module.createRequire(import.meta.url)\nload("${INDEX}")`,
     `await vi.importActual("${INDEX}")`, `await vi.importActual<typeof import("./x.ts")>("${INDEX}")`,
     `const t = \`a \${await import("${INDEX}")} b\``, `const r = !/["'\`]/.test(s)\nawait import("${INDEX}")`, `const q = x! / 2\nawait import("${INDEX}") // /`,
+    // Where a `/` starts a regular expression and where it divides: a reader that is not a parser loses the load.
+    `if (x) /\`/.test(y)\nawait import("${INDEX}")\nconst z = "\`"`, `while (a) /"/.exec(b); import("${INDEX}")`, `function f() {}\n/\`/.test(s)\nawait import("${INDEX}")\nconst z = "\`"`, `x = {} / 2; import("${INDEX}"); 1 / 2`,
+    ...["from", "type", "of", "get", "async", "string", "x as number", "obj.default", "o.return", "(a)", "b!"].map((value) => `const q = ${value} / 2; import("${INDEX}"); const r = 1 / 2`),
+    `import from, { a } from "${INDEX}"`, `await import(("${INDEX}"))`, `await import("${INDEX}" as string)`, `require?.("${INDEX}")`, `(require)("${INDEX}")`, `(0, require)("${INDEX}")`, `module.require("${INDEX}")`,
+    `createRequire(u)?.("${INDEX}")`, `const r: NodeJS.Require = createRequire(u)\nr("${INDEX}")`, `let r\nr = createRequire(u) as any\nr("${INDEX}")`, `import { createRequire as c } from "node:module"\nc(u)("${INDEX}")`, `await vi["importActual"]("${INDEX}")`,
   ])("L7 sees: %s", (text) => {
     expect(gate(tree({ "packages/translate/test/t.test.ts": `${text}\n` })).stderr).toMatch(/packages\/translate\/test\/t\.test\.ts: L7 loads/)
   })
   it.each([
     `import type { X } from "${INDEX}"`, `export type { X } from "${INDEX}"`, `import type * as x from "${INDEX}"`, `import type x = require("${INDEX}")`, `type X = typeof import("${INDEX}")`,
     `// import "${INDEX}"`, `/* import("${INDEX}") */`, `const s = 'import "${INDEX}"'`, `const s = \`import("${INDEX}")\``, `loader.require("${INDEX}")`,
+    `let x: import("${INDEX}").T`, `class A { require(x) {} }\nconst s = "${INDEX}"`,
   ])("L7: this loads nothing: %s", (text) => {
     expect(gate(tree({ "packages/translate/test/t.test.ts": `${text}\n` })).stderr).not.toContain("L7")
+  })
+  it("a file with a syntax error stops the gate, with its name and line", () => {
+    const r = gate(tree({ "packages/translate/test/t.test.ts": `const s = 1\nconst t = \`never closed\nawait import("${INDEX}")\n` }))
+    expect(r.code).toBe(1)
+    expect(r.stderr).toMatch(/packages\/translate\/test\/t\.test\.ts cannot be read at line \d+: /)
   })
   it("L6: a door may not load a module by a name that only a run knows", () => {
     for (const load of ["await import(name)", "await import(`./${name}.ts`)", "require(name)", "createRequire(import.meta.url)(name)"]) {

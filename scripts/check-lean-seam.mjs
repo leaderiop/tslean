@@ -31,7 +31,8 @@
  *            test the scripts, which use `index.ts`. Nor is an `import()` of a
  *            computed name, with which many tests load the fixture they run.
  *
- * L6 and L7 read TypeScript's own tokens (`lib/module-loads.mjs`); the other
+ * L6 and L7 use TypeScript's parser (`lib/module-loads.mjs`), and a file with a
+ * syntax error stops them; the other
  * rules read patterns in the text.
  *
  * Scans the tracked and untracked-but-not-ignored `.ts/.mts/.mjs/.js/.cjs`
@@ -181,17 +182,19 @@ export function findViolations(root, files) {
 
 /** L6 and L7, over what each file loads when it runs. */
 function loadedTooMuch(root, files) {
-  const known = new Map()
+  const door = (name) => `${MODULE_DIR}/${name}`
+  const tests = files.filter((name) => isForeignTest(name) && name.endsWith(".test.ts"))
+  const loads = loadedBy(root, [...[...DOORS.keys()].map(door), ...tests])
   const violations = []
-  for (const [door, allowed] of DOORS) {
-    const { files: all, computed } = loadedBy(root, `${MODULE_DIR}/${door}`, known)
-    const loaded = [...all].map((file) => path.posix.relative(MODULE_DIR, file)).filter((file) => file !== door)
-    for (const at of computed) violations.push(`${at}: L6 loads a module whose name only a run knows, so nobody can say what ${door} loads; write the name as a text`)
-    for (const file of loaded.filter((name) => !allowed.includes(name))) violations.push(`${MODULE_DIR}/${door}: L6 loads ${file}; every test that uses this door would run again after a change of it`)
-    if (existsSync(path.join(root, MODULE_DIR, door))) for (const file of allowed.filter((name) => !loaded.includes(name))) violations.push(`${MODULE_DIR}/${door}: L6 does not load ${file} any more; take it off the list in DOORS`)
+  for (const [name, allowed] of DOORS) {
+    const { files: all, computed } = loads.get(door(name))
+    const loaded = [...all].map((file) => path.posix.relative(MODULE_DIR, file)).filter((file) => file !== name)
+    for (const at of computed) violations.push(`${at}: L6 loads a module whose name only a run knows, so nobody can say what ${name} loads; write the name as a text`)
+    for (const file of loaded.filter((one) => !allowed.includes(one))) violations.push(`${door(name)}: L6 loads ${file}; every test that uses this door would run again after a change of it`)
+    if (existsSync(path.join(root, door(name)))) for (const file of allowed.filter((one) => !loaded.includes(one))) violations.push(`${door(name)}: L6 does not load ${file} any more; take it off the list in DOORS`)
   }
-  for (const file of files.filter((name) => isForeignTest(name) && name.endsWith(".test.ts"))) {
-    const watched = loadedBy(root, file, known).files.has(WATCHDOG)
+  for (const file of tests) {
+    const watched = loads.get(file).files.has(WATCHDOG)
     if (watched && !WATCHED_TESTS.has(file)) violations.push(`${file}: L7 loads ${WATCHDOG}, so it runs again after each change of it; start Lean through ${MODULE_DIR}/start.ts`)
     if (!watched && WATCHED_TESTS.has(file)) violations.push(`${file}: L7 does not load ${WATCHDOG} any more; take it off WATCHED_TESTS`)
   }

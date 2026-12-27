@@ -166,9 +166,10 @@ describe("one input changed on its own is a miss", () => {
       ...["lean-probe.ts", "lean-probe-cache.ts"].map((f) => `packages/translate/test/support/${f}`),
       ...["adapter.ts", "diagnostics.ts", "discovery.ts", "lakefile.ts", "start.ts"].map((f) => `packages/cli/src/lean/${f}`),
     ])
-    // `harnessFiles` reads the imports with one expression; TypeScript's own tokens give the same files.
-    const { loadedBy } = (await import(join(REPO, "scripts/lib/module-loads.mjs"))) as { loadedBy: (root: string, file: string) => { readonly files: ReadonlySet<string> } }
-    expect(names.slice(2)).toEqual([...loadedBy(REPO, "packages/cli/src/lean/start.ts").files].sort())
+    // `harnessFiles` reads the imports with one expression; TypeScript's parser gives the same files.
+    const { loadedBy } = (await import(join(REPO, "scripts/lib/module-loads.mjs"))) as { loadedBy: (root: string, roots: readonly string[]) => ReadonlyMap<string, { readonly files: ReadonlySet<string> }> }
+    const start = "packages/cli/src/lean/start.ts"
+    expect(names.slice(2)).toEqual([...loadedBy(REPO, [start]).get(start)!.files].sort())
     write("harness.ts", "a")
     const key = () => probeKey(request(), {}, [join(dir, "harness.ts")])
     const before = key()

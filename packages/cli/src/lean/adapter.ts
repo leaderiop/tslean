@@ -38,7 +38,9 @@ export interface LeanRun {
 export interface LeanToolchain {
   /** `process:<lake path>` | `recorded:<scenario>` | `recording:…` | `checking:…`. */
   readonly id: string
-  /** `lake build <targets…>` in `workspace`. A failing build is data (exit 1 to 128), never an exception. */
+  /** `lake build <targets…>` in `workspace`. A failing build is data (exit 1 to 128), never an exception.
+   * That holds for a `lean` that a signal ended during the build too: lake then exits 1 and prints `error: Lean exited with
+   * code 137`. So a test that expects a build to fail asks for the error it means, not only for a code other than 0. */
   build(workspace: string, targets: readonly string[]): LeanRun
   /** `lake env lean <tmp>/<program.file>` in `workspace`. The temp directory is private to the call and removed
    * afterwards; every occurrence of it in the output is replaced by `<${program.name}>`. */
