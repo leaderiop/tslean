@@ -13,6 +13,13 @@ human_gate: null
 touches:
   - "packages/front/src/project.ts"
   - "packages/front/src/tsapi.ts"
+  - "packages/front/test/support/kept-checker.ts"
+  - "packages/front/test/support/whole-stack.ts"
+  - "packages/front/test/internal-error-sweep.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/lower-panic-fixtures.test.ts"
+  - "packages/front/test/front-hygiene.test.ts"
+  - "scripts/check-front-hygiene.mjs"
   - "packages/front/test/refused-enum-member-names.test.ts"
   - "packages/front/test/library-container-names.test.ts"
   - "packages/front/test/result-annotated-variant.test.ts"
