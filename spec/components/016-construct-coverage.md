@@ -129,7 +129,7 @@ operand, and an absent `o` fails too.
 | `OptionalType` | modelled | option wrapping |
 | `RestType` | refused (TSL-E115) | TSL-E115 — rest members in tuples |
 | `UnionType` | modelled | string-literal unions → enum; one-sided undefined/null → option; both null and undefined with another member → the option whose `none` is `both` (T-P6-56; an optional field that also admits null, or a nil beneath the option's nils → TSL-E123); discriminated unions; primitive members and the ES-lib `Date` (`string \| Date`) → a `typeofUnion` with a `Date` member (T-P6-57, EL-COMP-005 §3); one record beside primitive members, a `Date` or both (`string \| Options`) → a `typeofUnion` with a record member (T-P6-108), string and number literals included (T-P6-109); string literals beside `string & {}` → `str`; otherwise TSL-E103 |
-| `IntersectionType` | modelled or refused | object merges → record; a brand on `string` (T-P6-71) and `string & {}` (T-P6-109) → `str`; other non-object members refuse TSL-E108 |
+| `IntersectionType` | modelled or refused | object merges → record, where a field that the members type differently has the narrower type, and none refuses TSL-E108 (T-P6-438); a brand on `string` (T-P6-71) and `string & {}` (T-P6-109) → `str`; other non-object members refuse TSL-E108 |
 | `ConditionalType` | refused (TSL-E105) | TSL-E105 — unresolved conditional types |
 | `InferType` | refused (TSL-E105) | TSL-E105 — infer types |
 | `ParenthesizedType` | modelled | transparent |
