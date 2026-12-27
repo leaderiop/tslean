@@ -11,6 +11,15 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "packages/translate/test/unknown-holder-loop.test.ts"
+  - "packages/translate/test/taken-nilable-elements.test.ts"
+  - "packages/translate/test/splice-rebinding.test.ts"
+  - "packages/translate/test/local-builder-rebinding.test.ts"
+  - "packages/translate/test/lambda-result-exactness.test.ts"
+  - "packages/translate/test/fresh-shapes.test.ts"
+  - "packages/translate/test/flatmap-result.test.ts"
+  - "packages/translate/test/external-lossy-arguments.test.ts"
+  - "packages/translate/test/collection-constructors.test.ts"
   - "packages/translate/test/recorded/**"
   - "fixtures/golden/tsir/apps__field-path-project.tsir.json"
   - "fixtures/golden/tsir/apps__json-parse.tsir.json"
