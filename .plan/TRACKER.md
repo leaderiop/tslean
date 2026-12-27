@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 194 |
-| `claimed` | 39 |
+| `todo` | 193 |
+| `claimed` | 40 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -895,7 +895,7 @@ Sizes: S = 424, M = 380, L = 147 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-419](phases/P6-generality/tasks/T-P6-419-the-audit-costs-what-it-audits.md) | The kernel audit takes 6 s for a project with no declarations to replay, paid by every ts-lean verify: it costs what it audits, and finds exactly what it finds today | process | M |  | — |  | `claimed` | obj-O2 |
 | [T-P6-420](phases/P6-generality/tasks/T-P6-420-where-the-tracer-spends-its-time.md) | A run under the tracer takes about twice as long (28.8 s against 14.9 s for one verify): measure where the time goes, before any repair | process | S |  | — |  | `todo` | — |
 | [T-P6-421](phases/P6-generality/tasks/T-P6-421-an-object-without-a-prototype.md) | `"toString" in v` of an `unknown` value is `true` in Lean and `false` in Node for `Object.create(null)`, and no assumption says so | front | L | ★ | T-P6-412, T-P6-423 |  | `claimed` | obj-O9 |
-| [T-P6-422](phases/P6-generality/tasks/T-P6-422-the-oracle-is-linked-in-one-move.md) | Two checks at once can meet an oracle that is being linked: a drt run was red once while the oracle was linked again; the oracle appears whole or not at all | process | S |  | — |  | `todo` | — |
+| [T-P6-422](phases/P6-generality/tasks/T-P6-422-the-oracle-is-linked-in-one-move.md) | Two checks at once can meet an oracle that is being linked: a drt run was red once while the oracle was linked again; the oracle appears whole or not at all | process | S |  | — |  | `claimed` | obj-O3-375 |
 | [T-P6-423](phases/P6-generality/tasks/T-P6-423-group-by-has-no-prototype.md) | `"toString" in v` of what `Object.groupBy` makes was proven `true`, and Node answers `false` | front | M | ★ | — |  | `claimed` | obj-O9 |
 | [T-P6-424](phases/P6-generality/tasks/T-P6-424-the-audited-library-is-not-replayed-again.md) | Every audit replays the 3,756 declarations of TsLean through the kernel again: a library that is the audited one, byte for byte, is taken over, and the report says so | process | M |  | T-P6-419 |  | `todo` | — |
 | [T-P6-425](phases/P6-generality/tasks/T-P6-425-one-absence-for-the-other.md) | `(s as string \| null) === null` of a `string \| undefined` was proven `true`, and Node answers `false` | front | S | ★ | — |  | `claimed` | obj-O1 |

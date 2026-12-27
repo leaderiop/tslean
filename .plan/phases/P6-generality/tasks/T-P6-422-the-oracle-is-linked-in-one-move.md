@@ -3,9 +3,9 @@ id: T-P6-422
 title: "Two checks at once can meet an oracle that is being linked: a drt run was red once while the oracle was linked again; the oracle appears whole or not at all"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3-375
+claimed_at: 2026-12-27T20:47Z
 size: S
 priority: normal
 depends_on: []
