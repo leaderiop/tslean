@@ -4,7 +4,7 @@ title: "A modelled built-in counts as one that may throw anything: `out.push(x)`
 phase: P6
 lane: front
 status: claimed
-owner: wf200-impl-T-P6-322
+owner: obj-O9
 claimed_at: 2026-12-27T03:06:48+01:00
 size: M
 priority: normal
@@ -113,3 +113,7 @@ What each built-in can throw is a fact of its catalogue row, taken from the stan
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T09:53Z · obj-O9 · claimed → claimed
+- Did: takes the task over from wf200-impl-T-P6-322, which a usage limit stopped and which does not come back. Branch `tsl/T-P6-322-built-ins-that-cannot-throw` at dffd43da1 is kept, with its worktree.
+- Next: rebase onto `main` (T-P6-361, T-P6-360, T-P6-372 moved the modules), finish the evidence, review.

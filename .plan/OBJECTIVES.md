@@ -2,7 +2,7 @@
 
 > Since 2026-12-26 the work of P6 is organised by **objective**, not by single task ([D-34](../.tasks/decisions/D-34-work-by-objective.md), rules in PROTOCOL §16). The task files stay as the record of each known case, with its example and its acceptance criteria. The status of a case is in its task file and in [TRACKER.md](TRACKER.md), never here. The phases P9 to P15 are objectives already.
 >
-> **Who does a case.** Eight cases were given to agents of older waves before the objectives existed, and stay with them until those agents return: T-P6-277 (wf196), T-P6-361 and T-P6-375 (wf198), T-P6-391, T-P6-392 and T-P6-393 (wf199), T-P6-317 and T-P6-322 (wf200). The owner of an objective does not take them. Every other open case belongs to the owner of its objective.
+> **Who does a case.** Seven cases were given to agents of older waves before the objectives existed, and stay with them until those agents return: T-P6-277 (wf196), T-P6-361 and T-P6-375 (wf198), T-P6-391, T-P6-392 and T-P6-393 (wf199), T-P6-317 (wf200). The owner of an objective does not take them. Every other open case belongs to the owner of its objective.
 
 ## O1 — No false result
 
