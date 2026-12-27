@@ -51,3 +51,9 @@ What Lean proves about a key read of a dictionary from outside rests on an assum
 - An `in` of an `unknown` value: T-P6-421.
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T21:31Z · obj-O9 · the count, before the choice
+- 0 reads by key in what the front extracts of the corpus (191 functions), qadi (75), tempo (58), std-semver (13), compare-versions (4) and zod (3); luxon is refused as a project. So 0 entries for each solution. This says little today: qadi has about 30 `Record<string`, and no function that reads one by key is extracted yet. Count again when more of qadi is.
+- 393 fixtures of the tests (13,569 functions): 39 entries with one per read; 58 with one per value, 25 of them from calls of `Effect`, to be shown false alarms one by one; 33 without those, one for each declaration. No value there gets to both an `in` and a read by key.
+- Choice, agreed with the coordinator: one entry per value from outside, joined with `a:prototype` of T-P6-421. Two commits: the entry first, with the false alarms, then the calls of `Effect`.
+- `d["toString"]` and the other 11 names of `Object.prototype`: Node answers the inherited member, the model stops (`JsMap.ownGetM`, run in Lean). No false value.

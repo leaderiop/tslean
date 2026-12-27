@@ -26,6 +26,7 @@ Cases:
 - T-P6-395 — `JSON.stringify` of a class instance held at a plain type ignores its `toJSON`: a false equality is proved
 - T-P6-407 — A number, a depth or a member name is read off a literal type, which a cast or a type predicate can claim of any other value
 - T-P6-421 — `"toString" in v` of an `unknown` value is `true` in Lean and `false` in Node for `Object.create(null)`, and no assumption says so
+- T-P6-434 — One corpus function per question to an `unknown` value, so that Node and Lean are compared on each
 - T-P6-432 — `d["x"]` of a dictionary from outside is proven `undefined` when `d` has no own key `x`, and Node reads it from the prototype of `Object.create({ x: 1 })`; no assumption says so
 - T-P6-423 — `"toString" in v` of what `Object.groupBy` makes was proven `true`, and Node answers `false`
 - T-P6-425 — `(s as string | null) === null` of a `string | undefined` was proven `true`, and Node answers `false`

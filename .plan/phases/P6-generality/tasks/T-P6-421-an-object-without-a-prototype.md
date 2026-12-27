@@ -11,20 +11,8 @@ priority: critical-path
 depends_on: [T-P6-412, T-P6-423]
 human_gate: null
 touches:
-  - ".reports/tsl/drt/ceilings.json"
-  - ".reports/tsl/drt/divergences.json"
-  - ".reports/tsl/drt/mutation.json"
-  - ".reports/tsl/drt/pr.json"
-  - ".reports/tsl/verify/report.json"
-  - "fixtures/README.md"
-  - "fixtures/apps/unknown-questions.ts"
-  - "fixtures/golden/tsir/**"
-  - "lean/TsLeanCorpus.lean"
-  - "lean/TsLeanCorpus/**"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/function-input-register.test.ts"
-  - "packages/cli/test/golden/corpus.report.digest.json"
-  - "packages/cli/test/verify.test.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/src/no-prototype.ts"
   - "packages/front/test/fixtures/no-prototype-package/**"
@@ -33,11 +21,7 @@ touches:
   - "packages/front/test/no-prototype.test.ts"
   - "packages/translate/test/fixtures/unknown-prototype/**"
   - "packages/translate/test/recorded/**"
-  - "packages/translate/test/sourcemap.test.ts"
   - "packages/translate/test/unknown-prototype.test.ts"
-  - "packages/tsir/test/form-migration.test.ts"
-  - "scripts/drt-mutation.mjs"
-  - "scripts/run-check.mjs"
   - "spec/README.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/013-tsl-report.md"
@@ -70,7 +54,7 @@ Nothing TSLean proves about `k in v` of an `unknown` value is false of the progr
 4. Where does a class instance go today, `obj` or `other`: in the model, in the codec, in the front.
 5. Every other question to an `unknown` that depends on the prototype, if TSLean accepts it, with its answer here: `for in`, `Object.keys`, spread, `==`, `String(v)`, a template literal, `instanceof`, `Array.isArray` of a proxy. `Object.hasOwn(v, k)` agrees with Node; `d[k]` of a dictionary is a model failure for a name of `Object.prototype`.
 
-6. A corpus module with one exported function per question TSLean accepts of an `unknown` (`typeof`, `=== null`, `=== undefined`, `Array.isArray`, `in`, `Object.hasOwn`, a read behind its guard, truthiness, `Object.keys`, length, equality), so that Node and Lean are compared on each. The 28 defects of the model that the review of T-P6-412 made are then all found, 7 of which no corpus function shows today; where `packages/drt/test/unknown-carrier.test.ts` has the row already, name it.
+Instruction 6, a corpus module with one function per question, is T-P6-434 since 2026-12-27T21:31Z.
 
 ## Acceptance criteria
 - [ ] The two new test files → exit 0, red before the change
@@ -81,7 +65,25 @@ Nothing TSLean proves about `k in v` of an `unknown` value is false of the progr
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
+- One corpus function per question to an `unknown`, and the new mutants of the model: T-P6-434.
+- A read by key of a dictionary from outside: T-P6-432.
 - A model that knows the prototype of an object.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T21:31Z · obj-O9 · plan amendment (PROTOCOL §6.3)
+- Instruction 6 and its touches went to T-P6-434, so that the assumption can land without it. The status is unchanged.
+
+### 2026-12-27T21:31Z · obj-O9 · claimed → claimed (ready for review; the reviewer sets `done`)
+- Did: each value from outside that can get to an `in` of an `unknown` value has one `external` assumption, `a:prototype.<name>.<n>`, of the declaration it comes into; the note names every such `in` (`packages/front/src/no-prototype.ts`, called in `extract.ts`; `verify.ts` reads the id). Nothing more is refused by it. Rule: EL-COMP-007 §10 and EL-COMP-013 §3 and §4 (CCR-EL-460).
+- Acceptance: on 09abf4ae3, the base before the last rebase, with the same code: `node scripts/record-tsir.mjs --check` exit 0, 427 recordings; the TSIR goldens and the Lean corpus `--check` exit 0, unchanged; typecheck exit 0; 11 related test files, 536 tests, exit 0. On dc38207c9: the two front files and the mutation scope, 72 tests, exit 0. No whole suite and no `pnpm check` by the author.
+- Tree: branch `tsl/T-P6-421-outside`, dc38207c9 on 3d67a052d; the reviewer's branch `tsl/T-P6-421-outside-review` carries it on, with one row more.
+- Baseline-only: no
+- Probes: 19 mutants by hand, 3 of them killed only after rows were added; 4 more on the row of the package, killed. In nine programs Lean proves the statement, Node contradicts it for `Object.create(null)` or `Object.create({ x: 1 })`, and the entry is there.
+- Regenerated artifacts: recorded TSIR; no golden, no corpus report, no digest
+- Flakes: none seen
+- Evidence: 3c729a9b0, 08e33b0df, ccce48e50 (as rebased by the reviewer on f90865645)
+- Deviations: 1. What a call without a body is given is taken to get to every other such call, so an entry can name an `in` the value never gets to. T-P6-432 takes that away for the calls of `Effect` that have a model. 2. The package of `no-prototype-package.test.ts` is one written for the test: `js-yaml` (no types) and the headers of `effect` are refused before the rule.
+- Open: T-P6-432 (`d["x"]` of a dictionary from outside has no entry); T-P6-434.
+- Next: after each rebase `node scripts/record-tsir.mjs --check`, then the four test files under `touches`.
