@@ -101,7 +101,7 @@ describe("a function of the module, read or called at another type than it is de
     const { functions, constants } = modules.find((m) => m.path === VOIDS)!
     const names = [...functions, ...constants].map((d) => d.name).filter((name) => /^(read|kept)/.test(name))
     const reads = names.filter((name) => name.startsWith("read"))
-    expect([reads.length, names.length - reads.length]).toEqual([73, 52])
+    expect([reads.length, names.length - reads.length]).toEqual([74, 52])
     expect([...refused.keys()].sort()).toEqual([...reads, "isTrue__void"].sort())
     for (const [name, d] of refused) {
       if (name === "readTested") continue // it calls `isTrue` of a `void`

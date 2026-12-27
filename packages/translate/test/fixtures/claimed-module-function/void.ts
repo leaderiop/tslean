@@ -115,6 +115,7 @@ export function readIncludes(xs: readonly void[]): boolean { return xs.includes(
 export function readJoin(xs: readonly void[]): string { return xs.join() }
 export function readFlatMap(xs: readonly number[]): number { return xs.flatMap(log).length }
 export function readConcat(xs: void[]): number { return xs.concat(log(1)).length }
+export function readRaw(n: number): string { const v = log(n); return String.raw({ raw: ["a", "b"] }, v) }
 
 // ---- Dropped, held, or known. ----
 export function keptDropped(): number { log(1); farLog(2); return 1 }
