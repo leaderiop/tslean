@@ -128,11 +128,14 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
   it("no key: a file outside the repository that is removed or moved away; what the run made there may go", () => {
     const outside = path.join(dir, "outside")
     const given = () => (rmSync(outside, { recursive: true, force: true }), mkdirSync(outside), writeFileSync(path.join(outside, "given"), "1\n"))
-    for (const script of ['rm "$OUTSIDE/given"', 'mv "$OUTSIDE/given" "$OWN/x"']) {
+    const replaced = ['echo x > "$OUTSIDE/given"; rm "$OUTSIDE/given"', 'echo x > "$OUTSIDE/given"; mv "$OUTSIDE/given" "$OWN/x"', 'echo x > "$OWN/x"; mv "$OWN/x" "$OUTSIDE/given"; rm "$OUTSIDE/given"']
+    for (const script of ['rm "$OUTSIDE/given"', 'mv "$OUTSIDE/given" "$OWN/x"', ...replaced]) {
       given()
       expect(trace(`cat "$OUTSIDE/given"; ${script}`, { env: { OUTSIDE: outside } }), script).toMatchObject({ status: 0, none: "removes a file it did not write" })
     }
     given()
+    // It asks first whether its own file is there.
+    expect(trace('test -e "$OUTSIDE/lock" || echo x > "$OUTSIDE/lock"; cat "$OUTSIDE/lock"; rm "$OUTSIDE/lock"', { env: { OUTSIDE: outside } })).toMatchObject({ status: 0, none: null })
     expect(trace('echo x > "$OUTSIDE/new"; mkdir "$OUTSIDE/d"; rm -r "$OUTSIDE/new" "$OUTSIDE/d"; cat "$OUTSIDE/given"', { env: { OUTSIDE: outside } })).toMatchObject({ status: 0, none: null })
     // The kept answers of Lean are named by a hash of their inputs; a run that keeps one more may drop an old one.
     expect(readLog(Buffer.from(["u", "0", "/tools/old", "", ""].join("\0")), { root, tools: ["/tools"] }).none).toBeNull()

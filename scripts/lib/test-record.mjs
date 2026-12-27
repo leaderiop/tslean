@@ -288,8 +288,10 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
       if (dir === path.dirname(dir)) return false
     }
   }
+  /** What a look found before the run wrote it: it stays an input when the run replaces it. */
+  const found = new Set()
   /** Was it there before the run, and an input? At the end, when its state is taken, a removed one looks like one that never was. */
-  const isGiven = (file) => !isOwn(file) && !under(file, `${root}/.lake`) && !tools.some((dir) => under(file, dir))
+  const isGiven = (file) => (found.has(file) || !isOwn(file)) && !under(file, `${root}/.lake`) && !tools.some((dir) => under(file, dir))
   const look = (file, into = looks) => {
     if (isOwn(file)) return
     if (file === "/proc" && into === lists) reasons.add("lists the processes of the machine")
@@ -327,6 +329,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
     }
     const file = path.normalize(first).replace(/(.)\/$/, "$1")
     const end = second === "" ? null : path.normalize(second)
+    if ("rslix".includes(operation) && error === "0" && !isOwn(file)) found.add(file)
     // Whether something was there. Not of a change (rename, removal), whose error may be about the other path.
     if ("rslix".includes(operation) && ["0", String(os.constants.errno.ENOENT)].includes(error) && under(file, root) && !isOwn(file)) {
       const name = file.slice(root.length + 1)
