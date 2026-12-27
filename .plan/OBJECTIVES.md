@@ -80,6 +80,7 @@ Cases:
 - T-P6-409 — the check `script-tests` of the gate costs 750 processor seconds for 7 changed lines: cut what its files repeat, and use the records
 - T-P6-414 — one command takes and releases the lock over `main`; the shell that every agent wrote left one behind
 - T-P6-415 — a change of the watchdog of the Lean helpers makes 356 test files run again: only who keeps a helper loads it
+- T-P6-416 — the tests of our own tools declare what they need, and the run that gives a key proves it
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `node scripts/record-tsir.mjs <test file>` left a recording at the old TSIR version in place (`record-narrowing-once`, tsir/0.18 after the rebase over tsir/0.19); only `--check` reported it, and it was made again after the file had been deleted by hand. It should record again what `--check` calls stale.
