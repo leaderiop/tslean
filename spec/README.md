@@ -5,8 +5,9 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-00 |
-> | Revision       | 1.441 |
+> | Revision       | 1.442 |
 > | Effective Date | 2026-10-07 |
+> | Change History | 1.442 (2026-12-27): CCR-EL-433 — T-P6-344, and CCR-EL-434 — T-P6-299 (TSL-C3; EL-COMP-007 revision 1.51 §4a, §6): what a library call builds of what the program writes in it is known as if it were written in place, by a fact of the built-in catalogue, so a list built by a callback of `map` may flow into records with no tag; and `return Object.freeze(out)`, `Object.seal` and `Object.preventExtensions` move a local builder out as `return out` does, with a result that the caller cannot write where Node throws. Tests: `packages/{front,translate}/test/{callback-built-list,restricted-on-return}.test.ts`. |
 > | Change History | 1.441 (2026-12-27): CCR-EL-450 — T-P6-405 (ADR-EL-014; EL-COMP-009 revision 1.42 §8.3): a block of a shared worker by a timer that an earlier call left behind is a runner fault, also when it costs the next case its first answer. The re-run gave the case an answer and the gate passed. No encoding and no report key changes. |
 > | Change History | 1.440 (2026-12-27): CCR-EL-447 — T-P6-408 (ADR-EL-014, TSL-S3; EL-COMP-009 revision 1.41 §8.5, §8.6; EL-BEH-006 revision 1.6) bounds what a function that never ends costs the DRT gate. Each case without an answer waited 5 s and then 30 s; 200 of them held a process for two hours. After three confirmed ones the others get 0.5 s, and the report counts and explains those that had no answer. The limit of the oracle is processor time, so the load of the machine changes no verdict. The outside pin fails on a declaration with more such cases than it has. `ts-lean drt --full-limits` gives every case the full time. |
 > | Change History | 1.439 (2026-12-27): CCR-EL-449 — T-P6-402 (TSL-S3; ADR-EL-014; D-35; EL-COMP-009 revision 1.40 §8.7): a run of the DRT harness mutation check gets a copy of the TSIR goldens without the assumptions, and the key of a result is made of that copy. A changed assumption made nearly every result stale, and no run evaluates one. |

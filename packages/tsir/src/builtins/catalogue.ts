@@ -20,6 +20,16 @@ export interface ValueArgFlow {
   readonly into: FlowTarget
   readonly spread?: "arrayOrElement"
 }
+/** Where some of the elements of the container a call allocates come from (T-P6-344). A Map's elements are its entries, as its
+ * iteration gives them. `spread`: each is opened one level, an array (or tuple) giving its elements and any other value itself.
+ *
+ * - `elementsOf`: the elements of the receiver, or of the argument at that position. Where the call has the argument
+ *   `through`, what that callback returns for them stands in their place. Where it has the argument `unless`, the row says
+ *   nothing of the elements (`flat(depth)`).
+ * - `arg`: the argument there, and every later one, is itself an element. */
+export type ElementSource =
+  | { readonly elementsOf: "receiver" | number; readonly through?: number; readonly unless?: number; readonly spread?: "arrayOrElement" }
+  | { readonly arg: number; readonly spread?: "arrayOrElement" }
 export type BuiltinError = "TypeError" | "RangeError" | "SyntaxError"
 export type ThrowRule =
   | { readonly k: "never" }
@@ -43,6 +53,9 @@ export interface BuiltinFacts {
   readonly membership: "sameValueZero" | "strict" | null
   readonly callbacks: readonly CallbackFlow[]
   readonly valueArgs: readonly ValueArgFlow[]
+  /** Every source of an element of the result, for a call that allocates it ({@link ElementSource}). Empty: the elements are
+   * known by their type alone. */
+  readonly elements: readonly ElementSource[]
   readonly callbacksRunSynchronously: boolean
   readonly realm: "refused" | null
   /** The member's update of an owned local builder is a rebinding of the local (T-P2-31, spec 007 §4a; {@link LOCAL_BUILDER_MEMBERS}).
@@ -84,6 +97,7 @@ const DEFAULT_FACTS: BuiltinFacts = {
   membership: null,
   callbacks: [],
   valueArgs: [],
+  elements: [],
   callbacksRunSynchronously: true,
   realm: null,
   rebinds: null,
@@ -393,6 +407,29 @@ for (const owner of ["ReadonlyArray"] as const) CALLBACKS.set(owner, CALLBACKS.g
 for (const owner of ["ReadonlyMap"] as const) CALLBACKS.set(owner, CALLBACKS.get("Map")!)
 for (const owner of ["ReadonlySet"] as const) CALLBACKS.set(owner, CALLBACKS.get("Set")!)
 
+/** Where the elements of a new container come from (ECMA-262 §23.1.3, §23.1.2, §24.1.1.1): the members that build one of the
+ * values they are given. A member that changes its receiver in place (`fill`, `sort`, `Map#set`) is none: its result is what
+ * the receiver holds after the write. */
+const ELEMENTS = new Map<string, ReadonlyMap<string, readonly ElementSource[]>>([
+  [
+    "Array",
+    new Map<string, readonly ElementSource[]>([
+      ...["filter", "slice", "toReversed", "toSorted"].map((member) => [member, [{ elementsOf: "receiver" }]] as const),
+      ["map", [{ elementsOf: "receiver", through: 0 }]],
+      ["flatMap", [{ elementsOf: "receiver", through: 0, spread: "arrayOrElement" }]],
+      ["flat", [{ elementsOf: "receiver", unless: 0, spread: "arrayOrElement" }]],
+      ["concat", [{ elementsOf: "receiver" }, { arg: 0, spread: "arrayOrElement" }]],
+      ["toSpliced", [{ elementsOf: "receiver" }, { arg: 2 }]],
+      ["with", [{ elementsOf: "receiver" }, { arg: 1 }]],
+      // Statics of `ArrayConstructor`, whose names are no instance member's.
+      ["of", [{ arg: 0 }]],
+      ["from", [{ elementsOf: 0, through: 1 }]],
+    ]),
+  ],
+  ["Map", new Map<string, readonly ElementSource[]>([["constructor", [{ elementsOf: 0 }]]])],
+])
+ELEMENTS.set("ReadonlyArray", ELEMENTS.get("Array")!)
+
 /** The non-callback value-argument flows of `exact.ts#interimLibraryFlowFacts` plus every
  * writer's stored items (D-02's "Interface needed from D-03"). */
 const VALUE_ARGS = new Map<string, Map<string, readonly ValueArgFlow[]>>([
@@ -529,10 +566,11 @@ function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
   const reflects = REFLECTS.get(`${ref.owner}#${ref.placement === "instance" ? "prototype." : ""}${ref.member}`) ?? null
   const callbacks = CALLBACKS.get(ref.owner)?.get(ref.member) ?? []
   const valueArgs = VALUE_ARGS.get(ref.owner)?.get(ref.member) ?? []
+  const elements = ELEMENTS.get(ref.owner)?.get(ref.member) ?? []
   const realm = REFUSED_REALM_ROWS.has(`${ref.owner}#${ref.member}`) ? "refused" : null
   const rebinds = REBINDS.get(rowKey(ref.owner, ref.placement, ref.member)) ?? null
   const readsLocalTime = ref.owner === "Date" && ref.placement === "instance" && LOCAL_TIME_MEMBERS.has(ref.member)
-  return { writes, indirect, result, retainsArgs, throws, reflects, membership, callbacks, valueArgs, callbacksRunSynchronously: true, realm, rebinds, readsLocalTime }
+  return { writes, indirect, result, retainsArgs, throws, reflects, membership, callbacks, valueArgs, elements, callbacksRunSynchronously: true, realm, rebinds, readsLocalTime }
 }
 
 /** Total: an unknown owner or an unlisted member gets the conservative row

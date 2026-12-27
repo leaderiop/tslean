@@ -47,6 +47,31 @@ describe("builtins/catalogue — totality and invariants", () => {
     }
   })
 
+  describe("elements (T-P6-344)", () => {
+    const listed = catalogueRows().filter((row) => row.facts.elements.length > 0)
+
+    it("are said only of a call that allocates its result and writes nothing", () => {
+      expect(listed.map((row) => `${row.ref.owner}/${row.ref.placement}/${row.ref.member}`).sort()).toEqual([
+        ...["concat", "filter", "flat", "flatMap", "map", "slice", "toReversed", "toSorted", "toSpliced", "with"].map((member) => `Array/instance/${member}`),
+        // The catalogue lists only the members of the readonly view that have a model; the facts of the others are asked for by name.
+        ...["concat", "filter", "flat", "map", "slice", "toSorted"].map((member) => `ReadonlyArray/instance/${member}`),
+        "Array/static/from", "Array/static/of", "Map/constructor/constructor",
+      ].sort())
+      for (const { ref: { member }, facts } of listed) {
+        expect(facts.result, member).toEqual({ k: "fresh" })
+        expect(facts.writes, member).toBeNull()
+      }
+    })
+
+    it("and `callbacks` say the same of a callback whose result is an element of the call's", () => {
+      for (const { ref: { member }, facts } of listed) {
+        const through = facts.elements.flatMap((source) => ("arg" in source || source.through === undefined ? [] : [{ arg: source.through, spread: source.spread }]))
+        const building = facts.callbacks.filter((flow) => flow.result === "resultElement").map(({ arg, spread }) => ({ arg, spread }))
+        expect(through, member).toEqual(building)
+      }
+    })
+  })
+
   describe("valueArgs", () => {
     it("Array.reduce", () => {
       expect(builtinRow(ref("lib:es/Array#prototype.reduce")).facts.valueArgs).toEqual([{ arg: 1, rest: false, into: "accumulator" }])

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.50 |
+> | Revision | 1.51 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.51 (2026-12-27): CCR-EL-433 — T-P6-344 (TSL-C3): §6 *A key without a value*, what a library call builds of its receiver, its arguments and what its callback returns is known as if it were written in place (`BuiltinFacts.elements`), so `bs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))` is admitted at `readonly U[]`. CCR-EL-434 — T-P6-299 (TSL-C3): §4a *The owned local builder*, `return Object.freeze(out)`, `Object.seal(out)` and `Object.preventExtensions(out)` move the builder out as `return out` does, and the result is restricted storage for the caller. |
 > | Change History | 1.50 (2026-12-26): CCR-EL-406 — T-P6-277 (TSL-C3; EL-COMP-005 revision 1.45) states in §6 at which other types an exact value stays exact: those that declare the same keys in the same order, nested values included for `JSON.stringify`. `{ n?: T }` and `{ n?: T \| undefined }` written in place are two records since `tsir/0.19`, so `const b: { n?: number \| undefined } = made(s); JSON.stringify(b)` would have been refused, which it was not. Two interfaces of the same fields follow from the same rule. An instance of a class is excepted for `JSON.stringify`: the other record does not say that the instance has a `toJSON` |
 > | Change History | 1.49 (2026-12-26): CCR-EL-424 — T-P6-296 (TSL-C3; EL-COMP-008 revision 1.130) states in §4a, R-InteriorAssignment, which field write is carried and how: the write into the one record a `let` is known to hold, which for a `let` of a union is the rebuild of that record. |
 > | Change History | 1.48 (2026-12-26): CCR-EL-423 — T-P6-337 (TSL-C3; EL-COMP-018 revision 1.16) states in §6 *Widening* that the tag of a variant is not a missing field: the value has it, and the translation writes it. A list of variants, or a function over one, is no longer refused `TSL-E305` where a record with an optional tag is asked. A record whose tag may be absent, or is any text, may land in any variant. |
@@ -297,7 +298,12 @@ or a `try`'s state like any assigned local), when all of these hold:
   (`out.length`, `out[0]`), the receiver of a built-in that returns a value, a fresh copy or a part
   (`m.get(k)`, `m.has(k)`, `xs.slice()`), an array spread item (`[...out]`), the iterable of a
   `for…of` whose body does not update it (JavaScript's iteration is live, §7), and `return out`,
-  which moves it out, all in the local's own frame. A bare use as a value (`const alias = out`,
+  which moves it out, all in the local's own frame. `return Object.freeze(out)` is the same move, as are
+  `Object.seal(out)`, `Object.preventExtensions(out)`, one around another, and a cast of any of these (T-P6-299): the
+  call returns its operand (ECMA-262 §20.1.2.6, §20.1.2.20, §20.1.2.22), and no statement of the frame runs after it but those of
+  a `finally`. The result is not writable storage where the restriction reaches what the caller writes (§1): a caller that
+  pushes to the array stays refused, and one that writes the entries of a sealed `Map` is admitted. Anywhere else the call
+  (a statement, a stored value, an arm of a conditional, a second name) keeps `TSL-E313`. A bare use as a value (`const alias = out`,
   `f(out)`, `[out]`), a capture by a lambda, any occurrence in another frame, and an update inside
   a `finally` (which runs after `return out` handed the value to the caller) keep the call
   `TSL-E313`.
@@ -851,8 +857,20 @@ there (an object literal, an update, a merge), an element of an array literal, a
 a conditional, an operand of `??`, `||` or `&&`. A place is related from each expression that may give its value, so all of them
 must show it: `{ u: { a, ...(b !== undefined ? { b } : {}) }, ...(c ? { u: w } : {}) }` is refused where the type of `w` admits
 the nil. A writer that a later one always replaces is none of them, and in a tagged union neither is a build with the tag of
-another variant. What a name or a call gives is known by its type, also where a spread copies it or a cast changes it, so a build
-kept in a local first, or returned by a callback of `map` with no declared result type, is refused (`(b): U => …` is admitted). The
+another variant.
+
+A container that a library call allocates is shown too, where the call builds it of values the program writes in it (T-P6-344). The
+built-in catalogue says of each such call where its elements come from (`BuiltinFacts.elements`): the elements of the receiver or
+of an argument (`filter`, `slice`, `toSorted`, `toReversed`, `Array.from(xs)`, `new Map(entries)`, whose elements are its entries), what
+the callback returns for them (`map`, `flatMap`, `Array.from(xs, f)`), an argument itself (`concat`, `toSpliced`, `with`, `Array.of`),
+opened one level where the member does so (`flat()`, `flatMap`, `concat`). So `bs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))`
+is admitted, and `bs.map((b) => ({ a: 0, b }))` is not. Every source must show it. Where the callback may be absent, or `flat` has a
+depth, the type decides. So it does after a call that changes the container in place (`fill`, `Map#set`): its result is what the receiver
+holds after the write. `Object.freeze(v)`, `Object.seal(v)` and `Object.preventExtensions(v)` change nothing that the value holds and give it
+back: what `v` shows, they show.
+
+What a name or any other call gives is known by its type, also where a spread copies it or a cast changes it, so a build
+kept in a local first, or returned by a named function with no declared result type, is refused. The
 argument of a library call is related in the same way. A field that every member
 requires is none of this: its key is in every value. Nor is an optional field of a value whose type is itself an open record,
 since the rule held where that value was built.

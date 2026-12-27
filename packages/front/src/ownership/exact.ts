@@ -1,6 +1,6 @@
 import { allFields, alignFunctionParams, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, memberKindOf, programFlows, pushAll, recordOf, recordsOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
-import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue } from "@ts-lean/tsir/builtins"
-import { identitySources, isFreshStorage, valueShape, writeCallOf } from "../value-sources.ts"
+import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue, type BuiltinFacts } from "@ts-lean/tsir/builtins"
+import { identitySources, isFreshStorage, restrictsItsOperand, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
 
 /** Exactness analysis for reflective operations (T-P3-04, spec 007 §6).
@@ -1054,7 +1054,10 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     }
     return undefined
   }
-  if (src.k === "map" && dst.k === "map") return inner(src.key, dst.key, "(key)") ?? inner(src.value, dst.value, "(value)")
+  if (src.k === "map" && dst.k === "map") {
+    const entries = elementOrigins(origins, undefined, { k: "tuple", elems: [src.key, src.value], readonly: false }, decls)
+    return inner(src.key, dst.key, "(key)") ?? inner(src.value, dst.value, "(value)", elementOrigins(entries, 1, src.value, decls))
+  }
   if (src.k === "set" && dst.k === "set") return inner(src.elem, dst.elem, "(element)")
   if (src.k === "fn" && dst.k === "fn") {
     // The place's caller passes its arguments to the value's parameters (a rest parameter aligned by element, T-CHK-25).
@@ -1121,8 +1124,8 @@ function nilKey(source: RecordTypeDecl, target: RecordTypeDecl, decls: ReadonlyM
   return source.fields.find((own) => nilKeyByType(source, own, decls) && target.fields.some((slot) => slot.name === own.name && slot.optional) && mayHoldNilKey(origins, own.name, decls))?.name
 }
 
-/** One of the things a value may be: what the expression `build` makes (a record, an array or a function written there), or any
- * value of `type`, an option and an alias looked through. A value of several (the arms of a conditional, the fields two
+/** One of the things a value may be: what the expression `build` makes (a record, an array or a function written there, or a
+ * container a library call allocates and the catalogue says the elements of, T-P6-344), or any value of `type`, an option and an alias looked through. A value of several (the arms of a conditional, the fields two
  * sources of a merge write) has one of each. */
 export interface Origin {
   readonly type: TsirType
@@ -1130,10 +1133,22 @@ export interface Origin {
 }
 
 type RecordBuild = Extract<TsirExpr, { readonly k: "object" | "spreadUpdate" | "spreadMerge" }>
-type Build = RecordBuild | Extract<TsirExpr, { readonly k: "array" | "lambda" }>
+type Call = Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>
+type Build = RecordBuild | Call | Extract<TsirExpr, { readonly k: "array" | "lambda" }>
 
 /** An expression that builds a record: an object literal, an update or a merge. */
 const isRecordBuild = (expr: TsirExpr): expr is RecordBuild => expr.k === "object" || expr.k === "spreadUpdate" || expr.k === "spreadMerge"
+
+const isCall = (expr: TsirExpr): expr is Call => expr.k === "libCall" || expr.k === "extCall"
+
+/** The operand that `call` restricts and gives back as it was (`Object.freeze(x)`, `Object.seal(x)`, `Object.preventExtensions(x)`). */
+function restrictedOperand(call: Call): TsirExpr | undefined {
+  const write = writeCallOf(call)
+  return write !== undefined && restrictsItsOperand(write) ? (write.operand ?? undefined) : undefined
+}
+
+/** The sources of the elements of what `call` allocates (`BuiltinFacts.elements`): none where only their type is known. */
+const elementSources = (call: Call): BuiltinFacts["elements"] => builtinCallOf(call)?.row.facts.elements ?? []
 
 /** Origins are a set: each type once, and each build once. */
 function distinct(origins: readonly Origin[]): readonly Origin[] {
@@ -1144,15 +1159,17 @@ function distinct(origins: readonly Origin[]): readonly Origin[] {
 const typeOrigin = (type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): Origin => ({ type: presentPart(type, decls) })
 
 /** What the value of `expr` may be: the arms of a conditional and the operands of `??`, `||` and `&&` each, what is built here, below
- * a cast too, and by its type any other value (a name, a call, what a cast makes of one). */
+ * a cast and a call that restricts it too, and by its type any other value (a name, another call, what a cast makes of one). */
 export const originsOf = (expr: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] => distinct(shownOrigins(expr, decls))
 
 function shownOrigins(expr: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] {
   if (expr.k === "cond") return [...shownOrigins(expr.then, decls), ...shownOrigins(expr.else, decls)]
   if (expr.k === "logic") return [...shownOrigins(expr.l, decls), ...shownOrigins(expr.r, decls)]
   const { type } = typeOrigin(expr.type, decls)
+  const restricted = isCall(expr) ? restrictedOperand(expr) : undefined
+  if (restricted !== undefined) return shownOrigins(restricted, decls)
   if (expr.k === "assumeCast") return shownOrigins(expr.arg, decls).map((origin) => (origin.build !== undefined || NIL_KINDS.has(origin.type.k) ? origin : { type }))
-  return [isRecordBuild(expr) || expr.k === "array" || expr.k === "lambda" ? { type, build: expr } : { type }]
+  return [isRecordBuild(expr) || expr.k === "array" || expr.k === "lambda" || (isCall(expr) && elementSources(expr).length > 0) ? { type, build: expr } : { type }]
 }
 
 /** What may put the key of a field into a record: whether it may put it there with `undefined` or `null`, and what the value is. */
@@ -1232,17 +1249,46 @@ const mayHoldNilKey = (origins: readonly Origin[], name: string, decls: Readonly
 export const fieldOrigins = (origins: readonly Origin[], name: string, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] => distinct(fieldWriters(origins, name, decls).flatMap((writer) => writer.origins))
 
 /** What an element of a list may be, or its element `at` where the list is a tuple: the items an array literal writes, each on
- * its own, and by the type `elem` where nothing shows more. */
+ * its own, what a library call builds its result of, and by the type `elem` where nothing shows more. The elements of a map are
+ * its entries. */
 export function elementOrigins(origins: readonly Origin[], at: number | undefined, elem: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] {
   return distinct(origins.flatMap(({ type, build }): readonly Origin[] => {
     if (build?.k === "array") {
       const placed = at !== undefined && build.items.every((item) => item.k === "item") ? build.items.slice(at, at + 1) : build.items
       return placed.flatMap((item) => (item.k === "item" ? originsOf(item.value, decls) : elementOrigins(originsOf(item.value, decls), undefined, elem, decls)))
     }
+    if (build !== undefined && isCall(build)) return builtElements(build, elem, decls)
     if (type.k === "array") return [typeOrigin(type.elem, decls)]
     if (type.k === "tuple") return (at === undefined ? type.elems : type.elems.slice(at, at + 1)).map((part) => typeOrigin(part, decls))
     return [typeOrigin(elem, decls)]
   }))
+}
+
+/** What an element of the container that `call` allocates may be, from each of its sources (T-P6-344). */
+function builtElements(call: Call, elem: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] {
+  const byType = [typeOrigin(elem, decls)]
+  return elementSources(call).flatMap((source): readonly Origin[] => {
+    const given = ((): readonly Origin[] => {
+      if ("arg" in source) return call.args.slice(source.arg).flatMap((arg) => originsOf(arg, decls))
+      if (source.unless !== undefined && call.args[source.unless] !== undefined) return byType
+      const through = source.through === undefined ? undefined : call.args[source.through]
+      // A callback that may be absent leaves the elements as they are where it is.
+      if (through !== undefined) return unaliased(through.type, decls).k === "fn" ? resultOrigins(originsOf(through, decls), elem, decls) : byType
+      const from = source.elementsOf === "receiver" ? call.receiver : call.args[source.elementsOf]
+      // A constructor that is given nothing builds a container that holds nothing.
+      return from === null || from === undefined ? [] : elementOrigins(originsOf(from, decls), undefined, elem, decls)
+    })()
+    return source.spread === undefined ? given : given.flatMap((origin) => opened(origin, decls))
+  })
+}
+
+/** A value opened one level: the elements of an array or a tuple, and any other value itself. */
+function opened(origin: Origin, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] {
+  const { type } = origin
+  if (type.k === "array") return elementOrigins([origin], undefined, type.elem, decls)
+  if (type.k === "tuple") return type.elems.flatMap((elem, at) => elementOrigins([origin], at, elem, decls))
+  const union = type.k === "ref" ? decls.get(type.decl) : undefined
+  return union?.k === "typeofUnion" ? union.members.flatMap((member) => opened(typeOrigin(member, decls), decls)) : [origin]
 }
 
 /** What a call of a function may return: what a function written here returns, and by the type `result` otherwise. */

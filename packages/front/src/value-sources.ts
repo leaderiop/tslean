@@ -353,6 +353,9 @@ const keepsWritable = (write: WriteCall): boolean =>
   storesValues(write) ||
   (restrictsItsOperand(write) && write.operand !== null && updatesASlot(write.operand.type))
 
+/** Whether what `restricting` ({@link returnedLocal}) restricts can still be written: a `Map`, a `Set` or a `Date`, no array or record. */
+export const leavesWritable = (restricting: readonly TsirExpr[]): boolean => restricting.map(writeCallOf).every((write) => write !== undefined && keepsWritable(write))
+
 /** Fresh storage the program can still extend and write (T-P6-294): the node allocates it, or it IS (through `is` sources)
  * such storage and no call on the way restricted it. Freshness alone says that no other name sees a write, not that the
  * write succeeds: `Object.seal([1])` is fresh, and `push` on it throws a `TypeError` where the emitted update completes.
@@ -364,6 +367,18 @@ export function isWritableStorage(expr: TsirExpr, writable: FreshResults = NO_FR
   if (write !== undefined && !keepsWritable(write)) return false
   const identical = shape.sources.filter(isSource)
   return identical.length > 0 && identical.every((source) => isWritableStorage(source.of, writable))
+}
+
+/** The local a `return` of `value` moves out of its frame, and the calls on the way that restrict it (T-P6-299): `x` itself, a cast
+ * of it, `Object.freeze(x)`, `Object.seal(x)` or `Object.preventExtensions(x)`, and any of these around another. Each is the
+ * value of `x`, and no statement of the frame runs after it but those of a `finally`. */
+export function returnedLocal(value: TsirExpr): { readonly local: LocalId; readonly restricting: readonly TsirExpr[] } | undefined {
+  if (value.k === "var") return String(value.ref).startsWith("l:") ? { local: value.ref as LocalId, restricting: [] } : undefined
+  if (value.k === "assumeCast") return returnedLocal(value.arg)
+  const write = writeCallOf(value)
+  if (write === undefined || write.operand === null || !restrictsItsOperand(write)) return undefined
+  const moved = returnedLocal(write.operand)
+  return moved === undefined ? undefined : { local: moved.local, restricting: [value, ...moved.restricting] }
 }
 
 /** Fresh storage that holds no value another name can reach: no local held (a

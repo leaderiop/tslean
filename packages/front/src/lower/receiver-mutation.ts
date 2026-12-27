@@ -1,7 +1,7 @@
 import { allFields, exprParts, isPrimitiveType, placeExprs, recordOf, resolveDecl, stmtParts, walkExpr, walkStmts, type DeclTable, type Diagnostic, type Place, type RecordDecl, type TsirExpr, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { builtinCallOf, builtinRef, catalogueRows } from "@ts-lean/tsir/builtins"
 import { CODES } from "../diagnostics.ts"
-import { freshnessWitness, isFreshStorage, isWritableStorage, restrictsItsOperand, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
+import { freshnessWitness, isFreshStorage, isWritableStorage, restrictsItsOperand, returnedLocal, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
 import { localSourceName } from "./context.ts"
 
 /** Receiver mutation is never silently dropped (T-P0-47, TSL-E313).
@@ -538,7 +538,9 @@ function isReceiverRead(expr: TsirExpr): boolean {
  * - otherwise used only as the receiver of another such statement (not inside a `finally` block, which runs after a
  *   `return x` has handed the value out), as the receiver of a call that only reads it ({@link isReceiverRead}), as the
  *   base of a field or index read (`x.length`, `x[i]`), as a spread item of an array literal (`[...x]`, a copy), as the
- *   iterable of a `for…of` whose body does not update it, and as the whole operand of `return x` (a move).
+ *   iterable of a `for…of` whose body does not update it, and as what a `return` hands out (a move, `returnedLocal`):
+ *   `return x`, or `return Object.freeze(x)`, which is admitted with it. The function's result is then restricted storage,
+ *   which `writableResults` (`ownership/local.ts`) says of it.
  *
  * A `pop()`/`shift()` call that is the whole initialiser of a `let`/`const` (`const frame = stack.pop()`, T-P0-79) is a
  * candidate too: its result is the removed element, which the local takes over (the builder no longer holds it), so no
@@ -585,9 +587,11 @@ export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshRes
         visitExpr(s.value, frame)
         return
       case "return": {
-        const returned = localOf(s.value)
+        const returned = s.value === null ? undefined : returnedLocal(s.value)
         if (returned !== undefined) {
-          occurrences.push({ local: returned, frame })
+          const local = String(returned.local)
+          occurrences.push({ local, frame })
+          for (const call of returned.restricting) candidates.push({ call, local, frame })
           return
         }
         break

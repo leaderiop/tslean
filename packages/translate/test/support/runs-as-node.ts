@@ -10,13 +10,33 @@ import { HEADER, REPO, lean } from "./lean-probe.ts"
 
 const ARGS = [0, 1, 2, 30]
 
+/** What a test gives the externals of a program to run it: the Lean term of each, by the end of its name (`freeze_76c230b4`), over its
+ * operands `p0`, `p1` … . */
+export type Externals = Readonly<Record<string, string>>
+
+/** `External.lean` with those definitions; an external that has none is an error, and so is a definition that no external has. */
+function definedExternals(translation: Translation, given: Externals): string {
+  const lines = translation.files[`${translation.root}/External.lean`]!.split("\n").filter((line) => !line.startsWith("import "))
+  const nameOf = (line: string): string => /^opaque (\S+)/.exec(line)![1]!
+  const left = new Set(Object.keys(given))
+  const text = lines.map((line) => {
+    if (!line.startsWith("opaque ")) return line
+    const key = Object.keys(given).find((end) => nameOf(line).endsWith(`_${end}`))
+    if (key === undefined) throw new Error(`no definition of the external ${line}`)
+    left.delete(key)
+    return `${line.replace(/^opaque/, "def")} := ${given[key]}`
+  })
+  expect([...left]).toEqual([])
+  return text.join("\n")
+}
+
 /** The modules as one Lean text, each after the ones it imports: `order` is their paths. */
-const programText = (modules: readonly TsirModule[], translation: Translation, order: readonly string[]): string =>
-  [HEADER(modules), ...order.map((p) => translation.files[translation.modules.get(p)!.file]!).map((file) => file.slice(file.indexOf("namespace ")))].join("\n")
+const programText = (modules: readonly TsirModule[], translation: Translation, order: readonly string[], externals: Externals | undefined): string =>
+  [HEADER(modules), ...(externals === undefined ? [] : [definedExternals(translation, externals)]), ...order.map((p) => translation.files[translation.modules.get(p)!.file]!).map((file) => file.slice(file.indexOf("namespace ")))].join("\n")
 
 const num = (v: number): string => `(TsLean.JsNum.int (${v}))`
 const guard = (ref: string, arg: number, node: unknown): string =>
-  `#guard (match (${ref} (ε := Empty) ${num(arg)}).run with | some (.ok v) => ${typeof node === "boolean" ? `v == ${node}` : `decide (v = ${num(node as number)})`} | _ => false)`
+  `#guard (match (show TsLean.JsResult TsLean.TslValue _ from ${ref} ${num(arg)}).run with | some (.ok v) => ${typeof node === "boolean" ? `v == ${node}` : `decide (v = ${num(node as number)})`} | _ => false)`
 
 export interface NodeRun {
   /** The names of the functions that ran, `module.function`. */
@@ -27,7 +47,7 @@ export interface NodeRun {
 }
 
 /** Runs the functions of `run` (all their exports that take one number), modules of `dir`. */
-export async function runsAsNode(modules: readonly TsirModule[], dir: string, order: readonly string[], run: Readonly<Record<string, readonly string[]>>): Promise<NodeRun> {
+export async function runsAsNode(modules: readonly TsirModule[], dir: string, order: readonly string[], run: Readonly<Record<string, readonly string[]>>, externals?: Externals): Promise<NodeRun> {
   const translation = translate(modules)
   expect([...translation.declarations].filter(([, d]) => d.status === "refused")).toEqual([])
   const paths = order.map((name) => `${dir}/${name}.ts`)
@@ -45,6 +65,6 @@ export async function runsAsNode(modules: readonly TsirModule[], dir: string, or
       wrong = guard(ref, ARGS[2]!, typeof value === "boolean" ? !value : (value as number) + 1)
     }
   }
-  const text = programText(modules, translation, paths)
+  const text = programText(modules, translation, paths, externals)
   return { ran, agrees: await lean(`${text}\n${guards.join("\n")}\n`), wrong: await lean(`${text}\n${wrong}\n`) }
 }

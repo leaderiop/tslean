@@ -9,7 +9,7 @@ import type {
   TsirType,
 } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
-import { everyRoot, isFreshStorage, isUniquelyOwned, isWritableStorage, NO_FRESH_RESULTS, valueRoots, valueShape, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
+import { everyRoot, isFreshStorage, isUniquelyOwned, isWritableStorage, leavesWritable, NO_FRESH_RESULTS, returnedLocal, valueRoots, valueShape, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
 import { PRIMITIVE_KINDS, exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "@ts-lean/tsir"
 
 /** The ownership codes this analysis emits. They are registered
@@ -850,9 +850,8 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       if (statement.value !== null) {
         // The root move: `return out` transfers ownership (nothing
         // executes after the return but a finalizer, see `timeline`), so a
-        // bare non-primitive local return is not an escape.
-        const bare = statement.value.k === "var" ? exprRoot(statement.value) : undefined
-        if (bare === undefined) scanExpr(statement.value, undefined)
+        // non-primitive local returned, frozen as it leaves or not, is no escape.
+        if (returnedLocal(statement.value) === undefined) scanExpr(statement.value, undefined)
       }
       return
     }
@@ -1108,7 +1107,7 @@ function ownReturns(body: readonly TsirStmt[]): Extract<TsirStmt, { readonly k: 
  *
  * - a uniquely owned value (`isUniquelyOwned`: `new Date(t)`, `new Date(d)`, `{ n: 1 }`, `[]`), where a call of a
  *   function of the set counts as one (`return fromISO(s)`), or `undefined` (`return;`); or
- * - a bare local the function owns and only returns: locally allocated (every definition fresh storage), with no escape
+ * - a local the function owns and only returns, frozen or sealed as it leaves or not (`returnedLocal`): locally allocated (every definition fresh storage), with no escape
  *   anywhere in the body (no store into another value, module state or a parameter, no capture, no binding to another
  *   name, no `throw`, no retaining call) and holding nothing another name reaches (no local, parameter or value of
  *   unknown origin stored into it), so the callee keeps no reference to what it returns, on any path.
@@ -1132,8 +1131,8 @@ export function freshResults(functions: readonly TsirFunction[], retains: Retent
       const returns = ownReturns(fn.body)
       let facts: Facts | undefined
       const ownedOnlyReturned = (value: TsirExpr): boolean => {
-        if (value.k !== "var" || !String(value.ref).startsWith("l:")) return false
-        const local = String(value.ref) as LocalId
+        const local = returnedLocal(value)?.local
+        if (local === undefined) return false
         facts ??= collect(fn, retains, undefined, fresh)
         const held = facts.contents.get(local)
         // A parameter is never locally allocated; a local holding one value twice holds a value of unknown origin.
@@ -1155,9 +1154,10 @@ export function programFreshResults(program: TsirProgram): ReadonlySet<string> {
 }
 
 /** The functions of `fresh` ({@link freshResults}) whose every result the caller can still extend and write (T-P6-294):
- * every value a `return` hands back is `isWritableStorage`, where a returned bare local is every value the body gives it
- * (`const o = Object.seal([1]); return o` is not in the set, `mk()` of a callee that seals is not either). A local the
- * body restricts in place (`Object.seal(o)`) needs no test: that call writes a local, which the lowering refuses.
+ * every value a `return` hands back is `isWritableStorage`, where a returned local is every value the body gives it
+ * (`const o = Object.seal([1]); return o` is not in the set, `mk()` of a callee that seals is not either), and what restricts
+ * it as it leaves must leave it writable (`return Object.freeze(out)` of an array does not, T-P6-299). A local the body
+ * restricts in place anywhere else (`Object.seal(o)`) needs no test: that call writes a local, which the lowering refuses.
  * The greatest fixpoint, as in {@link freshResults}: a smaller set makes fewer values writable. */
 export function writableResults(functions: readonly TsirFunction[], fresh: ReadonlySet<string>): ReadonlySet<string> {
   const returned = functions
@@ -1172,10 +1172,12 @@ export function writableResults(functions: readonly TsirFunction[], fresh: Reado
   }
 }
 
-/** The values `expr` can be: every initialiser and whole assignment of a bare local, else `expr` itself. */
+/** The values `expr` can be, `expr` being what a `return` hands out: every initialiser and whole assignment of a local that is
+ * returned as writable as it was, else `expr` itself. */
 function valuesOf(body: readonly TsirStmt[], expr: TsirExpr): readonly TsirExpr[] {
-  if (expr.k !== "var") return [expr]
-  const local = String(expr.ref)
+  const returned = returnedLocal(expr)
+  if (returned === undefined || !leavesWritable(returned.restricting)) return [expr]
+  const local = String(returned.local)
   const values: TsirExpr[] = []
   walkStmts(body, {
     stmt: (s) => {
