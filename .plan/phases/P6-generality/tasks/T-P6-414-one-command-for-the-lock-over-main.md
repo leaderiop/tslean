@@ -3,7 +3,7 @@ id: T-P6-414
 title: "The lock over main is taken by shell that every agent writes again, and one was left behind for 15 minutes: one command takes and releases it"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-27T19:15Z
 size: S
@@ -48,7 +48,7 @@ On 2026-12-27 a trap with a relative path after a `cd` left `.git/tsl-main.lock`
 - [x] Rows: two at once, `kill -9` of the owner, a `cd` in the command, a red command
 - [x] `tests/check-plan.test.ts` and `tests/gate.test.ts` are green before and after
 - [x] Mutants made by hand are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -62,3 +62,10 @@ On 2026-12-27 a trap with a relative path after a `cd` left `.git/tsl-main.lock`
 - 21 rows. Mutants by hand: 8 of 8 killed. One, the check of the late one, lived at first; the row "another one that waits was faster" was written for it.
 - The plan commit that filed this task was made through the command from a worktree. A first try was red, undone by its script, and left no lock.
 - `pnpm check`: left to the sentinel.
+
+### 2026-12-27T19:35Z · obj-O3-rev-414 · review, approved
+- Repaired: a command that ends normally and leaves something running that ignores `SIGTERM` gave the lock free while that went on. It now gets `SIGTERM`, after 10 s `SIGKILL`, and the lock waits for its end (at most 20 s).
+- Repaired: a late one put the owner's file back with a rename, over the newer file in which the owner had named the group of its command. After a second `kill -9` that command would have had no protection. It is a link now, which never replaces a file.
+- Repaired: the group is written at once and its start time after it. Before, `ps` ran between the start of the command and the name of its group, about 10 ms in which a `kill -9` left a running command that nobody knew of.
+- 2 rows more (23). Mutants by hand: 7 of 7 killed.
+- NOT CLOSED: `gate.mjs --merge` names no group, so after a `kill -9` of the gate its git child may still run for a moment. A clean checkout and no `index.lock` are asked for all the same. And a merge killed between the fast-forward and the trackers leaves a clean checkout with old trackers: the next plan commit writes them.
