@@ -77,6 +77,8 @@ describe("an object literal that holds an empty list, with a spread (T-P6-263)",
       keysBuilt: "TSL-E305",
       // Control: a value whose keys are the record's.
       keysExact: "",
+      // The order of two keys is not in the model (T-P6-293).
+      keysOrder: "TSL-E214",
       later: "TSL-E305",
       spreadOption: "TSL-E116",
     })

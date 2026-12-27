@@ -24,8 +24,11 @@ export const tagOneSide = (a: TagA, c: boolean): U => ({ ...a, kids: [], ...(c ?
 export const tagOptional = (a: VA, o: { readonly tag?: "b" }): U => ({ ...a, ...o, kids: [] })
 
 // The keys at run time are not those of the record: a read of all of them stays refused.
+interface Kids { readonly kids: readonly number[] }
 export const keys = (q: Both): number => { const x: F = { ...q, kids: [] }; return Object.keys(x).length }
 export const keysBuilt = (): number => { const q: Both = { kids: [3], n: 1, t: "" }; const x: F = { ...q, kids: [] }; return Object.keys(x).length }
-export const keysExact = (): number => { const q: F = { kids: [3], n: 1 }; const x: F = { ...q, kids: [] }; return Object.keys(x).length }
+export const keysExact = (): number => { const q: Kids = { kids: [3] }; const x: Kids = { ...q, kids: [] }; return Object.keys(x).length }
+// They are, but the model has no order of two keys (T-P6-293).
+export const keysOrder = (): number => { const q: F = { kids: [3], n: 1 }; const x: F = { ...q, kids: [] }; return Object.keys(x).length }
 export const later = (r: Rest): F => ({ kids: [], ...r })
 export const spreadOption = (q: F | undefined): Partial<F> => ({ ...q, kids: [] })
