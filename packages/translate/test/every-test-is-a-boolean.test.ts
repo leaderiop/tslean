@@ -91,8 +91,14 @@ describe("every test of the language is a boolean in Lean (T-P6-399)", () => {
     const having = (pattern: RegExp): readonly string[] => files.filter((file) => pattern.test(readFileSync(join(REPO, source, file), "utf8").replace(/^\s*(?:\/\/|\/?\*).*$/gm, "")))
     // `if ${…} != ${…} then` compares: what it reads is no test. `emission.ts` has `ifThen`, `print.ts` prints a `LeanIf`.
     expect(having(/\bif !?\$\{(?![^}]*\} != )/)).toEqual(["emission.ts", "print.ts"])
+    // The same in any other form of text: `if (${…})`, `"if " + …`.
+    expect(having(/\bif [^`\n]*\$\{|\bif ["'`] *\+/)).toEqual(["emission.ts", "expr/element-narrowing.ts", "print.ts"])
     // Each of these has the truth of a value in hand, a comparison, or a boolean. Not a new one without its reason.
     expect(having(/\bdecided\(/)).toEqual(["emission.ts", "expr/conditions.ts", "expr/logic.ts", "expr/str-concat.ts", "expr/truthiness.ts", "stmt.ts"])
-    expect(having(/\bas LeanTest\b/)).toEqual(["leandoc.ts"])
+    // Nor under another name, nor by a cast.
+    expect(having(/\bdecided as\b|^import \* as \w+ from ".*leandoc\.ts"/m)).toEqual([])
+    expect(having(/^import \{[^}]*\bdecided\b[^}]*\} from/m)).toEqual(["emission.ts", "expr/conditions.ts", "expr/logic.ts", "expr/str-concat.ts", "expr/truthiness.ts", "stmt.ts"])
+    expect(having(/\bas (?:LeanTest|TestEmission)\b/)).toEqual(["leandoc.ts"])
+    expect(having(/\bas (?:any|never)\b/)).toEqual([])
   })
 })
