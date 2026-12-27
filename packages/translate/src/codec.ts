@@ -1,8 +1,8 @@
 import { mentionsUnknown, pushAll } from "@ts-lean/tsir"
 import { EFFECT_NO_CODEC, mentionsEffect } from "./types.ts"
 import { declEdges, declarationGroups } from "@ts-lean/tsir"
-import type { KeyForm, MemberKind, TsirModule, TsirType, TsirTypeDecl, ValueCodec, ValueForm } from "@ts-lean/tsir"
-import { FORM_REFUSALS, typeofOfKind, variantName } from "@ts-lean/tsir"
+import type { KeyForm, MemberKind, TsirModule, TsirType, TsirTypeDecl, ValueCodec, ValueForm, VariantTag } from "@ts-lean/tsir"
+import { FORM_REFUSALS, tagsLeftOut, typeofOfKind, variantName } from "@ts-lean/tsir"
 import type { LayoutProblem, LeanNames } from "./lean-names.ts"
 import { moduleNamespace } from "./lean-names.ts"
 import { projName } from "./names.ts"
@@ -12,7 +12,7 @@ import { idModule } from "@ts-lean/tsir"
 import { typeofCtorName } from "./typeof-unions.ts"
 import { mentionsRegExp } from "./regex-term.ts"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
-import { ctorIdent } from "./unions.ts"
+import { ctorIdent, tagTerm } from "./unions.ts"
 
 /* ------------------------------------------------------------------ *
  * Lean codecs rendered from value forms (T-VAL-05, D-04 Decision 5,
@@ -67,8 +67,8 @@ export interface CodecView {
   readonly refused: ReadonlyMap<string, string>
   /** Strongly connected components of the declaration graph (`@ts-lean/tsir` `groups.ts`). */
   readonly groups: ReadonlyMap<string, readonly string[]>
-  /** The declarations that also get a structural encoder `encS_<site>`: every union, and every record that holds
-   * one (through fields, tuples, lists, maps, options and other records). */
+  /** The declarations that also get a structural encoder `encS_<site>`: every union, every record with a constant its structure leaves out
+   * ({@link constantFields}), and every record that holds one of these (through fields, tuples, lists, maps, options and other records). */
   readonly structural: ReadonlySet<string>
 }
 
@@ -97,8 +97,8 @@ export function codecView(program: ProgramIndex, names: LeanNames): CodecView {
       }
     }
   }
-  // The structural set: a union, or a record with a field that mentions a member (a fixpoint over the references).
-  for (const decl of types.values()) if (decl.k === "union" && !refused.has(decl.id)) structural.add(decl.id)
+  // The structural set: a union, a record with constants, or one with a field that mentions a member (a fixpoint over the references).
+  for (const decl of types.values()) if ((decl.k === "union" || (decl.k === "record" && constantFields(decl, view).length > 0)) && !refused.has(decl.id)) structural.add(decl.id)
   for (let changed = true; changed; ) {
     changed = false
     for (const decl of types.values()) {
@@ -112,6 +112,14 @@ export function codecView(program: ProgramIndex, names: LeanNames): CodecView {
   }
   views.set(program, view)
   return view
+}
+
+/** The properties the values of the record `decl` have and its structure leaves out (EL-COMP-018), each once: its constants and its tags. The
+ * typed encoding leaves them out too, since the type says them; the structural one, which nothing types, writes them. A field that two unions
+ * give two tags is not among them: only the union says which one a value has. */
+function constantFields(decl: Extract<TsirTypeDecl, { k: "record" }>, view: CodecView): readonly VariantTag[] {
+  const tags = tagsLeftOut(decl, view.codec.types)
+  return tags.filter((tag) => tags.every((other) => other === tag || other.field !== tag.field))
 }
 
 /** The record and union declarations a form mentions (deep, by id). */
@@ -150,7 +158,7 @@ export function leanCodec(form: ValueForm, view: CodecView): { readonly enc: str
 }
 
 /** The encoder term of a form. `mode: "structural"` is the encoder the unguided capture of Node produces
- * (`ValueCodec.encodeUntyped`: a union value is its variant's record with its tag field, no `{variant}` wrapper), for
+ * (`ValueCodec.encodeUntyped`: a record has its constants, and a union value is its variant's record, no `{variant}` wrapper), for
  * a value thrown under the opaque error carrier, which nothing types on the Node side; `typed` is the guided one.
  * An encoder never spells a literal, so only a reference to a declaration with no codec can refuse it. */
 export function leanEncoder(form: ValueForm, view: CodecView, mode: "typed" | "structural" = "typed"): string {
@@ -280,14 +288,15 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
       const form = f.optional && f.form.k === "option" ? f.form.some : f.form
       return { f, form, c: leanCodec(form, view), local: `f${i}`, name: leanLit(f.name), proj: projName(f.name) }
     })
-    const encOf = (pick: (x: (typeof fields)[number]) => string): string => {
-      const parts = fields.map((x) => (x.f.optional ? `${O}.optEnc ${x.name} ${pick(x)} x.${x.proj}` : `[(${x.name}, ${pick(x)} x.${x.proj})]`))
+    const encOf = (pick: (x: (typeof fields)[number]) => string, constants: readonly VariantTag[]): string => {
+      const written = constants.map(({ field, tag }) => `(${leanLit(field)}, ${O}.${typeof tag === "string" ? "encStr" : "encBool"} ${tagTerm(tag)})`)
+      const parts = [...(written.length === 0 ? [] : [`[${written.join(", ")}]`]), ...fields.map((x) => (x.f.optional ? `${O}.optEnc ${x.name} ${pick(x)} x.${x.proj}` : `[(${x.name}, ${pick(x)} x.${x.proj})]`))]
       return `TsLean.TslValue.recV (${parts.length === 0 ? "[]" : parts.join(" ++ ")})`
     }
     const lines = [
       `  /-- \`${docCommentText(decl.name)}\` → \`{rec}\` in declaration order (§4); an absent optional field stays absent. -/`,
       `  ${keyword} ${enc} (${fields.length === 0 ? "_x" : "x"} : ${lean}) : TsLean.TslValue :=`,
-      `    ${encOf((x) => x.c.enc)}`,
+      `    ${encOf((x) => x.c.enc, [])}`,
       `  /-- \`{rec}\` → \`${docCommentText(decl.name)}\`: declared fields only, required fields present. -/`,
       `  ${keyword} ${dec} (v : TsLean.TslValue) : Except ${O}.DecodeError ${lean} := do`,
       `    let ${fields.length === 0 ? "_fields" : "fields"} ← ${O}.recFields [${fields.map((x) => x.name).join(", ")}] v`,
@@ -296,9 +305,9 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
     ]
     if (view.structural.has(decl.id)) {
       lines.push(
-        `  /-- \`${docCommentText(decl.name)}\` → the structural \`{rec}\` an unguided capture of the value gives (a union field is its variant's record). -/`,
-        `  ${keyword} ${encS} (x : ${lean}) : TsLean.TslValue :=`,
-        `    ${encOf((x) => leanEncoder(x.form, view, "structural"))}`,
+        `  /-- \`${docCommentText(decl.name)}\` → the structural \`{rec}\` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/`,
+        `  ${keyword} ${encS} (${fields.length === 0 ? "_x" : "x"} : ${lean}) : TsLean.TslValue :=`,
+        `    ${encOf((x) => leanEncoder(x.form, view, "structural"), constantFields(decl, view))}`,
       )
     }
     return lines
@@ -311,10 +320,12 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
     if (record === undefined || record.k !== "record") throw new CodecRefused(FORM_REFUSALS.noDeclaration(v.record))
     const why = view.refused.get(record.id)
     if (why !== undefined) throw new CodecRefused(`variant ${v.tag} of ${decl.name} has no codec: ${why}`)
+    // The variant's structural encoding has the tag, as a field or as a constant, but where another union gives the record another one: the
+    // union puts its own back, a string (`encTagged`) or a boolean (T-P6-14).
+    const said = record.fields.some((f) => f.name === tagField) || constantFields(record, view).some((c) => c.field === tagField)
     return {
       name: leanLit(variantName(v.tag)),
-      // The structural encoding puts the tag field back: a string tag (`encTagged`), or a boolean one (T-P6-14).
-      tagged: typeof v.tag === "string" ? `${O}.encTagged ${leanLit(tagField)} ${leanLit(v.tag)}` : `${O}.encTaggedWith ${leanLit(tagField)} (TsLean.TslValue.bool _root_.Bool.${v.tag})`,
+      tagged: said ? "" : typeof v.tag === "string" ? `${O}.encTagged ${leanLit(tagField)} ${leanLit(v.tag)}` : `${O}.encTaggedWith ${leanLit(tagField)} (TsLean.TslValue.bool _root_.Bool.${v.tag})`,
       ctor: ctorIdent(decl, v.tag),
       enc: codecName(record.id, "record", "enc", names),
       encS: codecName(record.id, "record", view.structural.has(record.id) ? "encS" : "enc", names),
@@ -330,9 +341,9 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
     `    match v with`,
     ...variants.map((v) => `    | .variant ${v.name} r => ${lean}.${v.ctor} <$> ${v.dec} r`),
     `    | v => ${O}.malformed ${leanLit(`a variant of ${decl.name}`)} v`,
-    `  /-- \`${docCommentText(decl.name)}\` → the structural encoding an unguided capture of the value gives: the variant's record with its tag field, no \`{variant}\` wrapper. -/`,
+    `  /-- \`${docCommentText(decl.name)}\` → the structural encoding an unguided capture of the value gives: that of the variant's record, its tag included, no \`{variant}\` wrapper. -/`,
     `  ${keyword} ${encS} : ${lean} → TsLean.TslValue`,
-    ...variants.map((v) => `    | .${v.ctor} r => ${v.tagged} (${v.encS} r)`),
+    ...variants.map((v) => `    | .${v.ctor} r => ${v.tagged === "" ? `${v.encS} r` : `${v.tagged} (${v.encS} r)`}`),
   ]
 }
 

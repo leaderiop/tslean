@@ -12,7 +12,7 @@ import { functionOf, moduleOf } from "./support/translate-one.ts"
  * comments; this file pins what each rule renders:
  * - one `TsLean.Oracle` combinator per value form, encoder and decoder; a tuple right-nested (`encTupCons` … `encTupLast`,
  *   `decTuple n`); a key form's `KeyKind`; a union of primitive members dispatches on the value's kind;
- * - the STRUCTURAL encoder (`encS_`, the unguided capture of Node) for every union and every record that holds one, through
+ * - the STRUCTURAL encoder (`encS_`, the unguided capture of Node) for every union, every record with a constant and every record that holds one, through
  *   a tuple, a map, a list, an option or another record, whatever the declaration order; the typed one elsewhere;
  * - a record's pair (an optional field through `optEnc`/`optField`, an empty record's unused binders), a union's pair
  *   (`variant`, the `malformed` fallback, `encTagged` with the tag field), plain `def`s outside a recursive group and one
@@ -88,6 +88,9 @@ describe("the <Module>.Codec block, rule by rule (codecBlock)", () => {
     "    let fields ← TsLean.Oracle.recFields [\"a\"] v",
     "    let f0 ← TsLean.Oracle.reqField fields \"a\" TsLean.Oracle.decNum",
     "    pure ({ a := f0 } : TsLeanCorpus.P.Record_UA)",
+    "  /-- `UA` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/",
+    "  def encS_Record_UA (x : TsLeanCorpus.P.Record_UA) : TsLean.TslValue :=",
+    "    TsLean.TslValue.recV ([(\"kind\", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 \"A\"))] ++ [(\"a\", TsLean.Oracle.encNum x.a)])",
     "  /-- `UB` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/",
     "  def enc_Record_UB (x : TsLeanCorpus.P.Record_UB) : TsLean.TslValue :=",
     "    TsLean.TslValue.recV (TsLean.Oracle.optEnc \"b\" TsLeanCorpus.P.Codec.enc_Record_Leaf x.b)",
@@ -96,6 +99,9 @@ describe("the <Module>.Codec block, rule by rule (codecBlock)", () => {
     "    let fields ← TsLean.Oracle.recFields [\"b\"] v",
     "    let f0 ← TsLean.Oracle.optField fields \"b\" TsLeanCorpus.P.Codec.dec_Record_Leaf",
     "    pure ({ b := f0 } : TsLeanCorpus.P.Record_UB)",
+    "  /-- `UB` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/",
+    "  def encS_Record_UB (x : TsLeanCorpus.P.Record_UB) : TsLean.TslValue :=",
+    "    TsLean.TslValue.recV ([(\"kind\", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 \"B\"))] ++ TsLean.Oracle.optEnc \"b\" TsLeanCorpus.P.Codec.enc_Record_Leaf x.b)",
     "  /-- `U` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/",
     "  def enc_Union_U : TsLeanCorpus.P.Union_U → TsLean.TslValue",
     "    | .A r => TsLean.TslValue.variant \"A\" (TsLeanCorpus.P.Codec.enc_Record_UA r)",
@@ -106,10 +112,10 @@ describe("the <Module>.Codec block, rule by rule (codecBlock)", () => {
     "    | .variant \"A\" r => TsLeanCorpus.P.Union_U.A <$> TsLeanCorpus.P.Codec.dec_Record_UA r",
     "    | .variant \"B\" r => TsLeanCorpus.P.Union_U.B <$> TsLeanCorpus.P.Codec.dec_Record_UB r",
     "    | v => TsLean.Oracle.malformed \"a variant of U\" v",
-    "  /-- `U` → the structural encoding an unguided capture of the value gives: the variant's record with its tag field, no `{variant}` wrapper. -/",
+    "  /-- `U` → the structural encoding an unguided capture of the value gives: that of the variant's record, its tag included, no `{variant}` wrapper. -/",
     "  def encS_Union_U : TsLeanCorpus.P.Union_U → TsLean.TslValue",
-    "    | .A r => TsLean.Oracle.encTagged \"kind\" \"A\" (TsLeanCorpus.P.Codec.enc_Record_UA r)",
-    "    | .B r => TsLean.Oracle.encTagged \"kind\" \"B\" (TsLeanCorpus.P.Codec.enc_Record_UB r)",
+    "    | .A r => TsLeanCorpus.P.Codec.encS_Record_UA r",
+    "    | .B r => TsLeanCorpus.P.Codec.encS_Record_UB r",
     "  /-- `Mid` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/",
     "  def enc_Record_Mid (x : TsLeanCorpus.P.Record_Mid) : TsLean.TslValue :=",
     "    TsLean.TslValue.recV ([(\"t\", (TsLean.Oracle.encTuple (TsLean.Oracle.encTupCons TsLean.Oracle.encNum (TsLean.Oracle.encTupLast TsLeanCorpus.P.Codec.enc_Union_U))) x.t)])",
@@ -118,7 +124,7 @@ describe("the <Module>.Codec block, rule by rule (codecBlock)", () => {
     "    let fields ← TsLean.Oracle.recFields [\"t\"] v",
     "    let f0 ← TsLean.Oracle.reqField fields \"t\" (TsLean.Oracle.decTuple 2 (TsLean.Oracle.decTupCons TsLean.Oracle.decNum (TsLean.Oracle.decTupLast TsLeanCorpus.P.Codec.dec_Union_U)))",
     "    pure ({ t := f0 } : TsLeanCorpus.P.Record_Mid)",
-    "  /-- `Mid` → the structural `{rec}` an unguided capture of the value gives (a union field is its variant's record). -/",
+    "  /-- `Mid` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/",
     "  def encS_Record_Mid (x : TsLeanCorpus.P.Record_Mid) : TsLean.TslValue :=",
     "    TsLean.TslValue.recV ([(\"t\", (TsLean.Oracle.encTuple (TsLean.Oracle.encTupCons TsLean.Oracle.encNum (TsLean.Oracle.encTupLast TsLeanCorpus.P.Codec.encS_Union_U))) x.t)])",
     "  /-- `Outer` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/",
@@ -129,7 +135,7 @@ describe("the <Module>.Codec block, rule by rule (codecBlock)", () => {
     "    let fields ← TsLean.Oracle.recFields [\"m\"] v",
     "    let f0 ← TsLean.Oracle.reqField fields \"m\" TsLeanCorpus.P.Codec.dec_Record_Mid",
     "    pure ({ m := f0 } : TsLeanCorpus.P.Record_Outer)",
-    "  /-- `Outer` → the structural `{rec}` an unguided capture of the value gives (a union field is its variant's record). -/",
+    "  /-- `Outer` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/",
     "  def encS_Record_Outer (x : TsLeanCorpus.P.Record_Outer) : TsLean.TslValue :=",
     "    TsLean.TslValue.recV ([(\"m\", TsLeanCorpus.P.Codec.encS_Record_Mid x.m)])",
     "  /-- `MapU` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/",
@@ -140,7 +146,7 @@ describe("the <Module>.Codec block, rule by rule (codecBlock)", () => {
     "    let fields ← TsLean.Oracle.recFields [\"m\"] v",
     "    let f0 ← TsLean.Oracle.reqField fields \"m\" (TsLean.Oracle.decMap TsLean.Oracle.KeyKind.str TsLeanCorpus.P.Codec.dec_Union_U)",
     "    pure ({ m := f0 } : TsLeanCorpus.P.Record_MapU)",
-    "  /-- `MapU` → the structural `{rec}` an unguided capture of the value gives (a union field is its variant's record). -/",
+    "  /-- `MapU` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/",
     "  def encS_Record_MapU (x : TsLeanCorpus.P.Record_MapU) : TsLean.TslValue :=",
     "    TsLean.TslValue.recV ([(\"m\", (TsLean.Oracle.encMap TsLeanCorpus.P.Codec.encS_Union_U) x.m)])",
     "  mutual",
@@ -156,9 +162,9 @@ describe("the <Module>.Codec block, rule by rule (codecBlock)", () => {
     "end TsLeanCorpus.P.Codec",    ])
   })
 
-  it("the structural set: every union, and every record that holds one through a tuple, a map or another record, in any order", () => {
+  it("the structural set: every union, its variants, and every record that holds one through a tuple, a map or another record, in any order", () => {
     const { view } = viewOf()
-    expect([...view.structural].sort()).toEqual([id("MapU"), id("Mid"), id("Outer"), id("U")])
+    expect([...view.structural].sort()).toEqual([id("MapU"), id("Mid"), id("Outer"), id("U"), id("UA"), id("UB")])
     expect(view.refused.get(id("Odd"))).toBe('the name "\\ud800" contains a lone surrogate')
     expect(view.refused.get(id("OddSelf"))).toBe('type Odd has no codec: the name "\\ud800" contains a lone surrogate')
     expect([...view.refused.keys()].sort()).toEqual([id("Odd"), id("OddSelf")])
@@ -176,7 +182,7 @@ describe("the <Module>.Codec block, rule by rule (codecBlock)", () => {
       rec("HoldBad", [["b", R("Bad")]]),
     ]
     const { view } = viewOf(types)
-    expect([...view.structural].sort()).toEqual([id("Lst"), id("Opt"), id("U")])
+    expect([...view.structural].sort()).toEqual([id("Lst"), id("Opt"), id("U"), id("UA")])
   })
 
   it("is memoised per program: one program, one view", () => {
@@ -406,15 +412,31 @@ describe("the block's structure on further shapes (codecBlock)", () => {
     const types = [rec("WA", [["n", NUM]]), union("W", "kind", [["A", "WA"]]), rec("VB", [["w", R("W")]]), union("V", "type", [["B", "VB"]])]
     const { view, mod } = viewOf(types)
     const block = codecBlock(mod, view)
-    expect(block).toContain(`    | .B r => ${O}.encTagged "type" "B" (${C}.encS_Record_VB r)`)
+    expect(block).toContain(`    | .B r => ${C}.encS_Record_VB r`)
     expect(block).toContain(`    | .B r => TsLean.TslValue.variant "B" (${C}.enc_Record_VB r)`)
+  })
+
+  it("the structural encoder of a record writes its constants, and a union the tag that its variant does not say (T-P6-279)", () => {
+    const constants = [{ name: "live", value: false }, { name: "type", value: "\uD800" }]
+    const types = [{ ...rec("Own", [["n", NUM]]), constants }, rec("Shared", [["n", NUM]]), union("V", "t", [["a", "Shared"], ["b", "Own"]]), union("W", "t", [["z", "Shared"]]), rec("Kept", [["t", STR]]), union("K", "t", [["k", "Kept"]])] as unknown as TsirTypeDecl[]
+    const { view, mod } = viewOf(types)
+    const block = codecBlock(mod, view)
+    expect([...view.structural].sort()).toEqual([id("K"), id("Own"), id("V"), id("W")])
+    expect(block).toContain(`    TsLean.TslValue.recV ([("live", ${O}.encBool _root_.Bool.false), ("type", ${O}.encStr (TsLean.JsString.ofUnits #[55296])), ("t", ${O}.encStr (TsLean.JsString.ofUtf16 "b"))] ++ [("n", ${O}.encNum x.n)])`)
+    // The typed encoder and the decoder have the fields only: the type says the rest.
+    expect(block).toContain(`    TsLean.TslValue.recV ([("n", ${O}.encNum x.n)])`)
+    // A record with two tags in one field says neither, and one that keeps the tag as a field has it.
+    expect(block).toContain(`    | .a r => ${O}.encTagged "t" "a" (${C}.enc_Record_Shared r)`)
+    expect(block).toContain(`    | .z r => ${O}.encTagged "t" "z" (${C}.enc_Record_Shared r)`)
+    expect(block).toContain(`    | .b r => ${C}.encS_Record_Own r`)
+    expect(block).toContain(`    | .k r => ${C}.enc_Record_Kept r`)
   })
 
   it("a refused record that holds a union is not structural (it has no encoder at all)", () => {
     const types = [rec("UA", [["a", NUM]]), union("U", "kind", [["A", "UA"]]), rec("OddU", [["\uD800", NUM], ["u", R("U")]])]
     const { view } = viewOf(types)
     expect(view.refused.has(id("OddU"))).toBe(true)
-    expect([...view.structural]).toEqual([id("U")])
+    expect([...view.structural].sort()).toEqual([id("U"), id("UA")])
   })
 
   it("a typeofUnion form whose declaration is unknown is an internal error", () => {
@@ -462,9 +484,9 @@ describe("the renderer reads the codec's forms, never re-derives them", () => {
   it("the structural encoder's tag field is the union form's, the declaration's only when the form names none", () => {
     const types = [rec("UA", [["a", NUM]]), union("U", "kind", [["A", "UA"]])]
     const mod = moduleOf("p.ts", { types })
-    for (const [tagField, expected] of [["shape", "shape"], [undefined, "kind"]] as const) {
+    for (const [tagField, expected] of [["shape", `${O}.encTagged "shape" "A" (${C}.encS_Record_UA r)`], [undefined, `${C}.encS_Record_UA r`]] as const) {
       const view = withCodec(types, (codec) => ({ unionForm: (decl) => ({ ...codec.unionForm(decl), tagField }) as ReturnType<typeof codec.unionForm> }))
-      expect(codecBlock(mod, view)).toContain(`    | .A r => ${O}.encTagged "${expected}" "A" (${C}.enc_Record_UA r)`)
+      expect(codecBlock(mod, view)).toContain(`    | .A r => ${expected}`)
     }
   })
 })

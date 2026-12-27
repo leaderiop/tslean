@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.37 |
+> | Revision | 1.38 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.38 (2026-12-27): CCR-EL-425 — T-P6-279 (soundness; ADR-EL-014; EL-COMP-018 revision 1.17, `tsir/0.20`): §7.3, the encoding of a value thrown under the opaque carrier has each constant that a record's structure leaves out, at every depth. `throw [{ type: "a", v }]` and the same with `"b"` were one value in Lean and are two in Node. The typed encoder, the decoder and the wire form do not change. Tests: `packages/translate/test/throw-values.test.ts`, `packages/cli/test/drt-thrown-constants.test.ts` |
 > | Change History | 1.37 (2026-12-26): CCR-EL-406 — T-P6-277 (TSL-S3; ADR-EL-014; EL-COMP-005 revision 1.45, `tsir/0.19`): §8.7 states how an optional record field is drawn. A present key held `undefined` in half the cases whatever its type, so a right translation of a spread of `{ k?: T }` was reported as a divergence under `exactOptionalPropertyTypes`; it now holds `undefined` only where the declared type admits it. No encoding, bucket or equivalence changes |
 > | Change History | 1.36 (2026-12-26): CCR-EL-419 — T-P6-315 (ADR-EL-014, ADR-EL-010): §7.2 *A compiled answer and the model* (new) states what the DRT may conclude from the oracle's answer. Lean's compiler takes a `partial_fixpoint` for a function that always ends, and drops a call whose value is not used (Lean issue 16887, present in 4.34.0): the compiled code then answers where the generated definition is `none`. An agreement therefore says that the model gives this value or none. §8.6 names the blind spot. No answer, bucket or report key changes. |
 > | Change History | 1.35 (2026-12-26): CCR-EL-407 — T-P6-281 (ADR-EL-014, D-06 A1): §8.1, §8.3 *What is observed*, §8.5 *Time the machine withholds*: the runner blames a module for the time the module was given, not for the time the machine took. A budget that has passed by the clock on the wall was a `timeout/ok` or `fault` divergence also when the system had not run the worker (a false `fault` of `bulkTotal` in a full check of `main` at a load of 70 to 100). A worker that is not seen to use its budget within a longer limit on the wall is a `harness` failure. No encoding or report format changes. |
@@ -354,8 +355,11 @@ A value thrown under the opaque error carrier `TsLean.TslValue` is encoded by
 the same terms (a thrown record, a union, or a list, tuple, option or map of
 them is not refused). The Node side captures such a throw without a type
 (`ValueCodec.encodeUntyped`), so the Lean encoder is the structural flavour: a
-union value is its variant's record with the tag field (`TsLean.Oracle.encTagged`; for a boolean
-tag `TsLean.Oracle.encTaggedWith` and the boolean), not `{variant}`. A type with no form is `TSL-E509`.
+record is written with the constants that its structure leaves out (EL-COMP-018, *The constants of a type*), at every
+depth, and a union value is its variant's record, the tag among its constants, not `{variant}`. Two values that differ
+in a constant only are two thrown values. The typed encoder and the decoder have the fields only: the type says the
+constants. Where two unions give one record two tags in one field, the union puts its own back
+(`TsLean.Oracle.encTagged`, `encTaggedWith` for a boolean). A type with no form is `TSL-E509`.
 
 ### 7.4 What the model cannot represent
 

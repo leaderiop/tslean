@@ -1,5 +1,5 @@
 import { fieldValueType } from "./decls.ts"
-import type { TypeTable } from "./decls.ts"
+import type { TypeTable, VariantTag } from "./decls.ts"
 import type { MemberKind, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeofTag } from "./schema.js"
 import { isDateMember, memberKindOf, typeofOfKind, variantName } from "./schema.ts"
 
@@ -490,6 +490,15 @@ const describeJs = (x: unknown): string =>
   x === null ? "null" : Array.isArray(x) ? "an array" : x instanceof Map ? "a Map" : x instanceof Set ? "a Set" : `a ${typeof x}`
 
 const EMPTY_TYPES: ReadonlySet<TsirType> = new Set()
+
+/** The constants every value of the record `decl` has and no encoding of it holds: its own (EL-COMP-018), and its tag in each union that has it
+ * as a variant (EL-COMP-005 §3). A value without one of them is no value of the record, so whoever reads, makes or draws one asks here (T-P6-352). Throws for a table
+ * that cannot say: a constant nobody checks is a wrong value that agrees. */
+export function tagsLeftOut(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, types: TypeTable): readonly VariantTag[] {
+  const tags = types.variantTags(decl.id)
+  if (tags === undefined) throw new TslValueError(`the declarations do not say whether ${decl.name} is a variant of a union`, "$")
+  return tags.filter((tag) => decl.fields.every((f) => f.name !== tag.field))
+}
 
 type DeclOutcome = { readonly refused: string } | { readonly ok: true }
 interface DeclDep { readonly id: string; readonly wrap: (why: string) => string }

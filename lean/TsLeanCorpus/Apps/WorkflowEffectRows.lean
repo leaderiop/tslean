@@ -34,6 +34,9 @@ namespace TsLeanCorpus.Apps.WorkflowEffectRows.Codec
     let fields ← TsLean.Oracle.recFields ["key"] v
     let f0 ← TsLean.Oracle.reqField fields "key" TsLean.Oracle.decNum
     pure ({ key := f0 } : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorNotFound)
+  /-- `LookupErrorNotFound` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_LookupErrorNotFound (x : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorNotFound) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "NotFound"))] ++ [("key", TsLean.Oracle.encNum x.key)])
   /-- `LookupErrorTooLarge` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_LookupErrorTooLarge (x : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorTooLarge) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("key", TsLean.Oracle.encNum x.key)])
@@ -42,6 +45,9 @@ namespace TsLeanCorpus.Apps.WorkflowEffectRows.Codec
     let fields ← TsLean.Oracle.recFields ["key"] v
     let f0 ← TsLean.Oracle.reqField fields "key" TsLean.Oracle.decNum
     pure ({ key := f0 } : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorTooLarge)
+  /-- `LookupErrorTooLarge` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_LookupErrorTooLarge (x : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorTooLarge) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "TooLarge"))] ++ [("key", TsLean.Oracle.encNum x.key)])
   /-- `LookupError` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
   def enc_Union_LookupError : TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError → TsLean.TslValue
     | .NotFound r => TsLean.TslValue.variant "NotFound" (TsLeanCorpus.Apps.WorkflowEffectRows.Codec.enc_Record_LookupErrorNotFound r)
@@ -52,10 +58,10 @@ namespace TsLeanCorpus.Apps.WorkflowEffectRows.Codec
     | .variant "NotFound" r => TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError.NotFound <$> TsLeanCorpus.Apps.WorkflowEffectRows.Codec.dec_Record_LookupErrorNotFound r
     | .variant "TooLarge" r => TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError.TooLarge <$> TsLeanCorpus.Apps.WorkflowEffectRows.Codec.dec_Record_LookupErrorTooLarge r
     | v => TsLean.Oracle.malformed "a variant of LookupError" v
-  /-- `LookupError` → the structural encoding an unguided capture of the value gives: the variant's record with its tag field, no `{variant}` wrapper. -/
+  /-- `LookupError` → the structural encoding an unguided capture of the value gives: that of the variant's record, its tag included, no `{variant}` wrapper. -/
   def encS_Union_LookupError : TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError → TsLean.TslValue
-    | .NotFound r => TsLean.Oracle.encTagged "_tag" "NotFound" (TsLeanCorpus.Apps.WorkflowEffectRows.Codec.enc_Record_LookupErrorNotFound r)
-    | .TooLarge r => TsLean.Oracle.encTagged "_tag" "TooLarge" (TsLeanCorpus.Apps.WorkflowEffectRows.Codec.enc_Record_LookupErrorTooLarge r)
+    | .NotFound r => TsLeanCorpus.Apps.WorkflowEffectRows.Codec.encS_Record_LookupErrorNotFound r
+    | .TooLarge r => TsLeanCorpus.Apps.WorkflowEffectRows.Codec.encS_Record_LookupErrorTooLarge r
   /-- `NotFound` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_NotFound (x : TsLeanCorpus.Apps.WorkflowEffectRows.Record_NotFound) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("key", TsLean.Oracle.encNum x.key)])

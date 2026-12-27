@@ -41,7 +41,7 @@ describe("the constants of a type (T-P6-279)", () => {
     const names = functionsOf("claims")
     const { declarations } = translate(program.modules)
     const refused = names.filter((fn) => fn.startsWith("r")).sort()
-    expect(refused).toEqual(["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8"])
+    expect(refused).toEqual(["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9"])
     expect([...declarations].filter(([, d]) => d.status === "refused").map(([id, d]) => [id, d.status === "refused" ? d.code : ""])).toEqual(refused.map((fn) => [`v:${path}#${fn}`, "TSL-E500"]))
     const node = (await import(pathToFileURL(join(REPO, path)).href)) as Record<string, (n: number) => number | boolean>
     const guards = names.filter((fn) => !refused.includes(fn)).flatMap((fn) => [0, 1, 2, 30].map((n) => {
@@ -50,7 +50,7 @@ describe("the constants of a type (T-P6-279)", () => {
       const outcome = fn.startsWith("f") && n > 1 ? "| some (.error (.model .unsupported)) => true" : `| some (.ok v) => v == ${typeof value === "number" ? `(TsLean.JsNum.int ${value})` : value}`
       return `#guard (match (${fn} (ε := Empty) (TsLean.JsNum.int ${n})).run with ${outcome} | _ => false)`
     }))
-    expect(guards).toHaveLength(48)
+    expect(guards).toHaveLength(56)
     const probe = await lean(`${[HEADER([mod]), ...moduleText(mod), `open ${namespacePrefix(path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")}\n`)
     expect(probe.output).not.toContain("error")
     expect(probe.status).toBe(0)

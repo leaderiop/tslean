@@ -199,7 +199,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.flattenAllOf",
-      "leanLine": 238,
+      "leanLine": 244,
       "spanSource": "tsir",
       "ts": {
         "column": 22,
@@ -213,7 +213,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.flattenAnyOf",
-      "leanLine": 254,
+      "leanLine": 260,
       "spanSource": "tsir",
       "ts": {
         "column": 22,
@@ -227,7 +227,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.flattenOneAllOf",
-      "leanLine": 228,
+      "leanLine": 234,
       "spanSource": "tsir",
       "ts": {
         "column": 25,
@@ -241,7 +241,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.flattenOneAnyOf",
-      "leanLine": 244,
+      "leanLine": 250,
       "spanSource": "tsir",
       "ts": {
         "column": 25,
@@ -255,7 +255,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.simplify",
-      "leanLine": 260,
+      "leanLine": 266,
       "spanSource": "tsir",
       "ts": {
         "column": 25,

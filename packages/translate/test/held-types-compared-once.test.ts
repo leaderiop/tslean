@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { sameType } from "../src/held-types.ts"
+import { lackedField, sameType } from "../src/held-types.ts"
 
 /** T-P6-335: two records are compared once, however many paths lead to them. The bound is on the declarations read, never on the time. */
 
@@ -48,5 +48,16 @@ describe("a pair of records is compared once, however many paths lead to it (sam
     const decls = (last: TsirType): ReadonlyMap<string, TsirTypeDecl> => new Map([record("t:a", ref("t:a"), NUM), record("t:b", ref("t:b"), last)].map((d) => [String(d.id), d]))
     expect(sameType(ref("t:a"), ref("t:b"), decls(NUM))).toBe(true)
     expect(sameType(ref("t:a"), ref("t:b"), decls({ k: "str" }))).toBe(false)
+  })
+})
+
+describe("a constant of the record a value is held at is there (lackedField)", () => {
+  it("a claim that has the constant as a field lacks nothing, and one of another constant does", () => {
+    const [str, ref] = [{ k: "str" } as TsirType, (id: string) => ({ k: "ref", decl: id }) as unknown as TsirType]
+    const record = (id: string, constants: readonly string[], ...fields: string[]) => ({ k: "record", id, name: id, exact: true, fields: fields.map((name) => ({ name, type: str, optional: false })), constants: constants.map((name) => ({ name, value: "a" })) }) as unknown as TsirTypeDecl
+    const decls = new Map([record("Held", ["k"], "s"), record("Says", [], "k", "s"), record("More", ["k", "z"], "s")].map((d) => [d.id as string, d]))
+    const texts = { k: "map", key: str, value: str, plain: true } as unknown as TsirType
+    expect(lackedField(ref("Says"), ref("Held"), texts, decls)).toBeUndefined()
+    expect(lackedField(ref("More"), ref("Held"), texts, decls)).toMatchObject({ name: "z" })
   })
 })

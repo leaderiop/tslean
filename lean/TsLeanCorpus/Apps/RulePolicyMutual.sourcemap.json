@@ -115,7 +115,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.allOf",
-      "leanLine": 133,
+      "leanLine": 136,
       "spanSource": "tsir",
       "ts": {
         "column": 22,
@@ -129,7 +129,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.hasRole",
-      "leanLine": 136,
+      "leanLine": 139,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -143,7 +143,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.isRules",
-      "leanLine": 139,
+      "leanLine": 142,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -157,7 +157,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.makeRule",
-      "leanLine": 145,
+      "leanLine": 148,
       "spanSource": "tsir",
       "ts": {
         "column": 25,
@@ -171,7 +171,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.not",
-      "leanLine": 148,
+      "leanLine": 151,
       "spanSource": "tsir",
       "ts": {
         "column": 20,
@@ -185,7 +185,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.ruleCount",
-      "leanLine": 151,
+      "leanLine": 154,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
@@ -199,7 +199,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.ruleEffect",
-      "leanLine": 158,
+      "leanLine": 161,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -213,7 +213,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.rules",
-      "leanLine": 161,
+      "leanLine": 164,
       "spanSource": "tsir",
       "ts": {
         "column": 22,

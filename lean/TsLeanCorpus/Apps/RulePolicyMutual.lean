@@ -59,6 +59,9 @@ namespace TsLeanCorpus.Apps.RulePolicyMutual.Codec
     let fields ← TsLean.Oracle.recFields ["role"] v
     let f0 ← TsLean.Oracle.reqField fields "role" TsLean.Oracle.decStr
     pure ({ role := f0 } : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyHasRole)
+  /-- `PolicyHasRole` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_PolicyHasRole (x : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyHasRole) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "HasRole"))] ++ [("role", TsLean.Oracle.encStr x.role)])
   mutual
     /-- `PolicyNot` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
     partial def enc_Record_PolicyNot (x : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyNot) : TsLean.TslValue :=
@@ -68,9 +71,9 @@ namespace TsLeanCorpus.Apps.RulePolicyMutual.Codec
       let fields ← TsLean.Oracle.recFields ["policy"] v
       let f0 ← TsLean.Oracle.reqField fields "policy" TsLeanCorpus.Apps.RulePolicyMutual.Codec.dec_Union_Policy
       pure ({ policy := f0 } : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyNot)
-    /-- `PolicyNot` → the structural `{rec}` an unguided capture of the value gives (a union field is its variant's record). -/
+    /-- `PolicyNot` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
     partial def encS_Record_PolicyNot (x : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyNot) : TsLean.TslValue :=
-      TsLean.TslValue.recV ([("policy", TsLeanCorpus.Apps.RulePolicyMutual.Codec.encS_Union_Policy x.policy)])
+      TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "Not"))] ++ [("policy", TsLeanCorpus.Apps.RulePolicyMutual.Codec.encS_Union_Policy x.policy)])
     /-- `PolicyAllOf` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
     partial def enc_Record_PolicyAllOf (x : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyAllOf) : TsLean.TslValue :=
       TsLean.TslValue.recV ([("policies", (TsLean.Oracle.encList TsLeanCorpus.Apps.RulePolicyMutual.Codec.enc_Union_Policy) x.policies)])
@@ -79,9 +82,9 @@ namespace TsLeanCorpus.Apps.RulePolicyMutual.Codec
       let fields ← TsLean.Oracle.recFields ["policies"] v
       let f0 ← TsLean.Oracle.reqField fields "policies" (TsLean.Oracle.decList TsLeanCorpus.Apps.RulePolicyMutual.Codec.dec_Union_Policy)
       pure ({ policies := f0 } : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyAllOf)
-    /-- `PolicyAllOf` → the structural `{rec}` an unguided capture of the value gives (a union field is its variant's record). -/
+    /-- `PolicyAllOf` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
     partial def encS_Record_PolicyAllOf (x : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyAllOf) : TsLean.TslValue :=
-      TsLean.TslValue.recV ([("policies", (TsLean.Oracle.encList TsLeanCorpus.Apps.RulePolicyMutual.Codec.encS_Union_Policy) x.policies)])
+      TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "AllOf"))] ++ [("policies", (TsLean.Oracle.encList TsLeanCorpus.Apps.RulePolicyMutual.Codec.encS_Union_Policy) x.policies)])
     /-- `PolicyRules` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
     partial def enc_Record_PolicyRules (x : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyRules) : TsLean.TslValue :=
       TsLean.TslValue.recV ([("rules", (TsLean.Oracle.encList TsLeanCorpus.Apps.RulePolicyMutual.Codec.enc_Record_Rule) x.rules)])
@@ -90,9 +93,9 @@ namespace TsLeanCorpus.Apps.RulePolicyMutual.Codec
       let fields ← TsLean.Oracle.recFields ["rules"] v
       let f0 ← TsLean.Oracle.reqField fields "rules" (TsLean.Oracle.decList TsLeanCorpus.Apps.RulePolicyMutual.Codec.dec_Record_Rule)
       pure ({ rules := f0 } : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyRules)
-    /-- `PolicyRules` → the structural `{rec}` an unguided capture of the value gives (a union field is its variant's record). -/
+    /-- `PolicyRules` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
     partial def encS_Record_PolicyRules (x : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyRules) : TsLean.TslValue :=
-      TsLean.TslValue.recV ([("rules", (TsLean.Oracle.encList TsLeanCorpus.Apps.RulePolicyMutual.Codec.encS_Record_Rule) x.rules)])
+      TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "Rules"))] ++ [("rules", (TsLean.Oracle.encList TsLeanCorpus.Apps.RulePolicyMutual.Codec.encS_Record_Rule) x.rules)])
     /-- `Policy` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
     partial def enc_Union_Policy : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy → TsLean.TslValue
       | .HasRole r => TsLean.TslValue.variant "HasRole" (TsLeanCorpus.Apps.RulePolicyMutual.Codec.enc_Record_PolicyHasRole r)
@@ -107,12 +110,12 @@ namespace TsLeanCorpus.Apps.RulePolicyMutual.Codec
       | .variant "AllOf" r => TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.AllOf <$> TsLeanCorpus.Apps.RulePolicyMutual.Codec.dec_Record_PolicyAllOf r
       | .variant "Rules" r => TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.Rules <$> TsLeanCorpus.Apps.RulePolicyMutual.Codec.dec_Record_PolicyRules r
       | v => TsLean.Oracle.malformed "a variant of Policy" v
-    /-- `Policy` → the structural encoding an unguided capture of the value gives: the variant's record with its tag field, no `{variant}` wrapper. -/
+    /-- `Policy` → the structural encoding an unguided capture of the value gives: that of the variant's record, its tag included, no `{variant}` wrapper. -/
     partial def encS_Union_Policy : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy → TsLean.TslValue
-      | .HasRole r => TsLean.Oracle.encTagged "_tag" "HasRole" (TsLeanCorpus.Apps.RulePolicyMutual.Codec.enc_Record_PolicyHasRole r)
-      | .Not r => TsLean.Oracle.encTagged "_tag" "Not" (TsLeanCorpus.Apps.RulePolicyMutual.Codec.encS_Record_PolicyNot r)
-      | .AllOf r => TsLean.Oracle.encTagged "_tag" "AllOf" (TsLeanCorpus.Apps.RulePolicyMutual.Codec.encS_Record_PolicyAllOf r)
-      | .Rules r => TsLean.Oracle.encTagged "_tag" "Rules" (TsLeanCorpus.Apps.RulePolicyMutual.Codec.encS_Record_PolicyRules r)
+      | .HasRole r => TsLeanCorpus.Apps.RulePolicyMutual.Codec.encS_Record_PolicyHasRole r
+      | .Not r => TsLeanCorpus.Apps.RulePolicyMutual.Codec.encS_Record_PolicyNot r
+      | .AllOf r => TsLeanCorpus.Apps.RulePolicyMutual.Codec.encS_Record_PolicyAllOf r
+      | .Rules r => TsLeanCorpus.Apps.RulePolicyMutual.Codec.encS_Record_PolicyRules r
     /-- `Rule` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
     partial def enc_Record_Rule (x : TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule) : TsLean.TslValue :=
       TsLean.TslValue.recV ([("condition", TsLeanCorpus.Apps.RulePolicyMutual.Codec.enc_Union_Policy x.condition)] ++ [("effect", TsLean.Oracle.encStr x.effect)])
@@ -122,7 +125,7 @@ namespace TsLeanCorpus.Apps.RulePolicyMutual.Codec
       let f0 ← TsLean.Oracle.reqField fields "condition" TsLeanCorpus.Apps.RulePolicyMutual.Codec.dec_Union_Policy
       let f1 ← TsLean.Oracle.reqField fields "effect" (TsLean.Oracle.decEnum ["Deny", "Permit"])
       pure ({ condition := f0, effect := f1 } : TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule)
-    /-- `Rule` → the structural `{rec}` an unguided capture of the value gives (a union field is its variant's record). -/
+    /-- `Rule` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
     partial def encS_Record_Rule (x : TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule) : TsLean.TslValue :=
       TsLean.TslValue.recV ([("condition", TsLeanCorpus.Apps.RulePolicyMutual.Codec.encS_Union_Policy x.condition)] ++ [("effect", TsLean.Oracle.encStr x.effect)])
   end

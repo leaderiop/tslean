@@ -68,6 +68,9 @@ namespace TsLeanCorpus.Apps.TaggedDataUnion.Codec
     let fields ← TsLean.Oracle.recFields ["attribute"] v
     let f0 ← TsLean.Oracle.reqField fields "attribute" TsLean.Oracle.decStr
     pure ({ «attribute» := f0 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorMissingResource)
+  /-- `EvaluationErrorMissingResource` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_EvaluationErrorMissingResource (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorMissingResource) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "MissingResource"))] ++ [("attribute", TsLean.Oracle.encStr x.«attribute»)])
   /-- `EvaluationErrorCircularRoleInheritance` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_EvaluationErrorCircularRoleInheritance (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorCircularRoleInheritance) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("roleName", TsLean.Oracle.encStr x.roleName)] ++ [("cycle", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.cycle)])
@@ -77,6 +80,9 @@ namespace TsLeanCorpus.Apps.TaggedDataUnion.Codec
     let f0 ← TsLean.Oracle.reqField fields "roleName" TsLean.Oracle.decStr
     let f1 ← TsLean.Oracle.reqField fields "cycle" (TsLean.Oracle.decList TsLean.Oracle.decStr)
     pure ({ roleName := f0, cycle := f1 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorCircularRoleInheritance)
+  /-- `EvaluationErrorCircularRoleInheritance` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_EvaluationErrorCircularRoleInheritance (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorCircularRoleInheritance) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "CircularRoleInheritance"))] ++ [("roleName", TsLean.Oracle.encStr x.roleName)] ++ [("cycle", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.cycle)])
   /-- `EvaluationError` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
   def enc_Union_EvaluationError : TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError → TsLean.TslValue
     | .MissingResource r => TsLean.TslValue.variant "MissingResource" (TsLeanCorpus.Apps.TaggedDataUnion.Codec.enc_Record_EvaluationErrorMissingResource r)
@@ -87,10 +93,10 @@ namespace TsLeanCorpus.Apps.TaggedDataUnion.Codec
     | .variant "MissingResource" r => TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError.MissingResource <$> TsLeanCorpus.Apps.TaggedDataUnion.Codec.dec_Record_EvaluationErrorMissingResource r
     | .variant "CircularRoleInheritance" r => TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError.CircularRoleInheritance <$> TsLeanCorpus.Apps.TaggedDataUnion.Codec.dec_Record_EvaluationErrorCircularRoleInheritance r
     | v => TsLean.Oracle.malformed "a variant of EvaluationError" v
-  /-- `EvaluationError` → the structural encoding an unguided capture of the value gives: the variant's record with its tag field, no `{variant}` wrapper. -/
+  /-- `EvaluationError` → the structural encoding an unguided capture of the value gives: that of the variant's record, its tag included, no `{variant}` wrapper. -/
   def encS_Union_EvaluationError : TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError → TsLean.TslValue
-    | .MissingResource r => TsLean.Oracle.encTagged "_tag" "MissingResource" (TsLeanCorpus.Apps.TaggedDataUnion.Codec.enc_Record_EvaluationErrorMissingResource r)
-    | .CircularRoleInheritance r => TsLean.Oracle.encTagged "_tag" "CircularRoleInheritance" (TsLeanCorpus.Apps.TaggedDataUnion.Codec.enc_Record_EvaluationErrorCircularRoleInheritance r)
+    | .MissingResource r => TsLeanCorpus.Apps.TaggedDataUnion.Codec.encS_Record_EvaluationErrorMissingResource r
+    | .CircularRoleInheritance r => TsLeanCorpus.Apps.TaggedDataUnion.Codec.encS_Record_EvaluationErrorCircularRoleInheritance r
   /-- `QadiErrorCircularRoleInheritance` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_QadiErrorCircularRoleInheritance (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("roleName", TsLean.Oracle.encStr x.roleName)] ++ [("cycle", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.cycle)])
@@ -100,6 +106,9 @@ namespace TsLeanCorpus.Apps.TaggedDataUnion.Codec
     let f0 ← TsLean.Oracle.reqField fields "roleName" TsLean.Oracle.decStr
     let f1 ← TsLean.Oracle.reqField fields "cycle" (TsLean.Oracle.decList TsLean.Oracle.decStr)
     pure ({ roleName := f0, cycle := f1 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance)
+  /-- `QadiErrorCircularRoleInheritance` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_QadiErrorCircularRoleInheritance (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "CircularRoleInheritance"))] ++ [("roleName", TsLean.Oracle.encStr x.roleName)] ++ [("cycle", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.cycle)])
   /-- `QadiErrorMissingResource` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_QadiErrorMissingResource (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("attribute", TsLean.Oracle.encStr x.«attribute»)])
@@ -108,6 +117,9 @@ namespace TsLeanCorpus.Apps.TaggedDataUnion.Codec
     let fields ← TsLean.Oracle.recFields ["attribute"] v
     let f0 ← TsLean.Oracle.reqField fields "attribute" TsLean.Oracle.decStr
     pure ({ «attribute» := f0 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource)
+  /-- `QadiErrorMissingResource` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_QadiErrorMissingResource (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "MissingResource"))] ++ [("attribute", TsLean.Oracle.encStr x.«attribute»)])
   /-- `QadiErrorInvalidBoundedPermits` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_QadiErrorInvalidBoundedPermits (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("permits", TsLean.Oracle.encNum x.permits)])
@@ -116,6 +128,9 @@ namespace TsLeanCorpus.Apps.TaggedDataUnion.Codec
     let fields ← TsLean.Oracle.recFields ["permits"] v
     let f0 ← TsLean.Oracle.reqField fields "permits" TsLean.Oracle.decNum
     pure ({ permits := f0 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits)
+  /-- `QadiErrorInvalidBoundedPermits` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_QadiErrorInvalidBoundedPermits (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "InvalidBoundedPermits"))] ++ [("permits", TsLean.Oracle.encNum x.permits)])
   /-- `QadiError` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
   def enc_Union_QadiError : TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError → TsLean.TslValue
     | .CircularRoleInheritance r => TsLean.TslValue.variant "CircularRoleInheritance" (TsLeanCorpus.Apps.TaggedDataUnion.Codec.enc_Record_QadiErrorCircularRoleInheritance r)
@@ -128,11 +143,11 @@ namespace TsLeanCorpus.Apps.TaggedDataUnion.Codec
     | .variant "MissingResource" r => TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.MissingResource <$> TsLeanCorpus.Apps.TaggedDataUnion.Codec.dec_Record_QadiErrorMissingResource r
     | .variant "InvalidBoundedPermits" r => TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.InvalidBoundedPermits <$> TsLeanCorpus.Apps.TaggedDataUnion.Codec.dec_Record_QadiErrorInvalidBoundedPermits r
     | v => TsLean.Oracle.malformed "a variant of QadiError" v
-  /-- `QadiError` → the structural encoding an unguided capture of the value gives: the variant's record with its tag field, no `{variant}` wrapper. -/
+  /-- `QadiError` → the structural encoding an unguided capture of the value gives: that of the variant's record, its tag included, no `{variant}` wrapper. -/
   def encS_Union_QadiError : TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError → TsLean.TslValue
-    | .CircularRoleInheritance r => TsLean.Oracle.encTagged "_tag" "CircularRoleInheritance" (TsLeanCorpus.Apps.TaggedDataUnion.Codec.enc_Record_QadiErrorCircularRoleInheritance r)
-    | .MissingResource r => TsLean.Oracle.encTagged "_tag" "MissingResource" (TsLeanCorpus.Apps.TaggedDataUnion.Codec.enc_Record_QadiErrorMissingResource r)
-    | .InvalidBoundedPermits r => TsLean.Oracle.encTagged "_tag" "InvalidBoundedPermits" (TsLeanCorpus.Apps.TaggedDataUnion.Codec.enc_Record_QadiErrorInvalidBoundedPermits r)
+    | .CircularRoleInheritance r => TsLeanCorpus.Apps.TaggedDataUnion.Codec.encS_Record_QadiErrorCircularRoleInheritance r
+    | .MissingResource r => TsLeanCorpus.Apps.TaggedDataUnion.Codec.encS_Record_QadiErrorMissingResource r
+    | .InvalidBoundedPermits r => TsLeanCorpus.Apps.TaggedDataUnion.Codec.encS_Record_QadiErrorInvalidBoundedPermits r
   /-- `DecisionAllow` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_DecisionAllow (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("subjectId", TsLean.Oracle.encStr x.subjectId)] ++ [("durationMillis", TsLean.Oracle.encNum x.durationMillis)])
@@ -142,6 +157,9 @@ namespace TsLeanCorpus.Apps.TaggedDataUnion.Codec
     let f0 ← TsLean.Oracle.reqField fields "subjectId" TsLean.Oracle.decStr
     let f1 ← TsLean.Oracle.reqField fields "durationMillis" TsLean.Oracle.decNum
     pure ({ subjectId := f0, durationMillis := f1 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow)
+  /-- `DecisionAllow` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_DecisionAllow (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "Allow"))] ++ [("subjectId", TsLean.Oracle.encStr x.subjectId)] ++ [("durationMillis", TsLean.Oracle.encNum x.durationMillis)])
   /-- `DecisionDeny` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_DecisionDeny (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("subjectId", TsLean.Oracle.encStr x.subjectId)] ++ [("reason", TsLean.Oracle.encStr x.reason)])
@@ -151,6 +169,9 @@ namespace TsLeanCorpus.Apps.TaggedDataUnion.Codec
     let f0 ← TsLean.Oracle.reqField fields "subjectId" TsLean.Oracle.decStr
     let f1 ← TsLean.Oracle.reqField fields "reason" TsLean.Oracle.decStr
     pure ({ subjectId := f0, reason := f1 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny)
+  /-- `DecisionDeny` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_DecisionDeny (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "Deny"))] ++ [("subjectId", TsLean.Oracle.encStr x.subjectId)] ++ [("reason", TsLean.Oracle.encStr x.reason)])
   /-- `Decision` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
   def enc_Union_Decision : TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision → TsLean.TslValue
     | .Allow r => TsLean.TslValue.variant "Allow" (TsLeanCorpus.Apps.TaggedDataUnion.Codec.enc_Record_DecisionAllow r)
@@ -161,10 +182,10 @@ namespace TsLeanCorpus.Apps.TaggedDataUnion.Codec
     | .variant "Allow" r => TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision.Allow <$> TsLeanCorpus.Apps.TaggedDataUnion.Codec.dec_Record_DecisionAllow r
     | .variant "Deny" r => TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision.Deny <$> TsLeanCorpus.Apps.TaggedDataUnion.Codec.dec_Record_DecisionDeny r
     | v => TsLean.Oracle.malformed "a variant of Decision" v
-  /-- `Decision` → the structural encoding an unguided capture of the value gives: the variant's record with its tag field, no `{variant}` wrapper. -/
+  /-- `Decision` → the structural encoding an unguided capture of the value gives: that of the variant's record, its tag included, no `{variant}` wrapper. -/
   def encS_Union_Decision : TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision → TsLean.TslValue
-    | .Allow r => TsLean.Oracle.encTagged "_tag" "Allow" (TsLeanCorpus.Apps.TaggedDataUnion.Codec.enc_Record_DecisionAllow r)
-    | .Deny r => TsLean.Oracle.encTagged "_tag" "Deny" (TsLeanCorpus.Apps.TaggedDataUnion.Codec.enc_Record_DecisionDeny r)
+    | .Allow r => TsLeanCorpus.Apps.TaggedDataUnion.Codec.encS_Record_DecisionAllow r
+    | .Deny r => TsLeanCorpus.Apps.TaggedDataUnion.Codec.encS_Record_DecisionDeny r
   /-- `MissingResource` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_MissingResource (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_MissingResource) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("attribute", TsLean.Oracle.encStr x.«attribute»)])

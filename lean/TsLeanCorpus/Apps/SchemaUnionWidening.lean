@@ -43,6 +43,9 @@ namespace TsLeanCorpus.Apps.SchemaUnionWidening.Codec
   def dec_Record_ValueRefSubjectIdRef (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectIdRef := do
     let _fields ← TsLean.Oracle.recFields [] v
     pure ({  } : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectIdRef)
+  /-- `ValueRefSubjectIdRef` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_ValueRefSubjectIdRef (_x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectIdRef) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "SubjectIdRef"))])
   /-- `ValueRefActionRef` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_ValueRefActionRef (_x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefActionRef) : TsLean.TslValue :=
     TsLean.TslValue.recV ([])
@@ -50,6 +53,9 @@ namespace TsLeanCorpus.Apps.SchemaUnionWidening.Codec
   def dec_Record_ValueRefActionRef (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefActionRef := do
     let _fields ← TsLean.Oracle.recFields [] v
     pure ({  } : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefActionRef)
+  /-- `ValueRefActionRef` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_ValueRefActionRef (_x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefActionRef) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "ActionRef"))])
   /-- `ValueRefSubjectRef` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_ValueRefSubjectRef (x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectRef) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("path", TsLean.Oracle.encStr x.path)])
@@ -58,6 +64,9 @@ namespace TsLeanCorpus.Apps.SchemaUnionWidening.Codec
     let fields ← TsLean.Oracle.recFields ["path"] v
     let f0 ← TsLean.Oracle.reqField fields "path" TsLean.Oracle.decStr
     pure ({ path := f0 } : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectRef)
+  /-- `ValueRefSubjectRef` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_ValueRefSubjectRef (x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectRef) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "SubjectRef"))] ++ [("path", TsLean.Oracle.encStr x.path)])
   /-- `ValueRefResourceRef` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_ValueRefResourceRef (x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefResourceRef) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("path", TsLean.Oracle.encStr x.path)])
@@ -66,6 +75,9 @@ namespace TsLeanCorpus.Apps.SchemaUnionWidening.Codec
     let fields ← TsLean.Oracle.recFields ["path"] v
     let f0 ← TsLean.Oracle.reqField fields "path" TsLean.Oracle.decStr
     pure ({ path := f0 } : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefResourceRef)
+  /-- `ValueRefResourceRef` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_ValueRefResourceRef (x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefResourceRef) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "ResourceRef"))] ++ [("path", TsLean.Oracle.encStr x.path)])
 end TsLeanCorpus.Apps.SchemaUnionWidening.Codec
 
 namespace TsLeanCorpus.Apps.SchemaUnionWidening

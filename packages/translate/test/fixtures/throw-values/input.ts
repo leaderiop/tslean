@@ -213,3 +213,46 @@ export function catchPair(n: number): number {
     return -1
   }
 }
+
+// A constant of a type is no field of its Lean record (EL-COMP-018), and Node's value has it: two values that differ there only are two.
+type Left = { readonly kind: "l"; readonly side: true; readonly v: number }
+type Right = { readonly kind: "r"; readonly side: true; readonly w: number }
+const leftOf = (v: number): Left => ({ kind: "l", side: true, v })
+
+export function constantThrower(i: number): number {
+  if (i > 0) throw [{ type: "a" as const, v: i }]
+  return i
+}
+
+export function otherConstantThrower(i: number): number {
+  if (i > 0) throw [{ type: "b" as const, v: i }]
+  return i
+}
+
+export function onlyConstantThrower(i: number): number {
+  if (i > 0) throw [{ type: "a" as const }]
+  return i
+}
+
+export function constantTupleThrower(i: number): number {
+  if (i > 0) throw [{ ok: false as const, v: i }, i] as const
+  return i
+}
+
+export function constantInRecordThrower(i: number): number {
+  if (i > 0) throw [{ held: { type: "a" as const, v: i }, n: i }]
+  return i
+}
+
+/** A union whose variants have a constant beside the tag. */
+export function constantUnionThrower(i: number): number {
+  const both: readonly (Left | Right)[] = [leftOf(i), { kind: "r", side: true, w: i }]
+  if (i > 0) throw both
+  return i
+}
+
+/** One variant of a declared union: its tag is a constant too. */
+export function constantVariantThrower(i: number): number {
+  if (i > 0) throw [leftOf(i)]
+  return i
+}

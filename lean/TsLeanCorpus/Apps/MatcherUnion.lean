@@ -112,6 +112,9 @@ namespace TsLeanCorpus.Apps.MatcherUnion.Codec
     let fields ← TsLean.Oracle.recFields ["path"] v
     let f0 ← TsLean.Oracle.reqField fields "path" TsLean.Oracle.decStr
     pure ({ path := f0 } : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectRef)
+  /-- `ValueRefSubjectRef` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_ValueRefSubjectRef (x : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectRef) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "SubjectRef"))] ++ [("path", TsLean.Oracle.encStr x.path)])
   /-- `ValueRefSubjectIdRef` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_ValueRefSubjectIdRef (_x : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectIdRef) : TsLean.TslValue :=
     TsLean.TslValue.recV ([])
@@ -119,6 +122,9 @@ namespace TsLeanCorpus.Apps.MatcherUnion.Codec
   def dec_Record_ValueRefSubjectIdRef (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectIdRef := do
     let _fields ← TsLean.Oracle.recFields [] v
     pure ({  } : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectIdRef)
+  /-- `ValueRefSubjectIdRef` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_ValueRefSubjectIdRef (_x : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectIdRef) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "SubjectIdRef"))])
   /-- `ValueRefResourceRef` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_ValueRefResourceRef (x : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefResourceRef) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("path", TsLean.Oracle.encStr x.path)])
@@ -127,6 +133,9 @@ namespace TsLeanCorpus.Apps.MatcherUnion.Codec
     let fields ← TsLean.Oracle.recFields ["path"] v
     let f0 ← TsLean.Oracle.reqField fields "path" TsLean.Oracle.decStr
     pure ({ path := f0 } : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefResourceRef)
+  /-- `ValueRefResourceRef` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_ValueRefResourceRef (x : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefResourceRef) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "ResourceRef"))] ++ [("path", TsLean.Oracle.encStr x.path)])
   /-- `ValueRefActionRef` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_ValueRefActionRef (_x : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef) : TsLean.TslValue :=
     TsLean.TslValue.recV ([])
@@ -134,6 +143,9 @@ namespace TsLeanCorpus.Apps.MatcherUnion.Codec
   def dec_Record_ValueRefActionRef (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef := do
     let _fields ← TsLean.Oracle.recFields [] v
     pure ({  } : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef)
+  /-- `ValueRefActionRef` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_ValueRefActionRef (_x : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "ActionRef"))])
   /-- `MatcherExists` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_MatcherExists (_x : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherExists) : TsLean.TslValue :=
     TsLean.TslValue.recV ([])
@@ -141,6 +153,9 @@ namespace TsLeanCorpus.Apps.MatcherUnion.Codec
   def dec_Record_MatcherExists (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_MatcherExists := do
     let _fields ← TsLean.Oracle.recFields [] v
     pure ({  } : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherExists)
+  /-- `MatcherExists` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_MatcherExists (_x : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherExists) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "Exists"))])
   /-- `MatcherGte` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_MatcherGte (x : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherGte) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("value", TsLean.Oracle.encNum x.value)])
@@ -149,6 +164,9 @@ namespace TsLeanCorpus.Apps.MatcherUnion.Codec
     let fields ← TsLean.Oracle.recFields ["value"] v
     let f0 ← TsLean.Oracle.reqField fields "value" TsLean.Oracle.decNum
     pure ({ value := f0 } : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherGte)
+  /-- `MatcherGte` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_MatcherGte (x : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherGte) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "Gte"))] ++ [("value", TsLean.Oracle.encNum x.value)])
   /-- `MatcherLt` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_MatcherLt (x : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherLt) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("value", TsLean.Oracle.encNum x.value)])
@@ -157,6 +175,9 @@ namespace TsLeanCorpus.Apps.MatcherUnion.Codec
     let fields ← TsLean.Oracle.recFields ["value"] v
     let f0 ← TsLean.Oracle.reqField fields "value" TsLean.Oracle.decNum
     pure ({ value := f0 } : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherLt)
+  /-- `MatcherLt` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_MatcherLt (x : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherLt) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "Lt"))] ++ [("value", TsLean.Oracle.encNum x.value)])
 end TsLeanCorpus.Apps.MatcherUnion.Codec
 
 namespace TsLeanCorpus.Apps.MatcherUnion

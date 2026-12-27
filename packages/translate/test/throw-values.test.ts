@@ -76,6 +76,8 @@ const ROWS: readonly Row[] = [
   { fn: "singleThrower", args: [0] },
   { fn: "catchPair", args: [3] },
   { fn: "catchPair", args: [0] },
+  // T-P6-279 (B4): what the Lean record leaves out, beside its fields, in every place a record can be of a thrown value
+  ...["constantThrower", "otherConstantThrower", "onlyConstantThrower", "constantTupleThrower", "constantInRecordThrower", "constantUnionThrower", "constantVariantThrower"].flatMap((fn) => [{ fn, args: [3] }, { fn, args: [0] }]),
 ]
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
@@ -109,7 +111,7 @@ describe("thrown values under the opaque error carrier (T-P2-39)", () => {
         guards.push(`-- ${row.fn}(${row.args.join(", ")}) — Node throws ${json}\n#guard (match ${call}.run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false)`)
       }
     }
-    expect(thrown).toBe(20)
+    expect(thrown).toBe(27)
     // `variantThrower` throws the union's constructor: its declared carrier.
     const variant = `-- variantThrower(3) — Node throws { _tag: "A", n: 3 }\n#guard (match (variantThrower (TsLean.JsNum.int 3)).run with | some (.error (.thrown (.A r))) => decide (r.n = TsLean.JsNum.int 3) | _ => false)\n#guard (match (variantThrower (TsLean.JsNum.int 0)).run with | some (.ok v) => decide (v = TsLean.JsNum.int 0) | _ => false)`
     expect(() => exports.variantThrower!(3)).toThrow()

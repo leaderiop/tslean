@@ -56,6 +56,9 @@ namespace TsLeanCorpus.Apps.LedgerService.Codec
     let f0 ← TsLean.Oracle.reqField fields "accounts" (TsLean.Oracle.decList TsLeanCorpus.Apps.LedgerService.Codec.dec_Record_Account)
     let f1 ← TsLean.Oracle.reqField fields "error" TsLean.Oracle.decStr
     pure ({ accounts := f0, error := f1 } : TsLeanCorpus.Apps.LedgerService.Record_RecordFailedᵤ002D4b8f0081922d)
+  /-- `RecordFailed-4b8f0081922d` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_RecordFailedᵤ002D4b8f0081922d (x : TsLeanCorpus.Apps.LedgerService.Record_RecordFailedᵤ002D4b8f0081922d) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "Failed"))] ++ [("accounts", (TsLean.Oracle.encList TsLeanCorpus.Apps.LedgerService.Codec.enc_Record_Account) x.accounts)] ++ [("error", TsLean.Oracle.encStr x.error)])
   /-- `RecordTransferred-4b8f0081922d` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_RecordTransferredᵤ002D4b8f0081922d (x : TsLeanCorpus.Apps.LedgerService.Record_RecordTransferredᵤ002D4b8f0081922d) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("accounts", (TsLean.Oracle.encList TsLeanCorpus.Apps.LedgerService.Codec.enc_Record_Account) x.accounts)] ++ [("error", TsLean.Oracle.encStr x.error)])
@@ -65,6 +68,9 @@ namespace TsLeanCorpus.Apps.LedgerService.Codec
     let f0 ← TsLean.Oracle.reqField fields "accounts" (TsLean.Oracle.decList TsLeanCorpus.Apps.LedgerService.Codec.dec_Record_Account)
     let f1 ← TsLean.Oracle.reqField fields "error" TsLean.Oracle.decStr
     pure ({ accounts := f0, error := f1 } : TsLeanCorpus.Apps.LedgerService.Record_RecordTransferredᵤ002D4b8f0081922d)
+  /-- `RecordTransferred-4b8f0081922d` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
+  def encS_Record_RecordTransferredᵤ002D4b8f0081922d (x : TsLeanCorpus.Apps.LedgerService.Record_RecordTransferredᵤ002D4b8f0081922d) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "Transferred"))] ++ [("accounts", (TsLean.Oracle.encList TsLeanCorpus.Apps.LedgerService.Codec.enc_Record_Account) x.accounts)] ++ [("error", TsLean.Oracle.encStr x.error)])
   /-- `UnionFailedTransferred-340a6276913a` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
   def enc_Union_UnionFailedTransferredᵤ002D340a6276913a : TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a → TsLean.TslValue
     | .Failed r => TsLean.TslValue.variant "Failed" (TsLeanCorpus.Apps.LedgerService.Codec.enc_Record_RecordFailedᵤ002D4b8f0081922d r)
@@ -75,10 +81,10 @@ namespace TsLeanCorpus.Apps.LedgerService.Codec
     | .variant "Failed" r => TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a.Failed <$> TsLeanCorpus.Apps.LedgerService.Codec.dec_Record_RecordFailedᵤ002D4b8f0081922d r
     | .variant "Transferred" r => TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a.Transferred <$> TsLeanCorpus.Apps.LedgerService.Codec.dec_Record_RecordTransferredᵤ002D4b8f0081922d r
     | v => TsLean.Oracle.malformed "a variant of UnionFailedTransferred-340a6276913a" v
-  /-- `UnionFailedTransferred-340a6276913a` → the structural encoding an unguided capture of the value gives: the variant's record with its tag field, no `{variant}` wrapper. -/
+  /-- `UnionFailedTransferred-340a6276913a` → the structural encoding an unguided capture of the value gives: that of the variant's record, its tag included, no `{variant}` wrapper. -/
   def encS_Union_UnionFailedTransferredᵤ002D340a6276913a : TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a → TsLean.TslValue
-    | .Failed r => TsLean.Oracle.encTagged "_tag" "Failed" (TsLeanCorpus.Apps.LedgerService.Codec.enc_Record_RecordFailedᵤ002D4b8f0081922d r)
-    | .Transferred r => TsLean.Oracle.encTagged "_tag" "Transferred" (TsLeanCorpus.Apps.LedgerService.Codec.enc_Record_RecordTransferredᵤ002D4b8f0081922d r)
+    | .Failed r => TsLeanCorpus.Apps.LedgerService.Codec.encS_Record_RecordFailedᵤ002D4b8f0081922d r
+    | .Transferred r => TsLeanCorpus.Apps.LedgerService.Codec.encS_Record_RecordTransferredᵤ002D4b8f0081922d r
 end TsLeanCorpus.Apps.LedgerService.Codec
 
 namespace TsLeanCorpus.Apps.LedgerService

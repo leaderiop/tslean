@@ -198,8 +198,8 @@ describe("unions discriminated by any common literal-typed property agree with N
     // A string-tagged union keeps the string tag function, whatever the discriminant's name.
     expect(canonicalText(mod, "Union_Issue")).toMatch(/def Union_Issue\.tsTag : [^\n]*Union_Issue → TsLean\.JsString\n(?: {2}[^\n]*\n)*? {2}\| \.too_small _ => \(TsLean\.JsString\.ofUtf16 "too_small"\)/)
     // The structural encoding puts the boolean back as a boolean.
-    expect(emitted).toContain(`| .true r => TsLean.Oracle.encTaggedWith "success" (TsLean.TslValue.bool _root_.Bool.true)`)
-    expect(emitted).toContain(`| .too_small r => TsLean.Oracle.encTagged "code" "too_small"`)
+    expect(emitted).toContain(`TsLean.TslValue.recV ([("success", TsLean.Oracle.encBool _root_.Bool.true)]`)
+    expect(emitted).toContain(`TsLean.TslValue.recV ([("code", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "too_small"))]`)
   })
 
   it("a read of the candidate tag the rule did not choose is emitted on a union value and through an optional chain on an option of one", async () => {

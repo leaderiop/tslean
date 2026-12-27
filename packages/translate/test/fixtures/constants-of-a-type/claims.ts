@@ -41,6 +41,15 @@ export function r8(n: number): number { const t: N = { n }; if (!isN(t)) return 
 export function a8(n: number): boolean { let o: { k: "a"; n: number } = { k: "a", n }; o.k = "a"; o.n += 1; return o.k === "a" && o.n === 3 }
 export function f4(n: number): boolean { let o: { k: "a"; n: number } = { k: "a", n }; const t: string = n > 1 ? "bcd" : "a"; o.k = t as "a"; return o.k === "a" }
 
+// The claimed value of an optional field is checked before a merge reads it, whatever the sources before it say.
+const BB: { readonly k: "b" } = { k: "b" }
+export function a9(n: number): boolean { const t: O = { k: "a", n }; if (!isO(t)) return false; const w = { ...BB, ...t, z: 4 }; return w.k === "a" }
+export function f5(n: number): boolean { const t: O = { n }; if (!isO(t)) return false; const w = { ...BB, ...t, z: 4 }; return w.k === "a" }
+// An object read by its keys has no constant that a claim alone says.
+type Texts = Readonly<Record<string, string>>
+const sized = (o: Texts): number => (o["k"] ?? "").length + (o["s"] ?? "").length
+export function r9(n: number): number { const t: { readonly s: string } = { s: "xy" }; const is = (x: { readonly s: string }): x is { readonly k: "a"; readonly s: string } => n > 1; return is(t) ? sized(t) : 0 }
+
 // A record that holds a claimed one is no record with a constant, although its fields are those of one.
 interface B { readonly v: number }
 interface Extra { readonly v: number; readonly z: number }
