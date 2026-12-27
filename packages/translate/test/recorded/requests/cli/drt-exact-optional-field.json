@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/cli/test/fixtures/exact-optional-field/exact/tsconfig.json"},
+  {"tsconfig":"packages/cli/test/fixtures/exact-optional-field/loose/tsconfig.json"}
+]

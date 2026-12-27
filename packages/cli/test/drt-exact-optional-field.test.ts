@@ -3,10 +3,12 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { runDrt } from "@ts-lean/drt"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /* T-P6-277: the DRT gate on a spread of a record with an optional key, end to end (only a test under packages/cli may reach
  * the CLI pipeline, check-step 82 rule (c)). `{ ...a, ...b }` with `b: { n?: number; m: number }` is right in Lean, and the
@@ -24,7 +26,7 @@ afterAll(() => {
 
 async function gate(kind: "exact" | "loose") {
   const path = `${FIXTURE}/${kind}/input.ts`
-  const { program, outcomes } = await extractTypeValid(`${REPO}/${FIXTURE}/${kind}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${REPO}/${FIXTURE}/${kind}/tsconfig.json`)
   const module = program.modules.find((m) => m.path === path)!
   const dir = mkdtempSync(join(tmpdir(), "tsl-exact-optional-"))
   dirs.push(dir)
