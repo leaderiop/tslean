@@ -42,6 +42,8 @@ export function entriesMapped(n: number): number {
   return valueOf(m, "x")
 }
 export function entriesCopied(n: number): number { const b = text(n); const m: ReadonlyMap<string, U> = new Map(new Map([["x", { a: 0, ...(b !== undefined ? { b } : {}) }]])); return valueOf(m, "x") }
+const build = (b: string | undefined): { readonly a: number; readonly b?: string } => ({ a: 0, ...(b !== undefined ? { b } : {}) })
+export function named(n: number): number { const us: readonly U[] = texts(n).map(build); return readAll(us) }
 export function entriesInKey(n: number): number {
   const b = text(n)
   const m: ReadonlyMap<string, readonly U[]> = new Map([["x", [b].map((c) => ({ a: 0, ...(c !== undefined ? { b: c } : {}) }))]])

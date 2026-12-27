@@ -10,7 +10,7 @@ export const filter = (b: string | undefined): readonly U[] => [{ a: 0, b }].fil
 export const slice = (b: string | undefined): readonly U[] => [{ a: 0, b }].slice(0)
 export const sorted = (b: string | undefined): readonly U[] => [{ a: 0, b }].toSorted((x, y) => x.a - y.a)
 export const flat = (b: string | undefined): readonly U[] => [[{ a: 0, b }]].flat()
-export const flatDepth = (b: string | undefined): readonly U[] => [[{ a: 0, ...(b !== undefined ? { b } : {}) }]].flat(1)
+export const flatDepth = (b: string | undefined): readonly U[] => [[{ a: 0, ...(b !== "" ? { b } : {}) }]].flat(1)
 export const concatReceiver = (b: string | undefined): readonly U[] => [{ a: 0, b }].concat([{ a: 1, b: "k" }])
 export const concatArgument = (h: Holder): readonly U[] => [{ a: 0, ...(h.a > 0 ? { b: h.b } : {}) }].concat([h])
 export const concatOne = (b: string | undefined): readonly U[] => [{ a: 0, b }].slice(1).concat({ a: 1, b })
@@ -25,6 +25,6 @@ export const entriesCopied = (b: string | undefined): ReadonlyMap<string, U> => 
 export const frozenOnes = (bs: Texts): readonly U[] => Object.freeze(bs.map((b) => ({ a: 0, b })))
 // A later call changes the result in place, a name holds the callback, or the values are of another function: only the type is known.
 export const filled = (bs: Texts, h: Holder): readonly U[] => bs.map((b): Holder => ({ a: 0, ...(b !== undefined ? { b } : {}) })).fill(h)
-const build = (b: string | undefined): { readonly a: number; readonly b?: string } => ({ a: 0, ...(b !== undefined ? { b } : {}) })
+const build = (b: string | undefined): Holder => ({ a: 0, ...(b !== undefined ? { b } : {}) })
 export const named = (bs: Texts): readonly U[] => bs.map(build)
 export const setLater = (b: string | undefined): ReadonlyMap<string, U> => new Map([["x", { a: 0, ...(b !== "" ? { b } : {}) }]]).set("y", { a: 0, b })
