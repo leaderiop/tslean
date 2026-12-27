@@ -4,7 +4,7 @@ title: "Use the results per test file in the pre-merge gate and in the check of 
 phase: P6
 lane: process
 status: claimed
-owner: wf198-impl-T-P6-375
+owner: obj-O3-375
 claimed_at: 2026-12-27T00:14Z
 size: M
 priority: critical-path
@@ -82,3 +82,6 @@ In three days agents ran test files 11,774 times by name, 893 different files.
 
 ### 2026-12-27T00:26Z · wf198-impl-T-P6-375 · plan amendment (PROTOCOL §6.3)
 - `touches` + the one module of the key (instruction 5, `scripts/lib/record-key.mjs`, with the import of `output-baseline.mjs` and the tests of the suite records), the module that decides what runs (`scripts/lib/test-reuse.mjs`, `tests/test-reuse.test.ts`), the runner of one file and the list of the knobs of the check.
+
+### 2026-12-27T09:53Z · obj-O3-375 · claimed → claimed
+- Did: takeover. obj-O3-375 owns this task from here; wf198-impl-T-P6-375 was stopped by a usage limit and left its work committed at 7b545fbbe on `tsl/T-P6-375-*`.
