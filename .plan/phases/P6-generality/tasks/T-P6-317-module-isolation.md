@@ -3,7 +3,7 @@ id: T-P6-317
 title: "One module that Lean rejects sets its whole library to 0 in the score and fails `verify`"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf200-impl-T-P6-317
 claimed_at: 2026-12-27T00:49Z
 size: M
@@ -60,7 +60,7 @@ std-semver, rewritten by hand into supported forms, extracted 77 values and then
 - [x] `npx vitest run packages/cli/test/module-isolation.test.ts` → exit 0, red before the change
 - [x] Hand-applied mutants of each changed rule are killed
 - [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Pitfalls
 - The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
@@ -100,3 +100,22 @@ std-semver, rewritten by hand into supported forms, extracted 77 values and then
   2. No fixture directory, so no row in `fixtures/README.md`.
 - Open: main fails `suite-record` as said above; it belongs to the sentinel (§9.2 rule 5).
 - Next: before the CLI suite in a worktree with a copied `.lake`, build the library once.
+
+### 2026-12-27T02:04Z · wf200-rev-T-P6-317 · review → done
+- Verdict: approved (§9.2, merged on the gate below).
+- Did: rebased onto main. One conflict, the Change History cell of `spec/README.md`: both entries kept, this one is revision 1.431 (the entry above says 1.430). One test row added, see Probes.
+- Acceptance (on the rebased tree, after `lake build TsLean TsLeanCorpus TsLeanProofs tsl-oracle`):
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/cli` → exit 0, 1083 passed, 56 files, record dd36cfdda9b373f1. It holds `module-isolation`, the digest test of `verify.test.ts`, `pipeline` and `scale-bound`.
+  - `npx vitest run` on `unsound-programs`, `false-theorems`, `census-generality`, `census-generality-fresh`, `tsl-census-e2e`, `id-grammar-callers` → exit 0, 98 passed.
+  - the guards (`tests/*guard*`, `packages/*/test/*guard*`) → exit 0, 273 passed; the 8 files the wave names (`vitest-projects`, `mutation-scope`, ...) → exit 0, 314 passed.
+  - exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-317`, `check-registries`, `check-links`, `check-ccr`, `tsl-census --corpus generality --check`, and `--check` of `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`, `gen-lean-tokens`; the 17 static steps of §9.2 rule 3 (with `TSL_PARTIAL_OK=1`).
+  - `pnpm check`: deferred to the sentinel (§9.2). No full check was run.
+- Tree: 26db6fae9a3894795489ec375f1081f92a06e021 (before this entry); base e95feb49b. The commits of main after that base change only `.plan/`.
+- Baseline-only: no failure was seen.
+- Probes:
+  - 31 mutants of my own on `module-builds`, `pipeline/verify`, `target`, `locate`, `commands/verify`, `claims`, `tsl-c3`, against `module-isolation`, `claims`, `report`, `pipeline`: 30 killed. The survivor (`graph.has(name)` dropped in `reject`) gives the same answer after one more `lake build`; the added row, "a failure only of a module outside the program is no reason to ask the same build again", kills it.
+  - 12 runs of `verify --project` with real `lake` on a program with nested modules, a re-export and a type-only import: a type error; a crash (exit 134); both in two modules; a Lean file that is gone; a shared module rejected; an unknown import; two modules whose names clash only in the root; five proof files (bad own import, the same beside a crash, foreign import, broken header, import of the rejected module). In each the built and not-built rows are right or `not-determined` (the clash), the exit code is 1, no theorem is claimed, and the document passes `validateReport` and `claimInvariants`.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Deviations of the implementer: 1 to 2 accepted (`touches` on main agree; the program is written by the test, so there is no fixture to register). The wait for T-P6-293 and the removal of the draft worktree change nothing in the tree.
+- Open: `failedTargets` stops at a target whose label has a space. `lake` prints one, `job computation`, when a generated file is gone from the workspace during the run; the first failure message is then the tail of the output. The rows stay right, because the further build names the modules. `verify` writes those files itself, so no program reaches it.
