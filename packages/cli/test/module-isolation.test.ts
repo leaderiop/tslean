@@ -210,6 +210,8 @@ describe("moduleBuilds: which modules a failed build left built (T-P6-317)", () 
     expect(new Set(Object.values((await ask(run(1, ["Proofs.lean"], listed("Proofs")), [run(0)])).status!))).toEqual(new Set(["built"]))
     expect((await ask(run(1, [], listed("TsLean.Value")), [run(1, [], listed("TsLean.Value"))])).status).toBeNull()
     expect((await ask(run(1, ["R/A.lean"]), [null])).status).toBeNull()
+    // A failure only of a module outside the program is no reason to ask the same build again.
+    expect((await ask(run(1, ["R/A.lean"]), [run(1, [], listed("TsLean.Value"))])).asked).toHaveLength(1)
   })
 
   it("the detail counts and names the modules", () => {
