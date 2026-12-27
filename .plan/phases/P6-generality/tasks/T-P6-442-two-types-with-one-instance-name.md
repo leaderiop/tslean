@@ -3,7 +3,7 @@ id: T-P6-442
 title: 'Two types that differ only in `Record<string, V>` against `Map<string, V>` give one instance of a generic, and `has(un(m()))` is proved true where Node gives false'
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T22:05Z
 size: M
@@ -100,3 +100,10 @@ export const i2 = (): boolean => "a" in (un(d()) as object)
 - **Lost**: a call through `import g = N.f` of a generic in a namespace. No program of the 643 has one.
 - **On b083d39d6** (T-P6-430 with the speed branch): `node scripts/record-tsir.mjs --check` → `428 recording(s) are what the front end gives`; `unsound-programs`, `false-theorems`, `instance-names`, `spec-gate` → 37 passed. The runs above were on f0447b98b.
 - `pnpm check` is deferred (§9.2).
+
+### 2026-12-27T22:46Z · obj-O1-rev-430 · review → done
+<!-- The review is that of the agent obj-O1-rev-430 (a868d9042a7000864), from its message. obj-O1 copied it here because the reviewer asked for it. -->
+- **review: approved, obj-O1-rev-430**, at b65ff7833. The code is the patch reviewed at 9f7071fcd (one patch id for `packages/front/src` and `spec/components`).
+- **Run by the reviewer**: its probe programs c, h and hr, and three new ones. A `Map` and a dictionary through `T | undefined`, `readonly T[]`, `ReadonlyMap<string, V>`, a list in a record, a generic record, a default export and a function expression. Names that could meet: `f<T>` beside a function named `f__num`, `Box<number>` beside an interface named `Box__num`, `import g = N.f` for a function and for an arrow, a static method and a module function of one name. No false result: what is accepted agrees with Node, the rest is refused. On e77b8afd6 the same program gives one instance for both types and emits the `Map` calls with the body of the dictionary.
+- **Places that make a key**: none found that the table misses. The names of externals cannot meet over a generic, since a generic `declare function` is refused (`TSL-E243`).
+- **Not run by the reviewer**: `record-tsir`, `compare-outputs`, the mutants, any whole suite. Those are the runs of obj-O1 above.
