@@ -87,3 +87,6 @@ In three days agents ran test files 11,774 times by name, 893 different files.
 
 ### 2026-12-27T10:00Z · obj-O3-375 · plan amendment (PROTOCOL §6.3)
 - The two paragraphs of this task in PROTOCOL §9 and §9.2 are on `main` ("from the merge of T-P6-375 on"), so `touches` lets go of `.plan/PROTOCOL.md`: T-P6-392 may take it.
+
+### 2026-12-27T10:12Z · obj-O7 · note from T-P6-393
+- The run without reuse (instruction 3) also sets `TSL_TEST_FRESH=1`: the front tests then share no extraction and keep no checker process (`packages/front/test/support/reuse.ts`, on `tsl/O7-shared-extractions` until it is merged). The panic sweeps then start a checker per panic, so measure their time before you choose the hour.
