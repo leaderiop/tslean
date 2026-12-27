@@ -289,7 +289,7 @@ export const GENERATED = [
 
 const strip = (script) => ["node", "--experimental-strip-types", script]
 const CORPUS_CODE = [TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/"]
-/** What in the digest of the corpus report claims nothing (PROTOCOL §8.1 R3): the size and the sum of the report move with every line of it. */
+/** What in the digest of the corpus report claims nothing (PROTOCOL §8 R3): the size and the sum of the report move with every line of it. */
 const NO_CLAIM = /^\s*"(?:bytes|sha256)":/
 /**
  * The commands that write such files, in the order in which one reads what another wrote (T-P6-443): scripts/gate-together.mjs runs them on the tree of several
