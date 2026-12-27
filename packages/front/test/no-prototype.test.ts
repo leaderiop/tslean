@@ -182,6 +182,15 @@ describe("the ways of such an object, on hand-made TSIR", () => {
     const inList = (type: TsirType): readonly Entry[] => entries([["f", [ask(at({ k: "array", items: [{ k: "item", value: v("l:p", type) }] }, UNKNOWN))], type]], ["f"])
     expect([inList(DATE).length, inList(UNKNOWN).length]).toEqual([0, 1])
   })
+  it("a computation holds what it gives and what it fails with, not what it needs (T-P6-432)", () => {
+    const never = { k: "lib", model: "lib:ts/never#type", args: [] } as unknown as TsirType
+    const of = (...args: readonly TsirType[]): number => {
+      const type = { k: "lib", model: "pkg:effect/Effect#Effect", args } as unknown as TsirType
+      return entries([["f", [ask(at({ k: "array", items: [{ k: "item", value: v("l:p", type) }] }, UNKNOWN))], type]], ["f"]).length
+    }
+    const num = { k: "num" } as TsirType
+    expect([of(UNKNOWN, never, never), of(num, UNKNOWN, never), of(num, never, UNKNOWN), of(num, never, never)]).toEqual([1, 1, 0, 0])
+  })
   it("what code that is not shown answers, at the call", () => {
     const one = { k: "lit", value: 1 }
     const num = { k: "num" } as TsirType

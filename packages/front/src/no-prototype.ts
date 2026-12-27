@@ -21,6 +21,7 @@ import { exprParts, pushAll, programTypeTable, stmtParts, type Assumption, type 
 import { builtinCallOf, canonicalModelId, isDateValueType } from "@ts-lean/tsir/builtins"
 import type { ReachedByName } from "./foreign-writes.ts"
 import type { LateRefusal } from "./lower/module.ts"
+import { effectOnlyCalls } from "./registry/effect.ts"
 import { writeCallOf } from "./value-sources.ts"
 
 /** `k in v` of an `unknown` value (`lowerInOfUnknown`): the object is the first operand. */
@@ -30,6 +31,9 @@ const REFLECT_HAS = canonicalModelId({ owner: "Reflect", member: "has", placemen
 const ELEMENT_FIRST: ReadonlySet<string> = new Set(
   ["map", "filter", "forEach", "flatMap", "some", "every", "find", "findIndex"].map((member) => canonicalModelId({ owner: "Array", member, placement: "instance" })),
 )
+
+const EFFECT = "pkg:effect/Effect#Effect"
+const NEVER = "lib:ts/never#type"
 
 /** The id prefix of the entry of a value from outside that an `in` or a read by key can ask. */
 export const PROTOTYPE_PREFIX = "a:prototype."
@@ -189,6 +193,10 @@ class Ways {
         if (decl.k === "union") return decl.variants.some((variant) => holds({ k: "ref", decl: variant.record }))
         return decl.k === "typeofUnion" && decl.members.some(holds)
       }
+      case "lib":
+        // A computation holds what it gives and what it fails with; what it needs is given to it by whoever runs it.
+        if (type.model === EFFECT) return type.args.slice(0, 2).some(holds)
+        return type.model !== NEVER
       default:
         // A library value of unknown make holds anything; a `Date` holds one number.
         return !isDateValueType(type)
@@ -271,14 +279,21 @@ class Ways {
       default:
         this.#readByKey(e, within)
         for (const part of exprParts(e)) from(this.#visit(part as TsirExpr, within))
-        if (e.k === "yieldStar") {
-          from(this.#anywhere)
-          this.#from(within.owner, e.span, "what a computation gives", e.type, node)
-        }
+        if (e.k === "yieldStar") this.#yielded(e.arg, e, node, from, within)
         return node
     }
   }
 
+  /** `yield* arg`: a computation holds what it gives, and where that comes from outside its own maker has the entry. What it fails with is
+   * what the block around it fails with. */
+  #yielded(arg: TsirExpr, e: TsirExpr, node: Node, from: (part: Node) => void, within: Within): void {
+    if (arg.type.k === "lib" && arg.type.model === EFFECT) {
+      this.#visit(arg, within).to.add(within.answer)
+      return
+    }
+    from(this.#anywhere)
+    this.#from(within.owner, e.span, "what a computation gives", e.type, node)
+  }
   /** `d[k]` and `d.x` of a dictionary. The model stops at a name of `Object.prototype` that is no own key, so a read of one proves nothing
    * (`d.toString` is refused, TSL-E214). */
   #readByKey(e: TsirExpr, within: Within): void {
@@ -303,12 +318,14 @@ class Ways {
 
   #library(e: LibraryCall, node: Node, from: (part: Node) => void, within: Within): void {
     const builtin = builtinCallOf(e)
-    // What a built-in is given stays in the call: its result, its callbacks and the value it writes.
-    const inside = builtin === undefined ? this.#anywhere : new Node()
-    // A function that the call only runs is run with what it is given there, and by nobody else. Any other function is kept for all the
-    // catalogue says (`fs.push(f)`, `m.set("a", f)`, the seed of a `reduce`): it is a function used as a value.
-    const called = new Set((builtin?.row.facts.onlyCalls ?? []).map((place) => e.args[place]))
-    let shown = builtin !== undefined
+    // What a built-in is given stays in the call: its result, its callbacks and the value it writes. So it does in a call of Effect that
+    // has a model (`Effect.map`, never a port): the computation it answers is made of its operands and nothing else.
+    const onlyCalls = builtin !== undefined ? builtin.row.facts.onlyCalls : e.k === "libCall" ? effectOnlyCalls(e.model) : undefined
+    const inside = onlyCalls === undefined ? this.#anywhere : new Node()
+    let shown = onlyCalls !== undefined
+    // A function that the call only runs is run with what it is given there, and by nobody else. Any other function is kept for all that is
+    // known (`fs.push(f)`, `m.set("a", f)`, the seed of a `reduce`, `Effect.succeed(f)`): it is a function used as a value.
+    const called = new Set((onlyCalls ?? []).map((place) => e.args[place]))
     for (const part of exprParts(e) as readonly TsirExpr[]) {
       const fn = part.k === "var" ? this.#functions.get(part.ref) : undefined
       const runs = !called.has(part) ? undefined : part.k === "lambda" ? this.#lambda(part, within) : fn === undefined ? undefined : this.#runs(fn.id, fn.params, this.#place(fn.id, ""))

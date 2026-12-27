@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs"
+import { Effect } from "effect"
 import { beforeEach, describe, expect, it } from "vitest"
 import { PROTOTYPE_PREFIX } from "../src/no-prototype.ts"
+import { EFFECT_ROWS } from "../src/registry/effect.ts"
+import * as effect from "./fixtures/dictionary-prototype/effect.ts"
 import * as input from "./fixtures/dictionary-prototype/input.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
@@ -17,8 +21,9 @@ beforeEach(async () => {
   ;({ program, outcomes } = await extractCached(`${DIR}/tsconfig.json`, ROOT))
 })
 /** The entries, by declaration: what each names, and the lines of the reads after the `=` of the declaration. */
-const entries = (name?: string) =>
+const entries = (name?: string, file = FILE) =>
   program.modules
+    .filter((m) => m.path === file)
     .flatMap((m) => m.assumptions)
     .filter((a) => a.id.startsWith(name === undefined ? PROTOTYPE_PREFIX : `${PROTOTYPE_PREFIX}${name}.`))
 
@@ -109,5 +114,76 @@ describe("a read by key of a dictionary from outside (T-P6-432)", () => {
   ])("%s: another way to read one is refused, %s", (name, code) => {
     const found = outcomes.find((o) => o.decl === `v:${FILE}#${name}`)
     expect([found?.status, found?.codes]).toEqual(["refused", [code]])
+  })
+})
+
+/** The calls of Effect that have a model hand on what they are given, and nothing else. An entry must not be lost there: each row takes a
+ * value from outside through one of them to a question, by its callback, its result or its failure. */
+describe("through the modelled calls of Effect (T-P6-432)", () => {
+  const EFFECT_FILE = `${DIR}/effect.ts`
+  const run = <A>(e: Effect.Effect<A, unknown>): A => Effect.runSync(e as Effect.Effect<A>)
+  const withPort = (d: D) => Effect.provideService(effect.Port, { tags: () => Effect.succeed(d) })
+  const parameter = "the parameter `d`"
+  const passed: readonly Row[] = [
+    ["bySucceed", [parameter], (d) => run(effect.bySucceed(d))],
+    ["bySync", [parameter], (d) => run(effect.bySync(d))],
+    ["byMap", [parameter], (d) => run(effect.byMap(d))],
+    ["byFlatMap", [parameter], (d) => run(effect.byFlatMap(d))],
+    ["byFail", [parameter], (d) => run(effect.byFail(d))],
+    ["byCatch", [parameter], (d) => run(effect.byCatch(d))],
+    ["byCatchTag", [parameter], (d) => run(effect.byCatchTag(d))],
+    ["byAll", [parameter], (d) => run(effect.byAll(d))],
+    ["byGen", [parameter], (d) => run(effect.byGen(d))],
+    ["byGenResult", [parameter], (d) => run(effect.byGenResult(d))],
+    ["byGenFailure", [parameter], (d) => run(effect.byGenFailure(d))],
+    ["byMapFailure", [parameter], (d) => run(effect.byMapFailure(d))],
+    ["byParameter", ["the parameter `e`"], (d) => run(effect.byParameter(Effect.succeed(d)))],
+    ["byParameterFailure", ["the parameter `e`"], (d) => run(effect.byParameterFailure(Effect.fail(d)))],
+    ["byYield", ["the parameter `e`"], (d) => run(effect.byYield(Effect.succeed(d)))],
+    ["byNamed", [parameter], (d) => run(effect.byNamed(d))],
+    ["byHeld", ["what a library function answers"], (d) => run(effect.byHeld(() => d))],
+    ["byOption", [parameter], (d) => run(effect.byOption(d))],
+    ["byResult", [parameter], (d) => run(effect.byResult(d))],
+    ["byPort", ["what a library function answers"], (d) => run(withPort(d)(effect.byPort(1)))],
+    ["byPortYield", ["what a library function answers"], (d) => run(withPort(d)(effect.byPortYield(1)))],
+    ["byPortValue", ["what a library function answers"], (d) => run(Effect.provideService(effect.Table, { tags: d })(effect.byPortValue(0)))],
+  ]
+  it("every call that has a model is in a row", () => {
+    const text = readFileSync(`${ROOT}/${EFFECT_FILE}`, "utf8")
+    for (const row of ["gen", ...Object.keys(EFFECT_ROWS)]) expect([row, new RegExp(`^export const by.*Effect\\.${row}\\(`, "m").test(text)]).toEqual([row, true])
+  })
+  it.each(passed)("%s: one entry, and Node breaks it", (name, what, call) => {
+    expect([call({}), call(NONE()), call(FROM())]).toEqual([0, 0, 5])
+    expect(entries(name, EFFECT_FILE).map((a) => a.note.slice(START.length).split(" can get to the read by key at ")[0])).toEqual(what)
+  })
+  it("askedText: an `in` behind one", () => {
+    const answers = [{}, NONE(), FROM()].map((d) => run(effect.askedText(d)))
+    expect(answers).toEqual([true, false, true])
+    expect(entries("askedText", EFFECT_FILE).map((a) => a.note.slice(START.length).split(" at ")[0])).toEqual([`${parameter} can get to the \`in\``])
+  })
+  it("no other declaration has an entry: what the program made, a number, a value that is handed on", () => {
+    for (const name of ["madeSucceed", "madeSync", "madeFail", "madeGen", "numbers", "handedOn"]) expect(outcomes.find((o) => o.decl === `v:${EFFECT_FILE}#${name}`)?.status).toBe("extracted")
+    // `hasText` too: what a refused declaration hands it is not known.
+    expect(entries(undefined, EFFECT_FILE).map((a) => a.id.slice(PROTOTYPE_PREFIX.length)).sort()).toEqual([...passed.map(([name]) => name), "askedText", "hasText"].map((name) => `${name}.1`).sort())
+  })
+  it.each([
+    ["groupsGiven", "TSL-E214"],
+    ["groupsYielded", "TSL-E214"],
+    ["groupsFailed", "TSL-E214"],
+    ["byTap", "TSL-E401"],
+    ["byZip", "TSL-E401"],
+    ["byForEach", "TSL-E401"],
+  ])("%s: refused, %s", (name, code) => {
+    const found = outcomes.find((o) => o.decl === `v:${EFFECT_FILE}#${name}`)
+    expect([found?.status, found?.codes]).toEqual(["refused", [code]])
+  })
+  // Before the calls of Effect were followed, each of the 25 computations of this module that is made by one had an entry that named the two
+  // reads of `keyedEffect` and `keyedLacked`. 24 never get there. `keyedLacked` does read a record from outside by key, and the translator
+  // refuses it, as every record that becomes a dictionary (`container-of-a-claimed-record.test.ts`, `no-prototype-record.test.ts`).
+  it("computations of records and numbers have no entry", async () => {
+    const found = await extractCached("packages/translate/test/fixtures/container-of-a-claimed-record/tsconfig.json", ROOT)
+    const module = found.program.modules.find((m) => m.path.endsWith("/refused.ts"))!
+    expect(module.functions.map((f) => f.name)).toEqual(expect.arrayContaining(["keyedEffect", "keyedLacked", "takesEffect", "takesFailure", "takesFlatEffect", "tupleEffect"]))
+    expect(found.program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith(PROTOTYPE_PREFIX))).toEqual([])
   })
 })

@@ -33,9 +33,13 @@ export interface EffectRow {
    * MODELLED: `ownership/external.ts` accepts the hand-off, and a later write to the operand is judged by the program's
    * own write rules, which count it as a write to a value another name holds (spec 007 §3, §4a; R-External, §9). */
   contract: ExternalContract
+  /** The argument places whose function the row only runs, with what the computation holds, and hands to nobody (T-P6-432). `succeed(f)` and
+   * `fail(f)` hold the function itself, which whoever runs the computation gets. */
+  onlyCalls: readonly number[]
 }
 
-const effectRow = (name: string, arity: number, dataFirst: string): Readonly<EffectRow> => ({
+const effectRow = (name: string, arity: number, dataFirst: string, onlyCalls: readonly number[] = []): Readonly<EffectRow> => ({
+  onlyCalls,
   arity,
   dataFirst,
   label: `Effect.${name}`,
@@ -45,11 +49,11 @@ const effectRow = (name: string, arity: number, dataFirst: string): Readonly<Eff
 export const EFFECT_ROWS: Readonly<Record<string, Readonly<EffectRow>>> = {
   succeed: effectRow("succeed", 1, "Effect.succeed(a)"),
   fail: effectRow("fail", 1, "Effect.fail(e)"),
-  sync: effectRow("sync", 1, "Effect.sync(() => a)"),
-  map: effectRow("map", 2, "Effect.map(ea, f)"),
-  flatMap: effectRow("flatMap", 2, "Effect.flatMap(ea, f)"),
-  catchTag: effectRow("catchTag", 3, "Effect.catchTag(ea, \"Tag\", handler)"),
-  catch: effectRow("catch", 2, "Effect.catch(ea, handler)"),
+  sync: effectRow("sync", 1, "Effect.sync(() => a)", [0]),
+  map: effectRow("map", 2, "Effect.map(ea, f)", [1]),
+  flatMap: effectRow("flatMap", 2, "Effect.flatMap(ea, f)", [1]),
+  catchTag: effectRow("catchTag", 3, "Effect.catchTag(ea, \"Tag\", handler)", [2]),
+  catch: effectRow("catch", 2, "Effect.catch(ea, handler)", [1]),
   result: effectRow("result", 1, "Effect.result(ea)"),
   option: effectRow("option", 1, "Effect.option(ea)"),
   all: effectRow("all", 1, "Effect.all([ea, eb, …])"),
@@ -66,6 +70,12 @@ export function effectRowContract(model: string): ExternalContract | undefined {
   if (model === "pkg:effect/Effect#gen") return GEN_CONTRACT
   const match = /^pkg:effect\/Effect#(\w+)$/.exec(model)
   return match === null || !Object.hasOwn(EFFECT_ROWS, match[1]!) ? undefined : EFFECT_ROWS[match[1]!]!.contract
+}
+
+/** The places of {@link EffectRow.onlyCalls} of such a model; `undefined` for every other. The block of `gen` is only run. */
+export function effectOnlyCalls(model: string): readonly number[] | undefined {
+  if (model === "pkg:effect/Effect#gen") return [0]
+  return effectRowContract(model) === undefined ? undefined : EFFECT_ROWS[model.slice("pkg:effect/Effect#".length)]!.onlyCalls
 }
 
 /** The port operation's R-External contract (EL-COMP-011 §5, EL-COMP-007 §9; T-P6-72): it neither `modifies` nor

@@ -1327,9 +1327,15 @@ A value comes from outside as
 - a parameter of a function that code outside the program can reach by its name, or of one that the program
   holds as a value. The parameter of a callback of a built-in that only calls it (`facts.onlyCalls`, above) is not
   one: what the built-in hands it is known. That of a function which `push` or `Map.set` keeps is one (T-P6-440);
-- what a call that shows no body answers: a function the program is given, a function of a package, a
-  computation, and a built-in that calls such a function;
+- what a call that shows no body answers: a function the program is given, a function of a package, an
+  operation of a port, and a built-in that calls such a function;
 - a constant of a library.
+
+A call of Effect that has a model (EL-COMP-011 §4: `succeed`, `fail`, `sync`, `map`, `flatMap`, `catch`, `catchTag`, `result`, `option`,
+`all`, `gen`) shows what it does (T-P6-432): the computation it answers holds what the operands hold and what their
+functions answer, and nothing else. So it is no value from outside, and it hands what it holds to the functions of that call
+only. `succeed` and `fail` hold a function that they are given: it is kept, as by `push` (`onlyCalls` of `EFFECT_ROWS`). A computation holds what it gives and what it fails with; `yield*` gives the first, and the block around it fails with
+the second. A port is no such call: what it holds, and what its operations answer, comes from outside.
 
 A dictionary (`Record<string, number>`) counts, as it becomes a value typed `unknown` where it is handed to
 one. What `JSON.parse` answers, and what the program builds, does not. An instance of a class, a function, a
