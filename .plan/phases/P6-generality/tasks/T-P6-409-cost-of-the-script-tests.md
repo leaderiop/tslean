@@ -119,3 +119,6 @@ Three branches, to be merged in this order, each by itself:
 - Repaired in branch 3: a run that read a file outside the repository, replaced it and removed it kept a key, over a state it never saw. 14 other ways of removing or moving were right.
 - Branches 1 and 2 end no key of another test file by the shared parts (all 886 compared). Branch 1 ends the records of the 7 check-steps once: `step-record.mjs` is in their hash.
 - 446 tests of the five changed files passed over the three branches together. Mutants: 19 of 19 killed, among them the kept hash of node without its times.
+
+### 2026-12-27T19:04Z · obj-O3-rev-409 · review of the split of tests/test-reuse.test.ts, approved
+- The 37 blocks of rows (an `it` or `it.each` with its text) of the file before are the 37 of the three files, each with the same text; none is missing and none is new. Each file makes its own small repository, and both new ones are in `SPAWNING_TESTS`.
