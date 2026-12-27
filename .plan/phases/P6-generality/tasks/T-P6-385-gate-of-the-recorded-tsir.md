@@ -3,7 +3,7 @@ id: T-P6-385
 title: "The gate before a merge is one command"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-27T12:00Z
 size: M
@@ -51,8 +51,8 @@ That was one rule of many: PROTOCOL §9.2 rule 3 has grown to a page of prose th
 7. The table is tested against the merges since 2026-12-24 and the red checks of the sentinel. PROTOCOL §9.2 rule 3 becomes a few sentences that name the command.
 
 ## Acceptance criteria
-- [ ] `npx vitest run tests/gate.test.ts` exits 0; it holds one row per red check of the sentinel since 2026-12-24 that a rule can catch, and one per refusal of `--merge`
-- [ ] `npx vitest run tests/check-plan.test.ts` exits 0 after the edit of PROTOCOL
+- [x] `npx vitest run tests/gate.test.ts` exits 0; it holds one row per red check of the sentinel since 2026-12-24 that a rule can catch, and one per refusal of `--merge`
+- [x] `npx vitest run tests/check-plan.test.ts` exits 0 after the edit of PROTOCOL
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -67,3 +67,23 @@ That was one rule of many: PROTOCOL §9.2 rule 3 has grown to a page of prose th
 
 ### 2026-12-27T12:00Z · obj-O3 · plan amendment (PROTOCOL §6.3), claimed
 - Widened from naming one check to the whole gate as one command (slice of O3, asked for by the orchestrator): instructions 4 to 7, the touches `scripts/gate.mjs`, `scripts/lib/gate-rules.mjs` and `tests/gate.test.ts`, size M. Instructions 2 and 3 stay.
+
+### 2026-12-27T11:28Z · obj-O3 · claimed → review
+- Did: `scripts/lib/gate-rules.mjs`, the table (a row per check: what asks for it, what makes its result old, command, reason); `scripts/gate.mjs`, its runner, `--list`, `--merge`, `--wait`; `tests/gate.test.ts`; PROTOCOL §9.2 rule 3 (a page became one rule that names the command) and §7 (generator map: recorded TSIR); `vitest.config.ts`: a row in `SPAWNING_TESTS`, and `tests/recorded-tsir-fresh.test.ts` in `LONGEST_FIRST` (265 s in the green check of 82ab9818e).
+- Acceptance, code at 2a3ba3201:
+  - `npx vitest run tests/gate.test.ts` → exit 0, 50 passed
+  - `npx vitest run tests/check-plan.test.ts` → exit 0, 255 passed, before and after the edit of PROTOCOL
+  - `node scripts/gate.mjs` on this branch → its six quick checks green in 26 s (static steps, guards, source readers, documents, plan state); I ended it when `lean-build` began. The rest (`lean-build`, `root-tests`) is the reviewer's.
+  - `pnpm check` → not run, deferred to the sentinel (§9.2)
+- Red checks of the sentinel since 2026-12-24: 19. Six were load or time limits, no rule. Twelve had a cause in the code, and on the real paths of the merge that brought it the table picks the check that fails: nine quick checks, and one each by `digest`, `cli-pins`, `recorded-tsir`. Most of these rules were written after their red, so this proves the table complete for the past, not for the next one. The thirteenth, db14dcb31, was an import cycle that failed in some load orders only: the suite is picked and could have been green.
+- Cost over the 184 merges since then, by the rough seconds of the table (wall time on a busy machine, not measured processor time): 64 h, median 20 min a merge. What the handoffs name, priced the same way, is about 37 h. The quick checks are 3.3 h of the 64 and catch nine of the twelve. The suites are 33 h. `generality-census` and `generality-proofs` are 9 h, were named in 86 and 42 handoffs, and caught nothing.
+- Narrowed on purpose: steps 80, 81 and 90 declare the source of the front end and the translator as inputs, but see it only through the committed corpus, which steps 72 and 74 compare with that source. They run when a committed file, `lean/`, or the source of cli, drt or smt changes. This saves 11 h of the 184 merges.
+- Widened: a change of `packages/tsir/src` runs the suites of front and translate too, and one of `lean/TsLean` that of translate; a change of a script runs all of `tests/`; a change of `spec/` runs the tests that hold it against the code; three more source readers that no rule named (`adapter-effect`, `ownership-integration`, `t-p5-08-adapter-boundary`).
+- Probes: 41 hand-made mutants by `scripts/hand-mutants.mjs`, all killed at the end; four had survived first (a plan commit that lands during the wait for the lock, three on the patterns) and got rows.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none
+- Open:
+  1. `main` gained code twice during my own runs. A gate that waits long is refused then, and repeats what the new files can affect; for the suite of translate that is nearly every merge. T-P6-375 makes that cheap (only the test files that read the change), and the gate uses it as soon as it is merged, because it calls `heavy.mjs --kind suite`.
+  2. The lists `reads` of the suites come from the records of T-P6-374 of today; a new kind of input needs a new entry. The table says so.
+- Next: review with `node scripts/gate.mjs --list`, then the command itself.
