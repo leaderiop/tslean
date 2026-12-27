@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 213 |
-| `claimed` | 15 |
+| `todo` | 211 |
+| `claimed` | 17 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -772,7 +772,7 @@ Sizes: S = 417, M = 363, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-296](phases/P6-generality/tasks/T-P6-296-accepted-programs-lean-rejects.md) | A field write on a `let` of a tagged union is emitted, and Lean rejects the project | front | S |  | — |  | `done` | wf191-impl-T-P6-296 |
 | [T-P6-297](phases/P6-generality/tasks/T-P6-297-own-key-holding-undefined-at-an-open-union.md) | An own key that holds `undefined` or `null` is lost where a record flows into a union of records with no tag, so the `in` test gives another answer than Node | front | S | ★ | — |  | `done` | wf197-impl-T-P6-297 |
 | [T-P6-298](phases/P6-generality/tasks/T-P6-298-marked-optional-at-an-open-union.md) | Records with no tag do not say which optional field may hold `undefined`: a key of one union is lost at another, and an exact optional field is refused where it could flow | front | S | ★ | T-P6-277, T-P6-297 |  | `todo` | — |
-| [T-P6-299](phases/P6-generality/tasks/T-P6-299-restricted-on-return.md) | A local builder that is frozen or sealed as it is returned is refused: `return Object.freeze(out)` | front | S |  | T-P6-294 |  | `todo` | — |
+| [T-P6-299](phases/P6-generality/tasks/T-P6-299-restricted-on-return.md) | A local builder that is frozen or sealed as it is returned is refused: `return Object.freeze(out)` | front | S |  | T-P6-294 |  | `claimed` | obj-O5 |
 | [T-P6-300](phases/P6-generality/tasks/T-P6-300-write-to-a-tuple.md) | `pop`, `push` and other in-place members on a local tuple are emitted as list writes, while its length and members keep the values of the type | front | S | ★ | — |  | `done` | wf193-impl-T-P6-300 |
 | [T-P6-301](phases/P6-generality/tasks/T-P6-301-array-from-a-length.md) | `Array.from<number>({ length: n })` is believed to hold numbers: a `typeof` test on its elements folds to true, and Node has `undefined` there | front | S | ★ | — |  | `done` | wf193-impl-T-P6-301 |
 | [T-P6-302](phases/P6-generality/tasks/T-P6-302-reads-across-foreign-code.md) | A mutable place read before and after code the model does not see (an `await`, a callback, another module) is held to be unchanged, and the assumption that covers it says such code is refused | front | M | ★ | — |  | `todo` | — |
@@ -817,7 +817,7 @@ Sizes: S = 417, M = 363, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-341](phases/P6-generality/tasks/T-P6-341-spread-of-a-variant.md) | The spread of a variant into a wider record (`const w: W = { ...a, w: 1 }`) is Lean that does not compile, and with a second spread the translator throws | translate | S |  | T-P6-243, T-P6-360 |  | `todo` | — |
 | [T-P6-342](phases/P6-generality/tasks/T-P6-342-flow-sites-of-an-effect-row.md) | The value given to a row of `Effect` is at no flow site: a conversion that fills an optional field, or lands in a channel, is refused | translate | S |  | T-P6-243, T-P6-258 |  | `todo` | — |
 | [T-P6-343](phases/P6-generality/tasks/T-P6-343-body-of-an-effect-callback.md) | A callback of an Effect row with a block body, a default, a pattern or a name (`Effect.map(e, f)`) is refused TSL-E500 | translate | S |  | T-P6-258 |  | `todo` | — |
-| [T-P6-344](phases/P6-generality/tasks/T-P6-344-list-built-by-a-callback.md) | A list built by a callback of the library is known by its type alone: `bs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))` is refused at records with no tag | front | S |  | T-P6-297 |  | `todo` | — |
+| [T-P6-344](phases/P6-generality/tasks/T-P6-344-list-built-by-a-callback.md) | A list built by a callback of the library is known by its type alone: `bs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))` is refused at records with no tag | front | S |  | T-P6-297 |  | `claimed` | obj-O5 |
 | [T-P6-345](phases/P6-generality/tasks/T-P6-345-locate-a-quoted-name.md) | A failed proof that names a generic instance is reported with no TypeScript declaration | evidence | S |  | — |  | `todo` | — |
 | [T-P6-346](phases/P6-generality/tasks/T-P6-346-tag-decided-in-order.md) | A literal whose tag a conditional spread decides after a property that may fail (`{ n: f(m), ...(x ? { k: "a" } : { k: "b" }) }`) is refused TSL-E214 | translate | M |  | T-P6-287, T-P6-360, T-P6-361, T-P6-362 |  | `todo` | — |
 | [T-P6-347](phases/P6-generality/tasks/T-P6-347-field-of-both-sides.md) | A field that both sides of a conditional spread give does not count as set after an earlier spread (`{ ...o, ...(x ? { ok: x } : { ok: false }) }`, TSL-E305) | front | S |  | T-P6-287, T-P6-297 |  | `todo` | — |

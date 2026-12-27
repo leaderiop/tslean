@@ -3,14 +3,22 @@ id: T-P6-299
 title: "A local builder that is frozen or sealed as it is returned is refused: `return Object.freeze(out)`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-27T03:30:04+01:00
 size: S
 priority: normal
 depends_on: [T-P6-294]
 human_gate: null
 touches:
+  - "packages/front/test/fixtures/sealed-builders/**"
+  - "packages/front/test/sealed-builders.test.ts"
+  - "packages/translate/test/restricted-on-return.test.ts"
+  - "packages/translate/test/fixtures/restricted-on-return/**"
+  - "fixtures/README.md"
+  - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
+  - "tests/translate-front-free-guard.test.ts"
   - "packages/front/src/lower/receiver-mutation.ts"
   - "packages/front/test/restricted-on-return.test.ts"
   - "packages/front/test/fixtures/restricted-on-return/**"
@@ -19,7 +27,7 @@ touches:
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-434
 ---
 
 # T-P6-299 — restricted on return

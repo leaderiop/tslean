@@ -3,14 +3,22 @@ id: T-P6-344
 title: "A list built by a callback of the library is known by its type alone: `bs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))` is refused at records with no tag"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-27T03:30:04+01:00
 size: S
 priority: normal
 depends_on: [T-P6-297]
 human_gate: null
 touches:
+  - "packages/tsir/src/builtins/catalogue.ts"
+  - "packages/tsir/src/builtins/es/collections.ts"
+  - "packages/tsir/src/builtins/index.ts"
+  - "packages/tsir/test/builtins-catalogue.test.ts"
+  - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
+  - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
+  - "tests/translate-front-free-guard.test.ts"
   - "packages/front/src/ownership/exact.ts"
   - "packages/tsir/src/builtins/es/array.ts"
   - "packages/front/test/callback-built-list.test.ts"
@@ -23,7 +31,7 @@ touches:
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-433
 ---
 
 # T-P6-344 — a list built by a callback
