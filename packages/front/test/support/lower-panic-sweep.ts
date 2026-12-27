@@ -176,6 +176,8 @@ export const FIXTURES: readonly Target[] = [
   // T-P6-334: calls that take their type from a callback whose result has no type of its own, so a lost read of the place, of the
   // signature or of a member never types the call.
   { fixture: "callback-place" },
+  // T-P6-407: a `let` that is written again, by its name and by a shorthand of a pattern, so a lost read never gives it a known value.
+  { fixture: "panic-written-values" },
 ]
 export const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -606,7 +608,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "adapter-async": ["typeArguments", "typeAt", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "libraryTypeName", "resolveAll"],
   // T-P6-65: its `unionParts` read is the shared one of `types/substitution.ts` (`unionMembers`), swept in an earlier target.
   "flag-dependent-types": ["typeAt", "isAssignable", "properties"],
-  "literal-union-keyed-record-access": ["typeAt", "unionParts", "stringLiteralText", "literalValue"],
+  "literal-union-keyed-record-access": ["typeAt", "unionParts", "stringLiteralText", "literalValue", "sourceFileOf"],
   "literal-union-keyed-record-access/refused": ["typeText"],
   "unknown-inspection": ["typeAt", "unionParts", "?", "typeArguments", "callSignatures", "get returnType [as returnType]", "parentOf", "contextualType"],
   "unknown-holder-panic": ["typeAt", "resolvedSignature", "declaredSignature", "parameterType", "nonNullable", "callSignatures", "get returnType [as returnType]", "get typeParameters [as typeParameters]", "typeOfSymbol", "tupleElements"],
@@ -623,6 +625,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "overloaded-functions/refused": ["typeText", "unionParts", "callSignatures", "get parameters [as parameters]", "typeOfSymbol", "get returnType [as returnType]"],
   "other-modules": ["symbolAt", "typeSymbol"],
   "callback-place": ["nonNullable", "properties", "typeOfSymbol", "?", "tupleElements", "declaredSignature", "parameterType", "typeArgumentsOf", "mentionsTypeParameter"],
+  "panic-written-values": ["symbolAt", "shorthandValueSymbol"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep
