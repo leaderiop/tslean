@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-232, T-P6-259, T-P6-360, T-P6-372, T-P6-388]
 human_gate: null
 touches:
+  - "packages/front/test/wider-record-literals.test.ts"
   - ".plan/OBJECTIVES.md"
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/verify/report.json"
