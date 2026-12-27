@@ -130,6 +130,8 @@ Cases:
 Found on the way (one line each: the program, what happens, what should happen):
 
 - `interface Box<T> { readonly v: T }`, `function wrap<T>(x: T): Box<T> { return { v: x } }`, called with a number and with a string: the instance for `string` has the result `Box__num`, and it and its callers are refused TSL-E512. It should be `Box__str`. The table `instances` of `types/context.ts` is keyed by the type `Box<T>` alone, not by what `T` is bound to.
+- `type F = { ok: false; e: string; kind: "io" }` is a member of `S | F` (told apart by `ok`) and of `F | G` (by `kind`): `v.ok ? v.v : v.e.length` for a `v: S | F` is refused TSL-E500, because the record of `F` leaves `kind` out and holds `ok`. It should read the field: the two records differ by a tag that is known (`variantNarrowing` of the translator).
+- `type Fork = { kind: "fork"; l: Leaf | Fork; r: Leaf | Fork }` with no alias of `Leaf | Fork` is refused TSL-E118, a union that leads back to itself with no name. It should have a declaration, as with `type Tree = Leaf | Fork`.
 
 ## O6 — Lean accepts what we accept
 

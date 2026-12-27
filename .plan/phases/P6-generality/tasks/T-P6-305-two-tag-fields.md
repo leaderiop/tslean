@@ -12,7 +12,7 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/types/naming.ts"
-  - "packages/front/test/member-of-an-undeclared-union.test.ts"
+  - "packages/front/test/two-tag-fields.test.ts"
   - "packages/translate/test/member-of-an-undeclared-union.test.ts"
   - "packages/translate/test/fixtures/member-of-an-undeclared-union/**"
   - "fixtures/README.md"
