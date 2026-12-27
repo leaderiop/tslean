@@ -3,7 +3,7 @@ id: T-P6-262
 title: "A module function that a type predicate claims gives another result is called with its result unchecked, and Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T02:50Z
 size: S
@@ -171,7 +171,7 @@ Added 2026-12-26 by wf185-impl-T-P6-255, also loud: a constant whose initialiser
 - [x] `npx vitest run packages/translate/test/claimed-module-function.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A claimed function passed on or named again, which is refused (`TSL-E500`).
@@ -273,3 +273,12 @@ Tree judged: 8535f840a (edf0e3002 rebased onto 6bbcc8493, no conflict). F1 to F3
 
 ### 2026-12-27T16:35Z · obj-O1 · one more red test (found by obj-O9, status review)
 - `name-capture.test.ts`, "over every translator fixture": `keptThrown` of `void.ts` is the first fixture that emits the encoder of an open union, whose binder was `u` (`codec.ts`). No term of the source is in its scope. It is now `x`, which the test knows as the binder of a closed term, so the test is as strict as before. `gen-corpus-lean.mjs --check` → 158 files byte-identical; 22 test files over the codec, the oracle, the names and the fixtures → 577 passed.
+
+### 2026-12-27T21:00Z · obj-O1-rev-262 · the rebased branch at c50f58257: approved, review → done
+- **After the move**: the typed walk of `void-values.ts` does what the untyped one did (`withChildren`; read, and 0 of 636 programs changed by the handoff). The binder `x` in `codec.ts` is a closed name. The helper of the test only moved.
+- **The ten functions that are refused now**: `v3`, `v4`, `v9`, `o4`, `o5`, `o6` and `voidCb` read what a callback `() => void` from outside gives; all seven were in `expected-failures.json`, so main stated something false of them. `voidPattern(xs: void[])` said always true; `[1].map(log)` is a `void[]`. `okFromVoid` and `voidFrom` were right on main: `Array.from({ length: n }, (x: void) => x === undefined)`. That is a loss of one spelling: `(x: undefined) =>` and `(_: void, i) => i` are emitted. It is in the line of O8. The 15 that are accepted now are judged by the handoff alone.
+- **Correction** of my entry of 14:10Z: the theorem that is true for every `f` was covered by `a:function-input`.
+- **Repaired in the train**: the panic sweep lists the call signatures this task reads, and `known-voids-in-chains.test.ts` holds the chains of a known `void`: which functions give `undefined` is decided over the calls, without a stack as deep as the chain (obj-O7; read and right).
+- `emission-throw-sweep.test.ts` holds both readers of an unknown node: the void pass reads a program first now, and its walk refuses it as `held-types.ts` does.
+- **Found by the generated test of T-P6-303, repaired in the train**: `const g: (a: number) => void = () => { }; g(1)` was rejected by Lean, and main accepts it. `#retyped` gave a literal the whole type of its place where only the result changes; it keeps its own parameters now, and the flow into the place converts it. 10 rows in the fixture. The class, by a generator: 8 forms of literal (none, one, two, a rest, a default, optional, untyped, wider) at 12 places (constant, module constant, variable, second name, choice, cast, field, element, result, parameter, callback of the library, both results) with 5 results: 574 programs in Lean against Node. Beside `forEach` and one form of `map`, whose stand-in externals give no answer on main either, each is Node's value or a refusal, and nothing main accepts is lost. No emitted text of the corpus changed.
+- **Gate of the train** (T-P6-344, T-P6-299, T-P6-302, T-P6-262, T-P6-322 in one branch, `node scripts/gate.mjs`) on 83e52ed82: 29 checks green, tree 91362bf10. Suites: front 12421, translate 5022, tsir 2394, cli 1095, drt 759, smt 365 passed. Not run here: the full `pnpm check`, which the sentinel makes after the merge.

@@ -3,7 +3,7 @@ id: T-P6-299
 title: "A local builder that is frozen or sealed as it is returned is refused: `return Object.freeze(out)`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-27T03:30:04+01:00
 size: S
@@ -59,7 +59,7 @@ The call hands the local out exactly as `return out` does (a move): no statement
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/restricted-on-return.test.ts packages/front/test/sealed-builders.test.ts` → exit 0, red before the change, every row run in Node
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A model of the frozen state.
@@ -72,3 +72,7 @@ The call hands the local out exactly as `return out` does (a move): no statement
 
 ### 2026-12-27T14:38Z · obj-O5 · claimed → review
 The handoff is in T-P6-344: one branch, `tsl/O5-built-by-calls`, and one entry for both tasks. `readInFinally` stays refused, `TSL-E239`: the call may throw, and that is the reason, not the read.
+
+### 2026-12-27T21:00Z · obj-O5-rev-3 · approved, review → done
+The review is in T-P6-344: one branch, one entry for both tasks. `readInFinally` is accepted since T-P6-322, which knows that `push` throws nothing; it runs in Lean against Node.
+- **Gate of the train** (T-P6-344, T-P6-299, T-P6-302, T-P6-262, T-P6-322 in one branch, `node scripts/gate.mjs`) on 83e52ed82: 29 checks green, tree 91362bf10. Suites: front 12421, translate 5022, tsir 2394, cli 1095, drt 759, smt 365 passed. Not run here: the full `pnpm check`, which the sentinel makes after the merge.

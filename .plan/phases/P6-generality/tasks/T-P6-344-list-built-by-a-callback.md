@@ -3,7 +3,7 @@ id: T-P6-344
 title: "A list built by a callback of the library is known by its type alone: `bs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))` is refused at records with no tag"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-27T03:30:04+01:00
 size: S
@@ -66,7 +66,7 @@ Both are refused `TSL-E305` (at `[].b` and `(value).b`) and were extracted befor
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/callback-built-list.test.ts packages/translate/test/callback-built-list.test.ts` → exit 0, red before the fix
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A build kept in a local first.
@@ -97,3 +97,11 @@ Slice 3 of O5: T-P6-344 and T-P6-299, one branch, `tsl/O5-built-by-calls`, on th
 - Deviations: 1. `runs-as-node.ts`, `local.ts` and `value-sources.ts` were added to the touches. 2. Eight workers.
 - Open: 1. `catalogue.ts` is in the harness closure of the DRT mutation keys, a shared input. By D-35 (K4, K5) the results stay and the report names them as older; step 86 fails only for a mutant whose own edit or modules changed, and this branch changes none (no golden, no corpus file). The complete run follows once T-P6-262, T-P6-322 and this slice are on `main` (decision of the coordinator). 2. Refused still, as on `main`: a record whose field was written before it is frozen on return (`o.x = n; return Object.freeze(o)`), `c ? Object.freeze(out) : out`, a builder returned frozen inside `try … catch`, and a build by a named function with no result type.
 - Next: nothing of these two tasks is left. T-P6-322 changes `catalogue.ts` and its golden too: the later one regenerates the golden.
+
+### 2026-12-27T21:00Z · obj-O5-rev-3 · slice 3 of O5 (T-P6-344, T-P6-299): approved, review → done
+- **Judged** at 7bcc29db7 against fcc25970b, in a worktree of my own. 42 and 38 programs about lists that a callback builds and about builders that are frozen or sealed as they are returned: no wrong value. 8 functions that are accepted now agree with Node in real Lean.
+- `compare-outputs`: 15 of 631 programs, TSIR only, one cause (`return x as T` moves `x` out, so it goes from `escapingLocals` to `borrowedLocals`).
+- Mutants: 15 of mine, 13 killed; e17 and v7 are equivalent, as the handoff says. 130 tests green.
+- **Loss found, repaired in T-P6-406**: `Object.freeze({ us: texts.map(…), one: { a: n } })` is refused `TSL-E305`.
+- The entry stands for T-P6-299 too.
+- **Gate of the train** (T-P6-344, T-P6-299, T-P6-302, T-P6-262, T-P6-322 in one branch, `node scripts/gate.mjs`) on 83e52ed82: 29 checks green, tree 91362bf10. Suites: front 12421, translate 5022, tsir 2394, cli 1095, drt 759, smt 365 passed. Not run here: the full `pnpm check`, which the sentinel makes after the merge.

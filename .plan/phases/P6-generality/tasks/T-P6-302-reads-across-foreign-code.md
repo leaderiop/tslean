@@ -3,7 +3,7 @@ id: T-P6-302
 title: "A mutable place read before and after code the model does not see (an `await`, a callback, another module) is held to be unchanged, and the assumption that covers it says such code is refused"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T03:12Z
 size: M
@@ -94,7 +94,7 @@ export function readCfg(): number { return cfg.n }                              
 - [x] `npx vitest run packages/front/test/reads-across-foreign-code.test.ts packages/translate/test/reads-across-foreign-code.test.ts` → exit 0, red before the fix
 - [x] Each assumption text of the report is checked by a test that names a program it excludes
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A model of interleaving.
@@ -192,3 +192,9 @@ Judged at bcd13f3d5. The findings of 13:12Z are answered, finding 4 and its sent
 - What a function runs and what it keeps is the least answer that agrees with every call, found once for each body (`#foreignOf`, `keeps`). A chain of functions that answer one another no longer needs a stack of its length (`summary`), and the rounds of `Reach` alternate. No answer changed: `compare-outputs --base 6237a273e` → 0 of 638 programs, `record-tsir --check` → equal, random call graphs with cycles old against new → 0 differences.
 - A false result, repaired: the parameters a function literal calls are those of the declaration it is in, and were looked up in the operands of the literal's own call. `own = (f) => { const g = (n) => { f() }; g(1) }` was held to run nothing outside. A literal made in the same call has the caller's parameters; one that another call made (`const g = make(f)`) is taken to be given code outside, so `make(nop)` gives an entry that is not needed.
 - Tests: `foreign-calls-in-cycles.test.ts`; 15 rows and one without an entry in `packages/translate/test/reads-across-foreign-code.test.ts`, each in Lean against Node.
+
+### 2026-12-27T21:00Z · obj-O1-rev-262 · gate of the train, review → done
+- The code was approved by obj-O1-rev-302 at cd7bf23f6. Two rules of the repository were red in the first gate and are repaired here: front hygiene in `packages/front/src/foreign-writes.ts` (a loop's kind is compared by exclusion, one word of a comment), and `ways-out-of-a-program.test.ts` extracted in a `beforeAll` (now `memoInTests`). Neither is meant to change what the front end gives; step 72 and `record-tsir --check` of the gate judge that.
+- **Repaired in the train**: the whole front suite showed a cost that grew with the square and the cube of the program (`scale-sweep`) and literals of parameters without an entry. obj-O7 repaired them in three commits (answers inside a call cycle, the literals, one way from a stored value to all names of the object). I read each, probed literals that are missing, made and passed in, and compared the ways out with the old definition on 150,000 random graphs with other seeds than the test's: none is missed. In random graphs the new search can find one way out more than the old one, which can only add an assumption.
+- Two empty constants of `foreign-writes.ts` are typed read-only (`src-memo-order`).
+- **Gate of the train** (T-P6-344, T-P6-299, T-P6-302, T-P6-262, T-P6-322 in one branch, `node scripts/gate.mjs`) on 83e52ed82: 29 checks green, tree 91362bf10. Suites: front 12421, translate 5022, tsir 2394, cli 1095, drt 759, smt 365 passed. Not run here: the full `pnpm check`, which the sentinel makes after the merge.

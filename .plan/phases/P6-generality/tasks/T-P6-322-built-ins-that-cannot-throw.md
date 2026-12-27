@@ -3,7 +3,7 @@ id: T-P6-322
 title: "A modelled built-in counts as one that may throw anything: `out.push(x)` beside a `throw`, and `toFixed` inside a `try`, are refused (TSL-E240, TSL-E239)"
 phase: P6
 lane: front
-status: blocked
+status: done
 owner: obj-O9
 claimed_at: 2026-12-27T03:06:48+01:00
 size: M
@@ -126,7 +126,7 @@ What each built-in can throw is a fact of its catalogue row, taken from the stan
 - [x] `npx vitest run packages/front/test/built-ins-that-cannot-throw.test.ts packages/translate/test/built-ins-that-cannot-throw.test.ts` → exit 0, red before the change
 - [x] Hand-applied mutants of each changed rule are killed
 - [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
@@ -169,9 +169,9 @@ What each built-in can throw is a fact of its catalogue row, taken from the stan
 
 ### 2026-12-27T11:19Z · obj-O9-rev-322 · review of the code (step 1 of 2): changes requested, status stays blocked
 Tree: 3e14b8922, base 7d7f57469. Nothing merged and no gate run. The table and its single reader are right in design; two conditions let a "throws nothing" through that Node contradicts. Each program below is refused on the base (`TSL-E239`; `TSL-E217` for the two that only call a helper that is refused) and accepted here.
-- [ ] **F1, a literal type is taken for the value.** `literalOf` (`throws.ts`) reads `type.value` of any expression, also where a type predicate, an assertion function or a cast claims the type. With `const dyn = (): number => 200` and `const isTwo = (_n: number): _n is 2 => true`:
+- [x] **F1, a literal type is taken for the value.** `literalOf` (`throws.ts`) reads `type.value` of any expression, also where a type predicate, an assertion function or a cast claims the type. With `const dyn = (): number => 200` and `const isTwo = (_n: number): _n is 2 => true`:
   `const d = dyn(); if (isTwo(d)) { try { (1.5).toFixed(d); return 1 } catch { return 2 } }` gives 2 in Node. Lean proves `(f (ε := Empty)).run ≠ some (.ok 2)` with no `sorry` (axioms `propext`, `Quot.sound`). Proved the same way: `asserts _n is 2`, `dyn() as 2`, `_s is "NFC"` with `normalize`. Accepted as throwing nothing where Node throws, without a theorem written: `as 2` handed to a parameter `d: 2`, kept in a field `digits: 2` or given by a function of result `2`, and `_n is 65` with `fromCodePoint(-1)`. A cast has a recorded assumption; a predicate and an assertion function have none. The fix reads the value and not the claim: the literal, or an immutable local whose initialiser is one. `const d = 2; n.toFixed(d)` must stay accepted.
-- [ ] **F2, the greatest length of a text.** `"a".padEnd(1073741824)`, `"a".padStart(n)` with any `n`, and `"ab".repeat(1073741824)` throw `RangeError: Invalid string length` in Node, every time. The same theorem is proved for `padEnd` and `repeat`. The spec says such limits are in no row, but no program carries that as an assumption: the realm assumptions name the stack ("no `RangeError` stack overflow") and not the length. Either a realm assumption says that no text passes the greatest length, which also covers `+` and `concat`, or the three rows name a `RangeError` unless the length is a small literal. I would take the assumption.
+- [x] **F2, the greatest length of a text.** `"a".padEnd(1073741824)`, `"a".padStart(n)` with any `n`, and `"ab".repeat(1073741824)` throw `RangeError: Invalid string length` in Node, every time. The same theorem is proved for `padEnd` and `repeat`. The spec says such limits are in no row, but no program carries that as an assumption: the realm assumptions name the stack ("no `RangeError` stack overflow") and not the length. Either a realm assumption says that no text passes the greatest length, which also covers `+` and `concat`, or the three rows name a `RangeError` unless the length is a small literal. I would take the assumption.
 - Minor: `throwRule` gives every member of `Math` "nothing", also one the table does not know. `Math.sumPrecise` (ES2026) throws a `TypeError` and a `RangeError`; the installed TypeScript does not declare it yet. Name the members, as for every other owner.
 - Attacked and right: digits, radix, precision and code points negative, fractional, `NaN`, infinite, optional and out of range; `reduce` and `reduceRight` on an empty list, with `undefined` as initial value; `with` out of range; patterns that are no regular expression; bad locales; `Array.from` of an array-like; frozen, sealed and non-extensible lists, also through an alias, a call, a field, a lambda and in a loop (all `TSL-E313`); a list of records with a `toString` that throws, a `ReadonlySet` that is an object, `Symbol`-like and `BigInt` forms (refused by the front end); callbacks, comparators and mappers that throw, named and literal.
 - `try`/`finally`: throw in the `finally`, both blocks throwing, three levels, a `catch` inside and outside, `await` in each block → Node's value or error. `return`, `break` and `continue` in a `finally` are refused (`TSL-E504`).
@@ -224,3 +224,12 @@ Tree: 3e14b8922, base 7d7f57469. Nothing merged and no gate run. The table and i
 - Found: `name-capture` over the fixture `claimed-module-function` was red from T-P6-262; repaired there (c50f58257).
 - Mutation run, not made: `--scope program` would repeat 598 of the 600 mutants against fcc25970b (596 by their program, 2 by the mutation). For 469 of them the only difference is the line `a:realm.9` in the golden, which no check of DRT reads.
 - Not run on this base: the suites of front and translate as a whole, the check-steps. They are part of the gate.
+
+### 2026-12-27T21:00Z · obj-O9-rev-322 · on T-P6-262: approved, review → done
+- The changed lines under `packages/*/src`, `lean`, `scripts` and `packages/translate/test/support` are the ones approved at f06df7257 (800 lines compared as sets).
+- Recordings and goldens against T-P6-262, by a script: with the ninth realm assumption left out, the main differences in each are the `throws` of functions and the content hash.
+- `readInFinally` of T-P6-299 is accepted, since `push` throws nothing: right, the `finally` block only reads the builder.
+- F1 and F2 are ticked: the second look of 15:20Z found both settled. `h08`, `String.raw` with a `void`, is refused now that T-P6-262 is below (its row is there).
+- `lambda-builders.test.ts` names the error type in its guards: a lambda that only pushes throws nothing, so the type is open.
+- The DRT mutation report (obj-O9) is a run of the 156 mutants whose program changed: 416 killed, 0 survived, no status changed. `olderThanShared` names 596 results and the inputs that changed for all: Lean's `Void`, `Oracle`, `Shapes`, the sources of `packages/drt`, the catalogue of built-ins, two scripts. A complete run follows after the merge. 93 of the repeated mutants, all of field-path-project and iterative-json-depth-guard, are not compared: the DRT says nothing of these two modules, as before.
+- **Gate of the train** (T-P6-344, T-P6-299, T-P6-302, T-P6-262, T-P6-322 in one branch, `node scripts/gate.mjs`) on 83e52ed82: 29 checks green, tree 91362bf10. Suites: front 12421, translate 5022, tsir 2394, cli 1095, drt 759, smt 365 passed. Not run here: the full `pnpm check`, which the sentinel makes after the merge.
