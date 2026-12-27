@@ -3,21 +3,28 @@ id: T-P6-352
 title: "The DRT gate reads a returned `{ _tag: \"Q\", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-27T01:42Z
 size: S
 priority: critical-path
 depends_on: [T-P6-340]
 human_gate: null
 touches:
   - "packages/tsir/src/value.ts"
+  - "packages/drt/src/arbitrary.ts"
+  - "packages/drt/src/compare.ts"
   - "packages/tsir/test/tag-of-an-encoded-variant.test.ts"
   - "packages/drt/test/tag-of-an-encoded-variant.test.ts"
+  - "packages/cli/test/drt-tag-of-an-encoded-variant.test.ts"
+  - "packages/cli/test/fixtures/tag-of-an-encoded-variant/**"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/README.md"
+  - "fixtures/README.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-429
 ---
 
 # T-P6-352 — the tag of an encoded variant

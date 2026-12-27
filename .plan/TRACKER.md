@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 217 |
-| `claimed` | 13 |
+| `todo` | 216 |
+| `claimed` | 14 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -825,7 +825,7 @@ Sizes: S = 417, M = 362, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-349](phases/P6-generality/tasks/T-P6-349-subset-of-a-named-union.md) | An unnamed union whose variants are some of a named union's is the named one in its module and its own type in another: Lean rejects the caller | front | M |  | T-P6-279, T-P6-295 |  | `claimed` | obj-O5 |
 | [T-P6-350](phases/P6-generality/tasks/T-P6-350-recursive-function-through-a-constant.md) | A constant that calls a recursive function through another constant (`const held = down; const n = held(3)`) is emitted, and Lean rejects the module | translate | S |  | T-P6-259 |  | `todo` | — |
 | [T-P6-351](phases/P6-generality/tasks/T-P6-351-constant-holding-a-declared-thrower.md) | A constant that holds a function which throws a declared type (`const held = strict`) is emitted at another error type, and Lean rejects the module | translate | S |  | T-P6-259, T-P6-360 |  | `todo` | — |
-| [T-P6-352](phases/P6-generality/tasks/T-P6-352-tag-of-an-encoded-variant.md) | The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement | drt | S | ★ | T-P6-340 |  | `todo` | — |
+| [T-P6-352](phases/P6-generality/tasks/T-P6-352-tag-of-an-encoded-variant.md) | The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement | drt | S | ★ | T-P6-340 |  | `claimed` | obj-O1 |
 | [T-P6-353](phases/P6-generality/tasks/T-P6-353-optional-constant-of-an-arrow.md) | A constant of an optional function type whose initialiser is an arrow (`const f: F \| undefined = (n) => n + 1`) is emitted as a function, and Lean rejects every test or use of it as an optional value | front | S |  | T-P6-259 |  | `todo` | — |
 | [T-P6-354](phases/P6-generality/tasks/T-P6-354-compiled-recursion-keeps-its-calls.md) | A compiled recursion keeps every call that may never end (Lean issue 16887): the oracle never answers for a run the model gives no value | translate | M |  | T-P6-315 |  | `todo` | — |
 | [T-P6-355](phases/P6-generality/tasks/T-P6-355-array-like-by-name.md) | `const o = { length: n }; Array.from(o, f)` is refused, though the object has no index: `Array.from` does not judge the object it reads as exact | front | S |  | T-P6-293, T-P6-297 |  | `todo` | — |
