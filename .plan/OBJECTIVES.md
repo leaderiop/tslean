@@ -252,9 +252,9 @@ Cases:
 - T-P6-357 — Text that starts a line with `//@` inside a template literal or a block comment is read as a specification: TSL-E260 or TSL-E261
 - T-P6-359 — A line break in the tag of a union moves the source map of every declaration below it: the doc comment of the record holds the break as it is
 - T-P6-402 — The DRT mutation report has one key for all its results, and the key misses most of what a result depends on
+- T-P6-408 — A case that does not end waits 5 s and then 30 s, at every case: five DRT mutants hold a complete run for hours
 
 Found on the way (one line each: the program, what happens, what should happen):
 - 14 of the 29 named kills of `packages/front/test/lower-panic.test.ts` fail for no change: with the `certain` they name removed, the test at their read still passes (the read numbers are old). Each should name a read that fails.
 - The translator ends in an internal error (`a Lean String literal cannot hold the lone surrogate`) on `packages/front/test/fixtures/literal-union-keyed-record-access`: the reason of a refusal quotes a key that is a lone surrogate. It should give the refusal.
 - The built-in catalogue (`packages/tsir/src/builtins/catalogue.ts`) is in the harness closure of the DRT mutation keys (D-35), so every new built-in makes all 600 results older. Find out whether the harness needs it or only gets it through a broad import of tsir; narrow the import if so, else count it by value, as the translator. It comes in at four files, read from the imports: `drt/src/compare.ts` and `drt/src/tsrunner.ts` import `@ts-lean/tsir/builtins`, `tsir/src/schema.ts` and `tsir/src/clock.ts` import modules below `builtins/`; which names they use is not looked at yet.
-- Four of the 600 DRT mutants loop for ever in Lean (`apps/iterative-role-names.ts`, 200 and 349 cases) and wait the 5 s limit at every case: all four workers of a complete run are held for 17 to 30 minutes. A mutant whose first cases all end in `div?` where the unmutated run ends could be decided after a few of them, or use a shorter limit; the report must say how many cases it saw, and the status stays `outside-only`.
