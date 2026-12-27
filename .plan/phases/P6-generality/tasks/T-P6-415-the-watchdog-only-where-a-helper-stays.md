@@ -11,14 +11,44 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - ".plan/ARCHITECTURE.md"
+  - ".plan/GLOSSARY.md"
+  - "packages/cli/src/claims.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/src/lean/adapter.ts"
+  - "packages/cli/src/lean/diagnostics.ts"
   - "packages/cli/src/lean/helper-watch.ts"
   - "packages/cli/src/lean/index.ts"
+  - "packages/cli/src/lean/judge.ts"
+  - "packages/cli/src/lean/recording.ts"
+  - "packages/cli/src/lean/start.ts"
   - "packages/cli/src/lean/toolchain.ts"
+  - "packages/cli/src/pipeline/verify.ts"
+  - "packages/cli/test/axiom-audit.test.ts"
+  - "packages/cli/test/compiled-fixpoint.test.ts"
+  - "packages/cli/test/fixtures/lean/drivers.ts"
+  - "packages/cli/test/helper-ends.test.ts"
+  - "packages/cli/test/lean-audit.test.ts"
+  - "packages/cli/test/lean-scenarios.test.ts"
+  - "packages/cli/test/lean-toolchain.test.ts"
+  - "packages/cli/test/oracle-build.test.ts"
+  - "packages/cli/test/pipeline.test.ts"
+  - "packages/cli/test/verify-matcher-deps.test.ts"
+  - "packages/front/test/adapter-effect.test.ts"
+  - "packages/translate/test/lean-probe-cache.test.ts"
+  - "packages/translate/test/spread-merge.test.ts"
+  - "packages/translate/test/support/lean-probe-cache.ts"
   - "packages/translate/test/support/lean-probe.ts"
+  - "scripts/check-lean-axioms.mjs"
+  - "scripts/check-lean-seam.mjs"
+  - "scripts/check-steps/82-lean-seam.mjs"
+  - "scripts/lean-scenarios.mjs"
+  - "spec/README.md"
+  - "spec/process/definitions-of-done.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-457
 ---
 
 # T-P6-415 — The watchdog only where a helper stays
