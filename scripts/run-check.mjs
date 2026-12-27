@@ -86,7 +86,7 @@ import { lineCapper } from "./lib/line-cap.mjs"
 import { freshReason, openRecord } from "./lib/step-record.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
 import { recordDirectory } from "./lib/test-record.mjs"
-import { isOfMain, resultsOf, startReuse } from "./lib/test-reuse.mjs"
+import { isOfMain, listedFiles, resultsOf, startReuse } from "./lib/test-reuse.mjs"
 import { editedSince, readTimes, recordLoadFlakes, rerunLoadFlakes, sampleLoad } from "./lib/load-flakes.mjs"
 
 
@@ -603,7 +603,7 @@ async function runTests(runTmp) {
     fresh,
     ofMain: isOfMain(ROOT),
     // The ratchet has to see that a listed test still fails.
-    always: new Set(loadKnownFailures(KNOWN_FAILURES_FILE).map(({ id }) => id.split(" > ")[0])),
+    always: listedFiles(loadKnownFailures(KNOWN_FAILURES_FILE)),
     signal: interrupt.signal,
   })
   let last = null

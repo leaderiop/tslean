@@ -71,7 +71,7 @@ beforeEach(() => {
   put("packages/p/test/fixtures/in.json", "7\n")
   test(LEAF, "  expect(leaf).toBe(7)", 'import { leaf } from "../src/leaf.ts"')
   test(DATA, '  for (const name of fs.readdirSync("packages/p/test/fixtures")) expect(fs.readFileSync(`packages/p/test/fixtures/${name}`, "utf8")).toBe("7\\n")')
-  test(LEAN, '  execFileSync("lake", ["build", "Seven"], { stdio: "ignore" })')
+  test(LEAN, '  expect(processToolchain(resolveLake()).build(process.cwd(), ["Seven"]).exit).toBe(0)', `import { processToolchain, resolveLake } from ${JSON.stringify(path.join(REPO, "packages/cli/src/lean/index.ts"))}`)
   test(PACKAGE, "  expect(seven).toBe(7)", 'import { seven } from "dep"')
   test(GIT, '  expect(execFileSync("git", ["log", "--oneline"], { encoding: "utf8" })).not.toBe("")')
   git("init", "-q", "-b", "main")
@@ -323,6 +323,8 @@ describe.runIf(linux)("the commands", () => {
     expect(two.text).toContain("test-record: 3 of the files reused, not run\n")
     // Now git's file goes to vitest, and its tests are in the sum.
     const three = run(LEAF, GIT)
+    put("tests/known-failures.json", JSON.stringify([{ id: `${LEAF} > t` }]))
+    expect(run(LEAF).text).toContain("runs in vitest: it is in the list of known failures")
     expect(three.text).toContain("1 reused, 0 ran alone, 1 run in vitest")
     expect(greenCounts(three.text)).toEqual({ files: "2 passed (2)", tests: "2 passed (2)" })
     for (const [args, extra] of [[["--fresh"], {}], [[], { TSL_CHECK_FRESH: "1" }]] as const) {

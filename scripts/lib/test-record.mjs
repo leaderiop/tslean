@@ -303,7 +303,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
     const file = path.normalize(first).replace(/(.)\/$/, "$1")
     const end = second === "" ? null : path.normalize(second)
     // The state of a path says neither how full its disk is, nor what a path means after a mount.
-    if (operation === "f" && !MACHINE.test(file)) reasons.add(`asks how full a disk is (${file})`)
+    if (operation === "f" && !MACHINE.test(file)) reasons.add("asks how full a disk is")
     if (operation === "v") reasons.add(`changes its view of the files (${file})`)
     if (operation === "i") look(file, lists)
     if (operation === "l") look(file, lists)

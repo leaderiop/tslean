@@ -40,9 +40,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, uti
 import os from "node:os"
 import path from "node:path"
 import { parseArgs } from "node:util"
+import { loadKnownFailures } from "./lib/known-failures.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { buildTracer, committed, dropRecord, git, judge, keyMaker, lookUp, measure, readCheckLog, readRecord, recordDirectory, runAlone, sharedPart, testFiles, worktree, writeRecord } from "./lib/test-record.mjs"
-import { eachOf, resultsOf, startReuse, turnOn } from "./lib/test-reuse.mjs"
+import { eachOf, listedFiles, resultsOf, startReuse, turnOn } from "./lib/test-reuse.mjs"
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -335,7 +336,8 @@ async function run() {
   })
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) stop(signal)
   try {
-    const reuse = await startReuse({ root, directory, jobs, select, fresh: values.fresh ? "--fresh" : freshReason(), signal: interrupt.signal })
+    const list = path.join(root, "tests/known-failures.json")
+    const reuse = await startReuse({ root, directory, jobs, select, always: existsSync(list) ? listedFiles(loadKnownFailures(list)) : new Set(), fresh: values.fresh ? "--fresh" : freshReason(), signal: interrupt.signal })
     const left = reuse.vitest ?? files
     let code = 0
     let results = new Map()

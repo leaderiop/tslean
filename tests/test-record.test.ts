@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, lookUp, MAX_AGE_MS, measure, pruneRecords, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
   sharedPart, staticImports, testFiles, worktree, writeRecord,
@@ -647,15 +647,17 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   })
 
   it("the test, what it imports and what its child process reads are on the list, and nothing else of the repository's code", async () => {
-    const before = readdirSync(os.tmpdir())
-    const record = await measured("tests/reads.test.ts")
+    const temporary = path.join(dir, "temporary")
+    mkdirSync(temporary)
+    vi.stubEnv("TMPDIR", temporary)
+    const record = await measured("tests/reads.test.ts").finally(() => vi.unstubAllEnvs())
     expect(record).toMatchObject({ none: null, counts: { passed: 1, failed: 0 } })
     expect(record.looks).toEqual(expect.arrayContaining(["tests/reads.test.ts", "src/a.ts", "src/b.ts", "data/in.txt"]))
     expect(record.looks).not.toContain("data/other.txt")
     expect(record.lists.filter((name: string) => !name.startsWith("/"))).toEqual([])
     expect(record.key).toBe(keyMaker(worktree(root), "tools")(record))
     // The folder of the measurement is gone.
-    expect(readdirSync(os.tmpdir()).filter((name) => name.startsWith("tsl-measure-") && !before.includes(name))).toEqual([])
+    expect(readdirSync(temporary)).toEqual([])
   })
 
   it("a red test file, one without a test, and one that fails outside a test have no record", async () => {

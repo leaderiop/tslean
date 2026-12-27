@@ -57,6 +57,9 @@ const isDue = (directory, now) => {
   return !(Number.isFinite(last?.at) && now - last.at >= 0 && now - last.at < DAILY_MS)
 }
 
+/** The test files that a list of known failures names: vitest runs them always, so that the list is judged. */
+export const listedFiles = (list) => new Set(list.map(({ id }) => id.split(" > ")[0]))
+
 /** Is the commit of this worktree one of main? */
 export const isOfMain = (root) => spawnSync("git", ["merge-base", "--is-ancestor", "HEAD", "main"], { cwd: root }).status === 0
 
