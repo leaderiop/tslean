@@ -3,24 +3,28 @@ id: T-P6-432
 title: '`d["x"]` of a dictionary from outside is proven `undefined` when `d` has no own key `x`, and Node reads it from the prototype of `Object.create({ x: 1 })`; no assumption says so'
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-27T21:26Z
 size: M
 priority: critical-path
 depends_on: [T-P6-421]
 human_gate: null
 touches:
   - "packages/front/src/no-prototype.ts"
-  - "packages/front/src/ownership/realm.ts"
   - "packages/front/test/dictionary-prototype.test.ts"
   - "packages/front/test/fixtures/dictionary-prototype/**"
+  - "packages/front/test/no-prototype.test.ts"
+  - "packages/translate/test/fixtures/unknown-prototype/**"
+  - "packages/translate/test/recorded/**"
+  - "packages/translate/test/unknown-prototype.test.ts"
   - "spec/README.md"
   - "spec/components/007-ownership-tier1.md"
+  - "spec/components/013-tsl-report.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
-ccr: null
+ccr: CCR-EL-468
 ---
 
 # T-P6-432 — A key read of a dictionary that has a prototype of its own
