@@ -209,7 +209,10 @@ async function runCheck({ name, check, commands }) {
   return ok && !moved
 }
 
-/** Runs the jobs: the quick ones, the build of Lean, then the others at once. True when all are green. */
+/** As many as the queue of heavy.mjs has places for suites. With more, one gate would stand there ahead of everybody who comes later. */
+const LANES = 3
+
+/** Runs the jobs: the quick ones, the build of Lean, then the others, three at a time, the short ones first. True when all are green. */
 async function runAll(jobs) {
   const byTime = [...jobs].sort((a, b) => a.check.seconds - b.check.seconds)
   const build = byTime.filter(({ name }) => name === "lean-build")
@@ -217,13 +220,11 @@ async function runAll(jobs) {
   const stages = [quick, build, byTime.filter((job) => !quick.includes(job) && !build.includes(job))]
   for (const stage of stages) {
     const queue = [...stage]
-    // Three quick ones at a time, as many as the queue has places for suites; the others wait in that queue themselves.
-    const lanes = stage === quick ? 3 : queue.length
     const results = []
     const lane = async () => {
       for (let job = queue.shift(); job !== undefined; job = queue.shift()) results.push(await runCheck(job))
     }
-    await Promise.all(Array.from({ length: lanes }, lane))
+    await Promise.all(Array.from({ length: LANES }, lane))
     if (results.includes(false)) return false
   }
   return true
