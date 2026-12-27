@@ -3,19 +3,37 @@ id: T-P6-435
 title: "Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-27T21:55Z
 size: M
 priority: normal
 depends_on: [T-P6-410]
 human_gate: null
 touches:
-  - "packages/translate/src/model-run/evaluation.ts"
-  - "packages/translate/src/model-run/calls.ts"
-  - "packages/translate/src/convert.ts"
   - "packages/front/src/foreign-writes.ts"
   - "packages/front/test/long-programs.test.ts"
+  - "packages/translate/src/model-run.ts"
+  - "packages/translate/src/model-run/expr/branches.ts"
+  - "packages/translate/src/model-run/expr/call.ts"
+  - "packages/translate/src/model-run/expr/cond.ts"
+  - "packages/translate/src/model-run/expr/eq.ts"
+  - "packages/translate/src/model-run/expr/field.ts"
+  - "packages/translate/src/model-run/expr/index-read.ts"
+  - "packages/translate/src/model-run/expr/lib-call.ts"
+  - "packages/translate/src/model-run/expr/logic.ts"
+  - "packages/translate/src/model-run/expr/not.ts"
+  - "packages/translate/src/model-run/expr/num.ts"
+  - "packages/translate/src/model-run/expr/object.ts"
+  - "packages/translate/src/model-run/expr/rel.ts"
+  - "packages/translate/src/model-run/expr/spread-merge.ts"
+  - "packages/translate/src/model-run/expr/spread-update.ts"
+  - "packages/translate/src/model-run/expr/str-concat.ts"
+  - "packages/translate/src/model-run/expr/type-test.ts"
+  - "packages/translate/src/model-run/counters.ts"
+  - "packages/translate/src/model-run/library/arrays.ts"
+  - "packages/translate/src/model-run/library/call.ts"
+  - "packages/translate/src/model-run/statements.ts"
   - "packages/translate/test/constant-depth.test.ts"
 kpis: []
 adrs: []
@@ -57,3 +75,7 @@ Not measured yet: a ring of types where each has a function-typed member. `decla
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T21:55Z · obj-O7 · claimed
+- `touches` names only what no other owner holds. The evaluator also needs `evaluation.ts`, `run.ts`, `expr/assume-cast.ts` (T-P6-308), `calls.ts` (T-P6-350) and `expr/array.ts` (T-P6-426), all under `packages/translate/src/model-run/`. They are added by an amendment when those tasks have landed. `convert.ts` (T-P6-426) too, if a ring of types overflows.
+- The branch stands on the second train and on T-P6-410, on which this task depends.
