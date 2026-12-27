@@ -15,6 +15,8 @@ export const COUNTED = {
   exportedFunctionsNotCompared: "exported functions not compared",
   modulesWithNothingCompared: "modules with nothing compared",
   mutantsNotCompared: "mutants not compared",
+  mutantsOutsideOnly: "mutants seen only as cases without an answer",
+  mutantsUnreachable: "mutants that no exported function reaches",
 }
 
 /** The two numbers of a DRT report. */
@@ -23,8 +25,12 @@ export const countsOfDrt = (report) => ({
   modulesWithNothingCompared: modulesNotCompared(report).length,
 })
 
-/** The number of a mutation report. */
-export const countsOfMutation = (report) => ({ mutantsNotCompared: report.totals.uncompared })
+/** The numbers of a mutation report: each is of mutants that no comparison caught. */
+export const countsOfMutation = (report) => ({
+  mutantsNotCompared: report.totals.uncompared,
+  mutantsOutsideOnly: report.totals.outsideOnly,
+  mutantsUnreachable: report.totals.unreachable,
+})
 
 /** The problem of a ceilings document, or null: the format and a natural number for each of {@link COUNTED}, nothing else. */
 function malformed(doc) {
@@ -53,7 +59,7 @@ export function checkCeilings(root, counts) {
     if (count === ceiling) return `${count} ${COUNTED[name]}, as ${CEILINGS} says`
     ok = false
     return count > ceiling
-      ? `${count} ${COUNTED[name]}, more than the ${ceiling} of ${CEILINGS}: something that was compared with Node no longer is`
+      ? `${count} ${COUNTED[name]}, more than the ${ceiling} of ${CEILINGS}: something that was compared with Node, or caught, no longer is`
       : `${count} ${COUNTED[name]}, fewer than the ${ceiling} of ${CEILINGS}: write ${name}: ${count} there in the same commit`
   })
   return { ok, lines }

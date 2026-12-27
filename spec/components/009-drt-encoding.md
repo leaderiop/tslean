@@ -1028,21 +1028,26 @@ no agreement. A function is **compared** when at least one of its cases has an
 answer on both sides, equal or not. `totals.exported` counts the exported
 functions of the run, those of `notRun` with `exported: true` included, and
 `totals.compared` those that were compared. The last line of a run gives both
-numbers ("compared n of N exported functions"), a line before it names the
-modules in which nothing was compared, and each declaration that did not run is
-printed with its reason. When nothing failed, `exported` is not 0 and `compared`
+numbers ("compared n of N extracted exported functions"), a line before it names
+the modules in which nothing was compared, and each declaration that did not run
+is printed with its reason. A function that the front end refused is in no TSIR
+and so in neither number: a line says how many functions and constants are
+missing for that reason, exported or not. When nothing failed, `exported` is not 0 and `compared`
 is 0, the verdict is `nothing-compared`: the run does not say PASS, and `ts-lean
 drt` exits 3. A failure is a failure whatever was compared (exit 1), and with
 `--zones matrix` it outweighs a zone in which nothing was compared. A program
-without an exported function has nothing to compare: the run says so and passes.
+of which no exported function was extracted has nothing to compare: the run says
+NOTHING TO COMPARE, not PASS, and exits 0.
 A declaration that is not exported is compared only where a compared function
 calls it, and its reason in `notRun` says that.
 
 **The ceilings (T-P6-411).** `.reports/tsl/drt/ceilings.json`
 (`tsl-drt-ceilings/1`) holds, for the corpus, the exported functions that are not
-compared, the modules in which nothing is, and the mutants that are not compared
-(§8.7). Check-step 80 holds the first two and check-step 86 the third. A higher
-number fails: something that was compared no longer is. A lower one fails too,
+compared, the modules in which nothing is, and three counts of mutants that no
+comparison caught (§8.7): those not compared, those seen only as cases that lost
+their answer (`outside-only`), and those that no exported function reaches.
+Check-step 80 holds the first two and check-step 86 the others. A higher number
+fails: something that was compared or caught no longer is. A lower one fails too,
 until the file is lowered in the same commit.
 
 **The outside pin.** An outside case is not compared (§8.1), so a translation

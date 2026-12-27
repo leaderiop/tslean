@@ -216,7 +216,7 @@ confirmation word of a returned `spec` replay is the limit above), a Z3 or DRT
 result reported as PROVEN, a forged row status or summary count, a stale
 module presented as current, and a contradiction resolved silently.
 **Enforcement**: `pnpm check` step 90 (`scripts/check-report-claims.mjs`:
-builds the corpus's combined `tsl-claims/0` report from verify, analyze and
+builds the corpus's combined `tsl-claims/1` report from verify, analyze and
 drt and re-judges every level); `packages/cli/test/claims.test.ts` (the judges
 as evidence tables and the tampering rows), `packages/cli/test/verify.test.ts`
 (a theorem hand-edited to PROVEN over `sorryAx` is refused), `packages/cli/test/report.test.ts`;

@@ -513,8 +513,10 @@ function that reaches it over `deps`. The theorem holds of the Lean model, and
 nothing but the translator says that the model answers as the TypeScript does. It
 stays PROVEN and the verdict does not change. The evidence is the committed PR
 report of the DRT for the corpus (a module whose TSIR it did not test counts as
-not compared); a project has none, so each of its theorems about a function has
-the boundary. The text line of the declaration says "never compared with Node",
+not compared, and so does a comparison of a function that reaches such a module:
+it ran the old text of it); a project has none, so each of its theorems about a function has
+the boundary. The text line of a declaration counts its theorems "about a function
+never compared with Node" (a theorem about two functions stands at both),
 the summary line counts such theorems (`summary.provenNotCompared`), and the
 register entry `b:not-compared` gives the reason.
 
@@ -867,7 +869,7 @@ may be an over-approximation artifact; the reason records which). The evidence
 rests on its replay alone: REFUTED iff the replay confirmed it (a havoc model
 that real TypeScript confirms is a real counterexample), `unconfirmed`
 otherwise, never BOUNDED, whatever the exactness. The embedded evidence record is
-`{query, tier, replay}`; a `tsl-claims/0` written with an `exact` key in it is
+`{query, tier, replay}`; a `tsl-claims/1` written with an `exact` key in it is
 accepted and the key is ignored.
 
 Every property embeds the exact evidence it judged and a reference into its

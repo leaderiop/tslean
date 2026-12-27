@@ -32,12 +32,12 @@ describe("the verdict of a run says how much it compared", () => {
   const A = "v:a.ts#f"
   const B = "v:b.ts#g"
   it.each([
-    ["no exported function", [], [inner(A)], "pass", 0, "drt: PASS: no exported function, so nothing to compare (seed 7)", 0, 0],
-    ["all compared", [ran(A), ran(B)], [inner("v:a.ts#k")], "pass", 0, "drt: PASS: compared 2 of 2 exported functions (seed 7)", 2, 2],
-    ["one that only throws is compared", [ran(A, { ok: 0, throw: 4 })], [], "pass", 0, "drt: PASS: compared 1 of 1 exported function (seed 7)", 1, 1],
-    ["some compared", [ran(A)], [refused(B)], "pass", 0, "drt: PASS: compared 1 of 2 exported functions (seed 7)", 2, 1],
-    ["none has a form on the wire", [], [refused(A), refused(B), inner("v:a.ts#k")], "nothing-compared", 3, "drt: NOTHING COMPARED: 0 of 2 exported functions compared with Node, so this run says nothing about the translation (seed 7)", 2, 0],
-    ["every case outside the model", [outside(A)], [], "nothing-compared", 3, "drt: NOTHING COMPARED: 0 of 1 exported function compared with Node, so this run says nothing about the translation (seed 7)", 1, 0],
+    ["no exported function", [], [inner(A)], "pass", 0, "drt: NOTHING TO COMPARE: no exported function was extracted (seed 7)", 0, 0],
+    ["all compared", [ran(A), ran(B)], [inner("v:a.ts#k")], "pass", 0, "drt: PASS: compared 2 of 2 extracted exported functions (seed 7)", 2, 2],
+    ["one that only throws is compared", [ran(A, { ok: 0, throw: 4 })], [], "pass", 0, "drt: PASS: compared 1 of 1 extracted exported function (seed 7)", 1, 1],
+    ["some compared", [ran(A)], [refused(B)], "pass", 0, "drt: PASS: compared 1 of 2 extracted exported functions (seed 7)", 2, 1],
+    ["none has a form on the wire", [], [refused(A), refused(B), inner("v:a.ts#k")], "nothing-compared", 3, "drt: NOTHING COMPARED: 0 of 2 extracted exported functions compared with Node, so this run says nothing about the translation (seed 7)", 2, 0],
+    ["every case outside the model", [outside(A)], [], "nothing-compared", 3, "drt: NOTHING COMPARED: 0 of 1 extracted exported function compared with Node, so this run says nothing about the translation (seed 7)", 1, 0],
   ] as const)("%s", (_, functions, notRun, verdict, code, line, exported, compared) => {
     const r = report(functions, notRun)
     expect(r.verdict).toBe(verdict)
@@ -65,22 +65,39 @@ describe("the verdict of a run says how much it compared", () => {
     expect(comparedLines(report([ran(A)], [inner(B)]))).toEqual([])
     expect(comparedLines(report([], [refused(B)]))).toEqual([])
   })
+
+  it("what the front end refused is in no number, and a line says how many", () => {
+    expect(comparedLines(report([], []), 1)).toEqual(["drt: 1 function or constant refused by the front end, never compared and in no number here"])
+    expect(comparedLines(report([ran(A)], [refused(B)]), 3)).toEqual(["drt: nothing was compared with Node in 1 module: b.ts", "drt: 3 functions or constants refused by the front end, never compared and in no number here"])
+  })
 })
 
 describe("a declaration is compared by itself or through a compared one that calls it", () => {
   it("follows the calls to their end, also round a cycle, and never backwards", () => {
     const deps = new Map([["f", ["g"]], ["g", ["h", "f"]], ["caller", ["f", "alone"]]])
-    expect([...notComparedDeclarations(["f", "g", "h", "caller", "alone"], ["f"], deps)]).toEqual(["caller", "alone"])
-    expect([...notComparedDeclarations(["f"], [], deps)]).toEqual(["f"])
+    expect([...notComparedDeclarations(["f", "g", "h", "caller", "alone"], ["f"], deps, () => false)]).toEqual(["caller", "alone"])
+    expect([...notComparedDeclarations(["f"], [], deps, () => false)]).toEqual(["f"])
+  })
+
+  it("a comparison that ran changed code anywhere in its reach counts for nothing", () => {
+    const deps = new Map([["f", ["g"]], ["g", ["h"]], ["k", ["m"]], ["h", []]])
+    const all = ["f", "g", "h", "k", "m"]
+    const left = (stale: string): string[] => [...notComparedDeclarations(all, ["f", "k"], deps, (id) => id === stale)]
+    expect(left("h")).toEqual(["f", "g", "h"])
+    expect(left("m")).toEqual(["k", "m"])
+    expect(left("f")).toEqual(["f", "g", "h"])
+    expect(left("other")).toEqual([])
   })
 
   it("verify reads the compared functions of a report of this format that ran on the TSIR it verifies", () => {
     const now = new Map([["a.ts", "1"], ["b.ts", "2"]])
     const doc = { format: DRT_REPORT_FORMAT, modules: [{ path: "a.ts", tsirHash: "1" }, { path: "b.ts", tsirHash: "old" }], functions: [ran("v:a.ts#f"), outside("v:a.ts#g"), ran("v:a.ts#d", { ok: 0, divergences: 1 }), ran("v:b.ts#h")] }
-    expect(comparedFunctions(doc, now)).toEqual(["v:a.ts#f", "v:a.ts#d"])
-    expect(comparedFunctions({ ...doc, format: "tsl-drt-report/1" }, now)).toEqual([])
-    expect(comparedFunctions(null, now)).toEqual([])
-    expect(comparedFunctions(undefined, now)).toEqual([])
+    const left = (d: unknown): string[] => [...notComparedDeclarations(["v:a.ts#f", "v:a.ts#g", "v:a.ts#d", "v:b.ts#h", "v:c.ts#new"], comparedFunctions(d, now).compared, new Map([["v:a.ts#d", ["x:lib"]]]), comparedFunctions(d, now).isStale)]
+    expect(left(doc)).toEqual(["v:a.ts#g", "v:b.ts#h", "v:c.ts#new"])
+    // `f` calls a function of the changed module: Node and Lean ran another one.
+    const calls = comparedFunctions({ ...doc, modules: doc.modules }, now)
+    expect([...notComparedDeclarations(["v:a.ts#f", "v:b.ts#h"], calls.compared, new Map([["v:a.ts#f", ["v:b.ts#h"]]]), calls.isStale)]).toEqual(["v:a.ts#f", "v:b.ts#h"])
+    for (const none of [{ ...doc, format: "tsl-drt-report/1" }, null, undefined]) expect(left(none)).toHaveLength(5)
   })
 })
 
@@ -125,6 +142,18 @@ describe("a PROVEN theorem about a function that was never compared says so (tsl
     const own = withTheorem("v:a.ts#g", stale)
     expect(theoremOf(own, "v:a.ts#g").boundaries).toEqual([])
     expect(renderSummary(own).filter((l) => l.includes(NOT_COMPARED_BOUNDARY))).toEqual([])
+  })
+
+  it("a compared caller ran the old text of a changed callee: neither counts as compared, in the document and in its check", () => {
+    const doc = withTheorem("v:b.ts#h", (w) => {
+      w.verify.declarations.find((d: any) => d.id === "v:a.ts#f").deps = ["v:a.ts#g", "v:b.ts#h"]
+      w.drt.modules = w.drt.modules.map((m: any) => (m.path === "b.ts" ? { ...m, tsirHash: "d".repeat(64) } : m))
+    })
+    expect(doc.stale).toContainEqual(expect.objectContaining({ source: "drt", module: "b.ts" }))
+    expect(theoremOf(doc, "v:b.ts#h").boundaries).toEqual([NOT_COMPARED_BOUNDARY])
+    expect(claimInvariants(doc).filter((v) => v.includes("boundaries"))).toEqual([])
+    theoremOf(doc, "v:b.ts#h").boundaries = []
+    expect(claimInvariants(doc).join("\n")).toContain(`boundaries: missing ${NOT_COMPARED_BOUNDARY}`)
   })
 
   it("the gate judges the boundary again: one left out and one invented are violations", () => {

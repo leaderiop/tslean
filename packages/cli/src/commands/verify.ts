@@ -269,13 +269,14 @@ export function inputDomainEvidence(report: string, doc: unknown, domain: { read
   }
 }
 
-/** The functions that a DRT report compared with Node (T-P6-411): each has a case with an answer on both sides, and ran on the
- * TSIR that is verified now. None without a report, or with one of another format. */
-export function comparedFunctions(doc: unknown, modules: ReadonlyMap<string, string>): readonly string[] {
+/** The functions that a DRT report compared with Node (T-P6-411): each has a case with an answer on both sides. `isStale` says whether a
+ * declaration is of a module that the report did not run on the TSIR verified now. No function without a report, or with one of another
+ * format. */
+export function comparedFunctions(doc: unknown, modules: ReadonlyMap<string, string>): { readonly compared: readonly string[]; readonly isStale: (id: string) => boolean } {
   const o = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === "object" && v !== null && !Array.isArray(v)
-  if (!o(doc) || doc.format !== DRT_REPORT_FORMAT || !Array.isArray(doc.modules) || !Array.isArray(doc.functions)) return []
+  if (!o(doc) || doc.format !== DRT_REPORT_FORMAT || !Array.isArray(doc.modules) || !Array.isArray(doc.functions)) return { compared: [], isStale: () => true }
   const fresh = new Set(doc.modules.filter(o).filter((m) => typeof m.path === "string" && modules.get(m.path) === m.tsirHash).map((m) => m.path))
-  return (doc.functions as readonly FunctionReport[]).filter((f) => o(f) && fresh.has(moduleOf(f.key)) && wasCompared(f)).map((f) => f.key)
+  return { compared: (doc.functions as readonly FunctionReport[]).filter((f) => o(f) && wasCompared(f)).map((f) => f.key), isStale: (id) => moduleOf(id) !== "" && !fresh.has(moduleOf(id)) }
 }
 
 /* ---------------- the report ---------------- */
@@ -537,11 +538,12 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
 
   // Theorems: only what exists in the built environment.
   const kernelChecked = ctx.intro?.kernel.ok === true
-  const compared = comparedFunctions(ctx.drt?.doc, new Map(ctx.modules.map((m) => [m.path as string, moduleHash(m)])))
+  const drt = comparedFunctions(ctx.drt?.doc, new Map(ctx.modules.map((m) => [m.path as string, moduleHash(m)])))
   const notCompared = notComparedDeclarations(
     rows.filter((r) => (r.kind === "function" || r.kind === "constant") && r.translation.status === "translated").map((r) => r.id),
-    compared,
+    drt.compared,
     new Map(rows.map((r) => [r.id, r.deps])),
+    drt.isStale,
   )
   const theorems = (ctx.intro?.theorems ?? []).map((t: IntrospectedTheorem) => {
     const about = [...new Set(t.about.map((l) => entryOf(index, l)?.tsirId).filter((x): x is string => x !== undefined))].sort(byString)
@@ -817,12 +819,13 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     }
   }
   if (!gate) {
-    const alone = new Set((report.theorems as readonly { readonly about: readonly string[]; readonly boundaries: readonly string[] }[]).filter((t) => t.boundaries.includes(NOT_COMPARED_BOUNDARY)).flatMap((t) => t.about))
+    const alone = new Set((report.theorems as readonly { readonly name: string; readonly boundaries: readonly string[] }[]).filter((t) => t.boundaries.includes(NOT_COMPARED_BOUNDARY)).map((t) => t.name))
     for (const d of (report.declarations as readonly DeclRow[])) {
       const ex = d.extraction.status === "refused" ? `refused ${d.extraction.codes.join(",")}` : "extracted"
       const tr = d.translation.status === "refused" ? `translator refused ${d.translation.codes.join(",")}` : d.translation.status
       const proven = d.theorems.filter((t) => t.status === "PROVEN").length
-      lines.push(`  ${d.id}: ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${alone.has(d.id) ? " (never compared with Node)" : ""}${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
+      const unchecked = d.theorems.filter((t) => alone.has(t.name)).length
+      lines.push(`  ${d.id}: ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${unchecked === 0 ? "" : ` (${unchecked} about a function never compared with Node)`}${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
     }
   }
   // The schema input domains and their discharges (T-P5-12), in gate mode too: `ASSUMED → validated` is the claim.

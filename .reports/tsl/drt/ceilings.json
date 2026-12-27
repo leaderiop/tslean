@@ -2,5 +2,7 @@
   "exportedFunctionsNotCompared": 31,
   "format": "tsl-drt-ceilings/1",
   "modulesWithNothingCompared": 8,
-  "mutantsNotCompared": 171
+  "mutantsNotCompared": 171,
+  "mutantsOutsideOnly": 5,
+  "mutantsUnreachable": 2
 }

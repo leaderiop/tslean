@@ -251,7 +251,7 @@ export function judgeCorpusRun(report, baseline, modules, declarations = null) {
 /** The record of a PR survivor (`pr`) once its nightly run is judged (`nightly`, {@link judgeCorpusRun} against the
  * unmutated nightly run of the same modules), T-P4-28. Killed there, or an error there: the nightly record, marked
  * `profile: "nightly"`, the PR run kept as `pr`. Anything else (survived, outside-only, uncompared): the PR survivor,
- * with the nightly status and run as `nightly`, so it still counts against the score unless it is registered. */
+ * with the nightly status and run as `nightly`, so it still fails the run unless it is registered. */
 export function escalated(pr, nightly) {
   if (nightly.status === "killed" || nightly.status === "error") return { ...nightly, profile: "nightly", pr: pr.run }
   return { ...pr, nightly: { status: nightly.status, run: nightly.run ?? null, ...(nightly.detail === undefined ? {} : { detail: nightly.detail }) } }

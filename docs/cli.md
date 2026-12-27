@@ -257,12 +257,14 @@ done elsewhere (a container, a service) shows no processor time: a case without
 an answer then ends the wait after 60 s, as a harness failure that says so.
 
 The last line says how much was compared: `drt: PASS: compared 142 of 173
-exported functions`. A function is compared when at least one of its cases has an
+extracted exported functions`. A function is compared when at least one of its cases has an
 answer in Node and in Lean. Each one that did not run is listed with its reason,
 and so are the modules in which nothing was compared. When no exported function
 was compared and nothing failed, the run prints `NOTHING COMPARED` and exits 3:
-it says nothing about the translation. A program without an exported function has
-nothing to compare, says so and exits 0.
+it says nothing about the translation. When no exported function was extracted
+there is nothing to compare: the run prints `NOTHING TO COMPARE` and exits 0. What
+the front end refused is in no number; a line before the last says how many
+functions and constants that is.
 
 ## `ts-lean report`: the combined per-property claims report
 

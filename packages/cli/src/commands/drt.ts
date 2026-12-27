@@ -266,10 +266,12 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
   const root = resolve(args.root)
   let modules: readonly TsirModule[]
   let schemaDomains: readonly GoldenSchemaDomain[]
+  let refusedByFrontEnd: readonly string[]
   try {
     const goldens = readTsirGoldens(resolve(root, args.tsir))
     modules = goldens.modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
     schemaDomains = goldens.manifest.schemaDomains ?? []
+    refusedByFrontEnd = goldens.manifest.refused.map((r) => r.decl).filter((id) => id.startsWith(`v:${CORPUS.scopePrefix}`))
   } catch (error) {
     console.error(`drt: TSIR refused: ${error instanceof Error ? error.message : String(error)}`)
     return 2
@@ -291,9 +293,9 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
   }
   // The gate's view: an answered Effect function runs through its Effect path (T-P5-11, EL-COMP-009 §7.6).
   const corpus = corpusFunctions(modules, join(root, CORPUS.sourceRoot), { effects: "run" })
-  const selected = args.only.length === 0
-    ? corpus.functions
-    : corpus.functions.filter((f) => args.only.some((o) => f.key === o || f.key.startsWith(`${o}#`)))
+  const wanted = (id: string): boolean => args.only.length === 0 || args.only.some((o) => id === o || id.startsWith(`${o}#`))
+  const selected = corpus.functions.filter((f) => wanted(f.key))
+  const notExtracted = refusedByFrontEnd.filter(wanted).length
   if (selected.length === 0) {
     console.error(`drt: --only matches no declaration`)
     return 2
@@ -355,7 +357,7 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     writeFileSync(join(out, `${args.profile}.json`), `${JSON.stringify(part)}\n`)
     return 0
   }
-  if (args.zone === null && !args.zones) return await runAndReport(args, argv, root, options, runnable.length, pin, guard, null, resolve(root, args.out))
+  if (args.zone === null && !args.zones) return await runAndReport(args, argv, root, options, { runnable: runnable.length, notExtracted }, pin, guard, null, resolve(root, args.out))
   let exit = 0
   for (const name of args.zones ? ZONES : [args.zone!]) {
     let zone: DrtZone
@@ -365,7 +367,7 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
       console.error(`drt: ${error instanceof Error ? error.message : String(error)}`)
       return 2
     }
-    const code = await runAndReport(args, argv, root, options, runnable.length, pin, guard, zone, args.zones ? resolve(root, args.out, name) : resolve(root, args.out))
+    const code = await runAndReport(args, argv, root, options, { runnable: runnable.length, notExtracted }, pin, guard, zone, args.zones ? resolve(root, args.out, name) : resolve(root, args.out))
     if (code === 2) return 2
     exit = exitOfBoth(exit, code)
   }
@@ -380,8 +382,8 @@ function zoneRefusal(args: DrtArgs, selected: readonly DrtFunction[], shardZone:
 }
 
 /** One run in this process, or (`--jobs`, or a stated `zone`) in shard processes; its reports go to `out`. */
-async function runAndReport(args: DrtArgs, argv: readonly string[], root: string, options: DrtOptions, functions: number, pin: DrtReport | null, guard: InterruptGuard, zone: DrtZone | null, out: string): Promise<number> {
-  console.log(`drt: profile ${args.profile}, seed ${args.seed} (0x${args.seed.toString(16)}), ${options.casesPerFunction} cases per function, ${functions} functions, ${args.jobs} process(es), timeout ${args.timeoutMs} ms${zone === null ? "" : `, zone ${zone.name} (${zoneDataVersions()})`}`)
+async function runAndReport(args: DrtArgs, argv: readonly string[], root: string, options: DrtOptions, functions: { readonly runnable: number; readonly notExtracted: number }, pin: DrtReport | null, guard: InterruptGuard, zone: DrtZone | null, out: string): Promise<number> {
+  console.log(`drt: profile ${args.profile}, seed ${args.seed} (0x${args.seed.toString(16)}), ${options.casesPerFunction} cases per function, ${functions.runnable} functions, ${args.jobs} process(es), timeout ${args.timeoutMs} ms${zone === null ? "" : `, zone ${zone.name} (${zoneDataVersions()})`}`)
   const started = performance.now()
   let report: DrtReport
   if (args.jobs === 1 && zone === null) report = await runDrt(options)
@@ -407,7 +409,7 @@ async function runAndReport(args: DrtArgs, argv: readonly string[], root: string
     }
     drift = d
   }
-  printSummary(report, floorMet, drift === null ? null : { file: args.pin!, drift })
+  printSummary(report, functions.notExtracted, floorMet, drift === null ? null : { file: args.pin!, drift })
   const rate = report.totals.cases / Math.max(seconds, 1e-9)
   console.log(`drt: ${report.totals.cases} cases in ${seconds.toFixed(1)} s (${Math.round(rate)} cases/s, ${Math.round(rate / args.jobs)} per process)`)
   if (args.bench) {
@@ -518,7 +520,7 @@ export function pinLines(file: string, drift: OutsideDrift): string[] {
   return lines
 }
 
-function printSummary(report: DrtReport, floorMet: boolean, pinned: { readonly file: string; readonly drift: OutsideDrift } | null): void {
+function printSummary(report: DrtReport, notExtracted: number, floorMet: boolean, pinned: { readonly file: string; readonly drift: OutsideDrift } | null): void {
   console.log(summaryLine(report))
   const t = report.totals
   for (const n of report.notRun) console.log(`drt: not run: ${n.key}: ${n.reason}`)
@@ -537,16 +539,20 @@ function printSummary(report: DrtReport, floorMet: boolean, pinned: { readonly f
   if (!floorMet) console.log(`drt: FAIL: the nightly profile needs at least ${NIGHTLY_MIN_TOTAL} cases, ran ${t.cases}`)
   if (pinned !== null) for (const line of pinLines(pinned.file, pinned.drift)) console.log(line)
   const drifted = pinned !== null && !pinHolds(pinned.drift)
-  for (const line of comparedLines(report)) console.log(line)
+  for (const line of comparedLines(report, notExtracted)) console.log(line)
   console.log(verdictLine(report, floorMet && !drifted))
 }
 
-const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`
+const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
 
-/** The modules in which nothing was compared, for a run that compared something elsewhere. */
-export function comparedLines(report: DrtReport): string[] {
+/** What the last line leaves out: the modules in which nothing was compared, for a run that compared something elsewhere, and how many
+ * values and functions the front end refused (`notExtracted`), exported or not: they are in no number of the run. */
+export function comparedLines(report: DrtReport, notExtracted = 0): string[] {
   const none = modulesNotCompared(report)
-  return report.totals.compared === 0 || none.length === 0 ? [] : [`drt: nothing was compared with Node in ${plural(none.length, "module")}: ${none.join(", ")}`]
+  return [
+    ...(report.totals.compared === 0 || none.length === 0 ? [] : [`drt: nothing was compared with Node in ${plural(none.length, "module")}: ${none.join(", ")}`]),
+    ...(notExtracted === 0 ? [] : [`drt: ${plural(notExtracted, "function or constant", "functions or constants")} refused by the front end, never compared and in no number here`]),
+  ]
 }
 
 /** The last word of a run. It says how much was compared, because no divergence in what never ran is no agreement
@@ -554,10 +560,10 @@ export function comparedLines(report: DrtReport): string[] {
 export function verdictLine(report: DrtReport, held: boolean): string {
   const { exported, compared } = report.totals
   const run = `(seed ${report.seed}${report.zone === undefined ? "" : `, zone ${report.zone}`})`
-  const share = exported === 0 ? "no exported function, so nothing to compare" : `compared ${compared} of ${plural(exported, "exported function")}`
+  const share = exported === 0 ? "no exported function was extracted" : `compared ${compared} of ${plural(exported, "extracted exported function")}`
   if (report.verdict === "fail" || !held) return `drt: FAIL: ${share} ${run}`
-  if (report.verdict === "nothing-compared") return `drt: NOTHING COMPARED: 0 of ${plural(exported, "exported function")} compared with Node, so this run says nothing about the translation ${run}`
-  return `drt: PASS: ${share} ${run}`
+  if (report.verdict === "nothing-compared") return `drt: NOTHING COMPARED: 0 of ${plural(exported, "extracted exported function")} compared with Node, so this run says nothing about the translation ${run}`
+  return `drt: ${exported === 0 ? "NOTHING TO COMPARE" : "PASS"}: ${share} ${run}`
 }
 
 /** Canonical CLI entry point (see main.ts dispatcher). */

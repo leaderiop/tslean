@@ -264,7 +264,7 @@ export const MODEL_MUTANTS = [
 
 /** Mutant id → why no input distinguishes it from the original. A listed
  * mutant that is killed fails the run (the argument was wrong); an unlisted
- * survivor counts against the score. Ids are stable across regenerations
+ * survivor fails the run. Ids are stable across regenerations
  * that keep the declaration (module#declaration:operator:occurrence). */
 export const EQUIVALENT = {
   "apps/field-path-shape.ts#compareShapes:rel-flip:lt->le:0":

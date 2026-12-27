@@ -89,7 +89,7 @@ A phase exit task (`T-<phase>-EXIT`) measures every row of its gate, writes the 
 
 | # | KPI | Target | Hard? | Command |
 |---|---|---|---|---|
-| 1 | TSL-S3 | 0 divergences per ≥ 10⁶ cases over the corpus (nightly config), with the number of exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --profile nightly` |
+| 1 | TSL-S3 | 0 divergences per ≥ 10⁶ cases over the corpus (nightly config), with the number of extracted exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --profile nightly` |
 | 2 | Harness mutation check | 0 of the seeded translator bugs survive (list in T-P4-07), with the number not compared beside it, at its ceiling, and the kill rate over all | hard | `node scripts/drt-mutation.mjs` |
 | 3 | TSL-S7 | ≥ 98 % of the curated test262 subset | soft | `node scripts/test262-subset.mjs` |
 | 4 | TSL-P4 | ≥ 10⁴ cases/s per core recorded | soft | `pnpm ts-lean drt --bench` |
@@ -119,7 +119,7 @@ A phase exit task (`T-<phase>-EXIT`) measures every row of its gate, writes the 
 | 1 | Truth of the results (H-20, D-32; replaces "TSL-C3 ≥ 60 %", now a hard row of the P14 exit) | T-P6-316 and T-P6-332 are `done`: 0 known false statements, 0 accepted programs of the study that Lean rejects, a level for each declaration, and the D-32 score published with no threshold | hard | the two gate reports and `node scripts/tsl-census.mjs --corpus generality` |
 | 2 | TSL-C1 | ≥ 80 % | soft | census |
 | 3 | Demo properties | ≥ 3 PROVEN properties per generality library | hard | report |
-| 4 | TSL-S3 | 0 divergences per ≥ 10⁷ nightly cases, with the number of exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | soft | nightly record (T-P4-08) |
+| 4 | TSL-S3 | 0 divergences per ≥ 10⁷ nightly cases, with the number of extracted exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | soft | nightly record (T-P4-08) |
 | 5 | Refusal transparency (H-15) | every refusal of a scored library has a registered root cause (a `TSL-E###` code of `spec/components/008-tsl-diagnostics.md`), and each consequence refusal (TSL-E217, TSL-E507, TSL-E244, TSL-E213 on a program name) links to the refusal that caused it; TSL-C5 (refusal precision) ≥ 98 % on a sample of n = 50 refusals of the scored libraries; 0 declarations extracted from unchecked input in the `controls` group (T-P6-29) | hard (H-14 plan change 12) | `node scripts/tsl-census.mjs --corpus generality` (consequence class and controls line of `report.md`) + the n = 50 refusal sample in the exit report |
 
 H-20 ([D-32](../.tasks/decisions/D-32-score-of-running-code.md), owner, 2026-12-26): row 1 is replaced as shown. The paragraphs below keep the history of the old row; where they call it unchanged or hard, D-32 supersedes them.
@@ -147,7 +147,7 @@ The [ARCHITECTURE §5 cutover checklist](ARCHITECTURE.md#cutover-checklist-t-p7-
 | # | KPI | Target | Hard? | Command |
 |---|---|---|---|---|
 | 1 | No known false statement; the unsound and false-theorems suites have no expected failure | 0 | hard | the adversarial study in .plan/reports/P9-exit.md, on the final tree |
-| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences, with the number of exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
+| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences, with the number of extracted exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
 | 3 | D-32 score by library and by module, beside the study's bound | published | hard | `node scripts/tsl-census.mjs --corpus generality` |
 
 ## P10 exit: named state and identity
@@ -155,7 +155,7 @@ The [ARCHITECTURE §5 cutover checklist](ARCHITECTURE.md#cutover-checklist-t-p7-
 | # | KPI | Target | Hard? | Command |
 |---|---|---|---|---|
 | 1 | No known false statement; the unsound and false-theorems suites have no expected failure | 0 | hard | the adversarial study in .plan/reports/P10-exit.md, on the final tree |
-| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences, with the number of exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
+| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences, with the number of extracted exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
 | 3 | D-32 score by library and by module, beside the study's bound | published | hard | `node scripts/tsl-census.mjs --corpus generality` |
 
 ## P11 exit: numbers, library, types and contracts
@@ -163,7 +163,7 @@ The [ARCHITECTURE §5 cutover checklist](ARCHITECTURE.md#cutover-checklist-t-p7-
 | # | KPI | Target | Hard? | Command |
 |---|---|---|---|---|
 | 1 | No known false statement; the unsound and false-theorems suites have no expected failure | 0 | hard | the adversarial study in .plan/reports/P11-exit.md, on the final tree |
-| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences, with the number of exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
+| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences, with the number of extracted exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
 | 3 | D-32 score by library and by module, beside the study's bound | published | hard | `node scripts/tsl-census.mjs --corpus generality` |
 | 4 | D-32 score of std-semver, and of tempo, each on its own | ≥ 60 % | hard | census |
 
@@ -172,7 +172,7 @@ The [ARCHITECTURE §5 cutover checklist](ARCHITECTURE.md#cutover-checklist-t-p7-
 | # | KPI | Target | Hard? | Command |
 |---|---|---|---|---|
 | 1 | No known false statement; the unsound and false-theorems suites have no expected failure | 0 | hard | the adversarial study in .plan/reports/P12-exit.md, on the final tree |
-| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences, with the number of exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
+| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences, with the number of extracted exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
 | 3 | D-32 score by library and by module, beside the study's bound | published | hard | `node scripts/tsl-census.mjs --corpus generality` |
 | 4 | Theorems of the pure corpus | unchanged | hard | `packages/cli/test/verify.test.ts` |
 
@@ -181,7 +181,7 @@ The [ARCHITECTURE §5 cutover checklist](ARCHITECTURE.md#cutover-checklist-t-p7-
 | # | KPI | Target | Hard? | Command |
 |---|---|---|---|---|
 | 1 | No known false statement; the unsound and false-theorems suites have no expected failure | 0 | hard | the adversarial study in .plan/reports/P13-exit.md, on the final tree |
-| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences, with the number of exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
+| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences, with the number of extracted exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
 | 3 | D-32 score by library and by module, beside the study's bound | published | hard | `node scripts/tsl-census.mjs --corpus generality` |
 | 4 | Special rules for `unknown` left | 0, or each explained | hard | T-P13-03 |
 
@@ -190,7 +190,7 @@ The [ARCHITECTURE §5 cutover checklist](ARCHITECTURE.md#cutover-checklist-t-p7-
 | # | KPI | Target | Hard? | Command |
 |---|---|---|---|---|
 | 1 | No known false statement; the unsound and false-theorems suites have no expected failure | 0 | hard | the adversarial study in .plan/reports/P14-exit.md, on the final tree |
-| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences, with the number of exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
+| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences, with the number of extracted exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
 | 3 | D-32 score by library and by module, beside the study's bound | published | hard | `node scripts/tsl-census.mjs --corpus generality` |
 | 4 | D-32 score | ≥ 60 % (335 of 558 at 71744b2c2) | hard | census |
 
@@ -199,5 +199,5 @@ The [ARCHITECTURE §5 cutover checklist](ARCHITECTURE.md#cutover-checklist-t-p7-
 | # | KPI | Target | Hard? | Command |
 |---|---|---|---|---|
 | 1 | No known false statement; the unsound and false-theorems suites have no expected failure | 0 | hard | the adversarial study in .plan/reports/P15-exit.md, on the final tree |
-| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences, with the number of exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
+| 2 | TSL-S3 on the corpus and the three libraries | 0 divergences, with the number of extracted exported functions compared, of all, beside it (`.reports/tsl/drt/ceilings.json`) | hard | `pnpm ts-lean drt --gate`, T-P6-314 |
 | 3 | D-32 score by library and by module, beside the study's bound | published | hard | `node scripts/tsl-census.mjs --corpus generality` |

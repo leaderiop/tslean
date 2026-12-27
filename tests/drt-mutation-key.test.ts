@@ -425,7 +425,8 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
     const log = vi.spyOn(console, "log").mockImplementation(() => {})
     // The step says every status of the report and holds what was not compared to the ceiling (T-P6-411).
     const uncompared = old.mutants.filter((m) => m.status === "uncompared").length
-    const ceiling = (n: number) => write(root, ".reports/tsl/drt/ceilings.json", JSON.stringify({ format: "tsl-drt-ceilings/1", exportedFunctionsNotCompared: 0, modulesWithNothingCompared: 0, mutantsNotCompared: n }))
+    const uncaught = (status: string) => old.mutants.filter((m) => m.status === status).length
+    const ceiling = (n: number) => write(root, ".reports/tsl/drt/ceilings.json", JSON.stringify({ format: "tsl-drt-ceilings/1", exportedFunctionsNotCompared: 0, modulesWithNothingCompared: 0, mutantsNotCompared: n, mutantsOutsideOnly: uncaught("outside-only"), mutantsUnreachable: uncaught("unreachable") }))
     ceiling(uncompared)
     expect(await step86({ root })).toBe(0)
     expect(log.mock.calls.join("\n")).toContain("changed since: lean/TsLean.lean")

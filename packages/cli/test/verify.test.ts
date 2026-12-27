@@ -375,6 +375,10 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
     expect(of([row(f, 4)])).toMatchObject({ boundaries: [["model-fault"], ["model-fault"]], proven: 0, why: undefined })
     const onlyG = of([row(f, 0), row(g, 4)])
     expect(onlyG).toMatchObject({ boundaries: [["model-fault", "not-compared"], ["model-fault"]], proven: 1, why: expect.stringContaining("(pr.json)") })
+    // the row of a function counts its theorems that are, and says nothing of one with none
+    const lineOf = (text: string, id: string): string => text.split("\n").find((l) => l.startsWith(`  ${id}: `))!
+    expect(lineOf(onlyG.text, f)).toMatch(/\d+ PROVEN \/ \d+ theorems \(1 about a function never compared with Node\)/)
+    expect(lineOf(onlyG.text, g)).not.toContain("never compared")
     expect(onlyG.text).toContain("1 PROVEN (1 of them about a function that was never compared with Node)")
     // a report on another TSIR of the module, and none at all, compared nothing
     const both = [["model-fault", "not-compared"], ["model-fault", "not-compared"]]

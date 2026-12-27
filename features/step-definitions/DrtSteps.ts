@@ -265,7 +265,7 @@ export const drtSteps = defineSteps<World>(({ Given, When, Then }) => {
     const f = row()
     assert.deepEqual([f.cases, f.ok + f.throw, f.outOfModel, f.divergences, f.harness], [cases, agree, outside, divergences, harness], JSON.stringify(f))
     assert.deepEqual([r.totals.cases, r.totals.agree, r.totals.outOfModel, r.totals.divergences, r.totals.flaky, r.totals.harness], [cases, agree, outside, divergences, 0, harness], JSON.stringify(r.totals))
-    assert.ok(last().stdout.includes(`drt: PASS: compared ${r.totals.compared} of ${r.totals.exported} exported function${r.totals.exported === 1 ? "" : "s"} (seed ${r.seed})`), last().stdout)
+    assert.ok(last().stdout.includes(`drt: PASS: compared ${r.totals.compared} of ${r.totals.exported} extracted exported function${r.totals.exported === 1 ? "" : "s"} (seed ${r.seed})`), last().stdout)
   })
 
   Then("stdout says that nothing was compared", function* () {

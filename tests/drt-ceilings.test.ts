@@ -11,7 +11,7 @@ const ceilings = (await import(new URL("../scripts/lib/drt-ceilings.mjs", import
   CEILINGS: string
   checkCeilings: (root: string, counts: Counts) => { ok: boolean; lines: string[] }
   countsOfDrt: (report: DrtReport) => Counts
-  countsOfMutation: (report: { totals: { uncompared: number } }) => Counts
+  countsOfMutation: (report: { totals: { uncompared: number; outsideOnly: number; unreachable: number } }) => Counts
 }
 const { CEILINGS, checkCeilings, countsOfDrt, countsOfMutation } = ceilings
 const REPO = resolve(import.meta.dirname, "..")
@@ -29,13 +29,13 @@ function tree(text: string | null): string {
   if (text !== null) writeFileSync(join(root, CEILINGS), text)
   return root
 }
-const DOC = { exportedFunctionsNotCompared: 31, format: "tsl-drt-ceilings/1", modulesWithNothingCompared: 8, mutantsNotCompared: 171 }
+const DOC = { exportedFunctionsNotCompared: 31, format: "tsl-drt-ceilings/1", modulesWithNothingCompared: 8, mutantsNotCompared: 171, mutantsOutsideOnly: 5, mutantsUnreachable: 2 }
 
 describe("the ceilings of what was never compared with Node", () => {
   it("each count must be its ceiling: one more and one fewer both fail and say what to do", () => {
     const root = tree(JSON.stringify(DOC))
     expect(checkCeilings(root, { exportedFunctionsNotCompared: 31, modulesWithNothingCompared: 8 })).toMatchObject({ ok: true, lines: [expect.any(String), expect.any(String)] })
-    expect(checkCeilings(root, { mutantsNotCompared: 172 })).toEqual({ ok: false, lines: [`172 mutants not compared, more than the 171 of ${CEILINGS}: something that was compared with Node no longer is`] })
+    expect(checkCeilings(root, { mutantsNotCompared: 172 })).toEqual({ ok: false, lines: [`172 mutants not compared, more than the 171 of ${CEILINGS}: something that was compared with Node, or caught, no longer is`] })
     expect(checkCeilings(root, { mutantsNotCompared: 170 })).toEqual({ ok: false, lines: [`170 mutants not compared, fewer than the 171 of ${CEILINGS}: write mutantsNotCompared: 170 there in the same commit`] })
     // one wrong count fails, whatever the others are
     expect(checkCeilings(root, { exportedFunctionsNotCompared: 30, modulesWithNothingCompared: 8 }).ok).toBe(false)
@@ -53,6 +53,10 @@ describe("the ceilings of what was never compared with Node", () => {
     const r = checkCeilings(tree(text), { mutantsNotCompared: 171 })
     expect(r.ok).toBe(false)
     expect(r.lines.join("\n")).toContain(words)
+  })
+
+  it("a mutant that is no longer caught has a ceiling to rise over, however it is missed", () => {
+    expect(countsOfMutation({ totals: { uncompared: 1, outsideOnly: 2, unreachable: 3 } })).toEqual({ mutantsNotCompared: 1, mutantsOutsideOnly: 2, mutantsUnreachable: 3 })
   })
 
   it("the committed reports have the numbers of the committed file", () => {

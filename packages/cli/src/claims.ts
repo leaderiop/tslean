@@ -319,23 +319,33 @@ export function theoremBoundaries(
  * and gains this boundary: nothing checked that the model answers as the TypeScript does. It does not fail a verdict. */
 export const NOT_COMPARED_BOUNDARY = "not-compared"
 
-/** The declarations of `functions` that no comparison with Node reached: not compared themselves, and called by no
- * compared one. `deps`: what each declaration calls. */
-export function notComparedDeclarations(functions: Iterable<string>, compared: Iterable<string>, deps: ReadonlyMap<string, readonly string[]>): ReadonlySet<string> {
+/** The declarations of `functions` that no comparison with Node reached: not compared themselves, and called by no compared one.
+ * `deps`: what each declaration calls. A comparison that ran a declaration of a module that changed since (`isStale`), itself or
+ * something it calls, was of another program: it counts for nothing. */
+export function notComparedDeclarations(functions: Iterable<string>, compared: Iterable<string>, deps: ReadonlyMap<string, readonly string[]>, isStale: (id: string) => boolean): ReadonlySet<string> {
+  const callers = new Map<string, string[]>()
+  for (const [id, uses] of deps) for (const used of uses) callers.set(used, [...(callers.get(used) ?? []), id])
+  const old = closure([...deps.keys(), ...callers.keys()].filter(isStale), callers)
+  const reached = closure([...compared].filter((id) => !isStale(id) && !old.has(id)), deps)
+  return new Set([...functions].filter((id) => !reached.has(id)))
+}
+
+/** What `from` reaches along `edges`, itself included. */
+function closure(from: readonly string[], edges: ReadonlyMap<string, readonly string[]>): ReadonlySet<string> {
   const reached = new Set<string>()
-  const stack = [...compared]
+  const stack = [...from]
   while (stack.length > 0) {
     const id = stack.pop()!
     if (reached.has(id)) continue
     reached.add(id)
-    pushAll(stack, deps.get(id) ?? [])
+    pushAll(stack, edges.get(id) ?? [])
   }
-  return new Set([...functions].filter((id) => !reached.has(id)))
+  return reached
 }
 
 /** {@link notComparedDeclarations} from the fidelity of each: a comparison ended in TESTED or in REFUTED. */
-const notComparedByFidelity = (fidelity: ReadonlyMap<string, Judgement>, deps: ReadonlyMap<string, readonly string[]>): ReadonlySet<string> =>
-  notComparedDeclarations(fidelity.keys(), [...fidelity].filter(([, j]) => j.level === "TESTED" || j.level === "REFUTED").map(([id]) => id), deps)
+const notComparedByFidelity = (fidelity: ReadonlyMap<string, Judgement>, deps: ReadonlyMap<string, readonly string[]>, isStale: (id: string) => boolean): ReadonlySet<string> =>
+  notComparedDeclarations(fidelity.keys(), [...fidelity].filter(([, j]) => j.level === "TESTED" || j.level === "REFUTED").map(([id]) => id), deps, isStale)
 
 /** Freshness: evidence whose module hashes differ from `expected` is stale
  * (never a claim). The reason names the first differing module. */
@@ -1401,7 +1411,7 @@ export function combineClaims(
     depsOf.set(d.id, d.deps)
     if (d.fidelity !== null) fidelityOf.set(d.id, d.fidelity.headline)
   }
-  const notCompared = notComparedByFidelity(fidelityOf, depsOf)
+  const notCompared = notComparedByFidelity(fidelityOf, depsOf, (id) => staleOf("drt", idModule(id) ?? "") !== null)
   const rowOf = new Map(decls.map((d) => [d.id, d]))
   const mutable = new Map<string, TheoremClaim[]>()
   const attributed = new Set<string>()
@@ -1805,7 +1815,7 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
     }
   })
   // theorems (after every fidelity headline is known)
-  const notCompared = notComparedByFidelity(fidelityHeads, depsOf)
+  const notCompared = notComparedByFidelity(fidelityHeads, depsOf, (id) => staleOf("drt", idModule(id) ?? "") !== null)
   doc.declarations.forEach((d, i) => {
     if (!obj(d) || typeof d.id !== "string") return
     const at = `declarations[${i}]`
