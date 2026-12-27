@@ -22,6 +22,7 @@ touches:
   - "packages/tsir/test/kept-functions.test.ts"
   - "spec/README.md"
   - "spec/components/007-ownership-tier1.md"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-024]
 evidence: []
