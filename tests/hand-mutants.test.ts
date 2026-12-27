@@ -90,11 +90,11 @@ const isAlive = (pid: number): boolean => {
 }
 
 const roots: string[] = []
-/** The process groups of the tests that stood still in `held`. */
-const waiting: number[] = []
+/** The process groups a test started: every runner, and the tests that stood still in `held`. */
+const groups: number[] = []
 afterEach(() => {
-  // What a failed assertion left waiting.
-  for (const pid of waiting.splice(0)) if (isAlive(pid)) process.kill(-pid, "SIGKILL")
+  // What a failed assertion or a timeout left running. A runner that is killed takes its tests with it.
+  for (const pid of groups.splice(0)) if (isAlive(pid)) process.kill(-pid, "SIGKILL")
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 })
 
@@ -118,6 +118,7 @@ function start(root: string, mutants: readonly Mutant[], tests: readonly string[
   const list = path.join(root, "list.scratch")
   writeFileSync(list, JSON.stringify({ tests, mutants }))
   const child = spawn(process.execPath, [RUNNER, list], { cwd: root, env: environment, detached: true })
+  groups.push(child.pid as number)
   let output = ""
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (text) => (output += text))
   const ended = new Promise<{ code: number | null; output: string }>((resolve) => child.on("close", (code) => resolve({ code, output })))
@@ -140,7 +141,7 @@ async function held(root: string, more: readonly Mutant[] = []) {
   await until("the tests see the mutant", () => existsSync(scratch) && readFileSync(scratch, "utf8") !== "")
   expect(source(root)).toBe(MUTATED)
   const tests = Number(readFileSync(scratch, "utf8"))
-  waiting.push(tests)
+  groups.push(tests)
   return { ...run, tests }
 }
 
@@ -149,7 +150,7 @@ const guardOf = (runner: number): number => {
   return Number(line?.trim().split(/\s+/)[0])
 }
 
-describe("hand-mutants: the answers", { timeout: 300_000 }, () => {
+describe("hand-mutants: the answers", { timeout: 120_000 }, () => {
   it("tells a kill, a survivor and an error apart, and leaves the tree as it was", async () => {
     const root = repository()
     const a = (id: string, old: string, text: string): Mutant => ({ id, file: "src/a.ts", old, new: text })
@@ -240,7 +241,7 @@ describe("hand-mutants: the answers", { timeout: 300_000 }, () => {
   })
 })
 
-describe("hand-mutants: the file comes back", { timeout: 300_000 }, () => {
+describe("hand-mutants: the file comes back", { timeout: 120_000 }, () => {
   it.each([
     ["the runner", 1],
     ["its whole process group", -1],
