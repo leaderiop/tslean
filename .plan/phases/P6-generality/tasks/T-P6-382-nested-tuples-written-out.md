@@ -81,6 +81,9 @@ touches:
   - "packages/tsir/src/unknown.ts"
   - "packages/tsir/src/value.ts"
   - "packages/tsir/test/external-operands.test.ts"
+  - "packages/translate/test/externals.test.ts"
+  - "scripts/check-corpus-sourcemaps.mjs"
+  - "scripts/tsl-census-e2e.mjs"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
