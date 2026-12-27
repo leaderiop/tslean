@@ -206,6 +206,8 @@ export const CHECKS = [
   { name: "a", seconds: 30, builds: true, when: ["a/"], reads: ["shared/"], run: () => (existsSync("fake.mjs") ? [fake("a", 700)] : []), why: "the reason of a" },
   { name: "b", seconds: 20, when: ["b/"], reads: ["shared/"], run: [fake("b", 700)], why: "w" },
   { name: "shared", seconds: 20, when: ["shared/"], run: [fake("shared")], why: "w" },
+  ...[1, 2, 3, 4].map((n) => ({ name: "queued-" + n, seconds: n, when: ["q/"], run: [[...fake("queued-" + n, 1000), "scripts/heavy.mjs"]], why: "w" })),
+  { name: "free", seconds: 50, when: ["q/"], run: [fake("free")], why: "w" },
   { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
 ]
 const enough = [".plan/", ".tasks/", "ran", CONFIG_ROWS]
@@ -316,6 +318,16 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(Math.max(at("start a"), at("start b"))).toBeLessThan(Math.min(at("end a"), at("end b")))
     expect(gate().status).toBe(0)
     expect(ran()).toEqual([])
+  })
+
+  it("stands in the queue with three checks at a time, and those that need no place there do not wait behind them", () => {
+    const { gate, ran } = world({ "q/x": "1" })
+    expect(gate().status).toBe(0)
+    const lines = ran()
+    const firstEnd = lines.findIndex((line) => line.startsWith("end queued"))
+    expect(lines.indexOf("start queued-3")).toBeLessThan(firstEnd)
+    expect(lines.indexOf("start free")).toBeLessThan(firstEnd)
+    expect(lines.indexOf("start queued-4")).toBeGreaterThan(firstEnd)
   })
 
   it("a red quick check stops the gate, with its output; the next call runs it again and the rest", () => {

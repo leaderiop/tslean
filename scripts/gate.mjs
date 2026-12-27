@@ -209,22 +209,26 @@ async function runCheck({ name, check, commands }) {
   return ok && !moved
 }
 
-/** As many as the queue of heavy.mjs has places for suites. With more, one gate would stand there ahead of everybody who comes later. */
+/**
+ * At a time, of the checks that wait in the queue of heavy.mjs, and again of the others, which would stand idle behind them. The queue has
+ * three places for suites: with more, one gate would stand there ahead of everybody who comes later.
+ */
 const LANES = 3
+const waitsInQueue = ({ commands }) => commands.some((command) => command.includes("scripts/heavy.mjs"))
 
-/** Runs the jobs: the quick ones, the build of Lean, then the others, three at a time, the short ones first. True when all are green. */
+/** Runs the jobs: the quick ones, the build of Lean, then the others, the short ones first. True when all are green. */
 async function runAll(jobs) {
   const byTime = [...jobs].sort((a, b) => a.check.seconds - b.check.seconds)
   const build = byTime.filter(({ name }) => name === "lean-build")
   const quick = byTime.filter(({ check }) => check.first)
   const stages = [quick, build, byTime.filter((job) => !quick.includes(job) && !build.includes(job))]
   for (const stage of stages) {
-    const queue = [...stage]
     const results = []
-    const lane = async () => {
+    const lane = async (queue) => {
       for (let job = queue.shift(); job !== undefined; job = queue.shift()) results.push(await runCheck(job))
     }
-    await Promise.all(Array.from({ length: LANES }, lane))
+    const queues = [stage.filter(waitsInQueue), stage.filter((job) => !waitsInQueue(job))]
+    await Promise.all(queues.flatMap((queue) => Array.from({ length: LANES }, () => lane(queue))))
     if (results.includes(false)) return false
   }
   return true
