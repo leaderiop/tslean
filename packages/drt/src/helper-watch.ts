@@ -33,7 +33,6 @@ interface Watchdog {
   readonly stdin: {
     write(text: string): boolean
     on(event: "error", listener: () => void): void
-    unref(): void
     /** Node's own handle: the only way to hand the pipe to a `spawnSync`, which takes numbers, not streams. */
     readonly _handle?: { readonly fd?: number } | null
   }
@@ -59,7 +58,6 @@ function watchdog(): { readonly dog: Watchdog; readonly fd: number } | null {
   dog.stdin.on("error", lost)
   // It never keeps this process alive.
   dog.unref()
-  dog.stdin.unref()
   const fd = dog.stdin._handle?.fd
   if (fd === undefined || fd < 0) return null
   current = { dog, fd }
