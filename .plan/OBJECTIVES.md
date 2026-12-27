@@ -148,6 +148,7 @@ Cases:
 - T-P6-386 — A literal with an empty list as the argument of `push`, `unshift` or `Map.set` is refused TSL-E305
 - T-P6-396 — `new Map<K, V>(entries)` and `new Map<K, V>(m)` whose values are records of another declaration than `V` are refused TSL-E205
 - T-P6-398 — The union a value goes to decides its tag: a member with the tags of two unions is refused TSL-E500, and a union told apart by another property TSL-E512
+- T-P6-413 — A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration
 - T-P6-406 — `Object.freeze` of a literal that holds a list, a `Map` or a `Date` is refused TSL-E305
 
 Found on the way (one line each: the program, what happens, what should happen):

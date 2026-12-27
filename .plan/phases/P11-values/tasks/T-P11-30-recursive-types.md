@@ -1,6 +1,6 @@
 ---
 id: T-P11-30
-title: "Types that are recursive through a function, a `Map` or another module"
+title: "Types that are recursive through a function, a `Map` or modules that import each other"
 phase: P11
 lane: translate
 status: todo
@@ -26,7 +26,7 @@ evidence: []
 ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
-# T-P11-30 — Types that are recursive through a function, a `Map` or another module
+# T-P11-30 — Types that are recursive through a function, a `Map` or modules that import each other
 
 > **Filed 2026-12-26 by the orchestrator** from the coverage study, on the owner's instruction to apply all its improvements and recommendations ([D-31](../../../../.tasks/decisions/D-31-coverage-programme.md)).
 
@@ -44,6 +44,8 @@ Lean accepts a recursive type only where it can see that the recursion is positi
 - `packages/front/src/types/structural.ts`
 - `packages/translate/src/type-decls.ts`
 - `packages/translate/src/program.ts`
+
+> **Taken out 2026-12-27T18:50Z** by obj-O5 (T-P6-413, CCR-EL-456): the use in one module of a recursive type that another module declares, which was 102 of the 105 qadi declarations below. Here stay: recursion through a `Map`, through a function, and modules that import each other.
 
 ## Instructions
 1. A `Map` of the type: a nested inductive over a list of pairs, with the map operations over it. Test first what Lean accepts.
