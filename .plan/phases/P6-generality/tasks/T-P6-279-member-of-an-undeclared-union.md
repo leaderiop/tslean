@@ -327,3 +327,6 @@ One handoff for T-P6-279, T-P6-305, T-P6-349, T-P6-398 and T-P6-341. The entry o
 - Deviations: 1. rebased before the second review and, as asked, once more onto b10d38999 at the end; the ids of commits named above are those before it. 2. Eight workers. 3. Three branches of mine are left, which I may not delete: `tsl/O5-before-rebase`, `tsl/O5-squash`, `tsl/O5-on-277`.
 - Open: `Object.assign({ k: "a" }, x)` (O6) and a `#` in a path (O5) are in OBJECTIVES.md. A merge of a source with a constant and one that only a claim gives it is refused, also where only other fields are read (`r10`).
 - Next: T-P6-352 rebases over this; `tagsLeftOut` is here with its text, and EL-COMP-009 1.38 is taken. Then slice 3, T-P6-344 and T-P6-299 (`tsl/O5-built-by-calls`, da925efaf).
+
+### 2026-12-27T14:37Z · obj-O5 · correction to the handoff
+- Two files were red on 2d365a5d2 and are repaired by the commit of this entry; no source changes. `tests/vitest-projects.test.ts`: `drt-thrown-constants.test.ts` was not in `SPAWNING_TESTS`. `packages/front/test/receiver-mutation.test.ts`: one test built the record of a variant by hand without its constant, which no program has since `tsir/0.20`; the record says it now. The first was found in slice 3, the second by its run of the affected files. The whole suites have still not run on this code.

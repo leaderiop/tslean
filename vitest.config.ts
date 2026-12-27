@@ -51,6 +51,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/drt-gate.test.ts",
   "packages/cli/test/drt-generic-type-declarations.test.ts",
   "packages/cli/test/drt-literal-tag-unions.test.ts",
+  "packages/cli/test/drt-thrown-constants.test.ts",
   "packages/cli/test/drt-variant-shape-collision.test.ts",
   "packages/cli/test/drt-tag-of-an-encoded-variant.test.ts",
   "packages/cli/test/drt-post-state.test.ts",
