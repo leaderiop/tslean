@@ -795,17 +795,17 @@ describe("check-step 80 holds the PR run to the committed outside pin", () => {
 
   it("a passing run is held to the ceilings of what was not compared (T-P6-411)", async () => {
     const { totals } = JSON.parse(readFileSync(join(REPO, PIN), "utf8")) as DrtReport
-    const committed = JSON.parse(readFileSync(join(REPO, ".reports/tsl/drt/ceilings.json"), "utf8")) as { exportedFunctionsNotCompared: number }
-    expect(committed.exportedFunctionsNotCompared).toBe(totals.exported - totals.compared)
+    const committed = JSON.parse(readFileSync(join(REPO, ".reports/tsl/drt/ceilings.json"), "utf8")) as { exportedFunctionsNotCompared: string[] }
+    expect(committed.exportedFunctionsNotCompared).toHaveLength(totals.exported - totals.compared)
     const root = mkdtempSync(join(tmpdir(), "tsl-step80-"))
     try {
       execFileSync("mkdir", ["-p", join(root, ".reports/tsl/drt")])
-      const at = async (exportedFunctionsNotCompared: number): Promise<number> => {
+      const at = async (exportedFunctionsNotCompared: string[]): Promise<number> => {
         writeFileSync(join(root, ".reports/tsl/drt/ceilings.json"), JSON.stringify({ ...committed, exportedFunctionsNotCompared }))
         return runStep80({ root, spawn: recording(0).spawn })
       }
-      const n = committed.exportedFunctionsNotCompared
-      expect([await at(n), await at(n + 1), await at(n - 1)]).toEqual([0, 1, 1])
+      const names = committed.exportedFunctionsNotCompared
+      expect([await at(names), await at([...names, "v:z.ts#f"]), await at(names.slice(1))]).toEqual([0, 1, 1])
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

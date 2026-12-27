@@ -386,6 +386,27 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
     expect(of(null)).toMatchObject({ boundaries: both, proven: 1, why: expect.stringContaining("this project has no DRT report") })
   })
 
+  it("a theorem about a constant that was never compared with Node says so, and not when a compared function reads it (T-P6-411)", () => {
+    const k = `v:${path}#k`
+    const withK = { ...mod, constants: [{ id: k, name: "k", exported: true, type: { k: "bool" }, value: { k: "bool", value: true, span: span(path, 204, 208) }, span: span(path, 200, 210) }] } as unknown as TsirModule
+    const of = (deps: string[]) => {
+      const drt = { report: "pr.json", doc: { format: DRT_REPORT_FORMAT, modules: [{ path, tsirHash: moduleHash(withK) }], functions: [{ key: `v:${path}#g`, ok: 4, throw: 0, divergences: 0 }] } }
+      const world = {
+        ...ctx, drt, modules: [withK],
+        maps: [{ ...ctx.maps[0]!, entries: [...ctx.maps[0]!.entries, { lean: "TsLeanCorpus.Apps.Probe.k", kind: "constant" as const, tsirId: k, leanLine: 12, ts: span(path, 200, 210), spanSource: "tsir" as const }] }],
+        intro: {
+          ...ctx.intro,
+          decls: [ctx.intro.decls[0]!, { ...ctx.intro.decls[1]!, deps }, { lean: "TsLeanCorpus.Apps.Probe.k", present: true, deps: [], fault: false, opaques: [] }],
+          theorems: [{ name: "TsLeanProofs.Probe.k_ok", module: "TsLeanProofs.Probe", line: 14, axioms: [], about: ["TsLeanCorpus.Apps.Probe.k"], statement: "k = 1", hypotheses: [] }],
+        },
+      }
+      const report = assembleReport(world as unknown as Parameters<typeof assembleReport>[0], steps) as { theorems: { about: string[]; boundaries: string[] }[] }
+      return report.theorems.map((t) => [t.about, t.boundaries])
+    }
+    expect(of([])).toEqual([[[k], ["not-compared"]]])
+    expect(of(["TsLeanCorpus.Apps.Probe.k"])).toEqual([[[k], []]])
+  })
+
   it("attributes exact boundaries, realm reliances and trust points to declarations, and follows the dependency closure", () => {
     const report = assembleReport(ctx, steps) as Report
     expect(validateReport(report)).toEqual([])

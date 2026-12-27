@@ -1,10 +1,11 @@
-import { readFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { DRT_REPORT_FORMAT, mergeReports, modulesNotCompared } from "@ts-lean/drt"
 import type { DrtReport, FunctionReport, NotRun } from "@ts-lean/drt"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { NOT_COMPARED_BOUNDARY, claimInvariants, notComparedDeclarations } from "../src/claims.ts"
-import { NOTHING_COMPARED_EXIT, comparedLines, exitOf, exitOfBoth, verdictLine } from "../src/commands/drt.ts"
+import { NOTHING_COMPARED_EXIT, comparedLines, exitOf, exitOfBoth, owed, runDrtCommand, verdictLine } from "../src/commands/drt.ts"
 import { renderSummary } from "../src/commands/report.ts"
 import { comparedFunctions } from "../src/commands/verify.ts"
 import { combine, plain, resum, world } from "./support/claims-world.ts"
@@ -47,6 +48,44 @@ describe("the verdict of a run says how much it compared", () => {
     expect(exitOf(r, false)).toBe(1)
     expect(verdictLine(r, false)).toMatch(/^drt: FAIL: /)
   })
+
+  it("a run without an exported function passes for whole modules that export nothing, not for one declaration or beside a refusal", () => {
+    const none = report([], [inner(A)])
+    expect(owed(none, [], 0)).toBe(none)
+    expect(owed(none, ["v:a.ts"], 0)).toBe(none)
+    for (const asked of [owed(none, [A], 0), owed(none, ["v:a.ts", "v:b.ts#k"], 0), owed(none, [], 1), owed(none, ["v:a.ts"], 1)]) {
+      expect([asked.verdict, exitOf(asked, true)]).toEqual(["nothing-compared", 3])
+      expect(verdictLine(asked, true)).toBe("drt: NOTHING COMPARED: no exported function was extracted, so this run says nothing about the translation (seed 7)")
+    }
+    // it changes no other verdict
+    const some = report([ran(A)], [refused(B)])
+    expect(owed(some, [A], 1)).toBe(some)
+    const wrong = report([], [inner(A)], { harness: [{ key: A, caseIndex: 0, input: [], detail: "x" }] as unknown as DrtReport["harness"] })
+    expect(owed(wrong, [A], 1)).toBe(wrong)
+  })
+
+  it.each([
+    ["an inner function", "v:apps/json-depth-guard.ts#exceedsJsonDepthRec", 3, "nothing-compared", "NOTHING COMPARED: no exported function was extracted"],
+    ["a class member", "v:apps/class-service-port.ts#Directory.findUser", 3, "nothing-compared", "NOTHING COMPARED: no exported function was extracted"],
+    ["a function that the front end refused", "v:apps/matcher-union.ts#valueRefKind", 3, null, "NOTHING COMPARED: the front end refused all that was asked for (1 function or constant)"],
+    ["a module of which the front end refused the only function", "v:apps/cross-module-tagged-error.ts", 3, null, "NOTHING COMPARED: the front end refused all that was asked for"],
+    ["a name that is not there", "v:apps/json-depth-guard.ts#nope", 2, null, null],
+  ] as const)("ts-lean drt --only %s", async (_, only, code, verdict, words) => {
+    const out = mkdtempSync(join(tmpdir(), "tsl-nothing-"))
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      expect(await runDrtCommand(["--root", REPO, "--no-build", "--only", only, "--out", out])).toBe(code)
+      const said = log.mock.calls.join("\n")
+      if (words !== null) expect(said).toContain(`drt: ${words}`)
+      expect(said).not.toMatch(/PASS|NOTHING TO COMPARE/)
+      expect(verdict === null ? readdirSync(out) : JSON.parse(readFileSync(join(out, "pr.json"), "utf8")).verdict).toEqual(verdict ?? [])
+    } finally {
+      log.mockRestore()
+      err.mockRestore()
+      rmSync(out, { recursive: true, force: true })
+    }
+  }, 60_000)
 
   it("a failure stays a failure when nothing agreed: a divergence, and a harness error", () => {
     const wrong = report([ran(A, { ok: 0, divergences: 4 })], [])

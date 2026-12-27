@@ -261,9 +261,10 @@ extracted exported functions`. A function is compared when at least one of its c
 answer in Node and in Lean. Each one that did not run is listed with its reason,
 and so are the modules in which nothing was compared. When no exported function
 was compared and nothing failed, the run prints `NOTHING COMPARED` and exits 3:
-it says nothing about the translation. When no exported function was extracted
-there is nothing to compare: the run prints `NOTHING TO COMPARE` and exits 0. What
-the front end refused is in no number; a line before the last says how many
+it says nothing about the translation. The same holds when `--only` names a
+declaration that is not exported, or when the front end refused something and no
+exported function is left. Only for whole modules that export nothing at all does
+the run print `NOTHING TO COMPARE` and exit 0. What the front end refused is in no number; a line before the last says how many
 functions and constants that is.
 
 ## `ts-lean report`: the combined per-property claims report

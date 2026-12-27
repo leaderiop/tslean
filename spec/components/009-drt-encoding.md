@@ -1035,20 +1035,25 @@ and so in neither number: a line says how many functions and constants are
 missing for that reason, exported or not. When nothing failed, `exported` is not 0 and `compared`
 is 0, the verdict is `nothing-compared`: the run does not say PASS, and `ts-lean
 drt` exits 3. A failure is a failure whatever was compared (exit 1), and with
-`--zones matrix` it outweighs a zone in which nothing was compared. A program
-of which no exported function was extracted has nothing to compare: the run says
-NOTHING TO COMPARE, not PASS, and exits 0.
+`--zones matrix` it outweighs a zone in which nothing was compared. Without
+an extracted exported function the verdict is `nothing-compared` too when `--only`
+names a declaration (whoever names one asked for its comparison) or when the front
+end refused a function or constant of the selection (it may be exported; when it
+refused all of the selection, no report is written). Only a run over whole modules
+that export nothing has nothing to compare: it says NOTHING TO COMPARE, not PASS,
+and exits 0.
 A declaration that is not exported is compared only where a compared function
 calls it, and its reason in `notRun` says that.
 
 **The ceilings (T-P6-411).** `.reports/tsl/drt/ceilings.json`
-(`tsl-drt-ceilings/1`) holds, for the corpus, the exported functions that are not
-compared, the modules in which nothing is, and three counts of mutants that no
+(`tsl-drt-ceilings/1`) holds, for the corpus, the names of the exported functions that
+are not compared and of the modules in which nothing is, and three counts of mutants that no
 comparison caught (§8.7): those not compared, those seen only as cases that lost
-their answer (`outside-only`), and those that no exported function reaches.
-Check-step 80 holds the first two and check-step 86 the others. A higher number
-fails: something that was compared or caught no longer is. A lower one fails too,
-until the file is lowered in the same commit.
+their answer (`outside-only`), and those of a definition that the corpus does not use (`unreachable`).
+Check-step 80 holds the names and check-step 86 the counts. A new name or a higher
+number fails: something that was compared or caught no longer is. A name that is
+compared now or a lower number fails too, until the file is changed in the same
+commit. Names, since one function won would hide one lost.
 
 **The outside pin.** An outside case is not compared (§8.1), so a translation
 defect whose only effect is a model failure where the translator used to

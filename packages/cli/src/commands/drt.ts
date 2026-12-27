@@ -42,8 +42,8 @@ import type { InterruptGuard } from "../pipeline/oracle-build.ts"
  *
  * Exit codes: 0 the gate passes (no divergence, no flaky divergence, no
  * harness error, no outside count above the pin, a fresh pin, and the nightly
- * case floor is met, and an exported function was compared or there is none), in every zone run; 1 it fails; 3 nothing
- * failed and none of the exported functions was compared (T-P6-411); 2 usage error, a zone refusal, unreadable TSIR or pin, a pin of other
+ * case floor is met, and an exported function was compared, or the modules run export none at all), in every zone run; 1 it
+ * fails; 3 nothing failed and nothing of what the run owed was compared (T-P6-411, {@link owed}); 2 usage error, a zone refusal, unreadable TSIR or pin, a pin of other
  * run parameters, or the oracle does not build (or its build outlived the
  * bound: `oracle build timed out after <N>s`).
  *
@@ -226,7 +226,8 @@ Exit codes:
      the --pin, no more cases stopped early than it has, and its TSIR is the run's (nightly: the case floor met);
      with --zones matrix, in every zone
   1  fail
-  3  nothing compared: there are exported functions, none of them was compared with Node, and nothing failed
+  3  nothing compared with Node, and nothing failed: no exported function was, or --only names a declaration
+     that is none, or there is only what the front end refused; 0 when the modules run export nothing at all
   2  usage error, a program that reads local time outside UTC with no --zone,
      a --zone for a program that reads none, unreadable TSIR or --pin, a --pin of other run parameters,
      or the oracle does not build (or timed out)
@@ -296,6 +297,10 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
   const wanted = (id: string): boolean => args.only.length === 0 || args.only.some((o) => id === o || id.startsWith(`${o}#`))
   const selected = corpus.functions.filter((f) => wanted(f.key))
   const notExtracted = refusedByFrontEnd.filter(wanted).length
+  if (selected.length === 0 && notExtracted > 0) {
+    console.log(`drt: NOTHING COMPARED: the front end refused all that was asked for (${plural(notExtracted, "function or constant", "functions or constants")})`)
+    return NOTHING_COMPARED_EXIT
+  }
   if (selected.length === 0) {
     console.error(`drt: --only matches no declaration`)
     return 2
@@ -395,6 +400,7 @@ async function runAndReport(args: DrtArgs, argv: readonly string[], root: string
     }
     report = merged
   }
+  report = owed(report, args.only, functions.notExtracted)
   const seconds = (performance.now() - started) / 1000
   const floorMet = args.profile !== "nightly" || args.cases !== null || args.only.length > 0 || report.totals.cases >= NIGHTLY_MIN_TOTAL
   mkdirSync(out, { recursive: true })
@@ -430,7 +436,15 @@ async function runAndReport(args: DrtArgs, argv: readonly string[], root: string
   return exitOf(report, floorMet && (drift === null || pinHolds(drift)))
 }
 
-/** The exit code of a run in which no exported function was compared and nothing failed (T-P6-411): no agreement, no defect. */
+/** The report with the verdict that the selection asks for (T-P6-411). A run without an exported function passes only when it is about
+ * whole modules that export nothing: who names one declaration (`only`) asked for its comparison, and what the front end refused
+ * (`notExtracted`; the manifest does not say whether it is exported) may have been owed one. */
+export function owed(report: DrtReport, only: readonly string[], notExtracted: number): DrtReport {
+  const asked = notExtracted > 0 || only.some((o) => o.includes("#"))
+  return report.verdict === "pass" && report.totals.exported === 0 && asked ? { ...report, verdict: "nothing-compared" } : report
+}
+
+/** The exit code of a run in which nothing that was owed a comparison had one and nothing failed (T-P6-411): no agreement, no defect. */
 export const NOTHING_COMPARED_EXIT = 3
 /** The exit code of two zones: a failure in one outweighs a zone in which nothing was compared, and that a pass. */
 export const exitOfBoth = (a: number, b: number): number => (a === 1 || b === 1 ? 1 : Math.max(a, b))
@@ -562,7 +576,7 @@ export function verdictLine(report: DrtReport, held: boolean): string {
   const run = `(seed ${report.seed}${report.zone === undefined ? "" : `, zone ${report.zone}`})`
   const share = exported === 0 ? "no exported function was extracted" : `compared ${compared} of ${plural(exported, "extracted exported function")}`
   if (report.verdict === "fail" || !held) return `drt: FAIL: ${share} ${run}`
-  if (report.verdict === "nothing-compared") return `drt: NOTHING COMPARED: 0 of ${plural(exported, "extracted exported function")} compared with Node, so this run says nothing about the translation ${run}`
+  if (report.verdict === "nothing-compared") return `drt: NOTHING COMPARED: ${exported === 0 ? share : `0 of ${plural(exported, "extracted exported function")} compared with Node`}, so this run says nothing about the translation ${run}`
   return `drt: ${exported === 0 ? "NOTHING TO COMPARE" : "PASS"}: ${share} ${run}`
 }
 
