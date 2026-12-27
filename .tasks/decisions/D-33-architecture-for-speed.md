@@ -39,6 +39,8 @@ Share of the test time an average task reruns, replayed on 168 tasks (simulated,
 
 A module that comes out of a split inherits the mutation class (D-16) of the file it came from.
 
+> **Note, 2026-12-27 (obj-O2, on the coordinator's word):** the second half of point 3, layers as packages, is not done. T-P6-373 was dropped by its own measurement: beside the results per test file (point 4) such packages save no test time (the table is in its log). The first half stands: the cycles are cut and a test holds the layers. The target below stays as the owner set it.
+
 ## What does not change
 
 Every test still runs for every check of main unless nothing it reads has changed. Once a day everything runs without reuse. CI never reuses. A split may not change one byte of output.
