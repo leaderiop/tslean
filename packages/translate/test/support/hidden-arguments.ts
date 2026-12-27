@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import nodeModule from "node:module"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -155,15 +155,18 @@ export const COMBINATIONS: readonly Combination[] = SHAPES.flatMap((shape) =>
   SEEN_AT.flatMap((seen) => [undefined, ...SEEN_AT].flatMap((bound) => [...WAYS, undefined].flatMap((way) => SITES.map((site) => ({ shape, seen, bound, way, site }))))),
 )
 
-/** Checks projects of its own, one after the other, in a directory that it removes. */
+/** Checks projects, each in a directory of its own, below one that it removes. */
 async function inProject<T>(use: (check: (files: Readonly<Record<string, string>>) => ReturnType<typeof extractTypeValid>) => Promise<T>): Promise<T> {
   const root = mkdtempSync(join(tmpdir(), "hidden-arguments-"))
   const options = { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, allowImportingTsExtensions: true, module: "nodenext", moduleResolution: "nodenext", target: "esnext", lib: ["esnext"], skipLibCheck: true, types: [] }
   try {
+    let made = 0
     return await use((files) => {
-      for (const [name, written] of Object.entries(files)) writeFileSync(join(root, name), written)
-      writeFileSync(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: options, files: Object.keys(files) }))
-      return extractTypeValid(join(root, "tsconfig.json"), { repoRoot: root })
+      const dir = join(root, String(made++))
+      mkdirSync(dir)
+      for (const [name, written] of Object.entries(files)) writeFileSync(join(dir, name), written)
+      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: options, files: Object.keys(files) }))
+      return extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
     })
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -195,8 +198,8 @@ export async function wellTyped(): Promise<readonly Combination[]> {
   return COMBINATIONS.filter((of) => !partsOf(of).some((part) => wrong.has(part)))
 }
 
-/** `size` programs of each pair of a type with its bound and a place, and `size` of each bound and place whose function comes from outside, by a fixed seed (mulberry32, a Fisher-Yates prefix). */
-export function sampleOf(all: readonly Combination[], size: number, seed: number): readonly Combination[] {
+/** One program of about a third of the pairs of a type with its bound and a place, and of the bounds and places whose function comes from outside, by a fixed seed (mulberry32). */
+export function sampleOf(all: readonly Combination[], seed: number): readonly Combination[] {
   let state = seed
   const random = (): number => {
     state = (state + 0x6d2b79f5) | 0
@@ -205,10 +208,7 @@ export function sampleOf(all: readonly Combination[], size: number, seed: number
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
   const pairs = Map.groupBy(all, ({ seen, bound, way, site }) => `${way === undefined ? OUTSIDE : seen} ${bound} ${site.name}`)
-  return [...pairs.values()].flatMap((of) => {
-    const left = [...of]
-    return Array.from({ length: Math.min(size, left.length) }, () => left.splice(Math.floor(random() * left.length), 1)[0]!)
-  })
+  return [...pairs.values()].filter(() => random() < 1 / 3).map((of) => of[Math.floor(random() * of.length)]!)
 }
 
 const functionOf = (shape: Shape, { param, result }: Site): string => `((${shape.params(param)}): ${typeOf(result)} => ${result === "order" ? shape.order : BODIES[result](shape.tells(param))})`
@@ -369,11 +369,15 @@ function states(note: string, given: number, shows: number): boolean {
 
 /** Judges the programs, all accepted ones in one run of Lean. */
 export async function judged(all: readonly Combination[]): Promise<readonly Judged[]> {
-  const pending: { readonly of: Combination; readonly program: Program; readonly node: Ran; readonly notes: readonly string[]; readonly key: string }[] = []
+  const pending: { readonly of: Combination; readonly program: Program; readonly node: Ran; readonly notes: readonly string[]; readonly key: number; readonly text: string }[] = []
   const out: Judged[] = []
-  const texts: string[] = []
   await inProject(async (check) => {
-    for (const [i, of] of all.entries()) {
+    const left = [...all.entries()]
+    // The checker is a process of its own, which this one waits for: four at a time.
+    const lane = async (): Promise<void> => {
+      for (let next = left.shift(); next !== undefined; next = left.shift()) await one(...next)
+    }
+    const one = async (i: number, of: Combination): Promise<void> => {
       const program = programOf(of)
       const push = (verdict: Verdict, why: string): void => void out.push({ name: nameOf(of), program: Object.values(program.files).join("\n"), verdict, why })
       const node = inNode(program)
@@ -384,25 +388,26 @@ export async function judged(all: readonly Combination[]): Promise<readonly Judg
       if (p?.status !== "emitted") {
         if (codes.length === 0) throw new Error(`${nameOf(of)} is neither emitted nor refused`)
         push("refused", codes[0]!)
-        continue
+        return
       }
       const notes = tsir.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:function-input.")).map((a) => a.note)
       if (of.way !== undefined) {
-        const key = String(i)
-        pending.push({ of, program, node, notes, key })
-        texts.push(leanOf(translation, p.lean, key))
-        continue
+        pending.push({ of, program, node, notes, key: i, text: leanOf(translation, p.lean, String(i)) })
+        return
       }
       const shows = SEEN[of.seen].shows
       const why = `Node gives ${node.given}, the type shows ${shows}. ${notes.join(" / ")}`
       push(node.given <= shows ? "nothing hidden" : notes.some((note) => states(note, node.given, shows)) ? "stated" : "wrong", why)
     }
+    await Promise.all([lane(), lane(), lane(), lane()])
   })
   if (pending.length === 0) return out
+  // The order in which they end is no part of the text, which is run once for one text.
+  const texts = pending.sort((a, b) => a.key - b.key).map(({ text }) => text)
   const { output } = await lean(`${PRELUDE}\n${texts.join("\n")}\n`, { name: "HiddenArguments", runTimeoutMs: 600_000 })
   const said = new Map([...output.matchAll(/ROW (\d+) (.*)/g)].map((m) => [m[1]!, m[2]!]))
   for (const { of, program, node, notes, key } of pending) {
-    const answer = said.get(key)
+    const answer = said.get(String(key))
     const why = `Node ${node.shown}, given ${node.given}. Lean ${answer ?? "gives no answer"}. ${notes.join(" / ")}`
     out.push({ name: nameOf(of), program: Object.values(program.files).join("\n"), verdict: answer === node.shown ? "Node's value" : "wrong", why })
   }

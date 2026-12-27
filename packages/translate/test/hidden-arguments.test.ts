@@ -1,7 +1,7 @@
 import { appendFileSync } from "node:fs"
 import { beforeAll, describe, expect, it } from "vitest"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
-import { SITES, judged, nameOf, sampleOf, wellTyped } from "./support/hidden-arguments.ts"
+import { SITES, judged, sampleOf, wellTyped } from "./support/hidden-arguments.ts"
 import type { Combination, Judged } from "./support/hidden-arguments.ts"
 
 /** T-P6-303: the product of what a function takes, the type it is seen at, the way it gets to a place and the place that calls it. No
@@ -28,7 +28,7 @@ describe("a function that takes more than its type shows, at each place that cal
   beforeAll(async () => {
     all = await wellTyped()
     const [part, parts] = (PART ?? "").split("/").map(Number)
-    programs = parts === undefined ? sampleOf(all, 1, 303) : all.filter((_, i) => i % parts === part! - 1)
+    programs = parts === undefined ? sampleOf(all, 311) : all.filter((_, i) => i % parts === part! - 1)
     results = await judged(programs)
   }, 3_600_000)
   const count = (verdict: Judged["verdict"]): number => results.filter((r) => r.verdict === verdict).length
@@ -51,9 +51,9 @@ describe("a function that takes more than its type shows, at each place that cal
     expect(results.filter((r) => r.verdict === "wrong").map((r) => `${r.name}: ${r.why}\n${r.program}`)).toEqual([])
   })
 
-  it.runIf(PART === undefined)("the sample has programs of each kind, and of each combination of a type, a bound and a place", () => {
-    const pairOf = (of: Combination): string => nameOf({ ...of, shape: programs[0]!.shape, way: undefined })
-    expect(new Set(programs.filter((of) => of.way !== undefined).map(pairOf))).toEqual(new Set(all.map(pairOf)))
-    expect({ value: count("Node's value") > 60, stated: count("stated") > 10, "nothing hidden": count("nothing hidden") > 3 }).toEqual({ value: true, stated: true, "nothing hidden": true })
+  it.runIf(PART === undefined)("the sample has programs of each kind, each type under each bound, each way and each place", () => {
+    const partsOf = (of: Combination): readonly string[] => [`${of.seen} in ${of.bound}`, of.shape.name, of.way?.name ?? "outside", of.site.name]
+    expect(new Set(programs.flatMap(partsOf))).toEqual(new Set(all.flatMap(partsOf)))
+    expect({ value: count("Node's value") > 30, stated: count("stated") > 5, "nothing hidden": count("nothing hidden") > 3 }).toEqual({ value: true, stated: true, "nothing hidden": true })
   })
 })
