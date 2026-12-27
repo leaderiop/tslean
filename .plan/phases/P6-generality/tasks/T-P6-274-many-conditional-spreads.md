@@ -3,9 +3,9 @@ id: T-P6-274
 title: "An object literal with 14 conditional spreads takes the translator minutes: each doubles the term"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-27T01:56Z
 size: S
 priority: normal
 depends_on: [T-P6-234, T-P6-360]
@@ -55,3 +55,6 @@ is how optional fields are given in ordinary code. `expr.ts#emitSpreadMerge` spl
 
 ### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/spread-merge.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
+
+### 2026-12-27T01:56Z · obj-O7 · todo → claimed
+- A slice of its own after T-P6-388: it changes the emitted Lean and needs another rule than the walks.

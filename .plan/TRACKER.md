@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 215 |
-| `claimed` | 15 |
+| `todo` | 214 |
+| `claimed` | 16 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -747,7 +747,7 @@ Sizes: S = 417, M = 362, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-271](phases/P6-generality/tasks/T-P6-271-built-in-method-of-a-union-of-literals.md) | A built-in string method called on a union of literals is an assumed external, not the modelled row | translate | M |  | T-P6-228, T-P11-14 |  | `todo` | — |
 | [T-P6-272](phases/P6-generality/tasks/T-P6-272-alias-of-a-union-with-a-repeated-member.md) | The alias of a union that names a member twice (`type W = U1 \| U2`, both with `Y`) is refused TSL-E103, while every use of the alias is extracted | front | S |  | T-P6-226, T-P6-212, T-P11-14 |  | `todo` | — |
 | [T-P6-273](phases/P6-generality/tasks/T-P6-273-type-or-term-too-large.md) | A type of some 250 members, or a term nested to the limit of the source, is emitted and rejected by Lean | translate | M |  | T-P6-234, T-P6-227, T-P6-242, T-P6-360 |  | `todo` | — |
-| [T-P6-274](phases/P6-generality/tasks/T-P6-274-many-conditional-spreads.md) | An object literal with 14 conditional spreads takes the translator minutes: each doubles the term | translate | S |  | T-P6-234, T-P6-360 |  | `todo` | — |
+| [T-P6-274](phases/P6-generality/tasks/T-P6-274-many-conditional-spreads.md) | An object literal with 14 conditional spreads takes the translator minutes: each doubles the term | translate | S |  | T-P6-234, T-P6-360 |  | `claimed` | obj-O7 |
 | [T-P6-275](phases/P6-generality/tasks/T-P6-275-union-of-kinds-as-unknown.md) | A value of a union of kinds (`string \| number`) is refused TSL-E512 at a place typed `unknown` | translate | S |  | T-P11-14 |  | `todo` | — |
 | [T-P6-276](phases/P6-generality/tasks/T-P6-276-local-named-rec.md) | A local named `rec` (`const rec = r.n`) is emitted `let rec := …`, which Lean reads as a recursive definition: Lean rejects the module | translate | S |  | T-P6-254 |  | `todo` | — |
 | [T-P6-277](phases/P6-generality/tasks/T-P6-277-exact-optional-field-in-the-gate.md) | The DRT gate gives a spread source an explicit `undefined` in an optional field, which its type does not allow: a false divergence | drt | S | ★ | T-P6-208, T-P6-279, T-P6-293, T-P6-295, T-P6-305, T-P6-349, T-P6-383 |  | `blocked` | wf196-impl-T-P6-277 |
