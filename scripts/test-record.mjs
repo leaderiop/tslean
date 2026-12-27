@@ -312,7 +312,7 @@ async function run() {
     let results = new Map()
     if (left.length > 0) {
       const report = path.join(place, "report.json")
-      const child = spawn("npx", ["vitest", "run", "--reporter=default", "--reporter=json", `--outputFile.json=${report}`, ...left], { cwd: root, stdio: "inherit", env: { ...process.env, ...reuse.env } })
+      const child = spawn("npx", ["vitest", "run", "--reporter=default", `--reporter=${path.join(import.meta.dirname, "lib/live-reporter.mjs")}`, "--reporter=json", `--outputFile.json=${report}`, ...left], { cwd: root, stdio: "inherit", env: { ...process.env, ...reuse.env } })
       code = await new Promise((resolve, reject) => child.on("error", reject).on("exit", (status) => resolve(status ?? 1)))
       results = existsSync(report) ? resultsOf(JSON.parse(readFileSync(report, "utf8")), root) : null
     }

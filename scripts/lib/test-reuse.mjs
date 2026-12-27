@@ -30,7 +30,7 @@ import path from "node:path"
 import { MAX_START_LOAD } from "./check-slots.mjs"
 import { canSpoil, DECLARED, declaredMark, keysOf, measureFile, startViews } from "./declared-inputs.mjs"
 import { loadsDuring, sampleLoad } from "./load-flakes.mjs"
-import { buildTracer, commitOf, dropRecord, lookUp, pruneRecords, pruneRuns, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./test-record.mjs"
+import { buildTracer, commitOf, dropRecord, lookUp, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./test-record.mjs"
 
 /** A little less than a day, so that a check at the same hour is not a minute too early. */
 export const DAILY_MS = 23 * 3_600_000
@@ -48,6 +48,8 @@ const DAILY = "daily.json"
  * T-P6-114). A new store of answers for the tests gets its switch here.
  */
 export const FRESH_TESTS = { TSL_TEST_FRESH: "1", TSL_LEAN_PROBE_CACHE: "off" }
+/** A test file that takes this many MiB, and twice as many as the last time, is named (T-P6-444). */
+const GROWN_FROM = 1024
 
 /** A record without a key also names the inputs that its reason was found with. */
 export const withInputs = (record, keyOf) => (record.none === null ? record : { ...record, inputs: keyOf(record) })
@@ -269,7 +271,9 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     waiting.push(record)
     if (Date.now() - keptAt > KEEP_MS) keep()
     alone.set(file, record.counts)
-    line(file, record.counts, `${Math.round(record.ms)}ms alone${record.none === null ? "" : `, no key: ${record.none}`}`)
+    const before = readRecords(directory, file).filter(({ memory }) => memory !== undefined).sort((a, b) => b.endedAt - a.endedAt)[0]?.memory
+    if (record.memory >= GROWN_FROM && before !== undefined && record.memory >= 2 * before) log(`test-reuse: MEMORY: ${file} took ${record.memory} MiB at its peak, ${before} MiB the last time`)
+    line(file, record.counts, `${Math.round(record.ms)}ms alone, ${record.memory} MiB${record.none === null ? "" : `, no key: ${record.none}`}`)
   }
   // The longest first, so that none is left running at the end.
   todo.sort((a, b) => (a.ms === b.ms ? 0 : b.ms - a.ms))

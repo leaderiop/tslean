@@ -1,0 +1,153 @@
+import { type ChildProcess, spawn, spawnSync } from "node:child_process"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { describeDeath, liveFiles, memoryOfTree, noteLive, reportsLive, scoped, watchTree } from "../scripts/lib/memory-scope.mjs"
+import { useCompileCache } from "./support/compile-cache.ts"
+
+useCompileCache()
+
+/** The limit on the memory of one run (T-P6-444), with real processes that take more than a small limit of their own. */
+
+const HEAVY = path.resolve("scripts/heavy.mjs")
+const HAS_SYSTEMD = scoped(1) !== null
+
+let dir: string
+const children: ChildProcess[] = []
+beforeEach(() => {
+  dir = mkdtempSync(path.join(os.tmpdir(), "tsl-memory-test-"))
+})
+afterEach(async () => {
+  for (const child of children.splice(0)) {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL")
+    await ended(child)
+  }
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const ended = (child: ChildProcess) => new Promise<number | null>((resolve) => (child.exitCode !== null || child.signalCode !== null ? resolve(child.exitCode) : child.on("exit", (code) => resolve(code))))
+const environment = (extra: Record<string, string>) => ({
+  ...process.env,
+  TSL_SLOT_DIR: path.join(dir, "slots"),
+  TSL_CHECK_SLOT_HELD: "",
+  TSL_HEAVY_TOKEN: "",
+  TSL_LIVE_DIR: "",
+  TSL_HEAVY_MAX_LOAD: "1000000",
+  TSL_HEAVY_SETTLE_MS: "0",
+  TSL_HEAVY_POLL_MS: "50",
+  TSL_HEAVY_MEMORY_LIMIT: "0.4",
+  ...extra,
+})
+/** A run of the queue, its output and how it ended. */
+const run = (command: string[], extra: Record<string, string> = {}, options: { cwd?: string } = {}) => {
+  const child = spawn(process.execPath, [HEAVY, "--kind", "suite", "--", ...command], { env: environment(extra), stdio: ["ignore", "pipe", "pipe"], ...options })
+  children.push(child)
+  let out = ""
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (out += chunk))
+  return { child, ended: ended(child), out: () => out }
+}
+/** Takes memory without end, 50 MB at a time, for 20 s at most, and is green if nothing stops it. */
+const EATS = "const all = []; const end = Date.now() + 20000; const more = () => { all.push(Buffer.alloc(5e7, 1)); if (Date.now() < end && all.length < 60) setTimeout(more, 10) }; more()"
+const eats = [process.execPath, "-e", EATS]
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0)
+    return !/^\d+ \(.*\) Z/.test(readFileSync(`/proc/${pid}/stat`, "utf8"))
+  } catch {
+    return false
+  }
+}
+
+const WAYS: [string, Record<string, string>][] = [
+  [HAS_SYSTEMD ? "in a scope of systemd" : "as this machine can", {}],
+  ["watched, without systemd", { TSL_HEAVY_NO_SCOPE: "1" }],
+]
+describe.each(WAYS)("a run that needs more than its limit, %s", (_way, way) => {
+  it("dies alone: a run beside it ends normally", async () => {
+    const beside = run(["sh", "-c", `echo in > "${dir}/in"; while [ ! -e "${dir}/go" ]; do sleep 0.05; done; echo done`], way)
+    await vi.waitFor(() => expect(existsSync(path.join(dir, "in"))).toBe(true), { timeout: 20_000 })
+    const big = run(eats, way)
+    expect(await big.ended).toBe(137)
+    expect(big.out()).toMatch(/heavy: RED, ended for its memory: the limit is 0\.4 GiB, its peak was (?:0\.[3-9]|1\.\d) GiB\. No test file is known to have been live\. Nothing of this run counts as green\./)
+    expect(readdirSync(path.join(dir, "slots")).filter((name) => name.startsWith("slot-"))).toHaveLength(1)
+    writeFileSync(path.join(dir, "go"), "")
+    expect(await beside.ended).toBe(0)
+    expect(beside.out()).toContain("done")
+    expect(beside.out()).not.toContain("RED")
+  })
+  it("is red also when only a child took it and the command says that all is well", async () => {
+    const both = run(["sh", "-c", `sleep 30 & echo $! > "${dir}/other"; "${process.execPath}" -e '${EATS}'; echo fine; exit 0`], way)
+    expect(await both.ended).toBe(137)
+    expect(both.out()).toContain("RED, ended for its memory")
+    await vi.waitFor(() => expect(alive(Number(readFileSync(path.join(dir, "other"), "utf8")))).toBe(false), { timeout: 5000 })
+  })
+  it("starts the command as it is written, and says when there is none", async () => {
+    const said = run([process.execPath, "-e", "console.log(process.argv.slice(1).join('|'))", "$HOME", "$$", "a  b", "${PATH}", "%n", "*"], way)
+    expect(await said.ended).toBe(0)
+    expect(said.out()).toContain("\n$HOME|$$|a  b|${PATH}|%n|*\n")
+    expect(await run(["no-such-command-here"], way).ended).toBe(127)
+  })
+  it("names the test files that were live, and not those that had ended", async () => {
+    symlinkSync(path.resolve("node_modules"), path.join(dir, "node_modules"))
+    const test = (name: string, body: string) => writeFileSync(path.join(dir, name), `import { it } from "vitest"\nit("x", async () => { ${body} }, 60000)\n`)
+    writeFileSync(path.join(dir, "vitest.config.mjs"), `export default { test: { fileParallelism: false, pool: "threads" } }\n`)
+    test("quick.test.mjs", `/* the larger file runs first: ${"x".repeat(5000)} */`)
+    test("big.test.mjs", "const all = []; for (let i = 0; i < 80; i++) { all.push(Buffer.alloc(5e7, 1)); await new Promise((r) => setTimeout(r, 20)) }")
+    const both = run(["npx", "vitest", "run"], { ...way, TSL_HEAVY_MEMORY_LIMIT: "1.5" }, { cwd: dir })
+    expect(await both.ended).toBe(137)
+    expect(both.out()).toMatch(/✓ quick\.test\.mjs/)
+    expect(both.out()).toContain("Live test files: big.test.mjs. Nothing")
+  })
+})
+
+describe("scripts/lib/memory-scope.mjs", () => {
+  it("adds up a process and all below it", async () => {
+    const child = spawn("sh", ["-c", `"${process.execPath}" -e 'const a = Buffer.alloc(3e8, 1); console.log("in"); setInterval(() => a, 1000)'; :`], { stdio: ["ignore", "pipe", "ignore"] })
+    children.push(child)
+    await new Promise((resolve) => child.stdout.once("data", resolve))
+    expect(memoryOfTree(child.pid!)).toBeGreaterThan(0.27)
+    let over = 0
+    const stop = watchTree(child.pid!, { limit: 0.1, over: () => over++, everyMs: 10 })
+    await vi.waitFor(() => expect(over).toBe(1))
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(over, "told once").toBe(1)
+    expect(stop()).toBeGreaterThan(0.27)
+    spawnSync("pkill", ["-KILL", "-P", String(child.pid)])
+  })
+  it("a note of a live file lasts until it is taken away", () => {
+    const live = path.join(dir, "live")
+    const [first, second] = [noteLive("b.test.ts", live), noteLive("a.test.ts", live)]
+    expect(liveFiles(live)).toEqual(["a.test.ts", "b.test.ts"])
+    first()
+    expect(liveFiles(live)).toEqual(["a.test.ts"])
+    second()
+    expect(liveFiles(live)).toEqual([])
+    expect(liveFiles(path.join(dir, "none"))).toEqual([])
+    expect(describeDeath({ limit: 16, peak: null, live: ["a", "b"] })).toBe("RED, ended for its memory: the limit is 16 GiB. Live test files: a, b. Nothing of this run counts as green.")
+  })
+  it.each<[string, string[], number]>([
+    ["npx vitest", ["npx", "vitest", "run", "packages/front"], 2],
+    ["its program", ["node_modules/.bin/vitest", "run"], 2],
+    ["another command", ["node", "scripts/record-tsir.mjs", "vitest", "run"], 0],
+    ["one that is no run", ["npx", "vitest", "list"], 0],
+    ["one with reporters of its own", ["npx", "vitest", "run", "--reporter=json"], 0],
+  ])("adds the reporter to vitest and to nothing else: %s", (_title, command, added) => {
+    expect(reportsLive(command)).toHaveLength(added)
+  })
+})
+
+describe("a check nobody put into a scope", () => {
+  it.skipIf(!HAS_SYSTEMD)("enters one, outlives the process the kernel ends in it, and knows of it", () => {
+    mkdirSync(path.join(dir, "x"))
+    const script = `
+      import { spawnSync } from "node:child_process"
+      import { enterScope } from ${JSON.stringify(path.resolve("scripts/lib/memory-scope.mjs"))}
+      const scope = enterScope(0.4)
+      const before = scope.kills()
+      const { signal } = spawnSync(process.execPath, ["-e", ${JSON.stringify(EATS)}])
+      console.log(JSON.stringify([before, signal, scope.kills()]))`
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 30_000 })
+    expect(JSON.parse(result.stdout)).toEqual([0, "SIGKILL", 1])
+  })
+})

@@ -36,11 +36,12 @@
  */
 import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
-import { existsSync, readFileSync, realpathSync } from "node:fs"
+import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY } from "./lib/check-slots.mjs"
+import { describeDeath, diedOfMemory, LIVE_DIR, liveFiles, machineMemory, MEMORY_LIMITS, reportsLive, scoped, watchTree } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { FRESH_TESTS } from "./lib/test-reuse.mjs"
 import { changesOf, PARTS, partArgument, SPLIT_PACKAGE, waitsForStress } from "./lib/stress-lane.mjs"
@@ -249,6 +250,9 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   })
 }
 
+/** How a run ends that died of its memory: as after the SIGKILL it was, never 0. */
+const OUT_OF_MEMORY = 137
+
 const queued = Date.now()
 const slot = await acquireSlot({
   dir,
@@ -269,7 +273,17 @@ const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token, ...(records !== null 
 const workers = capTestWorkers(env, kind)
 console.error(`heavy: ${slot.name} after ${Math.round((Date.now() - queued) / 1000)} s (${slot.measure}), load ${os.loadavg()[0].toFixed(1)}, ${workers} vitest workers: ${command.join(" ")}`)
 
-const [program, ...programArguments] = commandOfSuite()
+const limit = Math.min(knob("TSL_HEAVY_MEMORY_LIMIT", MEMORY_LIMITS[kind]), machineMemory())
+// By this name the next run takes it away when this one was killed (`reapStaleSlots`).
+const live = path.join(dir, `.tmp-${process.pid}-live`)
+process.on("exit", () => rmSync(live, { recursive: true, force: true }))
+env[LIVE_DIR] = live
+const plain = commandOfSuite()
+// A command that is missing starts in no scope: the error of `spawn` below names it.
+const missing = spawnSync("sh", ["-c", 'command -v -- "$1"', "sh", plain[0]], { stdio: "ignore" }).status !== 0
+const scope = missing || knob("TSL_HEAVY_NO_SCOPE", 0) > 0 ? null : scoped(limit)
+console.error(`heavy: this run may take ${limit} GiB of memory (${scope === null ? "no scope of systemd here: its processes are added up twice a second" : scope.unit})`)
+const [program, ...programArguments] = [...(scope?.words ?? []), ...plain, ...reportsLive(plain)]
 const running = spawn(program, programArguments, { stdio: ["inherit", suite === null ? "inherit" : "pipe", "inherit"], env, detached: true })
 let output = ""
 running.stdout?.on("data", (chunk) => {
@@ -283,9 +297,27 @@ running.on("error", (error) => {
 if (running.pid !== undefined) {
   child = running
   const stopWatchdog = watchdog(running.pid)
+  let peak = null // of a run that died of its memory
+  const stopWatch = scope !== null ? () => {} : watchTree(running.pid, { limit, over: (seen) => {
+    peak = seen
+    try {
+      process.kill(-running.pid, "SIGKILL")
+    } catch {
+      // the group is gone: its exit is on the way
+    }
+  } })
   slot.update({ group: running.pid, groupStart: processStart(running.pid) })
   running.on("exit", async (status, signal) => {
     stopWatchdog()
+    stopWatch()
+    if (scope !== null) peak = await diedOfMemory(scope.unit, signal === "SIGKILL" || status === 128 + os.constants.signals.SIGKILL)
+    if (peak !== null) {
+      // Whatever the command said before: a part of it was ended.
+      console.error(`heavy: ${describeDeath({ limit, peak, live: liveFiles(live) })}`)
+      if (suite !== null) keep(suite, startedAt, OUT_OF_MEMORY, output)
+      slot.release()
+      process.exit(OUT_OF_MEMORY)
+    }
     if (suite !== null) {
       // What the suite left running may hold the pipe open: its last lines are already on the way.
       if (!running.stdout.readableEnded) await Promise.race([once(running.stdout, "end"), setTimeout(2000)])

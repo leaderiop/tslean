@@ -124,5 +124,5 @@ export function readHookErrors(file) {
 
 /** The vitest command line the ratchet needs: default + JSON reporters and the error reporter. */
 export function ratchetVitestArgs(reportPath, extraArgs = []) {
-  return ["vitest", "run", "--reporter=default", "--reporter=json", `--outputFile.json=${reportPath}`, "--reporter=./scripts/lib/vitest-error-reporter.mjs", ...extraArgs]
+  return ["vitest", "run", "--reporter=default", "--reporter=json", `--outputFile.json=${reportPath}`, "--reporter=./scripts/lib/vitest-error-reporter.mjs", "--reporter=./scripts/lib/live-reporter.mjs", ...extraArgs]
 }

@@ -35,6 +35,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
+import { LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
 import { environment, git, installedPackages, isInstalled, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
 
 export { git, MAX_AGE_MS }
@@ -361,7 +362,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
 // --- keys -------------------------------------------------------------------
 
 /** What the package managers, the heavy-run queue and the check tell their children about a run: which one it is and how it is scheduled. */
-const RUN_ENV = /^(?:PWD|TMPDIR|XDG_CACHE_HOME|INIT_CWD|NODE|NODE_PATH|COLOR|NO_COLOR|FORCE_COLOR|npm_\w+|pnpm_\w+|PNPM_(?:SCRIPT_SRC_DIR|PACKAGE_NAME)|COREPACK_\w+|TSL_HEAVY_TOKEN|TSL_CHECK_(?:SLOT_HELD|PROFILE|TRACKERS|FRESH)|TSL_VITEST_(?:WORKERS|SPAWN_WORKERS|ERRORS_FILE|TIMES_FILE))$/
+const RUN_ENV = /^(?:PWD|TMPDIR|XDG_CACHE_HOME|INIT_CWD|NODE|NODE_PATH|COLOR|NO_COLOR|FORCE_COLOR|npm_\w+|pnpm_\w+|PNPM_(?:SCRIPT_SRC_DIR|PACKAGE_NAME)|COREPACK_\w+|TSL_HEAVY_TOKEN|TSL_LIVE_DIR|TSL_CHECK_(?:SLOT_HELD|PROFILE|TRACKERS|FRESH)|TSL_VITEST_(?:WORKERS|SPAWN_WORKERS|ERRORS_FILE|TIMES_FILE))$/
 
 /** The folders `npx`, `npm` and `pnpm` put before a PATH. */
 const ADDED_TO_PATH = /(?:^|\/)(?:node_modules\/\.bin|node-gyp-bin)\/?$/
@@ -578,12 +579,13 @@ const HARD_LIMIT_MS = 30 * 60_000
 
 const finished = (command, args, options) =>
   new Promise((resolve) => {
-    execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 1 << 28, timeout: HARD_LIMIT_MS, killSignal: "SIGKILL" }, (error, stdout, stderr) =>
-      resolve({ status: error === null ? 0 : typeof error.code === "number" ? error.code : 128, output: `${stdout}${stderr}` }))
+    const child = execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 1 << 28, timeout: HARD_LIMIT_MS, killSignal: "SIGKILL" }, (error, stdout, stderr) =>
+      resolve({ status: error === null ? 0 : typeof error.code === "number" ? error.code : 128, output: `${stdout}${stderr}`, memory: stop() }))
+    const stop = child.pid === undefined ? () => 0 : watchTree(child.pid)
   })
 
 /**
- * Runs `file` once alone in `root` and returns `{ green, counts, retried, ms, log, own, output }`. The run gets a folder of its own for
+ * Runs `file` once alone in `root` and returns `{ green, counts, retried, ms, memory, log, own, output }`, `memory` the peak in MiB. The run gets a folder of its own for
  * temporary files and caches, empty: an answer from a cache would hide what it was made from. Only the recorded answers of
  * Lean are there (`packages/translate/test/support/lean-probe-cache.ts`): to find one, the run reads all it was made from,
  * and without them most of the time of a run is Lean. `wrap` puts a
@@ -605,7 +607,9 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     const options = clock ? { NODE_OPTIONS: `${env.NODE_OPTIONS ?? ""} --import=${pathToFileURL(path.join(HERE, "test-record-clock.mjs")).href}`.trim() } : {}
     const startedAt = Date.now()
     const command = [...wrap, ...(tracer === null ? [] : [tracer, log]), process.execPath, path.join(HERE, "test-record-run.mjs"), file, JSON.stringify(settings)]
-    const { status, output } = await finished(command[0], command.slice(1), { cwd: root, signal, env: { ...runEnvironment(env), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options } })
+    const ended = noteLive(file, env[LIVE_DIR])
+    const { status, output, memory } = await finished(command[0], command.slice(1), { cwd: root, signal, env: { ...runEnvironment(env), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options } })
+    ended()
     let counts = null
     let retried = 0
     try {
@@ -613,7 +617,7 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     } catch {
       // The run ended before its last line: it is red.
     }
-    return { green: status === 0 && counts !== null, counts, retried, startedAt, ms: Date.now() - startedAt, log: tracer === null ? null : readFileSync(log), own, output }
+    return { green: status === 0 && counts !== null, counts, retried, startedAt, ms: Date.now() - startedAt, memory: Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), own, output }
   } finally {
     rmSync(own, { recursive: true, force: true })
   }
@@ -731,7 +735,7 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
     changed === undefined ? null : `${changed || "the root"} changed while it ran`,
     built ? null : STALE_BUILD,
   ].filter((reason) => reason !== null)
-  const record = { file, counts: run.counts, ms: run.ms, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists }
+  const record = { file, counts: run.counts, ms: run.ms, memory: run.memory, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists }
   return { ...record, key: record.none === null ? key : null }
 }
 

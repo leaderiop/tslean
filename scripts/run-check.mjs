@@ -81,6 +81,7 @@ import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkJobs, runPool } from "./lib/check-pool.mjs"
 import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, slotCapacity, SlotTimeoutError } from "./lib/check-slots.mjs"
+import { describeDeath, enterScope, LIVE_DIR, liveFiles, MEMORY_LIMITS } from "./lib/memory-scope.mjs"
 import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsMutation, skipsStep } from "./lib/check-profile.mjs"
 import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
@@ -282,6 +283,11 @@ const cleanups = []
 /** Test files whose failure was a load flake. A green run that has any never prints "all steps passed". */
 let loadFlakes = 0
 let finished = false
+/** The scope of this check with its limit on memory (T-P6-444), or null: heavy.mjs has made one around it, or the user has no systemd. */
+let memoryScope = null
+let liveDir = null
+/** Exit code of a check a process of which the kernel ended for its memory, as after a SIGKILL. */
+const OUT_OF_MEMORY = 137
 
 function printSummary() {
   if (timings.length === 0 && skippedSteps.length === 0 && reusedSteps.length === 0) return
@@ -300,6 +306,11 @@ function printSummary() {
 function finish(code) {
   if (finished) return
   finished = true
+  const kills = memoryScope?.kills() ?? 0
+  if (kills > 0) {
+    console.error(`run-check: ${describeDeath({ limit: MEMORY_LIMITS.full, peak: null, live: liveFiles(liveDir) })} The kernel ended ${kills} of its processes.`)
+    code = OUT_OF_MEMORY
+  }
   printSummary()
   for (const cleanup of cleanups.splice(0).reverse()) {
     try {
@@ -518,6 +529,10 @@ async function enterHeavyPhase(runTmp, originalTmp, slotDir, kind = null) {
   process.env.TSL_CHECK_SLOT_HELD = String(process.pid) // children inherit it: a nested heavy run fails fast (above)
   cleanups.push(() => slot.release())
   if (kind !== null) capTestWorkers(process.env, kind)
+  liveDir = path.join(runTmp, "live")
+  process.env[LIVE_DIR] = liveDir
+  memoryScope = enterScope(MEMORY_LIMITS.full)
+  if (memoryScope === null) console.error("run-check: no scope of systemd here: nothing limits the memory of this check")
   console.log(`run-check: heavy phase holds ${slot.name}${kind === null ? ` of ${slots}` : ""} in ${slotDir}`)
 }
 
