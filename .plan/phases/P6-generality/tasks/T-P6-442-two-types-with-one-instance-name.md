@@ -12,13 +12,12 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/mono.ts"
+  - "packages/front/src/types/structural.ts"
   - "packages/front/test/instance-names.test.ts"
-  - "packages/front/test/mono.test.ts"
+  - "packages/front/test/fixtures/instance-names/**"
   - "packages/translate/test/fixtures/unsound-programs/**"
   - "packages/translate/test/recorded/**"
-  - "packages/front/test/recorded/**"
-  - "fixtures/golden/tsir/**"
-  - "spec/components/004-type-translation.md"
+  - "spec/components/005-tsir-v0.md"
   - "spec/README.md"
 kpis: [TSL-S2]
 adrs: []
@@ -68,3 +67,7 @@ export const i2 = (): boolean => "a" in (un(d()) as object)
 
 ### 2026-12-27T22:05Z · obj-O1 · claim
 - Branch `tsl/O1-instance-names`, worktree `../tsl-O1-instance-names`. `mono.ts` is shared with T-P6-371 and T-P6-382, `packages/front/src/mono.ts` here only in `encodeTypeInstance`.
+
+### 2026-12-27T22:28Z · obj-O1 · plan amendment (PROTOCOL §6.3)
+- `touches`: `structural.ts` joins the arguments of a generic record by the same function (four lines, shared with T-P6-371, T-P6-382, T-P6-413 and T-P6-438); the rule is in EL-COMP-005 §2; no golden moves.
+- A second false statement of one cause is in the task: a generic of a namespace got the instance of the module's own generic of its name (`import g = N.f`).
