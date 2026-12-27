@@ -1,9 +1,9 @@
-import { existsSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { canSpoil, DECLARED, declaredList } from "../scripts/lib/declared-inputs.mjs"
 import { readRecord, worktree } from "../scripts/lib/test-record.mjs"
-import { commit, DATA, GIT, LEAF, linux, out, put, REPO, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
+import { commit, DATA, environment, GIT, LEAF, linux, out, pathWithTools, put, REPO, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /**
  * The test files that have a key by a declaration (T-P6-409, scripts/lib/declared-inputs.mjs), in the small repository of the reuse. The
@@ -13,6 +13,7 @@ import { commit, DATA, GIT, LEAF, linux, out, put, REPO, root, shape, start, sto
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 useRepository()
 
+const GIT_PROGRAM = (process.env.PATH ?? "").split(":").map((each) => path.join(each, "git")).find((each) => existsSync(each))
 const FIXTURES = "packages/p/test/fixtures/"
 const only = (file: string) => (each: string) => each === file
 const at = (file: string, how: object) => ({ select: only(file), declared: { [file]: how } }) as never
@@ -104,6 +105,20 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     expect(shape(await start(leaf)).alone).toEqual([LEAF])
     put("packages/p/src/deep.ts", "export const deep = 8\n")
     expect(shape(await start(leaf)).vitest).toEqual([LEAF])
+  })
+
+  it("holds the programs started by name: another git, also one that is found before the known one, makes the file run", async () => {
+    const first = path.join(path.dirname(root), "first")
+    mkdirSync(first)
+    const how = { ...at(DATA, list(FIXTURES)) as object, env: environment({ PATH: pathWithTools(first) }) }
+    const git = (version: string) => writeFileSync(path.join(first, "git"), `#!/bin/sh\n# ${version}\nexec "${GIT_PROGRAM}" "$@"\n`, { mode: 0o755 })
+    expect(shape(await start(how)).alone).toEqual([DATA])
+    expect(shape(await start(how)).reused).toEqual([DATA])
+    for (const version of ["1", "2"]) {
+      git(version)
+      expect(shape(await start(how)).alone, version).toEqual([DATA])
+      expect(shape(await start(how)).reused, version).toEqual([DATA])
+    }
   })
 
   it("is not enough without a file that Node reads for the test", async () => {

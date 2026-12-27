@@ -27,7 +27,7 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { git, sha256 } from "./record-key.mjs"
-import { changedSince, commitOf, keyMaker, measure, runAlone, settingsText, staticImports, worktree } from "./test-record.mjs"
+import { changedSince, commitOf, keyMaker, measure, runAlone, runEnvironment, settingsText, staticImports, worktree } from "./test-record.mjs"
 
 const VERSION = sha256(readFileSync(fileURLToPath(import.meta.url)))
 
@@ -60,6 +60,10 @@ export const DECLARED = {
 
 /** Read outside the repository by git, pnpm and the shell. Of a traced file the tracer knows these. */
 const outside = (home = os.homedir()) => ["/etc/gitconfig", "/etc/gitattributes", "/etc/npmrc", "/etc/passwd", ...[".gitconfig", ".npmrc", ".config/git/config", ".config/git/ignore", ".config/git/attributes", ".config/pnpm/rc", ".config/pnpm/config.yaml"].map((name) => path.join(home, name))]
+/** Started by name. The shared part of a key says which Node, Lean and z3 there are, of these it says nothing: the text of the program does. */
+const PROGRAMS = ["bash", "bwrap", "cc", "git", "npx", "pnpm", "ps", "sh", "tar"]
+/** Every place where one is, or would be found before that. */
+const programs = (root, env) => (runEnvironment(env).PATH ?? "").split(":").filter((dir) => path.isAbsolute(dir) && dir !== root && !dir.startsWith(`${root}/`)).flatMap((dir) => PROGRAMS.map((name) => path.join(dir, name)))
 
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 const inScratch = (name) => name === SCRATCH || name.startsWith(`${SCRATCH}/`)
@@ -83,8 +87,8 @@ export async function measureFile({ views, declared = DECLARED, ...options }) {
 export const declaredMark = (file, declared = DECLARED) => (Object.hasOwn(declared, file) ? { declared: VERSION } : {})
 
 /** The list of a file that is declared with `reads`: every path that is there now, and every folder. Throws when a declared path is not there. */
-export function declaredList(root, tree, file, { reads }) {
-  const looks = new Set([...staticImports(tree, file), ...outside()])
+export function declaredList(root, tree, file, { reads }, env = process.env) {
+  const looks = new Set([...staticImports(tree, file), ...outside(), ...programs(root, env)])
   const lists = new Set([""])
   const whole = (dir) => {
     lists.add(dir)
@@ -213,7 +217,7 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
   const startedAt = Date.now()
   const before = worktree(root)
   const names = before.names("")
-  const list = declaredList(root, before, file, declared)
+  const list = declaredList(root, before, file, declared, env)
   const inView = async (how, clock) => {
     const view = views.view(file, list, { alone: true, ...how })
     try {
