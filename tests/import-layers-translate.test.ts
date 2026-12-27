@@ -53,12 +53,17 @@ interface Import {
 const code = (source: string): string =>
   source.replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (_all, literal: string | undefined) => literal ?? " ")
 
-/** The relative imports of `source`, the text of the file `from`: static, re-exported, for the effect alone, dynamic, and in a type. */
+/** The package itself: a module that imports it by this name gets `index.ts`, as by a relative path. */
+const SELF = "@ts-lean/translate"
+
+/** The imports of `source`, the text of the file `from`, that name a file of the translator: static, re-exported, for the effect alone,
+ * dynamic, and in a type. */
 function importsOf(from: string, source: string): Import[] {
   const text = code(source)
   const found: Import[] = []
   const add = (specifier: string, type: boolean): void => {
-    if (specifier.startsWith(".")) found.push({ from, to: path.posix.join(path.posix.dirname(from), specifier), type })
+    if (specifier === SELF || specifier.startsWith(`${SELF}/`)) found.push({ from, to: "index.ts", type })
+    else if (specifier.startsWith(".")) found.push({ from, to: path.posix.join(path.posix.dirname(from), specifier), type })
   }
   for (const [, clause, specifier] of text.matchAll(/^[ \t]*(?:import|export)\b([^;"'`()=]*?)\bfrom\s*["']([^"']+)["']/gm)) {
     const names = /^\s*\{([^}]*)\}\s*$/.exec(clause!)?.[1]?.split(",").map((name) => name.trim()).filter((name) => name !== "")
@@ -119,12 +124,12 @@ describe("the layers of the translator (ADR-EL-026)", () => {
     for (const [i, name] of names.entries()) expect(LAYERS[name]!.below.filter((other) => !names.slice(0, i).includes(other)), name).toEqual([])
   })
 
-  it("every relative import is read and names a file", () => {
+  it("every import of a file of the translator is read and names a file", () => {
     expect(IMPORTS.filter(({ to }) => !FILES.includes(to))).toEqual([])
     // Each specifier in the text is one import read: none is written in a form `importsOf` does not know.
     for (const file of FILES) {
       const text = code(readFileSync(path.join(SRC, file), "utf8"))
-      expect(IMPORTS.filter(({ from }) => from === file).length, file).toBe([...text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'`]\.{1,2}\//g)].length)
+      expect(IMPORTS.filter(({ from }) => from === file).length, file).toBe([...text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'`](?:\.{1,2}\/|@ts-lean\/translate["'`/])/g)].length)
     }
   })
 
@@ -145,6 +150,7 @@ describe("the layers of the translator (ADR-EL-026)", () => {
     ["names.ts", 'import "./program.ts"', "types"],
     ["scope.ts", 'type E = import("./expr.ts").Emitted', "expressions"],
     ["effect.ts", 'import type { Run } from "./model-run/run.ts"', "run"],
+    ["names.ts", 'import { translate } from "@ts-lean/translate"', "module"],
   ])("a planted import of %s against the layers is found: %s", (from, source, layer) => {
     expect(wrongWay(planted(from, source))).toEqual([expect.stringMatching(new RegExp(`^${from} .*\\(${layer}\\)$`))])
   })
