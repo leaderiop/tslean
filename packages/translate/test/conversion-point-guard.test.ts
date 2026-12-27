@@ -266,6 +266,8 @@ const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   // two functions of one Lean type take their arguments in the same way.
   "expr/type-relations.ts": ["restMarks"],
   "expr/absentable.ts": ["NARROW_FAIL"],
+  // T-P6-308: a `!` inside an optional chain fails where the value is absent.
+  "expr/assume-cast.ts": ["NARROW_FAIL"],
   "expr/call.ts": ["NARROW_FAIL"],
   // T-P6-262: a function of the module, from the type it declares to the one it is read at (`widening`).
   "expr/claims.ts": ["applyConversion", "conversion"],

@@ -120,6 +120,8 @@ export const truthy = (g: Fn | undefined, n: number): number => (g ? g(n) : -3)
 export const truthyPresent = (n: number): number => truthy(dbl, n)
 export const truthyAbsent = (n: number): number => truthy(undefined, n)
 export const andCall = (g: Fn | undefined, n: number): number | undefined => g && g(n)
+export const andPresent = (n: number): number | undefined => andCall(dbl, n)
+export const andAbsent = (n: number): number | undefined => andCall(undefined, n)
 
 // ---- a record argument that needs widening: the unwrapped callee's parameter type is the target ---------------------------
 // The argument is fresh (a `Wide` built at the call): `g`'s body is not in the program, so handing it a record another name

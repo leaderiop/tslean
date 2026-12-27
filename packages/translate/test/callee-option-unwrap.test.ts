@@ -67,6 +67,8 @@ const ROWS: readonly Row[] = [
   ...[3, 0].flatMap((n) => [{ fn: "nullPresent", args: [n] }, { fn: "nullAbsent", args: [n] }, { fn: "aliasPresent", args: [n] }, { fn: "aliasAbsent", args: [n] }]),
   // narrowing shapes
   ...[3, 0].flatMap((n) => [{ fn: "earlyPresent", args: [n] }, { fn: "earlyAbsent", args: [n] }, { fn: "nePresent", args: [n] }, { fn: "neAbsent", args: [n] }, { fn: "truthyPresent", args: [n] }, { fn: "truthyAbsent", args: [n] }]),
+  // `g && g(n)`: the absent callee is the value (T-P6-334)
+  ...[3, 0].flatMap((n) => [{ fn: "andPresent", args: [n] }, { fn: "andAbsent", args: [n] }]),
   // a local initialised by a conditional, a lambda parameter, a callee passed on
   ...[3, -3].map((n) => ({ fn: "localCond", args: [n] })),
   { fn: "lambdaParam", args: [3] },
@@ -136,7 +138,7 @@ const ROWS: readonly Row[] = [
 ]
 
 /** The entry points whose Lean result is `Option JsNum`. */
-const OPTIONAL_RESULT = new Set(["optPresent", "optAbsent", "optNullPresent", "optNullAbsent", "optOptSome", "optOptNone", "optOptAbsent", "optLocalPresent"])
+const OPTIONAL_RESULT = new Set(["optPresent", "optAbsent", "optNullPresent", "optNullAbsent", "optOptSome", "optOptNone", "optOptAbsent", "optLocalPresent", "andPresent", "andAbsent"])
 
 function run(f: Fn, args: readonly unknown[]): { readonly threw: true; readonly value: unknown } | { readonly value: unknown } {
   try {
@@ -204,10 +206,8 @@ describe("a call whose callee has an Option type unwraps it with the narrowing u
         continue
       }
       expect({ name, extraction: o.status }).toEqual({ name, extraction: "extracted" })
-      // `andCall` (`g && g(n)`) is the `&&` refusal of T-FLOW-03, unrelated to the callee.
       const t = translation.declarations.get(o.decl)
-      if (name === "andCall") expect(t).toMatchObject({ status: "refused", code: "TSL-E500" })
-      else expect({ name, translation: t?.status }).toEqual({ name, translation: "emitted" })
+      expect({ name, translation: t?.status }).toEqual({ name, translation: "emitted" })
     }
     // A callee that is not a name is refused at the front, never an ill-typed call: a function-typed field (`o.g(n)`,
     // `o.g?.(n)`, `o.a?.b?.(n)`) is TSL-E214 (T-CHK-42), a call result (`m.get(k)?.(n)`) TSL-E213.
