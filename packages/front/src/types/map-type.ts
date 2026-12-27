@@ -1280,6 +1280,26 @@ export function discriminantOf(
   return { discriminant: tagField === undefined ? undefined : { tagField, tags: qualifying.get(tagField)! }, failures }
 }
 
+/** A field of an intersection, with the checker's type of the property it is from. */
+interface MergedField {
+  readonly field: TsirField
+  readonly type: CheckerType
+}
+
+/** The value of an intersection is of every member, so the strictest field holds: a required one, then an optional one that is never a
+ * present `undefined`. */
+const freedom = (field: TsirField): number => (!field.optional ? 0 : field.admitsUndefined !== true ? 1 : 2)
+
+/** Of two fields of one name whose types differ, the one whose every value is a value of the other: `true` of `boolean` and `true`
+ * (T-P6-438). `undefined` when there is none: neither type holds the other (`string & number`, `"a" | "b"` and `"b" | "c"`), or the
+ * narrower field may be absent where the other is not. */
+function narrowerField(ctx: TypeMapContext, a: MergedField, b: MergedField): MergedField | undefined {
+  const [toB, toA] = [certain(() => ctx.adapter.isAssignable(a.type, b.type)), certain(() => ctx.adapter.isAssignable(b.type, a.type))]
+  if (toA === toB) return undefined
+  const [narrow, wide] = toB === true ? [a, b] : [b, a]
+  return freedom(narrow.field) <= freedom(wide.field) ? narrow : undefined
+}
+
 export function mapIntersection(
   ctx: TypeMapContext,
   members: readonly CheckerType[],
@@ -1299,8 +1319,9 @@ export function mapIntersection(
   }
   // The checker refuses synthesized intersection handles ("empty type
   // handle"), so members are merged field-by-field: a property is optional
-  // only when optional in every member, and conflicting member types refuse.
-  const merged = new Map<string, TsirField>()
+  // only when optional in every member, and where the types of a field differ
+  // the narrower field holds (`narrowerField`).
+  const merged = new Map<string, MergedField>()
   for (const member of members) {
     for (const prop of certain(() => ctx.adapter.properties(member))) {
       const symbolKey = symbolKeyOf(ctx.adapter, prop)
@@ -1316,22 +1337,20 @@ export function mapIntersection(
       const field = recordField(ctx, fieldName, mapped, prop, propType)
       const existing = merged.get(fieldName)
       if (existing === undefined) {
-        merged.set(fieldName, field)
+        merged.set(fieldName, { field, type: propType })
         continue
       }
-      if (JSON.stringify(existing.type) !== JSON.stringify(mapped)) {
-        return typeDiagnostic(ctx, "TSL-E108", at, `conflicting types for property ${fieldName}`)
-      }
-      // The value is of every member, so the strictest field holds: a required one, then an optional one that is never a
-      // present `undefined`.
-      const freedom = (f: TsirField): number => (!f.optional ? 0 : f.admitsUndefined !== true ? 1 : 2)
-      merged.set(fieldName, freedom(field) < freedom(existing) ? field : existing)
+      const holds = JSON.stringify(existing.field.type) !== JSON.stringify(mapped)
+        ? narrowerField(ctx, existing, { field, type: propType })
+        : freedom(field) < freedom(existing.field) ? { field, type: propType } : existing
+      if (holds === undefined) return typeDiagnostic(ctx, "TSL-E108", at, `conflicting types for property ${fieldName}`)
+      merged.set(fieldName, holds)
     }
   }
   if (merged.size === 0) {
     return typeDiagnostic(ctx, "TSL-E108", at, "intersection has no mergeable properties")
   }
-  const fields = [...merged.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  const fields = [...merged.values()].map(({ field }) => field).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
   // Asked of the merged field (T-P6-147): one member that requires it makes it the object's own.
   const inherited = fields.map((field) => inheritedFieldRefusal(ctx, field, at, "")).find((refusal) => refusal !== undefined)
   if (inherited !== undefined) return inherited
