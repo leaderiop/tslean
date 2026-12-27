@@ -104,3 +104,27 @@ export const onlyMap = (xs: readonly string[]): readonly boolean[] => xs.map((x)
 export const onlyFilter = (xs: readonly number[]): readonly number[] => xs.filter((x) => strIn(x))
 export const onlySome = (xs: readonly number[]): boolean => xs.some((x) => strIn(x))
 export const keptBeside = (xs: readonly number[]): readonly (() => number)[] => { const fs: (() => number)[] = []; fs.push(() => xs.length); return fs }
+
+/* The function that is kept reads by key (T-P6-432). */
+type Read = (d: Dict) => number
+const reads = (d: Dict): number => d["x"] ?? 0
+export const readPush = (): readonly Read[] => { const fs: Read[] = []; fs.push((d) => d["x"] ?? 0); return fs }
+export const readUnshift = (): readonly Read[] => { const fs: Read[] = []; fs.unshift((d) => d["x"] ?? 0); return fs }
+export const readSplice = (): readonly Read[] => { const fs: Read[] = []; fs.splice(0, 0, (d) => d["x"] ?? 0); return fs }
+export const readMapSet = (): ReadonlyMap<string, Read> => { const m = new Map<string, Read>(); m.set("a", (d) => d["x"] ?? 0); return m }
+export const readConcat = (fs: readonly Read[]): readonly Read[] => fs.concat((d: Dict) => d["x"] ?? 0)
+export const readWith = (fs: readonly Read[]): readonly Read[] => fs.with(0, (d) => d["x"] ?? 0)
+export const readArrayOf = (): readonly Read[] => Array.of<Read>((d) => d["x"] ?? 0)
+export const readSeed = (xs: readonly number[]): Read => xs.reduce<Read>((f) => f, (d) => d["x"] ?? 0)
+export const readNamed = (): readonly Read[] => { const fs: Read[] = []; fs.push(reads); return fs }
+export const readSucceed = (): Effect.Effect<Read> => Effect.succeed((d: Dict) => d["x"] ?? 0)
+export const readFail = (): Effect.Effect<never, Read> => Effect.fail((d: Dict) => d["x"] ?? 0)
+export const readSucceedNamed = (): Effect.Effect<Read> => Effect.succeed(reads)
+export const readFailNamed = (): Effect.Effect<never, Read> => Effect.fail(reads)
+export const readSyncResult = (): Effect.Effect<Read> => Effect.sync((): Read => (d) => d["x"] ?? 0)
+export const readEffectMapResult = (): Effect.Effect<Read> => Effect.map(Effect.succeed(1), (): Read => (d) => d["x"] ?? 0)
+export const onlyEffectMap = (n: number): Effect.Effect<number> => Effect.map(Effect.succeed<Dict>({ y: n }), (d) => d["x"] ?? 0)
+export const onlyEffectMapNamed = (n: number): Effect.Effect<number> => Effect.map(Effect.succeed<Dict>({ y: n }), reads)
+export const onlyFlatMap = (n: number): Effect.Effect<number> => Effect.flatMap(Effect.succeed<Dict>({ y: n }), (d) => Effect.succeed(d["x"] ?? 0))
+const failing = (d: Dict): Effect.Effect<number, Dict> => Effect.fail(d)
+export const onlyCatch = (n: number): Effect.Effect<number> => Effect.catch(failing({ y: n }), (d) => Effect.succeed(d["x"] ?? 0))

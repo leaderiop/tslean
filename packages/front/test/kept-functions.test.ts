@@ -85,28 +85,45 @@ describe("a function that something keeps, and an object without a prototype (T-
   })
 })
 
-/** What `name` gives, and the one function in it. */
-const kept = (name: string): ((o: object) => boolean) => {
-  const given = (input as unknown as Record<string, (xs: readonly number[]) => unknown>)[name]!(name === "askConcat" || name === "askWith" ? ([() => true] as never) : [1])
+/** What `name` gives, and the last function in it. */
+const kept = <A>(name: string): ((o: object) => A) => {
+  const [takesList, before] = [/Concat$|With$/.test(name), () => true]
+  const answer = (input as unknown as Record<string, (xs: unknown) => unknown>)[name]!(takesList ? [before] : [1])
+  const given = Effect.isEffect(answer) ? Effect.runSync(Effect.catch(answer as Effect.Effect<unknown, unknown>, (failure) => Effect.succeed(failure))) : answer
   const all = given instanceof Map ? [...(given as ReadonlyMap<string, unknown>).values()] : Array.isArray(given) ? (given as readonly unknown[]) : [given]
-  return all.at(-1) as (o: object) => boolean
+  return all.at(-1) as (o: object) => A
 }
+const NONE = (): object => Object.create(null) as object
+const FROM = (): object => Object.create({ x: 5 }) as object
 
-describe("a function that something keeps, and an object from outside (T-P6-421, T-P6-440)", () => {
+describe("a function that something keeps, and an object from outside (T-P6-421, T-P6-432, T-P6-440)", () => {
   const entries = async (name: string): Promise<readonly (readonly [string, string])[]> => {
     const { program, outcomes: found } = await extracted(name)
     expect(found.filter((o) => o.status === "refused")).toEqual([])
-    return program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith(PROTOTYPE_PREFIX)).map((a) => [a.id, /ASSUMED\): (.*) can get to the `in` at/.exec(a.note)![1]!])
+    return program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith(PROTOTYPE_PREFIX)).map((a) => [a.id, /ASSUMED\): (.* can get to .*?) at input/.exec(a.note.replaceAll(`${name}/`, ""))![1]!])
   }
+  const IN = "the parameter `d` can get to the `in`"
+  const KEY = "the parameter `d` can get to the read by key"
   it.each(["askPush", "askUnshift", "askSplice", "askMapSet", "askConcat", "askWith", "askArrayOf", "askSeed", "askMapResult"])("%s: an entry for what the caller hands to it, and Node breaks it", async (name) => {
-    expect(await entries(name)).toEqual([[`${PROTOTYPE_PREFIX}${name}.1`, "the parameter `d`"]])
-    expect([kept(name)({}), kept(name)(Object.create(null) as object)]).toEqual([true, false])
+    expect(await entries(name)).toEqual([[`${PROTOTYPE_PREFIX}${name}.1`, IN]])
+    expect([kept(name)({}), kept(name)(NONE())]).toEqual([true, false])
+  })
+  it.each([
+    ...["readPush", "readUnshift", "readSplice", "readMapSet", "readConcat", "readWith", "readArrayOf", "readSeed"],
+    ...["readSucceed", "readFail", "readSyncResult", "readEffectMapResult"],
+  ])("%s: an entry for what the caller hands to it, and Node breaks it by a key of the prototype", async (name) => {
+    expect(await entries(name)).toEqual([[`${PROTOTYPE_PREFIX}${name}.1`, KEY]])
+    expect([kept(name)({}), kept(name)(NONE()), kept(name)(FROM())]).toEqual([0, 0, 5])
   })
   it("askNamed: the entry is of the function that is kept", async () => {
-    expect(await entries("askNamed")).toEqual([[`${PROTOTYPE_PREFIX}asks.1`, "the parameter `d`"]])
-    expect([kept("askNamed")({}), kept("askNamed")(Object.create(null) as object)]).toEqual([true, false])
+    expect(await entries("askNamed")).toEqual([[`${PROTOTYPE_PREFIX}asks.1`, IN]])
+    expect([kept("askNamed")({}), kept("askNamed")(NONE())]).toEqual([true, false])
   })
-  it.each(["onlyMap", "onlyFilter", "onlySome", "keptBeside"])("%s: no entry", async (name) => {
+  it.each(["readNamed", "readSucceedNamed", "readFailNamed"])("%s: the entry is of the function that is kept", async (name) => {
+    expect(await entries(name)).toEqual([[`${PROTOTYPE_PREFIX}reads.1`, KEY]])
+    expect([kept(name)({}), kept(name)(FROM())]).toEqual([0, 5])
+  })
+  it.each(["onlyMap", "onlyFilter", "onlySome", "keptBeside", "onlyEffectMap", "onlyEffectMapNamed", "onlyFlatMap", "onlyCatch"])("%s: no entry", async (name) => {
     expect(await entries(name)).toEqual([])
   })
 })
