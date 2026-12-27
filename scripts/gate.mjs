@@ -13,9 +13,11 @@
  * The result of each check is kept with the tree it judged, in the git directory of the worktree (`tsl-gate/`, its output beside
  * it) and the processor time it took. A second call runs only the checks that are missing or red, or whose result a change since then can affect.
  *
- * `--merge` refuses when a check is missing, red or out of date, when `main` has gained anything but changes of the plan, and when
- * the task is not `done`. It rebases over changes of the plan and runs the quick checks that read them again. Then, under the lock
- * of PROTOCOL §5: the merge (fast-forward only), both trackers, their commit, `--check-trackers`.
+ * `--merge` refuses when a check is missing, red or out of date, and when the task is not `done`. When `main` has gained commits it
+ * rebases over them and runs again what they can affect: the quick checks that read the plan, or after code the gate on the merged
+ * tree (T-P6-437), with exit code 1 when that is red. What lands is always a tree the gate has judged. A person rebases when there is a
+ * conflict, when `main` changed the packages to install, and when both sides changed a file no rule knows. Then, under the lock of
+ * PROTOCOL §5: the merge (fast-forward only), both trackers, their commit, `--check-trackers`.
  *
  * The stress part of the front suite, when `heavy.mjs --parts` lets the merge go without it, is started and left running. Wait for it
  * (`--wait`) before the worktree is removed: a red one is a red main.
@@ -49,8 +51,9 @@ const seconds = (ms) => `${Math.round(ms / 1000)} s`
 function options() {
   const flag = { type: "boolean", default: false }
   try {
-    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, help: flag } })
+    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, round: { type: "string" }, help: flag } })
     if ([values.list, values.merge, values.wait, values.stress].filter(Boolean).length > 1) throw new Error("--list, --merge and --wait are three commands")
+    if (values.round !== undefined && !(values.merge && /^[1-5]$/.test(values.round))) throw new Error("--round is what --merge gives its next round")
     return values
   } catch (error) {
     console.error(`gate: ${error.message}; node scripts/gate.mjs --help`)
@@ -255,19 +258,25 @@ function describe(jobs, now) {
 }
 
 async function gate(values) {
-  const main = git(root, "rev-parse", "main")
   if (!values.list) {
     requireCommitted()
-    refuseBehind(main)
+    refuseBehind(git(root, "rev-parse", "main"))
   }
-  const base = git(root, "merge-base", main, "HEAD")
+  const ok = await judge(values)
+  process.exitCode = ok ? 0 : 1
+}
+
+/** Runs the checks of the change that are not green on the tree of now, or lists them. True when none is red. */
+async function judge(values) {
+  const base = git(root, "merge-base", "main", "HEAD")
   const { paths, jobs } = checksOf(base, tasksOf(values), values)
   if (paths.length === 0) refuse("no change to main")
   const unknown = unknownPaths(paths)
   if (unknown.length > 0) say(`no rule knows ${unknown.join(", ")}: every check runs`)
   if (values.list) {
     describe(jobs, treeNow())
-    return leftToTheSentinel(paths, jobs).forEach(say)
+    leftToTheSentinel(paths, jobs).forEach(say)
+    return true
   }
   const states = jobs.map((job) => ({ job, ...known(job, treeNow()) }))
   const busy = states.filter(({ job, state }) => state === "running" && !job.later)
@@ -282,7 +291,7 @@ async function gate(values) {
   const ok = await runAll(open.filter(({ later }) => !later))
   say(ok ? `GREEN: ${jobs.length} checks on tree ${treeNow().slice(0, 9)}` : "RED: a check above is red, and the later ones did not run")
   if (ok) leftToTheSentinel(paths, jobs).forEach(say)
-  process.exitCode = ok ? 0 : 1
+  return ok
 }
 
 // --- the merge -------------------------------------------------------------
@@ -305,22 +314,63 @@ async function requireGreen(base, tasks, values) {
   if (!(await runAll(again))) refuse("red on the plan as it is now")
 }
 
+/** What `pnpm install` reads: after a change of it the worktree has the wrong packages. */
+const asksForInstall = (file) => /(?:^|\/)(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.pnpmfile\.cjs)$/.test(file)
+const MAX_ROUNDS = 5
+
+/**
+ * `main` has gained code (T-P6-437): rebases, and lets the gate of the rebased tree, which may be another one, judge and merge it. Resolves to its exit
+ * code. The branch stays as it was when this refuses.
+ */
+async function followMain(main, gained, tasks, values, round) {
+  const base = git(root, "merge-base", main, "HEAD")
+  if (round === MAX_ROUNDS) refuse(`main gained code ${MAX_ROUNDS} times while the gate ran: try again`)
+  const install = gained.filter(asksForInstall)
+  if (install.length > 0) refuse(`main changed ${install.join(", ")}: rebase, run pnpm install, then the gate`)
+  const both = [changedPaths(base, treeNow()), changedPaths(base, main)].map((paths) => unknownPaths(paths))
+  if (both.every((unknown) => unknown.length > 0)) refuse(`this branch changed ${both[0].join(", ")} and main ${both[1].join(", ")}, which no rule knows: rebase, look at them together, then run the gate`)
+  if (known(STRESS, treeNow()).state === "running") {
+    say("the stress part of the front suite reads this worktree: the rebase waits for its end")
+    while (known(STRESS, treeNow()).state === "running") await setTimeout(2000)
+  }
+  await requireGreen(base, tasks, values)
+  rebaseOnto(main)
+  say(`main has gained ${gained.length} file(s) outside the plan (${gained.slice(0, 3).join(", ")}${gained.length > 3 ? "…" : ""}): rebased, and the gate runs again on what they can affect`)
+  const args = [...tasks.flatMap((task) => ["--task", task]), ...(values["whole-front"] ? ["--whole-front"] : [])]
+  const child = spawn(process.execPath, [import.meta.filename, "--merge", "--round", String(round + 1), ...args], { cwd: root, stdio: ["ignore", "inherit", "inherit"], detached: true })
+  running.add(child)
+  return new Promise((resolve, reject) => child.on("error", reject).on("exit", (code) => resolve(code ?? 1)))
+}
+
+function rebaseOnto(main) {
+  const rebase = spawnSync("git", ["rebase", main], { cwd: root, encoding: "utf8" })
+  if (rebase.status === 0) return
+  spawnSync("git", ["rebase", "--abort"], { cwd: root })
+  refuse(`the rebase over main has a conflict: ${rebase.stderr.trim()}`)
+}
+
 async function merge(values) {
   const tasks = tasksOf(values)
   const task = tasks.join(", ")
   const primary = primaryCheckout(root)
   if (path.resolve(primary) === path.resolve(root)) refuse("this is the primary checkout: run it in the worktree of the branch")
-  for (let round = 1; ; round++) {
+  const first = Number(values.round ?? 1)
+  if (first > 1 && !(await judge(values))) {
+    say(`NOT MERGED: red on top of ${git(root, "merge-base", "main", "HEAD").slice(0, 9)}, the branch is rebased onto it`)
+    process.exitCode = 1
+    return
+  }
+  for (let round = first; ; round++) {
     requireCommitted()
     tasks.forEach(requireDone)
     const main = git(root, "rev-parse", "main")
-    refuseBehind(main)
+    const gained = codeOnMain(main)
+    if (gained.length > 0) {
+      process.exitCode = await followMain(main, gained, tasks, values, round)
+      return
+    }
     if (git(root, "merge-base", main, "HEAD") !== main) {
-      const rebase = spawnSync("git", ["rebase", main], { cwd: root, encoding: "utf8" })
-      if (rebase.status !== 0) {
-        spawnSync("git", ["rebase", "--abort"], { cwd: root })
-        refuse(`the rebase over the changes of the plan has a conflict: ${rebase.stderr.trim()}`)
-      }
+      rebaseOnto(main)
       tasks.forEach(requireDone)
     }
     await requireGreen(main, tasks, values)
@@ -341,7 +391,7 @@ async function merge(values) {
       return true
     })
     if (merged) return say(`MERGED ${task} as ${head.slice(0, 9)}`)
-    if (round === 5) refuse("main moved five times in a row: try again")
+    if (round >= MAX_ROUNDS) refuse(`main moved ${MAX_ROUNDS} times in a row: try again`)
     say("main moved: once more")
   }
 }

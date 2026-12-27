@@ -223,7 +223,7 @@ const put = (dir: string, file: string, text: string): void => {
 
 /**
  * Each fake check notes its name in `ran.txt` beside the repositories, and is red while the file `red-<name>` is there. Only the rows that
- * look at the time put the file `slow` there: then `a` and `b` last, `a` leaves a child, and the build uses a second of the processor.
+ * look at the time put the file `slow` there, and `hold-<name>` keeps a check running: then `a` and `b` last, `a` leaves a child, and the build uses a second of the processor.
  */
 const FAKE = `
 import { spawn } from "node:child_process"
@@ -234,6 +234,7 @@ if (slow && name === "a") spawn(process.execPath, ["-e", "setTimeout(() => fs.ap
 appendFileSync(process.env.GATE_NOTES + "/ran.txt", "start " + name + "\\n")
 console.log("output of " + name)
 if (slow && name === "lean-build") while (process.cpuUsage().user < 1_000_000) for (let i = 0; i < 1e6; i++);
+while (existsSync(process.env.GATE_NOTES + "/hold-" + name)) await new Promise((done) => setTimeout(done, 50))
 if (slow || !["a", "b", "lean-build"].includes(name)) await new Promise((done) => setTimeout(done, Number(ms)))
 appendFileSync(process.env.GATE_NOTES + "/ran.txt", "end " + name + "\\n")
 process.exit(existsSync(process.env.GATE_NOTES + "/red-" + name) ? 1 : 0)
@@ -568,8 +569,6 @@ describe("node scripts/gate.mjs --merge (T-P6-385)", { timeout: 120_000 }, () =>
 
   /** Each row makes one thing wrong after a green gate; nothing may reach main. */
   it.each<[string, (made: World) => void, RegExp]>([
-    ["main gained code", ({ primary, commit }) => commit(primary, { "b/x": "1" }), /main has gained 1 file/],
-    ["main gained code beside a plan commit", ({ primary, commit }) => [commit(primary, { "b/x": "1" }), commit(primary, { ".plan/a.md": "1" })], /main has gained 1 file/],
     ["the tree is another one", ({ work, commit }) => commit(work, { "a/x": "2" }), /not judged[^]*stale a: since then a\/x/],
     ["the tree asks for one more check", ({ work, commit }) => commit(work, { "b/x": "2" }), /missing b: never run here/],
     ["an edit is not committed", ({ work }) => writeFileSync(path.join(work, "a/x"), "2"), /commit first/],
@@ -635,7 +634,7 @@ describe("node scripts/gate.mjs --merge (T-P6-385)", { timeout: 120_000 }, () =>
     expect(git(primary, "rev-parse", "main~2")).toBe(theirs)
   })
 
-  it("waits for a lock it did not make and leaves it alone; code that reached main meanwhile refuses the merge", async () => {
+  it("waits for a lock it did not make and leaves it alone; code that reached main meanwhile is judged with the branch", async () => {
     const { primary, start, gate, commit } = world({ "a/x": "1", ...DONE })
     gate()
     const lock = path.join(primary, ".git/tsl-main.lock")
@@ -648,8 +647,114 @@ describe("node scripts/gate.mjs --merge (T-P6-385)", { timeout: 120_000 }, () =>
     expect(readFileSync(path.join(lock, "owner"), "utf8")).toBe("other")
     const theirs = commit(primary, { "b/x": "1" })
     rmSync(lock, { recursive: true })
-    expect(await ended).toBe(3)
-    expect(git(primary, "rev-parse", "main")).toBe(theirs)
+    expect(await ended).toBe(0)
+    expect(git(primary, "rev-parse", "main~2")).toBe(theirs)
     expect(existsSync(lock)).toBe(false)
+  })
+})
+
+describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { timeout: 120_000 }, () => {
+  /** A branch that is done and green, and main with these files more. */
+  const behind = (theirs: Record<string, string>, mine: Record<string, string> = { "a/x": "1" }) => {
+    const made = world({ ...mine, ...DONE })
+    expect(made.gate().status).toBe(0)
+    made.ran()
+    return { ...made, head: git(made.work, "rev-parse", "HEAD"), theirs: made.commit(made.primary, theirs) }
+  }
+  const checks = (lines: string[]): string[] => started(lines).sort()
+
+  it("rebases, runs again what the code of main can affect and nothing else, and merges", () => {
+    const one = behind({ "b/x": "1", ".plan/a.md": "1" })
+    const first = one.gate("--merge")
+    expect(first).toEqual({ status: 0, out: expect.stringMatching(/main has gained 1 file\(s\) outside the plan \(b\/x\): rebased[^]*kept {3}a \(green\)[^]*MERGED T-P0-01/) })
+    expect(checks(one.ran())).toEqual(["plan", "slow-quick"])
+    expect(git(one.primary, "rev-parse", "main~2")).toBe(one.theirs)
+    const other = behind({ "shared/x": "1" })
+    expect(other.gate("--merge").status).toBe(0)
+    expect(checks(other.ran())).toEqual(["a", "plan", "slow-quick"])
+  })
+  it("red on the merged tree: exit 1, nothing reaches main, and the next --merge does not forget it", () => {
+    const { dir, primary, gate, ran, theirs } = behind({ "shared/x": "1" })
+    writeFileSync(path.join(dir, "red-a"), "")
+    expect(gate("--merge")).toEqual({ status: 1, out: expect.stringContaining(`NOT MERGED: red on top of ${theirs.slice(0, 9)}`) })
+    expect(git(primary, "rev-parse", "main")).toBe(theirs)
+    ran()
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringContaining("red a: ") })
+    expect(ran()).toEqual([])
+  })
+
+  it.each<[string, Record<string, string>, Record<string, string>, RegExp]>([
+    ["both changed one place", { "a/x": "2" }, { "a/x": "1" }, /conflict/],
+    ["both changed a file no rule knows", { "odd/x": "1" }, { "odder/y": "1" }, /this branch changed odder\/y and main odd\/x, which no rule knows/],
+    ["main changed the packages to install", { "a/package.json": "{}" }, { "a/x": "1" }, /main changed a\/package\.json: rebase, run pnpm install/],
+  ])("leaves the branch as it was and main alone when %s", (_title, theirs, mine, message) => {
+    const made = behind(theirs, mine)
+    expect(made.gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(message) })
+    expect(git(made.work, "rev-parse", "HEAD")).toBe(made.head)
+    expect(git(made.work, "status", "--porcelain")).toBe("")
+    expect(git(made.primary, "rev-parse", "main")).toBe(made.theirs)
+    expect(made.ran()).toEqual([])
+  })
+  it("a file no rule knows on one side only: every check of the change runs on the merged tree", () => {
+    const { gate, ran } = behind({ "odd/x": "1" }, { "a/x": "1", "b/x": "1" })
+    expect(gate("--merge").status).toBe(0)
+    expect(checks(ran())).toEqual(["a", "b", "lean-build", "plan", "slow-quick"])
+  })
+  it("a branch that was not green before is not rebased", () => {
+    const { work, gate, ran, commit } = behind({ "b/x": "1" })
+    const head = commit(work, { "a/x": "2" })
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(/not judged[^]*stale a: since then a\/x/) })
+    expect(git(work, "rev-parse", "HEAD")).toBe(head)
+    expect(ran()).toEqual([])
+  })
+  it("main gains code again while the second gate runs: another round; the fifth is the last", async () => {
+    const { dir, primary, start, ran, commit } = behind({ "shared/x": "1" })
+    const notes = path.join(dir, "ran.txt")
+    writeFileSync(path.join(dir, "hold-a"), "")
+    const child = start("--merge")
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    await until(() => existsSync(notes) && readFileSync(notes, "utf8").includes("start a\n"))
+    const theirs = commit(primary, { "b/x": "1" })
+    rmSync(path.join(dir, "hold-a"))
+    expect(await ended).toBe(0)
+    expect(git(primary, "rev-parse", "main~2")).toBe(theirs)
+    expect(checks(ran())).toEqual(["a", "plan", "plan", "slow-quick", "slow-quick"])
+    const late = behind({ "b/x": "1" })
+    expect(late.gate("--merge", "--round", "5")).toEqual({ status: 3, out: expect.stringContaining("main gained code 5 times") })
+    expect(late.gate("--merge", "--round", "6").status).toBe(2)
+    expect(late.gate("--round", "2").status).toBe(2)
+  })
+  it("the gate of the merged tree judges it, not the one the branch had", () => {
+    const { gate } = behind({ "scripts/gate.mjs": `${readFileSync(path.join(ROOT, "scripts/gate.mjs"), "utf8")}\nconsole.log("the gate of main")\n` })
+    expect(gate("--merge")).toEqual({ status: 0, out: expect.stringContaining("the gate of main") })
+  })
+  it("ending it ends the gate of the merged tree, and nothing is merged", async () => {
+    const { dir, primary, start, theirs } = behind({ "shared/x": "1" })
+    const notes = path.join(dir, "ran.txt")
+    writeFileSync(path.join(dir, "hold-a"), "")
+    const child = start("--merge")
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    await until(() => existsSync(notes) && readFileSync(notes, "utf8").includes("start a\n"))
+    child.kill("SIGTERM")
+    expect(await ended).toBe(143)
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    rmSync(path.join(dir, "hold-a"))
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    expect(readFileSync(notes, "utf8")).not.toContain("end a")
+    expect(git(primary, "rev-parse", "main")).toBe(theirs)
+  })
+  it("the stress part that still reads the worktree ends before the rebase, and a red one stops it", async () => {
+    const { dir, primary, work, gate, start, commit } = world({ "front/x": "1", ...DONE })
+    for (const file of ["first-is-enough", "hold-stress", "red-stress"]) writeFileSync(path.join(dir, file), "")
+    expect(gate().status).toBe(0)
+    const head = git(work, "rev-parse", "HEAD")
+    const theirs = commit(primary, { "b/x": "1" })
+    const child = start("--merge")
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+    expect([child.exitCode, git(work, "rev-parse", "HEAD")]).toEqual([null, head])
+    rmSync(path.join(dir, "hold-stress"))
+    expect(await ended).toBe(3)
+    expect([git(work, "rev-parse", "HEAD"), git(primary, "rev-parse", "main")]).toEqual([head, theirs])
   })
 })
