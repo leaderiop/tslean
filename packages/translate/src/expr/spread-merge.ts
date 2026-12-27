@@ -1,5 +1,5 @@
-import { pushAll } from "@ts-lean/tsir"
-import type { ObjectSource, TsirExpr } from "@ts-lean/tsir"
+import { fieldValueType, pushAll } from "@ts-lean/tsir"
+import type { ObjectSource, TsirExpr, TsirTag } from "@ts-lean/tsir"
 import { spreadPresentAt, spreadReadAt } from "../convert.ts"
 import { arg, bindMonadic, conditionalBinding, recordTerm, render, tyOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
@@ -8,12 +8,13 @@ import type { LeanDoc } from "../leandoc.ts"
 import { projName } from "../names.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
-import { recordDecl, tupleOf } from "./declared-types.ts"
+import { fieldNames, recordDecl, tupleOf } from "./declared-types.ts"
 import type { RecordDecl } from "./declared-types.ts"
-import { FLAT_CHAIN_MIN, JOIN_RUN, flatChains } from "./flat-chains.ts"
+import { FLAT_CHAIN_MIN, JOIN_RUN, flatChains, writesLocal } from "./flat-chains.ts"
 import { requireField } from "./held.ts"
 import { mergedTag } from "./tags.ts"
 import type { GivenField, MergeItem } from "./tags.ts"
+import { tupleProjection } from "./tuple.ts"
 import { recordTags } from "./type-relations.ts"
 
 /* Object literals with several sources. */
@@ -23,6 +24,13 @@ import { recordTags } from "./type-relations.ts"
 type Supplier =
   | { readonly k: "props"; readonly doc: LeanDoc }
   | { readonly k: "spread"; readonly read: () => string; readonly source: RecordDecl["fields"][number] }
+
+/** From how many ways through its conditionals a literal is emitted with each conditional once ({@link emitConditionals}), and not as one
+ * literal for each way. Those with fewer keep the text they had. */
+const MERGE_WAYS_MIN = 9
+
+/** The ways through the conditionals of `sources`. */
+const waysThrough = (sources: readonly ObjectSource[]): number => sources.reduce((ways, s) => (s.k === "when" ? ways * (waysThrough(s.then) + waysThrough(s.else)) : ways), 1)
 
 /** `spreadMerge` (CCR-EL-142): an object literal with several sources, decided
  * key by key, later source wins (ECMA-262 §13.2.5.5 CopyDataProperties order).
@@ -37,7 +45,10 @@ type Supplier =
  *
  * Bindings keep JS evaluation order. A `when` (the spread of a conditional)
  * splits the rest of the literal in two: each branch emits the remaining
- * sources itself, so a fallible term of the untaken branch never runs. */
+ * sources itself, so a fallible term of the untaken branch never runs. A literal
+ * with many ways through its conditionals has each of them once
+ * ({@link emitConditionals}), unless one gives the tag of the record, which is
+ * checked on each way. */
 export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>, ctx: DeclarationScope): Emission {
   const target = recordDecl(expr.type, ctx)
   if (target === undefined) throw new Error("ts-lean internal error: spreadMerge needs a record type (the front lowers an object literal only at a declared record type)")
@@ -85,37 +96,39 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
     return raw(`(${lets.map((l) => `${l}; `).join("")}${recordTerm(assigns, type)})`)
   }
 
+  /** A source that is no conditional, emitted: its lines go to `bindings`, and the `let` of a spread value to `lets`, unless there are
+   * already `named` of them. */
+  const emitSource = (source: Exclude<ObjectSource, { readonly k: "when" }>, bindings: string[], lets: string[], named: number): MergeItem => {
+    if (source.k === "props") {
+      const fields = new Map<string, GivenField>()
+      for (const f of source.fields) {
+        const e = ctx.emit.expr(f.value, ctx)
+        pushAll(bindings, e.bindings)
+        fields.set(f.name, { ...f, doc: e.doc })
+      }
+      return { k: "props", fields }
+    }
+    const decl = recordDecl(source.value.type, ctx)
+    if (decl === undefined && tupleOf(source.value.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
+    if (decl === undefined) throw new Error("ts-lean internal error: spreadMerge spread of a non-record (the front refuses a spread of anything but a declared record, TSL-E103/E104/E106/E216; a tuple is refused above)")
+    const e = ctx.emit.expr(source.value, ctx, { lands: false })
+    const term = arg(e.doc)
+    pushAll(bindings, e.bindings)
+    if (e.doc.k === "ident") return { k: "spread", name: render(e.doc), decl, value: source.value, term }
+    // Each `let` holds the ones after it: past this many, a source is read where it is used (T-P6-234). It is a pure term.
+    if (flatChains.enabled && named >= JOIN_RUN) return { k: "spread", name: term, decl, value: source.value, term }
+    const name = ctx.names.fresh("spread")
+    lets.push(`let ${name} := ${render(e.doc)}`)
+    return { k: "spread", name, decl, value: source.value, term }
+  }
+
   const emitFrom = (sources: readonly ObjectSource[], done: readonly MergeItem[], doneLets: readonly string[]): Emission => {
     const bindings: string[] = []
     const items = [...done]
     const lets = [...doneLets]
     for (const [index, source] of sources.entries()) {
-      if (source.k === "props") {
-        const fields = new Map<string, GivenField>()
-        for (const f of source.fields) {
-          const e = ctx.emit.expr(f.value, ctx)
-          pushAll(bindings, e.bindings)
-          fields.set(f.name, { ...f, doc: e.doc })
-        }
-        items.push({ k: "props", fields })
-      } else if (source.k === "spread") {
-        const decl = recordDecl(source.value.type, ctx)
-        if (decl === undefined && tupleOf(source.value.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
-        if (decl === undefined) throw new Error("ts-lean internal error: spreadMerge spread of a non-record (the front refuses a spread of anything but a declared record, TSL-E103/E104/E106/E216; a tuple is refused above)")
-        const e = ctx.emit.expr(source.value, ctx, { lands: false })
-        const term = arg(e.doc)
-        pushAll(bindings, e.bindings)
-        if (e.doc.k === "ident") {
-          items.push({ k: "spread", name: render(e.doc), decl, value: source.value, term })
-        } else if (flatChains.enabled && lets.length >= JOIN_RUN) {
-          // Each `let` holds the ones after it: past this many, a source is read where it is used (T-P6-234). It is a pure term.
-          items.push({ k: "spread", name: term, decl, value: source.value, term })
-        } else {
-          const name = ctx.names.fresh("spread")
-          lets.push(`let ${name} := ${render(e.doc)}`)
-          items.push({ k: "spread", name, decl, value: source.value, term })
-        }
-      } else {
+      if (source.k !== "when") items.push(emitSource(source, bindings, lets, lets.length))
+      else {
         const test = ctx.emit.expr(source.test, ctx)
         pushAll(bindings, test.bindings)
         const rest = sources.slice(index + 1)
@@ -134,5 +147,163 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
     return { bindings: [...bindings, ...checks], doc: mergeTerm(items, lets) }
   }
 
-  return emitFrom(expr.sources, [], [])
+  const tags = recordTags(expr.type, ctx)
+  if (waysThrough(expr.sources) < MERGE_WAYS_MIN || expr.sources.some((source) => source.k === "when" && [...tags.keys()].some((name) => mayGive(source, name, ctx)))) return emitFrom(expr.sources, [], [])
+  return emitConditionals(expr.sources, target, type, emitSource, [...tags], ctx)
+}
+
+/** May `source` give the key `name`? */
+const mayGive = (source: ObjectSource, name: string, ctx: DeclarationScope): boolean =>
+  source.k === "props" ? source.fields.some((f) => f.name === name)
+  : source.k === "spread" ? fieldNames(source.value.type, ctx).has(name)
+  : [...source.then, ...source.else].some((s) => mayGive(s, name, ctx))
+
+/** The sources of a literal, or of a branch of a conditional in it, emitted: the lines of all of them, and the `let`s of the spread values. */
+interface Sources {
+  readonly items: readonly (MergeItem | Conditional)[]
+  readonly bindings: readonly string[]
+  readonly lets: readonly string[]
+}
+
+/** The spread of a conditional, emitted: the lines after the first `at` of the ones around it run after it. */
+interface Conditional {
+  readonly k: "when"
+  readonly test: LeanDoc
+  readonly then: Sources
+  readonly else: Sources
+  readonly at: number
+}
+
+/** What sources give a slot: its value, or, where they do not `always` give one, the option of it. */
+interface Given {
+  readonly always: boolean
+  readonly text: string
+}
+
+type Slot = RecordDecl["fields"][number]
+
+/** An object literal whose conditionals are each emitted once (T-P6-274). A conditional gives each slot an option of its value, `none`
+ * where the branch taken has no such key, and the value of the slot is the last one given.
+ *
+ * A conditional whose branches have lines is one `if` that runs those of the branch taken and returns what it gives. So is one before
+ * lines that write a local, which it may read. Any other is a term at each slot it gives. A source that a later one always
+ * replaces is not read. */
+function emitConditionals(
+  sources: readonly ObjectSource[],
+  target: RecordDecl,
+  type: string,
+  emitSource: (source: Exclude<ObjectSource, { readonly k: "when" }>, bindings: string[], lets: string[], named: number) => MergeItem,
+  tags: readonly (readonly [string, TsirTag])[],
+  ctx: DeclarationScope,
+): Emission {
+  const typeOf = (slot: Slot): string => tyOf(fieldValueType(slot), ctx)
+  let named = 0
+  const emitted = (list: readonly ObjectSource[]): Sources => {
+    const bindings: string[] = []
+    const lets: string[] = []
+    const items = list.map((source): MergeItem | Conditional => {
+      if (source.k !== "when") {
+        const before = lets.length
+        const item = emitSource(source, bindings, lets, named)
+        named += lets.length - before
+        return item
+      }
+      const test = ctx.emit.expr(source.test, ctx)
+      pushAll(bindings, test.bindings)
+      return { k: "when", test: test.doc, then: emitted(source.then), else: emitted(source.else), at: bindings.length }
+    })
+    return { items, bindings, lets }
+  }
+
+  const always = (item: MergeItem | Conditional, slot: Slot): boolean => {
+    if (item.k === "props") return item.fields.has(slot.name)
+    if (item.k === "spread") return item.decl.fields.some((f) => f.name === slot.name && !f.optional)
+    return [item.then, item.else].every((branch) => branch.items.some((i) => always(i, slot)))
+  }
+  const gives = (item: MergeItem | Conditional, slot: Slot): boolean => {
+    if (item.k === "props") return item.fields.has(slot.name)
+    if (item.k === "spread") return item.decl.fields.some((f) => f.name === slot.name)
+    return [item.then, item.else].some((branch) => branch.items.some((i) => gives(i, slot)))
+  }
+  const hasLines = (all: Sources): boolean => all.bindings.length > 0 || all.items.some((i) => i.k === "when" && (hasLines(i.then) || hasLines(i.else)))
+
+  const writes = (all: Sources): boolean => writesLocal(all.bindings) || all.items.some((i) => i.k === "when" && (writes(i.then) || writes(i.else)))
+
+  /** The last of `given`, in the order of the sources, that is there. Only the first one may be there always: what is before that is not
+   * read. */
+  const last = (given: readonly Given[], slot: Slot): Given => {
+    const base = given[0]!.always ? given[0] : undefined
+    const options = given.slice(base === undefined ? 0 : 1).map((g) => g.text).reverse()
+    if (base !== undefined && options.length === 0) return base
+    const found = options.length === 1 ? options[0]! : `(_root_.List.findSome? (fun (o : _root_.Option ${typeOf(slot)}) => o) [${options.join(", ")}])`
+    return base === undefined ? { always: false, text: found } : { always: true, text: `(_root_.Option.getD ${found} ${base.text})` }
+  }
+
+  const plain = (item: MergeItem, slot: Slot): Given => {
+    if (item.k === "props") return { always: true, text: arg(item.fields.get(slot.name)!.doc) }
+    const source = item.decl.fields.find((f) => f.name === slot.name)!
+    requireField(item.value, slot.name, ctx)
+    const read = `${item.name}.${projName(slot.name)}`
+    if (!source.optional) return { always: true, text: spreadReadAt(read, source, slot, ctx) }
+    const present = spreadPresentAt(read, source, slot, ctx)
+    return { always: false, text: slot.optional ? `(_root_.Option.map _root_.Option.some ${present})` : present }
+  }
+
+  const option = (given: Given | undefined): string => (given === undefined ? "none" : given.always ? `(some ${given.text})` : given.text)
+
+  /** What `all` gives the slots `wanted`, the lines it takes, and the `let`s they are read under. */
+  const resolved = (all: Sources, wanted: readonly Slot[]): { readonly lines: readonly string[]; readonly lets: readonly string[]; readonly given: ReadonlyMap<Slot, Given> } => {
+    // From the last source to the first: the slots that no later one always gives, and whether it is one `if` of lines.
+    const asked = new Map<MergeItem | Conditional, { readonly slots: readonly Slot[]; readonly runs: boolean }>()
+    let open = wanted
+    // Does a line after it write a local?
+    let later = false
+    for (const item of [...all.items].reverse()) {
+      if (item.k === "when") later ||= writesLocal(all.bindings.slice(item.at))
+      const runs = item.k === "when" && (later || hasLines(item.then) || hasLines(item.else))
+      asked.set(item, { slots: open.filter((slot) => gives(item, slot)), runs })
+      open = open.filter((slot) => !always(item, slot))
+      later ||= item.k === "when" && (writes(item.then) || writes(item.else))
+    }
+    const lines: string[] = []
+    const lets = [...all.lets]
+    const found = new Map<Slot, Given[]>(wanted.map((slot) => [slot, []]))
+    let done = 0
+    for (const item of all.items) {
+      const { slots, runs } = asked.get(item)!
+      if (item.k !== "when") {
+        for (const slot of slots) found.get(slot)!.push(plain(item, slot))
+        continue
+      }
+      const [a, b] = [resolved(item.then, slots), resolved(item.else, slots)]
+      const both = slots.map((slot) => always(item, slot))
+      const parts = (branch: typeof a): readonly string[] => slots.map((slot, i) => (both[i]! ? branch.given.get(slot)!.text : option(branch.given.get(slot))))
+      const [inThen, inElse] = [parts(a), parts(b)]
+      if (!runs) {
+        pushAll(lets, [...a.lets, ...b.lets])
+        slots.forEach((slot, i) => found.get(slot)!.push({ always: both[i]!, text: arg(paren(leanIf(item.test, raw(inThen[i]!), raw(inElse[i]!)))) }))
+        continue
+      }
+      pushAll(lines, all.bindings.slice(done, item.at))
+      done = item.at
+      const bound = slots.length === 0 ? { binding: "let _ ← ", name: "_" } : bindMonadic("given", "", ctx)
+      const types = slots.length === 0 ? "Unit" : slots.map((slot, i) => (both[i]! ? typeOf(slot) : `_root_.Option ${typeOf(slot)}`)).join(" × ")
+      const branch = (of: typeof a, values: readonly string[]): string[] => [...of.lines, ...of.lets, `pure (${values.length === 1 ? values[0]! : `(${values.join(", ")})`} : ${types})`]
+      pushAll(lines, conditionalBinding(bound, render(item.test), branch(a, inThen), branch(b, inElse)))
+      slots.forEach((slot, i) => found.get(slot)!.push({ always: both[i]!, text: tupleProjection(bound.name, i, slots.length) }))
+    }
+    pushAll(lines, all.bindings.slice(done))
+    return { lines, lets, given: new Map([...found].flatMap(([slot, given]) => (given.length === 0 ? [] : [[slot, last(given, slot)] as const]))) }
+  }
+
+  const all = emitted(sources)
+  const { lines, lets, given } = resolved(all, target.fields)
+  const checks = tags.flatMap(([name, tag]) => mergedTag(all.items.filter((i): i is MergeItem => i.k !== "when"), name, tag, ctx))
+  const assigns = target.fields.map((slot) => {
+    const value = given.get(slot)
+    if (value?.always === true) return { name: projName(slot.name), value: value.text }
+    if (!slot.optional) throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has no source that always gives it (the checker rejects an object literal that misses a required property)`)
+    return { name: projName(slot.name), value: value === undefined ? "none" : `(_root_.Option.getD ${value.text} none)` }
+  })
+  return { bindings: [...lines, ...checks], doc: raw(`(${lets.map((l) => `${l}; `).join("")}${recordTerm(assigns, type)})`) }
 }
