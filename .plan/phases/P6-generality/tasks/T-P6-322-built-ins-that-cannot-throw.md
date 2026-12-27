@@ -3,12 +3,12 @@ id: T-P6-322
 title: "A modelled built-in counts as one that may throw anything: `out.push(x)` beside a `throw`, and `toFixed` inside a `try`, are refused (TSL-E240, TSL-E239)"
 phase: P6
 lane: front
-status: claimed
+status: blocked
 owner: obj-O9
 claimed_at: 2026-12-27T03:06:48+01:00
 size: M
 priority: normal
-depends_on: []
+depends_on: [T-P6-277]
 human_gate: null
 touches:
   - "packages/cli/test/fixtures/lean/project-external-hypothesis.scenario.json"
@@ -117,3 +117,7 @@ What each built-in can throw is a fact of its catalogue row, taken from the stan
 ### 2026-12-27T09:53Z · obj-O9 · claimed → claimed
 - Did: takes the task over from wf200-impl-T-P6-322, which a usage limit stopped and which does not come back. Branch `tsl/T-P6-322-built-ins-that-cannot-throw` at dffd43da1 is kept, with its worktree.
 - Next: rebase onto `main` (T-P6-361, T-P6-360, T-P6-372 moved the modules), finish the evidence, review.
+
+### 2026-12-27T11:07Z · obj-O9 · claimed → blocked
+- Why: the Lean text of four corpus modules and the TSIR of five change, so the outside pin `.reports/tsl/drt/pr.json` (check-step 80-drt-pr) and the mutation report `.reports/tsl/drt/mutation.json` (check-step 86, D-22) are stale. T-P6-277 is active, holds both and has them regenerated on its branch (PROTOCOL §6.3 c, D-22 M2).
+- Unblocking condition: T-P6-277 `done`. Then rebase and run the generators. The code is finished and can be reviewed now: the handoff entry is on the branch.
