@@ -162,6 +162,10 @@ Cases:
 
 Found on the way (one line each: the program, what happens, what should happen):
 
+- A recursive function that is called in the callback or the generator of an Effect value (`const loop = (n: number): Effect.Effect<number> => n <= 0 ? Effect.succeed(0) : Effect.flatMap(Effect.succeed(n - 1), (x) => loop(x))`) made Lean reject the module; refused TSL-E500 since T-P6-358. It should be emitted: an Effect value is in no order that knows the function inside it.
+- A recursive function given to an optional callback parameter (`f?: Step`), in a record (`{ step: f }`) or in a list is refused TSL-E500 since T-P6-358 (Lean rejected the module). A lemma for a callback in `some` and in the field of a record would accept the first two.
+- A recursive function that gives itself a function which calls it (`sums(n - 1, (a) => sums(n - 2, (b) => k(a + b)))`, continuations) is refused TSL-E500 since T-P6-358 (Lean rejected the module): it is monotone only together with its own lemma.
+
 ## O7 — No slow programs
 
 **Done when:** The time of a translation grows with the size of the program, not with the number of paths through it.

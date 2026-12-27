@@ -11,12 +11,15 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "lean/TsLean/Tests/Loop.lean"
+  - "packages/translate/src/lean-tokens.ts"
+  - "packages/translate/test/name-capture.test.ts"
+  - "tests/import-layers-translate.test.ts"
   - "lean/TsLean/Monotone.lean"
   - "lean/TsLean/Loop.lean"
   - "lean/TsLean/Backward.lean"
   - "lean/TsLean/Array.lean"
   - "lean/TsLean.lean"
-  - "packages/translate/src/funs.ts"
   - "packages/translate/src/monotone.ts"
   - "packages/translate/src/translation.ts"
   - "packages/translate/test/recursive-function-given-to-another.test.ts"
@@ -69,3 +72,6 @@ const down = (n: number): number => (n <= 0 ? 0 : app(down, n - 1))
 
 ### 2026-12-27T11:03Z · obj-O6 · amend
 - `touches`: the lemma command is a module of the library (Monotone.lean) and the order lemmas of Loop, Backward and Array hold in any universe; funs.ts is shared with T-P6-262 (only the result of emitFunction: the names of the parameters), translation.ts too (T-P6-262 edits one line of translate)
+
+### 2026-12-27T12:10Z · obj-O6 · amend
+- `touches`: `funs.ts` is not edited after all, it is T-P6-262's alone. The lemma is a macro and no elaborator, because the axiom audit refuses one; for that a carrying `try` says itself that its lift is monotone (`Loop.lean`, and three `#guard`s of its test name the class). A new source file has a layer; the new word `tsl_monotone` is a token.
