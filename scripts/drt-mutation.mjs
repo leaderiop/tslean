@@ -236,6 +236,18 @@ def nullishAsOr [TsLean.Logic.Nullish β α] [Falsy α] (l : β) (r : Unit → �
 def findMRightToLeft (p : α → JsResult ε Bool) (xs : List α) : JsResult ε (Option α) :=
   TsLean.Array.findM p xs.reverse
 
+/-- \`includes\` of \`unknown\` values that never finds NaN (SameValueZero finds it). -/
+def unknownIncludesNoNaN (xs : List TsLean.Unknown) (v : TsLean.Unknown) : JsResult ε Bool :=
+  match v with
+  | .num .nan => pure false
+  | _ => TsLean.Unknown.includes xs v
+
+/-- \`includes\` of \`unknown\` values that takes \`null\` for \`undefined\`. -/
+def unknownIncludesNullish (xs : List TsLean.Unknown) (v : TsLean.Unknown) : JsResult ε Bool :=
+  match v with
+  | .undef => pure (xs.any (fun x => TsLean.Unknown.isUndef x || TsLean.Unknown.isNull x))
+  | _ => TsLean.Unknown.includes xs v
+
 /-- A number \`===\` emitted as \`!==\`. -/
 def strictNe (a b : JsNum) : JsResult ε Bool := do
   let r ← TsLean.JsNum.strictEq a b
@@ -255,6 +267,9 @@ export const MODEL_MUTANTS = [
   { op: "slice-off-by-one", target: "TsLean.Array.slice", replacement: "TsLeanCorpus.Mutant.sliceOffByOne", bug: "slice end bound off by one" },
   { op: "includes-strict-nan", target: "TsLean.Array.sameValueZeroNumM", replacement: "TsLeanCorpus.Mutant.sameValueZeroStrict", bug: "includes with strict NaN equality instead of SameValueZero" },
   { op: "nullish-as-or", target: "TsLean.Logic.nullish", replacement: "TsLeanCorpus.Mutant.nullishAsOr", bug: "?? lowered like || (a present falsy left operand replaced)" },
+  // T-P6-412: two defects of a value typed `unknown` that a first generator did not see in 5,800 cases.
+  { op: "unknown-includes-no-nan", target: "TsLean.Unknown.includes", replacement: "TsLeanCorpus.Mutant.unknownIncludesNoNaN", bug: "includes of unknown values with strict NaN equality" },
+  { op: "unknown-includes-nullish", target: "TsLean.Unknown.includes", replacement: "TsLeanCorpus.Mutant.unknownIncludesNullish", bug: "includes of unknown values takes null for undefined" },
   { op: "find-right-to-left", target: "TsLean.Array.findM", replacement: "TsLeanCorpus.Mutant.findMRightToLeft", bug: "left-to-right evaluation reordered: find scans from the right" },
 ]
 

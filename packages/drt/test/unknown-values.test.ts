@@ -91,10 +91,20 @@ describe("the generator of a value typed `unknown` (T-P6-412)", () => {
     const lists = fc.sample(argumentsArbitrary([UNKNOWN_TYPE, UNKNOWN_TYPE], codec), { seed: SEED, numRuns: RUNS }).filter(([xs]) => Array.isArray(xs) && xs.some((e) => e === null || typeof e !== "object"))
     expect(lists.filter(([xs, x]) => (xs as readonly unknown[]).includes(x)).length / lists.length).toBeGreaterThan(0.1)
   })
+
+  it.each<readonly [string, (xs: readonly unknown[], x: unknown) => boolean]>([
+    ["NaN is in the list", (xs, x) => Number.isNaN(x) && xs.includes(x)],
+    ["undefined, and only null in the list", (xs, x) => x === undefined && xs.includes(null) && !xs.includes(undefined)],
+    ["null, and only undefined in the list", (xs, x) => x === null && xs.includes(undefined) && !xs.includes(null)],
+    ["a number in the list, and its text asked for", (xs, x) => typeof x === "string" && !xs.includes(x) && xs.some((e) => typeof e === "number" && String(e) === x)],
+  ])("a list and a value that a wrong comparison confuses: %s", (_name, is) => {
+    const cases = fc.sample(argumentsArbitrary([UNKNOWN_TYPE, UNKNOWN_TYPE], codec), { seed: SEED, numRuns: 5800 })
+    expect(cases.filter(([xs, x]) => Array.isArray(xs) && is(xs, x)).length).toBeGreaterThan(3)
+  })
 })
 
 describe("a string of the case becomes a way into one of its values", () => {
-  const read = (over: Partial<KeyTie>): KeyTie => ({ target: 0, holder: 0, picks: [0, 0, 0], end: "own", pick: 0, ...over })
+  const read = (over: Partial<KeyTie>): KeyTie => ({ target: 0, holder: 0, picks: [0, 0, 0], end: "own", pick: 0, again: false, ...over })
   const VALUE = { a: { b: { c: 1 } }, d: 2 }
   const of = (r: KeyTie, literals?: LiteralPools, value: unknown = VALUE): unknown => correlateKeys([value, "zz"], [UNKNOWN_TYPE, STR], codec, [r], literals)[1]
 
@@ -115,6 +125,23 @@ describe("a string of the case becomes a way into one of its values", () => {
     expect(of(read({ end: "literal", picks: [1] }), pools)).toBe("d.*")
     expect(of(read({ end: "literal" }), { ...pools, strings: [] })).toBe("*")
     expect(of(read({ end: "literal" }), { ...pools, compared: [] })).toBe("a.b.c")
+  })
+
+  it("a name past the end of a way, where the module has a separator", () => {
+    expect(of(read({ end: "missing", target: 1 }), pools)).toBe("a.b.c._")
+    expect(of(read({ end: "missing", target: 1 }))).toBe("a_")
+  })
+
+  it("two strings that share the start of a way, the second with a literal at its end", () => {
+    const strings: TsirType = { k: "array", elem: STR, readonly: true } as TsirType
+    const both = (again: Partial<KeyTie>, literals = pools): unknown => correlateKeys([VALUE, ["p", "q"]], [UNKNOWN_TYPE, strings], codec, [read({}), read({ again: true, ...again })], literals)[1]
+    expect(both({ pick: 0 })).toEqual(["a.b.c", "*"])
+    expect(both({ pick: 1 })).toEqual(["a.b.c", "a.*"])
+    expect(both({ pick: 2 })).toEqual(["a.b.c", "a.b.*"])
+    // Without a literal, a way before it or a second string it is a read like any other.
+    expect(both({}, { ...pools, compared: [] })).toEqual(["a.b.c", "q"])
+    expect(of(read({ again: true }), pools)).toBe("a.b.c")
+    expect(correlateKeys([VALUE, "zz"], [UNKNOWN_TYPE, STR], codec, [read({}), read({ again: true, picks: [1] })], pools)[1]).toBe("d")
   })
 
   it("starts at the outermost object, or at any", () => {
@@ -144,5 +171,17 @@ describe("ties of a value typed `unknown`", () => {
     const [xs, x] = correlate([[{ a: 1 }], 5], [UNKNOWN_TYPE, UNKNOWN_TYPE], codec, [tie({ target: 4 })]) as [unknown[], unknown]
     expect(x).toEqual({ a: 1 })
     expect(x).not.toBe(xs[0])
+  })
+
+  it.each<readonly [unknown, 1 | -1, unknown]>([
+    [null, 1, undefined], [undefined, -1, null], [true, 1, 1], [false, 1, 0], [false, -1, true], [7, 1, 8], [7, -1, "7"], [Number.NaN, -1, "NaN"], ["7", 1, 7], ["a", 1, "a"], [[1], 1, [1]],
+  ])("a value next to %j (%i) is %j", (value, delta, expected) => {
+    expect(correlate([[value], 5], [UNKNOWN_TYPE, UNKNOWN_TYPE], codec, [tie({ delta })])).toEqual([[value], expected])
+  })
+
+  it("a list keeps its elements while the other value can take the copy", () => {
+    for (let target = 0; target < 12; target += 4) expect(correlate([[1, 2], 5], [UNKNOWN_TYPE, UNKNOWN_TYPE], codec, [tie({ target })])).toEqual([[1, 2], 1])
+    // One tie of four may take any place, the list too.
+    expect(correlate([[1], 5], [UNKNOWN_TYPE, UNKNOWN_TYPE], codec, [tie({ target: 3 })])).toEqual([1, 5])
   })
 })

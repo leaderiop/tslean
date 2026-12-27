@@ -428,20 +428,22 @@ function unknownKeyArb(b: Builder): fc.Arbitrary<string> {
 /** Values typed `unknown` (T-P6-412): what a caller may pass and the wire can carry, JSON or not. `undefined`, `null`, a boolean, a
  * number (NaN, the infinities, -0), a string, and `level` levels of lists and plain objects, empty ones too. What the model holds only
  * as `TsLean.Unknown.other` (a function, a symbol, a bigint, a `Date`, a `Map`, a class instance) has no encoding and is not drawn.
- * `objects` weighs the plain objects against 4 for the rest: more of them outside, where a function reads a name. */
+ * `objects` weighs the plain objects against 5 for the rest: more of them outside, where a function reads a name. */
 function unknownArb(level: number, b: Builder, objects = 6): fc.Arbitrary<unknown> {
   const leaf = fc.oneof(
     { weight: 1, arbitrary: fc.constant(undefined) },
     { weight: 1, arbitrary: fc.constant(null) },
     { weight: 1, arbitrary: fc.boolean() },
+    { weight: 1, arbitrary: fc.constant(Number.NaN) },
     { weight: 3, arbitrary: withPool(numberArb(), b.literals.numbers) },
     { weight: 3, arbitrary: withPool(stringArb(), b.literals.strings) },
   )
   if (level <= 0) return leaf
   const inner = unknownArb(level - 1, b, 3)
+  // Half the elements of a list are primitives: `includes` answers for no other.
   return fc.oneof(
     { weight: 2, arbitrary: leaf },
-    { weight: 2, arbitrary: fc.array(inner, { maxLength: b.maxLength }) },
+    { weight: 3, arbitrary: fc.array(fc.oneof({ weight: 1, arbitrary: leaf }, { weight: 2, arbitrary: inner }), { maxLength: b.maxLength }) },
     { weight: objects, arbitrary: plainObjectOf(unknownKeyArb(b), inner, b.maxLength) },
   )
 }
@@ -859,6 +861,20 @@ function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec
   return out
 }
 
+/** A list or an object that is not empty. */
+const holdsAny = (x: unknown): boolean => x !== null && typeof x === "object" && Object.keys(x).length > 0
+
+/** A value next to `v`, of another kind where there is one: `null` for `undefined` and back, 1 for "1" and `true`, a number ±1. What a
+ * comparison of two `unknown`s must keep apart (T-P6-412). */
+function nextTo(v: unknown, delta: -1 | 1): unknown {
+  if (v === null) return undefined
+  if (v === undefined) return null
+  if (typeof v === "boolean") return delta === 1 ? Number(v) : !v
+  if (typeof v === "number") return delta === 1 ? v + 1 : String(v)
+  if (typeof v === "string" && String(Number(v)) === v) return Number(v)
+  return structuredClone(v)
+}
+
 /** The `n`-th of `slots`; of the values typed `unknown`, three `n` of four pick among those at `level` only, if there are any. Most
  * values in one are deep in it, but a function reads it from the outside: `xs.includes(x)` meets the elements, a path starts at the root. */
 function nearest(slots: readonly Slot[], n: number, level: number): Slot {
@@ -883,11 +899,13 @@ export function correlate(args: readonly unknown[], params: readonly TsirType[],
     if (choices.length === 0) break
     const group = choices[tie.group % choices.length]!
     const targets = group.filter((s) => !s.pinned)
-    const target = nearest(targets, tie.target, 0)
+    // A value of `unknown` that holds others keeps them where another can take the copy: `xs.includes(x)` needs both.
+    const open = targets.filter((s) => s.level === 0 && !holdsAny(s.get()))
+    const target = nearest(open.length === 0 || tie.target % 4 === 3 ? targets : open, tie.target, 0)
     const others = group.filter((s) => s !== target)
     const source = nearest(others, tie.source, 1)
     const v = source.get()
-    const shifted = (): unknown => (typeof v === "number" ? (tie.delta === 0 ? v : v + tie.delta) : structuredClone(v))
+    const shifted = (): unknown => (tie.delta !== 0 && group[0]!.key === "unknown" ? nextTo(v, tie.delta) : typeof v === "number" ? (tie.delta === 0 ? v : v + tie.delta) : structuredClone(v))
     // A broadcast writes leaves only: overwriting nested structures in
     // sequence would detach the positions collected inside them.
     if (tie.all && group[0]!.leaf) {
@@ -898,7 +916,8 @@ export function correlate(args: readonly unknown[], params: readonly TsirType[],
 }
 
 /** One read of a case (T-P6-412): the `target`-th string of the case becomes the names on a way into one of its plain objects, `steps`
- * deep, a name being chosen by `picks`. `end` says what the last name is: the one on the way, one that is not there, or a literal the
+ * deep, a name being chosen by `picks`. With `again`, the next string shares the start of the way before and ends in a literal: `"a.b"` and
+ * `"a.*"`, two questions to one object. `end` says what the last name is: the one on the way, one that is not there, or a literal the
  * module compares with (`"*"`), after the first name of a path. */
 export interface KeyTie {
   readonly target: number
@@ -906,6 +925,7 @@ export interface KeyTie {
   readonly picks: readonly number[]
   readonly end: "own" | "missing" | "literal"
   readonly pick: number
+  readonly again: boolean
 }
 
 const keyTieArb: fc.Arbitrary<KeyTie> = fc.record({
@@ -914,6 +934,7 @@ const keyTieArb: fc.Arbitrary<KeyTie> = fc.record({
   picks: fc.array(fc.nat(), { minLength: 1, maxLength: 3 }),
   end: fc.oneof({ weight: 6, arbitrary: fc.constant("own" as const) }, { weight: 1, arbitrary: fc.constant("missing" as const) }, { weight: 2, arbitrary: fc.constant("literal" as const) }),
   pick: fc.nat(),
+  again: fc.boolean(),
 })
 
 /** The share (per 100 cases) of cases with at least one {@link KeyTie}, of a function that takes both a string and a value with keys
@@ -936,7 +957,13 @@ export function correlateKeys(args: readonly unknown[], params: readonly TsirTyp
   const lasts = (literals?.compared ?? []).filter((s) => s.length > 0)
   // A separator is an ASCII mark the module has as a literal and compares nothing with.
   const separators = (literals?.strings ?? []).filter((s) => isSeparator(s) && s <= "~" && !lasts.includes(s))
+  let before: { readonly names: readonly string[]; readonly target: number } | undefined
   for (const read of reads) {
+    if (read.again && before !== undefined && strings.length > 1 && before.names.length > 0 && lasts.length > 0) {
+      const { names, target } = before
+      strings[(target + 1) % strings.length]!.set([...names.slice(0, read.pick % names.length), lasts[read.holder % lasts.length]!].join(separators[0] ?? ""))
+      continue
+    }
     const separator = separators[read.pick % separators.length]
     let at = nearest(holders, read.holder, 0).get()
     const names: string[] = []
@@ -947,9 +974,11 @@ export function correlateKeys(args: readonly unknown[], params: readonly TsirTyp
       names.push(name)
       at = (at as Record<string, unknown>)[name]
     }
-    if (read.end === "missing") names[names.length - 1] += "_"
+    if (read.end === "missing" && separator !== undefined && read.target % 2 === 1) names.push("_")
+    else if (read.end === "missing") names[names.length - 1] += "_"
     if (read.end === "literal" && lasts.length > 0) names[separator === undefined ? 0 : Math.max(1, names.length - 1)] = lasts[read.pick % lasts.length]!
     strings[read.target % strings.length]!.set(names.join(separator ?? ""))
+    before = { names, target: read.target }
   }
   return value
 }

@@ -184,7 +184,9 @@ and `decUnknown` in `lean/TsLean/Oracle.lean`; the carrier is
 - Key order is part of the value, integer keys first, since `Object.keys`
   shows it.
 - `"toString" in v` is true of an object with `Object.prototype` and false of
-  one without a prototype, so only the first has the form (T-P6-421).
+  one without a prototype, so the codec gives only the first a form. A run does
+  not see the second: the copy that the runner's worker sends has
+  `Object.prototype` (§8.6, blind spots; T-P6-421).
 - The carrier has a value `other`, of which it knows the `typeof` tag only. No
   decoder makes one. The encoder writes
   `{variant: ["TsLean.Unknown.other", tag]}`, which Node never writes, so a
@@ -1256,7 +1258,11 @@ failure, §8.1):
   string from its caller almost never finds the key. In most cases of a
   declaration with both a value typed `unknown` and strings, a string outside
   that value takes the name of a key in it, or, where the module has a separator
-  as a literal, a path of such names.
+  as a literal, a path of such names. A second string may share the start of the
+  path and end in a literal the module compares with (`"a.b"` and `"a.*"`).
+- **Two values typed `unknown` (T-P6-412).** A tie between them copies one, or
+  writes the value next to it that a wrong comparison confuses: `null` for
+  `undefined` and back, `"1"` for 1.
 - **Correlated values (ties).** In 75 % of the cases, one to four ties are
   applied to a copy of the drawn arguments: a tie picks a group of
   positions of one type across all parameters, fields and elements (numbers
@@ -1331,7 +1337,8 @@ operand of `&&`/`||` dropped. Model mutants redirect every corpus reference
 of one `TsLean` definition to a buggy copy: number as `Nat` (subtraction,
 addition and negation saturating at 0, EV-04), code-point string order
 (EV-11), `Int.emod` for `%`, an off-by-one `slice` end, `includes` with
-strict NaN, `??` lowered like `||`, right-to-left `find`. The report
+strict NaN, `includes` of `unknown` values that misses NaN or takes `null` for
+`undefined`, `??` lowered like `||`, right-to-left `find`. The report
 `.reports/tsl/drt/mutation.json` (`tsl-drt-mutation/1`, no timings) states
 each mutant's status: `killed` (with the first divergence and the case
 index that found it), `survived`, `uncompared` (in the unmutated run no
