@@ -1,6 +1,6 @@
 import type { TslValue } from "@ts-lean/tsir"
 import type { Over, Theorem } from "../fixtures/false-theorems/theorems.ts"
-import { lean } from "./lean-probe.ts"
+import { lean, provedNames } from "./lean-probe.ts"
 import { emittedText, part, shownLean, shownNode, verdictOf } from "./unsound-programs.ts"
 import type { Extracted, LeanOutcome, NodeOutcome, Row } from "./unsound-programs.ts"
 
@@ -117,14 +117,6 @@ function statement(name: string, theorem: Theorem, f: string, over: Over | undef
   const applied = `(${f}${over === undefined ? "" : ` ${over.args}`} : ${RESULT})`
   const proof = theorem.proof.replaceAll("$f", () => f).replaceAll("$module", () => f.slice(0, f.lastIndexOf("."))).replaceAll("$claim", () => claimOf(theorem, "r"))
   return `theorem ${name} ${over?.binders ?? ""} : ${claimOf(theorem, `(run ${applied})`)} := ${proof}\n#print axioms ${name}`
-}
-
-/** The names that Lean proved from the standard axioms: a proof that breaks leaves `sorryAx`, and a statement that is no Lean
- * leaves no theorem. */
-export function provedNames(output: string): ReadonlySet<string> {
-  const standard = new Set(["propext", "Classical.choice", "Quot.sound"])
-  const proved = [...output.matchAll(/'([^']+)' (?:does not depend on any axioms|depends on axioms: \[([^\]]*)\])/g)]
-  return new Set(proved.filter((m) => (m[2] ?? "").split(",").every((a) => a.trim() === "" || standard.has(a.trim()))).map((m) => m[1]!))
 }
 
 export interface Case {

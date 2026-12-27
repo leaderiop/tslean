@@ -6,8 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome, Translation } from "../src/translation.ts"
 import { holdsVoid } from "../src/void-values.ts"
-import { provedNames } from "./support/false-theorems.ts"
-import { HEADER, REPO, lean } from "./support/lean-probe.ts"
+import { HEADER, REPO, lean, provedNames } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)

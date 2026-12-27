@@ -3,7 +3,7 @@ id: T-P6-262
 title: "A module function that a type predicate claims gives another result is called with its result unchecked, and Lean rejects the module"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: obj-O1
 claimed_at: 2026-12-27T02:50Z
 size: S
@@ -261,3 +261,12 @@ Tree judged: 8535f840a (edf0e3002 rebased onto 6bbcc8493, no conflict). F1 to F3
 - **Mutants.** 21, the nine survivors of the first look among them or their successors: 19 killed. Two (`mutable` in `#initsOf`, a function that is no literal in `#isClosed`) change no answer: another place refuses the program (three rows added, `readReassigned`, `readReassignedFunction`, `readFromRecord`).
 - Run: 15 files, 493 tests green with the repair (unsound-programs, false-theorems, both comparison tests among them).
 - Left for the last rebase: other recordings, spec revisions, compare-outputs, the gate.
+
+### 2026-12-27T16:00Z · obj-O1 · rebased onto T-P6-302, in-progress → review
+- **The train**: the commits up to aa9f366e4 are one commit on T-P6-302, which is on slice 3 of O5; the repair of the second look (294bb9b32) follows as it was. The conflicts were `element-narrowing.ts` (my message, the arguments of O5), two import lists, `isVariant` in `held-types.ts` (`tagOfRecord` of O5), the rows of `claimed-rest-parameter.test.ts` and the change rows of the specs. `spec/README.md` is 1.441, EL-COMP-005 1.47, EL-COMP-008 1.133, EL-COMP-009 1.40, EL-COMP-011 1.24, EL-COMP-013 1.31.
+- **`String.raw`**: a `void` as a substitution is refused, TSL-E500, in the call form (`readRaw`, a new row) and TSL-E206 in the template form, which is refused for any value. What was seen to be accepted ran on T-P6-322, which does not have this change.
+- **Correction of 14:10Z**: the theorem that is true for every `f` is not false; `a:function-input` covers it already. `JsVoid.of` stays: two `void`s are not provably equal.
+- **Three rules of the repository were red and are repaired**: `void-values.ts` walked TSIR as untyped JSON, and the walk is now `withChildren` of `program.ts`, the file for that; `provedNames` moves to `support/lean-probe.ts`, because `support/false-theorems.ts` starts the front end; `rest-params.test.ts` gave `nodeCall` a codec without `form`. The new DRT test is in `SPAWNING_TESTS`.
+- **Outputs** (`compare-outputs.mjs --base 460582eb9`): `39 of 636 programs changed (outcome 30, TSIR 13, Lean 26); 2 new, 0 gone`. Declarations that existed and changed: emitted → refused, 10 (`okFromVoid`, `voidFrom`, `voidPattern`, `v3`, `v4`, `v9`, `o4`, `o5`, `o6`, `voidCb`: each reads a `void`, which may be any value); refused → emitted, 15 (`ways-out-of-a-program` `s9`, the fourteen of `constant-false-tag-cast/dropped.ts`: a `void` is dropped); refused under another code, 19 (the declarations of `r3.ts` and `r8.ts` that read a `void`, seven of `claimed-rest-parameter/refused.ts`). The rest is new or moved source of the fixtures, the shapes whose member gives `JsVoid` for `Unit`, and messages. After the move of the walk: `0 of 636`.
+- Evidence: `npx tsc -p packages/tsconfig.json` → exit 0. 159 test files (the tests of the change, `unsound-programs`, `false-theorems`, `construct-coverage`, every `mutation-expr-s*`, `convert*`, `void*`, DRT, TSIR, verify) → 4491 passed, 8 failed: seven are the repairs above and of T-P6-302, repeated and green; the eighth is `vitest-projects` (d), two lines of `SPAWNING_TESTS` that come with T-P6-352. `ts-lean drt --profile pr` → PASS, 27604 cases, one blind spot more in the report. `ts-lean verify --gate` → pass. `gen-corpus-lean.mjs --check` → 158 files byte-identical.
+- Left: three right programs that are refused, under O8 of `.plan/OBJECTIVES.md`. The DRT mutants of the modules this task changes are repeated once the full report of T-P6-352 is on main. `pnpm check` is for the train (§9.2).

@@ -127,3 +127,11 @@ export const HEADER = (modules: readonly TsirModule[]): string => {
   const shapes = translation.files[`${translation.root}/Shapes.lean`] ?? ""
   return `import TsLean\nimport TsLean.Value\nopen TsLean\n${shapes.split("\n").filter((l) => !l.startsWith("import ")).join("\n")}\n${EXTERNALS}`
 }
+
+/** The names that Lean proved from the standard axioms: a proof that breaks leaves `sorryAx`, and a statement that is no Lean
+ * leaves no theorem. */
+export function provedNames(output: string): ReadonlySet<string> {
+  const standard = new Set(["propext", "Classical.choice", "Quot.sound"])
+  const proved = [...output.matchAll(/'([^']+)' (?:does not depend on any axioms|depends on axioms: \[([^\]]*)\])/g)]
+  return new Set(proved.filter((m) => (m[2] ?? "").split(",").every((a) => a.trim() === "" || standard.has(a.trim()))).map((m) => m[1]!))
+}

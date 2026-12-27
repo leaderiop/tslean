@@ -208,6 +208,18 @@ export function mentionedIds(value: unknown, out: Set<string> = new Set()): Set<
   return out
 }
 
+/** `node` with what `change` gives for each of its children, the fields `without` left out; `node` itself when nothing changes. */
+export function withChildren(node: object, without: ReadonlySet<string>, change: (child: unknown) => unknown): object {
+  const children = node as Readonly<Record<string, unknown>>
+  const changed: Record<string, unknown> = {}
+  for (const key of Object.keys(node)) {
+    if (without.has(key)) continue
+    const own = change(children[key])
+    if (own !== children[key]) changed[key] = own
+  }
+  return Object.keys(changed).length === 0 ? node : { ...node, ...changed }
+}
+
 /** The type declarations (`t:`) a TSIR type mentions, in the order it
  * mentions them. */
 export function referencedTypes(type: unknown): readonly string[] {

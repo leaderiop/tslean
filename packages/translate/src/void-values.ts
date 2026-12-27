@@ -1,6 +1,7 @@
 import { exprParts, typeTable, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
 import type { TsirConst, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { builtinCallOf, readsVoid } from "@ts-lean/tsir/builtins"
+import { withChildren } from "./program.ts"
 import { refuse } from "./refusal.ts"
 import type { TypeDecls } from "./types.ts"
 
@@ -153,40 +154,32 @@ class KnownVoids {
       const items = node.map((item: unknown) => this.#typed(item, inits))
       return items.every((item, i) => item === node[i]) ? node : (items as T)
     }
-    const changed: Record<string, unknown> = {}
-    for (const [key, value] of Object.entries(node)) {
-      if (NO_EXPRESSION.has(key)) continue
-      const own = this.#typed(value as unknown, inits)
-      if (own !== value) changed[key] = own
-    }
-    const at = { ...node, ...changed } as unknown as TsirExpr | TsirStmt
+    return this.#retypedAt(withChildren(node, NO_EXPRESSION, (child) => this.#typed(child, inits)) as unknown as TsirExpr | TsirStmt, inits) as unknown as T
+  }
+
+  /** `at`, whose parts are typed, with its own type. */
+  #retypedAt(at: TsirExpr | TsirStmt, inits: Inits): TsirExpr | TsirStmt {
     switch (at.k) {
       case "let": {
-        if (at.mutable || at.init === null || at.init === undefined) break
+        if (at.mutable || at.init === null || at.init === undefined) return at
         const type = this.#known(at.type, at.init, inits)
-        if (type !== at.type) Object.assign(changed, { type, init: this.#retyped(at.init, type) })
-        break
+        return type === at.type ? at : { ...at, type, init: this.#retyped(at.init, type) }
       }
       case "var": case "call": {
         const type = this.#known(at.type, at, inits)
-        if (type !== at.type) changed.type = type
-        break
+        return type === at.type ? at : { ...at, type }
       }
       case "libCall": case "extCall": {
         const type = this.#known(at.type, at, inits)
-        if (type !== at.type) changed.type = type
         // The library reads what a function it is given answers (`xs.some(() => noop())`).
         const args = at.args.map((arg) => this.#retyped(arg, this.#known(arg.type, arg, inits)))
-        if (args.some((arg, i) => arg !== at.args[i])) changed.args = args
-        break
+        return type === at.type && args.every((arg, i) => arg === at.args[i]) ? at : { ...at, type, args }
       }
-      case "cond": case "assumeCast": {
-        const type = this.#known(at.type, at, inits)
-        if (type !== at.type) return this.#retyped(at, type) as unknown as T
-        break
-      }
+      case "cond": case "assumeCast":
+        return this.#retyped(at, this.#known(at.type, at, inits))
+      default:
+        return at
     }
-    return Object.keys(changed).length === 0 ? node : { ...node, ...changed }
   }
 
   fn(fn: TsirFunction): TsirFunction {

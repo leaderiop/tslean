@@ -76,7 +76,7 @@ describe("the DRT runner passes one argument per parameter, and spreads a rest l
 })
 
 describe("the Node call of a case carries the rest flag of its function (T-CHK-25)", () => {
-  const codec = { decode: (a: unknown) => a } as unknown as Parameters<typeof nodeCall>[2]
+  const codec = { decode: (a: unknown) => a, form: (ty: unknown) => ({ form: ty }) } as unknown as Parameters<typeof nodeCall>[2]
   const numList = { k: "array", elem: { k: "num" }, readonly: false } as const
   const fn = (rest: boolean): DrtFunction => ({ key: "k", name: "sum", kind: "function", async: false, exported: true, params: [numList], result: { k: "num" }, throws: null, refused: null, ...(rest ? { rest: true } : {}) }) as unknown as DrtFunction
   const c = { index: 0, args: [[1, 2, 3]], request: "", illTyped: false, illTypedReason: null, outside: null } as unknown as DrtCase
