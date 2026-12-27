@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import os from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, pick, unknownPaths } from "../scripts/lib/gate-rules.mjs"
+import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, pick, testsNaming, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 
 /** T-P6-385: the table of the gate before a merge, and its runner on fake checks in repositories of their own. */
 
@@ -32,7 +32,7 @@ describe("the table (T-P6-385)", () => {
     for (const { name, when, reads, within, why } of CHECKS) {
       expect(why, name).not.toBe("")
       if (within !== undefined) expect(all, name).toContain(within)
-      for (const pattern of [...(when === ALWAYS ? [] : when), ...(Array.isArray(reads) ? reads : []), ...ALWAYS_IS_ENOUGH.filter((entry) => entry !== CONFIG_ROWS)] as string[]) {
+      for (const pattern of [...(when === ALWAYS ? [] : when.map((entry) => entry.replace(/^!/, ""))), ...(Array.isArray(reads) ? reads : []), ...ALWAYS_IS_ENOUGH.filter((entry) => entry !== CONFIG_ROWS)] as string[]) {
         expect(existsSync(path.join(ROOT, pattern.split("*")[0]!.replace(/[^/]*$/, (tail) => (pattern.includes("*") ? "" : tail)))), `${name}: ${pattern}`).toBe(true)
       }
     }
@@ -62,12 +62,18 @@ describe("the table (T-P6-385)", () => {
       const rows = CHECKS.filter(({ run }) => Array.isArray(run) && run.some((command) => command.includes(step)))
       expect(rows.length, step).toBe(1)
       const left = files.filter((file) => file !== "fixtures/README.md" && !pick([file]).some(({ check }) => check === rows[0]))
-      if (!["80-drt-pr", "81-lean-scenarios", "90-report-claims"].includes(step)) expect(left, step).toEqual([])
+      // Left to the sentinel but for a change of the foreign projects, of their census or of the proofs.
+      if (step.startsWith("88") || step.startsWith("89")) {
+        expect(left.filter((file) => !/^(?:packages\/\w+\/src|lean)\//.test(file)), step).toEqual([])
+        expect(rows[0]!.why, step).toContain("sentinel")
+        continue
+      }
+      if (step.startsWith("51")) expect(left, step).toEqual([])
       for (const file of left) {
-        expect(file, step).toMatch(/^packages\/(?:front|tsir|translate)\/src\//)
+        expect(file, step).toMatch(/^packages\/(?:front|translate)\/src\//)
         const run = pick([file]).flatMap(({ check }) => (Array.isArray(check.run) ? check.run.flat() : []))
         expect(run, file).toContain("74-corpus-lean")
-        if (!file.startsWith("packages/translate/")) expect(run, file).toContain("72-tsir-goldens")
+        if (file.startsWith("packages/front/")) expect(run, file).toContain("72-tsir-goldens")
       }
     }
   })
@@ -94,27 +100,48 @@ describe("the table (T-P6-385)", () => {
   })
 
   it("a pattern is the whole path: no other folder, no deeper one, no other character for a dot", () => {
-    for (const file of ["old/packages/front/src/a.ts", "tests/deep/a.test.ts", "tests/gate.test.tsx", "fixtures/READMEXmd", "packages/front/srcs/a.ts"]) expect(unknownPaths([file]), file).toEqual([file])
+    for (const file of ["old/packages/front/src/a.ts", "stryker.config.d/a.mjs", "tests-old/gate.test.ts", "fixtures/READMEXmd", "packages/front/srcs/a.ts"]) expect(unknownPaths([file]), file).toEqual([file])
   })
 
   it("a contained check does not run beside the one that contains it, and a check that starts Lean brings the build", () => {
-    expect(names("packages/translate/src/a.ts")).toEqual(expect.arrayContaining(["digest", "cli-pins", "lean-build"]))
-    const withCli = names("packages/translate/src/a.ts", "packages/cli/src/a.ts")
+    expect(names("packages/tsir/src/a.ts")).toEqual(expect.arrayContaining(["digest", "cli-pins", "lean-build"]))
+    const withCli = names("packages/tsir/src/a.ts", "packages/cli/src/a.ts")
     expect(withCli).toContain("cli-suite")
     expect(withCli).not.toContain("digest")
     expect(withCli).not.toContain("cli-pins")
-    expect(names("packages/smt/test/a.test.ts")).toEqual([...FIRST, "smt-suite"])
+    expect(names("packages/smt/test/a.ts")).toEqual([...FIRST, "smt-suite"])
   })
 
-  it("a changed test of tests/ runs alone; one that is gone, or that this profile leaves out, runs nothing", () => {
-    const of = (file: string): string[][] => {
-      const { check, paths } = pick([file]).find(({ check: { name } }) => name === "changed-tests")!
-      return (check.run as (change: { paths: string[]; task: string }) => string[][])({ paths, task: "T-X-1" })
+  const commandsOf = (name: string, ...files: string[]): string[][] => {
+    const { check, paths } = pick(files).find(({ check: { name: own } }) => own === name)!
+    return typeof check.run === "function" ? check.run({ paths, task: "T-X-1" }) : check.run
+  }
+
+  it("a changed test file of a package runs without the rest of its suite; one that is gone, or that this profile leaves out, runs nothing", () => {
+    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "lean-build", "cli-tests"])
+    expect(commandsOf("cli-tests", "packages/cli/test/report.test.ts", "packages/cli/test/gone.test.ts")[0]!.slice(-3)).toEqual(["vitest", "run", "packages/cli/test/report.test.ts"])
+    expect(commandsOf("cli-tests", "packages/cli/test/gone.test.ts")).toEqual([])
+    for (const other of ["packages/cli/test/support/x.ts", "packages/cli/test/fixtures/a/input.ts", "packages/cli/src/a.ts"]) {
+      const picked = names("packages/cli/test/report.test.ts", other)
+      expect(picked, other).toContain("cli-suite")
+      expect(picked, other).not.toContain("cli-tests")
     }
-    expect(of("tests/gate.test.ts")).toEqual([["node", "scripts/run-check.mjs", "--vitest-only", "tests/gate.test.ts"]])
-    expect(of("tests/gone.test.ts")).toEqual([])
-    expect(of("tests/mutation-runner.test.ts")).toEqual([])
-    expect(names("tests/gate.test.ts", "scripts/gate.mjs")).not.toContain("changed-tests")
+    expect(affecting(CHECKS.find(({ name }) => name === "cli-suite")!, ["packages/cli/test/report.test.ts"])).toHaveLength(1)
+  })
+
+  it("a changed script runs the tests that reach it: by its name, through an import, through a script that names it", () => {
+    const of = (...files: string[]): string[] => testsNaming(files)
+    expect(of("scripts/check-report-claims.mjs")).toEqual(expect.arrayContaining(["packages/cli/test/report.test.ts", "packages/cli/test/claims.test.ts"]))
+    expect(of("scripts/lib/check-slots.mjs")).toEqual(expect.arrayContaining(["tests/check-slots.test.ts", "tests/heavy-queue.test.ts", "tests/gate.test.ts"]))
+    // run-check.mjs names the reporter; no test does.
+    expect(of("scripts/lib/vitest-error-reporter.mjs")).toContain("tests/run-check.test.ts")
+    expect(of("tests/fixtures/mutation-policy/a/input.json")).toContain("tests/mutation-gate.test.ts")
+    expect(of("scripts/new.mjs")).toEqual(["tests/check-dod-table.test.ts", "tests/check-step-10-adapter.test.ts", "tests/longest-first-order.test.ts", "tests/pipe-11-lean-run.test.ts"])
+    const run = commandsOf("script-tests", "scripts/check-plan.mjs", "tests/mutation-runner.test.ts", "tests/check-slots.test.ts")[0]!
+    expect(run.slice(0, 3)).toEqual(["node", "scripts/run-check.mjs", "--vitest-only"])
+    expect(run).toEqual(expect.arrayContaining(["tests/check-plan.test.ts", "tests/check-slots.test.ts"]))
+    expect(run).not.toContain("tests/mutation-runner.test.ts")
+    expect(commandsOf("script-tests", "scripts/check-plan.mjs", "pnpm-lock.yaml")[0]!.at(-1)).toBe("tests/")
   })
 
   it("what makes a result old: a path of the row, a path nobody knows, but not a document of the plan", () => {
@@ -273,6 +300,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
   it("runs the quick checks, then the build of Lean, then the others side by side, and keeps what it judged", () => {
     const { gate, ran } = world({ "a/x": "1", "b/x": "1" })
     const first = gate()
+    expect(first.out).toMatch(/green {2}a {2}\d+ s, \d+ s of processor time\n/)
     expect(first.out).toMatch(/GREEN: 5 checks on tree [0-9a-f]{9}/)
     expect(first.status).toBe(0)
     const lines = ran()

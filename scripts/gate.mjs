@@ -11,7 +11,7 @@
  * committed, and rebased onto `main` when `main` has gained more than changes of the plan: a gate on another tree is wasted.
  *
  * The result of each check is kept with the tree it judged, in the git directory of the worktree (`tsl-gate/`, its output beside
- * it). A second call runs only the checks that are missing or red, or whose result a change since then can affect.
+ * it) and the processor time it took. A second call runs only the checks that are missing or red, or whose result a change since then can affect.
  *
  * `--merge` refuses when a check is missing, red or out of date, when `main` has gained anything but changes of the plan, and when
  * the task is not `done`. It rebases over changes of the plan and runs the quick checks that read them again. Then, under the lock
@@ -117,7 +117,7 @@ function known({ name, check, commands }, now) {
   }
   if (changed.length > 0) return { state: "stale", detail: `since then ${changed.slice(0, 2).join(", ")}${changed.length > 2 ? ` and ${changed.length - 2} more` : ""} changed`, changed }
   if (record.ok === null) return processStart(record.pid) === record.started ? { state: "running", detail: `pid ${record.pid}` } : { state: "missing", detail: "it was interrupted" }
-  return { state: record.ok ? "green" : "red", detail: `${seconds(record.ms)}, at ${record.commit.slice(0, 9)}, ${fileOf(name, "log")}` }
+  return { state: record.ok ? "green" : "red", detail: `${seconds(record.ms)}, ${Math.round(record.processor)} s of processor time, at ${record.commit.slice(0, 9)}, ${fileOf(name, "log")}` }
 }
 
 // --- which checks ----------------------------------------------------------
@@ -165,16 +165,24 @@ function environment() {
   return { ...process.env, TMPDIR: path.join(root, ".tmp"), TSL_PARTIAL_OK: "1" }
 }
 
+/** `sh` runs the command and writes last what it and its children used: two lines of `times`, the second for them, user and system. */
+const TIMED = '"$@"; code=$?; times; exit $code'
+function processorSeconds(log) {
+  const [user, system] = [...(readFileSync(log, "utf8").trimEnd().split("\n").at(-1) ?? "").matchAll(/(\d+)m([\d.]+)s/g)].map(([, minutes, rest]) => Number(minutes) * 60 + Number(rest))
+  return system === undefined ? 0 : user + system
+}
+
 async function runCheck({ name, check, commands }) {
   const started = Date.now()
   const record = { commands, tree: treeNow(), commit: git(root, "rev-parse", "HEAD"), ok: null, pid: process.pid, started: processStart(process.pid) }
   writeRecord(name, record)
   const log = openSync(fileOf(name, "log"), "w")
   let ok = true
+  let processor = 0
   for (const [program, ...args] of commands) {
     writeFileSync(log, `$ ${program} ${args.join(" ")}\n`)
     ok = await new Promise((resolve) => {
-      const child = spawn(program, args, { cwd: root, env: environment(), stdio: ["ignore", log, log], detached: true })
+      const child = spawn("sh", ["-c", TIMED, "sh", program, ...args], { cwd: root, env: environment(), stdio: ["ignore", log, log], detached: true })
       if (child.pid !== undefined) running.add(child)
       child.on("error", (error) => {
         running.delete(child)
@@ -186,6 +194,7 @@ async function runCheck({ name, check, commands }) {
         resolve(code === 0)
       })
     })
+    processor += processorSeconds(fileOf(name, "log"))
     if (!ok) break
   }
   closeSync(log)
@@ -193,9 +202,9 @@ async function runCheck({ name, check, commands }) {
   const edited = git(root, "status", "--porcelain", "-z", "--no-renames").split("\0").filter(Boolean).map((line) => line.slice(3))
   const moved = affecting(check, [...changedPaths(record.tree, treeNow()), ...edited]).length > 0
   if (moved) rmSync(fileOf(name, "json"), { force: true })
-  else writeRecord(name, { ...record, ok, ms: Date.now() - started })
+  else writeRecord(name, { ...record, ok, ms: Date.now() - started, processor })
   const verdict = moved ? "NO RESULT, the worktree changed while it ran" : ok ? "green" : "RED"
-  say(`${verdict}  ${name}  ${seconds(Date.now() - started)}${ok ? "" : `  ${fileOf(name, "log")}`}`)
+  say(`${verdict}  ${name}  ${seconds(Date.now() - started)}, ${Math.round(processor)} s of processor time${ok ? "" : `  ${fileOf(name, "log")}`}`)
   if (!ok) console.log(readFileSync(fileOf(name, "log"), "utf8").trimEnd().split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))
   return ok && !moved
 }
