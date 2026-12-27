@@ -392,8 +392,10 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     ["a file that is edited and put back", `  fs.readFileSync(${DEEP})`, () => put("packages/p/src/deep.ts", "8"), () => put("packages/p/src/deep.ts", "export const deep = 7\n"), "packages/p/src/deep.ts"],
     ["a file that comes and goes", '  fs.existsSync("packages/p/src/new.ts")', () => put("packages/p/src/new.ts", ""), () => rmSync(path.join(root, "packages/p/src/new.ts")), "packages/p/src/new.ts"],
     ["a folder that is moved away and back", `  fs.existsSync(${DEEP})`, () => renameSync(path.join(root, "packages/p/src"), path.join(dir, "away")), () => renameSync(path.join(dir, "away"), path.join(root, "packages/p/src")), "packages/p/src/deep.ts"],
+    ["a link that is turned elsewhere and back", '  fs.readFileSync("packages/p/src/link")', () => rmSync(path.join(root, "packages/p/src/link")) ?? symlinkSync("leaf.ts", path.join(root, "packages/p/src/link")), () => rmSync(path.join(root, "packages/p/src/link")) ?? symlinkSync("deep.ts", path.join(root, "packages/p/src/link")), "packages/p/src/link"],
     ["an installed file that is edited and put back", '  fs.readFileSync("node_modules/dep/index.js")', () => writeFileSync(index(), "8"), () => writeFileSync(index(), "export const seven = 7\n"), "node_modules/dep/index.js"],
   ])("no key for a run beside %s", async (_, body, edit, undo, name) => {
+    symlinkSync("deep.ts", path.join(root, "packages/p/src/link"))
     expect(await during(body, edit, undo)).toContain(`${name} changed while it ran`)
     expect(readRecord(store, LEAF)).toMatchObject({ key: null })
   })
@@ -406,6 +408,13 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     expect(record.key).not.toBe(keyNow())
     put("vitest.config.ts", text)
     expect(record.key).toBe(keyNow())
+  })
+
+  it("a module of Lean without a source leaves no key: only an old build has it", async () => {
+    put(".lake/build/lib/lean/Gone.olean", "old")
+    test(LEAF, '  expect(fs.readFileSync(".lake/build/lib/lean/Gone.olean", "utf8")).toBe("old")')
+    expect((await start({ select: (file) => file === LEAF })).alone.size).toBe(1)
+    expect(out[0]).toContain("no key: read a build of Lean that is not made from the sources")
   })
 
   it("packages that change during the run leave no record", async () => {
@@ -506,7 +515,7 @@ describe.runIf(linux)("a run without reuse", () => {
     await start()
     const now = Date.now()
     const daily = "test-reuse: every test file runs in vitest: once a day the check of main reuses nothing"
-    expect((await start({ now })).vitest).toEqual([GIT])
+    expect(await start({ now })).toMatchObject({ vitest: [GIT], env: {} })
     const crashed = await start({ ofMain: true, now })
     expect([crashed.vitest, out]).toEqual([null, [daily]])
     expect(await crashed.settle(null)).toEqual([])
@@ -514,6 +523,7 @@ describe.runIf(linux)("a run without reuse", () => {
     await asked.settle(green())
     const whole = await start({ ofMain: true, now })
     expect(whole.vitest).toBeNull()
+    expect(whole.env, "the tests share no work").toEqual({ TSL_TEST_FRESH: "1" })
     expect(await whole.settle(green())).toEqual([])
     expect(out).toContain("test-reuse: 4 records would have been used, 0 of them wrong")
     expect((await start({ ofMain: true, now: now + DAILY_MS - 1 })).vitest).toEqual([GIT])
@@ -614,6 +624,12 @@ describe.runIf(linux)("the commands", () => {
   }
   const run = (...args: string[]) => node(["scripts/test-record.mjs", "run", ...args])
 
+  it("run --fresh tells the tests to share no work", () => {
+    install()
+    test(LEAF, '  console.log("FRESH", process.env.TSL_TEST_FRESH)')
+    expect(run("--fresh", LEAF).text).toContain("FRESH 1")
+  })
+
   it("run: each file once, then from its record; `--fresh` and TSL_CHECK_FRESH=1 run all; the last lines are those of vitest", () => {
     install()
     const one = run("packages/p")
@@ -685,6 +701,8 @@ describe.runIf(linux)("the commands", () => {
   it("a suite of the heavy-run queue reuses the files that did not change, and `--fresh` none", () => {
     // The queue keeps no record of a suite that leaves what it does not know, as this small Lake does.
     rmSync(path.join(root, LEAN))
+    const shares = path.join(dir, "shares")
+    test(LEAF, `  if (process.env.TSL_TEST_FRESH === "1") fs.writeFileSync(${JSON.stringify(shares)}, "no")\n  expect(leaf).toBe(7)`, 'import { leaf } from "../src/leaf.ts"')
     install()
     const queue = { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TMPDIR: os.tmpdir() }
     const suite = (...flags: string[]) => node(["scripts/heavy.mjs", "--kind", "suite", ...flags, "--", "npx", "vitest", "run", "packages/p"], queue)
@@ -701,7 +719,9 @@ describe.runIf(linux)("the commands", () => {
     put("packages/p/test/fixtures/in.json", "7\n")
     put("packages/p/src/other.ts", "")
     commit("back")
+    expect(existsSync(shares)).toBe(false)
     expect(suite("--fresh").text).not.toContain("test-reuse:")
+    expect(existsSync(shares), "the tests share no work").toBe(true)
     put("packages/p/src/other.ts", "1\n")
     commit("other")
     const last = suite()
@@ -712,6 +732,9 @@ describe.runIf(linux)("the commands", () => {
   it("the vitest phase of the full check: once a day everything, then the records, and a wrong record makes it red", () => {
     install()
     put("tests/known-failures.json", "[]\n")
+    // As TypeScript does, it asks in every folder above; a check has another temporary folder each time.
+    test(GIT, `  fs.appendFileSync(${JSON.stringify(path.join(dir, "fresh"))}, process.env.TSL_TEST_FRESH + ",")\n  execFileSync("git", ["log"])`)
+    test(DATA, `  for (let at = process.env.TMPDIR!; at !== "/"; at = at.slice(0, at.lastIndexOf("/")) || "/") fs.existsSync(\`\${at}/tsconfig.json\`)`)
     commit("known")
     const check = (extra: Record<string, string> = {}) => node(["scripts/run-check.mjs", "--tests-only"], { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_MIN_FREE_GB: "0", TSL_PARTIAL_OK: "1", ...extra })
     const daily = check()
@@ -724,6 +747,7 @@ describe.runIf(linux)("the commands", () => {
     const third = check()
     expect(third.text).toContain("4 reused, 0 ran alone, 1 run in vitest")
     expect(third.text, "vitest gets the one file").toMatch(/ Test Files {2}1 passed \(1\)/)
+    expect(readFileSync(path.join(dir, "fresh"), "utf8"), "the daily run, a run alone, one in vitest").toBe("1,undefined,undefined,")
     // An input no list holds: only the run without reuse can find it.
     const record = readRecord(store, LEAF)!
     writeRecord(store, { ...record, counts: { passed: 2, failed: 0, skipped: 0 } })
