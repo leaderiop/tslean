@@ -18,13 +18,15 @@ touches:
   - "packages/translate/test/mutation-stmt-constants.test.ts"
   - "packages/translate/test/recorded/**"
   - "vitest.config.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
   - "packages/translate/test/recursive-function-through-a-constant.test.ts"
   - "packages/translate/test/fixtures/recursive-function-through-a-constant/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-464
 ---
 
 # T-P6-350 — a recursive function reached through a constant
