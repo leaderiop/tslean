@@ -80,7 +80,7 @@ Every landing of code makes each other branch rebase by hand and start its gate 
 ### 2026-12-27T23:02Z — obj-O3-375 — an earlier landing that was taken back (finding of a23725fad9c9aea9e, rule of the coordinator)
 - **Was wrong:** a landing that main takes back lies before the merge base when the branch goes on from it. No rebase and no merge brings it again, and the gate said MERGED without it. A person who rebases by hand loses it the same way.
 - **Did:** `goneLandings` in `scripts/lib/gate-rebase.mjs`. Before every merge, each earlier landing of the task on main is put onto the files that would land. What is still there changes nothing. A change means that a part was put back to what it was, and the gate stops and names the landing and the files. Where both touched the same lines nobody can tell, and it stops too. It does not read "This reverts commit", so a revert by hand or in part is seen, and so is a branch that was rebased by hand.
-- **`--without <commit>`** names a landing that is right as it is; the handoff says why.
+- **`--without <commit>`** names a landing that is right as it is. Who uses it has looked at the files that the message names, and the handoff says so and why.
 - **What it costs, replayed over main since 2026-12-20:** 262 tasks landed code, five of them landed a second time. The gate would have stopped all five: T-P6-135 and T-P6-402 for lines that were put back, three for lines that changed again.
 - **Not seen:** a commit whose subject does not begin with the task, and changes under `.plan/`, `.tasks/` and `.reports/`.
 - **PROTOCOL §9.2:** rule 5 says that a reopened task starts a new branch from main and applies its reverted commits again; rule 3 names the stop.
