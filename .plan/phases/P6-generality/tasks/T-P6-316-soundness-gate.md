@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: critical-path
-depends_on: [T-P6-308, T-P6-309, T-P6-310, T-P6-311, T-P6-313, T-P6-212, T-P6-243, T-P6-266, T-P6-293, T-P6-297, T-P6-298, T-P6-300, T-P6-301, T-P6-302, T-P6-303, T-P6-337, T-P6-340, T-P6-352, T-P6-384, T-P6-395, T-P6-305, T-P6-388]
+depends_on: [T-P6-308, T-P6-309, T-P6-310, T-P6-311, T-P6-313, T-P6-212, T-P6-243, T-P6-266, T-P6-293, T-P6-297, T-P6-298, T-P6-300, T-P6-301, T-P6-302, T-P6-303, T-P6-337, T-P6-340, T-P6-352, T-P6-384, T-P6-395, T-P6-305, T-P6-388, T-P6-401]
 human_gate: null
 touches:
   - ".plan/reports/P6-soundness-gate.md"
@@ -59,3 +59,6 @@ D-31: no feature that widens the accepted code is merged before this gate. A per
 
 ### 2026-12-26T20:49Z · wf196-impl-T-P6-277 · plan amendment (PROTOCOL §6.3)
 - `depends_on` += T-P6-395, a false equality found by a probe of T-P6-277.
+
+### 2026-12-27T12:04Z · obj-O1-rev-277 · plan amendment (PROTOCOL §6.3)
+- `depends_on` += T-P6-401, a false result through a type predicate, found by the review of T-P6-277.
