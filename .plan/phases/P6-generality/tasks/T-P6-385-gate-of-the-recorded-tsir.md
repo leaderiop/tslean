@@ -12,6 +12,7 @@ depends_on: [T-P6-363, T-P6-376]
 human_gate: null
 touches:
   - ".plan/PROTOCOL.md"
+  - ".tasks/README.md"
   - "vitest.config.ts"
   - "scripts/gate.mjs"
   - "scripts/lib/gate-rules.mjs"
