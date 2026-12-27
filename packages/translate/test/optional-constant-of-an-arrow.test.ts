@@ -1,0 +1,62 @@
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
+import { describe, expect, it } from "vitest"
+import type { TsirModule } from "@ts-lean/tsir"
+import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+import { translate } from "../src/translation.ts"
+import { HEADER, REPO, lean } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
+
+/** T-P6-353: a constant declared at `F | undefined` keeps that type when its initialiser is an arrow or a function expression. It was
+ * lowered to a function of the module, and Lean rejected every test of it as an optional value. One declared at a function type
+ * stays a function, with the declared result. */
+
+const DIR = "packages/translate/test/fixtures/optional-constant-of-an-arrow"
+
+const extracted = async (): Promise<Awaited<ReturnType<typeof recorded>>> => recorded(`${DIR}/tsconfig.json`)
+const moduleAt = (modules: readonly TsirModule[], name: string): TsirModule => modules.find((m) => m.path === `${DIR}/${name}`)!
+const int = (v: number): string => `(TsLean.JsNum.int (${v}))`
+
+describe("a constant whose initialiser is an arrow (T-P6-353)", () => {
+  it("is a constant where its type admits undefined or null, and a function where its type is one", async () => {
+    const { program } = await extracted()
+    const input = moduleAt(program.modules, "input.ts")
+    const optional = ["block", "direct", "either", "inParentheses", "orNull", "underCast", "written"]
+    expect(input.constants.map((c) => c.name).sort()).toEqual(optional)
+    expect(input.constants.map((c) => c.type.k)).toEqual(optional.map(() => "option"))
+    expect(moduleAt(program.modules, "elsewhere.ts").constants.map((c) => c.name)).toEqual(["farOff"])
+    const result = (name: string): unknown => input.functions.find((f) => f.name === name)?.result
+    expect(result("plain")).toEqual({ k: "num" })
+    expect(result("unannotated")).toEqual({ k: "num" })
+    // The declared result, not the inferred `{ v: number }` and `number`; `void` says nothing about the value.
+    expect(result("mk")).toEqual({ k: "ref", decl: `t:${DIR}/input.ts#Opt` })
+    expect(result("mkBlock")).toEqual({ k: "ref", decl: `t:${DIR}/input.ts#Opt` })
+    expect(result("half")).toEqual({ k: "option", some: { k: "num" }, none: "undef" })
+    // An annotation of its own is the result.
+    expect(result("own")).toEqual({ k: "num" })
+  })
+
+  it("gives Node's values in Lean", { timeout: 900000 }, async () => {
+    const { program } = await extracted()
+    const modules = ["elsewhere.ts", "input.ts"].map((name) => moduleAt(program.modules, name))
+    const { files, modules: emitted, declarations } = translate(modules)
+    for (const [id, d] of declarations) expect(d, id).toMatchObject({ status: "emitted" })
+    const node = (await import(pathToFileURL(join(REPO, DIR, "input.ts")).href)) as Record<string, (n: number) => number>
+    expect(Object.keys(node)).toHaveLength(18)
+    const guards = Object.keys(node).flatMap((name) => [-4, 0, 8].map((n) => `#guard (match (${name} ${int(n)}).run with | some (.ok v) => v == ${int(node[name]!(n))} | _ => false)`))
+    const blocks = modules.map((m) => files[emitted.get(m.path)!.file]!).map((file) => file.slice(file.indexOf("\nnamespace ")))
+    const result = await lean([HEADER(modules), ...blocks, `open ${namespacePrefix(modules[1]!.path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n") + "\n", { name: "OptionalConstantOfAnArrow" })
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("refuses a returned value whose type does not show a field of the declared result", async () => {
+    const { outcomes } = await extracted()
+    expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/refused.ts`)).map((o) => [o.decl.split("#")[1], o.status, o.codes])).toEqual([
+      ["named", "refused", ["TSL-E305"]],
+      ["readNamed", "refused", ["TSL-E217"]],
+    ])
+  })
+})

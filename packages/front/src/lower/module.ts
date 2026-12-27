@@ -17,7 +17,7 @@ import type {
   TsirType,
   TsirTypeDecl,
 } from "@ts-lean/tsir"
-import { fieldValueType, findNode, forEachNode, idModule, idName, maxOf, pushAll, typeKey as mappedTypeKey, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
+import { fieldValueType, findNode, forEachNode, idModule, idName, maxOf, pushAll, SCHEMA_VERSION, typeKey as mappedTypeKey, unaliased, walkStmts, withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { certain, CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
@@ -53,6 +53,23 @@ function typeAt(ctx: LowerContext, node: Node): TsirType | Diagnostic {
   const type = certain(() => ctx.adapter.typeAt(node))
   if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
   return mapType(ctx.types, type, node, 0)
+}
+
+/** The type a declaration is annotated with, through its aliases; `undefined` without one, or where the mapper refuses it. */
+function annotationOf(ctx: LowerContext, declaration: Node): TsirType | undefined {
+  const annotation = (declaration as unknown as { readonly type?: Node }).type
+  const type = annotation === undefined ? undefined : typeAt(ctx, annotation)
+  return type === undefined || "code" in type ? undefined : unaliased(type, declarations(ctx.types))
+}
+
+/** The result of a function that carries no annotation of its own: the one of the function type its constant is declared at
+ * (`const mk: (n: number) => Opt = (n) => ({ v: n })`, T-P6-353), so that each `return` lands there; else the inferred one. A
+ * declared `void` says nothing about the value. */
+function unannotatedResult(ctx: LowerContext, node: Node): TsirType | Diagnostic {
+  const inferred = returnTypeAt(ctx, node)
+  const parent = certain(() => ctx.adapter.parentOf(node))
+  const declared = parent?.kind === SyntaxKind.VariableDeclaration ? annotationOf(ctx, parent) : undefined
+  return declared?.k !== "fn" || declared.result.k === "void" || "code" in inferred ? inferred : declared.result
 }
 
 /** The inferred return type of a function-like node (its own signature's). */
@@ -1708,7 +1725,7 @@ function lowerFunctionLikeBound(
   // at the node is the function's own type; T-P5-02 found it on the
   // unannotated service accessors, `static readonly op = (id) => Tag.use(…)`).
   // An async function's result is the awaited type of its Promise (T-P5-05, EL-COMP-011 §11).
-  const declaredResult = hooks !== undefined ? hooks.result : isAsyncFunction(node) ? undefined : view.type === undefined ? returnTypeAt(ctx, node) : typeAt(ctx, view.type)
+  const declaredResult = hooks !== undefined ? hooks.result : isAsyncFunction(node) ? undefined : view.type === undefined ? unannotatedResult(ctx, node) : typeAt(ctx, view.type)
   const loweredResult = asyncResultType(ctx, node, name, declaredResult)
   if ("code" in loweredResult) return loweredResult
   const result: TsirType = loweredResult
@@ -1908,9 +1925,9 @@ function lowerConstDeclarator(
       return [{ decl: id, status: "typeOnly", codes: [] }]
     }
   }
-  if (initializer !== undefined && (initializer.kind === SyntaxKind.ArrowFunction || initializer.kind === SyntaxKind.FunctionExpression)) {
-    // Arrow-function consts are FUNCTIONS in the IR (T-P0-08) — the const
-    // binding is the function's name, not a constant value.
+  // Arrow-function consts are FUNCTIONS in the IR (T-P0-08): the const binding is the function's name, not a constant value.
+  // One declared at a type that admits `undefined` or `null` too is read as an optional value: it stays a constant (T-P6-353).
+  if (initializer !== undefined && (initializer.kind === SyntaxKind.ArrowFunction || initializer.kind === SyntaxKind.FunctionExpression) && annotationOf(ctx, declaration)?.k !== "option") {
     const generic = (initializer as unknown as { typeParameters?: readonly Node[] }).typeParameters
     if ((generic?.length ?? 0) > 0) {
       return lowerGenericInstances(ctx, initializer, name, rel, functions, externals, (node, instanceName, bindings) =>
