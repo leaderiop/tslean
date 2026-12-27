@@ -1,5 +1,6 @@
 import { isDateValueType } from "@ts-lean/tsir/builtins"
-import { certain } from "../../tsapi.ts"
+import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
 import { mapType } from "../../types.ts"
 import { freshAssumption, refuseExpr } from "../context.ts"
@@ -41,18 +42,32 @@ export function lowerAsCast(ctx: LowerContext, node: Node): Lowered {
 }
 
 export function lowerNonNull(ctx: LowerContext, node: Node): Lowered {
-  const view = node as unknown as { expression: Node }
-  const inner = lowerExpr(ctx, view.expression)
+  const operand = underNonNull(node)
+  const inner = lowerExpr(ctx, operand)
   if (isDiagnostic(inner)) return inner
   const assumption = freshAssumption(ctx, node, "nonNull", "`!` non-null assertion recorded for TSL-S4")
   const nonNull = mapType(ctx.types, typeAtHandle(ctx, node), node, 0)
   const mapped = placeReadType(ctx, node, "code" in nonNull ? { refusal: nonNull } : { type: nonNull }, isTypeDiagnostic(inner.type) ? undefined : declaredRead(inner.type, false))
-  return {
-    k: "assumeCast",
-    arg: inner,
-    to: mapped,
-    assumption,
-    type: mapped,
-    span: ctxSpan(ctx, node),
+  const asserted = (arg: TsirExpr, to: TsirType): TsirExpr => ({ k: "assumeCast", arg, to, assumption, type: to, span: ctxSpan(ctx, node) })
+  // `f?.(x)!.c`: the call is lowered to its two paths (`shortCircuitOptionalCall`), and the `!` is of the value of the call, not of the
+  // `undefined` where there is no function to call (T-P6-308).
+  if (inner.k === "cond" && !isTypeDiagnostic(mapped) && mapped.k === "option" && isOptionalCall(operand)) {
+    return { ...inner, else: asserted(inner.else, mapped.some), type: mapped }
   }
+  // `TABLE?.[k]!.c`: the read is a choice between the members of the literal (`literalUnionKeyedRead`), and the `!` is of each of them.
+  if (inner.k === "cond" && !isTypeDiagnostic(mapped) && mapped.k === "option" && operand.kind === SyntaxKind.ElementAccessExpression) {
+    const ofMembers = (read: TsirExpr): TsirExpr =>
+      read.k === "cond" ? { ...read, then: ofMembers(read.then), else: ofMembers(read.else), type: mapped } : read.k === "field" ? asserted(read, mapped) : read
+    return ofMembers(inner)
+  }
+  return asserted(inner, mapped)
+}
+
+/** Is `node` a call with a `?.` of its own (`f?.(x)`)? */
+const isOptionalCall = (node: Node): boolean => node.kind === SyntaxKind.CallExpression && (node as unknown as { readonly questionDotToken?: unknown }).questionDotToken !== undefined
+
+/** What a `!` is of: two in a row (`x!!`) claim what one does. */
+function underNonNull(node: Node): Node {
+  const { expression } = node as unknown as { readonly expression: Node }
+  return expression.kind === SyntaxKind.NonNullExpression ? underNonNull(expression) : expression
 }

@@ -1,4 +1,5 @@
 import type { TsirExpr } from "@ts-lean/tsir"
+import { assertsInChain, linkOf } from "../../chain-link.ts"
 import { claims, judged } from "../claims.ts"
 import { unjudged } from "../evaluation.ts"
 import { takesNil } from "../places.ts"
@@ -13,9 +14,11 @@ import type { ConversionOverride } from "../../emission.ts"
 
 export function evalAssumeCast(run: Run, e: Extract<TsirExpr, { readonly k: "assumeCast" }>, scope: Scope, fr: Frame): Value {
   const assumed: ConversionOverride = { assumed: String(e.assumption) }
-  const v = unjudged(run, e.arg, scope, fr, assumed)
   const to = run.types.resolve(e.to)
-  if (isNil(v) && !takesNil(run, to)) {
+  const link = assertsInChain(e, to) ? linkOf<{ readonly value: Value }>(e.arg) : undefined
+  run.link = link
+  const v = unjudged(run, e.arg, scope, fr, assumed)
+  if (isNil(v) && (link === undefined ? !takesNil(run, to) : !isNil(link.held!.value))) {
     run.bind()
     return fail("unsupported", `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is absent`)
   }

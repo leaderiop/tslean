@@ -475,10 +475,10 @@ over `U | undefined` the option unwrap comes first, each a model failure of its
 own. A union cast to a non-member record or to another union, and a projection
 whose rebuild would fill a field with `none` (`missingOnWidening` reads no path
 through a union-to-record cast), stay refused. Inside an optional chain the
-assertion's type is the chain's own option, so there is no unwrap: the chain's
-`Option` absorbs it, and a present chain whose member returns `undefined` is
-`undefined` in Lean where Node throws a `TypeError`, the `nonNull` assumption
-being false (EL-COMP-016, the note on `NonNullExpression`, CCR-EL-243). Any other pair of types has no
+assertion's type is the chain's own option, which holds an absent receiver too:
+the value is unwrapped where the receiver of its link is there, by the same total
+unwrap, and an absent receiver skips it (EL-COMP-016, the note on
+`NonNullExpression`, CCR-EL-441). A `!` whose link the emission cannot find is refused (`TSL-E500`). Any other pair of types has no
 conversion, and the declaration is refused rather than left to Lean's own
 unification, which elaborated some of those pairs and rejected others. The
 message names the site's rule and path and the two types, so the refusal is

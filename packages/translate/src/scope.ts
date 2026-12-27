@@ -8,6 +8,7 @@ import { backwardModeOf, callsOf, placeRootId, writeBacksOf } from "./backward-m
 import type { BackwardState } from "./backward-mode.ts"
 import { localBuilderRebindings } from "./builders.ts"
 import type { Rebinding } from "./builders.ts"
+import type { ChainLink, LinkEmission } from "./chain-link.ts"
 import type { ConversionOverride, Emission, StmtEmission } from "./emission.ts"
 import type { MatchedCarrier } from "./unknown-match.ts"
 import { leanType } from "./types.ts"
@@ -75,9 +76,11 @@ export interface DeclarationScope {
   readonly operations: OperationLog
   /** Whether the statements emitted are a block of a `try` that carries locals (T-P2-33): its steps run at the error type
    * `ε × σ`, and a call that hands a function on names its own, `ε` (T-P6-190). A lambda's body is no such block: it runs at
-   * the error type of the place the lambda lands in. Absent (the one optional field): a declaration starts in no such block,
+   * the error type of the place the lambda lands in. Absent (optional, as `link`): a declaration starts in no such block,
    * and only the emission of a `try` says otherwise. */
   readonly carrying?: boolean
+  /** The link of a chain under a `!` that is emitted now. Absent outside one. */
+  readonly link?: ChainLink<LinkEmission> | undefined
 }
 
 /** The clock parameter of a function and the supply of its sites (`lean/TsLean/Lib/Clock.lean`). */

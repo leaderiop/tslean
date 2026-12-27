@@ -89,7 +89,7 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `ClassExpression` | refused (TSL-E214) | TSL-E214 — class expressions |
 | `OmittedExpression` | n/a | sparse array holes are outside the verified subset |
 | `AsExpression` | modelled | `assumeCast` with a recorded cast assumption; over an option cast to its payload (`xs[i] as number`, `m.get(k) as V`, `r as Rule` for `r: Rule \| undefined`) the value is the payload and `undefined` is a model failure, as for `x!` (CCR-EL-225); a tagged union cast to one of its arms (`s as Circle`, `(u as Circle).r` for `u: Shape \| undefined`) is the arm's projection, the arm record where the value is that variant and a model failure where it is another (CCR-EL-245); a union cast to another union is refused `TSL-E512` |
-| `NonNullExpression` | modelled | `assumeCast` with a recorded nonNull assumption; on a plain operand the value is the payload and `undefined` is a model failure (EL-COMP-008, `TSL-E512` conversion paragraph); inside an optional chain (`o?.a.find(f)!.toFixed()`) the same assumption is absorbed by the chain, and a present chain whose member returns `undefined` is `undefined` in Lean where Node throws a `TypeError` (see the note below the table, CCR-EL-243) |
+| `NonNullExpression` | modelled | `assumeCast` with a recorded nonNull assumption; on a plain operand the value is the payload and `undefined` is a model failure (EL-COMP-008, `TSL-E512` conversion paragraph); inside an optional chain (`o?.a.find(f)!.toFixed()`) it is the same, for a receiver that is there; an absent receiver skips it (see the note below the table, CCR-EL-441) |
 | `SyntheticExpression` | n/a | synthetic; never appears in user code |
 | `SatisfiesExpression` | modelled | erased: satisfies only checks, never converts |
 | `TemplateSpan` | modelled | strConcat part |
@@ -98,25 +98,25 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `JsxSelfClosingElement` | refused (TSL-E214) | TSL-E214 — JSX is outside the verified subset |
 | `JsxAttribute` | refused (TSL-E214) | TSL-E214 — JSX is outside the verified subset |
 
-**The non-null assertion in two positions (CCR-EL-243).** `x!` lowers to
+**The non-null assertion in two positions (CCR-EL-243, CCR-EL-441).** `x!` lowers to
 `assumeCast` with a `nonNull` assumption wherever it is written, and the
 assumption is the author's: it is recorded in the assumption register
-(`a:nonNull.N` in the report) and the claim that rests on it is ASSUMED. On a
+(`a:nonNull.N` in the report) and the claim that rests on it is ASSUMED. Two in
+a row (`x!!`) are one, with one entry. On a
 plain operand (`xs.find(f)!.toFixed()`) the Lean model unwraps the option with
 `getDM` and **fails** on `none` (`TsLean.failModel TsLean.ModelError.unsupported`),
 the conversion EL-COMP-008 describes under `TSL-E512`. Inside an optional
-chain (`o?.a.find(f)!.toFixed()`) it is the same recorded assumption, but the
-chain's plumbing absorbs it: the chain carries one `Option`, which holds both
-"the chain was absent" (`o` is `undefined`, so the whole expression is
-`undefined`, ECMA-262 §13.3.9) and "the member returned `undefined`" (the
-assertion is false). The rest of the chain runs in the `some` branch of that
-`Option`, so a present chain whose member returns `undefined` yields `none` in
-Lean, the value `undefined`, where Node throws a `TypeError` on the next member
-access. The divergence is exactly the `nonNull` assumption being false; it is
-not a model failure and not a defect. A model failure on `none` there would
-also fail the absent chain, which is wrong, and telling the two apart would
-need a nested option, which the model never has (`TSL-E500`, one absent value
-per type).
+chain (`o?.a.find(f)!.toFixed()`) it is the same recorded assumption and the
+same unwrap. The value of a chain is one `Option`, which cannot say whether "the
+chain was skipped" (`o` is nil, so the whole expression is `undefined`, ECMA-262
+§13.3.9) or "the member returned `undefined`" (the assertion is false). So the two
+are told apart where the last link under the `!` reads its receiver: with a nil
+there the chain is skipped, and with any other value a nil of the link is a model
+failure, where Node throws a `TypeError` on the next member access. A chain with
+no `!` is one `Option` throughout. `f?.(x)!` asserts the result of the call, which
+is made only where there is a function, and `TABLE?.[k]!` that of each member the key may
+name. `(o?.a)!` ends the chain: it is a plain
+operand, and an absent `o` fails too.
 
 ## Types (`SyntaxKind` type kinds)
 

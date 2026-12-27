@@ -1,10 +1,15 @@
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
-import { declsOf, render, tyOf } from "../emission.ts"
+import { assertsInChain, linkOf } from "../chain-link.ts"
+import type { LinkEmission } from "../chain-link.ts"
+import { NARROW_FAIL } from "../convert.ts"
+import { arg, declsOf, indentBlock, render, tyOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
-import { raw } from "../leandoc.ts"
+import { ident, raw } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
+import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
+import { chainOption } from "./optional-chain.ts"
 
 /** A cast or an assertion: `x as T`, `x!`. */
 export function emitAssumeCast(expr: Extract<TsirExpr, { readonly k: "assumeCast" }>, ctx: DeclarationScope): Emission {
@@ -16,8 +21,34 @@ export function emitAssumeCast(expr: Extract<TsirExpr, { readonly k: "assumeCast
   // the model, CCR-EL-225) unwraps the `Option` it asserts away (`a[xs[0]!]`,
   // `a[xs[0] as number]` index with a `JsNum`; `none` is a model failure, the
   // ASSUMED fact violated; T-FLOW-05, T-FLOW-16).
+  if (assertsInChain(expr, declResolver(declsOf(ctx)).resolve(expr.type))) return emitChainAssertion(expr, ctx)
   const a = ctx.emit.expr(expr.arg, ctx, { assumed: String(expr.assumption) })
   return { bindings: [...a.bindings, `-- assumeCast ${expr.assumption}`], doc: typedNone(a.doc, expr.type, ctx) }
+}
+
+/** A `!` inside an optional chain (T-P6-308). The nil of the receiver and the nil under the `!` are one `none` in the value of the chain, so
+ * they are told apart where the link reads: a receiver that is nil skips the rest, and with one that is there the assertion is the unwrap it
+ * is outside a chain, a model failure on `none`. */
+function emitChainAssertion(expr: Extract<TsirExpr, { readonly k: "assumeCast" }>, ctx: DeclarationScope): Emission {
+  const link = linkOf<LinkEmission>(expr.arg)
+  const read = link && ctx.emit.expr(expr.arg, { ...ctx, link })
+  if (link?.held === undefined || read === undefined) return refuse("TSL-E500", "a `!` inside an optional chain has no emission here: the model cannot tell an absent receiver from an absent member")
+  const { emission, name } = link.held
+  const [value, present] = [ctx.names.fresh("asserted"), ctx.names.fresh("nonNull")]
+  const unwrap = [...read.bindings, `let ${present} ← ${arg(read.doc)}.getDM (${NARROW_FAIL})`, `pure (some ${present})`]
+  const types = declResolver(declsOf(ctx))
+  return {
+    bindings: [
+      ...emission.bindings,
+      `let ${name} := ${render(emission.doc)}`,
+      `let ${value} ← match ${render(chainOption({ bindings: [], doc: ident(name) }, link.receiver.type, types).doc)} with`,
+      "  | none => pure none",
+      "  | some _ => do",
+      ...indentBlock(unwrap, 4),
+      `-- assumeCast ${expr.assumption}`,
+    ],
+    doc: ident(value),
+  }
 }
 
 /** The literal `undefined` / `null` cast to an option type (`undefined as {n: number} | undefined`): the bare `none`

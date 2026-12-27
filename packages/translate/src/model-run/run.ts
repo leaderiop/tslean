@@ -2,6 +2,7 @@ import type { TsirConst, TsirExpr, TsirFunction, TsirType } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import type { LeanNames } from "../lean-names.ts"
+import type { ChainLink } from "../chain-link.ts"
 import type { ProgramIndex } from "../program.ts"
 import type { TypeDecls } from "../types.ts"
 import { Counters } from "./counters.ts"
@@ -40,6 +41,9 @@ export class Run extends Counters {
   /** What the emission checks of the value of an expression ({@link claimsOn}). */
   readonly claimed = new WeakMap<TsirExpr, readonly TsirType[]>()
   readonly evaluators: Evaluators
+
+  /** The link of a chain under a `!` whose receiver is still to be evaluated. */
+  link: ChainLink<{ readonly value: Value }> | undefined
 
   constructor(program: ProgramIndex, constants: Constants, evaluators: Evaluators) {
     super()

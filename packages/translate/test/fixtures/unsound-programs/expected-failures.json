@@ -10,13 +10,5 @@
     "h23.ts#h23p called",
     "h23.ts#h23m2 called",
     "h23.ts#h23w called"
-  ],
-  "T-P6-308": [
-    "n01.ts#chainFindD",
-    "n01.ts#chainFieldD",
-    "n01.ts#chainIndex called"
-  ],
-  "T-P6-384": [
-    "n01.ts#chainIndexD"
   ]
 }

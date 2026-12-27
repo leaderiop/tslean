@@ -9,11 +9,9 @@ import { declarationLines, translateOne } from "./support/translate-one.ts"
 /** T-BLT-33 (C03.40): pins what spec 016 (`NonNullExpression`) and spec 008 (`TSL-E500`) say, so the sentences cannot
  * go stale against `packages/translate/src/expr.ts`.
  *
- * 1. The non-null assertion `x!` is `assumeCast` with a recorded `nonNull` assumption in both positions. On a plain
- *    operand the Lean model unwraps it with `getDM` and FAILS on `none`. Inside an optional chain
- *    (`o?.a.find(f)!.toFixed()`) the chain's single `Option` absorbs it: a present chain whose member returns
- *    `undefined` is `none` (the whole expression is `undefined`) in Lean, where Node throws a `TypeError` on the next
- *    member access. The divergence is exactly the user's `nonNull` assumption being false.
+ * 1. The non-null assertion `x!` is `assumeCast` with a recorded `nonNull` assumption in both positions, and in both the Lean model unwraps it
+ *    with `getDM` and FAILS on `none`. Inside an optional chain (`o?.a.find(f)!.toFixed()`) it does so only where the receiver of the link is
+ *    there; an absent one skips the chain, whose value is `undefined` (T-P6-308; `nonnull-in-chain-values.test.ts` compares the values).
  * 2. The four `TSL-E500` refusals of T-BLT-12 (a chain call on a tuple receiver; a chain call whose recorded type is not
  *    an option) and T-BLT-15 (an expression typed `Option (Option _)`; an element read over `(T | null)[]`), with the
  *    wording the spec quotes. `optional-chain-calls.test.ts` and `nested-option.test.ts` stay the homes of the behaviour.
@@ -51,7 +49,7 @@ function node(fn: Fn, ...args: unknown[]): { readonly value: unknown } | { reado
   }
 }
 
-describe("the non-null assertion in an optional chain is absorbed by the chain; on a plain operand it fails the model (T-BLT-33)", () => {
+describe("the non-null assertion in an optional chain and on a plain operand fails the model (T-BLT-33, T-P6-308)", () => {
   it("Node: the chain absent is `undefined`, a hit is the string, a miss throws a TypeError (in both positions)", async () => {
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
     expect(node(exports.bangFind!, undefined, 3)).toEqual({ value: undefined })
@@ -68,14 +66,12 @@ describe("the non-null assertion in an optional chain is absorbed by the chain; 
     expect(emittedOf(mod, "bangPlain")).toMatch(/-- assumeCast a:nonNull\.\d+/)
   })
 
-  it("in the chain: the assertion is between the two chain matches and nothing unwraps with `getDM` (Lean yields `undefined`)", async () => {
+  it("in the chain: the receiver that is absent skips it, and with one that is there the assertion is the unwrap of a plain operand", async () => {
     // T-BLT-31: `find` on the chain's payload is the `Array.find` row (`TsLean.Array.findM`), no longer an external.
     const lean = emittedOf(await fixture(), "bangFind")
     expect(lean).toMatch(
-      /let chain_(\d+) ← match [^\n]*\n\s+\| none => pure none\n\s+\| some v_\d+ => do\n\s+let res_\d+ ← TsLean\.Array\.findM [\s\S]*?\n\s+-- assumeCast a:nonNull\.\d+\n\s+let chain_\d+ ← match chain_\1 with\n\s+\| none => pure none\n\s+\| some v_(\d+) => do\n\s+let operand_(\d+) ← TsLean\.External\.kept v_\2 TsLean\.External\.whole\n\s+let res_\d+ ← TsLeanCorpus\.External\.ext_es_Number_prototype_toFixed_[0-9a-f]{8} operand_\3\n/,
+      /let link_(\d+) := [^\n]*\n\s+let asserted_(\d+) ← match link_\1 with\n\s+\| none => pure none\n\s+\| some _ => do\n[\s\S]*?let res_\d+ ← TsLean\.Array\.findM [\s\S]*?\n\s+let nonNull_\d+ ← chain_\d+\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)[\s\S]*?\n\s+-- assumeCast a:nonNull\.\d+\n\s+let chain_\d+ ← match asserted_\2 with/,
     )
-    expect(lean).not.toContain("getDM")
-    expect(lean).not.toContain("failModel")
   })
 
   it("contrast, the plain operand: `getDM` with a model failure on `none`", async () => {

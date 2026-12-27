@@ -3,7 +3,7 @@ id: T-P6-384
 title: "The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-27T13:02Z
 size: S
@@ -37,7 +37,7 @@ Measured. `chainIndex` was wrong before, for a caller outside the program (`n01.
 2. When the fix of T-P6-308 makes the row right, remove the key `T-P6-384` in the same change.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/unsound-programs.test.ts tests/unsound-programs-open-tasks.test.ts` → exit 0 with no key `T-P6-384` in the list
+- [x] `npx vitest run packages/translate/test/unsound-programs.test.ts tests/unsound-programs-open-tasks.test.ts` → exit 0 with no key `T-P6-384` in the list
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -45,3 +45,6 @@ Measured. `chainIndex` was wrong before, for a caller outside the program (`n01.
 
 ### 2026-12-27T13:02Z · obj-O1 · claimed with T-P6-308 (slice of O1)
 - One branch, one change: see T-P6-308.
+
+### 2026-12-27T16:00Z · obj-O1 · in-progress → review
+- The key `T-P6-384` is gone and the two test files pass; the rest is in the handoff of T-P6-308.

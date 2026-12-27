@@ -80,6 +80,12 @@ import { emitVar } from "./var.ts"
  * as at any site ({@link checkHeldRecord}), unless the caller says that it lands nowhere ({@link ConversionOverride.lands}). An
  * opaque thrown value (encoded by `thrownValue`) is not converted either. */
 export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
+  const link = ctx.link
+  if (link?.receiver === recorded) {
+    // Before the log of the operations: it keeps the last emission of an expression, and a later read of the receiver is its name only.
+    link.held ??= { emission: emitExpr(recorded, { ...ctx, link: undefined }, override), name: ctx.names.fresh("link") }
+    return { bindings: [], doc: ident(link.held.name) }
+  }
   return ctx.operations.emitted(recorded, () => {
     // A taken element (`const x: T | null | undefined = xs.pop()`, T-P6-138) is converted where it is read; the update of the
     // builder, emitted from the call itself, is the builder's value and lands nowhere else.

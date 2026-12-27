@@ -15,6 +15,13 @@ import type { ConversionOverride } from "../emission.ts"
  * value where it is held (its truthiness, its nils, its `typeof` tag), so an option of a union the checker narrowed stays the
  * option of the declared union. `to`: it takes the value at a type of its own. `listed`: the value is the item of a spread. */
 export function ev(run: Run, e: TsirExpr, scope: Scope, fr: Frame, use: ConversionOverride = {}): Value {
+  const link = run.link
+  if (link?.receiver === e) {
+    run.link = undefined
+    const value = ev(run, e, scope, fr, use)
+    link.held = { value }
+    return value
+  }
   const place = e.k === "var" ? `reading \`${idName(String(e.ref))}\`` : e.k === "field" ? `reading \`.${e.name}\`` : e.k === "index" ? "the index read" : "the value"
   return judged(run, unjudged(run, e, scope, fr, use), e, scope, use, () => `${place} at ${at(e)} (a value narrowed to a type it does not have)`)
 }
