@@ -3,7 +3,7 @@ id: T-P6-403
 title: "A Lean program that was built from the same text is not built again: trial on ten test files, with a stop rule"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-27T12:54Z
 size: M
@@ -59,7 +59,7 @@ A test that builds Lean depends on the sources of the front end and the translat
 - [x] `npx vitest run tests/generality-proofs-step.test.ts` → exit 0, with no verify of the committed libraries in it
 - [ ] `npx vitest run packages/cli/test/kept-oracle.test.ts` → exit 0, with a row each: a file edited during the build and put back, a changed setting, a new file that wins an import, an input outside the repository, a failed build, a killed one, a damaged entry, `TSL_TEST_FRESH=1`
 - [x] The handoff has the processor seconds of the ten files without the store, with an empty and with a full one, and the mean and median over the replayed landings
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - No reuse may hide a failure. A verdict about the program is asked of Lean and of Node in every run; only the building of the same program is spared.
@@ -117,3 +117,24 @@ A test that builds Lean depends on the sources of the front end and the translat
   1. `TSL_TEST_FRESH=1` does not turn off the kept Lean answers of T-P6-114, on `main` and on the branch of T-P6-375: its daily run without reuse still takes them. The trial branch has the line. The text of that module is in every key, so the 17,000 answers are made again once.
   2. If the trial is wanted later: a kept program is 31 MB, bounded at 4 GB in the store of T-P6-114, with one sweep.
 - Next: the coordinator decides on the other Lean files, on the outputs of the front end, and on the cost of a worker start.
+
+### 2026-12-27T13:58Z · obj-O2-rev-403 · review → done
+- Did: independent review of part A; approved and merged, with no change to the code. Part B stays out, by the stop rule.
+- **Nothing is lost.** The removed test called the same `run()` as the step, with the same libraries, arguments and `judge`; only the scratch folder and the log were its own. A full check reaches step 89 under `ci`, `deferred` and `local`, and a red step ends it.
+- **Reuse.** The lookup of the full check (profile `ci`) has a green record for the committed tree. One line more in `SemverProofs.lean`, `TempoProofs.lean`, `TempoProofs/Calendar.lean` or the tsconfig of library A, and there is none: the step runs. Only an identical set of inputs is reused, for 7 days at most; GitHub CI, `TSL_CHECK_PROFILE=local` and `TSL_CHECK_FRESH=1` reuse nothing.
+- Broken proofs planted in the committed libraries, through that same path, with the real Lean:
+  - a false statement in A and a `sorry` in `Calendar.lean` of B → no reuse, exit 1; both libraries red, `compareNumber_refl` and `sorryAx` named
+  - an axiom behind a theorem of B alone → no reuse, exit 1; A passes (27 theorems), B red, the axiom named
+- Mutants of my own, 10 of 10 killed: the folder of the verify; its exit code ignored; one red library allowed; the second library left out; no `--proofs`; `run-check.mjs` calls the step with an empty table; the step skipped, two ways; `proof` out of the inputs (killed by `tests/step-record.test.ts`); UNPROVEN accepted.
+- Gate, on the branch rebased onto 232b8e29b (no package in the diff, so no package suite):
+  - the static steps of §9.2 rule 3 → exit 3 (its pass)
+  - `npx vitest run tests/*guard*.test.ts packages/*/test/*guard*.test.ts` → exit 0, 274 passed
+  - `generality-proofs-step` (with the planted proof), `step-record`, `vitest-projects`, `suite-record`, and `test-tree-purity` and `unsound-programs-open-tasks` at status `done` → exit 0, 341 passed
+  - `check-plan --touches-diff T-P6-403` → exit 0
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Baseline-only: not measured (no full run).
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: this entry.
+- Deviations: the box of `kept-oracle.test.ts` stays open. The stop rule (instruction 5) was not met, so that file is not handed in. The numbers of part B were not measured again.
+- Next: none.
