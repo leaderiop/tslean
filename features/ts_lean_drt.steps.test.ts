@@ -7,18 +7,16 @@
  * shrunk divergence that its replay command reproduces), S64 (a model failure is
  * outside the model, counted, never a pass, and a rise above the pin fails the
  * gate), S65 (a protocol violation is a harness failure).
- * The other scenarios of the feature are in the runner files beside this one (T-P6-418).
  */
 import { describeFeature, loadFeature } from "@effect-cucumber/vitest"
 import { fileURLToPath } from "node:url"
 import { afterAll } from "vitest"
 import { drtSteps, removeDrtScratch } from "./step-definitions/DrtSteps.ts"
-import { partOf } from "./step-definitions/PartOfFeature.ts"
 import { WorldLive } from "./step-definitions/SharedWorldLive.ts"
 
 const feature = await loadFeature(fileURLToPath(new URL("./ts_lean_drt.feature", import.meta.url)))
 
-describeFeature(partOf(feature, ["S62", "S63"]), WorldLive, ({ use }) => {
+describeFeature(feature, WorldLive, ({ use }) => {
   use(drtSteps)
 })
 
