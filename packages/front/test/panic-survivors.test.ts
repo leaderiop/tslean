@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs"
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { moduleInitRefusals, presentDeclarations } from "../src/lower/module-init.ts"
 import { CheckerPanicError, probeNativeReads } from "../src/tsapi.ts"
@@ -7,6 +7,8 @@ import type { CheckerAdapter } from "../src/tsapi.ts"
 import { collectTypeDecls, createTypeMapContext } from "../src/types.ts"
 import { withProject } from "../src/project.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { closeKeptChecker, onKeptChecker } from "./support/kept-checker.ts"
+import { sourceStack } from "./support/whole-stack.ts"
 
 /** T-CHK-13. A contained checker panic in the type-declaration collection refuses ONE declaration (`TSL-E241`, or `TSL-E218`
  * for the infinite literal) and keeps every other declaration of every module (C09.37); a service port the checker cannot
@@ -14,6 +16,7 @@ import { memoInTests } from "./support/extract-cache.ts"
  * `lower-panic.test.ts` next to each site's pin. */
 const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 const FIXTURE = "packages/front/test/fixtures/panic-collect/tsconfig.json"
+afterAll(closeKeptChecker)
 
 interface Outcome {
   readonly outcomes: Readonly<Record<string, string>>
@@ -31,7 +34,7 @@ async function extract(fault?: (stack: string, index: number) => boolean, fixtur
     fault === undefined
       ? undefined
       : () => {
-          const stack = new Error().stack ?? ""
+          const stack = sourceStack()
           if (fault(stack, index++)) {
             faults.push((stack.split("\n").find((l) => /\/src\/(?!tsapi)/.test(l)) ?? "?").trim())
             throw new Error("injected checker panic")
@@ -39,7 +42,7 @@ async function extract(fault?: (stack: string, index: number) => boolean, fixtur
         },
   )
   try {
-    const result = await extractProgram(fixture, { repoRoot: root })
+    const result = await onKeptChecker(() => extractProgram(fixture, { repoRoot: root }))
     const items = new Map<string, string>()
     for (const m of result.program.modules) for (const item of [...m.functions, ...m.constants, ...m.types]) items.set(item.id, JSON.stringify(item))
     return {
@@ -223,7 +226,7 @@ describe("the trust analysis reads a contained panic as the widest answer and th
     /** The lowered modules of the case: all of them, or two (`relevantModules` then follows the import edges). */
     const SUBSET: ReadonlySet<string> = new Set([...lowered].filter((rel) => /\/(clean|victim)\.ts$/.test(rel)))
     const bases = new Map<ReadonlySet<string>, readonly string[]>()
-    inProject((loaded) => {
+    await inProject((loaded) => {
       for (const which of [lowered, SUBSET]) bases.set(which, analyse(loaded, which, undefined, -1, () => new Error("never"), { outcomes, present }).refusals)
     })
     return { outcomes, lowered, present, SUBSET, bases }
@@ -235,8 +238,31 @@ describe("the trust analysis reads a contained panic as the widest answer and th
   })
 
   type Loaded = Parameters<Parameters<typeof withProject<void>>[1]>[0]
-  /** One loaded project for a whole loop of faults (loading it is the cost). */
-  const inProject = (use: (loaded: Loaded) => void): void => withProject({ repoRoot: root, tsconfig: MODULE_STATEMENTS }, use)
+  /** One loaded project for a whole loop of faults. Each fault runs the analysis again over the same nodes, so an answer of the checker
+   * about one node, symbol or type is asked once and remembered for the loop (T-P6-383): below the injection of the faults, which
+   * counts every call as before. */
+  const inProject = (use: (loaded: Loaded) => void): Promise<void> => onKeptChecker(() => withProject({ repoRoot: root, tsconfig: MODULE_STATEMENTS }, (loaded) => use({ ...loaded, adapter: remembering(loaded.adapter) })))
+  function remembering(adapter: CheckerAdapter): CheckerAdapter {
+    const answers = new Map<PropertyKey, (...args: readonly unknown[]) => unknown>()
+    return new Proxy(adapter, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver)
+        if (typeof value !== "function") return value
+        let answer = answers.get(property)
+        if (answer === undefined) {
+          const known = new Map<unknown, unknown>()
+          answer = (...args) => {
+            const [of] = args
+            if (args.length !== 1 || typeof of !== "object") return (value as (...a: readonly unknown[]) => unknown).apply(target, [...args])
+            if (!known.has(of)) known.set(of, (value as (a: unknown) => unknown).call(target, of))
+            return known.get(of)
+          }
+          answers.set(property, answer)
+        }
+        return answer
+      },
+    })
+  }
 
   /** Run the analysis with the `n`-th (0-based) call of `method` throwing `error`; `n` -1 = no fault. Returns the refusals and whether it faulted. */
   function analyse(
@@ -276,10 +302,10 @@ describe("the trust analysis reads a contained panic as the widest answer and th
   const METHODS = ["symbolAt", "canonicalSymbol", "typesAt", "declarationsOf", "sourceFileOf", "primaryDeclaration", "shorthandValueSymbol", "literalValue", "callSignatures", "constructSignatures", "unionParts"]
   for (const [label, modules] of [["all modules", () => lowered], ["two modules", () => SUBSET]] as const) {
     for (const method of METHODS) {
-      it(`${label}: a checker panic at any ${method} read never narrows the refusals and ends no analysis; a defect there is thrown`, () => {
+      it(`${label}: a checker panic at any ${method} read never narrows the refusals and ends no analysis; a defect there is thrown`, async () => {
         const which = modules()
         const base = bases.get(which)!
-        inProject((loaded) => {
+        await inProject((loaded) => {
           for (let n = 0; n < 400; n++) {
             const { refusals, faulted } = analyse(loaded, which, method, n, () => new CheckerPanicError(method))
             if (!faulted) break

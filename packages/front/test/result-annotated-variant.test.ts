@@ -1,11 +1,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractProgram, extractTypeValid } from "../src/extract.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { closeKeptChecker, onKeptChecker } from "./support/kept-checker.ts"
 import { wholeStack } from "./support/whole-stack.ts"
 
 /** T-P6-208: a type is at one record, whichever place names it and whatever is declared first. An alias that is a member of a union
@@ -15,6 +16,7 @@ import { wholeStack } from "./support/whole-stack.ts"
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const DIR = "packages/front/test/fixtures/result-annotated-variant"
+afterAll(closeKeptChecker)
 
 /** A type as text: a declaration by its name, `T?` for an option, `T[]` for a list. */
 function shown(type: TsirType): string {
@@ -264,12 +266,13 @@ describe("a type is at one record (T-P6-208)", () => {
     const extractWithPanic = async (n: number) => {
       let reads = 0
       probeNativeReads(() => {
+        if (n > 0 && reads === n) return
         const stack = wholeStack()
         if (!stack.includes("collectTypeDeclsOnce") || !/at (?:Object\.)?typeOfSymbol /.test(stack)) return
         if (++reads === n) throw new Error("injected checker panic")
       })
       try {
-        return { extraction: await extractProgram(`${DIR}/set-aside/tsconfig.json`, { repoRoot: REPO }), reads }
+        return { extraction: await onKeptChecker(() => extractProgram(`${DIR}/set-aside/tsconfig.json`, { repoRoot: REPO })), reads }
       } finally {
         probeNativeReads(undefined)
       }

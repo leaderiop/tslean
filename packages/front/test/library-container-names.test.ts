@@ -1,18 +1,21 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { extractProgram, extractTypeValid } from "../src/extract.ts"
 import { relateArgument, type Relation } from "../src/lower/call-flows.ts"
 import { withProject } from "../src/project.ts"
 import { SyntaxKind, probeNativeReads, type Node } from "../src/tsapi.ts"
 import { collectTypeDecls, createTypeMapContext, withDetachedMapper } from "../src/types.ts"
 import { extractCached, memoInTests, type Extraction } from "./support/extract-cache.ts"
+import { closeKeptChecker, onKeptChecker } from "./support/kept-checker.ts"
+import { stackOfNames } from "./support/whole-stack.ts"
 
 /** T-P6-206: a type is the library's `Set`, `Map`, `Iterable`, … only when the library declares it, never by its name. */
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const DIR = "packages/front/test/fixtures/library-container-names"
+afterAll(closeKeptChecker)
 
 const STR = { k: "str" }
 const NUM = { k: "num" }
@@ -189,13 +192,13 @@ describe("a type the program merges with the library's stays the library's, with
     const asked = new RegExp(`at (?:Object\\.|FactSet\\.)?${query} `)
     let reads = 0
     probeNativeReads(() => {
-      const stack = new Error().stack ?? ""
+      const stack = stackOfNames()
       if (!/refuseAddedMember|memberSources/.test(stack) || !asked.test(stack)) return
       reads += 1
       throw new Error("injected checker panic")
     })
     try {
-      const faulted = readerOf(await extractProgram(`${DIR}/merged/tsconfig.json`, { repoRoot: REPO }), `${DIR}/merged/`)
+      const faulted = readerOf(await onKeptChecker(() => extractProgram(`${DIR}/merged/tsconfig.json`, { repoRoot: REPO })), `${DIR}/merged/`)
       expect(reads).toBeGreaterThan(0)
       for (const [file, name] of [...ADDED, ...[...PRIMITIVE, ...INTERSECTION, ...HEIRS].map((name) => ["module.ts", name] as const)]) expect(faulted.outcome(file, name), name).toMatch(/^refused /)
     } finally {

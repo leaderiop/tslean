@@ -1,9 +1,46 @@
-import { describe } from "vitest"
-import { removeMaterializedProjects, sweepShard } from "./support/lower-panic-sweep.ts"
+import { writeFileSync } from "node:fs"
+import { describe, expect, it } from "vitest"
+import { BARE, FIXTURES, NARROWED, ONLY_QUERIES, STATIC, SWEEP, TARGETS, UNREACHED, WIDENED, consumerOf, nameOf, pickedRuns, removeMaterializedProjects, sites, sweepShard, traceOf, tracedRuns } from "./support/lower-panic-sweep.ts"
+import type { Run } from "./support/lower-panic-sweep.ts"
 
-/** T-P6-119: the contained-panic sweep of the targets after `panic-survivors`; a new target joins this shard. */
+/** T-P6-119: the contained-panic sweep of the targets after `panic-survivors`; a new target joins this shard. Its picks need the trace
+ * of every target, so the two tests that read every trace are here too (T-P6-383). */
 removeMaterializedProjects()
 
 describe("a contained checker panic never accepts what the lowering refuses (T-CHK-04)", () => {
   sweepShard("lower-panic-fixtures")
+
+  // Last, so that in a whole run every trace it reads is already memoised by the tests above.
+  it("the sweep's list of (target, adapter query) pairs is the set the traced targets reach", async () => {
+    const reached: string[] = []
+    const traces = new Map<string, Run>()
+    for (const [k, target] of TARGETS.entries()) {
+      traces.set(nameOf(target), await traceOf(nameOf(target)))
+      for (const query of (await pickedRuns[k]!()).byQuery.keys()) reached.push(`${nameOf(target)}: ${query}`)
+    }
+    // `PANIC_REACH_DUMP=<file>`: which targets reach each consumer line (a census aid), written once every target is traced.
+    if (process.env.PANIC_REACH_DUMP !== undefined) {
+      const reach: Record<string, string[]> = {}
+      for (const [name, trace] of traces) for (const key of new Set(trace.keys)) (reach[consumerOf(key)] ??= []).includes(name.split("[")[0]!) || reach[consumerOf(key)]!.push(name.split("[")[0]!)
+      writeFileSync(process.env.PANIC_REACH_DUMP, JSON.stringify(reach))
+    }
+    const listed = TARGETS.flatMap((target) => (SWEEP[nameOf(target)] ?? []).filter((query) => ONLY_QUERIES === undefined || ONLY_QUERIES.includes(query)).map((query) => `${nameOf(target)}: ${query}`))
+    // A widened run reaches more pairs and sweeps the unlisted ones in its "queries outside the list" tests; a narrowed one reaches fewer.
+    if (!WIDENED) expect(reached.filter((pair) => !listed.includes(pair)), "reached pairs SWEEP does not list: add each, in trace order").toEqual([])
+    if (!NARROWED) expect(listed.filter((pair) => !reached.includes(pair)), "SWEEP pairs no traced target reaches: remove each").toEqual([])
+    expect(Object.keys(SWEEP).filter((name) => !FIXTURES.some((target) => nameOf(target) === name)), "SWEEP names no such target").toEqual([])
+  }, 600_000)
+
+  // It awaits the traced run of every target (the first test to read most of them): 27 s alone at load 27 once T-P6-07 added
+  // the regex-literal target, 46 s and 122 s inside the whole file at load 45 and 65: the 30 s project default is too tight.
+  it.skipIf(!STATIC)("every contained read and certain wrap of the swept files is reached by the fixtures", async () => {
+    const reached = new Set<string>()
+    for (const name of tracedRuns.keys()) for (const key of new Set((await traceOf(name)).keys)) reached.add(consumerOf(key))
+    const all = sites()
+    const missed = all.filter((site) => !reached.has(site.at) && UNREACHED[site.id] === undefined && BARE[site.id] === undefined)
+    expect(missed.map((site) => `${site.at}: ${site.id.split("|")[1]}`), "add a fixture declaration that reaches each, or justify it in UNREACHED").toEqual([])
+    const ids = new Set(all.map((site) => site.id))
+    expect(Object.keys(UNREACHED).filter((id) => !ids.has(id)), "UNREACHED entries that no longer exist").toEqual([])
+    expect(all.filter((site) => reached.has(site.at) && UNREACHED[site.id] !== undefined).map((site) => site.at), "UNREACHED entries that are now reached").toEqual([])
+  }, 300_000)
 })

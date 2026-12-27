@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, expect, it } from "vitest"
@@ -7,6 +7,8 @@ import { LibraryRegistry, discoverAreaEntries, type LibraryModelEntry } from "..
 import { extractProgram as extractKeepingEffects } from "../../src/lower/module.ts"
 import { probeNativeReads } from "../../src/tsapi.ts"
 import { memoInTests } from "./extract-cache.ts"
+import { closeKeptChecker, onKeptChecker } from "./kept-checker.ts"
+import { ofStack } from "./whole-stack.ts"
 
 /** The contained-panic sweep, shared by its test files (`SHARDS` below, T-P6-119).
  *
@@ -204,37 +206,20 @@ export interface Run {
 const FRAME = /^\s*at (?:(.*?) \()?(.*?):(\d+):\d+\)?$/
 
 /** V8's stack formatting hook, which the test runner sets to map a stack to source positions (undeclared without Node's types). */
-type StackFormatter = (error: Error, frames: readonly unknown[]) => unknown
-export const stackFormat = Error as unknown as { prepareStackTrace: StackFormatter | undefined }
+export const stackFormat = Error as unknown as { prepareStackTrace: unknown }
 
-/** The key of each distinct stack a read was made from, by its text before the runner maps it to source positions. */
-const keyByRawStack = new Map<string, string>()
-
-/** `<adapter query> @ <consumer frame> < <its caller>` for the read running now. T-P6-119: mapping a stack to source positions costs
- * more than the read, and a run repeats a few thousand stacks hundreds of thousands of times, so each distinct one is mapped once. */
+/** The key of each distinct stack a read was made from. */
+const keyByStack = new Map<string, string>()
+/** `<adapter query> @ <consumer frame> < <its caller>` for the read running now, from the 10 nearest frames, this function's own first. */
 function keyOfCurrentRead(cached: boolean): string {
-  const prepare = stackFormat.prepareStackTrace
-  if (!cached || prepare === undefined) return keyOfStack(new Error().stack ?? "")
-  let frames: readonly unknown[] = []
-  let error: Error
-  let raw: string
-  try {
-    stackFormat.prepareStackTrace = (_error, captured) => {
-      frames = captured
-      return captured.join("\n")
-    }
-    error = new Error()
-    raw = error.stack ?? ""
-  } finally {
-    stackFormat.prepareStackTrace = prepare
-  }
-  let key = keyByRawStack.get(raw)
-  if (key === undefined) {
-    key = keyOfStack(String(prepare(error, frames)))
-    keyByRawStack.set(raw, key)
-  }
-  return key
+  if (!cached || stackFormat.prepareStackTrace === undefined) return keyOfStack(new Error().stack ?? "")
+  return ofStack(keyByStack, 10, keyOfStack)
 }
+
+const queryByStack = new Map<string, string>()
+/** The adapter query of the read running now: this function, the probe, `contain` and the query are the 4 nearest frames. */
+const queryOfCurrentRead = (): string => ofStack(queryByStack, 4, (stack) => queryOf(keyOfStack(stack)))
+const queryOf = (key: string): string => key.split(" @ ")[0]!
 
 /** The files of the sweep itself, whose frames are never the code that asked. */
 const OWN_FILE = /\/test\/(?:support\/)?lower-panic[\w-]*\.ts$/
@@ -265,7 +250,9 @@ function keyOfStack(stack: string): string {
 /** The adapter query and the code that asked, without the caller of that code (a recursion reaches the same line by different callers). */
 const siteOf = (key: string): string => key.split(" < ")[0]!
 
-export async function run(target: Target, at: number | undefined, trace: boolean | "uncached" = false, sticky = false): Promise<Run> {
+/** One extraction of a target, with a panic injected at read `at`. T-P6-383: the runs of a worker share one checker process
+ * (`kept-checker.ts`); `checker` `"own"` gives this one a process of its own. */
+export async function run(target: Target, at: number | undefined, trace: boolean | "uncached" = false, sticky = false, checker: "kept" | "own" = "kept"): Promise<Run> {
   let calls = 0
   let stuck: string | undefined
   const keys: string[] = []
@@ -283,12 +270,14 @@ export async function run(target: Target, at: number | undefined, trace: boolean
               if (sticky) stuck = siteOf(keyOfCurrentRead(cached))
               throw new Error("injected checker panic")
             }
-            if (stuck !== undefined && siteOf(keyOfCurrentRead(cached)) === stuck) throw new Error("injected checker panic (recurring)")
+            // The query first: a short stack answers for most reads.
+            if (stuck !== undefined && (!cached || queryOfCurrentRead() === queryOf(stuck)) && siteOf(keyOfCurrentRead(cached)) === stuck) throw new Error("injected checker panic (recurring)")
           },
     )
     const project = projectOf(target)
     const options = { repoRoot: project.repoRoot, ...(target.package === undefined ? {} : { registry: new ShapesRegistry(await discoverAreaEntries()) }), ...(target.only === undefined ? {} : { onlyModule: target.only }) }
-    const result = await (target.keepEffects === true ? extractKeepingEffects(project.tsconfig, { ...options, keepEffectComputations: true }) : extractProgram(project.tsconfig, options))
+    const extract = () => (target.keepEffects === true ? extractKeepingEffects(project.tsconfig, { ...options, keepEffectComputations: true }) : extractProgram(project.tsconfig, options))
+    const result = await (checker === "kept" ? onKeptChecker(extract) : extract())
     const items = new Map<string, string>()
     const externals = new Map<string, string>()
     for (const m of result.program.modules) {
@@ -312,6 +301,13 @@ export async function run(target: Target, at: number | undefined, trace: boolean
   } finally {
     probeNativeReads(undefined)
   }
+}
+
+/** The parts in which two runs of one pick differ (T-P6-383): none, whichever process each ran in. */
+export function differences(a: Run, b: Run): string[] {
+  const parts: readonly (keyof Run)[] = ["threw", "error", "calls", "outcomes", "items", "externals", "program", "keys"]
+  const text = (value: unknown): string => JSON.stringify(value instanceof Map ? [...value] : (value ?? null))
+  return parts.filter((part) => text(a[part]) !== text(b[part]))
 }
 
 /** What a panic may not do: leave a declaration accepted with a lowered fragment
@@ -372,6 +368,9 @@ function ordinalOf(trace: Run, at: number): string {
   return `read ${same.indexOf(at)} of ${same.length} of this site`
 }
 
+/** `PANIC_COMPARE=<file>` (T-P6-383): also run every pick in a checker process of its own, fail where the two runs differ, and add a
+ * line for each pick to the file. For a new version of TypeScript, and for a change to `kept-checker.ts`. */
+const COMPARE = process.env.PANIC_COMPARE
 /** Per distinct asking line: a recurring panic from its first read and a one-shot panic at its
  * last. `PANIC_SAMPLES=100000` faults every read, one-shot and from each. */
 const PER_KEY = Number(process.env.PANIC_SAMPLES ?? 2)
@@ -640,6 +639,11 @@ async function sweep(k: number, queries: (query: string) => boolean): Promise<st
       const at = parseInt(pick)
       const faulty = await run(target, at, false, pick.endsWith("s"))
       const where = `${base.keys[at]} #${pick} (${ordinalOf(base, at)})`
+      if (COMPARE !== undefined) {
+        const parts = differences(faulty, await run(target, at, false, pick.endsWith("s"), "own"))
+        appendFileSync(COMPARE, `${nameOf(target)} ${query} #${pick}: ${parts.length === 0 ? "same" : parts.join(", ")}\n`)
+        if (parts.length > 0) failures.push(`${where}: the kept checker process gives another ${parts.join(", ")} than a process of its own`)
+      }
       for (const v of entryFailures(base, faulty)) failures.push(`${where}: ${v}`)
     }
   }
@@ -679,10 +683,11 @@ export function sweepShard(shard: Shard): void {
   if (pairs.length === 0 && (ONLY_FIXTURES !== undefined || ONLY_QUERIES !== undefined)) it.skip("no (target, query) pair of this run is in this file", () => undefined)
 }
 
-/** Removes the materialized projects when the calling file ends. Each test file calls it: a worker evaluates this module once for all
+/** Removes the materialized projects, and ends the kept checker process, when the calling file ends. Each test file calls it: a worker evaluates this module once for all
  * the files it runs (`isolate: false`), so a hook registered here would belong to the first of them only. */
 export function removeMaterializedProjects(): void {
   afterAll(() => {
+    closeKeptChecker()
     for (const dir of materialized.values()) rmSync(dir, { recursive: true, force: true })
     materialized.clear()
   })

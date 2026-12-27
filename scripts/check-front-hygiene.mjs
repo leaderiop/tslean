@@ -110,7 +110,7 @@ const FRONT_PACKAGE = /^packages\/front\//
 // `packages/**` (not `packages/*/test/**`; `testing/` and `tests/` are not test
 // directories), exempting only the file that defines the seam. A future
 // test-only seam is added to this one list.
-//  - test-seam      the seam's name
+//  - test-seam      the names of the seams
 //  - computed-seam  (in `packages/front/**`) the ways to reach a member without writing its name: a key built
 //                   by `+`, a template with `${}`, an array `join`, `Reflect.get`
 //                   and the descriptor readers
@@ -118,7 +118,7 @@ const FRONT_PACKAGE = /^packages\/front\//
 //                   `import x = require(…)` or a dynamic `import()` of the adapter;
 //                   named imports are the only form, so every use of a seam is visible by name
 export const TEST_SEAM_RULES = [
-  ["test-seam", /\bprobeNativeReads\b/g, ADAPTER_FILE],
+  ["test-seam", /\b(?:probeNativeReads|startCheckersWith)\b/g, ADAPTER_FILE],
   ["computed-seam", /(?<=[\w$)\]]|\?\.)\[\s*(?:"[^"\]\n]*"|'[^'\]\n]*'|`[^`\]\n]*`)\s*\+/g, ADAPTER_FILE, FRONT_PACKAGE],
   ["computed-seam", /(?<=[\w$)\]]|\?\.)\[[^\]\n]*\+\s*(?:"[^"\]\n]*"|'[^'\]\n]*'|`[^`\]\n]*`)\s*\]/g, ADAPTER_FILE, FRONT_PACKAGE],
   ["computed-seam", /(?<=[\w$)\]]|\?\.)\[\s*`[^`\]\n]*\$\{/g, ADAPTER_FILE, FRONT_PACKAGE],

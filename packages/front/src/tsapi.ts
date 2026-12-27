@@ -1017,14 +1017,30 @@ const CHECKER_GOGC = "250"
 /** The one part of node's `process` this module uses. Declared here, so that this file compiles without the stubs of another package. */
 declare const process: { readonly env: Record<string, string | undefined> }
 
+/** What this module asks of a checker process. */
+export type CheckerProcess = Pick<API, "updateSnapshot" | "clearSourceFileCache" | "close">
+
+/** Test seam (T-P6-383): what starts a checker for a directory; it is handed the start of the product. The panic sweeps give one
+ * process to many extractions of one project (`test/support/kept-checker.ts`). Only the start is replaced: opening the project and
+ * closing the checker stay the code below, in every run. Production never sets it. */
+let checkerStart: ((cwd: string, start: () => CheckerProcess) => CheckerProcess) | undefined
+export function startCheckersWith(start: typeof checkerStart): void {
+  checkerStart = start
+}
+
+const newChecker = (cwd: string): CheckerProcess => {
+  const start = (): CheckerProcess => new API({ cwd })
+  return checkerStart === undefined ? start() : checkerStart(cwd, start)
+}
+
 /** Start the checker process with {@link CHECKER_GOGC}, unless the caller has set `GOGC` (an empty value included). The API has
  * no option for the environment of the process, which is copied from ours inside the constructor: the variable is set for that
  * one synchronous call only, and removed also when the start throws. */
-function startChecker(cwd: string): API {
-  if (process.env.GOGC !== undefined) return new API({ cwd })
+function startChecker(cwd: string): CheckerProcess {
+  if (process.env.GOGC !== undefined) return newChecker(cwd)
   process.env.GOGC = CHECKER_GOGC
   try {
-    return new API({ cwd })
+    return newChecker(cwd)
   } finally {
     delete process.env.GOGC
   }

@@ -94,6 +94,7 @@ const VIOLATIONS: ReadonlyArray<Violation> = [
   planted("augmentation", "declare namespace ts { type Checker = unknown }\n"),
   // test-seam: the seam's name, in a file anywhere under packages/** that is not a test
   planted("test-seam", 'import { probeNativeReads } from "./tsapi.ts"\nprobeNativeReads(undefined)\n'),
+  planted("test-seam", 'import { startCheckersWith } from "./tsapi.ts"\nstartCheckersWith(undefined)\n'),
   // computed-seam: the seam reached without writing its name
   planted("computed-seam", 'export const reach = (t: Record<string, unknown>) => t["probe" + "NativeReads"]\n'),
   planted("computed-seam", "export const reach = (t: Record<string, unknown>) => t[`probe${\"Native\"}Reads`]\n"),

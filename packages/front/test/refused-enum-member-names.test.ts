@@ -1,14 +1,18 @@
 import { resolve } from "node:path"
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
+import { closeKeptChecker, onKeptChecker } from "./support/kept-checker.ts"
+import { stackOfNames } from "./support/whole-stack.ts"
 
 /** T-P6-205: whether a use of an enum is refused depends on the declaration of the enum, never on a name that another enum, or a
  * member of another, shares with it. */
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const DIR = "packages/front/test/fixtures/refused-enum-member-names"
+
+afterAll(closeKeptChecker)
 
 const outcomeIn = (extraction: Extraction, file: string, name: string): string => {
   const row = extraction.outcomes.find((o) => o.decl === `v:${DIR}/${file}#${name}` || o.decl === `t:${DIR}/${file}#${name}`)
@@ -67,12 +71,13 @@ describe("a panic at an enum refuses the members of its parts in other files (T-
     const read = new RegExp(`at (?:Object\\.)?${query} `)
     let reads = 0
     probeNativeReads(() => {
-      const stack = new Error().stack ?? ""
+      if (n > 0 && reads === n) return
+      const stack = stackOfNames()
       if (!stack.includes("collectTypeDeclsOnce") || !read.test(stack)) return
       if (++reads === n) throw new Error("injected checker panic")
     })
     try {
-      return { extraction: await extractProgram(`${DIR}/tsconfig.panic.json`, { repoRoot: REPO }), reads }
+      return { extraction: await onKeptChecker(() => extractProgram(`${DIR}/tsconfig.panic.json`, { repoRoot: REPO })), reads }
     } finally {
       probeNativeReads(undefined)
     }
@@ -93,7 +98,8 @@ describe("a panic at an enum refuses the members of its parts in other files (T-
   // `symbolAt` and `declarationsOf`: the parts are not read when it panics. `typeAt`: they are.
   it.each(["symbolAt", "declarationsOf", "typeAt"])("whichever `%s` read of the enum panics, once, no member of a part is admitted, and no other enum is refused", async (query) => {
     const hit = new Set<string>()
-    for (let n = 1; n <= (await extractWithPanic(query, 0)).reads; n++) {
+    const { reads } = await extractWithPanic(query, 0)
+    for (let n = 1; n <= reads; n++) {
       const { extraction } = await extractWithPanic(query, n)
       for (const [file, name, uses] of ENUMS) {
         const refused = outcomeIn(extraction, file, name) === "refused TSL-E241"
