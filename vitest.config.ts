@@ -147,6 +147,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/loose-equality-same-type.test.ts",
   "packages/translate/test/negated-option-in-union-test.test.ts",
   "packages/translate/test/nil-key-at-open-union.test.ts",
+  "packages/translate/test/marked-optional-at-open-union.test.ts",
   "packages/translate/test/nilable-operand-of-or.test.ts",
   "packages/translate/test/reads-across-foreign-code.test.ts",
   "packages/translate/test/untyped-chain-in-nullish.test.ts",

@@ -815,10 +815,24 @@ key with `undefined` or `null` is refused `TSL-E305`, exact or not:
 
 * where it flows into the union, at every flow site and opaque site above and at any depth (a field, an element, a function's
   result, a variant of a tagged union, the record member of a union of primitives). Its type decides: the field admits a nil
-  (`undefined`, `null`, `S | undefined`), or is optional. The TSIR has one form for `f?: S` under `exactOptionalPropertyTypes`,
-  which excludes the nil, and for any other optional field, so both are refused (T-P6-298);
+  (`undefined`, `null`, `S | undefined`), or is optional and may be there with `undefined` (`admitsUndefined`, `tsir/0.19`). `f?: S`
+  under `exactOptionalPropertyTypes` excludes it and flows, unless the program claims the key (below, T-P6-298);
+* where a type predicate narrows a value to the union, or to what holds it: at each read of the name, the field or the element, and
+  in what a library call gives back of its receiver or an argument (`xs.filter(isU)`, `xs.find(isU)`). Nothing checks the predicate,
+  and the value keeps its keys (T-P6-298);
 * where an object literal, an update or a merge is built at the union itself, which no flow shows
   (`{ a: 0, ...(c ? { b: undefined } : {}) }`).
+
+A slot of the open record that a member declares as `f?: S | undefined` has the marker, and takes a key with `undefined`: `"f" in x` is
+refused there (`TSL-E201`), so nothing asks its presence. It takes no `null` that its type does not say. An open record is no other one
+because the marker differs in a slot: `{ a: S; c?: S | undefined } | { b: S }` flows into `{ a: S } | { b: S } | { c: S }` as any record
+does, and is refused at `c`.
+
+*A claimed key (T-P6-298).* TypeScript checks at an assignment that a field `f?: S` gets no `undefined`, and takes the program's word
+for it in a cast, in a type predicate (a narrowed read, and the result of `filter` and `find`), and in the parameter of a method, which it
+compares in both directions. Where one of these takes a type whose key `f` may hold `undefined`, or a part that may be anything, to one
+that says it has a value, the key `f` is claimed. A flow keeps the name of a key, so every field `f` of the program is then read as one
+that may hold `undefined`, in every module, and the finding says that a claim is the reason.
 
 What the program writes at the flow is known better than its type says: `{ a, ...(b !== undefined ? { b } : {}) }` holds `b` only
 with a value, and is admitted, at the value and at every place below it that the expression shows: a field of a record built
@@ -841,8 +855,8 @@ back: what `v` shows, they show.
 What a name or any other call gives is known by its type, also where a spread copies it or a cast changes it, so a build
 kept in a local first, or returned by a named function with no declared result type, is refused. The
 argument of a library call is related in the same way. A field that every member
-requires is none of this: its key is in every value. Nor is an optional field of a value whose type is itself an open record,
-since the rule held where that value was built.
+requires is none of this: its key is in every value. Nor is an optional field with no marker of a value whose type is itself an open
+record, since the rule held where that value came in.
 
 *One absence for the other (T-P6-425).* The model holds `undefined` and `null` as one absent value wherever the type has only one of them.
 A cast (`s as string | null` of a `string | undefined`), and an object literal that spreads a value of a type parameter (`{ ...x, f: null }` is a

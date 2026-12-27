@@ -20,7 +20,7 @@ const REASON = "the key may be there and hold `undefined` or `null`"
 /** The refused functions, with the path the finding names. */
 const LOST: Readonly<Record<string, string>> = {
   local: "`b`", literal: "`b`", shorthand: "`b`", param: "`b`", nullKey: "`b`", maybe: "`b`", maybeBoth: "`b`", aliased: "`b`", maybeRecord: "`b`",
-  optional: "`b`", optionalOfMember: "`c`", cast: "`b`", element: "`[].b`", inList: "`[].b`", fieldOfField: "`u.b`", inVariant: "`u.b`", mapValue: "`(value).b`",
+  optional: "`b`", cast: "`b`", element: "`[].b`", inList: "`[].b`", fieldOfField: "`u.b`", inVariant: "`u.b`", mapValue: "`(value).b`",
   ofResult: "`b`", functionResult: "`(result).b`", assigned: "`b`", besideText: "`b`", arm: "`b`", copied: "`b`", merged: "`b`", mergedAtUnion: "`b`", copiedAtUnion: "`b`",
   mergedElse: "`b`", firstArm: "`b`", lastArm: "`b`", taggedArm: "`b`", copiedOrNone: "`b`", requiredElsewhere: "`n`", sameNameBelow: "`u.b`", copiedRequired: "`n`",
   instance: "`b`", ofConstant: "`b`", pushed: "`b`",
@@ -41,6 +41,8 @@ const KEPT = [
   "fieldBelow", "argumentBelow", "variantBelow", "elementBuilt", "updatedBelow", "mergedBelow", "builtTwice", "recursiveFull", "defaultFull",
   "memberBuilt", "membersApart", "elementsOfBuilt", "fieldOfSpread", "writtenOver", "writtenOverInBoth", "writtenOverBelow", "textBelow",
   "optionalBelow", "armsBelow", "returnedBuild", "returnedBelow", "pushedFull", "pushedFullBelow", "joinedFull", "joinedBelow", "stored",
+  // The slot is the same optional field, so it says what the key may hold (T-P6-298).
+  "optionalOfMember",
   "forced", "castBuild", "variantsApart", "variantsByType", "writtenOverByArms", "updatedOver", "tuplesApart", "valuesFull", "generated",
   "writtenOverByArmsBelow", "castOption", "eitherSpread", "generatedFrom", "frozen",
   "pushedFullInParens", "pushedFullSatisfies", "pushedChoiceInParens", "joinedInParens", "pushedInBoth", "narrowedApart", "booleansApart",
