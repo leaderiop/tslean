@@ -239,3 +239,10 @@ The design and the output are right in everything compared below. One defect in 
 - Acceptance: `record-tsir --check` → only the two recordings of this task differed, made again with `--all`, which wrote these two; typecheck; 26 test files of the task and of the merged places → green but for the two rows of `tests/mutation-scope.test.ts` that are red on 8e823c70e too (`lower/expr/callback-place.ts` of T-P6-306 is in no list).
 - `compare-outputs --base 8e823c70e`: in the message to the reviewer.
 - Next: the same reviewer, difference only.
+
+### 2026-12-27T21:20Z · obj-O6-rev-382 · second look: approved at bc6b9552d
+- **The rebase**: the difference of the code to eaab8fe2a is imports, the places the handoff names, and the two walks `holdsVoid` and `isPrimitiveThrough`; each keeps the answer it had (the first asks for some, the second for every). F1 and F2 are repaired: the digest that tells two types apart is whole, and a module as it is written is refused by `translate`.
+- **Own program** (tuples of eight levels in a callback, below `??`, in a tagged and an untagged union, a list, a Map, a generic function): 132 calls of 11 functions agree with Node in real Lean.
+- **Tests**: 13 files, 319 passed; `check-corpus-sourcemaps` passes. `tests/mutation-scope.test.ts` is red in two rows for `lower/expr/callback-place.ts`, of T-P6-334 and not of this task: the train adds it to front-core.
+- **Mutants**: 4 of 5 fail. The one that lives compares two results of a callback by object instead of by key (`landing.ts`, T-P6-386): a gap of rows, no wrong value.
+- **For the train, with T-P6-298 on top**: `keysOfType` of `ownership/exact.ts` (5745e093d) goes through a type once for each path to it. A program with a tuple of 24 levels takes 13.4 s instead of 1.6 s, and twice as long for each level more. `metAgain` at the start of its `walk` repairs it (1.5 s).
