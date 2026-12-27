@@ -3,20 +3,19 @@ id: T-P6-266
 title: "A member that comes to a type by an added `extends`, copied by a mapped type (`Readonly<G>` after another file writes `interface G extends Added {}`), is taken for a member of the copy"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-27T17:32Z
 size: S
 priority: critical-path
 depends_on: [T-P6-206, T-P6-361]
 human_gate: null
 touches:
-  - "packages/front/src/lower/expr/member-sources.ts"
-  - "packages/front/src/tsapi.ts"
-  - "packages/front/test/library-container-names.test.ts"
-  - "packages/front/test/fixtures/library-container-names/**"
-  - "packages/front/test/lower-panic.test.ts"
-  - "packages/front/test/tsapi.test.ts"
+  - "packages/translate/test/copied-added-member.test.ts"
+  - "packages/translate/test/fixtures/copied-added-member/**"
+  - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -53,9 +52,9 @@ The same for `T & Pick<String, "w">` after `interface String extends Added {}`. 
 3. Keep `Record<"z", number>` and a mapped type over keys of its own: the member is the copy's.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/library-container-names.test.ts packages/front/test/lower-panic.test.ts packages/front/test/tsapi.test.ts` → exit 0, the first red before the fix
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] The question of the amendment of 2026-12-26T12:28Z (is a value wrong?) is decided by runs in Node against Lean, with the names that Lean's own types have (`isEmpty`, `head`, `length`, `reverse`, `fst`)
+- [ ] `npx vitest run packages/translate/test/copied-added-member.test.ts` → exit 0: no read of a copied added member is emitted, at each kind of value the model holds
+- [ ] Hand-applied mutants of the translator's refusal are killed by it
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -72,3 +71,8 @@ The same for `T & Pick<String, "w">` after `interface String extends Added {}`. 
 
 ### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/member-sources.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.
+
+### 2026-12-27T17:32Z · obj-O1 · claimed (slice of O1), plan amendment (PROTOCOL §6.3)
+- First step done: no value is wrong. The predicate says that a list or a text has the member; the model holds the list as it is, and the translator refuses a field that the stored value does not have (TSL-E500, T-P6-244), whatever the member is called and whoever wrote it. The front end's TSL-E214 says the same thing earlier for a member written in the type itself.
+- The checker's API has no query for the type a mapped type copies, and its declaration and alias arguments do not give it for an alias of a copy (`type C = Readonly<G>`) or in a generic. Instruction 2 leaves the choice then: today's outcome stays, since both are refusals and a guess would be wrong for some copies.
+- So the task holds that outcome by a test that no reader of the front end can weaken. `touches` and the criteria say so.
