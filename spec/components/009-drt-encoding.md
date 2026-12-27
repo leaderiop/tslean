@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.39 |
+> | Revision | 1.40 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.40 (2026-12-27): CCR-EL-449 — T-P6-402 (ADR-EL-014, TSL-S3; D-35): §8.7 *What a result holds for*: a run of the mutation check gets a copy of the TSIR goldens without the assumptions, and the key is made of that copy, so a change of an assumption alone leaves every result as it is. No encoding, no verdict and no format changes |
 > | Change History | 1.39 (2026-12-27): CCR-EL-429 — T-P6-352 (ADR-EL-014, TSL-S2): §4 *The constants of a record* (new). The record of a variant leaves its tag out, and so does each record its constants (EL-COMP-018), and the codec did not compare them: `{ _tag: "Q", v: 1 }` read at the variant `A` had the encoding of an `A`, so a model that was wrong in the tag alone agreed with Node, and Node was called with a variant that had no tag. The value now must have every constant, and a decoded or drawn one has them. No encoding of a value of its type changes. §8.7 *What a result holds for* (new; D-35, with the format `tsl-drt-mutation/1` of T-P6-402): the keys of the results of the harness mutation report, what a run repeats and what `--check-fresh` accepts; a report of the format `tsl-drt-mutation/0` is no longer accepted (K6). |
 > | Change History | 1.38 (2026-12-27): CCR-EL-425 — T-P6-279 (soundness; ADR-EL-014; EL-COMP-018 revision 1.17, `tsir/0.20`): §7.3, the encoding of a value thrown under the opaque carrier has each constant that a record's structure leaves out, at every depth. `throw [{ type: "a", v }]` and the same with `"b"` were one value in Lean and are two in Node. The typed encoder, the decoder and the wire form do not change. Tests: `packages/translate/test/throw-values.test.ts`, `packages/cli/test/drt-thrown-constants.test.ts` |
 > | Change History | 1.37 (2026-12-26): CCR-EL-406 — T-P6-277 (TSL-S3; ADR-EL-014; EL-COMP-005 revision 1.45, `tsir/0.19`): §8.7 states how an optional record field is drawn. A present key held `undefined` in half the cases whatever its type, so a right translation of a spread of `{ k?: T }` was reported as a divergence under `exactOptionalPropertyTypes`; it now holds `undefined` only where the declared type admits it. No encoding, bucket or equivalence changes |
@@ -1192,8 +1193,8 @@ coverage limits, not generator power).
 **What a result holds for (D-35).** Each result has a `key` of three hashes:
 `mutation` (the edit, and the modules and declarations of its run), `program`
 (what differs by module: the generated Lean of those modules and of the modules
-they import, their oracles, their TSIR, their declarations as the gate sees
-them, their TypeScript) and `shared` (what all results have: the modules of
+they import, their oracles, their TSIR without its assumptions, their
+declarations as the gate sees them, their TypeScript) and `shared` (what all results have: the modules of
 `lean/TsLean` that are imported, the frame of the oracle, the Lean version and
 the lake files, the harness with this codec, its npm packages, Node, the seed,
 the profile and the case count). `inputs` names every input behind each hash. A
@@ -1204,6 +1205,13 @@ although an input all results share had changed, with those inputs. The default
 run repeats the mutants whose key changed and those that ended in `error`, and
 keeps the others; `--all` repeats every one. An input that changes during a run
 stops it, and nothing is written.
+
+The gate of such a run MUST NOT read the committed goldens. It gets a copy, and
+the TSIR in the key is the digest of the text of that copy. The copy leaves out
+the `assumptions` of a module, which `ts-lean verify` reports and no run
+evaluates, and what the manifest says of the project beside its versions, its
+modules and the schemas an argument is drawn from. It names what is left out
+and not what is kept, so a field that the TSIR gets later is in the key.
 
 `--check-fresh` compares the key of every result with the current one, and
 fails on each that differs, on a report that is partial, failed or not of the
