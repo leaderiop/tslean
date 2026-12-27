@@ -149,7 +149,13 @@ function checksOf(base, task, values) {
 const running = new Set()
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => {
-    for (const child of running) child.kill(signal === "SIGINT" ? "SIGTERM" : signal)
+    for (const { pid } of running) {
+      try {
+        process.kill(-pid, signal === "SIGINT" ? "SIGTERM" : signal) // its whole group: a build of Lean outlives the step that started it
+      } catch {
+        // it has just ended
+      }
+    }
     process.exit(128 + os.constants.signals[signal])
   })
 }
@@ -168,8 +174,8 @@ async function runCheck({ name, check, commands }) {
   for (const [program, ...args] of commands) {
     writeFileSync(log, `$ ${program} ${args.join(" ")}\n`)
     ok = await new Promise((resolve) => {
-      const child = spawn(program, args, { cwd: root, env: environment(), stdio: ["ignore", log, log] })
-      running.add(child)
+      const child = spawn(program, args, { cwd: root, env: environment(), stdio: ["ignore", log, log], detached: true })
+      if (child.pid !== undefined) running.add(child)
       child.on("error", (error) => {
         running.delete(child)
         writeFileSync(log, `cannot start: ${error.message}\n`)

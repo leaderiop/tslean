@@ -149,8 +149,10 @@ const put = (dir: string, file: string, text: string): void => {
 
 /** Each fake check notes its name in `ran.txt` beside the repositories, waits, and is red while the file `red-<name>` is there. */
 const FAKE = `
+import { spawn } from "node:child_process"
 import { appendFileSync, existsSync } from "node:fs"
 const [name, ms] = process.argv.slice(2)
+if (name === "a") spawn(process.execPath, ["-e", "setTimeout(() => fs.appendFileSync(process.env.GATE_NOTES + '/ran.txt', 'child of a\\\\n'), 500)"], { stdio: "ignore" })
 appendFileSync(process.env.GATE_NOTES + "/ran.txt", "start " + name + "\\n")
 console.log("output of " + name)
 await new Promise((done) => setTimeout(done, Number(ms)))
@@ -271,6 +273,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(first.out).toMatch(/GREEN: 5 checks on tree [0-9a-f]{9}/)
     expect(first.status).toBe(0)
     const lines = ran()
+    expect(lines).toContain("child of a")
     expect(started(lines).slice(0, 3).sort()).toEqual(["lean-build", "plan", "slow-quick"])
     const at = (line: string): number => lines.indexOf(line)
     expect(at("start lean-build")).toBeGreaterThan(Math.max(at("end plan"), at("end slow-quick")))
@@ -379,7 +382,9 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     child.kill("SIGTERM")
     expect(await ended).toBe(143)
     await new Promise((resolve) => setTimeout(resolve, 1000))
-    expect(ran()).not.toContain("end a")
+    const lines = ran()
+    expect(lines).not.toContain("end a")
+    expect(lines).not.toContain("child of a")
     expect(gate("--list").out).toMatch(/missing +a:[^\n]*\n[^\n]*\n +it was interrupted/)
   })
 
