@@ -53,7 +53,7 @@ registerArea(
       spec: "ECMA-262 §20.1.2 Properties of the Object Constructor (getOwnPropertyNames, isExtensible, isFrozen, isSealed)",
       names: "getOwnPropertyNames isExtensible isFrozen isSealed",
     },
-    { owner: "Object", placement: "static", spec: "ECMA-262 §20.1.2.11 Object.groupBy", names: "groupBy", facts: GROUP_BY_CALLBACK },
+    { owner: "Object", placement: "static", spec: "ECMA-262 §20.1.2.11 Object.groupBy", names: "groupBy", facts: { ...GROUP_BY_CALLBACK, nullPrototype: true } },
     { owner: "Object", placement: "constructor", spec: "ECMA-262 §20.1.1 The Object Constructor", names: "constructor" },
     {
       owner: "Reflect",

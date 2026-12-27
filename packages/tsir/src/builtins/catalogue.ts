@@ -105,6 +105,9 @@ export interface BuiltinFacts {
   /** The member reads the host time zone whatever its arguments are (LocalTime, ECMA-262 §21.4.1.25; {@link LOCAL_TIME_MEMBERS}):
    * the member twin of `CallForm.readsLocalTime`, which has a value too for the calls whose argument decides (`new Date(s)`). */
   readonly readsLocalTime: boolean
+  /** The object the member makes has no prototype (OrdinaryObjectCreate(null)), which no carrier of the model says: `front`'s
+   * `no-prototype.ts` keeps it from an `in` of an `unknown` value (T-P6-421). */
+  readonly nullPrototype: boolean
 }
 export interface BuiltinRow {
   readonly ref: Pick<BuiltinRef, "owner" | "member" | "placement" | "family">
@@ -143,6 +146,7 @@ const DEFAULT_FACTS: BuiltinFacts = {
   realm: null,
   rebinds: null,
   readsLocalTime: false,
+  nullPrototype: false,
 }
 
 // ---------------------------------------------------------------------------
@@ -707,7 +711,7 @@ function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
   const realm = REFUSED_REALM_ROWS.has(`${ref.owner}#${ref.member}`) ? "refused" : null
   const rebinds = REBINDS.get(rowKey(ref.owner, ref.placement, ref.member)) ?? null
   const readsLocalTime = ref.owner === "Date" && ref.placement === "instance" && LOCAL_TIME_MEMBERS.has(ref.member)
-  return { writes, indirect, result, retainsArgs, throws, reflects, membership, callbacks, valueArgs, elements, callbacksRunSynchronously: true, realm, rebinds, readsLocalTime }
+  return { writes, indirect, result, retainsArgs, throws, reflects, membership, callbacks, valueArgs, elements, callbacksRunSynchronously: true, realm, rebinds, readsLocalTime, nullPrototype: false }
 }
 
 /** Total: an unknown owner or an unlisted member gets the conservative row

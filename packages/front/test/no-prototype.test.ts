@@ -1,0 +1,150 @@
+import { readFileSync } from "node:fs"
+import type { TsirExpr, TsirModule, TsirProgram, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import { beforeEach, describe, expect, it } from "vitest"
+import { noPrototypeRefusals } from "../src/no-prototype.ts"
+import * as input from "./fixtures/no-prototype/input.ts"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
+
+/** T-P6-421 (EL-COMP-007 §10): `Object.groupBy` makes an object without a prototype. The model holds every plain object as one with
+ * `Object.prototype`, so `"toString" in v` was `true` of it in Lean, proven, and is `false` in Node. */
+const ROOT = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+const DIR = "packages/front/test/fixtures/no-prototype"
+const FILE = `${DIR}/input.ts`
+const source = readFileSync(`${ROOT}/${FILE}`, "utf8")
+const lineOf = (text: string): number => source.split("\n").findIndex((line) => line.includes(text)) + 1
+
+let program!: Extraction["program"]
+let outcomes!: Extraction["outcomes"]
+beforeEach(async () => {
+  ;({ program, outcomes } = await extractCached(`${DIR}/tsconfig.json`, ROOT))
+})
+const outcome = (name: string): readonly [string | undefined, readonly string[] | undefined] => {
+  const found = outcomes.find((o) => o.decl === `v:${FILE}#${name}`)
+  return [found?.status, found?.codes]
+}
+
+const asked = ["inConst", "inArgument", "inDictionary", "inPartial", "ofSet", "inField", "inElement", "inTuple", "inUnion", "inAssignment", "inLoop", "inLocalFunction", "inCallbacks", "inBranch", "inMap"] as const
+
+describe("an object without a prototype that the program makes (T-P6-421)", () => {
+  it.each(asked)("%s: refused at the call that makes it", (name) => {
+    expect(outcome(name)).toEqual(["refused", ["TSL-E214"]])
+  })
+  it("refused where it is made, and what uses that declaration with it", () => {
+    expect(outcome("by__num")).toEqual(["refused", ["TSL-E214"]])
+    expect(outcome("inConstant")).toEqual(["refused", ["TSL-E214"]])
+    expect(outcome("inGeneric")).toEqual(["refused", ["TSL-E217"]])
+    expect(outcome("ofConstant")).toEqual(["refused", ["TSL-E217"]])
+  })
+  it("the message names the call, the `in` it gets to and what to write", () => {
+    const made = lineOf("const v: unknown = Object.groupBy(xs, all)")
+    const messages = program.diagnostics.map((d) => d.message).filter((m) => m.includes(`line ${made}: the object`))
+    expect(messages).toHaveLength(1)
+    expect(messages[0]).toContain(`line ${made}: the object \`Object.groupBy\` makes has no prototype, and it can get to the \`in\` at ${FILE}:${made + 1},`)
+    expect(messages[0]).toContain("Object.fromEntries(Object.entries(groups))")
+  })
+  it.each(["strIn", "byKey", "byEntries", "answered", "owned", "itsGroup", "anotherValue", "copied", "parsed", "literal"])("%s: extracted", (name) => {
+    expect(outcome(name)).toEqual(["extracted", []])
+  })
+  it.each([
+    ["inPush", "TSL-E305"],
+    ["created", "TSL-E100"],
+    ["createdFrom", "TSL-E100"],
+    ["taken", "TSL-E310"],
+    ["written", "TSL-E214"],
+    ["matched", "TSL-E247"],
+    ["space", "TSL-E213"],
+  ])("%s: another way to one is refused too, %s", (name, code) => {
+    expect(outcome(name)).toEqual(["refused", [code]])
+  })
+
+  it("Node: `false` for each that is refused, `true` for the copy, a parsed text and a literal", () => {
+    const xs = [1, 2]
+    for (const name of asked) {
+      const answer = (input[name] as (...args: unknown[]) => boolean | readonly boolean[])(name === "ofSet" ? 1 : xs, false)
+      expect([name, answer]).toEqual([name, name === "inCallbacks" ? [false] : false])
+    }
+    expect([input.inPush(xs), input.inGeneric(xs), input.ofConstant(), input.created(), input.taken(), input.written(), input.matched("a"), input.space()]).toEqual(Array(8).fill(false))
+    expect([input.copied(xs), input.parsed("{}"), input.literal(), input.itsGroup(xs)]).toEqual([true, true, true, true])
+  })
+})
+
+/* Ways that the front refuses today before this rule reads them, or that need a library: hand-made TSIR. */
+describe("the ways of such an object, on hand-made TSIR", () => {
+  const span = { file: "m.ts", start: 0, end: 0, line: 1, column: 1 }
+  const UNKNOWN = { k: "opaque", origin: { k: "lib", name: "unknown" } } as TsirType
+  const BOOL = { k: "bool" } as TsirType
+  const at = <T extends object>(node: T, type: TsirType, line = 1): TsirExpr => ({ ...node, type, span: { ...span, line } }) as unknown as TsirExpr
+  const v = (ref: string, type = UNKNOWN): TsirExpr => at({ k: "var", ref }, type)
+  const made = at({ k: "extCall", ext: "x:es/ObjectConstructor#groupBy", args: [] }, { k: "map", key: { k: "str" }, value: UNKNOWN, plain: true }, 7)
+  const ask = (e: TsirExpr): TsirStmt => ({ k: "return", value: at({ k: "libCall", model: "lib:es/Reflect#has", form: null, receiver: null, args: [e, at({ k: "lit", value: "a" }, { k: "str" })] }, BOOL, 9) }) as TsirStmt
+  const pkg = (args: readonly TsirExpr[], type = UNKNOWN): TsirExpr => at({ k: "extCall", ext: "x:pkg/index.js#keep", args }, type)
+  const FN = { k: "fn", params: [UNKNOWN], result: UNKNOWN, throws: null } as TsirType
+  const lambda = (param: string, body: TsirExpr | readonly TsirStmt[]): TsirExpr => at({ k: "lambda", params: [{ id: param, name: param, type: UNKNOWN }], body, captures: [] }, FN)
+  const expr = (e: TsirExpr): TsirStmt => ({ k: "expr", expr: e }) as TsirStmt
+  const refused = (body: readonly TsirStmt[], others: readonly (readonly [string, readonly TsirStmt[]])[] = [], types: readonly object[] = []): readonly string[] => {
+    const fn = (name: string, statements: readonly TsirStmt[]) => ({ id: `v:m.ts#${name}`, name, params: [{ id: "l:p", name: "p", type: UNKNOWN }], body: statements })
+    const module = { path: "m.ts", types, constants: [], functions: [fn("f", body), ...others.map(([name, statements]) => fn(name, statements))] } as unknown as TsirModule
+    return noPrototypeRefusals({ modules: [module] } as unknown as TsirProgram).map((r) => r.decl)
+  }
+  const F = ["v:m.ts#f"]
+
+  it("the call is the one the catalogue marks", () => {
+    expect(builtinCallOf(made)?.row.facts.nullPrototype).toBe(true)
+    expect(builtinCallOf(at({ k: "extCall", ext: "x:es/ObjectConstructor#getOwnPropertyDescriptors", args: [] }, UNKNOWN))?.row.facts.nullPrototype).toBe(false)
+    expect(builtinCallOf(at({ k: "extCall", ext: "x:es/MapConstructor#groupBy", args: [] }, UNKNOWN))?.row.facts.nullPrototype).toBe(false)
+    expect(refused([ask(made)])).toEqual(F)
+    expect(refused([ask(v("l:p")), expr(made)])).toEqual([])
+  })
+  it("thrown and caught", () => {
+    expect(refused([{ k: "try", body: [{ k: "throw", value: made }], catchBinding: "l:e", handler: [ask(v("l:e"))], finalizer: null } as TsirStmt])).toEqual(F)
+    expect(refused([{ k: "throw", value: made } as TsirStmt], [["g", [{ k: "try", body: [], catchBinding: "l:e", handler: [ask(v("l:e"))], finalizer: null } as TsirStmt]]])).toEqual(F)
+  })
+  it("kept by a package function and given back by another call of it, or handed to a callback", () => {
+    expect(refused([expr(pkg([made])), ask(pkg([]))])).toEqual(F)
+    expect(refused([expr(pkg([made])), expr(pkg([lambda("l:x", [ask(v("l:x"))])]))])).toEqual(F)
+    expect(refused([ask(pkg([lambda("l:x", made)]))])).toEqual(F)
+    expect(refused([expr(pkg([made])), ask(at({ k: "yieldStar", arg: at({ k: "lit", value: 1 }, { k: "num" }) }, UNKNOWN))])).toEqual(F)
+  })
+  it("given to a function value, and by one", () => {
+    const h = "l:h" as const
+    expect(refused([expr(at({ k: "call", callee: h, args: [made] }, UNKNOWN)), expr(lambda("l:x", [ask(v("l:x"))]))])).toEqual(F)
+    expect(refused([expr(lambda("l:x", made)), ask(at({ k: "call", callee: h, args: [] }, UNKNOWN))])).toEqual(F)
+    // A function of the program that is only ever a value.
+    expect(refused([expr(at({ k: "call", callee: h, args: [made] }, UNKNOWN)), expr(v("v:m.ts#g", FN))], [["g", [ask(v("l:p"))]]])).toEqual(F)
+    expect(refused([expr(at({ k: "call", callee: h, args: [made] }, UNKNOWN))], [["g", [ask(v("l:p"))]]])).toEqual([])
+    // A built-in that calls a function held in a local.
+    expect(refused([expr(at({ k: "libCall", model: "lib:es/Array#prototype.map", form: null, receiver: at({ k: "array", items: [{ k: "item", value: made }] }, { k: "array", elem: UNKNOWN, readonly: true }), args: [v(h, FN)] }, UNKNOWN)), expr(lambda("l:x", [ask(v("l:x"))]))])).toEqual(F)
+  })
+  it("answered by a function held in a local that a built-in calls", () => {
+    const map = at({ k: "libCall", model: "lib:es/Array#prototype.map", form: null, receiver: at({ k: "array", items: [] }, { k: "array", elem: UNKNOWN, readonly: true }), args: [v("l:h", FN)] }, UNKNOWN)
+    expect(refused([expr(lambda("l:x", made)), ask(map)])).toEqual(F)
+  })
+  it.each<readonly [string, readonly object[], boolean]>([
+    ["a record that names itself first", [{ k: "record", id: "t:m.ts#T", fields: [{ name: "next", type: { k: "option", some: { k: "ref", decl: "t:m.ts#T" }, none: "undef" } }, { name: "v", type: UNKNOWN }] }], true],
+    ["a record without a place for one", [{ k: "record", id: "t:m.ts#T", fields: [{ name: "next", type: { k: "ref", decl: "t:m.ts#T" } }, { name: "v", type: { k: "str" } }] }], false],
+    ["an alias", [{ k: "alias", id: "t:m.ts#T", target: { k: "array", elem: UNKNOWN, readonly: true } }], true],
+    ["an alias of a text", [{ k: "alias", id: "t:m.ts#T", target: { k: "str" } }], false],
+    ["a union of records", [{ k: "union", id: "t:m.ts#T", variants: [{ record: "t:m.ts#A" }, { record: "t:m.ts#B" }] }, { k: "record", id: "t:m.ts#A", fields: [] }, { k: "record", id: "t:m.ts#B", fields: [{ name: "v", type: UNKNOWN }] }], true],
+    ["a union by `typeof`", [{ k: "typeofUnion", id: "t:m.ts#T", members: [{ k: "str" }, UNKNOWN] }], true],
+    ["a type nobody declared", [], true],
+  ])("through a value of a declared type: %s", (_name, types, gets) => {
+    const T = { k: "ref", decl: "t:m.ts#T" } as TsirType
+    const holder = at({ k: "array", items: [{ k: "item", value: made }] }, T)
+    expect(refused([ask(at({ k: "index", arr: holder, index: at({ k: "lit", value: 0 }, { k: "num" }) }, UNKNOWN))], [], types)).toEqual(gets ? F : [])
+  })
+  it("a rest parameter takes every argument from its place on", () => {
+    expect(refused([expr(at({ k: "call", callee: "v:m.ts#g", args: [v("l:p"), made] }, BOOL))], [["g", [ask(v("l:p"))]]])).toEqual(F)
+  })
+  it("stored in a part of a local", () => {
+    const field = { k: "field", base: { k: "index", base: { k: "local", local: "l:o" }, index: at({ k: "lit", value: 0 }, { k: "num" }) }, name: "a" }
+    expect(refused([{ k: "assign", target: field, value: made } as TsirStmt, ask(v("l:o"))])).toEqual(F)
+    const push = (receiver: TsirExpr): TsirStmt => expr(at({ k: "libCall", model: "lib:es/Array#prototype.push", form: null, receiver, args: [made] }, { k: "num" }))
+    expect(refused([push(at({ k: "field", obj: at({ k: "index", arr: v("l:o"), index: at({ k: "lit", value: 0 }, { k: "num" }) }, UNKNOWN), name: "a", optionalChain: false }, UNKNOWN)), ask(v("l:o"))])).toEqual(F)
+    expect(refused([push(at({ k: "assumeCast", arg: v("l:o"), to: UNKNOWN, assumption: "a:cast.1" }, UNKNOWN)), ask(v("l:o"))])).toEqual(F)
+    expect(refused([push(v("l:o")), ask(v("l:q"))])).toEqual([])
+  })
+  it("a local of another function with the same id is another place", () => {
+    expect(refused([{ k: "let", id: "l:x", name: "x", type: UNKNOWN, mutable: false, init: made } as TsirStmt], [["g", [ask(v("l:x"))]]])).toEqual([])
+  })
+})

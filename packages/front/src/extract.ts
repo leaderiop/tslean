@@ -19,6 +19,7 @@ import { programWritableResults } from "./ownership/local.ts"
 import { provisionalBuilderRefusals, rebuildUnionWrites, uncarriedWriteRefusal } from "./lower/receiver-mutation.ts"
 import { dateReliances, localTimeReliances, realmAssumptions, REALM_EIGHT, REALM_SEVEN } from "./ownership/realm.ts"
 import { asyncAssumptions } from "./adapters/async.ts"
+import { noPrototypeRefusals } from "./no-prototype.ts"
 import { EFFECT_APPLICATIONS, effectAssumptions } from "./adapters/effect.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { clockRefusals, refineMutationEffects, refineThrowEffects } from "./effects.ts"
@@ -160,6 +161,8 @@ export async function extractProgram(
       // where no clock reaches, is refused. Judged on the program before the ownership refusals, which only remove
       // declarations: a use of a reader removed later is refused anyway (`TSL-E217`).
       refuseAfterLowering(program, outcomes, clockRefusals(program).map((r) => ({ decl: r.decl, code: "TSL-E214", message: `line ${r.span.line}: ${r.message}`, span: r.span })))
+      // An object without a prototype that the program makes and could ask `k in v` (T-P6-421), judged on the same program.
+      refuseAfterLowering(program, outcomes, noPrototypeRefusals(program))
       // The declared exact boundaries (`//@ exact <param>`, T-P3-11) feed
       // R-Exact, so they are scanned before the passes run.
       const boundaries = collectExactBoundaries(program, options.repoRoot)
