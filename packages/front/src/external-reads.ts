@@ -18,8 +18,9 @@
  * refused: each such call relies on the function answering equal calls equally, a located `external` assumption
  * ({@link functionInputAssumptions}). Equal is equal in the model there too, so the assumption also says that the function
  * tells apart no two values the model holds as one (T-P6-293): `f(0.25) - f(0.75)` is 0 for every Lean `f`. */
-import { idName, initialisersIn, programTypeTable, pushAll, typeTable, walkExpr, walkStmts, type Assumption, type DeclId, type Initialiser, type LibModelId, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type TypeTable } from "@ts-lean/tsir"
+import { idName, initialisersIn, programTypeTable, pushAll, typeTable, walkExpr, walkStmts, type Assumption, type DeclId, type Initialiser, type LibModelId, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type TypeTable } from "@ts-lean/tsir"
 import { builtinCallOf, externalFixity, externalOperands, type OperandLoss } from "@ts-lean/tsir/builtins"
+import { callbackArguments, declsOf, furtherByLibrary } from "./callback-arguments.ts"
 import type { LateRefusal } from "./lower/module.ts"
 import { listExactConstantReflection } from "./ownership/exact.ts"
 import { spanKey, type HandOffReliance } from "./ownership/external.ts"
@@ -104,6 +105,8 @@ export interface LibraryApplications {
   readonly applied: (call: LibraryCall) => { readonly handler: string } | { readonly operands: readonly TsirExpr[]; readonly by: string } | undefined
 }
 
+const takesRest = (params: readonly TsirParam[]): boolean => params.some((param) => param.rest === true)
+
 /** What the locals of one declaration are bound to: every initialiser and assigned value (`bindings`). They are all a name can
  * be only when a `let` of the declaration declares it (`lets`). Any other name (a parameter, a loop or a catch binding) is also
  * given a value from elsewhere, whatever the body assigns to it. The lowering gives each local of a declaration its own id. */
@@ -151,10 +154,11 @@ export function answersOf(body: Body): readonly TsirExpr[] {
 }
 
 /** Where a function or a computation can come from: a function of the program, by its body, or code the program does not
- * show. A computation a judged call answers has no source: what is assumed of it is assumed at that call. */
+ * show; `rest`: it takes a rest list. A computation a judged call answers has no source: what is assumed of it is assumed at that call. */
 export type Source = "unknown" | {
   readonly body: Body
   readonly scope: Scope
+  readonly rest: boolean
   /** It is a function literal. It reads the parameters its declaration has in the call that made it: `"here"`, the one that asks where the
    * value comes from, or `"elsewhere"`, any other call. */
   readonly literal?: "here" | "elsewhere"
@@ -209,7 +213,7 @@ export function functionSources(program: TsirProgram, library: LibraryApplicatio
   const sourcesOf = (e: TsirExpr, scope: Scope, seen: Set<unknown>): readonly Source[] => {
     switch (e.k) {
       case "lambda":
-        return [{ body: e.body, scope, literal: "here" }]
+        return [{ body: e.body, scope, rest: takesRest(e.params), literal: "here" }]
       case "lit":
       case "libConst":
         // `null` and `undefined`; no constant of either kind is a function.
@@ -245,7 +249,7 @@ export function functionSources(program: TsirProgram, library: LibraryApplicatio
   }
   const sourcesOfName = (ref: string, scope: Scope, seen: Set<unknown>): readonly Source[] => {
     const fn = functions.get(ref)
-    if (fn !== undefined) return [{ body: fn.body, scope: scopeOfFunction(fn) }]
+    if (fn !== undefined) return [{ body: fn.body, scope: scopeOfFunction(fn), rest: takesRest(fn.params) }]
     const constant = constants.get(ref)
     if (constant === undefined && !scope.lets.has(ref)) return ["unknown"]
     // Two functions may call a local by one id.
@@ -291,6 +295,8 @@ export function calledOperands(e: Extract<TsirExpr, { readonly k: "libCall" | "e
  * The entry of such a call also states that the function neither writes nor keeps what it is handed. */
 export function functionInputAssumptions(program: TsirProgram, library: LibraryApplications, handOffs: readonly HandOffReliance[] = []): ReadonlyMap<string, readonly Assumption[]> {
   const origins = functionSources(program, library)
+  const { stated: further } = callbackArguments(program, origins)
+  const decls = declsOf(program)
 
   const ANSWERS = `answers equal calls equally (any ${library.noun} it returns has the same outcome on each run)`
   const RUNS = "has the same outcome on each run with the same services"
@@ -305,22 +311,22 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
     const found: Assumption[] = []
     const judge = (name: string, scope: Scope, walk: (visitor: TsirVisitor) => void): void => {
       let n = 0
-      const assume = (span: SourceSpan, what: string): void => {
+      const assume = (span: SourceSpan, what: string, more = ""): void => {
         n += 1
         const key = callKey(scope.owner, span)
         stated.add(key)
-        found.push({ id: `${FUNCTION_INPUT_PREFIX}${name}.${n}`, k: "external", span, note: `function input (EL-COMP-013 §3, ASSUMED): ${what}, as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the key order, the identity or the frozen state of an object, the text of a function), breaks every claim about this call${relied.has(key) ? HAND_OFF_CLAUSE : ""}` })
+        found.push({ id: `${FUNCTION_INPUT_PREFIX}${name}.${n}`, k: "external", span, note: `function input (EL-COMP-013 §3, ASSUMED): ${what}, as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the key order, the identity or the frozen state of an object, the text of a function), breaks every claim about this call${more}${relied.has(key) ? HAND_OFF_CLAUSE : ""}` })
       }
       const label = (e: TsirExpr): string => (e.k === "var" ? ` \`${idName(e.ref)}\`` : e.k === "field" ? ` \`${e.name}\`` : "")
       /** The operands `by` calls or runs, judged one by one; with `runs`, `by` also runs the computation a function operand
        * answers (`Effect.flatMap(a, () => e)`). */
-      const applied = (operands: readonly TsirExpr[], by: string, span: SourceSpan, runs: boolean): void => {
+      const applied = (operands: readonly TsirExpr[], by: string, span: SourceSpan, runs: boolean, call?: ExternalCall | Extract<TsirExpr, { readonly k: "libCall" }>): void => {
         for (const operand of operands) {
           const as = origins.appliedAs(operand.type)
           if (as === null) continue
           const sources = origins.of(operand, scope)
           const unknown = sources.includes("unknown")
-          if (as === "function" && unknown) assume(span, `the function value${label(operand)}, which ${by} calls and whose body the program does not show, ${ANSWERS}`)
+          if (as === "function" && unknown) assume(span, `the function value${label(operand)}, which ${by} calls and whose body the program does not show, ${ANSWERS}`, call === undefined ? "" : furtherByLibrary(call, operand, decls, (part) => origins.of(part, scope).includes("unknown")))
           else if (unknown) assume(span, `the ${library.noun} value${label(operand)}, which ${by} runs and the program does not build, ${RUNS}`)
           else if (runs && as === "function" && answersUnbuilt(sources)) assume(span, `an ${library.noun} value the program does not build, answered by the function ${by} calls and run by it, ${RUNS}`)
         }
@@ -340,10 +346,14 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
               return
             }
             const { by, operands } = calledOperands(e, origins)
-            applied(operands, by, e.span, false)
+            applied(operands, by, e.span, false, e)
           }
         },
       })
+      for (const { span, note } of further.get(scope.owner) ?? []) {
+        n += 1
+        found.push({ id: `${FUNCTION_INPUT_PREFIX}${name}.${n}`, k: "external", span, note: `function input (EL-COMP-013 §3, ASSUMED): ${note}; one that reads one of them breaks every claim about this declaration` })
+      }
     }
     for (const fn of module.functions) judge(fn.name, origins.scopeOf(fn), (visitor) => walkStmts(fn.body, visitor))
     for (const constant of module.constants) {

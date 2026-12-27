@@ -377,6 +377,22 @@ export function restSplit(fn: FunctionType): { readonly fixed: readonly TsirType
   return { fixed: fn.params.slice(0, -1), elem: last?.k === "array" ? last.elem : undefined }
 }
 
+type CallExpr = Extract<TsirExpr, { readonly k: "call" }>
+
+/** Is `arg` one the front-end made for `call`: the list of its trailing arguments, or the `undefined` of an optional parameter that is
+ * omitted before an empty one? It has the place of the call, all of it, which no argument that is written has, nor the receiver of a method. */
+const isMadeFor = (call: CallExpr, arg: TsirExpr): boolean => call.span.end > call.span.start && arg.span.start === call.span.start && arg.span.end === call.span.end
+
+/** The arguments JavaScript gives the callee of `call`, one by one. The front-end passes them as the type the callee is READ at says:
+ * one for one, or, for a rest parameter, the trailing ones in one list (`packed`). What the callee is stored with, or the type of an
+ * instance, may say another thing. `count` is how many there are, `Infinity` where a spread among them leaves that open. */
+export function givenArguments(call: CallExpr): { readonly items: readonly ArrayItem[]; readonly packed: boolean; readonly count: number } {
+  const last = call.args.at(-1)
+  const list = last?.k === "array" && isMadeFor(call, last) ? last : undefined
+  const items = [...call.args.filter((arg) => !isMadeFor(call, arg)).map((value): ArrayItem => ({ k: "item", value })), ...(list?.items ?? [])]
+  return { items, packed: list !== undefined, count: items.some((item) => item.k === "spread") ? Infinity : items.length }
+}
+
 /** One argument position of a function value against the type of the place it lands in: the type the place's caller passes
  * (`dst`) and the type the value's parameter has there (`src`), with the path the flow reports it at. */
 export interface AlignedParam {

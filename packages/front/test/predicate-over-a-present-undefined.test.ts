@@ -34,12 +34,12 @@ describe("a predicate over a key that may be `undefined` (T-P6-401)", () => {
     },
   )
 
-  it.each("landsInside landsInsideByName".split(" "))("%s: a record inside a value lands without the key", (name) => {
-    expect(found(name).map((d) => d.message).join()).toMatch(/widening of l:[hg] to \w+ reads `o\.n`/)
+  it.each("landsInside landsInsideByName landsInsideChosen".split(" "))("%s: a record inside a value lands without the key", (name) => {
+    expect(found(name).map((d) => d.message).join()).toMatch(/widening of (l:[hg]|a cond expression) to \w+ reads `o\.n`/)
   })
 
-  it.each(["landsUnknown", "landsAssigned", "landsRetyped"])("%s: a name that may hold something else lands without the key", (name) => {
-    expect(found(name).map((d) => d.message).join()).toMatch(/widening of l:y to [\w-]+ reads `n`/)
+  it.each(["landsUnknown", "landsAssigned", "landsRetyped", "landsMixed", "landsHalf", "landsMixedInPlace", "landsHalfInPlace", "landsUnknownName"])("%s: a name that may hold something else lands without the key", (name) => {
+    expect(found(name).map((d) => d.message).join()).toMatch(/widening of (l:y|a cond expression) to [\w-]+ reads `n`/)
   })
 
   it("what is accepted has no finding", async () => {

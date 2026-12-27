@@ -94,3 +94,12 @@ function readWide(x: Wide): number { return x.n ?? 0 }
 export function landsUnknown(p: E): number { const x: E = p; if (!isK1(x)) return 0; const y = x; return readWide(y) }
 export function landsAssigned(b: boolean): number { const x: E = { n: 5, k: 1 }; if (!isK1(x)) return 0; let y = x; const w: K1 = { k: 1 }; if (b) y = w; return readWide(y) }
 export function landsRetyped(): number { const x: E = { n: 5, k: 1 }; if (!isK1(x)) return 0; const y: { readonly k: number } = x; return readWide(y) }
+// The names of a choice are stored as different records, or one of them is no exact name; a record inside a choice is converted.
+type EM = { readonly m?: number; readonly k: number }
+const isM1 = (x: EM): x is K1 => x.k === 1
+export function landsMixed(b: boolean): number { const x: E = { n: 5, k: 1 }; const w: EM = { m: 7, k: 1 }; if (!isK1(x) || !isM1(w)) return 0; let y = x; if (b) y = w; return readWide(y) }
+export function landsHalf(b: boolean, p: E): number { const x: E = { n: 5, k: 1 }; if (!isK1(x) || !isK1(p)) return 0; const y = b ? x : p; return readWide(y) }
+export function landsMixedInPlace(b: boolean): number { const x: E = { n: 5, k: 1 }; const w: EM = { m: 7, k: 1 }; return isK1(x) && isM1(w) ? readWide(b ? x : w) : 0 }
+export function landsHalfInPlace(b: boolean, p: E): number { const x: E = { n: 5, k: 1 }; return isK1(x) && isK1(p) ? readWide(b ? x : p) : 0 }
+export function landsUnknownName(b: boolean, p: E): number { const x: E = { n: 5, k: 1 }; const w: E = p; if (!isK1(x) || !isK1(w)) return 0; const y = b ? x : w; return readWide(y) }
+export function landsInsideChosen(b: boolean): number { const h: HolderE = { o: { n: 5, k: 1 } }; const f = (o: HolderE): number => o.o.n ?? 0; return isHolder1(h) ? f(b ? h : h) : 0 }

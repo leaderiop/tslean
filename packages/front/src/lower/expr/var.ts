@@ -11,6 +11,7 @@ import { ctxSpan, deferredType, typeAt, typeAtHandle } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
 import { declaredTypeOf, unknownReadType, withoutLostNils } from "./narrowing.ts"
 import { wholeAtOpenRecord } from "./open-record.ts"
+import { withOwnParameters } from "./own-parameters.ts"
 import { provenPresent } from "./present.ts"
 import { shorthandOf } from "./syntax.ts"
 
@@ -34,7 +35,7 @@ export function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
     // A module-level mutable binding is shared state across an `await` (T-P5-05: TSL-E308).
     const shared = crossAwaitStateRefusal(ctx, node)
     if (shared !== undefined) return shared
-    const type = wholeAtOpenRecord(ctx, node, deferredType(typeAt(ctx, node)))
+    const type = withOwnParameters(ctx, node, wholeAtOpenRecord(ctx, node, deferredType(typeAt(ctx, node))), shorthand)
     return { k: "var", ref: declId, type, span: ctxSpan(ctx, node) }
   }
   const local = localOf(ctx, node, shorthand)
@@ -62,7 +63,7 @@ export function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
       return "code" in read ? read : { k: "var", ref: local, type: read, span: ctxSpan(ctx, node) }
     }
     const type = "type" in typed ? typed.type : declared === undefined ? deferredType(typed) : withoutLostNils(ctx, declared, typeAtHandle(ctx, node))
-    return { k: "var", ref: local, type: wholeAtOpenRecord(ctx, node, type), span: ctxSpan(ctx, node) }
+    return { k: "var", ref: local, type: withOwnParameters(ctx, node, wholeAtOpenRecord(ctx, node, type), shorthand), span: ctxSpan(ctx, node) }
   }
   const model = libConstOf(ctx, text, node)
   if (model !== undefined) return libConst(ctx, node, model)

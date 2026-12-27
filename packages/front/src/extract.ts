@@ -23,7 +23,8 @@ import { noPrototypeRefusals, prototypeAssumptions } from "./no-prototype.ts"
 import { EFFECT_APPLICATIONS, effectAssumptions } from "./adapters/effect.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { clockRefusals, refineMutationEffects, refineThrowEffects } from "./effects.ts"
-import { externalReadRefusals, functionInputAssumptions } from "./external-reads.ts"
+import { callbackArguments } from "./callback-arguments.ts"
+import { externalReadRefusals, functionInputAssumptions, functionSources } from "./external-reads.ts"
 import { foreignWriteAssumptions } from "./foreign-writes.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
 import { anyAssumptions, numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments, type AnyScan, type Declarator, type UnknownNode } from "./trust.ts"
@@ -199,6 +200,12 @@ export async function extractProgram(
         const externalReads = externalReadRefusals(program, registry)
         if (externalReads.length > 0) {
           refuseAfterLowering(program, outcomes, externalReads)
+          continue
+        }
+        // A function of the program that takes a rest list, at a place that hides it (T-P6-303).
+        const { refused: restHidden } = callbackArguments(program, functionSources(program, EFFECT_APPLICATIONS))
+        if (restHidden.length > 0) {
+          refuseAfterLowering(program, outcomes, restHidden)
           continue
         }
         if (moduleStateChecked) break

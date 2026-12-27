@@ -544,7 +544,7 @@ asks which keys the value has, or at one that leaves a key out, and neither is w
 `TSL-E305`, `//@ exact` or not. In a union the claim is judged against the record of the same tag. `JSON.stringify` asks for a key that
 is left out, inside the value too; it leaves out a key with `undefined` and does not ask for that. An exact local that lands in a place
 itself loses nothing: the model converts it from the record it is stored as, and so it does a local that is given nothing but that one,
-at the type it is read at (`const y = x`). A record inside it is converted from the type it is read at, so a place that declares a key
+at the type it is read at (`const y = x`), or a choice of such locals that are declared at one type (`b ? x : w`; T-P6-303). A record inside it is converted from the type it is read at, so a place that declares a key
 which that type leaves out refuses it, unless the place is of the type the name is declared at. Every other use of the narrowed value is
 left as it is, and a claim that the key is there with a value is checked where it is read.
 

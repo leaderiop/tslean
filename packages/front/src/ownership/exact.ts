@@ -467,12 +467,22 @@ function writesObjects(fn: TsirFunction, mutators: ReadonlySet<string>, deep: bo
   return writes
 }
 
-/** The name whose value is the only one of a local of type `type`, read there as that type (`const y = x` after `isK1(x)`). The local
- * holds the record that name is stored as (T-P6-401), as it does in the model; a record inside it is converted, so the deep reading does
- * not ask. */
-function renamedValue(defs: readonly TsirExpr[], type: TsirType): string | undefined {
-  const [def] = defs
-  return defs.length === 1 && def?.k === "var" && typeKey(def.type) === typeKey(type) ? String(def.ref) : undefined
+/** The names whose values are all that a local of type `type` is ever given, each read there as that type: `const y = x` after `isK1(x)`,
+ * `b ? x : w`. The local holds the record such a name is stored as (T-P6-401), as it does in the model; a record inside it is converted,
+ * so the deep reading does not ask. Empty: it is given something else. */
+function renamedValues(defs: readonly TsirExpr[], type: TsirType): readonly string[] {
+  const names = defs.flatMap(choices).map((value) => (value.k === "var" && typeKey(value.type) === typeKey(type) ? String(value.ref) : undefined))
+  return names.every((name) => name !== undefined) ? names : []
+}
+
+/** The values one of which `expr` is. */
+const choices = (expr: TsirExpr): readonly TsirExpr[] => (expr.k === "cond" ? [expr.then, expr.else].flatMap(choices) : [expr])
+
+/** The type that all of these names are declared at; `undefined` when one is not exact, or when two differ: the model then converts one of
+ * them, which can lose a key. */
+function storedAlike(names: readonly (string | undefined)[], exact: Exactness["locals"]): TsirType | undefined {
+  const [stored, ...others] = names.map((name) => (name === undefined ? undefined : exact.get(name as LocalId)))
+  return stored !== undefined && others.every((other) => other !== undefined && typeKey(other) === typeKey(stored)) ? stored : undefined
 }
 
 const isExactName = (expr: TsirExpr, ctx: Exactness): boolean => expr.k === "var" && ctx.locals.has(String(expr.ref))
@@ -504,8 +514,7 @@ function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mu
   const ctx: Exactness = { locals: exact, fns, consts, deep, decls, classes }
   const renamed = new Set<LocalId>()
   for (const local of deep ? [] : exact.keys()) {
-    const source = renamedValue(defs.get(local)!, types.get(local)!)
-    const stored = source === undefined ? undefined : exact.get(source as LocalId)
+    const stored = storedAlike(renamedValues(defs.get(local)!, types.get(local)!), exact)
     if (stored === undefined || keyClaim(stored, types.get(local)!, decls, deep) === undefined) continue
     exact.set(local, stored)
     renamed.add(local)
@@ -514,7 +523,7 @@ function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mu
     changed = false
     for (const [local, type] of [...exact]) {
       const defined = defs.get(local) ?? []
-      if (renamed.has(local) ? !isExactName(defined[0]!, ctx) : !defined.every((def) => flowExact(def, type, ctx))) {
+      if (renamed.has(local) ? !defined.flatMap(choices).every((def) => isExactName(def, ctx)) : !defined.every((def) => flowExact(def, type, ctx))) {
         exact.delete(local)
         changed = true
       }
@@ -1412,7 +1421,7 @@ export function holdsOpenRecord(type: TsirType, decls: ReadonlyMap<string, TsirT
 }
 
 /** The declared types of the locals of a body: its parameters, its bindings and those of its lambdas. */
-function localTypes(params: TsirFunction["params"], visit: (visitor: TsirVisitor) => void, decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlyMap<string, TsirType> {
+export function localTypes(params: TsirFunction["params"], visit: (visitor: TsirVisitor) => void, decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlyMap<string, TsirType> {
   const types = new Map<string, TsirType>(params.map((p) => [p.id, p.type]))
   visit({
     stmt: (statement) => {
@@ -1519,11 +1528,11 @@ const claimReason = ({ key, says }: KeyClaim): string =>
     ? `; the type it is read at leaves out \`${key}\`, which the type it is declared at has, and nothing checks that the value has no such key`
     : `; the type it is read at says that \`${key}\` is absent or has a value, where the type it is declared at admits a present \`undefined\`, and nothing checks the claim`
 
-/** Does `expr`, an exact local that a predicate may have narrowed, keep its keys where it lands at `to` (`isK1(x) ? f(x) : 0`, `f` taking
+/** Does `expr`, an exact local that a predicate may have narrowed or a choice of such locals, keep its keys where it lands at `to` (`isK1(x) ? f(x) : 0`, `f` taking
  * what `x` is)? The model converts it from the record it is stored as. A record inside it is converted from the type it is read at, so
- * for the deep reading `to` is the type the name is declared at, where nothing is converted. */
+ * for the deep reading `to` is the type the name is declared at, where nothing is converted, and a choice converts it. */
 function keepsItsKeys(expr: TsirExpr, to: TsirType, ctx: Exactness): boolean {
-  const declared = expr.k === "var" ? ctx.locals.get(String(expr.ref)) : undefined
+  const declared = storedAlike((ctx.deep ? [expr] : choices(expr)).map((value) => (value.k === "var" ? String(value.ref) : undefined)), ctx.locals)
   return declared !== undefined && (!ctx.deep || typeKey(presentPart(declared, ctx.decls)) === typeKey(presentPart(to, ctx.decls)))
 }
 

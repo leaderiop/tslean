@@ -650,6 +650,29 @@ a theorem about it lists the entries of `viaFn`, which it reaches (`deps`,
 below). A reliance does not say the theorem is about a varying function: it says
 the theorem is not. Differential testing cannot test it (EL-COMP-009 §8.6).
 
+**A function takes what its type shows (T-P6-303).** TypeScript lets a
+function stand where a type with more parameters is asked for, and
+JavaScript drops the arguments a function does not take. A type can hide that
+the function does take them: `g: (a: number) => number` may be `(a, i = 0) =>
+a + i`, and `xs.map(g)` gives it the index. The model applies `g` to what its
+type shows. So:
+
+| The function | What is done |
+| --- | --- |
+| of the program, named by a `const` (of a function or of a module) whose type shows fewer parameters than the function takes: `const f: (a: number) => number = (...a) => a.length` | the name has the parameters of the function, so `f(1)` and `xs.map(f)` give it what JavaScript does |
+| with a rest parameter, at any other place whose type does not show it (an argument, a result, a field, an element, a `let`) | nothing while each call gives it what the type shows: `apply2((...xs) => xs.length)` with `apply2(f: (a: number, b: number) => number)`. Refused `TSL-E214` where that place gives it more, or where any place of the program gives more to a function that the program does not show and whose type shows no more parameters than that one, unless the two differ in an argument or in the answer as a number does from a text: where the function goes from there is not followed, but to a parameter that its function only calls. A function with an optional parameter is refused there by the translator (`TSL-E512`) |
+| not shown by the program, called by a library member that gives it more than its type shows (`xs.map(g)`, `xs.sort(g)` with one parameter, `xs.reduce(g, 0)` with two) | the entry of the call ends "its type shows 1 parameter and the call gives 3: it is assumed to read none of the arguments past them" |
+| not shown by the program, at a place whose type shows more parameters: `const h: (a: number, b: number) => number = g`, also inside a record, a list, an option, a `Map`, or the arguments or the result of a function | an entry `a:function-input.<name>.<n>` at the value, with the same words |
+| not shown by the program, called by the instance of a generic body with more than its type shows: `f(1, 2)` in `app<F extends (a: number, b: number) => number>(f: F)` at `F = (a: number) => number` | an entry `a:function-input.<name>.<n>` at the call, with the same words. A constraint with a rest list, `F extends (...a: readonly number[]) => number`, counts each argument of the call (`givenArguments`, `packages/tsir/src/flows.ts`), and a spread there "may give more" |
+| of the program, with no parameter past those its type shows (`xs.map((a) => a + 1)`) | nothing |
+
+An arrow in between, `xs.map((a) => g(a))`, gives one argument and needs no
+such words. Each function of a choice (`c ? g : h`, `g ?? h`) is judged by the
+type it has by itself, which may show less than the type of the choice: the
+entry of `xs.map(c ? g : h)` says it of each that the program does not show. A
+call in the instance of a generic body is also a place that gives more, for the
+functions of the program that take a rest parameter.
+
 **A supplied function writes nothing it is handed (T-P6-110, D-30).** Where a
 call hands the function a value it could write (a record, an array, a `Date`),
 the model also holds only if the function does not write it, during the call or

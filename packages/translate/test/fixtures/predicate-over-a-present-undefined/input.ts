@@ -49,6 +49,8 @@ function readInside(h: Holder): number { return h.o.n ?? 7 }
 export function landsBack(n: number): number { const x: E = { n, k: 1 }; return isK1(x) ? readN(x) : 0 }
 export function landsWider(n: number): number { const x: E = { n, k: 1 }; return isK1(x) ? readWide(x) : 0 }
 export function landsByName(n: number): number { const x: E = { n, k: 1 }; if (!isK1(x)) return 0; const y = x; const z: K1 = y; return readWide(z) }
+export function landsChosen(n: number): number { const x: E = { n, k: 1 }; const w: E = { n: 9, k: 1 }; return isK1(x) && isK1(w) ? readWide(n > 0 ? x : w) : 0 }
+export function landsChosenByName(n: number): number { const x: E = { n, k: 1 }; const w: E = { n: 9, k: 1 }; if (!isK1(x) || !isK1(w)) return 0; let y = n > 0 ? w : x; if (n > 3) y = x; return readWide(y) }
 export function landsClaimed(n: number): number { const x: O = { n, k: 1 }; return isE(x) ? readWide(x) : 0 }
 export function landsWhole(n: number): number { const h: Holder = { o: { n, k: 1 } }; return isHolder1(h) ? readInside(h) : 0 }
 export function answersBack(n: number): O { const x: E = { n, k: 1 }; return isK1(x) ? x : { k: 0 } }

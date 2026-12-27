@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { functionFlows, NO_LIBRARY_FACTS, programFlowContext, programFlows, typeTable } from "../src/index.ts"
+import { functionFlows, givenArguments, NO_LIBRARY_FACTS, programFlowContext, programFlows, typeTable } from "../src/index.ts"
 import type { DeclFlows, ProgramFlowContext, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirStmt, TsirType, TsirTypeDecl } from "../src/index.ts"
 import { BOOM, NUM, lit, local, meta, span } from "./support/positions.ts"
 
@@ -275,5 +275,32 @@ describe("the walk is linear in the width of a record (T-CHK-16)", () => {
     const elapsed = Date.now() - started
     expect(flows.sites.filter((s) => s.rule === "slot")).toHaveLength(width)
     expect(elapsed).toBeLessThan(10_000)
+  })
+})
+
+/** T-P6-303: `f(1, 2)` of a rest signature holds its arguments in one list, which the front-end makes at the place of the call. */
+describe("givenArguments: what JavaScript gives the callee", () => {
+  const at = { ...span, start: 10, end: 30 }
+  const within = { ...span, start: 12, end: 20 }
+  const NUMS: TsirType = { k: "array", elem: NUM, readonly: true }
+  const given = (k: "item" | "spread", value: TsirExpr): { k: "item" | "spread"; value: TsirExpr } => ({ k, value })
+  const one: TsirExpr = { k: "lit", value: { k: "num", value: 1 }, type: NUM, span: within } as never
+  const list = (items: readonly { k: "item" | "spread"; value: TsirExpr }[], where: typeof at): TsirExpr => ({ k: "array", items, type: NUMS, span: where }) as never
+  const xs: TsirExpr = { k: "var", ref: local("xs"), type: NUMS, span: within }
+  const call = (args: readonly TsirExpr[]): Extract<TsirExpr, { k: "call" }> => ({ ...callOf("l:g", [...args]), span: at }) as never
+  const absent: TsirExpr = { k: "lit", value: { k: "num", value: 0 }, type: NUM, span: at } as never
+
+  it.each([
+    ["one for one", [one, one], 2, false],
+    ["packed", [list([given("item", one), given("item", one)], at)], 2, true],
+    ["packed after a fixed one", [one, list([given("item", one)], at)], 2, true],
+    ["packed, none", [list([], at)], 0, true],
+    ["an omitted one before the list", [absent, list([], at)], 0, true],
+    ["a spread", [list([given("item", one), given("spread", xs)], at)], Infinity, true],
+    ["a list that is written", [list([given("item", one), given("item", one)], within)], 1, false],
+  ] as const)("%s", (_, args, count, packed) => {
+    const { items, ...rest } = givenArguments(call(args))
+    expect(rest).toEqual({ count, packed })
+    if (count !== Infinity) expect(items).toHaveLength(count)
   })
 })

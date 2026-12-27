@@ -7,7 +7,7 @@ import type { DiagnosticCode } from "../diagnostics.ts"
 import { declarations, exactPropertyName, mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { bindCarrierName, bindElementName, bindLocal, bug, elementNameType, freshSynthesizedLocal, isCarrierType, localOf, refuseExpr, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
-import { absentElementType, lowerExpr, lowerPatternElementRead, lowerPatternPropertyRead, patternReceiver, provenPresent, recordElementKey, refuseImplicitToString, type Lowered } from "./expr.ts"
+import { absentElementType, lowerExpr, lowerPatternElementRead, lowerPatternPropertyRead, patternReceiver, provenPresent, recordElementKey, refuseImplicitToString, withOwnParameters, type Lowered } from "./expr.ts"
 import { staticPropertyKey } from "./literal-text.ts"
 import { assignedIdentifiers } from "../ownership/captures.ts"
 import { recordWrittenValue } from "./receiver-mutation.ts"
@@ -300,7 +300,7 @@ function bindName(ctx: LowerContext, node: Node, type: TsirType, absent: Element
   }
   const carried = held === undefined ? carriedType(node, type, mutable, init) : undefined
   if (carried !== undefined) bindCarrierName(ctx, id, carried)
-  return { k: "let", id, name, type: held ?? carried ?? type, mutable, init }
+  return { k: "let", id, name, type: held ?? carried ?? withOwnParameters(ctx, node, type), mutable, init }
 }
 
 /** The refusal of a declaration that states `type` for the value `init` of `node`, an `unknown` value or a list of them the checker

@@ -31,7 +31,7 @@ import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding, type 
 import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown-uses.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, freshSynthesizedLocal, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
-import { SELF_ID, lowerExpr, unbuiltFields, widerRecordClassValue, withClassReceiver } from "./expr.ts"
+import { SELF_ID, lowerExpr, unbuiltFields, widerRecordClassValue, withClassReceiver, withOwnParameters } from "./expr.ts"
 import { lowerDefaultParameter, lowerPatternParameter, ownSignature, prependHeadBindings } from "./default-params.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation.ts"
@@ -1853,7 +1853,7 @@ function lowerConstDeclarator(
     id,
     name,
     exported: isExported(statement),
-    type: constType,
+    type: withOwnParameters(ctx, nameNode, constType),
     value: lowered,
     span: span(ctx, statement),
   })

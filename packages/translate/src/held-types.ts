@@ -1,4 +1,4 @@
-import { allFields, fieldValueType, recordOf, recordsOf, restSplit, unaliased } from "@ts-lean/tsir"
+import { allFields, fieldValueType, givenArguments, recordOf, recordsOf, restSplit, unaliased } from "@ts-lean/tsir"
 import type { ArrayItem, ExprField, ObjectSource, Place, TsirExpr, TsirFunction, TsirModule, TsirParam, TsirStmt, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import type { BuiltinFacts } from "@ts-lean/tsir/builtins"
@@ -81,21 +81,15 @@ export const lackedByCall = (expr: TsirExpr): Lacked | undefined => (expr as Han
 type UnplacedCall = TsirExpr & { readonly unplaced?: true }
 export const isUnplaced = (expr: TsirExpr): boolean => (expr as UnplacedCall).unplaced === true
 
-/** Is `arg` one the front-end made for `call`: the list of its trailing arguments, or the `undefined` of an optional parameter that is
- * omitted before an empty one? It has the place of the call, all of it, which no argument that is written has, nor the receiver of a method. */
-const isMade = (arg: TsirExpr, call: CallExpr): boolean => call.span.end > call.span.start && arg.span.start === call.span.start && arg.span.end === call.span.end
-
 /** The arguments of `call` for a callee stored as `fn` (T-P6-255). A call names no type for its callee, and the front-end passes the
  * arguments as the type the callee is read at says: one list for its rest parameter, or one for one. JavaScript passes the same values
  * whatever a type predicate claims of the function, so they are taken back one by one, and given as `fn` takes them.
  * One past the last parameter is evaluated and dropped (`expr/call.ts`). `undefined` where that is not known: a spread at a
  * parameter that is no list, or past the last one, and none for a parameter before the rest list. */
 function passedTo(fn: FnType, call: CallExpr): readonly TsirExpr[] | undefined {
-  const last = call.args.at(-1)
-  const packed = last?.k === "array" && isMade(last, call)
+  const { items, packed } = givenArguments(call)
   const { fixed, elem } = restSplit(fn)
   if (packed === (elem !== undefined) && (packed ? call.args.length === fn.params.length : call.args.length <= fn.params.length)) return call.args
-  const items = [...call.args.filter((arg) => !isMade(arg, call)).map((value): ArrayItem => ({ k: "item", value })), ...(packed ? last.items : [])]
   const [own, rest] = [items.slice(0, fixed.length), items.slice(fixed.length)]
   if ((elem === undefined ? items : own).some((item) => item.k === "spread") || (elem !== undefined && own.length < fixed.length)) return undefined
   const args = (elem === undefined ? items : own).map((item) => item.value)
