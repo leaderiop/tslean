@@ -1,0 +1,59 @@
+---
+id: T-P6-435
+title: "Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before"
+phase: P6
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-410]
+human_gate: null
+touches:
+  - "packages/translate/src/model-run/evaluation.ts"
+  - "packages/translate/src/model-run/calls.ts"
+  - "packages/translate/src/convert.ts"
+  - "packages/front/src/foreign-writes.ts"
+  - "packages/front/test/long-programs.test.ts"
+  - "packages/translate/test/constant-depth.test.ts"
+kpis: []
+adrs: []
+evidence: []
+---
+
+# T-P6-435 — A program ends in a diagnostic, never in a stack overflow
+
+> **Filed 2026-12-27T21:35Z under PROTOCOL §16** by obj-O7, on the coordinator's order, from T-P6-410.
+
+## Goal
+No walk of ours has a depth that grows with the program. Where the TypeScript checker or Lean recurses, the run ends in a diagnostic that names the declaration, and the other declarations are translated.
+
+## Why
+What T-P6-410 left. Each ends the whole run with `RangeError: Maximum call stack size exceeded`:
+
+| Program | It works at | It breaks at | Where |
+| --- | --- | --- | --- |
+| `export const C = f0(1)`, where `f<i>` calls `f<i+1>` | 400 functions | 540 | our evaluator: `ev`, `unjudged` (`model-run/evaluation.ts`) and `callFunction` (`model-run/calls.ts`) use 9 frames for a call. The budget that should refuse first (`DEPTH_BUDGET` 5600 at 10 for a call) allows 560 calls. The budget stands for the depth of Lean's kernel. |
+| function literals in one body, where `a<i>` calls `a<i-1>` | 240 | 1,000 | our walk: `#follow` and `#expr` of `foreign-writes.ts` |
+
+Not measured yet: a ring of types where each has a function-typed member. `declarationMarks` (`convert.ts`, T-P6-382) reads one group of declarations that refer to each other to its depth.
+
+## Instructions
+1. The evaluator runs on a stack of its own, so the budget alone decides, and what is past it is refused `TSL-E502` at the constant.
+2. The walk of `foreign-writes.ts` over the names of function values keeps a list of what is left to read, as `summary` does.
+3. The same for the ring of types, if it fails.
+4. Look for the depth at which the TypeScript checker and Lean give up on these shapes. What they cannot take is a diagnostic at the declaration.
+
+## Acceptance criteria
+- [ ] Tests, red before: each shape at a size that overflows today, in seconds; the last constant below the budget keeps its value, the first one past it is refused at its name, and the other declarations are emitted
+- [ ] The largest constant that is accepted elaborates in Lean
+- [ ] `node scripts/compare-outputs.mjs`: no program changed; `record-tsir.mjs --check` equal
+- [ ] Hand-applied mutants of each new branch are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- A source nested deeper than 256 levels: refused TSL-E006.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

@@ -106,6 +106,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 - 36 test files can have no key and always run: 16.5 % of the test time (records of T-P6-375 at 9a0308ee4). The most is lost by "lists the processes of the machine" (791 s) and "reads how busy the machine is" (193 s); the longest are `analyze-lean-replay` (246 s), `analyze` (187 s) and `tsrunner` (154 s). Give the tests that do not need it no view of the other processes.
 - DECIDED, NOT TO DO: choose tests by the FUNCTIONS they ran (V8 coverage). Measured on 58 test files drawn by time and 302 landings that change `src`: by files read a landing asks for 68 % of the test time (95 % range 63 to 74), by functions 65 % (59 to 70), in the most generous form 62 % (57 to 67). A landing changes about 17 functions, and a test that runs the pipeline runs half of the front end's. A run with coverage is 19 % slower, and there are ten traps. Method and traps: `/home/yopu/.local/state/tslean-drafts/split-373/functions.md` on the owner's machine.
 - DECIDED, NOT TO DO: keep the oracle programs that tests build, keyed by their Lean text (T-P6-403, part B). Measured on ten test files and 302 landings that change `src`: it saves 43 % of their Lean time (mean landing 35 %, median 11 %; the rule asked for half) and 16 % of their whole time. Most of their time is not Lean. Trial: local branch `tsl/T-P6-403-trial`; numbers in the log of T-P6-403.
+- `childFields` of `packages/tsir/src/flows.ts` filters the table of roles for each node of a walk. Read once from the table it saves about 10 % of an extraction (T-P6-410, one measurement). It was left out: a test of `flows.test.ts` changes the table while it runs, and must stay red for a field without a shape.
 
 ## O4 — Values of type unknown
 
@@ -225,6 +226,7 @@ Cases:
 - T-P6-388 — `claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end
 - T-P6-400 — The narrowing of a record inside a claimed type is written out on every path to it: the Lean text has a size exponential in the depth of the type
 - T-P6-410 — The cost of a program grows with the square or the cube of its length for chains of functions over an object and for many literals in one function, and a walk over calls overflows the stack
+- T-P6-435 — Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before
 
 Found on the way (one line each: the program, what happens, what should happen):
 
@@ -234,6 +236,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 - A chain over an instantiation with an argument that does not map and that no field reads (`interface P<T> { readonly n: number }`, `P<any>` or `P<symbol>` under 12 levels of `type N<T> = readonly [M<T>, M<T>]`) is still mapped once per path: 69 629 reads of a type (57 342 before T-P6-380), where `P<number>` takes 136 (36 867 before). It should be mapped once: the name of `P<any>` drops a refusal, and `mappedOnce` keeps no answer whose mapping met one, whatever caused it.
 - `check-front-hygiene` keeps the test seams of `front/src/tsapi.ts` (`probeNativeReads`, `startCheckersWith`) out of the product by name, but a source outside the tests may import a helper of `packages/front/test/support` that uses one (`kept-checker.ts`, `lower-panic-sweep.ts`), and `scripts/**` is not read at all. Nothing does so today. A source that is no test should not import from a test directory (found by the review of T-P6-383).
 - An object literal in which a conditional spread gives the tag of the record (`...(p ? { _tag: "A" as const } : { _tag: "A" as const, b: 1 })`) still has one literal for each way through all its conditionals: `emitSpreadMerge` checks the tag on each way (left by T-P6-274). The check of the tag should be of the value that the conditionals give, as for a slot. The tag is also a literal field by which some union is told apart (`recordTags`), in a record that is no variant itself.
+- The parts and the facts of one large union are asked of the checker again at each use. A `switch` over a union of 800 members takes 4.7 s to extract, and 2.3 s when the adapter keeps the answer of `unionParts` and `indexInfos` (T-P6-410, one measurement each). It was left out: the panic sweep pins the number of each read. The answer should be kept, and the sweep should count the questions of the front end.
 
 ## O8 — Built-ins, calls and callbacks
 
