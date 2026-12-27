@@ -226,6 +226,7 @@ const TABLES: ReadonlyArray<readonly [string, readonly Row[]]> = [
   ["no test ran to its end", [
     [{ id: "after the tests", file: "src/whole.ts", old: "=> {}", new: '=> { throw new Error("in the teardown") }' }, "ERROR", "after green tests"],
     [a("no test left", "enabled = true", "enabled = false"), "ERROR", "no test ran"],
+    [a("no test left and an error", "enabled = true", 'enabled = false\nvoid Promise.reject(new Error("nobody waits"))'), "ERROR", "no test ran: an error outside the tests: nobody waits"],
     [a("does not load", 'nobodyAsks = "a"', 'nobodyAsks = "a"\nthrow new Error("at the top")'), "ERROR", "a test file does not load"],
     [later("process gone", 'process.kill(process.pid, "SIGKILL")'), "ERROR", "the test process died: SIGKILL"],
     [later("disk full", 'throw Object.assign(new Error("no space"), { code: "ENOSPC" })'), "ERROR", "the machine refused: "],
