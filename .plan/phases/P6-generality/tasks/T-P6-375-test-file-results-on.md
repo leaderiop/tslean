@@ -3,7 +3,7 @@ id: T-P6-375
 title: "Use the results per test file in the pre-merge gate and in the check of main"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-27T00:14Z
 size: M
@@ -56,7 +56,7 @@ In three days agents ran test files 11,774 times by name, 893 different files.
 9. The shadow report of T-P6-374 printed two skips of red files; both were 30 s timeouts under load. "Zero wrong skips" in instruction 1 means failures that a change caused: a red file that was skipped is run again alone at its commit, and the report names it.
 
 ## Acceptance criteria
-- [ ] A planted failure in a leaf file, a fixture, a Lean file and an installed package each turn the right test red
+- [x] A planted failure in a leaf file, a fixture, a Lean file and an installed package each turn the right test red
 - [ ] The median time of the check of main before and after, over 10 runs each, is in the handoff
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -90,3 +90,47 @@ In three days agents ran test files 11,774 times by name, 893 different files.
 
 ### 2026-12-27T10:12Z · obj-O7 · note from T-P6-393
 - The run without reuse (instruction 3) also sets `TSL_TEST_FRESH=1`: the front tests then share no extraction and keep no checker process (`packages/front/test/support/reuse.ts`, on `tsl/O7-shared-extractions` until it is merged). The panic sweeps then start a checker per panic, so measure their time before you choose the hour.
+
+### 2026-12-27T14:23Z · obj-O3-375 · in-progress → review
+- Did:
+  - `scripts/lib/record-key.mjs` is the one module of the key (instruction 5); `scripts/lib/test-reuse.mjs` decides per test file: `reused from <commit>`, `alone` (a traced process of its own that is test and measurement), or `runs in vitest` with the reason. `run-check.mjs`, `heavy.mjs` (whole suites) and `test-record.mjs` use it. The tracer has the calls of instruction 8, a row each.
+  - A run leaves a record only for what it saw. The key is computed first; anything it looked at that changed while it ran (also edited and put back, a link, an installed file, settings, the packages) leaves none. A Lean build that is not made from the sources, or an object without a source, leaves none.
+  - The runs alone have the `.tmp` of the worktree as TMPDIR. Before, the records of a check named its own folder and 173 of the most expensive files were never reused.
+  - **Without reuse** (instructions 3 and 4): the first full check of a commit of `main` after 23 hours, by itself, so in the normal run of the sentinel; by hand `TSL_CHECK_FRESH=1 TSL_CHECK_TRACKERS=1 TSL_CHECK_PROFILE=ci pnpm check`. It also sets `TSL_TEST_FRESH=1` (T-P6-393 and T-P6-383: shared extractions, kept checkers) and `TSL_LEAN_PROBE_CACHE=off` (T-P6-114: kept answers of Lean; an existing switch outside the key, so the 17,676 kept answers stay valid). A wrong record makes the check red and turns the reuse off on the machine until `node scripts/test-record.mjs on`. CI never reuses.
+- Acceptance:
+  - 1, planted changes: rows of `tests/test-reuse.test.ts`, each with a real vitest over a small repository: leaf source, fixture (edited, new, deleted), Lean source, installed package → the test that reads it runs and is red, the others are reused.
+  - 2, **not ticked**: the median of `STEP vitest` over the last 10 checks of `main` before is 1,772 s (973, 944, 1877, 2401, 1379, 1402, 1681, 1862, 2221, 2056). The ten checks after can only exist after the merge.
+  - 3, `pnpm check`: deferred to the sentinel (PROTOCOL §9.2), not run.
+  - `npx vitest run` of spread-calls, lean-probe-cache, vitest-projects, test-tree-purity, suite-record, check-plan, heavy-queue, run-check, run-check-known-failures, test-record, test-reuse (`--maxWorkers=4`, load 60 to 80) → exit 0, 856 passed. `pnpm typecheck:packages` → exit 0. Front hygiene, Lean seam and `check-plan.mjs --touches-diff T-P6-375` → ok on the head before the switch of the Lean answers.
+- **Other plants, all answered with a run and not a skip:** a file that only re-exports, JSON, what a child of a child reads, a file outside the repository, a file that appears or goes, a new `m.ts` before `m/index.ts`, a new file for `import.meta.glob` and `fs.globSync`, `imports` and `exports` of a package.json, tsconfig (`useDefineForClassFields`, and through `extends`), vitest.config.ts and what it imports, the lockfile, Node on PATH and the Node that runs, a tool, the Lean version, a variable, the state of git, another worktree with other content, red before, green only at the second time, a truncated or edited record, an interrupted run. On the real tree, 8 test files, 17 changes that some of them read and 4 that none reads: each ran exactly when it reads what changed; all 8 were reused after everything was put back.
+- **Measured** (`node scripts/heavy.mjs --kind suite -- node scripts/run-check.mjs --tests-only`, 4 workers, on 9a0308ee4, a loaded machine: load 35 to 120; wall without the queue; processor = user + system):
+
+  | run | reused / alone / vitest | test step, wall | processor |
+  |---|---|---|---|
+  | no records | 0 / 868 / 3 | 4,695 s | 7,780 + 4,744 = 12,525 s |
+  | nothing changed | 831 / 0 / 40 | 544 s | 1,476 + 811 = 2,288 s |
+  | one line in `packages/translate/src/expr/call.ts` | 428 / 403 / 40 | 2,695 s | 5,090 + 2,456 = 7,546 s |
+  | one line in `packages/front/src/lower/call-flows.ts` | 528 / 303 / 40 | stopped after 17 of the 303 | about 7,000 s, an **estimate**: 5,356 s of recorded test time at the 0.89 processor seconds per second of the row above, plus the 2,288 |
+
+  About 14 minutes of the wall time of the first run were one test file that hung under the tracer; it is red at once now.
+- **What recording costs.** 24 files taken by a hash (none above 45 s): in one vitest 67 processor seconds, each in its own process 109, with the tracer 128. So 0.8 s a file for the tracer and 1.75 s for the own process; over 868 files about 700 s and 1,500 s, together about 2,200 of the 12,525. That leaves about 10,300, the figure of the last ordinary checks. The large files are not in the sample, so this is an estimate. System time is not the tracer: it is 35 % in the run where nothing was traced and 38 % in the first; the tests that start Lean, Lake and git make it. A compile cache for Node did not lower the start clearly (2.3 → 2.2 s user), so nothing was changed for it.
+- **Against D-33 (3 minutes, 1,000 processor seconds for the middle change): not reached.** Nothing changed costs 2,288 s, a change of the translator 7,546 s: 428 of 871 files are reused, but they are the cheap ones, so 40 % of the processor time is saved and not 49 %. By the recorded times 53 % of the test time depends on `call.ts` and 48 % on `call-flows.ts`. The replay of T-P6-373 over 418 landings says the same: 57 % of the test time still runs on average, median 62 %, 70 % for changes with source.
+  - Always run: 39 files without a key, 1,735 s of 11,112 s of test time (15.6 %; T-P6-404 has them), and `test-reuse` and `test-record`, which start the tracer and cannot run under it.
+  - The ten most expensive files left after the change of the translator (s): test-reuse 464, generality-proofs-step 393, verify-project 359, ts_lean_verify.steps 333, drt-primitive-unions 277, drt-derived-field-names 274, compare-outputs 259, analyze-lean-replay 244, zone-window 224, compiled-fixpoint 214.
+- Instruction 6: the environment of the sentinel's process, of the gate and of an agent differ in no variable that the key keeps. Instruction 7: T-P6-379 is done, and the daily run finds what is left.
+- Tree: the parent of this commit; base 4dcbd209e
+- Baseline-only: no
+- Probes: 16 hand mutants on the key, the refusals, the scratch folder and the daily switches, 16 killed. The exception for vitest's file of times was not mutated; rows cover both directions.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the commits of `tsl/T-P6-375-test-file-results-on`
+- Deviations:
+  1. Instruction 1: the shadow report of T-P6-374 stands (two skips, both timeouts under load); it was not measured again with the final key.
+  2. The front run was stopped by me after 17 of its 303 files, to not hold up the merge; its count of reused files is measured, its cost is an estimate. All runs were on 9a0308ee4. Later commits change the key module (vitest's file of times is no longer an input, which gives recorded-tsir-fresh and stryker-lean-skip, 217 s, a chance of a key), the tests of this task, and the switch of the Lean answers. The runs were not repeated.
+- Open / not covered:
+  - A record does not know: a time limit that is hit only under load; a Lean toolchain edited in place under the same version; limits of the process and the umask; times of files; what another test leaves in a shared worker. The daily run is the net for these.
+  - `memoInTests` and what one file keeps for itself stay in the daily run; they are not reuse between runs.
+  - The first check after the merge finds no records for these scripts and is as slow as the first row. Every later change of the key modules or of the tracer does the same. Records end after 3 days.
+  - The first daily run is long: the four panic sweeps alone take 324 s and 762 processor seconds with 4 workers (407 passed, load about 60), and `packages/translate` without kept Lean answers took 3,210 instead of 1,033 processor seconds in T-P6-114.
+  - `tests/test-reuse.test.ts` is one file of 73 rows in a row, 400 to 490 s under load: with everything reused it alone sets the wall time. Splitting it into three or four files is the next cheap gain.
+- Next: nothing must change in the sentinel. Optional there: say it when a log has `THE REUSE IS OFF` or `A RECORD WAS WRONG`; fill the records right after the merge with `node scripts/heavy.mjs --kind suite -- node scripts/test-record.mjs measure`.
