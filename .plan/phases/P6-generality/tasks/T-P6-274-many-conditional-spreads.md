@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/translate/src/expr/spread-merge.ts"
   - "packages/translate/test/many-conditional-spreads.test.ts"
+  - "packages/translate/test/recorded/**"
   - "packages/translate/test/fixtures/many-conditional-spreads/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
@@ -58,3 +59,6 @@ is how optional fields are given in ordinary code. `expr.ts#emitSpreadMerge` spl
 
 ### 2026-12-27T01:56Z · obj-O7 · todo → claimed
 - A slice of its own after T-P6-388: it changes the emitted Lean and needs another rule than the walks.
+
+### 2026-12-27T01:56Z · obj-O7 · plan amendment (PROTOCOL §6.3)
+- `touches` += `packages/translate/test/recorded/**`: the recorded TSIR of the programs of the test (D-33), only new files.

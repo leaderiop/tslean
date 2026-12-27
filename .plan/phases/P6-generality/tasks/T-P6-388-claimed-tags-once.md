@@ -15,6 +15,7 @@ touches:
   - "packages/translate/src/held-types.ts"
   - "packages/translate/test/held-types-compared-once.test.ts"
   - "packages/translate/test/claimed-tags-once.test.ts"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -57,3 +58,6 @@ Whether a claimed type says a tag that the held type does not is found in a time
 
 ### 2026-12-27T01:34Z · obj-O7 · todo → claimed
 - Touches: `packages/translate/src/held-types.ts` and its test, for `lackedField` and `#heldAt`, the same walk (the line under O7 "Found on the way").
+
+### 2026-12-27T01:56Z · obj-O7 · plan amendment (PROTOCOL §6.3)
+- `touches` += `packages/translate/test/recorded/**`: the recorded TSIR of the programs of the test (D-33), only new files.
