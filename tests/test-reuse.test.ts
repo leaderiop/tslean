@@ -352,7 +352,7 @@ describe.runIf(linux)("a test file that was live when the kernel ended a process
   it("the others keep theirs, those that ended before and those that began after; the output says who has none and why", async () => {
     // It is asked once for the whole run, then at the start and at the end of each file: the fifth time at the end of the second one.
     let asked = 0
-    const kills = () => (++asked >= 5 ? "1 in here" : "0 in here")
+    const kills = () => ({ group: "here", count: ++asked >= 5 ? 1 : 0 })
     expect(names((await start({ jobs: 1, kills })).alone)).toEqual(ALL)
     expect(out).toContainEqual(expect.stringMatching(new RegExp(`${LEAF} .*no record: the kernel ended a process for its memory while it ran`)))
     expect(out.filter((line) => line.includes("no record: "))).toHaveLength(1)
@@ -361,8 +361,9 @@ describe.runIf(linux)("a test file that was live when the kernel ended a process
 
   it("nobody can count the deaths, or the group is another one at the end: no file has a record", async () => {
     let asked = 0
-    for (const unknown of [() => null, () => `0 in group ${asked++}`]) {
+    for (const unknown of [() => null, () => ({ group: `${asked++}`, count: 0 })]) {
       expect(names((await start({ kills: unknown })).alone)).toEqual(ALL)
+      expect(out.filter((line) => line.includes("no record: nobody can tell here whether"))).toHaveLength(ALL.length)
       expect(names((await start({ kills: unknown })).alone)).toEqual(ALL)
     }
   })
@@ -370,7 +371,7 @@ describe.runIf(linux)("a test file that was live when the kernel ended a process
   it("a daily run with such a death is not the one of the day: the next check compares again", async () => {
     await recorded()
     let died = false
-    const kills = () => `${died ? 1 : 0} in here`
+    const kills = () => ({ group: "here", count: died ? 1 : 0 })
     const run = await start({ ofMain: true, kills })
     died = true
     expect(await run.settle(green())).toEqual([])

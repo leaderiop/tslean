@@ -196,15 +196,15 @@ describe("a check nobody put into a scope", () => {
   })
   it.skipIf(!HAS_SYSTEMD)("cannot say that nothing died when it was moved to another scope in between: the counts are of two groups", () => {
     const script = `
-      import { enterScope, unharmedSince } from ${JSON.stringify(path.resolve("scripts/lib/memory-scope.mjs"))}
+      import { enterScope, harmSince } from ${JSON.stringify(path.resolve("scripts/lib/memory-scope.mjs"))}
       const answers = []
       enterScope(1)
-      const [across, within] = [unharmedSince(), unharmedSince()]
+      const [across, within] = [harmSince(), harmSince()]
       answers.push(within())
       enterScope(1)
       console.log(JSON.stringify([...answers, across()]))`
     const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 30_000 })
-    expect(JSON.parse(result.stdout), result.stderr).toEqual([true, false])
+    expect(JSON.parse(result.stdout), result.stderr).toEqual([null, expect.stringMatching(/^nobody can tell here/)])
   })
   it.skipIf(!HAS_SYSTEMD)("is red also when its step overlooks the death of a child, and that step has no record", () => {
     const steps = path.join(dir, "steps")
@@ -223,6 +223,7 @@ describe("a check nobody put into a scope", () => {
     const { status, out } = check()
     expect(out).toContain("RAN SIGKILL")
     expect(out).toContain("run-check: RED, ended for its memory: the limit is 0.4 GiB")
+    expect(out).toContain("run-check: 70-eats: no record: the kernel ended a process for its memory while it ran")
     expect(out).not.toContain("all steps passed")
     expect(status).toBe(137)
     expect(records()).toEqual([])

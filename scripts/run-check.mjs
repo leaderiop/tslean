@@ -81,7 +81,7 @@ import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkJobs, runPool } from "./lib/check-pool.mjs"
 import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, slotCapacity, SlotTimeoutError } from "./lib/check-slots.mjs"
-import { describeDeath, describeUse, enterScope, LIVE_DIR, liveFiles, MEMORY_LIMITS, unharmedSince } from "./lib/memory-scope.mjs"
+import { describeDeath, describeUse, enterScope, harmSince, LIVE_DIR, liveFiles, MEMORY_LIMITS } from "./lib/memory-scope.mjs"
 import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsMutation, skipsStep } from "./lib/check-profile.mjs"
 import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
@@ -407,10 +407,13 @@ async function runCheckStep(step, { reuse = true } = {}) {
   }
   if (record.note !== null) console.log(`run-check: ${name} is not recorded: ${record.note}`)
   let returned
-  const unharmed = unharmedSince()
+  const harm = harmSince()
   const status = await timed(name, async () => (returned = await step.run()))
   // Only an explicit 0 is recorded: a step that threw, returned nothing or set an exit code is not known to be green.
-  record.settle(returned === 0 && !process.exitCode && unharmed())
+  const green = returned === 0 && !process.exitCode
+  const harmed = harm()
+  record.settle(green && harmed === null)
+  if (green && harmed !== null) console.log(`run-check: ${name}: no record: ${harmed}`)
   if (status !== 0) finish(status)
 }
 

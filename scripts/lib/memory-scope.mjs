@@ -167,21 +167,24 @@ export function enterScope(limit) {
   }
 }
 
-/** How many processes the kernel has ended for memory in the group that this process is in, and which group that is; null when nobody can tell. */
+/** `{ group, count }`: the group that this process is in, and how many processes the kernel has ended in it for memory; null when nobody can tell. */
 export function memoryKills() {
   const group = /^0::(.*)$/m.exec(text("/proc/self/cgroup") ?? "")?.[1]
   const count = group === undefined ? undefined : /^oom_kill (\d+)$/m.exec(text(path.join("/sys/fs/cgroup", group, "memory.events")) ?? "")?.[1]
-  return count === undefined ? null : `${count} in ${group}`
+  return count === undefined ? null : { group, count: Number(count) }
 }
 
 /**
- * To ask before something runs below this process; the answer is a question for its end, true when the kernel has ended no process of the group meanwhile.
- * Else what ran leaves no record, however green it is: it may have overlooked that its child was gone. So it is when nobody can tell, and when this process
- * was moved to another group. A death counts for all that ran beside it.
+ * To ask before something runs below this process; the answer is a question for its end. It gives null, or why what ran leaves no record, however green it is: the
+ * kernel ended a process of the group meanwhile, and it may have overlooked that this was its child. A death counts for all that ran beside it.
  */
-export function unharmedSince(kills = memoryKills) {
+export function harmSince(kills = memoryKills) {
   const before = kills()
-  return () => before !== null && kills() === before
+  return () => {
+    const now = kills()
+    if (before === null || now?.group !== before.group) return "nobody can tell here whether the kernel ended a process for its memory while it ran"
+    return now.count === before.count ? null : "the kernel ended a process for its memory while it ran"
+  }
 }
 
 /** Notes that this process runs the test file `file`, for the message of a run that dies. Returns what takes the note away. */

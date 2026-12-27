@@ -30,7 +30,7 @@ import path from "node:path"
 import { MAX_START_LOAD } from "./check-slots.mjs"
 import { canSpoil, DECLARED, declaredMark, keysOf, measureFile, startViews } from "./declared-inputs.mjs"
 import { loadsDuring, sampleLoad } from "./load-flakes.mjs"
-import { unharmedSince } from "./memory-scope.mjs"
+import { harmSince } from "./memory-scope.mjs"
 import { buildTracer, commitOf, dropRecord, lookUp, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./test-record.mjs"
 
 /** A little less than a day, so that a check at the same hour is not a minute too early. */
@@ -148,7 +148,7 @@ export async function eachOf(items, jobs, work) {
  * `sayMs`: how often the log names what runs; `loadNow` and `kills`: another load and another count of the processes ended for memory, for the tests. `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
  */
 export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills }) {
-  const unharmed = unharmedSince(kills)
+  const harm = harmSince(kills)
   const everything = (reason, more = {}, settle = async () => []) => {
     log(`test-reuse: every test file runs in vitest: ${reason}`)
     return { vitest: null, env: more, reused: new Map(), alone: new Map(), settle }
@@ -198,7 +198,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         writeFileSync(path.join(directory, OFF), JSON.stringify({ at: new Date().toISOString(), commit: commitOf(root), differences }))
         return differences.map((what) => `A RECORD WAS WRONG, the reuse is now OFF on this machine, tell the owner: ${what}`)
       }
-      if (daily && !unharmed()) log("test-reuse: the kernel ended a process of this run for its memory: the next check of main compares again")
+      const harmed = harm()
+      if (daily && harmed !== null) log(`test-reuse: ${harmed}: the next check of main compares again`)
       else if (daily) writeFileSync(path.join(directory, DAILY), JSON.stringify({ at: now, commit: commitOf(root) }))
       return []
     })
