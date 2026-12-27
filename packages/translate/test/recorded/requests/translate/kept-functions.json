@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/kept-functions/asked/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/kept-functions/owned/tsconfig.json"}
+]

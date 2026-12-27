@@ -559,7 +559,7 @@ for (const owner of ["ReadonlyMap"] as const) CALLBACKS.set(owner, CALLBACKS.get
 for (const owner of ["ReadonlySet"] as const) CALLBACKS.set(owner, CALLBACKS.get("Set")!)
 
 /** The members that only call the function they are given (T-P6-440), each read in ECMA-262: the algorithm calls it (`Call(callback, …)`)
- * and stores it in no slot, no list and no result. What the function ANSWERS may be kept (`map`, `getOrInsertComputed`): that is a value
+ * and stores it in no slot, no list and no result. What the function ANSWERS may be kept (`map`, `Array.from`): that is a value
  * like any other. A member that is not here keeps its functions: a store (`push`, `Map#set`), a lazy helper of an iterator (`map`,
  * `filter`, §27.1.4: the result calls it later), a promise reaction, `bind`. So does every other place of a member that is here: the
  * seed of a fold is its answer for an empty list, and a `thisArg` is handed to the callback. */
