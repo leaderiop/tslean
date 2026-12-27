@@ -3,15 +3,21 @@ id: T-P6-350
 title: "A constant that calls a recursive function through another constant (`const held = down; const n = held(3)`) is emitted, and Lean rejects the module"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-27T20:44:03Z
 size: S
 priority: normal
 depends_on: [T-P6-259]
 human_gate: null
 touches:
   - "packages/translate/src/funs.ts"
+  - "packages/translate/src/program.ts"
+  - "packages/translate/src/model-run/calls.ts"
+  - "packages/translate/src/model-run/values.ts"
+  - "packages/translate/test/mutation-stmt-constants.test.ts"
+  - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
   - "packages/translate/test/recursive-function-through-a-constant.test.ts"
   - "packages/translate/test/fixtures/recursive-function-through-a-constant/**"
   - "fixtures/README.md"
