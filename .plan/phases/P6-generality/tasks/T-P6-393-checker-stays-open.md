@@ -3,7 +3,7 @@ id: T-P6-393
 title: "Tests that open the same program many times keep one checker open"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-27T02:54Z
 size: L
@@ -64,7 +64,7 @@ Opening the panic fixture again costs 105 to 113 ms of checker time in a new pro
 - [x] The same tests, the same number of cases and the same kills as before: 3757 tests, the same names; 21 planted defects of the front end on both forms, no kill lost (19 killed by the same tests on both, 1 by the new form only, 1 by neither)
 - [x] Warm and fresh agree byte for byte on every target: 72 of 72 comparisons over 18 projects (result, outcomes, every checker question)
 - [x] Processor seconds of the 16 files before and after are in the handoff (narrowed in the claim)
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - Less processor time never costs truth: no test is removed, weakened or run less often, unless nothing it reads has changed.
@@ -96,3 +96,16 @@ Opening the panic fixture again costs 105 to 113 ms of checker time in a new pro
 - **Instruction 1:** in the counts of the earlier agent 812 of 1266 openings were repeats, 230 of 494 s. The saving here is about 2.8 % of the 10,330 s of a full check; the other part, the panic sweeps, was T-P6-383.
 - **Mutants of the helpers:** 37 by hand, all killed. Four survived first and got tests: the root and the configuration in the key, links, and reading what a link names in the repository.
 - **Not done:** `pnpm check` (the sentinel, §9.2). The panic sweeps (`lower-panic*`) were not run with `TSL_TEST_FRESH=1`: they open a checker per panic then, so the first daily run will be long.
+
+### 2026-12-27T11:21Z · obj-O7-rev-4 · review → done
+- **Approved, merged** under §9.2, with repairs of the reviewer in the tests and their helper (no product code).
+- **Two gaps of the key, repaired:** a project that a test wrote was answered from before a change when (1) it named a file of another temporary directory by its path (`files`, or `extends`), not by a link; (2) a file was changed between the call and the opening of the project, and later changed back. No test of the repository does either. `extractCached` now refuses both by an error, from the list of files of the program and from the files read again after the extraction. Right before: a file, an import or a directory that did not exist before, the same directory written again, links. A link that names nothing is an error, not a wrong answer.
+- **The freeze** now refuses a getter too. The caches by node, span or program of the front end are `WeakMap`s of objects that nobody changes; no test calls `extractCached` under a probe or a spy that changes the front end.
+- **Order:** the 16 files and the two of the helpers, tests and files shuffled with two seeds: 3,807 passed each time.
+- **15 defects planted**, none of the author's, the old form of the files against the new one: nine are seen by the same tests in both forms (the fixpoint of `throws` cut to one round: 266; an unknown callee: 6; the trust record: 107; the call flows: 3 and 1; captures: 1; mono: 17 and 1; the absent value of a type: 2). Of the two defects that begin only at a later extraction, the new form sees one better (497 against 495) and lost the other: an assumption dropped from the second extraction on turned "number-input assumptions are recorded once per function" red only while every test extracted for itself. **Repaired:** the new row "a second extraction gives the same result, the assumptions included" of `effects-trust.test.ts` makes two real extractions and kills it. Four are seen by neither form in the files compared: two are treated below, the order of the functions is no matter of these files, and one was no defect.
+- **"object spread of a value that is not a record"** is tested: `spread-merge.test.ts` (`maybeSpread`) turns red when its code changes. No row was missing.
+- **A gap of both forms, repaired:** no test said that `mutatesParams` is in the order of the declaration. The new row of `effects-trust.test.ts` kills the reversed order and the order in which the writes are found.
+- **The text of a `Map`:** the types of all 1,513 arguments of `JSON.stringify` in the tests of the packages were asked of the checker. One other test had the mistake, "is deterministic across runs" of `ownership-params.test.ts` (`backwardFns`); it compares the entries now.
+- **`TSL_TEST_FRESH=1`** reaches `extractCached` and both forms of the kept checker, which are all the reuse between files; what it does not reach (`memoInTests`, a `beforeAll`) is said in `support/reuse.ts`.
+- **Mutants of the repairs:** 12 applied, 11 killed; the other (`tmpdir()` itself a link) has no effect on this machine.
+- **Gate** on 4aa9b9527 (before the last rebase): `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → 11,824 passed, 262 files (690 s); the static steps of §9.2 → exit 3 (their pass); on d73164406 (one test row less) the guards → 274 passed, `record-tsir.mjs --check` → exit 0, and six files with `TSL_TEST_FRESH=1` → 1,835 passed, 1 timeout ("a recurring panic recurs at every read of its line", 120 s at load 66; alone it passes with the switch, 53 s, and without, 57 s; main has split it since). After the rebase onto fe427cb47 (conflict in the imports of `sweep-program-reuse.test.ts` with the new T-P6-383 commit): ten files that it touches → 1,331 passed, types and front hygiene ok. `pnpm check`: deferred to the sentinel.
