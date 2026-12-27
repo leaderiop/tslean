@@ -220,7 +220,8 @@ divergence [kind]: TS ..., Lean ...  input {...}  request ...  replay: ...`,
 How often your function runs: `ts-lean drt` calls the real TypeScript, so a
 function that writes a file or asks a server does so. A case is one call, made
 once. It is made again on purpose in three places, each on fresh processes: a
-case that timed out or crashed runs once more with six times the budget; a
+case that timed out or crashed runs once more with six times the budget (after
+three cases with no end, the others are not, see below); a
 divergence is confirmed on its first case (and once more when that times out);
 and it is then shrunk, which calls the function with smaller inputs until none
 diverges (EL-COMP-009 §8.5). An `async` case that timed out while a timer of an
