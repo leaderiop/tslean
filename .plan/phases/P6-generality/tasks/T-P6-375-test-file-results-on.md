@@ -3,9 +3,9 @@ id: T-P6-375
 title: "Use the results per test file in the pre-merge gate and in the check of main"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf198-impl-T-P6-375
+claimed_at: 2026-12-27T00:14Z
 size: M
 priority: critical-path
 depends_on: [T-P6-374, T-P6-363]
