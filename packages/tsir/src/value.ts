@@ -204,8 +204,11 @@ function decode(raw: unknown, path: string, scope: number | undefined): TslValue
       })
       if (tag === "rec") {
         return { k: "rec", fields: entries.map(([k, v], i) => {
-          if (typeof k !== "string") throw new TslValueError("{rec} keys must be strings", `${at}[${i}]`)
-          return [k, sub(v, i)] as const
+          if (typeof k === "string") return [k, sub(v, i)] as const
+          // A name with a lone surrogate, which only a plain object that is no declared record has (T-P6-430).
+          const name = typeof k === "object" && k !== null && "utf16" in k ? sub(k, i) : undefined
+          if (name?.k !== "str") throw new TslValueError("{rec} keys must be strings", `${at}[${i}]`)
+          return [name.value, sub(v, i)] as const
         }) }
       }
       return { k: "map", entries: entries.map(([k, v], i) => [sub(k, i), sub(v, i)] as const) }
@@ -298,7 +301,7 @@ export function toJson(v: TslValue): unknown {
         ? { utf16: utf16Units(v.value) }
         : v.value
     case "arr": return { arr: v.items.map(toJson) }
-    case "rec": return { rec: v.fields.map(([k, x]) => [k, toJson(x)]) }
+    case "rec": return { rec: v.fields.map(([k, x]) => [hasLoneSurrogate(k) ? { utf16: utf16Units(k) } : k, toJson(x)]) }
     case "map": return { map: v.entries.map(([k, x]) => [toJson(k), toJson(x)]) }
     case "set": return { set: v.values.map(toJson) }
     case "variant": return { variant: [v.tag, toJson(v.value)] }
@@ -358,7 +361,7 @@ export type ValueForm =
   | { readonly k: "option"; readonly some: ValueForm }
   /** `T | null | undefined` (the option whose `none` is `both`, T-P6-56): `{undef}`, `{null}` or the payload's encoding. */
   | { readonly k: "nilable"; readonly some: ValueForm }
-  | { readonly k: "map"; readonly key: KeyForm; readonly value: ValueForm } | { readonly k: "set"; readonly key: KeyForm }
+  | { readonly k: "map"; readonly key: KeyForm; readonly value: ValueForm; /** A string-keyed plain object, not a `Map`. */ readonly plain?: true } | { readonly k: "set"; readonly key: KeyForm }
   | { readonly k: "record"; readonly decl: TypeId } | { readonly k: "union"; readonly decl: TypeId } // by id: recursion stays finite
   /** A `typeofUnion` declaration (`tsir/0.7`): the value is its member's own encoding, the member chosen by the value's
    * kind (a string, a number, a boolean, an array: `tsir/0.16`, a record: `tsir/0.18`); `members` are the member forms in
@@ -585,7 +588,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
       }
       case "map": {
         const value = build(ty.value, aliases, deps)
-        return "refused" in value ? value : { form: { k: "map", key: keyFormOf(ty.key), value: value.form } }
+        return "refused" in value ? value : { form: { k: "map", key: keyFormOf(ty.key), value: value.form, ...(ty.plain === true ? { plain: true as const } : {}) } }
       }
       case "set": return { form: { k: "set", key: keyFormOf(ty.elem) } }
       case "ref": return buildRef(ty, aliases, deps)

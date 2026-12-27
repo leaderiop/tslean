@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.44 |
+> | Revision | 1.45 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.45 (2026-12-27): CCR-EL-467 — T-P6-430 (soundness; TSL-S2; ADR-EL-014): §7.3, a string-keyed plain object that is thrown under the opaque carrier is written as the object it is, `{rec}`, and no longer as a `Map`: `throw { a: 1 }` of a `Record<string, number>` and `throw new Map([["a", 1]])` were proved to throw one value. §1, §4: a name of a `{rec}` row that holds a lone surrogate, which only such an object can have, is written `{utf16}`. Every other encoding is as it was |
 > | Change History | 1.44 (2026-12-27): CCR-EL-454 — T-P6-411 (ADR-EL-014, TSL-S3): §8.6 *What was compared* (new): a run says how many of the exported functions it compared, and has the verdict `nothing-compared` and exit 3 when that is none; the report is `tsl-drt-report/2`. *The ceilings* (new) hold what is not compared to one committed file. §8.7: the summary of the mutation check names every status, and the kill rate is over all mutants; the score, which left out what was not compared, is gone. No encoding changes |
 > | Change History | 1.43 (2026-12-27): CCR-EL-435 — T-P6-262 (ADR-EL-014, TSL-S3; EL-COMP-005 revision 1.47 §4): a `void` may be any value and the model holds none. §7.3: its codec is `TsLean.JsVoid`'s. §8.3: a value there is left out of the comparison, and §8.6 counts the cases (`dropped`) and names the blind spot. Before, a right program whose `void` function gives a value was reported as a divergence. The wire text does not change |
 > | Change History | 1.42 (2026-12-27): CCR-EL-450 — T-P6-405 (ADR-EL-014, D-06 A1): §8.3 *What is observed*: a timer that an earlier call left behind and that blocks a shared worker is a runner fault, also when the next case was sent already or is an `async` case that waits. That case got the timeout, the re-run of §8.5 its answer, and the gate passed with nothing reported. The faults of such a re-run are reported too. No encoding and no report key changes. |
@@ -69,7 +70,7 @@ A canonical encoding is exactly one of:
 | a JSON string | a string with no lone surrogate, not spelled `"NaN"`, `"+Inf"` or `"-Inf"` |
 | `{ "utf16": [units…] }` | a string containing a lone surrogate, or spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` (§3 rev 1.3), as UTF-16 code units — a wire form of a string, not a separate value (§3) |
 | `{ "arr": [v…] }` | an array / list |
-| `{ "rec": [[k, v]…] }` | a record, fields in declaration order; `k` is a JSON string |
+| `{ "rec": [[k, v]…] }` | a record, fields in declaration order, or a plain object that no type guides, its own keys in [[OwnPropertyKeys]] order; `k` is a JSON string, or `{ "utf16": … }` for a name that holds a lone surrogate (rev 1.44; no declared field has one) |
 | `{ "map": [[k, v]…] }` | a `Map`, insertion-ordered entries |
 | `{ "set": [v…] }` | a `Set`, insertion-ordered distinct values |
 | `{ "variant": [tag, v] }` | a discriminated-union value, dispatched by tag (a boolean tag is named `"true"` / `"false"`, EL-COMP-005 §3) |
@@ -193,7 +194,8 @@ rules are:
 - the `{frac}` payload is a string (`""` from Lean, the shortest decimal from
   TS);
 - `{utf16}` is an array of integers in `[0, 0xFFFF]`;
-- a tagged object holds exactly one key; a `{rec}` key is a string; a
+- a tagged object holds exactly one key; a `{rec}` key is a string, or the `{utf16}`
+  form of one (rev 1.44); a
   `{variant}` payload is `[tag, v]` with a string tag.
 
 **Laws.** For every value `v` and every canonical document `j`:
@@ -377,7 +379,10 @@ them is not refused). The Node side captures such a throw without a type
 (`ValueCodec.encodeUntyped`), so the Lean encoder is the structural flavour: a
 record is written with the constants that its structure leaves out (EL-COMP-018, *The constants of a type*), at every
 depth, and a union value is its variant's record, the tag among its constants, not `{variant}`. Two values that differ
-in a constant only are two thrown values. The typed encoder and the decoder have the fields only: the type says the
+in a constant only are two thrown values. A string-keyed plain object (`Record<string, V>`) is written
+as the object it is, `{rec}` of its own entries (`TsLean.Oracle.encDict`), at every depth, since no type says there that it is no `Map`;
+at its type both are `{map}`. Lean holds a name with a lone surrogate in `TslValue.dictV`, as a field name of `recV` is a `String`; an
+object with no such name is always a `recV`, so one value has one term. The typed encoder and the decoder have the fields only: the type says the
 constants. Where two unions give one record two tags in one field, the union puts its own back
 (`TsLean.Oracle.encTagged`, `encTaggedWith` for a boolean). A type with no form is `TSL-E509`.
 

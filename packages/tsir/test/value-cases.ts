@@ -131,6 +131,20 @@ export const CASES: readonly GoldenCase[] = [
     json: { rec: [["id", { int: "7" }], ["name", "ann"]] },
     leanTerm: '(TslValue.recV [("id", TslValue.int 7), ("name", TslValue.str (JsString.ofString "ann"))])',
   },
+  // T-P6-430: a key of a thrown dictionary may hold a lone surrogate, and a Lean `String` may not.
+  {
+    name: "rec_lone_surrogate_name",
+    value: { k: "rec", fields: [["a\ud800", { k: "int", digits: "7" }] as const, ["b", { k: "undef" }] as const] },
+    json: { rec: [[{ utf16: [97, 0xd800] }, { int: "7" }], ["b", { undef: true }]] },
+    leanTerm: '(TslValue.dictV [(JsString.ofUnits #[97, 55296], TslValue.int 7), (JsString.ofString "b", TslValue.undef)])',
+  },
+  {
+    name: "shared_under_a_lone_surrogate_name",
+    value: { k: "shared", slots: [{ k: "int", digits: "9" }], root: { k: "rec", fields: [["\ud800", { k: "ref", slot: 0 }] as const] } },
+    json: { shared: { slots: [{ int: "9" }], root: { rec: [[{ utf16: [0xd800] }, { ref: 0 }]] } } },
+    leanTerm: "(TslValue.dictV [(JsString.ofUnits #[55296], TslValue.int 9)])",
+    leanEncode: '{"rec":[[{"utf16":[55296]},{"int":"9"}]]}',
+  },
   {
     name: "map_ordered",
     value: {
@@ -217,6 +231,8 @@ export const REJECTS: readonly unknown[] = [
   { shared: { slots: [{ shared: { slots: [], root: { int: "1" } } }], root: { ref: 0 } } },
   { rec: [["a"]] },
   { rec: [[1, { int: "1" }]] },
+  { rec: [[{ int: "1" }, { int: "1" }]] },
+  { rec: [[{ utf16: ["a"] }, { int: "1" }]] },
   { variant: ["a"] },
   { arr: { int: "1" } },
 ]

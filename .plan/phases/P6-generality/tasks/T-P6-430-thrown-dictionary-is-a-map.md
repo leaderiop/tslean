@@ -3,7 +3,7 @@ id: T-P6-430
 title: 'A thrown `Record<string, V>` is a `Map` in Lean: `throw { a: 1 }` and `throw new Map([["a", 1]])` are proved to throw the same value'
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-27T21:21Z
 size: S
@@ -65,9 +65,9 @@ The differential test reports the difference (27 of 60 cases of program `mp`), s
 2. The structural encoder writes a `map` marked `plain` as a record of its own entries, in the order of [[OwnPropertyKeys]], at every depth (in a list, a tuple, a field, an option, a union, a `Map`). The typed encoder keeps `{map}`: there the type says which one it is.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/thrown-dictionary.test.ts packages/cli/test/drt-thrown-dictionary.test.ts` → exit 0, red before
-- [ ] `dict (.int 1) ≠ map (.int 1)` is proved, and no case of the differential test diverges on either
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/thrown-dictionary.test.ts packages/cli/test/drt-thrown-dictionary.test.ts` → exit 0, red before
+- [x] `dict (.int 1) ≠ map (.int 1)` is proved, and no case of the differential test diverges on either
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -83,3 +83,29 @@ The differential test reports the difference (27 of 60 cases of program `mp`), s
 ### 2026-12-27T21:21Z · obj-O1 · claim, with a plan amendment (PROTOCOL §6.3)
 - A key of a dictionary may hold a lone surrogate, which no Lean `String` holds, so the value needs a form for it: `touches` takes `Value.lean` and `value.ts` with their golden cases. The differential test is in `packages/cli/test`, where the others that build an oracle are.
 - Four files are shared with claimed tasks: `codec.ts` and `value.ts` with T-P6-382 and T-P6-412, `Oracle.lean` with T-P6-412, `Value.lean` with T-P6-419. Each change here is a few lines in other places of them; who lands second rebases.
+
+### 2026-12-27T21:55Z · obj-O1 · claimed → review (CCR-EL-467)
+- **Base**: main `c5717d7a1`. The task stands alone there.
+- **The rule**: a value thrown under the opaque carrier is written as what it is in Node. The structural encoder (`packages/translate/src/codec.ts`) writes a `map` marked `plain` by the new `TsLean.Oracle.encDict`, `{rec}` of its own entries in their order, at every depth; a record with one in a field gets a structural encoder (`holdsPlain`). A `Map` stays `{map}`, and so do both at their type (typed encoder, decoder).
+- **A name with a lone surrogate**: no Lean `String` holds one, so such an object is the new `TslValue.dictV`, and its name is `{utf16}` in the `{rec}` row, in both readers and writers. `TslValue.ofOwnEntries` alone makes one and only then, so one value has one term.
+- **Before**: `dict (.int 1) = map (.int 1)` by `rfl`. **After**: `throwsDict 3 ≠ throwsMap 3` and four more pairs are proved in the test, and `throwsDictList 3 = throwsRecordList 3` (`[{ a: 1 }]` of a dictionary and of a declared record, one value in Node) holds by `rfl`.
+- **The class: every place where a `Record<string, V>` and a `Map` share a Lean value** (probed on main)
+
+  | Place | Outcome |
+  |---|---|
+  | thrown under the opaque carrier: alone, `async`, in a list, tuple, option, field, union, dictionary, `Map` | was false, right now |
+  | `catch` | the caught value may only be thrown again (`TSL-E101`) |
+  | a value or field typed `unknown` | a `Map` is refused (`TSL-E512`); a dictionary is `Unknown.obj` |
+  | a union with a `Map` or a dictionary as a member | refused (`TSL-E103`, `TSL-E117`) |
+  | Effect's failure channel | keeps its type; `die`, `orDie` and a throw in `Effect.sync` are refused (`TSL-E401`, `TSL-E500`) |
+  | `typeof` | the same in Node |
+  | `in` | refused (`TSL-E201`) |
+  | `JSON.stringify`, `Object.keys` and `values` of a `Map` | refused (`TSL-E305`, `TSL-E214`) |
+  | `String`, a template, `join`, `isFrozen` | refused (`TSL-E219`, `TSL-E214`) |
+  | an external given one or the other | two externals: the type is in the name |
+
+- **Evidence**: `npx vitest run packages/translate/test/thrown-dictionary.test.ts packages/cli/test/drt-thrown-dictionary.test.ts` → 3 passed: 25 throwing functions equal to Node's capture, 0 divergences in 60 cases of each of 28 functions. With the old encoder 2 failed. With the 20 other test files on codecs, throws and the oracle, and `spec-gate`: 284 passed. `pnpm typecheck:packages` → 0. `node scripts/gen-corpus-lean.mjs --check` → 158 files identical.
+- **`compare-outputs --base c5717d7a1 --package translate`**: 11 of 642 programs changed, and 1 new. No program lost: over the recorded programs each has the same number of emitted and refused declarations with the same codes. The text gains `encS_` encoders of records with a dictionary, two encoders of variants write one, and `leanLine` moves.
+- **Mutants by hand**: 18. 16 were killed by the tests or by the `#guard`s of the golden cases. "The typed encoder writes `{rec}` too" survived, so three functions that return or take one at its type are in the differential test, and it is killed. The case `typeofUnion` of `holdsPlain` survived because no member of one can hold a dictionary: it is taken out.
+- **For the rebase of T-P6-412 and T-P6-382**: `codec.ts` has one new function, one condition in the fixpoint of `structural` and one in the case `map` (with T-P6-382 that case calls `inner`); `value.ts` has `plain` on the form `map`. T-P6-412 writes a plain object in an `unknown` as `{map}` and refuses a thrown one that holds an `unknown`, so the two rules do not meet.
+- `pnpm check` is deferred (§9.2).

@@ -68,7 +68,7 @@ export interface CodecView {
   /** Strongly connected components of the declaration graph (`@ts-lean/tsir` `groups.ts`). */
   readonly groups: ReadonlyMap<string, readonly string[]>
   /** The declarations that also get a structural encoder `encS_<site>`: every union, every record with a constant its structure leaves out
-   * ({@link constantFields}), and every record that holds one of these (through fields, tuples, lists, maps, options and other records). */
+   * ({@link constantFields}) or with a string-keyed plain object ({@link holdsPlain}), and every record that holds one of these (through fields, tuples, lists, maps, options and other records). */
   readonly structural: ReadonlySet<string>
 }
 
@@ -104,7 +104,7 @@ export function codecView(program: ProgramIndex, names: LeanNames): CodecView {
     for (const decl of types.values()) {
       if (decl.k !== "record" || refused.has(decl.id) || structural.has(decl.id)) continue
       const shape = codec.recordForm(decl.id)
-      if (shape.fields !== undefined && shape.fields.some((f) => formDecls(f.form).some((id) => structural.has(id)))) {
+      if (shape.fields !== undefined && shape.fields.some((f) => holdsPlain(f.form) || formDecls(f.form).some((id) => structural.has(id)))) {
         structural.add(decl.id)
         changed = true
       }
@@ -157,6 +157,21 @@ export function leanCodec(form: ValueForm, view: CodecView): { readonly enc: str
   return { enc: leanEncoder(form, view), dec: leanDecoder(form, view) }
 }
 
+/** Whether a form, down to the declarations it names, has a string-keyed plain object. The typed encoding writes one as a `Map`, since
+ * the type says which it is; the structural one writes the object (T-P6-430). Each part once: a tuple may share its parts (T-P6-382).
+ * No member of a `typeofUnion` is one or a list of them (`typeofTagOfMember`); its record member is a declaration. */
+function holdsPlain(form: ValueForm, met: Set<ValueForm> = new Set()): boolean {
+  if (met.has(form)) return false
+  met.add(form)
+  switch (form.k) {
+    case "map": return form.plain === true || holdsPlain(form.value, met)
+    case "list": return holdsPlain(form.elem, met)
+    case "option": case "nilable": return holdsPlain(form.some, met)
+    case "tuple": return form.elems.some((part) => holdsPlain(part, met))
+    default: return false
+  }
+}
+
 /** The encoder term of a form. `mode: "structural"` is the encoder the unguided capture of Node produces
  * (`ValueCodec.encodeUntyped`: a record has its constants, and a union value is its variant's record, no `{variant}` wrapper), for
  * a value thrown under the opaque error carrier, which nothing types on the Node side; `typed` is the guided one.
@@ -172,7 +187,7 @@ export function leanEncoder(form: ValueForm, view: CodecView, mode: "typed" | "s
     case "option": return `(${O}.encOption ${leanEncoder(form.some, view, mode)})`
     // `T | null | undefined` (`TsLean.Nilable`, T-P6-56): each nil its own tag, the payload by its form.
     case "nilable": return `(${O}.encNilable ${leanEncoder(form.some, view, mode)})`
-    case "map": return `(${O}.encMap ${leanEncoder(form.value, view, mode)})`
+    case "map": return `(${O}.${mode === "structural" && form.plain === true ? "encDict" : "encMap"} ${leanEncoder(form.value, view, mode)})`
     case "set": return `${O}.encSet`
     case "tuple": return leanTupleEncoder(form.elems.map((e) => leanEncoder(e, view, mode)))
     case "record":

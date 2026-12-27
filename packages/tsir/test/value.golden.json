@@ -186,6 +186,56 @@
       }
     },
     {
+      "name": "rec_lone_surrogate_name",
+      "json": {
+        "rec": [
+          [
+            {
+              "utf16": [
+                97,
+                55296
+              ]
+            },
+            {
+              "int": "7"
+            }
+          ],
+          [
+            "b",
+            {
+              "undef": true
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "name": "shared_under_a_lone_surrogate_name",
+      "json": {
+        "shared": {
+          "slots": [
+            {
+              "int": "9"
+            }
+          ],
+          "root": {
+            "rec": [
+              [
+                {
+                  "utf16": [
+                    55296
+                  ]
+                },
+                {
+                  "ref": 0
+                }
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
       "name": "map_ordered",
       "json": {
         "map": [
@@ -405,6 +455,32 @@
       "rec": [
         [
           1,
+          {
+            "int": "1"
+          }
+        ]
+      ]
+    },
+    {
+      "rec": [
+        [
+          {
+            "int": "1"
+          },
+          {
+            "int": "1"
+          }
+        ]
+      ]
+    },
+    {
+      "rec": [
+        [
+          {
+            "utf16": [
+              "a"
+            ]
+          },
           {
             "int": "1"
           }

@@ -225,6 +225,11 @@ def checkDistinct (kind : KeyKind) (keys : List JsKey) : Except DecodeError Unit
 def encMap {α : Type} (enc : α → TslValue) (m : JsMap α) : TslValue :=
   .mapV (m.entries.map (fun p => (p.1, enc p.2)))
 
+/-- A string-keyed plain object where no type says that it is one (a value thrown under the opaque carrier, T-P6-430): the
+object of its own keys, in their order, as a record is written, and no `Map`. -/
+def encDict {α : Type} (enc : α → TslValue) (m : JsMap α) : TslValue :=
+  .ofOwnEntries (m.ownEntries.map (fun p => (p.1, enc p.2)))
+
 def decMap {α : Type} (kind : KeyKind) (dec : Dec α) : Dec (JsMap α)
   | .mapV entries => do
       checkDistinct kind (entries.map (·.1))

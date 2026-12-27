@@ -76,6 +76,12 @@ open TsLean
 -- rec_ordered
 #guard (TslValue.fromJsonString "{\"rec\":[[\"id\",{\"int\":\"7\"}],[\"name\",\"ann\"]]}").map (fun v => (TslValue.toJson v).compress) = some "{\"rec\":[[\"id\",{\"int\":\"7\"}],[\"name\",\"ann\"]]}"
 #guard (TslValue.toJson (TslValue.recV [("id", TslValue.int 7), ("name", TslValue.str (JsString.ofString "ann"))])).compress = "{\"rec\":[[\"id\",{\"int\":\"7\"}],[\"name\",\"ann\"]]}"
+-- rec_lone_surrogate_name
+#guard (TslValue.fromJsonString "{\"rec\":[[{\"utf16\":[97,55296]},{\"int\":\"7\"}],[\"b\",{\"undef\":true}]]}").map (fun v => (TslValue.toJson v).compress) = some "{\"rec\":[[{\"utf16\":[97,55296]},{\"int\":\"7\"}],[\"b\",{\"undef\":true}]]}"
+#guard (TslValue.toJson (TslValue.dictV [(JsString.ofUnits #[97, 55296], TslValue.int 7), (JsString.ofString "b", TslValue.undef)])).compress = "{\"rec\":[[{\"utf16\":[97,55296]},{\"int\":\"7\"}],[\"b\",{\"undef\":true}]]}"
+-- shared_under_a_lone_surrogate_name
+#guard (TslValue.fromJsonString "{\"shared\":{\"slots\":[{\"int\":\"9\"}],\"root\":{\"rec\":[[{\"utf16\":[55296]},{\"ref\":0}]]}}}").map (fun v => (TslValue.toJson v).compress) = some "{\"rec\":[[{\"utf16\":[55296]},{\"int\":\"9\"}]]}"
+#guard (TslValue.toJson (TslValue.dictV [(JsString.ofUnits #[55296], TslValue.int 9)])).compress = "{\"rec\":[[{\"utf16\":[55296]},{\"int\":\"9\"}]]}"
 -- map_ordered
 #guard (TslValue.fromJsonString "{\"map\":[[{\"int\":\"1\"},\"one\"],[\"a\",{\"int\":\"2\"}]]}").map (fun v => (TslValue.toJson v).compress) = some "{\"map\":[[{\"int\":\"1\"},\"one\"],[\"a\",{\"int\":\"2\"}]]}"
 #guard (TslValue.toJson (TslValue.mapV [(JsKey.num (JsNum.int 1), TslValue.str (JsString.ofString "one")), (JsKey.str (JsString.ofString "a"), TslValue.int 2)])).compress = "{\"map\":[[{\"int\":\"1\"},\"one\"],[\"a\",{\"int\":\"2\"}]]}"
@@ -121,6 +127,8 @@ open TsLean
 #guard (TslValue.fromJsonString "{\"shared\":{\"slots\":[{\"shared\":{\"slots\":[],\"root\":{\"int\":\"1\"}}}],\"root\":{\"ref\":0}}}").isNone
 #guard (TslValue.fromJsonString "{\"rec\":[[\"a\"]]}").isNone
 #guard (TslValue.fromJsonString "{\"rec\":[[1,{\"int\":\"1\"}]]}").isNone
+#guard (TslValue.fromJsonString "{\"rec\":[[{\"int\":\"1\"},{\"int\":\"1\"}]]}").isNone
+#guard (TslValue.fromJsonString "{\"rec\":[[{\"utf16\":[\"a\"]},{\"int\":\"1\"}]]}").isNone
 #guard (TslValue.fromJsonString "{\"variant\":[\"a\"]}").isNone
 #guard (TslValue.fromJsonString "{\"arr\":{\"int\":\"1\"}}").isNone
 

@@ -36,6 +36,9 @@ inductive TslValue where
   | str (value : JsString)
   | arr (items : List TslValue)
   | recV (fields : List (String × TslValue))
+  /-- A plain object with a key that no Lean `String` holds (a lone surrogate): `{"rec": …}` too, each such name in its
+  `{utf16}` form. `ofOwnEntries` alone makes one, so a value has one encoding (T-P6-430). -/
+  | dictV (entries : List (JsString × TslValue))
   | mapV (entries : List (JsKey × TslValue))
   | setV (values : List JsKey)
   | variant (tag : String) (value : TslValue)
@@ -120,6 +123,9 @@ def toJsonWith : Nat → TslValue → Lean.Json
     | .recV fields =>
         Lean.Json.mkObj [("rec",
           .arr ((fields.map (fun p => .arr #[.str p.1, toJsonWith fuel p.2])).toArray))]
+    | .dictV entries =>
+        Lean.Json.mkObj [("rec",
+          .arr ((entries.map (fun p => .arr #[((JsString.toString? p.1).map Lean.Json.str).getD (utf16Json p.1), toJsonWith fuel p.2])).toArray))]
     | .mapV entries =>
         Lean.Json.mkObj [("map",
           .arr ((entries.map (fun p => .arr #[toJsonWith fuel (keyToValue p.1), toJsonWith fuel p.2])).toArray))]
@@ -145,6 +151,12 @@ def keyFromValue (v : TslValue) : Option JsKey :=
   | .str s => some (.str s)
   | _ => none
 
+/-- The plain object with these own entries: a record, unless a name is no Lean `String` (T-P6-430). -/
+def ofOwnEntries (entries : List (JsString × TslValue)) : TslValue :=
+  match entries.mapM (fun p => p.1.toString?.map (·, p.2)) with
+  | some fields => .recV fields
+  | none => .dictV entries
+
 /-- Reference-environment lookup: slot `n` names the `n`-th resolved slot. -/
 private def deref (env : List TslValue) (n : Nat) : Option TslValue :=
   match env, n with
@@ -165,6 +177,11 @@ private partial def resolveIn (env : List TslValue) (v : TslValue) : Option TslV
         let x ← resolveIn env p.2
         some (p.1, x))
       some (.recV fields)
+  | .dictV entries => do
+      let entries ← entries.mapM (fun p => do
+        let x ← resolveIn env p.2
+        some (p.1, x))
+      some (.dictV entries)
   | .mapV entries => do
       let entries ← entries.mapM (fun p => do
         let k ← keyFromValue (← resolveIn env (keyToValue p.1))
@@ -189,6 +206,14 @@ private def jsonToUInt16 (j : Lean.Json) : Option UInt16 :=
       else
         none
   | _ => none
+
+/-- The name in a `{rec}` row: a JSON string, or `{utf16}` for one with a lone surrogate (§4). -/
+private def rowName (decode : Lean.Json → Option TslValue) (j : Lean.Json) : Option JsString :=
+  match j with
+  | .str name => some (JsString.ofString name)
+  | j => match decode j with
+    | some (.str name) => some name
+    | _ => none
 
 -- The tagged-object decoder: `payload` must match the row selected by `tag`
 -- (§1). `decode` is the recursive value decoder, already parameterised by the
@@ -228,10 +253,10 @@ def decodeTagged (decode : List TslValue → Lean.Json → Option TslValue)
       let fields ← arr.toList.mapM (fun pair => do
         let cells ← pair.getArr?.toOption
         if cells.size != 2 then none else
-          let k ← cells[0]!.getStr?.toOption
+          let k ← rowName (decode env) cells[0]!
           let v ← decode env cells[1]!
           some (k, v))
-      some (.recV fields)
+      some (ofOwnEntries fields)
   | "map" => do
       let arr ← payload.getArr?.toOption
       let entries ← arr.toList.mapM (fun pair => do
