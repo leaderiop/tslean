@@ -291,7 +291,7 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
 
   // Into `T | null | undefined` (T-P6-56, the carrier `TsLean.Nilable`): each nil is its own constructor, an option
   // keeps its one nil (`undefined` or `null`), a present value is `val`. Out of it there is no conversion: a read of it at
-  // a narrower type is a narrowing (`expr.ts#narrow`), and an assertion an unwrap ({@link conversion}); each may fail as a model
+  // a narrower type is a narrowing (`expr/narrowing.ts#narrow`), and an assertion an unwrap ({@link conversion}); each may fail as a model
   // failure, never a converted value.
   if (dst.k === "option" && dst.none === "both") {
     if (isNilType(src)) return { apply: () => (src.k === "null" ? "TsLean.Nilable.null" : "TsLean.Nilable.undef"), absent: [] }

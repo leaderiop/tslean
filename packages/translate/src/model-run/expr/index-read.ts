@@ -15,7 +15,7 @@ import type { ConversionOverride } from "../../emission.ts"
 
 /** The read of an element. */
 
-/** `a[i]` / `s[i]` (`expr.ts#emitIndex`): a property lookup, `undefined` out of range; read at a type without `undefined` it
+/** `a[i]` / `s[i]` (`expr/index-read.ts#emitIndex`): a property lookup, `undefined` out of range; read at a type without `undefined` it
  * is narrowed with `getDM` (`unwrap`), which fails on the absent value. A `const x = a[i]` keeps the option instead. An element
  * of `unknown` values is the carrier, absent or not (T-P6-100). A member of a tuple always exists (`emitTupleRead`): it is read
  * as a place declared at the member's type, so only a member that is an option, or `unknown`, is narrowed (T-P6-111). */

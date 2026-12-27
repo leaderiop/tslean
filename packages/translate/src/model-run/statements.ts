@@ -67,8 +67,8 @@ function stmt(run: Run, s: TsirStmt, scope: Scope, fr: Frame): Completion {
       // Nor at a declared type that is itself an option: the present element converts to it (T-P6-129, `stmt.ts`).
       const keeps = s.init !== null && run.evaluators.declaredIndexKeepsOption(s.init, run.program.facts.types) && !isOptionType(s.type)
       const v = s.init === null ? undefined : keeps ? indexRead(run, s.init as Extract<TsirExpr, { readonly k: "index" }>, scope, fr, false) : ev(run, s.init, scope, fr, { named: true })
-      // A name of an `unknown` element a nil test left at `{}` holds the carrier (`expr.ts#namesCarrier`): a read at a kind is checked.
-      // A name of a record a type predicate claims is another holds the record as it is stored (`expr.ts#namedType`).
+      // A name of an `unknown` element a nil test left at `{}` holds the carrier (`expr/fallible.ts#namesCarrier`): a read at a kind is checked.
+      // A name of a record a type predicate claims is another holds the record as it is stored (`expr/claims.ts#namedType`).
       const init = s.init
       const named = init === null ? s.type : asked(run, scope, (ctx) => namedType(init, s.type, ctx), s.type)
       scope.cells.set(String(s.id), { v, t: namesCarrier(s, run.program.facts.types) ? UNKNOWN_TYPE : keeps ? { k: "option", some: named, none: "undef" } : named, held: run.held() })
@@ -194,7 +194,7 @@ function assign(run: Run, target: Place, v: Value, scope: Scope): void {
     return
   }
   if (target.k === "index") throw new Undecided("an assignment to an array element")
-  // `a.b.c = v` is the whole-value update of the root local (`stmt.ts#assignPlace`).
+  // `a.b.c = v` is the whole-value update of the root local (`place-text.ts#assignPlace`).
   const update = (place: Place, value: Value): void => {
     if (place.k === "local") {
       const cell = cellOf(String(place.local))

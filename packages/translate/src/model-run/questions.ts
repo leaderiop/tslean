@@ -39,7 +39,7 @@ const noTerm = (): never => {
 }
 const NO_EMISSION: Emitters = { expr: noTerm, stmts: noTerm }
 
-/** The scope the run asks the emission a question in (`convert.ts#conversion`, `expr.ts#checkedClaims`, `expr.ts#checksResult`): no term is made of the answer,
+/** The scope the run asks the emission a question in (`convert.ts#conversion`, `expr/landing.ts#checkedClaims`, `expr/claims.ts#checksResult`): no term is made of the answer,
  * so the names it hands out are never read. `locals`: the type each local is held at. */
 export function questionScope(home: TsirFunction | TsirConst, program: ProgramIndex, lean: LeanNames, locals: Map<string, TsirType>): DeclarationScope {
   return {
@@ -86,7 +86,7 @@ export function namesOf(run: Run): LeanNames {
   return (run.names ??= leanNames(run.program, DEFAULT_LEAN_ROOT))
 }
 
-/** The Lean type of `type`, as `expr.ts#tyOf` compares it. */
+/** The Lean type of `type`, as `emission.ts#tyOf` compares it. */
 export function leanTypeOf(run: Run, type: TsirType): string {
   return leanType(type, { decls: run.program.facts.types, names: namesOf(run) })
 }

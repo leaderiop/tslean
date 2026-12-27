@@ -17,8 +17,8 @@ One of the causes is real: a statement holds expressions, an operand is an expre
 | Layer | What it answers | Imports |
 |---|---|---|
 | text | how Lean text is spelled, printed and measured, and how a refusal is raised | nothing |
-| types | what the program declares, and the Lean name and type of each declaration | text |
-| scope | what the emission of one declaration knows | text, types |
+| types | what the program declares and what each library member is: the Lean name, type and codec | text |
+| scope | what the emission of one declaration knows, the shape of what it gives, and what is read of its statements and places without emitting them | text, types |
 | conversions | whether two types are one in Lean, how a value lands at another type, and at which type a value is held | the above |
 | expressions | the Lean term of an expression, library adapters included | the above |
 | statements | the `do` lines of a statement | the above |

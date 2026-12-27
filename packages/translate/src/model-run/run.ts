@@ -49,12 +49,12 @@ export class Run extends Counters {
     this.evaluators = evaluators
   }
 
-  /** The call of `f`, `held` saying how deep the kernel nests on each argument (`calls.ts#callFunction`). */
+  /** The call of `f`, `held` saying how deep the kernel nests on each argument (`model-run/calls.ts#callFunction`). */
   call(f: Fn, args: readonly Value[], fr: Frame, held: readonly Held[]): Value {
     return this.evaluators.call(this, f, args, fr, held)
   }
 
-  /** Whether `v` is a value of the Lean type of `type` (`claims.ts#holds`). */
+  /** Whether `v` is a value of the Lean type of `type` (`model-run/claims.ts#holds`). */
   holds(v: Value, type: TsirType): boolean {
     return this.evaluators.holds(this, v, type)
   }

@@ -12,8 +12,8 @@ import { describe, expect, it } from "vitest"
  *    occurs only in `convert.ts`;
  *  - R2: the conversion API (`conversion(`, `applyConversion(`, and the deleted `coerceValue` / `coerceTo` /
  *    `rebuildRecord`) is referenced only from `convert.ts`, plus exactly one `conversion(` and one
- *    `applyConversion(` call in `expr/`, the first inside `landing.ts#landingClaims`, which says how a value lands (T-P6-232), the second
- *    inside `emit.ts#emitExpr`, which asks it once, and one `conversion(` in `model-run.ts#converts`: the
+ *    `applyConversion(` call in `expr/`, the first inside `expr/landing.ts#landingClaims`, which says how a value lands (T-P6-232), the second
+ *    inside `expr/emit.ts#emitExpr`, which asks it once, and one `conversion(` in `model-run.ts#converts`: the
  *    reference run emits nothing, it asks whether an operand of a tested `||` or `&&` has a conversion, as the emission
  *    then tests each operand where it is held (T-P6-203);
  *  - R3: the flow-site lookup `siteOf(` (the translator's only read of a site's target type) is called only from

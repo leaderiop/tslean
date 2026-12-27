@@ -74,7 +74,7 @@ export type Verdict =
   /** `reads`: the constants on the path to the one that has no value, by id, the one read first; `why`: that one's reason. */
   | { readonly k: "blocked"; readonly reads: readonly string[]; readonly why: string }
 
-/** The type the value of `e`, a part of the declaration `home`, is converted to (`expr.ts#emitExpr`): the target of its flow
+/** The type the value of `e`, a part of the declaration `home`, is converted to (`expr/emit.ts#emitExpr`): the target of its flow
  * site; `undefined` at no site. */
 function landingOf(e: TsirExpr, home: TsirFunction | TsirConst, program: ProgramIndex): TsirType | undefined {
   return siteOf(flowsOf(home, program), e)?.to

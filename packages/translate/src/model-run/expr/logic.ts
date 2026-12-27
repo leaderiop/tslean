@@ -14,8 +14,8 @@ import type { ConversionOverride } from "../../emission.ts"
 
 /** `&&`, `||` and `??`. */
 
-/** Is each operand of the tested `&&` / `||` `e` tested where it is held (`expr.ts#conditionOf`)? So it is when one is an option
- * of a union of primitive members the checker narrowed (`expr.ts#testsHeldUnion`), and when the value of `e` has no emission. */
+/** Is each operand of the tested `&&` / `||` `e` tested where it is held (`expr/conditions.ts#conditionOf`)? So it is when one is an option
+ * of a union of primitive members the checker narrowed (`expr/held.ts#testsHeldUnion`), and when the value of `e` has no emission. */
 function testsHeld(run: Run, e: TsirExpr, scope: Scope): boolean {
   return readsHeldUnion(run, e, scope) || !hasValue(run, e, scope)
 }
@@ -35,12 +35,12 @@ function hasValue(run: Run, e: TsirExpr, scope: Scope): boolean {
     const stored = storedType(run, e, scope)
     return stored === undefined || !mergedMember(run, present(run, stored), present(run, e.type))
   }
-  // A `??` with no value has no emission in a test either (`expr.ts#conditionOf`): the function is refused before it is run.
+  // A `??` with no value has no emission in a test either (`expr/conditions.ts#conditionOf`): the function is refused before it is run.
   return e.op === "nullish" || (logicLands(run, e) && run.evaluators.converts(e.r.type, e.type, scope.home, run.program, namesOf(run)) && hasValue(run, e.l, scope) && hasValue(run, e.r, scope))
 }
 
 /** Is `read` an intersection of a variant of the tagged union `from` with a record the union does not hold? Its value whole has
- * no emission (`expr.ts#memberNarrowing`). A record that only spells the variant's tag out has one (`expr.ts#classNarrowing`). */
+ * no emission (`expr/narrowing.ts#memberNarrowing`). A record that only spells the variant's tag out has one (`expr/narrowing.ts#classNarrowing`). */
 function mergedMember(run: Run, from: TsirType, read: TsirType): boolean {
   const decls = run.program.facts.types
   const union = unionOf(from, decls)
@@ -54,7 +54,7 @@ function mergedMember(run: Run, from: TsirType, read: TsirType): boolean {
 }
 
 /** Has the VALUE of the `&&` / `||` `e` an emission? The left operand must be held in the result's Lean type: the rules are
- * those of `expr.ts#valueLogic`, `#landedTest` and `#nilableLogic`, read on the types alone. */
+ * those of `expr/logic.ts#valueLogic`, `#landedTest` and `#nilableLogic`, read on the types alone. */
 function logicLands(run: Run, e: Extract<TsirExpr, { readonly k: "logic" }>): boolean {
   const decls = run.program.facts.types
   const [from, to] = [e.l.type, e.type]

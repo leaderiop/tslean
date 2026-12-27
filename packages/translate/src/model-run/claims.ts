@@ -47,7 +47,7 @@ export function narrowed(run: Run, v: Value, e: TsirExpr, declared: TsirType | u
 /** Whether `v`, the value of a place declared at `declared`, is one the emission takes to `at_`, the type the checker narrowed the
  * read to: always, unless it narrows a union (T-P6-172). A written type predicate may be false of the value, and the emission
  * then fails: one nil of a `T | null | undefined` read as the other's option, a kind of a union of primitive members, the variant
- * or some of the variants of a tagged union (`expr.ts#narrow`, `#presentNarrowing`). A cast asserts a member the same way
+ * or some of the variants of a tagged union (`expr/narrowing.ts#narrow`, `#presentNarrowing`). A cast asserts a member the same way
  * (`convert.ts#conversion`, T-P6-180). A read narrowed to a nil is {@link claimsNil}'s. */
 export function claims(run: Run, v: Value, at_: TsirType, declared: TsirType, held: boolean): boolean {
   const [from, to] = [run.types.resolve(declared), run.types.resolve(at_)]
@@ -66,9 +66,9 @@ export function claims(run: Run, v: Value, at_: TsirType, declared: TsirType, he
 }
 
 /** Whether `v`, the value of a place declared at `declared`, passes the check of the read `e` narrowed to a nil (T-P6-180). There
- * is none where the value lands at the very option the place holds: it is passed on as it is (`expr.ts#heldNilLands`). Where
+ * is none where the value lands at the very option the place holds: it is passed on as it is (`expr/held.ts#heldNilLands`). Where
  * it is `held` it lands nowhere, whatever its flow site says (an operand of a tested `||`): there (`x ? …`, `x === null`,
- * `typeof x`, T-P6-191) and anywhere else it must be the nil claimed (`expr.ts#narrowedNil`). */
+ * `typeof x`, T-P6-191) and anywhere else it must be the nil claimed (`expr/narrowing.ts#narrowedNil`). */
 function claimsNil(run: Run, v: Value, e: TsirExpr, declared: TsirType, scope: Scope, held: boolean): boolean {
   if (holds(run, v, e.type)) return true
   if (held) return false
@@ -76,7 +76,7 @@ function claimsNil(run: Run, v: Value, e: TsirExpr, declared: TsirType, scope: S
   return to !== undefined && leanTypeOf(run, declared) === leanTypeOf(run, to)
 }
 
-/** The types the emission checks the value of `e` to be of (`expr.ts#checkedClaims`, T-P6-232): what a type predicate or a cast
+/** The types the emission checks the value of `e` to be of (`expr/landing.ts#checkedClaims`, T-P6-232): what a type predicate or a cast
  * claims of it, where it lands. An expression has one consumer, and a local is held at one type wherever it runs, so the
  * answer is that of the expression. */
 function claimsOn(run: Run, e: TsirExpr, scope: Scope, use: ConversionOverride): readonly TsirType[] {
@@ -93,7 +93,7 @@ export function judged(run: Run, v: Value, e: TsirExpr, scope: Scope, use: Conve
   return claimsOn(run, e, scope, use).every((type) => holds(run, v, type)) ? v : fail("unsupported", what())
 }
 
-/** The record `v` that the literal `e` makes of the record type `type`, after the check of the tags the type says (`expr.ts#givenTags`,
+/** The record `v` that the literal `e` makes of the record type `type`, after the check of the tags the type says (`expr/tags.ts#givenTags`,
  * `#mergedTag`, `#checkedTags`): the value given for one may be another, and a spread record may lack one. */
 export function made(run: Run, v: Rec, type: TsirType, e: TsirExpr): Value {
   const what = e.k === "object" ? "object literal" : "spread"
@@ -108,7 +108,7 @@ export function extracted(run: Run, v: Value, at_: TsirType, what: string): Valu
   return v
 }
 
-/** Whether `v` is a value of the Lean type of `type`: its nil, its kind, and the tags `type` says of a record (`expr.ts#recordTags`). A
+/** Whether `v` is a value of the Lean type of `type`: its nil, its kind, and the tags `type` says of a record (`expr/type-relations.ts#recordTags`). A
  * type that says no more than another of the same Lean type (`"a"` of `"a" | "b"`) is not told apart from it: Lean holds the same
  * value at both. */
 export function holds(run: Run, v: Value, type: TsirType): boolean {

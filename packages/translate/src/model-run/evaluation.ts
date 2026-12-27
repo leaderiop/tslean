@@ -11,7 +11,7 @@ import type { ConversionOverride } from "../emission.ts"
 
 /** The value of an expression: the evaluation of its kind, what the kernel takes for it, and what is claimed of it. */
 
-/** The value of `e`. `use`: what the consumer says of it, as in the emission (`expr.ts#ConversionOverride`). `held`: it reads the
+/** The value of `e`. `use`: what the consumer says of it, as in the emission (`emission.ts#ConversionOverride`). `held`: it reads the
  * value where it is held (its truthiness, its nils, its `typeof` tag), so an option of a union the checker narrowed stays the
  * option of the declared union. `to`: it takes the value at a type of its own. `listed`: the value is the item of a spread. */
 export function ev(run: Run, e: TsirExpr, scope: Scope, fr: Frame, use: ConversionOverride = {}): Value {
@@ -40,7 +40,7 @@ function evaluated(run: Run, e: TsirExpr, scope: Scope, fr: Frame, use: Conversi
 }
 
 /** The value of `obj`, whose field `name` is read ({@link receiver}): read at the union its place is declared at where `name` is that
- * union's tag (`expr.ts#storedUnionTag`), so a false claim does not fail it: the tag is the stored value's. */
+ * union's tag (`expr/tag-reads.ts#storedUnionTag`), so a false claim does not fail it: the tag is the stored value's. */
 export function tagged(run: Run, obj: TsirExpr, name: string, scope: Scope, fr: Frame): Value {
   const e = receiver(run, obj, name, scope)
   const stored = e.type.k === "option" ? undefined : storedType(run, e, scope)

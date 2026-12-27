@@ -45,7 +45,7 @@ import { emitVar } from "./var.ts"
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
  * `do` (T-P2-04, ADR-EL-007/008; well-formedness fixes T-P2-09-F3).
  *
- * Fallibility table (pure stays pure — R-6 keeps proofs small); it agrees with `fallible.ts#isMonadic`:
+ * Fallibility table (pure stays pure — R-6 keeps proofs small); it agrees with `expr/fallible.ts#isMonadic`:
  *   monadic  num (checked JsNum ops), call, libCall (per form row, `facadeMonadic`), extCall
  *   pure unless an operand is monadic or the read is narrowed
  *            index: the read itself is pure (`getIndex` / `JsString.get` return an `Option`, T-BLT-13). It is

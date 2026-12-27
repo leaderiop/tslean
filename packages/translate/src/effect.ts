@@ -203,7 +203,7 @@ function operand(expr: TsirExpr | undefined, what: string, ctx: DeclarationScope
 const ascribed = (term: string, type: TsirType, ctx: DeclarationScope): string => `(${term} : ${tyOf(type, ctx)})`
 
 /** The absent value of a parameter of type `type` that the call of a port operation omits, by the rule of a call of the program
- * (`expr.ts#omittedArguments`): it is at no flow site, so it is no conversion. `undefined` for a type that has none. */
+ * (`expr/call.ts#omittedArguments`): it is at no flow site, so it is no conversion. `undefined` for a type that has none. */
 function absentArgument(type: TsirType, ctx: DeclarationScope): string | undefined {
   const at = unaliased(type, ctx.program.facts.types)
   if (at.k === "undef" || at.k === "void") return "()"

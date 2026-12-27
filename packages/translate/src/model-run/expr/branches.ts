@@ -25,7 +25,7 @@ export function branch(run: Run, e: TsirExpr, scope: Scope, fr: Frame, bound: bo
 }
 
 /** The value of a short-circuit form is one of depth `own`, and what its test put off is in hand. Where a branch does an operation,
- * taken or not, the emission binds the form (`bound`, `expr.ts#conditionalBinding`) and the kernel tests to go on; else the choice is
+ * taken or not, the emission binds the form (`bound`, `emission.ts#conditionalBinding`) and the kernel tests to go on; else the choice is
  * put off with the test, also when the test itself is an operation. */
 export function choose(run: Run, own: Held, bound: boolean): void {
   const tested = run.held()

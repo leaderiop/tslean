@@ -12,7 +12,7 @@ import { unionOf, variantOf } from "./unions.ts"
  * The types values are held at (T-P6-225).
  *
  * A type predicate adds a field to the TYPE of a record and none to the value (`b is B & { z: number }`): the Lean value is
- * still the record its place is declared at (`expr.ts#heldRecord`, T-P6-223). TypeScript gives the claimed type to whatever is made
+ * still the record its place is declared at (`expr/held.ts#heldRecord`, T-P6-223). TypeScript gives the claimed type to whatever is made
  * of the value too: `[b]` is an `Extra[]`, `{ e: b }` an `{ e: Extra }`, `() => b` a `() => Extra`, `xs.map((x) => x)` an `Extra[]`.
  * No place declares those types, so nothing asks for the field: this pass gives each of them the type of what it holds (`B[]`,
  * `{ e: B }`, `() => B`), before the program is indexed. Every later reader (the flow sites, the records declared, the emission)
@@ -24,7 +24,7 @@ import { unionOf, variantOf } from "./unions.ts"
  * a value that lands there needs every field it names.
  *
  * A claim that the stored record can answer (each field it says is there) is no business of this pass: the value lands at the type
- * claimed, checked (`expr.ts#checkHeldRecord`). One that adds a field and also changes the type of another holds the record claimed
+ * claimed, checked (`expr/claims.ts#checkHeldRecord`). One that adds a field and also changes the type of another holds the record claimed
  * without the field added: the value lands there, checked in the same way. So a type changes only where the value would have been
  * refused as it stood, and a program without such a claim is returned as it is.
  * ------------------------------------------------------------------ */
@@ -38,7 +38,7 @@ type LibraryCall = Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>
 type Changes = ReadonlyMap<string, TsirType>
 const NONE: Changes = new Map()
 
-/** The facts of a row of the Effect adapter (`effect.ts#effectRowOf`), which answers for its callback itself. */
+/** The facts of a row of the Effect adapter (`effect-types.ts#effectRowOf`), which answers for its callback itself. */
 const EFFECT_FACTS = { callbacks: [] as BuiltinFacts["callbacks"] } as const
 
 /** A part of an object literal: the fields it writes, or a record it spreads; `sometimes` for one under a condition. */
@@ -370,7 +370,7 @@ class Holder {
     const own = namesOf(place, decls)
     const lacks = unionOf(read, decls) !== undefined || [...namesOf(read, decls)].some((name) => !own.has(name))
     const target = recordOf(read, decls)
-    // A tagged union claimed of a record: no variant is the value (`expr.ts#checkHeldRecord`).
+    // A tagged union claimed of a record: no variant is the value (`expr/claims.ts#checkHeldRecord`).
     if (target === undefined) return lacks ? place : undefined
     const pair = `${target.id} ${record.id}`
     // A pair met again holds itself: it is what it is where it was first met.
@@ -491,7 +491,7 @@ class Holder {
   }
 
   /** The read `expr` of a place that holds `stored`. A claimed record, or union of kinds, keeps the type it is read at where the emission
-   * finds the place it is stored in (`expr.ts#storedType`: a name, a field, an element); `place` is false for any other read. */
+   * finds the place it is stored in (`expr/held.ts#storedType`: a name, a field, an element); `place` is false for any other read. */
   #read(expr: TsirExpr, recorded: TsirType, stored: TsirType | undefined, place = true): Held {
     if (stored === undefined) return { expr, recorded, held: recorded }
     const held = this.#heldAt(recorded, stored)
@@ -502,7 +502,7 @@ class Holder {
   }
 
   /** Is `claimed` the record `at` with more fields, those they share as they are, or a union of kinds with such a record: the claim the
-   * emission reads from the place itself (`expr.ts#heldRecord`, `heldKinds`)? */
+   * emission reads from the place itself (`expr/held.ts#heldRecord`, `heldKinds`)? */
   #adds(claimed: TsirType, at: TsirType): boolean {
     const decls = this.#decls
     const [target, record] = [recordMemberOf(claimed, decls), recordMemberOf(at, decls)]
