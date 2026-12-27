@@ -117,7 +117,7 @@ const records = (root: string): string[] => (existsSync(path.join(root, ".git/ha
 function start(root: string, mutants: readonly Mutant[], tests: readonly string[] = ["test/a.test.ts"]) {
   const list = path.join(root, "list.scratch")
   writeFileSync(list, JSON.stringify({ tests, mutants }))
-  const child = spawn(process.execPath, [RUNNER, list], { cwd: root, env: environment })
+  const child = spawn(process.execPath, [RUNNER, list], { cwd: root, env: environment, detached: true })
   let output = ""
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (text) => (output += text))
   const ended = new Promise<{ code: number | null; output: string }>((resolve) => child.on("close", (code) => resolve({ code, output })))
@@ -241,12 +241,26 @@ describe("hand-mutants: the answers", { timeout: 300_000 }, () => {
 })
 
 describe("hand-mutants: the file comes back", { timeout: 300_000 }, () => {
-  it.each(["SIGKILL", "SIGTERM", "SIGINT", "SIGHUP"] as const)("after %s in the middle of a run, and the tests are stopped", async (signal) => {
+  it.each([
+    ["the runner", 1],
+    ["its whole process group", -1],
+  ] as const)("after SIGKILL to %s in the middle of a run, and the tests are stopped", async (_, group) => {
     const root = repository()
     const { pid, tests, ended } = await held(root)
-    process.kill(pid, signal)
+    process.kill(group * pid, "SIGKILL")
     await ended
     await until("the file is back", () => source(root) === SOURCE && records(root).length === 0)
+    await until("the tests are stopped", () => !isAlive(tests))
+  })
+
+  it.each(["SIGTERM", "SIGINT", "SIGHUP"] as const)("after %s, before the runner itself is gone", async (signal) => {
+    const root = repository()
+    const { pid, tests, ended } = await held(root)
+    process.kill(guardOf(pid), "SIGKILL")
+    process.kill(pid, signal)
+    await ended
+    expect(source(root)).toBe(SOURCE)
+    expect(records(root)).toEqual([])
     await until("the tests are stopped", () => !isAlive(tests))
   })
 
@@ -268,7 +282,7 @@ describe("hand-mutants: the file comes back", { timeout: 300_000 }, () => {
   it("refuses a second run in the same worktree, which leaves the first alone", async () => {
     const root = repository()
     const { pid, ended } = await held(root)
-    const second = await run(root, [HELD])
+    const second = await run(root, [{ file: "src/data.json", old: "1", new: "2", tests: ["test/data.test.ts"] }])
     expect(second.output).toContain(`another run (pid ${pid}) is changing files in this worktree`)
     expect(second.code).toBe(2)
     expect(source(root)).toBe(MUTATED)
