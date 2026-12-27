@@ -406,6 +406,12 @@ The comparator applies these equivalences, and only these, when it compares an
   field are mismatches. What this admits that a typed comparison would not is
   a Node-only `undefined` field the Lean record does not declare at all: the
   same model value (`undefined` is absence, in JSON and in Lean).
+  **A thrown dictionary** (§7.3) is such a `{rec}` too, and there the two rules
+  are a blind spot of the gate: rows are compared by name, so a Lean answer with
+  the keys in another order agrees, and so does one that lacks an entry which is
+  `undefined` in Node. For a dictionary neither is the same model value. The
+  exact JSON guards of `packages/translate/test/thrown-dictionary.test.ts` hold
+  both instead.
 - Two map keys or set members that are both fractions cannot be told apart in
   the model; such an argument answers `{"fail": "input:nonIntegral"}`.
 - An engine limit on the TS side (a `RangeError` for an exhausted call stack)

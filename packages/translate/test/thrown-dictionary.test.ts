@@ -15,7 +15,7 @@ const DIR = "packages/translate/test/fixtures/thrown-dictionary"
 const REL = `${DIR}/input.ts`
 const codec = valueCodec(typeTable([]))
 const THROWN = [
-  "throwsDict", "throwsMap", "throwsReadonlyMap", "throwsEmptyDict", "throwsEmptyMap", "throwsIndexKeys", "throwsOddKeys", "throwsLoneKey", "throwsDictList", "throwsRecordList", "throwsMapList",
+  "throwsDict", "throwsMap", "throwsReadonlyMap", "throwsEmptyDict", "throwsEmptyMap", "throwsIndexKeys", "throwsOddKeys", "throwsLoneKey", "throwsUndefinedEntry", "throwsDictList", "throwsRecordList", "throwsMapList",
   "throwsTuple", "throwsOption", "throwsNested", "throwsDictOfMaps", "throwsMapOfDicts", "throwsField", "throwsPlainField", "throwsDeepField", "throwsVariants", "rejectsDict",
   "throwsListField", "throwsOptionField", "throwsTupleField", "throwsMapField",
 ]

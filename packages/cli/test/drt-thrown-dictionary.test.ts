@@ -34,7 +34,7 @@ describe("DRT tells a thrown dictionary from a thrown Map (T-P6-430)", () => {
       expect(report.notRun).toEqual([])
       expect(report.divergences).toEqual([])
       expect(report.verdict).toBe("pass")
-      expect(report.functions.filter((f) => f.throw > 5)).toHaveLength(25)
+      expect(report.functions.filter((f) => f.throw > 5)).toHaveLength(26)
       expect(report.functions.filter((f) => f.throw === 0).map((f) => f.key.split("#")[1]).sort()).toEqual(["returnsDict", "returnsMap", "takesHeld"])
     } finally {
       rmSync(dir, { recursive: true, force: true })

@@ -233,6 +233,7 @@ export const REJECTS: readonly unknown[] = [
   { rec: [[1, { int: "1" }]] },
   { rec: [[{ int: "1" }, { int: "1" }]] },
   { rec: [[{ utf16: ["a"] }, { int: "1" }]] },
+  { rec: [[{ shared: { slots: [], root: "a" } }, { int: "1" }]] },
   { variant: ["a"] },
   { arr: { int: "1" } },
 ]

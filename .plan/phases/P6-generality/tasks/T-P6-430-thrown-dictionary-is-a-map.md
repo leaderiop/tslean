@@ -109,3 +109,8 @@ The differential test reports the difference (27 of 60 cases of program `mp`), s
 - **Mutants by hand**: 18. 16 were killed by the tests or by the `#guard`s of the golden cases. "The typed encoder writes `{rec}` too" survived, so three functions that return or take one at its type are in the differential test, and it is killed. The case `typeofUnion` of `holdsPlain` survived because no member of one can hold a dictionary: it is taken out.
 - **For the rebase of T-P6-412 and T-P6-382**: `codec.ts` has one new function, one condition in the fixpoint of `structural` and one in the case `map` (with T-P6-382 that case calls `inner`); `value.ts` has `plain` on the form `map`. T-P6-412 writes a plain object in an `unknown` as `{map}` and refuses a thrown one that holds an `unknown`, so the two rules do not meet.
 - `pnpm check` is deferred (§9.2).
+
+### 2026-12-27 · obj-O1 · after the review of obj-O1-rev-430
+- `rowName` in `Value.lean` took every value that decodes to a string (a `{shared}` with root `"a"`), and `fromJson` only `{utf16}`. Lean now asks for `utf16` too. The document is in `REJECTS`; its `#guard` fails with the old `rowName`.
+- EL-COMP-009 §7.4 says what the gate does not see of a thrown dictionary: the order of its keys, and an entry that is `undefined` in Node and missing in Lean. The exact JSON guards see both; `throwsUndefinedEntry` is new there.
+- `npx vitest run packages/tsir/test/value.test.ts packages/tsir/test/value.property.test.ts packages/translate/test/thrown-dictionary.test.ts packages/cli/test/drt-thrown-dictionary.test.ts` → 28 passed; `lake build TsLean` → 0 errors.

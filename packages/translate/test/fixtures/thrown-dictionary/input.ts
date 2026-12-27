@@ -21,6 +21,7 @@ export function throwsEmptyMap(n: number): number { if (n > 0) throw new Map<str
 export function throwsIndexKeys(n: number): number { const e: Dict = { b: 1, "10": 2, "9": n }; if (n > 0) throw e; return 0 }
 export function throwsOddKeys(n: number): number { const e: Dict = Object.fromEntries([["", 1], ["NaN", 2], ["\u{1f600}", 3]]); if (n > 0) throw e; return 0 }
 export function throwsLoneKey(n: number): number { const e: Dict = Object.fromEntries([["a", 1], ["\ud800", 2]]); if (n > 0) throw e; return 0 }
+export function throwsUndefinedEntry(n: number): number { const e: Record<string, number | undefined> = { a: undefined, b: 1 }; if (n > 0) throw e; return 0 }
 export function throwsDictList(n: number): number { const e: Dict[] = [dict()]; if (n > 0) throw e; return 0 }
 export function throwsRecordList(n: number): number { const e: { a: number }[] = [{ a: 1 }]; if (n > 0) throw e; return 0 }
 export function throwsMapList(n: number): number { const e: Map<string, number>[] = [map()]; if (n > 0) throw e; return 0 }

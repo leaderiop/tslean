@@ -211,9 +211,9 @@ private def jsonToUInt16 (j : Lean.Json) : Option UInt16 :=
 private def rowName (decode : Lean.Json → Option TslValue) (j : Lean.Json) : Option JsString :=
   match j with
   | .str name => some (JsString.ofString name)
-  | j => match decode j with
-    | some (.str name) => some name
-    | _ => none
+  | j => match j.getObjVal? "utf16", decode j with
+    | .ok _, some (.str name) => some name
+    | _, _ => none
 
 -- The tagged-object decoder: `payload` must match the row selected by `tag`
 -- (§1). `decode` is the recursive value decoder, already parameterised by the

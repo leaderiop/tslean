@@ -129,6 +129,7 @@ open TsLean
 #guard (TslValue.fromJsonString "{\"rec\":[[1,{\"int\":\"1\"}]]}").isNone
 #guard (TslValue.fromJsonString "{\"rec\":[[{\"int\":\"1\"},{\"int\":\"1\"}]]}").isNone
 #guard (TslValue.fromJsonString "{\"rec\":[[{\"utf16\":[\"a\"]},{\"int\":\"1\"}]]}").isNone
+#guard (TslValue.fromJsonString "{\"rec\":[[{\"shared\":{\"slots\":[],\"root\":\"a\"}},{\"int\":\"1\"}]]}").isNone
 #guard (TslValue.fromJsonString "{\"variant\":[\"a\"]}").isNone
 #guard (TslValue.fromJsonString "{\"arr\":{\"int\":\"1\"}}").isNone
 
