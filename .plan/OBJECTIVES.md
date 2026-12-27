@@ -157,6 +157,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 - A file whose path has a `#` (`src/a#b.ts`) stops the extraction of the whole project with a schema error: `#` separates the path and the name of an id. It should be written another way in the id, or the file refused with its path.
 - `Object.freeze({ us: texts.map(…), one: { a: n } })` at a declared record type is refused (TSL-E305); the same record without the freeze is accepted. The overload of `freeze` for a literal has `object` in the constraint of its type parameter, which is read as a record with no fields, and a list is refused there: T-P6-406.
 - `new Map<K, V>([...m])` with `m` a map whose values are of another type is refused TSL-E512; `new Map<K, V>(m)` converts them (T-P6-396). The entries a spread of a map gives should be converted as those of a list are.
+- `[...fs, ...gs.map((g) => ({ ...g, kids: [] }))]` and `[...(c ? [{ n: 1, kids: [] }] : [])]` at a `readonly F[]` are refused TSL-E116: the checker gives the operand of a spread in a list no contextual type. It should be the list its literal is demanded at.
 
 ## O6 — Lean accepts what we accept
 
