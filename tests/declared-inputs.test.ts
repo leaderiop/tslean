@@ -95,6 +95,17 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     expect(shape(await start(at(DATA, list(`${FIXTURES}in.json`)))).alone).toEqual([DATA])
   })
 
+  it("that was refused is not half proved the next time: a run that only spoils is not enough, whatever else has changed", async () => {
+    test(DATA, `  expect(fs.existsSync("${FIXTURES}in.json")).toBe(true)`)
+    commit("2")
+    const short = at(DATA, list("packages/p/src/"))
+    expect(await (await start(short)).settle(new Map([[DATA, GREEN]]))).toEqual([])
+    expect(shape(await start(short)).vitest, "the reason holds").toEqual([DATA])
+    // Every file shares the installed packages: it is tried again.
+    put("node_modules/dep/index.js", "export const seven = 7 + 0\n")
+    expect(shape(await start(short))).toEqual({ vitest: [DATA], reused: [], alone: [] })
+  })
+
   it("that forgets the names of a folder gives no key", async () => {
     test(DATA, `  expect(fs.readdirSync("${FIXTURES}")).toEqual(["in.json"])`)
     commit("2")
