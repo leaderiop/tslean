@@ -411,7 +411,8 @@ export function encodeTypeInstance(type: TsirType): string {
     case "option":
       return `opt(${encodeTypeInstance(type.some)},${type.none})`
     case "map":
-      return `map(${encodeTypeInstance(type.key)},${encodeTypeInstance(type.value)})`
+      // A `Record<string, V>` is no `Map<string, V>`: `in`, `throw` and `JSON.stringify` tell them apart (T-P6-442).
+      return `${type.plain === true ? "dict" : "map"}(${encodeTypeInstance(type.key)},${encodeTypeInstance(type.value)})`
     case "set":
       return `set(${encodeTypeInstance(type.elem)})`
     case "fn": {
@@ -425,6 +426,11 @@ export function encodeTypeInstance(type: TsirType): string {
   }
 }
 
+/** The key of an instantiation: the encodings of its type arguments joined by `_`, which no encoding has outside parentheses. */
+export const instanceKey = (args: readonly TsirType[]): string => args.map(encodeTypeInstance).join("_")
+
+/** The generics that a statement of a module declares. The id of an instance is made of the module and the name of its generic, so
+ * one inside a namespace, a block or a function would share the id of the module's own generic of that name (T-P6-442). */
 function collectGenerics(
   adapter: CheckerAdapter,
   sourceFiles: readonly SourceFile[],
@@ -441,38 +447,21 @@ function collectGenerics(
   }
   for (const file of sourceFiles) {
     const rel = relOf(file)
-    const walk = (node: Node, owner: { name: string; symbol: SymbolRef | undefined } | undefined): void => {
-      if (node.kind === SyntaxKind.FunctionDeclaration) {
-        const view = node as unknown as { name?: Node }
-        const nameNode = view.name
-        if (nameNode !== undefined && typeParamNames(node).length > 0) {
-          const name = identifierText(nameNode)
-          if (name === undefined) return
-          const generic: CollectedGeneric = { node, name, rel, typeParamNames: typeParamNames(node) }
-          const symbol = certain(() => adapter.symbolAt(nameNode))
-          if (symbol !== undefined) collected.set(adapter.symbolId(symbol), generic)
-        }
-        return
-      }
-      if (node.kind === SyntaxKind.ArrowFunction || node.kind === SyntaxKind.FunctionExpression) {
-        if (owner !== undefined && typeParamNames(node).length > 0) {
-          const generic: CollectedGeneric = { node, name: owner.name, rel, typeParamNames: typeParamNames(node) }
-          if (owner.symbol !== undefined) collected.set(adapter.symbolId(owner.symbol), generic)
-        }
-        return
-      }
-      if (node.kind === SyntaxKind.VariableDeclaration) {
-        const view = node as unknown as { name: Node; initializer?: Node }
-        const name = identifierText(view.name)
-        const initializer = view.initializer
-        if (name !== undefined && initializer !== undefined) {
-          walk(initializer, { name, symbol: certain(() => adapter.symbolAt(view.name)) })
-          return
-        }
-      }
-      node.forEachChild((child) => walk(child, undefined))
+    const collect = (node: Node, nameNode: Node | undefined): void => {
+      const names = typeParamNames(node)
+      const name = nameNode === undefined ? undefined : identifierText(nameNode)
+      if (name === undefined || names.length === 0) return
+      const symbol = certain(() => adapter.symbolAt(nameNode!))
+      if (symbol !== undefined) collected.set(adapter.symbolId(symbol), { node, name, rel, typeParamNames: names })
     }
-    walk(file, undefined)
+    ;(file as unknown as Node).forEachChild((statement) => {
+      if (statement.kind === SyntaxKind.FunctionDeclaration) return collect(statement, (statement as unknown as { readonly name?: Node }).name)
+      if (statement.kind !== SyntaxKind.VariableStatement) return
+      for (const declaration of (statement as VariableStatement).declarationList.declarations) {
+        const initializer = declaration.initializer as Node | undefined
+        if (initializer?.kind === SyntaxKind.ArrowFunction || initializer?.kind === SyntaxKind.FunctionExpression) collect(initializer, declaration.name as Node)
+      }
+    })
   }
   return collected
 }
@@ -738,17 +727,14 @@ function resolveTuple(
     if ("unresolved" in outcome) return outcome
     bindings.set(name, outcome)
   }
-  const key = generic.typeParamNames.map((name) => {
-    const bound = bindings.get(name)
-    return bound === undefined ? "?" : encodeTypeInstance(bound.encoded)
-  })
-  if (key.some((part) => part === "?")) return NO_TUPLE
+  const args = generic.typeParamNames.map((name) => bindings.get(name)?.encoded)
+  if (!args.every((arg) => arg !== undefined)) return NO_TUPLE
   // TypeScript also infers a parameter from the CONTEXTUAL type of the call (`const xs: string[] = f()` binds `f<T = number>(): T[]`
   // to string): when a default was used, the return type the instance would have must be the one the checker gave this call.
   if (inferred && [...defaulted].some((name) => !merged.has(name)) && !returnTypeAgrees(call, generic.node, bindings, symbolIds, adapter, mapArg, file)) {
     return { unresolved: `the type of this call under the defaults of ${[...defaulted].join(", ")} is not the type TypeScript gave it (TypeScript inferred the parameter from the call's context)` }
   }
-  return { key: key.join("_"), bindings }
+  return { key: instanceKey(args), bindings }
 }
 
 /** The parameter types of the signature the checker resolved for the call, when it is an instantiation of this generic's own

@@ -9,7 +9,7 @@ import { dataClassOfType, registerDataClassRecord } from "../adapters/effect.ts"
 import { isEsLibraryPath } from "../origin.ts"
 import { DATE_VALUE_TYPE, REGEXP_MATCH_ARRAY_TYPE, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { accessorRefusal } from "../ownership/realm.ts"
-import { encodeTypeInstance } from "../mono.ts"
+import { instanceKey } from "../mono.ts"
 import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, ShapeRecord, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
@@ -646,13 +646,13 @@ function genericInstanceId(ctx: TypeMapContext, instance: GenericInstance, at: N
 /** The name of an instantiation: `<generic>__<key>`, the key the monomorphizer's encoding of the mapped type arguments
  * joined by `_` (T-P0-31), or the refusal of the first argument that does not map. */
 function instanceName(ctx: TypeMapContext, instance: GenericInstance, at: Node, depth: number): string | Diagnostic {
-  const keys: string[] = []
+  const args: TsirType[] = []
   for (const arg of instance.args) {
     const mapped = mapType(ctx, arg, at, depth + 1)
     if (isDiagnostic(mapped)) return mapped
-    keys.push(encodeTypeInstance(mapped))
+    args.push(mapped)
   }
-  return `${instance.name}__${keys.join("_")}`
+  return `${instance.name}__${instanceKey(args)}`
 }
 
 /** The declaration id of the instantiation `name` in the module being mapped; a name a declaration of the module spells

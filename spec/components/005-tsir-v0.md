@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.47 |
+> | Revision | 1.48 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.48 (2026-12-27): CCR-EL-474 — T-P6-442 (soundness; TSL-S2) says in §2 what the key of an instance is: two lists of type arguments have one key only if they are one list. `Record<string, V>` and `Map<string, V>` had one, so two calls of a generic shared the body of one of them. No change of the format |
 > | Change History | 1.47 (2026-12-27): CCR-EL-435 — T-P6-262 (TSL-S2; ADR-EL-001) corrects in §4 what a `void` is: any value, not `undefined`, so `void \| undefined` is `void`. No change of the format |
 > | Change History | 1.46 (2026-12-27): CCR-EL-425 — T-P6-279 (TSL-C3, TSL-S2; ADR-EL-024; EL-COMP-018 revision 1.17), `tsir/0.20`: a `record` says in `constants` each property that every value of its type has with one string or boolean and that the record leaves out (§3, §8.1, §8.2) |
 > | Change History | 1.45 (2026-12-26): CCR-EL-406 — T-P6-277 (TSL-S3; ADR-EL-014; EL-COMP-009 revision 1.37), `tsir/0.19`: an optional field of a `record` carries `admitsUndefined: true` when the key may be there and hold `undefined` (§3, §8.1, §8.2) |
@@ -142,7 +143,11 @@ generic's export (`default` for a default-exported generic, else `name`) with th
 (`exportNameOf`; DRT, EL-COMP-009 §8); the instance's `span` is the generic's node, which spells `name` (the source
 map round trip, EL-COMP-004). The instance keeps its generic statement's `exported`, which ownership reads as "unknown
 callers" (EL-COMP-007). In every version the name is an identifier and the instance's own name is `name`, `__` and a
-non-empty key. From `tsir/0.12`, a function that is not an instance and whose statement is `export default function
+non-empty key. The key encodes every field of the mapped type arguments, a `Record<string, V>` as `dict(…)` and a
+`Map<string, V>` as `map(…)`, so two instances have one name only if their type arguments are one list of types
+(T-P6-442); the name of a generic record's instantiation (`Box__num`) has the same key. Only a generic that a statement
+of the module declares has instances: one inside a namespace, a block or a function would share the id of the module's own
+generic of its name, and a call of it is refused. From `tsir/0.12`, a function that is not an instance and whose statement is `export default function
 f(..)` carries `defaultExport: true` (T-P4-18), absent otherwise (never `false`): the module exports it as `default`,
 never as `f`, so a caller outside the module calls it through `default` (`exportNameOf`; DRT, EL-COMP-009 §8). It keeps
 `exported: true`. In every version the mark sits only on an `exported` function that is not an instance (a
