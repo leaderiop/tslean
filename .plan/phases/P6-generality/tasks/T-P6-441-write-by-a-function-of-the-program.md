@@ -24,6 +24,7 @@ touches:
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/function-input-register.test.ts"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
   - "packages/translate/test/reads-across-foreign-code.test.ts"
   - "packages/translate/test/fixtures/unsound-programs/**"
   - "packages/translate/test/recorded/**"
@@ -82,3 +83,6 @@ Run on main at ad51f91a7: `ts-lean verify --project` with the theorem `(read (ε
 
 ### 2026-12-27T22:28Z · obj-O1 · plan amendment (PROTOCOL §6.3)
 - The coordinator set the conditions above. The writers are found by the scan that already reads the module state (`module-init.ts`), so the four source files are in `touches`; each change in `extract.ts` and `module.ts` is a few lines, shared with T-P6-321, T-P6-371, T-P6-382, T-P6-407, T-P6-410, T-P6-413 and T-P6-421.
+
+### 2026-12-27T22:54Z · obj-O1 · plan amendment (PROTOCOL §6.3)
+- `touches`: the corpus report holds the text of two entries (`ERROR_CODES`, `initialPaymentState`), and its digest the hash of it.

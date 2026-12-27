@@ -64,3 +64,8 @@ The generator creates each of the seven situations, and the gate finds the S fam
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T22:54Z · obj-O1 · prepared, not claimed (the files are held by T-P6-412 and T-P6-382)
+- **Aliases, tried in `../tsl-O1-drt-aliases` (branch `tsl/O1-drt-aliases`, not for review)**. The request of a case is a tree and stays one: what is shared is a matter of the Node call alone. After the arguments are read back from the request, every two equal objects at positions of one type become ONE object, in every second case. The ties (T-P4-07) already make such positions equal, so no new draw is needed, no case changes its request, and the seeds stay. The arguments of a parameter the declaration writes stay trees (R-UniqueParam).
+- **The defect**: Node runs `a === b` on objects (refused today, TSL-E303), the model answers `false`. 200 cases each, seed 7: without sharing 0 divergences in `a === b`, `p.left === p.right`, `p.left === b || p.right === b` and `xs.indexOf(x) !== i`; with it 39, 48, 55 and 35. `a.n + b.n` and `[a, b, a]` stay at 0.
+- **Still to do for this situation**: the replay and the shrinker must share too, or they run a tree and call it `flaky` (seen; the number of the case says it now, which a replay and the shrinker keep); the report counts the shared cases; EL-COMP-009 §8.7 *Trees* and ADR-EL-014 say today that no shared reference is drawn.
