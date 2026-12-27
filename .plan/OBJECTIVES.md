@@ -76,6 +76,7 @@ Cases:
 - T-P6-392 — One shared runner for hand-made mutants that keeps the test process warm
 - T-P6-393 — Tests that open the same program many times keep one checker open
 - T-P6-403 — A Lean program that was built from the same text is not built again: trial on ten test files, with a stop rule
+- T-P6-405 — The start of a worker of the TypeScript runner costs what a thread costs
 - T-P6-404 — 36 test files can have no key and always run: give each its own processes, folders, clock and repository
 
 Found on the way (one line each: the program, what happens, what should happen):
@@ -85,6 +86,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 - Two check-steps that run only the front end run more often than they need to. `71-census-freshness` (63 to 117 s) loads `packages/front/src/extract.ts`, and its inputs hold `packages/*/src`: with front and tsir only, 112 of the 302 landings since 2026-12-01 that change `src` would have reused it. `14-determinism` (17 to 49 s) declares no inputs and always runs. Trace what each opens first (`scripts/check-steps/README.md`).
 - 36 test files can have no key and always run: 16.5 % of the test time (records of T-P6-375 at 9a0308ee4). The most is lost by "lists the processes of the machine" (791 s) and "reads how busy the machine is" (193 s); the longest are `analyze-lean-replay` (246 s), `analyze` (187 s) and `tsrunner` (154 s). Give the tests that do not need it no view of the other processes.
 - DECIDED, NOT TO DO: choose tests by the FUNCTIONS they ran (V8 coverage). Measured on 58 test files drawn by time and 302 landings that change `src`: by files read a landing asks for 68 % of the test time (95 % range 63 to 74), by functions 65 % (59 to 70), in the most generous form 62 % (57 to 67). A landing changes about 17 functions, and a test that runs the pipeline runs half of the front end's. A run with coverage is 19 % slower, and there are ten traps. Method and traps: `/home/yopu/.local/state/tslean-drafts/split-373/functions.md` on the owner's machine.
+- DECIDED, NOT TO DO: keep the oracle programs that tests build, keyed by their Lean text (T-P6-403, part B). Measured on ten test files and 302 landings that change `src`: it saves 43 % of their Lean time (mean landing 35 %, median 11 %; the rule asked for half) and 16 % of their whole time. Most of their time is not Lean. Trial: local branch `tsl/T-P6-403-trial`; numbers in the log of T-P6-403.
 
 ## O4 — Values of type unknown
 
