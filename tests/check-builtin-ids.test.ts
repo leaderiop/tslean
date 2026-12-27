@@ -378,10 +378,11 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
     const reify = "packages/smt/src/reify.ts"
     const text = readFileSync(join(REPO, reify), "utf8")
     expect(idLiteralFindings(reify, text)).toEqual([])
-    const lines = text.split("\n")
-    for (const line of [441, 444]) expect(lines[line - 1], `line ${line}`).toMatch(/\]! \/ \w+\[\d\]!/)
+    // found by their text, not by number: any edit above them moves them
+    const divisions = text.split("\n").flatMap((line, i) => (/\]! \/ \w+\[\d\]!/.test(line) ? [i + 1] : []))
+    expect(divisions).toHaveLength(2)
     const tokens = lex(text) as { type: string; text: string; line: number }[]
-    for (const line of [441, 444]) {
+    for (const line of divisions) {
       const slashes = tokens.filter((t) => t.line === line && t.text.startsWith("/"))
       expect(slashes, `line ${line}`).toEqual([expect.objectContaining({ type: "p", text: "/" })])
     }
