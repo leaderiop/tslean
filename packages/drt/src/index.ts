@@ -1,5 +1,6 @@
 export * from "./arbitrary.ts"
 export * from "./tsrunner.ts"
+export { dropCompileCache, keepCompileCacheIn } from "./compile-cache.ts"
 export * from "./compare.ts"
 export { helperEnded, helperStarted } from "./helper-watch.ts"
 export { CONFIRMED_ENDLESS, SHORT_FRACTION, shortLimit } from "./given-time.ts"

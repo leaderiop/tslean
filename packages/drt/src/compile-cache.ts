@@ -13,18 +13,27 @@ import { join } from "node:path"
  *   file edited in place, while this process runs, to a text with both the same would get its old code: by chance once in 4 billion such
  *   edits, and accepted. An entry that is damaged is none, and another version of Node looks in another folder. No value and no state of a
  *   program is in it.
- * - Until when: the last runner that uses it is closed, or the process exits by itself. A signal that ends the process (Ctrl-C, SIGTERM, SIGKILL)
- *   runs no exit handler: the directory then stays for the system's own cleaning, and nothing reads it again.
+ * - Until when: the last runner that uses it is closed, or the process exits by itself. A signal runs no exit handler: the commands drop it in their
+ *   own handler of SIGINT and SIGTERM (`installInterruptCleanup`), and a shard of `drt --jobs`, which its parent kills, has it in the
+ *   directory that the parent removes. After a SIGKILL, or a signal in another program that uses the runner, it stays for the system's own
+ *   cleaning, and nothing reads it again.
  * - When it cannot be made or written, each worker compiles for itself, as without it. */
 
 let directory: string | null = null
+let parent: string | null = null
 const users = new Set<object>()
 
-function drop(): void {
+/** Makes the directory in `dir`, which exists and which somebody else removes, instead of the system's temporary directory. */
+export function keepCompileCacheIn(dir: string): void {
+  parent = dir
+}
+
+/** Removes the directory now, whoever uses it: the process is ending. */
+export function dropCompileCache(): void {
   const dir = directory
   directory = null
   try {
-    if (dir !== null) rmSync(dir, { recursive: true, force: true })
+    if (dir !== null) rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 10 })
   } catch {
     // a worker that is ending still writes there: the rest is left to the system
   }
@@ -34,8 +43,8 @@ function drop(): void {
 export function holdCompileCache(user: object): string | null {
   if (directory === null) {
     try {
-      directory = mkdtempSync(join(tmpdir(), "tsl-runner-"))
-      process.on("exit", drop)
+      directory = mkdtempSync(join(parent ?? tmpdir(), "tsl-runner-"))
+      process.on("exit", dropCompileCache)
     } catch {
       return null
     }
@@ -47,6 +56,6 @@ export function holdCompileCache(user: object): string | null {
 /** `user` starts no worker any more. */
 export function releaseCompileCache(user: object): void {
   if (!users.delete(user) || users.size > 0) return
-  drop()
-  process.removeListener("exit", drop)
+  dropCompileCache()
+  process.removeListener("exit", dropCompileCache)
 }

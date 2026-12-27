@@ -549,6 +549,23 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
     })
   }
 
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    it(`${signal} while the TypeScript runners work: their compile cache is not left in TMPDIR`, async () => {
+      const dir = temp()
+      const oracle = join(dir, "hanging-oracle.sh")
+      writeFileSync(oracle, "#!/bin/sh\ncat > /dev/null\n")
+      execFileSync("chmod", ["755", oracle])
+      const r = await interrupted(
+        ["--root", REPO, "--out", join(dir, "reports"), "--oracle", oracle, "--timeout", "600000", "--only", "v:apps/predicate-tree.ts"],
+        {},
+        signal,
+        (home) => readdirSync(home).some((n) => n.startsWith("tsl-runner-")),
+      )
+      expect(r.signal).toBe(signal)
+      expect(readdirSync(r.home)).toEqual([])
+    })
+  }
+
   it("SIGTERM while --jobs shards run: the shard processes are killed, the tsl-drt-shards-* directory is removed, the process ends by SIGTERM", async () => {
     const dir = temp()
     const pids = join(dir, "oracle-pids")

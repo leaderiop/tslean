@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { moduleHash } from "@ts-lean/tsir"
 import type { GoldenSchemaDomain, TsirModule } from "@ts-lean/tsir"
-import { ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, mergeReports, outsideDrift, runDrt, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
+import { ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, keepCompileCacheIn, mergeReports, outsideDrift, runDrt, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport, DrtZone, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
@@ -345,10 +345,11 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     ...(args.verbose ? { log: (line: string) => console.error(`drt: ${line}`) } : {}),
   }
   if (args.shard !== null) {
-    // A `--jobs` child: run one shard, write its report, print nothing.
-    const part = await runDrt({ ...options, shard: args.shard, ...(shardZone === undefined ? {} : { zone: shardZone }) })
+    // A `--jobs` child: run one shard, write its report, print nothing. Its parent may kill it, and then removes the directory of `--out`.
     const out = resolve(root, args.out)
     mkdirSync(out, { recursive: true })
+    keepCompileCacheIn(out)
+    const part = await runDrt({ ...options, shard: args.shard, ...(shardZone === undefined ? {} : { zone: shardZone }) })
     writeFileSync(join(out, `${args.profile}.json`), `${JSON.stringify(part)}\n`)
     return 0
   }
@@ -435,7 +436,7 @@ type ShardSpawn = (command: string, args: readonly string[], options: { readonly
 async function runShards(args: DrtArgs, argv: readonly string[], root: string, oracle: string, guard: InterruptGuard, zone: DrtZone | null): Promise<DrtReport | string> {
   const tmp = mkdtempSync(join(tmpdir(), "tsl-drt-shards-"))
   // An interrupt kills the shard processes first (a terminal signals the whole group, a `kill` only this process;
-  // SIGKILL, since they hold nothing to clean up), then removes the directory they write into.
+  // SIGKILL, since all they leave is in the directory they write into), then removes that directory.
   const running = new Set<{ kill(signal: "SIGKILL"): boolean }>()
   guard.onInterrupt(() => {
     for (const child of running) child.kill("SIGKILL")

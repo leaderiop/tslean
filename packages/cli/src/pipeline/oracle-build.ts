@@ -1,5 +1,6 @@
 import { rmSync, statSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { dropCompileCache } from "@ts-lean/drt"
 import type { OracleCommand } from "@ts-lean/drt"
 import { translate } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
@@ -138,8 +139,8 @@ export interface InterruptGuard {
 }
 
 /** SIGINT and SIGTERM for the duration of a run (T-RUN-09): the signal aborts the builds in flight (their `lake` is
- * killed), closes what {@link InterruptGuard.onInterrupt} registered, removes every tracked directory, removes the
- * handlers and re-raises the signal, so the process ends with the signal's own status. A handler runs only while the
+ * killed), closes what {@link InterruptGuard.onInterrupt} registered, removes every tracked directory and the compile
+ * cache of the TypeScript runners, removes the handlers and re-raises the signal, so the process ends with the signal's own status. A handler runs only while the
  * event loop does: the oracle build is asynchronous for exactly that reason. SIGKILL cannot be handled and leaks the
  * workspace (documented in `docs/cli.md`). */
 export function installInterruptCleanup(): InterruptGuard {
@@ -159,6 +160,7 @@ export function installInterruptCleanup(): InterruptGuard {
         // closing is best effort: the process is ending
       }
     }
+    dropCompileCache()
     for (const dir of dirs) {
       try {
         removeTree(dir)
