@@ -534,6 +534,13 @@ arrays, tuples and unions of kinds. The types of the fields are compared by the 
 `JSON.stringify` the record of a class is the same only as itself: it does not hold the methods, and a `toJSON` of the instance would
 be called where the other record shows none.
 
+*An instance with a `toJSON` (T-P6-395).* `JSON.stringify` writes what the `toJSON` of a value answers (ECMA-262 §25.5.2.2 step 2), and a type
+that names only the fields does not show the method: `const p: { readonly n: number } = new Named(1)`. The keys of `p` are those of its type,
+so it is exact for `Object.keys` and for a spread, which copies own keys only. For `JSON.stringify` it is not: a value that a constructor
+of a class with a `toJSON`, a method or a get accessor, own or inherited, can have built is refused `TSL-E305`. An exact value is built
+in the program, so its locals and its calls lead to that constructor. A method that is refused itself counts too. A static `toJSON` does
+not count, since no instance has it.
+
 *A key claimed absent or valued (T-P6-401).* A type predicate or an assertion function may read a name at a type that leaves a key out
 (`x is { k: 1 }` of `x: { n?: number; k: number }`). The value may have the key, and nothing checks the claim: `{ ...a, ...x }` takes `n`
 from `x` in JavaScript and from `a` in the model, and `JSON.stringify(x)` writes it. Or it may read the name at a type whose key is `n?: T`,
@@ -888,7 +895,8 @@ object, which stay opaque externals, and every other reflective read keep the ru
 
 *Declared exact boundary.* `//@ exact <param>` directly above an extracted function (the
 spec-annotation syntax, EL-COMP-008 `TSL-E260`–`TSL-E263`) declares that the argument's runtime
-own-key set is exactly its declared type's, a key `n?: T` there only with a value of `T`: a reflective read of that parameter itself is
+own-key set is exactly its declared type's, a key `n?: T` there only with a value of `T`, in the argument and in every value in it, and that
+no such value is an instance of a class with a `toJSON`: a reflective read of that parameter itself is
 accepted, and the module records the ASSUMED boundary as `a:exact.<fn>.<param>` (kind `exact`, `tsir/0.4`: an
 unchecked assertion about the argument, a caller obligation) at the annotation. A name that is no
 parameter of the function is `TSL-E262`.

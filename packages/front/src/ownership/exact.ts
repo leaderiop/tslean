@@ -487,13 +487,8 @@ function storedAlike(names: readonly (string | undefined)[], exact: Exactness["l
 
 const isExactName = (expr: TsirExpr, ctx: Exactness): boolean => expr.k === "var" && ctx.locals.has(String(expr.ref))
 
-/** The exact locals of one function: the greatest fixpoint of "every
- * definition (the `let` initializer and every whole-local assignment) is
- * exact at the local's declared type". Flow-insensitive, and a fixpoint rather
- * than one pass in source order, so an alias taken before a later rebinding
- * (in a loop) is not exact either. Parameters, `for…of` bindings and lambda
- * parameters have no definition here: never exact. */
-function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>, classes: ReadonlySet<string>, consts: DeclaredAt): ReadonlyMap<LocalId, TsirType> {
+/** The declared type of each `let` of a function, and every value that each local is given. */
+function localDefinitions(fn: TsirFunction): { readonly types: ReadonlyMap<LocalId, TsirType>; readonly defs: ReadonlyMap<LocalId, readonly TsirExpr[]> } {
   const types = new Map<LocalId, TsirType>()
   const defs = new Map<LocalId, TsirExpr[]>()
   walkStmts(fn.body, {
@@ -509,7 +504,18 @@ function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mu
       }
     },
   })
+  return { types, defs }
+}
+
+/** The exact locals of one function: the greatest fixpoint of "every
+ * definition (the `let` initializer and every whole-local assignment) is
+ * exact at the local's declared type". Flow-insensitive, and a fixpoint rather
+ * than one pass in source order, so an alias taken before a later rebinding
+ * (in a loop) is not exact either. Parameters, `for…of` bindings and lambda
+ * parameters have no definition here: never exact. */
+function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>, classes: ReadonlySet<string>, consts: DeclaredAt): ReadonlyMap<LocalId, TsirType> {
   if (writesObjects(fn, mutators, deep)) return new Map()
+  const { types, defs } = localDefinitions(fn)
   const exact = new Map([...types].filter(([local]) => defs.has(local)))
   const ctx: Exactness = { locals: exact, fns, consts, deep, decls, classes }
   const renamed = new Set<LocalId>()
@@ -609,6 +615,37 @@ function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean,
     }
   }
   return fns
+}
+
+/** The class with a `toJSON` that an exact value may be an instance of, or `undefined` (T-P6-395). `JSON.stringify` writes what
+ * that method answers (ECMA-262 §25.5.2.2 step 2), not the fields, and the type the value is held at does not name it. An
+ * exact value is built in the program, so its locals and its calls lead to every constructor that can have built it; a value
+ * nested in a literal is never a call or a name (`nestedExact`), and a spread copies own keys only. `owner` has the locals of
+ * `value`. A refused method counts too: it leaves no function in the program, so `notePrototypeKeys` says it. */
+function builtWithToJson(value: TsirExpr, owner: TsirFunction | undefined, functions: ReadonlyMap<string, TsirFunction>, decls: ReadonlyMap<string, TsirTypeDecl>, met: Set<string> = new Set()): string | undefined {
+  const follow = (values: readonly TsirExpr[], from: TsirFunction | undefined, key: string): string | undefined => {
+    if (met.has(key)) return undefined
+    met.add(key)
+    for (const next of values) {
+      const found = builtWithToJson(next, from, functions, decls, met)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  for (const source of identitySources(value, { acrossRetyping: false })) {
+    let found: string | undefined
+    if (source.k === "var" && owner !== undefined) found = follow(localDefinitions(owner).defs.get(String(source.ref) as LocalId) ?? [], owner, `${owner.id} ${String(source.ref)}`)
+    const callee = source.k === "call" ? functions.get(String(source.callee)) : undefined
+    if (callee !== undefined) {
+      const built = callee.id.endsWith(".constructor") ? recordOf(callee.result, decls) : undefined
+      if (built?.span !== undefined && PROTOTYPE_KEYS.get(built.span)?.has("toJSON") === true) return built.name
+      const returns: TsirExpr[] = []
+      returnValues(callee.body, returns)
+      found = follow(returns, callee, callee.id)
+    }
+    if (found !== undefined) return found
+  }
+  return undefined
 }
 
 /** One spread source as the R-Exact check sees it: its value, whether nothing
@@ -1796,6 +1833,7 @@ export function analyzeExactness(
   const constants = program.modules.flatMap((m) => m.constants)
   const decls = new Map<string, TsirTypeDecl>(program.modules.flatMap((m) => m.types.map((t) => [t.id as string, t] as const)))
   const mutators = new Set(functions.filter((fn) => fn.effects.mutatesParams.length > 0).map((fn) => fn.id))
+  const functionsById: ReadonlyMap<string, TsirFunction> = new Map(functions.map((fn) => [fn.id, fn]))
   const classes = classRecords(functions)
   const shallowConsts = exactConstants(functions, constants, false, mutators, decls)
   const deepConsts = exactConstants(functions, constants, true, mutators, decls)
@@ -1824,7 +1862,13 @@ export function analyzeExactness(
     const own = localTypes(params, visit, decls)
     const locals = { get: (id: string): TsirType | undefined => own.get(id) ?? constantTypes.get(id) }
     const check = (value: TsirExpr, deep: boolean, what: string, site?: SpreadSite): void => {
-      if (flowExact(value, undefined, deep ? deepCtx : shallowCtx)) return
+      if (flowExact(value, undefined, deep ? deepCtx : shallowCtx)) {
+        const built = deep ? builtWithToJson(value, functionsById.get(decl), functionsById, decls) : undefined
+        if (built !== undefined) {
+          violations.push({ decl, code: "TSL-E305", message: `${what} on ${describeValue(value)}, which may be an instance of ${built}: \`JSON.stringify\` writes what its \`toJSON\` answers, not its fields, and the type it is held at does not say so (spec 007 R-Exact)` })
+        }
+        return
+      }
       // An `unknown` value (T-P0-45) is no declared type a runtime key set could exceed: its carrier `TsLean.Unknown`
       // holds the value's own keys themselves (the `obj` payload), so a reflective read of it reads them, nothing static.
       if (isUnknownType(value.type)) return
@@ -1833,7 +1877,7 @@ export function analyzeExactness(
         assumptions.push({
           decl,
           param: String(value.ref) as LocalId,
-          note: `${what} on ${String(value.ref)} accepted through the declared exact boundary (ASSUMED exact${deep ? ", nested values included" : ""}; spec 007 §6)`,
+          note: `${what} on ${String(value.ref)} accepted through the declared exact boundary (ASSUMED exact${deep ? ", nested values included, and with no `toJSON` of a class" : ""}; spec 007 §6)`,
         })
         return
       }
