@@ -294,3 +294,8 @@ const down = (n: number): number => (n <= 0 ? 0 : app(down, n - 1))
 - Regenerated artifacts: the recording of the task test.
 - Evidence: this entry.
 - Next: read `git diff db31e0de4..HEAD -- packages`.
+
+### 2026-12-27T21:00Z · obj-O6-rev-2 · review: the code is approved, not merged yet
+- Read: `git diff db31e0de4..df5aaecbe -- packages`: the line, its row, and `#isThere` without types. The last is right: a local that is there is given only list and record literals, or another such local, so a member read of it throws nothing in Node whatever its type claims; a value at an option's type is `undefined` or a call and is not listed.
+- The random round was not repeated for this difference: it only keeps more reads (a local with no first value) or drops a read of a literal.
+- Next: the merge waits for the coordinator. Rebase, both task tests again (T-P6-262 changes the front), the gate of §9.2 once with T-P6-276, then `done`.
