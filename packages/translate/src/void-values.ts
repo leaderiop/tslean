@@ -27,6 +27,20 @@ const isBlock = (body: unknown): body is readonly TsirStmt[] => Array.isArray(bo
 /** The immutable locals of a declaration, by id, with what they are initialised with. */
 type Inits = ReadonlyMap<string, TsirExpr>
 
+/** An expression that is to be `undefined`, or, with `gives`, a function that is to give it. */
+interface Asked {
+  readonly expr: TsirExpr
+  readonly inits: Inits
+  readonly gives: boolean
+}
+
+/** A function of the program or a function literal, with the immutable locals its body reads. */
+interface Giver {
+  readonly fn: object
+  readonly body: readonly TsirStmt[] | TsirExpr
+  readonly inits: () => Inits
+}
+
 /** The `return`s of a body, those of the functions inside it left out. */
 function returnsOf(body: readonly TsirStmt[]): readonly (TsirExpr | null)[] {
   const out: (TsirExpr | null)[] = []
@@ -50,9 +64,8 @@ class KnownVoids {
   readonly #decls: Decls
   readonly #sources = new Map<string, TsirFunction | TsirConst>()
   readonly #inits = new Map<string, Inits>()
-  /** Whether each function of the program, and each function literal, gives `undefined` whenever it ends. One being decided gives it: a call of
-   * itself adds no other value. */
-  readonly #closed = new Map<unknown, boolean>()
+  /** Whether each function of the program, and each function literal, gives `undefined` whenever it ends. */
+  readonly #gives = new Map<object, boolean>()
 
   constructor(modules: readonly TsirModule[]) {
     this.#decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
@@ -73,60 +86,89 @@ class KnownVoids {
     return own
   }
 
+  /** The functions that must each give `undefined` for all of `asked` to be known: every value of type `void` to be `undefined`, and
+   * every function to give it. `undefined`: one of them is not known, whatever the functions give. */
+  #needs(asked: readonly Asked[]): readonly Giver[] | undefined {
+    const givers: Giver[] = []
+    const asks = new Map(asked.map((ask) => [ask.expr, ask]))
+    const ask = (expr: TsirExpr, inits: Inits, gives: boolean): void => {
+      if (!asks.has(expr)) asks.set(expr, { expr, inits, gives })
+    }
+    /** Asks for what `id` names, a function; false: the program does not say. */
+    const askNamed = (id: string, inits: Inits): boolean => {
+      const local = inits.get(id)
+      const source = local === undefined ? this.#sources.get(id) : undefined
+      if (local !== undefined) ask(local, inits, true)
+      else if (source === undefined) return false
+      else if ("params" in source) givers.push(this.#giver(source))
+      else ask(source.value, this.#initsOf(source), true)
+      return true
+    }
+    const askValue = (expr: TsirExpr, inits: Inits): boolean => {
+      if (expr.k === "call") return askNamed(String(expr.callee), inits)
+      // The one member of the library that gives nothing and that the front end lets a program read.
+      if (expr.k === "libCall" || expr.k === "extCall") return builtinCallOf(expr)?.ref.member === "forEach"
+      const init = expr.k === "var" ? inits.get(String(expr.ref)) : undefined
+      if (init !== undefined) ask(init, inits, false)
+      return init !== undefined
+    }
+    // A map gives what is added while it is walked.
+    for (const { expr, inits, gives } of asks.values()) {
+      const type = gives ? undefined : unaliased(expr.type, this.#decls).k
+      if (type === "undef") continue
+      if (type !== undefined && type !== "void") return undefined
+      if (expr.k === "cond") {
+        ask(expr.then, inits, gives)
+        ask(expr.else, inits, gives)
+      } else if (expr.k === "assumeCast") ask(expr.arg, inits, gives)
+      else if (gives && expr.k === "lambda") givers.push({ fn: expr, body: expr.body, inits: () => inits })
+      else if (gives ? expr.k !== "var" || !askNamed(String(expr.ref), inits) : !askValue(expr, inits)) return undefined
+    }
+    return givers
+  }
+
+  #giver(fn: TsirFunction): Giver {
+    return { fn, body: fn.body, inits: () => this.#initsOf(fn) }
+  }
+
+  /** Does each of `needed` give `undefined` whenever it ends? `undefined`: no. What the functions of the program give is the greatest
+   * answer that agrees with every `return`: one that gives what itself or another one gives adds no other value. A function is decided
+   * once, together with all it can reach that has no answer yet, so functions that call each other need no order, and a chain no stack. */
+  #allGive(needed: readonly Giver[] | undefined): boolean {
+    if (needed === undefined) return false
+    const reached: Giver[] = needed.filter((giver) => !this.#gives.has(giver.fn))
+    const askers = new Map<object, object[]>()
+    const failed: object[] = []
+    for (const { fn, body, inits } of reached) {
+      if (this.#gives.has(fn)) continue
+      this.#gives.set(fn, true)
+      const values = isBlock(body) ? returnsOf(body).filter((value) => value !== null) : [body as TsirExpr]
+      const on = this.#needs(values.map((expr) => ({ expr, inits: inits(), gives: false })))
+      if (on === undefined) failed.push(fn)
+      else for (const giver of on) {
+        if (this.#gives.get(giver.fn) === false) failed.push(fn)
+        reached.push(giver)
+        const by = askers.get(giver.fn)
+        if (by === undefined) askers.set(giver.fn, [fn])
+        else by.push(fn)
+      }
+    }
+    for (let fn = failed.pop(); fn !== undefined; fn = failed.pop()) {
+      if (this.#gives.get(fn) === false) continue
+      this.#gives.set(fn, false)
+      for (const asker of askers.get(fn) ?? []) failed.push(asker)
+    }
+    return needed.every((giver) => this.#gives.get(giver.fn))
+  }
+
   /** Is the value of `expr`, of type `void`, known to be `undefined`? */
   #isUndefined(expr: TsirExpr, inits: Inits): boolean {
-    const type = unaliased(expr.type, this.#decls)
-    if (type.k !== "void") return type.k === "undef"
-    switch (expr.k) {
-      case "var": {
-        const init = inits.get(String(expr.ref))
-        return init !== undefined && this.#isUndefined(init, inits)
-      }
-      case "call":
-        return this.#givesUndefined(String(expr.callee), inits)
-      case "libCall":
-      case "extCall":
-        // The one member of the library that gives nothing and that the front end lets a program read.
-        return builtinCallOf(expr)?.ref.member === "forEach"
-      case "cond":
-        return this.#isUndefined(expr.then, inits) && this.#isUndefined(expr.else, inits)
-      case "assumeCast":
-        return this.#isUndefined(expr.arg, inits)
-      default:
-        return false
-    }
-  }
-
-  /** Does the function that `id` names give `undefined` whenever it ends? */
-  #givesUndefined(id: string, inits: Inits): boolean {
-    const local = inits.get(id)
-    if (local !== undefined) return this.#isClosed(local, inits)
-    const source = this.#sources.get(id)
-    if (source === undefined) return false
-    if (!("params" in source)) return this.#isClosed(source.value, this.#initsOf(source))
-    return this.#decide(id, () => returnsOf(source.body).every((value) => value === null || this.#isUndefined(value, this.#initsOf(source))))
-  }
-
-  #decide(key: unknown, decide: () => boolean): boolean {
-    const known = this.#closed.get(key)
-    if (known !== undefined) return known
-    this.#closed.set(key, true)
-    const decided = this.#closed.size
-    const closed = decide()
-    // What was decided meanwhile may have taken this one for closed.
-    if (!closed) for (const [other, was] of [...this.#closed].slice(decided)) if (was) this.#closed.delete(other)
-    this.#closed.set(key, closed)
-    return closed
+    return this.#allGive(this.#needs([{ expr, inits, gives: false }]))
   }
 
   /** Is `expr` a function known to give `undefined`: a literal, or a name of one? */
   #isClosed(expr: TsirExpr, inits: Inits): boolean {
-    if (expr.k === "var") return this.#givesUndefined(String(expr.ref), inits)
-    if (expr.k === "cond") return this.#isClosed(expr.then, inits) && this.#isClosed(expr.else, inits)
-    if (expr.k === "assumeCast") return this.#isClosed(expr.arg, inits)
-    if (expr.k !== "lambda") return false
-    const { body } = expr
-    return this.#decide(expr, () => (isBlock(body) ? returnsOf(body).every((value) => value === null || this.#isUndefined(value, inits)) : this.#isUndefined(body as TsirExpr, inits)))
+    return this.#allGive(this.#needs([{ expr, inits, gives: true }]))
   }
 
   /** `type`, the type of `expr`, with `undefined` for a `void` it is, or gives as a function, that is known to be `undefined`. */
@@ -184,7 +226,7 @@ class KnownVoids {
 
   fn(fn: TsirFunction): TsirFunction {
     const body = this.#typed(fn.body, this.#initsOf(fn))
-    const known = unaliased(fn.result, this.#decls).k === "void" && this.#givesUndefined(String(fn.id), new Map())
+    const known = unaliased(fn.result, this.#decls).k === "void" && this.#allGive([this.#giver(fn)])
     return known ? { ...fn, body, result: { k: "undef" } } : body === fn.body ? fn : { ...fn, body }
   }
 
