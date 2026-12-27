@@ -6,20 +6,46 @@ import TsLeanCorpus.Apps.SchemaUnionWidening
 
 namespace TsLeanCorpus.Oracle.Apps.SchemaUnionWidening
 
-/-- `v:apps/schema-union-widening.ts#action`: no oracle — type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/schema-union-widening.ts#action: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/schema-union-widening.ts#isPathRef`: no oracle — type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_1 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/schema-union-widening.ts#isPathRef: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/schema-union-widening.ts#literal`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_2 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/schema-union-widening.ts#literal: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-/-- `v:apps/schema-union-widening.ts#refText`: no oracle — type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_3 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/schema-union-widening.ts#refText: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/schema-union-widening.ts#resource`: no oracle — type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_4 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/schema-union-widening.ts#resource: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/schema-union-widening.ts#subject`: no oracle — type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_5 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/schema-union-widening.ts#subject: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/schema-union-widening.ts#subjectId`: no oracle — type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_6 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/schema-union-widening.ts#subjectId: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+/-- `v:apps/schema-union-widening.ts#action`. -/
+def entry_0 : TsLean.Oracle.Entry
+  | [] => TsLean.Oracle.runDecoded do
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.SchemaUnionWidening.Codec.enc_Union_ValueRef TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SchemaUnionWidening.action (ε := Empty)))
+  | args => TsLean.Oracle.arity 0 args
+/-- `v:apps/schema-union-widening.ts#isPathRef`. -/
+def entry_1 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLeanCorpus.Apps.SchemaUnionWidening.Codec.dec_Union_ValueRef a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SchemaUnionWidening.isPathRef (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/schema-union-widening.ts#literal`. -/
+def entry_2 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.SchemaUnionWidening.Codec.enc_Union_ValueRef TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SchemaUnionWidening.literal (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/schema-union-widening.ts#refText`. -/
+def entry_3 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLeanCorpus.Apps.SchemaUnionWidening.Codec.dec_Union_ValueRef a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SchemaUnionWidening.refText (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/schema-union-widening.ts#resource`. -/
+def entry_4 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decStr a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.SchemaUnionWidening.Codec.enc_Union_ValueRef TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SchemaUnionWidening.resource (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/schema-union-widening.ts#subject`. -/
+def entry_5 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decStr a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.SchemaUnionWidening.Codec.enc_Union_ValueRef TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SchemaUnionWidening.subject (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/schema-union-widening.ts#subjectId`. -/
+def entry_6 : TsLean.Oracle.Entry
+  | [] => TsLean.Oracle.runDecoded do
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.SchemaUnionWidening.Codec.enc_Union_ValueRef TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SchemaUnionWidening.subjectId (ε := Empty)))
+  | args => TsLean.Oracle.arity 0 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [

@@ -6,30 +6,78 @@ import TsLeanCorpus.Apps.MatcherUnion
 
 namespace TsLeanCorpus.Oracle.Apps.MatcherUnion
 
-/-- `v:apps/matcher-union.ts#eq`: no oracle — type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/matcher-union.ts#eq: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/matcher-union.ts#everyMatch`: no oracle — type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_1 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/matcher-union.ts#everyMatch: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/matcher-union.ts#exists`: no oracle — type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_2 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/matcher-union.ts#exists: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/matcher-union.ts#fieldMatch`: no oracle — type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_3 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/matcher-union.ts#fieldMatch: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/matcher-union.ts#fieldMatchField`: no oracle — type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_4 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/matcher-union.ts#fieldMatchField: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/matcher-union.ts#gte`: no oracle — type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_5 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/matcher-union.ts#gte: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/matcher-union.ts#isLeafMatcher`: no oracle — type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_6 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/matcher-union.ts#isLeafMatcher: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/matcher-union.ts#lt`: no oracle — type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_7 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/matcher-union.ts#lt: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/matcher-union.ts#matcherDepth`: no oracle — type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_8 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/matcher-union.ts#matcherDepth: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/matcher-union.ts#matcherKind`: no oracle — type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_9 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/matcher-union.ts#matcherKind: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/matcher-union.ts#neq`: no oracle — type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_10 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/matcher-union.ts#neq: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
-/-- `v:apps/matcher-union.ts#someMatch`: no oracle — type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45) -/
-def entry_11 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/matcher-union.ts#someMatch: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+/-- `v:apps/matcher-union.ts#eq`. -/
+def entry_0 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Union_ValueRef a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Union_Matcher TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.MatcherUnion.eq (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/matcher-union.ts#everyMatch`. -/
+def entry_1 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Union_Matcher a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Union_Matcher TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.MatcherUnion.everyMatch (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/matcher-union.ts#exists`. -/
+def entry_2 : TsLean.Oracle.Entry
+  | [] => TsLean.Oracle.runDecoded do
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Union_Matcher TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.MatcherUnion.«exists» (ε := Empty)))
+  | args => TsLean.Oracle.arity 0 args
+/-- `v:apps/matcher-union.ts#fieldMatch`. -/
+def entry_3 : TsLean.Oracle.Entry
+  | [a0, a1] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decStr a0
+      let x1 ← TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Union_Matcher a1
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Union_Matcher TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.MatcherUnion.fieldMatch (ε := Empty) x0 x1))
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/matcher-union.ts#fieldMatchField`. -/
+def entry_4 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Union_Matcher a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.MatcherUnion.fieldMatchField (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/matcher-union.ts#gte`. -/
+def entry_5 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Union_Matcher TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.MatcherUnion.gte (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/matcher-union.ts#isLeafMatcher`. -/
+def entry_6 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Union_Matcher a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.MatcherUnion.isLeafMatcher (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/matcher-union.ts#lt`. -/
+def entry_7 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Union_Matcher TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.MatcherUnion.lt (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/matcher-union.ts#matcherDepth`. -/
+def entry_8 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Union_Matcher a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encNum TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.MatcherUnion.matcherDepth (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/matcher-union.ts#matcherKind`. -/
+def entry_9 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Union_Matcher a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.MatcherUnion.matcherKind (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/matcher-union.ts#neq`. -/
+def entry_10 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Union_ValueRef a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Union_Matcher TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.MatcherUnion.neq (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/matcher-union.ts#someMatch`. -/
+def entry_11 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Union_Matcher a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Union_Matcher TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.MatcherUnion.someMatch (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [

@@ -45,7 +45,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.IterativeJsonDepthGuard.exceedsJsonDepth",
-      "leanLine": 35,
+      "leanLine": 43,
       "spanSource": "tsir",
       "ts": {
         "column": 33,
@@ -59,7 +59,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.IterativeJsonDepthGuard.isPlainObject",
-      "leanLine": 32,
+      "leanLine": 40,
       "spanSource": "tsir",
       "ts": {
         "column": 23,

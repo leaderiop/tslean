@@ -13,7 +13,15 @@ end TsLeanCorpus.Apps.RecordUnknownWidening
 
 namespace TsLeanCorpus.Apps.RecordUnknownWidening.Codec
   -- codecs of apps/record-unknown-widening.ts's records and unions (T-VAL-05) — do not edit
-  -- no codec for Stamped: the field `attributes` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
+  /-- `Stamped` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_Stamped (x : TsLeanCorpus.Apps.RecordUnknownWidening.Record_Stamped) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("id", TsLean.Oracle.encStr x.id)] ++ [("attributes", (TsLean.Oracle.encMap TsLean.Oracle.encUnknown) x.attributes)])
+  /-- `{rec}` → `Stamped`: declared fields only, required fields present. -/
+  def dec_Record_Stamped (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.RecordUnknownWidening.Record_Stamped := do
+    let fields ← TsLean.Oracle.recFields ["id", "attributes"] v
+    let f0 ← TsLean.Oracle.reqField fields "id" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "attributes" (TsLean.Oracle.decMap TsLean.Oracle.KeyKind.str TsLean.Oracle.decUnknown)
+    pure ({ id := f0, attributes := f1 } : TsLeanCorpus.Apps.RecordUnknownWidening.Record_Stamped)
 end TsLeanCorpus.Apps.RecordUnknownWidening.Codec
 
 namespace TsLeanCorpus.Apps.RecordUnknownWidening

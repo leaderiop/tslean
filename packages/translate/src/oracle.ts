@@ -159,7 +159,7 @@ const O = "TsLean.Oracle"
  * `TsLean.Lib.Effect` (INV-EL-021). A module oracle with an Effect entry imports it. */
 const EO = "TsLean.Lib.EffectOracle"
 
-export { UNKNOWN_NO_CODEC } from "./codec.ts"
+export { UNKNOWN_NO_CODEC, UNKNOWN_THROWN } from "./codec.ts"
 
 /** `{ enc, dec }` Lean terms for a TSIR type, from its value form (`noCodecReason`, then `ValueCodec.form`, decide; `leanCodec` renders). */
 function codecOf(type: TsirType, ctx: OracleCtx): { readonly enc: string; readonly dec: string } {

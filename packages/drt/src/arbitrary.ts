@@ -1,5 +1,5 @@
 import * as fc from "fast-check"
-import { TslValueError, memberKindOf, minOf, tagsLeftOut, typeofOfKind } from "@ts-lean/tsir"
+import { TslValueError, isUnknownType, memberKindOf, minOf, tagsLeftOut, typeofOfKind } from "@ts-lean/tsir"
 import type { KeyForm, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec, ValueForm } from "@ts-lean/tsir"
 
 /** Arbitrary-derivation options. `maxDepth` bounds how deeply `{ref}` types
@@ -126,7 +126,7 @@ function stringArb(): fc.Arbitrary<string> {
   )
 }
 
-/** The refusal for a raw position (`lib`/`opaque`): the form says a value
+/** The refusal for a raw position (`lib`, any `opaque` but `unknown`): the form says a value
  * crosses the oracle boundary untyped, so there is nothing to generate. */
 export const RAW_POSITION = "no generator for a raw position"
 
@@ -327,6 +327,9 @@ function withPool<T>(random: fc.Arbitrary<T>, pool: readonly T[] | undefined, we
   )
 }
 
+/** A one-character punctuation literal: what a module splits or joins on. */
+const isSeparator = (s: string): boolean => s.length === 1 && /[^\p{L}\p{N}\s]/u.test(s)
+
 /** Composite strings (T-P4-07): one or two literals of the pool and a last
  * part (mostly a literal the module compares against), joined by one of the
  * pool's one-character punctuation literals — the separator the code splits
@@ -335,7 +338,7 @@ function withPool<T>(random: fc.Arbitrary<T>, pool: readonly T[] | undefined, we
  * the pool has no separator. */
 function composite(pool: readonly string[] | undefined, compared: readonly string[] | undefined): fc.Arbitrary<string> | undefined {
   if (pool === undefined) return undefined
-  const separators = pool.filter((s) => s.length === 1 && /[^\p{L}\p{N}\s]/u.test(s))
+  const separators = pool.filter(isSeparator)
   const parts = pool.filter((s) => s.length > 0)
   if (separators.length === 0 || parts.length === 0) return undefined
   const lasts = (compared ?? []).filter((s) => s.length > 0)
@@ -410,6 +413,44 @@ function leafArb(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<unknow
   }
 }
 
+/** The own keys of the plain objects a value typed `unknown` holds: those of a string-keyed plain object (`PLAIN_OBJECT_KEYS`) and the
+ * names the module reads (its literals and its compared fields), a few of each, so that two draws often meet. */
+function unknownKeyArb(b: Builder): fc.Arbitrary<string> {
+  const named = [...new Set([...(b.literals.strings ?? []), ...Object.keys(b.literals.fields ?? {})])]
+  return fc.oneof(
+    { weight: 4, arbitrary: fc.constantFrom("a", "b", "id") },
+    { weight: 3, arbitrary: fc.constantFrom(...PLAIN_OBJECT_KEYS) },
+    { weight: 2, arbitrary: named.length === 0 ? stringArb() : fc.constantFrom(...named) },
+    { weight: 1, arbitrary: stringArb() },
+  )
+}
+
+/** Values typed `unknown` (T-P6-412): what a caller may pass and the wire can carry, JSON or not. `undefined`, `null`, a boolean, a
+ * number (NaN, the infinities, -0), a string, and `level` levels of lists and plain objects, empty ones too. What the model holds only
+ * as `TsLean.Unknown.other` (a function, a symbol, a bigint, a `Date`, a `Map`, a class instance) has no encoding and is not drawn.
+ * `objects` weighs the plain objects against 4 for the rest: more of them outside, where a function reads a name. */
+function unknownArb(level: number, b: Builder, objects = 6): fc.Arbitrary<unknown> {
+  const leaf = fc.oneof(
+    { weight: 1, arbitrary: fc.constant(undefined) },
+    { weight: 1, arbitrary: fc.constant(null) },
+    { weight: 1, arbitrary: fc.boolean() },
+    { weight: 3, arbitrary: withPool(numberArb(), b.literals.numbers) },
+    { weight: 3, arbitrary: withPool(stringArb(), b.literals.strings) },
+  )
+  if (level <= 0) return leaf
+  const inner = unknownArb(level - 1, b, 3)
+  return fc.oneof(
+    { weight: 2, arbitrary: leaf },
+    { weight: 2, arbitrary: fc.array(inner, { maxLength: b.maxLength }) },
+    { weight: objects, arbitrary: plainObjectOf(unknownKeyArb(b), inner, b.maxLength) },
+  )
+}
+
+/** Plain objects of at most `maxLength` own keys (`Object.fromEntries`: an own key per name, a repeated name keeps its last value,
+ * `__proto__` an own data property, never the prototype). */
+const plainObjectOf = (key: fc.Arbitrary<unknown>, value: fc.Arbitrary<unknown>, maxLength: number): fc.Arbitrary<unknown> =>
+  fc.array(fc.tuple(key, value), { minLength: 0, maxLength }).map((pairs) => Object.fromEntries(pairs as (readonly [string, unknown])[]))
+
 /** A union's variants, from its form (`unionForm`). */
 function variantsOf(decl: Extract<TsirTypeDecl, { readonly k: "union" }>, b: Builder): readonly { readonly tag: TsirTag; readonly record: TypeId }[] {
   const form = b.codec.unionForm(decl.id)
@@ -454,6 +495,7 @@ function smallestType(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<u
     case "map": return emptyMapOf(ty)
     case "option": return noneOf(ty)
     case "tuple": return fc.tuple(...ty.elems.map((elem) => smallestType(elem, b)))
+    case "opaque": return unknownArb(0, b)
     case "ref": return smallestDecl(ty.decl, b)
     default: throw new Error(`ts-lean internal error: no smallest value for ${ty.k}`)
   }
@@ -526,10 +568,10 @@ function buildTypeAt(ty: TsirType, level: number, b: Builder, pool?: LeafPool): 
       // repeated name keeps its last value), `__proto__` an own data property, never the prototype. Its keys mix the
       // prototype-chain and array-index names in, where the key form is `string`.
       const key = ty.plain === true && form.k === "str" ? fc.oneof(drawn, fc.integer({ min: 0, max: PLAIN_OBJECT_KEYS.length - 1 }).map((i) => PLAIN_OBJECT_KEYS[i]!)) : drawn
-      const entries = fc.array(fc.tuple(key, buildTypeAt(ty.value, level, b)), { minLength: 0, maxLength: b.maxLength })
-      if (ty.plain === true) return entries.map((pairs) => Object.fromEntries(pairs as (readonly [string, unknown])[]))
+      const value = buildTypeAt(ty.value, level, b)
+      if (ty.plain === true) return plainObjectOf(isUnknownType(ty.value) && form.k === "str" ? unknownKeyArb(b) : key, value, b.maxLength)
       // A `Map` keeps one entry per SameValueZero key, as the key forms require.
-      return entries.map((pairs) => new Map(pairs))
+      return fc.array(fc.tuple(key, value), { minLength: 0, maxLength: b.maxLength }).map((pairs) => new Map(pairs))
     }
     case "set": {
       const key = keyArb(keyFormAt(ty, b.codec), b)
@@ -541,6 +583,10 @@ function buildTypeAt(ty: TsirType, level: number, b: Builder, pool?: LeafPool): 
       if (!finite(ty, b)) throw noFiniteValue(ty, b.decls)
       if (level <= 0) return smallestDecl(ty.decl, b)
       return b.tie(refKey(ty.decl, level - 1))
+    case "opaque":
+      // Only an `unknown` gets here (`formAt` refuses any other): one more level of nesting than a declaration has, so that a walk with
+      // a depth bound meets values on both sides of it.
+      return unknownArb(level + 1, b)
     default:
       throw new Error(`ts-lean internal error: no arbitrary for ${ty.k}`)
   }
@@ -611,7 +657,7 @@ function buildRecordAt(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, le
  * (`null`, `bigint`, a function, an option whose none is `null`, an
  * unresolved or ill-formed declaration) throws `TslValueError(<the form's
  * refusal>)` and is never sampled, the text being the translator oracle's
- * refusal for the same type; a raw position (`lib`/`opaque`) and a map/set
+ * refusal for the same type; a raw position (`lib`, any `opaque` but `unknown`) and a map/set
  * key that is no primitive, literal or enum have no generator
  * (`RAW_POSITION`, `NO_KEY_GENERATOR`); a type with no finite value (a
  * declaration recursive through required fields only) is refused too. Map
@@ -677,7 +723,7 @@ export interface Tie {
 /** How many times a group of positions of this type is offered to a tie
  * (default: 2 for other leaves, 1 for structures). Numbers weigh most: a
  * number comparison is where a boundary operator differs from its sibling. */
-const GROUP_WEIGHT: Readonly<Record<string, number>> = { num: 4 }
+const GROUP_WEIGHT: Readonly<Record<string, number>> = { num: 4, unknown: 4 }
 
 /** The share (per 100 cases) of cases with at least one tie. */
 export const TIE_WEIGHT = 75
@@ -701,9 +747,14 @@ interface Slot {
   /** A string field with a directed pool: a tie may copy it elsewhere but
    * never overwrite it (a random string there would undo the pool). */
   readonly pinned: boolean
+  /** In a value typed `unknown` (T-P6-412): how deep, 0 for such a value itself and for a dictionary of them. */
+  readonly level?: number
   readonly get: () => unknown
   readonly set: (v: unknown) => void
 }
+
+/** The kind of position a primitive inside a value typed `unknown` is, by its `typeof`. */
+const PRIMITIVE_KEYS: Readonly<Record<string, string>> = { number: "num", string: "str", boolean: "bool" }
 
 /** The positions of `args` (the argument tuple, mutated in place later), in
  * a deterministic pre-order. Not positions: literal types, map keys and set
@@ -712,7 +763,21 @@ interface Slot {
 function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec, fields: LiteralPools["fields"]): Slot[] {
   const types: TypeTable = codec.types
   const out: Slot[] = []
+  // A value typed `unknown` (T-P6-412): each primitive in it is a position of its kind (it meets the parameters of that type), and
+  // each value in it, itself included, a position any other `unknown` may take the place of.
+  const visitUnknown = (x: unknown, get: () => unknown, set: (v: unknown) => void, depth: number, level: number): void => {
+    out.push({ key: "unknown", leaf: false, pinned: false, level, get, set })
+    const kind = PRIMITIVE_KEYS[typeof x]
+    if (kind !== undefined) out.push({ key: kind, leaf: true, pinned: false, level, get, set })
+    if (depth > 64 || x === null || typeof x !== "object") return
+    if (Array.isArray(x)) x.forEach((e, i) => visitUnknown(e, () => x[i], (v) => { x[i] = v }, depth + 1, level + 1))
+    else {
+      const o = x as Record<string, unknown>
+      for (const k of Object.keys(o)) visitUnknown(o[k], () => o[k], (v) => { Object.defineProperty(o, k, { value: v, writable: true, enumerable: true, configurable: true }) }, depth + 1, level + 1)
+    }
+  }
   const visit = (x: unknown, ty: TsirType, get: () => unknown, set: (v: unknown) => void, depth: number, field?: string): void => {
+    if (isUnknownType(ty)) return visitUnknown(x, get, set, depth, 0)
     if (depth > 64 || x === undefined || x === null) return
     switch (ty.k) {
       case "num":
@@ -737,7 +802,7 @@ function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec
           // A plain object (T-P2-158): its own keys, in [[OwnPropertyKeys]] order; a write defines the own data property.
           if (typeof x !== "object" || x instanceof Map || Array.isArray(x)) return
           const o = x as Record<string, unknown>
-          out.push({ key: JSON.stringify(ty), leaf: false, pinned: false, get, set })
+          out.push({ key: JSON.stringify(ty), leaf: false, pinned: false, ...(isUnknownType(ty.value) ? { level: 0 } : {}), get, set })
           for (const k of Object.keys(o)) visit(o[k], ty.value, () => o[k], (v) => { Object.defineProperty(o, k, { value: v, writable: true, enumerable: true, configurable: true }) }, depth + 1)
           return
         }
@@ -794,6 +859,13 @@ function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec
   return out
 }
 
+/** The `n`-th of `slots`; of the values typed `unknown`, every second `n` picks among those at `level` only, if there are any. Most
+ * values in one are deep in it, but a function reads it from the outside: `xs.includes(x)` meets the elements, a path starts at the root. */
+function half(slots: readonly Slot[], n: number, level: number): Slot {
+  const near = n % 2 === 0 ? slots.filter((s) => s.level === level) : []
+  return near.length === 0 ? slots[n % slots.length]! : near[(n / 2) % near.length]!
+}
+
 /** Apply `ties` to a COPY of `args` (fast-check keeps the original for
  * shrinking). Each tie picks a group of same-typed positions (weighted by
  * `GROUP_WEIGHT`), a target (never a pinned position) and a distinct source
@@ -811,9 +883,9 @@ export function correlate(args: readonly unknown[], params: readonly TsirType[],
     if (choices.length === 0) break
     const group = choices[tie.group % choices.length]!
     const targets = group.filter((s) => !s.pinned)
-    const target = targets[tie.target % targets.length]!
+    const target = half(targets, tie.target, 0)
     const others = group.filter((s) => s !== target)
-    const source = others[tie.source % others.length]!
+    const source = half(others, tie.source, 1)
     const v = source.get()
     const shifted = (): unknown => (typeof v === "number" ? (tie.delta === 0 ? v : v + tie.delta) : structuredClone(v))
     // A broadcast writes leaves only: overwriting nested structures in
@@ -821,6 +893,63 @@ export function correlate(args: readonly unknown[], params: readonly TsirType[],
     if (tie.all && group[0]!.leaf) {
       for (const slot of targets) if (slot !== source) slot.set(shifted())
     } else target.set(shifted())
+  }
+  return value
+}
+
+/** One read of a case (T-P6-412): the `target`-th string of the case becomes the names on a way into one of its plain objects, `steps`
+ * deep, a name being chosen by `picks`. `end` says what the last name is: the one on the way, one that is not there, or a literal the
+ * module compares with (`"*"`). */
+export interface KeyTie {
+  readonly target: number
+  readonly holder: number
+  readonly picks: readonly number[]
+  readonly end: "own" | "missing" | "literal"
+  readonly pick: number
+}
+
+const keyTieArb: fc.Arbitrary<KeyTie> = fc.record({
+  target: fc.nat(),
+  holder: fc.nat(),
+  picks: fc.array(fc.nat(), { minLength: 1, maxLength: 3 }),
+  end: fc.oneof({ weight: 6, arbitrary: fc.constant("own" as const) }, { weight: 1, arbitrary: fc.constant("missing" as const) }, { weight: 2, arbitrary: fc.constant("literal" as const) }),
+  pick: fc.nat(),
+})
+
+/** The share (per 100 cases) of cases with at least one {@link KeyTie}, of a function that takes both a string and a value with keys
+ * that no type names. */
+export const KEY_TIE_WEIGHT = 80
+
+/** A plain object with at least one own key. */
+const isKeyed = (x: unknown): boolean => x !== null && typeof x === "object" && !Array.isArray(x) && Object.keys(x).length > 0
+
+/** Apply `reads` to a COPY of `args`. A module that splits or joins on a separator gets a path of names, any other one name: a random
+ * string is almost never a key of the same case, and a read of a key that is not there tells little. The strings inside a value typed
+ * `unknown` are data and stay. */
+export function correlateKeys(args: readonly unknown[], params: readonly TsirType[], codec: ValueCodec, reads: readonly KeyTie[], literals?: LiteralPools): unknown[] {
+  if (reads.length === 0) return [...args]
+  const value = structuredClone(args) as unknown[]
+  const slots = slotsOf(value, params, codec, literals?.fields)
+  const strings = slots.filter((s) => s.key === "str" && !s.pinned && s.level === undefined)
+  const holders = slots.filter((s) => s.level !== undefined && isKeyed(s.get()))
+  if (strings.length === 0 || holders.length === 0) return value
+  const lasts = (literals?.compared ?? []).filter((s) => s.length > 0)
+  // A separator is an ASCII mark the module has as a literal and compares nothing with.
+  const separators = (literals?.strings ?? []).filter((s) => isSeparator(s) && s <= "~" && !lasts.includes(s))
+  for (const read of reads) {
+    const separator = separators[read.pick % separators.length]
+    let at = half(holders, read.holder, 0).get()
+    const names: string[] = []
+    for (const pick of separator === undefined ? read.picks.slice(0, 1) : read.picks) {
+      if (!isKeyed(at)) break
+      const keys = Object.keys(at as object)
+      const name = keys[pick % keys.length]!
+      names.push(name)
+      at = (at as Record<string, unknown>)[name]
+    }
+    if (read.end === "missing") names[names.length - 1] += "_"
+    if (read.end === "literal" && lasts.length > 0) names[names.length - 1] = lasts[read.pick % lasts.length]!
+    strings[read.target % strings.length]!.set(names.join(separator ?? ""))
   }
   return value
 }
@@ -853,7 +982,43 @@ export function argumentsArbitrary(
     { weight: 100 - TIE_WEIGHT, arbitrary: fc.constant<Tie[]>([]) },
     { weight: TIE_WEIGHT, arbitrary: fc.array(tieArb, { minLength: 1, maxLength: MAX_TIES }) },
   )
-  return fc.tuple(fc.tuple(...each), ties).map(([args, t]) => correlate(args as unknown[], params, codec, t, base.literals))
+  const tied = fc.tuple(fc.tuple(...each), ties).map(([args, t]) => correlate(args as unknown[], params, codec, t, base.literals))
+  if (!readsByKey(params, codec)) return tied
+  const reads = fc.oneof(
+    { weight: 100 - KEY_TIE_WEIGHT, arbitrary: fc.constant<KeyTie[]>([]) },
+    { weight: KEY_TIE_WEIGHT, arbitrary: fc.array(keyTieArb, { minLength: 1, maxLength: MAX_TIES }) },
+  )
+  return fc.tuple(tied, reads).map(([args, r]) => correlateKeys(args, params, codec, r, base.literals))
+}
+
+/** Whether `params` hold a value typed `unknown` and, elsewhere, a string: only then has a case a string that may name a key of it. */
+function readsByKey(params: readonly TsirType[], codec: ValueCodec): boolean {
+  let holder = false
+  let string = false
+  const seen = new Set<string>()
+  const visit = (ty: TsirType): void => {
+    if (isUnknownType(ty)) holder = true
+    switch (ty.k) {
+      case "str": string = true; return
+      case "array": return visit(ty.elem)
+      case "tuple": return ty.elems.forEach(visit)
+      case "option": return visit(ty.some)
+      case "map": return visit(ty.value)
+      case "ref": {
+        if (seen.has(ty.decl)) return
+        seen.add(ty.decl)
+        const decl = codec.types.decl(ty.decl)
+        if (decl?.k === "record") decl.fields.forEach((f) => visit(f.type))
+        else if (decl?.k === "alias") visit(decl.target)
+        else if (decl?.k === "union") decl.variants.forEach((v) => visit({ k: "ref", decl: v.record }))
+        else if (decl?.k === "typeofUnion") decl.members.forEach(visit)
+        return
+      }
+      default: return
+    }
+  }
+  params.forEach(visit)
+  return holder && string
 }
 
 /** The `--smt-inputs` integration (T-PS-05): mix SMT-enumerated

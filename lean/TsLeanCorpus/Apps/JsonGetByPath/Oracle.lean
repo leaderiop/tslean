@@ -6,12 +6,27 @@ import TsLeanCorpus.Apps.JsonGetByPath
 
 namespace TsLeanCorpus.Oracle.Apps.JsonGetByPath
 
-/-- `v:apps/json-get-by-path.ts#getByPath`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/json-get-by-path.ts#getByPath: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-/-- `v:apps/json-get-by-path.ts#getByPathAt`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_1 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/json-get-by-path.ts#getByPathAt: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-/-- `v:apps/json-get-by-path.ts#isPlainObject`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_2 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/json-get-by-path.ts#isPlainObject: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+/-- `v:apps/json-get-by-path.ts#getByPath`. -/
+def entry_0 : TsLean.Oracle.Entry
+  | [a0, a1] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      let x1 ← TsLean.Oracle.decStr a1
+      pure (TsLean.Oracle.observe TsLean.Oracle.encUnknown TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonGetByPath.getByPath (ε := Empty) x0 x1))
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/json-get-by-path.ts#getByPathAt`. -/
+def entry_1 : TsLean.Oracle.Entry
+  | [a0, a1, a2] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      let x1 ← (TsLean.Oracle.decList TsLean.Oracle.decStr) a1
+      let x2 ← TsLean.Oracle.decNum a2
+      pure (TsLean.Oracle.observe TsLean.Oracle.encUnknown TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonGetByPath.getByPathAt (ε := Empty) x0 x1 x2))
+  | args => TsLean.Oracle.arity 3 args
+/-- `v:apps/json-get-by-path.ts#isPlainObject`. -/
+def entry_2 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonGetByPath.isPlainObject (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [

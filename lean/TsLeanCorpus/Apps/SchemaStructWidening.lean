@@ -15,7 +15,16 @@ end TsLeanCorpus.Apps.SchemaStructWidening
 
 namespace TsLeanCorpus.Apps.SchemaStructWidening.Codec
   -- codecs of apps/schema-struct-widening.ts's records and unions (T-VAL-05) — do not edit
-  -- no codec for RecordAdvisoryAttributesId-01af014cfaf5: the field `attributes` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
+  /-- `RecordAdvisoryAttributesId-01af014cfaf5` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_RecordAdvisoryAttributesIdᵤ002D01af014cfaf5 (x : TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordAdvisoryAttributesIdᵤ002D01af014cfaf5) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("id", TsLean.Oracle.encStr x.id)] ++ [("attributes", (TsLean.Oracle.encMap TsLean.Oracle.encUnknown) x.attributes)] ++ [("advisory", TsLean.Oracle.encBool x.advisory)])
+  /-- `{rec}` → `RecordAdvisoryAttributesId-01af014cfaf5`: declared fields only, required fields present. -/
+  def dec_Record_RecordAdvisoryAttributesIdᵤ002D01af014cfaf5 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordAdvisoryAttributesIdᵤ002D01af014cfaf5 := do
+    let fields ← TsLean.Oracle.recFields ["id", "attributes", "advisory"] v
+    let f0 ← TsLean.Oracle.reqField fields "id" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "attributes" (TsLean.Oracle.decMap TsLean.Oracle.KeyKind.str TsLean.Oracle.decUnknown)
+    let f2 ← TsLean.Oracle.reqField fields "advisory" TsLean.Oracle.decBool
+    pure ({ id := f0, attributes := f1, advisory := f2 } : TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordAdvisoryAttributesIdᵤ002D01af014cfaf5)
   /-- `RecordMeaningSignedAtSignerIdSignerRole-d25a5d94f7a6` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002Dd25a5d94f7a6 (x : TsLeanCorpus.Apps.SchemaStructWidening.Record_RecordMeaningSignedAtSignerIdSignerRoleᵤ002Dd25a5d94f7a6) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("signerId", TsLean.Oracle.encStr x.signerId)] ++ [("meaning", TsLean.Oracle.encStr x.meaning)] ++ TsLean.Oracle.optEnc "signerRole" TsLean.Oracle.encStr x.signerRole ++ [("signedAt", TsLean.Oracle.encNum x.signedAt)])

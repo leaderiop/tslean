@@ -37,7 +37,6 @@ end TsLeanCorpus.Apps.PolicyRelationshipSignature
 
 namespace TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec
   -- codecs of apps/policy-relationship-signature.ts's records and unions (T-VAL-05) — do not edit
-  -- no codec for CustomPolicy: the field `params` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
   /-- `FieldOptions` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_FieldOptions (x : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions) : TsLean.TslValue :=
     TsLean.TslValue.recV (TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)
@@ -87,6 +86,17 @@ namespace TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec
     let f3 ← TsLean.Oracle.optField fields "signerRole" TsLean.Oracle.decStr
     let f4 ← TsLean.Oracle.optField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
     pure ({ _tag := f0, meaning := f1, scope := f2, signerRole := f3, fields := f4 } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_SignaturePolicy)
+  /-- `CustomPolicy` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_CustomPolicy (x : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_CustomPolicy) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("name", TsLean.Oracle.encStr x.name)] ++ TsLean.Oracle.optEnc "params" TsLean.Oracle.encUnknown x.params ++ TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)
+  /-- `{rec}` → `CustomPolicy`: declared fields only, required fields present. -/
+  def dec_Record_CustomPolicy (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_CustomPolicy := do
+    let fields ← TsLean.Oracle.recFields ["_tag", "name", "params", "fields"] v
+    let f0 ← TsLean.Oracle.reqField fields "_tag" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "name" TsLean.Oracle.decStr
+    let f2 ← TsLean.Oracle.optField fields "params" TsLean.Oracle.decUnknown
+    let f3 ← TsLean.Oracle.optField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
+    pure ({ _tag := f0, name := f1, params := f2, fields := f3 } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_CustomPolicy)
   /-- `RecordDepth-ecd88799b936` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_RecordDepthᵤ002Decd88799b936 (x : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RecordDepthᵤ002Decd88799b936) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("depth", TsLean.Oracle.encNum x.depth)])

@@ -1062,7 +1062,7 @@ function emitKeptIndex(init: Extract<TsirExpr, { readonly k: "index" }>, declare
  *    thrown record, union or tuple is encoded by its declaring module's
  *    `<Module>.Codec.enc_<decl>`. A value already of the carrier (an opaque
  *    library value: the `raw` form) is thrown as it is. A type that holds an
- *    `unknown`, a `RegExp`, a `Date` or an Effect value (`noCodecReason`, the
+ *    `unknown` (`UNKNOWN_THROWN`), a `RegExp`, a `Date` or an Effect value (`noCodecReason`, the
  *    oracle's own check), and a type with no form (`null`, a `bigint`, a function, an option of
  *    `null`, an alias-only cycle, a refused declaration) is `TSL-E509` with
  *    the form's own reason, never an ill-typed `throwJs`. A `void` in it is

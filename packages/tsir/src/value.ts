@@ -2,6 +2,7 @@ import { fieldValueType } from "./decls.ts"
 import type { TypeTable, VariantTag } from "./decls.ts"
 import type { MemberKind, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeofTag } from "./schema.js"
 import { isDateMember, memberKindOf, typeofOfKind, variantName } from "./schema.ts"
+import { isUnknownType } from "./unknown.ts"
 
 /** The format identifier committed in golden files (EL-COMP-009, tsl-value/0). */
 export const TSL_VALUE_FORMAT = "tsl-value/0"
@@ -368,7 +369,10 @@ export type ValueForm =
    * declaration order, with their kinds (`tag`). The record member is a `record` form, by id, so a record that holds the union
    * keeps the form finite. */
   | { readonly k: "typeofUnion"; readonly decl: TypeId; readonly members: readonly { readonly tag: MemberKind; readonly form: ValueForm }[] }
-  | { readonly k: "raw" } // lib / opaque
+  /** A value typed `unknown` (`TsLean.Unknown`, T-P6-412): `{undef}`, `{null}`, a primitive, `{arr}`, or a plain object as `{map}`
+   * with string keys in [[OwnPropertyKeys]] order, at every depth. */
+  | { readonly k: "unknown" }
+  | { readonly k: "raw" } // any other lib / opaque
 
 export type FormOutcome = { readonly form: ValueForm } | { readonly refused: string }
 
@@ -409,6 +413,8 @@ export const FORM_REFUSALS = {
   date: "a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)",
   fn: "a function value cannot cross the oracle boundary",
   option: (none: string): string => `an option whose none is ${none} has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)`,
+  /** A value the carrier holds only as `TsLean.Unknown.other` (T-P6-412): its contents are not in the model. */
+  other: (what: string): string => `${what} typed \`unknown\` has no tsl-value/0 encoding: the model keeps only its \`typeof\` (\`TsLean.Unknown.other\`, EL-COMP-009 §1)`,
   noDeclaration: (id: string): string => `type ${id} has no declaration`,
   aliasRecursion: (name: string): string => `type alias ${name} is recursive through aliases only`,
   noCodec: (name: string, why: string): string => `type ${name} has no codec: ${why}`,
@@ -494,6 +500,21 @@ const ownKeyOrder = (keys: readonly string[]): readonly string[] => [
 const describeJs = (x: unknown): string =>
   x === null ? "null" : Array.isArray(x) ? "an array" : x instanceof Map ? "a Map" : x instanceof Set ? "a Set" : `a ${typeof x}`
 
+/** The name of the constructor an object has, for a message. */
+const constructorName = (x: object): string => {
+  const ctor = (x as { readonly constructor?: unknown }).constructor
+  return typeof ctor === "function" && ctor.name !== "" ? ctor.name : "an anonymous class"
+}
+
+/** The first mismatch `f` finds in `xs`. */
+function firstMismatch<T>(xs: readonly T[], f: (x: T, i: number) => Mismatch | null): Mismatch | null {
+  for (let i = 0; i < xs.length; i += 1) {
+    const bad = f(xs[i]!, i)
+    if (bad !== null) return bad
+  }
+  return null
+}
+
 const EMPTY_TYPES: ReadonlySet<TsirType> = new Set()
 
 /** The constants every value of the record `decl` has and no encoding of it holds: its own (EL-COMP-018), and its tag in each union that has it
@@ -562,7 +583,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "null": return { refused: FORM_REFUSALS.null }
       case "bigint": return { refused: FORM_REFUSALS.bigint }
       case "fn": return { refused: FORM_REFUSALS.fn }
-      case "lib": case "opaque": return { form: { k: "raw" } }
+      case "lib": case "opaque": return { form: { k: isUnknownType(ty) ? "unknown" : "raw" } }
       case "lit":
         if (typeof ty.value === "string") return { form: { k: "strIn", members: [ty.value] } }
         if (typeof ty.value === "number") return { form: { k: "numLit", value: ty.value } }
@@ -819,6 +840,24 @@ export function valueCodec(types: TypeTable): ValueCodec {
     return { k: "rec", fields: Object.entries(x).map(([k, v]) => [k, encodeUntypedAt(v, `${path}.${k}`, inner)] as const) }
   }
 
+  /** A value typed `unknown` (T-P6-412), as `TsLean.Unknown` holds it: a primitive, `null`, an array, or a plain object with its own
+   * enumerable string keys in [[OwnPropertyKeys]] order. Anything else (a function, a symbol, a bigint, a `Date`, a `Map`, a class
+   * instance) is refused by name. An object that is there twice is written twice: the carrier has no identity. */
+  const encodeUnknownAt = (x: unknown, path: string, stack: ReadonlySet<object>): TslValue => {
+    if (x === undefined) return { k: "undef" }
+    if (x === null) return { k: "null" }
+    if (typeof x === "number") return encodeNumber(x)
+    if (typeof x === "string") return { k: "str", value: x }
+    if (typeof x === "boolean") return { k: "bool", value: x }
+    if (typeof x !== "object") return fail(FORM_REFUSALS.other(`a ${typeof x}`), path)
+    if (stack.has(x)) return fail("a cyclic value has no tsl-value/0 encoding", path)
+    const inner = new Set(stack).add(x)
+    if (Array.isArray(x)) return { k: "arr", items: Array.from(x, (e, i) => encodeUnknownAt(e, `${path}[${i}]`, inner)) }
+    if (!isOrdinaryObjectValue(x)) return fail(FORM_REFUSALS.other(`an instance of ${constructorName(x)}`), path)
+    const o = x as Record<string, unknown>
+    return { k: "map", entries: Object.keys(o).map((k, i) => [{ k: "str", value: k }, encodeUnknownAt(o[k], `${path}[${i}].value`, inner)] as const) }
+  }
+
   /** `x` has each of `tags`. The encoding holds none of them, so nothing later can tell that the value had another, or none (T-P6-352). */
   const checkLeftOut = (x: Record<string, unknown>, decl: Extract<TsirTypeDecl, { readonly k: "record" }>, tags: readonly VariantTag[], path: string): void => {
     for (const { field, tag } of tags) {
@@ -915,7 +954,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
         if (dup !== undefined) return fail("duplicate set key (SameValueZero)", `${path}[${dup}]`)
         return { k: "set", values }
       }
-      case "lib": case "opaque": return encodeUntypedAt(x, path, new Set())
+      case "lib": case "opaque": return isUnknownType(ty) ? encodeUnknownAt(x, path, new Set()) : encodeUntypedAt(x, path, new Set())
       case "ref": {
         const r = types.resolve(ty)
         if (r.k === "unresolved") return fail(unresolvedText(r), path)
@@ -1005,6 +1044,24 @@ export function valueCodec(types: TypeTable): ValueCodec {
     return null
   }
 
+  /** The own keys of a plain object: strings, each once, in [[OwnPropertyKeys]] order. Any other order is not a value a plain object
+   * has, and would not survive a decode and encode (T-P2-158). */
+  const checkOwnKeys = (entries: readonly (readonly [TslValue, TslValue])[], kf: KeyForm, path: string): Mismatch | null => {
+    const badKey = checkKeys(entries.map(([k]) => k), kf, path)
+    if (badKey !== null) return badKey
+    const keys = entries.map(([k]) => (k.k === "str" ? k.value : ""))
+    const ordered = ownKeyOrder(keys)
+    const at = keys.findIndex((k, i) => k !== ordered[i])
+    return at < 0 ? null : mm(`${path}[${at}]`, `the own keys of a plain object in [[OwnPropertyKeys]] order (array-index names first, ascending), got ${JSON.stringify(keys)}`)
+  }
+
+  /** `decUnknown` (Oracle.lean), T-P6-412. */
+  const checkUnknown = (v: TslValue, path: string): Mismatch | null => {
+    if (v.k === "arr") return firstMismatch(v.items, (x, i) => checkUnknown(x, `${path}[${i}]`))
+    if (v.k === "map") return checkOwnKeys(v.entries, { k: "str" }, path) ?? firstMismatch(v.entries, ([, x], i) => checkUnknown(x, `${path}[${i}].value`))
+    return v.k === "undef" || v.k === "null" || isPrimitiveKey(v) ? null : mm(path, `expected a value typed \`unknown\`, got ${show(v)}`)
+  }
+
   const check = (v: TslValue, ty: TsirType, path: string, opts: ReadonlySet<TsirType>): Mismatch | null => {
     switch (ty.k) {
       case "num": return isNumberValue(v) ? null : mm(path, `expected a number encoding, got ${show(v)}`)
@@ -1014,7 +1071,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "null": return mm(path, FORM_REFUSALS.null)
       case "bigint": return mm(path, FORM_REFUSALS.bigint)
       case "fn": return mm(path, FORM_REFUSALS.fn)
-      case "lib": case "opaque": return null // decRaw
+      case "lib": case "opaque": return isUnknownType(ty) ? checkUnknown(v, path) : null // decRaw
       case "lit":
         if (typeof ty.value === "string") return v.k === "str" && v.value === ty.value ? null : mm(path, `expected the literal ${JSON.stringify(ty.value)}, got ${show(v)}`)
         if (typeof ty.value === "number") return numberMatches(v, ty.value) ? null : mm(path, `expected the number literal ${ty.value}, got ${show(v)}`)
@@ -1044,16 +1101,8 @@ export function valueCodec(types: TypeTable): ValueCodec {
         return check(v, ty.some, path, new Set(opts).add(ty))
       case "map": {
         if (v.k !== "map") return mm(path, `expected a ${ty.plain === true ? "plain object" : "Map"}, got ${show(v)}`)
-        const badKey = checkKeys(v.entries.map(([k]) => k), keyFormOf(ty.key), path)
+        const badKey = ty.plain === true ? checkOwnKeys(v.entries, keyFormOf(ty.key), path) : checkKeys(v.entries.map(([k]) => k), keyFormOf(ty.key), path)
         if (badKey !== null) return badKey
-        // A plain object's entries are its own keys in [[OwnPropertyKeys]] order (T-P2-158): any other order is not a
-        // value a plain object has, and would not survive a decode and encode.
-        if (ty.plain === true) {
-          const keys = v.entries.map(([k]) => (k.k === "str" ? k.value : ""))
-          const ordered = ownKeyOrder(keys)
-          const at = keys.findIndex((k, i) => k !== ordered[i])
-          if (at >= 0) return mm(`${path}[${at}]`, `the own keys of a plain object in [[OwnPropertyKeys]] order (array-index names first, ascending), got ${JSON.stringify(keys)}`)
-        }
         for (let i = 0; i < v.entries.length; i += 1) {
           const bad = check(v.entries[i]![1], ty.value, `${path}[${i}].value`, EMPTY_TYPES)
           if (bad !== null) return bad
@@ -1122,6 +1171,11 @@ export function valueCodec(types: TypeTable): ValueCodec {
     }
   }
 
+  /** `v` is a value typed `unknown` (`checkUnknown` passed): every object and array is a fresh one, an own key is an own data property
+   * (`__proto__` included, never the prototype). */
+  const decodeUnknown = (v: TslValue): unknown =>
+    v.k === "map" ? Object.fromEntries(v.entries.map(([k, x]) => [(k as { value: string }).value, decodeUnknown(x)])) : v.k === "arr" ? v.items.map(decodeUnknown) : decodeUntypedValue(v)
+
   const decodeRecord = (v: TslValue, decl: Extract<TsirTypeDecl, { k: "record" }>): Record<string, unknown> => {
     const out: Record<string, unknown> = {}
     if (v.k !== "rec") return out
@@ -1151,7 +1205,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
         return ty.plain === true ? Object.fromEntries(entries) : new Map(entries)
       }
       case "set": return new Set((v as Extract<TslValue, { k: "set" }>).values.map(decodePrimitive))
-      case "lib": case "opaque": return decodeUntypedValue(v)
+      case "lib": case "opaque": return isUnknownType(ty) ? decodeUnknown(v) : decodeUntypedValue(v)
       case "null": case "bigint": case "fn": throw new TslValueError("unreachable: a refused type cannot be inhabited", "$")
       case "ref": {
         const r = types.resolve(ty)

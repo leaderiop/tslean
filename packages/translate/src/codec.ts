@@ -27,11 +27,13 @@ import { ctorIdent, tagTerm } from "./unions.ts"
  * (`stmt.ts`) use the same terms, so the value a thrown record is encoded to
  * is the value the oracle decodes and observes.
  *
- * This module adds two refusals to the form's own. A type that holds an
- * `unknown`, a `RegExp`, a `Date` or an Effect value has a form (`raw`) but a
+ * This module adds three refusals to the form's own. A type that holds a
+ * `RegExp`, a `Date` or an Effect value has a form (`raw`) but a
  * Lean carrier that is no `TslValue`: `noCodecReason` decides that, for the
  * record codecs here, the oracle and a thrown value alike, and each asks it
- * before `ValueCodec.form` (T-TRK-55). And a Lean `String` cannot hold a lone
+ * before `ValueCodec.form` (T-TRK-55). An `unknown` has a codec
+ * (`encUnknown`, T-P6-412), but no structural encoder: a value thrown under the
+ * opaque error carrier that holds one is refused. And a Lean `String` cannot hold a lone
  * surrogate, so a record field name, a union tag or a literal /
  * enum member holding one has no Lean codec term (`lone surrogate`). It is
  * closed over references exactly like the form's refusals.
@@ -68,8 +70,10 @@ export interface CodecView {
   /** Strongly connected components of the declaration graph (`@ts-lean/tsir` `groups.ts`). */
   readonly groups: ReadonlyMap<string, readonly string[]>
   /** The declarations that also get a structural encoder `encS_<site>`: every union, every record with a constant its structure leaves out
-   * ({@link constantFields}) or with a string-keyed plain object ({@link holdsPlain}), and every record that holds one of these (through fields, tuples, lists, maps, options and other records). */
+   * ({@link constantFields}) or with a string-keyed plain object ({@link holdsPlain}), and every record that holds one of these (through fields, tuples, lists, maps, options and other records), but for those of `holdUnknown`. */
   readonly structural: ReadonlySet<string>
+  /** The declarations that hold a value typed `unknown`: no structural encoder reads one ({@link UNKNOWN_THROWN}, T-P6-412). */
+  readonly holdUnknown: ReadonlySet<string>
 }
 
 const views = new WeakMap<ProgramIndex, CodecView>()
@@ -81,7 +85,8 @@ export function codecView(program: ProgramIndex, names: LeanNames): CodecView {
   const { codec, types } = program.facts
   const refused = new Map<string, string>()
   const structural = new Set<string>()
-  const view: CodecView = { codec, names, decls: types, refused, groups: declarationGroups(types), structural }
+  const holdUnknown = new Set<string>()
+  const view: CodecView = { codec, names, decls: types, refused, groups: declarationGroups(types), structural, holdUnknown }
   // Intrinsic refusals first, then closure: rendering a declaration consults `refused` for its references, so a
   // declaration that mentions a refused one is refused too (a fixpoint; order does not matter).
   for (let changed = true; changed; ) {
@@ -97,12 +102,22 @@ export function codecView(program: ProgramIndex, names: LeanNames): CodecView {
       }
     }
   }
-  // The structural set: a union, a record with constants, or one with a field that mentions a member (a fixpoint over the references).
-  for (const decl of types.values()) if ((decl.k === "union" || (decl.k === "record" && constantFields(decl, view).length > 0)) && !refused.has(decl.id)) structural.add(decl.id)
   for (let changed = true; changed; ) {
     changed = false
     for (const decl of types.values()) {
-      if (decl.k !== "record" || refused.has(decl.id) || structural.has(decl.id)) continue
+      if (!hasCodec(decl) || refused.has(decl.id) || holdUnknown.has(decl.id)) continue
+      const holds = decl.k === "union" ? decl.variants.some((v) => holdUnknown.has(v.record)) : (codec.recordForm(decl.id).fields ?? []).some((f) => formParts(f.form).some((p) => p.k === "unknown" || ((p.k === "record" || p.k === "union") && holdUnknown.has(p.decl))))
+      if (!holds) continue
+      holdUnknown.add(decl.id)
+      changed = true
+    }
+  }
+  // The structural set: a union, a record with constants, or one with a field that mentions a member (a fixpoint over the references).
+  for (const decl of types.values()) if ((decl.k === "union" || (decl.k === "record" && constantFields(decl, view).length > 0)) && !refused.has(decl.id) && !holdUnknown.has(decl.id)) structural.add(decl.id)
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const decl of types.values()) {
+      if (decl.k !== "record" || refused.has(decl.id) || holdUnknown.has(decl.id) || structural.has(decl.id)) continue
       const shape = codec.recordForm(decl.id)
       if (shape.fields !== undefined && shape.fields.some((f) => holdsPlain(f.form) || formDecls(f.form).some((id) => structural.has(id)))) {
         structural.add(decl.id)
@@ -122,18 +137,20 @@ function constantFields(decl: Extract<TsirTypeDecl, { k: "record" }>, view: Code
   return tags.filter((tag) => tags.every((other) => other === tag || other.field !== tag.field))
 }
 
-/** The record and union declarations a form mentions (deep, by id). */
-function formDecls(form: ValueForm): readonly string[] {
+/** The parts of a form that hold no form themselves (a leaf, a record or a union by id), in order. */
+function formParts(form: ValueForm): readonly ValueForm[] {
   switch (form.k) {
-    case "record": case "union": return [form.decl]
-    case "list": return formDecls(form.elem)
-    case "option": case "nilable": return formDecls(form.some)
-    case "tuple": return form.elems.flatMap(formDecls)
-    case "typeofUnion": return form.members.flatMap((m) => formDecls(m.form))
-    case "map": return formDecls(form.value)
-    default: return []
+    case "list": return formParts(form.elem)
+    case "option": case "nilable": return formParts(form.some)
+    case "tuple": return form.elems.flatMap(formParts)
+    case "typeofUnion": return form.members.flatMap((m) => formParts(m.form))
+    case "map": return formParts(form.value)
+    default: return [form]
   }
 }
+
+/** The record and union declarations a form mentions (deep, by id). */
+const formDecls = (form: ValueForm): readonly string[] => formParts(form).flatMap((p) => (p.k === "record" || p.k === "union" ? [p.decl] : []))
 
 /** The `KeyKind` term of a `Map`/`Set` key form. */
 export function leanKeyKind(key: KeyForm): string {
@@ -193,6 +210,7 @@ export function leanEncoder(form: ValueForm, view: CodecView, mode: "typed" | "s
     case "record":
     case "union": {
       refuseIfNoCodec(form.decl, view)
+      if (mode === "structural" && view.holdUnknown.has(form.decl)) throw new CodecRefused(UNKNOWN_THROWN)
       return codecName(form.decl, form.k, mode === "structural" && view.structural.has(form.decl) ? "encS" : "enc", view.names)
     }
     case "typeofUnion": {
@@ -201,6 +219,9 @@ export function leanEncoder(form: ValueForm, view: CodecView, mode: "typed" | "s
       const arms = form.members.map((m) => `| ${typeofCtorName(view.names, union, m.tag)} v => ${leanEncoder(m.form, view, mode)} v`)
       return `(fun (x : ${view.names.ref(union.id, "typeofUnion")}) => match x with ${arms.join(" ")})`
     }
+    case "unknown":
+      if (mode === "structural") throw new CodecRefused(UNKNOWN_THROWN)
+      return `${O}.encUnknown`
     case "raw": return `${O}.encRaw`
   }
 }
@@ -253,6 +274,7 @@ export function leanDecoder(form: ValueForm, view: CodecView): string {
       const arms = form.members.map((m) => `| ${VALUE_PATTERNS[m.tag]} => ${typeofCtorName(view.names, union, m.tag)} <$> ${leanDecoder(m.form, view)} v`)
       return `(fun (v : TsLean.TslValue) => match v with ${arms.join(" ")} | _ => ${O}.malformed ${leanLit(`a ${form.members.map((m) => typeofOfKind(m.tag)).join(" or ")} (${union.name})`)} v)`
     }
+    case "unknown": return `${O}.decUnknown`
     case "raw": return `${O}.decRaw`
   }
 }
@@ -296,7 +318,7 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
     const why = noCodecReason({ k: "tuple", elems: decl.fields.map((f) => f.type), readonly: true })
     if (why !== undefined) {
       const field = decl.fields.find((f) => noCodecReason(f.type) === why)!
-      throw new CodecRefused(`the field \`${field.name}\` holds ${why === UNKNOWN_NO_CODEC ? UNKNOWN_FIELD : why}`)
+      throw new CodecRefused(`the field \`${field.name}\` holds ${why}`)
     }
     const shape = codec.recordForm(decl.id)
     if (shape.fields === undefined) throw new CodecRefused((shape as { readonly refused: string }).refused)
@@ -359,9 +381,11 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
     `    match v with`,
     ...variants.map((v) => `    | .variant ${v.name} r => ${lean}.${v.ctor} <$> ${v.dec} r`),
     `    | v => ${O}.malformed ${leanLit(`a variant of ${decl.name}`)} v`,
-    `  /-- \`${docCommentText(decl.name)}\` → the structural encoding an unguided capture of the value gives: that of the variant's record, its tag included, no \`{variant}\` wrapper. -/`,
-    `  ${keyword} ${encS} : ${lean} → TsLean.TslValue`,
+    ...(view.holdUnknown.has(decl.id) ? [] : [
+      `  /-- \`${docCommentText(decl.name)}\` → the structural encoding an unguided capture of the value gives: that of the variant's record, its tag included, no \`{variant}\` wrapper. -/`,
+      `  ${keyword} ${encS} : ${lean} → TsLean.TslValue`,
     ...variants.map((v) => `    | .${v.ctor} r => ${v.tagged === "" ? `${v.encS} r` : `${v.tagged} (${v.encS} r)`}`),
+    ]),
   ]
 }
 
@@ -471,12 +495,25 @@ export function codecClashProblems(program: ProgramIndex, view: CodecView, skip:
   return problems
 }
 
-/** Why a value typed `unknown` has no codec (T-P0-45): `TsLean.Unknown` is no `TslValue`. Its inspections are checked
- * against Node directly (`packages/drt/test/unknown-carrier.test.ts`). */
-export const UNKNOWN_NO_CODEC = "a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+/** Why a type has no codec because of where it holds an `unknown` (T-P6-412): a set and the keys of a map travel as primitive keys,
+ * and a function or a library value is not read. Everywhere else an `unknown` has one (`TsLean.Oracle.encUnknown`). */
+export const UNKNOWN_NO_CODEC = "a value typed `unknown` has no tsl-value/0 codec as an element of a `Set`, as a key of a `Map`, or in a function or a library type (T-P6-412)"
 
-/** `UNKNOWN_NO_CODEC` in the words a record field reports it with (the emitted corpus carries them, T-P0-79). */
-const UNKNOWN_FIELD = "a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+/** Why a value thrown under the opaque error carrier is refused when it holds an `unknown` (T-P6-412): nothing types it when Node's
+ * throw is captured (`ValueCodec.encodeUntyped`), so a plain object in it is read as a record there. */
+export const UNKNOWN_THROWN = "a thrown value that holds a value typed `unknown` has no tsl-value/0 codec: no type says how to read it (T-P6-412)"
+
+/** Does `type` hold an `unknown` where no codec reaches it ({@link UNKNOWN_NO_CODEC})? References are not followed. */
+function unknownOutOfReach(type: TsirType): boolean {
+  switch (type.k) {
+    case "array": return unknownOutOfReach(type.elem)
+    case "tuple": return type.elems.some(unknownOutOfReach)
+    case "option": return unknownOutOfReach(type.some)
+    case "map": return mentionsUnknown(type.key) || unknownOutOfReach(type.value)
+    case "opaque": return false
+    default: return mentionsUnknown(type)
+  }
+}
 
 /** Why a regular expression has no codec (T-P6-07): `TsLean.RegExp` is no `TslValue`, the wire format has no regular
  * expression, and Node's capture would not rebuild one. */
@@ -493,7 +530,7 @@ export const DATE_NO_CODEC = "a `Date` (`TsLean.JsDate.Cell`) has no tsl-value/0
  * `codec.form`, which knows no Lean carrier and calls all four `raw`. The order is fixed: a type that holds two of them
  * reports the first. References are not followed (a declaration's codec is refused on its own field). */
 export function noCodecReason(type: TsirType): string | undefined {
-  if (mentionsUnknown(type)) return UNKNOWN_NO_CODEC
+  if (unknownOutOfReach(type)) return UNKNOWN_NO_CODEC
   if (mentionsRegExp(type)) return REGEXP_NO_CODEC
   if (mentionsDate(type)) return DATE_NO_CODEC
   if (mentionsEffect(type)) return EFFECT_NO_CODEC

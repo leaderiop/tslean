@@ -17,7 +17,6 @@ end TsLeanCorpus.Apps.IterativeJsonDepthGuard
 
 namespace TsLeanCorpus.Apps.IterativeJsonDepthGuard.Codec
   -- codecs of apps/iterative-json-depth-guard.ts's records and unions (T-VAL-05) — do not edit
-  -- no codec for RecordDepthValue-76a3302db291: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
   /-- `Record-2d9b305be449` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_Recordᵤ002D2d9b305be449 (_x : TsLeanCorpus.Apps.IterativeJsonDepthGuard.Record_Recordᵤ002D2d9b305be449) : TsLean.TslValue :=
     TsLean.TslValue.recV ([])
@@ -25,6 +24,15 @@ namespace TsLeanCorpus.Apps.IterativeJsonDepthGuard.Codec
   def dec_Record_Recordᵤ002D2d9b305be449 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.IterativeJsonDepthGuard.Record_Recordᵤ002D2d9b305be449 := do
     let _fields ← TsLean.Oracle.recFields [] v
     pure ({  } : TsLeanCorpus.Apps.IterativeJsonDepthGuard.Record_Recordᵤ002D2d9b305be449)
+  /-- `RecordDepthValue-76a3302db291` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_RecordDepthValueᵤ002D76a3302db291 (x : TsLeanCorpus.Apps.IterativeJsonDepthGuard.Record_RecordDepthValueᵤ002D76a3302db291) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("value", TsLean.Oracle.encUnknown x.value)] ++ [("depth", TsLean.Oracle.encNum x.depth)])
+  /-- `{rec}` → `RecordDepthValue-76a3302db291`: declared fields only, required fields present. -/
+  def dec_Record_RecordDepthValueᵤ002D76a3302db291 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.IterativeJsonDepthGuard.Record_RecordDepthValueᵤ002D76a3302db291 := do
+    let fields ← TsLean.Oracle.recFields ["value", "depth"] v
+    let f0 ← TsLean.Oracle.reqField fields "value" TsLean.Oracle.decUnknown
+    let f1 ← TsLean.Oracle.reqField fields "depth" TsLean.Oracle.decNum
+    pure ({ value := f0, depth := f1 } : TsLeanCorpus.Apps.IterativeJsonDepthGuard.Record_RecordDepthValueᵤ002D76a3302db291)
 end TsLeanCorpus.Apps.IterativeJsonDepthGuard.Codec
 
 namespace TsLeanCorpus.Apps.IterativeJsonDepthGuard

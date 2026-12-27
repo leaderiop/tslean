@@ -6,10 +6,21 @@ import TsLeanCorpus.Apps.JsonDepthGuard
 
 namespace TsLeanCorpus.Oracle.Apps.JsonDepthGuard
 
-/-- `v:apps/json-depth-guard.ts#exceedsJsonDepth`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/json-depth-guard.ts#exceedsJsonDepth: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-/-- `v:apps/json-depth-guard.ts#exceedsJsonDepthRec`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_1 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/json-depth-guard.ts#exceedsJsonDepthRec: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+/-- `v:apps/json-depth-guard.ts#exceedsJsonDepth`. -/
+def entry_0 : TsLean.Oracle.Entry
+  | [a0, a1] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      let x1 ← TsLean.Oracle.decNum a1
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth (ε := Empty) x0 x1))
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/json-depth-guard.ts#exceedsJsonDepthRec`. -/
+def entry_1 : TsLean.Oracle.Entry
+  | [a0, a1, a2] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      let x1 ← TsLean.Oracle.decNum a1
+      let x2 ← TsLean.Oracle.decNum a2
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec (ε := Empty) x0 x1 x2))
+  | args => TsLean.Oracle.arity 3 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [

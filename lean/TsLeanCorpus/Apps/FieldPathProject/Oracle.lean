@@ -18,12 +18,26 @@ def entry_1 : TsLean.Oracle.Entry
       let x0 ← (TsLean.Oracle.decList (TsLean.Oracle.decList TsLean.Oracle.decStr)) a0
       pure (TsLean.Oracle.observe (TsLean.Oracle.encMap (TsLean.Oracle.encList (TsLean.Oracle.encList TsLean.Oracle.encStr))) TsLean.Oracle.encEmpty true (TsLeanCorpus.Apps.FieldPathProject.groupByHead (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
-/-- `v:apps/field-path-project.ts#isPlainObject`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_2 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/field-path-project.ts#isPlainObject: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-/-- `v:apps/field-path-project.ts#project`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_3 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/field-path-project.ts#project: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-/-- `v:apps/field-path-project.ts#projectRec`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_4 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/field-path-project.ts#projectRec: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+/-- `v:apps/field-path-project.ts#isPlainObject`. -/
+def entry_2 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.FieldPathProject.isPlainObject (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/field-path-project.ts#project`. -/
+def entry_3 : TsLean.Oracle.Entry
+  | [a0, a1] => TsLean.Oracle.runDecoded do
+      let x0 ← (TsLean.Oracle.decMap TsLean.Oracle.KeyKind.str TsLean.Oracle.decUnknown) a0
+      let x1 ← (TsLean.Oracle.decList TsLean.Oracle.decStr) a1
+      pure (TsLean.Oracle.observe (TsLean.Oracle.encMap TsLean.Oracle.encUnknown) TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.FieldPathProject.project x0 x1))
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/field-path-project.ts#projectRec`. -/
+def entry_4 : TsLean.Oracle.Entry
+  | [a0, a1] => TsLean.Oracle.runDecoded do
+      let x0 ← (TsLean.Oracle.decMap TsLean.Oracle.KeyKind.str TsLean.Oracle.decUnknown) a0
+      let x1 ← (TsLean.Oracle.decList (TsLean.Oracle.decList TsLean.Oracle.decStr)) a1
+      pure (TsLean.Oracle.observe (TsLean.Oracle.encOption (TsLean.Oracle.encMap TsLean.Oracle.encUnknown)) TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.FieldPathProject.projectRec x0 x1))
+  | args => TsLean.Oracle.arity 2 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [

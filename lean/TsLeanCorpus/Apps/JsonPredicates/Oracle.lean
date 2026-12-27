@@ -6,14 +6,31 @@ import TsLeanCorpus.Apps.JsonPredicates
 
 namespace TsLeanCorpus.Oracle.Apps.JsonPredicates
 
-/-- `v:apps/json-predicates.ts#containsValue`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/json-predicates.ts#containsValue: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-/-- `v:apps/json-predicates.ts#isObject`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_1 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/json-predicates.ts#isObject: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-/-- `v:apps/json-predicates.ts#isPlainObject`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_2 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/json-predicates.ts#isPlainObject: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-/-- `v:apps/json-predicates.ts#lengthOf`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_3 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/json-predicates.ts#lengthOf: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+/-- `v:apps/json-predicates.ts#containsValue`. -/
+def entry_0 : TsLean.Oracle.Entry
+  | [a0, a1] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      let x1 ← TsLean.Oracle.decUnknown a1
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonPredicates.containsValue (ε := Empty) x0 x1))
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/json-predicates.ts#isObject`. -/
+def entry_1 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonPredicates.isObject (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/json-predicates.ts#isPlainObject`. -/
+def entry_2 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonPredicates.isPlainObject (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/json-predicates.ts#lengthOf`. -/
+def entry_3 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decUnknown a0
+      pure (TsLean.Oracle.observe (TsLean.Oracle.encOption TsLean.Oracle.encNum) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonPredicates.lengthOf (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [

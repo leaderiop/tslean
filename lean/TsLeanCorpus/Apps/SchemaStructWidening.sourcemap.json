@@ -31,7 +31,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SchemaStructWidening.describeObligation",
-      "leanLine": 34,
+      "leanLine": 43,
       "spanSource": "tsir",
       "ts": {
         "column": 35,
@@ -45,7 +45,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SchemaStructWidening.describeSignature",
-      "leanLine": 37,
+      "leanLine": 46,
       "spanSource": "tsir",
       "ts": {
         "column": 34,

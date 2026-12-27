@@ -34,8 +34,6 @@ end TsLeanCorpus.Apps.SchemaUnionWidening
 
 namespace TsLeanCorpus.Apps.SchemaUnionWidening.Codec
   -- codecs of apps/schema-union-widening.ts's records and unions (T-VAL-05) — do not edit
-  -- no codec for ValueRefLiteralRef: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for ValueRef: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
   /-- `ValueRefSubjectIdRef` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_ValueRefSubjectIdRef (_x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectIdRef) : TsLean.TslValue :=
     TsLean.TslValue.recV ([])
@@ -78,6 +76,30 @@ namespace TsLeanCorpus.Apps.SchemaUnionWidening.Codec
   /-- `ValueRefResourceRef` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
   def encS_Record_ValueRefResourceRef (x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefResourceRef) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "ResourceRef"))] ++ [("path", TsLean.Oracle.encStr x.path)])
+  /-- `ValueRefLiteralRef` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_ValueRefLiteralRef (x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefLiteralRef) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("value", TsLean.Oracle.encUnknown x.value)])
+  /-- `{rec}` → `ValueRefLiteralRef`: declared fields only, required fields present. -/
+  def dec_Record_ValueRefLiteralRef (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefLiteralRef := do
+    let fields ← TsLean.Oracle.recFields ["value"] v
+    let f0 ← TsLean.Oracle.reqField fields "value" TsLean.Oracle.decUnknown
+    pure ({ value := f0 } : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefLiteralRef)
+  /-- `ValueRef` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
+  def enc_Union_ValueRef : TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef → TsLean.TslValue
+    | .SubjectIdRef r => TsLean.TslValue.variant "SubjectIdRef" (TsLeanCorpus.Apps.SchemaUnionWidening.Codec.enc_Record_ValueRefSubjectIdRef r)
+    | .ActionRef r => TsLean.TslValue.variant "ActionRef" (TsLeanCorpus.Apps.SchemaUnionWidening.Codec.enc_Record_ValueRefActionRef r)
+    | .SubjectRef r => TsLean.TslValue.variant "SubjectRef" (TsLeanCorpus.Apps.SchemaUnionWidening.Codec.enc_Record_ValueRefSubjectRef r)
+    | .ResourceRef r => TsLean.TslValue.variant "ResourceRef" (TsLeanCorpus.Apps.SchemaUnionWidening.Codec.enc_Record_ValueRefResourceRef r)
+    | .LiteralRef r => TsLean.TslValue.variant "LiteralRef" (TsLeanCorpus.Apps.SchemaUnionWidening.Codec.enc_Record_ValueRefLiteralRef r)
+  /-- `{variant}` → `ValueRef`: an undeclared tag is malformed. -/
+  def dec_Union_ValueRef (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef :=
+    match v with
+    | .variant "SubjectIdRef" r => TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.SubjectIdRef <$> TsLeanCorpus.Apps.SchemaUnionWidening.Codec.dec_Record_ValueRefSubjectIdRef r
+    | .variant "ActionRef" r => TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.ActionRef <$> TsLeanCorpus.Apps.SchemaUnionWidening.Codec.dec_Record_ValueRefActionRef r
+    | .variant "SubjectRef" r => TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.SubjectRef <$> TsLeanCorpus.Apps.SchemaUnionWidening.Codec.dec_Record_ValueRefSubjectRef r
+    | .variant "ResourceRef" r => TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.ResourceRef <$> TsLeanCorpus.Apps.SchemaUnionWidening.Codec.dec_Record_ValueRefResourceRef r
+    | .variant "LiteralRef" r => TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.LiteralRef <$> TsLeanCorpus.Apps.SchemaUnionWidening.Codec.dec_Record_ValueRefLiteralRef r
+    | v => TsLean.Oracle.malformed "a variant of ValueRef" v
 end TsLeanCorpus.Apps.SchemaUnionWidening.Codec
 
 namespace TsLeanCorpus.Apps.SchemaUnionWidening

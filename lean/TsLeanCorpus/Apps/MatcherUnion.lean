@@ -96,14 +96,6 @@ end TsLeanCorpus.Apps.MatcherUnion
 
 namespace TsLeanCorpus.Apps.MatcherUnion.Codec
   -- codecs of apps/matcher-union.ts's records and unions (T-VAL-05) — do not edit
-  -- no codec for ValueRefLiteralRef: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for ValueRef: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for MatcherEq: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for MatcherNeq: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for MatcherFieldMatch: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for MatcherSomeMatch: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for MatcherEveryMatch: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for Matcher: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
   /-- `ValueRefSubjectRef` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_ValueRefSubjectRef (x : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectRef) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("path", TsLean.Oracle.encStr x.path)])
@@ -146,6 +138,46 @@ namespace TsLeanCorpus.Apps.MatcherUnion.Codec
   /-- `ValueRefActionRef` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
   def encS_Record_ValueRefActionRef (_x : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "ActionRef"))])
+  /-- `ValueRefLiteralRef` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_ValueRefLiteralRef (x : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefLiteralRef) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("value", TsLean.Oracle.encUnknown x.value)])
+  /-- `{rec}` → `ValueRefLiteralRef`: declared fields only, required fields present. -/
+  def dec_Record_ValueRefLiteralRef (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefLiteralRef := do
+    let fields ← TsLean.Oracle.recFields ["value"] v
+    let f0 ← TsLean.Oracle.reqField fields "value" TsLean.Oracle.decUnknown
+    pure ({ value := f0 } : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefLiteralRef)
+  /-- `ValueRef` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
+  def enc_Union_ValueRef : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef → TsLean.TslValue
+    | .SubjectRef r => TsLean.TslValue.variant "SubjectRef" (TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Record_ValueRefSubjectRef r)
+    | .SubjectIdRef r => TsLean.TslValue.variant "SubjectIdRef" (TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Record_ValueRefSubjectIdRef r)
+    | .ResourceRef r => TsLean.TslValue.variant "ResourceRef" (TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Record_ValueRefResourceRef r)
+    | .ActionRef r => TsLean.TslValue.variant "ActionRef" (TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Record_ValueRefActionRef r)
+    | .LiteralRef r => TsLean.TslValue.variant "LiteralRef" (TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Record_ValueRefLiteralRef r)
+  /-- `{variant}` → `ValueRef`: an undeclared tag is malformed. -/
+  def dec_Union_ValueRef (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef :=
+    match v with
+    | .variant "SubjectRef" r => TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef.SubjectRef <$> TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Record_ValueRefSubjectRef r
+    | .variant "SubjectIdRef" r => TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef.SubjectIdRef <$> TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Record_ValueRefSubjectIdRef r
+    | .variant "ResourceRef" r => TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef.ResourceRef <$> TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Record_ValueRefResourceRef r
+    | .variant "ActionRef" r => TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef.ActionRef <$> TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Record_ValueRefActionRef r
+    | .variant "LiteralRef" r => TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef.LiteralRef <$> TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Record_ValueRefLiteralRef r
+    | v => TsLean.Oracle.malformed "a variant of ValueRef" v
+  /-- `MatcherEq` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_MatcherEq (x : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEq) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("ref", TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Union_ValueRef x.ref)])
+  /-- `{rec}` → `MatcherEq`: declared fields only, required fields present. -/
+  def dec_Record_MatcherEq (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEq := do
+    let fields ← TsLean.Oracle.recFields ["ref"] v
+    let f0 ← TsLean.Oracle.reqField fields "ref" TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Union_ValueRef
+    pure ({ ref := f0 } : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEq)
+  /-- `MatcherNeq` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_MatcherNeq (x : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherNeq) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("ref", TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Union_ValueRef x.ref)])
+  /-- `{rec}` → `MatcherNeq`: declared fields only, required fields present. -/
+  def dec_Record_MatcherNeq (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_MatcherNeq := do
+    let fields ← TsLean.Oracle.recFields ["ref"] v
+    let f0 ← TsLean.Oracle.reqField fields "ref" TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Union_ValueRef
+    pure ({ ref := f0 } : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherNeq)
   /-- `MatcherExists` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_MatcherExists (_x : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherExists) : TsLean.TslValue :=
     TsLean.TslValue.recV ([])
@@ -178,6 +210,55 @@ namespace TsLeanCorpus.Apps.MatcherUnion.Codec
   /-- `MatcherLt` → the structural `{rec}` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/
   def encS_Record_MatcherLt (x : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherLt) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "Lt"))] ++ [("value", TsLean.Oracle.encNum x.value)])
+  mutual
+    /-- `MatcherFieldMatch` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+    partial def enc_Record_MatcherFieldMatch (x : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherFieldMatch) : TsLean.TslValue :=
+      TsLean.TslValue.recV ([("field", TsLean.Oracle.encStr x.field)] ++ [("matcher", TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Union_Matcher x.matcher)])
+    /-- `{rec}` → `MatcherFieldMatch`: declared fields only, required fields present. -/
+    partial def dec_Record_MatcherFieldMatch (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_MatcherFieldMatch := do
+      let fields ← TsLean.Oracle.recFields ["field", "matcher"] v
+      let f0 ← TsLean.Oracle.reqField fields "field" TsLean.Oracle.decStr
+      let f1 ← TsLean.Oracle.reqField fields "matcher" TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Union_Matcher
+      pure ({ field := f0, matcher := f1 } : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherFieldMatch)
+    /-- `MatcherSomeMatch` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+    partial def enc_Record_MatcherSomeMatch (x : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherSomeMatch) : TsLean.TslValue :=
+      TsLean.TslValue.recV ([("matcher", TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Union_Matcher x.matcher)])
+    /-- `{rec}` → `MatcherSomeMatch`: declared fields only, required fields present. -/
+    partial def dec_Record_MatcherSomeMatch (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_MatcherSomeMatch := do
+      let fields ← TsLean.Oracle.recFields ["matcher"] v
+      let f0 ← TsLean.Oracle.reqField fields "matcher" TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Union_Matcher
+      pure ({ matcher := f0 } : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherSomeMatch)
+    /-- `MatcherEveryMatch` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+    partial def enc_Record_MatcherEveryMatch (x : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEveryMatch) : TsLean.TslValue :=
+      TsLean.TslValue.recV ([("matcher", TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Union_Matcher x.matcher)])
+    /-- `{rec}` → `MatcherEveryMatch`: declared fields only, required fields present. -/
+    partial def dec_Record_MatcherEveryMatch (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEveryMatch := do
+      let fields ← TsLean.Oracle.recFields ["matcher"] v
+      let f0 ← TsLean.Oracle.reqField fields "matcher" TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Union_Matcher
+      pure ({ matcher := f0 } : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEveryMatch)
+    /-- `Matcher` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
+    partial def enc_Union_Matcher : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher → TsLean.TslValue
+      | .Eq r => TsLean.TslValue.variant "Eq" (TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Record_MatcherEq r)
+      | .Neq r => TsLean.TslValue.variant "Neq" (TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Record_MatcherNeq r)
+      | .Exists r => TsLean.TslValue.variant "Exists" (TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Record_MatcherExists r)
+      | .Gte r => TsLean.TslValue.variant "Gte" (TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Record_MatcherGte r)
+      | .Lt r => TsLean.TslValue.variant "Lt" (TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Record_MatcherLt r)
+      | .FieldMatch r => TsLean.TslValue.variant "FieldMatch" (TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Record_MatcherFieldMatch r)
+      | .SomeMatch r => TsLean.TslValue.variant "SomeMatch" (TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Record_MatcherSomeMatch r)
+      | .EveryMatch r => TsLean.TslValue.variant "EveryMatch" (TsLeanCorpus.Apps.MatcherUnion.Codec.enc_Record_MatcherEveryMatch r)
+    /-- `{variant}` → `Matcher`: an undeclared tag is malformed. -/
+    partial def dec_Union_Matcher (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Union_Matcher :=
+      match v with
+      | .variant "Eq" r => TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.Eq <$> TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Record_MatcherEq r
+      | .variant "Neq" r => TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.Neq <$> TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Record_MatcherNeq r
+      | .variant "Exists" r => TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.Exists <$> TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Record_MatcherExists r
+      | .variant "Gte" r => TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.Gte <$> TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Record_MatcherGte r
+      | .variant "Lt" r => TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.Lt <$> TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Record_MatcherLt r
+      | .variant "FieldMatch" r => TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.FieldMatch <$> TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Record_MatcherFieldMatch r
+      | .variant "SomeMatch" r => TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.SomeMatch <$> TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Record_MatcherSomeMatch r
+      | .variant "EveryMatch" r => TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.EveryMatch <$> TsLeanCorpus.Apps.MatcherUnion.Codec.dec_Record_MatcherEveryMatch r
+      | v => TsLean.Oracle.malformed "a variant of Matcher" v
+  end
 end TsLeanCorpus.Apps.MatcherUnion.Codec
 
 namespace TsLeanCorpus.Apps.MatcherUnion

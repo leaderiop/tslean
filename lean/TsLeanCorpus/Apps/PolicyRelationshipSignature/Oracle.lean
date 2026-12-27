@@ -18,8 +18,14 @@ def entry_1 : TsLean.Oracle.Entry
       let x0 ← (TsLean.Oracle.decOption (TsLean.Oracle.decList TsLean.Oracle.decStr)) a0
       pure (TsLean.Oracle.observe TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.enc_Record_FieldOptions TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyRelationshipSignature.fieldsKey (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
-/-- `v:apps/policy-relationship-signature.ts#hasCustom`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_2 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/policy-relationship-signature.ts#hasCustom: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+/-- `v:apps/policy-relationship-signature.ts#hasCustom`. -/
+def entry_2 : TsLean.Oracle.Entry
+  | [a0, a1, a2] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decStr a0
+      let x1 ← TsLean.Oracle.decUnknown a1
+      let x2 ← (TsLean.Oracle.decOption TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.dec_Record_FieldOptions) a2
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.enc_Record_CustomPolicy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyRelationshipSignature.hasCustom (ε := Empty) x0 x1 x2))
+  | args => TsLean.Oracle.arity 3 args
 /-- `v:apps/policy-relationship-signature.ts#hasRelationship`. -/
 def entry_3 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do

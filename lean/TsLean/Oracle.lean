@@ -245,6 +245,54 @@ def decSet (kind : KeyKind) : Dec JsSet
       pure ⟨keys⟩
   | v => malformed "a Set" v
 
+/-! ## `unknown` values (T-P6-412)
+
+A value typed `unknown` (`TsLean.Unknown`) travels untyped: `null`, `undefined`, a primitive and an array as they are,
+a plain object as a `Map` with string keys, in the object's own key order. -/
+
+/-- `Unknown` → captured value. `Unknown.other` keeps only a `typeof` tag, so it has no value to give: it answers a form
+that Node's encoder writes for no `unknown` value, never one that could agree with one. -/
+def encUnknown : Unknown → TslValue
+  | .null => .null
+  | .undef => .undef
+  | .bool b => encBool b
+  | .num n => encNum n
+  | .str s => encStr s
+  | .arr xs => .arr (xs.map encUnknown)
+  | .obj fs => .mapV (fs.map (fun p => (.str p.1, encUnknown p.2)))
+  | .other t => .variant "TsLean.Unknown.other" (.str (JsTypeof.name (Unknown.typeTag (.other t))))
+decreasing_by
+  all_goals simp_wf
+  · have := List.sizeOf_lt_of_mem ‹_›; omega
+  · have h := List.sizeOf_lt_of_mem ‹_›
+    have : sizeOf p.2 < sizeOf p := by cases p; simp +arith
+    omega
+
+/-- The key of a plain object's entry. -/
+def ownKey : JsKey → Except DecodeError JsString
+  | .str s => .ok s
+  | k => .error (.malformed s!"a string key of a plain object, got {repr k}")
+
+/-- Captured value → `Unknown`. A record, a `Set`, a tagged variant and a key that is there twice are no `unknown` value. -/
+def decUnknown : Dec Unknown
+  | .null => .ok .null
+  | .undef => .ok .undef
+  | .bool b => .ok (.bool b)
+  | .str s => .ok (.str s)
+  | .arr items => Unknown.arr <$> items.mapM decUnknown
+  | .mapV entries => do
+      checkDistinct .str (entries.map (·.1))
+      Unknown.obj <$> entries.mapM (fun p => do pure (← ownKey p.1, ← decUnknown p.2))
+  | v => match decNum v with
+    | .ok n => .ok (.num n)
+    | .error _ => malformed "a value typed `unknown`" v
+decreasing_by
+  all_goals simp_wf
+  · have := List.sizeOf_lt_of_mem ‹_›; omega
+  · have h := List.sizeOf_lt_of_mem ‹_›
+    have : sizeOf p.2 < sizeOf p := by cases p; simp +arith
+    omega
+
 /-! ## Tuples
 
 A tuple is an array on the JavaScript side and a right-nested product in

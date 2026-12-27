@@ -6,10 +6,19 @@ import TsLeanCorpus.Apps.RecordUnknownWidening
 
 namespace TsLeanCorpus.Oracle.Apps.RecordUnknownWidening
 
-/-- `v:apps/record-unknown-widening.ts#resourceIdentity`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_0 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/record-unknown-widening.ts#resourceIdentity: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
-/-- `v:apps/record-unknown-widening.ts#stamp`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
-def entry_1 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/record-unknown-widening.ts#stamp: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+/-- `v:apps/record-unknown-widening.ts#resourceIdentity`. -/
+def entry_0 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← (TsLean.Oracle.decMap TsLean.Oracle.KeyKind.str TsLean.Oracle.decUnknown) a0
+      pure (TsLean.Oracle.observe (TsLean.Oracle.encMap TsLean.Oracle.encUnknown) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RecordUnknownWidening.resourceIdentity (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/record-unknown-widening.ts#stamp`. -/
+def entry_1 : TsLean.Oracle.Entry
+  | [a0, a1] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decStr a0
+      let x1 ← (TsLean.Oracle.decMap TsLean.Oracle.KeyKind.str TsLean.Oracle.decUnknown) a1
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.RecordUnknownWidening.Codec.enc_Record_Stamped TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RecordUnknownWidening.stamp (ε := Empty) x0 x1))
+  | args => TsLean.Oracle.arity 2 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [
