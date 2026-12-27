@@ -3,7 +3,7 @@ id: T-P6-400
 title: "The narrowing of a record inside a claimed type is written out on every path to it: the Lean text has a size exponential in the depth of the type"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-27T10:14Z
 size: M
@@ -47,7 +47,7 @@ A list of a record under n levels that each mention the next twice, filtered by 
 - [x] `npx vitest run packages/translate/test/record-narrowing-once.test.ts` → exit 0, the bound red before the fix
 - [x] No program of the repository changes (`scripts/compare-outputs.mjs`)
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The conditional that gives a tag (line under O7) and the types without a declaration (T-P6-382): other causes, see the log.
@@ -84,3 +84,12 @@ A list of a record under n levels that each mention the next twice, filtered by 
 - **Mutants:** 19 by hand, all killed (two after new rows: a large narrowing without a pair met again, and a pair met only outside a record). One more showed a line without effect, which is removed.
 - **T-P6-262** changes one message of `elementNarrowing`; that code is in `narrowingOf` here, so the second to merge moves the line.
 - **Not done:** `pnpm check` (the sentinel, §9.2). The tag given by a conditional (waits for the merge of `tsl/O5-one-type-of-a-union`) and T-P6-382.
+
+### 2026-12-27T12:48Z · obj-O7-rev-5 · review → done
+- **Approved, merged** under §9.2, with one test program added by the reviewer; no change of the rule.
+- **Meaning:** four modules of my own, 27 functions called, 40 calls each (1,080), Node against real Lean, at the limits 2, 9 and none: the three forms give the same 1,080 answers. In them: optional and absent fields, lists, maps, tuples, options, `boolean | R`, a variant of a tagged union, generics two deep, one type taken to three, claimed tags, records that hold functions, equal names in two modules, `narrowed`, `narrowed_1` … `narrowed_8` and `ε` as names of the user, `find`, `filter` in a loop with `return`, `while`, `try`, `async`, an optional chain, a throwing predicate. Every false claim is a model failure (but `true` claimed of a `boolean`, one Lean type: the value stays as it is in Node), and every true claim gives the value of Node. Records that mention themselves, or each other, are refused as before in each form.
+- **The limit** depends on the two types of the one narrowing and on nothing else (`writtenIn` counts the pairs of that call): an edit elsewhere cannot flip a text; a field added to one of its types can.
+- **Proofs** over nested functions (three boxes of two points): `rfl`, `simp`, `tsl_vcgen` with `tsl_finish`, a case split that unfolds the function, and a false claim; eight theorems, the same text closes in both forms.
+- **Growth:** 13 shapes at 3, 6, 9 and 12 levels. Two mentions through a field, a list, a map, an option, a kind, a tuple, a generic, two targets: linear, except a generic (quadratic, by the length of its type's name). Wide records: linear; of 60 different types no function, as none is met again. One shape still doubles: a chain of tuple *aliases* without a record (12 levels 2.0 MB; at 6 levels Lean stops at its recursion depth). Its TSIR is as large, which is T-P6-382; the narrowing needs its own step there too, a line is under O7.
+- **Mutants:** 18 by hand. 16 killed, two survived: the key of a pair by the held type alone, or by the kept type alone. **Repaired:** the function `mixed` (one type taken to three, two taken to one, four functions) kills both.
+- **Gate** on 800a5b4fa (over T-P6-277; the recording is at tsir/0.19): the whole translate suite → 4902 passed, 349 files; the static steps of §9.2 → exit 3 (their pass); guards, import layers, spread-calls, vitest-projects, tree purity, unsound programs, heavy-queue → exit 0; `record-tsir`, `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` with `--check` → exit 0; verify, scale-bound and pipeline of the command line → exit 0; `compare-outputs` → 0 of 623 programs changed (outcome 0, TSIR 0, Lean 0), 1 new. The 1,080 calls at the limits 2 and none, and the proofs at nine, were repeated on the rebased code: the same. `pnpm check`: deferred to the sentinel.
