@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-340, T-P6-277, T-P6-305]
 human_gate: null
 touches:
+  - "tests/check-builtin-ids.test.ts"
   - "packages/tsir/src/value.ts"
   - "packages/smt/src/reify.ts"
   - "packages/smt/test/reify.test.ts"
