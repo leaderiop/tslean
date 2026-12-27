@@ -70,7 +70,7 @@ const until = async (ready: () => boolean) => {
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
 }
-const owner = () => JSON.parse(readFileSync(path.join(lock, "owner"), "utf8")) as { who: string; pid: number; group?: number }
+const owner = () => JSON.parse(readFileSync(path.join(lock, "owner"), "utf8")) as { who: string; pid: number; group?: number; groupStart?: string }
 const isGone = (pid: number) => {
   try {
     process.kill(pid, 0)
@@ -86,7 +86,7 @@ const letGo = (name: string) => writeFileSync(path.join(dir, `${name}.out`), "")
 /** A holder that was killed without a chance to release, with what it had started. */
 const killed = async () => {
   const { child } = start(words("first", ...holding("first")))
-  await until(() => isIn("first")() && owner().group !== undefined)
+  await until(() => isIn("first")() && owner().groupStart !== undefined)
   const { group } = owner()
   orphans.push(group!)
   // Its output stays open: what it started has it too.
