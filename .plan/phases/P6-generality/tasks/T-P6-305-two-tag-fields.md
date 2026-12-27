@@ -3,7 +3,7 @@ id: T-P6-305
 title: "Two unions with different tag fields whose variants are otherwise equal end the extraction: `record slot k not found`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-27
 size: S
@@ -53,7 +53,7 @@ The same cause gives a **false result** (obj-O5, 2026-12-27): the record says no
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/two-tag-fields.test.ts` → exit 0, red before the fix
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The Lean types of the two unions: they are two shapes already (T-P6-295).
@@ -76,3 +76,6 @@ Changes requested: the findings are in T-P6-279.
 
 ### 2026-12-27T14:09Z · obj-O5 · in-progress → review
 The handoff is in T-P6-279: one branch, `tsl/O5-one-type-of-a-union`, and one entry for the five tasks, with the results of this task's commands. The program in *Why* is the one the reviewer asked for: the false result needs a parameter.
+
+### 2026-12-27T17:28Z · obj-O5-rev-1 · review → done (approved)
+The review and the gate of the slice are in T-P6-279.

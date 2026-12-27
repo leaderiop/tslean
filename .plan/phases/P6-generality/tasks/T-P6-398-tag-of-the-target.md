@@ -3,7 +3,7 @@ id: T-P6-398
 title: "The union a value goes to decides its tag: a member with the tags of two unions is refused TSL-E500, and a union told apart by another property TSL-E512"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-27
 size: M
@@ -77,7 +77,7 @@ The record of a variant leaves its tag out. Where two unions leave out different
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] `node scripts/record-tsir.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The read of a property that every variant has and that is not the tag (`c.kind` on a `C`), refused TSL-E500 with a hint.
@@ -92,3 +92,6 @@ The record of a variant leaves its tag out. Where two unions leave out different
 
 ### 2026-12-27T14:09Z · obj-O5 · claimed → review
 The handoff is in T-P6-279: one branch, `tsl/O5-one-type-of-a-union`, and one entry for the five tasks, with the results of this task's commands.
+
+### 2026-12-27T17:28Z · obj-O5-rev-1 · review → done (approved)
+The review and the gate of the slice are in T-P6-279.

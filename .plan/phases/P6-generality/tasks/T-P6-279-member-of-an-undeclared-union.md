@@ -3,7 +3,7 @@ id: T-P6-279
 title: "A member of a union that no alias of the module declares (written in place, or imported) has one record before the union is first read and another after: Lean rejects the module"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-27
 size: S
@@ -204,7 +204,7 @@ T-P6-208 decides the record of a member from the unions the module declares, and
 - [x] `npx vitest run packages/front/test/member-of-an-undeclared-union.test.ts packages/translate/test/member-of-an-undeclared-union.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A union an alias of the module declares (T-P6-208).
@@ -330,3 +330,18 @@ One handoff for T-P6-279, T-P6-305, T-P6-349, T-P6-398 and T-P6-341. The entry o
 
 ### 2026-12-27T14:37Z · obj-O5 · correction to the handoff
 - Two files were red on 2d365a5d2 and are repaired by the commit of this entry; no source changes. `tests/vitest-projects.test.ts`: `drt-thrown-constants.test.ts` was not in `SPAWNING_TESTS`. `packages/front/test/receiver-mutation.test.ts`: one test built the record of a variant by hand without its constant, which no program has since `tsir/0.20`; the record says it now. The first was found in slice 3, the second by its run of the affected files. The whole suites have still not run on this code.
+
+### 2026-12-27T17:28Z · obj-O5-rev-1 · review → done (approved, the slice T-P6-279, 305, 349, 398, 341 together with T-P6-352)
+- **Verdict: approved**, code of O5 judged at b3687389a, then 8c2a8fd90, 27952fbc0 and 1f2a5fe9f; T-P6-352 judged at 989ce3f7a, then its K6 commits. Both land as one merge: O5 alone gives false divergences in the DRT.
+- Findings of the rounds (B1 to B4, N1, N2) are closed. Each was tried again by programs of my own: thrown values under the opaque carrier at every depth, operands of library calls, named twins, spreads, unions told apart by two properties. Where Node and Lean both answer, they agree. One divergence is left, a thrown dictionary, which `main` has too (O1, *Found on the way*).
+- 8c2a8fd90: a constant whose name holds a lone surrogate, as thrown value, in an array, a holder and a union, as parameter, result, list element, option, external argument and in `JSON.parse`. Each place that needs the codec is refused with a code or has no DRT case with its reason. No silent loss.
+- `compare-outputs`, c047ed886 against this code: 623 of 629 programs changed, 6 new, 0 gone. 453 change only the TSIR version. None goes from accepted to refused, 26 go from refused to accepted; programs of the same forms answer as Node does, and a false tag is a model failure. The author's classes agree with mine.
+- Readers of `record.fields`: the files called *stored fields only* in front and translate read, no gap.
+- Mutants of mine: translate 15 of 15 killed; front and tsir 22, of which three (F6, F7, F14) die only when the TSIR is made live and not replayed; T-P6-352 11 of 11; the repairs 24 of 27, one more live. X5 (`demandedRecord`) and H4 (the stored side of `keepsFields`) stay: no program tells them apart.
+- Gate, each result with its commit. The later commits change no file of `packages`, `lean` or `fixtures` but `receiver-mutation.test.ts`:
+  - 34e4fa3ce: `record-tsir --check`, Lean steps 50, 52, 53, 75, 76, 80 (DRT pr 27604 cases, 0 divergences), 89 (both), 88, 90 → green; tsir, drt, smt and cli whole, 4361 passed.
+  - 9e27facb8 (on 78787491e): front whole 11896 passed, translate whole 4920 passed.
+  - ee4e7cf5f: the report of the mutation run has the verdict it had before for each of its 600 mutants; `--check-fresh`, with and without `--scope program` → fresh.
+  - The commit of this entry: `node scripts/gate.mjs` with the six tasks, before the merge.
+- Repaired by me: nothing in the source.
+- `pnpm check` → deferred to the sentinel (§9.2)

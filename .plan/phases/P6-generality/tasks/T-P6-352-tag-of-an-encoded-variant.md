@@ -3,7 +3,7 @@ id: T-P6-352
 title: "The DRT gate reads a returned `{ _tag: \"Q\", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-27T01:42Z
 size: S
@@ -70,7 +70,7 @@ export function made(t: string): A { return JSON.parse(JSON.stringify({ _tag: t,
 ## Acceptance criteria
 - [x] `npx vitest run packages/tsir/test/tag-of-an-encoded-variant.test.ts packages/drt/test/tag-of-an-encoded-variant.test.ts` → exit 0, red before the change
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The Lean side of the codec: the encoded record holds no tag to compare.
@@ -191,3 +191,8 @@ export function made(t: string): A { return JSON.parse(JSON.stringify({ _tag: t,
 - Evidence: `node scripts/run-check.mjs --step 86-drt-mutation-fresh` → passed. `npx vitest run tests/drt-mutation-fresh.test.ts tests/drt-mutation-post-state.test.ts` → exit 0, 68 passed.
 - Found on the way, not changed: the comment at `scripts/check-plan.mjs` line 54 still says that step 86 compares only the digest of the corpus.
 - Next: merge with the train; then the keys of T-P6-402 (689dc8127).
+
+### 2026-12-27T17:28Z · obj-O5-rev-1 · review → done (approved)
+- Judged at 989ce3f7a (11 of 11 mutants killed; wrong and missing constants diverge, right models agree), then 1d3647b71 and 0ad4a0e1a (K6): the old format of the report is refused, two mutants of mine killed. The mutation report of ee4e7cf5f: 600 mutants, no other verdict than before, fresh in both scopes.
+- It lands with the slice of T-P6-279; the gate and its results are in the entry there.
+- `pnpm check` → deferred to the sentinel (§9.2)

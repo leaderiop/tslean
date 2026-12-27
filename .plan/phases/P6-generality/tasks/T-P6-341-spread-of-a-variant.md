@@ -3,7 +3,7 @@ id: T-P6-341
 title: "The spread of a variant into a wider record (`const w: W = { ...a, w: 1 }`) is Lean that does not compile, and with a second spread the translator throws"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-27
 size: S
@@ -57,7 +57,7 @@ The Lean record of `A` leaves its tag out, and that of `W` holds it. `wider` and
 - [x] `npx vitest run packages/translate/test/spread-of-a-variant.test.ts` → exit 0, red before the change
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The check of a tag where a record is made (T-P6-243).
@@ -77,3 +77,6 @@ The Lean record of `A` leaves its tag out, and that of `W` holds it. `wider` and
 
 ### 2026-12-27T14:09Z · obj-O5 · claimed → review
 The handoff is in T-P6-279: one branch, `tsl/O5-one-type-of-a-union`, and one entry for the five tasks, with the results of this task's commands.
+
+### 2026-12-27T17:28Z · obj-O5-rev-1 · review → done (approved)
+The review and the gate of the slice are in T-P6-279.
