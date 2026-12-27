@@ -637,7 +637,7 @@ describe("outsideDrift: the outside pin (T-P4-13, EL-COMP-009 §8.6)", () => {
 
   it("the unmodified run against its own pin: no rise, every declaration compared", () => {
     const d = outsideDrift(pin, pin)
-    expect(d).toEqual({ compared: 3, rises: [], unpinned: [], stale: [], undecided: [] })
+    expect(d).toEqual({ compared: 3, rises: [], unpinned: [], stale: [], undecided: [], loose: [] })
   })
 
   it("a model failure where the pinned run answered is a rise, named by declaration and reason", () => {
@@ -651,6 +651,7 @@ describe("outsideDrift: the outside pin (T-P4-13, EL-COMP-009 §8.6)", () => {
       unpinned: [],
       stale: [],
       undecided: [],
+      loose: [],
     })
   })
 
@@ -667,19 +668,23 @@ describe("outsideDrift: the outside pin (T-P4-13, EL-COMP-009 §8.6)", () => {
     expect(outsideDrift(pin, now)).toMatchObject({ rises: [] })
   })
 
-  it("a declaration with cases cut short is named, and a rise is held only above what the pinned run cut (T-P6-408)", () => {
+  it("a declaration with more cases cut short than its pin is not decided, and a rise is held only above what the pinned run cut (T-P6-408)", () => {
     const cut = (f: FunctionReport, cutShort: number): FunctionReport => ({ ...f, cutShort })
     const h = fr("v:apps/b.ts#h", { "none:external": 10 })
     const g = fr("v:apps/a.ts#g", { "fail:nonIntegral": 3 })
-    // Now: no rise, but one of the 4 may be one. It is said, and a real rise still fails.
+    // Now: no rise, but one of the 4 may be one. A real rise is named as well.
     const now = report([cut(fr("v:apps/a.ts#f", { "div?": 7 }), 4), g, h])
-    expect(outsideDrift(pin, now)).toMatchObject({ rises: [], undecided: [{ key: "v:apps/a.ts#f", pinned: 0, now: 4 }] })
+    expect(outsideDrift(pin, now)).toMatchObject({ rises: [], undecided: [{ key: "v:apps/a.ts#f", pinned: 0, now: 4 }], loose: [] })
     const rise = report([cut(fr("v:apps/a.ts#f", { "div?": 7, "fail:unsupported": 1 }), 4), g, h])
     expect(outsideDrift(pin, rise)).toMatchObject({ rises: [{ key: "v:apps/a.ts#f", reason: "fail:unsupported", pinned: 0, now: 1 }] })
     // In the pin: up to 4 more may be those cases, a fifth is a rise.
     const at = (n: number): DrtReport => report([fr("v:apps/a.ts#f", { "fail:unsupported": n }), g, h])
-    expect(outsideDrift(now, at(4))).toMatchObject({ rises: [], undecided: [{ key: "v:apps/a.ts#f", pinned: 4, now: 0 }] })
+    expect(outsideDrift(now, at(4))).toMatchObject({ rises: [], undecided: [], loose: [{ key: "v:apps/a.ts#f", pinned: 4, now: 0 }] })
     expect(outsideDrift(now, at(5))).toMatchObject({ rises: [{ key: "v:apps/a.ts#f", pinned: 0, now: 5 }] })
+    // As many now as in the pin is held; one more is not decided.
+    const cutAgain = (n: number): DrtReport => report([cut(fr("v:apps/a.ts#f", { "div?": 7 }), n), g, h])
+    expect(outsideDrift(now, cutAgain(4))).toMatchObject({ undecided: [], loose: [{ pinned: 4, now: 4 }] })
+    expect(outsideDrift(now, cutAgain(5))).toMatchObject({ undecided: [{ pinned: 4, now: 5 }], loose: [] })
   })
 
   it("a declaration whose module TSIR changed, that is new, or whose case count differs is unpinned, never compared", () => {
@@ -698,6 +703,7 @@ describe("outsideDrift: the outside pin (T-P4-13, EL-COMP-009 §8.6)", () => {
       ],
       stale: [{ path: "apps/a.ts", pinned: H("a"), now: H("c") }],
       undecided: [],
+      loose: [],
     })
   })
 

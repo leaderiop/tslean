@@ -66,13 +66,21 @@ const activate = (modulePath: string): EffectFunction => ({
 
 /** A model of `activate` speaking the oracle protocol. `MODE` (argv) perturbs it: `swap` answers a failure as a defect
  * and a defect as a failure; `arg` calls `Audit.record` with another argument list than the program; `ok` answers a
- * success as a plain `ok`. */
+ * success as a plain `ok`. `ways:<json>` says what it does first, by the id of the user: use the processor for so many
+ * ms, or `null` for ever, or `"stop"` its own process. */
 const FAKE_ORACLE = String.raw`
 const MODE = process.argv[2] ?? "faithful"
 const MARKER = process.argv[3]
 const { existsSync, writeFileSync } = await import("node:fs")
 // \`hang-once\`: the first request is never answered, and uses the processor as a program that loops does; every later one is.
 const hangOnce = () => { if (MODE !== "hang-once" || existsSync(MARKER)) return false; writeFileSync(MARKER, "1"); return true }
+const WAYS = new Map(MODE.startsWith("ways:") ? JSON.parse(MODE.slice(5)) : [])
+const used = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000 }
+const first = (id) => {
+  const way = WAYS.has(str(id)) ? WAYS.get(str(id)) : 0
+  if (way === "stop") process.kill(process.pid, "SIGSTOP")
+  for (const end = used() + (way ?? 0); way === null || used() < end; ) { /* uses the processor */ }
+}
 const str = (v) => typeof v === "string" ? v : String.fromCharCode(...v.utf16)
 const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
 const enc = (s) => lone.test(s) || s === "NaN" || s === "+Inf" || s === "-Inf" ? { utf16: Array.from(s, (_, i) => s.charCodeAt(i)) } : s
@@ -123,6 +131,7 @@ process.stdin.on("data", (chunk) => {
   while ((nl = buf.indexOf("\n")) >= 0) {
     const req = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1)
     if (req.fn === "v:apps/service-port.ts#activate" && hangOnce()) for (;;) { /* for ever */ }
+    if (req.fn === "v:apps/service-port.ts#activate") first(req.args[0])
     const answer = req.fn === "v:apps/service-port.ts#activate" ? activate(req.args) : req.fn === "v:slow.ts#slowOnce" ? { success: req.args[0] } : req.fn === "v:probe-map.ts#sizeOf" ? sizeOf(req.args) : { error: "unknown function " + req.fn }
     process.stdout.write(JSON.stringify(answer) + "\n")
   }
@@ -518,6 +527,14 @@ describe("T-P5-11: the Node capture and the classification of an Effect case", (
     expect(classifyEffect(fn, c, null, ok, lean({ none: "external" }), codec)).toEqual({ bucket: "outside", reason: "none:external" })
     expect(classifyEffect(fn, c, null, { k: "other", node: { k: "stack" } }, lean({ success: userJson }), codec)).toEqual({ bucket: "outside", reason: "node-stack" })
     expect(classifyEffect(fn, c, null, { k: "other", node: { k: "timeout", ms: 5 } }, lean({ success: userJson }), codec)).toMatchObject({ bucket: "divergence", kind: "timeout/success" })
+    // Without an answer of Node its port calls are not known: any call of the model is answered `unscripted`, and that
+    // Node has no end is the difference. When Node did answer, whatever it was, the call is the difference (T-P6-408).
+    const nodeEnds = { k: "other", node: { k: "timeout", ms: 5 } } as const
+    expect(classifyEffect(fn, c, null, nodeEnds, lean(call("Audit", "record")), codec)).toEqual({ bucket: "divergence", kind: "timeout/unscripted", detail: `Node did not finish within 5 ms, so its port calls are not known; the model called Audit.record with {"arr":["x"]}` })
+    expect(classifyEffect(fn, c, null, nodeEnds, lean(call("Audit", "erase")), codec)).toMatchObject({ bucket: "harness" })
+    for (const answered of [failure, defect, node({ k: "success", value: 7 })]) expect(classifyEffect(fn, c, null, answered, lean(call("Audit", "record")), codec)).toMatchObject({ bucket: "divergence", kind: "unscripted" })
+    // An oracle that stood still says nothing about the model.
+    expect(classifyEffect(fn, c, null, ok, { k: "stuck", idleMs: 60000 }, codec)).toMatchObject({ bucket: "harness", detail: expect.stringContaining("stood still for 60000 ms") })
     // The codec and the oracle must agree on what is outside the model.
     expect(classifyEffect(fn, c, "outside: nonIntegral", ok, lean({ success: userJson }), codec)).toMatchObject({ bucket: "harness" })
     expect(classifyEffect(fn, c, null, ok, lean({ fail: "input:nonIntegral" }), codec)).toMatchObject({ bucket: "harness" })
@@ -533,4 +550,59 @@ describe("T-P5-11: the Node capture and the classification of an Effect case", (
     expect(lean({ unscripted: { rec: [] } })).toEqual({ k: "unscripted", call: { k: "rec", fields: [] } })
     expect(lean({ defect: { bad: 1 } })).toMatchObject({ k: "garbled" })
   })
+})
+
+describe("T-P6-408: an Effect function that is slow or has no end", () => {
+  /** How a side treats a case first: it uses the processor for so many ms, or `null` for ever. */
+  type Ways = readonly (number | null)[]
+  /** A run of `activate` with a case for each way: the first seed that draws a different id for each. */
+  const slowed = async ({ node, lean }: { readonly node?: Ways; readonly lean?: Ways }) => {
+    const n = (node ?? lean)!.length
+    const modulePath = join(dir, `slowed-${(node ?? []).join("-")}.ts`)
+    const fn = activate(modulePath)
+    let seed = 1
+    const idsOf = (): unknown[] => generateCases(fn, functionSeed(seed, fn.key), n, codec, undefined).map((c) => codec.decode(c.args[0]!, STR))
+    while (new Set(idsOf()).size < n) seed += 1
+    const ids = idsOf()
+    const table = (ways: Ways | undefined): string => JSON.stringify((ways ?? []).map((way, i) => [ids[i], way]))
+    writeFileSync(modulePath, `import * as base from ${JSON.stringify(fixture)}
+const ways = new Map<string, number | null>(${table(node)})
+const used = (): number => { const { user, system } = process.threadCpuUsage(); return (user + system) / 1000 }
+export const activate = (id: string) => {
+  const way = ways.has(id) ? ways.get(id)! : 0
+  for (const end = used() + (way ?? 0); way === null || used() < end; ) { /* uses the processor */ }
+  return base.activate(id)
+}
+`)
+    return runDrt({ functions: [fn], codec, oracle: oracleOf(`ways:${table(lean)}`), modules: MODULES, seed, casesPerFunction: n, timeoutMs: 400, profile: "test", maxShrinks: 3 })
+  }
+
+  it("Node slow before its port calls: the case has its second try and agrees, however many were slow before it", async () => {
+    const report = await slowed({ node: [600, 600, 600, 160, 0] })
+    expect(report.functions[0]).toMatchObject({ divergences: 0, harness: 0, outOfModel: 0 })
+    expect(report.verdict).toBe("pass")
+  }, 120000)
+
+  it("Node without an end before its port calls: one divergence, `timeout/unscripted`, cut and counted as that of a plain declaration", async () => {
+    const report = await slowed({ node: [null, null, null, null, 0, 160] })
+    expect(report.functions[0]).toMatchObject({ divergences: 5, cutShort: 2, harness: 0 })
+    expect(report.divergences.map((d) => [d.kind, d.status, d.occurrences])).toEqual([["timeout/unscripted", "confirmed", 5]])
+    expect(report.divergences[0]!.detail).toContain("Node did not finish within 2400 ms, so its port calls are not known; the model called Database.findUser with ")
+  }, 120000)
+
+  it("the model without an end: after three confirmed cases the others have the short limit", async () => {
+    const report = await slowed({ lean: [null, null, null, 160, 0] })
+    expect(report.functions[0]).toMatchObject({ divergences: 0, outside: { "div?": 4 }, cutShort: 1 })
+  }, 120000)
+
+  it("the second try waits as long for an oracle that stands still as the first", async () => {
+    const fn = activate(fixture)
+    const c = crafted(fn, { k: "succeed", value: true }, { k: "succeed", value: user(true) })
+    const probe = openCaseProbe({ codec, timeoutMs: 200, patienceMs: 300, oracle: oracleOf(`ways:[["u1","stop"]]`) }, "per-call")
+    try {
+      expect((await probe.runCase(fn, c)).verdict).toMatchObject({ bucket: "harness", detail: expect.stringContaining("stood still for 300 ms") })
+    } finally {
+      probe.close()
+    }
+  }, 20000)
 })

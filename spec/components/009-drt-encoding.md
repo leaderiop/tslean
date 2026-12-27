@@ -9,7 +9,7 @@
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.41 (2026-12-27): CCR-EL-447 — T-P6-408 (ADR-EL-014, TSL-S3): §8.5 *Cases that have no end* (new) and *The time of the oracle* (new). The limit on the Lean side is processor time of the oracle, as that on the Node side is; an oracle that stands still is a `harness` failure. Once three cases of a declaration are confirmed to have no end, its other cases get a tenth of the limit and no second try; the report counts those that had none (`cutShort`), and §8.6 says what the pin holds of them. A report without such a case has the same bytes. |
+> | Change History | 1.41 (2026-12-27): CCR-EL-447 — T-P6-408 (ADR-EL-014, TSL-S3): §8.5 *Cases that have no end* (new) and *The time of the oracle* (new). The limit on the Lean side is processor time of the oracle, as that on the Node side is; an oracle that stands still is a `harness` failure. Once three cases of a declaration are confirmed to have no end, its other cases get a tenth of the limit and no second try; the report counts those that had none (`cutShort`), and the outside pin fails on a declaration that has more of them than its pin (§8.6). An `unscripted` answer to an Effect request for which Node had no answer in time is `timeout/unscripted` (§8.1), no fault of the model's port call. A report without such a case has the same bytes. |
 > | Change History | 1.40 (2026-12-27): CCR-EL-449 — T-P6-402 (ADR-EL-014, TSL-S3; D-35): §8.7 *What a result holds for*: a run of the mutation check gets a copy of the TSIR goldens without the assumptions, and the key is made of that copy, so a change of an assumption alone leaves every result as it is. No encoding, no verdict and no format changes |
 > | Change History | 1.39 (2026-12-27): CCR-EL-429 — T-P6-352 (ADR-EL-014, TSL-S2): §4 *The constants of a record* (new). The record of a variant leaves its tag out, and so does each record its constants (EL-COMP-018), and the codec did not compare them: `{ _tag: "Q", v: 1 }` read at the variant `A` had the encoding of an `A`, so a model that was wrong in the tag alone agreed with Node, and Node was called with a variant that had no tag. The value now must have every constant, and a decoded or drawn one has them. No encoding of a value of its type changes. §8.7 *What a result holds for* (new; D-35, with the format `tsl-drt-mutation/1` of T-P6-402): the keys of the results of the harness mutation report, what a run repeats and what `--check-fresh` accepts; a report of the format `tsl-drt-mutation/0` is no longer accepted (K6). |
 > | Change History | 1.38 (2026-12-27): CCR-EL-425 — T-P6-279 (soundness; ADR-EL-014; EL-COMP-018 revision 1.17, `tsir/0.20`): §7.3, the encoding of a value thrown under the opaque carrier has each constant that a record's structure leaves out, at every depth. `throw [{ type: "a", v }]` and the same with `"b"` were one value in Lean and are two in Node. The typed encoder, the decoder and the wire form do not change. Tests: `packages/translate/test/throw-values.test.ts`, `packages/cli/test/drt-thrown-constants.test.ts` |
@@ -548,7 +548,8 @@ Node made to that operation in the same case (each row's arguments the call's
 never called has no rows). A call the model makes to an argument-checked
 operation with an argument list Node did not use is then `{"unscripted"}`
 naming it, and that answer is a **divergence** of the arguments (§8.1
-`divergence`), never skipped. An `{"unscripted"}` naming an operation that is
+`divergence`), never skipped (when Node did not finish, a divergence of the
+timeout, §8.1). An `{"unscripted"}` naming an operation that is
 not argument-checked (it has no default, and its rows were not built from
 Node's calls of the case) says only that the harness's script did not cover the
 run: it is a **gap in the script**, a `harness` failure (§8.1), never an
@@ -649,8 +650,12 @@ call-stack `RangeError`), in this order:
 
 - `{"unscripted"}` naming an operation the services record declares is a
   `divergence` of kind **`unscripted`** (the model called that operation with
-  an argument list Node did not use), whatever Node did, a Node timeout or an
-  `unencodable` outcome included; never an agreement, never a skip.
+  an argument list Node did not use), whatever Node did, an `unencodable`
+  outcome included; never an agreement, never a skip. One exception: when Node
+  did not finish, its port calls are not known, the script has no rows, and any
+  call of the model is answered so. The kind is then **`timeout/unscripted`**:
+  what differs is that Node has no end, and the case is tried again as every
+  `timeout/…` (§8.5).
 - Node did not finish while Lean answered: **`timeout/<lean>`**. Node's channel
   value or one of its port-call arguments leaves its declared type, or a value
   cannot be copied between the runner and its worker (the runner's
@@ -922,13 +927,18 @@ worker the machine does not run is still reported as a timeout or a fault. The
 budget on the Lean side is measured on the process, as follows.
 
 *The time of the oracle (T-P6-408).* The per-call budget of the oracle is the
-processor time that its process uses from the moment the request is at the head
-of the queue, summed over all its threads (`/proc/<pid>/stat`). So the load of
-the machine takes nothing from it. An oracle that used its budget and gave no
-answer is `div?`: `outside`, never a divergence. An oracle that neither runs nor
-waits for a processor (it was stopped, or waits for the disk or for memory) for
-60 s in all is one the machine failed: the case is a `harness` failure, never
-`div?`. Time spent waiting for a processor does not count towards those 60 s. On
+processor time, user and system, that its process uses from the moment the
+request is at the head of the queue, summed over all its threads and all its
+descendants (`/proc/<pid>/stat` and `task/*/children`), those that ended
+included when their parent awaited them. So the load of the machine takes
+nothing from it, and the oracle may be a script that starts the real one. An
+oracle that used its budget and gave no answer is `div?`: `outside`, never a
+divergence. An oracle of which no process runs or waits for a processor for 60 s in all (it was stopped, or waits
+for the disk or for memory) is one the machine failed: the case is a `harness`
+failure, never `div?`. Time spent waiting for a processor does not count towards
+those 60 s, and they are read from a clock that nobody sets. A command that has
+its work done by a process it did not start (a service, a container) ends so
+too, since its time cannot be seen; the failure names this cause. On
 a system with no `/proc` the clock on the wall is the only measure.
 
 *Cases that have no end (T-P6-408).* A case with no answer costs its budget and
@@ -1016,9 +1026,11 @@ on the machine's load), so a change that re-pins lists it in its `touches`,
 and two changes that re-pin are ordered; on a rebase onto a `main` that
 re-pinned, the pin is regenerated on the rebased tree, never merged by hand.
 A case that was cut short (§8.5) might have been outside the model for a held
-reason. A declaration with such cases, in the pin or in the run, is therefore
-named as **not decided**, with both numbers, and is still held: a count above
-the pinned one by more than the cases the pin cut is a rise, whatever was cut now.
+reason. A held declaration with more such cases than its pin has is therefore
+**not decided** and fails the gate: the line (`PIN NOT DECIDED <id>`) has both
+numbers and names `--full-limits`, which decides. With no more than the pin has,
+the declaration is held, and a count above the pinned one by more than the cases
+the pin cut is a rise; the run says how many those are.
 The pin is checked by `outsideDrift` (`packages/drt/src/run.ts`); the report
 format is unchanged. Blind spots of the pin: a defect that turns an
 outside case of one reason into another reason whose pinned count was

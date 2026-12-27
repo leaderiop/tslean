@@ -65,7 +65,7 @@ export type LeanAnswer =
   | { readonly k: "garbled"; readonly line: string; readonly problem: string }
 
 /** The report's wording of a `stuck` oracle. */
-export const stuckText = (a: { readonly idleMs: number }): string => `the oracle process stood still for ${a.idleMs} ms: it did not run and did not wait for a processor (stopped, or waiting for the disk or for memory), so the machine failed and nothing is known about the case`
+export const stuckText = (a: { readonly idleMs: number }): string => `the oracle stood still for ${a.idleMs} ms with no answer: neither its process nor one that it started ran or waited for a processor, so nothing is known about the case. Either the machine failed (the process was stopped, or waits for the disk or for memory), or the command given as the oracle has the work done elsewhere (a service, a container, another machine), where its time cannot be seen: give the oracle's own executable, or a script that starts it`
 
 /** The three channels of an Effect run the model keeps distinct (EL-COMP-011 §2): success at `A`, typed failure at `E`,
  * defect (untyped). */
@@ -429,6 +429,9 @@ export type DivergenceKind =
   /** An Effect function's model called a port operation with an argument list Node did not use (`{"unscripted"}` for an
    * argument-checked operation, EL-COMP-009 §7.6 Decision 2). */
   | "unscripted"
+  /** The same answer when Node gave none in time: which port calls it makes is then not known, so the model's call is no
+   * fault, and that Node has no end is what differs (T-P6-408). */
+  | "timeout/unscripted"
 
 export type Verdict =
   /** `ok` / `throw`: a plain declaration (or an Effect function that threw before its Effect existed); an Effect

@@ -585,8 +585,11 @@ describe("runDrtCommand --pin: the outside pin is a gate (T-P4-13, EL-COMP-009 Â
   }
   /** An oracle that leaves the model on every call (`fail: unsupported`), as a translated narrowing that falls
    * through to `failModel unsupported` does, and answers the runner's sync probes. */
-  const failingOracle = (dir: string): string => {
-    const js = join(dir, "oracle.mjs")
+  const failingOracle = (dir: string): string => oracle(dir, "oracle", `JSON.stringify({ fail: "unsupported" })`)
+  /** An oracle that never answers a call, and uses the processor as a program that loops does. */
+  const loopingOracle = (dir: string): string => oracle(dir, "looping", "(() => { for (;;) { /* for ever */ } })()")
+  const oracle = (dir: string, name: string, answer: string): string => {
+    const js = join(dir, `${name}.mjs`)
     writeFileSync(js, `let buf = ""
 process.stdin.setEncoding("utf8")
 process.stdin.on("data", (chunk) => {
@@ -594,22 +597,22 @@ process.stdin.on("data", (chunk) => {
   let nl
   while ((nl = buf.indexOf("\\n")) >= 0) {
     const req = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1)
-    process.stdout.write(JSON.stringify(req.fn.startsWith("v:tsl-drt-sync#") ? { error: "unknown declaration " + req.fn } : { fail: "unsupported" }) + "\\n")
+    process.stdout.write((req.fn.startsWith("v:tsl-drt-sync#") ? JSON.stringify({ error: "unknown declaration " + req.fn }) : ${answer}) + "\\n")
   }
 })
 `)
-    const exe = join(dir, "oracle")
+    const exe = join(dir, name)
     writeFileSync(exe, `#!/bin/sh\nexec '${(globalThis as unknown as { process: { execPath: string } }).process.execPath}' '${js}'\n`)
     execFileSync("chmod", ["755", exe])
     return exe
   }
   const KEY = "v:apps/field-path-shape.ts#shapeOf"
-  const run = async (dir: string, extra: string[]): Promise<{ code: number; stdout: string; stderr: string; out: string }> => {
+  const run = async (dir: string, extra: string[], exe: string = failingOracle(dir)): Promise<{ code: number; stdout: string; stderr: string; out: string }> => {
     const out = join(dir, `out-${scratch.length}-${Math.random().toString(36).slice(2)}`)
     const err = vi.spyOn(console, "error").mockImplementation(() => {})
     const log = vi.spyOn(console, "log").mockImplementation(() => {})
     try {
-      const code = await runDrtCommand(["--root", REPO, "--oracle", failingOracle(dir), "--only", KEY, "--cases", "4", "--out", out, ...extra])
+      const code = await runDrtCommand(["--root", REPO, "--oracle", exe, "--only", KEY, "--cases", "4", "--out", out, ...extra])
       return { code, stdout: log.mock.calls.map((c) => c.join(" ")).join("\n"), stderr: err.mock.calls.map((c) => c.join(" ")).join("\n"), out }
     } finally {
       err.mockRestore()
@@ -637,6 +640,30 @@ process.stdin.on("data", (chunk) => {
     expect(drifted.code).toBe(1)
     expect(drifted.stdout).toContain(`drt: OUTSIDE DRIFT ${KEY}: fail:unsupported pinned 0, now 4`)
     expect(drifted.stdout).toMatch(/drt: FAIL/)
+  })
+
+  it("a declaration with more cases stopped early than its pin fails, whatever its counts; with no more it passes, and --full-limits decides (T-P6-408)", async () => {
+    const dir = temp()
+    // An oracle that loops for every case: three have their second try, the other two are cut.
+    const endless = (extra: string[]) => run(dir, ["--timeout", "100", "--cases", "5", ...extra], loopingOracle(dir))
+    const first = await endless([])
+    expect(first.code).toBe(0)
+    const report = JSON.parse(readFileSync(join(first.out, "pr.json"), "utf8"))
+    expect(report.functions[0]).toMatchObject({ key: KEY, outside: { "div?": 5 }, cutShort: 2 })
+    const pinned = (cutShort: number | undefined): string => {
+      const file = join(dir, `cut-${cutShort}.json`)
+      writeFileSync(file, JSON.stringify({ ...report, functions: report.functions.map((f: object) => ({ ...f, cutShort })) }))
+      return file
+    }
+    const [none, fewer, same, full] = [await endless(["--pin", pinned(undefined)]), await endless(["--pin", pinned(1)]), await endless(["--pin", pinned(2)]), await endless(["--pin", pinned(undefined), "--full-limits"])]
+    expect([none.code, fewer.code, same.code, full.code]).toEqual([1, 1, 0, 0])
+    expect(none.stdout).toContain(`drt: PIN NOT DECIDED ${KEY}: 2 case(s) had no end and were stopped early, 0 in the pinned run;`)
+    expect(none.stdout).toContain(`--only ${KEY} --full-limits`)
+    expect(none.stdout).toMatch(/drt: FAIL/)
+    expect(fewer.stdout).toContain(`drt: PIN NOT DECIDED ${KEY}: 2 case(s) had no end and were stopped early, 1 in the pinned run;`)
+    expect(same.stdout).toContain(`drt: pin ${KEY}: 2 case(s) of the pinned run were stopped early (2 now)`)
+    expect(same.stdout).toMatch(/drt: PASS/)
+    expect(full.stdout).not.toContain("PIN NOT DECIDED")
   })
 
   it("a stale pin fails (T-P4-14): a module whose TSIR changed, a new module and a removed one each exit 1, named (STALE PIN)", async () => {
@@ -693,14 +720,14 @@ process.stdin.on("data", (chunk) => {
 
   it("pinLines: the summary, each rise, and why a declaration is unpinned", () => {
     const stale = [{ path: "apps/a.ts", pinned: "a".repeat(64), now: "b".repeat(64) }, { path: "apps/b.ts", pinned: null, now: "c".repeat(64) }, { path: "apps/c.ts", pinned: "d".repeat(64), now: null }]
-    expect(pinLines("p.json", { compared: 2, rises: [{ key: "v:apps/a.ts#f", reason: "fail:unsupported", pinned: 1, now: 3 }], unpinned: [{ key: "v:apps/b.ts#g", why: "not in the pin" }], stale, undecided: [{ key: "v:apps/a.ts#h", pinned: 0, now: 4 }, { key: "v:apps/a.ts#k", pinned: 2, now: 0 }] })).toEqual([
+    expect(pinLines("p.json", { compared: 2, rises: [{ key: "v:apps/a.ts#f", reason: "fail:unsupported", pinned: 1, now: 3 }], unpinned: [{ key: "v:apps/b.ts#g", why: "not in the pin" }], stale, undecided: [{ key: "v:apps/a.ts#h", pinned: 1, now: 4 }], loose: [{ key: "v:apps/a.ts#k", pinned: 2, now: 0 }] })).toEqual([
       "drt: outside pin p.json: 2 declaration(s) held to their pinned outside counts, 1 rise(s), 3 stale module(s), 1 unpinned",
       "drt: OUTSIDE DRIFT v:apps/a.ts#f: fail:unsupported pinned 1, now 3 (a model failure where the pinned run answered; re-pin only for a documented model change: regenerate p.json)",
       "drt: STALE PIN apps/a.ts: its TSIR changed since the pin (pinned aaaaaaaaaaaa, now bbbbbbbbbbbb); its declarations are not held: re-pin in this change (ts-lean drt --profile pr, then commit p.json)",
       "drt: STALE PIN apps/b.ts: a module the pin does not have; its declarations are not held: re-pin in this change (ts-lean drt --profile pr, then commit p.json)",
       "drt: STALE PIN apps/c.ts: the pin has it, the run does not; its declarations are not held: re-pin in this change (ts-lean drt --profile pr, then commit p.json)",
-      "drt: PIN NOT DECIDED v:apps/a.ts#h: 4 case(s) of this run and 0 of the pinned one were stopped early, and one of them might have been outside the model for another reason; run it with --full-limits to decide",
-      "drt: PIN NOT DECIDED v:apps/a.ts#k: 0 case(s) of this run and 2 of the pinned one were stopped early, and one of them might have been outside the model for another reason; run it with --full-limits to decide and pin such a report",
+      "drt: PIN NOT DECIDED v:apps/a.ts#h: 4 case(s) had no end and were stopped early, 1 in the pinned run; one of them might have been outside the model for another reason, so the pin cannot hold. To decide, run it with the options of this run and --only v:apps/a.ts#h --full-limits, which gives every case the full time",
+      "drt: pin v:apps/a.ts#k: 2 case(s) of the pinned run were stopped early (0 now), so a rise of up to 2 is not seen; pin a report made with --full-limits to hold it exactly",
       "drt: unpinned: v:apps/b.ts#g: not in the pin",
     ])
   })

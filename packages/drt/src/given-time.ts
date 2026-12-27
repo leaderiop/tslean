@@ -12,8 +12,9 @@ import * as nodeFs from "node:fs"
 /** The kernel's unit of `utime` and `stime` in `/proc/<pid>/stat` (USER_HZ is 100 on every Linux that Node runs on). */
 const TICK_MS = 10
 
-/** Time (ms) of a process since it started, over ALL its threads: `used` on a processor (threads that have ended
- * included), and `queued`, ready to run while the machine ran something else (threads that live). */
+/** Time (ms) that a process and all its descendants were given since they started, over ALL their threads: `used` on a
+ * processor (with that of threads and of awaited children that have ended), and `queued`, ready to run while the machine
+ * ran something else (threads that live). */
 export interface ProcessTime {
   readonly used: number
   readonly queued: number
@@ -21,37 +22,41 @@ export interface ProcessTime {
 
 const { readFileSync, readdirSync } = nodeFs as unknown as { readFileSync(path: string, encoding: "utf8"): string; readdirSync(path: string): string[] }
 
-/** The processor time (ms) of process `pid`; `null` when the system does not say (no `/proc`, or the process is gone). */
-export function usedMs(pid: number | undefined): number | null {
-  if (pid === undefined) return null
+/** The text of a file of `/proc`, or `null`: the process or thread ended meanwhile, or the kernel keeps no such account. */
+const readProc = (path: string): string | null => {
   try {
-    const stat = readFileSync(`/proc/${pid}/stat`, "utf8")
-    // The name of the program (field 2) is in parentheses and may hold anything; field 3 follows the last one.
-    const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ")
-    const used = (Number(fields[11]) + Number(fields[12])) * TICK_MS
-    return Number.isFinite(used) ? used : null
+    return readFileSync(path, "utf8")
   } catch {
     return null
   }
 }
 
-/** The times of process `pid`; `null` as {@link usedMs}. */
-export function processTime(pid: number | undefined): ProcessTime | null {
-  const used = usedMs(pid)
-  if (used === null) return null
+/** The times of process `pid`; `null` when the system does not say (no `/proc`, or the process is gone). The program that
+ * was started may be a script that leaves the work to another one, so its descendants count with it. A parent is read
+ * before its children: one that ends in between is missing from this reading and in its parent's account at the next, never
+ * counted twice. `proc` is where the system keeps its accounts. */
+export function processTime(pid: number | undefined, proc = "/proc"): ProcessTime | null {
+  const stat = pid === undefined ? null : readProc(`${proc}/${pid}/stat`)
+  if (stat === null) return null
+  // The name of the program (field 2) is in parentheses and may hold anything; field 3 follows the last one. Fields 14 to
+  // 17 are the user and system time of the process and of its awaited children.
+  let used = stat.slice(stat.lastIndexOf(")") + 2).split(" ").slice(11, 15).reduce((sum, ticks) => sum + Number(ticks), 0) * TICK_MS
   let queued = 0
+  let threads: string[] = []
   try {
-    for (const thread of readdirSync(`/proc/${pid}/task`)) {
-      try {
-        queued += Number(readFileSync(`/proc/${pid}/task/${thread}/schedstat`, "utf8").split(" ")[1]) / 1e6
-      } catch {
-        // The thread ended meanwhile, or the kernel keeps no such account: it counts as not queued.
-      }
-    }
+    threads = readdirSync(`${proc}/${pid}/task`)
   } catch {
     // The process ended meanwhile: its exit is on its way.
   }
-  return { used, queued: Number.isFinite(queued) ? queued : 0 }
+  for (const thread of threads) {
+    queued += Number(readProc(`${proc}/${pid}/task/${thread}/schedstat`)?.split(" ")[1] ?? 0) / 1e6
+    for (const child of readProc(`${proc}/${pid}/task/${thread}/children`)?.split(" ") ?? []) {
+      const time = child.trim() === "" ? null : processTime(Number(child), proc)
+      used += time?.used ?? 0
+      queued += time?.queued ?? 0
+    }
+  }
+  return { used, queued }
 }
 
 /** So many cases of one declaration must have the same confirmed verdict of no answer before another is cut short. */

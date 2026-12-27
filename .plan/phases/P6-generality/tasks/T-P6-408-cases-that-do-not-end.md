@@ -3,7 +3,7 @@ id: T-P6-408
 title: "A case that does not end waits 5 s and then 30 s, at every case: five DRT mutants hold a complete run for hours, and a user whose function does not end waits as long"
 phase: P6
 lane: drt
-status: in-progress
+status: review
 owner: obj-O7
 claimed_at: 2026-12-27T15:01Z
 size: M
@@ -61,7 +61,7 @@ A case with no answer waits the limit (5 s) and is tried again on fresh processe
 4. The change of what a verdict means goes to the coordinator before the handoff.
 
 ## Acceptance criteria
-- [ ] Tests, red before: an endless declaration costs a bounded number of full limits; its ending cases are compared; a case that is only slow keeps its verdict; the report counts what was cut short
+- [x] Tests, red before: an endless declaration costs a bounded number of full limits; its ending cases are compared; a case that is only slow keeps its verdict; the report counts what was cut short
 - [x] The five mutants measured before and after, the whole run by calculation
 - [x] `.reports/tsl/drt/pr.json` as step 80 writes it is byte-identical
 - [x] Hand-applied mutants of each new branch are killed
@@ -121,3 +121,24 @@ A case with no answer waits the limit (5 s) and is tried again on fresh processe
 - **PIN NOT DECIDED: the gate passes.** `pinHolds` reads only `rises` and `stale`, and `div?` is exempt. So a case that would be outside for a held reason after more than 0.5 s, and is cut, is no rise: exit 0, with that line and the warning. The committed pin has no such case, so making step 80 fail when a declaration has more cut cases than its pin costs nothing today. For the coordinator to decide.
 - Judged right: the retry loop for plain functions (a short first limit is always followed by 30 s until three are confirmed); several threads, a process that sleeps, one that ends just at the limit; `stuck` is `harness`, for a mutant `error`, which no later run keeps; the shrink (what is shown had no end within 30 s). `--profile pr` with `--jobs` 1, 2 and 4 side by side at a load of about 50: the bytes of `pr.json`, three times. The oracle starts in about 40 ms, so 0.5 s has room for it.
 - Next: obj-O7 repairs 1 to 3 with rows; then only that difference is read.
+
+### 2026-12-27T16:59Z · obj-O7 · in-progress → review
+- Did, by the findings of obj-O7-rev-408 and the coordinator's decision:
+  1. An Effect function whose Node side gives no answer in time while the model calls a port is `timeout/unscripted` (`classifyEffect`, `DivergenceKind`, EL-COMP-009 §8.1). It has its second try, the short limit and the count as every `timeout/…`; this repairs the older fault too. When Node answered (a channel, or a value outside its type), the kind stays `unscripted`; a call of an undeclared operation stays `harness`.
+  2. The 60 s are read from `performance.now()`.
+  3. An oracle behind a script: the time is that of the process and all its descendants (`processTime`, by `/proc/<pid>/task/*/children`), with that of awaited children that ended. So an endless case behind a script is `div?` again and is cut as others. What stays: a command whose work is done by a process it did not start (a container, a service) is a `harness` failure after 60 s, where it was `div?`; its time cannot be seen, and the message and `docs/cli.md` name this cause.
+  4. Decided by the coordinator: `--pin` (step 80) fails on a held declaration with more cut cases than its pin (`PIN NOT DECIDED <id>`, both numbers, `--full-limits`). With no more than the pin, it is held, and a line says up to which rise the pin does not see. A mutant's status reads only the rises, as before.
+- Acceptance:
+  - The DRT tests of drt and cli, `tests/drt-mutation*`, vitest-projects, spread-calls (18 files) → 557 passed, 3 failed: the same three of the base as in the entry above
+  - `drt --profile pr --pin`, `--jobs 1` and `--jobs 4`: the bytes of `.reports/tsl/drt/pr.json`; 142 held, 0 rises
+  - `pnpm -s typecheck:packages` → exit 0
+  - `git merge-tree` with T-P6-405 (e1b2c88c2): no conflict; `tsrunner.ts` is not changed here
+  - `pnpm check`: left to the sentinel
+- Tree: on fcc25970b, not rebased
+- Baseline-only: no
+- Probes: 25 mutants, all killed: the reviewer's surviving ones (first the time since the start of the process), and one for each new guard. Two lived at first (time in the queue as idle: the row stood on its edge; the account of an ended process: no row); a row was corrected and one added. None was called equivalent.
+- Regenerated artifacts: none
+- Flakes: none
+- Deviations: the time of a process is now read with its threads and children at each request, about 32 µs for `tsl-oracle`.
+- Open: the comment of `scripts/check-steps/80-drt-pr.mjs` does not name the new reason to fail; the file is not in `touches`, and the help and the spec say it.
+- Next: read `processTime`, `OracleProcess.judge`, the `unscripted` branch of `classifyEffect` and `outsideDrift`.

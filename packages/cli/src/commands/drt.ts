@@ -205,7 +205,9 @@ Options:
                         pin, EL-COMP-009 §8.6; the check step pins .reports/tsl/drt/pr.json;
                         re-pin by regenerating it); timeouts, crashes and Node stack
                         overflows are not held; a pin whose modules' TSIR is not the
-                        run's (a changed, new or removed module) fails: re-pin
+                        run's (a changed, new or removed module) fails: re-pin. A
+                        declaration with more cases stopped early than the pin has
+                        fails too: --full-limits decides
   --zone <name>         run a program that reads local time in this zone of the matrix
                         (${ZONES.slice(0, 3).join(", ")},
                         ${ZONES.slice(3, 6).join(", ")},
@@ -220,7 +222,7 @@ Options:
 
 Exit codes:
   0  pass: 0 divergences, 0 flaky, 0 harness errors, no outside count above
-     the --pin and the --pin's TSIR is the run's (nightly: the case floor met);
+     the --pin, no more cases stopped early than it has, and its TSIR is the run's (nightly: the case floor met);
      with --zones matrix, in every zone
   1  fail
   2  usage error, a program that reads local time outside UTC with no --zone,
@@ -486,8 +488,9 @@ export function summaryLine(report: DrtReport): string {
   return `drt: ${t.functions} functions, ${t.cases} cases: agree ${t.agree} (ok ${t.ok}, throw ${t.throw}), outside the model ${t.outOfModel} ${JSON.stringify(t.outside)}, divergences ${t.divergences}${runnerFaults === 0 ? "" : ` (+ ${runnerFaults} runner fault(s): module behaviour that belongs to no case, a record beside the counts)`}, flaky ${t.flaky}, harness ${t.harness}${pendingModules === 0 ? "" : ` (${pendingModules} module(s) still hold pending timers past the settle bound: later faults are not observable)`}`
 }
 
-/** The pin holds: no outside count rose and the pin is fresh (its modules' TSIR is the run's, T-P4-14). */
-export const pinHolds = (drift: OutsideDrift): boolean => drift.rises.length === 0 && drift.stale.length === 0
+/** The pin holds: no outside count rose, none may have risen unseen in a case that was cut short (T-P6-408), and the pin
+ * is fresh (its modules' TSIR is the run's, T-P4-14). */
+export const pinHolds = (drift: OutsideDrift): boolean => drift.rises.length === 0 && drift.undecided.length === 0 && drift.stale.length === 0
 
 /** The outside pin's lines (EL-COMP-009 §8.6): what it held, each rise, each stale module, and the declarations it
  * could not hold. */
@@ -498,7 +501,8 @@ export function pinLines(file: string, drift: OutsideDrift): string[] {
     const what = m.pinned === null ? "a module the pin does not have" : m.now === null ? "the pin has it, the run does not" : `its TSIR changed since the pin (pinned ${m.pinned.slice(0, 12)}, now ${m.now.slice(0, 12)})`
     lines.push(`drt: STALE PIN ${m.path}: ${what}; its declarations are not held: re-pin in this change (ts-lean drt --profile pr, then commit ${file})`)
   }
-  for (const u of drift.undecided) lines.push(`drt: PIN NOT DECIDED ${u.key}: ${u.now} case(s) of this run and ${u.pinned} of the pinned one were stopped early, and one of them might have been outside the model for another reason; run it with --full-limits to decide${u.pinned > 0 ? " and pin such a report" : ""}`)
+  for (const u of drift.undecided) lines.push(`drt: PIN NOT DECIDED ${u.key}: ${u.now} case(s) had no end and were stopped early, ${u.pinned} in the pinned run; one of them might have been outside the model for another reason, so the pin cannot hold. To decide, run it with the options of this run and --only ${u.key} --full-limits, which gives every case the full time`)
+  for (const u of drift.loose) lines.push(`drt: pin ${u.key}: ${u.pinned} case(s) of the pinned run were stopped early (${u.now} now), so a rise of up to ${u.pinned} is not seen; pin a report made with --full-limits to hold it exactly`)
   for (const u of drift.unpinned) lines.push(`drt: unpinned: ${u.key}: ${u.why}`)
   return lines
 }

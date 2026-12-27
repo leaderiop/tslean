@@ -432,12 +432,15 @@ export function classifyEffect(fn: DrtFunction & { readonly effect: DrtEffect },
   if (node.k === "other" && node.node.k === "stack") return { bucket: "outside", reason: "node-stack" }
   // 3. The model called a port with an argument list Node did not use: every operation of the script is
   //    argument-checked, so this is a divergence of the port-call arguments (§7.6 Decision 2), whatever Node did.
+  //    A Node side that gave no answer in time told no calls: then the difference is that it has no end.
   if (lean.k === "unscripted") {
     const named = unscriptedCall(lean.call)
     const declared = named !== null && fn.effect.ports.some((p) => p.key === named.key && p.ops.some((o) => o.name === named.op))
     if (!declared) return { bucket: "harness", detail: `the oracle answered unscripted for a call that names no operation of the services record: ${show(lean.call)}` }
+    const called = `the model called ${named!.key}.${named!.op} with ${named!.args}`
+    if (node.k === "other" && node.node.k === "timeout") return { bucket: "divergence", kind: "timeout/unscripted", detail: `Node did not finish within ${node.node.ms} ms, so its port calls are not known; ${called}` }
     const nodeSide = node.k === "ran" ? `Node's run (${node.channel}) made ${node.calls.length} port call(s)` : `Node: ${node.node.k}`
-    return { bucket: "divergence", kind: "unscripted", detail: `the model called ${named!.key}.${named!.op} with ${named!.args} that Node did not; ${nodeSide}` }
+    return { bucket: "divergence", kind: "unscripted", detail: `${called} that Node did not; ${nodeSide}` }
   }
   const lc = leanChannel(lean)!
   const leanValue = (lean as { readonly value: TslValue }).value

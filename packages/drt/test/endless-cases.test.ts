@@ -1,10 +1,11 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { CaseBudget, processTime, usedMs } from "../src/given-time.ts"
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { CaseBudget, processTime } from "../src/given-time.ts"
+import type { ProcessTime } from "../src/given-time.ts"
 import { OracleProcess, functionSeed, generateCases, mergeReports, runDrt } from "../src/run.ts"
 import type { DrtFunction, DrtOptions, DrtReport } from "../src/run.ts"
 
@@ -15,8 +16,8 @@ const LIMIT = 300
 const STR: TsirType = { k: "str" }
 const NUM: TsirType = { k: "num" }
 const codec = valueCodec(typeTable([]))
-/** What a side does with a case: answer, loop for ever, stop its own process, or answer after so many ms of processor time. */
-type Way = "ends" | "endless" | "stops" | number
+/** What a side does with a case: answer, loop for ever, stop or end its own process, or answer after so many ms of processor time. */
+type Way = "ends" | "endless" | "stops" | "dies" | number
 const chmod = chmodSync as unknown as (path: string, mode: number) => void
 
 const quote = (s: string): string => `'${s.replaceAll("'", "'\\''")}'`
@@ -27,9 +28,11 @@ spin() { used; local end=$((u + $1)); while [ $u -lt $end ]; do used; done; }
 ok='{"ok":{"int":"7"}}'
 while IFS= read -r line; do
   case "$line" in
-${ways.filter(([, way]) => way !== "ends").map(([request, way]) => `    ${quote(request)}) ${way === "endless" ? "while :; do :; done" : way === "stops" ? "kill -STOP $$" : `spin ${way}; echo "$ok"`} ;;`).join("\n")}
+${ways.filter(([, way]) => way !== "ends").map(([request, way]) => `    ${quote(request)}) ${way === "endless" ? "while :; do :; done" : way === "stops" ? "kill -STOP $$" : way === "dies" ? "exit 1" : `spin ${way}; echo "$ok"`} ;;`).join("\n")}
     *stops*) kill -STOP $$ ;;
     *sleeps*) sleep 1.5; echo "$ok" ;;
+    *leaves*) sleep 0.6; exit 3 ;;
+    *uses200*) spin 200; echo "$ok" ;;
     *tsl-drt-sync*) f="\${line#*\\"fn\\":\\"}"; echo "{\\"error\\":\\"unknown function \${f%%\\"*}\\"}" ;;
     *) echo "$ok" ;;
   esac
@@ -56,6 +59,8 @@ const fnOf = (module: string): DrtFunction => ({
 interface Plan {
   readonly lean?: readonly Way[]
   readonly node?: readonly Way[]
+  /** What Node does with an input of no case (what the shrinker tries). */
+  readonly others?: number
 }
 /** One module for each plan, with a case for each of its ways: the first seed that draws a different input for each. */
 function options(plans: readonly Plan[], over: Partial<DrtOptions> = {}): DrtOptions {
@@ -72,10 +77,11 @@ function options(plans: readonly Plan[], over: Partial<DrtOptions> = {}): DrtOpt
       const slow = waysOf(plan.node).filter(([, way]) => typeof way === "number").map(([at, way]) => [codec.decode(cases[i]![at]!.args[0]!, STR), way])
       writeFileSync(functions[i]!.modulePath, `const endless = new Set<string>(${JSON.stringify(endless)})
 const slow = new Map<string, number>(${JSON.stringify(slow)})
+const others = ${plan.others ?? 0}
 const used = (): number => { const { user, system } = process.threadCpuUsage(); return (user + system) / 1000 }
 export function f(s: string): number {
   if (endless.has(s)) for (;;) { /* for ever */ }
-  for (const end = slow.has(s) ? used() + slow.get(s)! : 0; used() < end; ) { /* uses the processor */ }
+  for (const end = used() + (slow.get(s) ?? others); used() < end; ) { /* uses the processor */ }
   return 7
 }
 `)
@@ -107,6 +113,18 @@ describe("cases with no end on the Lean side (T-P6-408, EL-COMP-009 §8.5)", () 
     expect(report.functions[0]).not.toHaveProperty("cutShort")
   }, 120000)
 
+  it("the confirmed ones are counted for each verdict: two on each side cut nothing", async () => {
+    const report = await run({ lean: ["endless", "ends", "endless", "ends", "ends"], node: ["ends", "endless", "ends", "endless", "ends"] })
+    expect(report.functions[0]).toMatchObject({ ok: 1, outside: { "div?": 2 }, divergences: 2 })
+    expect(report.functions[0]).not.toHaveProperty("cutShort")
+  }, 120000)
+
+  it("an oracle that ends without an answer is no case without an end: each has its second try", async () => {
+    const report = await run({ lean: ["dies", "dies", "dies", "dies", "ends"] })
+    expect(report.functions[0]).toMatchObject({ ok: 1, outside: { crash: 4 } })
+    expect(report.functions[0]).not.toHaveProperty("cutShort")
+  }, 120000)
+
   it("with `fullLimits` every case has the full time", async () => {
     const report = await run({ lean: ["endless", "endless", "endless", 120, "endless"] }, { fullLimits: true })
     expect(report.functions[0]).toMatchObject({ ok: 1, outside: { "div?": 4 } })
@@ -133,6 +151,14 @@ describe("cases with no end on the Node side (T-P6-408)", () => {
   }, 120000)
 })
 
+describe("the example of a divergence without an end (T-P6-408)", () => {
+  it("a shrunk input that is only slow is not shown: it ends within the full limit", async () => {
+    const report = await run({ node: ["endless"], others: 700 })
+    expect(report.divergences).toHaveLength(1)
+    expect(report.divergences[0]).toMatchObject({ kind: "timeout/ok", status: "confirmed", caseIndex: 0, minimal: null })
+  }, 120000)
+})
+
 describe("CaseBudget: the limits of the cases of a declaration (T-P6-408)", () => {
   const limits = (cut: boolean): number[] => {
     const budget = new CaseBudget(5000, cut)
@@ -149,40 +175,113 @@ describe("CaseBudget: the limits of the cases of a declaration (T-P6-408)", () =
 })
 
 describe("the time of the oracle (T-P6-408)", () => {
-  const ask = async (lines: readonly string[], patienceMs?: number): Promise<{ answers: readonly { k: string }[]; restarts: number }> => {
-    const oracle = new OracleProcess(oracleOf([["endless", "endless"]]), LIMIT, patienceMs)
+  type Clock = (pid: number | undefined) => ProcessTime | null
+  const askOf = async (oracle: OracleProcess, lines: readonly string[], budget?: CaseBudget, budgeted?: number): Promise<{ answers: readonly { k: string }[]; restarts: number }> => {
     try {
-      return { answers: await oracle.ask(lines), restarts: oracle.restarts }
+      return { answers: await oracle.ask(lines, budget, budgeted), restarts: oracle.restarts }
     } finally {
       oracle.close()
     }
   }
+  const ask = (lines: readonly string[], patienceMs?: number, clock?: Clock) => askOf(new OracleProcess(oracleOf([["endless", "endless"]]), LIMIT, patienceMs, clock), lines)
+  afterEach(() => { vi.restoreAllMocks() })
 
   it("is processor time: a request whose process waits longer than the limit on the wall is answered", async () => {
     expect(await ask(["sleeps", "next"])).toMatchObject({ answers: [{ k: "ok" }, { k: "ok" }], restarts: 0 })
+  }, 60000)
+
+  it("is that of the request, not that since the process started", async () => {
+    expect(await ask(["uses200 a", "uses200 b", "uses200 c"])).toMatchObject({ answers: [{ k: "ok" }, { k: "ok" }, { k: "ok" }], restarts: 0 })
   }, 60000)
 
   it("a process that loops has no answer; the next request goes to a new one", async () => {
     expect(await ask(["endless", "next"])).toMatchObject({ answers: [{ k: "timeout", ms: LIMIT }, { k: "ok" }] })
   }, 60000)
 
+  it("a script that starts the oracle: one that loops has no answer, one that is slow is answered", async () => {
+    const { command } = oracleOf([["endless", "endless"]])
+    const wrapper = join(dir, `wrapper-${count++}`)
+    writeFileSync(wrapper, `#!/bin/bash\n${quote(command)}\nexit $?\n`)
+    chmod(wrapper, 0o755)
+    expect(await askOf(new OracleProcess({ command: wrapper, args: [], cwd: dir }, LIMIT, 5000), ["uses200 a", "uses200 b", "sleeps", "endless", "next"]))
+      .toMatchObject({ answers: [{ k: "ok" }, { k: "ok" }, { k: "ok" }, { k: "timeout", ms: LIMIT }, { k: "ok" }], restarts: 1 })
+  }, 60000)
+
   it("a process that stands still is a fault of the machine: a harness failure, never `div?`", async () => {
     expect(await ask(["stops", "next"], 300)).toMatchObject({ answers: [{ k: "stuck", idleMs: 300 }, { k: "ok" }] })
     const report = await run({ lean: ["ends", "stops", "ends"] }, { patienceMs: 300 })
     expect(report.functions[0]).toMatchObject({ ok: 2, outOfModel: 0, harness: 1 })
-    expect(report.harness[0]!.detail).toContain("the oracle process stood still for 300 ms")
+    expect(report.harness[0]!.detail).toContain("the oracle stood still for 300 ms")
+    expect(report.harness[0]!.detail).toContain("has the work done elsewhere")
     expect(report.verdict).toBe("fail")
   }, 60000)
 
-  it("is read over all threads, and is unknown for a process that is not there", () => {
+  it("standing still is measured on a clock that nobody sets: a date that jumps ahead is no fault of the machine", async () => {
+    let jumps = 0
+    const now = Date.now()
+    vi.spyOn(Date, "now").mockImplementation(() => now + 3600000 * ++jumps)
+    expect(await ask(["sleeps", "next"])).toMatchObject({ answers: [{ k: "ok" }, { k: "ok" }], restarts: 0 })
+  }, 60000)
+
+  it("a process that waits for a processor, or uses one slowly, does not stand still", async () => {
+    // Three times slower than the wall, from another start than zero: the limit is reached after 900 ms.
+    const start = performance.now()
+    const slowly = (rest: "queued" | "none"): Clock => () => {
+      const wall = performance.now() - start
+      return { used: 5000 + wall / 3, queued: rest === "queued" ? 7000 + (wall * 2) / 3 : 7000 }
+    }
+    expect((await ask(["stops"], 200, slowly("queued"))).answers).toEqual([{ k: "timeout", ms: LIMIT }])
+    // When the limit passes on the wall it has 200 ms of its 300 left, and stands still for two thirds of the 600 ms after that.
+    expect((await ask(["stops"], 500, slowly("none"))).answers).toEqual([{ k: "timeout", ms: LIMIT }])
+    expect((await ask(["stops"], 100, slowly("none"))).answers).toEqual([{ k: "stuck", idleMs: 100 }])
+  }, 60000)
+
+  it("a system that keeps no account: the limit is time on the wall", async () => {
+    expect((await ask(["stops"], 60000, () => null)).answers).toEqual([{ k: "timeout", ms: LIMIT }])
+  }, 20000)
+
+  it("a process whose account is gone has ended: its exit answers, not the limit", async () => {
+    const accounts: ProcessTime[] = [{ used: 0, queued: 0 }]
+    expect((await ask(["leaves"], 60000, () => accounts.shift() ?? null)).answers).toMatchObject([{ k: "crash", detail: "oracle exited (code 3, signal null)" }])
+  }, 20000)
+
+  it("the request that follows the cases has the full limit, whatever they had", async () => {
+    const budget = new CaseBudget(LIMIT, true)
+    for (let i = 0; i < 3; i += 1) budget.missed()
+    expect(await askOf(new OracleProcess(oracleOf([]), LIMIT), ["uses200 case", "uses200 after"], budget, 1)).toMatchObject({ answers: [{ k: "timeout", ms: 30 }, { k: "ok" }] })
+  }, 60000)
+})
+
+describe("processTime (T-P6-408)", () => {
+  it("adds the user and system time and the waiting of all threads, of awaited children and of every descendant", () => {
+    const proc = join(dir, "proc")
+    // A process: its fields 14 to 17 (ticks of 10 ms), and for each thread its wait (ns) and its children.
+    const process = (pid: number, ticks: readonly number[], threads: readonly { queued: string | null; children: string | null }[]): void => {
+      threads.forEach(({ queued, children }, i) => {
+        const task = join(proc, String(pid), "task", String(pid + i))
+        ;(mkdirSync as unknown as (path: string, options: { recursive: true }) => void)(task, { recursive: true })
+        if (queued !== null) writeFileSync(join(task, "schedstat"), `999000000 ${queued} 5\n`)
+        if (children !== null) writeFileSync(join(task, "children"), children)
+      })
+      writeFileSync(join(proc, String(pid), "stat"), `${pid} (a ) b (c) S 1 2 3 4 5 6 7 8 9 10 ${ticks.join(" ")} 20 0 1 0 99\n`)
+    }
+    process(10, [1, 20, 300, 4000], [{ queued: "1000000", children: "20 " }, { queued: "20000000", children: "30 40 " }])
+    process(20, [50000, 0, 0, 0], [{ queued: "300000000", children: "21 " }])
+    process(21, [0, 600000, 0, 0], [{ queued: "4000000000", children: "" }])
+    // One whose kernel keeps neither account of a thread; 40 has ended since the list was read.
+    process(30, [7000000, 0, 0, 0], [{ queued: null, children: null }])
+    expect(processTime(10, proc)).toEqual({ used: 76543210, queued: 4321 })
+    expect(processTime(40, proc)).toBeNull()
+    expect(processTime(undefined, proc)).toBeNull()
+  })
+
+  it("reads the accounts of this system", () => {
     const { pid } = (globalThis as unknown as { process: { pid: number } }).process
-    const before = usedMs(pid)!
-    const until = Date.now() + 120
-    while (Date.now() < until) { /* uses the processor */ }
+    const before = processTime(pid)!
+    const until = performance.now() + 120
+    while (performance.now() < until) { /* uses the processor */ }
     const after = processTime(pid)!
-    expect(after.used).toBeGreaterThan(before)
-    expect(after.queued).toBeGreaterThanOrEqual(0)
-    expect(usedMs(undefined)).toBeNull()
+    expect(after.used + after.queued).toBeGreaterThan(before.used + before.queued)
     expect(processTime(2 ** 30)).toBeNull()
   })
 })

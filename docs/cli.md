@@ -232,7 +232,14 @@ A function that does not end is tried with the timeout (5 s) and then with six
 times as much. After three cases of one function had no end, its other cases get
 a tenth of the timeout, and those that still have no answer are counted as
 having no end without a second try. A `drt: warning:` line says how many
-(`cutShort` in the report). `--full-limits` gives every case the full time.
+(`cutShort` in the report). `--full-limits` gives every case the full time. With
+`--pin` the run fails when a function has more such cases than the pinned report,
+because a model failure could be hidden in one of them.
+
+The timeout of the Lean side is processor time of the oracle and of every
+process it starts, so `--oracle` may name a script. An oracle that has its work
+done elsewhere (a container, a service) shows no processor time: a case without
+an answer then ends the wait after 60 s, as a harness failure that says so.
 
 ## `ts-lean report`: the combined per-property claims report
 

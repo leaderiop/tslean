@@ -11,7 +11,7 @@ import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { DEFAULT_PATIENCE_MS, DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import { CLOCK_READ, classify, parseLeanLine, recordClassPaths, stuckText, undeclaredFields, verdictLabel } from "./compare.ts"
-import { CONFIRMED_ENDLESS, CaseBudget, processTime, shortLimit, usedMs } from "./given-time.ts"
+import { CONFIRMED_ENDLESS, CaseBudget, processTime, shortLimit } from "./given-time.ts"
 import type { ProcessTime } from "./given-time.ts"
 import { helperEnded, helperStarted } from "./helper-watch.ts"
 import { openDifferentialProbe, patienceOf } from "./probe.ts"
@@ -382,12 +382,12 @@ interface Pending {
   readonly budget?: CaseBudget
 }
 
-/** The time of the head request: its limit, the processor time of the process when it began (`null`: the system does not
+/** The time of the head request: its limit, the time of the process when it began (`null`: the system does not
  * say), and what the process had when the limit first passed on the wall with time left: from there on it may stand still. */
 interface Watch {
   readonly limit: number
-  readonly base: number | null
-  late: { readonly at: number; readonly time: ProcessTime | null } | null
+  readonly base: ProcessTime | null
+  late: { readonly at: number; readonly time: ProcessTime } | null
 }
 /** The least wait (ms) before the time of the process is read again. */
 const RECHECK_MS = 10
@@ -402,7 +402,8 @@ export const oracleStartFailure = (answer: LeanAnswer): string | null => (answer
 /** A long-lived `tsl-oracle` process answering pipelined requests in order.
  * A request at the head of the queue that has used its limit of processor time
  * (`timeoutMs`, or what its `CaseBudget` says) with no answer is `div?`. The time
- * is that of all threads of the process, so a busy machine takes nothing from it
+ * is that of all threads of the process and of its descendants (the command may be
+ * a script that starts the oracle), so a busy machine takes nothing from it
  * (T-P6-408); a system that does not tell it (no `/proc`) leaves the clock on the
  * wall. A process that stands still for `patienceMs` is `stuck`, a fault of the
  * machine. A process that exits with requests pending answers the
@@ -424,11 +425,14 @@ export class OracleProcess {
   private readonly spec: OracleCommand
   private readonly timeoutMs: number
   private readonly patienceMs: number
+  /** Reads the time of the process. */
+  private readonly clock: (pid: number | undefined) => ProcessTime | null
   /** The request whose time is measured; a new one for each head. */
   private watch: Watch | null = null
 
-  constructor(spec: OracleCommand, timeoutMs: number, patienceMs: number = DEFAULT_PATIENCE_MS) {
+  constructor(spec: OracleCommand, timeoutMs: number, patienceMs: number = DEFAULT_PATIENCE_MS, clock: (pid: number | undefined) => ProcessTime | null = processTime) {
     this.spec = spec
+    this.clock = clock
     this.timeoutMs = timeoutMs
     this.patienceMs = patienceMs
   }
@@ -481,7 +485,7 @@ export class OracleProcess {
     this.clearTimer()
     const head = this.queue[0]
     if (head === undefined) return
-    const watch: Watch = { limit: head.budget?.next() ?? this.timeoutMs, base: usedMs(this.child?.pid), late: null }
+    const watch: Watch = { limit: head.budget?.next() ?? this.timeoutMs, base: this.clock(this.child?.pid), late: null }
     this.watch = watch
     this.timer = setTimeout(() => this.judge(watch), watch.limit)
   }
@@ -497,17 +501,18 @@ export class OracleProcess {
   private judge(watch: Watch): void {
     this.timer = setTimeout(() => {
       if (watch !== this.watch) return
-      const now = watch.base === null ? null : processTime(this.child?.pid)
-      // No account of the process: the clock on the wall is the limit (an ended process is answered by its exit).
-      const left = watch.base === null ? 0 : watch.limit - ((now?.used ?? watch.base) - watch.base)
-      if (left <= 0) {
+      // An ended process has no account any more; its exit answers.
+      const now = watch.base === null ? null : this.clock(this.child?.pid) ?? watch.base
+      const left = now === null ? 0 : watch.limit - (now.used - watch.base!.used)
+      // No account from the beginning: the clock on the wall is the limit.
+      if (now === null || left <= 0) {
         this.queue[0]?.budget?.missed()
         this.fault({ k: "timeout", ms: watch.limit })
         return
       }
-      watch.late ??= { at: Date.now(), time: now }
-      const since = Date.now() - watch.late.at
-      const idle = since - ((now?.used ?? 0) - (watch.late.time?.used ?? 0)) - ((now?.queued ?? 0) - (watch.late.time?.queued ?? 0))
+      watch.late ??= { at: performance.now(), time: now }
+      const since = performance.now() - watch.late.at
+      const idle = since - (now.used - watch.late.time.used) - (now.queued - watch.late.time.queued)
       if (idle >= this.patienceMs) this.fault({ k: "stuck", idleMs: this.patienceMs })
       else this.timer = setTimeout(() => this.judge(watch), Math.max(RECHECK_MS, Math.min(left, this.patienceMs - idle)))
     }, 0)
@@ -1695,17 +1700,28 @@ export interface StaleModule {
   readonly now: string | null
 }
 
+/** One declaration's cases that were cut short (T-P6-408): in the pin, and now. */
+export interface CutCases {
+  readonly key: string
+  readonly pinned: number
+  readonly now: number
+}
+
 /** A run's outside counts against its pin: `compared` declarations were held to their pinned counts, `rises` are the
  * counts above them (in report order, then by reason), `unpinned` the declarations of the run the pin cannot speak for,
- * `stale` the modules whose TSIR the pin does not hold (sorted by path). A rise and a stale module each fail the gate. */
+ * `stale` the modules whose TSIR the pin does not hold (sorted by path). A rise, a stale module and a declaration in
+ * `undecided` each fail the gate. */
 export interface OutsideDrift {
   readonly compared: number
   readonly rises: readonly OutsideRise[]
   readonly unpinned: readonly { readonly key: string; readonly why: string }[]
   readonly stale: readonly StaleModule[]
-  /** The held declarations with cases that were cut short, in the pin or now (T-P6-408): such a case might have had an answer
-   * outside the model, so the counts of the declaration are held up to that many cases. */
-  readonly undecided: readonly { readonly key: string; readonly pinned: number; readonly now: number }[]
+  /** The held declarations with more cases that were cut short than their pin has (T-P6-408): such a case might have had an
+   * answer outside the model, so a rise may be hidden there. */
+  readonly undecided: readonly CutCases[]
+  /** The held declarations whose pin has cases that were cut short, no fewer than now: one of them may be a case of the
+   * higher count, so a rise up to that many cases is none. */
+  readonly loose: readonly CutCases[]
 }
 
 /** EL-COMP-009 §8.6, the outside pin: a translation defect whose only effect is a model failure where the translator
@@ -1719,7 +1735,7 @@ export interface OutsideDrift {
  * corpus TSIR re-pins in the same change instead of leaving its declarations unpinned for every later change. (The
  * `modules` are the corpus scope whatever `--only` selects, §8.6, so `--only` never makes a pin stale.) The
  * {@link OUTSIDE_PIN_EXEMPT} reasons are not held. A case that was cut short in the pinned run may be one of the higher count
- * now, so a rise is one above both together, and every declaration with such cases is named in `undecided`. A pin of other run parameters is refused (the string says why). */
+ * now, so a rise is one above both together (`loose`); a declaration with more such cases than the pin has is `undecided`. A pin of other run parameters is refused (the string says why). */
 export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | string {
   if (pin.format !== "tsl-drt-report/1") return "the pin is not a tsl-drt-report/1 report"
   for (const field of ["profile", "seed", "casesPerFunction", "timeoutMs"] as const) {
@@ -1732,7 +1748,8 @@ export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | 
   const pinned = new Map(pin.functions.map((f) => [f.key, f] as const))
   const rises: OutsideRise[] = []
   const unpinned: { key: string; why: string }[] = []
-  const undecided: { key: string; pinned: number; now: number }[] = []
+  const undecided: CutCases[] = []
+  const loose: CutCases[] = []
   let compared = 0
   for (const f of report.functions) {
     const p = pinned.get(f.key)
@@ -1743,11 +1760,13 @@ export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | 
     else if (p.cases !== f.cases) unpinned.push({ key: f.key, why: `${p.cases} cases in the pin, ${f.cases} now` })
     else {
       compared += 1
-      if ((p.cutShort ?? 0) + (f.cutShort ?? 0) > 0) undecided.push({ key: f.key, pinned: p.cutShort ?? 0, now: f.cutShort ?? 0 })
+      const cut: CutCases = { key: f.key, pinned: p.cutShort ?? 0, now: f.cutShort ?? 0 }
+      if (cut.now > cut.pinned) undecided.push(cut)
+      else if (cut.pinned > 0) loose.push(cut)
       for (const reason of Object.keys(f.outside).sort()) {
         const now = f.outside[reason]!
         const before = p.outside[reason] ?? 0
-        if (!OUTSIDE_PIN_EXEMPT.has(reason) && now > before + (p.cutShort ?? 0)) rises.push({ key: f.key, reason, pinned: before, now })
+        if (!OUTSIDE_PIN_EXEMPT.has(reason) && now > before + cut.pinned) rises.push({ key: f.key, reason, pinned: before, now })
       }
     }
   }
@@ -1757,7 +1776,7 @@ export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | 
     const now = hash.get(path) ?? null
     if (before !== now) stale.push({ path, pinned: before, now })
   }
-  return { compared, rises, unpinned, stale, undecided }
+  return { compared, rises, unpinned, stale, undecided, loose }
 }
 
 /** The one-line label of a verdict (re-exported for the CLI table). */
