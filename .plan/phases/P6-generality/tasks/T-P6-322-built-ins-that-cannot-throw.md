@@ -11,6 +11,7 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - ".reports/tsl/drt/mutation.json"
   - ".reports/tsl/verify/report.json"
   - "packages/cli/test/fixtures/lean/project-external-hypothesis.scenario.json"
   - "proof/TsLeanProofs/IterativeRoleNames.lean"
