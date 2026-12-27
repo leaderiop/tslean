@@ -106,6 +106,15 @@ describe("a PROVEN theorem about a function that was never compared says so (tsl
     expect(renderSummary(doc).filter((l) => l.includes(NOT_COMPARED_BOUNDARY))).toEqual([expect.stringContaining("1 PROVEN theorem(s) are about a function that was never compared with Node")])
   })
 
+  it("a theorem that is not PROVEN has the boundary too, and is not counted among the PROVEN ones", () => {
+    const doc = withTheorem("v:b.ts#h", (w) => {
+      Object.assign(w.verify.theorems.at(-1), { status: "UNPROVEN", axioms: ["sorryAx"] })
+      w.verify.declarations.find((d: any) => d.id === "v:b.ts#h").theorems[0].status = "UNPROVEN"
+    })
+    expect(theoremOf(doc, "v:b.ts#h")).toMatchObject({ headline: { level: "UNPROVEN" }, boundaries: [NOT_COMPARED_BOUNDARY] })
+    expect(renderSummary(doc).filter((l) => l.includes(NOT_COMPARED_BOUNDARY))).toEqual([])
+  })
+
   it("a function that a compared one calls carries none, and verify's own judgement is replaced", () => {
     const stale = (w: World): void => void (w.verify.theorems.at(-1).boundaries = [NOT_COMPARED_BOUNDARY])
     const called = withTheorem("v:b.ts#h", (w) => {
