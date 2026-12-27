@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 208 |
-| `claimed` | 21 |
+| `claimed` | 20 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 0 |
-| `done` | 658 |
+| `done` | 659 |
 | `dropped` | 20 |
 | **total** | **922** |
 
@@ -861,7 +861,7 @@ Sizes: S = 417, M = 363, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-385](phases/P6-generality/tasks/T-P6-385-gate-of-the-recorded-tsir.md) | The pre-merge gate names the freshness test of the recorded TSIR | process | S | ★ | T-P6-363, T-P6-376 |  | `todo` | — |
 | [T-P6-386](phases/P6-generality/tasks/T-P6-386-empty-list-as-an-argument.md) | A literal with an empty list as the argument of `push`, `unshift` or `Map.set` is refused TSL-E305 | front | S |  | T-P6-263 |  | `todo` | — |
 | [T-P6-387](phases/P6-generality/tasks/T-P6-387-paths-base-in-the-content-hash.md) | The content hash of a program with `paths` depends on where the checkout is | front | S |  | T-P6-326 |  | `todo` | — |
-| [T-P6-388](phases/P6-generality/tasks/T-P6-388-claimed-tags-once.md) | `claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end | translate | S | ★ | T-P6-360 |  | `claimed` | obj-O7 |
+| [T-P6-388](phases/P6-generality/tasks/T-P6-388-claimed-tags-once.md) | `claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end | translate | S | ★ | T-P6-360 |  | `done` | obj-O7 |
 | [T-P6-389](phases/P6-generality/tasks/T-P6-389-checker-memory-setting.md) | Start the TypeScript checker with a setting that spends less processor time on memory cleaning | front | S | ★ | T-P6-326 |  | `done` | wf201-impl-T-P6-389 |
 | [T-P6-390](phases/P6-generality/tasks/T-P6-390-compare-outputs-tool.md) | One shared tool that compares the output of every program before and after a change | process | M | ★ | — |  | `done` | wf199-impl-T-P6-390 |
 | [T-P6-391](phases/P6-generality/tasks/T-P6-391-helpers-end-with-their-parent.md) | A helper program never outlives the test or command that started it | drt | M | ★ | — |  | `done` | wf199-impl-T-P6-391 |
