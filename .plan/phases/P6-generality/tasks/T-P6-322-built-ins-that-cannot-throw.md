@@ -11,6 +11,7 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "packages/translate/src/program.ts"
   - "packages/translate/test/unknown-holder-loop.test.ts"
   - "packages/translate/test/taken-nilable-elements.test.ts"
   - "packages/translate/test/splice-rebinding.test.ts"
