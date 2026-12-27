@@ -3,7 +3,7 @@ id: T-P6-360
 title: "Split `translate/src/expr.ts` (4,350 lines) into one module per kind of expression, without changing one byte of output"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-27T00:50Z
 size: L
@@ -99,7 +99,7 @@ ccr: CCR-EL-427
 - [x] Every guard test and script that names the old file by path covers every new module: put a forbidden line in one new module and see the guard fail
 - [x] No new file above about 1,000 lines and no function above about 150
 - [x] The handoff has a table: old function → new module, for every exported name and every case. The orchestrator re-points the open tasks with it
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -208,3 +208,26 @@ ccr: CCR-EL-427
   4. The hub entry of §8.1 is not removed here: the list changes only by a plan commit, and `check-plan` refuses the `hub_exclusive` of an active task that names no hub. The change is ready and tested with this task at `done` (`tests/check-plan.test.ts` 255 passed): `git apply /home/yopu/.local/state/tslean-drafts/split-360/hub-after-merge.patch`.
 - Open: comments elsewhere in `packages/translate` still say `expr.ts#name` for names that are now in a module (`held-types.ts`, `convert.ts`, `model-run/**`, tests). Those files are outside the touches; the table resolves each.
 - Next: a task that edits a kind takes its module from the first table, and `emit.ts` only for a new kind.
+
+### 2026-12-27T01:22Z · obj-O2-rev-360 · review → done
+- Did: independent review; approved and merged. One repair (below); no change of `packages/translate/src`.
+- That it is a move (a script of my own over the syntax trees, not the implementer's): 240 of the 242 top-level statements of the old file are in a module with the same text; the other two are `emitExprInner` (taken apart) and `typeofUnionEquality` (one comment). 20 of the 24 arms of the switch are the same lines in the same order: 18 as functions, `yieldStar` and `default` as they were. `index`, `spreadMerge` and `rel` called their function before too. Of `field`, only the line `if (chained !== undefined) {` is not found in order: it is now the call of `emitChainedField`. Every imported name comes from the same module as before; no name is defined twice, so there is one `constLocalIndex` and one `flatChains`. The entry exports the same 36 names. Inside `expr/`, no cycle is left when the edges to `emit.ts` are taken away; no module imports `expr.ts`.
+- The table: all 242 names and all cases checked by script against the modules, none wrong, none missing.
+- Repair: check-step 65 was red. The first test of "the unwrap has one home" had a new title, and `stryker.config.skip.json` names it by the old one. The title is back (it is still true: `case "call"` is `emitCall`), with a comment that says who reads it.
+- Acceptance and gate (rebased onto 003f776b4):
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4,849 passed in 344 files (record 1fda715369d08395); `main` moved after it by plan commits only
+  - the static steps of §9.2 rule 3 → exit 3 (its pass), 17 steps ok
+  - `npx vitest run tests/*guard*.test.ts packages/*/test/*guard*.test.ts` with `spread-calls`, `t-p5-08-adapter-boundary`, `mutation-scope` → exit 0, 291 passed
+  - `npx vitest run packages/cli/test/scale-bound.test.ts packages/cli/test/pipeline.test.ts` → exit 0, 71 passed; the report digest of `verify.test.ts` → exit 0
+  - `npx vitest run tests/test-tree-purity.test.ts tests/unsound-programs-open-tasks.test.ts`, at status `done` → exit 0, Tests 38 passed (38)
+  - `pnpm typecheck:packages`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `tsl-census --corpus generality --check`, `check-plan`, `check-plan --touches-diff T-P6-360`, `check-registries`, `check-links`, `check-ccr` → exit 0
+  - `node scripts/compare-outputs.mjs --package translate` → `0 of 615 programs changed; before 0 run, 615 from the store; after 615 run, 0 from the store` (run anew: a comment changed the key). The "before" side is a checkout of affa3ba4d with its own packages, and the tool refuses code from outside the key. Control: another name for a bound variable in `expr/field.ts` changes 51 of 615.
+  - `pnpm check`: deferred to the sentinel (§9.2). The recorded TSIR needs no check: no front-end change.
+- Baseline-only: not measured (no full run).
+- Probes: planted, each red and naming the module: `translate-form-guard` (`held.ts`), `builtin-facts-guard` (`tags.ts`), `declaration-lens-guard` (`narrowing.ts`), `id-grammar-guard` (`type-relations.ts`), adapter boundary (`logic.ts` a code, `eq.ts` an import), `conversion-point-guard` R1 (`object.ts`), R2 (`tuple.ts`, and a second call in `emit.ts` and `landing.ts`), R3 (`index-read.ts`), import (`cond.ts`), `call-callee-guard` (`lambda.ts`, and a second call in `call.ts`), `core-name-guard` (`optional-chain.ts`), `walk-guard` (`iteration.ts`), `spread-calls` (`conditions.ts`), `check-builtin-ids` (`claims.ts`), `check-lean-seam` (`str-concat.ts`), `codec-block` (`truthiness.ts`), `funs` (`rebinding.ts`), `module-load-order` (`not.ts`, a read before its definition). The arm `typeTest` taken out of the dispatch → TS2345.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: this entry.
+- Deviations: none of my own; the implementer's four are accepted.
+- Open: none.
+- Next: the hub entry of §8.1 goes in a plan commit after the merge.
