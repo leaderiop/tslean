@@ -3,9 +3,9 @@ id: T-P6-392
 title: "One shared runner for hand-made mutants that keeps the test process warm"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf199-impl-T-P6-392
+claimed_at: 2026-12-27T01:24Z
 size: M
 priority: critical-path
 depends_on: []
@@ -13,7 +13,6 @@ human_gate: null
 touches:
   - "scripts/hand-mutants.mjs"
   - "tests/hand-mutants.test.ts"
-  - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
 evidence: []
