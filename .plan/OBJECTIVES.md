@@ -198,6 +198,7 @@ Found on the way (one line each: the program, what happens, what should happen):
 - `Object.entries({ x: r }).length` with a record `r` gives Lean text that does not elaborate, on main too.
 - A recursive function of some 100 statements with loops and `try` (2 of 800 random ones of T-P6-358) is emitted, and Lean stops the proof that it is monotone at `maxHeartbeats`, with its own `monotonicity` too; with 20 times the budget it is accepted. It should be accepted, or refused by its size.
 - `export const K = { x: 1 }`, `export const read = () => K.x`, `export const w = (o: { x: number }): void => { o.x = 2 }`: `w` is refused (TSL-E314) and `read` is extracted as 1, on main too. Code outside the program that calls `w(K)` makes `read()` 2. Such a client should be excluded by a stated assumption, or `K` doubted.
+- `function app<F extends (a: number) => number>(f: F): number { return f(1) }` at `F = () => number`: the call is emitted as `f` without the unit argument, and Lean rejects the module. It should be `f ()` (review of T-P6-303; the same on 154605e05).
 
 ## O7 — No slow programs
 

@@ -11,20 +11,24 @@ priority: critical-path
 depends_on: [T-P6-277, T-P6-297]
 human_gate: null
 touches:
+  - "fixtures/README.md"
   - "packages/front/src/ownership/exact.ts"
-  - "packages/front/test/marked-optional-at-open-union.test.ts"
   - "packages/front/test/fixtures/marked-optional-at-open-union/**"
+  - "packages/front/test/marked-optional-at-open-union.test.ts"
   - "packages/front/test/nil-key-at-open-union.test.ts"
-  - "packages/translate/test/marked-optional-at-open-union.test.ts"
+  - "packages/translate/test/callback-built-list.test.ts"
+  - "packages/translate/test/fixtures/callback-built-list/externals.ts"
+  - "packages/translate/test/fixtures/callback-built-list/input.ts"
+  - "packages/translate/test/fixtures/callback-built-list/refused.ts"
   - "packages/translate/test/fixtures/marked-optional-at-open-union/**"
-  - "packages/translate/test/recorded/**"
   - "packages/translate/test/fixtures/unsound-programs/expected-failures.json"
   - "packages/translate/test/fixtures/unsound-programs/src/s03.ts"
-  - "vitest.config.ts"
+  - "packages/translate/test/marked-optional-at-open-union.test.ts"
+  - "packages/translate/test/recorded/**"
+  - "spec/README.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
-  - "spec/README.md"
-  - "fixtures/README.md"
+  - "vitest.config.ts"
 kpis: [TSL-S2, TSL-C3]
 adrs: []
 evidence: []
