@@ -55,12 +55,12 @@ describe("T-P6-294 a write of restricted storage (TSL-E313)", () => {
   })
 
   it.each(Object.entries(CONSERVATIVE))("refuses %s, which completes in Node: the rule does not depend on which write it is", (name, value) => {
-    expect(node[name]!()).toEqual(value)
+    expect(node[name]!()).toStrictEqual(value)
     expect(outcome(name)).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
   })
 
   it.each(Object.entries(ACCEPTED))("extracts %s, which completes in Node", (name, [args, value]) => {
-    expect(node[name]!(...args)).toEqual(value)
+    expect(node[name]!(...args)).toStrictEqual(value)
     expect(outcome(name)).toMatchObject({ status: "extracted", codes: [] })
   })
 

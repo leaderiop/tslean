@@ -5,10 +5,11 @@ import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { atKnownVoids } from "../src/void-values.ts"
-import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
+import { ENDS, endGuard, inWords, leanTerm, resultGuard } from "./support/value-printer.ts"
 
 /** T-BLT-12: a method call on the value of an optional chain (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`)
  * is the plain call mapped over the chain's `Option`, inside the `some` branch: the arguments are evaluated only when
@@ -30,7 +31,7 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
-  /** `"error"`: Lean must NOT produce `.ok` (the Node value is not compared): the model fails where Node does not. */
+  /** `"error"`: the model fails, whatever Node does (its value is not compared). */
   readonly lean?: "error"
 }
 
@@ -79,7 +80,7 @@ const ROWS: readonly Row[] = [
   { fn: "guarded", args: [undefined, -1] },
   { fn: "guarded", args: [{ a: [1] }, 0] },
   { fn: "guarded", args: [{ a: [2] }, 1] },
-  { fn: "guarded", args: [{ a: [1] }, -1] },
+  { fn: "guarded", args: [{ a: [1] }, -1], lean: "error" },
   // The same with an argument the model fails on (`x + 0.5` is not an integer) where Node does not: absent, it never
   // runs (`some (.ok none)`); present and on a plain receiver it does run, so the absent row cannot pass vacuously.
   { fn: "lazyArg", args: [undefined, 3] },
@@ -114,53 +115,12 @@ async function fixture(rel: string = REL): Promise<TsirModule> {
   return program.modules.find((m) => m.path === rel) as TsirModule
 }
 
-/** The Lean term of a JavaScript value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int ${(v as number) < 0 ? `(${v})` : v})`
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "bool":
-      return v ? "true" : "false"
-    case "void":
-    case "undef":
-      return "()"
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "option":
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
-    case "map":
-      return [...(v as Map<string, unknown>)].reduce((m, [k, x]) => `(TsLean.JsMap.set ${m} (TsLean.JsKey.str ${term(k, { k: "str" }, mod)}) ${term(x, type.value, mod)})`, "TsLean.JsMap.empty")
-    case "set": {
-      const key = type.elem.k === "num" ? "num" : "str"
-      return [...(v as Set<unknown>)].reduce<string>((s, k) => `(TsLean.JsSet.add ${s} (TsLean.JsKey.${key} ${term(k, type.elem, mod)}))`, "TsLean.JsSet.empty")
-    }
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl === undefined || decl.k !== "record") throw new Error(`not a record: ${type.decl}`)
-      const record = v as Record<string, unknown>
-      const fields = decl.fields.map((f) => `${f.name} := ${f.optional && f.type.k !== "option" ? term(record[f.name], { k: "option", some: f.type, none: "undef" }, mod) : term(record[f.name], f.type, mod)}`)
-      return `({ ${fields.join(", ")} } : ${declName(type.decl, "record")})`
-    }
-    default:
-      throw new Error(`no Lean term at ${type.k}`)
-  }
-}
-
-function resultTerm(row: Row, v: unknown, mod: TsirModule): string {
-  const fn = mod.functions.find((f) => f.name === row.fn)!
-  return term(v, fn.result, mod)
-}
-
 function guardFor(row: Row, node: { readonly value?: unknown; readonly threw: boolean }, mod: TsirModule, generic: ReadonlySet<string>): string {
   const fn = mod.functions.find((f) => f.name === row.fn)!
-  const params = fn.params.map((p, i) => term(row.args[i], p.type, mod))
-  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${params.join(" ")})`
-  const head = `-- ${row.fn}(${row.args.map((a) => (a instanceof Map || a instanceof Set ? `${a.constructor.name}(${JSON.stringify([...a])})` : (JSON.stringify(a) ?? "undefined"))).join(", ")}) — Node: ${node.threw ? "throws" : (JSON.stringify(node.value) ?? "undefined")}`
-  if (row.lean === "error") return `${head} (Lean must not be .ok)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
-  if (node.threw) return `${head}\n#guard (match ${call}.run with | some (.error _) => true | _ => false)`
-  return `${head}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${resultTerm(row, node.value, mod)}) | _ => false)`
+  const call = `${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${fn.params.map((p, i) => leanTerm(row.args[i], p.type, mod)).join(" ")}`
+  const head = `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${node.threw ? "throws" : inWords(node.value)}`
+  if (row.lean === "error") return `${head} (the model fails)\n${endGuard(call, ENDS.modelFails())}`
+  return `${head}\n${node.threw ? endGuard(call, ENDS.throws()) : resultGuard(call, node.value, fn.result, mod)}`
 }
 
 /** The functions whose error type is generic (`{ε : Type}`): called at `Empty`. A function that calls an external, or
@@ -264,7 +224,7 @@ describe("method calls on an optional chain, in the real Lean compiler against f
     const externals = collectExternalSignatures(atKnownVoids([mod])).map(standIn)
     const mapped = mod.functions.find((f) => f.name === "mapped")!
     // `mapped({a: [1]})` is `some [2]`, not `none`.
-    const wrong = `#guard (match (mapped (ε := Empty) ${term({ a: [1] }, mapped.params[0]!.type, mod)}).run with | some (.ok v) => decide (v = none) | _ => false)`
+    const wrong = `#guard (match (mapped (ε := Empty) ${leanTerm({ a: [1] }, mapped.params[0]!.type, mod)}).run with | some (.ok v) => decide (v = none) | _ => false)`
     const text = [withoutOpaques(mod), `namespace TsLeanCorpus.External`, ...externals, `end TsLeanCorpus.External`, moduleText(mod).join("\n"), `open ${namespacePrefix(REL)}`, wrong].join("\n")
     const result = await lean(text)
     expectRejected(result, FALSE_GUARD)
@@ -558,7 +518,7 @@ describe("calls on an optional chain's payload are libCalls with rows, in the re
     const externals = collectExternalSignatures(atKnownVoids([mod])).map(standIn)
     const fn = mod.functions.find((f) => f.name === "reduceOpt")!
     // `reduceOpt({a: [1, 2, 3]})` is `some 6`, not `none`.
-    const wrong = `#guard (match (reduceOpt (ε := Empty) ${term(A1, fn.params[0]!.type, mod)}).run with | some (.ok v) => decide (v = none) | _ => false)`
+    const wrong = `#guard (match (reduceOpt (ε := Empty) ${leanTerm(A1, fn.params[0]!.type, mod)}).run with | some (.ok v) => decide (v = none) | _ => false)`
     const text = [withoutOpaques(mod), `namespace TsLeanCorpus.External`, ...externals, `end TsLeanCorpus.External`, moduleText(mod).join("\n"), `open ${namespacePrefix(BROAD)}`, wrong].join("\n")
     const result = await lean(text)
     expectRejected(result, FALSE_GUARD)

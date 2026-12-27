@@ -32,7 +32,7 @@ describe("a builder restricted as it is returned (T-P6-299)", () => {
 
   it.each(Object.entries(COMPLETES))("%s is refused TSL-E313, though Node completes", async (name, [args, value]) => {
     expect(await codes(name)).toEqual(["TSL-E313"])
-    expect((await inNode(name))(...args)).toEqual(value)
+    expect((await inNode(name))(...args)).toStrictEqual(value)
   })
 
   it("a `finally` that only reads the builder is no write of it, and the call before the return throws nothing (T-P6-322)", async () => {

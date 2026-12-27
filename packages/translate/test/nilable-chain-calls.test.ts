@@ -1,18 +1,17 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { isDateValueType } from "@ts-lean/tsir/builtins"
+import type { TsirModule, TsirTypeDecl } from "@ts-lean/tsir"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { atKnownVoids } from "../src/void-values.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
-import { typeofCtorName } from "../src/typeof-unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard, inWords, leanTerm, resultGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -53,7 +52,7 @@ const ROWS: readonly Row[] = [
   ...over(["found"], [...NILS, [1, 5], [1]], 3),
   ...[0, 1, 9].flatMap((i) => over(["joined"], [...NILS, [undefined, 4]], i)),
   ...over(["kept"], [...NILS, [], [undefined, 4, undefined, 5]]),
-  // `repeat(-1)` throws a RangeError in both runs, only when the receiver is present.
+  // `repeat(-1)` throws a RangeError in Node and its stand-in fails the model, only when the receiver is present.
   ...over(["lazyExternal"], [...NILS, "a"], "a"),
   ...over(["each"], [...NILS, [1, 2]], 1),
   ...[true, false].flatMap((c) => over(["bound"], [...NILS, ...DATES], c)),
@@ -70,51 +69,6 @@ interface Emitted {
   readonly mod: TsirModule
   readonly text: string
   readonly names: LeanNames
-}
-
-/** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, e: Emitted): string {
-  if (isDateValueType(type)) {
-    const t = (v as Date).getTime()
-    return Number.isNaN(t) ? "TsLean.JsDate.nanCell" : `(TsLean.JsDate.cellOfInt ${t})`
-  }
-  switch (type.k) {
-    case "num":
-      return Number.isNaN(v) ? "TsLean.JsNum.nan" : `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "void":
-    case "undef":
-      return "()"
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, e)).join(", ")}]`
-    case "tuple":
-      return `(${type.elems.map((t, i) => term((v as unknown[])[i], t, e)).join(", ")})`
-    case "map":
-      return [...(v as Map<string, unknown>)].reduce((m, [k, x]) => `(TsLean.JsMap.set ${m} (TsLean.JsKey.str ${term(k, { k: "str" }, e)}) ${term(x, type.value, e)})`, "TsLean.JsMap.empty")
-    case "set":
-      return [...(v as Set<string>)].reduce((s, k) => `(TsLean.JsSet.add ${s} (TsLean.JsKey.str ${term(k, { k: "str" }, e)}))`, "TsLean.JsSet.empty")
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, e)})`
-      // The other nil at a `T | undefined` is a wrong value in Node, never a row.
-      if (v === (type.none === "undef" ? null : undefined)) throw new Error(`${String(v)} at a type that does not hold it`)
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, e)})`
-    case "ref": {
-      const decl = e.mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "alias") return term(v, decl.target, e)
-      if (decl?.k === "record") {
-        const field = (f: (typeof decl.fields)[number]): string => `${f.name} := ${term((v as Record<string, unknown>)[f.name], f.type, e)}`
-        return `{ ${decl.fields.map(field).join(", ")} }`
-      }
-      if (decl?.k === "typeofUnion") {
-        const kind = typeof v === "string" ? "str" : "opaque"
-        return `(${typeofCtorName(e.names, decl, typeof v as "string")} ${term(v, decl.members.find((m) => m.k === kind)!, e)})`
-      }
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
 }
 
 async function fixture(): Promise<Emitted> {
@@ -146,14 +100,13 @@ const header = (mod: TsirModule): string => HEADER([mod]).split("\n").filter((l)
 const probe = (e: Emitted, guards: readonly string[]): string =>
   [header(e.mod), "namespace TsLeanCorpus.External", ...collectExternalSignatures(atKnownVoids([e.mod])).map(standIn), "end TsLeanCorpus.External", e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
 
-const shown = (v: unknown): string => (v instanceof Date ? `Date(${v.getTime()})` : v instanceof Map || v instanceof Set ? JSON.stringify([...v]) : JSON.stringify(v) ?? "undefined")
-
+/** Every throw of the fixture in Node is a RangeError of a member that has no row, and its stand-in fails the model there. */
 function guardFor(row: Row, node: { readonly value: unknown } | "throws", e: Emitted): string {
   const fn = e.mod.functions.find((f) => f.name === row.fn)!
   const err = e.text.includes(`def ${row.fn} {ε : Type}`) ? "(ε := Empty) " : ""
-  const call = `(${row.fn} ${err}${fn.params.map((p, i) => term(row.args[i], p.type, e)).join(" ")})`
-  const expected = node === "throws" || row.fails === true ? "| some (.error _) => true" : `| some (.ok v) => v == ${term(node.value, fn.result, e)}`
-  return `-- ${row.fn}(${row.args.map(shown).join(", ")}) Node: ${node === "throws" ? node : shown(node.value)}\n#guard (match ${call}.run with ${expected} | _ => false)`
+  const call = `${row.fn} ${err}${fn.params.map((p, i) => leanTerm(row.args[i], p.type, e.mod)).join(" ")}`
+  const guard = node === "throws" || row.fails === true ? endGuard(call, ENDS.modelFails()) : resultGuard(call, node.value, fn.result, e.mod)
+  return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) Node: ${node === "throws" ? node : inWords(node.value)}\n${guard}`
 }
 
 /** The emitted definition of `name`. */

@@ -213,3 +213,7 @@ export function leanTerm(value: unknown, type: TsirType, mod: TsirModule): strin
   if (print === undefined) printers.set(mod, (print = valuePrinter([mod])))
   return print(value, type)
 }
+
+/** A `#guard` that `call` gives Node's `value` at the result type `type`. The model holds no value of a `void`: there it only returns. */
+export const resultGuard = (call: string, value: unknown, type: TsirType, mod: TsirModule): string =>
+  type.k === "void" ? endGuard(call, ENDS.value("true")) : valueGuard(call, leanTerm(value, type, mod))

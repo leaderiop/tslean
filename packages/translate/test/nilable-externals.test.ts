@@ -2,7 +2,6 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { collectExternalSignatures, externalSignature } from "../src/externals.ts"
 import { atKnownVoids } from "../src/void-values.ts"
 import type { ExternalSignature } from "../src/externals.ts"
@@ -10,6 +9,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard, inWords, leanTerm, resultGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -56,37 +56,6 @@ const ROWS: readonly Row[] = [
 interface Emitted {
   readonly mod: TsirModule
   readonly text: string
-}
-
-/** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, mod: TsirModule): string {
-  if (isDateValueType(type)) return `(TsLean.JsDate.cellOfInt ${(v as Date).getTime()})`
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "void":
-    case "undef":
-      return "()"
-    case "array":
-      return `[${(v as unknown[]).map((x) => term(x, type.elem, mod)).join(", ")}]`
-    case "map":
-      return [...(v as Map<string, unknown>)].reduce((m, [k, x]) => `(TsLean.JsMap.set ${m} (TsLean.JsKey.str ${term(k, { k: "str" }, mod)}) ${term(x, type.value, mod)})`, "TsLean.JsMap.empty")
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, mod)})`
-      // The other nil at a `T | undefined` is a wrong value in Node, never a row.
-      if (v === (type.none === "undef" ? null : undefined)) throw new Error(`${String(v)} at a type that does not hold it`)
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
-    case "ref": {
-      const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "alias") return term(v, decl.target, mod)
-      if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], f.type, mod)}`).join(", ")} }`
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
 }
 
 async function fixture(): Promise<Emitted> {
@@ -138,14 +107,13 @@ const header = (mod: TsirModule): string => HEADER([mod]).split("\n").filter((l)
 const probe = (e: Emitted, external: (sig: ExternalSignature) => string, guards: readonly string[]): string =>
   [header(e.mod), "namespace TsLeanCorpus.External", ...collectExternalSignatures(atKnownVoids([e.mod])).map(external), "end TsLeanCorpus.External", e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
 
-const shown = (v: unknown): string => (v instanceof Map ? `Map(${shown([...v])})` : Array.isArray(v) ? `[${v.map(shown).join(", ")}]` : (JSON.stringify(v) ?? "undefined"))
-
+/** Every throw of the fixture in Node is a RangeError of a member that has no row, and its stand-in fails the model there. */
 function guardFor(row: Row, node: { readonly value: unknown } | "throws", e: Emitted): string {
   const fn = e.mod.functions.find((f) => f.name === row.fn)!
   const err = e.text.includes(`def ${row.fn} {ε : Type}`) ? "(ε := Empty) " : ""
-  const call = `(${row.fn} ${err}${fn.params.map((p, i) => term(row.args[i], p.type, e.mod)).join(" ")})`
-  const expected = node === "throws" ? "| some (.error _) => true" : `| some (.ok v) => v == ${term(node.value, fn.result, e.mod)}`
-  return `-- ${row.fn}(${row.args.map(shown).join(", ")}) Node: ${node === "throws" ? node : shown(node.value)}\n#guard (match ${call}.run with ${expected} | _ => false)`
+  const call = `${row.fn} ${err}${fn.params.map((p, i) => leanTerm(row.args[i], p.type, e.mod)).join(" ")}`
+  const guard = node === "throws" ? endGuard(call, ENDS.modelFails()) : resultGuard(call, node.value, fn.result, e.mod)
+  return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) Node: ${node === "throws" ? node : inWords(node.value)}\n${guard}`
 }
 
 describe("an external whose signature holds `T | null | undefined` (T-P6-131)", () => {

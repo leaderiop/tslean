@@ -45,7 +45,7 @@ describe("a set whose elements no JsKey holds (T-P6-168)", () => {
   for (const [name, [argument, node, element]] of Object.entries(REFUSED)) {
     it(`${name} is refused TSL-E113, and in Node the set is not empty`, async () => {
       const exports = (await import(pathToFileURL(join(REPO, FILE)).href)) as Record<string, (argument: unknown) => unknown>
-      expect(exports[name]!(argument)).toEqual(node)
+      expect(exports[name]!(argument)).toStrictEqual(node)
       expect(outcome(`v:${FILE}#${name}`)).toMatchObject({ status: "refused", codes: ["TSL-E113"] })
       expect(program.modules.find((m) => m.path === FILE)!.functions.map((f) => f.name)).not.toContain(name)
       if (!name.startsWith("through")) expect(messages(`v:${FILE}#${name}`).join("\n")).toContain(`set element type ${element}`)

@@ -61,7 +61,7 @@ describe("T-P6-300 a write in place on a tuple (TSL-E313)", () => {
 
   it.each(Object.entries(WRITES))("refuses %s", (name, [args, value]) => {
     if (value === THROWS) expect(() => node[name]!(...args)).toThrow(TypeError)
-    else expect(node[name]!(...args)).toEqual(value)
+    else expect(node[name]!(...args)).toStrictEqual(value)
     expect(outcome(name)).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
   })
 
@@ -71,7 +71,7 @@ describe("T-P6-300 a write in place on a tuple (TSL-E313)", () => {
   })
 
   it.each(Object.entries(ACCEPTED))("extracts %s", (name, [args, value]) => {
-    expect(node[name]!(...args)).toEqual(value)
+    expect(node[name]!(...args)).toStrictEqual(value)
     expect(outcome(name)).toMatchObject({ status: "extracted", codes: [] })
   })
 

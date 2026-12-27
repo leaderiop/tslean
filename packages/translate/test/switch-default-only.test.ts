@@ -11,7 +11,7 @@ import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import { generateSweep } from "../../front/test/fixtures/switch-clause-exits/sweep-generator.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, endGuard, inWords, leanTerm, stringTerm, valueGuard } from "./support/value-printer.ts"
+import { ENDS, endGuard, inWords, leanTerm, resultGuard, stringTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -87,9 +87,7 @@ function guardOf(row: { readonly fn: string; readonly args: readonly unknown[] }
   const call = callOf(row.fn, row.args, generic, mod)
   const head = `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: `
   if ("threw" in outcome) return `${head}throws\n${endGuard(call, ENDS.throws())}`
-  const { result } = mod.functions.find((f) => f.name === row.fn)!
-  // The model holds no value of a `void`.
-  return `${head}${inWords(outcome.returned)}\n${result.k === "void" ? endGuard(call, ENDS.value("true")) : valueGuard(call, leanTerm(outcome.returned, result, mod))}`
+  return `${head}${inWords(outcome.returned)}\n${resultGuard(call, outcome.returned, mod.functions.find((f) => f.name === row.fn)!.result, mod)}`
 }
 
 function guardsFor(mod: TsirModule, rows: readonly Row[], run: (row: Row) => { readonly returned: number } | { readonly threw: true }): string[] {
