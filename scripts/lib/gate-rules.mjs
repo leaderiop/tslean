@@ -113,7 +113,7 @@ export const CHECKS = [
   },
   {
     name: "source-readers", first: true, seconds: 15, when: ALWAYS, reads: CODE,
-    run: [vitest("packages/tsir/test/spread-calls.test.ts", "tests/vitest-projects.test.ts", "tests/test-tree-purity.test.ts", "tests/t-p5-08-adapter-boundary.test.ts")],
+    run: [vitest("packages/tsir/test/spread-calls.test.ts", "tests/vitest-projects.test.ts", "tests/test-tree-purity.test.ts", "tests/t-p5-08-adapter-boundary.test.ts", "tests/check-extract-callers.test.ts", "tests/check-translate-imports.test.ts")],
     why: "The other test files that list the sources or the tests of every package (red 464e4f6f1 and 49fc35ff4: vitest-projects, spread-calls; red 38d7bd4b3: test-tree-purity).",
   },
   {
