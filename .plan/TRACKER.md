@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 196 |
-| `claimed` | 29 |
+| `todo` | 195 |
+| `claimed` | 30 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -776,7 +776,7 @@ Sizes: S = 419, M = 371, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-300](phases/P6-generality/tasks/T-P6-300-write-to-a-tuple.md) | `pop`, `push` and other in-place members on a local tuple are emitted as list writes, while its length and members keep the values of the type | front | S | ★ | — |  | `done` | wf193-impl-T-P6-300 |
 | [T-P6-301](phases/P6-generality/tasks/T-P6-301-array-from-a-length.md) | `Array.from<number>({ length: n })` is believed to hold numbers: a `typeof` test on its elements folds to true, and Node has `undefined` there | front | S | ★ | — |  | `done` | wf193-impl-T-P6-301 |
 | [T-P6-302](phases/P6-generality/tasks/T-P6-302-reads-across-foreign-code.md) | A mutable place read before and after code the model does not see (an `await`, a callback, another module) is held to be unchanged, and the assumption that covers it says such code is refused | front | M | ★ | — |  | `claimed` | obj-O1 |
-| [T-P6-303](phases/P6-generality/tasks/T-P6-303-callback-with-another-signature.md) | A callback whose type has fewer parameters or returns `void` is applied as if its value had that signature: `f() === undefined` is proved for `() => 5`, and `xs.map(g)` ignores the index `g` reads | front | M | ★ | T-P6-361 |  | `todo` | — |
+| [T-P6-303](phases/P6-generality/tasks/T-P6-303-callback-with-another-signature.md) | A callback whose type has fewer parameters or returns `void` is applied as if its value had that signature: `f() === undefined` is proved for `() => 5`, and `xs.map(g)` ignores the index `g` reads | front | M | ★ | T-P6-361 |  | `claimed` | obj-O1 |
 | [T-P6-304](phases/P6-generality/tasks/T-P6-304-claimed-tag-through-chain.md) | The translator throws a `TypeError` on `xs.find(isA)?._tag === "A"` where the predicate `isA` claims a `_tag` the record does not have | translate | S |  | T-P6-360 |  | `todo` | — |
 | [T-P6-305](phases/P6-generality/tasks/T-P6-305-two-tag-fields.md) | Two unions with different tag fields whose variants are otherwise equal end the extraction: `record slot k not found` | front | S | ★ | — |  | `claimed` | obj-O5 |
 | [T-P6-306](phases/P6-generality/tasks/T-P6-306-empty-list-at-a-union.md) | `[]` at a place typed `string \| string[]` is typed as the union: Lean rejects the module, or it is refused TSL-E512 in an arm | front | S |  | T-P6-361 |  | `todo` | — |

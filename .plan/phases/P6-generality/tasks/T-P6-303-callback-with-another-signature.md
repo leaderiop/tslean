@@ -3,27 +3,34 @@ id: T-P6-303
 title: "A callback whose type has fewer parameters or returns `void` is applied as if its value had that signature: `f() === undefined` is proved for `() => 5`, and `xs.map(g)` ignores the index `g` reads"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-27T16:02Z
 size: M
 priority: critical-path
 depends_on: [T-P6-361]
 human_gate: null
 touches:
+  - "packages/front/src/callback-arguments.ts"
   - "packages/front/src/external-reads.ts"
-  - "packages/front/src/lower/expr/lambda.ts"
-  - "packages/front/src/lower/expr/landing.ts"
+  - "packages/front/src/extract.ts"
   - "packages/front/test/callback-signatures.test.ts"
+  - "packages/front/test/fixtures/callback-signatures/**"
   - "packages/translate/test/callback-signatures.test.ts"
   - "packages/translate/test/fixtures/callback-signatures/**"
+  - "packages/translate/test/fixtures/unsound-programs/expected-failures.json"
+  - "packages/translate/test/fixtures/unsound-programs/outside/callers.ts"
+  - "packages/translate/test/recorded/**"
+  - "tests/mutation-scope.test.ts"
+  - "vitest.config.ts"
+  - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/013-tsl-report.md"
   - "spec/README.md"
   - "fixtures/README.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-448
 ---
 
 # T-P6-303 — callback with another signature
@@ -69,3 +76,7 @@ Both callers are type-valid with no cast: TypeScript lets a function return more
 
 ### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/lambda.ts`, `expr/landing.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.
+
+### 2026-12-27T16:02Z · obj-O1 · claimed (slice of O1)
+- Found red first, and with no assumption: `const f: (a: number) => number = (...a: readonly number[]) => a.length; [5, 5].map(f)` is `[1, 1]` in Lean and `[3, 3]` in Node.
+- The way: a function that is given more arguments than its type shows. Where the program does not show its body, the entry of the call, or one at the place where its type takes on a further parameter, says that it reads none of them. Where the body is in the program and reads them, the place is refused.
