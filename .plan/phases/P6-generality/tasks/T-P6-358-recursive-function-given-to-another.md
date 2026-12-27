@@ -3,17 +3,21 @@ id: T-P6-358
 title: "A recursive function that gives itself to another function of the program is emitted, and Lean rejects the module (`Could not prove … to be monotone`)"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-27T10:21Z
 size: M
 priority: normal
 depends_on: []
 human_gate: null
 touches:
-  - "packages/translate/src/funs.ts"
+  - "packages/translate/src/monotone.ts"
+  - "packages/translate/src/translation.ts"
+  - "lean/TsLean/Fixpoint.lean"
   - "packages/translate/test/recursive-function-given-to-another.test.ts"
   - "packages/translate/test/fixtures/recursive-function-given-to-another/**"
+  - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
@@ -54,3 +58,6 @@ const down = (n: number): number => (n <= 0 ? 0 : app(down, n - 1))
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T10:21Z · obj-O6 · todo → claimed
+- One branch with T-P6-276 (its own commit). `funs.ts` is left to T-P6-262: the rule is a module of its own, asked by `translation.ts`.

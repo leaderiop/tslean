@@ -3,17 +3,22 @@ id: T-P6-276
 title: "A local named `rec` (`const rec = r.n`) is emitted `let rec := …`, which Lean reads as a recursive definition: Lean rejects the module"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-27T10:21Z
 size: S
 priority: normal
 depends_on: [T-P6-254]
 human_gate: null
 touches:
   - "packages/translate/src/names.ts"
+  - "packages/translate/src/lean-tokens.ts"
+  - "scripts/gen-lean-tokens.mjs"
+  - "packages/translate/test/lean-reserved-names.test.ts"
   - "packages/translate/test/local-named-rec.test.ts"
   - "packages/translate/test/fixtures/local-named-rec/**"
+  - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
@@ -54,3 +59,6 @@ is emitted with `let rec := …`: "'let rec' expressions must be named". Measure
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T10:21Z · obj-O6 · todo → claimed
+- One branch with T-P6-358 (its own commit); handoff of the slice in the file of T-P6-358.

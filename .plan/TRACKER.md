@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 206 |
-| `claimed` | 22 |
+| `todo` | 204 |
+| `claimed` | 24 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -749,7 +749,7 @@ Sizes: S = 418, M = 364, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-273](phases/P6-generality/tasks/T-P6-273-type-or-term-too-large.md) | A type of some 250 members, or a term nested to the limit of the source, is emitted and rejected by Lean | translate | M |  | T-P6-234, T-P6-227, T-P6-242, T-P6-360 |  | `todo` | — |
 | [T-P6-274](phases/P6-generality/tasks/T-P6-274-many-conditional-spreads.md) | An object literal with 14 conditional spreads takes the translator minutes: each doubles the term | translate | S |  | T-P6-234, T-P6-360 |  | `done` | obj-O7 |
 | [T-P6-275](phases/P6-generality/tasks/T-P6-275-union-of-kinds-as-unknown.md) | A value of a union of kinds (`string \| number`) is refused TSL-E512 at a place typed `unknown` | translate | S |  | T-P11-14 |  | `todo` | — |
-| [T-P6-276](phases/P6-generality/tasks/T-P6-276-local-named-rec.md) | A local named `rec` (`const rec = r.n`) is emitted `let rec := …`, which Lean reads as a recursive definition: Lean rejects the module | translate | S |  | T-P6-254 |  | `todo` | — |
+| [T-P6-276](phases/P6-generality/tasks/T-P6-276-local-named-rec.md) | A local named `rec` (`const rec = r.n`) is emitted `let rec := …`, which Lean reads as a recursive definition: Lean rejects the module | translate | S |  | T-P6-254 |  | `claimed` | obj-O6 |
 | [T-P6-277](phases/P6-generality/tasks/T-P6-277-exact-optional-field-in-the-gate.md) | The DRT gate gives a spread source an explicit `undefined` in an optional field, which its type does not allow: a false divergence | drt | S | ★ | T-P6-208, T-P6-293, T-P6-295, T-P6-383 |  | `claimed` | obj-O1-277 |
 | [T-P6-278](phases/P6-generality/tasks/T-P6-278-generic-instance-of-unknown.md) | An instance of a generic interface that holds an `unknown` (`Box<unknown>`, a port `Repo<unknown>`) is refused TSL-E101 | front | S |  | T-P6-250, T-P6-226, T-P13-03 |  | `todo` | — |
 | [T-P6-279](phases/P6-generality/tasks/T-P6-279-member-of-an-undeclared-union.md) | A member of a union that no alias of the module declares (written in place, or imported) has one record before the union is first read and another after: Lean rejects the module | front | S |  | T-P6-208, T-P6-212 |  | `claimed` | obj-O5 |
@@ -831,7 +831,7 @@ Sizes: S = 418, M = 364, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-355](phases/P6-generality/tasks/T-P6-355-array-like-by-name.md) | `const o = { length: n }; Array.from(o, f)` is refused, though the object has no index: `Array.from` does not judge the object it reads as exact | front | S |  | T-P6-293, T-P6-297 |  | `todo` | — |
 | [T-P6-356](phases/P6-generality/tasks/T-P6-356-match-array-as-strings.md) | The matches of a regular expression are refused TSL-E512 at a place that takes strings (`s.match(/a/g)` returned as `string[]`, mapped with `(x) => x.length`) | translate | S |  | T-P6-326 |  | `todo` | — |
 | [T-P6-357](phases/P6-generality/tasks/T-P6-357-specification-text-that-is-no-comment.md) | Text that starts a line with `//@` inside a template literal or a block comment is read as a specification: TSL-E260 or TSL-E261 | front | S |  | T-P6-326 |  | `todo` | — |
-| [T-P6-358](phases/P6-generality/tasks/T-P6-358-recursive-function-given-to-another.md) | A recursive function that gives itself to another function of the program is emitted, and Lean rejects the module (`Could not prove … to be monotone`) | translate | M |  | — |  | `todo` | — |
+| [T-P6-358](phases/P6-generality/tasks/T-P6-358-recursive-function-given-to-another.md) | A recursive function that gives itself to another function of the program is emitted, and Lean rejects the module (`Could not prove … to be monotone`) | translate | M |  | — |  | `claimed` | obj-O6 |
 | [T-P6-359](phases/P6-generality/tasks/T-P6-359-line-break-in-a-doc-comment.md) | A line break in the tag of a union moves the source map of every declaration below it: the doc comment of the record holds the break as it is | translate | S |  | T-P6-340 |  | `todo` | — |
 | [T-P6-360](phases/P6-generality/tasks/T-P6-360-split-translate-expr.md) | Split `translate/src/expr.ts` (4,350 lines) into one module per kind of expression, without changing one byte of output | translate | L | ★ | T-P6-293 |  | `done` | obj-O2 |
 | [T-P6-361](phases/P6-generality/tasks/T-P6-361-split-front-expr.md) | Split `front/src/lower/expr.ts` (5,334 lines) into one module per kind of expression, without changing one byte of output | front | L | ★ | T-P6-218, T-P6-263, T-P6-293 |  | `done` | wf198-impl-T-P6-361 |
