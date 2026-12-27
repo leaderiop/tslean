@@ -20,6 +20,9 @@ const decls = [
   record("Plain", field("v", NUM)), record("Holder", field("a", ref("A")), field("o", ref("A"), true)),
   // The tag of `Kept` is a field of its record too, as in a TSIR written by hand.
   record("Kept", field("_tag", { k: "str" }), field("v", NUM)), union("W", "_tag", ["K", "Kept"]),
+  // Constants of the record itself: of no variant, and of one whose union says one of them again.
+  { ...record("Own", field("v", NUM)), constants: [{ name: "live", value: false }, { name: "type", value: "own" }] },
+  { ...record("Both", field("v", NUM)), constants: [{ name: "kind", value: "both" }, { name: "type", value: "own" }] }, union("X", "kind", ["both", "Both"]),
 ] as unknown as TsirTypeDecl[]
 const codec = valueCodec(typeTable(decls))
 const encoded = (x: unknown, ty: TsirType) => {
@@ -33,11 +36,11 @@ describe("a value read at the record of a variant has the tag of the variant (T-
   it("at the variant itself: its own tag encodes as before, any other tag and no tag do not", () => {
     expect(codec.encode(NODE_A, ref("A"))).toEqual({ k: "rec", fields: [["v", { k: "int", digits: "1" }]] })
     expect(WRONG.map((x) => encoded(x, ref("A")))).toEqual([
-      '$._tag: expected the tag "A" of the variant A, got "Q"',
-      '$._tag: expected the tag "A" of the variant A, got "B"',
-      '$._tag: expected the tag "A" of the variant A, got a undefined',
-      '$._tag: expected the tag "A" of the variant A, got true',
-      '$._tag: expected the tag "A" of the variant A, got a undefined',
+      '$._tag: expected the constant "A" of A, got "Q"',
+      '$._tag: expected the constant "A" of A, got "B"',
+      '$._tag: expected the constant "A" of A, got a undefined',
+      '$._tag: expected the constant "A" of A, got true',
+      '$._tag: expected the constant "A" of A, got a undefined',
     ])
   })
 
@@ -53,7 +56,7 @@ describe("a value read at the record of a variant has the tag of the variant (T-
     it(`in ${where}`, () => {
       expect(encoded(put(NODE_A), ty)).toBe("encoded")
       for (const x of WRONG) {
-        expect(encoded(put(x), ty)).toContain('expected the tag "A" of the variant A')
+        expect(encoded(put(x), ty)).toContain('expected the constant "A" of A')
         expect(encoded(put(x), ty)).toContain(at)
       }
     })
@@ -61,14 +64,14 @@ describe("a value read at the record of a variant has the tag of the variant (T-
 
   it("a boolean tag is compared as a boolean, not by its text", () => {
     expect(encoded({ ok: false, v: 1 }, ref("No"))).toBe("encoded")
-    for (const ok of [true, "false", undefined, 0]) expect(encoded({ ok, v: 1 }, ref("No"))).toContain("expected the tag false of the variant No")
+    for (const ok of [true, "false", undefined, 0]) expect(encoded({ ok, v: 1 }, ref("No"))).toContain("expected the constant false of No")
   })
 
   it("a variant of several unions has the tag of each", () => {
     expect(encoded({ kind: "io", side: false, e: 1 }, ref("Io"))).toBe("encoded")
-    expect(encoded({ kind: "io", e: 1 }, ref("Io"))).toContain("$.side: expected the tag false")
-    expect(encoded({ kind: "b", side: false, e: 1 }, ref("Io"))).toContain('$.kind: expected the tag "io"')
-    expect(encoded({ side: false, e: 1 }, ref("Io"))).toContain("$.kind: expected the tag")
+    expect(encoded({ kind: "io", e: 1 }, ref("Io"))).toContain("$.side: expected the constant false")
+    expect(encoded({ kind: "b", side: false, e: 1 }, ref("Io"))).toContain('$.kind: expected the constant "io"')
+    expect(encoded({ side: false, e: 1 }, ref("Io"))).toContain("$.kind: expected the constant")
   })
 
   it("at a union, the tag tells the variant, and every other tag of its record is compared and given back", () => {
@@ -76,11 +79,24 @@ describe("a value read at the record of a variant has the tag of the variant (T-
     const encoding = { k: "rec", fields: [["e", { k: "int", digits: "1" }]] }
     expect(codec.encode(io, ref("P"))).toEqual({ k: "variant", tag: "io", value: encoding })
     expect(codec.encode(io, ref("S"))).toEqual({ k: "variant", tag: "false", value: encoding })
-    expect(encoded({ kind: "io", e: 1 }, ref("P"))).toBe("$.side: expected the tag false of the variant Io, got a undefined")
-    expect(encoded({ kind: "io", side: true, e: 1 }, ref("P"))).toBe("$.side: expected the tag false of the variant Io, got true")
-    expect(encoded({ kind: "b", side: false, e: 1 }, ref("S"))).toBe('$.kind: expected the tag "io" of the variant Io, got "b"')
+    expect(encoded({ kind: "io", e: 1 }, ref("P"))).toBe("$.side: expected the constant false of Io, got a undefined")
+    expect(encoded({ kind: "io", side: true, e: 1 }, ref("P"))).toBe("$.side: expected the constant false of Io, got true")
+    expect(encoded({ kind: "b", side: false, e: 1 }, ref("S"))).toBe('$.kind: expected the constant "io" of Io, got "b"')
     // The other variant of `P` has no second tag beside the one of `U`.
     expect(encoded({ kind: "b", _tag: "B", v: 1 }, ref("P"))).toBe("encoded")
+  })
+
+  it("the constants of a record are compared and given back, whether or not it is a variant", () => {
+    const own = { type: "own", live: false, v: 1 }
+    const both = { type: "own", kind: "both", v: 1 }
+    const encoding = { k: "rec", fields: [["v", { k: "int", digits: "1" }]] }
+    expect(codec.encode(own, ref("Own"))).toEqual(encoding)
+    expect(codec.encode(both, ref("Both"))).toEqual(encoding)
+    expect(codec.encode(both, ref("X"))).toEqual({ k: "variant", tag: "both", value: encoding })
+    expect(encoded({ ...own, live: true }, ref("Own"))).toBe("$.live: expected the constant false of Own, got true")
+    expect(encoded({ live: false, v: 1 }, ref("Own"))).toBe('$.type: expected the constant "own" of Own, got a undefined')
+    for (const at of ["Both", "X"]) expect(encoded({ ...both, type: "other" }, ref(at))).toBe('$.type: expected the constant "own" of Both, got "other"')
+    for (const [x, at] of [[own, "Own"], [both, "Both"], [both, "X"]] as const) expect(codec.decode(codec.encode(x, ref(at)), ref(at))).toEqual(x)
   })
 
   it("a record that is no variant has no tag to compare, and the encoding holds a tag that is a field", () => {

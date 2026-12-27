@@ -157,18 +157,18 @@ describe("reifyArgs", () => {
     const module: TsirModule = {
       path: "input.ts", functions: [], constants: [], externals: [], assumptions: [],
       types: [
-        record("A", ["v", NUM]), record("No", ["a", ref("A")]), record("Plain", ["v", NUM]),
+        record("A", ["v", NUM]), record("No", ["a", ref("A")]), record("Plain", ["v", NUM]), { k: "record", id: id("Own"), name: "Own", exact: true, fields: [{ name: "v", type: NUM, optional: false }], constants: [{ name: "type", value: "own" }] },
         { k: "union", id: id("U"), name: "U", tagField: "_tag", variants: [{ tag: "A", record: id("A") }] },
         { k: "union", id: id("R"), name: "R", tagField: "ok", variants: [{ tag: false, record: id("No") }] },
         // The record leaves out two properties: a value has both.
         { k: "union", id: id("S"), name: "S", tagField: "kind", variants: [{ tag: "no", record: id("No") }] },
       ],
     }
-    const fn = scalarFn([{ name: "x", type: ref("No") }, { name: "xs", type: { k: "array", elem: ref("A"), readonly: true } }, { name: "plain", type: ref("Plain") }, { name: "missing", type: ref("No") }])
+    const fn = scalarFn([{ name: "x", type: ref("No") }, { name: "xs", type: { k: "array", elem: ref("A"), readonly: true } }, { name: "plain", type: ref("Plain") }, { name: "missing", type: ref("No") }, { name: "own", type: ref("Own") }])
     const a = (n: number) => `(${recordCtorSymbol(id("A"))} (jsInt ${n}))`
     const bound = (name: string, sort: string, value: string) => `(define-fun |v:l:input.ts_f_${name}| () ${sort}\n  ${value})`
     const model = [bound("x", "R", `(${recordCtorSymbol(id("No"))} ${a(1)})`), bound("xs", "(Seq R)", `(seq.unit ${a(2)})`), bound("plain", "R", `(${recordCtorSymbol(id("Plain"))} (jsInt 3))`)].join("\n")
-    expect(reifyArgs(model, fn, module)).toEqual([{ ok: false, kind: "no", a: { _tag: "A", v: 1 } }, [{ _tag: "A", v: 2 }], { v: 3 }, { ok: false, kind: "no", a: { _tag: "A", v: 0 } }])
+    expect(reifyArgs(model, fn, module)).toEqual([{ ok: false, kind: "no", a: { _tag: "A", v: 1 } }, [{ _tag: "A", v: 2 }], { v: 3 }, { ok: false, kind: "no", a: { _tag: "A", v: 0 } }, { type: "own", v: 0 }])
   })
 
   it("never defaults a parameter that is present with an undecodable value", () => {

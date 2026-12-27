@@ -817,7 +817,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
   const checkLeftOut = (x: Record<string, unknown>, decl: Extract<TsirTypeDecl, { readonly k: "record" }>, tags: readonly VariantTag[], path: string): void => {
     for (const { field, tag } of tags) {
       const own = x[field]
-      if (own !== tag) fail(`expected the tag ${JSON.stringify(tag)} of the variant ${decl.name}, got ${typeof own === "string" || typeof own === "boolean" ? JSON.stringify(own) : describeJs(own)}`, `${path}.${field}`)
+      if (own !== tag) fail(`expected the constant ${JSON.stringify(tag)} of ${decl.name}, got ${typeof own === "string" || typeof own === "boolean" ? JSON.stringify(own) : describeJs(own)}`, `${path}.${field}`)
     }
   }
 
@@ -1150,9 +1150,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
         const decl = r.decl
         switch (decl.k) {
           case "enum": return (v as { value: unknown }).value
-          case "record": {
-            return withTags(decodeRecord(v, decl), tagsLeftOut(decl, types))
-          }
+          case "record": return withTags(decodeRecord(v, decl), tagsLeftOut(decl, types))
           case "typeofUnion": return decodeChecked(v, memberOf(decl, valueKind(v))!)
           case "union": {
             const variant = v as Extract<TslValue, { k: "variant" }>

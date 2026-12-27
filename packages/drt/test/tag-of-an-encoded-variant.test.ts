@@ -26,6 +26,8 @@ const decls = [
   record("Holder", field("a", ref("A"))),
   record("Noted", field("v", NUM), { ...field("note", { k: "str" }), optional: true, admitsUndefined: true }, { ...field("exact", { k: "str" }), optional: true }), union("N", "_tag", ["N", "Noted"], ["B", "B"]),
   record("Leaf"), record("Fork", field("next", ref("Tree"))), union("Tree", "t", ["leaf", "Leaf"], ["fork", "Fork"]),
+  { ...record("Own", field("v", NUM)), constants: [{ name: "live", value: false }, { name: "type", value: "own" }] },
+  { ...record("Both", field("v", NUM)), constants: [{ name: "kind", value: "both" }, { name: "type", value: "own" }] }, union("X", "kind", ["both", "Both"]),
 ] as unknown as TsirTypeDecl[]
 const codec = valueCodec(typeTable(decls))
 
@@ -67,6 +69,15 @@ describe("the DRT gate reads the tag of a variant (T-P6-352)", () => {
     expect(undeclaredFields({ ...A, kind: "io" }, ref("A"), codec.types)).toEqual(["$.kind: undeclared field on the Node value"])
   })
 
+  it("a constant of the record itself is declared, and a result with another has no encoding", () => {
+    const own = { type: "own", live: false, v: 1 }
+    expect(undeclaredFields(own, ref("Own"), codec.types)).toEqual([])
+    expect(undeclaredFields({ type: "own", kind: "both", v: 1 }, ref("X"), codec.types)).toEqual([])
+    expect(capture(fn(ref("Own")), returned(own))).toMatchObject({ k: "ok", violations: [] })
+    expect(capture(fn(ref("Own")), returned({ ...own, live: true })).k).toBe("unencodable")
+    expect(capture(fn(ref("X")), returned({ type: "other", kind: "both", v: 1 })).k).toBe("unencodable")
+  })
+
   // The optional fields are drawn by T-P6-277, the constants by this task: git merges the two with no conflict.
   it("a variant with an optional field is drawn with the field, without it, and with `undefined` where its type says so, each time with its tag", () => {
     for (const at of ["Noted", "N"]) {
@@ -91,7 +102,7 @@ describe("the DRT gate reads the tag of a variant (T-P6-352)", () => {
     }
   })
 
-  for (const name of ["A", "Io", "Noted", "N", "Leaf", "Fork", "U", "P", "S", "Tree", "Holder"]) {
+  for (const name of ["A", "Io", "Noted", "N", "Leaf", "Fork", "U", "P", "S", "Tree", "Holder", "Own", "Both", "X"]) {
     it(`every value drawn at ${name} is a value of ${name}`, () => {
       // At depth 0, what a record holds is the smallest value of its type.
       for (const options of [{}, { maxDepth: 0 }]) {
