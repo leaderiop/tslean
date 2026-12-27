@@ -102,3 +102,10 @@ The report has one digest, over the generated corpus modules and the synthetic p
 - Probes: 7 hand mutants, all killed.
 - Measured: the train at 4e6f1199c leaves 156 of 600 mutants to repeat, 598 by the old rule.
 - Regenerated artifacts: `.reports/tsl/drt/mutation.json` (keys and `olderThanShared` only).
+
+### 2026-12-27T18:45Z · obj-O3-rev-385 · review of the repair (1811edfff) → approved
+- A run on the copy is a run on the goldens: `ts-lean drt --profile pr` over the whole corpus, once with each, gives reports of 27,604 cases that differ in `tsirHash` alone. The gate reads the TSIR through `--tsir` and nowhere else; the synthetic program's runs read no goldens.
+- The new keys: the report of the complete run is fresh by the old rule on 9e27facb8, without `--scope`. Against it all 600 results, their `mutation` and `shared` parts and the inputs of `shared` are equal; 583 `program` parts are new, the other 17 have the same value. The 11 repeated mutants agree in result, `mutation` and `program`.
+- `--check-fresh --scope program` exits 0; without `--scope` it exits 1, as it has to (the harness changed): the complete run before the phase exit is still owed (K5).
+- Probes: 7 mutants, all killed (the assumptions kept, the schema domains or `externals` left out, the raw goldens given to all runs or to the nightly ones, no versions, no `--tsir`). `-key`, `-fresh`, `packages/drt/test/mutation`, purity, vitest-projects: 127 passed. Steps 10, 11, 12, 60, 82, 86 green.
+- It lands after O5 + T-P6-352, on whose report it stands.
