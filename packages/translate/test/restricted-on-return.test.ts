@@ -9,7 +9,7 @@ const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/restricted-on-return"
 const RUN = {
   input: [
-    "freeze", "seal", "prevent", "nested", "cast", "castInside", "castOnly", "noWrite", "early", "loop", "lambda", "map", "set", "record", "writtenByCaller",
+    "freeze", "seal", "prevent", "nested", "cast", "castInside", "castOnly", "noWrite", "early", "loop", "lambda", "map", "set", "record", "writtenByCaller", "finallyRead",
   ],
 }
 const EXTERNALS: Externals = {
@@ -23,7 +23,7 @@ describe("a builder restricted on return (T-P6-299)", () => {
     const modules = program.modules.filter((m) => m.path !== `${DIR}/refused.ts`)
     expect(outcomes.filter((o) => o.status === "refused" && !o.decl.includes("/refused.ts#"))).toEqual([])
     const { ran, agrees, wrong } = await runsAsNode(modules, DIR, ["input"], RUN, EXTERNALS)
-    expect(ran).toHaveLength(15)
+    expect(ran).toHaveLength(16)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
     expect(wrong.status).not.toBe(0)

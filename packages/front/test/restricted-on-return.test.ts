@@ -35,20 +35,20 @@ describe("a builder restricted as it is returned (T-P6-299)", () => {
     expect((await inNode(name))(...args)).toEqual(value)
   })
 
-  it("a `finally` that only reads the builder is no write of it: what refuses the function is that the call may throw", async () => {
-    expect(await codes("readInFinally")).toEqual(["TSL-E239"])
+  it("a `finally` that only reads the builder is no write of it, and the call before the return throws nothing (T-P6-322)", async () => {
+    expect((await extracted()).outcomes.find((o) => o.decl === `v:${DIR}/input.ts#readInFinally`)).toMatchObject({ status: "extracted", codes: [] })
   })
 
   it("lists every export that is refused", async () => {
     const { outcomes } = await extracted()
     const refused = outcomes.filter((o) => o.status === "refused").map((o) => o.decl)
-    expect(refused.sort()).toEqual([...THROWS, ...Object.keys(COMPLETES), "readInFinally", "KEPT"].map((name) => `v:${DIR}/refused.ts#${name}`).sort())
+    expect(refused.sort()).toEqual([...THROWS, ...Object.keys(COMPLETES), "KEPT"].map((name) => `v:${DIR}/refused.ts#${name}`).sort())
   })
 
   it("the result is fresh for the caller, and writable only where the restriction leaves its slot alone", async () => {
     const { program } = await extracted()
     const names = (ids: ReadonlySet<string>): readonly string[] => [...ids].map((id) => id.replace(/^.*#/, ""))
-    const restricted = ["frozen", "sealed", "prevented", "twice", "castAfter", "castBefore", "unchanged", "either", "looped", "frozenRecord", "relayed"]
+    const restricted = ["frozen", "sealed", "prevented", "twice", "castAfter", "castBefore", "unchanged", "either", "looped", "frozenRecord", "relayed", "readInFinally"]
     const open = ["castAlone", "sealedMap", "sealedSet", "openMap"]
     const fresh = names(programFreshResults(program))
     const writable = names(programWritableResults(program))

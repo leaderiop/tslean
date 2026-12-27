@@ -34,3 +34,6 @@ export const record = (n: number): number => frozenRecord(n).n
 // The caller holds a map that it can still write: the restriction says nothing of its entries.
 function openMap(): Map<string, number> { const m = new Map<string, number>(); m.set("a", 1); return Object.seal(m) }
 export function writtenByCaller(n: number): number { const m = openMap(); m.set("b", n); return m.size + (m.get("b") ?? 0) }
+// The finally block reads the builder and writes nothing; no call in the try block can throw (T-P6-322).
+function readInFinally(n: number): Numbers { const out = [n]; let read = 0; try { out.push(2); return Object.freeze(out) } finally { read = out.length } }
+export const finallyRead = (n: number): number => total(readInFinally(n))

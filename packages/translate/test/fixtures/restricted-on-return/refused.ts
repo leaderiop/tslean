@@ -14,7 +14,6 @@ function relayed(): number[] { return frozen() }
 export function writtenByCallerRelayed(): number { const xs = relayed(); xs.push(3); return xs.length }
 
 // Another name, or the caller, holds the array: Node completes.
-export function readInFinally(): Numbers { const out = [1]; let n = 0; try { out.push(2); return Object.freeze(out) } finally { n = out.length } }
 export function stored(): { readonly xs: Numbers } { const out = [1]; out.push(2); return { xs: Object.freeze(out) } }
 export function kept(): number { const out = [1]; const xs = Object.freeze(out); return xs.length }
 export function parameter(xs: number[]): Numbers { return Object.freeze(xs) }
