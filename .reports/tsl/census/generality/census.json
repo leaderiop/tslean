@@ -25,22 +25,22 @@
       "project": "fixtures/generality/std-semver@f834d02/tsconfig.ts-lean.json",
       "problem": null,
       "declarations": 114,
-      "extracted": 27,
+      "extracted": 29,
       "typeOnly": 8,
       "reexport": 25,
-      "refused": 54,
+      "refused": 52,
       "tslC3": {
         "definition": "H-15",
         "declarations": 89,
-        "endToEnd": 30,
-        "rate": 0.3371,
+        "endToEnd": 32,
+        "rate": 0.3596,
         "reexports": 25,
         "values": {
           "declarations": 81,
-          "extracted": 27,
-          "translated": 27,
-          "endToEnd": 27,
-          "frontRefused": 54,
+          "extracted": 29,
+          "translated": 29,
+          "endToEnd": 29,
+          "frontRefused": 52,
           "translatorRefused": 0
         },
         "types": {
@@ -53,7 +53,7 @@
       },
       "verifyAgrees": true,
       "realmReliance": {
-        "extracted": 27,
+        "extracted": 29,
         "reliant": 0,
         "realms": {
           "realm.6": 0,
@@ -61,12 +61,12 @@
           "realm.8": 0
         }
       },
-      "errorDiagnostics": 54,
+      "errorDiagnostics": 52,
       "unattributedDiagnostics": 0,
       "translation": {
         "values": {
-          "extracted": 27,
-          "emitted": 27,
+          "extracted": 29,
+          "emitted": 29,
           "refused": 0
         },
         "types": {
@@ -82,22 +82,22 @@
       "project": "fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json",
       "problem": null,
       "declarations": 220,
-      "extracted": 65,
+      "extracted": 67,
       "typeOnly": 23,
       "reexport": 72,
-      "refused": 60,
+      "refused": 58,
       "tslC3": {
         "definition": "H-15",
         "declarations": 148,
-        "endToEnd": 72,
-        "rate": 0.4865,
+        "endToEnd": 74,
+        "rate": 0.5,
         "reexports": 72,
         "values": {
           "declarations": 123,
-          "extracted": 65,
-          "translated": 65,
-          "endToEnd": 65,
-          "frontRefused": 58,
+          "extracted": 67,
+          "translated": 67,
+          "endToEnd": 67,
+          "frontRefused": 56,
           "translatorRefused": 0
         },
         "types": {
@@ -110,7 +110,7 @@
       },
       "verifyAgrees": true,
       "realmReliance": {
-        "extracted": 65,
+        "extracted": 67,
         "reliant": 43,
         "realms": {
           "realm.6": 1,
@@ -118,12 +118,12 @@
           "realm.8": 37
         }
       },
-      "errorDiagnostics": 58,
+      "errorDiagnostics": 56,
       "unattributedDiagnostics": 0,
       "translation": {
         "values": {
-          "extracted": 65,
-          "emitted": 65,
+          "extracted": 67,
+          "emitted": 67,
           "refused": 0
         },
         "types": {
@@ -139,23 +139,23 @@
       "project": "fixtures/generality/zod@ca42965/tsconfig.ts-lean.json",
       "problem": null,
       "declarations": 303,
-      "extracted": 6,
+      "extracted": 18,
       "typeOnly": 110,
       "reexport": 15,
-      "refused": 172,
+      "refused": 160,
       "tslC3": {
         "definition": "H-15",
         "declarations": 288,
-        "endToEnd": 22,
-        "rate": 0.0764,
+        "endToEnd": 33,
+        "rate": 0.1146,
         "reexports": 15,
         "values": {
           "declarations": 92,
-          "extracted": 5,
-          "translated": 5,
-          "endToEnd": 5,
-          "frontRefused": 87,
-          "translatorRefused": 0
+          "extracted": 17,
+          "translated": 16,
+          "endToEnd": 16,
+          "frontRefused": 75,
+          "translatorRefused": 1
         },
         "types": {
           "declarations": 196,
@@ -167,7 +167,7 @@
       },
       "verifyAgrees": true,
       "realmReliance": {
-        "extracted": 5,
+        "extracted": 17,
         "reliant": 0,
         "realms": {
           "realm.6": 0,
@@ -175,20 +175,20 @@
           "realm.8": 0
         }
       },
-      "errorDiagnostics": 211,
+      "errorDiagnostics": 199,
       "unattributedDiagnostics": 0,
       "translation": {
         "values": {
-          "extracted": 6,
-          "emitted": 6,
-          "refused": 0
+          "extracted": 18,
+          "emitted": 17,
+          "refused": 1
         },
         "types": {
           "typeOnly": 110,
           "emitted": 16,
           "refused": 0
         },
-        "valueRate": 1
+        "valueRate": 0.9444
       }
     }
   ],
@@ -196,14 +196,14 @@
     "libraries": 3,
     "measured": 3,
     "declarations": 637,
-    "extracted": 98,
+    "extracted": 114,
     "typeOnly": 141,
     "reexport": 112,
-    "refused": 286,
+    "refused": 270,
     "values": {
-      "extracted": 98,
-      "emitted": 98,
-      "refused": 0
+      "extracted": 114,
+      "emitted": 113,
+      "refused": 1
     },
     "types": {
       "typeOnly": 141,
@@ -213,16 +213,16 @@
     "tslC3": {
       "definition": "H-15",
       "declarations": 525,
-      "endToEnd": 124,
-      "rate": 0.2362,
+      "endToEnd": 139,
+      "rate": 0.2648,
       "reexports": 112,
       "values": {
         "declarations": 296,
-        "extracted": 97,
-        "translated": 97,
-        "endToEnd": 97,
-        "frontRefused": 199,
-        "translatorRefused": 0
+        "extracted": 113,
+        "translated": 112,
+        "endToEnd": 112,
+        "frontRefused": 183,
+        "translatorRefused": 1
       },
       "types": {
         "declarations": 229,
@@ -233,7 +233,7 @@
       }
     },
     "endToEndLibraries": 3,
-    "valueTranslationRate": 1,
+    "valueTranslationRate": 0.9912,
     "codeRanking": [
       {
         "code": "TSL-E213",
@@ -245,19 +245,18 @@
         }
       },
       {
-        "code": "TSL-E217",
-        "declarations": 39,
-        "libraries": {
-          "std-semver@f834d02": 31,
-          "tempo@e80e7f2": 7,
-          "zod@ca42965": 1
-        }
-      },
-      {
         "code": "TSL-E121",
         "declarations": 38,
         "libraries": {
           "zod@ca42965": 38
+        }
+      },
+      {
+        "code": "TSL-E217",
+        "declarations": 38,
+        "libraries": {
+          "std-semver@f834d02": 31,
+          "tempo@e80e7f2": 7
         }
       },
       {
@@ -267,15 +266,6 @@
           "std-semver@f834d02": 2,
           "tempo@e80e7f2": 2,
           "zod@ca42965": 33
-        }
-      },
-      {
-        "code": "TSL-E244",
-        "declarations": 17,
-        "libraries": {
-          "std-semver@f834d02": 2,
-          "tempo@e80e7f2": 3,
-          "zod@ca42965": 12
         }
       },
       {
@@ -416,6 +406,14 @@
         }
       },
       {
+        "code": "TSL-E244",
+        "declarations": 2,
+        "libraries": {
+          "tempo@e80e7f2": 1,
+          "zod@ca42965": 1
+        }
+      },
+      {
         "code": "TSL-E116",
         "declarations": 1,
         "libraries": {
@@ -462,6 +460,13 @@
         "declarations": 1,
         "libraries": {
           "tempo@e80e7f2": 1
+        }
+      },
+      {
+        "code": "TSL-E502",
+        "declarations": 1,
+        "libraries": {
+          "zod@ca42965": 1
         }
       }
     ]
@@ -537,23 +542,6 @@
         }
       },
       "rank": 3
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E244",
-      "construct": "<name> holds module state that the initializer of <name>, which is not extracted",
-      "class": "consequence",
-      "declarations": 11,
-      "diagnostics": 11,
-      "libraries": {
-        "zod@ca42965": 11
-      },
-      "examples": {
-        "zod@ca42965": {
-          "decl": "v:src/helpers/parseUtil.ts#EMPTY_PATH",
-          "message": "Module state that code the model does not run can change: EMPTY_PATH holds module state that the initializer of overrideErrorMap, which is not extracted (src/errors.ts:4:1) can write, and the model does not run that code"
-        }
-      }
     },
     {
       "stage": "extract",
@@ -666,28 +654,6 @@
         "zod@ca42965": {
           "decl": "v:src/ZodError.ts#ZodIssueCode",
           "message": "Identifier does not resolve to a local or a collected declaration: callee does not resolve to a local or a collected declaration"
-        }
-      }
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E244",
-      "construct": "<name> holds module state that the function <name>, which is not extracted",
-      "class": "consequence",
-      "declarations": 5,
-      "diagnostics": 5,
-      "libraries": {
-        "std-semver@f834d02": 2,
-        "tempo@e80e7f2": 3
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/_constants.ts#ALL",
-          "message": "Module state that code the model does not run can change: ALL holds module state that the function handleCaretOperator, which is not extracted (semver/parse_range.ts:146:1) can write, and the model does not run that code"
-        },
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#genitiveTokens",
-          "message": "Module state that code the model does not run can change: genitiveTokens holds module state that the function fill, which is not extracted (src/common.ts:196:1) can write, and the model does not run that code"
         }
       }
     },
@@ -1834,23 +1800,6 @@
     {
       "stage": "extract",
       "code": "TSL-E217",
-      "construct": "isValidIP uses <decl>, and it is refused",
-      "class": "consequence",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "zod@ca42965": 1
-      },
-      "examples": {
-        "zod@ca42965": {
-          "decl": "v:src/types.ts#isValidIP",
-          "message": "This declaration depends on a declaration that is not extracted: isValidIP uses v:src/types.ts#ipv4Regex, and it is refused (TSL-E244)"
-        }
-      }
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E217",
       "construct": "lessOrEqual uses <decl>, and it is refused",
       "class": "consequence",
       "declarations": 1,
@@ -2177,7 +2126,24 @@
     {
       "stage": "extract",
       "code": "TSL-E244",
-      "construct": "<name> holds module state that the class <name>, which is not extracted",
+      "construct": "<name> holds module state that the function <name>, which is not extracted",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/common.ts#zeros",
+          "message": "Module state that code the model does not run can change: zeros holds module state that the function localeZero, which is not extracted (src/common.ts:182:1) can write, and the model does not run that code"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E244",
+      "construct": "<name> holds module state that the initializer of <name>, which is not extracted",
       "class": "consequence",
       "declarations": 1,
       "diagnostics": 1,
@@ -2186,8 +2152,8 @@
       },
       "examples": {
         "zod@ca42965": {
-          "decl": "v:src/helpers/parseUtil.ts#INVALID",
-          "message": "Module state that code the model does not run can change: INVALID holds module state that the class ParseStatus, which is not extracted (src/helpers/parseUtil.ts:95:1) can write, and the model does not run that code"
+          "decl": "v:src/helpers/parseUtil.ts#EMPTY_PATH",
+          "message": "Module state that code the model does not run can change: EMPTY_PATH holds module state that the initializer of overrideErrorMap, which is not extracted (src/errors.ts:4:1) can write, and the model does not run that code: it may build code at run time (src/helpers/util.ts:33:26), which can write any object of the program"
         }
       }
     },
@@ -2280,6 +2246,24 @@
         }
       },
       "rank": 57
+    },
+    {
+      "stage": "translate",
+      "code": "TSL-E502",
+      "construct": "its initialiser calls an external library operation that has no model",
+      "class": "construct",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "zod@ca42965": 1
+      },
+      "examples": {
+        "zod@ca42965": {
+          "decl": "v:src/helpers/parseUtil.ts#INVALID",
+          "message": "has a fallible initialiser (not a pure term): its initialiser calls an external library operation that has no model: `es/ObjectConstructor#freeze` (it has no value Lean can compute)"
+        }
+      },
+      "rank": 58
     }
   ],
   "typeInput": [

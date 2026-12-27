@@ -105,17 +105,19 @@ describe("a class whose record the type mapper refused has a refused row (T-P6-1
     expect(rows(e)).toEqual(["a.ts#C refused TSL-E101", "a.ts#K refused TSL-E244", "a.ts#r refused TSL-E217"])
   })
 
-  it("a service class, whose row is `typeOnly`, is judged as before", async () => {
-    const e = await project({
+  it("a service class, whose row is `typeOnly`, is judged as before: its code is not run by the model, so the state that code writes is refused, and state it only reads stands (T-P6-321)", async () => {
+    const service = (state: string, body: string) => project({
       "a.ts": [
         "import { Context, Effect } from \"effect\"",
-        "export const K: readonly number[] = [1]",
+        `export const K: ${state} = [1]`,
         "export interface Shape { readonly put: (n: number) => Effect.Effect<number> }",
         "export class Store extends Context.Service<Store, Shape>()(\"Store\") {",
-        "  static readonly put = (n: number) => { let a: number[] = []; a.push(n); const l = a.length + K.length; return Store.use((s) => s.put(l)) } }",
+        `  static readonly put = (n: number) => { ${body}; return Store.use((s) => s.put(l)) } }`,
       ],
     })
-    expect(rows(e)).toEqual(["a.ts#K refused TSL-E244", "a.ts#Shape typeOnly", "a.ts#Store typeOnly", "a.ts#Store.put refused TSL-E244"])
+    const others = ["a.ts#Shape typeOnly", "a.ts#Store typeOnly"]
+    expect(rows(await service("number[]", "K.push(n); const l = K.length"))).toEqual(["a.ts#K refused TSL-E244", ...others, "a.ts#Store.put refused TSL-E313"])
+    expect(rows(await service("readonly number[]", "let a: number[] = []; a.push(n); const l = a.length + K.length"))).toEqual(["a.ts#K extracted", ...others, "a.ts#Store.put refused TSL-E244"])
   })
 })
 

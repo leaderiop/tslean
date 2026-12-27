@@ -493,6 +493,8 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
     const { moduleOf, status } = await fixture(dir)
     expect(status.get("tables.ts#TABLE")).toEqual({ status: "extracted", codes: [] })
     expect(status.get("tables.ts#tableVal")).toEqual({ status: "extracted", codes: [] })
+    // A list of numbers that is only read stays (T-P6-321).
+    expect([status.get("tables.ts#T_ARR"), status.get("tables.ts#arrVal")]).toEqual([{ status: "extracted", codes: [] }, { status: "extracted", codes: [] }])
     // A bare lib global function is a callee user code cannot substitute (realm assumption, EL-COMP-007 §10).
     expect([status.get("tables.ts#T_STR"), status.get("tables.ts#strVal")]).toEqual([{ status: "extracted", codes: [] }, { status: "extracted", codes: [] }])
     // A member of a package namespace import is a callee user code cannot substitute (EL-COMP-007 §9).
@@ -501,10 +503,12 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
     const pkg = (await import(pathToFileURL(join(REPO, dir, "pkg.ts")).href)) as Record<string, (n: number) => number>
     expect([pkg.ptableVal!(0), pkg.psinkVal!(0)]).toEqual([2, 4])
     // Every table some code can hand to a write stays refused, and so does its reader (Node differs from the initializer).
-    for (const [table, reader] of [["SINK", "sinkVal"], ["T_ARG", "argVal"], ["T_CB", "cbVal"], ["T_NEST", "nestVal"], ["T_W", "wVal"], ["T_C", "cVal"], ["T_D", "dVal"], ["T_ARR", "arrVal"], ["T_P", "pVal"], ["T_DEL", "delVal"], ["T_F", "fVal"], ["T_R", "rVal"], ["T_O", "oVal"], ["T_AL", "alVal"], ["T_ANY", "anyVal"], ["T_AR", "arVal"], ["T_MP", "mpVal"], ["T_KEY", "keyVal"], ["T_EH", "ehVal"], ["T_DS", "dsVal"]] as const) {
+    for (const [table, reader] of [["SINK", "sinkVal"], ["T_ARG", "argVal"], ["T_CB", "cbVal"], ["T_NEST", "nestVal"], ["T_W", "wVal"], ["T_C", "cVal"], ["T_D", "dVal"], ["T_P", "pVal"], ["T_DEL", "delVal"], ["T_F", "fVal"], ["T_R", "rVal"], ["T_O", "oVal"], ["T_ANY", "anyVal"], ["T_AR", "arVal"], ["T_MP", "mpVal"], ["T_KEY", "keyVal"], ["T_EH", "ehVal"], ["T_DS", "dsVal"]] as const) {
       expect(status.get(`tables.ts#${table}`), table).toEqual({ status: "refused", codes: ["TSL-E244"] })
       expect(status.get(`tables.ts#${reader}`), reader).toEqual({ status: "refused", codes: ["TSL-E217"] })
     }
+    // Another name of a written table is refused with the table itself.
+    for (const name of ["T_SRC", "T_AL", "alVal"]) expect(status.get(`tables.ts#${name}`), name).toEqual({ status: "refused", codes: [name === "T_SRC" ? "TSL-E244" : "TSL-E217"] })
     await import(pathToFileURL(join(REPO, dir, "ns.ts")).href)
     const js = (await import(pathToFileURL(join(REPO, dir, "tables.ts")).href)) as Record<string, (n: number) => number>
     const diverging = ["sinkVal", "argVal", "cbVal", "nestVal", "wVal", "cVal", "dVal", "pVal", "delVal", "fVal", "rVal", "oVal", "fnVal", "mdVal", "alVal", "anyVal", "arVal", "mpVal", "ehVal", "dsVal"]
@@ -530,7 +534,7 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
     expect([pkgobj.status.T_V, pkgobj.status.vVal, pkgobj.status.T_W, pkgobj.status.wVal]).toEqual(["refused:TSL-E244", "refused:TSL-E217", "refused:TSL-E244", "refused:TSL-E217"])
     expect([pkgobj.vVal, pkgobj.wVal]).toEqual([2, 2])
     const module = moduleOf("tables.ts")
-    const guards = [0, 1, 2].map((n) => `-- ${lineCommentText(`tables.ts#tableVal(${n})`)} — Node: ${js.tableVal!(n)}\n#guard (match (${namespacePrefix(`${dir}/tables.ts`)}.tableVal (ε := Empty) ${num(n)}).run with | some (.ok v) => decide (v = ${num(js.tableVal!(n))}) | _ => false)`)
+    const guards = ["tableVal", "arrVal"].flatMap((fn) => [0, 1, 2].map((n) => `-- ${lineCommentText(`tables.ts#${fn}(${n})`)} — Node: ${js[fn]!(n)}\n#guard (match (${namespacePrefix(`${dir}/tables.ts`)}.${fn} (ε := Empty) ${num(n)}).run with | some (.ok v) => decide (v = ${num(js[fn]!(n))}) | _ => false)`))
     const result = await lean(`${HEADER([module])}\n${moduleText(module).join("\n")}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)

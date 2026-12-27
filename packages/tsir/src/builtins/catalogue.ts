@@ -101,6 +101,10 @@ export interface BuiltinFacts {
   /** The argument places whose function the member calls only while its own call runs, and neither keeps nor hands on ({@link ONLY_CALLED}).
    * A function at any other place is kept for all anybody knows, and can be called later from anywhere (T-P6-440). */
   readonly onlyCalls: readonly number[]
+  /** Whether the member can run a function on an object it was given, as its `this` ({@link CHOOSES_THIS_AT}): only where the call
+   * gives this argument (`forEach(f, K)`: 1), never (`null`), or for all anybody knows always (`"always"`). `"unlisted"`: no row
+   * lists the member, so nobody has looked (T-P6-321). */
+  readonly choosesThisAt: number | null | "always" | "unlisted"
   readonly realm: "refused" | null
   /** The member's update of an owned local builder is a rebinding of the local (T-P2-31, spec 007 §4a; {@link LOCAL_BUILDER_MEMBERS}).
    * `take`: its result, the element it removes, may be kept too (`const x = xs.pop()`, T-P0-79). `null`: it updates no local. */
@@ -147,6 +151,7 @@ const DEFAULT_FACTS: BuiltinFacts = {
   elements: [],
   callbacksRunSynchronously: true,
   onlyCalls: [],
+  choosesThisAt: "unlisted",
   realm: null,
   rebinds: null,
   readsLocalTime: false,
@@ -688,6 +693,29 @@ export function registerArea(rows: readonly RowSeed[]): void {
   }
 }
 
+/** The members that give a function its `this` out of their arguments, each read in ECMA-262 (T-P6-321), with the argument that makes
+ * the call do so. §23.1.3, §23.2.3: the `thisArg` of a member that calls its callback for each element. §23.1.2.1, §23.2.2.1: `from`.
+ * §24.1.3.5, §24.2.4.8: `forEach`. §25.5.4.2 (SerializeJSONProperty): a replacer runs on the object that holds the value, which is
+ * the one given to `stringify` or a part of it. */
+const TAKES_THIS_ARG = ["every", "filter", "find", "findIndex", "findLast", "findLastIndex", "flatMap", "forEach", "map", "some"]
+const CHOOSES_THIS_AT: ReadonlyMap<string, number> = new Map([
+  ...TAKES_THIS_ARG.map((member) => [`Array#prototype.${member}`, 1] as const),
+  ["Array#from", 2],
+  ["Array#fromAsync", 2],
+  ["Map#prototype.forEach", 1],
+  ["Set#prototype.forEach", 1],
+  ["JSON#stringify", 1],
+])
+/** They run a function they are given, or an accessor, on an object the caller names (§20.2.3, §28.1.1, §28.1.2, §28.1.5, §28.1.12), run the
+ * traps of a handler (§28.2), or build code. */
+const CHOOSE_THIS_ALWAYS: ReadonlySet<string> = new Set(["Function#prototype.apply", "Function#prototype.bind", "Function#prototype.call", "Function#constructor", "globalThis#Function", "globalThis#eval", "Reflect#apply", "Reflect#construct", "Reflect#get", "Reflect#set", "Proxy#constructor", "Proxy#revocable"])
+function choosesThisAt(ref: BuiltinRef): BuiltinFacts["choosesThisAt"] {
+  if (CHOOSE_THIS_ALWAYS.has(rowKey(ref.owner, ref.placement, ref.member))) return "always"
+  // The origin of a static member (`Float64ArrayConstructor#from`) says no family.
+  if (TYPED_ARRAY_OWNERS.includes(ref.owner) && ref.placement !== "constructor") return ref.placement === "static" ? (ref.member === "from" ? 2 : null) : TAKES_THIS_ARG.includes(ref.member) ? 1 : null
+  return CHOOSES_THIS_AT.get(rowKey(ref.owner.replace(/^Readonly(?=Array$|Map$|Set$)/, ""), ref.placement, ref.member)) ?? null
+}
+
 function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
   // `mutating-members.ts#ITERATOR_OWNER`: every INSTANCE member of an
   // iterator/generator owner advances or closes the receiver.
@@ -743,7 +771,7 @@ function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
   const realm = REFUSED_REALM_ROWS.has(`${ref.owner}#${ref.member}`) ? "refused" : null
   const rebinds = REBINDS.get(rowKey(ref.owner, ref.placement, ref.member)) ?? null
   const readsLocalTime = ref.owner === "Date" && ref.placement === "instance" && LOCAL_TIME_MEMBERS.has(ref.member)
-  return { writes, indirect, result, retainsArgs, throws, reflects, membership, callbacks, valueArgs, elements, callbacksRunSynchronously: true, onlyCalls: onlyCalls(ref), realm, rebinds, readsLocalTime, nullPrototype: false }
+  return { writes, indirect, result, retainsArgs, throws, reflects, membership, callbacks, valueArgs, elements, callbacksRunSynchronously: true, onlyCalls: onlyCalls(ref), choosesThisAt: "unlisted", realm, rebinds, readsLocalTime, nullPrototype: false }
 }
 
 /** Total: an unknown owner or an unlisted member gets the conservative row
@@ -751,7 +779,7 @@ function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
 export function builtinRow(ref: BuiltinRef): BuiltinRow {
   const key = rowKey(ref.owner, ref.placement, ref.member)
   const seed = ROWS.get(key)
-  const facts: BuiltinFacts = seed === undefined ? conservativeFacts(ref) : { ...DEFAULT_FACTS, ...conservativeFacts(ref), ...seed.facts }
+  const facts: BuiltinFacts = seed === undefined ? conservativeFacts(ref) : { ...DEFAULT_FACTS, ...conservativeFacts(ref), choosesThisAt: choosesThisAt(ref), ...seed.facts }
   return {
     ref: { owner: ref.owner, member: ref.member, placement: ref.placement, ...(ref.family !== undefined ? { family: ref.family } : {}) },
     facts,

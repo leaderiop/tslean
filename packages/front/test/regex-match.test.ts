@@ -129,16 +129,16 @@ describe("regular-expression match results (T-P6-44)", () => {
     expect(codes.get("ISO")).toEqual([])
     expect(codes.get("GLOBAL_TESTED")).toEqual(["TSL-E244"])
     expect(messages.get("GLOBAL_TESTED")).toContain("the function refusedGlobal, which is not extracted")
-    // `test` taken as a value, not called here: the write stays counted
+    // `test` taken as a value, or given as an argument of another call (review F2), and not called on its constant: whoever gets the
+    // function does not get the expression, and a call of it throws in Node (T-P6-321)
     expect(codes.get("refusedDetached")).toEqual(["TSL-E214"])
-    expect(codes.get("DETACHED")).toEqual(["TSL-E244"])
-    expect(messages.get("DETACHED")).toContain("the function refusedDetached, which is not extracted")
-    // `test` given as an argument of another call (review F2): that call's callee is not the member access, so it is no
-    // `RegExp.test` form and the write stays counted
-    expect(codes.get("PASSED")).toEqual(["TSL-E244"])
-    expect(messages.get("PASSED")).toContain("the function refusedPassed, which is not extracted")
-    expect(codes.get("HANDED")).toEqual(["TSL-E244"])
-    expect(messages.get("HANDED")).toContain("the function refusedHanded, which is not extracted")
+    for (const name of ["DETACHED", "PASSED", "HANDED"]) expect(codes.get(name), name).toEqual([])
+    for (const re of [/^[0-9]+$/, /^[a-f]+$/]) {
+      const detached = re.test
+      expect(() => detached("1")).toThrow(TypeError)
+      expect(() => ["a"].some(re.test)).toThrow(TypeError)
+      expect(re.lastIndex).toBe(0)
+    }
     // `test` / `exec` on a literal written at the call (review F3): the fresh receiver's `lastIndex` write is unobservable,
     // so the refused function writes no module state and the constants it only reads keep no code
     for (const name of ["refusedFresh", "refusedFreshExec"]) expect(codes.get(name), name).toEqual(["TSL-E206"])

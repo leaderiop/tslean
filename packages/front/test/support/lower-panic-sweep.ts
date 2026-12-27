@@ -106,6 +106,8 @@ export const FIXTURES: readonly Target[] = [
   // T-CHK-13: inputs built against the survivors of the bounded sweep (the SURVIVORS table below).
   { fixture: "panic-survivors" },
   ...["checker-string-fidelity", "literal-node-text", "expr", "hardening", "types", "module-statements"].map((fixture) => ({ fixture })),
+  // T-P6-321: what the analysis of module state asks beside code the model does not run.
+  { fixture: "panic-module-state" },
   // T-CHK-05: the monomorphization planner (generic calls, imported generics, recursion) and the Effect adapter (ports, data classes, rows, refusals).
   { fixture: "mono" },
   // T-CHK-14: type parameter defaults (a default used, a dependent default, inference beating a default), so a faulted mono read that leaves a parameter unconstrained is never filled by a default.
@@ -578,7 +580,7 @@ export const pickedRuns: readonly (() => Promise<Picked>)[] = TARGETS.map((targe
 export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-classes": ["symbolAt", "canonicalSymbol", "typeAt", "properties", "typeOfSymbol", "aliasSymbol", "typeSymbol", "nodeText", "sourceFileOf", "parentOf", "contextualType", "unionParts", "isAssignable", "primaryDeclaration", "stringLiteralText", "literalValue", "?", "libraryTypeName", "callSignatures", "constructSignatures", "indexInfos", "get rest [as rest]", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "resolveAll", "typeArguments", "parentSymbol", "nonNullable", "memberDeclarations", "baseTypes"],
   "panic": ["symbolAt", "canonicalSymbol", "typeAt", "aliasSymbol", "typeSymbol", "nodeText", "stringLiteralText", "literalValue", "?", "typeArguments", "parentOf", "callSignatures", "signatureOfDeclaration", "constructSignatures", "indexInfos", "properties", "typeOfSymbol", "unionParts", "nonNullable", "sourceFileOf", "libraryTypeName", "get rest [as rest]", "get parameters [as parameters]", "get returnType [as returnType]", "primaryDeclaration", "parameterType", "parentSymbol", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "baseConstraint", "declaresConstraint", "resolveAll", "isAssignable", "typeText", "tupleElements", "intersectionParts", "shorthandValueSymbol", "typesAt", "literalTypeIds", "contextualType", "admitsUndefined"],
-  "panic[state.ts]": ["symbolAt", "canonicalSymbol", "primaryDeclaration", "sourceFileOf"],
+  "panic[state.ts]": ["symbolAt", "canonicalSymbol", "primaryDeclaration", "sourceFileOf", "shorthandValueSymbol"],
   "panic-packages": ["symbolAt", "sourceFileOf", "typeAt", "unionParts", "canonicalSymbol", "isAssignable", "libraryTypeName", "properties", "indexInfos", "callSignatures", "typeText", "get returnType [as returnType]", "primaryDeclaration", "parentOf", "nodeText"],
   "panic-packages/rest": ["get returnType [as returnType]", "parentOf", "typeText", "unionParts", "tupleElements", "primaryDeclaration"],
   "generic-constraint/package": ["symbolAt", "typeText", "declaredSignature", "get typeParameters [as typeParameters]", "mentionsTypeParameter", "tupleElements", "typeArgumentsOf", "properties", "typeOfSymbol", "libraryTypeName", "typeArguments", "indexInfos", "callSignatures", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "unionParts", "typeSymbol"],
@@ -586,18 +588,19 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-survivors": ["symbolAt", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "get parameters [as parameters]", "typeOfSymbol", "typeAt", "unionParts", "properties", "typeSymbol", "typeArguments", "parentSymbol", "sourceFileOf", "get returnType [as returnType]", "parentOf", "typeText", "intersectionParts", "callSignatures"],
   "checker-string-fidelity": ["properties", "typeOfSymbol", "resolveAll", "sourceFileOf", "stringLiteralText", "typeAt", "shorthandValueSymbol", "symbolAt"],
   "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType", "primaryDeclaration", "aliasSymbol", "conditionalCheckType", "typeText", "parameterType"],
-  "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText"],
+  "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText", "typesAt", "constructSignatures"],
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
   "types": ["typeText", "typeSymbol", "callSignatures", "constructSignatures", "indexInfos", "properties", "resolveAll"],
-  "module-statements": ["nodeText", "resolveAll", "symbolAt", "typesAt"],
+  "module-statements": ["nodeText", "resolveAll", "symbolAt", "typesAt", "sourceFileOf"],
+  "panic-module-state": ["typesAt", "unionParts", "shorthandValueSymbol", "primaryDeclaration", "typeAt", "nonNullable", "propertyNamed"],
   "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText", "aliasTypeArguments"],
   "mono-inference": ["nonNullable"],
-  "effect-adapter": ["sourceFileOf", "typeAt", "typeText"],
+  "effect-adapter": ["sourceFileOf", "typeAt", "typeText", "canonicalSymbol"],
   "adapter-async": ["typeArguments", "typeAt", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "libraryTypeName", "resolveAll"],
   // T-P6-65: its `unionParts` read is the shared one of `types/substitution.ts` (`unionMembers`), swept in an earlier target.
   "flag-dependent-types": ["typeAt", "isAssignable", "properties"],
   "literal-union-keyed-record-access": ["typeAt", "unionParts", "stringLiteralText", "literalValue"],
-  "literal-union-keyed-record-access/refused": ["typeText"],
+  "literal-union-keyed-record-access/refused": ["typeText", "typesAt"],
   "unknown-inspection": ["typeAt", "unionParts", "?", "typeArguments", "callSignatures", "get returnType [as returnType]", "parentOf", "contextualType"],
   "unknown-holder-panic": ["typeAt", "typeOfSymbol", "tupleElements"],
   "adapter-json": ["parentOf", "typeAt"],

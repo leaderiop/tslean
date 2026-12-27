@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.48 |
+> | Revision | 1.49 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.49 (2026-12-28): CCR-EL-440 — T-P6-321 (TSL-C3, TSL-S2; ADR-EL-001, ADR-EL-005) says in §2.1 what each write can change, so that state is refused `TSL-E244` only where a write can change it: a member of a built-in container changes values of that container, the assignment of a name that name, `this.n = 1` an instance. A member is judged by its declaration, not by its name. New: state that such code hands on, to a function it is given, to a place other code reads or to a client, is refused where some such code writes (it was missed); a class is handed on by its own object only. No change of the format |
 > | Change History | 1.48 (2026-12-27): CCR-EL-474 — T-P6-442 (soundness; TSL-S2) says in §2 what the key of an instance is: two lists of type arguments have one key only if they are one list. `Record<string, V>` and `Map<string, V>` had one, so two calls of a generic shared the body of one of them. No change of the format |
 > | Change History | 1.47 (2026-12-27): CCR-EL-435 — T-P6-262 (TSL-S2; ADR-EL-001) corrects in §4 what a `void` is: any value, not `undefined`, so `void \| undefined` is `void`. No change of the format |
 > | Change History | 1.46 (2026-12-27): CCR-EL-425 — T-P6-279 (TSL-C3, TSL-S2; ADR-EL-024; EL-COMP-018 revision 1.17), `tsir/0.20`: a `record` says in `constants` each property that every value of its type has with one string or boolean and that the record leaves out (§3, §8.1, §8.2) |
@@ -227,7 +228,64 @@ are such objects (a literal of them, or an empty built-in collection — not
 elements are the ones they were given), into which only such objects are
 stored and which never escapes.
 
-When the reach of a unit writes, every declaration in it that holds state is
+*What a write can change* (T-P6-321, CCR-EL-440). Each write of the reach is one of
+
+- *any object*: a store through a property or an element of an object that is not one of the exceptions above, `delete`, `Object.assign`
+  and the other static members that write their argument, a writing member that is not called where it is read (`xs.push` as a value) or
+  whose receiver is of an unknown or a union type, `Object` or `Reflect` as a value;
+- *the values of one built-in container*: a call of a member that the ES library declares and that writes its receiver (`Array`, `Map`,
+  `Set`, `Date`, `RegExp`, `DataView` and so on; not one of `Object` or `Function`). A member the program itself declares is no write by its name (ADR-EL-005: `cart.add(1)`): its body is
+  code of the program and is read where it stands. The type of a receiver can hide a library value (`const s: { push(n: number): number }
+  = XS`), so a function-typed member with such a name counts as a write of the containers that have it;
+- *one module-level name*: its assignment, `++` or `--` changes what the name holds, and no object;
+- *an instance of a class*: a store to a field of `this` in a static member, or in a member of a class whose `this` its own chain makes
+  (no base, a base that allocates as above, or a base of a package). A base that returns another object makes `this` that object: a store
+  there is one of any object, and so is what the class defines on it, a field or a parameter property.
+
+A method can also run on an object that is no instance. `f.call(K)` counts as a write of any object, and a method read off its object is a
+function handed on (below). Any other call can give a function an object as its `this` (`xs.forEach(f, K)`), and an instance written by some
+unmodelled code then counts as any object, unless one of these holds: the call gives fewer than two arguments, or no object; the code of the
+callee is the program's and is read where it stands; or the callee is known to be a built-in, and its row of the catalogue (`choosesThisAt`)
+says that this call does not. A built-in is known where the checker resolves the callee to a member or a global that only the ES library
+declares, and a row lists it. An alias, a name taken by a pattern, a computed key, a receiver of type `any` or of a type of the program is not known.
+A tag of a template is a callee, and the texts its first argument. A member with the name of one that chooses `this`, read as a value and not
+called there, counts too: the library can be who calls it (`m.forEach(Array.from)`).
+
+What a constant holds is read from the literal that makes it, never from its type: a `const` whose initializer is a literal, at any depth,
+of primitives, object literals of data properties, lists, regular expressions, other such constants and `Object.freeze` of one holds
+lists and expressions only where the literal has them, and an object literal under `Object.freeze` whose values are all primitive or
+frozen holds nothing that a write can change. Such a constant is changed by a write of any object, and by one of a container it holds.
+Any other state is changed by every write but the assignment of another name.
+
+*State handed on.* State can also leave the code of a reach, and be written by code that does not reach it. It leaves
+
+- to a function the code is given: a call of a parameter, of a field, of the result of a call, or such a function handed on, can run any
+  function of the program, so `go = (f) => f(K)` writes `K` when `go(w)` is called and `w` writes its argument;
+- to a place other code reads: a module binding, a member of an object or a container the code did not make (`cur = K`, `kept.push(K)`), a
+  field of an instance of a class that a client can name;
+- to a client: as a result, a yielded or a thrown value of a function that a client can get: one that is exported, by its declaration, a
+  list, a default or a namespace, or one that a declaration a client can get names other than by calling it (`export const api = { get }`).
+
+A function that is only tested, compared or thrown away runs nowhere; the functions and constructors of the ES library and of a package, a
+function, a class or a `const` of one that the program declares, and a static method called on the name of its class are known: their code is
+read where it stands, or trusted. Of the library only a known built-in, as above, is trusted; a function of the host is not. Not
+trusted either: `Proxy`, `apply`, `construct`, `get` and `set` of `Reflect`, `call`, `apply` and `bind`, the test `x instanceof c` of a `c` that is not known (`Symbol.hasInstance`),
+and a member whose name a class or an object literal of the program has too (`class Tap extends Set { has(o) { … } }`,
+`const fake: Pick<Set<T>, "has"> = { has(o) { … } }`), unless the code itself makes the receiver (a list literal, a `new`): the type of an
+object does not say where it comes from. A value that the code makes itself and that holds only such values and primitives (`Object.keys(K)`,
+`{ ok: true }`, `new Error("…")`, a copy `{ ...K }` of an object literal of primitives) takes no state with it, and a function read out of a
+table (`T[0]`) and not called on it takes the function, not the table.
+
+State with an escaping use in a reach that hands anything on is changed by whatever some unmodelled code of the program writes. The rule
+is coarse in two ways: it does not follow which state is handed to which place, nor which code finds it there. An extracted `go` is not
+covered: the function a client gives it is code outside the model, and the assumption of EL-COMP-007 §9 names the constant.
+
+*A class* is state too: its own object has static fields, a prototype and methods that code can replace. `new C()`, `extends C`,
+`instanceof C`, a called static method and what a member does with its own parameters use the class without handing its object on. An
+instance leads to its class by its prototype only (`constructor` builds code, below), so where some unmodelled code of the program reads one
+(`Object.getPrototypeOf`, `Object` or `Reflect` as a value, `o.__proto__`), every class in a reach counts as handed on.
+
+When a write in the reach of a unit can change it, a declaration in that reach that holds state is
 *tainted* — except a lookup table no code of the reach can hand to a write
 (T-P0-69): a `const` whose initializer is an object literal of data
 properties, none of whose values can be a function, every use of which in the
@@ -245,7 +303,7 @@ arguments are all primitives (a function, or an object holding a method at any
 depth, could be called with the table as an argument or as `this`), and that returns a primitive or an array of primitives (a namespace object the
 code uses as a value is a use of every declaration of its module that is none
 of these). The object is new and is never handed to the code, so no write of it can change
-the table; a reach that builds code at run time taints it all the same.
+the table; *code built at run time* below says when such code does.
 
 The second exception is a constant regular expression (T-P6-87): a `const`
 whose initializer is a regular-expression literal without the flags `g` and
@@ -264,6 +322,19 @@ later argument of a string member, which a user `[Symbol.replace]` receives, or
 a receiver typed `any`). A lookup table keeps its value under the same list: given
 as the pattern it is converted to a string, and it holds no function. Under `g` or `y` a match writes `lastIndex`: such a
 constant is state.
+
+The third exception is any other constant whose contents are known, as above, or that is a new list of primitives, a literal or the new
+container a member of the library returns (`Object.keys(T)`): it keeps its value when every use of it in the code of the reach is one of
+the uses above, the source of a `for…of` or a spread, or a pattern, that gives out primitives only (`for (const [unit, size] of UNITS)`), or the
+receiver of a called member of the library that writes nothing and returns a primitive, or, of a list of primitives, a new container; a
+callback of such a call is an arrow function of at most two parameters, since the member hands its receiver to a third or a later one. One
+that holds a regular expression under `g` or `y` is none.
+
+*Code built at run time* runs in the global scope (the Function constructor, a member of the global object, a module imported by a computed name)
+or in the scope it stands in (a direct `eval`, `with`). `typeof window` reads no member of the global object, and a store `o[k] = v`
+reads none of `o`. Such code taints every declaration that holds state, except a constant of one of the three kinds above that its module, a
+file with an import or an export, does not export, that no code of the program hands on, and that is not in the scope of a direct `eval`: no name leads to it. The
+message of a declaration tainted for this reason names the place that may build code.
 
 A declaration holds state when it is a module variable whose type is not primitive (or which is a `let`,
 `var` or `using`), a class, a non-`const` enum, a namespace, a default-exported

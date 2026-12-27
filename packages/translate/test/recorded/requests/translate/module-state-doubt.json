@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/module-state-doubt/returned/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/module-state-doubt/tsconfig.json"}
+]

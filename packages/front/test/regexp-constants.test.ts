@@ -49,7 +49,6 @@ describe("regular-expression constants are not writable state (T-P6-87)", () => 
     ["HANDED", "an argument of a function that writes it"],
     ["HELD", "a field of an object"],
     ["RETURNED", "returned by an extracted function"],
-    ["DETACHED", "`test` read as a value"],
     ["OWN_MATCH", "a `match` that is not the built-in one"],
     ["ANY_MATCH", "a receiver typed `any`"],
     ["AUGMENTED", "a member the program adds to String"],
@@ -57,6 +56,10 @@ describe("regular-expression constants are not writable state (T-P6-87)", () => 
     ["LIST", "an array of regular expressions"],
   ])("%s is refused TSL-E244: %s", async (name) => {
     expect(await codesOf(name)).toEqual(["TSL-E244"])
+  })
+
+  it("DETACHED is extracted (T-P6-321): `test` read as a value and not called on it does not hand it on", async () => {
+    expect(await codesOf("DETACHED")).toEqual([])
   })
 
   it("a constant refused before this analysis is state in it: `y`, a `let`, an argument of a user `[Symbol.replace]`", async () => {

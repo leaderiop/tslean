@@ -239,6 +239,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/map-get-interpreted.test.ts",
   "packages/translate/test/map-size-write-back.test.ts",
   "packages/translate/test/mixed-logical-condition.test.ts",
+  "packages/translate/test/module-state-doubt.test.ts",
   "packages/translate/test/module-statements.test.ts",
   "packages/translate/test/mono-defaults.test.ts",
   "packages/translate/test/name-capture.test.ts",

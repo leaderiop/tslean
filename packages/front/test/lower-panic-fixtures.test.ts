@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
-import { BARE, FIXTURES, NARROWED, ONLY_QUERIES, STATIC, SWEEP, TARGETS, UNREACHED, WIDENED, consumerOf, nameOf, pickedRuns, removeMaterializedProjects, sites, sweepShard, traceOf, tracedRuns } from "./support/lower-panic-sweep.ts"
+import { BARE, FIXTURES, NARROWED, ONLY_QUERIES, STATIC, SWEEP, TARGETS, UNREACHED, WIDENED, consumerOf, entryFailures, nameOf, pickedRuns, removeMaterializedProjects, run, sites, sweepShard, traceOf, tracedRuns } from "./support/lower-panic-sweep.ts"
 import type { Run } from "./support/lower-panic-sweep.ts"
 
 /** T-P6-119: the contained-panic sweep of the targets after `panic-survivors`; a new target joins this shard. Its picks need the trace
@@ -9,6 +9,16 @@ removeMaterializedProjects()
 
 describe("a contained checker panic never accepts what the lowering refuses (T-CHK-04)", () => {
   sweepShard("lower-panic-fixtures")
+
+  // The lines this project reaches are swept on earlier targets, so its picks would be empty: every read of it is one run.
+  it.skipIf(NARROWED)("no read of a function that hands state on hides it from code built at run time (T-P6-321)", async () => {
+    const target = { fixture: "panic-built-code" }
+    const base = await run(target, undefined, true)
+    expect(Object.entries(base.outcomes).filter(([decl]) => decl.endsWith("#K")).map(([, outcome]) => outcome)).toEqual([expect.stringContaining("TSL-E244")])
+    const failures: string[] = []
+    for (let at = 1; at <= base.keys.length; at++) failures.push(...entryFailures(base, await run(target, at, false)).map((text) => `read ${at}, ${base.keys[at - 1]}: ${text}`))
+    expect(failures).toEqual([])
+  }, 300_000)
 
   // Last, so that in a whole run every trace it reads is already memoised by the tests above.
   it("the sweep's list of (target, adapter query) pairs is the set the traced targets reach", async () => {
