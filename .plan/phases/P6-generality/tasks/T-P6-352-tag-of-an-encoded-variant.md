@@ -181,3 +181,13 @@ export function made(t: string): A { return JSON.parse(JSON.stringify({ _tag: t,
   - `node scripts/compare-outputs.mjs --base b3687389a` → `0 of 629 programs changed (outcome 0, TSIR 0, Lean 0); 1 new, 0 gone`.
 - Not done: the full run of the DRT mutation report. It comes once, on this tree, after T-P6-402 is on `main` and both branches stand on it.
 - Next: wait for that; then the review with O5.
+
+### 2026-12-27T17:30Z · obj-O1 · the complete run of the mutation report, and what follows from it → review
+- `node scripts/drt-mutation.mjs --jobs 4` at fcc25970b → exit 0. 600 mutants: 416 killed (4 of them by the nightly pass), 0 survived, 6 equivalent, 171 uncompared, 5 outside only, 2 unreachable, 0 errors. Each of the 600 has the verdict it had in the committed report; there is no new survivor.
+- The four of the nightly pass, killed: `entryCount:drop-right-and:0`, `scoreOf:const+1:0`, `scoreOf:const-1:0`, `isBoundedValue:drop-left-and:0`.
+- The report has the key of each result now (T-P6-402, D-35). `--check-fresh`, and with `--scope program`, on this tree → `fresh (600 mutants, each with its key)`, no result older than a shared input.
+- D-35 K6 is done: `checkFresh` reads only a report whose results have their keys, and EL-COMP-009 §8.7 says what a result holds for.
+- This branch, `tsl/O1-352-report`, is the train's order of the commits (9e27facb8) and this one on it. No test reads another input than before.
+- Evidence: `node scripts/run-check.mjs --step 86-drt-mutation-fresh` → passed. `npx vitest run tests/drt-mutation-fresh.test.ts tests/drt-mutation-post-state.test.ts` → exit 0, 68 passed.
+- Found on the way, not changed: the comment at `scripts/check-plan.mjs` line 54 still says that step 86 compares only the digest of the corpus.
+- Next: merge with the train; then the keys of T-P6-402 (689dc8127).
