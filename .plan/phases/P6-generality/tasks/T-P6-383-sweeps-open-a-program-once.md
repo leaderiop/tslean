@@ -11,11 +11,12 @@ priority: normal
 depends_on: [T-P6-376]
 human_gate: null
 touches:
-  - "packages/front/src/project.ts"
   - "packages/front/src/tsapi.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/panic-survivors.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/support/kept-checker.ts"
   - "packages/front/test/support/whole-stack.ts"
-  - "packages/front/test/internal-error-sweep.test.ts"
   - "packages/front/test/lower-panic-fixtures.test.ts"
   - "packages/front/test/front-hygiene.test.ts"
   - "scripts/check-front-hygiene.mjs"
@@ -74,3 +75,7 @@ Measured on 2026-12-26 with a log line in `withProject` (the eight stress files 
 
 ### 2026-12-27T00:57Z · orchestrator · plan amendment (PROTOCOL §6.3)
 - `touches` −= `packages/front/test/lower-panic.test.ts`, `packages/front/test/panic-survivors.test.ts`, `packages/front/test/support/lower-panic-sweep.ts` for now, so that the split T-P6-361 can claim: 33 tasks wait for it. The owner goes on working on these files in its own worktree. When T-P6-361 is claimed, it adds the files it really changed back, shared by this decision: the split only renames the paths of the sites, this task changes other lines. Who merges second rebases.
+
+### 2026-12-27T01:26Z · obj-O7 · plan amendment (PROTOCOL §6.3)
+- `touches` += `packages/front/test/lower-panic.test.ts`, `packages/front/test/panic-survivors.test.ts`, `packages/front/test/support/lower-panic-sweep.ts`: T-P6-361 is claimed, and the orchestrator's note of 2026-12-27T00:57Z above lets the two tasks share them. The split renames paths of sites, this task changes other lines. Who merges second rebases.
+- `touches` −= `packages/front/src/project.ts` and `packages/front/test/internal-error-sweep.test.ts`: not needed (that sweep opens a different program each time).
