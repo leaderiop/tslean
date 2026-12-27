@@ -36,7 +36,8 @@ export function inWords(value: unknown): string {
 }
 
 /** The Lean term of a number (EL-COMP-006): an integer, a fraction, NaN and each infinity have a word of their own. */
-export function numberTerm(v: number): string {
+export function numberTerm(v: unknown): string {
+  if (typeof v !== "number") throw new NotOfItsType(v, "number", "the value")
   if (Number.isNaN(v)) return "TsLean.JsNum.nan"
   if (v === Infinity) return "TsLean.JsNum.posInf"
   if (v === -Infinity) return "TsLean.JsNum.negInf"
@@ -46,6 +47,12 @@ export function numberTerm(v: number): string {
 /** The Lean term of a string: a literal where Lean reads it as JSON does, else its code units. */
 export const stringTerm = (v: string): string =>
   /^[\x20-\x7e]*$/.test(v) ? `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})` : `(TsLean.JsString.ofUnits #[${Array.from({ length: v.length }, (_, i) => v.charCodeAt(i)).join(", ")}])`
+
+/** The Lean term of a string, a number or a boolean, for a test that writes its calls without a TSIR type. */
+export function scalarTerm(v: unknown): string {
+  if (typeof v === "string") return stringTerm(v)
+  return typeof v === "boolean" ? String(v) : numberTerm(v)
+}
 
 /** The Lean term of a value typed `unknown` (`TsLean.Unknown`): it holds the value's own kind, so nothing can be of a wrong one. */
 export function unknownTerm(v: unknown): string {

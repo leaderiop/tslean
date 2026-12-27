@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, numberTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -36,8 +37,8 @@ function observe(name: string, n: number): Observed {
 }
 
 function guardFor(name: string, n: number, node: Observed): string {
-  const call = [name, ...parameters(name).map((p) => (p.type.k === "fn" ? "(fun n => pure n)" : `(TsLean.JsNum.int ${n})`))].join(" ")
-  const arm = "thrown" in node ? "| some (.error _) => true" : `| some (.ok v) => v == (TsLean.JsNum.int (${node.value}))`
+  const call = [name, ...parameters(name).map((p) => (p.type.k === "fn" ? "(fun n => pure n)" : numberTerm(n)))].join(" ")
+  const arm = "thrown" in node ? `| ${ENDS.throws()}` : `| some (.ok v) => v == ${numberTerm(node.value)}`
   return `#guard (match ((${call} : TsLean.JsResult TsLean.TslValue TsLean.JsNum)).run with ${arm} | _ => false)`
 }
 

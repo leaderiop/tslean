@@ -11,6 +11,7 @@ import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, numberTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 const prefix = (path: string): string => namespacePrefix(path, DEFAULT_LEAN_ROOT)
@@ -55,7 +56,6 @@ const INNER = `${DIR}/a/inner.ts`
 const CYCLE_A = `${DIR}/cycle-a.ts`
 const CYCLE_B = `${DIR}/cycle-b.ts`
 
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 
 async function fixture(): Promise<readonly TsirModule[]> {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
@@ -121,13 +121,13 @@ describe("references across modules are qualified and imported (T-P2-55)", () =>
       const qualified = `${prefix(row.module)}.${row.name}`
       const fn = mod.functions.find((f) => f.name === row.name)
       if (fn === undefined) {
-        guards.push(`-- ${row.name} — Node: ${node}\n#guard ${qualified} == ${num(node as number)}`)
+        guards.push(`-- ${row.name} — Node: ${node}\n#guard ${qualified} == ${numberTerm(node as number)}`)
         continue
       }
       const outcome = translation.declarations.get(fn.id as string)!
       const generic = outcome.status === "emitted" && outcome.errorType === "generic"
-      const call = `(${qualified}${generic ? " (ε := Empty)" : ""}${row.args.map((a) => ` ${num(a)}`).join("")})`
-      const ok = node === "throws" ? "| some (.error _) => true" : `| some (.ok v) => decide (v = ${num(node)})`
+      const call = `(${qualified}${generic ? " (ε := Empty)" : ""}${row.args.map((a) => ` ${numberTerm(a)}`).join("")})`
+      const ok = node === "throws" ? `| ${ENDS.throws()}` : `| some (.ok v) => decide (v = ${numberTerm(node)})`
       guards.push(`-- ${row.name}(${row.args.join(", ")}) — Node: ${node}\n#guard (match ${call}.run with ${ok} | _ => false)`)
     }
     const a = prefix(A)
@@ -142,8 +142,8 @@ describe("references across modules are qualified and imported (T-P2-55)", () =>
   it("control: the probe rejects the answers the bare names gave (OTHER = 3, inner 5 = 74)", { timeout: 600000 }, async () => {
     const modules = await fixture()
     for (const wrong of [
-      `#guard ${prefix(B)}.OTHER == ${num(3)}`,
-      `#guard (match (${prefix(INNER)}.inner (ε := Empty) ${num(5)}).run with | some (.ok v) => decide (v = ${num(74)}) | _ => false)`,
+      `#guard ${prefix(B)}.OTHER == ${numberTerm(3)}`,
+      `#guard (match (${prefix(INNER)}.inner (ε := Empty) ${numberTerm(5)}).run with | some (.ok v) => decide (v = ${numberTerm(74)}) | _ => false)`,
       `example : ${prefix(B)}.OTHER = ${prefix(B)}.LIMIT := rfl`,
     ]) {
       const result = await lean(`${programText(modules)}\n${wrong}\n`)
@@ -347,31 +347,31 @@ describe("Lean core names are never captured by a module named like their namesp
     const inner = (await import(pathToFileURL(join(REPO, INNER_CORE)).href)) as Record<string, (...xs: unknown[]) => unknown>
     const use = prefix(USE)
     const innerNs = prefix(INNER_CORE)
-    const object = `(TsLean.Unknown.obj [(TsLean.JsString.ofUtf16 "a", TsLean.Unknown.num ${num(1)})])`
-    const rec = (x: number, y?: number): string => `(some ({ x := ${num(x)}, y := ${y === undefined ? "none" : `(some ${num(y)})`} } : ${use}.Record_P))`
+    const object = `(TsLean.Unknown.obj [(TsLean.JsString.ofUtf16 "a", TsLean.Unknown.num ${numberTerm(1)})])`
+    const rec = (x: number, y?: number): string => `(some ({ x := ${numberTerm(x)}, y := ${y === undefined ? "none" : `(some ${numberTerm(y)})`} } : ${use}.Record_P))`
     const rows: readonly [string, string, unknown][] = [
       [`${use}.getX (ε := Empty) ${rec(5)}`, "num", exports.getX!({ x: 5 })],
       [`${use}.getX (ε := Empty) none`, "num", exports.getX!(undefined)],
       [`${use}.getY (ε := Empty) ${rec(5, 7)}`, "num", exports.getY!({ x: 5, y: 7 })],
       [`${use}.getY (ε := Empty) ${rec(5)}`, "num", exports.getY!({ x: 5 })],
-      [`${use}.setSum (ε := Empty) [${num(1)}, ${num(2)}, ${num(2)}]`, "num", exports.setSum!([1, 2, 2])],
+      [`${use}.setSum (ε := Empty) [${numberTerm(1)}, ${numberTerm(2)}, ${numberTerm(2)}]`, "num", exports.setSum!([1, 2, 2])],
       [`${use}.big (ε := Empty) 12`, "str", exports.big!(12n)],
       [`${use}.rootLocal (ε := Empty) ${rec(5)}`, "num", exports.rootLocal!({ x: 5 })],
-      [`${use}.firstOf (ε := Empty) (some [${num(7)}, ${num(8)}])`, "num", exports.firstOf!([7, 8])],
+      [`${use}.firstOf (ε := Empty) (some [${numberTerm(7)}, ${numberTerm(8)}])`, "num", exports.firstOf!([7, 8])],
       [`${use}.firstOf (ε := Empty) none`, "num", exports.firstOf!(undefined)],
-      [`${use}.unitOf (ε := Empty) (some (TsLean.JsString.ofUtf16 "ab")) ${num(1)}`, "str", exports.unitOf!("ab", 1)],
-      [`${use}.unitOf (ε := Empty) none ${num(1)}`, "str", exports.unitOf!(undefined, 1)],
+      [`${use}.unitOf (ε := Empty) (some (TsLean.JsString.ofUtf16 "ab")) ${numberTerm(1)}`, "str", exports.unitOf!("ab", 1)],
+      [`${use}.unitOf (ε := Empty) none ${numberTerm(1)}`, "str", exports.unitOf!(undefined, 1)],
       [`${use}.hasKey (ε := Empty) ${object} (TsLean.JsString.ofUtf16 "a")`, "bool", exports.hasKey!({ a: 1 }, "a")],
       [`${use}.hasKey (ε := Empty) ${object} (TsLean.JsString.ofUtf16 "b")`, "bool", exports.hasKey!({ a: 1 }, "b")],
-      [`${innerNs}.viaExcept (ε := Empty) { n := ${num(5)} }`, "num", inner.viaExcept!({ n: 5 })],
+      [`${innerNs}.viaExcept (ε := Empty) { n := ${numberTerm(5)} }`, "num", inner.viaExcept!({ n: 5 })],
       [`${innerNs}.viaRepr (ε := Empty) (.string (TsLean.JsString.ofUtf16 "a"))`, "num", inner.viaRepr!("a")],
-      [`${innerNs}.viaRepr (ε := Empty) (.number ${num(5)})`, "num", inner.viaRepr!(5)],
+      [`${innerNs}.viaRepr (ε := Empty) (.number ${numberTerm(5)})`, "num", inner.viaRepr!(5)],
       [`${innerNs}.viaBEq (ε := Empty) { held := .string (TsLean.JsString.ofUtf16 "a") }`, "num", inner.viaBEq!({ held: "a" })],
-      [`${innerNs}.viaBEq (ε := Empty) { held := .number ${num(5)} }`, "num", inner.viaBEq!({ held: 5 })],
+      [`${innerNs}.viaBEq (ε := Empty) { held := .number ${numberTerm(5)} }`, "num", inner.viaBEq!({ held: 5 })],
     ]
     expect(rows.map(([, , v]) => v)).toEqual([6, 1, 8, 1, 103, "12!", 6, 8, 1, "b", "!", true, false, 4005, 8001, 5, 16001, 5])
     const guards = rows.map(([call, kind, v]) => {
-      const expected = kind === "num" ? num(v as number) : kind === "bool" ? String(v) : `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
+      const expected = kind === "num" ? numberTerm(v as number) : kind === "bool" ? String(v) : `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
       return `#guard (match (${call}).run with | some (.ok v) => decide (v = ${expected}) | _ => false)`
     })
     const result = await lean(`${programText(modules)}\n${guards.join("\n")}\n`)

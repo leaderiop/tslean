@@ -12,6 +12,7 @@ import { BOOL, C, COUNTER, NUM, REL, STR, TYPES, call, counterOf, e, field, fn, 
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, numberTerm, scalarTerm, stringTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -202,27 +203,20 @@ function textOf(translation: Translation): { readonly module: string; readonly f
   return { module: body.join("\n"), functions }
 }
 
-const textTerm = (s: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
-function valueTerm(v: unknown, optional = false): string {
-  if (optional) return v === undefined ? "none" : `(some ${valueTerm(v)})`
-  if (typeof v === "string") return textTerm(v)
-  return typeof v === "number" ? `(TsLean.JsNum.int (${v}))` : String(v)
-}
-
 /** Lean's outcome on each input is Node's: the value, or a throw. */
 function guards(translation: Translation, rows: readonly Row[]): readonly string[] {
   return rows.map((r) => {
     const outcome = translation.declarations.get(mod.functions.find((f) => f.name === r.name)!.id as string)!
     if (outcome.status !== "emitted") throw new Error(`${r.name}: ${outcome.status}`)
     const cases = r.inputs.map((x) => {
-      const call = `(${outcome.lean}${outcome.errorType === "generic" ? " (ε := TsLean.TslValue)" : ""} (TsLean.JsNum.int (${x}))).run`
+      const call = `(${outcome.lean}${outcome.errorType === "generic" ? " (ε := TsLean.TslValue)" : ""} ${numberTerm(x)}).run`
       let value: unknown
       try {
         value = (exports[r.name] as (x: number) => unknown)(x)
       } catch {
-        return `(match ${call} with | some (.error _) => true | _ => false)`
+        return `(match ${call} with | ${ENDS.throws()} | _ => false)`
       }
-      return `(match ${call} with | some (.ok r) => r == ${valueTerm(value, r.result === "string | undefined")} | _ => false)`
+      return `(match ${call} with | some (.ok r) => r == ${r.result !== "string | undefined" ? scalarTerm(value) : value === undefined ? "none" : `(some ${stringTerm(value as string)})`} | _ => false)`
     })
     return `#guard [${cases.join(",\n  ")}].all id -- ${r.name}`
   })
@@ -265,7 +259,7 @@ describe("a form of many parts is a term whose depth does not grow with them (T-
     expect([...translation.declarations.values()].filter((o) => o.status === "refused")).toEqual([])
     // Facts of Node.
     expect(["templateLength", "chainConstant", "chainFallible", "labelled"].map((n) => exports[n])).toEqual([641, 5, 5, 2])
-    const constants = mod.constants.filter((c) => c.name in exports).map((c) => `#guard ${c.name} == ${valueTerm(exports[c.name])}`)
+    const constants = mod.constants.filter((c) => c.name in exports).map((c) => `#guard ${c.name} == ${scalarTerm(exports[c.name])}`)
     expect(constants).toHaveLength(5)
     const outcome = await lean(program(textOf(translation).module, [...guards(translation, ROWS), ...constants]), { name: "ConcatenationOfManyParts", runTimeoutMs: 1000000 })
     expect(outcome.output.split("\n").filter((l) => l.includes("error")).join("\n").slice(0, 3000)).toBe("")
@@ -340,7 +334,7 @@ describe("a form the front end does not write", () => {
     expect(lines.join("\n")).toContain("_root_.List.findSome?")
     const space = lines.find((l) => l.startsWith("namespace "))!.slice("namespace ".length)
     const guard = (name: string, value: string): string => `#guard match (${space}.${name} (ε := TsLean.TslValue) (TsLean.JsNum.int 2)).run with | some (.ok r) => r == ${value} | _ => false`
-    const guards = [guard("absentPure", "true"), guard("absentOne", "true"), guard("absentFallible", "true"), guard("noParts", textTerm("")), guard("noFirstParts", textTerm("ab")), guard("overOptional", "some (TsLean.JsNum.int 2)"), guard("overOptionalPresent", "some (TsLean.JsNum.int 4)")]
+    const guards = [guard("absentPure", "true"), guard("absentOne", "true"), guard("absentFallible", "true"), guard("noParts", stringTerm("")), guard("noFirstParts", stringTerm("ab")), guard("overOptional", "some (TsLean.JsNum.int 2)"), guard("overOptionalPresent", "some (TsLean.JsNum.int 4)")]
     const run = await lean(`${HEADER([MOD])}\n${lines.join("\n")}\n${guards.join("\n")}\n`, { name: "ManyPartsHandBuilt" })
     expect(run.output).not.toContain(": error:")
     expect(run.status).toBe(0)

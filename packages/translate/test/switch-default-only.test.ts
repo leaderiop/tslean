@@ -11,6 +11,7 @@ import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import { generateSweep } from "../../front/test/fixtures/switch-clause-exits/sweep-generator.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard, inWords, leanTerm, stringTerm, valueGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -34,8 +35,6 @@ interface Row {
   readonly fn: string
   readonly args: readonly Arg[]
 }
-/** The functions of the fixture whose number parameter is `number | undefined` (a Lean `Option JsNum`). */
-const OPTIONAL_PARAM = new Set(["swOptional", "swOptString", "swNullish"])
 /** T-CHK-31: the fixture functions with case arms (the rest are the default-only ones of T-CHK-22). */
 const CASED = ["swThrowing", "swPure", "swString", "swNumber", "swNegZero", "swOptional", "swOptString", "swNullish", "swBoolean", "swThenCode", "swRepro", "swDerived"]
 
@@ -78,19 +77,19 @@ const THROWING: Row[] = [
   ...over("swThrowing", [-1, -5, Number.NEGATIVE_INFINITY]), // T-CHK-31: the scrutinee throws before any label is compared
 ]
 
-const num = (n: number): string =>
-  Number.isNaN(n) ? "TsLean.JsNum.nan" : n === Infinity ? "TsLean.JsNum.posInf" : n === -Infinity ? "TsLean.JsNum.negInf" : `(TsLean.JsNum.int ${n < 0 ? `(${n})` : n})`
-const arg = (v: Arg, optional = false): string => {
-  if (typeof v === "boolean") return String(v)
-  if (typeof v === "string") return optional ? `(some (TsLean.JsString.ofUtf16 ${JSON.stringify(v)}))` : `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-  if (v === undefined) return "none"
-  return optional ? `(some ${num(v)})` : num(v)
+/** The call of `fn` on `args`, each at the type of its parameter. */
+function callOf(name: string, args: readonly unknown[], generic: ReadonlySet<string>, mod: TsirModule): string {
+  const { params } = mod.functions.find((f) => f.name === name)!
+  return `${name}${generic.has(name) ? " (ε := Empty)" : ""} ${args.map((a, i) => leanTerm(a, params[i]!.type, mod)).join(" ")}`
 }
-const shown = (v: unknown): string => (typeof v === "number" && !Number.isFinite(v) ? String(v) : (JSON.stringify(v) ?? "undefined"))
 
-function guardOf(row: Row, call: string, outcome: { readonly returned: number } | { readonly threw: true }): string {
-  if ("threw" in outcome) return `-- ${row.fn}(${row.args.map(shown).join(", ")}) — Node: throws\n#guard (match ${call}.run with | some (.error _) => true | _ => false)`
-  return `-- ${row.fn}(${row.args.map(shown).join(", ")}) — Node: ${shown(outcome.returned)}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${num(outcome.returned)}) | _ => false)`
+function guardOf(row: { readonly fn: string; readonly args: readonly unknown[] }, outcome: { readonly returned: unknown } | { readonly threw: true }, generic: ReadonlySet<string>, mod: TsirModule): string {
+  const call = callOf(row.fn, row.args, generic, mod)
+  const head = `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: `
+  if ("threw" in outcome) return `${head}throws\n${endGuard(call, ENDS.throws())}`
+  const { result } = mod.functions.find((f) => f.name === row.fn)!
+  // The model holds no value of a `void`.
+  return `${head}${inWords(outcome.returned)}\n${result.k === "void" ? endGuard(call, ENDS.value("true")) : valueGuard(call, leanTerm(outcome.returned, result, mod))}`
 }
 
 function guardsFor(mod: TsirModule, rows: readonly Row[], run: (row: Row) => { readonly returned: number } | { readonly threw: true }): string[] {
@@ -99,7 +98,7 @@ function guardsFor(mod: TsirModule, rows: readonly Row[], run: (row: Row) => { r
     const o = translation.declarations.get(f.id as string)
     return o?.status === "emitted" && o.errorType === "generic"
   }).map((f) => f.name))
-  return rows.map((row) => guardOf(row, `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a) => arg(a, OPTIONAL_PARAM.has(row.fn))).join(" ")})`, run(row)))
+  return rows.map((row) => guardOf(row, run(row), generic, mod))
 }
 
 async function fixture(): Promise<TsirModule> {
@@ -329,8 +328,6 @@ interface ClauseRow {
   readonly args: readonly (number | boolean)[]
 }
 
-const clauseTerm = (v: number | boolean): string => (typeof v === "boolean" ? String(v) : `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`)
-
 function clauseNode(exports: Record<string, unknown>, row: ClauseRow): ClauseOutcome {
   try {
     return { value: (exports[row.fn] as (...a: unknown[]) => number)(...row.args) }
@@ -339,12 +336,9 @@ function clauseNode(exports: Record<string, unknown>, row: ClauseRow): ClauseOut
   }
 }
 
-function clauseGuard(row: ClauseRow, node: ClauseOutcome, generic: ReadonlySet<string>): string {
-  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map(clauseTerm).join(" ")})`
-  const doc = `-- ${row.fn}(${row.args.join(", ")}) — Node: ${"value" in node ? node.value : `throws ${node.thrown}`}`
-  // A `match` rather than `=`: a thrown record type has no `DecidableEq`.
-  if ("thrown" in node) return `${doc}\n#guard (match ${call}.run with | some (.error (.thrown r)) => r._tag == TsLean.JsString.ofUtf16 ${JSON.stringify(node.thrown)} | _ => false)`
-  return `${doc}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${clauseTerm(node.value)}) | _ => false)`
+function clauseGuard(row: ClauseRow, node: ClauseOutcome, generic: ReadonlySet<string>, mod: TsirModule): string {
+  if ("value" in node) return guardOf(row, { returned: node.value }, generic, mod)
+  return `-- ${row.fn}(${row.args.join(", ")}) — Node: throws ${node.thrown}\n${endGuard(callOf(row.fn, row.args, generic, mod), ENDS.throws(`e._tag == ${stringTerm(node.thrown)}`))}`
 }
 
 const genericOf = (mod: TsirModule): ReadonlySet<string> => {
@@ -394,7 +388,7 @@ describe("a switch clause whose every path leaves, against fresh Node runs in th
     const guards = EXITS_ROWS(emitted).map((row) => {
       const node = clauseNode(exports, row)
       outcomes.add("value" in node ? "value" : "thrown")
-      return clauseGuard(row, node, generic)
+      return clauseGuard(row, node, generic, mod)
     })
     expect(guards.length).toBe(26 * 9)
     expect(outcomes).toEqual(new Set(["value", "thrown"])) // a throwing clause is a row, not only a value
@@ -476,7 +470,7 @@ describe("a switch clause whose every path leaves, against fresh Node runs in th
       const row: ClauseRow = { fn: f.name, args }
       const node = clauseNode(exports, row)
       nodes.add("thrown" in node ? "thrown" : node.value >= 7000 ? "marker" : "value")
-      return clauseGuard(row, node, generic)
+      return clauseGuard(row, node, generic, mod)
     }
     const CHUNK = 40
     for (let i = 0; i < probed.length; i += CHUNK) {
@@ -715,7 +709,7 @@ export const tryInForOf = (x: number, y: number): number => {
       const row: ClauseRow = { fn, args: [x, y] }
       const node = clauseNode(exports, row)
       kinds.add("value" in node ? "value" : "thrown")
-      return clauseGuard(row, node, generic)
+      return clauseGuard(row, node, generic, mod)
     })))
     expect(kinds).toEqual(new Set(["value", "thrown"]))
     const result = await lean(`${HEADER([mod])}\n${text}\nopen ${namespacePrefix("jump.ts")}\n${guards.join("\n")}\n`)
@@ -863,18 +857,7 @@ export const nestedClosures = (x: number, y: number): number => {
 }
 `
 
-  type Shape = "opt" | "pair" | "rec" | "void" | "str" | "num"
-  const SHAPES: Readonly<Record<string, Shape>> = { optRet: "opt", optRetIn: "opt", pairRet: "pair", recRet: "rec", voidRet: "void", strRet: "str", closureInside: "num", nestedClosures: "num" }
-  const answer = (shape: Shape, v: unknown): string => {
-    switch (shape) {
-      case "num": return `decide (v = ${clauseTerm(v as number)})`
-      case "opt": return v === undefined ? "decide (v = none)" : `decide (v = some ${clauseTerm(v as number)})`
-      case "pair": return `decide (v.1 = ${clauseTerm((v as number[])[0]!)} \u2227 v.2 = ${clauseTerm((v as number[])[1]!)})`
-      case "rec": return `decide (v.a = ${clauseTerm((v as Record<string, number>).a!)} \u2227 v.b = ${clauseTerm((v as Record<string, number>).b!)})`
-      case "void": return "true"
-      case "str": return `decide (v = TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    }
-  }
+  const SHAPES = ["optRet", "optRetIn", "pairRet", "recRet", "voidRet", "strRet", "closureInside", "nestedClosures"]
 
   it("the ascription is the result type of the enclosing function or closure: option, tuple, record, void, a string union, closures of another type", { timeout: 900000 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), "tslean-try-result-types-"))
@@ -886,7 +869,7 @@ export const nestedClosures = (x: number, y: number): number => {
     writeFileSync(join(dir, "result.ts"), RESULT_TYPES_SOURCE)
     const { program } = await recorded(join(dir, "tsconfig.json"), { root: dir })
     const mod = program.modules.find((m) => m.path === "result.ts") as TsirModule
-    expect(mod.functions.map((f) => f.name).filter((n) => n !== "guard").sort()).toEqual(Object.keys(SHAPES).sort())
+    expect(mod.functions.map((f) => f.name).filter((n) => n !== "guard").sort()).toEqual([...SHAPES].sort())
     const text = moduleText(mod).join("\n")
     expect(text).not.toMatch(/^-- TSL-E\d+: function/m)
     // every `let try_N` states the result type of ITS function: six distinct spellings
@@ -898,17 +881,15 @@ export const nestedClosures = (x: number, y: number): number => {
     const exports = (await import(pathToFileURL(join(dir, "result.ts")).href)) as Record<string, (...a: unknown[]) => unknown>
     const generic = genericOf(mod)
     const thrown = new Set<boolean>()
-    const guards = Object.entries(SHAPES).flatMap(([fn, shape]) => [0, 1, 2, 3].flatMap((x) => [0, 1, 2, 3].map((y) => {
-      const call = `(${fn}${generic.has(fn) ? " (\u03b5 := Empty)" : ""} ${clauseTerm(x)} ${clauseTerm(y)})`
-      let value: unknown
+    const guards = SHAPES.flatMap((fn) => [0, 1, 2, 3].flatMap((x) => [0, 1, 2, 3].map((y) => {
+      let outcome: { readonly returned: unknown } | { readonly threw: true }
       try {
-        value = exports[fn]!(x, y)
-        thrown.add(false)
+        outcome = { returned: exports[fn]!(x, y) }
       } catch {
-        thrown.add(true)
-        return `-- ${fn}(${x}, ${y}) \u2014 Node: throws\n#guard (match ${call}.run with | some (.error _) => true | _ => false)`
+        outcome = { threw: true }
       }
-      return `-- ${fn}(${x}, ${y}) \u2014 Node: ${JSON.stringify(value) ?? "undefined"}\n#guard (match ${call}.run with | some (.ok v) => ${answer(shape, value)} | _ => false)`
+      thrown.add("threw" in outcome)
+      return guardOf({ fn, args: [x, y] }, outcome, generic, mod)
     })))
     expect(thrown).toEqual(new Set([true, false]))
     const result = await lean(`${HEADER([mod])}\n${text}\nopen ${namespacePrefix("result.ts")}\n${guards.join("\n")}\n`)

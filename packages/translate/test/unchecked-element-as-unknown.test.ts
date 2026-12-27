@@ -5,6 +5,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { stringTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -14,10 +15,9 @@ const recorded = recordings(import.meta.url)
 
 const DIR = "packages/translate/test/fixtures/unchecked-element-as-unknown"
 
-const str = (s: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
 
 /** A string in Lean, with what the runs of a call that throws are told apart by. */
-const ran = (call: string): string => `(match (${call} : TsLean.JsResult TsLean.TslValue TsLean.JsString).run with | some (.ok s) => s | some (.error _) => ${str("thrown")} | none => ${str("failed")})`
+const ran = (call: string): string => `(match (${call} : TsLean.JsResult TsLean.TslValue TsLean.JsString).run with | some (.ok s) => s | some (.error (.thrown _)) => ${stringTerm("thrown")} | _ => ${stringTerm("failed")})`
 
 type Arguments = readonly (readonly [lean: string, js: readonly unknown[]])[]
 
@@ -27,19 +27,19 @@ const LISTS: Readonly<Record<string, Arguments>> = {
     ["[]", []],
     ["[.undef]", [undefined]],
     ["[.null, .null, .null]", [null, null, null]],
-    [`[.str ${str("a")}, .null, .str ${str("c")}]`, ["a", null, "c"]],
+    [`[.str ${stringTerm("a")}, .null, .str ${stringTerm("c")}]`, ["a", null, "c"]],
     ["[.num (.int 1)]", [1]],
-    [`[.arr [.str ${str("b")}]]`, [["b"]]],
+    [`[.arr [.str ${stringTerm("b")}]]`, [["b"]]],
   ],
   o: [
     ["[]", []],
     ["[none]", [undefined]],
-    [`[some ${str("a")}]`, ["a"]],
+    [`[some ${stringTerm("a")}]`, ["a"]],
   ],
   s: [
     ["[]", []],
-    [`[${str("q")}]`, ["q"]],
-    [`[${str("a")}, ${str("b")}]`, ["a", "b"]],
+    [`[${stringTerm("q")}]`, ["q"]],
+    [`[${stringTerm("a")}, ${stringTerm("b")}]`, ["a", "b"]],
   ],
 }
 
@@ -62,7 +62,7 @@ describe("an element read where the place takes `undefined`, with `noUncheckedIn
     expect(names.length).toBe(61)
     // The parameter of the functions named `…Chain` that are exported is a list or `undefined`.
     const argument = (name: string, list: string): string => (name === "uNameChain" || name === "sDeclaredChain" ? `(some ${list})` : list)
-    const guards = names.flatMap((name) => LISTS[name[0]!]!.map(([list, xs]) => `#guard ${ran(`${name} ${argument(name, list)}`)} == ${str(inNode(node[name]!, xs))}`))
+    const guards = names.flatMap((name) => LISTS[name[0]!]!.map(([list, xs]) => `#guard ${ran(`${name} ${argument(name, list)}`)} == ${stringTerm(inNode(node[name]!, xs))}`))
     expect(guards.length).toBe(17 * 6 + 7 * 3 + 37 * 3)
     const outcome = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(`${DIR}/input.ts`, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`, { name: "UncheckedElementAsUnknown" })
     expect(outcome.output).not.toContain("error")

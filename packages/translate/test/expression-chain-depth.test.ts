@@ -11,6 +11,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { BOOL, C, COUNTER, NUM, REL, TYPES, call, counterOf, e, field, fn, let_, lit, local, num, ret, strictEq, when } from "./support/backward-module.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
+import { ENDS, numberTerm, scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -329,8 +330,6 @@ function nodeOutcome(f: (x: number) => number | boolean, x: number): number | bo
   }
 }
 
-const intTerm = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-const valueTerm = (v: number | boolean): string => (typeof v === "boolean" ? String(v) : intTerm(v))
 
 /** One `#guard` per function: Lean's outcome on every input equals Node's (the value, or a throw). */
 function guardOf(row: Row, outcome: Extract<DeclarationOutcome, { readonly status: "emitted" }>, f: (x: number) => number | boolean): string {
@@ -338,8 +337,8 @@ function guardOf(row: Row, outcome: Extract<DeclarationOutcome, { readonly statu
   const cases = row.inputs.map((x) => {
     const expected = nodeOutcome(f, x)
     if (typeof expected === "number") expect(Number.isSafeInteger(expected), `${row.name}(${x})`).toBe(true)
-    const call = `(${outcome.lean}${generic} ${intTerm(x)}).run`
-    return expected === undefined ? `(match ${call} with | some (.error _) => true | _ => false)` : `(match ${call} with | some (.ok r) => decide (r = ${valueTerm(expected)}) | _ => false)`
+    const call = `(${outcome.lean}${generic} ${numberTerm(x)}).run`
+    return expected === undefined ? `(match ${call} with | ${ENDS.throws()} | _ => false)` : `(match ${call} with | some (.ok r) => decide (r = ${scalarTerm(expected)}) | _ => false)`
   })
   return `#guard [${cases.join(",\n  ")}].all id -- ${row.name}`
 }

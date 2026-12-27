@@ -7,6 +7,7 @@ import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, numberTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -24,7 +25,6 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 const DIR = "packages/translate/test/fixtures/zero-arg-call"
 const REL = `${DIR}/input.ts`
 
-const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 
 interface Row {
   readonly fn: string
@@ -37,14 +37,14 @@ interface Row {
 }
 
 const ROWS: readonly Row[] = [
-  { fn: "shorthand", args: [3], lean: num(3), field: "k", node: 3 },
-  { fn: "thunkParam", args: [4], lean: num(4), node: 9 },
-  { fn: "lazyThrow", args: [0], lean: num(0), node: 0 },
-  { fn: "lazyThrow", args: [2], lean: num(2), node: "throws" },
-  { fn: "passModuleFn", args: [1], lean: num(1), node: 6 },
-  { fn: "callTwice", args: [2], lean: num(2), node: 6 },
-  { fn: "aliasLater", args: [1], lean: num(1), node: 8 },
-  { fn: "thunks", args: [[1, 2]], lean: `[${num(1)}, ${num(2)}]`, node: 9 },
+  { fn: "shorthand", args: [3], lean: numberTerm(3), field: "k", node: 3 },
+  { fn: "thunkParam", args: [4], lean: numberTerm(4), node: 9 },
+  { fn: "lazyThrow", args: [0], lean: numberTerm(0), node: 0 },
+  { fn: "lazyThrow", args: [2], lean: numberTerm(2), node: "throws" },
+  { fn: "passModuleFn", args: [1], lean: numberTerm(1), node: 6 },
+  { fn: "callTwice", args: [2], lean: numberTerm(2), node: 6 },
+  { fn: "aliasLater", args: [1], lean: numberTerm(1), node: 8 },
+  { fn: "thunks", args: [[1, 2]], lean: `[${numberTerm(1)}, ${numberTerm(2)}]`, node: 9 },
   { fn: "thunks", args: [[]], lean: "[]", node: 0 },
 ]
 
@@ -74,7 +74,7 @@ describe("calls of functions of no parameter (T-P2-38)", () => {
       const node = await nodeAnswer(exports, row)
       expect(node, `${row.fn}(${JSON.stringify(row.args)})`).toBe(row.node)
       const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.lean})`
-      const ok = node === "throws" ? "| some (.error _) => true" : `| some (.ok v) => decide (v${row.field === undefined ? "" : `.${row.field}`} = ${num(node as number)})`
+      const ok = node === "throws" ? `| ${ENDS.throws()}` : `| some (.ok v) => decide (v${row.field === undefined ? "" : `.${row.field}`} = ${numberTerm(node as number)})`
       guards.push(`-- ${row.fn}(${JSON.stringify(row.args)}) — Node: ${JSON.stringify(node)}\n#guard (match ${call}.run with ${ok} | _ => false)`)
     }
     const emitted = moduleText(mod).join("\n")

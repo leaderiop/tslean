@@ -8,6 +8,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard, inWords, leanTerm, valueGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -63,40 +64,11 @@ const ROWS: readonly Row[] = [
   ...pairs<Arg, Arg>([undefined, [], [1], ["rc"]], [undefined, [], ["rc", 1]]).map(([a, b]) => ({ fn: "checkIdentifier", args: [a, b] })),
 ]
 
-function term(v: Arg | number): string {
-  if (typeof v === "boolean") return v ? "true" : "false"
-  if (typeof v === "number") return Number.isNaN(v) ? "TsLean.JsNum.nan" : `(TsLean.JsNum.int ${v < 0 ? `(${v})` : Math.abs(v) === 0 ? 0 : v})`
-  if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-  throw new Error(`no Lean term for ${String(v)}`)
-}
-
-/** `checkIdentifier`'s parameter: an `Option` (the default) of a list of the `string | number` union. */
-function identifiers(v: Arg): string {
-  if (v === undefined) return "none"
-  if (!Array.isArray(v)) throw new Error(`not an identifier list: ${String(v)}`)
-  const items = v.map((x: string | number) => `(Sum_StringOrNumber.${typeof x} ${term(x)})`)
-  return `(some ([${items.join(", ")}] : List Sum_StringOrNumber))`
-}
-
-/** A `string | number` parameter: its `Sum_StringOrNumber` constructor. */
-const union = (v: Arg): string => `(Sum_StringOrNumber.${typeof v} ${term(v)})`
-/** An optional parameter: `none` for `undefined`, else `some` of the value. */
-const optional = (v: Arg): string => (v === undefined ? "none" : `(some ${term(v)})`)
-
-/** The Lean argument terms of a row: per function, the parameters that are not plain numbers, strings or booleans. */
-function argTerms(row: Row): string[] {
-  if (row.fn === "checkIdentifier") return row.args.map(identifiers)
-  if (row.fn === "unionAndFallible" || row.fn === "unionOrFallible") return [union(row.args[0]), term(row.args[1])]
-  if (row.fn === "nestedOptional") return [term(row.args[0]), term(row.args[1]), optional(row.args[2])]
-  return row.args.map(term)
-}
-
-function guardFor(row: Row, node: { readonly ok: true; readonly value: unknown } | { readonly ok: false }, generic: ReadonlySet<string>): string {
-  const args = argTerms(row)
-  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${args.join(" ")})`
-  const head = `-- ${row.fn}(${row.args.map((a) => (Object.is(a, -0) ? "-0" : JSON.stringify(a) ?? "undefined")).join(", ")}) — Node: ${node.ok ? JSON.stringify(node.value) : "throws"}`
-  if (!node.ok) return `${head}\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
-  return `${head}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(node.value as Arg)}) | _ => false)`
+function guardFor(row: Row, node: { readonly ok: true; readonly value: unknown } | { readonly ok: false }, generic: ReadonlySet<string>, mod: TsirModule): string {
+  const fn = mod.functions.find((f) => f.name === row.fn)!
+  const call = `${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")}`
+  const head = `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${node.ok ? inWords(node.value) : "throws"}`
+  return `${head}\n${node.ok ? valueGuard(call, leanTerm(node.value, fn.result, mod)) : endGuard(call, ENDS.throws())}`
 }
 
 async function fixture(): Promise<TsirModule> {
@@ -145,7 +117,7 @@ describe("a mixed `&&` / `||` read only for its truthiness translates (T-P6-50)"
       } catch {
         node = { ok: false }
       }
-      return guardFor(row, node, generic)
+      return guardFor(row, node, generic, mod)
     })
     // The short circuit is observed on both sides: some rows throw in Node, some with the same `boom` argument do not.
     expect(guards.filter((g) => g.includes("Node: throws")).length).toBeGreaterThan(0)
@@ -159,7 +131,7 @@ describe("a mixed `&&` / `||` read only for its truthiness translates (T-P6-50)"
   it("control: a guard that contradicts Node is rejected by the same probe", { timeout: 600000 }, async () => {
     const mod = await fixture()
     // `checkIdentifier([1], [])` is -1 in Node.
-    const wrong = `#guard (match (checkIdentifier (ε := Empty) ${identifiers([1])} ${identifiers([])}).run with | some (.ok v) => decide (v = (TsLean.JsNum.int 0)) | _ => false)`
+    const wrong = guardFor({ fn: "checkIdentifier", args: [[1], []] }, { ok: true, value: 0 }, new Set(["checkIdentifier"]), mod)
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`)
     expectRejected(result, FALSE_GUARD)
   })

@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, numberTerm, scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -21,7 +22,6 @@ type Js = (...args: readonly unknown[]) => unknown
 
 const NUMBERS = [0, 1, 2, 7]
 
-const num = (v: unknown): string => `(TsLean.JsNum.int ${v as number})`
 
 /** An argument of the type, in Node and in Lean: the identity (or `true`) for a function, a present option above 1. */
 function argument(type: TsirType, n: number): readonly [unknown, string] {
@@ -39,7 +39,7 @@ function argument(type: TsirType, n: number): readonly [unknown, string] {
     case "ref":
       return [{ run: (x: unknown) => x }, "{ run := (fun n => pure n) }"]
     default:
-      return [n, num(n)]
+      return [n, numberTerm(n)]
   }
 }
 
@@ -83,7 +83,7 @@ function guardFor({ mod, text }: Fixture, name: string, n: number, node: Observe
   const applied = [name, ...fn.params.map((p) => argument(p.type, n)[1])].join(" ")
   const call = fn.result.k === "fn" ? `(${applied}) >>= fun g => g (TsLean.JsNum.int 5)` : fn.result.k === "array" ? `(${applied}) >>= fun g => pure (TsLean.Array.length g)` : applied
   const error = /: TsLean\.JsResult (\S+) /.exec(declaration(text, name).split("\n")[0]!)![1]!
-  const arm = "thrown" in node ? "| some (.error _) => true" : `| some (.ok v) => v == ${num(node.value)}`
+  const arm = "thrown" in node ? `| ${ENDS.throws()}` : `| some (.ok v) => v == ${numberTerm(node.value)}`
   return `#guard (match ((${call} : TsLean.JsResult ${error === "ε" ? "TsLean.TslValue" : error} TsLean.JsNum)).run with ${arm} | _ => false)`
 }
 
@@ -104,7 +104,7 @@ describe("a function value that no `let` types (T-P6-190)", () => {
     expect(constants).toHaveLength(8)
     const guards = [
       ...rows.map((row) => guardFor(f, row.name, row.n, row.node)),
-      ...constants.map(([name, value]) => `#guard ${name} == ${typeof value === "number" ? num(value) : String(value)}`),
+      ...constants.map(([name, value]) => `#guard ${name} == ${scalarTerm(value)}`),
     ]
     const outcome = await lean(probe(f, guards), { name: "FunctionValueInPlaceProbe" })
     expect(outcome.output).not.toContain("error")

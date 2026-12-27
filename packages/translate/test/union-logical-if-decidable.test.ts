@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard, inWords, leanTerm, valueGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -48,25 +49,11 @@ const ROWS: readonly Row[] = [
   ...[2, 0, 1000].map((n) => ({ fn: "boolCall", args: [n] })),
 ]
 
-function term(v: Arg): string {
-  if (typeof v === "boolean") return v ? "true" : "false"
-  if (typeof v === "number") return Number.isNaN(v) ? "TsLean.JsNum.nan" : `(TsLean.JsNum.int ${v})`
-  return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-}
-
-/** A `string | number` parameter: its `Sum_StringOrNumber` constructor. */
-const union = (v: Arg): string => `(Sum_StringOrNumber.${typeof v} ${term(v)})`
-
-function argTerms(row: Row): string[] {
-  if (NUMBER_FNS.includes(row.fn) || row.fn === "boolCall") return row.args.map(term)
-  return row.args.map((a, i) => (i < 2 ? union(a) : term(a)))
-}
-
-function guardFor(row: Row, node: { readonly ok: true; readonly value: unknown } | { readonly ok: false }, generic: ReadonlySet<string>): string {
-  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${argTerms(row).join(" ")})`
-  const head = `-- ${row.fn}(${row.args.map((a) => (Number.isNaN(a) ? "NaN" : JSON.stringify(a))).join(", ")}) — Node: ${node.ok ? JSON.stringify(node.value) : "throws"}`
-  if (!node.ok) return `${head}\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
-  return `${head}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(node.value as Arg)}) | _ => false)`
+function guardFor(row: Row, node: { readonly ok: true; readonly value: unknown } | { readonly ok: false }, generic: ReadonlySet<string>, mod: TsirModule): string {
+  const fn = mod.functions.find((f) => f.name === row.fn)!
+  const call = `${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")}`
+  const head = `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${node.ok ? inWords(node.value) : "throws"}`
+  return `${head}\n${node.ok ? valueGuard(call, leanTerm(node.value, fn.result, mod)) : endGuard(call, ENDS.throws())}`
 }
 
 async function fixture(): Promise<TsirModule> {
@@ -121,7 +108,7 @@ describe("an `if` over a fallible `&&` / `||` VALUE over a union or numbers buil
       } catch {
         node = { ok: false }
       }
-      return guardFor(row, node, generic)
+      return guardFor(row, node, generic, mod)
     })
     // The throwing path and the short circuit are observed: for each function some rows throw, and some rows with the
     // throwing argument do not (the fallible operand was skipped).
@@ -138,7 +125,7 @@ describe("an `if` over a fallible `&&` / `||` VALUE over a union or numbers buil
   it("control: a guard that contradicts Node is rejected by the same probe", { timeout: 600000 }, async () => {
     const mod = await fixture()
     // `unionAnd("a", "", 0)` is 0 in Node (`boomN(0)` is falsy).
-    const wrong = `#guard (match (unionAnd ${union("a")} ${union("")} ${term(0)}).run with | some (.ok v) => decide (v = (TsLean.JsNum.int 1)) | _ => false)`
+    const wrong = guardFor({ fn: "unionAnd", args: ["a", "", 0] }, { ok: true, value: 1 }, new Set(), mod)
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`)
     expectRejected(result, FALSE_GUARD)
   })

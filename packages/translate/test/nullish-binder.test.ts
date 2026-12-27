@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { ENDS, endGuard, inWords, leanTerm, valueGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -29,40 +30,7 @@ const id = (name: string): string => `v:${REL}#${name}`
 
 type Fn = (...args: unknown[]) => unknown
 
-function num(v: number): string {
-  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-}
-const str = (s: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: s.length }, (_, k) => s.charCodeAt(k)).join(", ")}])`
-const optNum = (v: number | undefined): string => (v === undefined ? "none" : `(some ${num(v)})`)
-const opt = (o: { readonly n?: number; readonly k: number }): string => `({ n := ${optNum(o.n)}, k := ${num(o.k)} } : Record_Opt)`
-
-interface Probe {
-  /** The Lean arguments of one call. */
-  readonly args: (args: readonly unknown[]) => string
-  /** The Lean test of the `.ok` value against Node's value. */
-  readonly ok: (node: unknown) => string
-  /** The error type is fixed by the declaration (it throws a declared record), not generic. */
-  readonly fixedError?: true
-}
-
-const PROBES: Readonly<Record<string, Probe>> = {
-  plainNullish: { args: ([x]) => num(x as number), ok: (n) => `decide (v = ${num(n as number)})`, fixedError: true },
-  optTruthy: { args: ([o]) => optNum(o as number | undefined), ok: (n) => `decide (v = ${num(n as number)})` },
-  optOr: { args: ([o, p]) => `${optNum(o as number | undefined)} ${optNum(p as number | undefined)}`, ok: (n) => `decide (v = ${optNum(n as number | undefined)})` },
-  optOrNum: { args: ([o]) => optNum(o as number | undefined), ok: (n) => `decide (v = ${num(n as number)})` },
-  optTemplate: { args: ([o]) => optNum(o as number | undefined), ok: (s) => `decide (v = ${str(s as string)})` },
-  optSpread: {
-    args: ([a, o]) => `${opt(a as { n?: number; k: number })} ${opt(o as { n?: number; k: number })}`,
-    ok: (r) => {
-      const m = r as { readonly n?: number; readonly k: number }
-      return `decide (v.n = ${optNum(m.n)}) && decide (v.k = ${num(m.k)})`
-    },
-  },
-}
-
-const ROWS: readonly { readonly fn: keyof typeof PROBES & string; readonly args: readonly unknown[] }[] = [
+const ROWS: readonly { readonly fn: string; readonly args: readonly unknown[] }[] = [
   // `v ?? failNum()`: the right operand runs (and throws) only when `v` is `undefined`.
   { fn: "plainNullish", args: [3] },
   { fn: "plainNullish", args: [-1] },
@@ -92,18 +60,22 @@ const ROWS: readonly { readonly fn: keyof typeof PROBES & string; readonly args:
   { fn: "optSpread", args: [{ k: 0 }, { k: 0 }] },
 ]
 
-function guardFor(row: (typeof ROWS)[number], f: Fn): string {
-  const probe = PROBES[row.fn] as Probe
-  const call = `(${row.fn}${probe.fixedError ? "" : " (ε := Empty)"} ${probe.args(row.args)})`
-  const shown = JSON.stringify(row.args, (_k, v) => (v === undefined ? "undefined" : Number.isNaN(v) ? "NaN" : v))
-  let outcome: { readonly threw: true } | { readonly value: unknown }
+/** Every function of the fixture that has a row. */
+const PROBES = [...new Set(ROWS.map((row) => row.fn))]
+
+/** The function whose error type is fixed by its declaration (it throws a declared record), not generic. */
+const FIXED_ERROR = "plainNullish"
+
+function guardFor(row: (typeof ROWS)[number], f: Fn, mod: TsirModule): string {
+  const fn = mod.functions.find((each) => each.name === row.fn)!
+  const call = `${row.fn}${row.fn === FIXED_ERROR ? "" : " (ε := Empty)"} ${row.args.map((a, i) => leanTerm(a, fn.params[i]!.type, mod)).join(" ")}`
+  let value: unknown
   try {
-    outcome = { value: f(...row.args) }
+    value = f(...row.args)
   } catch {
-    outcome = { threw: true }
+    return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: throws\n${endGuard(call, ENDS.throws())}`
   }
-  if ("threw" in outcome) return `-- ${row.fn}(${shown}) — Node: throws\n#guard (match ${call}.run with | some (.error _) => true | _ => false)`
-  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value) ?? "undefined"}\n#guard (match ${call}.run with | some (.ok v) => ${probe.ok(outcome.value)} | _ => false)`
+  return `-- ${row.fn}(${row.args.map(inWords).join(", ")}) — Node: ${inWords(value)}\n${valueGuard(call, leanTerm(value, fn.result, mod))}`
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string }[] }> {
@@ -127,7 +99,7 @@ describe("every `match … | some <binder>` arm binds a fresh name: a source loc
     const { mod, outcomes } = await extracted()
     const translation = translate([mod])
     const emitted = moduleText(mod).join("\n")
-    for (const name of Object.keys(PROBES)) {
+    for (const name of PROBES) {
       expect({ name, extraction: outcomes.find((o) => o.decl === id(name))?.status, translation: translation.declarations.get(id(name))?.status }).toEqual({ name, extraction: "extracted", translation: "emitted" })
       expect(body(emitted, name), name).toContain("let mut v :=")
     }
@@ -138,13 +110,13 @@ describe("every `match … | some <binder>` arm binds a fresh name: a source loc
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/\|\s*some v\b/)
     expect(emitted).not.toMatch(/\bfun v =>/)
-    for (const name of Object.keys(PROBES)) expect(body(emitted, name), name).toMatch(/\| some present_\d+ =>|_root_\.Option\.any \(fun \(present_\d+ : [^\n]+?\) =>/)
+    for (const name of PROBES) expect(body(emitted, name), name).toMatch(/\| some present_\d+ =>|_root_\.Option\.any \(fun \(present_\d+ : [^\n]+?\) =>/)
   })
 
   it("every probe elaborates and agrees with Node in the real Lean compiler", { timeout: 900000 }, async () => {
     const { mod } = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
-    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn))
+    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, mod))
     const result = await lean(program(mod, guards))
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
@@ -152,7 +124,7 @@ describe("every `match … | some <binder>` arm binds a fresh name: a source loc
 
   it("control: a guard that contradicts Node (`plainNullish(3)` is 5, not 6) is rejected by the same probe", { timeout: 900000 }, async () => {
     const { mod } = await extracted()
-    const result = await lean(program(mod, [`#guard (match (plainNullish ${num(3)}).run with | some (.ok v) => decide (v = ${num(6)}) | _ => false)`]))
+    const result = await lean(program(mod, [guardFor({ fn: "plainNullish", args: [3] }, () => 6, mod)]))
     expectRejected(result, FALSE_GUARD)
   })
 })

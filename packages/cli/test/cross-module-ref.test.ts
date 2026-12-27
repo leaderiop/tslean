@@ -11,6 +11,7 @@ import { ProjectRefused, leanCorpusFiles } from "../src/corpus.ts"
 import type { ProjectLayout } from "../src/pipeline/layout.ts"
 import { indexMaps, locateLean } from "../src/pipeline/locate.ts"
 import { expectRejected } from "../../translate/test/support/rejected.ts"
+import { ENDS, numberTerm } from "../../translate/test/support/value-printer.ts"
 
 /* T-P2-55: `ts-lean verify --project` on projects whose modules refer to one
  * another. Before, a reference to another module's constant was emitted as
@@ -98,7 +99,6 @@ async function nodeValue(project: string, p: Probe): Promise<number | "throws"> 
   }
 }
 
-const leanNum = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 const leanName = (p: Probe): string => `TsLeanProject.${p.file.replace(/\.ts$/, "").split("/").map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(".")}.${p.name}`
 
 /** A `#guard` per probe that holds exactly when Lean computes Node's answer;
@@ -110,11 +110,11 @@ async function guards(project: string, probes: readonly Probe[]): Promise<{ read
     const v = await nodeValue(project, p)
     node.push(v)
     if (p.args === undefined) {
-      lines.push(`#guard ${leanName(p)} == ${leanNum(v as number)}`)
+      lines.push(`#guard ${leanName(p)} == ${numberTerm(v as number)}`)
       continue
     }
-    const call = `(${leanName(p)}${p.generic === false ? "" : " (ε := Empty)"}${p.args.map((a) => ` ${leanNum(a)}`).join("")})`
-    const ok = v === "throws" ? "| some (.error _) => true" : `| some (.ok v) => decide (v = ${leanNum(v)})`
+    const call = `(${leanName(p)}${p.generic === false ? "" : " (ε := Empty)"}${p.args.map((a) => ` ${numberTerm(a)}`).join("")})`
+    const ok = v === "throws" ? `| ${ENDS.throws()}` : `| some (.ok v) => decide (v = ${numberTerm(v)})`
     lines.push(`#guard (match ${call}.run with ${ok} | _ => false)`)
   }
   return { lines, node }
