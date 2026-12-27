@@ -11,12 +11,15 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "scripts/lib/declared-inputs.mjs"
   - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/step-record.mjs"
   - "scripts/lib/test-record-trace.c"
   - "scripts/lib/test-record.mjs"
   - "scripts/lib/test-reuse.mjs"
   - "scripts/run-check.mjs"
+  - "scripts/test-record.mjs"
+  - "tests/declared-inputs.test.ts"
   - "tests/gate.test.ts"
   - "tests/heavy-queue.test.ts"
   - "tests/load-flakes.test.ts"
@@ -28,7 +31,9 @@ touches:
   - "tests/support/compile-cache.ts"
   - "tests/support/reuse-repository.ts"
   - "tests/test-record.test.ts"
+  - "tests/test-reuse-changes.test.ts"
   - "tests/test-reuse-commands.test.ts"
+  - "tests/test-reuse-during.test.ts"
   - "tests/test-reuse.test.ts"
   - "vitest.config.ts"
 kpis: []
@@ -71,3 +76,6 @@ For the merge 29f15ff60, 7 lines in `scripts/lib/test-reuse.mjs` and one test, `
 
 ### 2026-12-27T17:29Z · obj-O3-375 · plan amendment (PROTOCOL §6.3)
 - On the coordinator's order after a front suite of 45 min: the log of `scripts/lib/test-reuse.mjs` names what still runs and what is red, and a red file runs again only where that can change the answer. `tests/heavy-queue.test.ts` and `tests/step-record.test.ts` are changed on T-P6-404 only, after its merge.
+
+### 2026-12-27T18:30Z · obj-O3-375 · plan amendment (PROTOCOL §6.3)
+- By the orders of the coordinator of today: `tests/test-reuse.test.ts` becomes three files (`-changes`, `-during`), and the test files of the tools that can have no key from the tracer declare what they need (`scripts/lib/declared-inputs.mjs`, its test, and `scripts/test-record.mjs prove`, which checks them).
