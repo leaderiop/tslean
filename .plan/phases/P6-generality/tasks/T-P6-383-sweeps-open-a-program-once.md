@@ -3,7 +3,7 @@ id: T-P6-383
 title: "The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-27T00:29Z
 size: M
@@ -55,9 +55,9 @@ Measured on 2026-12-26 with a log line in `withProject` (the eight stress files 
 4. Trace each target once per worker, or keep the picks of a shard independent of the traces of another.
 
 ## Acceptance criteria
-- [ ] The comparison of instruction 1 over every pick, with the number of picks, is in the handoff
-- [ ] The same tests, targets, queries and panic positions run as before (the picks per target, before and after)
-- [ ] The time of `node scripts/heavy.mjs --kind suite --part stress -- npx vitest run packages/front` before and after
+- [x] The comparison of instruction 1 over every pick, with the number of picks, is in the handoff
+- [x] The same tests, targets, queries and panic positions run as before (the picks per target, before and after)
+- [x] The time of `node scripts/heavy.mjs --kind suite --part stress -- npx vitest run packages/front` before and after
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -80,3 +80,19 @@ Measured on 2026-12-26 with a log line in `withProject` (the eight stress files 
 ### 2026-12-27T01:26Z · obj-O7 · plan amendment (PROTOCOL §6.3)
 - `touches` += `packages/front/test/lower-panic.test.ts`, `packages/front/test/panic-survivors.test.ts`, `packages/front/test/support/lower-panic-sweep.ts`: T-P6-361 is claimed, and the orchestrator's note of 2026-12-27T00:57Z above lets the two tasks share them. The split renames paths of sites, this task changes other lines. Who merges second rebases.
 - `touches` −= `packages/front/src/project.ts` and `packages/front/test/internal-error-sweep.test.ts`: not needed (that sweep opens a different program each time).
+
+### 2026-12-27T01:31Z · obj-O7 · claimed → review
+- Decision (instruction 1): the state of the checker is not shared, only what the process has parsed. A checker numbers its types in the order it is asked, so its answers can depend on an earlier run. Each run gets a new program, a new checker and new nodes in one process (`invalidateAll` after `clearSourceFileCache`); the types are numbered from the start each time, which a test pins.
+- Where: `test/support/kept-checker.ts` keeps one process per worker, for one directory and one mutant. The seam is `startCheckersWith` in `tsapi.ts`: it replaces only the start of the process, so every line of the product runs in every extraction and the coverage of a mutation run needs no bookkeeping. `check-front-hygiene` forbids the name outside the tests.
+- Comparison: `PANIC_COMPARE=<file> npx vitest run packages/front/test/lower-panic` runs every pick in both ways: 1,133 picks, 0 differ (`threw`, error, calls, outcomes, items, externals, text of the program). The 82 runs of `refused-enum-member-names` (34), `library-container-names` (11), `result-annotated-variant` (29) and the extractions of `panic-survivors` (8), by a hash of the whole result: 0 differ. No program and no kind of read is left out of the reuse.
+- Picks before and after: the list of (target, query, position) of the unchanged tree is the same set, 1,133.
+- Other repeated work removed: two tests that read every trace moved from `lower-panic` to `lower-panic-fixtures`, which traces every target for its picks (86 traced runs before, by the task; 64 now); the unfaulted run in the loop condition of `refused-enum-member-names`; the mapping of stacks to source lines where only names are read; the full key at every read after a recurring panic (a stack of 4 frames answers first); the answers of one open checker, asked again for each fault of the trust analysis in `panic-survivors` (4,118 analyses with and without the memory: 0 differ).
+- Processor time, user + system, of `npx vitest run --project=stress packages/front`, which is what `heavy.mjs --part stress` runs, both on 3dcb8ac7b: 1,020 s before (load 31), 688 s after (load 27); wall 294 s and 231 s; 616 tests passed in both. Three files this task does not change (`scale-sweep`, `internal-error-sweep`, `catch-panic-not-defect`) take 305 s of each. That was measured once, on the changed tree at load 54, so the rest, about 715 s before and 383 s after, is an estimate.
+- Programs: 1,562 opened, each in a process of its own, before; 1,542 opened in 206 processes after.
+- Single files, processor time before and after: `panic-survivors` 97.4 and 31.7 s, `library-container-names` 48.5 and 15.9 s, `refused-enum-member-names` 22.3 and 5.0 s, `result-annotated-variant` 18.8 and 8.6 s.
+- Tests: `sweep-program-reuse.test.ts` (18). On the rebased tree the 12 changed or neighbouring files → 1,507 passed; `tests/` stress-lane, stryker-lean-skip, mutation-equivalents, vitest-projects, test-tree-purity, test-time-budget, check-plan → 396 passed; typecheck, `check-front-hygiene`, `check-extract-callers`, step 65 → exit 0.
+- Mutants: 25 of the guards, 24 fail a test. The one that lives removes the short stack before the full key, which changes the time and no answer. The memory of `panic-survivors` and the early returns of two probes are of the same kind and have no test.
+- TSIR and Lean: the product differs only where the process is started, and starts it as before without the seam.
+- Not kept: a narrowed run fails on main too (`PANIC_FIXTURES=panic-survivors`, `bothGone`): one line under O5 of OBJECTIVES.md.
+- `result-annotated-variant.test.ts` is also held by T-P6-279: four small edits here. T-P6-361 renames sites in three files of this task; it is not merged yet, so who merges second rebases.
+- `pnpm check`: left to the sentinel (PROTOCOL §9.2).
