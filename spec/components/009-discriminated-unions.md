@@ -206,13 +206,15 @@ other says. Such a union is no declaration of the source, and TSIR has no new fo
 constant is the literal, and so is what a spread, an element read by a literal key, a default of a
 destructuring and `JSON.stringify` of an object literal take, the last in the place that the key has
 in the object. An operation that needs the keys of a value it cannot see (`Object.keys`, `in`, a rest
-element, `JSON.stringify` of a variable) is refused as for any record.
+element, `JSON.stringify` of a variable) is refused as for any record. A constant is a key of its value
+wherever keys count: at a type that does not name it, it is an excess key (R-Exact, spec 007 §6), and a
+library function that takes the property as a record gets the text or the boolean.
 
 - The constants are part of the record's identity where its name does not say them. So
   `{ k: "a"; n: number }`, `{ k: "A"; n: number }`, `{ kind: "a"; n: number }` and `{ n: number }` are
   four records. The name of a record with no name is `Record<constants>-<digest>`, the constants in the
   order of their names.
-- A declared interface that is not generic, a class and an intersection keep a record with every
+- A declared interface that is not generic, a class, a data class of Effect and an intersection keep a record with every
   field: the name is the identity (ADR-EL-024 gives equal shapes one Lean type). It is converted where
   another record or a union is expected. In a union, the variant's own record leaves its constants out,
   whatever declares the member.
