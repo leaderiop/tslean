@@ -241,6 +241,7 @@ Cases:
 - T-P6-410 — The cost of a program grows with the square or the cube of its length for chains of functions over an object and for many literals in one function, and a walk over calls overflows the stack
 - T-P6-435 — Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before
 - T-P6-448 — A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which does not end
+- T-P6-450 — A tuple type that many paths lead through is a product in Lean, whose compiler writes it out: a chain of 18 levels takes seconds and one of 30 does not end
 
 Found on the way (one line each: the program, what happens, what should happen):
 

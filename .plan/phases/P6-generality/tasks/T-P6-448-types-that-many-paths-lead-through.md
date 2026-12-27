@@ -45,17 +45,22 @@ Since T-P6-382 a chain `type K0 = readonly [K1, K1]`, … is written once: 30 le
 Not tried: `defaultOf` in `packages/smt/src/reify.ts`. By its text it builds the value of an unbound record input for each path, so a chain of records should do the same there.
 
 ## Instructions
-1. Lean, first the cause: take `Shapes.lean` apart at 10, 14 and 18 levels, one part at a time, under a cap of memory and time. Candidates: the `abbrev` that unfolds to the pair, a name that spells out the type, a type written in place, `deriving` (`DecidableEq`, `Repr`), a codec, instance search, `sizeOf` lemmas. Compare with one structure for each node that names the one below.
-2. Where our text is the cause, repair the text; the program stays accepted. If the repair is large, tell the coordinator its size before it begins.
-3. Only what stays exponential in Lean itself is refused, by a diagnostic that names the type, at a limit that was measured.
-4. `drt`: the generator stops at a size and the report says so ("not compared with Node beyond …"). The program is not refused for it. Values with shared parts would need no bound, but ADR-EL-014 (EL-COMP-009 §8.7) says that every sample is a tree: say which of the two and why.
-5. `smt`: try a chain of records as an unbound input of `defaultOf`. It may answer `unknown`, never hang.
+Instruction 1 of the first text, the cause in Lean, is answered in the handoff of 00:40Z. The repair of the text is T-P6-450; here is what lets every command end until then (coordinator, 2026-12-28).
+1. The translator refuses a declaration by name when a type in it is larger than a limit.
+   - The limit counts what Lean writes out: the parameterised types and function types, each path; a structure of ours counts once.
+   - It stands where Lean demonstrably does not end within a time that this task states, and not lower. No program that verifies today is refused.
+   - The diagnostic names the type, its place and its size, says what the user can do today and names T-P6-450. If an interface with two fields for a level helps, it says so, and a test shows that it does.
+   - `extract` and `analyze` still work on such a program.
+2. `drt`: the generator stops at a size and the report says so ("not compared with Node beyond …"). The program is not refused for it. Every sample stays a tree (ADR-EL-014, EL-COMP-009 §8.7), so values with shared parts are no way out.
+3. `smt`: try a chain of records as an unbound input of `defaultOf`. It may answer `unknown`, never hang.
 
 ## Acceptance criteria
-- [ ] Tests, red before, for each command: a chain of 30 levels ends, and another function of the program is judged
-- [ ] What makes Lean run without end is named, with the times of each part at 10, 14 and 18 levels
+- [ ] Tests, red before, for `verify`, `drt` and `defaultOf`: a chain of 30 levels ends, and another function of the program is judged
+- [ ] A row just below the limit builds in real Lean; the time at the limit is stated
+- [ ] The way out that the diagnostic gives is tested in real Lean
+- [ ] `extract` and `analyze` on a program past the limit
 - [ ] The report of `drt` says what was not compared, and `analyze` answers `unknown` where it makes no input
-- [ ] `compare-outputs`: each changed program is named, with the reason; a refusal that is new is of a program that Lean does not take in any form tried
+- [ ] `compare-outputs`: no program that verifies today is refused; each changed program is named, with the reason
 - [ ] Hand-applied mutants of each limit are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -80,3 +85,6 @@ Hand-written files with a chain of pairs, `lean` 4.34.0 alone, one at a time, on
 - With structures, 10 / 14 / 30 levels: deriving `Repr` 0.4 / 0.5 / 0.6, `BEq` 0.3 / 0.4 / 0.5, `Inhabited` 0.3 / 0.3 / 0.4, a codec as a named function 0.3 / 0.4 / 0.5, build, swap, `Array.map`, `Option` and a proof by `rfl` 0.3 / 0.3 / 0.35. A codec as an instance of a class does not end: the compiler puts instances in line. We emit named functions.
 - A function type behind a structure with two fields takes 0.2 / 0.2 / 0.3, but with one field 1.8 at 18 levels.
 - Not tried: the text that the translator emits for a whole program with such structures.
+
+### 2026-12-28T01:00Z · obj-O7 · split
+- By the coordinator's decision the refusal, the bound of `drt` and `defaultOf` stay here, and the structures are T-P6-450. The refusal ends with it, for tuples.
