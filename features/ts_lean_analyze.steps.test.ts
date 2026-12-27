@@ -9,16 +9,18 @@
  * is unknown), S51 (`ts-lean report` fails an analyze document whose summary
  * claims a level its replay records do not support, and keeps the re-derived
  * level).
+ * The other scenarios of the feature are in the runner files beside this one (T-P6-418).
  */
 import { describeFeature, loadFeature } from "@effect-cucumber/vitest"
 import { fileURLToPath } from "node:url"
 import { afterAll } from "vitest"
 import { analyzeSteps, removeAnalyzeScratch } from "./step-definitions/AnalyzeSteps.ts"
+import { partOf } from "./step-definitions/PartOfFeature.ts"
 import { WorldLive } from "./step-definitions/SharedWorldLive.ts"
 
 const feature = await loadFeature(fileURLToPath(new URL("./ts_lean_analyze.feature", import.meta.url)))
 
-describeFeature(feature, WorldLive, ({ use }) => {
+describeFeature(partOf(feature, ["S46", "S47", "S48", "S49", "S50"]), WorldLive, ({ use }) => {
   use(analyzeSteps)
 })
 

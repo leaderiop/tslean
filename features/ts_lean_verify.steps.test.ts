@@ -11,14 +11,16 @@
  * of `finally` refused `TSL-E504`, the loops beside it built), S60 (a
  * hand-written file on the generated tree kept, the translation refused), S61
  * (a proof resting on a declared axiom UNPROVEN, the audit failing).
+ * The other scenarios of the feature are in the runner files beside this one (T-P6-418).
  */
 import { describeFeature, loadFeature } from "@effect-cucumber/vitest"
 import { fileURLToPath } from "node:url"
 import { verifySteps } from "./step-definitions/VerifySteps.ts"
+import { partOf } from "./step-definitions/PartOfFeature.ts"
 import { WorldLive } from "./step-definitions/SharedWorldLive.ts"
 
 const feature = await loadFeature(fileURLToPath(new URL("./ts_lean_verify.feature", import.meta.url)))
 
-describeFeature(feature, WorldLive, ({ use }) => {
+describeFeature(partOf(feature, ["S41"]), WorldLive, ({ use }) => {
   use(verifySteps)
 })

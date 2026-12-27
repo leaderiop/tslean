@@ -45,8 +45,6 @@ const DAILY = "daily.json"
  * T-P6-114). A new store of answers for the tests gets its switch here.
  */
 export const FRESH_TESTS = { TSL_TEST_FRESH: "1", TSL_LEAN_PROBE_CACHE: "off" }
-/** Its files run one at a time, after all others, as vitest.config.ts has it. */
-const SERIAL_PROJECT = "gherkin"
 
 /** A record without a key also names the inputs that its reason was found with. */
 export const withInputs = (record, keyOf) => (record.none === null ? record : { ...record, inputs: keyOf(record) })
@@ -261,15 +259,12 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   }
   // The longest first, so that none is left running at the end.
   todo.sort((a, b) => (a.ms === b.ms ? 0 : b.ms - a.ms))
-  const serial = ({ file }) => files.get(file).project === SERIAL_PROJECT
   const saying = setInterval(() => {
     if (running.size > 0) log(`test-reuse: running alone: ${[...running].map(([file, since]) => `${file} (${Math.round((Date.now() - since) / 1000)} s)`).join(", ")}`)
   }, sayMs)
   try {
-    await withScratch(root, async () => {
-      await eachOf(todo.filter((each) => !serial(each)), jobs, run)
-      await eachOf(todo.filter(serial), 1, run)
-    })
+    // Also the gherkin files, which vitest.config.ts runs one at a time: each has a process and a temporary folder of its own here.
+    await withScratch(root, () => eachOf(todo, jobs, run))
   } finally {
     clearInterval(saying)
     load.stop()

@@ -210,13 +210,12 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     expect(installed("../../../../../../outside.js")).not.toBe(one)
   })
 
-  it("the files of the gherkin project run after all others and one at a time", async () => {
-    const line = (name: string) => `  fs.appendFileSync(${JSON.stringify(path.join(dir, "order"))}, "+${name}")\n  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300)\n  fs.appendFileSync(${JSON.stringify(path.join(dir, "order"))}, "-${name}")`
+  it("the files of the gherkin project run beside the others", async () => {
+    const line = (name: string) => `  fs.appendFileSync(${JSON.stringify(path.join(dir, "order"))}, "${name}")\n  for (let turn = 0; turn < 600 && fs.readFileSync(${JSON.stringify(path.join(dir, "order"))}, "utf8").length < 3; turn++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)\n  expect(fs.readFileSync(${JSON.stringify(path.join(dir, "order"))}, "utf8")).toHaveLength(3)`
     for (const name of ["a", "b"]) test(`features/${name}.test.ts`, line(name))
     test(LEAF, line("u"))
     put("vitest.config.ts", 'const of = (name, include) => ({ test: { name, include: [include], exclude: [], testTimeout: 30000 } })\nexport default { test: { isolate: false, pool: "threads", projects: [of("gherkin", "features/*.test.ts"), of("unit", "packages/p/test/leaf.test.ts")] } }\n')
-    expect((await start()).alone.size).toBe(3)
-    expect(readFileSync(path.join(dir, "order"), "utf8")).toMatch(/^\+u-u(?:\+a-a\+b-b|\+b-b\+a-a)$/)
+    expect((await start({ jobs: 3 })).alone.size).toBe(3)
   })
 
   it("an interrupted check ends what it started and keeps nothing", async () => {
