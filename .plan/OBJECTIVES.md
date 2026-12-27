@@ -74,6 +74,7 @@ Cases:
 - T-P6-392 — One shared runner for hand-made mutants that keeps the test process warm
 - T-P6-393 — Tests that open the same program many times keep one checker open
 - T-P6-403 — A Lean program that was built from the same text is not built again: trial on ten test files, with a stop rule
+- T-P6-404 — 36 test files can have no key and always run: give each its own processes, folders, clock and repository
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `node scripts/record-tsir.mjs <test file>` left a recording at the old TSIR version in place (`record-narrowing-once`, tsir/0.18 after the rebase over tsir/0.19); only `--check` reported it, and it was made again after the file had been deleted by hand. It should record again what `--check` calls stale.
