@@ -43,6 +43,7 @@ touches:
   - "scripts/check-lean-seam.mjs"
   - "scripts/check-steps/82-lean-seam.mjs"
   - "scripts/lean-scenarios.mjs"
+  - "scripts/lib/module-loads.mjs"
   - "spec/README.md"
   - "spec/process/definitions-of-done.md"
 kpis: []
