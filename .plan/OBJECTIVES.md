@@ -33,11 +33,11 @@ Cases:
 - T-P6-425 — `(s as string | null) === null` of a `string | undefined` was proven `true`, and Node answers `false`
 - T-P6-427 — Tests that compare Lean with Node print two different values as one word: null and undefined both `none`, NaN as a fraction, a throw as a model failure
 - T-P6-430 — A thrown `Record<string, V>` is a `Map` in Lean: `throw { a: 1 }` and `throw new Map([["a", 1]])` are proved to throw the same value
+- T-P6-441 — The report of `read = () => K.x` does not cover a client that calls `w(K)`: the assumption speaks of code outside the program only, and the printed row of `read` does not name it
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `export const T: readonly [number, number] = [1, 1]` has an entry `a:unwritten.T.1` it does not need (T-P6-302): the TSIR records `readonly: false` for every tuple (EL-COMP-005), so each counts as one that can be written. Not false, one assumption too many.
 - `(xs, d: 1 | 2) => d === 1 ? xs.flat(d) : 0`, and `switch (d) { case 1: … xs.flat(d) }`, are refused (T-P6-407, TSL-E214: the program does not fix the depth). The program tests the value, so it is known in that branch. `knownValues` (`front/src/lower/expr/constant-value.ts`) should read a test by `===` against a written value where the name is not written between the test and the use, with 0 and -0 as two answers of `=== 0`. Nothing false; none of the 630 programs of the repository does it.
-- `export const K = { x: 1 }`, `export const read = (): number => K.x`, `export const w = (o: { x: number }): void => { o.x = 2 }` (from T-P6-321, on main): `w` is refused (TSL-E314), `read` is extracted as 1 with no assumption, and a client that calls `w(K)` makes it 2 in Node. T-P6-302 (in the train of T-P6-303) closes it by the assumption: probed there, `read` has `a:unwritten.K.1`, also where `K` leaves by a result, a member, a callback, `export { K as Z }` or a refused function, and no entry where it cannot leave. The rule of T-P6-321 could refuse such readers at low cost, but it would take away true theorems the assumption keeps. When T-P6-302 is on main: a row with `w`, then this line goes.
 - `(o: { s: string } | undefined, n: number) => o?.s.repeat(n).length` at `n = -1` (T-P6-427): Node throws a RangeError, and the test's stand-in for the external `repeat` fails the model, so seven rows of three tests do not show that Lean throws. The stand-in should throw; it needs an error value. The seven are a closed list in `value-printer-guard.test.ts`.
 
 ## O2 — Smaller parts
