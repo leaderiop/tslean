@@ -15,7 +15,7 @@
  *   that a full machine changes no answer). A run whose only failures are timeouts is made a second time.
  * - SURVIVED: tests ran and none failed.
  * - ERROR, never a kill: the mutant does not apply, does not change the file or does not parse (TypeScript, JavaScript and JSON;
- *   no other language is parsed), no test ran, a test file no longer loads, or the test process died.
+ *   a kill in a file of another language, Lean for one, says that it was not parsed), no test ran, a test file no longer loads, or the test process died.
  *
  * Processor time: for the length of one call vitest keeps the transformed text of the files on disk, by their content, which saves
  * a third of a run. A mutant in a package.json or tsconfig does without: they decide how other files are transformed. A living
@@ -157,6 +157,8 @@ const changedBetween = (from, to) => [...new Set([...from.keys(), ...to.keys()])
 // What a run says.
 
 const PARSED = { ".ts": "ts", ".mts": "ts", ".cts": "ts", ".tsx": "tsx", ".js": "js", ".mjs": "js", ".cjs": "js", ".jsx": "jsx" }
+
+const isParsed = (file) => path.extname(file) === ".json" || path.extname(file) in PARSED
 
 /** Why `mutant` does not parse; null when it does, or when that cannot be told: another language, or the file did not parse before. */
 function syntaxError(parseAst, { place, original, text: mutant }) {
@@ -377,6 +379,7 @@ async function runMutants(root, text, say) {
       const problem = restore(dir)
       if (problem !== null) throw new CannotRun(`${mutant.id} has no answer, and the mutants after it did not run`) // the end of the process says why
       verdict = judge(answer)
+      if (verdict.state === "KILLED" && !isParsed(plan.place)) verdict.why += ` (${path.extname(plan.place) || "this file"} is not parsed here: check that the mutant compiles, or this is no kill)`
     }
     states.push(verdict.state)
     say([verdict.state, mutant.id, mutant.file, verdict.why].join("  "))
@@ -387,8 +390,13 @@ async function runMutants(root, text, say) {
 }
 
 async function main([source, ...rest]) {
+  if (source === "--help" || source === "-h") {
+    const text = readFileSync(import.meta.filename, "utf8")
+    console.log(text.slice(text.indexOf("/**") + 4, text.indexOf("\n */")).replace(/^ \* ?/gm, ""))
+    return 0
+  }
   if (source === undefined || rest.length > 0) {
-    console.error("usage: node scripts/hand-mutants.mjs <list.json>   (- for standard input)")
+    console.error("usage: node scripts/hand-mutants.mjs <list.json>   (- for standard input; --help says what the list holds)")
     return 2
   }
   try {

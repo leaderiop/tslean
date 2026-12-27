@@ -34,6 +34,7 @@ const FILES = {
   "src/whole.ts": "export const teardown = (): void => {}\n",
   "src/a.ts": SOURCE,
   "src/data.json": '{ "size": 1 }\n',
+  "src/M.lean": "def x := 1\n",
   "src/twice.ts": "export const two = [1, 1]\n",
   "test/a.test.ts": `import { beforeAll, describe, expect, it } from "vitest"
 import * as a from "../src/a.ts"
@@ -59,6 +60,7 @@ it("defines a field", () => {
 })
 `,
   "test/data.test.ts": 'import { expect, it } from "vitest"\nimport data from "../src/data.json"\nit("has a size", () => expect(data.size).toBe(1))\n',
+  "test/lean.test.ts": 'import { readFileSync } from "node:fs"\nimport { expect, it } from "vitest"\nit("compiles", () => expect(readFileSync("src/M.lean", "utf8")).toBe("def x := 1\\n"))\n',
   "test/red.test.ts": 'import { it } from "vitest"\nit("is red", () => { throw new Error("always") })\n',
   // With a mutant in place it says so and waits, so that the runner can be killed or the file edited.
   "test/held.test.ts": `import { existsSync, writeFileSync } from "node:fs"
@@ -170,6 +172,7 @@ describe("hand-mutants: the answers", { timeout: 120_000 }, () => {
       [a("no syntax", "a < b", "a < < b"), "ERROR", "does not parse"],
       [{ id: "no json", file: "src/data.json", old: "1", new: "1,", tests: ["test/data.test.ts"] }, "ERROR", "does not parse"],
       [{ id: "json", file: "src/data.json", old: "1", new: "2", tests: ["test/data.test.ts"] }, "KILLED", "has a size"],
+      [{ id: "not parsed", file: "src/M.lean", old: "def x", new: "def def x", tests: ["test/lean.test.ts"] }, "KILLED", ".lean is not parsed here: check that the mutant compiles"],
       [{ id: "no file", file: "src/b.ts", old: "1", new: "2" }, "ERROR", "there is no file src/b.ts"],
       [{ id: "outside", file: "../b.ts", old: "1", new: "2" }, "ERROR", "there is no file ../b.ts"],
       [{ id: "link", file: "src/link.ts", old: "1", new: "2" }, "ERROR", "src/link.ts is no file of this worktree"],
@@ -189,7 +192,7 @@ describe("hand-mutants: the answers", { timeout: 120_000 }, () => {
       expect(line, output).toMatch(new RegExp(`^${state} `))
       expect(line).toContain(why)
     }
-    expect(output).toContain("23 mutants, 8 killed, 2 survived, 13 errors; the worktree is unchanged")
+    expect(output).toContain("24 mutants, 9 killed, 2 survived, 13 errors; the worktree is unchanged")
     expect(code).toBe(2)
     expect(source(root)).toBe(SOURCE)
     expect(records(root)).toEqual([])
@@ -218,6 +221,13 @@ describe("hand-mutants: the answers", { timeout: 120_000 }, () => {
       expect(code).toBe(2)
     }
     expect(source(root)).toBe(SOURCE)
+  })
+
+  it("says with --help what the list holds", () => {
+    const { status, stdout } = spawnSync(process.execPath, [RUNNER, "--help"], { encoding: "utf8" })
+    expect(status).toBe(0)
+    for (const text of ['"mutants": [', '"old": "a < b"', "SURVIVED: ", "Exit 0: "]) expect(stdout).toContain(text)
+    expect(stdout).not.toContain("import ")
   })
 
   it("refuses a list it does not understand", async () => {

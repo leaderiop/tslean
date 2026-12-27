@@ -3,7 +3,7 @@ id: T-P6-392
 title: "One shared runner for hand-made mutants that keeps the test process warm"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: obj-O3
 claimed_at: 2026-12-27T01:24Z
 size: M
@@ -82,3 +82,20 @@ Agents ran 695 scripts of this kind in a day, each written again, with a new tes
 - Deviations: 1. The Goal says "in one living process"; measured and not kept, as above. 2. No green run at the end: with a new process per mutant and the tree equal by hash there is no state it could show. 3. A survivor is not asked again: every answer is already that of a new process. 4. PROTOCOL §7 does not name the runner yet: `.plan/PROTOCOL.md` is held by T-P6-375 (`claimed`). The sentence, for the end of the *implementer mutations* bullet of §7, once that task releases the file (add it to `touches`, `npx vitest run tests/check-plan.test.ts` before and after): "`node scripts/hand-mutants.mjs <list.json>` (T-P6-392) applies a list of such mutants one by one, runs the tests each names in a new process and puts the file back on every end, a kill included, so nobody writes a mutant script of their own, and the handoff cites its last line."
 - Open: only TypeScript, JavaScript and JSON are parsed before a run; a mutant in another language (Lean) that does not compile shows as a failing test, a kill. The header of the script says so.
 - Next: the reviewer; then the PROTOCOL sentence.
+
+### 2026-12-27T10:00Z · obj-O3-rev-392 · review → in-progress
+- Did: independent review of 7ddee7978. **Not merged: four ways to a wrong `KILLED`.** Each was shown with a mutant that changes nothing (a comment, or a file no test loads), in small repositories outside the worktree.
+  1. *State left by the mutant before.* A test that writes to a git-ignored folder (a build result, a cache) keeps what a mutant made; every later mutant is then `KILLED`, exit 0, "the worktree is unchanged". The tree check skips ignored files, and deviation 2 of the last entry ("there is no state it could show") is wrong. Needed: a run without a mutant at the end, and an error for the answers when it is red; better also after each kill of which the next mutant fails the same test with the same message.
+  2. *The bound of processor time.* The green run counts only the vitest process (`process.cpuUsage()` in the reporter), the bound counts the children too (`usedBy` over the group). A test whose one child uses 45 s is `KILLED ... stopped after 32 s` with the default bound. The real report test of `packages/cli/test/verify.test.ts` survives a comment as it should, so this needs one long child. Needed: measure both with the same measure.
+  3. *A worker that dies.* In a forks pool a worker killed by SIGKILL (as for lack of memory) gives `KILLED: an error outside the tests: [vitest-pool]: Worker forks emitted error`. This repository uses threads. An unhandled error that starts with `[vitest-pool` or `[vitest-worker` is an error, not a kill.
+  4. *Timeouts from load.* Two timeouts running are a kill, also when the machine became busy after the green run. Needed: after two runs with only timeouts, the same tests once without the mutant; red or late means an error.
+- Also, to judge by the author: an import that fails to load inside a test (`await import`) is a `KILLED` with "Cannot find module", the same fault in a static import is an `ERROR`.
+- Held: same length mutants, re-exports, JSON, `?raw`, CRLF, BOM, non-ASCII, `$&`, an uncommitted edit, an old text that occurs twice, a type error only (survives), a snapshot (none written), two worktrees at once, a read-only file, a read-only folder (exit 2, file intact), a missing TMPDIR, output closed early. An old text that overlaps itself ("aa" in "aaa") is taken as occurring once. SIGKILL at 8 chosen points, with the guard and without it, and 14 kills at random moments: the file came back at once or at the next run. No process was left.
+- The file cache: inside one call of this runner no old text can answer, as the file changes only between processes and package.json and tsconfig mutants do without it. **Kept between runs it can lie**, see the return of the review: a file edited during a run leaves the new code under the key of the old text (3 of 20 caches, no delay added), and a changed tsconfig, `imports` or `exports` of a package.json, or a new file that wins an import is not seen.
+- Repaired here: `--help` (it was a stack trace); a kill in a file that is not parsed (Lean) says so in its own line; a test row for each.
+- Probes: 11 faults planted with the runner itself, 9 answered before the bound of 590 s ended the call (SIGTERM, the file came back), **9 survived**, tests missing: `mode-lost` (chmodSync), `snapshots-written` (--update=none), `utf8-not-asked`, `pid-reused` (only `alive(pid)`), `leftovers-of-tests` (stopGroup after a run), `some-timeouts` (every → some), `dollar-replaced` (String.replace), `time-kept` (utimesSync), `limit-once` (10 × → 1 ×). Not answered: `cached-package-json`, `guard-without-record`.
+- Acceptance: `npx vitest run tests/hand-mutants.test.ts` → exit 0, 17 passed (67 s). The gate of §9.2 was not run: no merge.
+- Regenerated artifacts: none.
+- Flakes: none.
+- Open: PROTOCOL §7 still does not name the runner (T-P6-375 is `claimed`).
+- Next: obj-O3 repairs 1 to 4 with a test each, and the nine test rows.
