@@ -26,7 +26,8 @@ type Supplier =
   | { readonly k: "spread"; readonly read: () => string; readonly source: RecordDecl["fields"][number] }
 
 /** From how many ways through its conditionals a literal is emitted with each conditional once ({@link emitConditionals}), and not as one
- * literal for each way. Those with fewer keep the text they had. */
+ * literal for each way. Conditionals written once are the shorter text at any number; those with up to eight ways, three plain
+ * conditionals, keep the text they had only so that no program of the repository changed with the rule, and no proof about one. */
 const MERGE_WAYS_MIN = 9
 
 /** The ways through the conditionals of `sources`. */

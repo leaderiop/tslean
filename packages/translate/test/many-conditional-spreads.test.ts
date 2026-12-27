@@ -139,6 +139,15 @@ describe("an object literal with many conditional spreads, by hand (T-P6-274)", 
     expect(thirtyTwo - sixteen).toBeLessThan(2.2 * (sixteen - eight))
   })
 
+  it.each([[8, 8], [9, 1]])("a literal with %i ways through its conditionals is written %i times", (ways, literals) => {
+    const [p, q, r] = ["p", "q", "r"].map((x) => local(x, BOOL)) as [TsirExpr, TsirExpr, TsirExpr]
+    // One conditional in a branch of another is three ways, whichever branch it is.
+    const inner = [taken(q, { b: lit(1) })]
+    const sources: readonly ObjectSource[] = ways === 9 ? [{ k: "when", test: p, then: inner, else: [] }, { k: "when", test: r, then: [], else: inner }] : [p, q, r].map((test) => taken(test, { b: lit(1) }))
+    const text = textOf(handMade(fn("f", [["p", BOOL], ["q", BOOL], ["r", BOOL]], OPTS, [ret(merge(props({ a: lit(0) }), ...sources))])), "f")
+    expect(text.match(/\{ a := /g)).toHaveLength(literals)
+  })
+
   it("each `let` of a spread record holds the ones after it: no more than 32 of them, in branches too", () => {
     const sources = upTo(39).map((): ObjectSource => ({ k: "when", test: local("p", BOOL), then: [{ k: "spread", value: local("o", OPTS) }], else: [] }))
     const text = textOf(handMade(fn("f", [["p", BOOL], ["o", OPTS]], OPTS, [ret(merge(props({ a: lit(0) }), ...sources))])), "f")
