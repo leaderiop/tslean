@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import type { TsirExpr, TsirModule, TsirProgram, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import { beforeEach, describe, expect, it } from "vitest"
-import { noPrototypeRefusals, prototypeAssumptions } from "../src/no-prototype.ts"
+import { noPrototypeRefusals, PROTOTYPE_PREFIX, prototypeAssumptions } from "../src/no-prototype.ts"
 import * as input from "./fixtures/no-prototype/input.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
@@ -56,6 +56,11 @@ describe("an object without a prototype that the program makes (T-P6-421)", () =
     ["space", "TSL-E213"],
   ])("%s: another way to one is refused too, %s", (name, code) => {
     expect(outcome(name)).toEqual(["refused", [code]])
+  })
+
+  it("the program lists what is assumed of a value from outside, and nothing for one that never gets to an `in`", () => {
+    const named = program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith(PROTOTYPE_PREFIX)).map((a) => a.id)
+    expect(named).toEqual(["a:prototype.anotherValue.1", "a:prototype.strIn.1"])
   })
 
   it("Node: `false` for each that is refused, `true` for the copy, a parsed text and a literal", () => {
@@ -169,6 +174,7 @@ describe("the ways of such an object, on hand-made TSIR", () => {
     expect(entries([["f", [ask(v("l:p"))], { k: "str" } as TsirType]], ["f"])).toEqual([])
     // A function of the program that is a value, whoever has it then.
     expect(entries([["f", [expr(v("v:m.ts#g", FN))]], ["g", [ask(v("l:p"))]]])).toEqual([["a:prototype.g.1", 1, "the parameter `p`"]])
+    expect(entries([["f", [expr(v("v:m.ts#g", FN)), expr(v("v:m.ts#g", FN))]], ["g", [ask(v("l:p"))]]], ["g"])).toEqual([["a:prototype.g.1", 1, "the parameter `p`"]])
     expect(entries([["f", [expr(LINE(4, lambda("l:x", [ask(v("l:x"))])))]]])).toEqual([["a:prototype.f.1", 4, "the parameter `l:x`"]])
   })
   it("a `Date` holds no such object", () => {
@@ -194,7 +200,7 @@ describe("the ways of such an object, on hand-made TSIR", () => {
     expect(entries([["g", [ask(v("v:m.ts#K"))]]], [], [["K", LINE(6, pkg([]))]])).toEqual([["a:prototype.K.1", 6, "what a library function answers"]])
   })
   it("names each `in` it can get to", () => {
-    const module = { path: "m.ts", types: [], constants: [], functions: [{ id: "v:m.ts#f", name: "f", span, params: [{ id: "l:p", name: "p", type: UNKNOWN }], body: [ask(v("l:p")), { ...ask(v("l:p")), value: LINE(12, (ask(v("l:p")) as unknown as { value: TsirExpr }).value) }] }] } as unknown as TsirModule
+    const module = { path: "m.ts", types: [], constants: [], functions: [{ id: "v:m.ts#f", name: "f", span, params: [{ id: "l:p", name: "p", type: UNKNOWN }], body: [{ ...ask(v("l:p")), value: LINE(12, (ask(v("l:p")) as unknown as { value: TsirExpr }).value) }, ask(v("l:p"))] }] } as unknown as TsirModule
     const [note] = [...prototypeAssumptions({ modules: [module] } as unknown as TsirProgram, () => "x").values()].flat().map((a) => a.note)
     expect(note).toContain("can get to the `in` at m.ts:9, m.ts:12;")
   })
