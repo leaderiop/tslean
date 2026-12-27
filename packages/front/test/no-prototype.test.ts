@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import type { TsirExpr, TsirModule, TsirProgram, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import { beforeEach, describe, expect, it } from "vitest"
-import { noPrototypeRefusals } from "../src/no-prototype.ts"
+import { noPrototypeRefusals, prototypeAssumptions } from "../src/no-prototype.ts"
 import * as input from "./fixtures/no-prototype/input.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
@@ -146,5 +146,56 @@ describe("the ways of such an object, on hand-made TSIR", () => {
   })
   it("a local of another function with the same id is another place", () => {
     expect(refused([{ k: "let", id: "l:x", name: "x", type: UNKNOWN, mutable: false, init: made } as TsirStmt], [["g", [ask(v("l:x"))]]])).toEqual([])
+  })
+
+  /* What comes from outside is assumed (EL-COMP-007 §10): the entries of `f`, `g` or `K`, by the start of what each says. */
+  type Entry = readonly [id: string, line: number, what: string]
+  const LINE = (line: number, e: TsirExpr): TsirExpr => ({ ...e, span: { ...span, line, start: line } }) as TsirExpr
+  const entries = (functions: readonly (readonly [string, readonly TsirStmt[], TsirType?])[], reached: readonly string[] = [], constants: readonly (readonly [string, TsirExpr])[] = []): readonly Entry[] => {
+    const fns = functions.map(([name, statements, type = UNKNOWN]) => ({ id: `v:m.ts#${name}`, name, span, params: [{ id: "l:p", name: "p", type }], body: statements }))
+    const module = { path: "m.ts", types: [], constants: constants.map(([name, value]) => ({ id: `v:m.ts#${name}`, name, span, value })), functions: fns } as unknown as TsirModule
+    const found = prototypeAssumptions({ modules: [module] } as unknown as TsirProgram, (decl) => (reached.includes(decl.name) ? "another module can import it" : undefined))
+    return [...found.values()].flat().map((a): Entry => {
+      expect(a.k).toBe("external")
+      return [a.id, a.span.line, /ASSUMED\): (.*) can get to the `in` at/.exec(a.note)![1]!]
+    })
+  }
+  const DATE = { k: "opaque", origin: { k: "lib", name: "es/Date" } } as TsirType
+
+  it("a parameter that code outside can hand something to, and no other", () => {
+    expect(entries([["f", [ask(v("l:p"))]]], ["f"])).toEqual([["a:prototype.f.1", 1, "the parameter `p`"]])
+    expect(entries([["f", [ask(v("l:p"))]]])).toEqual([])
+    expect(entries([["f", [ask(v("l:q"))]]], ["f"])).toEqual([])
+    expect(entries([["f", [ask(v("l:p"))], { k: "str" } as TsirType]], ["f"])).toEqual([])
+    // A function of the program that is a value, whoever has it then.
+    expect(entries([["f", [expr(v("v:m.ts#g", FN))]], ["g", [ask(v("l:p"))]]])).toEqual([["a:prototype.g.1", 1, "the parameter `p`"]])
+    expect(entries([["f", [expr(LINE(4, lambda("l:x", [ask(v("l:x"))])))]]])).toEqual([["a:prototype.f.1", 4, "the parameter `l:x`"]])
+  })
+  it("a `Date` holds no such object", () => {
+    const inList = (type: TsirType): readonly Entry[] => entries([["f", [ask(at({ k: "array", items: [{ k: "item", value: v("l:p", type) }] }, UNKNOWN))], type]], ["f"])
+    expect([inList(DATE).length, inList(UNKNOWN).length]).toEqual([0, 1])
+  })
+  it("what code that is not shown answers, at the call", () => {
+    const one = { k: "lit", value: 1 }
+    const num = { k: "num" } as TsirType
+    expect(entries([["f", [ask(LINE(3, at({ k: "call", callee: "l:h", args: [] }, UNKNOWN)))]]])).toEqual([["a:prototype.f.1", 3, "what a function that the program does not show answers"]])
+    expect(entries([["f", [ask(LINE(3, pkg([])))]]])).toEqual([["a:prototype.f.1", 3, "what a library function answers"]])
+    expect(entries([["f", [ask(LINE(3, at({ k: "yieldStar", arg: at(one, num) }, UNKNOWN)))]]])).toEqual([["a:prototype.f.1", 3, "what a computation gives"]])
+    expect(entries([["f", [ask(LINE(3, at({ k: "libConst", model: "pkg:pkg/index.js#k" }, UNKNOWN)))]]])).toEqual([["a:prototype.f.1", 3, "a constant of a library"]])
+    // A built-in answers what it is given: a text (`JSON.parse`), or what a function it calls answers.
+    const map = (fn: TsirExpr): TsirExpr => LINE(3, at({ k: "libCall", model: "lib:es/Array#prototype.map", form: null, receiver: at({ k: "array", items: [] }, { k: "array", elem: num, readonly: true }), args: [fn] }, UNKNOWN))
+    expect(entries([["f", [ask(map(v("l:h", FN)))]]])).toEqual([["a:prototype.f.1", 3, "what a library function answers"]])
+    expect(entries([["f", [ask(map(lambda("l:x", at(one, num))))]]])).toEqual([])
+    expect(entries([["f", [ask(at({ k: "libCall", model: "lib:es/JSON#parse", form: null, receiver: null, args: [at({ k: "lit", value: "1" }, { k: "str" })] }, UNKNOWN))]]])).toEqual([])
+  })
+  it("in source order, one entry for each, also of a constant", () => {
+    const both = LINE(2, at({ k: "array", items: [{ k: "item", value: LINE(5, pkg([])) }, { k: "item", value: LINE(3, pkg([])) }] }, UNKNOWN))
+    expect(entries([["f", [ask(both)]]])).toEqual([["a:prototype.f.1", 3, "what a library function answers"], ["a:prototype.f.2", 5, "what a library function answers"]])
+    expect(entries([["g", [ask(v("v:m.ts#K"))]]], [], [["K", LINE(6, pkg([]))]])).toEqual([["a:prototype.K.1", 6, "what a library function answers"]])
+  })
+  it("names each `in` it can get to", () => {
+    const module = { path: "m.ts", types: [], constants: [], functions: [{ id: "v:m.ts#f", name: "f", span, params: [{ id: "l:p", name: "p", type: UNKNOWN }], body: [ask(v("l:p")), { ...ask(v("l:p")), value: LINE(12, (ask(v("l:p")) as unknown as { value: TsirExpr }).value) }] }] } as unknown as TsirModule
+    const [note] = [...prototypeAssumptions({ modules: [module] } as unknown as TsirProgram, () => "x").values()].flat().map((a) => a.note)
+    expect(note).toContain("can get to the `in` at m.ts:9, m.ts:12;")
   })
 })

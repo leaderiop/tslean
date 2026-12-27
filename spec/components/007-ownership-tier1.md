@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.58 |
+> | Revision | 1.59 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.59 (2026-12-27): CCR-EL-460 — T-P6-421 (soundness; TSL-S2; EL-COMP-013 revision 1.34) adds to §10 *The prototype of a value from outside*: each value that comes into the program and can get to an `in` of an `unknown` value is a located `external` assumption, `a:prototype.<name>.<n>`. The report named none, and `Object.create(null)` broke the claim. Nothing more is refused. |
 > | Change History | 1.58 (2026-12-28): CCR-EL-478 — T-P6-451 (soundness; TSL-S2) §6 *One absence for the other*: only the left operand of `??` and `\|\|` is not asked for its absences, and the flow site says so by its node. It was read from the end of the path of the site, which holds the names of fields, so a field named `l` was taken for one, and `{ ...x, l: null }.l === undefined` of `x: T` was `true` in Lean and is `false` in Node. |
 > | Change History | 1.57 (2026-12-27): CCR-EL-471 — T-P6-440 (soundness; TSL-S2) §10 *An object without a prototype*: a function handed to a built-in counts as kept, and as called from anywhere, unless the catalogue says that the built-in only calls it. `fs.push(() => Object.groupBy(xs, k))` was taken for a callback of that call, and `"toString" in v` of what `fs[0]()` answers was proven never `false`, where Node answers `false`. |
 > | Change History | 1.56 (2026-12-27): CCR-EL-462 — T-P6-425 (soundness; TSL-S2) adds to §6 *One absence for the other*: a value whose type admits `null` or `undefined`, where the type of its place admits only the other one, is refused `TSL-E305`. `(s as string \| null) === null` of `s: string \| undefined` was `true` in Lean and is `false` in Node, and so was `{ ...x, b: null }.b === undefined` of `x: T`. |
@@ -1273,7 +1274,7 @@ stops the way, and the translator refuses to make a plain object or an `unknown`
 `Object.entries`, answered, asked with `Object.hasOwn` or copied by `Object.fromEntries(Object.entries(g))` is
 admitted. The other ways to such an object in a program are refused before this rule: `Object.create`
 (`TSL-E100`), `Object.setPrototypeOf` (`TSL-E310`), `{ __proto__: null }` (`TSL-E214`), the groups of a match
-(`TSL-E247`) and a module namespace (`TSL-E213`). An object that comes from outside the program is not judged here.
+(`TSL-E247`) and a module namespace (`TSL-E213`). An object that comes from outside the program is assumed, not refused (below).
 
 > Counterexample: JS prints `false`; the model proves `true`.
 >
@@ -1297,6 +1298,40 @@ admitted. The other ways to such an object in a program are refused before this 
 >   return typeof v === "object" && v !== null && "toString" in v
 > }
 > console.log(g([1])) // JS: false
+> ```
+
+*The prototype of a value from outside* (T-P6-421). What comes into the program can have any prototype:
+`"toString" in Object.create(null)` is `false`, and `"x" in Object.create({ x: 1 })` is `true`, where the model answers for the
+own keys and those of `Object.prototype`. So each value from outside that can get to an `in` of an `unknown`
+value, on the ways above, has one `external` assumption, `a:prototype.<name>.<n>`, of the declaration
+`<name>` it comes into. The note names the value and every `in` it can get to, and says what is assumed:
+every plain object in the value, however deep, has exactly `Object.prototype` as its prototype, and
+`Object.prototype` has its standard members only. A value comes from outside as
+
+- a parameter of a function that code outside the program can reach by its name, or of one that the program
+  holds as a value. The parameter of a callback written in the call of a built-in is not one: what the
+  built-in hands it is known;
+- what a call that shows no body answers: a function the program is given, a function of a package, a
+  computation, and a built-in that calls such a function;
+- a constant of a library.
+
+A dictionary (`Record<string, number>`) counts, as it becomes a value typed `unknown` where it is handed to
+one. What `JSON.parse` answers, and what the program builds, does not. An instance of a class, a function, a
+`Date`, a `Map` and a record never become a plain object of the model: the translator refuses to widen
+one (`TSL-E512`), and the model holds one from outside as `TsLean.Unknown.other`, of which `in` is a model failure.
+
+No other question that the subset admits of an `unknown` value depends on the prototype: `typeof`, `===` with
+`null` or `undefined`, `Array.isArray`, `Object.hasOwn`, `Object.keys`, `Object.values` and `includes`. `for…in`, a
+spread, `==`, `String(v)`, a template literal, `instanceof` and `JSON.stringify` of one are refused.
+
+> Counterexample: JS prints `false`; the model proves `true` of the empty object.
+>
+> ```ts
+> const g = (d: Readonly<Record<string, unknown>>): boolean => {
+>   const v: unknown = d
+>   return typeof v === "object" && v !== null && "toString" in v
+> }
+> console.log(g(Object.create(null))) // JS: false; the caller breaks a:prototype.g.1
 > ```
 
 Every TSIR module carries the nine as `realm` assumptions `a:realm.1`…`a:realm.9` (T-P3-08,

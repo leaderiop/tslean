@@ -19,7 +19,7 @@ import { programWritableResults } from "./ownership/local.ts"
 import { provisionalBuilderRefusals, rebuildUnionWrites, uncarriedWriteRefusal } from "./lower/receiver-mutation.ts"
 import { dateReliances, localTimeReliances, realmAssumptions, REALM_EIGHT, REALM_SEVEN } from "./ownership/realm.ts"
 import { asyncAssumptions } from "./adapters/async.ts"
-import { noPrototypeRefusals } from "./no-prototype.ts"
+import { noPrototypeRefusals, prototypeAssumptions } from "./no-prototype.ts"
 import { EFFECT_APPLICATIONS, effectAssumptions } from "./adapters/effect.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { clockRefusals, refineMutationEffects, refineThrowEffects } from "./effects.ts"
@@ -254,7 +254,10 @@ export async function extractProgram(
       // states that it does not (D-30, EL-COMP-007 §9).
       const functionInputs = functionInputAssumptions(program, EFFECT_APPLICATIONS, handOffs)
       // Every value read after code the program does not show has run, and every module constant such code can write (T-P6-302).
-      const foreignWrites = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, reachedInSource(files, options.repoRoot))
+      const byName = reachedInSource(files, options.repoRoot)
+      const foreignWrites = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, byName)
+      // Every value from outside that an `in` of an `unknown` value can ask: its prototype (T-P6-421).
+      const prototypes = prototypeAssumptions(program, byName)
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
         const own = (id: string): boolean => idModule(id) === module.path
@@ -268,6 +271,7 @@ export async function extractProgram(
         pushAll(assumptions, effectAssumptions(module))
         pushAll(assumptions, functionInputs.get(module.path) ?? [])
         pushAll(assumptions, foreignWrites.get(module.path) ?? [])
+        pushAll(assumptions, prototypes.get(module.path) ?? [])
         pushAll(assumptions, module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []))
       }
       pushAll(program.diagnostics as unknown as Diagnostic[], boundaries.diagnostics)

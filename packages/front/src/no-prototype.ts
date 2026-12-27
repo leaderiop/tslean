@@ -9,14 +9,21 @@
  * hands its operands to every function used as a value and to every other such call. Only a TYPE stops it, one that can hold neither a
  * plain object with string keys nor an `unknown` value. A group by a union of names (`"a" | "b"`) is a record, which stops the way too:
  * no record becomes one of the two again, since the translator has no conversion (TSL-E512; `no-prototype-record.test.ts` in `translate`).
- * Whoever adds that conversion must let a record hold such an object here. */
-import { exprParts, programTypeTable, stmtParts, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
-import { builtinCallOf, canonicalModelId } from "@ts-lean/tsir/builtins"
+ * Whoever adds that conversion must let a record hold such an object here.
+ *
+ * What comes from OUTSIDE is not refused but assumed: a parameter that code outside can hand something to, and what a call answers that
+ * shows no body. Each one that can get to such an `in` is a located `external` assumption, `a:prototype.<declaration>.<n>`. */
+import { exprParts, pushAll, programTypeTable, stmtParts, type Assumption, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
+import { builtinCallOf, canonicalModelId, isDateValueType } from "@ts-lean/tsir/builtins"
+import type { ReachedByName } from "./foreign-writes.ts"
 import type { LateRefusal } from "./lower/module.ts"
 import { writeCallOf } from "./value-sources.ts"
 
 /** `k in v` of an `unknown` value (`lowerInOfUnknown`): the object is the first operand. */
 const REFLECT_HAS = canonicalModelId({ owner: "Reflect", member: "has", placement: "static" })
+
+/** The id prefix of the entry of a value from outside that an `in` can ask. */
+export const PROTOTYPE_PREFIX = "a:prototype."
 
 type LibraryCall = Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>
 
@@ -39,10 +46,11 @@ interface Within {
   readonly answer: Node
 }
 
-interface Made {
+/** Where a value comes into a declaration: `what` it is, and the place it is in. */
+interface Entry {
   readonly decl: string
   readonly span: SourceSpan
-  readonly by: string
+  readonly what: string
   readonly node: Node
 }
 
@@ -53,7 +61,10 @@ const rootOf = (e: TsirExpr): string | undefined =>
   e.k === "var" ? e.ref : e.k === "field" ? rootOf(e.obj) : e.k === "index" ? rootOf(e.arr) : e.k === "assumeCast" ? rootOf(e.arg) : undefined
 
 class Ways {
-  readonly made: Made[] = []
+  /** The objects without a prototype that the program makes. */
+  readonly made: Entry[] = []
+  /** The values from outside. */
+  readonly outside: Entry[] = []
   readonly #types: ReturnType<typeof programTypeTable>
   readonly #functions = new Map<string, TsirFunction>()
   readonly #places = new Map<string, Node>()
@@ -63,10 +74,12 @@ class Ways {
   readonly #anywhere = new Node()
   readonly #thrown = new Node()
 
-  constructor(program: TsirProgram) {
+  constructor(program: TsirProgram, reachedByName?: ReachedByName) {
     this.#types = programTypeTable(program.modules)
     for (const module of program.modules) for (const fn of module.functions) this.#functions.set(fn.id, fn)
     for (const module of program.modules) {
+      const kept = [...module.functions, ...module.constants]
+      for (const fn of module.functions) if (reachedByName?.(fn, kept) !== undefined) this.#given(fn.id, fn.span, fn.params)
       for (const fn of module.functions) this.#stmts(fn.body, { owner: fn.id, answer: this.#place(fn.id, "") })
       for (const constant of module.constants) {
         const node = this.#place("", constant.id)
@@ -117,7 +130,8 @@ class Ways {
         return decl.k === "typeofUnion" && decl.members.some(holds)
       }
       default:
-        return true
+        // A library value of unknown make holds anything; a `Date` holds one number.
+        return !isDateValueType(type)
     }
   }
   #holds(type: TsirType): boolean {
@@ -128,6 +142,13 @@ class Ways {
 
   #runs(owner: string, params: readonly TsirParam[], answer: Node): Runs {
     return { params: params.map((param) => this.#place(owner, param.id)), answer }
+  }
+  /** Code outside can call the function: what it hands to a parameter comes from outside. */
+  #given(decl: string, span: SourceSpan, params: readonly TsirParam[]): void {
+    for (const { id, name, type } of params) this.#from(decl, span, `the parameter \`${name}\``, type, this.#place(decl, id))
+  }
+  #from(decl: string, span: SourceSpan, what: string, type: TsirType, node: Node): void {
+    if (this.#holds(type)) this.outside.push({ decl, span, what, node })
   }
   /** A function used as a value: any call that shows no body can be a call of it. */
   #open(runs: Runs): void {
@@ -156,9 +177,14 @@ class Ways {
         const fn = this.#functions.get(e.ref)
         if (fn !== undefined) this.#open(this.#runs(fn.id, fn.params, this.#place(fn.id, "")))
         else from(this.#place(within.owner, e.ref))
+        if (fn !== undefined) this.#given(fn.id, fn.span, fn.params)
         return node
       }
+      case "libConst":
+        this.#from(within.owner, e.span, "a constant of a library", e.type, node)
+        return node
       case "lambda":
+        this.#given(within.owner, e.span, e.params)
         this.#open(this.#lambda(e, within))
         return node
       case "call": {
@@ -167,6 +193,7 @@ class Ways {
         if (fn === undefined) {
           for (const arg of args) arg.to.add(this.#anywhere)
           from(this.#anywhere)
+          this.#from(within.owner, e.span, "what a function that the program does not show answers", e.type, node)
           return node
         }
         const runs = this.#runs(fn.id, fn.params, this.#place(fn.id, ""))
@@ -183,7 +210,10 @@ class Ways {
         return node
       default:
         for (const part of exprParts(e)) from(this.#visit(part as TsirExpr, within))
-        if (e.k === "yieldStar") from(this.#anywhere)
+        if (e.k === "yieldStar") {
+          from(this.#anywhere)
+          this.#from(within.owner, e.span, "what a computation gives", e.type, node)
+        }
         return node
     }
   }
@@ -195,6 +225,7 @@ class Ways {
     // A function that the call only runs is run with what it is given there, and by nobody else. Any other function is kept for all the
     // catalogue says (`fs.push(f)`, `m.set("a", f)`, the seed of a `reduce`): it is a function used as a value.
     const called = new Set((builtin?.row.facts.onlyCalls ?? []).map((place) => e.args[place]))
+    let shown = builtin !== undefined
     for (const part of exprParts(e) as readonly TsirExpr[]) {
       const fn = part.k === "var" ? this.#functions.get(part.ref) : undefined
       const runs = !called.has(part) ? undefined : part.k === "lambda" ? this.#lambda(part, within) : fn === undefined ? undefined : this.#runs(fn.id, fn.params, this.#place(fn.id, ""))
@@ -205,17 +236,19 @@ class Ways {
       }
       this.#visit(part, within).to.add(inside)
       if (part.type.k === "fn") {
+        shown = false
         inside.to.add(this.#anywhere)
         this.#anywhere.to.add(inside)
       }
     }
     from(inside)
+    if (!shown) this.#from(within.owner, e.span, "what a library function answers", e.type, node)
     if (builtin === undefined) return
     const written = writeCallOf(e)?.operand
     const root = written === undefined || written === null ? undefined : rootOf(written)
     if (root !== undefined) inside.to.add(this.#place(within.owner, root))
     if (builtin.row.facts.nullPrototype) {
-      this.made.push({ decl: within.owner, span: e.span, by: `${builtin.ref.owner}.${builtin.ref.member}`, node })
+      this.made.push({ decl: within.owner, span: e.span, what: `\`${builtin.ref.owner}.${builtin.ref.member}\``, node })
     }
     if (e.k === "libCall" && e.model === REFLECT_HAS && e.args[0] !== undefined) {
       const asked = new Node()
@@ -245,24 +278,46 @@ class Ways {
     return s.k === "throw" ? this.#thrown : undefined
   }
 
-  /** An `in` that a value in `from` can get to. */
-  asked(from: Node): SourceSpan | undefined {
+  /** The `in`s that a value in `from` can get to, in source order. */
+  asked(from: Node): readonly string[] {
     const met = new Set([from])
-    for (const node of met) {
-      if (node.asked !== undefined) return node.asked
-      for (const next of node.to) met.add(next)
-    }
-    return undefined
+    for (const node of met) for (const next of node.to) met.add(next)
+    const spans = [...met].flatMap((node) => (node.asked === undefined ? [] : [node.asked]))
+    spans.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.start - b.start))
+    return [...new Set(spans.map((span) => `${span.file}:${span.line}`))]
   }
 }
 
 /** The declarations of `program` that make an object without a prototype which an `in` of an `unknown` value can be asked about. */
 export function noPrototypeRefusals(program: TsirProgram): readonly LateRefusal[] {
   const ways = new Ways(program)
-  return ways.made.flatMap(({ decl, span, by, node }) => {
-    const asked = ways.asked(node)
+  return ways.made.flatMap(({ decl, span, what, node }) => {
+    const [asked] = ways.asked(node)
     if (asked === undefined) return []
-    const message = `line ${span.line}: the object \`${by}\` makes has no prototype, and it can get to the \`in\` at ${asked.file}:${asked.line}, which the model answers for an object with \`Object.prototype\` (\`"toString" in v\` is \`true\`; Node says \`false\`). Ask with \`Object.hasOwn\`, or copy it first: \`Object.fromEntries(Object.entries(groups))\`.`
+    const message = `line ${span.line}: the object ${what} makes has no prototype, and it can get to the \`in\` at ${asked}, which the model answers for an object with \`Object.prototype\` (\`"toString" in v\` is \`true\`; Node says \`false\`). Ask with \`Object.hasOwn\`, or copy it first: \`Object.fromEntries(Object.entries(groups))\`.`
     return [{ decl, code: "TSL-E214" as const, message, span }]
   })
+}
+
+/** The assumptions of `program` about the prototype of what comes from outside it, by module path. */
+export function prototypeAssumptions(program: TsirProgram, reachedByName: ReachedByName): ReadonlyMap<string, readonly Assumption[]> {
+  const ways = new Ways(program, reachedByName)
+  const notes = new Map<string, { readonly span: SourceSpan; readonly note: string }[]>()
+  for (const { decl, span, what, node } of ways.outside) {
+    const asked = ways.asked(node)
+    if (asked.length === 0) continue
+    const note = `prototype of a value from outside (EL-COMP-007 §10, ASSUMED): ${what} can get to the \`in\` at ${asked.join(", ")}; every plain object in it, however deep, is assumed to have exactly \`Object.prototype\` as its prototype, and \`Object.prototype\` to have its standard members only; \`Object.create(null)\` and \`Object.create({ x: 1 })\` break every claim that rests on that \`in\``
+    const known = notes.get(decl) ?? []
+    if (!known.some((one) => one.note === note && one.span.start === span.start)) notes.set(decl, [...known, { span, note }])
+  }
+  const out = new Map<string, readonly Assumption[]>()
+  for (const module of program.modules) {
+    const found: Assumption[] = []
+    for (const decl of [...module.functions, ...module.constants]) {
+      const own = (notes.get(decl.id) ?? []).sort((a, b) => a.span.start - b.span.start)
+      pushAll(found, own.map(({ span, note }, i): Assumption => ({ id: `${PROTOTYPE_PREFIX}${decl.name}.${i + 1}`, k: "external", span, note })))
+    }
+    if (found.length > 0) out.set(module.path, found)
+  }
+  return out
 }

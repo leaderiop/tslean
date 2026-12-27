@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.33 |
+> | Revision | 1.34 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.34 (2026-12-27): CCR-EL-460 — T-P6-421 (soundness; TSL-S2; EL-COMP-007 revision 1.59): §3 *What the prototype of a value decides* and §4 have the entry `a:prototype.<name>.<n>`, an `external` assumption of the declaration `<name>`. |
 > | Change History | 1.33 (2026-12-27): CCR-EL-454 — T-P6-411 (ADR-EL-014, ADR-EL-015): §3 and §7: a PROVEN theorem about a function that no comparison with Node reached gains the boundary `not-compared`, in its line and in the summary, and stays PROVEN. The combined report is `tsl-claims/1`, since its gate asks for the new boundary; the DRT report it reads is `tsl-drt-report/2` |
 > | Change History | 1.32 (2026-12-27): CCR-EL-431 — T-P6-322 (realm.9, EL-COMP-007 §10): the `realm` register rows run `a:realm.1` … `a:realm.9`. The ninth, like the fifth, has no located reliance. |
 > | Change History | 1.31 (2026-12-27): CCR-EL-435 — T-P6-262 (soundness; EL-COMP-008 revision 1.133): §3 *An external is applied to encodings*: every `void` is one term, whatever value it is |
@@ -499,6 +500,12 @@ have run, and one for each module constant such code can write; EL-COMP-007 §9
 ran before the read, and what must not happen. Differential testing cannot test
 it: no case writes a value while the function runs.
 
+**What the prototype of a value decides (T-P6-421).** `k in v` of a value typed `unknown` finds what the prototype
+of `v` has, and the model knows one prototype, `Object.prototype`. The front end records one `external`
+assumption, `a:prototype.<name>.<n>`, for each value from outside that can get to such an `in`; EL-COMP-007 §10
+(*The prototype of a value from outside*) has the rule. Differential testing cannot test it: every object the
+generator makes has `Object.prototype`.
+
 **Rests on.** A theorem's `assumptions` are the union, over the declarations
 it is about and every corpus declaration they reach (`deps`), of those
 declarations' assumptions, plus its external hypotheses. `boundaries` holds
@@ -528,7 +535,7 @@ register entry `b:not-compared` gives the reason.
 | `realm-reliance` | `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>`, `a:realm.8.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11, T-P6-52, T-P6-54) |
 | `input-domain` | `s:<module>#<fn>.<param name>` | `<fn>` (scope `declaration`) | manifest `schemaDomains` (EL-COMP-005 §8.2, T-P5-12): a parameter declared with an Effect schema's decoded type, of an extracted declaration; carries a `discharge` (below) |
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
-| `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`), else each whose TSIR holds its `assumeCast` node, else each with the smallest span that contains it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
+| `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>`), else each whose TSIR holds its `assumeCast` node, else each with the smallest span that contains it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
 | `fixture-deviation` | `d:fixture.<module>` | the module | a `fixtures/README.md` provenance row saying the fixture **Deviates from** its origin, with its human gate (e.g. H-11); the row is cited by the module in the id, and `source` is the file (`line: 1, column: 1`), never a line of the README (T-TRK-19) |
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
 | `model-boundary` | `b:model-fault`, `b:not-compared` | the theorems it bounds | §3 |
@@ -542,7 +549,7 @@ it per property). A report whose entry says anything else is refused (§6).
 A TSIR module assumption's `source` is `null` only for the module-wide
 `a:realm.<n>`: an entry located at one declaration has its location, of kind
 `realm` too (`a:realm.4.<name>`, `a:effect.sequential.<name>`; T-P6-79). These
-two, `a:function-input.<name>.<n>` and `a:unwritten.<name>.<n>` are of the declaration `<name>`, whatever
+two, `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>` and `a:prototype.<name>.<n>` are of the declaration `<name>`, whatever
 their span: the instances of one generic share theirs (T-P6-91).
 
 **Declarations that share a span (T-P6-101).** The instances of one generic
@@ -557,7 +564,7 @@ sibling; none loses its own.
 
 **One id in several modules (T-P6-78, T-P6-79).** A TSIR assumption id that
 names a declaration (`a:realm.<n>.<name>…`, `a:exact.<fn>.<param>`,
-`a:effect.sequential.<name>`, `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:spec.<fn>.…`) or is counted within its module
+`a:effect.sequential.<name>`, `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>`, `a:spec.<fn>.…`) or is counted within its module
 (`a:cast.<n>`, `a:nonNull.<n>`, …: a kind and a number, no name) does not name
 its module, so two modules can carry the same id. Its register id is the
 TSIR's when one verified module carries it, and `<id>@<module>`
