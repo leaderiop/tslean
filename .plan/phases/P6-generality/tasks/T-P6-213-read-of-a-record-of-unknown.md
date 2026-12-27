@@ -12,7 +12,8 @@ depends_on: [T-P6-218, T-P6-227, T-P6-254, T-P13-03, T-P6-360, T-P6-361, T-P6-36
 human_gate: null
 touches:
   - "packages/front/src/lower/unknown-uses.ts"
-  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/expr/field.ts"
+  - "packages/front/src/lower/expr/index-read.ts"
   - "packages/front/src/tsapi.ts"
   - "packages/translate/src/expr/plain-object.ts"
   - "packages/translate/src/expr/absentable.ts"
@@ -107,3 +108,6 @@ A constant that does the read is judged by `packages/translate/src/model-run.ts#
 
 ### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/plain-object.ts`, `expr/absentable.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
+
+### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/field.ts`, `expr/index-read.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.

@@ -11,7 +11,8 @@ priority: normal
 depends_on: [T-P6-228, T-P11-14, T-P6-361]
 human_gate: null
 touches:
-  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/expr/index-read.ts"
+  - "packages/front/src/lower/expr/union-key.ts"
   - "packages/front/test/index-of-a-union-of-literals.test.ts"
   - "packages/front/test/fixtures/index-of-a-union-of-literals/**"
   - "packages/translate/test/index-of-a-union-of-literals.test.ts"
@@ -62,3 +63,6 @@ Both are refused `TSL-E214`: `a` by `recordElementKey` ("element access on a str
 
 ### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `depends_on` += T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.
+
+### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/index-read.ts`, `expr/union-key.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.

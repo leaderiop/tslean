@@ -11,7 +11,8 @@ priority: normal
 depends_on: [T-P6-218, T-P13-03, T-P6-361]
 human_gate: null
 touches:
-  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/expr/object.ts"
+  - "packages/front/src/lower/expr/spread-merge.ts"
   - "packages/translate/test/spread-into-a-plain-object.test.ts"
   - "packages/translate/test/fixtures/spread-into-a-plain-object/**"
   - "packages/translate/test/literal-of-unknown-values.test.ts"
@@ -66,3 +67,6 @@ show({ ...u })                                        // TSL-E101 "a spread base
 
 ### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `depends_on` += T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.
+
+### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/object.ts`, `expr/spread-merge.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.

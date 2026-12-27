@@ -14,7 +14,8 @@ touches:
   - "packages/tsir/src/schema.ts"
   - "packages/tsir/src/version.ts"
   - "packages/tsir/src/value.ts"
-  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/expr/lib-call.ts"
+  - "packages/front/src/lower/expr/yield-star.ts"
   - "packages/front/src/lower/stmt.ts"
   - "packages/translate/src/stmt.ts"
   - "lean/TsLean/Loop.lean"
@@ -73,3 +74,6 @@ This task starts when the owner or a user asks for it (H-21). It is not picked u
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/lib-call.ts`, `expr/yield-star.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.

@@ -12,7 +12,9 @@ depends_on: [T-P6-217, T-P13-03, T-P6-361]
 human_gate: null
 touches:
   - "packages/front/src/lower/unknown-uses.ts"
-  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/expr/syntax.ts"
+  - "packages/front/src/lower/expr/demanded-type.ts"
+  - "packages/front/src/lower/expr/landing.ts"
   - "packages/front/src/lower/stmt.ts"
   - "packages/front/test/unknown-value-assigned.test.ts"
   - "packages/front/test/fixtures/unknown-value-assigned/**"
@@ -78,3 +80,6 @@ After a nil test of the element, `y = xs[0]` is accepted today, read at `{}`: `a
 
 ### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `depends_on` += T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.
+
+### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/syntax.ts`, `expr/demanded-type.ts`, `expr/landing.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.

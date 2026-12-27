@@ -12,7 +12,8 @@ depends_on: [T-P6-361]
 human_gate: null
 touches:
   - "packages/front/src/external-reads.ts"
-  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/expr/lambda.ts"
+  - "packages/front/src/lower/expr/landing.ts"
   - "packages/front/test/callback-signatures.test.ts"
   - "packages/translate/test/callback-signatures.test.ts"
   - "packages/translate/test/fixtures/callback-signatures/**"
@@ -65,3 +66,6 @@ Both callers are type-valid with no cast: TypeScript lets a function return more
 
 ### 2026-12-27T03:02Z · obj-O1 · plan amendment (PROTOCOL §6.3)
 - The `void` half of this task (`voidCb`, the first sentence of instruction 2) is done in T-P6-262: a `void` may be any value, and a read of it is refused unless it is shown to be `undefined`. What stays here is the index and the further arguments a library gives a callback (`xs.map(g)`).
+
+### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/lambda.ts`, `expr/landing.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.

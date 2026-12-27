@@ -11,7 +11,9 @@ priority: critical-path
 depends_on: [T-P6-360, T-P6-361]
 human_gate: null
 touches:
-  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/expr/field.ts"
+  - "packages/front/src/lower/expr/index-read.ts"
+  - "packages/front/src/lower/expr/assume-cast.ts"
   - "packages/translate/src/expr/optional-chain.ts"
   - "packages/front/test/nonnull-in-chain.test.ts"
   - "packages/front/test/fixtures/nonnull-in-chain/**"
@@ -76,3 +78,6 @@ The chain and the `!` share one nil in the emitted term, so a nil of the element
 
 ### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/optional-chain.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
+
+### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/field.ts`, `expr/index-read.ts`, `expr/assume-cast.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.

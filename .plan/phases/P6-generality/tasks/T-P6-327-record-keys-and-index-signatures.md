@@ -11,7 +11,8 @@ priority: normal
 depends_on: [T-P6-361]
 human_gate: null
 touches:
-  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/expr/member-sources.ts"
+  - "packages/front/src/lower/expr/lib-call.ts"
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/collect.ts"
   - "packages/front/src/mono.ts"
@@ -70,3 +71,6 @@ The three forms extract like their accepted twins.
 
 ### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `depends_on` += T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.
+
+### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/member-sources.ts`, `expr/lib-call.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.
