@@ -114,11 +114,11 @@ export function useRepository(): void {
 }
 
 export type Options = Partial<Parameters<typeof startReuse>[0]>
-/** Later than one clock tick after the last edit, which would be a change during the run. */
+/** Later than one clock tick after the last edit, which would be a change during the run. The load of the machine is that of an overloaded one. */
 export const start = async (options: Options = {}) => {
   await new Promise((resolve) => setTimeout(resolve, 40))
   out = []
-  return startReuse({ root, directory: store, jobs: 3, env: environment(), log: (line: string) => out.push(line), ...options })
+  return startReuse({ root, directory: store, jobs: 3, env: environment(), log: (line: string) => out.push(line), loadNow: () => Infinity, ...options })
 }
 export const names = (part: Map<string, unknown> | string[] | null) => (part === null ? null : [...(part instanceof Map ? part.keys() : part)].sort())
 export const shape = ({ vitest, reused, alone }: Awaited<ReturnType<typeof start>>) => ({ vitest: names(vitest), reused: names(reused), alone: names(alone) })

@@ -129,7 +129,8 @@ describe.runIf(linux)("the commands", () => {
     commit("a fixture")
     const red = suite()
     expect(red, red.text).toMatchObject({ status: 1 })
-    expect(red.text).toContain("1 reused, 0 ran alone, 1 run in vitest")
+    // By the load of the machine it is red at once, or in vitest too.
+    expect(red.text).toMatch(/1 reused, 0 ran alone, (?:1 run in vitest|0 run in vitest, 1 RED)\n/)
     put("packages/p/test/fixtures/in.json", "7\n")
     put("packages/p/src/other.ts", "")
     commit("back")

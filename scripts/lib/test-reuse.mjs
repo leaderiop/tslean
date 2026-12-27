@@ -7,8 +7,12 @@
  * - **alone**: it runs in a process of its own under the tracer. That one run is the test, and the measurement that lets the
  *   next check reuse it.
  * - **vitest**: it runs in the ordinary vitest run, with the others that can have no key (they ask git, the load, the date, a
- *   network), those `tests/known-failures.json` names, and every file that was red alone. So only vitest, with the rules
- *   of the caller for known failures and load flakes, ever calls a file red.
+ *   network), those `tests/known-failures.json` names, and a file that was red alone, when the way it ran alone can be the reason:
+ *   another date, the tracer, or a load above the guard of the load flakes (load-flakes.mjs). Vitest and the rules of the caller judge it.
+ *
+ * A file that was red alone is RED, and does not run a second time, when none of these can be the reason: with the same text it was green
+ * alone before, with a key, and the load stayed below the guard. The next check asks vitest about it all the same: the code it tests may
+ * depend on the date since.
  *
  * NOTHING IS REUSED on GitHub Actions, under `TSL_CHECK_PROFILE=local`, with `TSL_CHECK_FRESH=1` or `--fresh`, and in the first full
  * check of a commit of main after `DAILY_MS`. Then `FRESH_TESTS` is set too, so that no test takes an answer that was made before. That run is the test of the reuse itself: it finds what no list holds, as what one test
@@ -20,12 +24,17 @@
 import { spawnSync } from "node:child_process"
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
+import { MAX_START_LOAD } from "./check-slots.mjs"
+import { loadsDuring, sampleLoad } from "./load-flakes.mjs"
 import { buildTracer, commitOf, dropRecord, keyMaker, lookUp, measure, pruneRecords, pruneRuns, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./test-record.mjs"
 
 /** A little less than a day, so that a check at the same hour is not a minute too early. */
 export const DAILY_MS = 23 * 3_600_000
 
 const KEEP_MS = 60_000
+
+/** Why a record has no key: the check that wrote it called the file red after its run alone. */
+const RED_ALONE = "red alone"
 
 const OFF = "OFF"
 const DAILY = "daily.json"
@@ -94,6 +103,9 @@ const describe = ({ passed, failed, skipped }) => [`${passed} passed`, ...(faile
 const sameCounts = (a, b) => ["passed", "failed", "skipped"].every((state) => (a[state] ?? 0) === (b[state] ?? 0))
 const testsIn = (counts) => Object.values(counts).reduce((sum, count) => sum + count, 0)
 
+/** The first lines of a red run that say what failed. */
+const failureIn = (output) => output.replace(/\x1b\[[0-9;]*m/g, "").split("\n").map((line) => line.trim()).filter((line) => /^FAIL |^\w*Error\b/.test(line)).slice(0, 2).join(" | ")
+
 /** Runs `work` over `items`, `jobs` at a time. */
 export async function eachOf(items, jobs, work) {
   const waiting = [...items]
@@ -111,9 +123,9 @@ export async function eachOf(items, jobs, work) {
  * - `settle(results, { excused })`: to call with what vitest did (`resultsOf`, or null when it left no report). `excused` says that
  *   every failure was a load flake. Resolves to the reasons why the check is red although its tests may be green.
  *
- * `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
+ * `sayMs`: how often the log names what runs; `loadNow`: another load, for the tests. `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
  */
-export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log }) {
+export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow }) {
   const everything = (reason, more = {}, settle = async () => []) => {
     log(`test-reuse: every test file runs in vitest: ${reason}`)
     return { vitest: null, env: more, reused: new Map(), alone: new Map(), settle }
@@ -173,16 +185,23 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const vitest = []
   const todo = []
   const line = (file, counts, how) => log(` ${how.startsWith("reused") ? "=" : "✓"} |${files.get(file).project}| ${file} (${testsIn(counts)} tests) ${how}`)
+  /** A run alone of these can be red for the way it ran: no such run with this text was ever green. */
+  const unproven = new Set()
   for (const [file, { record, none, known: newest }] of found) {
     if (record !== undefined) {
       reused.set(file, record.counts)
       line(file, record.counts, `reused from ${record.commit}`)
-    } else if (none !== undefined) {
+    } else if (none !== undefined && none !== RED_ALONE) {
       vitest.push(file)
       log(` > |${files.get(file).project}| ${file} runs in vitest: ${none}`)
-    } else todo.push({ file, ms: newest?.ms ?? Infinity })
+    } else {
+      todo.push({ file, ms: newest?.ms ?? Infinity })
+      if (newest === undefined || newest.none !== null || newest.self !== tree.state(file)) unproven.add(file)
+    }
   }
   const redAlone = []
+  const red = []
+  const load = sampleLoad(loadNow)
   // The key of a record names the packages and tools found at the start. Records are kept only after a second look, at most KEEP_MS
   // later, says that these are still the same: `pnpm install` beside a check must leave no record of a mixture.
   const waiting = []
@@ -200,14 +219,26 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     if (steady) for (const record of records) writeRecord(directory, record)
     else log("test-reuse: the packages, the tools or the scripts changed during the run: no record is kept")
   }
+  const running = new Map()
   const run = async ({ file }) => {
+    running.set(file, Date.now())
     const record = await measure({ root, file, settings: files.get(file), shared, texts, tracer, env, signal }).catch((error) => ({ red: error.message }))
+    const since = running.get(file)
+    const took = Date.now() - since
+    running.delete(file)
     signal?.throwIfAborted()
     if (record.red !== undefined) {
       // It says nothing about the green runs on record: those had other inputs, or this one would not have run.
+      const loads = loadsDuring(load.samples, [since, Date.now()])
+      if (!unproven.has(file) && loads.length > 0 && Math.max(...loads) <= MAX_START_LOAD) {
+        red.push(file)
+        log(` × |${files.get(file).project}| ${file} RED after ${took}ms alone: ${failureIn(record.red)}\n${record.red}`)
+        writeRecord(directory, { file, counts: {}, ms: took, startedAt: since, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: RED_ALONE, key: null, looks: [file], lists: [] })
+        return
+      }
       redAlone.push(file)
       vitest.push(file)
-      log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone`)
+      log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms: ${failureIn(record.red)}`)
       return
     }
     waiting.push(record)
@@ -218,12 +249,20 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   // The longest first, so that none is left running at the end.
   todo.sort((a, b) => (a.ms === b.ms ? 0 : b.ms - a.ms))
   const serial = ({ file }) => files.get(file).project === SERIAL_PROJECT
-  await withScratch(root, async () => {
-    await eachOf(todo.filter((each) => !serial(each)), jobs, run)
-    await eachOf(todo.filter(serial), 1, run)
-  })
+  const saying = setInterval(() => {
+    if (running.size > 0) log(`test-reuse: running alone: ${[...running].map(([file, since]) => `${file} (${Math.round((Date.now() - since) / 1000)} s)`).join(", ")}`)
+  }, sayMs)
+  try {
+    await withScratch(root, async () => {
+      await eachOf(todo.filter((each) => !serial(each)), jobs, run)
+      await eachOf(todo.filter(serial), 1, run)
+    })
+  } finally {
+    clearInterval(saying)
+    load.stop()
+  }
   keep()
-  log(`test-reuse: ${files.size} test files: ${reused.size} reused, ${alone.size} ran alone, ${vitest.length} run in vitest`)
+  log(`test-reuse: ${files.size} test files: ${reused.size} reused, ${alone.size} ran alone, ${vitest.length} run in vitest${red.length === 0 ? "" : `, ${red.length} RED`}`)
   return {
     vitest,
     env: {},
@@ -235,7 +274,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         if (results?.get(file)?.green !== true) continue
         writeRecord(directory, { file, counts: results.get(file).counts, ms: 0, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: "red alone, green in vitest", key: null, looks: [file], lists: [] })
       }
-      return []
+      return red.map((file) => `${file} is red: it failed alone, see above`)
     },
   }
 }

@@ -6,6 +6,7 @@ import { lean } from "../packages/translate/test/support/lean-probe.ts"
 import { record } from "../packages/translate/test/support/lean-probe-cache.ts"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { keyMaker, readRecord, sharedPart, worktree } from "../scripts/lib/test-record.mjs"
+import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
 import { DAILY_MS, dailyReason, FRESH_TESTS, isOfMain, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
 import { ALL, commit, DATA, dir, environment, GIT, git, green, LEAF, LEAN, linux, names, type Options, out, PACKAGE, pathWithTools, put, recorded, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
@@ -51,7 +52,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     plant()
     const after = await start()
     expect(after.vitest).toContain(file)
-    expect(out).toContain(` > |unit| ${file} runs in vitest: it was red alone`)
+    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ > \\|unit\\| ${file} runs in vitest: it was red alone after \\d+ms: FAIL .*Error: `)))
     expect(names(after.vitest)).toEqual([file, GIT].sort())
     // Every test shares the installed packages; of the others only this one read the file.
     if (file === PACKAGE) expect(after.reused.size).toBe(0)
@@ -198,7 +199,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const two = await start({ select, ...options?.() })
     expect(two.reused.size).toBe(0)
     if (says === "alone") expect(names(two.alone)).toEqual([file])
-    else expect(out).toContain(` > |unit| ${file} ${says ?? "runs in vitest: it was red alone"}`)
+    else expect(out).toContainEqual(expect.stringContaining(` > |unit| ${file} ${says ?? "runs in vitest: it was red alone"}`))
   })
 
   it("a record of another worktree with other content is not used", async () => {
@@ -395,6 +396,56 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     expect(out).toContain(` > |unit| ${LEAF} runs in vitest: red alone, green in vitest`)
     test(LEAF, "  expect(1).toBe(1)")
     expect(shape(await start(only))).toEqual({ vitest: [], reused: [], alone: [LEAF] })
+  })
+
+  it("the log names the files that run, while they run", async () => {
+    const wait = "  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000)"
+    for (const file of [DATA, LEAF]) test(file, wait)
+    await start({ select: (file) => file === DATA || file === LEAF, jobs: 1, sayMs: 200 })
+    const said = (file: string) => out.flatMap((line, at) => (line.startsWith("test-reuse: running alone: ") && line.includes(`${file} (`) ? [at] : []))
+    const ended = (file: string) => out.findIndex((line) => line.includes(`${file} (1 tests)`))
+    for (const file of [DATA, LEAF]) expect(said(file).length, file).toBeGreaterThan(0)
+    for (const file of [DATA, LEAF]) expect(said(file).at(-1), file).toBeLessThan(ended(file))
+  })
+
+  it("a red run alone is the last word where only the change can be the reason; the next check asks vitest", async () => {
+    const quiet = { select: (file: string) => file === LEAF, loadNow: () => MAX_START_LOAD }
+    await start(quiet)
+    put("packages/p/src/deep.ts", "export const deep = 8\n")
+    // Under load, the load rule of the caller has to see it fail.
+    const loaded = await start({ ...quiet, loadNow: () => MAX_START_LOAD + 0.1 })
+    expect(shape(loaded)).toEqual({ vitest: [LEAF], reused: [], alone: [] })
+    expect(await loaded.settle(null)).toEqual([])
+    const one = await start(quiet)
+    expect(shape(one)).toEqual({ vitest: [], reused: [], alone: [] })
+    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ × \\|unit\\| ${LEAF} RED after \\d+ms alone: FAIL [^\\n]*Error: [^\\n]*\\n[^]*expected 8 to be 7`)))
+    expect(out.at(-1)).toContain("0 run in vitest, 1 RED")
+    expect(await one.settle(null)).toEqual([`${LEAF} is red: it failed alone, see above`])
+    // The code may depend on the date since: then only vitest finds it green.
+    const two = await start(quiet)
+    expect(shape(two)).toEqual({ vitest: [LEAF], reused: [], alone: [] })
+    expect(await two.settle(green())).toEqual([])
+    put("packages/p/src/deep.ts", "export const deep = 7\n")
+    expect(shape(await start(quiet))).toEqual({ vitest: [], reused: [LEAF], alone: [] })
+  })
+
+  it("a red run alone of a test that was never green alone, or has another text now, is for vitest", async () => {
+    const quiet = { select: (file: string) => file === LEAF, loadNow: () => 0 }
+    put("packages/p/src/deep.ts", "export const deep = 8\n")
+    expect((await start(quiet)).vitest).toEqual([LEAF])
+    put("packages/p/src/deep.ts", "export const deep = 7\n")
+    await start(quiet)
+    test(LEAF, "  expect(leaf).toBe(9)", 'import { leaf } from "../src/leaf.ts"')
+    expect((await start(quiet)).vitest).toEqual([LEAF])
+  })
+
+  it("a file that was called red is measured again when it is repaired", async () => {
+    const quiet = { select: (file: string) => file === LEAF, loadNow: () => 0 }
+    await start(quiet)
+    put("packages/p/src/deep.ts", "export const deep = 8\n")
+    await start(quiet)
+    put("packages/p/src/deep.ts", "export const deep = 3 + 4\n")
+    expect(shape(await start(quiet))).toEqual({ vitest: [], reused: [], alone: [LEAF] })
   })
 
   it("a file with a known failure is never reused and never runs alone", async () => {
