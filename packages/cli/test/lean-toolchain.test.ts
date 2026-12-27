@@ -497,6 +497,31 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     expect(far.stderr.match(/L\d.*/g)).toEqual([expect.stringContaining("L7 loads packages/cli/src/lean/helper-watch.ts")])
     expect(gate(tree({ "packages/cli/test/t.test.ts": `import "../src/lean/index.ts"\n` })).code).toBe(0)
   })
+  // Every way to load a module that the review of T-P6-415 found unseen, and what looks like one.
+  const INDEX = "../../cli/src/lean/index.ts"
+  it.each([
+    `import { x } from "${INDEX}"`, `import x, { y } from '${INDEX}'`, `import "${INDEX}"`, `import { type X } from "${INDEX}"`, `export * as x from "${INDEX}"`,
+    `import { x, /* "a"; from */ y } from "${INDEX}"`, `import {\n  x, // it's; "x"\n  y\n}\nfrom\n"${INDEX}"`, `import x = require("${INDEX}")`, `import type, { x } from "${INDEX}"`,
+    `await import("${INDEX}")`, `await import(\`${INDEX}\`)`, `await import(/* why */ "${INDEX}")`, `await import(\n  "${INDEX}", {})`, `await import("../../cli/src/le" + "an/index.ts")`,
+    `const { x } = require("${INDEX}")`, `createRequire(import.meta.url)("${INDEX}")`, `const load = module.createRequire(import.meta.url)\nload("${INDEX}")`,
+    `await vi.importActual("${INDEX}")`, `await vi.importActual<typeof import("./x.ts")>("${INDEX}")`,
+    `const t = \`a \${await import("${INDEX}")} b\``, `const r = !/["'\`]/.test(s)\nawait import("${INDEX}")`, `const q = x! / 2\nawait import("${INDEX}") // /`,
+  ])("L7 sees: %s", (text) => {
+    expect(gate(tree({ "packages/translate/test/t.test.ts": `${text}\n` })).stderr).toMatch(/packages\/translate\/test\/t\.test\.ts: L7 loads/)
+  })
+  it.each([
+    `import type { X } from "${INDEX}"`, `export type { X } from "${INDEX}"`, `import type * as x from "${INDEX}"`, `import type x = require("${INDEX}")`, `type X = typeof import("${INDEX}")`,
+    `// import "${INDEX}"`, `/* import("${INDEX}") */`, `const s = 'import "${INDEX}"'`, `const s = \`import("${INDEX}")\``, `loader.require("${INDEX}")`,
+  ])("L7: this loads nothing: %s", (text) => {
+    expect(gate(tree({ "packages/translate/test/t.test.ts": `${text}\n` })).stderr).not.toContain("L7")
+  })
+  it("L6: a door may not load a module by a name that only a run knows", () => {
+    for (const load of ["await import(name)", "await import(`./${name}.ts`)", "require(name)", "createRequire(import.meta.url)(name)"]) {
+      const r = gate(tree({ [`${MOD}/adapter.ts`]: `const name = "./helper-watch.ts"\n${load}\n` }))
+      expect(r.code, load).toBe(1)
+      expect(r.stderr, load).toContain(`${MOD}/adapter.ts:2: L6 loads a module whose name only a run knows`)
+    }
+  })
   it("L7: a file on the list may, and is taken off it when it does not any more", () => {
     const file = "packages/drt/test/zone-window.test.ts"
     expect(gate(tree({ [file]: `import "../../cli/src/lean/index.ts"\n` })).code).toBe(0)

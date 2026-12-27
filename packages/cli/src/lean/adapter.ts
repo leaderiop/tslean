@@ -38,7 +38,7 @@ export interface LeanRun {
 export interface LeanToolchain {
   /** `process:<lake path>` | `recorded:<scenario>` | `recording:…` | `checking:…`. */
   readonly id: string
-  /** `lake build <targets…>` in `workspace`. A failing build is data (exit ≠ 0), never an exception. */
+  /** `lake build <targets…>` in `workspace`. A failing build is data (exit 1 to 128), never an exception. */
   build(workspace: string, targets: readonly string[]): LeanRun
   /** `lake env lean <tmp>/<program.file>` in `workspace`. The temp directory is private to the call and removed
    * afterwards; every occurrence of it in the output is replaced by `<${program.name}>`. */
@@ -54,7 +54,7 @@ export interface LeanToolchain {
   versionAsync?(workspace: string, options?: { readonly signal?: AbortSignal }): Promise<string>
 }
 
-/** Thrown only when the tool could not run: a spawn error, a signal, or
+/** Thrown only when the tool gave no answer: a spawn error, a signal that ended lake or the `lean` it ran, or
  * output over the buffer limit. */
 export class LeanToolchainError extends Error {
   readonly command: readonly string[]
@@ -130,6 +130,15 @@ export function killGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
 }
 const host = (globalThis as unknown as { readonly process: { kill(pid: number, signal: string): void } }).process
 
+/** A code above 128 is no answer of Lean: 128 + n is how lake says that signal n ended its `lean`, and how a shell in front of lake
+ * says it of lake. Were it a result, "the exit code is not 0" would hold for a text that Lean never judged (T-P6-415). The end of
+ * the output is in the error. */
+function requireAnswer(exit: number, output: string, command: readonly string[]): void {
+  if (exit <= 128) return
+  const said = output.trim().slice(-2000)
+  throw new LeanToolchainError(`lake or the lean it ran was ended by signal ${exit - 128} (exit code ${exit})${said === "" ? "" : `, after it printed:\n${said}\n`}`, command)
+}
+
 export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptions = {}): LeanToolchain {
   const maxBuffer = options.maxBuffer ?? DEFAULT_MAX_BUFFER
   const timeoutMs = options.timeoutMs === undefined ? undefined : Math.min(options.timeoutMs, MAX_LAKE_TIMEOUT_MS)
@@ -160,7 +169,9 @@ export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptio
     const failed = r.pid === 0 || r.pid === undefined || mayNotHaveStarted(r.status) ? (startFailure(cwd) ?? r.error) : r.error
     if (failed !== undefined) throw new LeanToolchainError(`could not run lake: ${failed.message}`, command, failed)
     if (r.status === null) throw new LeanToolchainError(`lake was terminated by ${r.signal ?? "a signal"}`, command)
-    return { exit: r.status, output: `${r.stdout ?? ""}${r.stderr ?? ""}` }
+    const output = `${r.stdout ?? ""}${r.stderr ?? ""}`
+    requireAnswer(r.status, output, command)
+    return { exit: r.status, output }
   }
   /** {@link run} without blocking: `lake` leads its own process group; on `timeoutMs` it gets SIGTERM and, after
    * {@link KILL_GRACE_MS}, SIGKILL; on `signal` it is killed with SIGKILL at once (the caller is exiting).
@@ -233,7 +244,15 @@ export function toolchainOver(guard: Guard, lake: LakeBinary, options: CallOptio
         if (failure !== null) reject(failure)
         else if (unstarted !== null) reject(new LeanToolchainError(`could not run lake: ${unstarted.message}`, command, unstarted))
         else if (code === null) reject(new LeanToolchainError(`lake was terminated by ${exitSignal ?? "a signal"}`, command))
-        else resolvePromise({ exit: code, output: [...out, ...err].join("") })
+        else {
+          const output = [...out, ...err].join("")
+          try {
+            requireAnswer(code, output, command)
+            resolvePromise({ exit: code, output })
+          } catch (ended) {
+            reject(ended as Error)
+          }
+        }
       }
       child.on("error", (error) => finish(null, null, error))
       child.on("exit", (code, exitSignal) => {

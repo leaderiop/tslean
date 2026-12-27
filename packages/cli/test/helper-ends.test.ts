@@ -188,10 +188,24 @@ describe.each(DOORS)("lake itself notices nothing ($door)", { timeout: 60_000 },
   it("a signal still ends it, PIPE included, and the call says which", async () => {
     for (const signal of ["PIPE", "TERM"]) {
       for (const [name, build] of call(fakeLake(`#!/bin/sh\nkill -s ${signal} $$\necho survived\n`))) {
-        if (door === "index.ts") await expect(build(), name).rejects.toThrow(`lake was terminated by SIG${signal}`)
-        else expect(await build(), name).toEqual({ exit: signal === "PIPE" ? 141 : 143, diagnostics: [], lines: [] })
+        await expect(build(), name).rejects.toThrow(door === "index.ts" ? `lake was terminated by SIG${signal}` : `ended by signal ${signal === "PIPE" ? 13 : 15} `)
       }
     }
+  })
+  it("a code above 128 is no answer: the call throws, with the end of what was printed; 128 is one", async () => {
+    for (const [exit, signal] of [[129, 1], [134, 6], [137, 9], [139, 11], [255, 127]]) {
+      for (const [name, build] of call(fakeLake(`#!/bin/sh\necho "P.lean:1:0: error: no"\necho late >&2\nexit ${exit}\n`))) {
+        const error = await build().then(() => null, (e: unknown) => e as Error)
+        expect(error, `${name} ${exit}`).toBeInstanceOf(LeanToolchainError)
+        expect(error!.message).toContain(`ended by signal ${signal} (exit code ${exit}), after it printed:\nP.lean:1:0: error: no\nlate\n`)
+      }
+    }
+    for (const [name, build] of call(fakeLake("#!/bin/sh\nexit 128\n"))) expect(await build(), name).toEqual({ exit: 128, diagnostics: [], lines: [] })
+  })
+  it("so it is when only the lean that lake runs is killed, and for elaborate and version", () => {
+    const lean = over({ path: fakeLake("#!/bin/sh\nsh -c 'kill -9 $$'\nexit $?\n"), source: "TSL_LAKE" })
+    const program = { name: "P", file: "P.lean", text: "" }
+    for (const ask of [() => lean.build(dir, []), () => lean.elaborate(dir, program), () => lean.version(dir)]) expect(ask).toThrow(/ended by signal 9 \(exit code 137\)/)
   })
   it("a lake that ran and ended with 126 or 127 is an answer, not a failed start", async () => {
     for (const exit of [126, 127]) {

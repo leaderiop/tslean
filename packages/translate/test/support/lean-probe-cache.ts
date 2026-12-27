@@ -204,7 +204,7 @@ const NOT_A_VERDICT = /PANIC|uncaught exception|stack overflow|out of memory|no 
 const ABOUT_FILES = /object file|\.olean|unknown module prefix|failed to (?:read|open)/i
 
 /** Is this run the compiler's verdict on the text? Exit 0, or exit 1 with an error located in the probe file. A timeout,
- * a signal and a failure to start never get here: the port throws (`LeanToolchainError`). */
+ * a signal, to lake or to the lean it runs, and a failure to start never get here: the port throws (`LeanToolchainError`). */
 export function isVerdict(run: LeanRun, name: string, workspace: string): boolean {
   const messages = [...run.lines, ...run.diagnostics.map((d) => d.message)]
   if (messages.some((m) => NOT_A_VERDICT.test(m) || m.includes(workspace))) return false

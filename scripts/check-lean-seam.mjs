@@ -21,11 +21,18 @@
  *   L5       the one exemption to (c): the doors, which by L2 pull in nothing
  *            of the CLI composition.
  *   L6       what a door loads: the modules `DOORS` lists for it, each through
- *            its imports of values (T-P6-415). A test file runs again when
- *            anything it loads has changed, so a door loads what its callers use.
- *   L7       a test file outside `packages/cli` starts Lean through `start.ts`:
- *            nothing it loads, at any distance, is the watchdog of the module,
- *            except in the files of `WATCHED_TESTS`.
+ *            its imports of values (T-P6-415), and none by a name that only a
+ *            run knows. A test file runs again when anything it loads has
+ *            changed, so a door loads what its callers use.
+ *   L7       a test file of `packages/<p>/test` with `<p>` other than `cli`
+ *            starts Lean through `start.ts`: nothing it loads, at any distance,
+ *            is the watchdog of the module, except in the files of
+ *            `WATCHED_TESTS`. The files under `tests/` are not covered: they
+ *            test the scripts, which use `index.ts`. Nor is an `import()` of a
+ *            computed name, with which many tests load the fixture they run.
+ *
+ * L6 and L7 read TypeScript's own tokens (`lib/module-loads.mjs`); the other
+ * rules read patterns in the text.
  *
  * Scans the tracked and untracked-but-not-ignored `.ts/.mts/.mjs/.js/.cjs`
  * files (markdown is documentation and is not scanned). Exit 1 lists each
@@ -37,7 +44,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
-import { staticImports, worktree } from "./lib/test-record.mjs"
+import { loadedBy } from "./lib/module-loads.mjs"
 
 const MODULE_DIR = "packages/cli/src/lean"
 const MODULE_DOOR = `${MODULE_DIR}/index.ts`
@@ -50,7 +57,7 @@ export const DOORS = new Map([
   ["recording.ts", ["recorded.ts", "scenario.ts"]],
 ])
 const WATCHDOG = `${MODULE_DIR}/helper-watch.ts`
-/** The test files outside `packages/cli` that load the watchdog, with what they need it for. */
+/** The test files of the other packages that load the watchdog, with what they need it for. */
 export const WATCHED_TESTS = new Map([
   ["packages/drt/test/clock-reads.test.ts", "an oracle that stays, in a workspace of its own"],
   ["packages/drt/test/date-zones.test.ts", "an oracle that stays, in a workspace of its own"],
@@ -172,18 +179,19 @@ export function findViolations(root, files) {
   return [...violations, ...loadedTooMuch(root, files)]
 }
 
-/** L6 and L7, over the imports of values that `staticImports` follows, as the records of the tests do. */
+/** L6 and L7, over what each file loads when it runs. */
 function loadedTooMuch(root, files) {
-  const tree = worktree(root)
   const known = new Map()
   const violations = []
   for (const [door, allowed] of DOORS) {
-    const loaded = [...staticImports(tree, `${MODULE_DIR}/${door}`, known)].map((file) => path.posix.relative(MODULE_DIR, file)).filter((file) => file !== door)
+    const { files: all, computed } = loadedBy(root, `${MODULE_DIR}/${door}`, known)
+    const loaded = [...all].map((file) => path.posix.relative(MODULE_DIR, file)).filter((file) => file !== door)
+    for (const at of computed) violations.push(`${at}: L6 loads a module whose name only a run knows, so nobody can say what ${door} loads; write the name as a text`)
     for (const file of loaded.filter((name) => !allowed.includes(name))) violations.push(`${MODULE_DIR}/${door}: L6 loads ${file}; every test that uses this door would run again after a change of it`)
     if (existsSync(path.join(root, MODULE_DIR, door))) for (const file of allowed.filter((name) => !loaded.includes(name))) violations.push(`${MODULE_DIR}/${door}: L6 does not load ${file} any more; take it off the list in DOORS`)
   }
   for (const file of files.filter((name) => isForeignTest(name) && name.endsWith(".test.ts"))) {
-    const watched = staticImports(tree, file, known).has(WATCHDOG)
+    const watched = loadedBy(root, file, known).files.has(WATCHDOG)
     if (watched && !WATCHED_TESTS.has(file)) violations.push(`${file}: L7 loads ${WATCHDOG}, so it runs again after each change of it; start Lean through ${MODULE_DIR}/start.ts`)
     if (!watched && WATCHED_TESTS.has(file)) violations.push(`${file}: L7 does not load ${WATCHDOG} any more; take it off WATCHED_TESTS`)
   }

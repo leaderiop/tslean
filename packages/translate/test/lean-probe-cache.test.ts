@@ -159,13 +159,16 @@ describe("one input changed on its own is a miss", () => {
     expect(probeKey(request(), { LEAN_B: "1", LEAN_A: "2" })).not.toEqual(probeKey(request(), { LEAN_B: "2", LEAN_A: "1" }))
   })
 
-  it("the code that renders the result", () => {
+  it("the code that renders the result", async () => {
     const names = harnessFiles().map((f) => f.slice(REPO.length + 1))
     // All of the port that the probe loads, and no more: a file on this list is an input of every test that asks Lean.
     expect(names).toEqual([
       ...["lean-probe.ts", "lean-probe-cache.ts"].map((f) => `packages/translate/test/support/${f}`),
       ...["adapter.ts", "diagnostics.ts", "discovery.ts", "lakefile.ts", "start.ts"].map((f) => `packages/cli/src/lean/${f}`),
     ])
+    // `harnessFiles` reads the imports with one expression; TypeScript's own tokens give the same files.
+    const { loadedBy } = (await import(join(REPO, "scripts/lib/module-loads.mjs"))) as { loadedBy: (root: string, file: string) => { readonly files: ReadonlySet<string> } }
+    expect(names.slice(2)).toEqual([...loadedBy(REPO, "packages/cli/src/lean/start.ts").files].sort())
     write("harness.ts", "a")
     const key = () => probeKey(request(), {}, [join(dir, "harness.ts")])
     const before = key()
@@ -243,9 +246,17 @@ describe("only a verdict on the text is recorded", () => {
     expect(entries()).toEqual([])
   })
 
-  it("a signal is not, and what was printed before is kept", async () => {
-    elaboration("echo 'before the end'\nkill -9 $$\n")
-    expect(await run()).toEqual({ status: 137, output: "before the end\n" })
+  // A negative control that asks for "not 0" would pass on a status here, without a word from Lean (T-P6-415).
+  it.each([
+    ["a signal to lake", "echo 'before the end'\nkill -9 $$\n", 9],
+    ["a signal to the lean that lake runs", "echo 'before the end'\nsh -c 'kill -9 $$'\nexit $?\n", 9],
+    ["a crash code", 'echo "before the end"\nexit 134\n', 6],
+  ])("%s is not: the probe throws, with what was printed before", async (_, script, signal) => {
+    elaboration(script)
+    const error = await run().then(() => null, (e: unknown) => e as Error)
+    expect(error).toBeInstanceOf(LeanToolchainError)
+    expect(error!.message).toContain(`ended by signal ${signal} `)
+    expect(error!.message).toContain("before the end")
     expect(entries()).toEqual([])
   })
 
@@ -270,7 +281,6 @@ describe("only a verdict on the text is recorded", () => {
   })
 
   const rows: Record<string, string> = {
-    "a crash code": 'echo "$1:2:0: error: no"\nexit 134\n',
     "an exit 1 without an error in the probe": "exit 1\n",
     "an error in another file": 'echo "src/Lib.lean:2:0: error: no"\nexit 1\n',
     "an error with no place": 'echo "$1:2:0: error: no"\necho "error: something else"\nexit 1\n',
