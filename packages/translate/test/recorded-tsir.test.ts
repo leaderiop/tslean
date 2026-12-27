@@ -8,7 +8,7 @@ import { ProjectErrors, checkAsked, reader, wholeAndGreen } from "./support/reco
 
 /** T-P6-363: the reader of the recordings. A recording answers for exactly the program it was made from, and a program
  * without one is an error that names the command, never a run of the front end. What the recordings hold is judged
- * against the front end by `tests/recorded-tsir-fresh.test.ts`. */
+ * against the front end by `tests/recorded-tsir-fresh-*.test.ts`. */
 
 const dirs: string[] = []
 afterAll(() => {
