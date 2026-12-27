@@ -17,6 +17,8 @@ import {
 const REPO = process.cwd()
 const CLI = path.join(REPO, "scripts/test-record.mjs")
 const linux = process.platform === "linux" && process.arch === "x64" && spawnSync("cc", ["--version"]).status === 0
+// A program has one tracer. So this file cannot run alone in a check: it is red there at once, and vitest runs it.
+if (linux && !/^TracerPid:\t0$/m.test(readFileSync("/proc/self/status", "utf8"))) throw new Error("this file starts the tracer, and is traced itself")
 const overlays = linux && spawnSync("bwrap", ["--dev-bind", "/", "/", "true"]).status === 0
 
 let tools: string

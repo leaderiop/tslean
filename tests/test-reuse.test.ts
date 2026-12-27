@@ -18,6 +18,8 @@ vi.setConfig({ testTimeout: 180_000 })
 
 const REPO = process.cwd()
 const linux = process.platform === "linux" && process.arch === "x64" && spawnSync("cc", ["--version"]).status === 0
+// A program has one tracer. So this file cannot run alone in a check: it is red there at once, and vitest runs it.
+if (linux && !/^TracerPid:\t0$/m.test(readFileSync("/proc/self/status", "utf8"))) throw new Error("this file starts the tracer, and is traced itself")
 
 let dir: string
 let root: string
@@ -369,14 +371,17 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const wait = (name: string) => `  while (!fs.existsSync(\`\${process.env.TMPDIR}/${name}\`)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10)\n`
     const say = (name: string) => `  fs.writeFileSync(\`\${process.env.TMPDIR}/${name}\`, "")\n`
     test(LEAF, `${say("started")}${wait("edited")}${body}\n${say("read")}${wait("undone")}`)
+    let over = false
     const until = async (name: string) => {
-      for (;;) {
+      // Where the tracer cannot run (under another one) the file is red at once, and this row must be too.
+      while (!over) {
         const [place] = globSync(path.join(root, ".tmp/tsl-measure-*/tmp", name))
         if (place !== undefined) return path.dirname(place)
         await new Promise((resolve) => setTimeout(resolve, 10))
       }
+      throw new Error(`the run ended before it said "${name}": ${out.join("\n")}`)
     }
-    const run = start({ select: (file) => file === LEAF })
+    const run = start({ select: (file) => file === LEAF }).finally(() => (over = true))
     const place = await until("started")
     edit()
     writeFileSync(path.join(place, "edited"), "")
@@ -501,7 +506,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const startedAt = Date.now()
     const run = start({ signal: interrupt.signal, select: (file) => file === LEAF })
     const ended = expect(run).rejects.toThrow("aborted")
-    while (!existsSync(path.join(dir, "pid"))) await new Promise((resolve) => setTimeout(resolve, 20))
+    while (!existsSync(path.join(dir, "pid")) && Date.now() - startedAt < 30_000) await new Promise((resolve) => setTimeout(resolve, 20))
     interrupt.abort()
     await ended
     expect(Date.now() - startedAt, "it does not wait for the end of the test").toBeLessThan(60_000)
