@@ -3,7 +3,7 @@ id: T-P6-305
 title: "Two unions with different tag fields whose variants are otherwise equal end the extraction: `record slot k not found`"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-27
 size: S
@@ -51,8 +51,8 @@ The same cause gives a **false result** (obj-O5, 2026-12-27): the record says no
 2. Keep the set of the tag fields of a record. A name that is a tag of one union and a field of the record stays a field of it.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/two-tag-fields.test.ts` → exit 0, red before the fix
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/two-tag-fields.test.ts` → exit 0, red before the fix
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -73,3 +73,6 @@ Slice 1 of O5: the handoff is in T-P6-279. The record holds which tag it says, s
 
 ### 2026-12-27T02:36Z · obj-O5-rev-1 · review → in-progress
 Changes requested: the findings are in T-P6-279.
+
+### 2026-12-27T14:09Z · obj-O5 · in-progress → review
+The handoff is in T-P6-279: one branch, `tsl/O5-one-type-of-a-union`, and one entry for the five tasks, with the results of this task's commands. The program in *Why* is the one the reviewer asked for: the false result needs a parameter.

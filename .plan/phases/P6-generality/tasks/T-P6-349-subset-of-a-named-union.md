@@ -3,7 +3,7 @@ id: T-P6-349
 title: "An unnamed union whose variants are some of a named union's is the named one in its module and its own type in another: Lean rejects the caller"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-27
 size: M
@@ -53,9 +53,9 @@ In `shared.ts` the result of `mk` is `Union_Shape`: `namedUnionOf` takes a named
 3. List every golden that changes, with the reason.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/subset-of-a-named-union.test.ts packages/translate/test/subset-of-a-named-union.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/subset-of-a-named-union.test.ts packages/translate/test/subset-of-a-named-union.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -76,3 +76,6 @@ Slice 1 of O5: the handoff is in T-P6-279.
 
 ### 2026-12-27T02:36Z · obj-O5-rev-1 · review → in-progress
 Changes requested: the findings are in T-P6-279.
+
+### 2026-12-27T14:09Z · obj-O5 · in-progress → review
+The handoff is in T-P6-279: one branch, `tsl/O5-one-type-of-a-union`, and one entry for the five tasks, with the results of this task's commands.

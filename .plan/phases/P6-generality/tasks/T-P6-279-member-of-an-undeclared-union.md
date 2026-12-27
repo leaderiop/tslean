@@ -3,7 +3,7 @@ id: T-P6-279
 title: "A member of a union that no alias of the module declares (written in place, or imported) has one record before the union is first read and another after: Lean rejects the module"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-27
 size: S
@@ -201,9 +201,9 @@ T-P6-208 decides the record of a member from the unions the module declares, and
 3. List every golden that changes, with the reason.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/member-of-an-undeclared-union.test.ts packages/translate/test/member-of-an-undeclared-union.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/member-of-an-undeclared-union.test.ts packages/translate/test/member-of-an-undeclared-union.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -250,14 +250,14 @@ Slice 1 of O5: T-P6-279, T-P6-305, T-P6-349. Branch `tsl/O5-one-type-of-a-union`
 Verdict on T-P6-279, T-P6-305 and T-P6-349: **changes requested**, not merged. No false result was found on the branch; programs that `main` accepts and runs right are broken by it.
 
 Findings. Module `a.ts` has `type A = { readonly k: "a"; readonly n: number }` and `const mk = (n: number): A => ({ k: "a", n })`. The other file, `z.ts`, imports nothing, is imported by nothing, and has `export type Unrelated = { readonly k: "a"; readonly n: string } | { readonly k: "q" }`. Each line below is right on `main` in Node and in Lean with and without `z.ts`, and right on the branch without it. With `z.ts` the record of `A` leaves `k` out, and:
-- [ ] `const p = { q: 1 }; const w = { ...mk(n), ...p }; return w.k`, and `const x = { ...(n > 1 ? { extra: 1 } : {}), ...mk(n) }; return x.k`: `translate` throws `spreadMerge required field k has no source`, and the whole program has no output.
-- [ ] `interface W { k: "a"; n: number; w: number }`, `const w: W = { ...mk(n), w: 1 }`; also `{ ...mk(n), z: 1 }` and `{ x: 1, ...mk(n) }`: Lean rejects the module, ``Fields missing: `k` ``.
-- [ ] `mk(n)["k"]` is refused TSL-E214, "reads the key "k", which the record RecordA-… does not declare".
-- [ ] `JSON.stringify({ k: a.k, n: a.n })` was the modelled `TsLean.Json.stringify`, and is now an opaque external: nothing can be proven of its text. Not wrong, but a loss, and it is caused by a file that has nothing to do with it.
+- [x] `const p = { q: 1 }; const w = { ...mk(n), ...p }; return w.k`, and `const x = { ...(n > 1 ? { extra: 1 } : {}), ...mk(n) }; return x.k`: `translate` throws `spreadMerge required field k has no source`, and the whole program has no output.
+- [x] `interface W { k: "a"; n: number; w: number }`, `const w: W = { ...mk(n), w: 1 }`; also `{ ...mk(n), z: 1 }` and `{ x: 1, ...mk(n) }`: Lean rejects the module, ``Fields missing: `k` ``.
+- [x] `mk(n)["k"]` is refused TSL-E214, "reads the key "k", which the record RecordA-… does not declare".
+- [x] `JSON.stringify({ k: a.k, n: a.n })` was the modelled `TsLean.Json.stringify`, and is now an opaque external: nothing can be proven of its text. Not wrong, but a loss, and it is caused by a file that has nothing to do with it.
   The first two are T-P6-341, which was there for a variant of a union its module declares. The rule of this slice makes every member of any union of the program such a record, so T-P6-341 belongs in this slice (or merges before it), and so do the element read by a literal key and the encoding of the tag. Red first: each line with `z.ts`, in Node and in Lean.
-- [ ] `compare-outputs` cannot show any of this, since no fixture has the shape. The fixture of the slice needs a module that has no union of its own beside an unrelated one, with every use of a record: spreads both ways, `["k"]`, `JSON.stringify`, destructuring.
-- [ ] EL-COMP-018 says "the whole program", but not what follows: a file no module imports can change the record and the Lean name of a type in another file. The files are those of the project but for the default library and external packages. Say it, and that the meaning stays.
-- [ ] The program quoted in *Why* of T-P6-305 is no false result on `main`: the check of T-P6-243 ends it in a model fault. The false result needs a parameter: `const g = (v: A): boolean => v.k === "A"` after a union of `"a"` and `"A"` is emitted on `main` as `"a" == "A"`, so `false` for every `v`; on the branch it is `"A" == "A"`. Correct the text, the spec says it right.
+- [x] `compare-outputs` cannot show any of this, since no fixture has the shape. The fixture of the slice needs a module that has no union of its own beside an unrelated one, with every use of a record: spreads both ways, `["k"]`, `JSON.stringify`, destructuring.
+- [x] EL-COMP-018 says "the whole program", but not what follows: a file no module imports can change the record and the Lean name of a type in another file. The files are those of the project but for the default library and external packages. Say it, and that the meaning stays.
+- [x] The program quoted in *Why* of T-P6-305 is no false result on `main`: the check of T-P6-243 ends it in a model fault. The false result needs a parameter: `const g = (v: A): boolean => v.k === "A"` after a union of `"a"` and `"A"` is emitted on `main` as `"a" == "A"`, so `false` for every `v`; on the branch it is `"A" == "A"`. Correct the text, the spec says it right.
 
 Repaired here: `tagOfRecord` and `literalTag` are in `unions.ts`, below `convert.ts`, and `conversion-point-guard` needs no exception (it failed on 26b79611a). They ask a type for its tag and convert nothing. Two comments name the new place. `touches` amended on `main` (63bd27ae0). After T-P6-372 `unions.ts` is in the layer `types`, below `conversions`, so the place holds.
 Also repaired: `program-unions.ts` is listed in `front-core` (`.plan/mutation-scope.json` and its pin in `tests/mutation-scope.test.ts`, 4 passed; touches 387ad2517, shared with T-P6-361).
@@ -279,3 +279,51 @@ What was run, on 26b79611a; the mutants, the test files and the recordings with 
 
 ### 2026-12-27T13:43Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: findings B3, B4 and N2 of the review ask that every reader of a record's fields sees its constants: the operands of the library calls, the encoder of a thrown value, the SMT encoder, and their tests. The encoder changes eight modules of the Lean corpus, and a record name in the emitted loops of the proofs. The DRT mutation report is made once, on the tree with T-P6-352. T-P6-352 is built on this branch and shares `value.ts` and EL-COMP-009.
+
+### 2026-12-27T14:09Z · obj-O5 · in-progress → review
+One handoff for T-P6-279, T-P6-305, T-P6-349, T-P6-398 and T-P6-341. The entry of 02:05Z describes a rule that is gone.
+- Did:
+  - **The rule** (EL-COMP-018 revision 1.17, *The constants of a type*). In an object type that no declaration names, every required property whose type is one string or one boolean is a constant of the type. The record leaves each out and its declaration says it: `constants` in TSIR (`tsir/0.20`, with validator and reader of older files). The type alone decides, not a union, a module, the order or another file. A union has the variants it is written with and keeps its tag. No text of the program goes raw into a name or an id.
+  - A union goes to another by the constant each record says (T-P6-398). A spread takes a constant of its source in every order (T-P6-341); so do an element read by a literal key, a default, `JSON.stringify` of a literal, `JSON.parse`, the operands of library calls, a thrown value and the SMT encoder.
+- Findings of `obj-O5-rev-1` after round 1, all repaired here:
+  - B1: a `#` in a constant or a tag stopped the translation of the program. Names are made of words of at most 64 characters and a digest.
+  - B2: the Lean text grew with the square of the constants. 20 and 60 constants give 4,378 bytes each.
+  - N1: `{ ...u, n: 1 }` over a tagged union gave Lean that does not compile: refused TSL-E500. `{ ...u }` is the value.
+  - B3: `Array.from` over an object literal with constant index keys did not see them. Both readers use `allFields`, `CallsOver.keys` says which key is a constant, `listOf` writes it. Rows in `external-lossy-arguments`: known and unknown length, a constant beside a field, a flag, two callbacks that differ in a constant only.
+  - B4: a value thrown under the opaque carrier was encoded without its constants, so two throws were proved equal. `constantFields` (`codec.ts`, over `tagsLeftOut` of `tsir/src/value.ts`) is the one list; each structural encoder writes it, and a union's arm is its variant's encoder. The typed encoder, the decoder and the wire form are as before. Rows: `a`/`b`, a record of constants only, a tuple, a record inside, a union with two constants, `[x]` at a declared variant; DRT: `packages/cli/test/drt-thrown-constants.test.ts`.
+  - N2: the SMT encoder gives a constant's literal. `x.k === "a" ? 1 : 2` is BOUNDED (unknown on `main`).
+  - `ownership-exact.test.ts` was red at aec5f44f1 without a mutant; the commit after it (7d2d32be3 before the rebases) settles it.
+  - Found by `compare-outputs` after the approval of b3687389a (so not reviewed), repaired in 8c2a8fd90: a constant whose NAME holds a lone surrogate made `translate` throw (`checker-string-fidelity`). Its record has no codec now, as a field of such a name has it.
+  - `mutation-convert.test.ts`, "two variants of a union, in another order": the test was right, the conversion was wrong. It asked which variant the record is; it keeps the tag now where one record is a variant of both unions (`unionIntoUnion`).
+- Every reader of a record's fields. `fields` was renamed in a scratch copy, so that the type checker listed them; the rename is not in the branch.
+  - Types that copy the list: `recordForm(id).fields` (read by `codec.ts` and by the DRT), `RecordDecl` of smt (has `constants` now), `CallsOver.keys` (says which are constants), the resolver `types.fields` of `forms.ts` (beside `constants`), the Lean structure of `shapes.ts`, the shape of the JSON adapter (compares constants), the class shapes of the front end (classes keep every field).
+  - Needed the constants, repaired: tsir `builtins/flow-facts.ts`, `builtins/external-operands.ts`; front `adapters/effect.ts`, `lower/expr/object-type.ts`, `lower/receiver-mutation.ts`, `ownership/exact.ts` (`undeclaredField`); translate `external-operands.ts`, `held-types.ts`, `codec.ts`; smt `encode.ts`.
+  - Mean the stored fields: front `call-flows`, `open-record`, `type-test`, the other reads of `ownership/exact.ts`, `structural`, `type-facts`, `wider-record`, `lower/module.ts`, `unknown-uses`, `unknown-holders`, `types/collect`, `types/context`, `types/map-type`, `types/naming`; translate `convert`, `effect`, `effect-types`, `field`, `narrowing`, `object`, `spread-merge`, `spread-update`, `tags`, `type-relations`, `tag-reads`, `element-narrowing`, `type-test`, `held`, `claims`, `logic`, `model-run/places`, `program`, `shapes`, `type-decls`, `unions`; the other reads of tsir `external-operands`, `forms.ts`, `flows.ts`, `decls`, `groups`, `schema`; smt `encode.ts` at the datatypes.
+  - Belong to T-P6-352: drt `arbitrary.ts`, `compare.ts`; tsir `value.ts`; smt `reify.ts`. Sent to obj-O1 with the lines.
+  - No guard. `.fields` is also a name on expressions, sources and shapes: 172 lines in 51 files. A list of them would be noise.
+- Acceptance:
+  - 97 test files on 2d365a5d2: every changed test file of the branch, the guards, the readers of the codec and of the emitted loops → 3449 passed, 2 failed. **Both are false divergences of this branch alone**, `drt-literal-tag-unions.test.ts` and `drt-variant-shape-collision.test.ts`: the DRT does not read or draw the constants yet. With the code of T-P6-352 on top both files pass, so the two slices must land together. The whole suites of front, tsir and translate were stopped before a result, by decision of the coordinator: the gate runs them on the upper tree. Their last whole runs were before B3 and green (11889, 2282, 4908).
+  - The acceptance test files of the five tasks are in that run. Red before: the entry of 02:05Z for 279, 305 and 349; the new throwers of `throw-values` and the DRT case, by the reviewer's run on ae2b63862.
+  - `record-tsir.mjs --check` → exit 0, 415 recordings. `gen-tsir-goldens --check` → 53, `gen-corpus-lean --check` → 158, `gen-loop-examples --check`, `gen-lean-grids --check`, `check-corpus-sourcemaps` → exit 0.
+  - `lake build TsLeanCorpus`, `lake build TsLean`, `TsLean.Examples.EmittedLoopProofs` → exit 0.
+  - `ts-lean drt --profile pr --pin` → 27604 cases, 0 divergences, 0 rises. `ts-lean verify --gate` → pass, report unchanged.
+  - tsc of `packages`, front hygiene, spec checks, steps 12, 71, 73, 76, 79, 81, 82, 83, 84, 85, 89 (both), 90 → exit 0. Step 88 was red: one name in the census. It is regenerated from the same code; the check itself was not repeated.
+  - **Step 86 is red on this branch alone.** `.reports/tsl/drt/mutation.json` is stale, since eight corpus modules change. The one full run is made on the tree with T-P6-352, by decision of the coordinator; the two land as one merge.
+  - The reviewer's programs with the code of T-P6-352 on top (`e2e.ts`, at b3687389a): `th` 300 cases, 0 divergences; 24 more, 0 divergences.
+- Tree: d10e3b59c3f8f3fadcd860e988ae3627ecc2274a (2d365a5d2); base b10d38999
+- Baseline-only: no
+- Outputs: `compare-outputs: 623 of 628 programs changed (outcome 161, TSIR 623, Lean 161); 5 new, 0 gone`.
+  - TSIR: `constants` and the version in every program. Lean: 114 programs by the rule, 47 by the structural encoder only.
+  - Names that change: a record of a type with literal properties (`RecordKN-…` → `RecordA-…`), one with two constants, digests, unions without a name; the unions of one variant are gone; a name with other characters or longer than 64 has its words and a digest, for enums and named variants too (the emitted loops of the proofs have one).
+  - The eight corpus modules (`LedgerService`, `MatcherUnion`, `PaymentService`, `RulePolicyMutual`, `SchemaUnionWidening`, `SimplifyPolicy`, `TaggedDataUnion`, `WorkflowEffectRows`): one class, new `encS_` for the variants and shorter arms of the union's.
+  - No function goes from accepted to refused. Refused → accepted: `untagged-presence-test` `spreadAfterTest`, `spreadBeside`, `spreadByPredicate`, `spreadConditional`, `spreadField`, `spreadInParens`, `spreadNested`, `spreadSatisfies`; `literal-tag-unions` `byMode`, `optionalMode`; `narrowed-nilable-variant` `second`; `panic-survivors` `bothKind`; `variant-shape-collision` `byKindData`, `bySuccess`, `kindToTag`; `nil-key-at-open-union` `booleansApart`, `narrowedApart`, `variantsApart`, `variantsByType`; `unknown-field-by-union-key` `tagOther`; `unsound-programs/src/r4.ts` `j8`, `j8D`. The last two end in a model failure for a false claim.
+  - Fixture functions that left the refused files are accepted now: the recursive ones and `widerField` of `narrowed-to-some-variants`, `recursive` of `narrowing-filters`, `both`, `bothKinds` of `json-parse-of-a-tag`, `unionHolder` of `literal-union-keyed-record-access`.
+  - Changed answer: a false claim of a constant of a type in no union (`liedNoUnionCast`, `liedNoUnionOtherCast`, `liedPlain`, `interfaceField`, the functions of `no-union.ts`, `plainLiteral` with `"off"`). `main` gave Node's value; it is a model failure or TSL-E502 now, as for the variant of a union. `c10` was a false result on `main` and is a model failure.
+  - Refusal texts change for `union`, `unionMember`, `armCast`, `unionInsideNamed`, `variantInside*`, `chainedField`.
+- Probes: every mutant is killed but for these. s9, a4 and n7: equivalent. h3 (`keepsFields`, the stored side): a claimed type of a constant is that constant, so both sides are the same type. o1 (`demandedRecord` without the constants, `{ n } as W`): the translator refuses the read by the type of the value, with and without it. For B3, B4 and N2: 32 mutants, of which h3 and o1 live; those of `narrowing.ts` have rows of their own.
+- Regenerated artifacts: recordings, goldens, eight corpus modules, `EmittedLoops.lean`, `drt/pr.json`, one name in the generality census, verify report and its digest.
+- Flakes: none
+- Evidence: commits 6ee6ddb17 to 2d365a5d2 (after the last rebase).
+- Deviations: 1. rebased before the second review and, as asked, once more onto b10d38999 at the end; the ids of commits named above are those before it. 2. Eight workers. 3. Three branches of mine are left, which I may not delete: `tsl/O5-before-rebase`, `tsl/O5-squash`, `tsl/O5-on-277`.
+- Open: `Object.assign({ k: "a" }, x)` (O6) and a `#` in a path (O5) are in OBJECTIVES.md. A merge of a source with a constant and one that only a claim gives it is refused, also where only other fields are read (`r10`).
+- Next: T-P6-352 rebases over this; `tagsLeftOut` is here with its text, and EL-COMP-009 1.38 is taken. Then slice 3, T-P6-344 and T-P6-299 (`tsl/O5-built-by-calls`, da925efaf).
