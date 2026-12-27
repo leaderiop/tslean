@@ -9,6 +9,7 @@
  * - **vitest**: it runs in the ordinary vitest run, with the others that can have no key (they ask git, the load, the date, a
  *   network), those `tests/known-failures.json` names, and a file that was red alone, when the way it ran alone can be the reason:
  *   another date, the tracer, or a load above the guard of the load flakes (load-flakes.mjs). Vitest and the rules of the caller judge it.
+ *   Such a reason counts for the inputs it was found with; after a change of one of them the file is tried alone again.
  *
  * A file that was red alone is RED, and does not run a second time, when none of these can be the reason: with the same text it was green
  * alone before, with a key, and the load stayed below the guard. The next check asks vitest about it all the same: the code it tests may
@@ -46,6 +47,18 @@ const DAILY = "daily.json"
 export const FRESH_TESTS = { TSL_TEST_FRESH: "1", TSL_LEAN_PROBE_CACHE: "off" }
 /** Its files run one at a time, after all others, as vitest.config.ts has it. */
 const SERIAL_PROJECT = "gherkin"
+
+/** A record without a key also names the inputs that its reason was found with. */
+export const withInputs = (record, keyOf) => (record.none === null ? record : { ...record, inputs: keyOf(record) })
+
+/**
+ * `lookUp`, but the reason why a file can have no key counts only as long as its inputs are the same: the reason may be in any of them, not
+ * in the text of the test. After a change the file is tried alone again. So is one whose record names no inputs (before T-P6-417).
+ */
+export function findRecord(directory, file, tree, keyOf, now = Date.now()) {
+  const found = lookUp(directory, file, tree, keyOf, now)
+  return found.none !== undefined && found.known.inputs !== keyOf(found.known) ? { known: found.known } : found
+}
 
 const readJson = (place) => {
   try {
@@ -149,7 +162,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   } catch (error) {
     return everything(`no key can be made: ${error.message}`)
   }
-  const found = new Map([...files.keys()].map((file) => [file, always.has(file) ? { none: "it is in the list of known failures" } : lookUp(directory, file, tree, keyOf, now)]))
+  const found = new Map([...files.keys()].map((file) => [file, always.has(file) ? { none: "it is in the list of known failures" } : findRecord(directory, file, tree, keyOf, now)]))
   const known = [...found].filter(([, { record }]) => record !== undefined)
 
   const daily = ofMain && isDue(directory, now)
@@ -216,7 +229,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     } catch {
       steady = false
     }
-    if (steady) for (const record of records) writeRecord(directory, record)
+    if (steady) for (const record of records) writeRecord(directory, withInputs(record, keyOf))
     else log("test-reuse: the packages, the tools or the scripts changed during the run: no record is kept")
   }
   const running = new Map()
@@ -272,7 +285,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       // Not red twice: a run alone is no measure for this file until it changes.
       for (const file of redAlone) {
         if (results?.get(file)?.green !== true) continue
-        writeRecord(directory, { file, counts: results.get(file).counts, ms: 0, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: "red alone, green in vitest", key: null, looks: [file], lists: [] })
+        writeRecord(directory, withInputs({ file, counts: results.get(file).counts, ms: 0, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: "red alone, green in vitest", key: null, looks: [file], lists: [] }, keyOf))
       }
       return red.map((file) => `${file} is red: it failed alone, see above`)
     },

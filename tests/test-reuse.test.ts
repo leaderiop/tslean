@@ -4,7 +4,7 @@ import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { lean } from "../packages/translate/test/support/lean-probe.ts"
 import { record } from "../packages/translate/test/support/lean-probe-cache.ts"
-import { readRecord, worktree } from "../scripts/lib/test-record.mjs"
+import { readRecord, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
 import { DAILY_MS, dailyReason, FRESH_TESTS, isOfMain, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
@@ -53,8 +53,8 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const after = await start()
     expect(after.vitest).toContain(file)
     expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ > \\|unit\\| ${file} runs in vitest: it was red alone after \\d+ms: FAIL .*Error: `)))
-    expect(names(after.vitest)).toEqual([file, GIT].sort())
-    // Every test shares the installed packages; of the others only this one read the file.
+    // Every test shares the installed packages, also the reason of one that has no key; of the others only this one read the file.
+    expect(names(after.vitest)).toEqual((file === PACKAGE ? [file] : [file, GIT]).sort())
     if (file === PACKAGE) expect(after.reused.size).toBe(0)
     else expect(names(after.reused)).toEqual(ALL.filter((each) => each !== file && each !== GIT))
     git("checkout", "-q", ".")
@@ -92,6 +92,37 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     expect(out).toContain(` > |unit| ${LEAF} runs in vitest: red alone, green in vitest`)
     test(LEAF, "  expect(1).toBe(1)")
     expect(shape(await start(only))).toEqual({ vitest: [], reused: [], alone: [LEAF] })
+  })
+
+  it("the reason why a file has no key is in the code it runs: when that changes, the file is tried alone again and gets its key", async () => {
+    const only = { select: (file: string) => file === LEAF }
+    const asks = (text: string) => put("packages/p/src/deep.ts", `import fs from "node:fs"\n${text}\nexport const deep = 7\n`)
+    const why = ` > |unit| ${LEAF} runs in vitest: reads how busy the machine is (/proc/loadavg)`
+    asks('fs.readFileSync("/proc/loadavg")')
+    expect(shape(await start(only)).alone).toEqual([LEAF])
+    expect(shape(await start(only)), "the same inputs").toEqual({ vitest: [LEAF], reused: [], alone: [] })
+    expect(out).toContain(why)
+    // Not an input of this file.
+    put("packages/q/src/new.ts", "export {}\n")
+    expect(shape(await start(only)).vitest).toEqual([LEAF])
+    asks('fs.readFileSync("/proc/loadavg", "utf8")')
+    expect(shape(await start(only)).alone, "changed, and the reason is still there").toEqual([LEAF])
+    expect(shape(await start(only)).vitest).toEqual([LEAF])
+    asks("fs.existsSync(\"package.json\")")
+    expect(shape(await start(only)).alone).toEqual([LEAF])
+    expect(readRecord(store, LEAF)).toMatchObject({ none: null, key: expect.any(String) })
+    expect(shape(await start(only)).reused).toEqual([LEAF])
+  })
+
+  it("a record that does not say with which inputs its reason was found counts for nothing: the file is tried alone once", async () => {
+    const only = { select: (file: string) => file === GIT }
+    await start(only)
+    const { inputs, ...old } = readRecord(store, GIT) as Record<string, unknown>
+    expect(inputs).toMatch(/^[0-9a-f]{64}$/)
+    writeRecord(store, old as never)
+    expect(readRecord(store, GIT)).not.toHaveProperty("inputs")
+    expect(shape(await start(only)).alone).toEqual([GIT])
+    expect(shape(await start(only)).vitest).toEqual([GIT])
   })
 
   it("the log names the files that run, while they run", async () => {

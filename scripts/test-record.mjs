@@ -42,8 +42,8 @@ import path from "node:path"
 import { parseArgs } from "node:util"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import { freshReason } from "./lib/step-record.mjs"
-import { buildTracer, committed, dropRecord, git, judge, keyMaker, lookUp, measure, readCheckLog, readRecord, recordDirectory, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./lib/test-record.mjs"
-import { eachOf, listedFiles, resultsOf, startReuse, turnOn } from "./lib/test-reuse.mjs"
+import { buildTracer, committed, dropRecord, git, judge, keyMaker, measure, readCheckLog, readRecord, recordDirectory, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./lib/test-record.mjs"
+import { eachOf, findRecord, listedFiles, resultsOf, startReuse, turnOn, withInputs } from "./lib/test-reuse.mjs"
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -90,7 +90,7 @@ async function measureAll() {
   const tracer = buildTracer(directory)
   const tree = worktree(root)
   const keyOf = keyMaker(tree, shared)
-  const fresh = (file) => lookUp(directory, file, tree, keyOf).record !== undefined
+  const fresh = (file) => findRecord(directory, file, tree, keyOf).record !== undefined
   const todo = chosen(files).filter((file) => values.all === true || rest.length > 0 || !fresh(file))
   console.log(`test-record: ${todo.length} of ${files.size} test files to measure, ${jobs} at a time`)
   const red = []
@@ -102,7 +102,7 @@ async function measureAll() {
       console.log(`  RED   ${file} ${seconds(record.ms)}\n${record.red.split("\n").slice(-25).join("\n")}`)
       return
     }
-    writeRecord(directory, record)
+    writeRecord(directory, withInputs(record, keyOf))
     console.log(`  ${record.none === null ? "key  " : "none "} ${file} ${seconds(record.ms)}, ${record.looks.length} paths, ${record.lists.length} folders${record.none === null ? "" : `: ${record.none}`}`)
   }))
   console.log(`test-record: ${todo.length - red.length} measured, ${red.length} red (no record)`)
@@ -115,7 +115,7 @@ async function keys() {
   const tree = worktree(root)
   const keyOf = keyMaker(tree, sharedPart(root))
   const rows = [...files.keys()].map((file) => {
-    const { record, none, known } = lookUp(directory, file, tree, keyOf)
+    const { record, none, known } = findRecord(directory, file, tree, keyOf)
     return { file, ms: known?.ms ?? 0, why: record !== undefined ? null : known === undefined ? "no record" : none ?? "changed" }
   })
   const time = Date.now() - startedAt
@@ -200,7 +200,7 @@ async function prove() {
   const files = await testFiles(root)
   const tree = worktree(root)
   const keyOf = keyMaker(tree, sharedPart(root))
-  const looked = new Map(chosen(files).map((file) => [file, lookUp(directory, file, tree, keyOf)]))
+  const looked = new Map(chosen(files).map((file) => [file, findRecord(directory, file, tree, keyOf)]))
   const records = new Map([...looked].flatMap(([file, { record }]) => (record === undefined ? [] : [[file, record]])))
   const stale = [...looked].filter(([, { record, none, known }]) => record === undefined && none === undefined && known !== undefined && known.none === null).map(([file]) => file)
   if (stale.length > 0) throw new Error(`${stale.length} records are not of this tree (${stale[0]}): measure first`)

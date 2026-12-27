@@ -851,6 +851,15 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     expect(of({}), "an installed package").not.toBe(base)
   })
 
+  it("keys says why a file can have no key, as long as its inputs are the ones it was measured with (T-P6-417)", () => {
+    install()
+    test("busy", '  fs.readFileSync("/proc/loadavg")\n  expect(fs.readFileSync("data/in.txt", "utf8")).not.toBe("")')
+    expect(cli("measure", "tests/busy.test.ts")).toMatchObject({ status: 0 })
+    expect(cli("keys").text).toContain("reads how busy the machine is (/proc/loadavg)")
+    put("data/in.txt", "9\n")
+    expect(cli("keys").text).not.toContain("reads how busy")
+  })
+
   it("measure, keys and shadow: a change skips the test files that do not read it, and a red one that was skipped is named", () => {
     install()
     const from = git("rev-parse", "HEAD")
