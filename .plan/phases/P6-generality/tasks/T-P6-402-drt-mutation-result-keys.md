@@ -14,6 +14,7 @@ touches:
   - "scripts/drt-mutation.mjs"
   - "scripts/drt-mutation.d.mts"
   - "scripts/lib/drt-mutant-run.mjs"
+  - "scripts/lib/drt-goldens.mjs"
   - "scripts/lib/drt-mutation-key.mjs"
   - "scripts/check-steps/86-drt-mutation-fresh.mjs"
   - "tests/drt-mutation-key.test.ts"
@@ -21,6 +22,8 @@ touches:
   - ".tasks/decisions/D-35-drt-mutation-result-keys.md"
   - ".tasks/decisions/D-22-drt-mutation-report-class.md"
   - "spec/process/definitions-of-done.md"
+  - "spec/components/009-drt-encoding.md"
+  - ".reports/tsl/drt/mutation.json"
   - "spec/README.md"
   - "vitest.config.ts"
 kpis: [TSL-S3]
