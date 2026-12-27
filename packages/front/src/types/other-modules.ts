@@ -143,8 +143,8 @@ const refusalOf = (ctx: TypeMapContext, { name, module, cause }: RefusedType, at
   code: cause.code,
 })
 
-/** What `file` gives, or nothing: it is on a cycle of modules whose types name each other, its collection is under way (a use of its
- * recursive type is then refused as the type is met), or the checker failed on it. */
+/** What `file` gives, or nothing: it is on a cycle of modules whose types name each other, its collection is under way, or the checker
+ * failed on it. A use of its recursive type is then refused as the type is met. */
 function typesOf(ctx: TypeMapContext, file: SourceFile): ModuleTypes | undefined {
   const { types } = programModules(ctx.adapter)
   const key = `${ctx.repoRoot}\u0000${file.fileName}`
@@ -154,6 +154,7 @@ function typesOf(ctx: TypeMapContext, file: SourceFile): ModuleTypes | undefined
     return undefined
   }
   const owner = ownerCollection(ctx, file)
+  // Under way: a global type leads from `file` back here, and no import says so. What it gives is read when it is done.
   if (!owner.done) return undefined
   const found = unlessPanic(() => {
     // A declaration that the collection set aside: which others stay in the module is not known.
@@ -165,6 +166,8 @@ function typesOf(ctx: TypeMapContext, file: SourceFile): ModuleTypes | undefined
 }
 
 const TYPE_DECLARATIONS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.InterfaceDeclaration, SyntaxKind.TypeAliasDeclaration, SyntaxKind.ClassDeclaration])
+/** The statements that name types for the type declarations of the module: `namespace N { type T = … }`, `import T = N.T`. */
+const NAMES_OF_TYPES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ModuleDeclaration, SyntaxKind.ImportEqualsDeclaration])
 
 /** What the collection of a module found that stays in it. */
 function read(ctx: TypeMapContext): ModuleTypes {
@@ -343,7 +346,7 @@ function spelledBy(file: SourceFile): { readonly names: ReadonlySet<string>; rea
       if (child != null) visit(child, ofType)
     })
   }
-  for (const statement of file.statements ?? []) visit(statement, TYPE_DECLARATIONS.has(statement.kind))
+  for (const statement of file.statements ?? []) visit(statement, TYPE_DECLARATIONS.has(statement.kind) || NAMES_OF_TYPES.has(statement.kind))
   return { names, valueTypes, inTypes, inPlace }
 }
 

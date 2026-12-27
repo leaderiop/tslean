@@ -88,6 +88,8 @@ describe("a recursive type of another module (T-P6-413)", () => {
     ["typeof", "e-typeof.ts#RecordNSeed-f356f6ec491b"],
     ["field", "f-field.ts#Field"],
     ["each-other", "h-class.ts#T"],
+    ["global", "m-type.ts#T"],
+    ["in-space", "n-space.ts#Holds"],
   ])("a module that leads to the type only by one route (%s) takes the declaration %s", async (route, decl) => {
     const { program } = await loadRoutes()
     const use = program.modules.find((m) => m.path === `${ROUTES}/use-${route}.ts`)!
@@ -101,6 +103,18 @@ describe("a recursive type of another module (T-P6-413)", () => {
     expect(moduleOf("use-inferred").functions[0]!.result).toEqual({ k: "ref", decl: `t:${ROUTES}/g-value.ts#T` })
     expect(moduleOf("use-each-other").functions[0]!.params[1]!.type).toEqual({ k: "ref", decl: `t:${ROUTES}/h-size.ts#S` })
     expect(["h-class", "h-size"].map((name) => moduleOf(name).types.map((t) => t.name))).toEqual([["Node2", "T"], ["S"]])
+  })
+
+  it.each([
+    ["space", 2, "class K of another module"],
+    ["alias", 2, "class L of another module"],
+    ["global", 3, "class M of another module"],
+  ])("a cycle of types through a namespace, an alias of one or a global type is refused at the use (%s)", async (route, line, message) => {
+    const { program } = await loadRoutes()
+    const refusals = program.diagnostics.filter((d) => d.span.file === `${ROUTES}/use-${route}.ts`)
+    expect(refusals).toEqual([expect.objectContaining({ code: "TSL-E107", message: expect.stringContaining(message) })])
+    expect(refusals[0]!.span.line).toBe(line)
+    expect(refusals[0]!.message).toContain("(TSL-E118)")
   })
 
   it("a recursive type of a file that is no module of the program is refused", async () => {
