@@ -3,10 +3,12 @@ import { chmodSync, copyFileSync, existsSync, globSync, mkdirSync, mkdtempSync, 
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { lean } from "../packages/translate/test/support/lean-probe.ts"
+import { record } from "../packages/translate/test/support/lean-probe-cache.ts"
 import { greenCounts } from "../scripts/lib/suite-record.mjs"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { buildTracer, keyMaker, readRecord, sharedPart, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
-import { DAILY_MS, isOfMain, offReason, resultsOf, startReuse, turnOn } from "../scripts/lib/test-reuse.mjs"
+import { DAILY_MS, FRESH_TESTS, isOfMain, offReason, resultsOf, startReuse, turnOn } from "../scripts/lib/test-reuse.mjs"
 
 /**
  * What a check reuses (T-P6-375), in a small repository with its own packages, a Lean library and real runs of vitest. The danger
@@ -553,7 +555,7 @@ describe.runIf(linux)("a run without reuse", () => {
     await asked.settle(green())
     const whole = await start({ ofMain: true, now })
     expect(whole.vitest).toBeNull()
-    expect(whole.env, "the tests share no work").toEqual({ TSL_TEST_FRESH: "1" })
+    expect(whole.env, "the tests share no work").toEqual({ TSL_TEST_FRESH: "1", TSL_LEAN_PROBE_CACHE: "off" })
     expect(await whole.settle(green())).toEqual([])
     expect(out).toContain("test-reuse: 4 records would have been used, 0 of them wrong")
     expect((await start({ ofMain: true, now: now + DAILY_MS - 1 })).vitest).toEqual([GIT])
@@ -614,6 +616,22 @@ describe.runIf(linux)("a run without reuse", () => {
   })
 })
 
+it("a wrong answer of Lean that was kept is used by a test, and not in a run without reuse", async () => {
+  const answers = path.join(dir, "cache/tslean/lean-probe")
+  for (const [name, value] of Object.entries(environment({ TSL_LEAN_PROBE: "", TSL_LEAN_PROBE_CACHE: "" }))) vi.stubEnv(name, value)
+  try {
+    const ask = () => lean("import Seven\nexample : seven = 7 := rfl\n", { workspace: root, buildTargets: ["Seven"] })
+    expect(await ask()).toEqual({ status: 0, output: "" })
+    const [entry] = readdirSync(answers)
+    record(answers, path.basename(entry!, ".json"), { status: 1, output: "planted" })
+    expect(await ask(), "the plant works").toEqual({ status: 1, output: "planted" })
+    for (const [name, value] of Object.entries(FRESH_TESTS)) vi.stubEnv(name, value)
+    expect(await ask()).toEqual({ status: 0, output: "" })
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})
+
 it("a commit of main is one that main has", () => {
   expect(isOfMain(root)).toBe(true)
   git("checkout", "-q", "--detach")
@@ -656,8 +674,8 @@ describe.runIf(linux)("the commands", () => {
 
   it("run --fresh tells the tests to share no work", () => {
     install()
-    test(LEAF, '  console.log("FRESH", process.env.TSL_TEST_FRESH)')
-    expect(run("--fresh", LEAF).text).toContain("FRESH 1")
+    test(LEAF, '  console.log("FRESH", process.env.TSL_TEST_FRESH, process.env.TSL_LEAN_PROBE_CACHE)')
+    expect(run("--fresh", LEAF).text).toContain("FRESH 1 off")
   })
 
   it("run: each file once, then from its record; `--fresh` and TSL_CHECK_FRESH=1 run all; the last lines are those of vitest", () => {

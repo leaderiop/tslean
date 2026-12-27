@@ -11,8 +11,7 @@
  *   of the caller for known failures and load flakes, ever calls a file red.
  *
  * NOTHING IS REUSED on GitHub Actions, under `TSL_CHECK_PROFILE=local`, with `TSL_CHECK_FRESH=1` or `--fresh`, and in the first full
- * check of a commit of main after `DAILY_MS`. Then `TSL_TEST_FRESH=1` is set too, so that no test takes the work of another one
- * either (T-P6-393: the shared extractions and the checkers that stay open). That run is the test of the reuse itself: it finds what no list holds, as what one test
+ * check of a commit of main after `DAILY_MS`. Then `FRESH_TESTS` is set too, so that no test takes an answer that was made before. That run is the test of the reuse itself: it finds what no list holds, as what one test
  * file leaves for another in the memory of a shared worker (`isolate: false`; T-P6-379 removed the cases that were known). Every
  * file whose record would have been used must be green with the same number of tests. When one is not, the reuse is
  * turned off for the machine (`<records>/OFF`) and the check is red, until somebody has looked:
@@ -30,8 +29,12 @@ const KEEP_MS = 60_000
 
 const OFF = "OFF"
 const DAILY = "daily.json"
-/** The variable that tells the tests to share no work between them (`packages/front/test/support/reuse.ts`, T-P6-393). */
-export const FRESH_TESTS = { TSL_TEST_FRESH: "1" }
+/**
+ * The variables that tell the tests to take no answer that was made before: the shared extractions and the checkers that stay open
+ * (`packages/front/test/support/reuse.ts`, T-P6-393), and the kept answers of Lean (`packages/translate/test/support/lean-probe-cache.ts`,
+ * T-P6-114). A new store of answers for the tests gets its switch here.
+ */
+export const FRESH_TESTS = { TSL_TEST_FRESH: "1", TSL_LEAN_PROBE_CACHE: "off" }
 /** Its files run one at a time, after all others, as vitest.config.ts has it. */
 const SERIAL_PROJECT = "gherkin"
 

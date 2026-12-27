@@ -21,7 +21,7 @@
  * Without such a record, each test file of the suite that was green with exactly the inputs it has now is reused, and the others
  * run (T-P6-375, scripts/lib/test-reuse.mjs): the queue then starts `node scripts/test-record.mjs run` in place of vitest, and
  * the output says for each file whether it ran. `--fresh` and `TSL_CHECK_FRESH=1` run every file, and no test
- * shares its work with another (`TSL_TEST_FRESH=1`).
+ * takes an answer that was made before (`FRESH_TESTS` there).
  *
  * `--parts` is asked first, and is about the suite of packages/front only (T-P6-376, scripts/lib/stress-lane.mjs, PROTOCOL §9.2 rule 3):
  * exit 3, the merge of the changes since <base> (main) waits for all of that suite, which then runs whole; exit 0, it waits
