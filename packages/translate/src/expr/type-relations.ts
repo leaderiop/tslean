@@ -78,12 +78,13 @@ function parameterAt(fn: Extract<TsirType, { readonly k: "fn" }>, i: number, ctx
  * reader of `claimed` answers with the tag: `{ v }[]` claimed to be a list of a variant `{ _tag: "A", v }`. A type stands for the
  * records its value can be ({@link landingRecords}): the variants of a tagged union, the record member of a union of kinds
  * (`boolean | { _tag: "A", v }`). A function is given its arguments at the parameters claimed and reads them at its own, so there it is
- * its own that must say no more. `open` holds the pairs of records being compared: one met again is recursive, and answered where it was
- * first met. */
-export function claimsTag(held: TsirType, claimed: TsirType, ctx: DeclarationScope, open: readonly string[] = []): boolean {
+ * its own that must say no more. `met` holds the pairs of records compared, in the order they are compared: the first tag found ends the
+ * search, so one met again is recursive, or has none (compared again on every path to it, a pair takes a time exponential in the depth
+ * of the records). */
+export function claimsTag(held: TsirType, claimed: TsirType, ctx: DeclarationScope, met: Set<string> = new Set()): boolean {
   if (held === claimed) return false
   const [a, b] = [presentType(held, ctx), presentType(claimed, ctx)]
-  const inside = (x: TsirType | undefined, y: TsirType | undefined): boolean => x !== undefined && y !== undefined && claimsTag(x, y, ctx, open)
+  const inside = (x: TsirType | undefined, y: TsirType | undefined): boolean => x !== undefined && y !== undefined && claimsTag(x, y, ctx, met)
   if (a.k === "array" && b.k === "array") return inside(a.elem, b.elem)
   if (a.k === "map" && b.k === "map") return inside(a.value, b.value)
   if (a.k === "tuple" && b.k === "tuple") return a.elems.some((elem, i) => inside(elem, b.elems[i]))
@@ -95,17 +96,18 @@ export function claimsTag(held: TsirType, claimed: TsirType, ctx: DeclarationSco
     const tags = recordTags(y, ctx)
     return [...recordTags(x, ctx)].some(([name, tag]) => tags.has(name) && tags.get(name) !== tag)
   }
-  return from.some((x) => into.some((y) => !apart(x, y) && claimsRecordTag(x, y, ctx, open)))
+  return from.some((x) => into.some((y) => !apart(x, y) && claimsRecordTag(x, y, ctx, met)))
 }
 
 /** {@link claimsTag} of two records: a tag of the record itself, or one inside a field both have. */
-function claimsRecordTag(held: TsirType, claimed: TsirType, ctx: DeclarationScope, open: readonly string[]): boolean {
+function claimsRecordTag(held: TsirType, claimed: TsirType, ctx: DeclarationScope, met: Set<string>): boolean {
   const [from, into] = [recordOf(held, declsOf(ctx))!, recordOf(claimed, declsOf(ctx))!]
   const pair = `${from.id} ${into.id}`
-  if (from.id === into.id || open.includes(pair)) return false
+  if (from.id === into.id || met.has(pair)) return false
+  met.add(pair)
   return claimedTags(held, claimed, ctx).size > 0 || into.fields.some((f) => {
     const own = from.fields.find((g) => g.name === f.name)
-    return own !== undefined && claimsTag(fieldValueType(own), fieldValueType(f), ctx, [...open, pair])
+    return own !== undefined && claimsTag(fieldValueType(own), fieldValueType(f), ctx, met)
   })
 }
 

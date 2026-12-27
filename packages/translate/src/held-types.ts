@@ -101,13 +101,18 @@ function passedTo(fn: FnType, call: CallExpr): readonly TsirExpr[] | undefined {
 }
 
 /** A field that `claimed` says a record inside the value has, that the record it is held at, in `held`, lacks, and that the place `to`
- * the value lands in declares. `open` holds the records being compared: one met again is recursive. */
-export function lackedField(claimed: TsirType, held: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, open: readonly string[] = []): Lacked | undefined {
+ * the value lands in declares. `met` holds the records compared, each with the type claimed of it and the place it lands in: the first
+ * field found ends the search, so what is met again is recursive, or lacks none. */
+export function lackedField(claimed: TsirType, held: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, met: Set<string> = new Set()): Lacked | undefined {
   const [c, h, t] = [present(claimed, decls), present(held, decls), present(to, decls)]
   const record = recordMemberOf(h, decls)
   const own = recordOf(record, decls)
-  if (own !== undefined && open.includes(own.id)) return undefined
-  const inside = (a: TsirType, b: TsirType, at: TsirType): Lacked | undefined => lackedField(a, b, at, decls, own === undefined ? open : [...open, own.id])
+  if (own !== undefined) {
+    const pair = JSON.stringify([c, own.id, t])
+    if (met.has(pair)) return undefined
+    met.add(pair)
+  }
+  const inside = (a: TsirType, b: TsirType, at: TsirType): Lacked | undefined => lackedField(a, b, at, decls, met)
   // A list takes the elements of a tuple too, and a plain object read by key (`Record<string, Opt>`) each field of a record.
   if (t.k === "array" || t.k === "set") return lackedMember(elementsOf(c, h, decls), t.elem, h, inside)
   if (t.k === "map") return c.k === "map" && h.k === "map" ? inside(c.value, h.value, t.value) : lackedMember(fieldsOf(c, h, decls), t.value, h, inside)
@@ -271,6 +276,27 @@ export function valueBranches(expr: TsirExpr): readonly TsirExpr[] | undefined {
   return expr.k === "cond" ? [expr.then, expr.else] : expr.k === "logic" ? (expr.op === "and" ? [expr.r] : [expr.l, expr.r]) : expr.k === "assumeCast" ? [expr.arg] : undefined
 }
 
+/** What a value stored at one record and claimed to be another is: the one `claimed`, or can be taken to it; the one `stored`; a record of
+ * its own; or, `unnarrowed`, one that would have to be taken to a recursive record, which no finite text does: a use of it as the one
+ * claimed is checked where it is made. */
+type HeldRecord = "claimed" | "stored" | "unnarrowed" | TsirType
+
+/** The comparison of a `pair` of records. */
+interface Comparison {
+  readonly pair: string
+  /** The outermost comparison that this one leads back to, by its place in the ones that are open: its own when it leads to none before it. */
+  back: number
+  /** It leads back to itself. */
+  recursive: boolean
+  /** A claim changes the type of a field, whatever the pairs it leads back to are. */
+  changes: boolean
+  /** The pairs it leads back to by a field that holds the record: a change of one is a change of this one. A field that is a union of
+   * kinds holds the one stored. */
+  readonly leads: string[]
+  /** The comparisons that lead back to this one, itself first. */
+  readonly group: Comparison[]
+}
+
 class Holder {
   readonly #module: TsirModule
   readonly #decls: Map<string, TsirTypeDecl>
@@ -278,8 +304,13 @@ class Holder {
   readonly #constants: ReadonlyMap<string, TsirType>
   /** The types of the functions of the program. */
   readonly #functions: ReadonlyMap<string, FnType>
-  /** The pairs of a claimed and a stored record that {@link #heldRecord} met inside themselves. */
-  readonly #recursive = new Set<string>()
+  /** What a value stored at one record and claimed to be another is, by the pair of them ({@link #heldRecord}). */
+  readonly #heldRecords = new Map<string, HeldRecord>()
+  /** The pairs being compared, the outermost first. */
+  readonly #comparing: Comparison[] = []
+  /** The pairs that were compared inside one of {@link #comparing} that they lead back to, with the place of that one there. One that has
+   * its answer in {@link #heldRecords} is not looked up here. */
+  readonly #unsettled = new Map<string, number>()
   /** The declarations this module gains. */
   readonly added: TsirTypeDecl[] = []
 
@@ -322,9 +353,9 @@ class Holder {
 
   /** The type of the Lean value of a read at the type `read` of a place that holds `stored`: `read`, with the stored record wherever a
    * type predicate claims that it is another one with a field it lacks. */
-  #heldAt(read: TsirType, stored: TsirType, open: readonly string[] = []): TsirType {
+  #heldAt(read: TsirType, stored: TsirType): TsirType {
     const [r, s] = [unaliased(read, this.#decls), unaliased(stored, this.#decls)]
-    const inside = (a: TsirType, b: TsirType): TsirType => this.#heldAt(a, b, open)
+    const inside = (a: TsirType, b: TsirType): TsirType => this.#heldAt(a, b)
     const changed = (was: readonly TsirType[], now: readonly TsirType[]): boolean => now.some((t, i) => t !== was[i])
     if (r.k === "option" || s.k === "option") {
       if (r.k !== "option") return inside(read, (s as Extract<TsirType, { readonly k: "option" }>).some)
@@ -351,17 +382,17 @@ class Holder {
       const args = r.args.map((t, i) => inside(t, s.args[i] ?? t))
       return changed(r.args, args) ? { ...r, args } : read
     }
-    return this.#heldRecord(read, stored, open) ?? read
+    return this.#heldRecord(read, stored) ?? read
   }
 
   /** {@link #heldAt} of a read at a record, a tagged union or a union of kinds: `undefined` when the value is what `read` says, or can
-   * be taken to it. */
-  #heldRecord(read: TsirType, stored: TsirType, open: readonly string[]): TsirType | undefined {
+   * be taken to it. `member`: the two are the records of unions of kinds. */
+  #heldRecord(read: TsirType, stored: TsirType, member = false): TsirType | undefined {
     const decls = this.#decls
     const [kinds, claimedKinds] = [typeofUnionOf(stored, decls), typeofUnionOf(read, decls)]
     if (kinds !== undefined && claimedKinds !== undefined) {
       const [own, claimed] = [recordMemberOf(stored, decls), recordMemberOf(read, decls)]
-      return own !== undefined && claimed !== undefined && this.#heldRecord(claimed, own, open) !== undefined ? stored : undefined
+      return own !== undefined && claimed !== undefined && this.#heldRecord(claimed, own, true) !== undefined ? stored : undefined
     }
     const place = recordMemberOf(stored, decls)
     const record = place === undefined ? undefined : recordOf(place, decls)
@@ -372,27 +403,68 @@ class Holder {
     const target = recordOf(read, decls)
     // A tagged union claimed of a record: no variant is the value (`expr/claims.ts#checkHeldRecord`).
     if (target === undefined) return lacks ? place : undefined
+    const answer = this.#heldPair(target, record, lacks, own, member)
+    return answer === "claimed" || answer === "unnarrowed" ? undefined : answer === "stored" ? place : answer
+  }
+
+  /** What a value of the record `record` is where it is read at the record `target`, that has a field it `lacks` or not; `names` are those
+   * it answers for. Each pair is answered once: compared again on every path to it, it takes a time exponential in the depth of the
+   * records.
+   *
+   * The pairs that lead back to each other are answered together, when the outermost of them is done (Tarjan's strongly connected
+   * components), so no answer depends on the one that is asked first. Until then each is taken for the record stored. */
+  #heldPair(target: RecordDecl, record: RecordDecl, lacks: boolean, names: ReadonlySet<string>, member: boolean): HeldRecord {
     const pair = `${target.id} ${record.id}`
-    // A pair met again holds itself: it is what it is where it was first met.
-    if (open.includes(pair)) {
-      this.#recursive.add(pair)
-      return place
+    const known = this.#heldRecords.get(pair)
+    if (known !== undefined) return known
+    const outer = this.#comparing.at(-1)
+    /** The pair around this one leads back to the comparison at `back`. */
+    const leadsBack = (back: number): HeldRecord => {
+      outer!.back = Math.min(outer!.back, back)
+      outer!.recursive = true
+      if (!member) outer!.leads.push(pair)
+      return "stored"
     }
-    let [inner, changes] = [false, false]
+    const open = this.#comparing.findIndex((c) => c.pair === pair)
+    const back = open < 0 ? this.#unsettled.get(pair) : open
+    if (back !== undefined) return leadsBack(back)
+    const at = this.#comparing.length
+    const own: Comparison = { pair, back: at, recursive: false, changes: false, leads: [], group: [] }
+    own.group.push(own)
+    this.#comparing.push(own)
+    let inner = false
     const fields = target.fields.flatMap((f) => {
       const declared = record.fields.find((g) => g.name === f.name)
       if (declared === undefined) return []
-      const [claimed, at] = [fieldValueType(f), fieldValueType(declared)]
-      const now = this.#heldAt(claimed, at, [...open, pair])
-      if (!sameType(now, at, decls)) changes = true
+      const [claimed, stored] = [fieldValueType(f), fieldValueType(declared)]
+      const now = this.#heldAt(claimed, stored)
+      if (!sameType(now, stored, this.#decls)) own.changes = true
       if (now !== claimed) inner = true
       return [now === claimed ? f : { ...f, type: now }]
     })
-    if (!lacks && !inner) return undefined
+    this.#comparing.pop()
+    if (own.back < at) {
+      outer!.group.push(...own.group)
+      this.#unsettled.set(pair, own.back)
+      return leadsBack(own.back)
+    }
+    if (own.recursive) return this.#settle(own)
     // A claim that changes the type of a field the record has is checked where the value lands (T-P6-197): the value is taken to the
-    // record claimed, without the fields it lacks. That of a recursive record has no narrowing, as without a field it lacks.
-    if (!changes) return place
-    return this.#recursive.has(pair) ? undefined : this.#declareRecord(target, fields, own)
+    // record claimed, without the fields it lacks.
+    const answer = !lacks && !inner ? "claimed" : own.changes ? this.#declareRecord(target, fields, names) : "stored"
+    this.#heldRecords.set(pair, answer)
+    return answer
+  }
+
+  /** Answers the pairs that lead back to each other: a change of one is a change of each that has it in a field. */
+  #settle({ pair, group }: Comparison): HeldRecord {
+    const changed = new Set(group.filter((c) => c.changes).map((c) => c.pair))
+    for (let size = -1; size < changed.size; ) {
+      size = changed.size
+      for (const c of group) if (c.leads.some((to) => changed.has(to))) changed.add(c.pair)
+    }
+    for (const c of group) this.#heldRecords.set(c.pair, changed.has(c.pair) ? "unnarrowed" : "stored")
+    return this.#heldRecords.get(pair)!
   }
 
   /** What the parts of `recorded` are where the value is of type `held`: the changes that take the one to the other. */
