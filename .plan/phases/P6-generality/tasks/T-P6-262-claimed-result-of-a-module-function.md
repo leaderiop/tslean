@@ -94,6 +94,7 @@ touches:
   - "packages/translate/test/fixtures/unsound-programs/expected-failures.json"
   - "packages/translate/test/fixtures/unsound-programs/src/m01.ts"
   - "packages/translate/test/fixtures/void-element-reads/**"
+  - "packages/translate/test/mutation-convert-codec.test.ts"
   - "packages/translate/test/mutation-convert.test.ts"
   - "packages/translate/test/mutation-emit-shapes.test.ts"
   - "packages/translate/test/mutation-emit-types.test.ts"
