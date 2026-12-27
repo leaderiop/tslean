@@ -24,6 +24,7 @@ Cases:
 - T-P6-352 — The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement
 - T-P6-384 — The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws
 - T-P6-407 — A number, a depth or a member name is read off a literal type, which a cast or a type predicate can claim of any other value
+- T-P6-421 — `"toString" in v` of an `unknown` value is `true` in Lean and `false` in Node for `Object.create(null)`, and no assumption says so
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `export function f(): void { return log(1) }` with `const log: (n: number) => void = (n) => n + 1` gives 2 in Node and `()` in Lean, and the gate that compares the two reports a divergence of a right program (T-P6-262). A `void` may be any value, so the comparison should leave out every place of type `void` in a result (also in `{ v: void }`, `void[]`, `Promise<void>`), and compare the rest, the effects and the faults.
@@ -120,8 +121,6 @@ Cases:
 - T-P6-412 — A function that takes or returns an `unknown` value is never compared with Node: the value has no form on the wire
 
 Found on the way (one line each: the program, what happens, what should happen):
-
-- `"toString" in v` of an `unknown` value `v` that a test leaves an object (T-P6-412): a caller may pass `Object.create(null)`, Node answers `false`, the model `true`, since `TsLean.Unknown.obj` holds an object without a prototype as one with `Object.prototype`. The DRT cannot see it: a decoded object has `Object.prototype`. The answer should be a stated assumption of the entry, or a model that knows the prototype.
 
 ## O5 — Unions, records and literals
 
