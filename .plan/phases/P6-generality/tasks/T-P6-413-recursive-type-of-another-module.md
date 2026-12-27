@@ -34,6 +34,18 @@ touches:
   - "spec/README.md"
   - "spec/components/009-discriminated-unions.md"
   - "vitest.config.ts"
+  - "packages/translate/src/translation.ts"
+  - "packages/translate/src/sourcemap.ts"
+  - "packages/cli/src/pipeline/locate.ts"
+  - "packages/cli/test/cross-module-ref.test.ts"
+  - "packages/translate/test/mutation-emit-program.test.ts"
+  - "packages/translate/test/types-of-a-module-cycle.test.ts"
+  - "packages/translate/test/fixtures/types-of-a-module-cycle/**"
+  - "packages/translate/test/recorded/requests/translate/types-of-a-module-cycle.json"
+  - "spec/components/004-source-maps.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/013-tsl-report.md"
+  - ".reports/tsl/census/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -78,3 +90,6 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 
 ### 2026-12-27T19:36Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the panic sweep, which gets a target for the reads of `other-modules.ts`, and the program of that target and of the front test.
+
+### 2026-12-28 · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the link of the program, the layout, the source map and the location of a failure. A module that another imports back for a type alone lost functions; its types go to `Shapes.lean`. `program.ts` and `translation.ts` are held by other claimed tasks (T-P6-350, 351, 358, 382, 407, 410) at other functions; who lands second rebases.

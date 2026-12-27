@@ -52,7 +52,8 @@ Lean accepts a recursive type only where it can see that the recursion is positi
 2. A function that returns the type is fine; one that takes it is not positive: an opaque handle or a refusal with that reason.
 3. Types that are recursive between modules go in one shared module, as the cyclic-module task does for functions.
 
-4. Found by T-P6-413, the same before it: in two modules that import each other's types, `interface I { c: C | null }` and `class C { i: I | null }` are accepted, and Lean rejects a call from a third module that passes an `I` ("Application type mismatch"). It must build or be refused.
+4. Withdrawn by obj-O5: a class on a cycle of modules (`interface I { c: C | null }`, `class C { i: I | null }`) builds in Lean on main 70b9315de and equals Node, also in a list and in a field. It was seen on b14071749 alone.
+5. From the review of T-P6-413, refused before it too: two modules each give an alias to the same union of imported interfaces (`type E = Lit | Neg`, `type F = Neg | Lit`); in a third module both are one of the two declarations, and a call with the other is refused `TSL-E512`.
 
 ## Acceptance criteria
 - [ ] the three forms build, and a recursive function over the `Map` tree equals Node
