@@ -3,7 +3,7 @@ id: T-P6-399
 title: "A test that is not a boolean is emitted raw in a conditional spread (`...(x.o ? { b: x.o } : {})`), and Lean rejects the module"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-27T03:12Z
 size: S
@@ -61,14 +61,30 @@ Lean stops with `Option JsNum` where a `Prop` is expected, and the whole module 
 2. A test has a type of its own in the code, which only ToBoolean makes; what writes an `if` takes nothing else.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/every-test-is-a-boolean.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each place and each kind of value
-- [ ] a value given to an `if` without ToBoolean does not type-check (`pnpm typecheck:packages`)
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `npx vitest run packages/translate/test/every-test-is-a-boolean.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each place and each kind of value
+- [x] a value given to an `if` without ToBoolean does not type-check (`pnpm typecheck:packages`)
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2), not run
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
 
 ### 2026-12-27T03:12Z · obj-O6 · filed and claimed
 - `expr/spread-merge.ts` is shared with obj-O5 (T-P6-341): there the fields a spread gives (`mergeTerm`, `always`, `gives`, `plain`), here only the test of a conditional (`emitFrom`, `emitted`, the type `Conditional`).
+
+### 2026-12-27T10:19Z · obj-O6 · claimed → review
+- **Rule:** an `if` takes a `LeanTest` (`leandoc.ts`), a type of its own that a term does not have. `emitTest` / `testDoc` make it from a value by ToBoolean; `decided` makes it from a term known to be a `Bool` or a comparison, and a test lists the six files that may call it. `leanIf`, `conditionalBinding` and the new `ifThen` (every `if` written as text) take nothing else, so the raw value of `emitSpreadMerge` no longer type-checks. A test reads the text of the sources for an `if` written another way.
+- **Two causes, both accepted and then rejected by Lean:**
+  1. The test of a conditional spread was emitted as a value (`if x.o then`), in both forms of the literal. `...(a && b ? …)` over two kinds was also refused TSL-E500 for want of one Lean type of the *value*, though only its truth is read.
+  2. New: an `if` in a binding that does not say its type, with a *number* as its test: `const o = x ? { a: f(1) } : { a: f(2) }` where `f` may throw. Lean puts such an `if` off, then reads the bare `match` of the truth of a number as a `Prop` (`failed to synthesize Decidable (match x with …)`). `conditionalBinding` now writes `: Bool` on a bare `match`, only where the binding says no type.
+- **Table** (generated, not committed): 56 places × 34 kinds of value, up to 6 values each. Lean rejected 287 functions before (at least: the count missed errors with a code, which cause 2 gives); now none. 4,166 rows are run in Node and in Lean: 0 differ, 278 cannot be decided (an opaque external in the way: `some`, `filter` with a raw value). 78 of the refused functions are now emitted or no longer lost with one that is. The same table with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` off: 4,165 rows, 0 rejected, 0 differ. Six files of mixed programs (about 110 functions): 0 rejected.
+- **Acceptance:**
+  - `npx vitest run packages/translate/test/every-test-is-a-boolean.test.ts` → exit 0, 4 passed; with the sources of main 4 failed. 95 rows on Node against real Lean.
+  - `npx tsc -p packages/tsconfig.json` (`typecheck:packages`) → exit 0; three `@ts-expect-error` lines hold that a raw term is no test.
+  - `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical. `gen-loop-examples.mjs --check`, `record-tsir.mjs --check` (405), `check-front-hygiene.mjs` → exit 0.
+  - 52 files around the change (`mutation-expr*`, `mutation-emit*`, `mutation-names*`, `mutation-stmt*`, `truthiness*`, `print`, `model-run*`, `loops*`, …) → 1450 passed. All guards, `import-layers-translate`, `vitest-projects`, `spread-calls`, `test-tree-purity`, `unsound-programs-open-tasks` → 345 passed. The other readers of the sources, `false-theorems`, `unsound-programs`, `accepted-then-rejected` → 324 passed. The static check-steps of §9.2 except 10 → ok.
+- **Outputs:** compare-outputs: 0 of 617 programs changed (outcome 0, TSIR 0, Lean 0); 1 new, 0 gone; 1 with an error thrown on both sides; 2c5ee0f3d → worktree.
+- **Mutants** (by hand, each killed by `every-test-is-a-boolean`, but the seventh by `concatenation-of-many-parts`): raw test in `emitFrom`; raw test in `emitConditionals`; no ascription; ascription also where the binding says its type; ascription of every test; `held` dropped in the reference run; wrong operand type in `flatChain`; wrong type of the left and of the right operand of a boolean `&&`; the `!` of a loop test dropped.
+- **Reference run:** the test of a conditional spread is read where it is held, as the test of `? :` is (`FROM_CLAIM` of the fixture).
+- **Deviations:** `spreadMerge` in `expr/spread-merge.ts` is shared with T-P6-341; only the two lines of the test, the type of `Conditional.test` and the two calls of `conditionalBinding` changed. The three tests that build an `if` by hand now say `decided(…)`; what they expect is unchanged. A string enum is not in the fixture (its member is refused TSL-E213 as a value there); its places were elaborated in the table. No whole suite and no `pnpm check` (§9.2).
