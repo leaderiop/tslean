@@ -45,6 +45,9 @@ export function f4(n: number): boolean { let o: { k: "a"; n: number } = { k: "a"
 const BB: { readonly k: "b" } = { k: "b" }
 export function a9(n: number): boolean { const t: O = { k: "a", n }; if (!isO(t)) return false; const w = { ...BB, ...t, z: 4 }; return w.k === "a" }
 export function f5(n: number): boolean { const t: O = { n }; if (!isO(t)) return false; const w = { ...BB, ...t, z: 4 }; return w.k === "a" }
+// Node's value has the `k` of `BB` here, and neither record says so: the claimed one says "a", the stored one has no `k`. So the merge is
+// refused, also where only `n` is read of it: its value would be one that no record of the module describes.
+export function r10(n: number): number { const t: N = { n }; if (!isN(t)) return 0; const w = { ...BB, ...t }; return w.n }
 // An object read by its keys has no constant that a claim alone says.
 type Texts = Readonly<Record<string, string>>
 const sized = (o: Texts): number => (o["k"] ?? "").length + (o["s"] ?? "").length

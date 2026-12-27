@@ -41,7 +41,7 @@ describe("the constants of a type (T-P6-279)", () => {
     const names = functionsOf("claims")
     const { declarations } = translate(program.modules)
     const refused = names.filter((fn) => fn.startsWith("r")).sort()
-    expect(refused).toEqual(["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9"])
+    expect(refused).toEqual(["r1", "r10", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9"])
     expect([...declarations].filter(([, d]) => d.status === "refused").map(([id, d]) => [id, d.status === "refused" ? d.code : ""])).toEqual(refused.map((fn) => [`v:${path}#${fn}`, "TSL-E500"]))
     const node = (await import(pathToFileURL(join(REPO, path)).href)) as Record<string, (n: number) => number | boolean>
     const guards = names.filter((fn) => !refused.includes(fn)).flatMap((fn) => [0, 1, 2, 30].map((n) => {

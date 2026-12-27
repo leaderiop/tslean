@@ -121,6 +121,8 @@ describe("thrown values under the opaque error carrier (T-P2-39)", () => {
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
     expect(emitted).toContain("throwJs (TsLean.Oracle.encNum (TsLean.JsNum.int 7))")
+    // The encoder of a record with constants only reads nothing of its argument, and says so to the linter of Lean.
+    expect(emitted).toMatch(/def encS_\S+ \(_x : [^\n]*\n\s*TsLean\.TslValue\.recV \(\[\("type", /)
   })
 
   it("texts that differ and compare equal: a thrown union's key order (Lean: tag first, then declared order; Node: insertion order) and an optional field holding undefined (Node keeps it, Lean omits it) (F1, F5)", { timeout: 600000 }, async () => {
