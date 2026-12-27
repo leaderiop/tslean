@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { greenCounts } from "../scripts/lib/suite-record.mjs"
 import { readRecord, writeRecord } from "../scripts/lib/test-record.mjs"
 import { DAILY_MS, isOfMain, offReason, resultsOf, startReuse, turnOn } from "../scripts/lib/test-reuse.mjs"
@@ -11,6 +11,9 @@ import { DAILY_MS, isOfMain, offReason, resultsOf, startReuse, turnOn } from "..
  * What a check reuses (T-P6-375), in a small repository with its own packages, a Lean library and real runs of vitest. The danger
  * is a failure that is hidden by a record, so most rows plant one and expect the right file to be red.
  */
+
+/** Many processes per row, on a machine that may be busy with other checks: a bound on a hang only. */
+vi.setConfig({ testTimeout: 180_000 })
 
 const REPO = process.cwd()
 const linux = process.platform === "linux" && process.arch === "x64" && spawnSync("cc", ["--version"]).status === 0
@@ -135,7 +138,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const back = await start()
     expect(back.reused.has(file)).toBe(true)
     expect(out).toContain(` = |unit| ${file} (1 tests) reused from ${at}`)
-  }, 90_000)
+  })
 
   it("a test that is red alone runs in vitest every time, and one that is green there is not tried alone again until it changes", async () => {
     test(LEAF, "  expect(process.env.TSL_CHECK_PROFILE).toBe('ci')")
@@ -183,13 +186,15 @@ describe.runIf(linux)("what runs, and what is reused", () => {
   })
 
   it("an interrupted check ends what it started and keeps nothing", async () => {
-    test(LEAF, `  fs.writeFileSync(${JSON.stringify(path.join(dir, "pid"))}, String(process.pid))\n  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20000)`)
+    test(LEAF, `  fs.writeFileSync(${JSON.stringify(path.join(dir, "pid"))}, String(process.pid))\n  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120000)`)
     const interrupt = new AbortController()
+    const startedAt = Date.now()
     const run = start({ signal: interrupt.signal, select: (file) => file === LEAF })
     const ended = expect(run).rejects.toThrow("aborted")
     while (!existsSync(path.join(dir, "pid"))) await new Promise((resolve) => setTimeout(resolve, 20))
     interrupt.abort()
     await ended
+    expect(Date.now() - startedAt, "it does not wait for the end of the test").toBeLessThan(60_000)
     await new Promise((resolve) => setTimeout(resolve, 200))
     expect(() => process.kill(Number(readFileSync(path.join(dir, "pid"), "utf8")), 0)).toThrow("ESRCH")
     expect(readRecord(store, LEAF)).toBeNull()
@@ -231,6 +236,7 @@ describe.runIf(linux)("a run without reuse", () => {
 
   it.each<readonly [string, Parameters<typeof green>[0], string]>([
     ["red", { [LEAF]: { green: false, counts: { passed: 0, failed: 1, skipped: 0 } } }, "now 0 passed, 1 failed"],
+    ["red outside its tests", { [LEAF]: { green: false } }, "now 1 passed"],
     ["green with another number of tests", { [LEAF]: { counts: { passed: 1, failed: 0, skipped: 1 } } }, "now 1 passed, 1 skipped"],
     ["not there", { [LEAF]: undefined }, "now did not run"],
   ])("a file with a record that is %s turns the reuse off, until somebody turns it on", async (_, over, what) => {
@@ -261,6 +267,15 @@ describe.runIf(linux)("a run without reuse", () => {
     expect(await other.settle(green({ [GIT]: red }))).toEqual([])
     const fewer = await start({ fresh: "--fresh" })
     expect(await fewer.settle(green({ [LEAF]: { counts: { passed: 0, failed: 0, skipped: 1 } } }), { excused: true }), "the load explains a red test, not a missing one").toHaveLength(1)
+  })
+
+  it("a check removes the records that are too old", async () => {
+    const old = path.join(store, "packages__p__test__gone.test.ts", "x.json")
+    mkdirSync(path.dirname(old), { recursive: true })
+    writeFileSync(old, "")
+    utimesSync(old, 1, 1)
+    await start({ select: () => false })
+    expect(existsSync(old)).toBe(false)
   })
 
   it("a file OFF that nobody can read is off too", () => {
@@ -333,7 +348,7 @@ describe.runIf(linux)("the commands", () => {
       expect(fresh.text).toContain("every test file runs in vitest")
       expect(greenCounts(fresh.text)).toEqual({ files: "1 passed (1)", tests: "1 passed (1)" })
     }
-  }, 90_000)
+  })
 
   it("run: red in vitest is red, a name without a test file is red, and a project can be left out", () => {
     install()
@@ -347,7 +362,28 @@ describe.runIf(linux)("the commands", () => {
     expect(run("--project=!unit", LEAF).text).toContain("no test file in")
     expect(run("--project=stress", LEAF).text).toContain("no test file in")
     expect(run("--project=unit", PACKAGE)).toMatchObject({ status: 0 })
-  }, 60_000)
+    expect(run("--project=!stress", PACKAGE)).toMatchObject({ status: 0 })
+  })
+
+  it("run: other rules of the key end the records, and a run without reuse that finds a wrong record is red", () => {
+    install()
+    run(LEAF)
+    const rules = path.join(root, "scripts/lib/record-key.mjs")
+    const text = readFileSync(rules, "utf8")
+    writeFileSync(rules, `${text}// other rules\n`)
+    expect(run(LEAF).text).toContain("0 reused, 1 ran alone")
+    writeFileSync(rules, text)
+    expect(run(LEAF).text).toContain("1 reused, 0 ran alone")
+    // The newest record is the one of the other rules; this one is of the rules as they are.
+    run("--fresh", LEAF)
+    turnOn(store)
+    run(LEAF)
+    writeRecord(store, { ...readRecord(store, LEAF)!, counts: { passed: 2, failed: 0, skipped: 0 } })
+    const wrong = run("--fresh", LEAF)
+    expect(wrong, wrong.text).toMatchObject({ status: 1 })
+    expect(wrong.text).toContain("test-record: A RECORD WAS WRONG")
+    expect(greenCounts(wrong.text.slice(wrong.text.indexOf("A RECORD WAS WRONG")))).toBeNull()
+  })
 
   it("on: turns the reuse on and drops the records", () => {
     install()
@@ -356,7 +392,7 @@ describe.runIf(linux)("the commands", () => {
     expect(run(LEAF).text).toContain("THE REUSE IS OFF, tell the owner. It was turned off at x by the check of y: z")
     expect(node(["scripts/test-record.mjs", "on"])).toMatchObject({ status: 0 })
     expect(run(LEAF).text).toContain("0 reused, 1 ran alone")
-  }, 60_000)
+  })
 
   it("a suite of the heavy-run queue reuses the files that did not change, and `--fresh` none", () => {
     // The queue keeps no record of a suite that leaves what it does not know, as this small Lake does.
@@ -383,7 +419,7 @@ describe.runIf(linux)("the commands", () => {
     const last = suite()
     expect(last.text).toContain("2 reused, 0 ran alone, 0 run in vitest")
     expect(last.text).toContain("heavy: RECORDED")
-  }, 90_000)
+  })
 
   it("the vitest phase of the full check: once a day everything, then the records, and a wrong record makes it red", () => {
     install()
@@ -397,7 +433,9 @@ describe.runIf(linux)("the commands", () => {
     const next = check()
     expect(next, next.text).toMatchObject({ status: 0 })
     expect(next.text).toContain("0 reused, 5 ran alone, 0 run in vitest")
-    expect(check().text).toContain("4 reused, 0 ran alone, 1 run in vitest")
+    const third = check()
+    expect(third.text).toContain("4 reused, 0 ran alone, 1 run in vitest")
+    expect(third.text, "vitest gets the one file").toMatch(/ Test Files {2}1 passed \(1\)/)
     // An input no list holds: only the run without reuse can find it.
     const record = readRecord(store, LEAF)!
     writeRecord(store, { ...record, counts: { passed: 2, failed: 0, skipped: 0 } })
@@ -405,7 +443,7 @@ describe.runIf(linux)("the commands", () => {
     expect(wrong, wrong.text).toMatchObject({ status: 1 })
     expect(wrong.text).toContain(`run-check: A RECORD WAS WRONG, the reuse is now OFF on this machine, tell the owner: ${LEAF}: recorded 2 passed`)
     expect(check().text).toContain("THE REUSE IS OFF")
-  }, 120_000)
+  })
 
   it("the full check hands the known failures to vitest", () => {
     install()
@@ -417,5 +455,5 @@ describe.runIf(linux)("the commands", () => {
     expect(listed, listed.text).toMatchObject({ status: 0 })
     expect(listed.text).toContain(`${LEAF} runs in vitest: it is in the list of known failures`)
     expect(listed.text).toContain(`KNOWN-FAILURE ${LEAF} > t`)
-  }, 60_000)
+  })
 })

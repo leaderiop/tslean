@@ -134,6 +134,12 @@ describe("heavy.mjs --kind suite: reuse", () => {
     expect(suite().stdout).toContain("REUSED")
     expect(runs()).toBe(1)
   })
+  it("TSL_CHECK_FRESH=1 runs the suite each time; another value is refused", () => {
+    for (const _ of [1, 2]) expect(suite({ TSL_CHECK_FRESH: "1" }).stdout).not.toContain("REUSED")
+    expect(runs()).toBe(2)
+    expect(suite({ TSL_CHECK_FRESH: "yes" })).toMatchObject({ status: 2, stderr: expect.stringContaining('TSL_CHECK_FRESH must be "1" or unset') })
+    expect(runs()).toBe(2)
+  })
   it("says why nothing was reused, before it waits", () => {
     const first = suite().stderr
     expect(first).toMatch(/^heavy: nothing to reuse: no green record for key [0-9a-f]{16} \(command, code, packages, tools, machine and environment\)\n/)

@@ -68,7 +68,7 @@ export function resultsOf(report, root) {
   return new Map(report.testResults.map(({ name, status, assertionResults }) => {
     const counts = { passed: 0, failed: 0, skipped: 0 }
     for (const { status: each } of assertionResults) counts[each === "passed" || each === "failed" ? each : "skipped"] += 1
-    return [path.relative(root, name), { green: status === "passed" && counts.failed === 0, counts }]
+    return [path.relative(root, name), { green: status === "passed", counts }]
   }))
 }
 

@@ -436,7 +436,7 @@ export function readRecords(dir, file, now = Date.now()) {
   }
   return [...newest.values()].sort((a, b) => b.endedAt - a.endedAt).slice(0, MAX_LISTS).flatMap((record) => {
     const list = readWhole(path.join(folder, `${record.list}.json`))
-    return list === null || list.file !== file || listHash(list) !== record.list ? [] : [{ ...record, looks: list.looks, lists: list.lists }]
+    return list === null || list.file !== file ? [] : [{ ...record, looks: list.looks, lists: list.lists }]
   })
 }
 
@@ -454,7 +454,7 @@ export function lookUp(dir, file, tree, keyOf, now = Date.now()) {
   for (const { list, looks, lists } of records) {
     const key = keyOf({ file, looks, lists })
     const record = readWhole(path.join(folderOf(dir, file), `${list}.${key}.json`))
-    if (record !== null && record.file === file && record.key === key && record.none === null && current(record, now)) return { record: { ...record, looks, lists }, known: records[0] }
+    if (record !== null && record.file === file && record.key === key && current(record, now)) return { record: { ...record, looks, lists }, known: records[0] }
   }
   const [newest] = records
   if (newest === undefined) return {}

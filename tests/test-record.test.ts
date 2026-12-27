@@ -247,6 +247,11 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     expect(calling('SYS_inotify_add_watch, syscall(SYS_inotify_init1, 0), "a", 256')).toMatchObject({ status: 0, lists: expect.arrayContaining(["a"]) })
   })
 
+  it("a file that is watched behind a link counts at its own place", () => {
+    symlinkSync("../a", path.join(root, "b/folder"))
+    expect(calling('SYS_inotify_add_watch, syscall(SYS_inotify_init1, 0), "b/folder/one.txt", 2').lists).toContain("a/one.txt")
+  })
+
   it.each<readonly [string, string, string]>([
     ["statfs", '"a/one.txt", b', "asks how full a disk is"],
     ["fstatfs", 'open("a/one.txt", O_RDONLY), b', "asks how full a disk is"],
@@ -513,6 +518,19 @@ describe("records", () => {
     put("x", "1\n")
     expect(found().record, "a change that is taken back").toMatchObject({ commit: "one" })
     expect(found(MAX_AGE_MS + 2)).not.toHaveProperty("record")
+    // A whole record under the name of another key is not a record of that key.
+    const folder = path.join(store, readdirSync(store)[0]!)
+    const mine = readdirSync(folder).find((name) => name.endsWith(`.${now().keyOf({ file, looks: ["x"], lists: [] })}.json`))!
+    put("x", "3\n")
+    const other = now().keyOf({ file, looks: ["x"], lists: [] })
+    writeFileSync(path.join(folder, mine.replace(/[^.]+\.json$/, `${other}.json`)), readFileSync(path.join(folder, mine)))
+    expect(found()).not.toHaveProperty("record")
+  })
+
+  it("the newest lists come first, and only so many of them are looked at", () => {
+    const store = path.join(dir, "store")
+    for (const endedAt of [7, 3, 14, 1, 9, 12, 5, 2, 10, 4, 13, 8, 6, 11]) writeRecord(store, { ...record, endedAt, looks: [`x${endedAt}`] })
+    expect(readRecords(store, record.file, 20).map(({ endedAt }) => endedAt)).toEqual([14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3])
   })
 
   it("why there is no key holds until the test file changes, and hides no green record", () => {
@@ -624,6 +642,13 @@ describe("the test files", () => {
 
 describe.runIf(linux)("whole measurements in a small repository", () => {
   const settings = { isolate: false, pool: "threads", testTimeout: 30_000 }
+
+  it("a pattern that names one file, one that names none, and one that leaves files out", async () => {
+    for (const name of ["a", "b", "c", "slow.b"]) put(`tests/${name}.test.ts`, "")
+    put("vitest.config.ts", 'const of = (name, include, exclude) => ({ test: { name, include, exclude } })\nexport default { test: { projects: [of("one", ["tests/a.test.ts", "tests/gone.test.ts"], []), of("rest", ["tests/*.test.ts"], ["tests/a.test.ts", "tests/slow.*"])] } }\n')
+    expect([...(await testFiles(root))].map(([file, { project }]) => [file, project])).toEqual([["tests/a.test.ts", "one"], ["tests/b.test.ts", "rest"], ["tests/c.test.ts", "rest"], ["tests/reads.test.ts", "rest"]])
+  })
+
   /** The test file has just been written: later than one clock tick before the run is a change during it. */
   const measured = async (file: string) => {
     await new Promise((resolve) => setTimeout(resolve, 40))
