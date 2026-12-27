@@ -11,6 +11,12 @@ priority: normal
 depends_on: [T-P6-352]
 human_gate: null
 touches:
+  - "packages/tsir/src/builtins/throws.ts"
+  - "packages/tsir/test/built-ins-that-cannot-throw.test.ts"
+  - "packages/front/src/effects.ts"
+  - "packages/front/test/built-ins-that-cannot-throw.test.ts"
+  - "packages/front/test/known-values-agree.test.ts"
+  - "packages/front/test/literal-union-keyed-record-access.test.ts"
   - "packages/tsir/src/builtins/external-operands.ts"
   - "packages/tsir/src/written-value.ts"
   - "packages/tsir/src/index.ts"
