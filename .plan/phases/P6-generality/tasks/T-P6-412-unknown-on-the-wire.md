@@ -3,9 +3,9 @@ id: T-P6-412
 title: "A function that takes or returns an `unknown` value is never compared with Node: the value has no form on the wire"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-27T19:15Z
 size: L
 priority: critical-path
 depends_on: [T-P6-411]

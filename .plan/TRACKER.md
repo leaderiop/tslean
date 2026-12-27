@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 192 |
-| `claimed` | 31 |
+| `todo` | 191 |
+| `claimed` | 32 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -885,7 +885,7 @@ Sizes: S = 420, M = 374, L = 145 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-409](phases/P6-generality/tasks/T-P6-409-cost-of-the-script-tests.md) | The check script-tests of the gate cost 750 processor seconds for 7 changed lines: cut what its test files repeat, and take from a record what did not change | process | M | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-410](phases/P6-generality/tasks/T-P6-410-long-programs.md) | The cost of a program grows with the square or the cube of its length for chains of functions over an object and for many literals in one function, and a walk over calls overflows the stack | front | L |  | — |  | `claimed` | obj-O7 |
 | [T-P6-411](phases/P6-generality/tasks/T-P6-411-nothing-compared.md) | `ts-lean drt` prints PASS and exits 0 when it compared no case, and no summary says how many functions, theorems and mutants were never compared with Node | drt | M | ★ | — |  | `claimed` | obj-O9 |
-| [T-P6-412](phases/P6-generality/tasks/T-P6-412-unknown-on-the-wire.md) | A function that takes or returns an `unknown` value is never compared with Node: the value has no form on the wire | drt | L | ★ | T-P6-411 |  | `todo` | — |
+| [T-P6-412](phases/P6-generality/tasks/T-P6-412-unknown-on-the-wire.md) | A function that takes or returns an `unknown` value is never compared with Node: the value has no form on the wire | drt | L | ★ | T-P6-411 |  | `claimed` | obj-O9 |
 | [T-P6-413](phases/P6-generality/tasks/T-P6-413-recursive-type-of-another-module.md) | A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration | front | L | ★ | — |  | `claimed` | obj-O5 |
 | [T-P6-414](phases/P6-generality/tasks/T-P6-414-one-command-for-the-lock-over-main.md) | The lock over main is taken by shell that every agent writes again, and one was left behind for 15 minutes: one command takes and releases it | process | S |  | — |  | `claimed` | obj-O3-375 |
 | [T-P6-415](phases/P6-generality/tasks/T-P6-415-the-watchdog-only-where-a-helper-stays.md) | A change of the watchdog of the Lean helpers makes 356 test files run again: who only starts Lean and reads its answer does not load it | process | M |  | — |  | `claimed` | obj-O3-375 |
