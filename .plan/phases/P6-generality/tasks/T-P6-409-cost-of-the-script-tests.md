@@ -3,7 +3,7 @@ id: T-P6-409
 title: "The check script-tests of the gate cost 750 processor seconds for 7 changed lines: cut what its test files repeat, and take from a record what did not change"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-27T16:43Z
 size: M
@@ -79,3 +79,34 @@ For the merge 29f15ff60, 7 lines in `scripts/lib/test-reuse.mjs` and one test, `
 
 ### 2026-12-27T18:30Z · obj-O3-375 · plan amendment (PROTOCOL §6.3)
 - By the orders of the coordinator of today: `tests/test-reuse.test.ts` becomes three files (`-changes`, `-during`), and the test files of the tools that can have no key from the tracer declare what they need (`scripts/lib/declared-inputs.mjs`, its test, and `scripts/test-record.mjs prove`, which checks them).
+### 2026-12-27T17:58Z · obj-O3-375 · first slice, ready for review
+Three branches, to be merged in this order, each by itself:
+1. `tsl/O3-script-tests`: the tests, the rule of the gate, the log of the reuse. Ends no record.
+2. `tsl/T-P6-409-after-404`: after T-P6-404. `tests/heavy-queue.test.ts` keeps compiled TypeScript; `tests/step-record.test.ts` gets the row for the kept hash of node.
+3. `tsl/T-P6-409-key`: ENDS EVERY RECORD ONCE (`test-record.mjs` and the tracer are in each key). The coordinator chooses the moment.
+
+- What cost most: `stepHash` read the 150 MB of node for each hash; each start of a script compiled the TypeScript of `packages/cli/src/lean` again (0.15 s of 0.2 s); the fake checks of `gate.test.ts` burnt 3.6 s in 28 rows that do not look at the time; each row of `test-reuse.test.ts` made its repository and a whole first run.
+- Processor seconds of the 18 files, one at a time, two runs each (user and system):
+
+  | File | Before | After | Why it was picked for 29f15ff60 |
+  | --- | --- | --- | --- |
+  | test-reuse, with test-reuse-commands | 288, 255 | 167, 179 | the changed test |
+  | gate | 130, 131 | 24, 24 | names run-check.mjs and heavy.mjs |
+  | step-record | 70, 78 | 21, 20 | names run-check.mjs |
+  | generality-proofs-step | 52, 54 | 75, 66, or a record | names run-check.mjs; reads none of it |
+  | heavy-queue | 44, 51 | 51, 45 (branch 2: 18 of 32 after its split) | names heavy.mjs |
+  | test-record | 41, 47 | 53, 41 | names test-record.mjs |
+  | suite-record | 33, 35 | 20, 15 | names heavy.mjs |
+  | load-flakes | 26, 25 | 26, 19 | names run-check.mjs |
+  | run-check, run-check-known-failures, pipe-12 | 31, 31 | 26, 20 | name run-check.mjs |
+  | check-step-10-adapter, front-hygiene, pipe-11, check-dod-table, mutation-equivalents, longest-first-order | 33, 35 | 40, 31, or a record | read the folder, or name run-check.mjs |
+  | evaluate-decision.differential | 2, 2 | 3, 2 | the list of known failures |
+  | All | 750, 744 | 503, 458 | |
+- The whole command of `script-tests` for these files, after a change of one line in `test-reuse.mjs`: 451 and 474 processor seconds; 625 the first time, when it makes the records. The gate measured 900 for the merge.
+- The rule: `script-tests` runs `run-check.mjs --tests-only <files>`, so a file whose recorded inputs did not change is reused. Of the 59 red files in the 21 red checks of `main` from 2026-12-24 to b011d9d92: 38 read a changed file, 14 can have no key, one read a changed plan text, 6 were time limits under load, in files that read nothing that changed. None would have been missed. Over the 149 commits that changed scripts/ or tests/, 1,747 of 2,886 picked files would have run.
+- TSL_PARTIAL_OK was in the keys of what the gate ran: no record of the gate would have served the sentinel. It is taken out; a row holds it.
+- The front suite of 45 min was a red file: `foreign-writes.ts` of T-P6-302 is about cubic in a chain of calls (1,000 functions 14.7 s, on `main` 1.6 s). The log said nothing while the file ran alone twice. Now it names what runs each minute and a red file when it ends; branch 3 drops the second run alone. A red run alone is final when the test file was green alone with the same text and the load stayed at or below the guard of 24; else vitest judges it. At the usual load of this machine that is still most of the time.
+- The tracer costs little: scale-sweep 203 and 212 processor seconds with it, 227 and 244 without; lower-panic-fixtures 116 and 77, 75 and 65.
+- Branch 3, count: 165 of the 181 files with a key that remove something were traced with the new rule, all green, none loses its key. The other 16 take over 60 s and were not traced. Limits of a cgroup are not seen; every Node reads them.
+- Mutants by hand: gate.mjs 5 of 5 killed (process group, times, change while it runs); test-reuse.mjs 19, run-check.mjs 7, step-record.mjs 2, test-record.mjs and the tracer 12, all killed. Dropping the comparison of the key in `lookUp` lives in test-reuse.test.ts and is killed by test-record.test.ts.
+- `pnpm check`: left to the sentinel.
