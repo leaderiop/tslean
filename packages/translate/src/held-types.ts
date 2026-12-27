@@ -101,14 +101,15 @@ function passedTo(fn: FnType, call: CallExpr): readonly TsirExpr[] | undefined {
 }
 
 /** A field that `claimed` says a record inside the value has, that the record it is held at, in `held`, lacks, and that the place `to`
- * the value lands in declares. `met` holds the records compared, each with the type claimed of it and the place it lands in: the first
- * field found ends the search, so what is met again is recursive, or lacks none. */
+ * the value lands in declares. `met` holds the types compared that hold a record, each with the type claimed of it and the place it
+ * lands in: the first field found ends the search, so what is met again is recursive, or lacks none. */
 export function lackedField(claimed: TsirType, held: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, met: Set<string> = new Set()): Lacked | undefined {
   const [c, h, t] = [present(claimed, decls), present(held, decls), present(to, decls)]
   const record = recordMemberOf(h, decls)
   const own = recordOf(record, decls)
   if (own !== undefined) {
-    const pair = JSON.stringify([c, own.id, t])
+    // A union of kinds is not its record: a list or an object read by key takes the record, and nothing of the union.
+    const pair = JSON.stringify([c, h, t])
     if (met.has(pair)) return undefined
     met.add(pair)
   }

@@ -72,6 +72,13 @@ describe("a tag that only the claimed type says (claimsTag)", () => {
     expect(claimsTag(ref("P"), ref("Q"), ctx)).toBe(false)
     expect(claimsTag(ref("A"), ref("B"), ctx)).toBe(true)
   })
+
+  it("one record claimed of two others is compared with each of them", () => {
+    const tag: TsirType = { k: "lit", value: "a" }
+    const { ctx } = declarations({ ...SIDES, Says: { side: tag }, Not: { side: STR }, To: { side: tag }, A: { p: ref("Says"), q: ref("Not") }, B: { p: ref("To"), q: ref("To") } }, [SIDE])
+    expect(claimsTag(ref("Says"), ref("To"), ctx)).toBe(false)
+    expect(claimsTag(ref("A"), ref("B"), ctx)).toBe(true)
+  })
 })
 
 describe("a field that only the claimed type has (lackedField)", () => {
@@ -97,6 +104,13 @@ describe("a field that only the claimed type has (lackedField)", () => {
   ])("a record met again inside itself is looked at again where %s", (_, records, lacking) => {
     const { decls } = declarations(records)
     expect(lackedField(ref("C"), ref("H"), ref("T"), decls)).toEqual({ name: "z", record: ref(lacking) })
+  })
+
+  it.each([[["p", "q"]], [["q", "p"]]])("a record and a union of kinds with it are each compared with a list (fields %j)", (order) => {
+    const list: TsirType = { k: "array", elem: optional(NUM), readonly: true }
+    const inOrder = (fields: Fields): Fields => Object.fromEntries(order.map((name) => [name, fields[name]!]))
+    const { decls } = declarations({ R: { length: NUM }, D: { length: NUM, 0: NUM }, C: inOrder({ p: ref("D"), q: ref("D") }), H: inOrder({ p: ref("K"), q: ref("R") }), T: inOrder({ p: list, q: list }) }, [{ k: "typeofUnion", id: "t:m#K", name: "K", members: [{ k: "bool" }, ref("R")] } as never])
+    expect(lackedField(ref("C"), ref("H"), ref("T"), decls)).toEqual({ name: "0", record: ref("R") })
   })
 })
 
