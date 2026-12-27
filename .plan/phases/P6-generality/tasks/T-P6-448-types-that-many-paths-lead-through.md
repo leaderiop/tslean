@@ -61,3 +61,22 @@ Not tried: `defaultOf` in `packages/smt/src/reify.ts`. By its text it builds the
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T00:40Z · obj-O7 · instruction 1, what makes Lean run without end
+Hand-written files with a chain of pairs, `lean` 4.34.0 alone, one at a time, one measurement each on a busy machine. Times in seconds at 10 / 14 / 18 levels; a start of Lean takes 0.3.
+
+| Form of a level | Used by | Time |
+| --- | --- | --- |
+| `abbrev` of a product, as we emit it | no function | 0.3 / 0.3 / 0.3 |
+| the same | a `noncomputable` function, or a theorem | 0.3 / 0.3 / 0.3 |
+| the same | a function that is compiled, `fun x => x` | 0.3 / 0.5 / 3.5 |
+| the same | a structure with a field of it | 0.3 / 0.6 / 4.2 |
+| `def`, `@[irreducible] def`, `Except`, a pair of our own with type parameters, a structure with one field | the same function | 0.2 to 0.3 / 0.4 to 0.6 / 3.3 to 5.0 |
+| a structure without type parameters and with two fields | the same function | 0.3 / 0.3 / 0.4 |
+| `abbrev` of a function type | the same function | 0.3 / 1.2 / error, heartbeats in `whnf` |
+
+- The cause is the compiler of Lean (LCNF), not the elaborator. It writes the arguments of a type constructor out, through `abbrev`, `def` and a structure of one field, and stops only at the name of a type without parameters. So the text of T-P6-382 cannot work and another one can.
+- A structure at each 8th level with products between is enough: 14 / 30 / 60 levels take 0.3 / 0.3 / 0.35.
+- With structures, 10 / 14 / 30 levels: deriving `Repr` 0.4 / 0.5 / 0.6, `BEq` 0.3 / 0.4 / 0.5, `Inhabited` 0.3 / 0.3 / 0.4, a codec as a named function 0.3 / 0.4 / 0.5, build, swap, `Array.map`, `Option` and a proof by `rfl` 0.3 / 0.3 / 0.35. A codec as an instance of a class does not end: the compiler puts instances in line. We emit named functions.
+- A function type behind a structure with two fields takes 0.2 / 0.2 / 0.3, but with one field 1.8 at 18 levels.
+- Not tried: the text that the translator emits for a whole program with such structures.
