@@ -3,7 +3,7 @@ id: T-P6-408
 title: "A case that does not end waits 5 s and then 30 s, at every case: five DRT mutants hold a complete run for hours, and a user whose function does not end waits as long"
 phase: P6
 lane: drt
-status: review
+status: in-progress
 owner: obj-O7
 claimed_at: 2026-12-27T15:01Z
 size: M
@@ -61,7 +61,7 @@ A case with no answer waits the limit (5 s) and is tried again on fresh processe
 4. The change of what a verdict means goes to the coordinator before the handoff.
 
 ## Acceptance criteria
-- [x] Tests, red before: an endless declaration costs a bounded number of full limits; its ending cases are compared; a case that is only slow keeps its verdict; the report counts what was cut short
+- [ ] Tests, red before: an endless declaration costs a bounded number of full limits; its ending cases are compared; a case that is only slow keeps its verdict; the report counts what was cut short
 - [x] The five mutants measured before and after, the whole run by calculation
 - [x] `.reports/tsl/drt/pr.json` as step 80 writes it is byte-identical
 - [x] Hand-applied mutants of each new branch are killed
@@ -106,3 +106,18 @@ A case with no answer waits the limit (5 s) and is tried again on fresh processe
   2. An Effect function has the same limits by the same code (`callEach`, `CaseBudget`); no row of its own cuts one.
 - Open: `tsrunner.ts` has three changed places (`TsCall.timeoutMs` may be a function; `armTimer` asks it; `send` leaves it out). T-P6-405 has no change in that file on its branch now.
 - Next: review `OracleProcess.judge` and the retry loop of `runFunction` first.
+
+### 2026-12-27T16:26Z · obj-O7-rev-408 · review → in-progress
+- Verdict on 4fc000a91: not yet. The plan is right and holds for plain functions; an Effect function breaks C1. Nothing was rebased or merged.
+- **Finding 1, a verdict that changes for a case that ends, with no confirmed endless case.** When Node has no answer for an Effect function that calls a port, its port calls are not known, so the script is empty and the model answers `unscripted`. `classifyEffect` makes that the divergence `unscripted`, which is not `timeSensitive`: no second try, no count in `cutShort`. `fixtures/apps/service-port.ts#activate` with processor time added on the Node side, limit 1 s:
+  | Node, ms for each case | Base fcc25970b | This branch |
+  | --- | --- | --- |
+  | 1500, 1500, 1500, 400, 0 | 3 false divergences | 4: the case of 400 ms, which ends within the full limit, is one |
+  | endless ×4, 0, 400 | 4 `unscripted` | 5 `unscripted`, `cutShort` absent |
+  The first column is an older fault of the same place. Tried: before the `unscripted` divergence, a Node `timeout` gives the kind `timeout/unscripted` (add it to `DivergenceKind` and to EL-COMP-009). Then 0 divergences and `cutShort: 2`, and the 89 tests of `endless-cases`, `effect-gate`, `run` and `mutation` pass. The change and the two rows, which are also the missing test of an Effect function: `/tmp/claude-1002/s/134881042551/scratchpad/rev/408/effect-timeout.patch` (remove its two `console.log`).
+- **Finding 2, the 60 s bound uses `Date.now()`.** A machine that is suspended, or whose clock is set, while a request is past its limit gives `stuck` at once: with the clock moved an hour ahead, a request that would have answered after 1.2 s was `{"k":"stuck","idleMs":60000}`. Use `performance.now()`.
+- **Finding 3, an oracle behind another program (`--oracle` with a wrapper script).** Its own process only waits, so an endless case is `stuck`: 60 s for each, never cut, and the run fails with "stopped, or waiting for the disk", where it was `div?`. Count the processes of its group, or say in `docs/cli.md` that the executable must be the oracle itself, and let the message name this cause.
+- **Rows that are missing.** 17 mutants, 12 live. Those that matter: the time is counted from the start of the process and not of the request (`base` 0; a long run would then cut every case); system time not counted; time in the queue counted as idle; no `/proc` (no limit at all); the Lean budget of an Effect function left out; confirmed cases of different verdicts added together; a crash cut; a shrunk input that is only slow shown as the minimum; `stuck` of an Effect run as `div?`. Less: the synchronising request with the short limit, used time counted as idle, the patience of the oracle in a second try.
+- **PIN NOT DECIDED: the gate passes.** `pinHolds` reads only `rises` and `stale`, and `div?` is exempt. So a case that would be outside for a held reason after more than 0.5 s, and is cut, is no rise: exit 0, with that line and the warning. The committed pin has no such case, so making step 80 fail when a declaration has more cut cases than its pin costs nothing today. For the coordinator to decide.
+- Judged right: the retry loop for plain functions (a short first limit is always followed by 30 s until three are confirmed); several threads, a process that sleeps, one that ends just at the limit; `stuck` is `harness`, for a mutant `error`, which no later run keeps; the shrink (what is shown had no end within 30 s). `--profile pr` with `--jobs` 1, 2 and 4 side by side at a load of about 50: the bytes of `pr.json`, three times. The oracle starts in about 40 ms, so 0.5 s has room for it.
+- Next: obj-O7 repairs 1 to 3 with rows; then only that difference is read.
