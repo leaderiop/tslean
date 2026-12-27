@@ -48,8 +48,8 @@ const DAILY = "daily.json"
  * T-P6-114). A new store of answers for the tests gets its switch here.
  */
 export const FRESH_TESTS = { TSL_TEST_FRESH: "1", TSL_LEAN_PROBE_CACHE: "off" }
-/** A test file that takes this many MiB, and twice as many as the last time, is named (T-P6-444). */
-const GROWN_FROM = 1024
+/** Does a test file that took `now` MiB, and `before` the last time (or undefined), have to be named (T-P6-444)? */
+export const hasGrown = (now, before) => now >= 1024 && before !== undefined && now >= 2 * before
 
 /** A record without a key also names the inputs that its reason was found with. */
 export const withInputs = (record, keyOf) => (record.none === null ? record : { ...record, inputs: keyOf(record) })
@@ -272,8 +272,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     if (Date.now() - keptAt > KEEP_MS) keep()
     alone.set(file, record.counts)
     const before = readRecords(directory, file).filter(({ memory }) => memory !== undefined).sort((a, b) => b.endedAt - a.endedAt)[0]?.memory
-    if (record.memory >= GROWN_FROM && before !== undefined && record.memory >= 2 * before) log(`test-reuse: MEMORY: ${file} took ${record.memory} MiB at its peak, ${before} MiB the last time`)
-    line(file, record.counts, `${Math.round(record.ms)}ms alone, ${record.memory} MiB${record.none === null ? "" : `, no key: ${record.none}`}`)
+    if (hasGrown(record.memory, before)) log(`test-reuse: MEMORY: ${file} took ${record.memory} MiB at its peak, ${before} MiB the last time`)
+    line(file, record.counts, `${Math.round(record.ms)}ms alone${record.memory === undefined ? "" : `, ${record.memory} MiB`}${record.none === null ? "" : `, no key: ${record.none}`}`)
   }
   // The longest first, so that none is left running at the end.
   todo.sort((a, b) => (a.ms === b.ms ? 0 : b.ms - a.ms))

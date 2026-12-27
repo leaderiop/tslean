@@ -65,16 +65,22 @@ export function memoryOfTree(pid) {
 export function watchTree(pid, { limit = Infinity, over = () => {}, everyMs = 500 } = {}) {
   let peak = 0
   let told = false
+  let wait = Math.min(50, everyMs) // a short run has ended before the first half second
+  let timer
+  const next = () => {
+    timer = setTimeout(look, wait).unref()
+    wait = Math.min(2 * wait, everyMs)
+  }
   const look = () => {
     peak = Math.max(peak, memoryOfTree(pid))
+    next()
     if (peak <= limit || told) return
     told = true
     over(peak)
   }
-  const timer = setInterval(look, everyMs)
-  timer.unref()
+  next()
   return () => {
-    clearInterval(timer)
+    clearTimeout(timer)
     return peak
   }
 }
@@ -96,13 +102,14 @@ export function scoped(limit) {
   return { unit, words: ["systemd-run", ...start, `--unit=${unit}`, "-p", `MemoryMax=${max}`, "-p", `MemorySwapMax=${swap}`, "-p", "OOMPolicy=kill", "--", "sh", "-c", 'unset INVOCATION_ID; exec "$@"', "sh"] }
 }
 
-/** The peak in GiB of a scope that the kernel ended for its memory, else null. `killed`: its command died of SIGKILL, so systemd may still be writing it down. */
+/** `{ peak }` in GiB of a scope that the kernel ended for its memory, `peak` null when systemd does not know it; else null. `killed`: its command died of SIGKILL, so systemd may still be writing it down. */
 export async function diedOfMemory(unit, killed) {
   for (let left = killed ? 100 : 1; left > 0; left--) {
     const said = systemctl("show", unit, "-p", "Result", "-p", "MemoryPeak").stdout ?? ""
     if (/^Result=oom-kill$/m.test(said)) {
       systemctl("reset-failed", unit)
-      return Number(/^MemoryPeak=(\d+)$/m.exec(said)?.[1] ?? 0) / GIB
+      const peak = /^MemoryPeak=(\d+)$/m.exec(said)?.[1]
+      return { peak: peak === undefined ? null : Number(peak) / GIB }
     }
     if (left > 1) await new Promise((resolve) => setTimeout(resolve, 100))
   }

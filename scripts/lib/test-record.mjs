@@ -585,7 +585,7 @@ const finished = (command, args, options) =>
   })
 
 /**
- * Runs `file` once alone in `root` and returns `{ green, counts, retried, ms, memory, log, own, output }`, `memory` the peak in MiB. The run gets a folder of its own for
+ * Runs `file` once alone in `root` and returns `{ green, counts, retried, ms, memory, log, own, output }`, `memory` the peak in MiB, undefined when it was never read. The run gets a folder of its own for
  * temporary files and caches, empty: an answer from a cache would hide what it was made from. Only the recorded answers of
  * Lean are there (`packages/translate/test/support/lean-probe-cache.ts`): to find one, the run reads all it was made from,
  * and without them most of the time of a run is Lean. `wrap` puts a
@@ -617,7 +617,7 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     } catch {
       // The run ended before its last line: it is red.
     }
-    return { green: status === 0 && counts !== null, counts, retried, startedAt, ms: Date.now() - startedAt, memory: Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), own, output }
+    return { green: status === 0 && counts !== null, counts, retried, startedAt, ms: Date.now() - startedAt, memory: memory === 0 ? undefined : Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), own, output }
   } finally {
     rmSync(own, { recursive: true, force: true })
   }

@@ -159,7 +159,7 @@ describe("heavy.mjs --kind suite: reuse", () => {
     const parts = { first: "--project=!stress", stress: "--project=stress" }
     for (const [part, argument] of Object.entries(parts)) {
       expect(run("--part", part).stdout, part).toBe(SUMMARY)
-      expect(readFileSync(path.join(dir, "runs"), "utf8").trim().split("\n").at(-1)).toBe(`vitest run packages/front ${argument}`)
+      expect(readFileSync(path.join(dir, "runs"), "utf8").trim().split("\n").at(-1), "with what names its live files (T-P6-444)").toBe(`vitest run packages/front ${argument} --reporter=default --reporter=${path.resolve("scripts/lib/live-reporter.mjs")}`)
       const again = run("--part", part).stdout
       expect(again).toContain(`heavy: REUSED npx vitest run packages/front ${argument} → exit 0`)
     }

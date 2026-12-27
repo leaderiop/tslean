@@ -298,9 +298,9 @@ running.on("error", (error) => {
 if (running.pid !== undefined) {
   child = running
   const stopWatchdog = watchdog(running.pid)
-  let peak = null // of a run that died of its memory
+  let death = null // `{ peak }` of a run that died of its memory
   const stopWatch = scope !== null ? () => {} : watchTree(running.pid, { limit, over: (seen) => {
-    peak = seen
+    death = { peak: seen }
     killTree(running.pid)
   } })
   const stopUse = scope === null ? () => null : watchScope(running.pid, scope.unit)
@@ -311,10 +311,10 @@ if (running.pid !== undefined) {
     const use = stopUse()
     if (use !== null) console.error(`heavy: ${describeUse(use, limit)}`)
     else if (seen !== undefined) console.error(`heavy: its processes held at most ${seen.toFixed(1)} GiB of memory, limit ${limit}`)
-    if (scope !== null) peak = await diedOfMemory(scope.unit, signal === "SIGKILL" || status === 128 + os.constants.signals.SIGKILL)
-    if (peak !== null) {
+    if (scope !== null) death = await diedOfMemory(scope.unit, signal === "SIGKILL" || status === 128 + os.constants.signals.SIGKILL)
+    if (death !== null) {
       // Whatever the command said before: a part of it was ended.
-      console.error(`heavy: ${describeDeath({ limit, peak, live: liveFiles(live) })}`)
+      console.error(`heavy: ${describeDeath({ limit, peak: death.peak, live: liveFiles(live) })}`)
       if (suite !== null) keep(suite, startedAt, OUT_OF_MEMORY, output)
       slot.release()
       process.exit(OUT_OF_MEMORY)

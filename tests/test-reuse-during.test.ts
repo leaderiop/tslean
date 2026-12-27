@@ -81,7 +81,7 @@ describe.runIf(linux)("what a run leaves", () => {
     // The old program still says 7; the sources do not.
     put("lean/Say.lean", 'def main : IO Unit := IO.println "8"\n')
     expect((await start({ select })).alone.size).toBe(1)
-    expect(out).toContainEqual(expect.stringMatching(/alone, no key: read a build of Lean that is not made from the sources$/))
+    expect(out).toContainEqual(expect.stringMatching(/alone, \d+ MiB, no key: read a build of Lean that is not made from the sources$/))
     build()
     const after = await start({ select })
     expect(after.reused.size).toBe(0)

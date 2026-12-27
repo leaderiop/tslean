@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
-import { readRecord, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
+import { readRecord, readRecords, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
 import { DAILY_MS, dailyReason, isOfMain, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
@@ -23,8 +23,9 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const first = git("rev-parse", "HEAD")
     const one = await start()
     expect(shape(one)).toEqual({ vitest: [], reused: [], alone: ALL })
-    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ ✓ \\|unit\\| ${LEAF} \\(1 tests\\) \\d+ms alone$`)))
-    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ ✓ \\|unit\\| ${GIT} \\(1 tests\\) \\d+ms alone, no key: asks git about this repository$`)))
+    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ ✓ \\|unit\\| ${LEAF} \\(1 tests\\) \\d+ms alone, [1-9]\\d+ MiB$`)))
+    expect(readRecords(store, LEAF)[0]?.memory, "MiB, kept with the record").toBeGreaterThan(20)
+    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ ✓ \\|unit\\| ${GIT} \\(1 tests\\) \\d+ms alone, [1-9]\\d+ MiB, no key: asks git about this repository$`)))
     put("packages/q/src/new.ts", "export {}\n")
     commit("2")
     const two = await start()

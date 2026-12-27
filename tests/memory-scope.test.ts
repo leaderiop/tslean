@@ -4,6 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { describeDeath, liveFiles, memoryOfTree, noteLive, reportsLive, scoped, watchTree } from "../scripts/lib/memory-scope.mjs"
+import { hasGrown } from "../scripts/lib/test-reuse.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
 
 useCompileCache()
@@ -158,6 +159,9 @@ describe("scripts/lib/memory-scope.mjs", () => {
     expect(liveFiles(path.join(dir, "none"))).toEqual([])
     expect(describeDeath({ limit: 16, peak: null, live: ["a", "b"] })).toBe("RED, ended for its memory: the limit is 16 GiB. Live test files: a, b. Nothing of this run counts as green.")
     expect(describeDeath({ limit: 16, peak: 3, live: [] })).toMatch(/^RED, ended for the memory of the machine, not for its own: the limit is 16 GiB, its peak was 3\.0 GiB\./)
+  })
+  it("names a test file that takes a gigabyte and twice what it took", () => {
+    expect([hasGrown(1024, 512), hasGrown(1024, 513), hasGrown(1023, 100), hasGrown(9000, undefined)]).toEqual([true, false, false, false])
   })
   it.each<[string, string[], number]>([
     ["npx vitest", ["npx", "vitest", "run", "packages/front"], 2],
