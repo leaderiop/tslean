@@ -76,6 +76,7 @@ describe("front src memos are scoped to one extraction (T-P2-144)", () => {
     "specs.ts signalHolds": "a hold count released at the end of every spec pass",
     "specs.ts signalCleanupInstalled": "set and cleared within one spec pass (holdSignalCleanup / releaseSignalCleanup)",
     "tsapi.ts nativeReadProbe": "a test seam, undefined in production",
+    "tsapi.ts checkerStart": "a test seam, undefined in production (T-P6-383)",
     "tsapi.ts panics": "read only as a difference around one query (certain)",
     "tsapi.ts lastPanicQuery": "written by the panic it names, read by the same query",
     "tsapi.ts infinitePanics": "read only as a difference around one query (certain)",
