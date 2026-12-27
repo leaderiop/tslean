@@ -3,9 +3,9 @@ id: T-P6-386
 title: "A literal with an empty list as the argument of `push`, `unshift` or `Map.set` is refused TSL-E305"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-27T15:36Z
 size: S
 priority: normal
 depends_on: [T-P6-263]
@@ -17,10 +17,14 @@ touches:
   - "packages/translate/test/fixtures/empty-list-as-an-argument/**"
   - "fixtures/README.md"
   - ".reports/tsl/census/generality/**"
+  - "spec/README.md"
+  - "spec/components/007-ownership-tier1.md"
+  - "vitest.config.ts"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-445
 ---
 
 # T-P6-386 — a literal with an empty list given to a built-in

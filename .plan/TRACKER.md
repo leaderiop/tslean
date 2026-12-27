@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 198 |
-| `claimed` | 28 |
+| `todo` | 196 |
+| `claimed` | 30 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
@@ -859,7 +859,7 @@ Sizes: S = 419, M = 371, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-383](phases/P6-generality/tasks/T-P6-383-sweeps-open-a-program-once.md) | The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once | front | M |  | T-P6-376 |  | `done` | obj-O7 |
 | [T-P6-384](phases/P6-generality/tasks/T-P6-384-false-non-null-reached-by-a-literal.md) | The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws | front | S | ★ | T-P6-360, T-P6-361 |  | `claimed` | obj-O1 |
 | [T-P6-385](phases/P6-generality/tasks/T-P6-385-gate-of-the-recorded-tsir.md) | The gate before a merge is one command | process | M | ★ | T-P6-363, T-P6-376 |  | `claimed` | obj-O3 |
-| [T-P6-386](phases/P6-generality/tasks/T-P6-386-empty-list-as-an-argument.md) | A literal with an empty list as the argument of `push`, `unshift` or `Map.set` is refused TSL-E305 | front | S |  | T-P6-263 |  | `todo` | — |
+| [T-P6-386](phases/P6-generality/tasks/T-P6-386-empty-list-as-an-argument.md) | A literal with an empty list as the argument of `push`, `unshift` or `Map.set` is refused TSL-E305 | front | S |  | T-P6-263 |  | `claimed` | obj-O5 |
 | [T-P6-387](phases/P6-generality/tasks/T-P6-387-paths-base-in-the-content-hash.md) | The content hash of a program with `paths` depends on where the checkout is | front | S |  | T-P6-326 |  | `todo` | — |
 | [T-P6-388](phases/P6-generality/tasks/T-P6-388-claimed-tags-once.md) | `claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end | translate | S | ★ | T-P6-360 |  | `done` | obj-O7 |
 | [T-P6-389](phases/P6-generality/tasks/T-P6-389-checker-memory-setting.md) | Start the TypeScript checker with a setting that spends less processor time on memory cleaning | front | S | ★ | T-P6-326 |  | `done` | wf201-impl-T-P6-389 |
@@ -869,7 +869,7 @@ Sizes: S = 419, M = 371, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-393](phases/P6-generality/tasks/T-P6-393-checker-stays-open.md) | Tests that open the same program many times keep one checker open | front | L | ★ | T-P6-389 |  | `done` | obj-O7 |
 | [T-P6-394](phases/P6-generality/tasks/T-P6-394-json-parse-in-a-carrying-try.md) | `JSON.parse` in a `try` that carries a local is emitted, and Lean rejects the project | translate | S |  | — |  | `todo` | — |
 | [T-P6-395](phases/P6-generality/tasks/T-P6-395-instance-with-to-json.md) | `JSON.stringify` of a class instance held at a plain type ignores its `toJSON`: a false equality is proved | front | S | ★ | T-P6-277 |  | `todo` | — |
-| [T-P6-396](phases/P6-generality/tasks/T-P6-396-map-of-converted-values.md) | `new Map<K, V>(entries)` and `new Map<K, V>(m)` whose values are records of another declaration than `V` are refused TSL-E205, where the same flow converts elsewhere | translate | S |  | T-P6-277 |  | `todo` | — |
+| [T-P6-396](phases/P6-generality/tasks/T-P6-396-map-of-converted-values.md) | `new Map<K, V>(entries)` and `new Map<K, V>(m)` whose values are records of another declaration than `V` are refused TSL-E205, where the same flow converts elsewhere | translate | S |  | T-P6-277 |  | `claimed` | obj-O5 |
 | [T-P6-397](phases/P6-generality/tasks/T-P6-397-recorded-tsir-last-batch.md) | Move translator tests onto recorded TSIR, the files other tasks held | translate | M | ★ | T-P6-293, T-P6-368, T-P6-370, T-P6-390 |  | `todo` | — |
 | [T-P6-398](phases/P6-generality/tasks/T-P6-398-tag-of-the-target.md) | The union a value goes to decides its tag: a member with the tags of two unions is refused TSL-E500, and a union told apart by another property TSL-E512 | translate | M |  | T-P6-41, T-P6-164 |  | `claimed` | obj-O5 |
 | [T-P6-399](phases/P6-generality/tasks/T-P6-399-every-test-is-a-boolean.md) | A test that is not a boolean is emitted raw in a conditional spread (`...(x.o ? { b: x.o } : {})`), and Lean rejects the module | translate | S |  | T-P6-274 |  | `done` | obj-O6 |

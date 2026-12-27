@@ -3,9 +3,9 @@ id: T-P6-396
 title: "`new Map<K, V>(entries)` and `new Map<K, V>(m)` whose values are records of another declaration than `V` are refused TSL-E205, where the same flow converts elsewhere"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-27T15:36Z
 size: S
 priority: normal
 depends_on: [T-P6-277]
@@ -17,10 +17,16 @@ touches:
   - "packages/translate/test/map-of-converted-values.test.ts"
   - "packages/translate/test/fixtures/map-of-converted-values/**"
   - "fixtures/README.md"
+  - "packages/tsir/src/builtins/flow-facts.ts"
+  - "packages/tsir/test/builtins-flow-facts.test.ts"
+  - "spec/README.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "vitest.config.ts"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-446
 ---
 
 # T-P6-396 — a map built from values of another record

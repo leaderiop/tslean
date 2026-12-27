@@ -143,6 +143,7 @@ Cases:
 - T-P6-347 — A field that both sides of a conditional spread give does not count as set after an earlier spread (`{ ...o, ...(x ? { ok: x } : { ok: false }) }`, TSL-E305)
 - T-P6-349 — An unnamed union whose variants are some of a named union's is the named one in its module and its own type in another: Lean rejects the caller
 - T-P6-386 — A literal with an empty list as the argument of `push`, `unshift` or `Map.set` is refused TSL-E305
+- T-P6-396 — `new Map<K, V>(entries)` and `new Map<K, V>(m)` whose values are records of another declaration than `V` are refused TSL-E205
 - T-P6-398 — The union a value goes to decides its tag: a member with the tags of two unions is refused TSL-E500, and a union told apart by another property TSL-E512
 - T-P6-406 — `Object.freeze` of a literal that holds a list, a `Map` or a `Date` is refused TSL-E305
 
