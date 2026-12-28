@@ -505,13 +505,18 @@ function notBuiltError(error: ProjectError, diagnostic: TypeScriptDiagnostic, no
   }
 }
 
+/** Is there a file at `path`, and not a folder? */
+function isFile(path: string): boolean {
+  return existsSync(path) && !existsSync(`${path}/`)
+}
+
 /** TSL-E003 at the tsconfig (T-P6-553): it lists a file without an ending (`"files": ["b"]`), the file is there, and TypeScript finds
  * none that it can take for it (`b.ts`, `b.tsx`, `b.d.ts`, and `b.js`, `b.jsx` with `allowJs`). TypeScript 7.0.2 then reads the file
  * itself, does not know its language, and ends with a stack (microsoft/typescript-go#4609): it is not asked. */
 function unendedFileError(tsconfig: string, repoRoot: string, config: ParsedConfig | undefined): ProjectError | undefined {
   const allowsJavaScript = config?.options.allowJs ?? config?.options.checkJs
   const endings = [".ts", ".tsx", ".d.ts", ...(allowsJavaScript === true ? [".js", ".jsx"] : [])]
-  const file = config?.fileNames.find((name) => !basename(name).includes(".") && existsSync(name) && !existsSync(`${name}/`) && !endings.some((ending) => existsSync(name + ending)))
+  const file = config?.fileNames.find((name) => !basename(name).includes(".") && isFile(name) && !endings.some((ending) => isFile(name + ending)))
   if (file === undefined) return undefined
   return {
     code: "TSL-E003",

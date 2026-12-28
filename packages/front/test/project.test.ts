@@ -100,7 +100,7 @@ describe("TypeScript project loader", () => {
       const { repoRoot, tsconfig } = temporaryProject("export const a = 1\n", {})
       const compilerOptions = { strict: true, noEmit: true, types: [], module: "esnext", moduleResolution: "bundler", ...options }
       writeFileSync(tsconfig, programConfig({ compilerOptions, ...config }))
-      for (const [name, text] of Object.entries(files)) writeFileSync(`${repoRoot}/${name}`, text)
+      for (const [name, text] of Object.entries(files)) name.endsWith("/") ? mkdirSync(`${repoRoot}/${name}`) : writeFileSync(`${repoRoot}/${name}`, text)
       const short = (name: string) => name.slice(repoRoot.length + 1)
       try {
         return withProject({ repoRoot, tsconfig: "tsconfig.json" }, (loaded) => ({
@@ -121,6 +121,7 @@ describe("TypeScript project loader", () => {
       expect(opened({ b: SOURCE }, undefined, { allowJs: true })).toBe(refusal)
       // Files beside it that TypeScript does not take for it.
       expect(opened({ b: SOURCE, "b.mts": SOURCE, "b.js": SOURCE, "b.json": "{}" })).toBe(refusal)
+      expect(opened({ b: SOURCE, "b.ts/": "", "b.d.ts/": "" })).toBe(refusal)
       expect(opened({ b: SOURCE, "src/b": SOURCE }, { files: ["src/input.ts", "src/b"] })).toBe("TSL-E003 tsconfig.json: src/b")
     })
 
