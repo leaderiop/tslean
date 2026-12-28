@@ -66,3 +66,14 @@ The reason in the report is "solver returned unknown: out of memory". The verdic
 
 **Not covered:** a script of 2,000,000 lines ends in "memory access out of bounds". It is a "solver error" as before; the instance is dropped and the next check is answered.
 Not run: whole suites of the other packages.
+
+### 2026-12-28T06:53Z · obj-O1-rev-262 · review
+- Result: approved at eec2284a0, except for my repair 58f470fb1 on `tsl/T-P6-475-review`, which somebody else reads. Status stays `review` until then.
+- Repaired, two rows, both red before:
+  1. Z3 can meet the second limit inside a search and answer "unknown" with "out of memory" in its reason only, without an error code. The instance was then used again and the reason was lost. Seen with the limits as they are: a sequence of 200 known elements.
+  2. A thread that ended when no check ran made the next check "unknown". The instance is now dropped at once.
+- Checked: 8 scripts, 7 of a known answer, under ten pairs of limits: no wrong answer, and the two checks after each were right. 60 checks at once, 36 of which fill 200 MB: all 60 right, 63 s, 789 MB at most; 12 more in a row leave 180 MB. The real 2 GiB, with both limits off: unknown after 14 s, and the two checks that waited were right.
+- What is lost: that sequence of 200 elements was `sat` after 47 s and 1.7 GB, and is unknown now. Limits of 1,024 and 1,536 MB, or 1,536 and 1,792, lose it too; only 1,792 without the first limit finds it. No check of `analyze` was lost: six functions with strings and lists at depth 3, 10 and 24, up to 60 s each, and none reached a limit. The 3,074 recorded scripts are the author's count.
+- Not repaired: at the first limit Z3 sometimes says only "canceled" or "unknown"; the report then says "timeout … or undecided", without the memory.
+- Report: with limits set very low all six functions are unknown, "solver returned unknown: out of memory", none is BOUNDED. The exit code is 0, as `analyze` has it for every report, also with REFUTED.
+- On 58f470fb1: `packages/smt` 375 passed; `guards` 329, `source-readers` 135, `static-steps` all 17 steps ok.
