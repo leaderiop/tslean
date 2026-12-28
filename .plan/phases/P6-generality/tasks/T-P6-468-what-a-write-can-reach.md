@@ -32,6 +32,7 @@ touches:
   - "spec/components/005-tsir-v0.md"
   - "spec/README.md"
   - "spec/changes/CCR-EL-495.md"
+  - "packages/front/test/support/lower-panic-sweep.ts"
 kpis: [TSL-C3, TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
