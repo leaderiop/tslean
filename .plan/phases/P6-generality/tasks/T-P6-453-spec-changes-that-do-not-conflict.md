@@ -3,7 +3,7 @@ id: T-P6-453
 title: "Independent spec changes conflict because each writes the next revision number and a row at the same place: one file per change record and per fixture row, numbers and order made by the landing"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-rev-409
 claimed_at: 2026-12-28T00:19Z
 size: M
@@ -149,7 +149,7 @@ Directly after today's landing (heads before 14:00, merge about 16:10), before t
 - [x] The conflicts of part 1 are made again with the new form: 212 are gone, or the difference is explained
 - [x] `check-ccr` refuses an unregistered id, a record without a document and a history row in a header; hand mutants
 - [x] `tests/check-plan.test.ts` before and after the text of PROTOCOL
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -173,6 +173,15 @@ Directly after today's landing (heads before 14:00, merge about 16:10), before t
 - After the first look of ab8aa09ce4c03d8c2: `--proof` refuses a line that the branch took out and the rebase brought back, unless `main` added copies of it; the 17 whole branches stay green. A task whose change was taken back lands again only with a record of its own (`CCR-EL-NNN.2.md`): `--check` refuses the branch without it, and PROTOCOL §9.2 rule 5 says so. A history row that an old rebase left twice is written once.
 - Known limit, also said in the script: the proof compares which lines a document has, not their place, so a line that moved, or is there once where it was twice, is not seen.
 - Open: a revision number that is cited in prose stays as it is; nobody gives those numbers any more.
+
+### 2026-12-28T02:07Z · obj-O7-rev-421 · review → done, approved at 17482a814; the landing is the author's, after landing 3
+- **First look, 653ba8658: two repairs asked for, both made in eb1da5009 and tried again by me.** `--proof` did not see a sentence that the branch had removed and that came back in the rebase; now it is red, and the clean branch is not. A change that landed again after its revert stayed marked as taken back; now `--check` refuses the branch until it has `CCR-EL-nnn.2.md`.
+- **A real branch**, T-P6-412, 421 and 432 (33 commits), through `--take`, `git rebase` and `--proof`: no conflict, 12 rows in 3 records, nothing missing. A script of my own, which shares no code with this one, finds each row in a record and no other line lost.
+- **The move**: the comparison is exact, 995 rows of 33 documents. It is made again on the day of the landing and compared again then.
+- **Also tried**: a document renamed on the branch (refused, nothing changed), a history row that a rebase had doubled, a line at another place (not seen, and the header of `proof` says so). `.harness/`: only the rule is gone.
+- **Run by me**: `tests/spec-changes.test.ts` and `tests/with-main-lock.test.ts` on 653ba8658, 74 passed; the checks of registries, links, CCRs, subset rules and examples. **Not run by me**: the gate, and the tests after the repairs (50 and 367 passed, by the author's account).
+- **Known**: the check of a second landing has no test row for a change from before the records.
+- `pnpm check` is deferred to the sentinel (PROTOCOL §9.2).
 
 ## Decisions and design as built (2026-12-28)
 
