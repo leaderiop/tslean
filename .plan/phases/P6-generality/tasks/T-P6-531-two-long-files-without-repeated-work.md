@@ -23,6 +23,7 @@ touches:
   - "scripts/check-report-claims.mjs"
   - "scripts/check-steps/89-unsound-programs.mjs"
   - "scripts/check-steps/90-report-claims.mjs"
+  - "tests/step-record.test.ts"
 kpis: []
 adrs: []
 evidence: []
