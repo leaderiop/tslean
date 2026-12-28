@@ -3,7 +3,7 @@ id: T-P6-577
 title: "A row about the reuse has the reuse in the daily check too"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-28T23:50Z
 size: S
@@ -38,3 +38,8 @@ Red in the check of 9c71f40be: "opens every program in the kept process", [0, 0]
 ### 2026-12-29T00:10Z · obj-O3-375 · ready for review
 - One line: the block that uses `shareChecker` sets the variable back in a `beforeAll` of its own, before the one of `shareChecker`. The numbers of the row are the same.
 - On 9c71f40be: with `TSL_TEST_FRESH=1` 1 of 25 red before ([0, 0], also with the row alone) and 25 of 25 green after; without it 25 of 25 before and after.
+
+### 2026-12-28T23:52Z · obj-O1-a091 · review → done
+- **Read 6e8493ed4: right.** `shareChecker` asks in a `beforeAll`, and the new one stands before it; the `afterEach` of the file takes the variable back after the first row, when the shared process is there already. Only this block uses `shareChecker` while it counts processes.
+- **Run by me on 6e8493ed4:** the file with `TSL_TEST_FRESH=1` 25 of 25, and without it 25 of 25. The red before it is the author's.
+- `git diff --stat 9c71f40be 1dc88449e` names files of `.plan` only.
