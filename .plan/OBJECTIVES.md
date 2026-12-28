@@ -108,6 +108,7 @@ Cases:
 - T-P6-437 — the gate rebases over new code of main by itself, judges again and merges
 - T-P6-436 — the tracer does not look again at a call it has recorded
 - T-P6-452 — a process that a test leaves behind is ended and named
+- T-P6-453 — independent changes of `spec/` and new fixtures do not conflict
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `node scripts/record-tsir.mjs <test file>` left a recording at the old TSIR version in place (`record-narrowing-once`, tsir/0.18 after the rebase over tsir/0.19); only `--check` reported it, and it was made again after the file had been deleted by hand. It should record again what `--check` calls stale.
