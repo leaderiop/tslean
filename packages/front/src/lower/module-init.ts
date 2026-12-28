@@ -1128,10 +1128,11 @@ class ModuleInitAnalysis {
     return name !== undefined && this.rootOf(strip((node as unknown as { readonly expression: Node }).expression)) === "globalThis" ? rootCalled(name) : undefined
   }
 
-  /** `node` is no root, or a root in a form that is known in full (T-P6-457): only tested, which hands on nothing;
-   * called or extended, for `Object`; what a reader takes such a member out of, by a written name (`memberByName`); or with a member of a written name that the catalogue knows ({@link isKnownMember}), read there or taken by a
-   * pattern. Every other appearance (another name, a computed member, an argument, a spread) can write anything. The list is of what
-   * is harmless, so a way to write it that nobody thought of is refused. */
+  /** `node` is no root, or a root in a form that is known in full (T-P6-457): only tested, which hands on nothing; called or extended,
+   * for `Object`; what a reader takes such a member out of, by a written name (`memberByName`); or with a member of a written name that
+   * the catalogue knows ({@link isKnownMember}), read there or taken by a pattern. Every other appearance (another name, a computed
+   * member, an argument, a spread) can write anything. The list is of what is harmless, so a way to write it that nobody thought of is
+   * refused. */
   private isRecognised(node: Node): boolean {
     const root = this.rootOf(node)
     if (root === undefined) return true
