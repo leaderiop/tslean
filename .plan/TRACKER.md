@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 190 |
-| `claimed` | 46 |
+| `claimed` | 45 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 14 |
-| `done` | 715 |
+| `review` | 12 |
+| `done` | 718 |
 | `dropped` | 24 |
 | **total** | **1004** |
 
@@ -926,7 +926,7 @@ Sizes: S = 446, M = 405, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-450](phases/P6-generality/tasks/T-P6-450-tuples-as-structures.md) | A tuple type that many paths lead through is a product in Lean, whose compiler writes it out: a chain of 18 levels takes seconds and one of 30 does not end | translate | L |  | T-P6-382, T-P6-412, T-P6-413, T-P6-426, T-P6-448 |  | `todo` | — |
 | [T-P6-451](phases/P6-generality/tasks/T-P6-451-a-field-name-read-as-ours.md) | A record field named `l` is taken for the left operand of `??`: `{ ...x, l: null }` at `l?: string` is proven `undefined`, and Node has `null` | front | S | ★ | — |  | `done` | obj-O1-rev-430 |
 | [T-P6-452](phases/P6-generality/tasks/T-P6-452-processes-left-behind-by-a-test.md) | A test file that leaves a process alive holds its traced run for ever, and nothing names it: the run ends what is left, is red, and names the file and each process | process | M |  | T-P6-444 |  | `claimed` | obj-O3-375 |
-| [T-P6-453](phases/P6-generality/tasks/T-P6-453-spec-changes-that-do-not-conflict.md) | Independent spec changes conflict because each writes the next revision number and a row at the same place: one file per change record and per fixture row, numbers and order made by the landing | process | M |  | — |  | `claimed` | obj-O3-rev-409 |
+| [T-P6-453](phases/P6-generality/tasks/T-P6-453-spec-changes-that-do-not-conflict.md) | Independent spec changes conflict because each writes the next revision number and a row at the same place: one file per change record and per fixture row, numbers and order made by the landing | process | M |  | — |  | `done` | obj-O3-rev-409 |
 | [T-P6-454](phases/P6-generality/tasks/T-P6-454-assumptions-hidden-in-a-statement.md) | The report leaves out an assumption on an external when the statement holds it in a definition, in the type of an input or in its conclusion, or calls it a premise | translate | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-455](phases/P6-generality/tasks/T-P6-455-a-class-reached-by-a-computed-key.md) | A method is replaced through a key the code computes, and the read stays proven: `h[k][c].make = () => 2` with `k` = "__proto__" and `c` = "constructor" at run time | front | S | ★ | T-P6-321 |  | `done` | obj-O6 |
 | [T-P6-456](phases/P6-generality/tasks/T-P6-456-one-file-for-each-fixture-row.md) | The rows of fixtures/README.md become one file for each fixture, so that two branches with new fixtures do not conflict | process | S |  | T-P6-439, T-P6-453 |  | `claimed` | obj-O3-rev-409 |
@@ -943,12 +943,12 @@ Sizes: S = 446, M = 405, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-467](phases/P6-generality/tasks/T-P6-467-a-constant-handed-to-a-library.md) | An object that the program hands to a package, or to something under `declare`, is handed to code nobody knows: the package may hold a function of the program and run it on the object | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `claimed` | obj-O1 |
 | [T-P6-468](phases/P6-generality/tasks/T-P6-468-what-a-write-can-reach.md) | One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero` | front | M | ★ | T-P6-455, T-P6-457, T-P6-466 |  | `review` | obj-O1 |
 | [T-P6-469](phases/P6-generality/tasks/T-P6-469-what-a-statement-does-not-show.md) | A reader of the report sees what a PROVEN does not cover: a caller that passes other values than the declared types, a function that Node never confirmed, and an instance of the proof library that the statement does not show | process | M |  | T-P6-465 |  | `claimed` | obj-O9 |
-| [T-P6-470](phases/P6-generality/tasks/T-P6-470-the-solver-keeps-its-memory.md) | `analyze` takes 8 GB for 100 small functions: the memory of a retired solver is never given back | smt | S | ★ | — |  | `review` | obj-O7 |
+| [T-P6-470](phases/P6-generality/tasks/T-P6-470-the-solver-keeps-its-memory.md) | `analyze` takes 8 GB for 100 small functions: the memory of a retired solver is never given back | smt | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-471](phases/P6-generality/tasks/T-P6-471-stacked-branches-land-together.md) | One gate for several branches takes a branch that stands on another of them for a conflict as soon as main has moved, and then judges the rest for an hour | process | S | ★ | T-P6-443 |  | `done` | obj-O3-375 |
 | [T-P6-472](phases/P6-generality/tasks/T-P6-472-the-build-of-a-proof-library-is-shut-off.md) | The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find | process | L | ★ | T-P6-465 |  | `claimed` | obj-O1 |
 | [T-P6-473](phases/P6-generality/tasks/T-P6-473-a-name-that-looks-like-another.md) | A name or a text in a printed statement that looks like another one shows which characters it has | process | S |  | T-P6-469 |  | `todo` | — |
 | [T-P6-474](phases/P6-generality/tasks/T-P6-474-compiled-files-are-read-behind-a-wall.md) | The compiled files of a proof library are read behind a wall: Lean trusts the pointers in an `.olean`, so a made file can steer the program that says what is proved | process | L | ★ | T-P6-472 |  | `todo` | — |
-| [T-P6-475](phases/P6-generality/tasks/T-P6-475-a-check-that-fills-the-memory-is-unknown.md) | A check that fills the memory of the solver ends the whole program: it is unknown, and the rest goes on | smt | S |  | T-P6-470 |  | `review` | obj-O7 |
+| [T-P6-475](phases/P6-generality/tasks/T-P6-475-a-check-that-fills-the-memory-is-unknown.md) | A check that fills the memory of the solver ends the whole program: it is unknown, and the rest goes on | smt | S |  | T-P6-470 |  | `done` | obj-O7 |
 | [T-P6-476](phases/P6-generality/tasks/T-P6-476-a-chain-of-types-needs-no-stack.md) | A long chain of types that name each other ends in a stack overflow, or in 4 GB of comments | translate | M |  | T-P6-435 |  | `claimed` | obj-O7 |
 | [T-P6-477](phases/P6-generality/tasks/T-P6-477-small-programs-share-the-library.md) | Every small program of a test pays for the check of TypeScript's own library, and for a checker process of its own | front | M | ★ | T-P6-393 |  | `claimed` | obj-O3-375 |
 | [T-P6-478](phases/P6-generality/tasks/T-P6-478-facts-of-the-front-end-apart.md) | A fact that only the front end reads makes the tests of every other package run again | front | M | ★ | — |  | `todo` | — |
