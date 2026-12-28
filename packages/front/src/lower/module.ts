@@ -26,7 +26,7 @@ import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, modelIdForOrigin, type LibraryRegistry } from "../registry/index.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
-import { checkpointTypeMap, collectTypeDecls, collectedType, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isOfAnotherModule, isRecordClassRefusal, mapType, recordClassShape, refusedTypes, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type ConditionalInstantiation, type TypeMapContext, restListOf } from "../types.ts"
+import { checkpointTypeMap, collectTypeDecls, collectedType, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isOfAnotherModule, isRecordClassRefusal, mapType, recordClassShape, topLevelOf, refusedTypes, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type ConditionalInstantiation, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding, type MonoInstance } from "../mono.ts"
 import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown-uses.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, freshSynthesizedLocal, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
@@ -479,14 +479,7 @@ function closeOverRefusedDependencies(
   refusals: ReadonlyMap<string, Diagnostic> = new Map(),
   named: NamedTypes = new Map(),
 ): readonly TsirModule[] {
-  // An id can have several rows until `oneRowPerDeclaration`: the first one says why, the first one not refused is refused.
-  const rows = new Map<string, number[]>()
-  outcomes.forEach(({ decl }, i) => {
-    const known = rows.get(decl)
-    if (known === undefined) rows.set(decl, [i])
-    else known.push(i)
-  })
-  const refusable = (decl: string): number | undefined => rows.get(decl)?.find((i) => outcomes[i]!.status !== "refused")
+  const rows = new Map(outcomes.map(({ decl }, i) => [decl as string, i] as const))
   const declared = new Set<string>(modules.flatMap((module) => module.types.map((type) => type.id)))
   const missing = missingTypes(modules, lowered)
   const isLost = (id: string): boolean => taken.has(id) || missing(id) || (rows.has(id) && !declared.has(id))
@@ -507,8 +500,7 @@ function closeOverRefusedDependencies(
     }
   }
   const reason = (id: string): string => {
-    const first = rows.get(id)?.[0]
-    const row = first === undefined ? undefined : outcomes[first]
+    const row = outcomes[rows.get(id) ?? -1]
     const codes = row?.status === "refused" ? row.codes : []
     const refusal = refusals.get(id)
     if (row?.status === "typeOnly" && id.startsWith("v:")) return "is a Schema or service declaration, which has no value in the program"
@@ -572,7 +564,7 @@ function closeOverRefusedDependencies(
         const callee = [...values].find((id) => id !== item.id && !present.has(id)) ?? [...types].find(isLost)
         if (callee === undefined) continue
         // A synthesized type has no row, and the row of a merged one may be refused already: it goes without a diagnostic.
-        const silent = item.id.startsWith("t:") && refusable(item.id) === undefined
+        const silent = item.id.startsWith("t:") && (outcomes[rows.get(item.id) ?? -1]?.status ?? "refused") === "refused"
         dangling.set(item.id, { callee, span: silent ? undefined : item.span, name: item.name })
         continue
       }
@@ -590,13 +582,15 @@ function closeOverRefusedDependencies(
     if (dangling.size === 0) break
     for (const [id, info] of [...dangling].sort(([a], [b]) => a.localeCompare(b))) {
       if (info.span !== undefined) diagnostics.push(lostDiagnostic(`${info.name} uses ${info.callee}, and ${why(info.callee)}`, info.span))
-      const index = refusable(id)
-      if (index !== undefined) outcomes[index] = { ...outcomes[index]!, status: "refused", codes: ["TSL-E217"] }
+      const index = rows.get(id)
+      const outcome = outcomes[index ?? -1]
+      if (index !== undefined && outcome !== undefined && outcome.status !== "refused") outcomes[index] = { ...outcome, status: "refused", codes: ["TSL-E217"] }
     }
     for (const [id, { callee }] of dangling) {
       taken.set(id, callee)
       present.delete(id)
     }
+    // In the order of the program: it decides between two ids that `localeCompare` holds equal.
     round = [...new Set([...dangling.keys()].flatMap((id) => users.get(id) ?? []))].sort((a, b) => a - b)
   }
   if (taken.size === 0) return modules
@@ -2106,7 +2100,7 @@ function refusedOwnRecord(ctx: LowerContext, statement: Node): Diagnostic | unde
 /** Whether an interface of the class's name is declared at the top level of its file, and so merges with it. */
 function isMergedClass(ctx: LowerContext, statement: Node): boolean {
   const name = declarationName(statement)
-  return name !== undefined && topLevelStatements(ctx.sf).some((other) => other.kind === SyntaxKind.InterfaceDeclaration && declarationName(other) === name)
+  return name !== undefined && topLevelOf(ctx.sf).interfaces.has(name)
 }
 
 /** The refusal of the record of a class merged with an interface of its name (declared at the top level of the same file; a

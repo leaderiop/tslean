@@ -189,8 +189,26 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
  * class that is the default export too, whatever each is called (`declarationNames`, T-P6-148). Its record is then
  * that of the whole instance type (T-P6-106, T-P6-120), with the members any other declaration adds. */
 function mergesWithOwnFile(sf: SourceFile, statement: Node): boolean {
-  const names = declarationNames(statement)
-  return (sf.statements ?? []).some((other) => other.kind === SyntaxKind.InterfaceDeclaration && declarationNames(other).some((name) => names.includes(name)))
+  const { interfaces } = topLevelOf(sf)
+  return declarationNames(statement).some((name) => interfaces.has(name))
+}
+
+interface TopLevel {
+  readonly statements: ReadonlySet<Node>
+  /** The names of its interfaces ({@link declarationNames}). */
+  readonly interfaces: ReadonlySet<string>
+}
+const topLevels = new WeakMap<SourceFile, TopLevel>()
+
+/** The top level of a file, read once: each class, and each type that is one, asks for it (T-P6-484). */
+export function topLevelOf(sf: SourceFile): TopLevel {
+  let known = topLevels.get(sf)
+  if (known === undefined) {
+    const statements = [...(sf.statements ?? [])]
+    known = { statements: new Set(statements), interfaces: new Set(statements.filter((one) => one.kind === SyntaxKind.InterfaceDeclaration).flatMap((one) => [...declarationNames(one)])) }
+    topLevels.set(sf, known)
+  }
+  return known
 }
 
 /** T-P6-142: what the type of an instance has beyond the members that the class body, or that of a class it extends, declares:
@@ -390,7 +408,7 @@ export function ownNestedClassType(ctx: TypeMapContext, type: CheckerType, typeS
   const program = programClassOf(ctx, typeSymbol)
   if (program === undefined || program.file !== ctx.sourceFile) return undefined
   const { declaration, file } = program
-  if ((file.statements ?? []).some((statement) => statement === declaration)) return undefined
+  if (topLevelOf(file).statements.has(declaration)) return undefined
   // A tagged data class is the record of its data fields wherever it is declared (EL-COMP-011 §6). A service class needs no
   // test here: the service table holds top-level declarations only.
   if (dataClassOf(adapter, declaration) !== undefined) return undefined

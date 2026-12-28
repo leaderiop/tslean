@@ -144,6 +144,14 @@ describe("the ways of such an object, on hand-made TSIR", () => {
     const holder = at({ k: "array", items: [{ k: "item", value: made }] }, T)
     expect(refused([ask(at({ k: "index", arr: holder, index: at({ k: "lit", value: 0 }, { k: "num" }) }, UNKNOWN))], [], types)).toEqual(gets ? F : [])
   })
+  it("a declared type that holds one is asked about again at each place that names it (T-P6-484)", () => {
+    const T = (): TsirType => ({ k: "ref", decl: "t:m.ts#T" }) as TsirType
+    const plain = { k: "map", key: { k: "str" }, value: { k: "str" }, plain: true }
+    for (const type of [UNKNOWN, plain]) {
+      const types = [{ k: "record", id: "t:m.ts#T", fields: [{ name: "v", type }] }]
+      expect(refused([expr(pkg([made], T())), ask(pkg([], T()))], [], types)).toEqual(F)
+    }
+  })
   it("a rest parameter takes every argument from its place on", () => {
     expect(refused([expr(at({ k: "call", callee: "v:m.ts#g", args: [v("l:p"), made] }, BOOL))], [["g", [ask(v("l:p"))]]])).toEqual(F)
   })

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
-import type { TsirFunction, TsirModule, TsirStmt } from "@ts-lean/tsir"
+import type { TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { withoutDeadFunctions } from "../src/dead-functions.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
@@ -234,6 +234,11 @@ theorem down_spec {ε : Type} (k : Nat) (h : JsNum.safeInt k) :
       expect(withoutDeadFunctions(fn, program)).toBe(fn)
       // Nobody reads the parameter of a function that does not return it.
       expect(withoutDeadFunctions({ ...fn, effects: refilled.effects }, program).body).not.toEqual(body)
+      // Nor of one whose type is an alias of it.
+      const alias = { k: "alias", id: "t:alias.ts#Named", name: "Named", target: box.type } as unknown as TsirTypeDecl
+      const named = indexProgram(modules.map((m, i) => (i === 0 ? { ...m, types: [...m.types, alias] } : m)))
+      const params = [{ id: box.id, name: box.name, type: { k: "ref", decl: alias.id } as TsirType }]
+      expect(withoutDeadFunctions({ ...fn, params, effects: refilled.effects }, named).body).not.toEqual(body)
     }
   })
 

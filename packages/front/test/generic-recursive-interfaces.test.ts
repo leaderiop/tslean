@@ -224,3 +224,9 @@ describe("a recursive generic instantiation is declared only in the generic's mo
     expect(refs).toContain(home)
   })
 })
+
+it("a ring of three generics that goes through a Map value is refused where it is closed (T-P6-484)", async () => {
+  const { program, outcomes } = await extractProgram("packages/front/test/fixtures/generic-ring/tsconfig.json", { repoRoot: repositoryRoot() })
+  expect(outcomes.find((o) => o.decl.endsWith("#ringValue"))).toMatchObject({ status: "refused", codes: ["TSL-E109"] })
+  expect(program.diagnostics.map((d) => d.message)).toEqual([expect.stringMatching(/RingA__num is mutually recursive with t:.*#RingC__num through a Map\/Set\/function position/)])
+})

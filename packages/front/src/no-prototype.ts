@@ -136,6 +136,8 @@ class Ways {
   readonly #functions = new Map<string, TsirFunction>()
   readonly #places = new Map<string, Node>()
   readonly #carries = new WeakMap<TsirType, boolean>()
+  /** The declarations of which nothing was found by {@link #canHold}. */
+  readonly #free = new Set<string>()
   readonly #seen = new Map<TsirExpr, Node>()
   /** What a call that shows no body is given and answers: libraries, and functions the program holds as values. */
   readonly #anywhere = new Node()
@@ -169,6 +171,7 @@ class Ways {
    * is asked about once (T-P6-382): a first `true` ends the walk. */
   #canHold(type: TsirType): boolean {
     const met = new Set<string | object>()
+    const named: string[] = []
     // What waits is in a list, so a chain of declarations may be as long as the program is.
     const open = [type]
     for (let at = open.pop(); at !== undefined; at = open.pop()) {
@@ -196,8 +199,9 @@ class Ways {
           pushAll(open, partsWithin(at))
           break
         case "ref": {
-          if (met.has(at.decl)) break
+          if (met.has(at.decl) || this.#free.has(at.decl)) break
           met.add(at.decl)
+          named.push(at.decl)
           const resolved = this.#types.resolve(at)
           if (resolved.k === "unresolved") return true
           pushAll(open, resolved.k === "decl" ? partsDeclared(resolved.decl) : [resolved.ty])
@@ -213,6 +217,8 @@ class Ways {
           if (!isDateValueType(at)) return true
       }
     }
+    // Read to its end, so nothing they lead to is one either: no later walk goes there again (T-P6-484).
+    for (const id of named) this.#free.add(id)
     return false
   }
   #holds(type: TsirType): boolean {

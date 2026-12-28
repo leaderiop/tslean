@@ -1,10 +1,10 @@
-import { exprParts, placeExprs, pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { addReaching, exprParts, placeExprs, pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { constantBySpelling, formById } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirFunction, TsirPart, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { backwardModeOf } from "./backward-mode.ts"
 import { sameType } from "./held-types.ts"
 import { withBlocks } from "./program.ts"
-import type { ProgramIndex } from "./program.ts"
+import type { EmitGroup, ProgramIndex } from "./program.ts"
 
 /** The functions a body holds and never uses (T-P6-358).
  *
@@ -65,6 +65,57 @@ interface Exits {
   readonly thrown: Live
 }
 
+/** What a type written out holds, not looking into a declaration it names: a function, and the declarations. (Not in a map: what makes one is
+ * a call, which is given the function and is not taken out.) */
+function heldIn(types: readonly TsirType[]): { readonly fn: boolean; readonly decls: ReadonlySet<string> } {
+  const met = new Set<TsirType>()
+  const decls = new Set<string>()
+  const open = [...types]
+  for (let t = open.pop(); t !== undefined; t = open.pop()) {
+    if (met.has(t)) continue
+    met.add(t)
+    if (t.k === "fn") return { fn: true, decls }
+    if (t.k === "ref") decls.add(t.decl)
+    else if (t.k === "option") open.push(t.some)
+    else if (t.k === "array" || t.k === "set") open.push(t.elem)
+    else if (t.k === "tuple") pushAll(open, t.elems)
+  }
+  return { fn: false, decls }
+}
+
+const groupsOf = new WeakMap<readonly EmitGroup[], ReadonlyMap<string, readonly string[]>>()
+
+/** The members of the recursive group of each function of a module that is in one. */
+function recursiveGroups(program: ProgramIndex, module: string): ReadonlyMap<string, readonly string[]> {
+  const order = program.emitOrder(module)
+  let known = groupsOf.get(order)
+  if (known === undefined) groupsOf.set(order, (known = new Map(order.filter((g) => g.recursive).flatMap((g) => g.members.map((id) => [id, g.members] as const)))))
+  return known
+}
+
+const holdingDecls = new WeakMap<ProgramIndex, ReadonlySet<string>>()
+
+/** The declarations of the program a value of which can hold a function, found once: each parameter and each local asks (T-P6-484). */
+function declsWithFunctions(program: ProgramIndex): ReadonlySet<string> {
+  let known = holdingDecls.get(program)
+  if (known === undefined) {
+    const held = new Map([...program.facts.types].map(([id, decl]) => [String(id), heldIn(
+      decl.k === "record" ? decl.fields.map((f) => f.type)
+      : decl.k === "union" ? decl.variants.map((v): TsirType => ({ k: "ref", decl: v.record }))
+      : decl.k === "alias" ? [decl.target] : [],
+    )] as const))
+    known = addReaching(new Set([...held].filter(([, { fn }]) => fn).map(([id]) => id)), held.keys(), (id) => held.get(id)!.decls)
+    holdingDecls.set(program, known)
+  }
+  return known
+}
+
+/** Whether a value of the type can hold a function, in a record or a union too. */
+function holdsFunction(type: TsirType, program: ProgramIndex): boolean {
+  const { fn, decls } = heldIn([type])
+  return fn || !decls.isDisjointFrom(declsWithFunctions(program))
+}
+
 class DeadFunctions {
   readonly #program: ProgramIndex
   /** The operands whose value the text does not have (`DeclarationScope.unread`). */
@@ -98,7 +149,7 @@ class DeadFunctions {
   /** Only a value that reaches a function Lean asks about matters: `fn` itself with its group, where it is recursive, and a function it is
    * given, which may be one. Of the holders, those that are given such a value stay; any other local keeps its text. */
   #keepReached(fn: TsirFunction): void {
-    const group = this.#program.emitOrder(this.#program.declaration(String(fn.id))!.module).find((g) => g.recursive && g.members.includes(String(fn.id)))?.members ?? []
+    const group = recursiveGroups(this.#program, this.#program.declaration(String(fn.id))!.module).get(String(fn.id)) ?? []
     const reached = new Set([...group, ...fn.params.map((p) => String(p.id)).filter((id) => this.#holders.has(id))])
     const given: (readonly [string, ReadonlySet<string>])[] = []
     walkStmts(fn.body, {
@@ -115,7 +166,7 @@ class DeadFunctions {
   }
 
   #declare(id: string, type: TsirType): void {
-    if (this.#holdsFunction(type)) this.#holders.set(id, type)
+    if (holdsFunction(type, this.#program)) this.#holders.set(id, type)
   }
 
   #declareIn(part: TsirPart): void {
@@ -185,30 +236,6 @@ class DeadFunctions {
       default:
         return whole
     }
-  }
-
-  /** Whether a value of the type can hold a function, in a record or a union too. (Not in a map: what makes one is a call, which is
-   * given the function and is not taken out.) */
-  #holdsFunction(type: TsirType): boolean {
-    const met = new Set<object | string>()
-    // What waits is in a list, so a chain of declarations may be as long as the program is.
-    const open = [type]
-    for (let next = open.pop(); next !== undefined; next = open.pop()) {
-      const t = unaliased(next, { resolve: (id) => this.#program.facts.types.get(id) })
-      // Every type, not only one that can double: an alias may hold itself in a list (`type J = readonly J[]`).
-      if (met.has(t)) continue
-      met.add(t)
-      if (t.k === "fn") return true
-      if (t.k === "option") open.push(t.some)
-      else if (t.k === "array" || t.k === "set") open.push(t.elem)
-      else if (t.k === "tuple") pushAll(open, t.elems)
-      if (t.k !== "ref" || met.has(t.decl)) continue
-      met.add(t.decl)
-      const decl = this.#program.facts.types.get(t.decl)
-      if (decl?.k === "record") pushAll(open, decl.fields.map((f) => f.type))
-      else if (decl?.k === "union") pushAll(open, decl.variants.map((v): TsirType => ({ k: "ref", decl: v.record })))
-    }
-    return false
   }
 
   // --- which values are read --------------------------------------------------
@@ -324,7 +351,7 @@ class DeadFunctions {
       if (callee?.kind !== "function" || callee.node.throws !== null) return true
     }
     if (e.k === "libCall" && e.form !== null && formById(e.form).throws !== undefined) return true
-    if ((e.k === "call" || e.k === "libCall") && e.args.some((arg) => this.#holdsFunction(arg.type))) return true
+    if ((e.k === "call" || e.k === "libCall") && e.args.some((arg) => holdsFunction(arg.type, this.#program))) return true
     return (exprParts(e) as readonly TsirExpr[]).some((inner) => this.#canThrow(inner))
   }
 

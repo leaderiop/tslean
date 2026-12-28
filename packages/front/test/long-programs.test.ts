@@ -54,6 +54,8 @@ const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; read
   "cases of a switch": { of: (n) => `export function f(k: number): number { switch (k) {\n${lines(n, (i) => `case ${i}: return ${i + 1}`)}default: return k } }`, emits: () => 1 },
   "members of a union": { of: (n) => `export type U = ${Array.from({ length: n }, (_, i) => `{ k: "a${i}"; v: number }`).join(" | ")}\nexport const m = (v: number): U => ({ k: "a0", v })`, emits: (n) => n + 2 },
   "cases of a switch over a union, one for each member": { of: (n) => `export type U = ${Array.from({ length: n }, (_, i) => `{ readonly k: "a${i}"; readonly v${i}: number }`).join(" | ")}\nexport function f(u: U): number { switch (u.k) {\n${lines(n, (i) => `case "a${i}": return u.v${i}`)}} }`, emits: (n) => n + 3 },
+  "classes that hold the next one": { of: (n) => lines(n, (i) => { const next = i === n - 1 ? "number" : `C${i + 1}`; return `export class C${i} { readonly n: ${next}; constructor(n: ${next}) { this.n = n } }` }) + "export const f = (x: C0): C0 => x", emits: (n) => 2 * n + 1 },
+  "instances of a generic type, each around the next one": { of: (n) => "interface Box<T> { readonly v: T }\n" + lines(n, (i) => `export interface I${i} { readonly n: ${i === n - 1 ? "number" : `Box<I${i + 1}>`} }`) + "export const f = (x: I0): I0 => x", emits: (n) => 2 * n },
   "members of a class": { of: (n) => `export class C { readonly a: number = 1\n${lines(n, (i) => `m${i}(): number { return this.a + ${i} }`)}}`, emits: (n) => n + 2 },
 }
 

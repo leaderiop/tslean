@@ -4,7 +4,7 @@ import type { BuiltinFacts } from "@ts-lean/tsir/builtins"
 import type { DeclTable } from "@ts-lean/tsir"
 
 import { typeCodeText } from "../types.ts"
-import { holdsUnknown, partsDeclared, partsWithin } from "../unknown-holders.ts"
+import { holdsUnknown, knownFree, partsDeclared, partsWithin } from "../unknown-holders.ts"
 import type { LowerContext } from "./context.ts"
 import type { Diagnostic, LocalId, SourceSpan, TsirExpr, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
 
@@ -102,6 +102,8 @@ interface Met {
  * hold no `unknown` value, which share one set. So each declaration is read once for either question, however many paths
  * lead to it (T-P6-348). */
 function admittedShape(type: TsirType, w: Walk): boolean {
+  // Most types hold none, and then nothing in them can be refused. Where that is remembered, it is asked first.
+  if (knownFree(w.decls) !== undefined && !holds(type, w)) return true
   const met: Met = { admitted: new Set(), free: new Set() }
   const holdsNone = (t: TsirType): boolean => !holdsUnknown(t, w.decls, met.free)
   const open = [type]

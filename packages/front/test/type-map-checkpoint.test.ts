@@ -3,7 +3,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 
-import type { TsirTypeDecl, TypeId } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE } from "@ts-lean/tsir"
+import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
+import { holdsUnknown } from "../src/unknown-holders.ts"
 import type { Node, SourceFile } from "../src/tsapi.ts"
 import {
   checkpointTypeMap,
@@ -253,5 +255,26 @@ export function take(p: { kind: "a"; x: number }): number { return p.x }
       expect(variantOf(ctx, "o")).toEqual(uA)
       expect(variantOf(ctx, "p")).toEqual(uA)
     }, shared)
+  })
+})
+
+it("what a declaration was found not to hold is forgotten when a declaration is added, changed or taken back (T-P6-484)", () => {
+  fixture(({ context, sourceFile }) => {
+    const types = context(false)
+    const record = (name: string, type: TsirType): TsirTypeDecl => ({ k: "record", id: `t:x#${name}` as TypeId, name, fields: [{ name: "f", type, optional: false }], exact: true })
+    const add = (decl: TsirTypeDecl): void => registerDeclaration(types, decl)
+    const later: TsirType = { k: "ref", decl: "t:x#Later" as TypeId }
+    const holds = (): boolean => holdsUnknown({ k: "ref", decl: "t:x#First" as TypeId }, declarations(types))
+    add(record("First", later))
+    expect(holds()).toBe(false)
+    const before = checkpointTypeMap(types)
+    add(record("Later", UNKNOWN_TYPE))
+    expect(holds()).toBe(true)
+    rollbackTypeMap(types, before)
+    expect(holds()).toBe(false)
+    add(record("Later", { k: "num" }))
+    expect(holds()).toBe(false)
+    add(record("Later", UNKNOWN_TYPE))
+    expect(holds()).toBe(true)
   })
 })

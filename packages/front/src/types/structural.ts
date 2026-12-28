@@ -1,6 +1,6 @@
 import { refuse } from "../diagnostics.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
-import { allFields, declarationGroups, idName, unaliased, canonicalJson, typeKey } from "@ts-lean/tsir"
+import { allFields, idName, unaliased, canonicalJson, typeKey } from "@ts-lean/tsir"
 import type { TsirConstantField, TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type { Node, SignatureRef, SourceFile, SymbolRef } from "../tsapi.ts"
 import type { TupleElementKind } from "../tsapi.ts"
@@ -746,8 +746,8 @@ function genericInstanceDeclaration(ctx: TypeMapContext, id: TypeId, fields: rea
     return id
   }
   declareType(ctx, decl, at)
-  const nonPositive = nonPositiveDeclarations(decls)
-  const reason = (declarationGroups(decls).get(id) ?? [id]).map((member) => nonPositive.get(member)).find((found) => found !== undefined)
+  // The first in the order of the ids, which is the order they are looked at.
+  const [reason] = nonPositiveDeclarations(caches(ctx).cycleOf(id)).values()
   if (reason !== undefined) {
     const refusal = typeDiagnostic(ctx, "TSL-E109", at, `${decl.name} ${reason}`)
     retractType(ctx, id, refusal)

@@ -1,4 +1,4 @@
-import { forEachNode } from "@ts-lean/tsir"
+import { declEdges, forEachNode } from "@ts-lean/tsir"
 import { spanOf } from "../span.ts"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 import { holdsUnknown } from "../unknown-holders.ts"
@@ -117,6 +117,8 @@ class JournaledMap<K, V> extends Map<K, V> {
   readonly #journal: UndoJournal
   readonly #ranks = new Map<K, number>()
   #nextRank = 0
+  /** Another number after each write and each undo: what was read at one number holds as long as it is the same. */
+  revision = 0
   readonly #changed: ((key: K, before: V | undefined, after: V | undefined) => void) | undefined
   readonly #unread: boolean
 
@@ -171,6 +173,7 @@ class JournaledMap<K, V> extends Map<K, V> {
     const before = super.get(key)
     if (rank !== undefined) this.#ranks.set(key, rank)
     super.set(key, value)
+    this.revision++
     this.#changed?.(key, before, value)
   }
 
@@ -178,6 +181,7 @@ class JournaledMap<K, V> extends Map<K, V> {
     const before = super.get(key)
     super.delete(key)
     this.#ranks.delete(key)
+    this.revision++
     this.#changed?.(key, before, undefined)
   }
 }
@@ -334,6 +338,8 @@ class TypeMapCaches {
   readonly #unions = new Set<string>()
   /** The ids of the registered records by their field signature (`fieldSignature`). */
   readonly #recordsByShape = new Map<string, Set<string>>()
+  /** The declarations that mention each id (T-P6-484): mentioned id → ids of declarations. */
+  readonly #mentioning = new Map<string, Set<string>>()
   /** How many names of `ids` map to each decl id (a decl is NAMED when the count is positive). */
   readonly #namedCount = new Map<TypeId, number>()
   /** Declaration cache: decl id → decl. */
@@ -479,6 +485,11 @@ class TypeMapCaches {
   }
 
   #indexDecl(id: string, decl: TsirTypeDecl): void {
+    for (const { id: mentioned } of declEdges(decl)) {
+      let users = this.#mentioning.get(mentioned)
+      if (users === undefined) this.#mentioning.set(mentioned, (users = new Set()))
+      users.add(id)
+    }
     if (decl.k === "union") {
       this.#unions.add(id)
       for (const variant of decl.variants) {
@@ -495,6 +506,11 @@ class TypeMapCaches {
   }
 
   #unindexDecl(id: string, decl: TsirTypeDecl): void {
+    for (const { id: mentioned } of declEdges(decl)) {
+      const users = this.#mentioning.get(mentioned)
+      users?.delete(id)
+      if (users?.size === 0) this.#mentioning.delete(mentioned)
+    }
     if (decl.k === "union") {
       this.#unions.delete(id)
       for (const variant of decl.variants) {
@@ -513,6 +529,24 @@ class TypeMapCaches {
   /** True when some name of `ids` maps to `id`. */
   isNamed(id: TypeId): boolean {
     return this.#namedCount.has(id) || this.foreign.named.has(id)
+  }
+
+  /** The registered declarations on a cycle with `id`, itself among them; none where it is on no cycle. Only what leads to it is looked at,
+   * so a type that nothing mentions yet costs nothing, however many are registered (T-P6-484). */
+  cycleOf(id: string): ReadonlyMap<string, TsirTypeDecl> {
+    const leading = new Set(this.#mentioning.get(id) ?? [])
+    // A set is walked with what is added to it on the way.
+    for (const user of leading) for (const next of this.#mentioning.get(user) ?? []) leading.add(next)
+    const cycle = new Map<string, TsirTypeDecl>()
+    if (!leading.has(id)) return cycle
+    const open = [id]
+    for (let at = open.pop(); at !== undefined; at = open.pop()) {
+      if (cycle.has(at) || !leading.has(at)) continue
+      const decl = this.decls.get(at)!
+      cycle.set(at, decl)
+      for (const edge of declEdges(decl)) open.push(edge.id)
+    }
+    return cycle
   }
 
   /** The registered unions, in no particular order. */
