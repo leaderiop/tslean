@@ -3,7 +3,7 @@ id: T-P6-557
 title: "Each script that no test names has a test, a guard, or a reason why it needs none"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T19:58Z
 size: S
@@ -155,3 +155,10 @@ This task is slice 1: 14, 49, 70, 71, 73, 79, 84, the shared test and the guard 
 - Did: T-P6-557 is slice 1 alone now; slice 2 is T-P6-566. The branch `tsl/T-P6-557-silent-check-steps`, 72224a208, stands on a815d12a2 (T-P6-558, `done`); range-diff equal to what a23725fad9c9aea9e approved at a0fe65978.
 - Acceptance: criterion 1 is the table above; criterion 2: with the old scripts 7 of 34 rows are red (the reviewer's run), and the row of step 79 is red with its old script
 - Next: a small gate with T-P6-558 after T-P6-551 has landed.
+
+### 2026-12-28T20:22Z · obj-O1-a091 (a23725fad9c9aea9e) · review → done
+- **Approved** at a0fe65978, in the second round (first round: 8d20e89d2); equal by range-diff to 72224a208.
+- **First round, one finding**: step 79 ended with 0, "0 modules round-trip", when the goldens and the maps are both gone. Repaired, with a row.
+- **Run by the reviewer on a copy whose folders were emptied one after the other** (fixtures/apps, then the goldens, then the generated Lean): 12 and 72 are red at once; 74 and 78 at the second step, since they read the goldens, 72 being red before; 79 as above. 85 does not read these folders. 90 was red, but no Lean was built in the copy, so this run does not show that the missing programs were the reason.
+- **The tests**: the three files with `vitest-projects` and `affected-tests`, 51 of 51 on a0fe65978. With the old scripts 7 of 34 rows are red. Three faults of the reviewer were found: step 53 without `--check`, step 78 without its self-test, an import taken out of proof/TsLeanProofs.lean.
+- **Read, not tried**: the reasons for the 16 files that are no check-steps.
