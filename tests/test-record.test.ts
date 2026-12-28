@@ -20,6 +20,12 @@ const CLI = path.join(REPO, "scripts/test-record.mjs")
 const linux = process.platform === "linux" && process.arch === "x64" && spawnSync("cc", ["--version"]).status === 0
 // A program has one tracer. So this file cannot run alone in a check: it is red there at once, and vitest runs it.
 if (linux && !/^TracerPid:\t0$/m.test(readFileSync("/proc/self/status", "utf8"))) throw new Error("this file starts the tracer, and is traced itself")
+/**
+ * GNU's program of this name. Ubuntu 26.04 has it under another one: its `mkdir` and `rm` can be those of uutils, which look at more
+ * (`mkdir` first asks whether the folder is there, `rm` opens the folder around a file). That is an input, and not what a row is about
+ * that says which looks are left.
+ */
+const gnu = (name: string): string => (existsSync(`/usr/bin/gnu${name}`) ? `gnu${name}` : name)
 const overlays = linux && spawnSync("bwrap", ["--dev-bind", "/", "/", "true"]).status === 0
 
 let tools: string
@@ -103,8 +109,15 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
   })
 
   it("what the run wrote is no input, in its own folder or in the repository; what it added to is one", () => {
-    const { looks, none } = trace('echo x > "$OWN/f"; cat "$OWN/f"; echo x > a/new.txt; cat a/new.txt; mkdir c; echo y > c/f; cat c/f; rm -r c a/new.txt; echo z >> a/one.txt; cat a/one.txt')
+    const { looks, none } = trace('echo x > "$OWN/f"; cat "$OWN/f"; echo x > a/new.txt; cat a/new.txt; ' + `${gnu("mkdir")} c; echo y > c/f; cat c/f; ${gnu("rm")} -r c a/new.txt; ` + 'echo z >> a/one.txt; cat a/one.txt')
     expect(looks.filter((name: string) => !name.startsWith("/"))).toEqual(["a/one.txt"])
+    expect(none).toBeNull()
+  })
+
+  it("a folder the run made is an input when it first asked whether it was there, as mkdir of uutils does", () => {
+    const { looks, none } = trace("test -e c || mkdir c; echo y > c/f; cat c/f; rm -r c")
+    expect(looks).toContain("c")
+    expect(looks).not.toContain("c/f")
     expect(none).toBeNull()
   })
 
@@ -313,6 +326,12 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     expect(calling('SYS_statfs, "/sys", b').none).toBeNull()
   })
 
+  it("the two places where libselinux looks for its file system are no question about a disk, and no other place is one of them", () => {
+    for (const place of ["/sys/fs/selinux", "/selinux"]) expect(calling(`SYS_statfs, "${place}", b`).none, place).toBeNull()
+    expect(calling('SYS_statfs, "/selinux", b').looks, "whether it is there is an input").toContain("/selinux")
+    for (const place of ["/selinux/none", "/selinux2", "/", "a/selinux"]) expect(calling(`SYS_statfs, "${place}", b`).none, place).toBe("asks how full a disk is")
+  })
+
   describe("on a tmpfs, where a folder has more than one link", () => {
     let memory: string
     beforeEach(() => {
@@ -320,11 +339,15 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
       expect(statfsSync(memory).type, "/dev/shm is a tmpfs").toBe(0x01021994)
     })
     afterEach(() => rmSync(memory, { recursive: true, force: true }))
-    const made = (script: string) => trace(`mkdir -p "$MEMORY/t/c"; echo x > "$MEMORY/t/c/f"; ${script}`, { env: { MEMORY: memory } })
+    const made = (script: string) => trace(`${gnu("mkdir")} -p "$MEMORY/t/c"; echo x > "$MEMORY/t/c/f"; ${script}`, { env: { MEMORY: memory } })
 
-    it.each(['rm -r "$MEMORY/t"', 'chown -R "$(id -u)" "$MEMORY/t"', 'chgrp -R "$(id -g)" "$MEMORY/t"'])("%s asks which kind of file system it is, and that is no input", (script) => {
+    // Each program of this machine: what `rm` is, and GNU's where that is another one.
+    const walks = [["rm", "-r"], ["chown", '-R "$(id -u)"'], ["chgrp", '-R "$(id -g)"']].flatMap(([name, how]) => [...new Set([name!, gnu(name!)])].map((program) => `${program} ${how} "$MEMORY/t"`))
+    it.each(walks)("%s asks at most which kind of file system it is, and that is no input", (script) => {
       const { status, none, looks } = made(script)
-      expect({ status, none }).toEqual({ status: 0, none: null })
+      expect(status).toBe(0)
+      // They look the number up as a name first, and the C library of Ubuntu asks nscd: a reason of its own, and not the one of this row.
+      expect((none ?? "").split("; ").filter((reason: string) => reason !== "" && reason !== "connects (unix:/var/run/nscd/socket)")).toEqual([])
       expect(looks.filter((name: string) => name.startsWith(`${memory}/`))).toEqual([])
     })
 
@@ -340,7 +363,7 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     })
 
     it("a program that is only called rm is not known: it could read the free space", () => {
-      copyFileSync("/usr/bin/rm", path.join(dir, "rm"))
+      copyFileSync(`/usr/bin/${gnu("rm")}`, path.join(dir, "rm"))
       chmodSync(path.join(dir, "rm"), 0o755)
       expect(made(`${path.join(dir, "rm")} -r "$MEMORY/t"`)).toMatchObject({ status: 0, none: "asks how full a disk is" })
     })
@@ -360,7 +383,7 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
 
   it("what is made or removed behind a link in its path counts at its own place", () => {
     symlinkSync("../a", path.join(root, "b/folder"))
-    const { looks, lists, none } = trace("mkdir b/folder/new; ls a/new; rm b/folder/one.txt")
+    const { looks, lists, none } = trace(`${gnu("mkdir")} b/folder/new; ls a/new; ${gnu("rm")} b/folder/one.txt`)
     expect(looks).toContain("a/one.txt")
     expect(looks.filter((name: string) => name.startsWith("b/folder/") || name.startsWith("a/new"))).toEqual([])
     expect(lists).not.toContain("a/new")
@@ -990,7 +1013,9 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
 
   it("the temporary folder and the caches of a run are its own and empty", async () => {
     test("own", '  const [t, c] = [process.env.TMPDIR!, process.env.XDG_CACHE_HOME!]\n  expect(fs.readdirSync(c)).toEqual(["tslean"])\n  expect(fs.readdirSync(`${c}/tslean`)).toEqual(["lean-probe"])\n  expect(t).toMatch(/\\/tsl-measure-\\d+-\\w+\\/tmp$/)\n  fs.writeFileSync(`${c}/left`, "")')
-    for (const _ of [1, 2]) expect((await runAlone({ root, file: "tests/own.test.ts", settings })).green).toBe(true)
+    // On GitHub no answer of Lean is kept, so there the folder for them would not be made.
+    const env = { ...process.env, GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: "ci", XDG_CACHE_HOME: path.join(dir, "cache") }
+    for (const _ of [1, 2]) expect((await runAlone({ root, file: "tests/own.test.ts", settings, env })).green).toBe(true)
   })
 
   const environment = () => {
