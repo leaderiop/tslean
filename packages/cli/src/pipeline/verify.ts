@@ -193,6 +193,9 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         modulesBuilt = run.exit === 0
           ? new Map([...graph.keys()].map((name) => [name, "built"]))
           : await moduleBuilds(graph, layout.leanRoot, run, (targets) => built(b.cwd, targets), (r) => failed(r, b.cwd, true))
+        // The library is built again without it, over the files of this build: no code of the proof library runs before that, which could
+        // leave compiled files that the next build takes for its own.
+        if (gaveUp.size > 0) break
       }
       const passed = failures.length === 0
       const detail = `lake build ${target.builds.flatMap((b) => b.targets).join(" ")}: ${passed ? "ok" : `${failures.length} error(s)${modulesBuilt === null ? "" : moduleBuildsDetail(modulesBuilt)}`}`

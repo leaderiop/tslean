@@ -681,6 +681,31 @@ describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
     expect(evidence.steps[2]!.failures[0]!.message).toBe(HEARTBEATS)
   })
 
+  it("the proof library is built once, after the build that leaves out what Lean gave up on: its code writes no file that build finds", async () => {
+    const root = temp("tsl-pipeline-gave-up-order-")
+    write(root, { "tsconfig.json": TSCONFIG, "src/a.ts": SOURCE, "proofs/P.lean": "import TsLeanProject.Src.A\n" })
+    const workspace = join(root, "ws")
+    const verify = projectTarget(REPO, join(root, "tsconfig.json"), { workspace, namespace: PROJECT_LEAN_ROOT, proofs: { lib: "P", dir: join(root, "proofs") } })
+    if ("problem" in verify) throw new Error(verify.problem)
+    /** Each build: is it one of the proof library, and does the generated module still have `first`? */
+    const asked: { readonly proofs: boolean; readonly first: boolean }[] = []
+    const toolchain: LeanToolchain = {
+      ...NO_LEAN,
+      build: (_, targets) => {
+        const at = readFileSync(join(workspace, "TsLeanProject/Src/A.lean"), "utf8").split("\n").findIndex((l) => l.startsWith("def first "))
+        const proofs = targets.includes("P")
+        asked.push({ proofs, first: at >= 0 })
+        if (at < 0 || proofs) return { exit: 0, diagnostics: [], lines: [] }
+        return { exit: 1, diagnostics: [{ severity: "error", file: "TsLeanProject/Src/A.lean", line: at + 2, column: 4, message: HEARTBEATS }], lines: [] }
+      },
+      inspect: () => ({ exit: 1, diagnostics: [], lines: ["no Lean here"], report: null }),
+    }
+    await runVerifyPipeline(verify, { toolchain })
+    expect(asked.filter((b) => b.proofs)).toEqual([{ proofs: true, first: false }])
+    expect(asked[0]).toEqual({ proofs: false, first: true })
+    expect(asked.at(-1)).toEqual({ proofs: true, first: false })
+  })
+
   it.each([
     ["TsLeanProject.Src.A.first", true],
     ["first", true],
