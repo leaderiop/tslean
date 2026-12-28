@@ -33,11 +33,10 @@ touches:
   - "packages/front/src/extract.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/tsir/src/goldens.ts"
-  - "packages/translate/src/foreign-writes.ts"
+  - "packages/front/src/foreign-writes.ts"
   - "fixtures/golden/tsir/manifest.json"
   - "spec/components/005-tsir-v0.md"
   - "packages/front/test/**"
-  - "packages/translate/test/**"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -94,7 +93,7 @@ The review of T-P6-465 found a definition of the name `False      »`, equal to 
 - Limits: a static method whose first parameter is called `self` would be said to take `this`. A name that reads back and looks like another is T-P6-473.
 - Flakes: none
 
-### 2026-12-28T08:15Z — obj-O9 — review → review (repaired head a0b78fd0c)
+### 2026-12-28T09:11Z — obj-O9 — review → review (repaired head a0b78fd0c)
 - Branch: `tsl/T-P6-469`, not rebased; it goes onto main once, after landing 3 and T-P6-465.
 - The limit on `self` in the entry above is gone: the front end says which function has a receiver (`receivers` of the manifest), so a static method or a plain function with a parameter called `self` is not said to take `this` (e404ab675).
 - Part C is turned round after the review (12 theorems with a misleading text and an empty `hides`): the whole term is walked, what is shown comes from Lean's printer, and each other part that the shown ones do not fix is listed. `full` has the statement written out. The closed list and what is not covered (universe levels) are in 013 §3.
