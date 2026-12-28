@@ -1,4 +1,4 @@
-import { idName } from "@ts-lean/tsir"
+import { idName, pushAll } from "@ts-lean/tsir"
 import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
@@ -164,6 +164,13 @@ export const STATIC_OWNERS: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter(
 
 /** The members that give the prototype of an object. (`constructor` builds code: `buildsCode`.) */
 const PROTOTYPE_READS: ReadonlySet<string> = new Set(["__proto__", "getPrototypeOf"])
+
+/** The members of `Symbol` that are symbols, and that nobody can replace. */
+const WELL_KNOWN_SYMBOLS: ReadonlySet<string> = new Set(["asyncIterator", "hasInstance", "isConcatSpreadable", "iterator", "match", "matchAll", "replace", "search", "species", "split", "toPrimitive", "toStringTag", "unscopables"])
+
+/** The operators whose result is a number (or a bigint), whatever they are given; `+` can join strings. */
+const ARITHMETIC: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.MinusToken, SyntaxKind.AsteriskToken, SyntaxKind.AsteriskAsteriskToken, SyntaxKind.SlashToken, SyntaxKind.PercentToken, SyntaxKind.AmpersandToken, SyntaxKind.BarToken, SyntaxKind.CaretToken, SyntaxKind.LessThanLessThanToken, SyntaxKind.GreaterThanGreaterThanToken, SyntaxKind.GreaterThanGreaterThanGreaterThanToken])
+const ARITHMETIC_ASSIGNMENT: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.MinusEqualsToken, SyntaxKind.AsteriskEqualsToken, SyntaxKind.AsteriskAsteriskEqualsToken, SyntaxKind.SlashEqualsToken, SyntaxKind.PercentEqualsToken, SyntaxKind.AmpersandEqualsToken, SyntaxKind.BarEqualsToken, SyntaxKind.CaretEqualsToken, SyntaxKind.LessThanLessThanEqualsToken, SyntaxKind.GreaterThanGreaterThanEqualsToken, SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken])
 
 /** The owners whose writing members change what the receiver itself holds, and nothing else. Not the members of every object
  * (`Object.prototype`), and not those of a function, which run it. */
@@ -560,13 +567,7 @@ class ModuleInitAnalysis {
       }
       case SyntaxKind.ElementAccessExpression: {
         const argument = (node as unknown as { readonly argumentExpression?: Node }).argumentExpression
-        const literal = argument === undefined ? undefined : strip(argument)
-        if (literal !== undefined && isStringLiteral(literal)) {
-          if (MUTATING_NAMES.has(textOf(literal) ?? "")) out.writes.add("any")
-          this.memberNamed(textOf(literal) ?? "", node, strip((node as unknown as { readonly expression: Node }).expression), out)
-        } else if (literal !== undefined && literal.kind !== SyntaxKind.NumericLiteral && !storedInto(node)) {
-          this.computedKey(node, literal, out)
-        }
+        if (argument !== undefined && !storedInto(node)) this.keyedRead(node, strip(argument), out)
         const base = strip((node as unknown as { readonly expression: Node }).expression)
         if (base.kind === SyntaxKind.Identifier && this.isNamespace(base)) this.moduleReference(base, out)
         break
@@ -653,8 +654,6 @@ class ModuleInitAnalysis {
       }
       case SyntaxKind.ObjectLiteralExpression:
         for (const property of children(bare)) {
-          // `({ from: g } = Array)`.
-          out.givesThis ||= CHOOSERS_NAMED.has(textOf((property as unknown as { readonly name?: Node }).name) ?? "")
           const value = property.kind === SyntaxKind.ShorthandPropertyAssignment ? (property as unknown as { name: Node }).name : ((property as unknown as { readonly initializer?: Node }).initializer ?? (property as unknown as { readonly expression?: Node }).expression)
           if (value === undefined) out.writes.add("any")
           else this.writesTarget(value, inConstructor, out)
@@ -1153,25 +1152,28 @@ class ModuleInitAnalysis {
       && outermost(parent).parent?.kind === SyntaxKind.ExpressionStatement && isKnownPattern(root, strip(view.left!))
   }
 
-  /** The members that read another one by its name, "assign" out of `Object`: `get` of `Reflect`, and `getOwnPropertyDescriptor` and
-   * `getOwnPropertyDescriptors` of `Object`. Where one is not called at once, it can read any member of anything. */
+  /** The members that read another one by its name, "assign" out of `Object`: `get` of `Reflect`, `getOwnPropertyDescriptor` and
+   * `getOwnPropertyDescriptors` of `Object`, and `__lookupGetter__` of every object,
+   * whose getter gives the prototype. Where one is not called at once, it can read any member of anything. */
   private memberByName(access: Node, member: string, base: Node, out: Summary): void {
-    const every = member === "getOwnPropertyDescriptors"
-    if (!every && !this.readsByName(member, base)) return
+    const every = member === "getOwnPropertyDescriptors" || member === "__lookupGetter__"
+    const reflect = member === "get" && textOf((base as unknown as { readonly name?: Node }).name) === "Reflect"
+    if (!every && !reflect && !this.readsByName(member, base)) return
     let at = access
     while (at.parent !== undefined && isWrapper(at.parent)) at = at.parent
     const call = at.parent as unknown as { readonly expression: Node; readonly arguments: readonly Node[] } | undefined
     const args = at.parent?.kind === SyntaxKind.CallExpression && same(call!.expression, at) ? call!.arguments : []
     if (args.length < (every ? 1 : 2) || args.slice(0, 2).some((arg) => arg.kind === SyntaxKind.SpreadElement)) {
-      this.buildsAnything(out, access, "global")
+      this.takes(undefined, access, out)
       return
     }
     const key = every ? undefined : strip(args[1]!)
-    const literal = key !== undefined && isStringLiteral(key)
-    const members = key === undefined ? undefined : literal ? [textOf(key) ?? ""] : this.stringKeys(key)
+    const members = key === undefined ? undefined : this.stringKeys(key)
     // Any member: of a function, the Function constructor too; of another object (`Array.prototype`), one that writes.
-    if (members === undefined && !this.mayBeCallable(args[0]!)) out.writes.add("any")
-    else this.takes(members, at.parent!, out)
+    if (members === undefined && !this.mayBeCallable(args[0]!)) {
+      out.writes.add("any")
+      out.prototypes = true
+    } else this.takes(members, at.parent!, out)
   }
 
   /** A member that reads the one member it is told the name of. */
@@ -1203,45 +1205,166 @@ class ModuleInitAnalysis {
     // A hole of a list pattern has no name.
     if (name === undefined) return
     const key = name.kind === SyntaxKind.ComputedPropertyName ? strip((name as unknown as { readonly expression: Node }).expression) : name
-    const computed = key !== name && !isStringLiteral(key)
-    const members = computed ? this.stringKeys(key) : [textOf(key) ?? ""]
+    const members = key === name ? [textOf(key) ?? ""] : this.stringKeys(key)
     this.takes(members, element, out)
   }
 
-  /** `undefined`: any member, one that writes or the Function constructor. */
+  /** A member with one of these names is held as a value. `undefined`: any member, one that writes or the Function constructor; and so
+   * is one that reads another by its name. */
   private takes(members: readonly string[] | undefined, taken: Node, out: Summary): void {
-    if (members === undefined || members.some((member) => buildsCode(member, taken))) this.buildsAnything(out, taken, "global")
+    if (members === undefined || members.some((member) => member.startsWith("getOwnPropertyDescriptor") || member === "__lookupGetter__" || buildsCode(member, taken))) this.buildsAnything(out, taken, "global")
     if (members === undefined) return
     if (members.some((member) => MUTATING_NAMES.has(member))) out.writes.add("any")
     out.givesThis ||= members.some((member) => CHOOSERS_NAMED.has(member))
     out.prototypes ||= members.some((member) => PROTOTYPE_READS.has(member))
   }
 
-  /** The strings a key can be: none for a number or a symbol, `undefined` for any string. */
-  private stringKeys(key: Node): readonly string[] | undefined {
-    const keyType = certain(() => this.adapter.typesAt([key]))[0]
-    const parts = keyType === undefined ? [] : certain(() => this.adapter.unionParts(keyType))
-    if (keyType !== undefined && parts.every((p) => this.hasFact(p, "numberLike") || this.hasFact(p, "esSymbolLike"))) return []
-    // A string literal whose exact value is unknown (U+FFFD) is no literal here: it takes the conservative any-string path.
-    const values = parts.map((p) => certain(() => this.adapter.literalValue(p)))
-    return parts.length > 0 && values.every((v) => typeof v === "string") ? values as string[] : undefined
-  }
-
-  /** `o[k]` with a key that is not a literal: a string key can name any member,
-   * a mutating one (`XS[PUSH](4)`), or `constructor` of a function (the
-   * Function constructor). It need not be called there:
-   * `const p = a[k]; [4].forEach(p, XS)`. Numeric and symbol keys name elements. */
-  private computedKey(access: Node, key: Node, out: Summary): void {
+  /** `o[k]` read: the member that the key names, or any member where nobody knows the key (T-P6-455): one that writes, one that gives a
+   * function its `this`, `constructor` of a function (the Function constructor), and the prototype or the class of an object. It need not be
+   * called there: `const p = a[k]; [4].forEach(p, XS)`. */
+  private keyedRead(access: Node, key: Node, out: Summary): void {
     const base = strip((access as unknown as { readonly expression: Node }).expression)
-    const literals = this.stringKeys(key)
-    if (literals !== undefined) {
-      if (literals.some((name) => MUTATING_NAMES.has(name))) out.writes.add("any")
-      for (const name of literals) this.memberNamed(name, access, base, out)
+    const names = this.stringKeys(key)
+    if (names !== undefined) {
+      for (const name of names) {
+        if (MUTATING_NAMES.has(name)) out.writes.add("any")
+        this.memberNamed(name, access, base, out)
+      }
       return
     }
-    // Any string: the base's own members, or its prototype's.
+    out.prototypes = true
     if (this.mayBeCallable(base)) this.buildsAnything(out, access, "global")
+    // One that writes any object says more than one that chooses a `this`.
     else if (handedOn(access)) out.writes.add("any")
+  }
+
+  /** The names a key can be, by what the source writes and never by its type, which a cast or a caller can claim: a literal, a `const` that
+   * holds one or runs over a list of them, a conditional of such. A number that the program computes and a symbol of `Symbol` name no member that this analysis asks for, and are
+   * left out. `undefined`: any name. */
+  private stringKeys(key: Node): readonly string[] | undefined {
+    const names: string[] = []
+    // Each expression once: constants of constants would take a time exponential in their number.
+    const seen = new Set<Node>()
+    const queue = [strip(key)]
+    for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+      if (seen.has(at)) continue
+      seen.add(at)
+      if (at.kind === SyntaxKind.StringLiteral || at.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+        names.push(textOf(at) ?? "")
+      } else if (at.kind === SyntaxKind.ConditionalExpression) {
+        const view = at as unknown as { readonly whenTrue: Node; readonly whenFalse: Node }
+        queue.push(strip(view.whenTrue), strip(view.whenFalse))
+      } else {
+        const values = this.constValues(at)
+        if (values !== undefined) for (const value of values) queue.push(strip(value))
+        else if (!this.isNumber(at) && !this.isSymbolOfTheLibrary(at)) return undefined
+      }
+    }
+    return names
+  }
+
+  /** What a `const` holds that `expression` names: its initializer, or an element of the list that its loop writes out
+   * (`for (const k of ["a", "b"])`). */
+  private constValues(expression: Node): readonly Node[] | undefined {
+    const declaration = this.variableOf(expression)
+    const list = declaration?.parent
+    if (list === undefined || bindingKind(list) !== "const") return undefined
+    const { initializer } = declaration as unknown as { readonly initializer?: Node }
+    if (initializer !== undefined) return [initializer]
+    if (list.parent?.kind !== SyntaxKind.ForOfStatement) return undefined
+    const over = strip((list.parent as unknown as { readonly expression: Node }).expression)
+    return over.kind === SyntaxKind.ArrayLiteralExpression ? (over as unknown as { readonly elements: readonly Node[] }).elements : undefined
+  }
+
+  /** The variable that a name names, where its declaration names it alone. Not one of a `namespace`: an exported one is a member of the
+   * namespace's object, which other code writes without its name (`N.i = c`, `Object.assign(N, { i: c })`). */
+  private variableOf(expression: Node): Node | undefined {
+    if (expression.kind !== SyntaxKind.Identifier) return undefined
+    const declared = this.declarationsAt(expression)
+    const declaration = declared[0]
+    if (declared.length !== 1 || declaration?.kind !== SyntaxKind.VariableDeclaration || declaration.parent?.kind !== SyntaxKind.VariableDeclarationList) return undefined
+    return declaration.parent.parent?.parent?.kind === SyntaxKind.ModuleBlock ? undefined : declaration
+  }
+
+  /** A number by the way it is computed, whatever its type claims: `0`, `n - 1`, `i` of `for (let i = 0; …; i += 1)`. */
+  private isNumber(expression: Node): boolean {
+    const seen = new Set<Node>()
+    const queue = [expression]
+    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+      const at = strip(next)
+      if (seen.has(at)) continue
+      seen.add(at)
+      // `!x` is a boolean, which names no member either.
+      if (at.kind === SyntaxKind.NumericLiteral || at.kind === SyntaxKind.PostfixUnaryExpression || at.kind === SyntaxKind.PrefixUnaryExpression) continue
+      if (at.kind === SyntaxKind.ConditionalExpression) {
+        const view = at as unknown as { readonly whenTrue: Node; readonly whenFalse: Node }
+        queue.push(view.whenTrue, view.whenFalse)
+        continue
+      }
+      if (at.kind === SyntaxKind.BinaryExpression) {
+        const view = at as unknown as { readonly left: Node; readonly operatorToken: Node; readonly right: Node }
+        if (ARITHMETIC.has(view.operatorToken.kind)) continue
+        // Any other gives one of its operands, what they make together, or a boolean.
+        queue.push(view.left, view.right)
+        continue
+      }
+      if (at.kind === SyntaxKind.PropertyAccessExpression && textOf((at as unknown as { readonly name: Node }).name) === "length") {
+        // The `length` of a list that the code writes out, `const xs = [...ys]`, is its own, and always a number.
+        const list = strip((at as unknown as { readonly expression: Node }).expression)
+        const values = list.kind === SyntaxKind.ArrayLiteralExpression ? [list] : this.constValues(list)
+        if (values?.every((value) => strip(value).kind === SyntaxKind.ArrayLiteralExpression) === true) continue
+      }
+      const declaration = this.variableOf(at)
+      const given = declaration === undefined ? undefined : this.valuesGiven(declaration)
+      if (given === undefined) return false
+      pushAll(queue, given)
+    }
+    return true
+  }
+
+  private readonly given = new Map<Node, readonly Node[] | undefined>()
+
+  /** The values that a variable is given, those that `++` and an arithmetic assignment compute left out; `undefined`: also others. */
+  private valuesGiven(declaration: Node): readonly Node[] | undefined {
+    if (!this.given.has(declaration)) this.given.set(declaration, this.readValuesGiven(declaration))
+    return this.given.get(declaration)
+  }
+
+  private readValuesGiven(declaration: Node): readonly Node[] | undefined {
+    const { name, initializer } = declaration as unknown as { readonly name: Node; readonly initializer?: Node }
+    if (initializer === undefined) return undefined
+    const values = [initializer]
+    let scope = declaration
+    while (scope.parent !== undefined && !isFunctionLike(scope)) scope = scope.parent
+    // Every file sees what a script declares. Any other variable is assigned in its own file alone.
+    if (scope.kind === SyntaxKind.SourceFile && !isModule(scope as unknown as SourceFile)) return undefined
+    const queue = [scope]
+    for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+      pushAll(queue, children(at))
+      if (at.kind !== SyntaxKind.Identifier || textOf(at) !== textOf(name) || same(at, name)) continue
+      if (at.parent?.kind === SyntaxKind.ShorthandPropertyAssignment && isAssignmentTarget(at.parent)) return undefined
+      if (!isAssignmentTarget(at)) continue
+      let target = at
+      while (target.parent !== undefined && isWrapper(target.parent)) target = target.parent
+      const parent = target.parent as Node
+      // `[i] = xs`, `[i = 0] = xs`.
+      if (parent.kind !== SyntaxKind.BinaryExpression || isAssignmentTarget(parent)) return undefined
+      const { operatorToken, right } = parent as unknown as { readonly operatorToken: Node; readonly right: Node }
+      if (!ARITHMETIC_ASSIGNMENT.has(operatorToken.kind)) values.push(right)
+    }
+    return values
+  }
+
+  /** `Symbol.iterator`, `Symbol("x")`, `Symbol.for("x")` of the global `Symbol`. Not any member of it: `Symbol.keyFor` gives a text. */
+  private isSymbolOfTheLibrary(expression: Node): boolean {
+    const called = expression.kind === SyntaxKind.CallExpression
+    let at = called ? strip((expression as unknown as { readonly expression: Node }).expression) : expression
+    if (at.kind === SyntaxKind.PropertyAccessExpression) {
+      const member = textOf((at as unknown as { readonly name: Node }).name) ?? ""
+      if (called ? member !== "for" : !WELL_KNOWN_SYMBOLS.has(member)) return false
+      at = strip((at as unknown as { readonly expression: Node }).expression)
+    }
+    return at.kind === SyntaxKind.Identifier && textOf(at) === "Symbol" && this.isGlobal(at)
   }
 
   /** Whether a value can be a function, as far as its type says. */

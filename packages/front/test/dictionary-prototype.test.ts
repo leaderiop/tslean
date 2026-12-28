@@ -124,6 +124,10 @@ describe("a read by key of a dictionary from outside (T-P6-432)", () => {
 /** The calls of Effect that have a model hand on what they are given, and nothing else. An entry must not be lost there: each row takes a
  * value from outside through one of them to a question, by its callback, its result or its failure. */
 describe("through the modelled calls of Effect (T-P6-432)", () => {
+  // Alone: beside `input.ts` its two services are refused, below.
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached(`${DIR}/tsconfig.effect.json`, ROOT))
+  })
   const EFFECT_FILE = `${DIR}/effect.ts`
   const run = <A>(e: Effect.Effect<A, unknown>): A => Effect.runSync(e as Effect.Effect<A>)
   const withPort = (d: D) => Effect.provideService(effect.Port, { tags: () => Effect.succeed(d) })
@@ -180,6 +184,13 @@ describe("through the modelled calls of Effect (T-P6-432)", () => {
   ])("%s: refused, %s", (name, code) => {
     const found = outcomes.find((o) => o.decl === `v:${EFFECT_FILE}#${name}`)
     expect([found?.status, found?.codes]).toEqual(["refused", [code]])
+  })
+  // Not wanted, only accepted (T-P6-455): some functions of `input.ts` that are not extracted read `d[k]` under a name that nobody knows,
+  // and the rule does not follow that `d` is no service.
+  it("a service beside code that reads by a key nobody knows is refused though right", async () => {
+    const both = await extractCached(`${DIR}/tsconfig.json`, ROOT)
+    const lost = both.outcomes.filter((o) => o.status === "refused" && outcomes.find((alone) => alone.decl === o.decl)?.status !== "refused" && o.decl.startsWith(`v:${EFFECT_FILE}`))
+    expect(lost.map((o) => [o.decl.split("#")[1], o.codes])).toEqual(["byPort", "byPortYield", "byPortValue"].map((name) => [name, ["TSL-E217"]]))
   })
   // Before the calls of Effect were followed, each of the 25 computations of this module that is made by one had an entry that named the two
   // reads of `keyedEffect` and `keyedLacked`. 24 never get there. `keyedLacked` does read a record from outside by key, and the translator

@@ -117,6 +117,7 @@ export const SPAWNING_TESTS = [
   "packages/drt/test/tag-of-an-encoded-variant.test.ts",
   "packages/drt/test/worker-isolation.test.ts",
   "packages/drt/test/zone-window.test.ts",
+  "packages/front/test/computed-key-of-a-class.test.ts",
   "packages/front/test/adapter-effect.test.ts",
   "packages/front/test/ownership-realm.test.ts",
   "packages/front/test/overloaded-declaration.test.ts",

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.51 |
+> | Revision | 1.52 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.52 (2026-12-28): CCR-EL-482 — T-P6-455 (soundness; TSL-S2; ADR-EL-005): in §2.1 a name is known by what the source writes and never by its type; any other can be every name, `__proto__` and `constructor` too, in a read, a pattern and `Reflect.get`. `h[k][c].make = two` replaced a method of a class whose reads stayed proven. No change of the format |
 > | Change History | 1.51 (2026-12-28): CCR-EL-483 — T-P6-457 (TSL-S2, TSL-C3) lists in §2.1 the forms in which `Object`, `Reflect` and the global object do nothing, and takes every other appearance of them for any code; before, the dangerous forms were listed, and each review found another one. A local name whose one value is a member of `Object` or `Reflect` (`const { keys } = Object`) is that built-in, so a constant handed to it is accepted again. No change of the format |
 > | Change History | 1.50 (2026-12-28): CCR-EL-476 — T-P6-449 (soundness; TSL-S2): in §2.1 a pattern that takes a member uses it as a value, in an assignment too. `({ assign: p } = Object); p(K, { x: 2 })` changed `K`, and the read of `K` stayed proven at the value of its initializer; so did a member read under any string, `a[k]`, that is stored and called with another `this`, and one read by its name (`Reflect.get`, a descriptor). |
 > | Change History | 1.49 (2026-12-28): CCR-EL-440 — T-P6-321 (TSL-C3, TSL-S2; ADR-EL-001, ADR-EL-005) says in §2.1 what each write can change, so that state is refused `TSL-E244` only where a write can change it: a member of a built-in container changes values of that container, the assignment of a name that name, `this.n = 1` an instance. A member is judged by its declaration, not by its name. New: state that such code hands on, to a function it is given, to a place other code reads or to a client, is refused where some such code writes (it was missed); a class is handed on by its own object only. No change of the format |
@@ -211,8 +212,8 @@ reach every declaration of the program: a use of the global `eval` or
 `Function` or `constructor` (a function's `constructor` is the Function
 constructor; reading only its `name` or comparing it is not a use),
 a computed string key of a callable, `any` or `unknown`
-value, a pattern that takes `constructor` or a computed string key, `Reflect.get`, `getOwnPropertyDescriptor` or
-`getOwnPropertyDescriptors` with a key that can be any
+value, a pattern that takes `constructor` or a computed string key, `Reflect.get`, `getOwnPropertyDescriptor`,
+`getOwnPropertyDescriptors` or `__lookupGetter__` used as a value, or with a key that can be any
 string on such a value, and a *root* in a form that is not recognised (below). The reach *writes* when its code holds
 an assignment, `++`/`--` or compound assignment whose target is not a local
 binding, a `delete`, a call (or a use as a value) of a built-in member that
@@ -308,9 +309,19 @@ covered: the function a client gives it is code outside the model, and the assum
 `instanceof C`, a called static method and what a member does with its own parameters use the class without handing its object on. An
 instance leads to its class by its prototype only (`constructor` builds code, below), so where some unmodelled code of the program reads one
 (`Object.getPrototypeOf`, `Object` or `Reflect` as a value, `o.__proto__`), every class in a reach counts as handed on.
-*Open* (T-P6-455): a key that the code computes is not counted as such a read, and neither is a name in brackets in a pattern, though each can
-be `__proto__` or `constructor` (`h[k]`, `const { ["__proto__"]: p } = h`). So a method of a class can be replaced that way and its readers stay
-extracted, where the class is reached and an instance is handed to a function the code does not show.
+A name that the code computes counts as every name: `h[k]`, `const { [k]: p } = h` and `Reflect.get(h, k)` can read `__proto__` or
+`constructor`, a member that writes, and out of a function the Function constructor.
+
+*A name is known* by what the source writes, never by its type, which a cast or a caller can claim (`c as "a"`, a parameter `n: number`): a
+literal, a `const` that holds a known name, a `const` of a loop over a list written there (`for (const k of ["a", "b"])`), and a conditional of
+two known names. A symbol that the global `Symbol` makes or holds is none of these members, and neither is a number that the code computes: a
+literal, arithmetic other than `+`, `+` of two numbers, the `length` of a list written in the source (`const xs = [...ys]`), and a variable
+that is given only such values. An exported variable of a `namespace` has no known value: it is a member of an object, which other code writes
+under another name (`Object.assign(N, { i: c })`). A name that is only stored under (`seen[k] = 1`) reads nothing. What is read under one that
+nobody knows can be a writing member wherever it is handed on, and not where it is only tested or goes into an operator.
+*Refused though right*: the rule does not follow the object, so a method is refused where a number is read out of a table under such a name
+(`table[c]`) and an instance is handed on elsewhere in its reach.
+*Open* (T-P6-461): two unknown names in a row (`h[a][b](code)`) lead from any object to the Function constructor, and that is not counted.
 
 When a write in the reach of a unit can change it, a declaration in that reach that holds state is
 *tainted* — except a lookup table no code of the reach can hand to a write

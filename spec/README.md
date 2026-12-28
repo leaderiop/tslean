@@ -5,8 +5,9 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-00 |
-> | Revision       | 1.463 |
+> | Revision       | 1.464 |
 > | Effective Date | 2026-10-07 |
+> | Change History | 1.464 (2026-12-28): CCR-EL-482 — T-P6-455 (soundness; TSL-S2; EL-COMP-005 revision 1.52 §2.1): a key is known by its value in the source, never by its type; any other can be every name. |
 > | Change History | 1.463 (2026-12-28): CCR-EL-483 — T-P6-457 (TSL-S2, TSL-C3; EL-COMP-005 revision 1.51 §2.1): in code the model does not run, `Object`, `Reflect` and the global object are harmless only in listed forms, and any code otherwise. A name taken out of them by a pattern (`const { keys } = Object`) is that built-in. |
 > | Change History | 1.462 (2026-12-28): CCR-EL-481 — T-P6-454 (EL-COMP-013 revision 1.37 §3): the report names every opaque constant that the statement of a theorem reaches, and every assumption on one, also inside a definition, the type of an input or the conclusion. The theorems were true; what the report said they rest on was incomplete. |
 > | Change History | 1.461 (2026-12-27): CCR-EL-472 — T-P6-441 (soundness; TSL-S2; EL-COMP-007 revision 1.61 §9, EL-COMP-013 revision 1.36 §3): the entry of a module constant names each refused function that can write it, and each theorem prints all it rests on. |
