@@ -28,6 +28,8 @@ describe("the declarations", () => {
       expect(existsSync(path.join(REPO, file)), file).toBe(true)
       if ("reads" in how) expect(declaredList(REPO, tree, file, how).looks, file).toEqual(expect.arrayContaining([file, "scripts/run-check.mjs", "packages/cli/package.json"]))
     }
+    const { looks } = declaredList(REPO, tree, "tests/test-reuse.test.ts", DECLARED["tests/test-reuse.test.ts"] as { reads: string[] })
+    for (const program of ["git", "systemd-run", "systemctl", "busctl"]) expect(looks.some((name) => name.endsWith(`/${program}`)), program).toBe(true)
     expect(() => declaredList(REPO, tree, "tests/heavy-queue.test.ts", { reads: ["scripts/gone.mjs"] })).toThrow("scripts/gone.mjs is declared for tests/heavy-queue.test.ts and is not there")
   })
 })
