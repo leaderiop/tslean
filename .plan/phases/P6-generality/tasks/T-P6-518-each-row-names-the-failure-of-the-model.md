@@ -75,3 +75,19 @@ A row that expects the model to stop says with which failure: `unsupported`, `no
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T16:40Z · obj-O1-rev-401 · claimed → claimed, first pass ready for review
+- Branch `tsl/T-P6-518-named-failures`, worktree `../tsl-T-P6-518`, code 6fab8e1e1, five commits on 62aa2acaf: 25 test files. Reviewer: ab8aa09ce4c03d8c2.
+- Did: 850 rows took any failure of the model. 820 name the one they expect. The other 30, in `unknown-constructor-match`, give Node's value in Lean and take no failure any more; only `numPlus(0.5)` fails there.
+- How the reasons were found: every row was run in Lean with `#eval`, which printed its end. No row ends otherwise than its comment says. The reasons differ between the rows of `math-computed-member`, `nested-option`, `nilable-chain-calls`, `optional-chain-calls`, `primitive-unions` and `truthiness`; there the row says which.
+- `packages/drt/test/unknown-carrier.test.ts`: the search for one fraction in a list that holds another accepted Node's answer or a failure; all such rows end with `unsupported`, so that is what they ask for.
+- Acceptance: each of the 25 files, one at a time with one worker → exit 0, in the real Lean; 24 on c6895a32f, `nonnull-in-chain-values` on 62aa2acaf (between them only plan commits). `tsc -p packages/tsconfig.json` → exit 0 with 24 files, before `nonnull-in-chain-values`.
+- `value-printer-guard` → exit 0 with main and with T-P6-503 merged for a try, before `nonnull-in-chain-values`. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: a16617aad1fac7a55086834b4d02586b22a71999; base 62aa2acaf
+- Baseline-only: no
+- Probes: the end of each row's program was replaced by each other failure, 2490 guards, and each is refused; for the 30 rows with a value, a failure in its place. The control row of `unknown-field-by-union-key` is wrong on purpose and is refused with its own reason too; it is not counted in the 850.
+- Regenerated artifacts: none
+- Flakes: none
+- Deviations: 1. the claim commit f0fa2622f says 22 files; they were 23, and `unknown-carrier`. 2. the first acceptance criterion waits for the second pass, because T-P6-503 holds the guard.
+- Open, second pass: `flow-conversions` and the guard (T-P6-503), `element-of-narrowed-unknown` (T-P6-498), `recursive-function-given-to-another` (T-P6-350, 351, 353).
+- Next: the first pass can land alone. The task stays claimed until the second pass.
