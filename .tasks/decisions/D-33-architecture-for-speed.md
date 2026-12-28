@@ -40,6 +40,8 @@ Share of the test time an average task reruns, replayed on 168 tasks (simulated,
 A module that comes out of a split inherits the mutation class (D-16) of the file it came from.
 
 > **Note, 2026-12-27 (obj-O2, on the coordinator's word):** the second half of point 3, layers as packages, is not done. T-P6-373 was dropped by its own measurement: beside the results per test file (point 4) such packages save no test time (the table is in its log). The first half stands: the cycles are cut and a test holds the layers. The target below stays as the owner set it.
+>
+> **Note, 2026-12-28 (obj-O7-rev-421, on the coordinator's word):** 23 test files keep the front end. T-P6-397, which would have moved them onto recorded TSIR, was dropped by its own measurement: about 75 s of processor time per landing, because the check of the recordings runs the front end again whenever it changes. The guard against new ones stays.
 
 ## What does not change
 

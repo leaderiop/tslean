@@ -3,7 +3,7 @@ id: T-P6-397
 title: "Move translator tests onto recorded TSIR, the files other tasks held"
 phase: P6
 lane: translate
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: M
@@ -83,3 +83,21 @@ Each moved file stops rerunning when only the front end changes.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T04:04Z · obj-O7-rev-421 · todo → dropped
+- Decided by the coordinator on this measurement. No test was moved, and the task was never claimed. Its four dependencies are done.
+- Why: about 75 s of processor time per landing would be won (an estimate, 50 to 100). About 30 of them hang on `unsound-programs`, whose programs changed in 5 of the last 14 landings; each branch that changes them would have to record them again. That is not worth the conflicts with the many open branches that hold these files, and a second truth to keep.
+- Measured, one whole run of the 23 test files at main 03c80d700: 322 s of processor time, 145 s of it in `extractTypeValid`, 90 of those in `unsound-programs`. `false-theorems` failed in that run and the cause was not looked for, so the 322 s are a little low; its 4 s in the front end are counted.
+- The stored records show 14 whole runs in gates and worktrees over the 14 landings since 2026-12-27 17:40 (Paris). What each would have saved, by what had changed since the nearest earlier run:
+
+  | Whole runs | Changed | Saved per run |
+  |---|---|---|
+  | 9 | the front end or `packages/tsir`, mostly with other inputs | about 30 s: projects extracted more than once |
+  | 4 | neither | about 145 s |
+  | 1 | only the front end (c569e09fd) | about 210 s |
+
+- The cause: after a change of the front end or of `packages/tsir` the check of the recordings (`tests/recorded-tsir-fresh-*.test.ts`) has to run the front end on the same programs again.
+- The full checks of the sentinel have nothing to win: the last 19 ran 0 to 2 of these files each, the others were reused.
+- Limits: few runs; the time to read the recordings is not counted.
+- What stays: `toMove` (15 files) and `arriving` (7) of `tests/translate-front-free.json`, and `reliance-id-collision` in `KEEP_FRONT`. The guard `tests/translate-front-free-guard.test.ts` stays, so no new test starts the front end without a reason. A task that rewrites one of the files may move it.
+- Next: T-P6-377, T-P6-378 and T-P6-EXIT do not wait for this task any more.
