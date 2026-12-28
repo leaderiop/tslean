@@ -40,16 +40,16 @@ describe("a constant whose initialiser is an arrow (T-P6-353)", () => {
     expect(result("own")).toEqual({ k: "num" })
   })
 
-  it("gives Node's values in Lean", { timeout: 900000 }, async () => {
+  it.each([["input.ts", ["elsewhere.ts", "input.ts"], 19], ["read.ts", ["elsewhere.ts", "read.ts"], 19]] as const)("gives Node's values in Lean: %s", { timeout: 900000 }, async (file, names, count) => {
     const { program } = await extracted()
-    const modules = ["elsewhere.ts", "input.ts"].map((name) => moduleAt(program.modules, name))
+    const modules = names.map((name) => moduleAt(program.modules, name))
     const { files, modules: emitted, declarations } = translate(modules)
     for (const [id, d] of declarations) expect(d, id).toMatchObject({ status: "emitted" })
-    const node = (await import(pathToFileURL(join(REPO, DIR, "input.ts")).href)) as Record<string, (n: number) => number>
-    expect(Object.keys(node)).toHaveLength(19)
+    const node = (await import(pathToFileURL(join(REPO, DIR, file)).href)) as Record<string, (n: number) => number>
+    expect(Object.keys(node)).toHaveLength(count)
     const guards = Object.keys(node).flatMap((name) => [-4, 0, 8].map((n) => `#guard (match (${name} ${int(n)} : TsLean.JsResult TsLean.TslValue _).run with | some (.ok v) => v == ${int(node[name]!(n))} | _ => false)`))
-    const blocks = modules.map((m) => files[emitted.get(m.path)!.file]!).map((file) => file.slice(file.indexOf("\nnamespace ")))
-    const result = await lean([HEADER(modules), ...blocks, `open ${namespacePrefix(modules[1]!.path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n") + "\n", { name: "OptionalConstantOfAnArrow" })
+    const blocks = modules.map((m) => files[emitted.get(m.path)!.file]!).map((text) => text.slice(text.indexOf("\nnamespace ")))
+    const result = await lean([HEADER(modules), ...blocks, `open ${namespacePrefix(modules.at(-1)!.path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n") + "\n", { name: `OptionalConstantOfAnArrow_${file.slice(0, -3)}` })
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
   })

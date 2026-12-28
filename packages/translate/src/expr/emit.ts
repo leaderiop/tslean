@@ -31,7 +31,7 @@ import { emitLibCall } from "./lib-call.ts"
 import { emitLibConst } from "./lib-const.ts"
 import { emitLit } from "./lit.ts"
 import { emitLogic } from "./logic.ts"
-import { narrowedPayload } from "./narrowing.ts"
+import { narrowedPayload, presentFunction } from "./narrowing.ts"
 import { emitNot } from "./not.ts"
 import { emitNum } from "./num.ts"
 import { emitObject } from "./object.ts"
@@ -119,7 +119,9 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
     if (heldNilLands(expr, to, ctx)) return read
     const converted = converts(from)
     if (converted instanceof TranslatorRefusal) throw converted
-    const landed = applyConversion(typed, converted, ctx)
+    // `d!` of a constant that is there by its definition assumes nothing (T-P6-353).
+    const present = converted.k === "unwrap" && expr.k === "var" ? presentFunction(String(expr.ref), ctx) : undefined
+    const landed = present !== undefined && converted.k === "unwrap" ? applyConversion(present, converted.then, ctx) : applyConversion(typed, converted, ctx)
     // A callback of a library call that only throws names no result type, and the row's result has it: it is written at its own
     // parameters and the result it lands at (T-P6-190).
     if (override.calling === false && onlyThrows(expr, ctx)) return ascribed(landed, resultOf(expr.type, to, ctx), ctx)

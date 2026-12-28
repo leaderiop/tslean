@@ -26,11 +26,26 @@ import { heldTag, sameShape, sameTypeText } from "./type-relations.ts"
  * `C.getDM …` cannot infer on their own (`don't know how to synthesize implicit argument`): the reference carries its
  * declared type under the enclosing function's error type (T-FLOW-17), or under its own where that is fixed: a function that
  * writes its parameter back, and an Effect computation, run at another (T-P6-259). Anything else is the plain reference. */
-export function optionRef(id: string, ctx: DeclarationScope): string {
+export function optionRef(id: string, ctx: DeclarationScope, err: string = ctx.errName): string {
   const declared = id.startsWith("v:") ? ctx.program.facts.constants.get(id) : undefined
   if (declared === undefined || !holdsFunction(declared, ctx)) return ctx.lean.ref(id)
   const own = errorTypeText(errorTypeOfDeclaration(id, ctx.program), ctx.program, ctx.lean)
-  return `(${ctx.lean.ref(id)} : ${tyOf(declared, own === null ? ctx : { ...ctx, errName: own })})`
+  return `(${ctx.lean.ref(id)} : ${tyOf(declared, { ...ctx, errName: own ?? err })})`
+}
+
+/** The constant `id` holds a function and is there by its definition: `const d: F | undefined = f` is `some f`, because the initialiser
+ * has a type without `undefined` and `null`, and Lean sees that by `rfl`. (`translation.ts` refuses a definition that is recursive with a constant, so Lean can
+ * unfold it.) The initialiser of another constant that reads it, `const e: F = d`, has no place for a step that can fail: `emitConstant`
+ * could not compare a function with the one of the reference run. A constant of plain values keeps the step, which that run judges. */
+export function presentFunction(id: string, ctx: DeclarationScope): Emission | undefined {
+  const read = ctx.program.declaration(id)
+  if (read?.kind !== "constant" || !holdsFunction(read.node.type, ctx)) return undefined
+  const given = declResolver(declsOf(ctx)).resolve(read.node.value.type)
+  const declared = declResolver(declsOf(ctx)).resolve(read.node.type)
+  if (declared.k !== "option" || isOptionType(given) || isNilType(given)) return undefined
+  // The place that reads it says the error type: a field of a record has another one than the constant around it.
+  const option = optionRef(id, ctx, "_")
+  return pure(raw(`(_root_.Option.get ${declared.none === "both" ? `(TsLean.Nilable.val? ${option})` : option} rfl)`))
 }
 
 /** Local variables narrowed from an option: `x : Option T` used at `T`. */
@@ -105,6 +120,8 @@ export function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Em
   // `Option U` narrowed by a type predicate to an intersection with a record `U` does not hold (T-P6-42): refused.
   const optionIntersection = optionUnion === undefined ? undefined : memberNarrowing(optionUnion, useType, ctx)
   if (optionIntersection !== undefined) refuseMemberWhole(optionIntersection)
+  const present = presentFunction(id, ctx)
+  if (present !== undefined) return present
   const bound = bindMonadic(`${name}_some`, `${someOf}.getDM (${NARROW_FAIL})`, ctx)
   // `Option U` read at the union of some variants of `U` (T-P6-164): unwrapped, then narrowed to them.
   const optionSome = declared.k === "option" ? someVariants(declared.some, useType, `${name}_some`, ctx)?.(bound.name) : undefined

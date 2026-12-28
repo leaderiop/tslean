@@ -9,6 +9,7 @@ import { ident, raw } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
+import { presentFunction } from "./narrowing.ts"
 import { chainOption } from "./optional-chain.ts"
 
 /** A cast or an assertion: `x as T`, `x!`. */
@@ -23,6 +24,8 @@ export function emitAssumeCast(expr: Extract<TsirExpr, { readonly k: "assumeCast
   // ASSUMED fact violated; T-FLOW-05, T-FLOW-16).
   if (assertsInChain(expr, declResolver(declsOf(ctx)).resolve(expr.type))) return emitChainAssertion(expr, ctx)
   const a = ctx.emit.expr(expr.arg, ctx, { assumed: String(expr.assumption) })
+  // A constant that is there by its definition assumes nothing (T-P6-353), and the initialiser of another one has no place for the marker.
+  if (a.bindings.length === 0 && expr.arg.k === "var" && presentFunction(String(expr.arg.ref), ctx) !== undefined) return a
   return { bindings: [...a.bindings, `-- assumeCast ${expr.assumption}`], doc: typedNone(a.doc, expr.type, ctx) }
 }
 
