@@ -22,7 +22,7 @@ import os from "node:os"
 import path from "node:path"
 import {
   FIXTURES, fixtureFault, fixtureFile, fixtureRows, hasHeader, historyOf, labelOf, movedRows, newTable, OLD, parseOld, parseRecord, parseTable, pointerOf, PROVENANCE, RECORDS, recordsOf,
-  REGISTER, registered, rowOf, TABLE, tableFaults, withoutOwnFixtures, withoutOwnRows, withRows, writeFixture, writeOld,
+  REGISTER, registered, rowOf, TABLE, tableFaults, uncited, withoutOwnFixtures, withoutOwnRows, withRows, writeFixture, writeOld,
 } from "./lib/spec-changes.mjs"
 
 class Refused extends Error {}
@@ -174,9 +174,9 @@ function mainHolds() {
   if (old === null || at("main", TABLE) === null) refuse("main has not the new form yet: there is nothing to take")
   const names = filesAt("main", RECORDS).filter(isRecord)
   const { records } = readRecords(names, (file) => at("main", file))
-  const keys = new Map(parseOld(old).map(({ doc, lines }) => [doc, new Set(lines.map((line) => rowOf(line)?.key))]))
-  const said = (doc, text) => records.some(({ register, documents }) => (doc === REGISTER ? register : (documents.find((part) => part.doc === doc)?.text ?? "")).includes(text))
-  return { names, known: registered(old, records, at("main", REGISTER) ?? ""), fixtures: filesAt("main", PROVENANCE).length > 0, has: (doc, row) => keys.get(doc)?.has(row.key) === true || said(doc, row.text) }
+  const keys = new Map(parseOld(old).map(({ doc, lines }) => [doc, new Set(lines.map((line) => uncited(rowOf(line)?.key ?? "")))]))
+  const said = (doc, text) => records.some(({ register, documents }) => uncited(doc === REGISTER ? register : (documents.find((part) => part.doc === doc)?.text ?? "")).includes(uncited(text)))
+  return { names, known: registered(old, records, at("main", REGISTER) ?? ""), fixtures: filesAt("main", PROVENANCE).length > 0, has: (doc, row) => keys.get(doc)?.has(uncited(row.key)) === true || said(doc, row.text) }
 }
 
 /** A text without its header rows, and without the rows `lines`: what the change of form may not touch. */

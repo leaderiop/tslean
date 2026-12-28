@@ -30,6 +30,9 @@ export function rowOf(line) {
   const found = ROW.exec(line)
   return found === null ? null : { number: found[1], key: found[2], date: found[3], text: found[4] }
 }
+/** A text without the revisions it cites: a rebase that gave a row a new number wrote the numbers that other rows cite anew too, and a branch that was
+ * stacked on the one that landed still has the ones from before. */
+export const uncited = (text) => text.replace(/\b(revision) \d+\.\d+/gi, "$1 #")
 const ID = /CCR-EL-\d+/
 /** The changes that a register text is about, the first of them first: `CCR-EL-433 — T-P6-344, and CCR-EL-434 — T-P6-299 (…)`. */
 export const subjectsOf = (text) => [...new Set([ID.exec(text)?.[0], ...[...text.matchAll(/(CCR-EL-\d+) — T-/g)].map(([, id]) => id)].filter(Boolean))]

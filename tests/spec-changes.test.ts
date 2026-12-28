@@ -101,6 +101,7 @@ function writeOld(world: World): string {
   world.put("fixtures/README.md", FIXTURES([fixture("apps/one.ts"), fixture("apps/two.ts")]))
   return world.commit("before")
 }
+const newWorldBefore = (): World => copyOf("before", writeOld).world
 const newWorld = (): World =>
   copyOf("new", (world) => {
     writeOld(world)
@@ -349,6 +350,30 @@ describe("a branch that was begun before", () => {
     expect(world.changes("--take").out).toMatch(/Commits of which nothing is left .*\n {2}\w+ a number only/)
     world.git("rebase", "main")
     expect(world.git("rev-list", "--count", "main..")).toBe("2")
+    expect(world.changes("--proof", old).code).toBe(0)
+  })
+
+  it("does not write again what main has with other numbers in what it cites, as a stacked branch has it", () => {
+    const told = (cited: string) => `CCR-EL-007 — T-P0-07 (EL-A revision ${cited} §1): the change below`
+    const world = newWorldBefore()
+    world.git("switch", "-q", "-c", "work")
+    world.row("spec/README.md", `1.3 (2026-12-19): ${told("1.2")}`)
+    world.row("spec/a.md", "1.2 (2026-12-19): CCR-EL-007: §1, as in revision 1.1")
+    world.commit("the change below")
+    world.row("spec/README.md", "1.4 (2026-12-20): CCR-EL-010 — T-P0-10 (x): the own one")
+    world.row("spec/a.md", "1.3 (2026-12-20): CCR-EL-010: the own one")
+    const old = world.commit("the own change")
+    world.git("switch", "-q", "main")
+    world.row("spec/README.md", `1.9 (2026-12-19): ${told("1.8")}`)
+    world.row("spec/a.md", "1.8 (2026-12-19): CCR-EL-007: §1, as in revision 1.7")
+    world.commit("the change below has landed")
+    world.moveSpec()
+    world.git("switch", "-q", "work")
+    const { code, out } = world.changes("--take")
+    expect(code).toBe(0)
+    expect(out).toMatch(/On main already, so not written again:\n {2}spec\/README\.md: .*CCR-EL-007.*\n {2}spec\/a\.md: .*CCR-EL-007/)
+    world.git("rebase", "main")
+    expect(world.git("diff", "--name-only", "main")).toBe("spec/changes/CCR-EL-010.md")
     expect(world.changes("--proof", old).code).toBe(0)
   })
 
