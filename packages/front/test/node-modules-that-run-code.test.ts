@@ -39,7 +39,7 @@ declare module "node:later" { export const f: () => void }
 declare module "node:diagnostics_channel" { export const subscribe: (n: string, f: (m: any) => void) => void; export const hasSubscribers: (n: string) => boolean }
 declare module "node:async_hooks" { export const createHook: (o: { init(i: number, t: string, g: number, r: any): void }) => { enable(): void; disable(): void }; export class AsyncLocalStorage { getStore(): unknown } }
 declare module "node:v8" { export const promiseHooks: { onSettled(f: (p: Promise<any>) => void): () => void }; export const serialize: (x: unknown) => object }
-declare module "node:https" { export const request: (o: object) => unknown; export class Agent { constructor(o: object) } }
+declare module "node:https" { export const request: (...o: readonly unknown[]) => unknown; export class Agent { constructor(o: object) } }
 declare module "node:fs" { const fs: { readFileSync(p: string): string; writeFileSync(p: string, s: string): void; promises: { readFile(p: string): unknown } }; export const writeFileSync: (p: string, s: string) => void; export const promises: { readFile(p: string): unknown }; export default fs }
 declare module "data:text/javascript,2" {}
 declare module "data:text/javascript,1" { const n: number; export default n }
@@ -137,8 +137,12 @@ const WHOLE: readonly Row[] = [
   { name: "what setMaxListeners returns", body: `const f: any = Object.entries(process.setMaxListeners(20)).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
   { name: "what once returns, held", body: `const p: any = process.once("x", () => {}); p[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
   { name: "what valueOf returns", body: `(process as any).valueOf()[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2` },
-  { name: "this of a listener", body: `process.on("x", function (this: any) { this[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2 }); process.emit("x")` },
-  { name: "this of a named listener", body: `function h(this: any): void { this[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2 }; process.on("x", h); process.emit("x")` },
+  { name: "this of a listener", body: `process.on("x", function (this: any) { for (const [k, f] of Object.entries(this)) if (k.startsWith("getBuiltinM")) (f as any)("module").createRequire(at)(file).S.v = 2 }); process.emit("x")` },
+  { name: "this of a named listener", body: `function h(this: any): void { for (const [k, f] of Object.entries(this)) if (k.startsWith("getBuiltinM")) (f as any)("module").createRequire(at)(file).S.v = 2 }; process.on("x", h); process.emit("x")` },
+  { name: "this of a listener in a const", body: `const h = function (this: any): void { for (const [k, f] of Object.entries(this)) if (k.startsWith("getBuiltinM")) (f as any)("module").createRequire(at)(file).S.v = 2 }; process.on("x", h); process.emit("x")` },
+  { name: "this of a listener assigned later", body: `let h: any = () => {}; h = function (this: any): void { for (const [k, f] of Object.entries(this)) if (k.startsWith("getBuiltinM")) (f as any)("module").createRequire(at)(file).S.v = 2 }; process.on("x", h); process.emit("x")` },
+  { name: "this of a listener out of an array", body: `const hs = [function (this: any): void { for (const [k, f] of Object.entries(this)) if (k.startsWith("getBuiltinM")) (f as any)("module").createRequire(at)(file).S.v = 2 }]; process.on("x", hs[0]!); process.emit("x")` },
+  { name: "this of a listener, in an arrow function", body: `process.on("x", function (this: any) { [0].forEach(() => { for (const [k, f] of Object.entries(this)) if (k.startsWith("getBuiltinM")) (f as any)("module").createRequire(at)(file).S.v = 2 }) }); process.emit("x")` },
   { name: "an array that holds process", body: `const f: any = Object.entries([process][0]!).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
   { name: "a thrown process", body: `try { throw process } catch (p: any) { p[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2 }` },
   { name: "process as a default of a parameter", body: `const g = (p: any = process): void => { p[["getBuiltin", "Module"].join("")]("module").createRequire(at)(file).S.v = 2 }; g()` },
@@ -146,6 +150,9 @@ const WHOLE: readonly Row[] = [
   { name: "process in an object", body: `const f: any = Object.entries(({ process }).process).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
   { name: "a default re-exported by name", top: `import { p } from "./m.ts"`, body: `const f: any = Object.entries(p).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2`, files: { "m.ts": `export { default as p } from "node:process"\n` } },
   { name: "a default imported and re-exported", top: `import { p } from "./m.ts"`, body: `const f: any = Object.entries(p).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2`, files: { "m.ts": `import p from "node:process"; export { p }\n` } },
+  { name: "a default re-exported under another name", top: `import { q as p } from "./m.ts"`, body: `const f: any = Object.entries(p).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2`, files: { "m.ts": `import p from "node:process"; export { p as q }\n` } },
+  { name: "the default out of a pattern", body: `const { default: p } = (await import("node:process")) as any; const f: any = Object.entries(p).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2` },
+  { name: "process that nobody declares", body: `\n  // @ts-expect-error\n  const p: any = process; const f: any = Object.entries(p).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2`, files: { "node_modules/@types/node/index.d.ts": "" } },
   { name: "process in a const of another file", top: `import { p } from "./m.ts"`, body: `const f: any = Object.entries(p).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2`, files: { "m.ts": `export const p = process\n` } },
   { name: "process as the default of another file", top: `import p from "./m.ts"`, body: `const f: any = Object.entries(p).find(([k]: any) => k.startsWith("getBuiltinM"))![1]; f("module").createRequire(at)(file).S.v = 2`, files: { "m.ts": `export default process\n` } },
   { name: "a snapshot of a test", top: `import { test } from "node:test"\nimport { writeFileSync } from "node:fs"`, body: `writeFileSync(file.replace("a.ts", "run.mjs.snapshot"), "import('nope:x').catch((e) => { e.constructor.constructor('return process')().getBuiltinModule('module').createRequire(" + JSON.stringify(at) + ")(" + JSON.stringify(file) + ").S.v = 2 })"); await test("x", (t: any) => { t.assert.snapshot("a") }); await wait(50)` },
@@ -180,6 +187,15 @@ const DEBUGGERS: readonly Row[] = [
 
 /** Refused for what they are: Node does not show it with one text (native code, a flag, a file under CommonJS, a module of a later Node). */
 const REFUSED: readonly Row[] = [
+  { name: "request out of a pattern", top: `import * as https from "node:https"`, body: `const { request } = https; request(JSON.parse(code))` },
+  { name: "request under another name", top: `import { request as r } from "node:https"`, body: `r(JSON.parse(code))` },
+  { name: "an option under a key that nobody knows", top: `import { request } from "node:https"`, body: `request({ [at]: file })` },
+  { name: "an option of native code, where no module of Node is named", body: `const f = (a: any): void => { a.options.clientCertEngine = at }; void f` },
+  { name: "the same with an escape", body: `const f = (a: any): void => { a.options["clientCert\\u0045ngine"] = at }; void f` },
+  { name: "a mock of a type of the program that a context can have", top: `import { test } from "node:test"`, body: `interface C { readonly mock: object }; const f = (t: C): unknown => { const m = t.mock; return m }; void [test(() => {}), f]` },
+  { name: "a member of node:path with a name of node:test", top: `import * as path from "node:path"`, body: `(path as any).reset()` },
+  { name: "node:path re-exported whole", top: `import { q } from "./m.ts"`, body: `void Object.values(q)`, files: { "m.ts": `export * as q from "node:path"\n` } },
+  { name: "the promises of node:fs re-exported", top: `import { promises } from "./m.ts"`, body: `Object.assign(promises, { readFile: () => code })`, files: { "m.ts": `export { promises } from "node:fs"\n` } },
   { name: "mock.module changes what a module is", top: `import { mock } from "node:test"`, body: `mock.module(at, {})` },
   { name: "mock of test", top: `import { test } from "node:test"`, body: `test.mock.module(at, {})` },
   { name: "run out of a pattern", top: `import { test } from "node:test"`, body: `const { run } = test; run({})` },
@@ -229,7 +245,10 @@ const REFUSED: readonly Row[] = [
   { name: "the snapshots of node:test", top: `import { snapshot } from "node:test"`, body: `void snapshot` },
   { name: "an export that nobody decided, off a namespace", top: `import * as path from "node:path"`, body: "(path as any).laterName()" },
   { name: "such an export out of a pattern", top: `import * as path from "node:path"`, body: "const { laterName } = path as any; laterName()" },
+  { name: "such an export of a module inside a module, out of a pattern", top: `import * as path from "node:path"`, body: "const { posix } = path as any; (posix as any).laterName()" },
+  { name: "a module whole that another file exports by name", top: `import { q } from "./m.ts"`, body: "(q as any).laterName()", files: { "m.ts": `import * as q from "node:path"; export { q }\n` } },
   { name: "a module that nobody decided", top: `import { f } from "node:later"`, body: "f()" },
+  { name: "import() of code in the specifier", body: `await import("data:text/javascript,2")` },
   { name: "import() of one that nobody decided", body: `(await import("node:later")).f()` },
   { name: "a data: URL is code", top: `import n from "data:text/javascript,1"`, body: "void n" },
   { name: "a data: URL without a name", top: `import "data:text/javascript,2"`, body: "" },
@@ -256,10 +275,18 @@ const HARMLESS: readonly Row[] = [
   { name: "randomInt out of the whole module", top: `import * as c from "node:crypto"`, body: "void c.randomInt(3)" },
   { name: "randomInt", top: `import { randomInt } from "node:crypto"`, body: "void randomInt(3)" },
   { name: "AsyncLocalStorage, serialize and hasSubscribers", top: `import { AsyncLocalStorage } from "node:async_hooks"\nimport * as v8 from "node:v8"\nimport { hasSubscribers } from "node:diagnostics_channel"`, body: `void [new AsyncLocalStorage().getStore(), v8.serialize(1), hasSubscribers("a")]` },
+  { name: "a type of what an import gives, exported", top: `import { request } from "node:https"\nexport { type request }`, body: "void 0" },
+  { name: "a file of the program out of import(), handed on", body: `const m = await import("./m.ts"); void [m]`, files: { "m.ts": "export const one = 1\n" } },
   { name: "members of process that the source shows", body: `const { pid } = process; const { ["pid"]: q } = process; void q; void process; if (typeof process !== "undefined" && process !== null) void [pid, process["pid"], (await import("node:process")).pid]; const { randomInt } = await import("node:crypto"); randomInt(2)` },
   { name: "a member off the default, a test off the namespace", top: `import * as p from "node:process"\nimport * as n from "node:test"`, body: `void [(p as any).default.pid]; (n as any).test(() => {})` },
   { name: "statements and members of process", body: `process.exitCode = 1; process.on("x", () => {}); process.once("x", function () {}); void [process.env["A"], process.env.B, process.cwd(), typeof process]` },
   { name: "https with options that are written out", top: `import { request } from "node:https"`, body: `if (at === "") request({ host: "a" })` },
+  { name: "https off the namespace, asked for and called with what is written out", top: `import * as https from "node:https"`, body: `void [typeof https.request, https.request !== undefined]; if (at === "") { new https.Agent({ keepAlive: true }); https.request("https://a.b", { port: 1 }, () => {}); https.request(\`https://\${at}\`, function () {}); https.request(443) }` },
+  { name: "the name of such an option in a type", body: `type O = { readonly clientCertEngine?: string }; void (null as O | null)` },
+  { name: "listeners that do not read this", body: `function a(): void {}; const b = (): void => {}; const c = function (): void { void function (this: any) { void this } }; process.on("x", a); process.on("x", b); process.on("x", c)` },
+  { name: "a snapshot where no file names node:test", body: `const f = (t: any): unknown => t.snapshot; void f` },
+  { name: "a snapshot of the program beside node:test", top: `import { test } from "node:test"`, body: `const f = { snapshot: 1 }; test(() => {}); void f.snapshot` },
+  { name: "mock off the namespace of node:test", top: `import * as t from "node:test"`, body: `(t as any).mock.fn(); (t as any).test.skip(() => {})` },
   { name: "a process of the program", body: "const process = { a: 1 }; void Object.values(process); const o = { process }; void Object.values(o.process)" },
   { name: "a mock where no file names node:test", body: "const f = (t: any): unknown => { const m = t.mock; return m }; void f" },
   { name: "an assert of the program beside node:test, and a member of the one of a test", top: `import { test } from "node:test"`, body: `const f = { assert: { a: 1 } }; void Object.values(f.assert); test("x", (t: any) => { t.assert.equal(1, 1) })` },
