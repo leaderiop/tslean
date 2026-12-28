@@ -72,3 +72,9 @@ Read in the code, not run yet:
 - Deviations: 1. Two tests changed because each process now gets one request more: a fake clock has one reading more ("a process whose account is gone"), and the busy oracle of packages/drt/test/helper-ends answers its first line. 2. `docs/cli.md` says the new time.
 - Open: an oracle that ends at the first request is started again and asked for the cases at once, so there the start still counts for the first case (the row "an oracle that cannot be asked before …" of T-P6-408 wants that it is asked).
 - Next: a rebase when T-P6-525 is on main
+
+### 2026-12-28T17:27Z · obj-O2 · review → review
+- Did: head cfeb5ae47, after the review: in the row about the bound, what the oracle leaves behind has a group of its own (`setsid`), and the row expects a wait of more than 1.9 s
+- Acceptance: packages/drt/test/endless-cases.test.ts → 67 passed, before the last edit, which changed only how the row looks for `setsid`; after it the four rows of its group passed; tsc 0
+- Tree: fd3c0656f2f059e4726ddb01896bc4dfd0591dae
+- Probes: with a bound of 200 s in place of 2 the row is red (5.0 s)
