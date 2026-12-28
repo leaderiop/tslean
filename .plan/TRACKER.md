@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 207 |
-| `claimed` | 32 |
+| `todo` | 206 |
+| `claimed` | 33 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1030,7 +1030,7 @@ Sizes: S = 493, M = 436, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-554](phases/P6-generality/tasks/T-P6-554-the-types-of-a-declaration-file-are-believed.md) | A type that a declaration file states falsely is believed, and no entry of the report says so | front | M |  | T-P6-545 |  | `todo` | — |
 | [T-P6-555](phases/P6-generality/tasks/T-P6-555-random-cases-that-are-all-different.md) | A test that claims 6,000 random cases tries 307: the random numbers of six tests and two scripts lose digits and repeat | process | S |  | T-P6-536 |  | `in-progress` | obj-O7 |
 | [T-P6-556](phases/P6-generality/tasks/T-P6-556-an-object-that-stays-is-said-to-get-out.md) | The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring | front | S |  | T-P6-555 |  | `todo` | — |
-| [T-P6-557](phases/P6-generality/tasks/T-P6-557-scripts-that-no-test-names.md) | Each script that no test names has a test, a guard, or a reason why it needs none | process | S |  | T-P6-551 |  | `todo` | — |
+| [T-P6-557](phases/P6-generality/tasks/T-P6-557-scripts-that-no-test-names.md) | Each script that no test names has a test, a guard, or a reason why it needs none | process | S |  | T-P6-551 |  | `claimed` | obj-O2 |
 | [T-P6-558](phases/P6-generality/tasks/T-P6-558-nothing-ran-is-not-green.md) | A gate that ran nothing says so, with an exit code that is not green | process | S |  | T-P6-551 |  | `review` | obj-O2 |
 | [T-P6-559](phases/P6-generality/tasks/T-P6-559-exit-listeners-are-not-handed-process.md) | Our own runner hands `process` to the exit listeners of others, and hides which signal it sends: T-P6-521 cannot keep 25 constants of cli and drt | drt | S |  | T-P6-540 |  | `todo` | — |
 | [T-P6-560](phases/P6-generality/tasks/T-P6-560-a-type-that-lies-hands-a-constant-on.md) | A cast, a type predicate or an `any` hands a kept constant to code that writes it, and the front end believes the type | front | M | ★ | T-P6-522 |  | `claimed` | obj-O1 |

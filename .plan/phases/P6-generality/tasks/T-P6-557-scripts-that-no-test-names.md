@@ -3,9 +3,9 @@ id: T-P6-557
 title: "Each script that no test names has a test, a guard, or a reason why it needs none"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O2
+claimed_at: 2026-12-28T19:58Z
 size: S
 priority: normal
 depends_on: [T-P6-551]
