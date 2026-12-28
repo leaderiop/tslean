@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 206 |
-| `claimed` | 35 |
+| `claimed` | 34 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 16 |
+| `review` | 17 |
 | `done` | 778 |
 | `dropped` | 26 |
 | **total** | **1077** |
@@ -995,7 +995,7 @@ Sizes: S = 488, M = 434, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-519](phases/P6-generality/tasks/T-P6-519-a-small-change-of-the-front-end.md) | One comment line in the front end costs a full check 6,176 processor seconds and 689 s | process | M | ★ | T-P6-493 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-520](phases/P6-generality/tasks/T-P6-520-only-the-extractions-run-again.md) | After a change of the front end only the extractions run again: a test whose noted extractions all give the same result keeps its record | process | L | ★ | T-P6-519 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-521](phases/P6-generality/tasks/T-P6-521-code-out-of-a-package.md) | A package can hand back the built-in Function (`pkg.get(C, "constructor")(text)`), the text writes module state, and no entry says that packages do not | front | M | ★ | T-P6-467, T-P6-498 |  | `claimed` | obj-O1 |
-| [T-P6-522](phases/P6-generality/tasks/T-P6-522-modules-of-node-that-run-code.md) | A module of Node that runs a text or loads a file (`node:vm`, `createRequire`, `node:inspector`, `getBuiltinModule`) writes module state, and `read` is extracted with the old value | front | S | ★ | T-P6-467 |  | `claimed` | obj-O1 |
+| [T-P6-522](phases/P6-generality/tasks/T-P6-522-modules-of-node-that-run-code.md) | A module of Node that runs a text or loads a file (`node:vm`, `createRequire`, `node:inspector`, `getBuiltinModule`) writes module state, and `read` is extracted with the old value | front | S | ★ | T-P6-467 |  | `review` | obj-O1 |
 | [T-P6-523](phases/P6-generality/tasks/T-P6-523-a-chain-of-names-is-followed-once.md) | Each read of a constant follows the whole chain of names behind it, and a long chain of answering functions ends in a stack overflow | front | S |  | T-P6-410 |  | `review` | obj-O7 |
 | [T-P6-524](phases/P6-generality/tasks/T-P6-524-one-file-one-verdict.md) | A real red of one test file makes the daily check call the records of other files wrong | process | S | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-525](phases/P6-generality/tasks/T-P6-525-two-drt-rows-under-load.md) | Two DRT rows about waiting processes are right on a loaded machine too | drt | S |  | — |  | `done` | obj-O2 |

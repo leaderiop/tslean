@@ -3,7 +3,7 @@ id: T-P6-522
 title: "A module of Node that runs a text or loads a file (`node:vm`, `createRequire`, `node:inspector`, `getBuiltinModule`) writes module state, and `read` is extracted with the old value"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-28T15:10Z
 size: S
@@ -67,12 +67,25 @@ Against main 4dec48a3a: 0 of 703 programs changed (tempo and zod among them), an
 3. The rule in EL-COMP-005 §2.1 (CCR-EL-514).
 
 ## Acceptance criteria
-- [ ] Each form is refused, and the message names the place; the harmless modules, names and types stay extracted
-- [ ] A test fails when the running Node has a module that nobody decided
-- [ ] Each changed recording, golden and census number has a cause
-- [ ] Hand-applied mutants of each new branch are killed
-- [ ] Step 89 green for both libraries
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] Each form is refused, and the message names the place; the harmless modules, names and types stay extracted
+- [x] A test fails when the running Node has a module that nobody decided
+- [x] Each changed recording, golden and census number has a cause
+- [x] Hand-applied mutants of each new branch are killed
+- [x] Step 89 green for both libraries
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T19:20Z · obj-O1 · claimed → review
+- Did: `lower/node-modules.ts` and `lower/node-exports.ts` decide each module and export of Node; `lower/module-init.ts` asks them at an import, a re-export, `import()`, `require` and a member of `process`. The rule is in EL-COMP-005 §2.1 (CCR-EL-514), the text of TSL-E244 in EL-COMP-008.
+- Head: e3b8025b2 on main c89424e85, tree f29add215. Range-diff against the approved 8a5705854: 20 commits "=", 1 new. The new one puts the two new source files on the list of the mutation scope (`.plan/mutation-scope.json`, `tests/mutation-scope.test.ts`); `static-steps` and two rows of `tests/` were red without it.
+- Acceptance, on e3b8025b2: `node scripts/gate.mjs --task T-P6-522 --only static-steps --asked-by HEAD --front whole` exit 0; `node scripts/run-check.mjs --step 89-generality-proofs` passed (exit 3, a partial run), both libraries, tempo 82 theorems PROVEN; `tests/mutation-scope.test.ts` and `tests/vitest-projects.test.ts` 14 of 14.
+- Acceptance, on 2cb0d658f (the same without the last commit): `source-readers`, `source-rows`, `guards` exit 0; the panic sweep, the 225 rows of this task, the module-state, diagnostics, hygiene and panic tests, 11 files, 2444 passed.
+- Acceptance, on a36537359: all of `tests/`, 2610 passed, 6 failed. Two are the list above. One (`test-reuse`, "everything runs once") passes alone, 40 of 40. Three (`tests/differential/evaluate-decision.differential.test.ts`, `fiber.succeedWith is not a function`) are red on main too: the qadi checkout beside this one has effect 4.1.2, this one 4.0.0-rc.117.
+- Compared at 841fec2c4 with main 4dec48a3a; `packages/front/src` and `spec` have not changed since: 0 of 703 programs changed; the 8 configurations of tempo, zod, std-semver, luxon and compare-versions the same; the census of qadi the same. No recording, golden or census number changed.
+- Probes: 88 mutants by hand, 83 killed; 5 stay (29, 30, 38, 69, 73), each with a reason the reviewer accepted. The 78 rows that run in Node hold on 26.13.0, and at 790b60b94 on 22.22.0.
+- Price: 25 of the 260 extracted declarations of packages/cli and packages/drt go from extracted to TSL-E244, all constants that no module exports; the first cause is `packages/cli/src/lean/adapter.ts:215`. T-P6-521 wins them back. In cli: `claims.ts` HEX64; `commands/report.ts` REGENERATE; `commands/verify.ts` MODULE_WIDE_ID; `corpus.ts` GENERATED_LEAN_MARKER; `lean/compiled.ts` SETTINGS; `lean/diagnostics.ts` LAKE_HEADER, LEAN_HEADER, UNLOCATED, LAKE_LINE; `lean/lakefile.ts` NAME_LINE, SRC_DIR_LINE; `lean/scenario.ts` NOISE; `lean/source-scan.ts` CHAR_LITERAL, NOT_A_TERM_START; `pipeline/locate.ts` DECL_START, OF_THE_COMPILER, OF_THE_ELABORATOR, IMPORTS_LEAN; `tsl-c3.ts` LOCATED_REALMS. In drt: `arbitrary.ts` ASTRAL_CHARS, HIGH_BMP_CHARS, GROUP_WEIGHT, PRIMITIVE_KEYS; `effect-gate.ts` DEFECTS; `tsrunner.ts` LEDGER.
+- Flakes: `test-reuse` above, load over 60.
+- Deviations: `pnpm check` is left to the sentinel (§9.2).
+- Open: `gate.mjs --only <check>` exits 0 without a word when the change does not ask for that check, so step 89 was run by its own name. T-P6-539 (`require` of a file) and T-P6-543 (import cycles) stand on this head.
