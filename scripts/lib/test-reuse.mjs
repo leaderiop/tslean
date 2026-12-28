@@ -36,7 +36,7 @@ import { canSpoil, DECLARED, declaredMark, keysOf, measureFile, startViews } fro
 import { editedSince, loadOfFile, loadsDuring, sampleLoad } from "./load-flakes.mjs"
 import { harmSince } from "./memory-scope.mjs"
 import { prepareModules, sharedBy } from "./shared-modules.mjs"
-import { buildTracer, commitOf, dropRecord, lookUp, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./test-record.mjs"
+import { buildTracer, changedParts, commitOf, dropRecord, lookUp, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
 
 /** A little less than a day, so that a check at the same hour is not a minute too early. */
 export const DAILY_MS = 23 * 3_600_000
@@ -108,6 +108,7 @@ export const isOfMain = (root) => {
   return top.status === 0 && top.stdout.trim() === "" && spawnSync("git", ["merge-base", "--is-ancestor", "HEAD", "main"], { cwd: root }).status === 0
 }
 
+const MOST_REASONS = 5
 const ONCE_A_DAY = "once a day the check of main reuses nothing"
 
 /** Why the full check that starts now reuses nothing at all, neither test files nor check-steps, or null: it is the first one of a commit of main in a day. */
@@ -186,6 +187,15 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   }
   const found = new Map([...files.keys()].map((file) => [file, always.has(file) ? { none: "it is in the list of known failures" } : findRecord(directory, file, tree, keyOf, now)]))
   const known = [...found].filter(([, { record }]) => record !== undefined)
+  /** Of each file without a record that counts, and without a reason to have none. */
+  const why = new Map([...found].filter(([, { record, none }]) => record === undefined && none === undefined).map(([file, { known: newest }]) => [file, whyNoRecord(newest, keyOf)]))
+  /** The most frequent reasons first. */
+  const sayWhy = () => {
+    if (why.size === 0) return
+    const counts = Map.groupBy(why.values(), (reason) => reason)
+    const reasons = [...counts].sort(([, a], [, b]) => b.length - a.length).map(([reason, { length }]) => `${length} × ${reason}`)
+    log(`test-reuse: no record counts for ${why.size} files: ${reasons.slice(0, MOST_REASONS).join("; ")}${reasons.length > MOST_REASONS ? `; and ${reasons.length - MOST_REASONS} other reasons` : ""}`)
+  }
 
   const daily = ofMain && isDue(directory, now)
   if (fresh !== null || daily) {
@@ -218,6 +228,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         dropRecord(directory, file)
       }
       log(`test-reuse: ${known.length} records would have been used, ${differences.length} of them wrong`)
+      sayWhy()
       if (differences.length > 0) {
         writeFileSync(path.join(directory, OFF), JSON.stringify({ at: new Date().toISOString(), commit: commitOf(root), differences }))
         return differences.map((what) => `A RECORD WAS WRONG, the reuse is now OFF on this machine, tell the owner: ${what}`)
@@ -267,16 +278,18 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   let steady = true
   const keep = () => {
     const records = waiting.splice(0)
+    let moved
     keptAt = Date.now()
     if (records.length === 0 || !steady) return
     try {
-      steady = sharedPart(root, env) === shared
-    } catch {
-      steady = false
+      moved = changedParts(shared, sharedPart(root, env))
+    } catch (error) {
+      moved = [`a part of every key (${error.message})`]
     }
+    steady = moved.length === 0
     if (spoiled()) return
     if (steady) for (const record of records) writeRecord(directory, withInputs(record, keyOf))
-    else log("test-reuse: the packages, the tools or the scripts changed during the run: no record is kept")
+    else log(`test-reuse: ${moved.join(", ")} changed during the run: no record is kept`)
   }
   const running = new Map()
   let views = null
@@ -339,6 +352,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     load.stop()
   }
   keep()
+  sayWhy()
   log(`test-reuse: ${files.size} test files: ${reused.size} reused, ${alone.size} ran alone, ${vitest.length} run in vitest${red.length === 0 ? "" : `, ${red.length} RED`}`)
   return {
     vitest,

@@ -166,7 +166,7 @@ describe.runIf(linux)("what a run leaves", () => {
     test(LEAF, '  fs.writeFileSync("node_modules/dep/index.js", "export const seven = 9\\n")')
     const select = (file: string) => file === LEAF
     expect((await start({ select })).alone.size).toBe(1)
-    expect(out).toContain("test-reuse: the packages, the tools or the scripts changed during the run: no record is kept")
+    expect(out).toContain("test-reuse: the packages changed during the run: no record is kept")
     expect(readRecord(store, LEAF)).toBeNull()
   })
 

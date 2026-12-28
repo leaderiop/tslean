@@ -116,7 +116,11 @@ export function useRepository(): void {
     place(realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-test-reuse-"))))
     copy(path.join(made, "bare"), dir)
   })
-  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+  afterEach(({ task }) => {
+    // Why a file ran and has no record is in what the reuse said last.
+    if (task.result?.state === "fail") console.log(`${task.name}: the reuse said\n${out.join("\n")}`)
+    rmSync(dir, { recursive: true, force: true })
+  })
 }
 
 export type Options = Partial<Parameters<typeof startReuse>[0]>

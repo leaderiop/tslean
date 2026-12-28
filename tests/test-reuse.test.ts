@@ -40,6 +40,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const first = git("rev-parse", "HEAD")
     const one = await start()
     expect(shape(one)).toEqual({ vitest: [], reused: [], alone: ALL })
+    expect(out.at(-2)).toBe("test-reuse: no record counts for 5 files: 5 × it has no record")
     expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ ✓ \\|unit\\| ${LEAF} \\(1 tests\\) \\d+ms alone, [1-9]\\d+ MiB$`)))
     expect(readRecords(store, LEAF)[0]?.memory, "MiB, kept with the record").toBeGreaterThan(20)
     expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ ✓ \\|unit\\| ${GIT} \\(1 tests\\) \\d+ms alone, [1-9]\\d+ MiB, no key: asks git about this repository$`)))
@@ -79,6 +80,26 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const back = await start()
     expect(back.reused.has(file)).toBe(true)
     expect(out).toContain(` = |unit| ${file} (1 tests) reused from ${at}`)
+  })
+
+  it.each<readonly [string, () => Options | void, string]>([
+    ["a file", () => put("packages/p/src/deep.ts", "export const deep = 7 // seven\n"), "1 files: 1 × packages/p/src/deep.ts changed"],
+    ["two files", () => (put("packages/p/src/deep.ts", "export const deep = 7 // seven\n"), put("packages/p/src/leaf.ts", 'import { deep } from "./deep.ts"\nexport const leaf = deep // seven\n')), "1 files: 1 × packages/p/src/deep.ts changed, and 1 more"],
+    ["a file that was not there", () => put("packages/p/tsconfig.json", "{}\n"), "3 files: 3 × packages/p/tsconfig.json changed"],
+    ["the names in a folder", () => put("packages/p/test/fixtures/more.json", "7\n"), "1 files: 1 × packages/p/test/fixtures/ changed"],
+    ["the settings", () => put("vitest.config.ts", `${readFileSync(path.join(root, "vitest.config.ts"), "utf8")}// again\n`), "5 files: 5 × the settings changed"],
+    ["an installed package", () => put("node_modules/dep/index.js", "export const seven = 7 // seven\n"), "5 files: 5 × the packages changed"],
+    ["a variable", () => ({ env: environment({ NOBODY_KNOWS: "1" }) }), "5 files: 5 × the environment changed"],
+  ])("the log names what ended the records: %s", async (_, change, said) => {
+    await recorded()
+    const options = change() ?? {}
+    const line = `test-reuse: no record counts for ${said}`
+    // A run that compares everything says it too, and writes no record.
+    const whole = await start({ ...options, fresh: "--fresh" })
+    await whole.settle(green())
+    expect(out.at(-1)).toBe(line)
+    await start(options)
+    expect(out.at(-2)).toBe(line)
   })
 
   it("a record of another worktree with other content is not used", async () => {
