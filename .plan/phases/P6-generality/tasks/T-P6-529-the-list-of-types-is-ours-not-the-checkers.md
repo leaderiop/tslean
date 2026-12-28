@@ -3,9 +3,9 @@ id: T-P6-529
 title: "The sequence of a module's types, and the fault a refused type names first, do not follow the checker's order"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1-rev-401
+claimed_at: 2026-12-28T17:55Z
 size: S
 priority: normal
 depends_on: [T-P6-504]
