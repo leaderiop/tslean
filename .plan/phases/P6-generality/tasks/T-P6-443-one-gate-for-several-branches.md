@@ -16,6 +16,7 @@ touches:
   - "scripts/lib/gate-paths.mjs"
   - "scripts/lib/gate-rules.mjs"
   - "tests/gate-together.test.ts"
+  - "tests/gate-together-made.test.ts"
   - "tests/gate.test.ts"
   - "tests/support/gate-world.ts"
   - "vitest.config.ts"

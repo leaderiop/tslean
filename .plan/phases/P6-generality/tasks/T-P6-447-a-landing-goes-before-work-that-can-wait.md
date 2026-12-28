@@ -38,12 +38,17 @@ A run that a landing waits for starts at once when what fills the processor is o
 ## Why
 Measured by the coordinator on 2026-12-27 at 23:52: the two suites of the joint gate were first in the queue and could not start, because 8 % of the processor was idle and the guard asks for 25 %. About 12 of our 18 busy processors went to targeted runs outside the queue, 4 of them to tests that a gate repeats anyway.
 
+Found on 2026-12-28: processor time is shared between the scopes of systemd first, and `nice` counts only inside one. Two busy processes on one core for 8 s: in the same scope nice 19 got 1.71 s beside 7.81, in two scopes 3.98 beside 3.97; with `CPUWeight=5` on its scope 0.96 beside 7.49. Since T-P6-444 each run of the queue has a scope of its own, so:
+- `nice` before `heavy.mjs` has no effect on how that run stands to the others any more;
+- the guard counts the time of niced runs of the queue as idle, and it is not free;
+- all work outside the queue is one group, and gets together as much as one run of the queue.
+
 ## Read first
 - The parts "Guard" and "Limits" of `scripts/check-steps/README.md`; T-P6-433; T-P6-444, whose scopes this uses.
 
 ## Instructions
 1. Measure first: how much of the processor goes to runs of a landing, to our other runs in the queue, to our runs outside it, and to others.
-2. Suites without `--train` and runs outside the queue get a low priority: nice 19 or a low `CPUWeight` of their scope, whichever the measurement favours. Runs of a landing keep the normal one. Say what still starts outside without it.
+2. Suites without `--train` and runs outside the queue get a low priority: a low `CPUWeight` of their scope where there is one, since `nice` does not count between scopes, and nice 19 elsewhere. Runs of a landing keep the normal one. Say what still starts outside without it.
 3. For a run of a landing the guard counts the processor time of our own low-priority runs as free. The limits on memory stay as they are. Today the guard counts all niced work as idle for every run: with this change a run that can wait must not start on top of others that can wait.
 4. A test with a time limit must not be red only because its run has a low priority. Compare the time of each test file in both ways under load, and say how that is judged.
 5. Single steps of a gate (`run-check.mjs --step`) take slots without a kind, which the queue does not count. Give them a label with the step and the gate, and a place that fits what they use: one took 10.6 GiB on 2026-12-27.
