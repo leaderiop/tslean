@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 190 |
-| `claimed` | 47 |
+| `claimed` | 46 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 6 |
-| `done` | 700 |
+| `done` | 701 |
 | `dropped` | 21 |
 | **total** | **979** |
 
@@ -916,7 +916,7 @@ Sizes: S = 434, M = 395, L = 150 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-440](phases/P6-generality/tasks/T-P6-440-a-built-in-keeps-a-function.md) | A function that a built-in keeps (`fs.push(f)`, `m.set("a", f)`) is taken for a callback of that call: `"toString" in v` of what `Object.groupBy` makes is proven never `false`, and Node says `false` | front | M | ★ | T-P6-423 |  | `done` | obj-O9 |
 | [T-P6-441](phases/P6-generality/tasks/T-P6-441-write-by-a-function-of-the-program.md) | The report of `read = () => K.x` does not cover a client that calls `w(K)`: the assumption speaks of code outside the program only, and the printed row of `read` does not name it | front | S | ★ | T-P6-302 |  | `claimed` | obj-O1 |
 | [T-P6-442](phases/P6-generality/tasks/T-P6-442-two-types-with-one-instance-name.md) | Two types that differ only in `Record<string, V>` against `Map<string, V>` give one instance of a generic, and `has(un(m()))` is proved true where Node gives false | front | M | ★ | — |  | `done` | obj-O1 |
-| [T-P6-443](phases/P6-generality/tasks/T-P6-443-one-gate-for-several-branches.md) | Finished branches land one behind the other, and each landing makes the gates of the others run again: one gate judges several approved branches together and lands them together | process | M |  | T-P6-437 |  | `claimed` | obj-O3-375 |
+| [T-P6-443](phases/P6-generality/tasks/T-P6-443-one-gate-for-several-branches.md) | Finished branches land one behind the other, and each landing makes the gates of the others run again: one gate judges several approved branches together and lands them together | process | M |  | T-P6-437 |  | `done` | obj-O3-375 |
 | [T-P6-444](phases/P6-generality/tasks/T-P6-444-a-run-dies-alone-at-its-memory-limit.md) | One run can take the memory of the whole machine, and the kernel then stops what it likes: every run of the queue has a limit of its own and dies alone | process | M | ★ | T-P6-433 |  | `claimed` | obj-O3-375 |
 | [T-P6-445](phases/P6-generality/tasks/T-P6-445-types-across-modules.md) | Modules whose recursive types name each other are refused TSL-E118: their types are collected together | front | L |  | T-P6-413, T-P6-426, T-P6-438 |  | `claimed` | obj-O5 |
 | [T-P6-446](phases/P6-generality/tasks/T-P6-446-a-worker-is-judged-by-its-result.md) | The census reads a line of the TypeScript server as a failed module, and a worker that was killed as a property of the module | process | S | ★ | — |  | `done` | obj-O1-rev-430 |
