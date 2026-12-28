@@ -9,7 +9,7 @@ const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i)
 function* graphs(count: number): Iterable<Graph> {
   let state = 7
   const below = (n: number): number => {
-    state = (state * 1103515245 + 12345) & 0x7fffffff
+    state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff
     return (state >> 9) % n
   }
   for (const _ of range(count)) {
