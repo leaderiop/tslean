@@ -38,6 +38,8 @@ const num = (v: number): string => `(TsLean.JsNum.int (${v}))`
 const guard = (ref: string, arg: number, node: unknown): string =>
   `#guard (match (show TsLean.JsResult TsLean.TslValue _ from ${ref} ${num(arg)}).run with | some (.ok v) => ${typeof node === "boolean" ? `v == ${node}` : `decide (v = ${num(node as number)})`} | _ => false)`
 
+const failsAt = (ref: string, arg: number): string => `#guard (match (show TsLean.JsResult TsLean.TslValue _ from ${ref} ${num(arg)}).run with | some (.error (.model .unsupported)) => true | _ => false)`
+
 export interface NodeRun {
   /** The names of the functions that ran, `module.function`. */
   readonly ran: readonly string[]
@@ -46,8 +48,9 @@ export interface NodeRun {
   readonly wrong: { readonly status: number | null; readonly output: string }
 }
 
-/** Runs the functions of `run` (all their exports that take one number), modules of `dir`. */
-export async function runsAsNode(modules: readonly TsirModule[], dir: string, order: readonly string[], run: Readonly<Record<string, readonly string[]>>, externals?: Externals): Promise<NodeRun> {
+/** Runs the functions of `run` (all their exports that take one number), modules of `dir`. `fails` has, by `module.function`, the
+ * arguments at which a claim of the program is false and the model must fail. */
+export async function runsAsNode(modules: readonly TsirModule[], dir: string, order: readonly string[], run: Readonly<Record<string, readonly string[]>>, externals?: Externals, fails: Readonly<Record<string, readonly number[]>> = {}): Promise<NodeRun> {
   const translation = translate(modules)
   expect([...translation.declarations].filter(([, d]) => d.status === "refused")).toEqual([])
   const paths = order.map((name) => `${dir}/${name}.ts`)
@@ -60,7 +63,7 @@ export async function runsAsNode(modules: readonly TsirModule[], dir: string, or
     for (const fn of functions) {
       const { lean: ref } = translation.declarations.get(`v:${path}#${fn}`) as { readonly lean: string }
       ran.push(`${name}.${fn}`)
-      guards.push(...ARGS.map((arg) => guard(ref, arg, node[fn]!(arg))))
+      guards.push(...ARGS.map((arg) => (fails[`${name}.${fn}`]?.includes(arg) === true ? failsAt(ref, arg) : guard(ref, arg, node[fn]!(arg)))))
       const value = node[fn]!(ARGS[2]!)
       wrong = guard(ref, ARGS[2]!, typeof value === "boolean" ? !value : (value as number) + 1)
     }

@@ -112,7 +112,7 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
       }
       return { k: "props", fields }
     }
-    const value = spreadSource(source.value, (name) => tags.has(name) || later.some((s) => alwaysGives(s, name, ctx)), ctx)
+    const value = spreadSource(source.value, (name, held) => (held && tags.has(name)) || later.some((s) => alwaysGives(s, name, ctx)), ctx)
     const decl = recordDecl(value.type, ctx)
     if (decl === undefined && tupleOf(value.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
     if (decl === undefined) throw new Error("ts-lean internal error: spreadMerge spread of a non-record (the front refuses a spread of anything but a declared record, TSL-E103/E104/E106/E216; a tuple is refused above)")

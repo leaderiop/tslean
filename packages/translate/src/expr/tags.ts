@@ -76,15 +76,22 @@ function writesTag(expr: TsirExpr, tag: TsirTag, ctx: DeclarationScope): boolean
 }
 
 /** The source `value` of a spread, as the record that is stored where all that a type predicate claims of it is of fields that are
- * `settled`: one that a later source always replaces, which nobody reads, or one that is checked when every source has given its own
- * (T-P6-438). Any other claim is checked where the value is read (`claims.ts#claimedContainer`): a false one is a model failure. */
-export function spreadSource(value: TsirExpr, settled: (name: string) => boolean, ctx: DeclarationScope): TsirExpr {
+ * `settled` (T-P6-438): one that a later source always replaces, which nobody reads, or a tag that the stored record has (`held`), which
+ * is checked when every source has given its own. Any other claim is checked where the value is read (`claims.ts#claimedContainer`): a
+ * false one is a model failure. */
+export function spreadSource(value: TsirExpr, settled: (name: string, held: boolean) => boolean, ctx: DeclarationScope): TsirExpr {
   const type = storedValue(value, ctx)
   const [stored, claimed] = [type === undefined ? undefined : recordDecl(type, ctx), recordDecl(value.type, ctx)]
   if (type === undefined || stored === undefined || claimed === undefined) return value
-  const held = new Map(stored.fields.map((f) => [f.name, fieldValueType(f)]))
-  const changed = claimed.fields.filter((f) => !held.has(f.name) || !sameHeldType(held.get(f.name)!, fieldValueType(f), ctx))
-  return changed.every((f) => settled(f.name)) ? { ...value, type } : value
+  const fields = new Map(stored.fields.map((f) => [f.name, fieldValueType(f)]))
+  const kept = claimed.fields.every(({ name, ...f }) => {
+    const own = fields.get(name)
+    return (own !== undefined && sameHeldType(own, fieldValueType(f), ctx)) || settled(name, own !== undefined)
+  })
+  // The tag a variant is claimed to have is no field of its Lean record.
+  const tags = recordTags(type, ctx)
+  const tagged = [...recordTags(value.type, ctx)].every(([name, tag]) => tags.get(name) === tag || settled(name, fields.has(name)))
+  return kept && tagged ? { ...value, type } : value
 }
 
 /** What the spread of `value` gives the field `name` of the record it is copied into: the field that is read, and its read out of the term

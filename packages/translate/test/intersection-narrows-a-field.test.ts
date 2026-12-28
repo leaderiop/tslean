@@ -8,7 +8,10 @@ import { runsAsNode } from "./support/runs-as-node.ts"
 
 const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/intersection-narrows-a-field"
+/** False claims whose field is read: Lean gives no value where Node goes on. */
+const CHECKED = ["readBefore", "passedBefore", "readInLater", "replacedBefore", "perhaps", "perhapsAt", "inOneBranch"]
 const RUN = {
+  checked: [...CHECKED, "readAfter", "byUndefined", "byUndefinedField", "byTextOrUndefined"],
   claimed: ["tagGiven", "allGiven", "tagSpread", "tagInBoth", "otherGiven", "oneGiven", "oneGivenAgain", "tagAdded", "untaggedGiven", "untaggedSpread", "textGiven", "textSpread", "textOfTwo", "textOfTwoSpread", "textInBoth", "atInOne", "atPerhaps", "many", "manyElse"],
   input: ["literal", "atMember", "narrowed", "decided", "three", "present", "required", "called", "optional"],
 }
@@ -17,8 +20,8 @@ describe("an intersection that narrows a field (T-P6-438)", () => {
   it("every function agrees with Node in the real Lean compiler, and a wrong answer is rejected", { timeout: 600000 }, async () => {
     const { program } = await recorded(`${DIR}/tsconfig.json`)
     const modules = program.modules.filter((m) => !m.path.endsWith("/refused.ts") && !m.path.endsWith("/lacking.ts"))
-    const { ran, agrees, wrong } = await runsAsNode(modules, DIR, ["trace", "claimed", "input"], RUN)
-    expect(ran).toHaveLength(28)
+    const { ran, agrees, wrong } = await runsAsNode(modules, DIR, ["trace", "checked", "claimed", "input"], RUN, undefined, Object.fromEntries(CHECKED.map((fn) => [`checked.${fn}`, [2, 30]])))
+    expect(ran).toHaveLength(39)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
     expect(wrong.output.match(/error/g)).toHaveLength(1)
