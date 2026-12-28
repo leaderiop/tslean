@@ -273,3 +273,17 @@ a868d9042a7000864 approved the report writer at dc180f1d2. One commit follows, f
 - Flakes: none
 - Deviations: none
 - Next: the joint gate.
+
+### 2026-12-28T20:20Z · obj-O7 · compare-outputs, and what it could not compare
+**The tool.** `compare-outputs --base 0104f8575 --head 0873f28a2`, main against the joined tree of gate 2: 0 of 703 programs changed, 0 new, 0 gone, 2 without an end on both sides. It could not compare those two, printed only their number and exited 0 (T-P6-562 repairs that). Both were compared by hand, each shared value hashed once. The result of the front end is the same for both; the translator differs as follows.
+
+**`packages/front/test/fixtures/no-prototype-deep`**, on main since T-P6-382, not named in this task before:
+- `first` goes from emitted to refused, TSL-E500: its parameter is a chain of pairs with about 1 · 10^9 parts. `named` and the types stay.
+- This is an improvement and no lost program. With main's text, Lean 4.34.0 was killed at 10 GB after about 8.5 minutes on the module that holds `first`, and left no result, so nothing of that module was built. With the limit all four modules of the program build in about 1 s each, and the refusal gives its reason.
+- The limit of what was shown: killed at 10 GB after about 8.5 minutes. Not that Lean never finishes.
+
+**`packages/translate/test/fixtures/shared-types`:**
+- The 37 declarations of `deep.ts` named above go from emitted to refused, the same ones.
+- `claimedAgain`, `claimedMore` and `listOfTwo` of `refused.ts` were refused before and still are, now for the size of the type of a parameter. The first two were TSL-E500 for another reason; `listOfTwo` was TSL-E512 and is TSL-E500. The size of a type is asked before the body is translated.
+
+a868d9042a7000864 translated both programs independently, with the same numbers, and keeps the entry above, as long as the suites of cli and translate and step 89 are green.
