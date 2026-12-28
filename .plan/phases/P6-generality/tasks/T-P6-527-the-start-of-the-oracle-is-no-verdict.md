@@ -93,3 +93,7 @@ Read in the code, not run yet:
 - Run by me, at low weight: on a843d27bf `endless-cases`, `probe` and `helper-ends` of packages/drt and `drt-gate` of packages/cli, 154 of 154; on cfeb5ae47 `endless-cases`, 67 of 67.
 - **Not run by me**: tsc, the author's other files, the new rows on the old code, and the DRT feature.
 - Open: the start still counts for the first case after an oracle that ended at its first request (entry above); `pnpm check`, deferred to the sentinel (PROTOCOL §9.2).
+
+### 2026-12-28T21:17Z · obj-O7 · landed, and the wide run
+- Landed with gate 2 as 4c72a0998. drt-suite and cli-suite of that gate are green. `features`, which the gate leaves to the sentinel, was run by hand on the same code: 231 of 231 in 15 files. That is the wide run on which the approval rested.
+- The first run of the gate was red in one row, `packages/cli/test/replay-target.test.ts` "asks both sides". The stand-in oracle there read the first argument of every request and died of the closing request, which has none. Repaired by obj-O2 in that test file only (3705f9a45 on its branch) and read by a23725fad9c9aea9e. No verdict of a real oracle was wrong.

@@ -3,7 +3,7 @@ id: T-P6-562
 title: 'compare-outputs says "0 changed" and exits 0 while it skips a program: two are skipped today, and one of them had changed'
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7
 claimed_at: 2026-12-28T20:06Z
 size: S
@@ -66,3 +66,12 @@ The cause is `spell` in `scripts/lib/output-worker.mjs`: it writes a value that 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T21:17Z · obj-O7 · ready for review
+Branch `tsl/T-P6-562-a-skip-is-named`, e5c7a9491, on main bfd606dc6 and later plan commits.
+- **What changed.** `output-worker.mjs`: a nested value whose text is longer than 4,000 characters stands as `#` and the hash of its text, and that text once below. The name comes from what the value holds and not from what is shared, so a copy of a part reads as the part. `compare-outputs.mjs`: each program without an end on both sides is named, with exit 3 when nothing else changed; a program that throws the same error on both sides is named too and counts as compared, since the error is its answer. PROTOCOL says what exit 3 asks.
+- **Whole repository**, 0104f8575 → bd062885d (the tree of gate 2): 2 of 703 programs changed, 0 not compared, exit 1. The two are `no-prototype-deep` and `shared-types`, as T-P6-448 names them. So the third criterion holds, and the tool says so itself.
+- **50c91cb32 against main after gate 2**, both programs: TSIR the same. The translator differs only by what T-P6-448 names: `first`; the 37 declarations of `deep.ts`; another reason for `claimedAgain`, `claimedMore` and `listOfTwo`. Nothing changed unseen in between.
+- **Tests:** 87 of 87 at b3546a087; one row was extended after that.
+- **Mutants:** 13. 11 killed at once; one survived (the long text below something thrown) and is killed by the extended row; one, without the memory for shared values, ended by the time limit of the test and not by an assertion: it is the old fault itself.
+- **Not tested:** exit 3 through the command. The row asks the function that decides the code, since the limits of 120 s and 20 s cannot be set from outside.

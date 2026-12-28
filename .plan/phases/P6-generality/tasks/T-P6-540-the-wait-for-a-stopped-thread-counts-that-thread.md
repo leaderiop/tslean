@@ -69,3 +69,7 @@ ccr: null
 - Run by me, at low weight, on c3be54511: tsc 0; `left-threads`, `tsrunner` and `worker-isolation`, 223 of 223; the rows of T-P6-292 in packages/cli/test/drt.test.ts, 9 of 9.
 - **Not run by me**: `starved-worker`, `clock-reads`, `helper-ends`, and the new row on the code before; those are the author's. No system without `/proc` was tried by either of us.
 - Open: the cause of the red row in the full check of 7dba3c899 is still only probable; `pnpm check`, deferred to the sentinel (PROTOCOL §9.2).
+
+### 2026-12-28T21:17Z · obj-O7 · landed, and the wide run
+- Landed with gate 2 as 4c72a0998. drt-suite and cli-suite of that gate are green. `features`, which the gate leaves to the sentinel, was run by hand on the same code: 231 of 231 in 15 files. That is the wide run on which the approval rested.
+- Still open, as obj-O2 reported it: the cause of the red row of 7dba3c899 was never confirmed.
