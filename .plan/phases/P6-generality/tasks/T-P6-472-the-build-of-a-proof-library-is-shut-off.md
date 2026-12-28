@@ -8,7 +8,7 @@ owner: obj-O1
 claimed_at: 2026-12-28T06:06Z
 size: L
 priority: critical-path
-depends_on: [T-P6-465]
+depends_on: [T-P6-465, T-P6-513, T-P6-515]
 human_gate: null
 touches:
   - "packages/cli/src/lean/adapter.ts"

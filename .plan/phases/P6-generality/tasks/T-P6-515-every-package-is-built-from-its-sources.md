@@ -41,19 +41,26 @@ Tried on main at 87e5b9e52 with the real command and `--lake-root`. The source s
 - A module without a trace is built again (`Lake/Build/Common.lean`, `SavedTrace.replayIfUpToDate'`). A compiled file whose source belongs to no library is loaded by Lean without Lake ever building it: leaving out the traces alone is not enough.
 - The artifact cache is read by default. Without a system cache (`LAKE_CACHE_DIR` set and empty) it is `.lake/cache` of the project. A package may also ask for a ready build of its release (`preferReleaseBuild`), unless `LAKE_NO_CACHE` is set.
 
+## The study (2026-12-28, tried with Lake 4.34.0 itself, not yet through `verify`)
+- A workspace of ours works without tricks. Each package was copied without `.lake` into a folder of ours, with a manifest that we wrote. Lake takes the folder from that manifest, also when the `path` in the lakefile leads nowhere. The case above, which passes in the user's folder, fails there with `⊢ 1 = 2`.
+- Lake's artifact cache is not used: it believes what lies in it, and its keys have 64 bits. A store of our own is T-P6-517, after the wall. Until then every package is built in each run.
+- mathlib cannot be used today: it has a `lakefile.lean`, which the audit refuses. No task until a project needs it.
+
 ## Instructions
-Study first, and send the result before anything is built.
-1. Does Lake 4.34 give this without tricks: a workspace of ours, whose packages are copies or read-only views of the sources without `.lake`, for every package, inside `--lake-root` or outside?
-2. Its artifact cache in a folder of our own, outside every project, never taken from a setting or the environment of the project. Is its key made of all inputs? Can code that runs during a build write into it? Without a wall it is not shared between projects, or not used.
-3. A package that is too large to build (mathlib) is named trust, by the user's own choice, never quietly.
-4. If the wall is needed for the cache, say so: then it lands with T-P6-472.
+1. Each run makes a workspace of ours: a copy of what the build of each package may read, and a manifest that we write. The list of the packages comes from the manifest of the user; TsLean is the repository of `--root`, built, as with `--project`. A missing manifest and a package that is not there are refused by name; nothing is fetched.
+2. The copy is checked after copying: no link that leads out of the package, no special file, no compiled file under any name (`.olean`, `.ilean`, `.c`, `.trace`, a shared library), also outside `.lake`. A package that needs such a file, or a `srcDir` outside itself, is refused by name.
+3. Two packages of one name are refused, and so is a package, a library or a module that has a name of ours: TsLean, the generated root or another library of the repository, or a name below one of them. Building from the source does not close that: a library `TsLeanCorpus.Apps.X` of the user has a source, only not the one that was translated (found by a868d9042a7000864 in the review of T-P6-513, by reading; whether it is false today is being tried).
+4. The files of the user are never written.
+5. What stays open until T-P6-472, said here and in the report: Lean code of a package runs while it is built. Without the wall it can write wherever the user can, into the copies of other packages and into our own library too. Its row belongs to T-P6-472.
+6. The docs name mathlib under the known limits.
 
 ## Acceptance criteria
-- [ ] The study, each answer tried
+- [x] The study, sent to the coordinator and agreed on 2026-12-28
 - [ ] Rows by the real command, red before: the library's own package, a package by path outside the folder, a compiled file whose source belongs to no library
-- [ ] A row: nothing below the folders of the user is changed by a run
-- [ ] The time of a first and of a second run, before and after
-- [ ] The entry of T-P6-513 about packages that were compiled before goes, or names only what the user chose to trust
+- [ ] Rows: each refusal of 1 to 3, by name
+- [ ] A row that compares the whole folder of the user before and after a run
+- [ ] The time of a run with a real library of ours at `--lake-root`, before and after: what the store of T-P6-517 must bring
+- [ ] The entry `b:compiled-before` of T-P6-513 goes; the report says what 5 says
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
