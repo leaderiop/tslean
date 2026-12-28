@@ -108,3 +108,17 @@ Against main 4dec48a3a: 0 of 703 programs changed (tempo and zod among them), an
 - Deviations: none
 - Open: two forms that only the keyed reads of T-P6-498 refuse (`Reflect.get(t, n)`, `(o as any)[k]`) are rows for T-P6-521.
 - Next: the gate.
+
+### 2026-12-28T20:49Z · obj-O1-rev-430 · done → done (head 7066b6aaf)
+- Did: read 7066b6aaf, one commit on ecdbdc714. The two loops of `refusals` in `lower/module-init.ts` searched the whole text of a file for each of its units; `filesWhere` asks once for each file. The files come from the same units that are looked up afterwards, the two regular expressions keep no state, and the order of the units is as before, so no answer changes.
+- The move from e3b8025b2 to ecdbdc714 on main 0104f8575: each commit "=" but the one for the mutation scope, where a comment names `compiler-options.ts` too. Read, and right.
+- Acceptance, by the reviewer on 7066b6aaf: `npx vitest run --maxWorkers=2 packages/front/test/node-modules-that-run-code.test.ts packages/front/test/module-init-names.test.ts` exit 0, 229 passed. 22 programs that load code from a checked JavaScript file: each refuses the state, as on ecdbdc714; the control is extracted. `check-plan --touches-diff T-P6-522`: 14 changed paths, all inside.
+- By the author, not repeated: the processor time before and after; taking back either change makes the new row red.
+- **A condition of this entry, not seen yet:** `compare-outputs` of 7066b6aaf against ecdbdc714 with 0 changed programs. The author runs it. If a program changed, this entry does not hold.
+- Tree: 861dc3f30d408e0e95bb8c8ec6c801e22335397e (7066b6aaf)
+- Not run: the gate. `pnpm check`: deferred to the sentinel (§9.2).
+- Baseline-only: no
+- Probes: no mutant by the reviewer
+- Regenerated artifacts: none
+- Flakes: none
+- Next: the gate.
