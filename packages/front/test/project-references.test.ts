@@ -244,7 +244,7 @@ describe("the configuration in memory means the user's own project", () => {
     ["${configDir}", { "tsconfig.json": outer({ files: undefined, include: ["${configDir}/a.ts"] }) }, "tsconfig.json", ["a.ts", "sub/b.ts"]],
     ["exclude", { "tsconfig.json": outer({ files: undefined, include: ["*.ts"], exclude: ["z.ts"] }), "z.ts": WRONG }, "tsconfig.json", ["a.ts", "sub/b.ts"]],
     ["another name, in a folder", { "conf/project.build.json": outer({ files: ["../a.ts"], references: [{ path: "../sub" }] }) }, "conf/project.build.json", ["a.ts", "sub/b.ts"]],
-    ["a list in extends, with ${configDir} there", { "base1.json": '{ "compilerOptions": { "paths": { "#t": ["${configDir}/t.d.ts"] } } }', "base2.json": '{ "include": ["${configDir}/a.ts"] }', "tsconfig.json": outer({ files: undefined, extends: ["./base1.json", "./base2.json"] }) }, "tsconfig.json", ["a.ts", "sub/b.ts"]],
+    ["a list in extends, with ${configDir} there", { "base1.json": programConfig({ compilerOptions: { paths: { "#t": ["${configDir}/t.d.ts"] } } }), "base2.json": '{ "include": ["${configDir}/a.ts"] }', "tsconfig.json": outer({ files: undefined, extends: ["./base1.json", "./base2.json"] }) }, "tsconfig.json", ["a.ts", "sub/b.ts"]],
     ["typeRoots and types", { "types/g/index.d.ts": "declare const G: number\n", "a.ts": `${USES_N}export const g = (): number => G\n`, "tsconfig.json": outer({ options: { typeRoots: ["./types"], types: ["g"] } }) }, "tsconfig.json", ["a.ts", "sub/b.ts", "types/g/index.d.ts"]],
   ])("%s", (_, files, tsconfig, names) => {
     expect(open(projectOf(files), tsconfig)).toMatchObject({ errors: [], files: names })
