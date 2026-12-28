@@ -610,9 +610,9 @@ const HARD_LIMIT_MS = 30 * 60_000
 /**
  * Resolves when the command has ended, also after `signal` or the limit: `execFile` with a signal of its own answers before that, and ends only the command, not what it started.
  * Vitest's workers are processes (T-P6-564): one whose test hangs would go on without the program that started it, so both end the whole tree, inside `abort()`, since an
- * interrupted check exits right after it. The answer is never green then.
+ * interrupted check exits right after it. The answer is never green then. `limitMs` and `kill`: other ones, for the tests.
  */
-const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, ...options }) =>
+export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill = killTree, ...options }) =>
   new Promise((resolve) => {
     let ended = false
     let givenUp
@@ -627,7 +627,7 @@ const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, ...options }
       ended = true
       if (child.pid === undefined) return
       // Once Node has collected the command, its number is free, and can be that of somebody else.
-      if (child.exitCode === null && child.signalCode === null) killTree(child.pid)
+      if (child.exitCode === null && child.signalCode === null) kill(child.pid)
       // What has left the tree can hold the output open for as long as it lives: the answer waits a moment for the last lines, and not for that.
       givenUp ??= setTimeout(() => [child.stdout, child.stderr].forEach((stream) => stream.destroy()), 5_000)
     }
