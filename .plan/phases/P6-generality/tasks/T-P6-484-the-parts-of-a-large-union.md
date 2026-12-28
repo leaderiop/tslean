@@ -33,6 +33,8 @@ touches:
   - "packages/drt/test/arbitrary.test.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/test/run.test.ts"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/tsir/test/spread-calls.test.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
@@ -136,3 +138,9 @@ In steps, four times as many classes take 3.9 times as many (5.7 before), and th
 - Rows in `run.test.ts`: the chain, an optional chain and a list of chains, the last two red before, each also as two shards that merge to the same report; the shrinking, with the failure given and not provoked; the codec. One mutant, no catch at the shrinking: killed. 133 tests of `run`, `effect-gate` and `arbitrary` pass, and the packages type-check.
 - **What stays.** One value too deep leaves the whole function out, also when its other cases could run. Where the limit lies (about 2,000 to 2,500 records) depends on the state of the engine, so near it the same function can be compared in one run and left out in another.
 - a051b9a4f (the wording of the reason) and 772249fa8 are new since the approval of 4003ef45b and have not been reviewed. The wide tests and the quick checks run on 772249fa8 next.
+
+### 2026-12-28T10:30Z · obj-O7 · the wide tests and the quick checks, 81b18722e
+- The review approved the code at 772249fa8 with no open finding.
+- Wide tests at 772249fa8: 2,340 of 2,341 passed. The red row was of my making: it injects a panic into the reading of a union's members after a first lowering, and the members are kept since this task, so the panic was not reached. It injects the panic into a request that is still made now. Only tests changed.
+- Quick checks at 772249fa8, three red. The list of bounded spreads named an old form of two calls of the generator: corrected. Two come from the base 850e74bb5: CCR-EL-500 is not in the register, and `memo-in-tests` names two files that 3ddddf424 repaired on main.
+- At 81b18722e the corrected list, `lower-expr` and all front and translate test files that deal with a panic pass. Wide tests and quick checks run once more after the rebase.
