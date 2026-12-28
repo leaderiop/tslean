@@ -32,58 +32,17 @@ abbrev Record_MatcherExists := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
 abbrev Record_MatcherGte := TsLeanCorpus.Shapes.Shape_value_ef5b2e46
 /-- `MatcherLt`: the canonical shape `Shape_value_ef5b2e46` (structural identity, T-P2-09-F4). -/
 abbrev Record_MatcherLt := TsLeanCorpus.Shapes.Shape_value_ef5b2e46
-mutual
-  structure Record_MatcherFieldMatch where
-    field : TsLean.JsString
-    matcher : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher
-  structure Record_MatcherSomeMatch where
-    matcher : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher
-  structure Record_MatcherEveryMatch where
-    matcher : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher
-  /-- `Matcher`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
-  inductive Union_Matcher where
-    | Eq (v : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEq)
-    | Neq (v : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherNeq)
-    | Exists (v : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherExists)
-    | Gte (v : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherGte)
-    | Lt (v : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherLt)
-    | FieldMatch (v : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherFieldMatch)
-    | SomeMatch (v : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherSomeMatch)
-    | EveryMatch (v : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEveryMatch)
-end
-def Union_Matcher.tsTag : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher → TsLean.JsString
-  | .Eq _ => (TsLean.JsString.ofUtf16 "Eq")
-  | .Neq _ => (TsLean.JsString.ofUtf16 "Neq")
-  | .Exists _ => (TsLean.JsString.ofUtf16 "Exists")
-  | .Gte _ => (TsLean.JsString.ofUtf16 "Gte")
-  | .Lt _ => (TsLean.JsString.ofUtf16 "Lt")
-  | .FieldMatch _ => (TsLean.JsString.ofUtf16 "FieldMatch")
-  | .SomeMatch _ => (TsLean.JsString.ofUtf16 "SomeMatch")
-  | .EveryMatch _ => (TsLean.JsString.ofUtf16 "EveryMatch")
-def Union_Matcher.tsAs_Eq : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher → Option TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEq
-  | .Eq v => some v
-  | _ => none
-def Union_Matcher.tsAs_Neq : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher → Option TsLeanCorpus.Apps.MatcherUnion.Record_MatcherNeq
-  | .Neq v => some v
-  | _ => none
-def Union_Matcher.tsAs_Exists : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher → Option TsLeanCorpus.Apps.MatcherUnion.Record_MatcherExists
-  | .Exists v => some v
-  | _ => none
-def Union_Matcher.tsAs_Gte : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher → Option TsLeanCorpus.Apps.MatcherUnion.Record_MatcherGte
-  | .Gte v => some v
-  | _ => none
-def Union_Matcher.tsAs_Lt : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher → Option TsLeanCorpus.Apps.MatcherUnion.Record_MatcherLt
-  | .Lt v => some v
-  | _ => none
-def Union_Matcher.tsAs_FieldMatch : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher → Option TsLeanCorpus.Apps.MatcherUnion.Record_MatcherFieldMatch
-  | .FieldMatch v => some v
-  | _ => none
-def Union_Matcher.tsAs_SomeMatch : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher → Option TsLeanCorpus.Apps.MatcherUnion.Record_MatcherSomeMatch
-  | .SomeMatch v => some v
-  | _ => none
-def Union_Matcher.tsAs_EveryMatch : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher → Option TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEveryMatch
-  | .EveryMatch v => some v
-  | _ => none
+/-- `MatcherFieldMatch`: the canonical shape `Shape_field_matcher_9214a14b` (structural identity, T-P2-09-F4). -/
+abbrev Record_MatcherFieldMatch := TsLeanCorpus.Shapes.Shape_field_matcher_9214a14b
+/-- `MatcherSomeMatch`: the canonical shape `Shape_matcher_c0b09cce` (structural identity, T-P2-09-F4). -/
+abbrev Record_MatcherSomeMatch := TsLeanCorpus.Shapes.Shape_matcher_c0b09cce
+/-- `MatcherEveryMatch`: the canonical shape `Shape_matcher_c0b09cce` (structural identity, T-P2-09-F4). -/
+abbrev Record_MatcherEveryMatch := TsLeanCorpus.Shapes.Shape_matcher_c0b09cce
+/-- `Matcher`: the canonical shape `Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0` (structural identity, T-P6-295). -/
+abbrev Union_Matcher := TsLeanCorpus.Shapes.Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0
+namespace Union_Matcher
+export TsLeanCorpus.Shapes.Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0 (Eq Neq Exists Gte Lt FieldMatch SomeMatch EveryMatch tsTag tsAs_Eq tsAs_Neq tsAs_Exists tsAs_Gte tsAs_Lt tsAs_FieldMatch tsAs_SomeMatch tsAs_EveryMatch)
+end Union_Matcher
 /-- `EnumEqEveryMatchExistsFieldMatchGteLtNeqSomeMatch`: a union of string literals (Eq | EveryMatch | Exists | FieldMatch | Gte | Lt | Neq | SomeMatch). -/
 abbrev Enum_EnumEqEveryMatchExistsFieldMatchGteLtNeqSomeMatch := TsLean.JsString
 /-- `EnumEqEveryMatchExistsGteLtNeqSomeMatch`: a union of string literals (Eq | EveryMatch | Exists | Gte | Lt | Neq | SomeMatch). -/

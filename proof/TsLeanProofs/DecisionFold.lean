@@ -271,7 +271,7 @@ theorem allOf_decides_conjunction {ε : Type} (k : JsString) (b : JsNum)
     (l r : Option Record_PNode) (p ro : List JsString) (lv : Option JsNum) (x y : Bool)
     (hl : (evalNode l p ro lv : JsResult ε Bool) = pure x)
     (hr : (evalNode r p ro lv : JsResult ε Bool) = pure y) :
-    (evalNode (some ⟨JsString.ofUtf16 "allOf", k, b, l, r⟩) p ro lv : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := l, right := r, tag := JsString.ofUtf16 "allOf" }) p ro lv : JsResult ε Bool)
       = pure (x && y) := by
   rw [evalNode_allOf _ _ _ _ rfl]
   simp only [hl, pure_bind]
@@ -283,7 +283,7 @@ theorem anyOf_decides_disjunction {ε : Type} (k : JsString) (b : JsNum)
     (l r : Option Record_PNode) (p ro : List JsString) (lv : Option JsNum) (x y : Bool)
     (hl : (evalNode l p ro lv : JsResult ε Bool) = pure x)
     (hr : (evalNode r p ro lv : JsResult ε Bool) = pure y) :
-    (evalNode (some ⟨JsString.ofUtf16 "anyOf", k, b, l, r⟩) p ro lv : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := l, right := r, tag := JsString.ofUtf16 "anyOf" }) p ro lv : JsResult ε Bool)
       = pure (x || y) := by
   rw [evalNode_anyOf _ _ _ _ rfl]
   simp only [hl, pure_bind]
@@ -295,7 +295,7 @@ be anything (no premise on `r` at all). -/
 theorem allOf_short_circuit {ε : Type} (k : JsString) (b : JsNum)
     (l r : Option Record_PNode) (p ro : List JsString) (lv : Option JsNum)
     (hl : (evalNode l p ro lv : JsResult ε Bool) = pure false) :
-    (evalNode (some ⟨JsString.ofUtf16 "allOf", k, b, l, r⟩) p ro lv : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := l, right := r, tag := JsString.ofUtf16 "allOf" }) p ro lv : JsResult ε Bool)
       = pure false := by
   rw [evalNode_allOf _ _ _ _ rfl]
   simp [hl]
@@ -304,7 +304,7 @@ theorem allOf_short_circuit {ε : Type} (k : JsString) (b : JsNum)
 theorem anyOf_short_circuit {ε : Type} (k : JsString) (b : JsNum)
     (l r : Option Record_PNode) (p ro : List JsString) (lv : Option JsNum)
     (hl : (evalNode l p ro lv : JsResult ε Bool) = pure true) :
-    (evalNode (some ⟨JsString.ofUtf16 "anyOf", k, b, l, r⟩) p ro lv : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := l, right := r, tag := JsString.ofUtf16 "anyOf" }) p ro lv : JsResult ε Bool)
       = pure true := by
   rw [evalNode_anyOf _ _ _ _ rfl]
   simp [hl]
@@ -314,7 +314,7 @@ theorem anyOf_short_circuit {ε : Type} (k : JsString) (b : JsNum)
 theorem allOf_denies_on_child_deny {ε : Type} (k : JsString) (b : JsNum)
     (l r : Option Record_PNode) (p ro : List JsString) (lv : Option JsNum)
     (h : (evalNode l p ro lv : JsResult ε Bool) = pure false) :
-    (evalNode (some ⟨JsString.ofUtf16 "allOf", k, b, l, r⟩) p ro lv : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := l, right := r, tag := JsString.ofUtf16 "allOf" }) p ro lv : JsResult ε Bool)
       = pure false := allOf_short_circuit k b l r p ro lv h
 
 /-- An AnyOf with one granting (left) child grants, universal over the sibling
@@ -322,14 +322,14 @@ theorem allOf_denies_on_child_deny {ε : Type} (k : JsString) (b : JsNum)
 theorem anyOf_grants_on_child_grant {ε : Type} (k : JsString) (b : JsNum)
     (l r : Option Record_PNode) (p ro : List JsString) (lv : Option JsNum)
     (h : (evalNode l p ro lv : JsResult ε Bool) = pure true) :
-    (evalNode (some ⟨JsString.ofUtf16 "anyOf", k, b, l, r⟩) p ro lv : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := l, right := r, tag := JsString.ofUtf16 "anyOf" }) p ro lv : JsResult ε Bool)
       = pure true := anyOf_short_circuit k b l r p ro lv h
 
 /-- The empty permission set cannot satisfy a permission leaf (legacy
 `permission_leaf_denies_empty`; the leaf's bound and children are arbitrary). -/
 theorem permission_leaf_denies_empty {ε : Type} (k : JsString) (b : JsNum)
     (l r : Option Record_PNode) (ro : List JsString) (lv : Option JsNum) :
-    (evalNode (some ⟨JsString.ofUtf16 "permission", k, b, l, r⟩) [] ro lv : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := l, right := r, tag := JsString.ofUtf16 "permission" }) [] ro lv : JsResult ε Bool)
       = pure false := by
   rw [evalNode_permission _ _ _ _ rfl]; simp
 
@@ -337,7 +337,7 @@ theorem permission_leaf_denies_empty {ε : Type} (k : JsString) (b : JsNum)
 `permission_leaf_grants_held`). -/
 theorem permission_leaf_grants_held {ε : Type} (k : JsString) (b : JsNum)
     (l r : Option Record_PNode) (ro : List JsString) (lv : Option JsNum) :
-    (evalNode (some ⟨JsString.ofUtf16 "permission", k, b, l, r⟩) [k] ro lv : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := l, right := r, tag := JsString.ofUtf16 "permission" }) [k] ro lv : JsResult ε Bool)
       = pure true := by
   rw [evalNode_permission _ _ _ _ rfl]; simp
 
@@ -345,7 +345,7 @@ theorem permission_leaf_grants_held {ε : Type} (k : JsString) (b : JsNum)
 (legacy `level_leaf_denies_absent`; every bound, NaN and `frac` included). -/
 theorem level_leaf_denies_absent {ε : Type} (k : JsString) (b : JsNum)
     (l r : Option Record_PNode) (p ro : List JsString) :
-    (evalNode (some ⟨JsString.ofUtf16 "levelGte", k, b, l, r⟩) p ro none : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := l, right := r, tag := JsString.ofUtf16 "levelGte" }) p ro none : JsResult ε Bool)
       = pure false :=
   evalNode_levelGte_none _ _ _ rfl
 
@@ -355,7 +355,7 @@ erased `frac` (D3); satisfiable, e.g. `b = .int 0`. -/
 theorem level_leaf_boundary_grants {ε : Type} (k : JsString) (b : JsNum)
     (hn : b ≠ .nan) (hf : b ≠ .frac)
     (l r : Option Record_PNode) (p ro : List JsString) :
-    (evalNode (some ⟨JsString.ofUtf16 "levelGte", k, b, l, r⟩) p ro (some b) : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := l, right := r, tag := JsString.ofUtf16 "levelGte" }) p ro (some b) : JsResult ε Bool)
       = pure true := by
   rw [evalNode_levelGte_some _ _ _ _ rfl]
   exact ge_refl_true b hn hf
@@ -364,7 +364,7 @@ theorem level_leaf_boundary_grants {ε : Type} (k : JsString) (b : JsNum)
 (`x >= NaN` is `false` in JS), including the "boundary" level NaN itself. -/
 theorem level_leaf_nan_bound_denies {ε : Type} (k : JsString)
     (l r : Option Record_PNode) (p ro : List JsString) (v : JsNum) :
-    (evalNode (some ⟨JsString.ofUtf16 "levelGte", k, .nan, l, r⟩) p ro (some v) : JsResult ε Bool)
+    (evalNode (some { bound := .nan, key := k, left := l, right := r, tag := JsString.ofUtf16 "levelGte" }) p ro (some v) : JsResult ε Bool)
       = pure false := by
   rw [evalNode_levelGte_some _ _ _ _ rfl]
   cases v <;> simp [JsNum.ge, JsNum.le, pure, ExceptT.pure, ExceptT.mk]
@@ -373,7 +373,7 @@ theorem level_leaf_nan_bound_denies {ε : Type} (k : JsString)
 the model (`nonIntegral`), where the legacy `Nat` model always answered. -/
 theorem level_leaf_frac_bound_faults {ε : Type} (k : JsString)
     (l r : Option Record_PNode) (p ro : List JsString) (i : Int) :
-    (evalNode (some ⟨JsString.ofUtf16 "levelGte", k, .frac, l, r⟩) p ro (some (.int i)) : JsResult ε Bool)
+    (evalNode (some { bound := .frac, key := k, left := l, right := r, tag := JsString.ofUtf16 "levelGte" }) p ro (some (.int i)) : JsResult ε Bool)
       = failModel .nonIntegral := by
   rw [evalNode_levelGte_some _ _ _ _ rfl]
   simp [JsNum.ge, JsNum.le]
@@ -382,7 +382,7 @@ theorem level_leaf_frac_bound_faults {ε : Type} (k : JsString)
 holds (legacy `evalNode_allOf_absent_left_denies`; no premise on `r`). -/
 theorem evalNode_allOf_absent_left_denies {ε : Type} (r : Option Record_PNode) (k : JsString)
     (b : JsNum) (p ro : List JsString) (lv : Option JsNum) :
-    (evalNode (some ⟨JsString.ofUtf16 "allOf", k, b, none, r⟩) p ro lv : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := none, right := r, tag := JsString.ofUtf16 "allOf" }) p ro lv : JsResult ε Bool)
       = pure false :=
   allOf_short_circuit k b none r p ro lv (evalNode_none p ro lv)
 
@@ -392,7 +392,7 @@ result is `false`. -/
 theorem evalNode_allOf_absent_right_denies {ε : Type} (l : Option Record_PNode) (k : JsString)
     (b : JsNum) (p ro : List JsString) (lv : Option JsNum) (x : Bool)
     (hl : (evalNode l p ro lv : JsResult ε Bool) = pure x) :
-    (evalNode (some ⟨JsString.ofUtf16 "allOf", k, b, l, none⟩) p ro lv : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := l, right := none, tag := JsString.ofUtf16 "allOf" }) p ro lv : JsResult ε Bool)
       = pure false := by
   have := allOf_decides_conjunction k b l none p ro lv x false hl (evalNode_none p ro lv)
   simpa using this
@@ -401,7 +401,7 @@ theorem evalNode_allOf_absent_right_denies {ε : Type} (l : Option Record_PNode)
 a model fault, or (never here) divergence; it is not `pure true`. -/
 theorem evalNode_allOf_absent_right_never_grants {ε : Type} (l : Option Record_PNode)
     (k : JsString) (b : JsNum) (p ro : List JsString) (lv : Option JsNum) :
-    (evalNode (some ⟨JsString.ofUtf16 "allOf", k, b, l, none⟩) p ro lv : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := l, right := none, tag := JsString.ofUtf16 "allOf" }) p ro lv : JsResult ε Bool)
       ≠ pure true := by
   intro h
   rw [evalNode_allOf _ _ _ _ rfl, bind_eq_pure_iff] at h
@@ -413,7 +413,7 @@ absent port cannot contribute a grant (legacy `evalNode_anyOf_absent_left_defers
 an equality of `JsResult`s, so faults defer too). -/
 theorem evalNode_anyOf_absent_left_defers {ε : Type} (r : Option Record_PNode) (k : JsString)
     (b : JsNum) (p ro : List JsString) (lv : Option JsNum) :
-    (evalNode (some ⟨JsString.ofUtf16 "anyOf", k, b, none, r⟩) p ro lv : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := none, right := r, tag := JsString.ofUtf16 "anyOf" }) p ro lv : JsResult ε Bool)
       = evalNode r p ro lv := by
   rw [evalNode_anyOf _ _ _ _ rfl]
   simp [evalNode_none]
@@ -624,8 +624,8 @@ theorem evalNode_allOf_commutes {ε : Type} (k : JsString) (b : JsNum)
     (l r : Option Record_PNode) (p ro : List JsString) (lv : Option JsNum) (x y : Bool)
     (hl : (evalNode l p ro lv : JsResult ε Bool) = pure x)
     (hr : (evalNode r p ro lv : JsResult ε Bool) = pure y) :
-    (evalNode (some ⟨JsString.ofUtf16 "allOf", k, b, l, r⟩) p ro lv : JsResult ε Bool)
-      = evalNode (some ⟨JsString.ofUtf16 "allOf", k, b, r, l⟩) p ro lv := by
+    (evalNode (some { bound := b, key := k, left := l, right := r, tag := JsString.ofUtf16 "allOf" }) p ro lv : JsResult ε Bool)
+      = evalNode (some { bound := b, key := k, left := r, right := l, tag := JsString.ofUtf16 "allOf" }) p ro lv := by
   rw [allOf_decides_conjunction k b l r p ro lv x y hl hr,
     allOf_decides_conjunction k b r l p ro lv y x hr hl, Bool.and_comm]
 
@@ -634,8 +634,8 @@ theorem evalNode_anyOf_commutes {ε : Type} (k : JsString) (b : JsNum)
     (l r : Option Record_PNode) (p ro : List JsString) (lv : Option JsNum) (x y : Bool)
     (hl : (evalNode l p ro lv : JsResult ε Bool) = pure x)
     (hr : (evalNode r p ro lv : JsResult ε Bool) = pure y) :
-    (evalNode (some ⟨JsString.ofUtf16 "anyOf", k, b, l, r⟩) p ro lv : JsResult ε Bool)
-      = evalNode (some ⟨JsString.ofUtf16 "anyOf", k, b, r, l⟩) p ro lv := by
+    (evalNode (some { bound := b, key := k, left := l, right := r, tag := JsString.ofUtf16 "anyOf" }) p ro lv : JsResult ε Bool)
+      = evalNode (some { bound := b, key := k, left := r, right := l, tag := JsString.ofUtf16 "anyOf" }) p ro lv := by
   rw [anyOf_decides_disjunction k b l r p ro lv x y hl hr,
     anyOf_decides_disjunction k b r l p ro lv y x hr hl, Bool.or_comm]
 
@@ -644,10 +644,10 @@ left child that faults (a `frac` level bound under an integral level) and an
 absent right child, `allOf l none` faults while `allOf none l` denies. -/
 theorem allOf_commutes_fails_without_ok_premise :
     let l : Option Record_PNode :=
-      some ⟨JsString.ofUtf16 "levelGte", JsString.ofUtf16 "", .frac, none, none⟩
-    (evalNode (some ⟨JsString.ofUtf16 "allOf", JsString.ofUtf16 "", .int 0, l, none⟩)
+      some { bound := .frac, key := JsString.ofUtf16 "", left := none, right := none, tag := JsString.ofUtf16 "levelGte" }
+    (evalNode (some { bound := .int 0, key := JsString.ofUtf16 "", left := l, right := none, tag := JsString.ofUtf16 "allOf" })
         [] [] (some (.int 0)) : JsResult TslValue Bool) = failModel .nonIntegral ∧
-    (evalNode (some ⟨JsString.ofUtf16 "allOf", JsString.ofUtf16 "", .int 0, none, l⟩)
+    (evalNode (some { bound := .int 0, key := JsString.ofUtf16 "", left := none, right := l, tag := JsString.ofUtf16 "allOf" })
         [] [] (some (.int 0)) : JsResult TslValue Bool) = pure false := by
   intro l
   constructor
@@ -661,7 +661,7 @@ theorem allOf_commutes_fails_without_ok_premise :
 `evalNode_allOf_idempotent`); holds unconditionally, faults and all. -/
 theorem evalNode_allOf_idempotent {ε : Type} (t : Option Record_PNode) (k : JsString) (b : JsNum)
     (p ro : List JsString) (lv : Option JsNum) :
-    (evalNode (some ⟨JsString.ofUtf16 "allOf", k, b, t, t⟩) p ro lv : JsResult ε Bool)
+    (evalNode (some { bound := b, key := k, left := t, right := t, tag := JsString.ofUtf16 "allOf" }) p ro lv : JsResult ε Bool)
       = evalNode t p ro lv := by
   rw [evalNode_allOf _ _ _ _ rfl]
   show ((evalNode t p ro lv : JsResult ε Bool) >>= fun a => if a then evalNode t p ro lv else pure false) = _
@@ -675,16 +675,16 @@ theorem evalNode_allOf_idempotent {ε : Type} (t : Option Record_PNode) (k : JsS
 permission leaf evaluates ok to `true`, and (by `level_leaf_denies_absent`) a
 level leaf without a level evaluates ok to `false`. -/
 theorem premises_satisfiable {ε : Type} :
-    (evalNode (some ⟨JsString.ofUtf16 "permission", JsString.ofUtf16 "a", .int 0, none, none⟩)
+    (evalNode (some { bound := .int 0, key := JsString.ofUtf16 "a", left := none, right := none, tag := JsString.ofUtf16 "permission" })
         [JsString.ofUtf16 "a"] [] none : JsResult ε Bool) = pure true ∧
-    (evalNode (some ⟨JsString.ofUtf16 "levelGte", JsString.ofUtf16 "", .int 0, none, none⟩)
+    (evalNode (some { bound := .int 0, key := JsString.ofUtf16 "", left := none, right := none, tag := JsString.ofUtf16 "levelGte" })
         [] [] none : JsResult ε Bool) = pure false :=
   ⟨permission_leaf_grants_held _ _ _ _ _ _, level_leaf_denies_absent _ _ _ _ _ _⟩
 
 /-- The boundary premise `b ≠ nan ∧ b ≠ frac` is satisfiable, and the leaf then
 really grants. -/
 theorem boundary_premise_satisfiable {ε : Type} :
-    (evalNode (some ⟨JsString.ofUtf16 "levelGte", JsString.ofUtf16 "", .int 0, none, none⟩)
+    (evalNode (some { bound := .int 0, key := JsString.ofUtf16 "", left := none, right := none, tag := JsString.ofUtf16 "levelGte" })
         [] [] (some (.int 0)) : JsResult ε Bool) = pure true :=
   level_leaf_boundary_grants _ _ (by simp) (by simp) _ _ _ _
 
@@ -692,7 +692,7 @@ theorem boundary_premise_satisfiable {ε : Type} :
 with integral bound under an integral level. -/
 theorem faultFree_satisfiable :
     FaultFree (some (.int 0))
-      (some ⟨JsString.ofUtf16 "levelGte", JsString.ofUtf16 "", .int 3, none, none⟩) :=
+      (some { bound := .int 3, key := JsString.ofUtf16 "", left := none, right := none, tag := JsString.ofUtf16 "levelGte" }) :=
   FaultFree.leaf _ (by decide) (by decide)
     (by intro _ v hv; cases hv; exact ⟨_, rfl⟩)
 
@@ -704,15 +704,15 @@ AllOf reach the `frac` bound, which leaves the model, and the whole walk faults.
 (The legacy `Nat` model could not express this: `>=` on `Nat` never faults.) -/
 theorem permission_monotone_fails_without_fault_freedom :
     let leafA : Option Record_PNode :=
-      some ⟨JsString.ofUtf16 "permission", JsString.ofUtf16 "a", .int 0, none, none⟩
+      some { bound := .int 0, key := JsString.ofUtf16 "a", left := none, right := none, tag := JsString.ofUtf16 "permission" }
     let bad : Option Record_PNode :=
-      some ⟨JsString.ofUtf16 "levelGte", JsString.ofUtf16 "", .frac, none, none⟩
+      some { bound := .frac, key := JsString.ofUtf16 "", left := none, right := none, tag := JsString.ofUtf16 "levelGte" }
     let leafB : Option Record_PNode :=
-      some ⟨JsString.ofUtf16 "permission", JsString.ofUtf16 "b", .int 0, none, none⟩
+      some { bound := .int 0, key := JsString.ofUtf16 "b", left := none, right := none, tag := JsString.ofUtf16 "permission" }
     let allOfAB : Option Record_PNode :=
-      some ⟨JsString.ofUtf16 "allOf", JsString.ofUtf16 "", .int 0, leafA, bad⟩
+      some { bound := .int 0, key := JsString.ofUtf16 "", left := leafA, right := bad, tag := JsString.ofUtf16 "allOf" }
     let tree : Option Record_PNode :=
-      some ⟨JsString.ofUtf16 "anyOf", JsString.ofUtf16 "", .int 0, allOfAB, leafB⟩
+      some { bound := .int 0, key := JsString.ofUtf16 "", left := allOfAB, right := leafB, tag := JsString.ofUtf16 "anyOf" }
     (evalNode tree [JsString.ofUtf16 "b"] [] (some (.int 0)) : JsResult TslValue Bool) = pure true ∧
     (evalNode tree [JsString.ofUtf16 "a", JsString.ofUtf16 "b"] [] (some (.int 0))
         : JsResult TslValue Bool) = failModel .nonIntegral := by

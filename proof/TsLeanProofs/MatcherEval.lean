@@ -193,20 +193,20 @@ theorem eval_unknown {ε : Type} (n : Record_MExpr) (values : List JsNum)
 /-- A `"gte"` leaf applied to a singleton is exactly the JS comparison
 `v >= bound` (legacy `eval_gte_singleton`, without the `Nat` assumption). -/
 theorem eval_gte_singleton {ε : Type} (bound v : JsNum) :
-    (evaluateMExpr (some (Record_MExpr.mk (JsString.ofUtf16 "gte") bound none)) [v] : JsResult ε Bool)
+    (evaluateMExpr (some ({ tag := JsString.ofUtf16 "gte", bound := bound, inner := none } : Record_MExpr)) [v] : JsResult ε Bool)
       = JsNum.ge v bound := by
   rw [eval_gte _ _ rfl, everyM_singleton]
 
 /-- The legacy `decide (v ≥ bound)` form, for integer operands (`JsNum.int`). -/
 theorem eval_gte_singleton_int {ε : Type} (bound v : Int) :
-    (evaluateMExpr (some (Record_MExpr.mk (JsString.ofUtf16 "gte") (.int bound) none)) [.int v]
+    (evaluateMExpr (some ({ tag := JsString.ofUtf16 "gte", bound := .int bound, inner := none } : Record_MExpr)) [.int v]
       : JsResult ε Bool) = pure (decide (v ≥ bound)) := by
   rw [eval_gte_singleton]; rfl
 
 /-- The `"some"` composite over its child, legacy shape. -/
 theorem eval_some_unfolds {ε : Type} (inner : Option Record_MExpr) (bound : JsNum)
     (values : List JsNum) :
-    (evaluateMExpr (some (Record_MExpr.mk (JsString.ofUtf16 "some") bound inner)) values
+    (evaluateMExpr (some ({ tag := JsString.ofUtf16 "some", bound := bound, inner := inner } : Record_MExpr)) values
       : JsResult ε Bool)
       = TsLean.Array.someM (fun v => evaluateMExpr inner [v]) values :=
   eval_some _ _ rfl
@@ -214,7 +214,7 @@ theorem eval_some_unfolds {ε : Type} (inner : Option Record_MExpr) (bound : JsN
 /-- The `"every"` composite over its child, legacy shape. -/
 theorem eval_every_unfolds {ε : Type} (inner : Option Record_MExpr) (bound : JsNum)
     (values : List JsNum) :
-    (evaluateMExpr (some (Record_MExpr.mk (JsString.ofUtf16 "every") bound inner)) values
+    (evaluateMExpr (some ({ tag := JsString.ofUtf16 "every", bound := bound, inner := inner } : Record_MExpr)) values
       : JsResult ε Bool)
       = TsLean.Array.everyM (fun v => evaluateMExpr inner [v]) values :=
   eval_every _ _ rfl
@@ -222,8 +222,7 @@ theorem eval_every_unfolds {ε : Type} (inner : Option Record_MExpr) (bound : Js
 /-- `some(gte(b))` flattens through both recursion levels to exactly
 `values.some(v => v >= b)` (legacy `some_gte_flattens`; outer bound arbitrary). -/
 theorem some_gte_flattens {ε : Type} (outer bound : JsNum) (values : List JsNum) :
-    (evaluateMExpr (some (Record_MExpr.mk (JsString.ofUtf16 "some") outer
-        (some (Record_MExpr.mk (JsString.ofUtf16 "gte") bound none)))) values : JsResult ε Bool)
+    (evaluateMExpr (some ({ tag := JsString.ofUtf16 "some", bound := outer, inner := (some ({ tag := JsString.ofUtf16 "gte", bound := bound, inner := none } : Record_MExpr)) } : Record_MExpr)) values : JsResult ε Bool)
       = TsLean.Array.someM (fun v => JsNum.ge v bound) values := by
   rw [eval_some_unfolds]
   congr 1
@@ -233,9 +232,8 @@ theorem some_gte_flattens {ε : Type} (outer bound : JsNum) (values : List JsNum
 /-- `every(gte(b))` is exactly `gte(b)` applied directly to the same values
 (legacy `every_gte_same_as_gte`; outer bound arbitrary). -/
 theorem every_gte_same_as_gte {ε : Type} (outer bound : JsNum) (values : List JsNum) :
-    (evaluateMExpr (some (Record_MExpr.mk (JsString.ofUtf16 "every") outer
-        (some (Record_MExpr.mk (JsString.ofUtf16 "gte") bound none)))) values : JsResult ε Bool)
-      = evaluateMExpr (some (Record_MExpr.mk (JsString.ofUtf16 "gte") bound none)) values := by
+    (evaluateMExpr (some ({ tag := JsString.ofUtf16 "every", bound := outer, inner := (some ({ tag := JsString.ofUtf16 "gte", bound := bound, inner := none } : Record_MExpr)) } : Record_MExpr)) values : JsResult ε Bool)
+      = evaluateMExpr (some ({ tag := JsString.ofUtf16 "gte", bound := bound, inner := none } : Record_MExpr)) values := by
   rw [eval_every_unfolds, eval_gte _ _ rfl]
   congr 1
   funext v
@@ -244,11 +242,9 @@ theorem every_gte_same_as_gte {ε : Type} (outer bound : JsNum) (values : List J
 /-- Concrete witness (legacy `some_gte_three_witness`): `some(gte(3))` grants on
 `[1, 2, 5]` and denies on `[1, 2]`. -/
 theorem some_gte_three_witness {ε : Type} :
-    (evaluateMExpr (some (Record_MExpr.mk (JsString.ofUtf16 "some") (.int 3)
-        (some (Record_MExpr.mk (JsString.ofUtf16 "gte") (.int 3) none))))
+    (evaluateMExpr (some ({ tag := JsString.ofUtf16 "some", bound := .int 3, inner := (some ({ tag := JsString.ofUtf16 "gte", bound := .int 3, inner := none } : Record_MExpr)) } : Record_MExpr))
         [.int 1, .int 2, .int 5] : JsResult ε Bool) = pure true
-    ∧ (evaluateMExpr (some (Record_MExpr.mk (JsString.ofUtf16 "some") (.int 3)
-        (some (Record_MExpr.mk (JsString.ofUtf16 "gte") (.int 3) none))))
+    ∧ (evaluateMExpr (some ({ tag := JsString.ofUtf16 "some", bound := .int 3, inner := (some ({ tag := JsString.ofUtf16 "gte", bound := .int 3, inner := none } : Record_MExpr)) } : Record_MExpr))
         [.int 1, .int 2] : JsResult ε Bool) = pure false := by
   constructor <;>
   · rw [some_gte_flattens]
@@ -277,20 +273,20 @@ theorem eval_some_nil_denies {ε : Type} (n : Record_MExpr)
 
 /-- A NaN bound denies every singleton (`v >= NaN` is `false`). -/
 theorem eval_gte_nan_denies {ε : Type} (v : JsNum) :
-    (evaluateMExpr (some (Record_MExpr.mk (JsString.ofUtf16 "gte") .nan none)) [v]
+    (evaluateMExpr (some ({ tag := JsString.ofUtf16 "gte", bound := .nan, inner := none } : Record_MExpr)) [v]
       : JsResult ε Bool) = pure false := by
   rw [eval_gte_singleton]; cases v <;> rfl
 
 /-- A NaN value never satisfies `gte`. -/
 theorem eval_gte_nan_value_denies {ε : Type} (bound : JsNum) :
-    (evaluateMExpr (some (Record_MExpr.mk (JsString.ofUtf16 "gte") bound none)) [.nan]
+    (evaluateMExpr (some ({ tag := JsString.ofUtf16 "gte", bound := bound, inner := none } : Record_MExpr)) [.nan]
       : JsResult ε Bool) = pure false := by
   rw [eval_gte_singleton]; cases bound <;> rfl
 
 /-- An integer value against an erased-`frac` bound fails the model
 (`nonIntegral`), where JavaScript would compare the real fraction. -/
 theorem eval_gte_frac_faults {ε : Type} (v : Int) :
-    (evaluateMExpr (some (Record_MExpr.mk (JsString.ofUtf16 "gte") .frac none)) [.int v]
+    (evaluateMExpr (some ({ tag := JsString.ofUtf16 "gte", bound := .frac, inner := none } : Record_MExpr)) [.int v]
       : JsResult ε Bool) = failModel .nonIntegral := by
   rw [eval_gte_singleton]; rfl
 
@@ -320,7 +316,7 @@ theorem evaluateMExpr_outcome {ε : Type} :
 /-- With every value and the `gte` bound an integer the result is the plain
 boolean of the legacy `Nat` model (the satisfiable core of "fault-free"). -/
 theorem eval_gte_int_total {ε : Type} (bound : Int) (values : List Int) :
-    (evaluateMExpr (some (Record_MExpr.mk (JsString.ofUtf16 "gte") (.int bound) none))
+    (evaluateMExpr (some ({ tag := JsString.ofUtf16 "gte", bound := .int bound, inner := none } : Record_MExpr))
         (values.map JsNum.int) : JsResult ε Bool)
       = pure (values.all fun v => decide (v ≥ bound)) := by
   rw [eval_gte _ _ rfl]

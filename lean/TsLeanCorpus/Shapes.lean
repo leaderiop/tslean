@@ -106,6 +106,29 @@ structure Shape_base_fee_4ae7f271 where
   fee : TsLean.JsNum
   deriving Repr, BEq
 
+structure Shape_bound_children_op_tag_5a9a8ab2 where
+  bound : TsLean.JsNum
+  children : (List TsLeanCorpus.Shapes.Shape_bound_children_op_tag_5a9a8ab2)
+  op : TsLean.JsString
+  tag : TsLean.JsString
+
+structure Shape_bound_inner_tag_db4b7e01 where
+  bound : TsLean.JsNum
+  inner : (Option TsLeanCorpus.Shapes.Shape_bound_inner_tag_db4b7e01)
+  tag : TsLean.JsString
+
+structure Shape_bound_key_left_right_tag_ca24667c where
+  bound : TsLean.JsNum
+  key : TsLean.JsString
+  left : (Option TsLeanCorpus.Shapes.Shape_bound_key_left_right_tag_ca24667c)
+  right : (Option TsLeanCorpus.Shapes.Shape_bound_key_left_right_tag_ca24667c)
+  tag : TsLean.JsString
+
+structure Shape_bound_left_op_607fa165 where
+  bound : TsLean.JsNum
+  left : (Option TsLeanCorpus.Shapes.Shape_bound_left_op_607fa165)
+  op : TsLean.JsString
+
 structure Shape_bound_op_1acdda18 where
   bound : TsLean.JsNum
   op : TsLean.JsString
@@ -132,10 +155,116 @@ structure Shape_code_tag_e261c9a4 where
   tag : TsLean.JsString
   deriving Repr, BEq
 
+structure Shape_label_4db6d42f where
+  label : TsLean.JsString
+  deriving Repr, BEq
+
+mutual
+  structure Shape_combining_rules_728903e8 where
+    combining : TsLean.JsString
+    rules : (List TsLeanCorpus.Shapes.Shape_condition_effect_edbeea96)
+  structure Shape_condition_effect_edbeea96 where
+    condition : TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17
+    effect : TsLean.JsString
+  structure Shape_fieldStrategy_policies_f847f057 where
+    fieldStrategy : TsLean.JsString
+    policies : (List TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17)
+  structure Shape_label_policy_8c35b690 where
+    label : TsLean.JsString
+    policy : TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17
+  structure Shape_obligation_policy_f74617f5 where
+    obligation : TsLean.JsString
+    policy : TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17
+  structure Shape_policy_ce82fb1a where
+    policy : TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17
+  /-- `Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
+  inductive Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17 where
+    | AllOf (v : TsLeanCorpus.Shapes.Shape_fieldStrategy_policies_f847f057)
+    | AnyOf (v : TsLeanCorpus.Shapes.Shape_fieldStrategy_policies_f847f057)
+    | HasPermission (v : TsLeanCorpus.Shapes.Shape_label_4db6d42f)
+    | HasRole (v : TsLeanCorpus.Shapes.Shape_label_4db6d42f)
+    | Labeled (v : TsLeanCorpus.Shapes.Shape_label_policy_8c35b690)
+    | Not (v : TsLeanCorpus.Shapes.Shape_policy_ce82fb1a)
+    | Obliged (v : TsLeanCorpus.Shapes.Shape_obligation_policy_f74617f5)
+    | Rules (v : TsLeanCorpus.Shapes.Shape_combining_rules_728903e8)
+end
+def Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17.tsTag : TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17 → TsLean.JsString
+  | .AllOf _ => (TsLean.JsString.ofUtf16 "AllOf")
+  | .AnyOf _ => (TsLean.JsString.ofUtf16 "AnyOf")
+  | .HasPermission _ => (TsLean.JsString.ofUtf16 "HasPermission")
+  | .HasRole _ => (TsLean.JsString.ofUtf16 "HasRole")
+  | .Labeled _ => (TsLean.JsString.ofUtf16 "Labeled")
+  | .Not _ => (TsLean.JsString.ofUtf16 "Not")
+  | .Obliged _ => (TsLean.JsString.ofUtf16 "Obliged")
+  | .Rules _ => (TsLean.JsString.ofUtf16 "Rules")
+def Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17.tsAs_AllOf : TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17 → Option TsLeanCorpus.Shapes.Shape_fieldStrategy_policies_f847f057
+  | .AllOf v => some v
+  | _ => none
+def Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17.tsAs_AnyOf : TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17 → Option TsLeanCorpus.Shapes.Shape_fieldStrategy_policies_f847f057
+  | .AnyOf v => some v
+  | _ => none
+def Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17.tsAs_HasPermission : TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17 → Option TsLeanCorpus.Shapes.Shape_label_4db6d42f
+  | .HasPermission v => some v
+  | _ => none
+def Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17.tsAs_HasRole : TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17 → Option TsLeanCorpus.Shapes.Shape_label_4db6d42f
+  | .HasRole v => some v
+  | _ => none
+def Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17.tsAs_Labeled : TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17 → Option TsLeanCorpus.Shapes.Shape_label_policy_8c35b690
+  | .Labeled v => some v
+  | _ => none
+def Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17.tsAs_Not : TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17 → Option TsLeanCorpus.Shapes.Shape_policy_ce82fb1a
+  | .Not v => some v
+  | _ => none
+def Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17.tsAs_Obliged : TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17 → Option TsLeanCorpus.Shapes.Shape_obligation_policy_f74617f5
+  | .Obliged v => some v
+  | _ => none
+def Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17.tsAs_Rules : TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17 → Option TsLeanCorpus.Shapes.Shape_combining_rules_728903e8
+  | .Rules v => some v
+  | _ => none
+
 structure Shape_compartments_level_629e5a32 where
   compartments : (List TsLean.JsString)
   level : TsLean.JsNum
   deriving Repr, BEq
+
+structure Shape_role_78e75285 where
+  role : TsLean.JsString
+  deriving Repr, BEq
+
+mutual
+  structure Shape_condition_effect_93cfe865 where
+    condition : TsLeanCorpus.Shapes.Union_AllOf_HasRole_Not_Rules_406f849c
+    effect : TsLean.JsString
+  structure Shape_policies_20352576 where
+    policies : (List TsLeanCorpus.Shapes.Union_AllOf_HasRole_Not_Rules_406f849c)
+  structure Shape_policy_5d1f7ca1 where
+    policy : TsLeanCorpus.Shapes.Union_AllOf_HasRole_Not_Rules_406f849c
+  structure Shape_rules_f830ea0b where
+    rules : (List TsLeanCorpus.Shapes.Shape_condition_effect_93cfe865)
+  /-- `Union_AllOf_HasRole_Not_Rules_406f849c`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
+  inductive Union_AllOf_HasRole_Not_Rules_406f849c where
+    | AllOf (v : TsLeanCorpus.Shapes.Shape_policies_20352576)
+    | HasRole (v : TsLeanCorpus.Shapes.Shape_role_78e75285)
+    | Not (v : TsLeanCorpus.Shapes.Shape_policy_5d1f7ca1)
+    | Rules (v : TsLeanCorpus.Shapes.Shape_rules_f830ea0b)
+end
+def Union_AllOf_HasRole_Not_Rules_406f849c.tsTag : TsLeanCorpus.Shapes.Union_AllOf_HasRole_Not_Rules_406f849c → TsLean.JsString
+  | .AllOf _ => (TsLean.JsString.ofUtf16 "AllOf")
+  | .HasRole _ => (TsLean.JsString.ofUtf16 "HasRole")
+  | .Not _ => (TsLean.JsString.ofUtf16 "Not")
+  | .Rules _ => (TsLean.JsString.ofUtf16 "Rules")
+def Union_AllOf_HasRole_Not_Rules_406f849c.tsAs_AllOf : TsLeanCorpus.Shapes.Union_AllOf_HasRole_Not_Rules_406f849c → Option TsLeanCorpus.Shapes.Shape_policies_20352576
+  | .AllOf v => some v
+  | _ => none
+def Union_AllOf_HasRole_Not_Rules_406f849c.tsAs_HasRole : TsLeanCorpus.Shapes.Union_AllOf_HasRole_Not_Rules_406f849c → Option TsLeanCorpus.Shapes.Shape_role_78e75285
+  | .HasRole v => some v
+  | _ => none
+def Union_AllOf_HasRole_Not_Rules_406f849c.tsAs_Not : TsLeanCorpus.Shapes.Union_AllOf_HasRole_Not_Rules_406f849c → Option TsLeanCorpus.Shapes.Shape_policy_5d1f7ca1
+  | .Not v => some v
+  | _ => none
+def Union_AllOf_HasRole_Not_Rules_406f849c.tsAs_Rules : TsLeanCorpus.Shapes.Union_AllOf_HasRole_Not_Rules_406f849c → Option TsLeanCorpus.Shapes.Shape_rules_f830ea0b
+  | .Rules v => some v
+  | _ => none
 
 structure Shape_count_id_c70aace1 where
   count : (Option TsLean.JsNum)
@@ -179,6 +308,101 @@ structure Shape_event_subjectId_9273488c where
   subjectId : TsLean.JsString
   deriving Repr, BEq
 
+structure Shape_path_447c30cb where
+  path : TsLean.JsString
+  deriving Repr, BEq
+
+structure Shape_value_b0489c83 where
+  value : TsLean.Unknown
+  deriving Repr, BEq
+
+/-- `Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
+inductive Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 where
+  | ActionRef (v : TsLeanCorpus.Shapes.Shape_empty_e3b0c442)
+  | LiteralRef (v : TsLeanCorpus.Shapes.Shape_value_b0489c83)
+  | ResourceRef (v : TsLeanCorpus.Shapes.Shape_path_447c30cb)
+  | SubjectIdRef (v : TsLeanCorpus.Shapes.Shape_empty_e3b0c442)
+  | SubjectRef (v : TsLeanCorpus.Shapes.Shape_path_447c30cb)
+def Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.tsTag : TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 → TsLean.JsString
+  | .ActionRef _ => (TsLean.JsString.ofUtf16 "ActionRef")
+  | .LiteralRef _ => (TsLean.JsString.ofUtf16 "LiteralRef")
+  | .ResourceRef _ => (TsLean.JsString.ofUtf16 "ResourceRef")
+  | .SubjectIdRef _ => (TsLean.JsString.ofUtf16 "SubjectIdRef")
+  | .SubjectRef _ => (TsLean.JsString.ofUtf16 "SubjectRef")
+def Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.tsAs_ActionRef : TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 → Option TsLeanCorpus.Shapes.Shape_empty_e3b0c442
+  | .ActionRef v => some v
+  | _ => none
+def Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.tsAs_LiteralRef : TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 → Option TsLeanCorpus.Shapes.Shape_value_b0489c83
+  | .LiteralRef v => some v
+  | _ => none
+def Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.tsAs_ResourceRef : TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 → Option TsLeanCorpus.Shapes.Shape_path_447c30cb
+  | .ResourceRef v => some v
+  | _ => none
+def Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.tsAs_SubjectIdRef : TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 → Option TsLeanCorpus.Shapes.Shape_empty_e3b0c442
+  | .SubjectIdRef v => some v
+  | _ => none
+def Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.tsAs_SubjectRef : TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 → Option TsLeanCorpus.Shapes.Shape_path_447c30cb
+  | .SubjectRef v => some v
+  | _ => none
+
+structure Shape_ref_4461bd1a where
+  ref : TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93
+
+structure Shape_value_ef5b2e46 where
+  value : TsLean.JsNum
+  deriving Repr, BEq
+
+mutual
+  structure Shape_field_matcher_9214a14b where
+    field : TsLean.JsString
+    matcher : TsLeanCorpus.Shapes.Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0
+  structure Shape_matcher_c0b09cce where
+    matcher : TsLeanCorpus.Shapes.Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0
+  /-- `Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
+  inductive Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0 where
+    | Eq (v : TsLeanCorpus.Shapes.Shape_ref_4461bd1a)
+    | EveryMatch (v : TsLeanCorpus.Shapes.Shape_matcher_c0b09cce)
+    | Exists (v : TsLeanCorpus.Shapes.Shape_empty_e3b0c442)
+    | FieldMatch (v : TsLeanCorpus.Shapes.Shape_field_matcher_9214a14b)
+    | Gte (v : TsLeanCorpus.Shapes.Shape_value_ef5b2e46)
+    | Lt (v : TsLeanCorpus.Shapes.Shape_value_ef5b2e46)
+    | Neq (v : TsLeanCorpus.Shapes.Shape_ref_4461bd1a)
+    | SomeMatch (v : TsLeanCorpus.Shapes.Shape_matcher_c0b09cce)
+end
+def Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0.tsTag : TsLeanCorpus.Shapes.Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0 → TsLean.JsString
+  | .Eq _ => (TsLean.JsString.ofUtf16 "Eq")
+  | .EveryMatch _ => (TsLean.JsString.ofUtf16 "EveryMatch")
+  | .Exists _ => (TsLean.JsString.ofUtf16 "Exists")
+  | .FieldMatch _ => (TsLean.JsString.ofUtf16 "FieldMatch")
+  | .Gte _ => (TsLean.JsString.ofUtf16 "Gte")
+  | .Lt _ => (TsLean.JsString.ofUtf16 "Lt")
+  | .Neq _ => (TsLean.JsString.ofUtf16 "Neq")
+  | .SomeMatch _ => (TsLean.JsString.ofUtf16 "SomeMatch")
+def Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0.tsAs_Eq : TsLeanCorpus.Shapes.Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0 → Option TsLeanCorpus.Shapes.Shape_ref_4461bd1a
+  | .Eq v => some v
+  | _ => none
+def Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0.tsAs_EveryMatch : TsLeanCorpus.Shapes.Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0 → Option TsLeanCorpus.Shapes.Shape_matcher_c0b09cce
+  | .EveryMatch v => some v
+  | _ => none
+def Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0.tsAs_Exists : TsLeanCorpus.Shapes.Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0 → Option TsLeanCorpus.Shapes.Shape_empty_e3b0c442
+  | .Exists v => some v
+  | _ => none
+def Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0.tsAs_FieldMatch : TsLeanCorpus.Shapes.Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0 → Option TsLeanCorpus.Shapes.Shape_field_matcher_9214a14b
+  | .FieldMatch v => some v
+  | _ => none
+def Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0.tsAs_Gte : TsLeanCorpus.Shapes.Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0 → Option TsLeanCorpus.Shapes.Shape_value_ef5b2e46
+  | .Gte v => some v
+  | _ => none
+def Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0.tsAs_Lt : TsLeanCorpus.Shapes.Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0 → Option TsLeanCorpus.Shapes.Shape_value_ef5b2e46
+  | .Lt v => some v
+  | _ => none
+def Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0.tsAs_Neq : TsLeanCorpus.Shapes.Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0 → Option TsLeanCorpus.Shapes.Shape_ref_4461bd1a
+  | .Neq v => some v
+  | _ => none
+def Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0.tsAs_SomeMatch : TsLeanCorpus.Shapes.Union_Eq_EveryMatch_Exists_FieldMatch_Gte_Lt_N_152db0e0 → Option TsLeanCorpus.Shapes.Shape_matcher_c0b09cce
+  | .SomeMatch v => some v
+  | _ => none
+
 structure Shape_fields_1c7206da where
   fields : (Option (List TsLean.JsString))
   deriving Repr, BEq
@@ -212,12 +436,27 @@ structure Shape_grantedBy_path_permission_db7a450f where
   permission : TsLean.JsString
   deriving Repr, BEq
 
+structure Shape_inherits_name_permissions_24cf1eaf where
+  inherits : (List TsLeanCorpus.Shapes.Shape_inherits_name_permissions_24cf1eaf)
+  name : TsLean.JsString
+  permissions : (List TsLeanCorpus.Shapes.Shape_action_resource_43287537)
+
+structure Shape_grants_seen_34bed5dd where
+  grants : (List TsLeanCorpus.Shapes.Shape_grantedBy_path_permission_db7a450f)
+  seen : (List TsLeanCorpus.Shapes.Shape_inherits_name_permissions_24cf1eaf)
+
+structure Shape_inherits_name_perms_86646bc0 where
+  inherits : (List TsLeanCorpus.Shapes.Shape_inherits_name_perms_86646bc0)
+  name : TsLean.JsString
+  perms : (List TsLean.JsString)
+
+structure Shape_inner_refTag_tag_4c25c620 where
+  inner : (Option TsLeanCorpus.Shapes.Shape_inner_refTag_tag_4c25c620)
+  refTag : TsLean.JsString
+  tag : TsLean.JsString
+
 structure Shape_key_a114a976 where
   key : TsLean.JsNum
-  deriving Repr, BEq
-
-structure Shape_label_4db6d42f where
-  label : TsLean.JsString
   deriving Repr, BEq
 
 structure Shape_label_policyTag_24041c45 where
@@ -263,10 +502,6 @@ structure Shape_op_value_3f08a928 where
   value : TsLean.JsNum
   deriving Repr, BEq
 
-structure Shape_path_447c30cb where
-  path : TsLean.JsString
-  deriving Repr, BEq
-
 structure Shape_path_reach_c86a7ff3 where
   path : (List TsLean.JsString)
   reach : TsLean.JsNum
@@ -294,46 +529,6 @@ structure Shape_reason_subjectId_58705b84 where
 
 structure Shape_record_1e550060 where
   record : (TsLean.JsString → TsLean.JsResult TsLean.TslValue TsLean.JsVoid)
-
-structure Shape_value_b0489c83 where
-  value : TsLean.Unknown
-  deriving Repr, BEq
-
-/-- `Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
-inductive Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 where
-  | ActionRef (v : TsLeanCorpus.Shapes.Shape_empty_e3b0c442)
-  | LiteralRef (v : TsLeanCorpus.Shapes.Shape_value_b0489c83)
-  | ResourceRef (v : TsLeanCorpus.Shapes.Shape_path_447c30cb)
-  | SubjectIdRef (v : TsLeanCorpus.Shapes.Shape_empty_e3b0c442)
-  | SubjectRef (v : TsLeanCorpus.Shapes.Shape_path_447c30cb)
-def Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.tsTag : TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 → TsLean.JsString
-  | .ActionRef _ => (TsLean.JsString.ofUtf16 "ActionRef")
-  | .LiteralRef _ => (TsLean.JsString.ofUtf16 "LiteralRef")
-  | .ResourceRef _ => (TsLean.JsString.ofUtf16 "ResourceRef")
-  | .SubjectIdRef _ => (TsLean.JsString.ofUtf16 "SubjectIdRef")
-  | .SubjectRef _ => (TsLean.JsString.ofUtf16 "SubjectRef")
-def Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.tsAs_ActionRef : TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 → Option TsLeanCorpus.Shapes.Shape_empty_e3b0c442
-  | .ActionRef v => some v
-  | _ => none
-def Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.tsAs_LiteralRef : TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 → Option TsLeanCorpus.Shapes.Shape_value_b0489c83
-  | .LiteralRef v => some v
-  | _ => none
-def Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.tsAs_ResourceRef : TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 → Option TsLeanCorpus.Shapes.Shape_path_447c30cb
-  | .ResourceRef v => some v
-  | _ => none
-def Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.tsAs_SubjectIdRef : TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 → Option TsLeanCorpus.Shapes.Shape_empty_e3b0c442
-  | .SubjectIdRef v => some v
-  | _ => none
-def Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93.tsAs_SubjectRef : TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 → Option TsLeanCorpus.Shapes.Shape_path_447c30cb
-  | .SubjectRef v => some v
-  | _ => none
-
-structure Shape_ref_4461bd1a where
-  ref : TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93
-
-structure Shape_role_78e75285 where
-  role : TsLean.JsString
-  deriving Repr, BEq
 
 structure Shape_score_5378f8b1 where
   score : (Option TsLean.JsNum)
@@ -418,10 +613,6 @@ structure Shape_tag_reason_subjectId_f0de425c where
   _tag : TsLean.JsString
   reason : TsLean.JsString
   subjectId : TsLean.JsString
-  deriving Repr, BEq
-
-structure Shape_value_ef5b2e46 where
-  value : TsLean.JsNum
   deriving Repr, BEq
 
 /-- `Union_Allow_Deny_d3211691`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/

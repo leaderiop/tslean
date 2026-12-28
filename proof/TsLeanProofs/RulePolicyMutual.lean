@@ -62,7 +62,7 @@ theorem rules_eq {ε : Type} (rs : List Record_Rule) :
     rules (ε := ε) rs = pure (Union_Policy.Rules ⟨rs⟩) := rfl
 
 theorem makeRule_eq {ε : Type} (c : Union_Policy) (e : Enum_EnumDenyPermit) :
-    makeRule (ε := ε) c e = pure ⟨c, e⟩ := rfl
+    makeRule (ε := ε) c e = pure { condition := c, effect := e } := rfl
 
 /-! ## The legacy theorems -/
 

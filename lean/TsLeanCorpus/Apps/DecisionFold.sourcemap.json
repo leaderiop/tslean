@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.DecisionFold.Record_PNode",
-      "leanLine": 10,
+      "leanLine": 11,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -17,7 +17,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.DecisionFold.evalNode",
-      "leanLine": 38,
+      "leanLine": 34,
       "spanSource": "tsir",
       "ts": {
         "column": 25,

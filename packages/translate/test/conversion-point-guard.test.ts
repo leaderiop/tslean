@@ -261,10 +261,6 @@ export function violationsIn(file: string, source: string): string[] {
  * closed under imports: a namespace import, a re-export, a dynamic import or an `as` alias of `convert.ts` is a
  * violation, and a named import outside this list is too. */
 const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
-  // T-P6-134: `leanKey` tells whether a type predicate narrows the elements of a `filter` to another Lean type (a
-  // type-identity query, as in `effect.ts`: the narrowing converts nothing). T-P6-255: `restMarks` is the other half of that query: whether
-  // two functions of one Lean type take their arguments in the same way.
-  "expr/type-relations.ts": ["restMarks"],
   "expr/absentable.ts": ["NARROW_FAIL"],
   // T-P6-308: a `!` inside an optional chain fails where the value is absent.
   "expr/assume-cast.ts": ["NARROW_FAIL"],
@@ -296,8 +292,8 @@ const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
 
 /** The files that may ask whether two types are one Lean type (`lean-key.ts`, a type-identity query, not the conversion API: it moved
  * out of `convert.ts` with T-P6-372). T-P5-03b: the Effect adapter embeds a channel only when it is the same type or `never`, and the
- * success value converts at its flow site. */
-const LEAN_KEY_IMPORTS: readonly string[] = ["convert.ts", "effect-types.ts", "expr/type-relations.ts"]
+ * success value converts at its flow site. T-P6-458: `same-calls.ts` reads an alias to its end as `leanKey` does (`resolveTraced`). */
+const LEAN_KEY_IMPORTS: readonly string[] = ["convert.ts", "effect-types.ts", "expr/type-relations.ts", "same-calls.ts"]
 
 /** Violations of the import closure in one translator source file. */
 export function importViolationsIn(file: string, source: string): string[] {

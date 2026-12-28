@@ -87,14 +87,14 @@ theorem chain_denies_exhausted {ε : Type} (f : JsNum) :
 whatever the tail. -/
 theorem chain_gte_grants {ε : Type} (b f : JsNum) (t : Option Record_PChain)
     (h : JsNum.le (ε := ε) b f = pure true) :
-    evalChain (ε := ε) (some ⟨JsString.ofUtf16 "Gte", b, t⟩) f = pure true := by
+    evalChain (ε := ε) (some { bound := b, left := t, op := JsString.ofUtf16 "Gte" }) f = pure true := by
   rw [evalChain]; simp [h]
 
 /-- Legacy `chain_gte_unsatisfied_defers`, sharpest premise: the JS `b <= f`
 is false (which covers `f < b` AND the NaN cases).  The node defers to its tail. -/
 theorem chain_gte_defers_of_le_false {ε : Type} (b f : JsNum) (t : Option Record_PChain)
     (h : JsNum.le (ε := ε) b f = pure false) :
-    evalChain (ε := ε) (some ⟨JsString.ofUtf16 "Gte", b, t⟩) f = evalChain t f := by
+    evalChain (ε := ε) (some { bound := b, left := t, op := JsString.ofUtf16 "Gte" }) f = evalChain t f := by
   conv => lhs; rw [evalChain]
   simp [h]
 
@@ -108,44 +108,44 @@ theorem le_false_of_lt {ε : Type} (b f : JsNum) (h : JsNum.lt (ε := ε) f b = 
 (JS `<`). -/
 theorem chain_gte_unsatisfied_defers {ε : Type} (b f : JsNum) (t : Option Record_PChain)
     (h : JsNum.lt (ε := ε) f b = pure true) :
-    evalChain (ε := ε) (some ⟨JsString.ofUtf16 "Gte", b, t⟩) f = evalChain t f :=
+    evalChain (ε := ε) (some { bound := b, left := t, op := JsString.ofUtf16 "Gte" }) f = evalChain t f :=
   chain_gte_defers_of_le_false b f t (le_false_of_lt b f h)
 
 /-- Legacy `chain_lt_unsatisfied_defers`: an Lt leaf whose JS `f < b` is false
 defers to the tail (the chain equals its tail). -/
 theorem chain_lt_unsatisfied_defers {ε : Type} (b f : JsNum) (t : Option Record_PChain)
     (h : JsNum.lt (ε := ε) f b = pure false) :
-    evalChain (ε := ε) (some ⟨JsString.ofUtf16 "Lt", b, t⟩) f = evalChain t f := by
+    evalChain (ε := ε) (some { bound := b, left := t, op := JsString.ofUtf16 "Lt" }) f = evalChain t f := by
   conv => lhs; rw [evalChain]
   simp [h]
 
 /-- Companion of the above (not a legacy theorem): a satisfied Lt leaf grants. -/
 theorem chain_lt_grants {ε : Type} (b f : JsNum) (t : Option Record_PChain)
     (h : JsNum.lt (ε := ε) f b = pure true) :
-    evalChain (ε := ε) (some ⟨JsString.ofUtf16 "Lt", b, t⟩) f = pure true := by
+    evalChain (ε := ε) (some { bound := b, left := t, op := JsString.ofUtf16 "Lt" }) f = pure true := by
   rw [evalChain]; simp [h]
 
 /-- Eq leaf grants iff the JS `===` is true; Neq iff it is false.  The NaN
 consequences (`NaN === x` false, so `Neq` grants) follow from `JsNum.strictEq`. -/
 theorem chain_eq_grants {ε : Type} (b f : JsNum) (t : Option Record_PChain)
     (h : JsNum.strictEq (ε := ε) f b = pure true) :
-    evalChain (ε := ε) (some ⟨JsString.ofUtf16 "Eq", b, t⟩) f = pure true := by
+    evalChain (ε := ε) (some { bound := b, left := t, op := JsString.ofUtf16 "Eq" }) f = pure true := by
   rw [evalChain]; simp [h]
 
 theorem chain_eq_defers {ε : Type} (b f : JsNum) (t : Option Record_PChain)
     (h : JsNum.strictEq (ε := ε) f b = pure false) :
-    evalChain (ε := ε) (some ⟨JsString.ofUtf16 "Eq", b, t⟩) f = evalChain t f := by
+    evalChain (ε := ε) (some { bound := b, left := t, op := JsString.ofUtf16 "Eq" }) f = evalChain t f := by
   conv => lhs; rw [evalChain]
   simp [h]
 
 theorem chain_neq_grants {ε : Type} (b f : JsNum) (t : Option Record_PChain)
     (h : JsNum.strictEq (ε := ε) f b = pure false) :
-    evalChain (ε := ε) (some ⟨JsString.ofUtf16 "Neq", b, t⟩) f = pure true := by
+    evalChain (ε := ε) (some { bound := b, left := t, op := JsString.ofUtf16 "Neq" }) f = pure true := by
   rw [evalChain]; simp [h]
 
 theorem chain_neq_defers {ε : Type} (b f : JsNum) (t : Option Record_PChain)
     (h : JsNum.strictEq (ε := ε) f b = pure true) :
-    evalChain (ε := ε) (some ⟨JsString.ofUtf16 "Neq", b, t⟩) f = evalChain t f := by
+    evalChain (ε := ε) (some { bound := b, left := t, op := JsString.ofUtf16 "Neq" }) f = evalChain t f := by
   conv => lhs; rw [evalChain]
   simp [h]
 
@@ -155,7 +155,7 @@ theorem chain_unknown_op_defers {ε : Type} (op : JsString) (b f : JsNum)
     (t : Option Record_PChain)
     (h1 : op ≠ JsString.ofUtf16 "Gte") (h2 : op ≠ JsString.ofUtf16 "Lt")
     (h3 : op ≠ JsString.ofUtf16 "Eq") (h4 : op ≠ JsString.ofUtf16 "Neq") :
-    evalChain (ε := ε) (some ⟨op, b, t⟩) f = evalChain t f := by
+    evalChain (ε := ε) (some { bound := b, left := t, op := op }) f = evalChain t f := by
   conv => lhs; rw [evalChain]
   simp [h1, h2, h3, h4]
 
@@ -165,7 +165,7 @@ values: the two-link Gte chain evaluates to the disjunction of the two JS
 theorem chain_two_agrees_nested_or {ε : Type} (b1 b2 f : JsNum) (x1 x2 : Bool)
     (h1 : JsNum.le (ε := ε) b1 f = pure x1) (h2 : JsNum.le (ε := ε) b2 f = pure x2) :
     evalChain (ε := ε)
-        (some ⟨JsString.ofUtf16 "Gte", b1, some ⟨JsString.ofUtf16 "Gte", b2, none⟩⟩) f
+        (some { bound := b1, left := some { bound := b2, left := none, op := JsString.ofUtf16 "Gte" }, op := JsString.ofUtf16 "Gte" }) f
       = pure (x1 || x2) := by
   cases x1
   · rw [chain_gte_defers_of_le_false b1 f _ h1]
@@ -179,7 +179,7 @@ never evaluated, so its value (even a fault) is irrelevant. -/
 theorem chain_two_short_circuit {ε : Type} (b1 b2 f : JsNum)
     (h1 : JsNum.le (ε := ε) b1 f = pure true) :
     evalChain (ε := ε)
-        (some ⟨JsString.ofUtf16 "Gte", b1, some ⟨JsString.ofUtf16 "Gte", b2, none⟩⟩) f
+        (some { bound := b1, left := some { bound := b2, left := none, op := JsString.ofUtf16 "Gte" }, op := JsString.ofUtf16 "Gte" }) f
       = pure true :=
   chain_gte_grants b1 f _ h1
 
@@ -193,7 +193,7 @@ theorem nan_breaks_trichotomy {ε : Type} (b : JsNum) :
 leaf, so the chain denies, whatever the bounds. -/
 theorem two_gte_nan_denies {ε : Type} (b1 b2 : JsNum) :
     evalChain (ε := ε)
-        (some ⟨JsString.ofUtf16 "Gte", b1, some ⟨JsString.ofUtf16 "Gte", b2, none⟩⟩) .nan
+        (some { bound := b1, left := some { bound := b2, left := none, op := JsString.ofUtf16 "Gte" }, op := JsString.ofUtf16 "Gte" }) .nan
       = pure false := by
   have h1 := (nan_breaks_trichotomy (ε := ε) b1).1
   have h2 := (nan_breaks_trichotomy (ε := ε) b2).1
@@ -204,7 +204,7 @@ false denies. -/
 theorem chain_two_denies {ε : Type} (b1 b2 f : JsNum)
     (h1 : JsNum.lt (ε := ε) f b1 = pure false) (h2 : JsNum.lt (ε := ε) f b2 = pure false) :
     evalChain (ε := ε)
-        (some ⟨JsString.ofUtf16 "Lt", b1, some ⟨JsString.ofUtf16 "Lt", b2, none⟩⟩) f
+        (some { bound := b1, left := some { bound := b2, left := none, op := JsString.ofUtf16 "Lt" }, op := JsString.ofUtf16 "Lt" }) f
       = pure false := by
   rw [chain_lt_unsatisfied_defers b1 f _ h1, chain_lt_unsatisfied_defers b2 f _ h2,
     chain_denies_exhausted]
@@ -213,18 +213,18 @@ theorem chain_two_denies {ε : Type} (b1 b2 f : JsNum)
 the field is NaN, so a NaN field is denied by the Lt chain. -/
 theorem two_lt_nan_denies {ε : Type} (b1 b2 : JsNum) :
     evalChain (ε := ε)
-        (some ⟨JsString.ofUtf16 "Lt", b1, some ⟨JsString.ofUtf16 "Lt", b2, none⟩⟩) .nan
+        (some { bound := b1, left := some { bound := b2, left := none, op := JsString.ofUtf16 "Lt" }, op := JsString.ofUtf16 "Lt" }) .nan
       = pure false :=
   chain_two_denies b1 b2 .nan (by cases b1 <;> simp [JsNum.lt]) (by cases b2 <;> simp [JsNum.lt])
 
 /-- NaN and Eq/Neq: `NaN === x` is false, so Eq defers and Neq grants (the
 legacy `Nat` model has no such case). -/
 theorem neq_nan_grants {ε : Type} (b : JsNum) (t : Option Record_PChain) :
-    evalChain (ε := ε) (some ⟨JsString.ofUtf16 "Neq", b, t⟩) .nan = pure true :=
+    evalChain (ε := ε) (some { bound := b, left := t, op := JsString.ofUtf16 "Neq" }) .nan = pure true :=
   chain_neq_grants b .nan t (by cases b <;> simp [JsNum.strictEq])
 
 theorem eq_nan_defers {ε : Type} (b : JsNum) (t : Option Record_PChain) :
-    evalChain (ε := ε) (some ⟨JsString.ofUtf16 "Eq", b, t⟩) .nan = evalChain t .nan :=
+    evalChain (ε := ε) (some { bound := b, left := t, op := JsString.ofUtf16 "Eq" }) .nan = evalChain t .nan :=
   chain_eq_defers b .nan t (by cases b <;> simp [JsNum.strictEq])
 
 /-- The hypotheses used above are satisfiable (scratch-check kept as a theorem):
@@ -244,7 +244,7 @@ theorem hypotheses_satisfiable {ε : Type} :
 inductive IntChain : Option Record_PChain → Prop
   | none : IntChain none
   | some (op : JsString) (i : Int) (l : Option Record_PChain) :
-      IntChain l → IntChain (some ⟨op, .int i, l⟩)
+      IntChain l → IntChain (some { bound := .int i, left := l, op := op })
 
 /-- With an integer field and integer bounds every comparison is fault-free, so
 the walk returns a boolean.  (On finite chains; cyclic chains are not Lean values.) -/

@@ -7,10 +7,8 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.PolicyTrees
 -- generated from apps/policy-trees.ts — do not edit
-structure Record_PChain where
-  op : TsLean.JsString
-  bound : TsLean.JsNum
-  left : (Option TsLeanCorpus.Apps.PolicyTrees.Record_PChain)
+/-- `PChain`: the canonical shape `Shape_bound_left_op_607fa165` (structural identity, T-P2-09-F4). -/
+abbrev Record_PChain := TsLeanCorpus.Shapes.Shape_bound_left_op_607fa165
 end TsLeanCorpus.Apps.PolicyTrees
 
 namespace TsLeanCorpus.Apps.PolicyTrees.Codec

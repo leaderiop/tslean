@@ -17,7 +17,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.IterativeRoleNames.Record_Role__str",
-      "leanLine": 13,
+      "leanLine": 14,
       "spanSource": "tsir",
       "ts": {
         "column": 14,
@@ -31,7 +31,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.IterativeRoleNames.flattenAll",
-      "leanLine": 72,
+      "leanLine": 70,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -45,7 +45,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.IterativeRoleNames.flattenPermissions",
-      "leanLine": 46,
+      "leanLine": 44,
       "spanSource": "tsir",
       "ts": {
         "column": 35,
@@ -59,7 +59,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.IterativeRoleNames.roleNames",
-      "leanLine": 80,
+      "leanLine": 78,
       "spanSource": "tsir",
       "ts": {
         "column": 26,

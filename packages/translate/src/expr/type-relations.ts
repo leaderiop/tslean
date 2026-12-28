@@ -1,11 +1,11 @@
 import { deeper, fieldValueType, isUnknownType, recordOf, recordsOf, typeKey, walked } from "@ts-lean/tsir"
 import type { FunctionType, TsirTag, TsirType, TypeId, Walk } from "@ts-lean/tsir"
-import { restMarks } from "../convert.ts"
 import { declsOf, sameText, tyOf } from "../emission.ts"
 import { functionType } from "../held-types.ts"
 import { leanKey } from "../lean-key.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
+import { sameCalls } from "../same-calls.ts"
 import { shapeOfRecord } from "../shapes.ts"
 import { typeofNarrowing, typeofUnionOf } from "../typeof-unions.ts"
 import { isNilType } from "../types.ts"
@@ -14,12 +14,6 @@ import { constantsOf, unionOf } from "../unions.ts"
 import { presentType, typeName } from "./declared-types.ts"
 
 /* Whether two types are one Lean type, and what a type says of a value that its Lean type does not: its tags, its kind, its calls. */
-
-/** Are the functions inside two types of one Lean type called in the same way (T-P6-255)? One that takes a rest list and one that takes a
- * list have the same Lean type, and the callers of the one hand it their arguments one by one, those of the other in one list. */
-function sameCalls(a: TsirType, b: TsirType, ctx: DeclarationScope): boolean {
-  return restMarks(a, ctx) === restMarks(b, ctx)
-}
 
 /** {@link sameLeanType} by the text of the types. */
 export function sameTypeText(a: TsirType, b: TsirType, ctx: DeclarationScope): boolean {

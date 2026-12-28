@@ -47,8 +47,8 @@ describe("a recursive type of another module (T-P6-413)", () => {
     expect((await lean(`${text}\n${theorem("pure m")}\n`)).output).toContain("error")
   })
 
-  it("two types of one name and one shape are two: a value of one is no value of the other", async () => {
+  it("two types of one shape are one: a value of the one is a value of the other (T-P6-458)", async () => {
     const { program } = await load()
-    expect(translate(program.modules).declarations.get(`v:${DIR}/refused.ts#cross`)).toMatchObject({ status: "refused", code: "TSL-E512" })
+    expect(translate(program.modules).declarations.get(`v:${DIR}/refused.ts#cross`)).toMatchObject({ status: "emitted" })
   })
 })

@@ -10,10 +10,8 @@ namespace TsLeanCorpus.Apps.IterativeRoleNames
 -- generated from apps/iterative-role-names.ts — do not edit
 /-- `Permission`: the canonical shape `Shape_action_resource_43287537` (structural identity, T-P2-09-F4). -/
 abbrev Record_Permission := TsLeanCorpus.Shapes.Shape_action_resource_43287537
-structure Record_Role__str where
-  name : TsLean.JsString
-  permissions : (List TsLeanCorpus.Apps.IterativeRoleNames.Record_Permission)
-  inherits : (List TsLeanCorpus.Apps.IterativeRoleNames.Record_Role__str)
+/-- `Role__str`: the canonical shape `Shape_inherits_name_permissions_24cf1eaf` (structural identity, T-P2-09-F4). -/
+abbrev Record_Role__str := TsLeanCorpus.Shapes.Shape_inherits_name_permissions_24cf1eaf
 end TsLeanCorpus.Apps.IterativeRoleNames
 
 namespace TsLeanCorpus.Apps.IterativeRoleNames.Codec

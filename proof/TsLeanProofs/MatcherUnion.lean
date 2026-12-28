@@ -143,8 +143,8 @@ theorem fieldMatchField_nested {ε : Type} (ref : ValueRef) :
 
 /-- A leaf (any tag but the three wrappers) has depth `0`. -/
 theorem matcherDepth_leaf {ε : Type} (m : Union_Matcher)
-    (h1 : m.tsTag ≠ JsString.ofUtf16 "FieldMatch") (h2 : m.tsTag ≠ JsString.ofUtf16 "SomeMatch")
-    (h3 : m.tsTag ≠ JsString.ofUtf16 "EveryMatch") :
+    (h1 : Union_Matcher.tsTag m ≠ JsString.ofUtf16 "FieldMatch") (h2 : Union_Matcher.tsTag m ≠ JsString.ofUtf16 "SomeMatch")
+    (h3 : Union_Matcher.tsTag m ≠ JsString.ofUtf16 "EveryMatch") :
     matcherDepth (ε := ε) m = pure (JsNum.int 0) := by
   rw [matcherDepth]; simp [h1, h2, h3]
 

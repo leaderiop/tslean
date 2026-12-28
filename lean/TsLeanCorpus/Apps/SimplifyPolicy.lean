@@ -17,71 +17,25 @@ abbrev Enum_EnumAllowDeny := TsLean.JsString
 abbrev Record_PolicyHasPermission := TsLeanCorpus.Shapes.Shape_label_4db6d42f
 /-- `PolicyHasRole`: the canonical shape `Shape_label_4db6d42f` (structural identity, T-P2-09-F4). -/
 abbrev Record_PolicyHasRole := TsLeanCorpus.Shapes.Shape_label_4db6d42f
-mutual
-  structure Record_PolicyAllOf where
-    policies : (List TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy)
-    fieldStrategy : TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumFirstIntersectionUnion
-  structure Record_PolicyAnyOf where
-    policies : (List TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy)
-    fieldStrategy : TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumFirstIntersectionUnion
-  structure Record_PolicyRules where
-    rules : (List TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRule)
-    combining : TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumDenyOverridesFirstApplicable
-  structure Record_PolicyNot where
-    policy : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy
-  structure Record_PolicyObliged where
-    obligation : TsLean.JsString
-    policy : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy
-  structure Record_PolicyLabeled where
-    label : TsLean.JsString
-    policy : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy
-  /-- `Policy`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
-  inductive Union_Policy where
-    | HasPermission (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyHasPermission)
-    | HasRole (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyHasRole)
-    | AllOf (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAllOf)
-    | AnyOf (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAnyOf)
-    | Rules (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRules)
-    | Not (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyNot)
-    | Obliged (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyObliged)
-    | Labeled (v : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyLabeled)
-  structure Record_PolicyRule where
-    condition : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy
-    effect : TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumAllowDeny
-end
-def Union_Policy.tsTag : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy → TsLean.JsString
-  | .HasPermission _ => (TsLean.JsString.ofUtf16 "HasPermission")
-  | .HasRole _ => (TsLean.JsString.ofUtf16 "HasRole")
-  | .AllOf _ => (TsLean.JsString.ofUtf16 "AllOf")
-  | .AnyOf _ => (TsLean.JsString.ofUtf16 "AnyOf")
-  | .Rules _ => (TsLean.JsString.ofUtf16 "Rules")
-  | .Not _ => (TsLean.JsString.ofUtf16 "Not")
-  | .Obliged _ => (TsLean.JsString.ofUtf16 "Obliged")
-  | .Labeled _ => (TsLean.JsString.ofUtf16 "Labeled")
-def Union_Policy.tsAs_HasPermission : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy → Option TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyHasPermission
-  | .HasPermission v => some v
-  | _ => none
-def Union_Policy.tsAs_HasRole : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy → Option TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyHasRole
-  | .HasRole v => some v
-  | _ => none
-def Union_Policy.tsAs_AllOf : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy → Option TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAllOf
-  | .AllOf v => some v
-  | _ => none
-def Union_Policy.tsAs_AnyOf : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy → Option TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAnyOf
-  | .AnyOf v => some v
-  | _ => none
-def Union_Policy.tsAs_Rules : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy → Option TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRules
-  | .Rules v => some v
-  | _ => none
-def Union_Policy.tsAs_Not : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy → Option TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyNot
-  | .Not v => some v
-  | _ => none
-def Union_Policy.tsAs_Obliged : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy → Option TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyObliged
-  | .Obliged v => some v
-  | _ => none
-def Union_Policy.tsAs_Labeled : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy → Option TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyLabeled
-  | .Labeled v => some v
-  | _ => none
+/-- `PolicyAllOf`: the canonical shape `Shape_fieldStrategy_policies_f847f057` (structural identity, T-P2-09-F4). -/
+abbrev Record_PolicyAllOf := TsLeanCorpus.Shapes.Shape_fieldStrategy_policies_f847f057
+/-- `PolicyAnyOf`: the canonical shape `Shape_fieldStrategy_policies_f847f057` (structural identity, T-P2-09-F4). -/
+abbrev Record_PolicyAnyOf := TsLeanCorpus.Shapes.Shape_fieldStrategy_policies_f847f057
+/-- `PolicyRules`: the canonical shape `Shape_combining_rules_728903e8` (structural identity, T-P2-09-F4). -/
+abbrev Record_PolicyRules := TsLeanCorpus.Shapes.Shape_combining_rules_728903e8
+/-- `PolicyNot`: the canonical shape `Shape_policy_ce82fb1a` (structural identity, T-P2-09-F4). -/
+abbrev Record_PolicyNot := TsLeanCorpus.Shapes.Shape_policy_ce82fb1a
+/-- `PolicyObliged`: the canonical shape `Shape_obligation_policy_f74617f5` (structural identity, T-P2-09-F4). -/
+abbrev Record_PolicyObliged := TsLeanCorpus.Shapes.Shape_obligation_policy_f74617f5
+/-- `PolicyLabeled`: the canonical shape `Shape_label_policy_8c35b690` (structural identity, T-P2-09-F4). -/
+abbrev Record_PolicyLabeled := TsLeanCorpus.Shapes.Shape_label_policy_8c35b690
+/-- `Policy`: the canonical shape `Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17` (structural identity, T-P6-295). -/
+abbrev Union_Policy := TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17
+namespace Union_Policy
+export TsLeanCorpus.Shapes.Union_AllOf_AnyOf_HasPermission_HasRole_Labele_28ff0d17 (HasPermission HasRole AllOf AnyOf Rules Not Obliged Labeled tsTag tsAs_HasPermission tsAs_HasRole tsAs_AllOf tsAs_AnyOf tsAs_Rules tsAs_Not tsAs_Obliged tsAs_Labeled)
+end Union_Policy
+/-- `PolicyRule`: the canonical shape `Shape_condition_effect_edbeea96` (structural identity, T-P2-09-F4). -/
+abbrev Record_PolicyRule := TsLeanCorpus.Shapes.Shape_condition_effect_edbeea96
 /-- `EnumAllOfAnyOfHasPermissionHasRoleLabeledNotObligedRules`: a union of string literals (AllOf | AnyOf | HasPermission | HasRole | Labeled | Not | Obliged | Rules). -/
 abbrev Enum_EnumAllOfAnyOfHasPermissionHasRoleLabeledNotObligedRules := TsLean.JsString
 end TsLeanCorpus.Apps.SimplifyPolicy

@@ -159,11 +159,12 @@ describe("canonical record shapes", () => {
     expect(shapes[1]!.lines.join("\n")).toContain(shapes[0]!.qualified)
   })
 
-  it("a recursive record has no canonical shape and stays a nominal structure", () => {
+  it("a recursive record has a canonical shape, which names itself (T-P6-458; it stayed a nominal structure)", () => {
     const node = record("m.ts", "Node", [["next", { k: "option", some: { k: "ref", decl: "t:m.ts#Node" }, none: "undef" } as TsirType]])
     const m = mod("m.ts", [node], [])
-    expect(shapesOf([m]).shapes).toHaveLength(0)
-    expect(typeBlock([m], "m.ts")).toContain("structure Record_Node where")
+    const { shapes } = shapesOf([m])
+    expect(shapes.map((s) => s.lines.filter((line) => line !== ""))).toEqual([[`structure ${shapes[0]!.name} where`, `  next : (Option ${shapes[0]!.qualified})`]])
+    expect(typeBlock([m], "m.ts")).toContain(`abbrev Record_Node := ${shapes[0]!.qualified}`)
   })
 
   it("the real cross-module and same-module calls type-check in Lean", { timeout: 360000 }, async () => {

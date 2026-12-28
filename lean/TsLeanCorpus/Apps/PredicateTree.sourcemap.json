@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PredicateTree.Record_PNode",
-      "leanLine": 10,
+      "leanLine": 11,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -17,7 +17,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateTree.evalTree",
-      "leanLine": 36,
+      "leanLine": 33,
       "spanSource": "tsir",
       "ts": {
         "column": 25,
@@ -31,7 +31,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateTree.evalTreeDirect",
-      "leanLine": 83,
+      "leanLine": 80,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -45,7 +45,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateTree.explainTree",
-      "leanLine": 121,
+      "leanLine": 118,
       "spanSource": "tsir",
       "ts": {
         "column": 28,

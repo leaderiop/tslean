@@ -7,11 +7,8 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.PredicateTree
 -- generated from apps/predicate-tree.ts — do not edit
-structure Record_PNode where
-  tag : TsLean.JsString
-  op : TsLean.JsString
-  bound : TsLean.JsNum
-  children : (List TsLeanCorpus.Apps.PredicateTree.Record_PNode)
+/-- `PNode`: the canonical shape `Shape_bound_children_op_tag_5a9a8ab2` (structural identity, T-P2-09-F4). -/
+abbrev Record_PNode := TsLeanCorpus.Shapes.Shape_bound_children_op_tag_5a9a8ab2
 end TsLeanCorpus.Apps.PredicateTree
 
 namespace TsLeanCorpus.Apps.PredicateTree.Codec

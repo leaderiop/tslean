@@ -17,7 +17,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_PermissionGrant",
-      "leanLine": 17,
+      "leanLine": 15,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -31,7 +31,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_Role",
-      "leanLine": 12,
+      "leanLine": 13,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -45,7 +45,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_WalkState",
-      "leanLine": 18,
+      "leanLine": 17,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -59,7 +59,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.permissionProvenance",
-      "leanLine": 86,
+      "leanLine": 83,
       "spanSource": "tsir",
       "ts": {
         "column": 37,
@@ -73,7 +73,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.visit",
-      "leanLine": 69,
+      "leanLine": 66,
       "spanSource": "tsir",
       "ts": {
         "column": 15,

@@ -7,10 +7,8 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.MatcherEval
 -- generated from apps/matcher-eval.ts — do not edit
-structure Record_MExpr where
-  tag : TsLean.JsString
-  bound : TsLean.JsNum
-  inner : (Option TsLeanCorpus.Apps.MatcherEval.Record_MExpr)
+/-- `MExpr`: the canonical shape `Shape_bound_inner_tag_db4b7e01` (structural identity, T-P2-09-F4). -/
+abbrev Record_MExpr := TsLeanCorpus.Shapes.Shape_bound_inner_tag_db4b7e01
 end TsLeanCorpus.Apps.MatcherEval
 
 namespace TsLeanCorpus.Apps.MatcherEval.Codec

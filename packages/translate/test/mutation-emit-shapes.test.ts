@@ -118,22 +118,72 @@ describe("a record's canonical shape", () => {
     const shape = shapeOfRecord(r, declsOf([r]), namesOf([r]))!
     expect(shape.lines).toEqual([`structure ${shape.name} where`, "  f : (TsLean.JsNum → TsLean.JsResult TsLean.TslValue TsLean.JsNum)"])
   })
-  it("stays nominal when it reaches itself, also through a union, or names an unknown declaration", () => {
+  it("stays nominal when it reaches an unknown declaration or an alias that denotes no type, also around a cycle", () => {
     const v = record("V", [["n", NUM]])
     const cases: [RecordDecl, TsirTypeDecl[]][] = [
-      [record("R", [["u", ref("U")]]), [v, union("U", [["a", "V"], ["b", "R"]])]],
+      [record("R", [["u", ref("U")]]), [v, union("U", [["a", "V"], ["b", "R"], ["c", "Missing"]])]],
       [record("R", [["u", ref("U")]]), [union("U", [["a", "Missing"]])]],
-      [record("R", [["u", ref("T")]]), [typeofUnion("T", [STR, ref("R")])]],
-      [record("R", [["me", ref("R"), true]]), []],
+      [record("R", [["u", ref("T")], ["x", ref("Missing")]]), [typeofUnion("T", [STR, ref("R")])]],
+      [record("R", [["me", ref("R"), true], ["x", ref("Missing")]]), []],
       [record("R", [["x", ref("Missing")]]), []],
       [record("R", [["a", ref("Loop")]]), [alias("Loop", array(ref("Loop")))]],
-      [record("R", [["m", ref("M")]]), [record("M", [["r", ref("R")]])]],
-      [record("R", [["m", ref("M")]]), [record("M", [["u", ref("T")]]), typeofUnion("T", [STR, ref("M")])]],
+      [record("R", [["m", ref("M")]]), [record("M", [["r", ref("R")], ["x", ref("Missing")]])]],
+      [record("R", [["m", ref("M")]]), [record("M", [["u", ref("T")], ["l", ref("Loop")]]), typeofUnion("T", [STR, ref("M")]), alias("Loop", array(ref("Loop")))]],
     ]
     for (const [r, others] of cases) {
       const types = [r, ...others]
       expect(shapeOfRecord(r, declsOf(types), namesOf(types))).toBeUndefined()
     }
+  })
+  describe("a declaration that reaches itself (T-P6-458)", () => {
+    const next = (name: string, to: string, ...more: Parameters<typeof record>[1][number][]): RecordDecl => record(name, [["next", option(ref(to))], ...more])
+    const nameIn = (types: readonly TsirTypeDecl[], name: string): string => canonicalShape(types.find((d) => d.name === name) as RecordDecl, declsOf(types), namesOf(types))!.name
+
+    it("one record is a structure that names itself, and derives nothing", () => {
+      const r = next("R", "R", ["n", NUM])
+      const shape = shapeOfRecord(r, declsOf([r]), namesOf([r]))!
+      expect(shape.name).toMatch(/^Shape_n_next_[0-9a-f]{8}$/)
+      expect(shape.lines).toEqual([`structure ${shape.name} where`, "  n : TsLean.JsNum", `  next : (Option ${shape.qualified})`])
+      expect(shape.deps).toEqual([])
+    })
+    it("those that reach each other are one mutual block, which the first of them by name holds, with the helpers after it", () => {
+      const types = [record("V", [["n", NUM]]), record("R", [["u", ref("U")]]), union("U", [["a", "V"], ["b", "R"]])]
+      const decls = declsOf(types)
+      const names = namesOf(types)
+      const [v, r, u] = [0, 1, 2].map((i) => canonicalShape(types[i] as RecordDecl, decls, names)!)
+      expect(r!.lines.slice(0, 8)).toEqual(["mutual", `  structure ${r!.name} where`, `    u : ${u!.qualified}`, expect.stringContaining(u!.name), `  inductive ${u!.name} where`, `    | a (v : ${v!.qualified})`, `    | b (v : ${r!.qualified})`, "end"])
+      expect(r!.lines[8]).toBe(`def ${u!.name}.tsTag : ${u!.qualified} → TsLean.JsString`)
+      expect(r!.deps).toEqual([v!.name])
+      expect([u!.lines, u!.deps]).toEqual([[], [r!.name]])
+    })
+    it("the name is what the type unrolls to: another name, another order and one round more are the same type", () => {
+      const one = nameIn([next("R", "R", ["n", NUM])], "R")
+      expect(nameIn([record("Q", [["n", NUM], ["next", option(ref("Q"))]])], "Q")).toBe(one)
+      const rounds = [next("A", "B", ["n", NUM]), next("B", "C", ["n", NUM]), next("C", "A", ["n", NUM])]
+      expect(["A", "B", "C"].map((name) => nameIn(rounds, name))).toEqual([one, one, one])
+      // One that leads into the cycle and is like those on it.
+      expect(nameIn([next("R", "R", ["n", NUM]), next("Into", "R", ["n", NUM])], "Into")).toBe(one)
+      // A field that may be absent is an option in Lean.
+      expect(nameIn([record("O", [["n", NUM], ["next", ref("O"), true]])], "O")).toBe(one)
+    })
+    it("one that differs anywhere on the way is another type, and so is all that reaches it", () => {
+      const one = nameIn([next("R", "R", ["n", NUM])], "R")
+      const types = [next("A", "B", ["n", NUM]), next("B", "C", ["n", NUM]), next("C", "A", ["n", STR])]
+      expect(new Set([one, ...["A", "B", "C"].map((name) => nameIn(types, name))]).size).toBe(4)
+      expect(nameIn([record("L", [["n", NUM], ["next", array(ref("L"))]])], "L")).not.toBe(one)
+    })
+    it("the shape does not depend on what else the program declares (T-P6-119)", () => {
+      const own = [record("V", [["n", NUM]]), record("R", [["u", ref("U")]]), union("U", [["a", "V"], ["b", "R"]])]
+      const twins = [record("W", [["n", NUM]]), record("S", [["u", ref("T")]]), union("T", [["b", "S"], ["a", "W"]])]
+      const alone = shapeOfRecord(own[1] as RecordDecl, declsOf(own), namesOf(own))
+      for (const all of [[...own, ...twins], [...twins, ...own]]) expect(shapeOfRecord(own[1] as RecordDecl, declsOf(all), namesOf(all))).toEqual(alone)
+    })
+    it("each record of a chain of three hundred before a cycle has its shape", () => {
+      const types = [next("D0", "D0"), ...Array.from({ length: 300 }, (_, i) => record(`D${i + 1}`, [["a", ref(`D${i}`)]]))]
+      const decls = declsOf(types)
+      const names = namesOf(types)
+      expect(new Set(types.map((d) => shapeOfRecord(d, decls, names)!.name)).size).toBe(301)
+    })
   })
   it("a same-named shape with different lines is an internal error, the same lines are reused", () => {
     const r = record("R", [["a", NUM]])
@@ -163,8 +213,10 @@ describe("a record's canonical shape", () => {
     }
     expect(at(doubled(40, [typeofUnion("D0")]))?.lines.at(-1)).toBe("  deriving Repr, BEq")
     expect(reads).toBeLessThan(1000)
-    expect(at(doubled(40, [record("D0", [["next", option(ref("D0"))]])]))).toBeUndefined()
-    expect(reads).toBeLessThan(1000)
+    expect(at(doubled(40, [record("D0", [["next", option(ref("D0"))]])]))?.lines).toHaveLength(3)
+    expect(reads).toBeLessThan(2000)
+    expect(at(doubled(40, [record("D0", [["next", option(ref("D0"))], ["x", ref("Missing")]])]))).toBeUndefined()
+    expect(reads).toBeLessThan(2000)
   })
   it("an alias is its target at each field it is written at, also the second time", () => {
     const types = [alias("Texts", array(STR)), record("R", [["a", ref("Texts")], ["b", ref("Texts")], ["c", option(ref("Texts"))]])]
@@ -173,10 +225,12 @@ describe("a record's canonical shape", () => {
   })
   it("a declaration has the same answer whether it is asked for first or found on the way", () => {
     const types = [record("A", [["b", ref("B")], ["n", NUM]]), record("B", [["a", option(ref("A"))]]), record("C", [["l", ref("L")], ["b", ref("B")]]), record("L", [["n", NUM]])] as readonly RecordDecl[]
+    const first = types.map((type) => shapeOfRecord(type, declsOf(types), namesOf(types))!.name)
+    expect(new Set(first).size).toBe(4)
     for (const order of [[0, 1, 2, 3], [3, 2, 1, 0], [2, 0, 3, 1]]) {
       const decls = declsOf(types)
       const names = namesOf(types)
-      expect(order.filter((i) => shapeOfRecord(types[i]!, decls, names) !== undefined)).toEqual([3])
+      expect(order.map((i) => shapeOfRecord(types[i]!, decls, names)!.name)).toEqual(order.map((i) => first[i]))
       expect(order.filter((i) => derivable({ k: "ref", decl: types[i]!.id } as TsirType, decls))).toEqual([3])
     }
   })
@@ -323,7 +377,7 @@ describe("collectShapes and Shapes.lean", () => {
     const top = record("Top", [["a", { k: "ref", decl: tid("Leaf", "a.ts") } as TsirType]], "a.ts")
     const twin = record("Twin", [["z", NUM]], "b.ts")
     const other = record("Other", [["b", STR]], "b.ts")
-    const nominal = record("Nom", [["me", { k: "ref", decl: tid("Nom", "b.ts") } as TsirType, true]], "b.ts")
+    const nominal = record("Nom", [["lost", { k: "ref", decl: tid("Nowhere", "b.ts") } as TsirType]], "b.ts")
     const modules = [moduleOf("b.ts", { types: [twin, other, nominal] }), moduleOf("a.ts", { types: [leaf, top] })]
     const names = leanNames(indexProgram(modules), DEFAULT_LEAN_ROOT)
     const shapes = collectShapes(modules, names)

@@ -69,8 +69,9 @@ function programModules(adapter: CheckerAdapter): ProgramModules {
 export function knowOtherModules(ctx: TypeMapContext, reach: Reach): void {
   const own = caches(ctx)
   const { foreign } = own
-  const reached = reachedFrom(ctx, ctx.sourceFile, reach)
-  const given = [...reached].filter((file) => file !== ctx.sourceFile).map((file) => {
+  // By name: two modules may declare one union, and which of them names it in this one does not depend on the order of the imports.
+  const reached = [...reachedFrom(ctx, ctx.sourceFile, reach)].sort((a, b) => (a.fileName < b.fileName ? -1 : 1))
+  const given = reached.filter((file) => file !== ctx.sourceFile).map((file) => {
     if (onCycle(ctx, file)) foreign.cyclic.add(file)
     return typesOf(ctx, file)
   })

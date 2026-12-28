@@ -223,14 +223,14 @@ export function value(r: R): number { return r.v }
     expect(outcome.status).toBe(0)
   })
 
-  it("the recursive unions that flow into a copy of themselves are translated to the end", async () => {
+  it("the recursive unions that flow into a copy of themselves are translated to the end: a copy is the same type (T-P6-458)", async () => {
     const mod = (await recorded("packages/front/test/fixtures/nil-key-at-open-union/recursive/tsconfig.json")).program.modules.find((m) => m.path.endsWith("recursive/input.ts"))!
     let reads = 0
     const types = mod.types.map((d) => d.k !== "record" ? d : Object.defineProperty({ ...d }, "fields", { enumerable: true, get: () => {
       if (++reads > 1_000_000) throw new Error("the fields of the records were read more than a million times")
       return d.fields
     } }))
-    // A recursive union is not rebuilt as another one, however alike the two are.
-    expect(refusedOf({ ...mod, types })).toEqual(Object.fromEntries([["small", "A0 → B0"], ["medium", "C0 → D0"], ["large", "E0 → F0"], ["linked", "G0 → Link"]].map(([name, pair]) => [name, `TSL-E512: result at body[0].value: ${pair} has no conversion`])))
+    // A recursive union is not rebuilt as another type.
+    expect(refusedOf({ ...mod, types })).toEqual({ linked: "TSL-E512: result at body[0].value: G0 → Link has no conversion" })
   })
 })

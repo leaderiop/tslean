@@ -11,40 +11,19 @@ namespace TsLeanCorpus.Apps.RulePolicyMutual
 abbrev Enum_EnumDenyPermit := TsLean.JsString
 /-- `PolicyHasRole`: the canonical shape `Shape_role_78e75285` (structural identity, T-P2-09-F4). -/
 abbrev Record_PolicyHasRole := TsLeanCorpus.Shapes.Shape_role_78e75285
-mutual
-  structure Record_PolicyNot where
-    policy : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy
-  structure Record_PolicyAllOf where
-    policies : (List TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy)
-  structure Record_PolicyRules where
-    rules : (List TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule)
-  /-- `Policy`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
-  inductive Union_Policy where
-    | HasRole (v : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyHasRole)
-    | Not (v : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyNot)
-    | AllOf (v : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyAllOf)
-    | Rules (v : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyRules)
-  structure Record_Rule where
-    condition : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy
-    effect : TsLeanCorpus.Apps.RulePolicyMutual.Enum_EnumDenyPermit
-end
-def Union_Policy.tsTag : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy → TsLean.JsString
-  | .HasRole _ => (TsLean.JsString.ofUtf16 "HasRole")
-  | .Not _ => (TsLean.JsString.ofUtf16 "Not")
-  | .AllOf _ => (TsLean.JsString.ofUtf16 "AllOf")
-  | .Rules _ => (TsLean.JsString.ofUtf16 "Rules")
-def Union_Policy.tsAs_HasRole : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy → Option TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyHasRole
-  | .HasRole v => some v
-  | _ => none
-def Union_Policy.tsAs_Not : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy → Option TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyNot
-  | .Not v => some v
-  | _ => none
-def Union_Policy.tsAs_AllOf : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy → Option TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyAllOf
-  | .AllOf v => some v
-  | _ => none
-def Union_Policy.tsAs_Rules : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy → Option TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyRules
-  | .Rules v => some v
-  | _ => none
+/-- `PolicyNot`: the canonical shape `Shape_policy_5d1f7ca1` (structural identity, T-P2-09-F4). -/
+abbrev Record_PolicyNot := TsLeanCorpus.Shapes.Shape_policy_5d1f7ca1
+/-- `PolicyAllOf`: the canonical shape `Shape_policies_20352576` (structural identity, T-P2-09-F4). -/
+abbrev Record_PolicyAllOf := TsLeanCorpus.Shapes.Shape_policies_20352576
+/-- `PolicyRules`: the canonical shape `Shape_rules_f830ea0b` (structural identity, T-P2-09-F4). -/
+abbrev Record_PolicyRules := TsLeanCorpus.Shapes.Shape_rules_f830ea0b
+/-- `Policy`: the canonical shape `Union_AllOf_HasRole_Not_Rules_406f849c` (structural identity, T-P6-295). -/
+abbrev Union_Policy := TsLeanCorpus.Shapes.Union_AllOf_HasRole_Not_Rules_406f849c
+namespace Union_Policy
+export TsLeanCorpus.Shapes.Union_AllOf_HasRole_Not_Rules_406f849c (HasRole Not AllOf Rules tsTag tsAs_HasRole tsAs_Not tsAs_AllOf tsAs_Rules)
+end Union_Policy
+/-- `Rule`: the canonical shape `Shape_condition_effect_93cfe865` (structural identity, T-P2-09-F4). -/
+abbrev Record_Rule := TsLeanCorpus.Shapes.Shape_condition_effect_93cfe865
 /-- `EnumAllOfHasRoleNotRules`: a union of string literals (AllOf | HasRole | Not | Rules). -/
 abbrev Enum_EnumAllOfHasRoleNotRules := TsLean.JsString
 end TsLeanCorpus.Apps.RulePolicyMutual

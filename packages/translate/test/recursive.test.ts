@@ -154,12 +154,12 @@ describe("unions in expressions (T-P0-29)", () => {
     expect(arrays).toContain("(_root_.List.map (fun x => (TsLeanCorpus.M.Union_Cond.Leaf x)) ")
   })
 
-  it("a record built where a differently declared record of the same fields is expected is rebuilt field by field", () => {
+  it("a record built where a differently declared record of the same fields is expected is that record: the two are one Lean type (T-P6-458)", () => {
     const anon = record(P, "AnonWeighted", [["condition", COND], ["weight", NUM]])
     const both = [...m.types, anon]
     const value = e({ k: "object", decl: `t:${P}#AnonWeighted`, fields: [{ name: "condition", value: e({ k: "var", ref: "l:c" }, COND) }, { name: "weight", value: e({ k: "lit", value: 1 }) }] }, ref(P, "AnonWeighted"))
     const text = funText(mod(P, both, [fn(P, "weigh", [["c", COND]], ref(P, "Weighted"), [{ k: "return", value: value }])]))
-    expect(text).toContain("(let x := ({ condition := c, weight := (TsLean.JsNum.int 1) } : TsLeanCorpus.M.Record_AnonWeighted); ({ condition := x.condition, weight := x.weight } : TsLeanCorpus.M.Record_Weighted))")
+    expect(text).toContain("return ({ condition := c, weight := (TsLean.JsNum.int 1) } : TsLeanCorpus.M.Record_AnonWeighted)")
   })
 
   it("a conditional whose branches differ from its type coerces each branch", () => {
@@ -299,8 +299,8 @@ def sim (p : Union_Policy) : JsResult Empty JsString := do
   pure (render r)
 def leafR (l : String) : Union_Policy := Union_Policy.HasRole ⟨s l⟩
 def leafP (l : String) : Union_Policy := Union_Policy.HasPermission ⟨s l⟩
-def allOf (ps : List Union_Policy) (f : String) : Union_Policy := Union_Policy.AllOf ⟨ps, s f⟩
-def anyOf (ps : List Union_Policy) (f : String) : Union_Policy := Union_Policy.AnyOf ⟨ps, s f⟩
+def allOf (ps : List Union_Policy) (f : String) : Union_Policy := Union_Policy.AllOf { policies := ps, fieldStrategy := s f }
+def anyOf (ps : List Union_Policy) (f : String) : Union_Policy := Union_Policy.AnyOf { policies := ps, fieldStrategy := s f }
 #guard (sim (leafR "a")).run = some (.ok (s "R:a"))
 #guard (sim (allOf [allOf [leafR "a", leafR "b"] "Union", leafP "p"] "Union")).run = some (.ok (s "AllOf[R:a,R:b,P:p]Union"))
 #guard (sim (allOf [allOf [leafR "a", leafR "b"] "Intersection", leafP "p"] "Union")).run = some (.ok (s "AllOf[AllOf[R:a,R:b]Intersection,P:p]Union"))
@@ -308,9 +308,9 @@ def anyOf (ps : List Union_Policy) (f : String) : Union_Policy := Union_Policy.A
 #guard (sim (anyOf [anyOf [leafR "a", leafR "b"] "First", leafR "c"] "First")).run = some (.ok (s "AnyOf[R:a,R:b,R:c]First"))
 #guard (sim (anyOf [anyOf [leafR "a"] "Union"] "Union")).run = some (.ok (s "R:a"))
 #guard (sim (Union_Policy.Not ⟨allOf [allOf [leafR "a", leafR "b"] "Union"] "Union"⟩)).run = some (.ok (s "Not(AllOf[R:a,R:b]Union)"))
-#guard (sim (Union_Policy.Rules ⟨[⟨allOf [leafR "a"] "Union", s "Allow"⟩, ⟨leafR "b", s "Deny"⟩], s "DenyOverrides"⟩)).run
+#guard (sim (Union_Policy.Rules { rules := [{ condition := allOf [leafR "a"] "Union", effect := s "Allow" }, { condition := leafR "b", effect := s "Deny" }], combining := s "DenyOverrides" })).run
   = some (.ok (s "Rules[R:a=Allow,R:b=Deny]DenyOverrides"))
-#guard (sim (Union_Policy.Labeled ⟨s "L", Union_Policy.Obliged ⟨s "log", anyOf [allOf [leafR "a", allOf [leafR "b", leafR "c"] "Union"] "Union"] "Union"⟩⟩)).run
+#guard (sim (Union_Policy.Labeled { label := s "L", policy := Union_Policy.Obliged { obligation := s "log", policy := anyOf [allOf [leafR "a", allOf [leafR "b", leafR "c"] "Union"] "Union"] "Union" } })).run
   = some (.ok (s "L:L(O:log(AllOf[R:a,R:b,R:c]Union))"))
 #guard (sim (allOf [] "Union")).run = some (.ok (s "AllOf[]Union"))
 #guard (sim (allOf [anyOf [leafR "a"] "Union", allOf [leafR "b"] "Union"] "Union")).run = some (.ok (s "AllOf[R:a,R:b]Union"))

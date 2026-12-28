@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumAllOfAnyOfHasPermissionHasRoleLabeledNotObligedRules",
-      "leanLine": 86,
+      "leanLine": 40,
       "spanSource": "tsir",
       "ts": {
         "column": 7,
@@ -73,7 +73,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAnyOf",
-      "leanLine": 24,
+      "leanLine": 23,
       "spanSource": "tsir",
       "ts": {
         "column": 5,
@@ -115,7 +115,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyLabeled",
-      "leanLine": 35,
+      "leanLine": 31,
       "spanSource": "tsir",
       "ts": {
         "column": 5,
@@ -129,7 +129,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyNot",
-      "leanLine": 30,
+      "leanLine": 27,
       "spanSource": "tsir",
       "ts": {
         "column": 5,
@@ -143,7 +143,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyObliged",
-      "leanLine": 32,
+      "leanLine": 29,
       "spanSource": "tsir",
       "ts": {
         "column": 5,
@@ -157,7 +157,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRule",
-      "leanLine": 48,
+      "leanLine": 38,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -171,7 +171,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRules",
-      "leanLine": 27,
+      "leanLine": 25,
       "spanSource": "tsir",
       "ts": {
         "column": 5,
@@ -185,7 +185,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy",
-      "leanLine": 39,
+      "leanLine": 33,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -199,7 +199,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.flattenAllOf",
-      "leanLine": 244,
+      "leanLine": 198,
       "spanSource": "tsir",
       "ts": {
         "column": 22,
@@ -213,7 +213,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.flattenAnyOf",
-      "leanLine": 260,
+      "leanLine": 214,
       "spanSource": "tsir",
       "ts": {
         "column": 22,
@@ -227,7 +227,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.flattenOneAllOf",
-      "leanLine": 234,
+      "leanLine": 188,
       "spanSource": "tsir",
       "ts": {
         "column": 25,
@@ -241,7 +241,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.flattenOneAnyOf",
-      "leanLine": 250,
+      "leanLine": 204,
       "spanSource": "tsir",
       "ts": {
         "column": 25,
@@ -255,7 +255,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.simplify",
-      "leanLine": 266,
+      "leanLine": 220,
       "spanSource": "tsir",
       "ts": {
         "column": 25,

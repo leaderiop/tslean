@@ -174,7 +174,7 @@ theorem roleNames_spec (self : Role) :
 
 /-- Legacy `names_rec_leaf`: a leaf role's name set is exactly itself. -/
 theorem names_rec_leaf (name : JsString) (permissions : List Record_Permission) :
-    roleNames (ε := ε) ⟨name, permissions, []⟩ = pure ⟨[.str name]⟩ := by
+    roleNames (ε := ε) { name, permissions, inherits := [] } = pure ⟨[.str name]⟩ := by
   unfold roleNames
   dsimp only
   rw [run_unfold]
@@ -213,9 +213,9 @@ theorem names_rec_inherits_parent (self parent : Role) (hp : parent ∈ self.inh
 /-- Legacy `three_level_witness`, `grandparent -> parent -> child`: all three names, in the insertion order Node gives
 (`[...roleNames(child)]` is `["clerk","manager","admin"]`). -/
 theorem three_level_witness :
-    let grandparent : Role := ⟨JsString.ofUtf16 "admin", [], []⟩
-    let parent : Role := ⟨JsString.ofUtf16 "manager", [], [grandparent]⟩
-    let child : Role := ⟨JsString.ofUtf16 "clerk", [], [parent]⟩
+    let grandparent : Role := { name := JsString.ofUtf16 "admin", permissions := [], inherits := [] }
+    let parent : Role := { name := JsString.ofUtf16 "manager", permissions := [], inherits := [grandparent] }
+    let child : Role := { name := JsString.ofUtf16 "clerk", permissions := [], inherits := [parent] }
     roleNames (ε := ε) child = pure ⟨[.str (JsString.ofUtf16 "clerk"), .str (JsString.ofUtf16 "manager"),
       .str (JsString.ofUtf16 "admin")]⟩ := by
   intro grandparent parent child
@@ -274,7 +274,7 @@ theorem flattenPermissions_spec (self : Role) :
 /-- Legacy `flatten_rec_leaf`: a leaf role grants exactly its own permission keys, as `new Set(keys)` (a duplicated
 key keeps its first position, as in Node). -/
 theorem flatten_rec_leaf (name : JsString) (permissions : List Record_Permission) :
-    flattenPermissions (ε := ε) ⟨name, permissions, []⟩ = pure (JsSet.ofValues (permissions.map (fun p => .str (permKey p)))) := by
+    flattenPermissions (ε := ε) { name, permissions, inherits := [] } = pure (JsSet.ofValues (permissions.map (fun p => .str (permKey p)))) := by
   unfold flattenPermissions
   dsimp only
   rw [run_unfold]
@@ -315,10 +315,8 @@ theorem flatten_rec_inherits_parent (self parent : Role) (hp : parent ∈ self.i
 
 /-- Legacy `flatten_two_level_witness`, `parent -> child`: `["doc:read","doc:approve"]`, the Node value and order. -/
 theorem flatten_two_level_witness :
-    let parent : Role := ⟨JsString.ofUtf16 "manager",
-      [{ resource := JsString.ofUtf16 "doc", action := JsString.ofUtf16 "approve" }], []⟩
-    let child : Role := ⟨JsString.ofUtf16 "clerk",
-      [{ resource := JsString.ofUtf16 "doc", action := JsString.ofUtf16 "read" }], [parent]⟩
+    let parent : Role := { name := JsString.ofUtf16 "manager", permissions := [{ resource := JsString.ofUtf16 "doc", action := JsString.ofUtf16 "approve" }], inherits := [] }
+    let child : Role := { name := JsString.ofUtf16 "clerk", permissions := [{ resource := JsString.ofUtf16 "doc", action := JsString.ofUtf16 "read" }], inherits := [parent] }
     flattenPermissions (ε := ε) child = pure ⟨[.str (JsString.ofUtf16 "doc:read"), .str (JsString.ofUtf16 "doc:approve")]⟩ := by
   intro parent child
   unfold flattenPermissions
@@ -401,10 +399,8 @@ theorem flattenAll_mem_of_role (roles : List Role) (r : Role) (hr : r ∈ roles)
 
 /-- Legacy `flattenAll_two_role_witness`: two sibling roles, `["doc:read","doc:write"]`, the Node value and order. -/
 theorem flattenAll_two_role_witness :
-    let a : Role := ⟨JsString.ofUtf16 "a",
-      [{ resource := JsString.ofUtf16 "doc", action := JsString.ofUtf16 "read" }], []⟩
-    let b : Role := ⟨JsString.ofUtf16 "b",
-      [{ resource := JsString.ofUtf16 "doc", action := JsString.ofUtf16 "write" }], []⟩
+    let a : Role := { name := JsString.ofUtf16 "a", permissions := [{ resource := JsString.ofUtf16 "doc", action := JsString.ofUtf16 "read" }], inherits := [] }
+    let b : Role := { name := JsString.ofUtf16 "b", permissions := [{ resource := JsString.ofUtf16 "doc", action := JsString.ofUtf16 "write" }], inherits := [] }
     flattenAll (ε := ε) [a, b] = pure ⟨[.str (JsString.ofUtf16 "doc:read"), .str (JsString.ofUtf16 "doc:write")]⟩ := by
   intro a b
   unfold flattenAll

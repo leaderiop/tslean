@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { DeclFlows, FlowSite, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { applyConversion, conversion, declaredIndexKeepsOption, keptIndexConversion, leanKey, restMarks, siteOf, spreadReadAt } from "../src/convert.ts"
+import { applyConversion, conversion, declaredIndexKeepsOption, keptIndexConversion, leanKey, siteOf, spreadReadAt } from "../src/convert.ts"
 import { callsMade } from "../../front/test/support/calls-made.ts"
 import type { Conversion, ConversionSite } from "../src/convert.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
@@ -8,6 +8,7 @@ import { ident } from "../src/leandoc.ts"
 import { print } from "../src/print.ts"
 import { indexProgram } from "../src/program.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
+import { sameCalls } from "../src/same-calls.ts"
 import type { DeclarationScope } from "../src/scope.ts"
 import { probeScope } from "./support/probe-scope.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
@@ -19,7 +20,7 @@ import { functionOf, moduleOf } from "./support/translate-one.ts"
  *   slot the slot's extra fixed parameters are joined to the front of the list; a fixed-arity value into a rest slot, a
  *   slot that would leave a fixed parameter unsupplied, or a rest value with more fixed parameters than the rest slot
  *   has no conversion;
- * - a rest function and a one-list-parameter function have one Lean type and are still two values (`restMarks`), through
+ * - a rest function and a one-list-parameter function have one Lean type and are still two values (`sameCalls`), through
  *   every container: record fields, arrays, sets, maps, tuples, options, function parameters and results, unions;
  * - unions of primitive members (`typeofUnion`, T-P6-08): a member kind takes its constructor; another such union is
  *   rebuilt constructor by constructor; a kind the target lacks has no conversion; `x as string` and `x as Sub` project;
@@ -200,7 +201,7 @@ describe("a REST function value at a slot of another calling convention (etaRest
   })
 })
 
-describe("a rest function and a one-list-parameter function are two values inside every container (restMarks)", () => {
+describe("a rest function and a one-list-parameter function are two values inside every container (sameCalls)", () => {
   const PAIRS: readonly (readonly [string, TsirType, TsirType])[] = [
     ["a record field", R("HoldRest"), R("HoldList")],
     ["an array element", array(REST_FN), array(LIST_FN)],
@@ -221,58 +222,71 @@ describe("a rest function and a one-list-parameter function are two values insid
     expect(leanKey(rest, s)).toBeDefined()
     expect(conversion(rest, list, SITE, s)).toBeInstanceOf(TranslatorRefusal)
     expect(conversion(list, rest, SITE, s)).toBeInstanceOf(TranslatorRefusal)
-    expect(restMarks(rest, s)).not.toBe(restMarks(list, s))
+    expect([sameCalls(rest, list, s), sameCalls(list, rest, s), sameCalls(rest, rest, s)]).toEqual([false, false, true])
   })
 
-  it("the marks name each function's convention, its parameters and result in order, and the fields of a record by name", () => {
+  it("each function is compared at its place: its convention, its parameters and result in order, and the fields of a record by name", () => {
     const s = scope()
-    expect(restMarks(REST_FN, s)).toBe("(r)")
-    expect(restMarks(LIST_FN, s)).toBe("(f)")
-    expect(restMarks(fn([LIST_FN, REST_FN], LIST_FN), s)).toBe("(f(f)(r)(f))")
-    expect(restMarks(map(REST_FN, LIST_FN), s)).toBe("(r)(f)")
-    expect(restMarks(tuple(LIST_FN, REST_FN), s)).toBe("(f)(r)")
-    expect(restMarks(set(option(array(REST_FN))), s)).toBe("(r)")
-    expect(restMarks(R("HoldRest"), s)).toBe("f:(r)")
-    expect(restMarks(R("URest"), s)).toBe("A:f:(r)")
-    expect(restMarks(R("UListRest"), s)).toBe("A:f:(f)|B:f:(r)")
-    expect(restMarks(R("SRest"), s)).toBe("|f:(r)")
-    expect(restMarks(R("RestS"), s)).toBe("|f:(r)")
+    const alike = (a: TsirType, b: TsirType): boolean => sameCalls(a, b, s)
+    expect(alike(fn([LIST_FN, REST_FN], LIST_FN), fn([LIST_FN, REST_FN], LIST_FN))).toBe(true)
+    expect(alike(fn([LIST_FN, REST_FN], LIST_FN), fn([REST_FN, LIST_FN], LIST_FN))).toBe(false)
+    expect(alike(fn([LIST_FN, REST_FN], LIST_FN), fn([LIST_FN, LIST_FN], REST_FN))).toBe(false)
+    expect(alike(map(REST_FN, LIST_FN), map(LIST_FN, REST_FN))).toBe(false)
+    expect(alike(tuple(LIST_FN, REST_FN), tuple(REST_FN, LIST_FN))).toBe(false)
+    // A container holds no call of its own.
+    expect(alike(set(option(array(REST_FN))), REST_FN)).toBe(true)
+    expect(alike(map(REST_FN, LIST_FN), tuple(REST_FN, LIST_FN))).toBe(true)
+    // A record and a union are each a place of their own.
+    expect(alike(R("HoldRest"), R("RestArm"))).toBe(true)
+    expect(alike(R("HoldRest"), REST_FN)).toBe(false)
+    expect(alike(REST_FN, R("HoldRest"))).toBe(false)
+    expect(alike(R("URest"), R("RestArm"))).toBe(false)
+    expect(alike(R("SRest"), R("RestArm"))).toBe(false)
+    expect(alike(R("UListRest"), R("UList"))).toBe(false)
+    expect(alike(R("SRest"), R("RestS"))).toBe(true)
     expect(conversion(R("SRest"), R("RestS"), SITE, s)).toEqual({ k: "identity" })
-    expect(restMarks(NUM, s)).toBe("")
-    expect(restMarks(R("Color"), s)).toBe("")
+    // Nothing is called in a number or an enum.
+    expect(alike(NUM, R("Color"))).toBe(true)
+    expect(alike(NUM, REST_FN)).toBe(false)
   })
 
-  it("a record's fields are listed sorted by name, so two declarations that list them in another order agree", () => {
-    const types = [...TYPES, rec("Two", [["b", REST_FN], ["a", LIST_FN]]), rec("TwoSwapped", [["a", LIST_FN], ["b", REST_FN]])]
+  it("a record's fields are compared by name, so two declarations that list them in another order agree", () => {
+    const types = [...TYPES, rec("Two", [["b", REST_FN], ["a", LIST_FN]]), rec("TwoSwapped", [["a", LIST_FN], ["b", REST_FN]]), rec("TwoCrossed", [["a", REST_FN], ["b", LIST_FN]]), rec("TwoNamed", [["a", LIST_FN], ["c", REST_FN]])]
     const s = scope(types)
-    expect(restMarks(R("Two"), s)).toBe("a:(f),b:(r)")
-    expect(restMarks(R("TwoSwapped"), s)).toBe("a:(f),b:(r)")
+    expect(["TwoSwapped", "TwoCrossed", "TwoNamed"].map((name) => sameCalls(R("Two"), R(name), s))).toEqual([true, false, false])
     expect(conversion(R("Two"), R("TwoSwapped"), SITE, s)).toEqual({ k: "identity" })
   })
 
-  it("an alias is read through: its target's marks; a recursive alias and an alias cycle mark nothing more", () => {
+  it("an alias is read through to its target; a recursive alias and an alias cycle say nothing more", () => {
     const types = [...TYPES, alias("RestA", REST_FN), alias("RestAA", R("RestA")), alias("RecRest", fn([R("RecRest")], NUM, true))]
     const s = scope(types)
-    expect(restMarks(R("RestAA"), s)).toBe("(r)")
-    expect(restMarks(R("A1"), s)).toBe("")
-    expect(restMarks(ref("t:nowhere.ts#X"), s)).toBe("")
-    expect(restMarks(R("RecRest"), s)).toBe("(r)")
-    expect(restMarks(R("Rec"), s)).toBe("")
+    expect(sameCalls(R("RestAA"), REST_FN, s)).toBe(true)
+    expect(sameCalls(R("A1"), NUM, s)).toBe(true)
+    expect(sameCalls(ref("t:nowhere.ts#X"), NUM, s)).toBe(true)
+    expect(sameCalls(R("RecRest"), REST_FN, s)).toBe(true)
+    expect(sameCalls(R("Rec"), NUM, s)).toBe(true)
   })
 })
 
-describe("the marks of a declaration are found once, however many paths lead to it (restMarks, T-P6-335)", () => {
-  it.each([["a chain", undefined], ["a ring", "t:a.ts#R0"]] as const)("the functions that the types of %s hold are read in as many steps as it is long", async (_, last) => {
-    const marks = (n: number): string => {
-      const types = Array.from({ length: n }, (__, i): readonly [string, TsirTypeDecl] => {
-        const next = i < n - 1 ? `t:a.ts#R${i + 1}` : last
-        return [`t:a.ts#R${i}`, { k: "record", id: `t:a.ts#R${i}`, name: `R${i}`, exact: true, fields: next === undefined ? [] : [{ name: "next", type: { k: "ref", decl: next }, optional: false }] } as unknown as TsirTypeDecl]
-      })
-      return restMarks({ k: "ref", decl: "t:a.ts#R0" } as never, { program: { facts: { types: new Map(types) } } } as never)
+describe("two declarations are compared once, however many paths lead to them (sameCalls, T-P6-335)", () => {
+  it.each([["a chain", undefined], ["a ring", "R0"]] as const)("the functions that the types of %s hold are read in as many steps as it is long, and not on the stack", async (_, last) => {
+    const alikeOf = (n: number, end: TsirType): boolean => {
+      const chain = (p: string, f: TsirType): TsirTypeDecl[] => Array.from({ length: n }, (__, i) => rec(`${p}${i}`, i < n - 1 ? [["next", R(`${p}${i + 1}`)]] : [["f", f], ...(last === undefined ? [] : [["next", R(`${p}0`)] as const])]))
+      return sameCalls(R("P0"), R("Q0"), scope([...chain("P", REST_FN), ...chain("Q", end)]))
     }
-    marks(60)
-    expect((await callsMade(() => marks(240))) / (await callsMade(() => marks(60)))).toBeLessThan(5)
-    expect(marks(20_000)).toMatch(/^(next:)*#/)
+    alikeOf(60, REST_FN)
+    expect((await callsMade(() => alikeOf(240, REST_FN))) / (await callsMade(() => alikeOf(60, REST_FN)))).toBeLessThan(5)
+    expect([alikeOf(20_000, REST_FN), alikeOf(20_000, LIST_FN)]).toEqual([true, false])
+  })
+
+  it("a tuple and a function that repeat a part are read once, whatever the brackets around their last members are", () => {
+    const deep = (n: number, end: TsirType, wrap: (inner: TsirType) => TsirType): TsirType => (n === 0 ? end : wrap(deep(n - 1, end, wrap)))
+    const twice = (inner: TsirType): TsirType => tuple(inner, inner)
+    const taking = (inner: TsirType): TsirType => fn([inner, inner], inner)
+    const s = scope()
+    for (const wrap of [twice, taking]) expect([REST_FN, LIST_FN].map((end) => sameCalls(deep(60, REST_FN, wrap), deep(60, end, wrap), s))).toEqual([true, false])
+    expect(sameCalls(tuple(LIST_FN, tuple(REST_FN, LIST_FN)), tuple(LIST_FN, REST_FN, LIST_FN), s)).toBe(true)
+    expect(sameCalls(tuple(tuple(LIST_FN, REST_FN), LIST_FN), tuple(LIST_FN, tuple(REST_FN, REST_FN)), s)).toBe(false)
   })
 
   /** `n` unions, each with a variant of two fields of the next one, the last with a field of the type `end`. */
@@ -300,50 +314,74 @@ describe("the marks of a declaration are found once, however many paths lead to 
 
   it.each([["no function", NUM], ["a rest function", REST_FN]])("a chain that ends in %s: no declaration is read more often in a chain twice as deep, and 40 more questions read no further", (_, end) => {
     const most = [5, 14].map((n) => {
-      const { s, most } = counting(chain(n, end))
-      restMarks(R("U0"), s)
+      const { s, most } = counting([...chain(n, end), ...chain(n, end, "V")])
+      expect(sameCalls(R("U0"), R("V0"), s)).toBe(true)
       const once = most()
-      for (let i = 0; i < 40; i++) restMarks(array(R("U0")), s)
+      for (let i = 0; i < 40; i++) sameCalls(array(R("U0")), array(R("V0")), s)
       expect(most()).toBeLessThanOrEqual(once + 40)
       return once
     })
     expect(most[1]).toBe(most[0])
   })
 
-  it("long marks are named by a digest: two chains with the same functions agree, one with another function at its end does not", () => {
-    const s = scope([...chain(14, REST_FN), ...chain(14, REST_FN, "V"), ...chain(14, LIST_FN, "W")])
-    expect(restMarks(R("U0"), s)).toBe(restMarks(R("V0"), s))
-    expect(restMarks(R("U0"), s)).not.toBe(restMarks(R("W0"), s))
-    expect(restMarks(R("U0"), s).length).toBeLessThan(200)
-  })
-
-  it("the marks of a declaration do not depend on which was asked for first", () => {
-    const types = [...TYPES, rec("Loop", [["f", REST_FN], ["next", option(R("Pool"))], ["same", option(R("Pool"))]]), rec("Pool", [["g", LIST_FN], ["back", option(R("Loop"))]]), rec("Both2", [["l", R("Loop")], ["p", R("Pool")]])]
-    const ask = (...names: readonly string[]): Record<string, string> => {
-      const s = scope(types)
-      return Object.fromEntries(names.map((name) => [name, restMarks(R(name), s)]))
-    }
-    const first = ask("Loop", "Pool", "Both2")
-    expect(ask("Both2", "Pool", "Loop")).toEqual(first)
-    // One being read marks nothing; one read to its end marks the same where it is met again.
-    expect(first).toEqual({
-      Loop: "f:(r),next:back:,g:(f),same:back:,g:(f)",
-      Pool: "back:f:(r),next:,same:,g:(f)",
-      Both2: "l:f:(r),next:back:,g:(f),same:back:,g:(f),p:back:f:(r),next:,same:,g:(f)",
+  it("the same of two chains that differ at their end", () => {
+    const most = [5, 14].map((n) => {
+      const { s, most } = counting([...chain(n, REST_FN), ...chain(n, LIST_FN, "V")])
+      expect(sameCalls(R("U0"), R("V0"), s)).toBe(false)
+      const once = most()
+      for (let i = 0; i < 40; i++) expect(sameCalls(array(R("U0")), array(R("V0")), s)).toBe(false)
+      expect(most()).toBeLessThanOrEqual(once + 40)
+      return once
     })
+    expect(most[1]).toBe(most[0])
   })
 
-  it("a recursive declaration that mentions one twice has the marks of one that mentions two alike", () => {
+  it("what a pair of declarations says does not depend on which was asked for first", () => {
+    const loops = (p: string, last: TsirType): TsirTypeDecl[] => [rec(`${p}Loop`, [["f", REST_FN], ["next", option(R(`${p}Pool`))], ["same", option(R(`${p}Pool`))]]), rec(`${p}Pool`, [["g", last], ["back", option(R(`${p}Loop`))]]), rec(`${p}Both`, [["l", R(`${p}Loop`)], ["p", R(`${p}Pool`)]])]
+    const types = [...TYPES, ...loops("A", LIST_FN), ...loops("B", LIST_FN), ...loops("C", REST_FN)]
+    const ask = (...names: readonly string[]): Record<string, readonly boolean[]> => {
+      const s = scope(types)
+      return Object.fromEntries(names.map((name) => [name, [sameCalls(R(`A${name}`), R(`B${name}`), s), sameCalls(R(`A${name}`), R(`C${name}`), s), sameCalls(R(`C${name}`), R(`A${name}`), s)]]))
+    }
+    const expected = { Loop: [true, false, false], Pool: [true, false, false], Both: [true, false, false] }
+    expect(ask("Loop", "Pool", "Both")).toEqual(expected)
+    expect(ask("Both", "Pool", "Loop")).toEqual(expected)
+  })
+
+  it("a pair that was only taken to agree is not known to agree, when the reading ends in a difference", () => {
+    const loop = (p: string, end: TsirType): TsirTypeDecl[] => [rec(`${p}In`, [["back", option(R(`${p}Out`))]]), rec(`${p}Out`, [["a", R(`${p}In`)], ["z", end]])]
+    const s = scope([...TYPES, ...loop("A", REST_FN), ...loop("B", LIST_FN)])
+    expect(sameCalls(R("AOut"), R("BOut"), s)).toBe(false)
+    expect(sameCalls(R("AIn"), R("BIn"), s)).toBe(false)
+  })
+
+  it("a recursive declaration that mentions one twice agrees with one that mentions two alike", () => {
     const node = (name: string, l: string, r: string): TsirTypeDecl => rec(name, [["l", option(R(l))], ["r", option(R(r))]])
     const leaf = (name: string, back: string): TsirTypeDecl => rec(name, [["back", R(back)], ["f", REST_FN]])
     const s = scope([...TYPES, node("N1", "P", "P"), leaf("P", "N1"), node("N2", "P1", "P2"), leaf("P1", "N2"), leaf("P2", "N2")])
-    expect(restMarks(R("N1"), s)).toBe(restMarks(R("N2"), s))
+    expect(sameCalls(R("N1"), R("N2"), s)).toBe(true)
   })
 
-  it("an alias that is being read marks nothing more, one read before is read again", () => {
-    const s = scope([...TYPES, alias("Pair", tuple(REST_FN, R("Pair"))), alias("ViaPair", R("Pair")), alias("Rest2", REST_FN), rec("TwoA", [["a", R("Rest2")], ["b", R("Rest2")]])])
-    expect(restMarks(R("ViaPair"), s)).toBe("(r)")
-    expect(restMarks(R("TwoA"), s)).toBe("a:(r),b:(r)")
+  it("a recursive record agrees with itself written out once more, and not with one that differs on its second round (T-P6-458)", () => {
+    const step = (name: string, f: TsirType, next: string): TsirTypeDecl => rec(name, [["f", f], ["next", option(R(next))]])
+    const s = scope([
+      ...TYPES,
+      step("One", REST_FN, "One"), step("Outer", REST_FN, "Inner"), step("Inner", REST_FN, "Outer"),
+      // Rest, list, rest, list … and rest, list, list, list …: the first round is alike.
+      step("Turn", REST_FN, "Turned"), step("Turned", LIST_FN, "Turn"), step("Stay", REST_FN, "Stays"), step("Stays", LIST_FN, "Stays"),
+    ])
+    expect(leanKey(R("One"), s)).toBe(leanKey(R("Outer"), s))
+    expect(sameCalls(R("One"), R("Outer"), s)).toBe(true)
+    expect(conversion(R("One"), R("Outer"), SITE, s)).toEqual({ k: "identity" })
+    expect(leanKey(R("Turn"), s)).toBe(leanKey(R("Stay"), s))
+    expect(sameCalls(R("Turn"), R("Stay"), s)).toBe(false)
+    expect(conversion(R("Turn"), R("Stay"), SITE, s)).toBeInstanceOf(TranslatorRefusal)
+  })
+
+  it("an alias that is being read says nothing more, one read before is read again", () => {
+    const s = scope([...TYPES, alias("Pair", tuple(REST_FN, R("Pair"))), alias("ViaPair", R("Pair")), alias("Rest2", REST_FN), rec("TwoA", [["a", R("Rest2")], ["b", R("Rest2")]]), rec("TwoB", [["a", REST_FN], ["b", REST_FN]])])
+    expect(sameCalls(R("ViaPair"), REST_FN, s)).toBe(true)
+    expect(sameCalls(R("TwoA"), R("TwoB"), s)).toBe(true)
   })
 })
 
@@ -441,9 +479,9 @@ describe("the identity up to the Lean type (leanKey)", () => {
     expect(leanKey(R("SNAlias"), s)).toBe(leanKey(R("SN"), s))
     expect(leanKey(R("LitN"), s)).toBe(leanKey(R("SN"), s))
     expect(leanKey(R("Tag"), s)).toMatch(/^TsLeanCorpus\.Shapes\.Union_A_B_[0-9a-f]{8}$/)
-    // A union that reaches itself has no canonical shape: it is a declaration of its module.
+    // Also one that reaches itself (T-P6-458).
     const loops = scope([...TYPES, rec("Tree", [["of", R("SOrTree")]]), typeofUnion("SOrTree", [STR, R("Tree")]), rec("More", [["next", R("Chain")]]), union("Chain", [["A", "More"], ["B", "VarB"]])])
-    expect([leanKey(R("SOrTree"), loops), leanKey(R("Tree"), loops), leanKey(R("Chain"), loops)]).toEqual([`${NS}.Sum_SOrTree`, `${NS}.Record_Tree`, `${NS}.Union_Chain`])
+    expect([leanKey(R("SOrTree"), loops), leanKey(R("Tree"), loops), leanKey(R("Chain"), loops)]).toEqual(["Sum_string_record", "Shape_of", "Union_A_B"].map((name) => expect.stringMatching(new RegExp(`^TsLeanCorpus\\.Shapes\\.${name}_[0-9a-f]{8}$`))))
   })
 })
 

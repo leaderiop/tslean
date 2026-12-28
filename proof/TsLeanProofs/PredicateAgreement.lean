@@ -53,7 +53,7 @@ open TsLean TsLean.Spec TsLeanCorpus.Apps.PredicateAgreement
 attribute [local simp] TsLean.Spec.pure_inj
 
 /-- The compiled row filter of a matcher (what `compileLeaf` returns). -/
-def compiled (c : Record_Compare) : Record_RowFilter := ⟨c.op, c.bound⟩
+def compiled (c : Record_Compare) : Record_RowFilter := { op := c.op, value := c.bound }
 
 /-- `compileLeaf` is total and pure: it never faults, whatever the matcher. -/
 theorem compileLeaf_eq {ε : Type} (c : Record_Compare) :
@@ -116,10 +116,10 @@ theorem negate_agrees_bind {ε : Type} (p : Record_Compare) (field : JsNum) :
 field value (JS `NaN === x` is `false`, `x >= NaN` and `x < NaN` are `false`).
 `Gte` and `Lt` are therefore not complementary here, unlike on the legacy `Nat`. -/
 theorem evalMatcher_nan_bound {ε : Type} (field : JsNum) :
-    (evalMatcher ⟨.nan, JsString.ofUtf16 "Eq"⟩ field : JsResult ε Bool) = pure false ∧
-    (evalMatcher ⟨.nan, JsString.ofUtf16 "Neq"⟩ field : JsResult ε Bool) = pure true ∧
-    (evalMatcher ⟨.nan, JsString.ofUtf16 "Gte"⟩ field : JsResult ε Bool) = pure false ∧
-    (evalMatcher ⟨.nan, JsString.ofUtf16 "Lt"⟩ field : JsResult ε Bool) = pure false := by
+    (evalMatcher { bound := .nan, op := JsString.ofUtf16 "Eq" } field : JsResult ε Bool) = pure false ∧
+    (evalMatcher { bound := .nan, op := JsString.ofUtf16 "Neq" } field : JsResult ε Bool) = pure true ∧
+    (evalMatcher { bound := .nan, op := JsString.ofUtf16 "Gte" } field : JsResult ε Bool) = pure false ∧
+    (evalMatcher { bound := .nan, op := JsString.ofUtf16 "Lt" } field : JsResult ε Bool) = pure false := by
   have h1 : JsString.ofUtf16 "Neq" ≠ JsString.ofUtf16 "Eq" := by decide
   have h2 : JsString.ofUtf16 "Gte" ≠ JsString.ofUtf16 "Eq" := by decide
   have h3 : JsString.ofUtf16 "Gte" ≠ JsString.ofUtf16 "Neq" := by decide
@@ -170,12 +170,12 @@ theorem explainCompare_eq {ε : Type} (c : Record_Compare) (s : String)
 
 /-- E1 witness: the erased-`frac` bound leaves the model. -/
 theorem explainCompare_frac_faults {ε : Type} (op : JsString) :
-    (explainCompare ⟨.frac, op⟩ : JsResult ε (List JsString)) = failModel .nonIntegral := rfl
+    (explainCompare { bound := .frac, op := op } : JsResult ε (List JsString)) = failModel .nonIntegral := rfl
 
 /-- E1 witness: an unsafe integer bound (`2^53`) leaves the model (JS would print
 the rounded double). -/
 theorem explainCompare_unsafe_faults {ε : Type} (op : JsString) :
-    (explainCompare ⟨.int 9007199254740992, op⟩ : JsResult ε (List JsString))
+    (explainCompare { bound := .int 9007199254740992, op := op } : JsResult ε (List JsString))
       = failModel .unsafeNumber := by
   have h : ¬ JsNum.safeInt 9007199254740992 := by decide
   simp only [explainCompare, JsNum.toJsString, JsNum.toJsStringDigits, h, ite_false]
@@ -305,12 +305,12 @@ theorem explainNegate_fragments_nonempty {p : Record_Compare} (hp : Renders p.bo
 the expected concrete sentence list for `Negate (Gte 5)`. -/
 theorem renders_witness :
     Renders (.int 5) ∧
-    (explainNegate ⟨.int 5, JsString.ofUtf16 "Gte"⟩ : JsResult TslValue (List JsString))
+    (explainNegate { bound := .int 5, op := JsString.ofUtf16 "Gte" } : JsResult TslValue (List JsString))
       = pure [JsString.ofUtf16 "Negate", fragment (JsString.ofUtf16 "Gte") "5"] := by
   refine ⟨renders_int 5 (by decide), ?_⟩
   have h : (JsNum.toJsString (.int 5) : JsResult TslValue String) = pure "5" := by
     simp [JsNum.toJsString, JsNum.toJsStringDigits, JsNum.safeInt, JsNum.MAX_SAFE]
     rfl
-  simp [explainNegate, explainCompare_eq (⟨.int 5, JsString.ofUtf16 "Gte"⟩ : Record_Compare) "5" h]
+  simp [explainNegate, explainCompare_eq ({ bound := .int 5, op := JsString.ofUtf16 "Gte" } : Record_Compare) "5" h]
 
 end TsLeanProofs.PredicateAgreement

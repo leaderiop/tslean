@@ -6,7 +6,7 @@ import { leanType } from "./types.ts"
 
 /** `ref id` read through the declaration lens, with the ids the lens looked up on the way, in order: the alias chain
  * it followed and the declaration it stopped on (or the missing id). The lens follows the chain; the caller only
- * observes it, through the `{ resolve }` form of a `DeclTable` (T-VAL-08). `leanKey` and `restMarks` need the
+ * observes it, through the `{ resolve }` form of a `DeclTable` (T-VAL-08). `leanKey` and `sameCalls` need the
  * intermediate aliases of a chain: their re-entry guard holds every alias being expanded, exactly as the walks they
  * replace did, so a type recursive through an alias and a container stops at the same alias. */
 export function resolveTraced(decls: ReadonlyMap<string, TsirTypeDecl>, id: string): { readonly resolved: Resolved; readonly chain: readonly string[] } {

@@ -119,23 +119,23 @@ theorem references_other_leaf_false {ε : Type} (n : Record_MNode) (leafTag : Js
 
 /-- Legacy `references_eq_iff` verbatim shape: the literal `eq` node. -/
 theorem references_eq_iff {ε : Type} (refTag leafTag : JsString) :
-    (referencesTag (some (Record_MNode.mk (JsString.ofUtf16 "eq") refTag none)) leafTag
+    (referencesTag (some ({ tag := JsString.ofUtf16 "eq", refTag := refTag, inner := none } : Record_MNode)) leafTag
       : JsResult ε Bool) = pure (decide (refTag = leafTag)) :=
   references_eq _ _ rfl
 
 theorem references_neq_iff {ε : Type} (refTag leafTag : JsString) :
-    (referencesTag (some (Record_MNode.mk (JsString.ofUtf16 "neq") refTag none)) leafTag
+    (referencesTag (some ({ tag := JsString.ofUtf16 "neq", refTag := refTag, inner := none } : Record_MNode)) leafTag
       : JsResult ε Bool) = pure (decide (refTag = leafTag)) :=
   references_neq _ _ rfl
 
 theorem references_dominates_iff {ε : Type} (refTag leafTag : JsString) :
-    (referencesTag (some (Record_MNode.mk (JsString.ofUtf16 "dominates") refTag none)) leafTag
+    (referencesTag (some ({ tag := JsString.ofUtf16 "dominates", refTag := refTag, inner := none } : Record_MNode)) leafTag
       : JsResult ε Bool) = pure (decide (refTag = leafTag)) :=
   references_dominates _ _ rfl
 
 /-- Legacy `references_wrap_defers` verbatim shape. -/
 theorem references_wrap_defers {ε : Type} (inner : Option Record_MNode) (refTag leafTag : JsString) :
-    (referencesTag (some (Record_MNode.mk (JsString.ofUtf16 "wrap") refTag inner)) leafTag
+    (referencesTag (some ({ tag := JsString.ofUtf16 "wrap", refTag := refTag, inner := inner } : Record_MNode)) leafTag
       : JsResult ε Bool) = referencesTag inner leafTag :=
   references_wrap _ _ rfl
 
@@ -144,9 +144,7 @@ theorem references_wrap_defers {ε : Type} (inner : Option Record_MNode) (refTag
 theorem references_triple_wrap_defers {ε : Type} (leaf : Option Record_MNode)
     (r1 r2 r3 leafTag : JsString) :
     (referencesTag
-      (some (Record_MNode.mk (JsString.ofUtf16 "wrap") r1
-        (some (Record_MNode.mk (JsString.ofUtf16 "wrap") r2
-          (some (Record_MNode.mk (JsString.ofUtf16 "wrap") r3 leaf))))))
+      (some ({ tag := JsString.ofUtf16 "wrap", refTag := r1, inner := (some ({ tag := JsString.ofUtf16 "wrap", refTag := r2, inner := (some ({ tag := JsString.ofUtf16 "wrap", refTag := r3, inner := leaf } : Record_MNode)) } : Record_MNode)) } : Record_MNode))
       leafTag : JsResult ε Bool) = referencesTag leaf leafTag := by
   rw [references_wrap_defers, references_wrap_defers, references_wrap_defers]
 
@@ -155,8 +153,7 @@ theorem references_triple_wrap_defers {ε : Type} (leaf : Option Record_MNode)
 theorem references_wrap_of_matching_leaf {ε : Type} (refTag leafTag : JsString)
     (h : refTag = leafTag) :
     (referencesTag
-      (some (Record_MNode.mk (JsString.ofUtf16 "wrap") (JsString.ofUtf16 "unused")
-        (some (Record_MNode.mk (JsString.ofUtf16 "eq") refTag none)))) leafTag
+      (some ({ tag := JsString.ofUtf16 "wrap", refTag := JsString.ofUtf16 "unused", inner := (some ({ tag := JsString.ofUtf16 "eq", refTag := refTag, inner := none } : Record_MNode)) } : Record_MNode)) leafTag
       : JsResult ε Bool) = pure true := by
   rw [references_wrap_defers, references_eq_iff]; simp [h]
 
@@ -185,11 +182,9 @@ theorem referencesTag_total {ε : Type} (leafTag : JsString) :
 /-- The walk is real (concrete): `wrap(neq "action")` references `"action"` and
 does not reference `"resource"`. -/
 theorem references_witness {ε : Type} :
-    (referencesTag (some (Record_MNode.mk (JsString.ofUtf16 "wrap") (JsString.ofUtf16 "x")
-        (some (Record_MNode.mk (JsString.ofUtf16 "neq") (JsString.ofUtf16 "action") none))))
+    (referencesTag (some ({ tag := JsString.ofUtf16 "wrap", refTag := JsString.ofUtf16 "x", inner := (some ({ tag := JsString.ofUtf16 "neq", refTag := JsString.ofUtf16 "action", inner := none } : Record_MNode)) } : Record_MNode))
         (JsString.ofUtf16 "action") : JsResult ε Bool) = pure true
-    ∧ (referencesTag (some (Record_MNode.mk (JsString.ofUtf16 "wrap") (JsString.ofUtf16 "x")
-        (some (Record_MNode.mk (JsString.ofUtf16 "neq") (JsString.ofUtf16 "action") none))))
+    ∧ (referencesTag (some ({ tag := JsString.ofUtf16 "wrap", refTag := JsString.ofUtf16 "x", inner := (some ({ tag := JsString.ofUtf16 "neq", refTag := JsString.ofUtf16 "action", inner := none } : Record_MNode)) } : Record_MNode))
         (JsString.ofUtf16 "resource") : JsResult ε Bool) = pure false := by
   rw [references_wrap_defers, references_wrap_defers, references_neq_iff, references_neq_iff]
   refine ⟨by simp, ?_⟩

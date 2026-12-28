@@ -420,7 +420,7 @@ theorem explainTree_eq {ε : Type} (n : Record_PNode) :
 
 /-- Node constructor with the legacy field order (`tag op bound children`). -/
 abbrev node (tag op : String) (bound : JsNum) (children : List Record_PNode) : Record_PNode :=
-  Record_PNode.mk (JsString.ofUtf16 tag) (JsString.ofUtf16 op) bound children
+  { tag := JsString.ofUtf16 tag, op := JsString.ofUtf16 op, bound := bound, children := children }
 
 /-- `True` always grants (legacy `eval_true`). -/
 theorem eval_true {ε : Type} (field : JsNum) :
@@ -871,11 +871,11 @@ theorem or_premise_witness {ε : Type} (field : JsNum) :
 /-- NaN: `compare Neq` GRANTS on a NaN field (`bound !== NaN` is `true`) while
 `Eq` and `Gte` deny; the legacy `Nat` model had no NaN. -/
 theorem compare_nan_field {ε : Type} (bound : JsNum) :
-    (evalTree (Record_PNode.mk (JsString.ofUtf16 "compare") (JsString.ofUtf16 "Neq") bound []) .nan
+    (evalTree ({ tag := JsString.ofUtf16 "compare", op := JsString.ofUtf16 "Neq", bound := bound, children := [] } : Record_PNode) .nan
         : JsResult ε Bool) = pure true
-    ∧ (evalTree (Record_PNode.mk (JsString.ofUtf16 "compare") (JsString.ofUtf16 "Eq") bound []) .nan
+    ∧ (evalTree ({ tag := JsString.ofUtf16 "compare", op := JsString.ofUtf16 "Eq", bound := bound, children := [] } : Record_PNode) .nan
         : JsResult ε Bool) = pure false
-    ∧ (evalTree (Record_PNode.mk (JsString.ofUtf16 "compare") (JsString.ofUtf16 "Gte") bound []) .nan
+    ∧ (evalTree ({ tag := JsString.ofUtf16 "compare", op := JsString.ofUtf16 "Gte", bound := bound, children := [] } : Record_PNode) .nan
         : JsResult ε Bool) = pure false := by
   refine ⟨?_, ?_, ?_⟩
   · rw [evalTree_compare_neq _ _ rfl rfl]

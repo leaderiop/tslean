@@ -7,10 +7,8 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.RolePermissions
 -- generated from apps/role-permissions.ts — do not edit
-structure Record_RNode where
-  name : TsLean.JsString
-  perms : (List TsLean.JsString)
-  inherits : (List TsLeanCorpus.Apps.RolePermissions.Record_RNode)
+/-- `RNode`: the canonical shape `Shape_inherits_name_perms_86646bc0` (structural identity, T-P2-09-F4). -/
+abbrev Record_RNode := TsLeanCorpus.Shapes.Shape_inherits_name_perms_86646bc0
 end TsLeanCorpus.Apps.RolePermissions
 
 namespace TsLeanCorpus.Apps.RolePermissions.Codec

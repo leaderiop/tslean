@@ -6,8 +6,9 @@ import { translate } from "../src/index.ts"
  * area (T-P2-112; the first pass is `mutation-type-decls.test.ts`, T-P2-65). It spawns no process. Each case states a
  * rule of the emitter's doc comment, observed through `translate()` (D-05 Decision 6): the type block's text, and the
  * line each declaration's outcome points at (its site: the line holding its name, or its refusal comment).
- * - a record or a union that does not reach itself abbreviates its canonical shape, a union with an alias for each name
- *   under it; a record that has no canonical shape is a `structure` of the module, which derives nothing;
+ * - a record or a union abbreviates its canonical shape, a union with an alias for each name under it, also when it reaches
+ *   itself (T-P6-458); one that has no canonical shape, because it reaches a declaration that does not exist or is refused, is a
+ *   `structure` or an `inductive` of the module, which derives nothing;
  * - an enum's doc comment lists its members separated by ` | `; an alias is an `abbrev` of its target;
  * - every type a declaration mentions is emitted before it, inside and outside a recursive group; a reference to
  *   another module's declaration is not this module's to emit;
@@ -61,6 +62,11 @@ const E503 = (name: string): string[] => [
   `-- TSL-E503: type alias ${name} is recursive through aliases and containers only; that denotes no inductive family and is not emitted`,
   `opaque Alias_${name} : Type`,
 ]
+/** The abbreviation of a record, its doc comment and its line. */
+const abbreviates = (name: string, shape: string): unknown[] => [`/-- \`${name}\`: the canonical shape \`${shape}\` (structural identity, T-P2-09-F4). -/`, `abbrev Record_${name} := TsLeanCorpus.Shapes.${shape}`]
+/** A field that names no declaration: what holds it, and what reaches that, has no canonical shape. */
+const LOST: readonly [string, TsirType] = ["lost", ref("Nowhere")]
+const LOST_LINE = "lost : TsLeanCorpus.M.Record_Nowhere"
 const LIT_A: TsirType = { k: "lit", value: "a" } as TsirType
 
 describe("records that hold a union", () => {
@@ -108,8 +114,10 @@ describe("dependency order", () => {
 
   it("what a recursive record mentions outside its group is emitted before it, even when declared after it", () => {
     const out = emit([record("T", [["e", ref("S")], ["next", option(ref("T"))]]), SUM])
-    expect(out.block).toEqual([...SUM_LINES, "structure Record_T where", "  e : TsLeanCorpus.M.Sum_S", "  next : (Option TsLeanCorpus.M.Record_T)"])
-    expect(out.site("T")).toBe("structure Record_T where")
+    expect(out.block).toEqual([...SUM_LINES, ...abbreviates("T", "Shape_e_next_294c27df")])
+    const lost = emit([record("T", [["e", ref("S")], ["next", option(ref("T"))], LOST]), SUM])
+    expect(lost.block).toEqual([...SUM_LINES, "structure Record_T where", "  e : TsLeanCorpus.M.Sum_S", "  next : (Option TsLeanCorpus.M.Record_T)", `  ${LOST_LINE}`])
+    expect(lost.site("T")).toBe("structure Record_T where")
   })
 
   it("a recursive record that mentions another module's record is emitted alone, naming it", () => {
@@ -119,13 +127,25 @@ describe("dependency order", () => {
 })
 
 describe("recursive groups", () => {
-  it("a record and a union in one mutual block: the record's site is its structure line, the union's its inductive line", () => {
+  it("a record and a union that reach each other abbreviate their shapes, in one mutual block of the shapes", () => {
     const out = emit([record("A", [["kind", LIT_A], ["u", option(ref("U"))]]), union("U", [["a", "A"]])])
-    expect(out.block.slice(0, 8)).toEqual([
+    expect(out.block).toEqual([
+      ...abbreviates("A", "Shape_kind_u_8ec8c819"),
+      "/-- `U`: the canonical shape `Union_a_83fd2383` (structural identity, T-P6-295). -/", "abbrev Union_U := TsLeanCorpus.Shapes.Union_a_83fd2383",
+      "namespace Union_U", "export TsLeanCorpus.Shapes.Union_a_83fd2383 (a tsTag tsAs_a)", "end Union_U",
+    ])
+    expect(out.site("A")).toBe("abbrev Record_A := TsLeanCorpus.Shapes.Shape_kind_u_8ec8c819")
+    expect(out.site("U")).toBe("abbrev Union_U := TsLeanCorpus.Shapes.Union_a_83fd2383")
+  })
+
+  it("without a canonical shape they are one mutual block: the record's site is its structure line, the union's its inductive line", () => {
+    const out = emit([record("A", [["kind", LIT_A], ["u", option(ref("U"))], LOST]), union("U", [["a", "A"]])])
+    expect(out.block.slice(0, 9)).toEqual([
       "mutual",
       "  structure Record_A where",
       "    kind : TsLean.JsString",
       "    u : (Option TsLeanCorpus.M.Union_U)",
+      `    ${LOST_LINE}`,
       "  /-- `U`: tagged union (tag `kind`), one constructor per variant (T-P0-29). -/",
       "  inductive Union_U where",
       "    | a (v : TsLeanCorpus.M.Record_A)",
@@ -136,15 +156,19 @@ describe("recursive groups", () => {
   })
 
   it("an alias on a single recursive record is emitted after it; each site is its own first line", () => {
-    const out = emit([record("T", [["x", ref("X")]]), alias("X", array(ref("T")))])
-    expect(out.block).toEqual(["structure Record_T where", "  x : (List TsLeanCorpus.M.Record_T)", "abbrev Alias_X := (List TsLeanCorpus.M.Record_T)"])
+    const shaped = emit([record("T", [["x", ref("X")]]), alias("X", array(ref("T")))])
+    expect(shaped.block).toEqual([...abbreviates("T", "Shape_x_e765cb9a"), "abbrev Alias_X := (List TsLeanCorpus.M.Record_T)"])
+    expect(shaped.site("X")).toBe("abbrev Alias_X := (List TsLeanCorpus.M.Record_T)")
+    const out = emit([record("T", [["x", ref("X")], LOST]), alias("X", array(ref("T")))])
+    expect(out.block).toEqual(["structure Record_T where", "  x : (List TsLeanCorpus.M.Record_T)", `  ${LOST_LINE}`, "abbrev Alias_X := (List TsLeanCorpus.M.Record_T)"])
     expect(out.site("T")).toBe("structure Record_T where")
     expect(out.site("X")).toBe("abbrev Alias_X := (List TsLeanCorpus.M.Record_T)")
   })
 
   it("an alias is expanded inside an array field of a member", () => {
-    const out = emit([record("T", [["k", array(ref("X"))]]), alias("X", array(ref("T")))])
-    expect(out.block).toEqual(["structure Record_T where", "  k : (List (List TsLeanCorpus.M.Record_T))", "abbrev Alias_X := (List TsLeanCorpus.M.Record_T)"])
+    expect(emit([record("T", [["k", array(ref("X"))]]), alias("X", array(ref("T")))]).block).toEqual([...abbreviates("T", "Shape_k_38a3d022"), "abbrev Alias_X := (List TsLeanCorpus.M.Record_T)"])
+    const out = emit([record("T", [["k", array(ref("X"))], LOST]), alias("X", array(ref("T")))])
+    expect(out.block).toEqual(["structure Record_T where", "  k : (List (List TsLeanCorpus.M.Record_T))", `  ${LOST_LINE}`, "abbrev Alias_X := (List TsLeanCorpus.M.Record_T)"])
   })
 
   it("an alias-only recursive alias on a record's group stays a reference to its opaque placeholder, emitted first", () => {
@@ -178,8 +202,9 @@ describe("alias-only recursion (TSL-E503)", () => {
   }
   for (const [where, [target, lean]] of Object.entries(throughRecord)) {
     it(`an alias reaching its group through a record via ${where} is emitted, not refused`, () => {
-      const out = emit([record("T", [["x", ref("X")]]), alias("X", target)])
-      expect(out.block).toEqual(["structure Record_T where", `  x : ${lean}`, `abbrev Alias_X := ${lean}`])
+      const out = emit([record("T", [["x", ref("X")], LOST]), alias("X", target)])
+      expect(out.block).toEqual(["structure Record_T where", `  x : ${lean}`, `  ${LOST_LINE}`, `abbrev Alias_X := ${lean}`])
+      expect(emit([record("T", [["x", ref("X")]]), alias("X", target)]).block).toEqual([expect.stringContaining("`T`"), expect.stringMatching(/^abbrev Record_T := TsLeanCorpus\.Shapes\.Shape_x_[0-9a-f]{8}$/), `abbrev Alias_X := ${lean}`])
       expect(out.outcome("X")).toMatchObject({ status: "emitted" })
     })
   }

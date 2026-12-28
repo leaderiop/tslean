@@ -118,7 +118,7 @@ const insideOf = (u: VA): string => (u._tag === "X" ? u.b._tag : "")
 export function unionInside(u: V): string { return isWholeVA(u) ? insideOf(u) : "" }
 export function unionInsideNamed(u: V): string { if (isWholeVA(u) && u._tag === "X") { const c = u; return c.b._tag } return "" }
 interface Tree { readonly v: number; readonly kids: readonly Tree[] }
-interface Bush { readonly v: number; readonly kids: readonly Bush[] }
+interface Bush { readonly v: number | string; readonly kids: readonly Bush[] }
 export function castRecursive(t: Tree): Bush { return t as Bush }
 // A union of kinds claimed to be one whose record is a variant, or has another field, where the stored record says no tag.
 type KB = boolean | B

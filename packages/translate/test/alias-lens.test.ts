@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { leanKey, restMarks } from "../src/convert.ts"
+import { leanKey } from "../src/convert.ts"
+import { sameCalls } from "../src/same-calls.ts"
 import { stringPart } from "../src/expr.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import { foreignCodecOwners } from "../src/oracle.ts"
@@ -74,7 +75,7 @@ const TYPES: readonly TsirTypeDecl[] = [
   alias("Em", ref("L")),
   alias("Ym", ref("L")),
   alias("L", array(ref("Ym"))),
-  // The same, with a rest function in the shared target: the inner `Ym2` marks nothing more (`restMarks`).
+  // The same, with a rest function in the shared target: the inner `Ym2` says nothing more (`sameCalls`).
   alias("Em2", ref("L2")),
   alias("Ym2", ref("L2")),
   alias("L2", tuple([fn([array(STR)], NUM, true), ref("Ym2")])),
@@ -113,7 +114,7 @@ const owners = (type: TsirType): readonly string[] => {
   return [...out]
 }
 
-type Site = "foreignCodecOwners" | "stringPart" | "derivable" | "leanKey" | "restMarks" | "mentionsFunction"
+type Site = "foreignCodecOwners" | "stringPart" | "derivable" | "leanKey" | "sameCalls" | "mentionsFunction"
 const SITES: Readonly<Record<Site, (t: TsirType) => unknown>> = {
   foreignCodecOwners: owners,
   // The option arm's binder is a fresh `present_<n>` of the shared scope's supply (T-P2-116): its number is normalised.
@@ -125,7 +126,8 @@ const SITES: Readonly<Record<Site, (t: TsirType) => unknown>> = {
   },
   derivable: (t) => derivable(t, decls),
   leanKey: (t) => leanKey(t, scope) ?? null,
-  restMarks: (t) => restMarks(t, scope),
+  // The first case whose functions are called in the same way.
+  sameCalls: (t) => CASES.find(([, first]) => sameCalls(first, t, scope))![0],
   mentionsFunction: (t) => mentionsFunction(t, decls),
 }
 
@@ -303,7 +305,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     "(((List TsLean.JsString) → TsLean.JsResult ε TsLean.JsNum) × TsLeanCorpus.Input.Alias_Yf)", // that recursive tuple alias
     "(List TsLeanCorpus.Input.Alias_L)", // chains that merge
     "(List TsLeanCorpus.Input.Alias_Ym)", // chains that merge (other entry)
-    "(((List TsLean.JsString) → TsLean.JsResult ε TsLean.JsNum) × TsLeanCorpus.Input.Record_Rr)", // alias of a tuple of a rest function and a record back to a twin alias
+    "(((List TsLean.JsString) → TsLean.JsResult ε TsLean.JsNum) × TsLeanCorpus.Shapes.Shape_f_d8908eaf)", // alias of a tuple of a rest function and a record back to a twin alias
     "(TsLean.Nilable TsLean.JsString)", // chain of 3 to an option of null and undefined (its carrier since T-P6-56; was the chain's last alias)
     "(((List TsLean.JsString) → TsLean.JsResult ε TsLean.JsNum) × TsLeanCorpus.Input.Alias_L2)", // chains that merge, with a rest function
     "(List TsLeanCorpus.Input.Alias_Hd1)", // recursive back to the head of a chain
@@ -314,41 +316,41 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     "TsLeanCorpus.Shapes.Shape_a_7263a36b", // record with no Lean carrier
     "(List TsLeanCorpus.Shapes.Shape_a_7263a36b)", // array of a chain to a record with no Lean carrier
   ],
-  restMarks: [
-    "", // chain of 3 to str
-    "", // chain of 3 to num
-    "(r)", // chain of 3 to a rest function
-    "x:", // chain of 3 to a foreign record
-    "", // chain of 3 to an enum
-    "", // alias cycle
-    "", // alias cycle (other entry)
-    "", // alias cycle in a container
-    "", // chain into an alias cycle
-    "a:,f:(r)", // alias of a local record
-    "x:", // alias of a foreign record
-    "x:", // alias of an array of records
-    "", // alias of an option
-    "(f)", // alias of an array of functions
-    "", // recursive through a chain and an array
-    "(f)", // recursive through a chain and a function
-    "(f)", // recursive: the inner alias
-    "", // recursive through a chain and an option
-    "", // unknown id
-    "", // alias of an unknown id
-    "", // alias of an array of another recursive alias
-    "", // that recursive alias
-    "(r)(r)", // alias of a tuple of a rest function and another recursive alias
-    "(r)", // that recursive tuple alias
-    "", // chains that merge
-    "", // chains that merge (other entry)
-    "(r)f:(r)", // alias of a tuple of a rest function and a record back to a twin alias
-    "", // chain of 3 to an option of null and undefined
-    "(r)", // chains that merge, with a rest function
-    "", // recursive back to the head of a chain
-    "a:", // chain to a record with no Lean carrier
-    "a:", // chain to a record with no Lean carrier: the inner alias
-    "a:", // record with no Lean carrier
-    "a:", // array of a chain to a record with no Lean carrier
+  sameCalls: [
+    "chain of 3 to str", // chain of 3 to str
+    "chain of 3 to str", // chain of 3 to num
+    "chain of 3 to a rest function", // chain of 3 to a rest function
+    "chain of 3 to a foreign record", // chain of 3 to a foreign record
+    "chain of 3 to str", // chain of 3 to an enum
+    "chain of 3 to str", // alias cycle
+    "chain of 3 to str", // alias cycle (other entry)
+    "chain of 3 to str", // alias cycle in a container
+    "chain of 3 to str", // chain into an alias cycle
+    "alias of a local record", // alias of a local record
+    "chain of 3 to a foreign record", // alias of a foreign record
+    "chain of 3 to a foreign record", // alias of an array of records
+    "chain of 3 to str", // alias of an option
+    "alias of an array of functions", // alias of an array of functions
+    "chain of 3 to str", // recursive through a chain and an array
+    "alias of an array of functions", // recursive through a chain and a function
+    "alias of an array of functions", // recursive: the inner alias
+    "chain of 3 to str", // recursive through a chain and an option
+    "chain of 3 to str", // unknown id
+    "chain of 3 to str", // alias of an unknown id
+    "chain of 3 to str", // alias of an array of another recursive alias
+    "chain of 3 to str", // that recursive alias
+    "alias of a tuple of a rest function and another recursive alias", // alias of a tuple of a rest function and another recursive alias
+    "chain of 3 to a rest function", // that recursive tuple alias
+    "chain of 3 to str", // chains that merge
+    "chain of 3 to str", // chains that merge (other entry)
+    "alias of a tuple of a rest function and a record back to a twin alias", // alias of a tuple of a rest function and a record back to a twin alias
+    "chain of 3 to str", // chain of 3 to an option of null and undefined
+    "chain of 3 to a rest function", // chains that merge, with a rest function
+    "chain of 3 to str", // recursive back to the head of a chain
+    "chain to a record with no Lean carrier", // chain to a record with no Lean carrier
+    "chain to a record with no Lean carrier", // chain to a record with no Lean carrier: the inner alias
+    "chain to a record with no Lean carrier", // record with no Lean carrier
+    "chain to a record with no Lean carrier", // array of a chain to a record with no Lean carrier
   ],
   mentionsFunction: [
     false, // chain of 3 to str

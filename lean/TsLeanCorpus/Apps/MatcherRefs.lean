@@ -7,10 +7,8 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.MatcherRefs
 -- generated from apps/matcher-refs.ts — do not edit
-structure Record_MNode where
-  tag : TsLean.JsString
-  refTag : TsLean.JsString
-  inner : (Option TsLeanCorpus.Apps.MatcherRefs.Record_MNode)
+/-- `MNode`: the canonical shape `Shape_inner_refTag_tag_4c25c620` (structural identity, T-P2-09-F4). -/
+abbrev Record_MNode := TsLeanCorpus.Shapes.Shape_inner_refTag_tag_4c25c620
 end TsLeanCorpus.Apps.MatcherRefs
 
 namespace TsLeanCorpus.Apps.MatcherRefs.Codec

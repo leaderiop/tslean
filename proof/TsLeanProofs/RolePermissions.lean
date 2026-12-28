@@ -110,9 +110,9 @@ theorem names_returns {ε : Type} (self : Record_RNode) (ns : List JsString)
 
 private theorem sizeOf_inherits_lt (self r : Record_RNode) (hr : r ∈ self.inherits) :
     sizeOf r < sizeOf self := by
-  obtain ⟨n, p, i⟩ := self
+  obtain ⟨i, n, p⟩ := self
   have h2 : sizeOf r < sizeOf i := List.sizeOf_lt_of_mem hr
-  rw [Record_RNode.mk.sizeOf_spec]; omega
+  simp; omega
 
 /-- `flattenPermissions` returns on every (finite) `Record_RNode`.  Cyclic TS
 graphs are not Lean values, see the module docstring. -/
@@ -150,13 +150,13 @@ termination_by sizeOf self
 
 /-- Legacy `flatten_leaf`: a leaf role grants exactly its own permissions. -/
 theorem flatten_leaf {ε : Type} (name : JsString) (perms : List JsString) :
-    flattenPermissions (ε := ε) ⟨name, perms, []⟩ = pure perms := by
+    flattenPermissions (ε := ε) { inherits := [], name := name, perms := perms } = pure perms := by
   rw [flatten_unfold]
   simp [TsLean.Array.mapM, TsLean.Array.flat]
 
 /-- Legacy `names_leaf`: a leaf role's name set is exactly itself. -/
 theorem names_leaf {ε : Type} (name : JsString) (perms : List JsString) :
-    roleNames (ε := ε) ⟨name, perms, []⟩ = pure [name] := by
+    roleNames (ε := ε) { inherits := [], name := name, perms := perms } = pure [name] := by
   rw [names_unfold]
   simp [TsLean.Array.mapM, TsLean.Array.flat, TsLean.List.ofArray]
 
@@ -242,14 +242,14 @@ theorem names_inherits_parent_total {ε : Type} (self parent : Record_RNode)
 theorem flatten_one_parent {ε : Type} (name : JsString) (perms : List JsString)
     (parent : Record_RNode) (q : List JsString)
     (h : flattenPermissions (ε := ε) parent = pure q) :
-    flattenPermissions (ε := ε) ⟨name, perms, [parent]⟩ = pure (perms ++ q) := by
+    flattenPermissions (ε := ε) { inherits := [parent], name := name, perms := perms } = pure (perms ++ q) := by
   rw [flatten_unfold]
   simp [mapM_singleton _ parent q (by simpa using h), TsLean.Array.flat]
 
 theorem names_one_parent {ε : Type} (name : JsString) (perms : List JsString)
     (parent : Record_RNode) (q : List JsString)
     (h : roleNames (ε := ε) parent = pure q) :
-    roleNames (ε := ε) ⟨name, perms, [parent]⟩ = pure (q ++ [name]) := by
+    roleNames (ε := ε) { inherits := [parent], name := name, perms := perms } = pure (q ++ [name]) := by
   rw [names_unfold]
   simp [mapM_singleton _ parent q (by simpa using h), TsLean.Array.flat, TsLean.List.ofArray]
 
@@ -258,11 +258,11 @@ functions, over `JsString` literals.  Each level rewrites with the unfolding
 equation once (`partial_fixpoint` has no computation rule). -/
 theorem three_level_witness {ε : Type} :
     let grandparent : Record_RNode :=
-      ⟨JsString.ofUtf16 "admin", [JsString.ofUtf16 "audit"], []⟩
+      { inherits := [], name := JsString.ofUtf16 "admin", perms := [JsString.ofUtf16 "audit"] }
     let parent : Record_RNode :=
-      ⟨JsString.ofUtf16 "manager", [JsString.ofUtf16 "approve"], [grandparent]⟩
+      { inherits := [grandparent], name := JsString.ofUtf16 "manager", perms := [JsString.ofUtf16 "approve"] }
     let child : Record_RNode :=
-      ⟨JsString.ofUtf16 "clerk", [JsString.ofUtf16 "read"], [parent]⟩
+      { inherits := [parent], name := JsString.ofUtf16 "clerk", perms := [JsString.ofUtf16 "read"] }
     flattenPermissions (ε := ε) child =
         pure [JsString.ofUtf16 "read", JsString.ofUtf16 "approve", JsString.ofUtf16 "audit"]
       ∧ roleNames (ε := ε) child =

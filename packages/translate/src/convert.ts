@@ -1,5 +1,4 @@
 import { isUnknownType, pushAll, UNKNOWN_TYPE, metAgain } from "@ts-lean/tsir"
-import { createHash } from "node:crypto"
 import { effectConversion } from "./effect-types.ts"
 import { declarationGroups, deeper, fieldValueType, restSplit, sharedTypeName, typeKey, unaliased, walked } from "@ts-lean/tsir"
 import type { DeclFlows, FlowRule, FlowSite, FunctionType, TsirExpr, TsirField, TsirTag, TsirType, TsirTypeDecl, MemberKind, Walk } from "@ts-lean/tsir"
@@ -9,6 +8,7 @@ import { projName } from "./names.ts"
 import { typeText } from "./shapes.ts"
 import { print } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
+import { sameCalls } from "./same-calls.ts"
 import { isNeverType, isNilType, isOptionType, readsCarrierElement, tupleOfType, isUnitType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { asFnName, constantsOf, ctorName, literalTag, tagOfRecord, tagTerm, unionOf, variantIn } from "./unions.ts"
@@ -250,7 +250,7 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   // Two types with one Lean type are one value, unless a function inside them differs in being a REST function: it is called
   // with a packed list at each call site, while the other takes its arguments one for one (`tsir/0.6`, T-CHK-25). A
   // rest function and a one-list-parameter function have the same Lean type and are different calling conventions.
-  if (leanKey(src, scope) === leanKey(dst, scope) && restMarks(src, scope) === restMarks(dst, scope)) return "identity"
+  if (leanKey(src, scope) === leanKey(dst, scope) && sameCalls(src, dst, scope)) return "identity"
 
   // A `never` value (the success of `yield* Effect.fail(e)`, T-P5-03b) lands anywhere: control never reaches the landing.
   if (isNeverType(src)) return { apply: (term) => `(_root_.Empty.elim ${term})`, absent: [] }
@@ -660,137 +660,6 @@ function etaRestFunction(src: FnType, dst: FnType, scope: DeclarationScope, dept
       return wrap(names.join(" "), `${term} ${args.join(" ")}`)
     },
     absent,
-  }
-}
-
-/** The rest flags of the function types a type holds, in order (through aliases and the fields of records and variants): two types
- * of one Lean type are one value only when these agree (`plan`). An alias is read through the declaration lens (T-VAL-08).
- *
- * The marks of a declaration are found once for the program and written once ({@link declarationMarks}, T-P6-335): written out on
- * every path to it, they were as long as the paths are many, which is exponential in the depth of types that mention another twice. */
-export const restMarks = (type: TsirType, scope: DeclarationScope): string => walked(marksOf(type, programMarks(scope.program.facts.types), undefined))
-
-/** The marks of the declarations of one program. */
-interface ProgramMarks {
-  readonly decls: ReadonlyMap<string, TsirTypeDecl>
-  /** The declarations that refer to each other, for each declaration. */
-  readonly groups: ReadonlyMap<string, readonly string[]>
-  readonly byId: Map<string, string>
-}
-
-/** The reading of one group of declarations that refer to each other, from the one it was entered at. */
-interface GroupMarks {
-  readonly group: readonly string[] | undefined
-  /** What is being read: a recursive type and an alias-only cycle mark nothing more. */
-  readonly open: Set<string>
-  /** The marks of each declaration read to its end: they are taken where it is met again. */
-  readonly met: Map<string, string>
-}
-
-const marksByProgram = new WeakMap<ReadonlyMap<string, TsirTypeDecl>, ProgramMarks>()
-
-function programMarks(decls: ReadonlyMap<string, TsirTypeDecl>): ProgramMarks {
-  let marks = marksByProgram.get(decls)
-  if (marks === undefined) marksByProgram.set(decls, (marks = { decls, groups: declarationGroups(decls), byId: new Map() }))
-  return marks
-}
-
-/** The longest marks a declaration, a tuple or a function type has written out where it is mentioned; longer ones are named by their
- * digest, so the marks of a type whose parts are one type do not double with each level (T-P6-382). */
-const WRITTEN_MARKS = 100
-
-const digested = (marks: string): string => (marks.length > WRITTEN_MARKS ? `#${createHash("sha256").update(marks).digest("hex")}` : marks)
-
-/** `met`: the marks of the tuples, the function types and the references read so far under the same open declarations. */
-function* marksOf(type: TsirType, program: ProgramMarks, within: GroupMarks | undefined, met: Map<TsirType | string, string> = new Map()): Walk<string> {
-  const key = type.k === "ref" ? type.decl : type.k === "tuple" || type.k === "fn" ? type : undefined
-  if (key === undefined) return yield* partMarks(type, program, within, met)
-  const known = met.get(key)
-  if (known !== undefined) return known
-  const written = yield* partMarks(type, program, within, met)
-  const marks = type.k === "ref" ? written : digested(written)
-  met.set(key, marks)
-  return marks
-}
-
-function* partMarks(type: TsirType, program: ProgramMarks, within: GroupMarks | undefined, met: Map<TsirType | string, string>): Walk<string> {
-  const marks = function* (types: readonly TsirType[]): Walk<string> {
-    let text = ""
-    for (const t of types) text += yield* marksOf(t, program, within, met)
-    return text
-  }
-  switch (type.k) {
-    case "fn":
-      return `(${type.rest === true ? "r" : "f"}${yield* marks([...type.params, type.result])})`
-    case "array":
-      return yield* marks([type.elem])
-    case "set":
-      return yield* marks([type.elem])
-    case "option":
-      return yield* marks([type.some])
-    case "map":
-      return yield* marks([type.key, type.value])
-    case "tuple":
-      return yield* marks(type.elems)
-    // What a library value holds (`Effect<(...xs: number[]) => void>`, T-P6-255).
-    case "lib":
-      return yield* marks(type.args)
-    case "ref": {
-      const { resolved, chain } = resolveTraced(program.decls, type.decl)
-      if (resolved.k === "unresolved") return ""
-      if (resolved.k === "decl") return yield* deeper(declarationMarks(resolved.decl, program, within))
-      // An alias of no declaration has no name of its own: it is its target.
-      const reading = within ?? { group: undefined, open: new Set<string>(), met: new Map<string, string>() }
-      if (chain.some((alias) => reading.open.has(alias))) return ""
-      for (const alias of chain) reading.open.add(alias)
-      const target = yield* deeper(marksOf(resolved.ty, program, reading))
-      for (const alias of chain) reading.open.delete(alias)
-      return target
-    }
-    default:
-      return ""
-  }
-}
-
-/** The marks of a record or a union. Outside its group they depend on the declaration alone. Inside, where each member leads to
- * every other, they depend on what is being read, so what a member was first read as holds for this reading alone. */
-function* declarationMarks(decl: Exclude<TsirTypeDecl, { readonly k: "alias" }>, program: ProgramMarks, within: GroupMarks | undefined): Walk<string> {
-  const group = program.groups.get(decl.id)
-  const inside = within !== undefined && within.group === group
-  if (inside && within.open.has(decl.id)) return ""
-  const reading: GroupMarks = inside ? within : { group, open: new Set(), met: new Map() }
-  const answers = inside ? within.met : program.byId
-  const known = answers.get(decl.id)
-  if (known !== undefined) return known
-  reading.open.add(decl.id)
-  const met = new Map<TsirType | string, string>()
-  const text = yield* memberMarks(decl, (type) => marksOf(type, program, reading, met))
-  reading.open.delete(decl.id)
-  const marks = digested(text)
-  answers.set(decl.id, marks)
-  return marks
-}
-
-/** The marks of the members of a declaration, in the order of their names: the order they are declared in is no part of a type. */
-function* memberMarks(decl: Exclude<TsirTypeDecl, { readonly k: "alias" }>, marks: (type: TsirType) => Walk<string>): Walk<string> {
-  const named = function* (members: readonly (readonly [string, TsirType])[]): Walk<readonly string[]> {
-    const texts: string[] = []
-    for (const [name, type] of members.map(([name, type]) => [`${name}:`, type] as const).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) texts.push(`${name}${yield* marks(type)}`)
-    return texts
-  }
-  switch (decl.k) {
-    case "record":
-      return (yield* named(decl.fields.map((f) => [f.name, f.type]))).join(",")
-    case "union":
-      return (yield* named(decl.variants.map((v) => [String(v.tag), { k: "ref", decl: v.record }]))).join("|")
-    // At most one member, the record, holds a function.
-    case "typeofUnion": {
-      const texts: string[] = []
-      for (const member of decl.members) texts.push(yield* marks(member))
-      return texts.sort().join("|")
-    }
-    case "enum":
-      return ""
   }
 }
 

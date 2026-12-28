@@ -9,15 +9,12 @@ namespace TsLeanCorpus.Apps.PermissionProvenance
 -- generated from apps/permission-provenance.ts — do not edit
 /-- `Permission`: the canonical shape `Shape_action_resource_43287537` (structural identity, T-P2-09-F4). -/
 abbrev Record_Permission := TsLeanCorpus.Shapes.Shape_action_resource_43287537
-structure Record_Role where
-  name : TsLean.JsString
-  permissions : (List TsLeanCorpus.Apps.PermissionProvenance.Record_Permission)
-  inherits : (List TsLeanCorpus.Apps.PermissionProvenance.Record_Role)
+/-- `Role`: the canonical shape `Shape_inherits_name_permissions_24cf1eaf` (structural identity, T-P2-09-F4). -/
+abbrev Record_Role := TsLeanCorpus.Shapes.Shape_inherits_name_permissions_24cf1eaf
 /-- `PermissionGrant`: the canonical shape `Shape_grantedBy_path_permission_db7a450f` (structural identity, T-P2-09-F4). -/
 abbrev Record_PermissionGrant := TsLeanCorpus.Shapes.Shape_grantedBy_path_permission_db7a450f
-structure Record_WalkState where
-  seen : (List TsLeanCorpus.Apps.PermissionProvenance.Record_Role)
-  grants : (List TsLeanCorpus.Apps.PermissionProvenance.Record_PermissionGrant)
+/-- `WalkState`: the canonical shape `Shape_grants_seen_34bed5dd` (structural identity, T-P2-09-F4). -/
+abbrev Record_WalkState := TsLeanCorpus.Shapes.Shape_grants_seen_34bed5dd
 end TsLeanCorpus.Apps.PermissionProvenance
 
 namespace TsLeanCorpus.Apps.PermissionProvenance.Codec

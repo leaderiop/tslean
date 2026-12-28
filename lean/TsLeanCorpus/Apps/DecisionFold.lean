@@ -7,12 +7,8 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.DecisionFold
 -- generated from apps/decision-fold.ts — do not edit
-structure Record_PNode where
-  tag : TsLean.JsString
-  key : TsLean.JsString
-  bound : TsLean.JsNum
-  left : (Option TsLeanCorpus.Apps.DecisionFold.Record_PNode)
-  right : (Option TsLeanCorpus.Apps.DecisionFold.Record_PNode)
+/-- `PNode`: the canonical shape `Shape_bound_key_left_right_tag_ca24667c` (structural identity, T-P2-09-F4). -/
+abbrev Record_PNode := TsLeanCorpus.Shapes.Shape_bound_key_left_right_tag_ca24667c
 end TsLeanCorpus.Apps.DecisionFold
 
 namespace TsLeanCorpus.Apps.DecisionFold.Codec
