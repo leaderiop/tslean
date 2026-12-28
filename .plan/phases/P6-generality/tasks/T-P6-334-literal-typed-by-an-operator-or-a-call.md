@@ -111,3 +111,7 @@ Since T-P6-263 a literal, a list, a conditional and a function that hold such a 
 ### 2026-12-28T01:08Z · obj-O1-rev-401 · review → done
 - **review: approved**, obj-O5-rev-306 (with T-P6-306), in the entry above. It lands with the first train of O1, whose commits I replayed on T-P6-451 (`git range-diff`: nothing lost). The evidence names the commits of the branch.
 - Green on the train: typecheck, 53 goldens and 158 corpus files identical, the digest of the corpus unchanged, `tests/drt-mutation-post-state.test.ts`, `unsound-programs`, `false-theorems`. The gate follows.
+
+### 2026-12-28T08:25Z · obj-O1-rev-401 · repair in the gate
+- `Array.isArray(v) ? v.map((x) => x) : []` at a `readonly unknown[]` was refused `TSL-E305` with a reason about a record, and `TSL-E100` ("a value typed `any` cannot be verified") before this task. The place decided the type parameter although the checker inferred `any` for it, which is not a result that is too narrow. `demandedResult` leaves such a call to the checker's type, so the reason is the `any` again.
+- Held by the row `mapped` of `element-of-narrowed-unknown.test.ts`, unchanged: red before, green with it.

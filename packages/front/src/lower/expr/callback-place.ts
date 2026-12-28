@@ -146,6 +146,9 @@ function demandedResult(ctx: LowerContext, call: Node, args: readonly Node[], in
   const fixed = certain(() => shape.typeParameters).find((own) => adapter.typeId(own) === adapter.typeId(element ?? result))
   if (fixed === undefined) return undefined
   const elsewhere = args.some((_, i) => i !== index && mentions(ctx, certain(() => adapter.parameterType(declared, i)), fixed))
+  // A callback that gives an `any` back has no result that is only too narrow: the call is refused for the `any`.
+  const inferred = certain(() => adapter.typeArgumentsOf(resolved!, call)).find(({ parameter: own }) => adapter.typeId(own) === adapter.typeId(fixed))?.argument
+  if (inferred !== undefined && adapter.typeFacts(inferred).has("any")) return undefined
   const isFixed = (type: CheckerType): boolean => adapter.typeId(type) === adapter.typeId(fixed)
   const members = unionMembers(adapter, given)
   const mayList = members.some((member) => !isFixed(member))
