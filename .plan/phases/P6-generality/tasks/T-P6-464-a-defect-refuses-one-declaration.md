@@ -3,7 +3,7 @@ id: T-P6-464
 title: "A defect of the translator in one declaration ends the run for the whole program"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-28T04:52Z
 size: M
@@ -135,3 +135,19 @@ An internal error while one function or constant is emitted refuses that declara
   - It stands on T-P6-459, which lands first. Its line and its `translatorFailure` stay, and the line goes to standard error. The analysis goes on, without the Lean side. A program refused as a whole keeps its line and exit code 0. A row for each.
   - Tests: `translate`, `verify` with and without `--gate`, `drt` and `analyze`, each with 21 defects and with one error outside any; `analyze --bench` with the second. Mutants: 17 more, all killed; one of them showed a needless condition, which is gone.
   - Spec: EL-COMP-010 1.14 §7. 22 test files of the commands, 498 passed; steps 53, 60, 70, 74, 79, 84 exit 0.
+
+### 2026-12-28T06:43Z · obj-O1-rev-430 · review → done
+- Did: independent review. The first design at dddf48023 and 51f761807; the difference to 06de81ebc read whole in `packages/cli/src` and the spec, and the commands run again on 06de81ebc.
+- Acceptance, by the reviewer on 06de81ebc: `a-defect-is-loud`, `analyze`, `lean-comparison` → 102 passed. By the author: 22 test files of the commands, 498 passed. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: 5156e9a21e8504901f1871fbb3d805127a1106cd; base: three picked commits of T-P6-459, which lands first.
+- Baseline-only: no
+- Probes:
+  - Real commands on two projects with an error planted in every declaration, one planted outside any, and none. `analyze` with and without `--bench`, `verify` with and without `--gate`, `translate` and `drt`: each planted run ends with 4 and says so on standard error, and no run without a plant says it.
+  - The sweep on dddf48023, which has not been repeated on this head: 417 programs, 2,130 declarations, 15,764 throws (2,938 in a `finally`, 46 in a `catch`); the rest of the program never differs. Its controls were red.
+  - On dddf48023 with the real Lean: no theorem of a refused declaration or of its callers was PROVEN.
+  - The author's mutants were not repeated.
+- Regenerated artifacts: none by the reviewer
+- Flakes: none
+- Deviations: `check-ccr` prints four entries that are registered and not cited, which came with T-P6-459 from a newer main; to be seen again at the landing.
+- Open: none
+- Next: at the landing, compare the changed lines with 06de81ebc; new revision numbers of the spec.
