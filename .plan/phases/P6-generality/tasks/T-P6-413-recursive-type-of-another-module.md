@@ -3,7 +3,7 @@ id: T-P6-413
 title: "A recursive type of another module is refused TSL-E118: a use of it is unrolled to the depth bound instead of being a reference to its declaration"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-27T18:50Z
 size: L
@@ -159,6 +159,16 @@ Gate T-P6-332 asks for one Lean type per type, and a use of an imported recursiv
 
 ### 2026-12-28T00:13Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the test of generic recursive interfaces, which asked for the refusal that this task removes.
+
+### 2026-12-28T00:13Z · obj-O5 · handoff, on the new main (review)
+- **Tree:** code 3c2d2f67a, tree 31ea5609d88d93a065d4b3de4a950bf58ebf9783, rebased onto main be0e1fce1 (after T-P6-423, T-P6-425 and the speed branch). `git range-diff 70b9315de..264e0e7fa` against it: the code commits are equal but for `spec/README.md`, which is 1.452 now; the task file keeps both sides.
+- **compare-outputs against main be0e1fce1** (no result from the store): `5 of 647 programs changed (outcome 1, TSIR 5, Lean 1); 4 new, 0 gone`. The one Lean text is `linkValue` of `generic-recursive-interfaces`, refused `TSL-E118` before and extracted now. The four others are the text of refusals that stay: they name the type (and its module) that is refused. No program that was accepted before changed its Lean text, so nothing changes outside the cycles.
+- **Found by it:** `generic-recursive-interfaces.test.ts` still asked for the old refusal of `linkValue`; two tests failed on this branch since its first commit, and my list of affected files did not have them. The two now ask for the reference to `other.ts#Link`, that nothing is declared for it in the importing module, and that every reference names a declaration of the program. The class merge stays refused. All 23 files that name one of the five programs or this refusal were then run: 1306 passed, 0 failed.
+- **Censuses:** `71-census-freshness` exit 0 (110/986 extracted), `88-census-generality-fresh` exit 0; the committed files are unchanged. `record-tsir --check`: 430 recordings are what the front end gives.
+- **Tests of the task on this tree,** with the panic sweep, the DRT of the cycle and the thrown dictionary of T-P6-430: 580 passed, and the 2 above.
+- **With T-P6-430:** a thrown recursive record that holds a `Record<string, number>`, its type in `Shapes.lean`: Lean accepts the new structural encoder there, and the program equals Node (a probe, no row).
+- **Steps** 12, 70, 82, 83, 84, 85, the typecheck and the registries, links and CCR checks: exit 0.
+- **Not run:** `pnpm check`, a whole package suite (it waits in the queue for the second landing), the DRT mutation run, Stryker.
 
 ### 2026-12-28T00:33Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the second fixture folder of the front test, the recordings themselves, and the mutation scope, where the new source file goes.
