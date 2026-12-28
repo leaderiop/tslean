@@ -106,7 +106,8 @@
           "translated": 7,
           "endToEnd": 7,
           "refused": 2
-        }
+        },
+        "underKeyedReads": 51
       },
       "verifyAgrees": true,
       "realmReliance": {
@@ -230,7 +231,8 @@
         "translated": 27,
         "endToEnd": 27,
         "refused": 88
-      }
+      },
+      "underKeyedReads": 51
     },
     "endToEndLibraries": 3,
     "valueTranslationRate": 0.9912,
