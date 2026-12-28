@@ -51,7 +51,7 @@ describe("the name of a member that runs while the module loads is the one the p
 
   // `const AT = "at"`: the called member is known by the name that the constant holds, or by both names of a choice (T-P6-468).
   it.each(["okWritten", "okSides"])("%s is called by the name of a constant, and stays", (name) => {
-    expect(outcomeOf("names.ts", name)).toMatchObject({ status: "extracted", codes: [] })
+    expect(outcomeOf("kept/names.ts", name, kept)).toMatchObject({ status: "extracted", codes: [] })
   })
 
   it.each(["okIndex", "okCast"])("%s stays, beside a list that is written", (name) => {

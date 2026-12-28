@@ -16,6 +16,8 @@ const DIR = "packages/translate/test/fixtures/unsound-programs"
 /** The programs that hand on a member under a key nobody knows. Such a read refuses the module state of the whole program (T-P6-461), so the
  * functions of the others would not be judged beside it. */
 const ANY_CODE = `${DIR}-any-code`
+/** `t468.ts` writes under such a key. It is a program of its own: alone it has Node's value, which it has not beside a call of `ANY_CODE`. */
+const ANY_KEY = `${DIR}-any-key`
 /** Other modules import it, so it is there whole for each function that runs alone. */
 const SHARED = "lib.ts"
 
@@ -25,14 +27,15 @@ const EXPECTED = JSON.parse(readFileSync(join(REPO, DIR, "expected-failures.json
  * class. Those of `t468.ts` hide a member that a class inherits. */
 const REFUSED_BESIDE = { "h18.ts#h18b": "function h18a2", "r1.ts#r18b": "function r20m5", "r1.ts#r18k": "function r20m5", "r1.ts#r18s": "function r20m5", "t468.ts#t468listed": "initializer of dListed", "t468.ts#t468own": "initializer of dOwn" }
 const suite = readSuite(DIR)
-const anyCode = readSuite(ANY_CODE)
+/** The suites that are judged apart, each a program. */
+const apart = [[readSuite(ANY_CODE), "UnsoundAnyCode"], [readSuite(ANY_KEY), "UnsoundAnyKey"]] as const
 
 /** A run that Node has still to do. */
 type Program = Omit<Run, "node"> & Pick<OutsideCall, "breaks" | "node">
 
 let programs: readonly Program[]
 let extracted: Extracted
-let extractedAnyCode: Extracted
+let extractedApart: readonly (readonly [Suite, Extracted])[]
 let rows: readonly Row[]
 /** Every function that an accepted run reaches. */
 const run = new Set<string>()
@@ -84,12 +87,14 @@ async function judged(suite: Suite, extracted: Extracted, closed: readonly Progr
 beforeAll(async () => {
   const closed = await closedPrograms(suite)
   const called = await callsOf(`${DIR}/outside/callers.ts`)
-  const closedAnyCode = await closedPrograms(anyCode)
-  programs = [...closed, ...called, ...closedAnyCode]
+  const closedApart = await Promise.all(apart.map(([suite]) => closedPrograms(suite)))
+  programs = [...closed, ...called, ...closedApart.flat()]
   expect(new Set(programs.map((r) => r.key)).size).toBe(programs.length)
   extracted = await translated(join(DIR, "tsconfig.json"), REPO)
-  extractedAnyCode = await translated(join(ANY_CODE, "tsconfig.json"), REPO)
-  rows = [...(await judged(suite, extracted, closed, called, "Unsound")), ...(await judged(anyCode, extractedAnyCode, closedAnyCode, [], "UnsoundAnyCode"))]
+  extractedApart = await Promise.all(apart.map(async ([suite]) => [suite, await translated(join(suite.dir, "tsconfig.json"), REPO)] as const))
+  const judgedApart: (readonly Row[])[] = []
+  for (const [i, [suite, name]] of apart.entries()) judgedApart.push(await judged(suite, extractedApart[i]![1], closedApart[i]!, [], name))
+  rows = [...(await judged(suite, extracted, closed, called, "Unsound")), ...judgedApart.flat()]
 }, 900_000)
 
 describe("the programs whose type says something false", () => {
@@ -149,7 +154,7 @@ describe("the programs whose type says something false", () => {
 
   it("every exported function that is accepted is run", () => {
     const accepted = (from: Suite, by: Extracted) => [...from.files].flatMap(([file, statements]) => exportedFunctions(statements).filter((name) => by.declaration(file, name) !== undefined).map((name) => `${file}#${name}`))
-    const missing = [...accepted(suite, extracted), ...accepted(anyCode, extractedAnyCode)].filter((id) => !run.has(id))
+    const missing = [...accepted(suite, extracted), ...extractedApart.flatMap(([from, by]) => accepted(from, by))].filter((id) => !run.has(id))
     expect(missing, "add a call to outside/callers.ts").toEqual([])
   })
 

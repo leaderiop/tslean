@@ -34,9 +34,3 @@ const a10 = noMemberByKey[KEYS["name"] as "at"](7)
 let LATER: "at" | "push" = "at"
 export const noLet: number[] = [1]
 const a11 = noLet[LATER as "at"](7)
-
-const AT = "at"
-export const okWritten: number[] = [1]
-const b1 = okWritten[AT](0)
-export const okSides: number[] = [1]
-const b2 = okSides[one() === 1 ? AT : "indexOf"](0)

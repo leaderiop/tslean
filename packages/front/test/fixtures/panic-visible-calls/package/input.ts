@@ -37,6 +37,11 @@ export function used(text: string): void {
   made.next.use(text)
 }
 
+// A function of the package that is named and not called can get the object.
+export function handsOver(): void {
+  ;[K].forEach(last)
+}
+
 interface Texts { (): number; readonly toString: () => string }
 export function run(text: number | Texts): unknown {
   return last()(text)

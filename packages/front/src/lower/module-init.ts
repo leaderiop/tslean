@@ -2937,8 +2937,10 @@ class ModuleInitAnalysis {
       builds.push({ unit, at })
       for (const file of this.unitsByFile.keys()) scopes.add(file)
     }
-    // Code that builds code reaches the state without a name of it, so no import has to lead there.
+    // Code that builds code reaches the state without a name of it, so no import has to lead there. The names in an import or an `export { … }`
+    // are no use of a value: `importsLoader` judged the statement.
     for (const unit of this.allUnits()) {
+      if (unit.statement.kind === SyntaxKind.ImportDeclaration || unit.statement.kind === SyntaxKind.ExportDeclaration) continue
       const { universal, universalAt } = this.summary(unit)
       if (universal !== false) builds.push({ unit, at: universalAt ?? unit.node })
       if (universal === "scope") scopes.add(unit.rel)
