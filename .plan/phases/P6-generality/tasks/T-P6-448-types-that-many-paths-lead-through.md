@@ -3,7 +3,7 @@ id: T-P6-448
 title: "A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which needs more than 8 GB for it"
 phase: P6
 lane: drt
-status: review
+status: claimed
 owner: obj-O7
 claimed_at: 2026-12-27T23:43Z
 size: M
@@ -184,3 +184,7 @@ Eight functions of 22 levels take 1.91 GB and 175 s: the time adds up, the memor
 **2. `gaveUpIn` went by a folder name.** It takes the path as Lean names it, and only a file that this run wrote. `leanModuleOf` and `lakeFailures` had the same fault. A row with a real build has a proof in `MyProofs/TsLeanProject/Input.lean`.
 
 **Checks.** On the head: `large-types`, `shared-types`, `gave-up` of the translator, 46 passed; typecheck, builtin ids, imports, front hygiene. On the same code before the commit: `gave-up` of the cli with real builds, `module-isolation`, `pipeline`, `oracle-build`, 61 passed. 3 new mutants, all killed. Open: the rebase on the final head of the train, `record-tsir --check`, `compare-outputs`.
+
+### 2026-12-28T03:21Z · obj-O7 · review → claimed: d726c7ab7 is NOT to be landed, its approval is withdrawn
+`analyze` can end without a report. Functions with a parameter of 15 levels that they never read get its default value, and the whole value goes into the report: one function gives 65 MB, six give 390 MB, and nine end with "Invalid string length", exit 1, no report and no finding on the terminal. a16a6959638695214 found it in the review of T-P6-463; measured on d726c7ab7 alone.
+In work: one writer for the values in the report, on the terminal and in `drt`. A large value has each equal part once, what is still too long is cut and says so, the report has a total, and a report that cannot be written leaves the findings on the terminal and an exit code that is not 0. a868d9042a7000864 reviews that part on the next head.
