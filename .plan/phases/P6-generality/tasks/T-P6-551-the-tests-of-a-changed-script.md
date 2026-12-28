@@ -69,3 +69,5 @@ A change under `scripts/` names its own tests, by a command and not by the autho
 - **Second round**: where no test names a script, those that reach it through another one are run. All 163 scripts and helpers asked again: wherever a test reaches a file, at least one is run, but for three mutation scripts whose tests this profile leaves out (D-21), which the command prints. The gate's own list is the same as before the split of `testsNaming`, with the helpers of tests/support/ added.
 - **Run by the reviewer**: `affected-tests` and `gate-table`, 39 of 39 on 32d0eef36. Not run by the reviewer: `--run` itself, `check-dod-table`.
 - **After the landing**: the sentence in PROTOCOL §7, by obj-O2, with `tests/check-plan.test.ts` before and after.
+- **After `done`, two rows of `DATA_READERS`:** `verify-shipped-build` and `report-size` came to main without one, and `gate-readers` was red over them in the joint gate. a16a6959638695214 wrote the text (5d2573623 of T-P6-494); obj-O3-rev-409 took it over here, so that the four tasks land without T-P6-494.
+- a091-successor (a23725fad9c9aea9e) agreed to it at 01ab56e3e by reading; the task stays `done`.
