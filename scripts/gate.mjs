@@ -33,7 +33,7 @@
  *
  * `--whole-front` runs the front suite whole, whatever `--parts` says (a task about panics,
  * containment, recursion depth or growth). Exit codes: 0 green or merged, 1 a red check, 2 usage, 3 refused, also when the
- * folder of temporary files is full: that says nothing about the code.
+ * folder of temporary files is full: that says nothing about the code; 4 `--only` ran nothing, since the change does not ask for that check.
  */
 import { spawn, spawnSync } from "node:child_process"
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
@@ -49,6 +49,9 @@ import { LockRefused, primaryCheckout, withMainLock } from "./lib/main-lock.mjs"
 import { NO_ROOM, noRoom } from "./lib/temporary-room.mjs"
 
 const say = (message) => console.log(`gate: ${message}`)
+/** The exit code of `--only` when there was nothing to run: neither green nor red. scripts/gate-together.mjs knows it. */
+const NOTHING_RAN = 4
+
 const seconds = (ms) => `${Math.round(ms / 1000)} s`
 
 function options() {
@@ -56,6 +59,8 @@ function options() {
   try {
     const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, only: { type: "string" }, "asked-by": { type: "string" }, front: { type: "string" }, round: { type: "string" }, for: { type: "string" }, without: { type: "string", multiple: true }, help: flag } })
     if ([values.list, values.merge, values.wait, values.stress].filter(Boolean).length > 1) throw new Error("--list, --merge and --wait are three commands")
+    // The merge would leave `--only` aside and land the change.
+    if (values.only !== undefined && (values.list || values.merge || values.wait || values.stress)) throw new Error("--only runs one check and lands nothing: not with --merge, --list, --wait or --stress")
     if (values.round !== undefined && !(values.merge && /^[1-5]$/.test(values.round))) throw new Error("--round is what --merge gives its next round")
     if ([values.only, values["asked-by"], values.front].filter((value) => value === undefined).length % 3 !== 0 || !["first", "whole", undefined].includes(values.front)) throw new Error("--only is how scripts/gate-together.mjs asks for one check of --asked-by, with --front first or whole")
     return values
@@ -265,11 +270,24 @@ async function gate(values) {
  * writes the record of that check for this tree like any other run.
  */
 async function only(values) {
+  const names = [...CHECKS.map(({ name }) => name), STRESS.name]
+  if (!names.includes(values.only)) {
+    console.error(`gate: there is no check ${values.only}, so nothing ran; the checks are ${names.join(", ")}`)
+    process.exit(2)
+  }
   requireCommitted(root)
-  const { jobs } = checksOf(git(root, "merge-base", "main", "HEAD"), tasksOf(values), { ...values, "whole-front": true }, git(root, "rev-parse", `${values["asked-by"]}^{tree}`))
+  const { paths, jobs } = checksOf(git(root, "merge-base", "main", "HEAD"), tasksOf(values), { ...values, "whole-front": true }, git(root, "rev-parse", `${values["asked-by"]}^{tree}`))
   const job = [...jobs, STRESS].find(({ name }) => name === values.only)
   if (job?.name === "front-suite" && values.front === "first") job.commands = FRONT_SUITE.first
-  const ok = job === undefined || known(job, treeNow()).state === "green" || (await runCheck(job))
+  if (job === undefined) {
+    const asks = pick(paths).some(({ check }) => check.name === values.only)
+    say(`NOTHING RAN: ${asks ? `${values.only} has no command on this tree` : `none of the ${paths.length} changed path(s) asks for ${values.only}`}. This is no green result (exit code ${NOTHING_RAN})`)
+    process.exitCode = NOTHING_RAN
+    return
+  }
+  const kept = known(job, treeNow()).state === "green"
+  if (kept) say(`kept   ${job.name} (green)`)
+  const ok = kept || (await runCheck(job))
   if (ok === null) refuse(noRoomHere() ?? "there was no room for temporary files")
   process.exitCode = ok ? 0 : 1
 }

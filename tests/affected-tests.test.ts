@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { answer, readersOf } from "../scripts/affected-tests.mjs"
+import { answer, readersOf, run } from "../scripts/affected-tests.mjs"
 
 /** The tests that the author of a changed script runs (T-P6-551). It asks this repository, as tests/gate-table.test.ts does. */
 describe("scripts/affected-tests.mjs", () => {
@@ -39,6 +39,15 @@ describe("scripts/affected-tests.mjs", () => {
     expect(lines[1]).toMatch(/^ {2}NO TEST NAMES IT/)
     expect(files).toContain("tests/last-words.test.ts")
     expect(lines).toContain("left out, gone or not run by this profile (D-21): tests/gone.test.ts")
+  })
+
+  it("a run gives the exit code of the tests, and one with nothing to run is not green (T-P6-558)", () => {
+    const asked: string[][] = []
+    const start = (code: number) => (args: string[]): number => (asked.push(args), code)
+    expect(run([], start(0))).toBe(4)
+    expect(asked).toEqual([])
+    expect([run(["tests/last-words.test.ts"], start(0)), run(["tests/last-words.test.ts"], start(1))]).toEqual([0, 1])
+    expect(asked[0]!.slice(0, 3)).toEqual(["scripts/run-check.mjs", "--tests-only", "tests/last-words.test.ts"])
   })
 
   it("a change of the plan or of a package's source asks for nothing here", () => {

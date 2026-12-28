@@ -52,6 +52,8 @@ const LOCK = path.join(records, "together.lock")
 const me = { pid: process.pid, started: processStart(process.pid) }
 const TASK = /\bT-(?:[A-Z][A-Z0-9]*-)+\d+[a-z]?\b/
 const MAX_MOVES = 5
+/** `scripts/gate.mjs --only` had nothing to run on that tree. */
+const NOTHING_RAN = 4
 
 function options() {
   const flag = { type: "boolean", default: false }
@@ -399,6 +401,8 @@ async function redAlone({ check, front, asked, tasks }, commit, where) {
   git("switch", "-q", "--detach", commit)
   say(`${check} alone, on ${where}`)
   const code = await gate("--only", check, "--asked-by", asked, "--front", front, ...taskFlags([{ tasks }]))
+  // It has nothing to run there, say because its test files come with a branch further up: so it is not what is red there.
+  if (code === NOTHING_RAN) return false
   if (code > 1) refuse(`${check} could not run alone: read above`)
   return code === 1
 }

@@ -61,6 +61,32 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(started(ran())).toEqual(["plan", "lean-build", "a"])
   })
 
+  it("`--only` says what it did, and nothing that ran is no green (T-P6-558)", () => {
+    const { gate, ran, work, commit } = world({ "a/x": "1" })
+    const only = (check: string, ...more: string[]) => gate("--only", check, "--asked-by", "HEAD", "--front", "whole", ...more)
+    expect(only("a").status).toBe(0)
+    expect(started(ran())).toEqual(["a"])
+    expect(only("a")).toMatchObject({ status: 0, out: expect.stringContaining("kept   a (green)") })
+    expect(only("b")).toMatchObject({ status: 4, out: expect.stringContaining("NOTHING RAN: none of the 1 changed path(s) asks for b") })
+    expect(only("no-such-check")).toMatchObject({ status: 2, out: expect.stringMatching(/there is no check no-such-check, so nothing ran; the checks are slow-quick, plan, /) })
+    // A check that the change asks for can have no command: `a` has none without this file.
+    git(work, "rm", "-q", "fake.mjs")
+    commit(work, {})
+    expect(only("a")).toMatchObject({ status: 4, out: expect.stringContaining("NOTHING RAN: a has no command on this tree") })
+    expect(ran()).toEqual([])
+  })
+
+  it("`--only` never merges: with `--merge` and the other commands it is refused, and `main` stays (T-P6-558)", () => {
+    const { gate, ran, primary, work, commit } = world({ "a/x": "1" })
+    commit(work, DONE)
+    const main = git(primary, "rev-parse", "main")
+    for (const command of ["--merge", "--list", "--wait", "--stress"]) {
+      expect(gate("--only", "a", "--asked-by", "HEAD", "--front", "whole", command)).toMatchObject({ status: 2, out: expect.stringContaining("--only runs one check and lands nothing") })
+    }
+    expect(ran()).toEqual([])
+    expect(git(primary, "rev-parse", "main")).toBe(main)
+  })
+
   it("a red later check is red, and stays the only one to run", () => {
     const { dir, gate, ran } = world({ "a/x": "1", "b/x": "1" })
     writeFileSync(path.join(dir, "red-b"), "")

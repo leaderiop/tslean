@@ -70,13 +70,19 @@ export function answer(changes, all = false) {
   return { lines, files }
 }
 
+/** Runs the test files as the gate does, and gives the exit code: 4 when there is none, which is no green result. */
+export function run(files, start = (args) => spawnSync(process.execPath, args, { stdio: "inherit", env: { ...process.env, TSL_PARTIAL_OK: "1" } }).status ?? 1) {
+  if (files.length > 0) return start(["scripts/run-check.mjs", "--tests-only", ...withKnownFailures(files)])
+  console.log("affected-tests: NOTHING RAN: no test file is asked for. This is no green result (exit code 4)")
+  return 4
+}
+
 function main(args) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { run: { type: "boolean", default: false }, all: { type: "boolean", default: false } } })
   process.chdir(execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim())
   const { lines, files } = answer(positionals.length > 0 ? positionals.map((file) => path.posix.normalize(file)) : changed(), values.all)
   console.log(lines.join("\n"))
-  if (!values.run || files.length === 0) return 0
-  return spawnSync(process.execPath, ["scripts/run-check.mjs", "--tests-only", ...withKnownFailures(files)], { stdio: "inherit", env: { ...process.env, TSL_PARTIAL_OK: "1" } }).status ?? 1
+  return values.run ? run(files) : 0
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exitCode = main(process.argv.slice(2))
