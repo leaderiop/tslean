@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: []
+depends_on: [T-P6-493, T-P6-499]
 human_gate: null
 touches:
   - "scripts/check-gate-readers.mjs"
@@ -49,3 +49,7 @@ The gate of T-P6-477, 480, 482 and 483 was green. The full check of the same cod
 - [ ] The gate of a branch that brings no test gets no longer than the check itself takes
 
 ## Handoff notes
+### 2026-12-28T11:57Z · obj-O1-rev-262 · waits for T-P6-493 and T-P6-499
+- On the coordinator's order. Both change files of this task: T-P6-493 changes check-gate-readers.mjs, gate-rules.mjs and run-check.mjs, splits tests/gate.test.ts and gives records to more test files; T-P6-499 changes gate-rules.mjs and tests/gate.test.ts. Narrow the touches again at the claim.
+- Until this lands, every leader of a gate looks by hand whether a new test file reads a data file.
+- Implementer obj-O1-rev-262, reviewer a1633c41cdf09db76.
