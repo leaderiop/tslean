@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "scripts/lib/gate-rules.mjs"
   - "scripts/compare-outputs.mjs"
   - "scripts/lib/output-baseline.mjs"
   - "scripts/lib/output-worker.mjs"
@@ -116,3 +117,7 @@ What was owed, as the author reports it; the reviewer did not repeat it:
 - 0104f8575 → bfd606dc6: 2 of 703 programs changed, exit 1, `no-prototype-deep` and `shared-types`; before 703 run, 0 from the store; after 697 run, 6 from the store.
 - bfd606dc6 → this head: 0 of 705 changed, 2 new (the renamed configurations, both with a result), exit 0. In neither run a program that was not compared or that throws on both sides.
 - Mutants 10 of 10 killed; `source-readers`, `source-rows`, `static-steps` and `guards` green at 39667a240.
+
+### 2026-12-28 · obj-O2 · one commit after the review
+- With T-P6-494 on the same tree, `check-gate-readers.mjs` was red: the new row of `tests/compare-outputs.test.ts` reads the configurations under `fixtures/`, and no rule of the gate started the test when one of them changes.
+- a16a6959638695214 wrote the repair and ran it: rows for `fixtures/analyze-claims/*.json`, `fixtures/generality/` and `fixtures/ownership/*.json`, and the test leaves `fixtures/golden/` and `fixtures/test262/` out. obj-O2 read it: no JSON file of these two folders has `compilerOptions` or `extends`. So `scripts/lib/gate-rules.mjs` is in `touches` too.
