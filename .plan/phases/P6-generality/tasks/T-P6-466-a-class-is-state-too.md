@@ -3,15 +3,23 @@ id: T-P6-466
 title: 'A static method that a client replaces stays proven, and no entry says that it is assumed not to be: `m.C.make = () => 2`'
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O1
+claimed_at: 2026-12-28T04:22Z
 size: S
 priority: critical-path
-depends_on: [T-P6-441]
+depends_on: [T-P6-441, T-P6-455, T-P6-457]
 human_gate: null
 touches:
   - "packages/front/src/foreign-writes.ts"
+  - "packages/front/src/foreign-reach.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/ownership/callers.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/front/test/written-class.test.ts"
+  - "packages/front/test/fixtures/written-class/**"
+  - "packages/front/test/reads-across-foreign-code.test.ts"
+  - "packages/translate/test/unsound-programs.test.ts"
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/refused-writers.test.ts"
@@ -74,3 +82,23 @@ Right today: a static field and a method of an instance are refused where they a
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T04:22Z · obj-O6-rev-382 · claimed for obj-O1; what a client can write, and what the model says of it
+Base: the joint head of T-P6-455 and T-P6-457. Review: a868d9042a7000864. The form of the entry is agreed with T-P6-467: the id of a constant, then one clause for each way out that the program shows. Each row was run in Node, where the write changes the answer, except where it says otherwise.
+
+| What the client writes | The read today | Then |
+|---|---|---|
+| a static method: exported, by an instance, by a class that extends it; called by another static method or by the constructor | extracted | an entry of the class |
+| a method or a getter of the prototype that a member of the class, or a construction (`new C(1).g`), calls | extracted | the same entry |
+| an inherited static method, `D.make()` of `class D extends C` | extracted | the entry of `C`, which speaks of the classes that extend it |
+| a class that no code outside has | extracted, right | no entry |
+| a setter of `v` on the prototype, `this.v = v` in the constructor | extracted: right with class fields defined, false without (`useDefineForClassFields: false`) | an entry of the construction, only without |
+| a static field, a static getter, an accessor pair, `super.make()`, `const C = class …`, `instanceof C`, a static of an error class | refused (TSL-E213, TSL-E217) | nothing |
+| a method of an instance outside its class, `c.g()` | refused (TSL-E213) | nothing |
+| a property of a function, `f.n` and `f.g()` | refused (TSL-E217, TSL-E214) | nothing |
+| a namespace, its functions and constants; an enum, also with strings, and its reverse names | refused (TSL-E213) | nothing |
+| a `const enum` | refused; no object in Node, so no client writes it | nothing |
+| an object literal of functions, exported, also `as const` | refused where it is called (TSL-E214); its constant has an entry | nothing |
+| the same under `Object.freeze` | refused; no write is possible | nothing |
+
+A refused function of the program that is handed the class is named in the entry, as for a constant (T-P6-441).
