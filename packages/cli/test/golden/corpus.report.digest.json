@@ -132,7 +132,6 @@
     "a:unwritten.signatureCount.1": "external",
     "a:unwritten.transfer.1": "external",
     "b:model-fault": "model-boundary",
-    "b:not-compared": "model-boundary",
     "d:fixture.apps/permission-provenance.ts": "fixture-deviation",
     "s:apps/matcher-union.ts#eq.ref": "input-domain",
     "s:apps/matcher-union.ts#neq.ref": "input-domain",
@@ -143,9 +142,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 1824140,
+    "bytes": 1818812,
     "format": "tsl-report/1",
-    "sha256": "d4dc4db3f8e6dde3a6a67cad92c5baefdcf829e45411367c792b3cdf33a6d4c6"
+    "sha256": "bb1912c491151310ab0269005627782912221be154c33c5adc2c09e00d8dfcc6"
   },
   "steps": {
     "audit": "pass",
@@ -161,7 +160,7 @@
     "extracted": 399,
     "extractionRefused": 8,
     "proven": 956,
-    "provenNotCompared": 191,
+    "provenNotCompared": 0,
     "theorems": 956,
     "theoremsAboutNoDeclaration": 182,
     "theoremsWithExternalHypotheses": 0,
