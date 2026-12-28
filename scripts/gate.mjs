@@ -219,7 +219,8 @@ const waitsInQueue = ({ commands }) => commands.some((command) => command.includ
 /** What is short where the checks write: their TMPDIR is in the worktree. */
 const noRoomHere = () => noRoom({ folders: [root, "/tmp"] })
 
-/** Runs the jobs: the quick ones, the build of Lean, then the others, the short ones first. True when all are green. */
+/** Runs the jobs: the quick ones, the build of Lean, then the others, the short ones first. Those that compile Lean go one after the other, the
+ * longest first, beside all the rest (T-P6-499). True when all are green. */
 async function runAll(jobs) {
   const byTime = [...jobs].sort((a, b) => a.check.seconds - b.check.seconds)
   const build = byTime.filter(({ name }) => name === "lean-build")
@@ -230,8 +231,10 @@ async function runAll(jobs) {
     const lane = async (queue) => {
       for (let job = queue.shift(); job !== undefined; job = queue.shift()) results.push(await runCheck(job))
     }
-    const queues = [stage.filter(waitsInQueue), stage.filter((job) => !waitsInQueue(job))]
-    await Promise.all(queues.flatMap((queue) => Array.from({ length: LANES }, () => lane(queue))))
+    const compiling = stage.filter(({ check }) => check.compiles).reverse()
+    const others = stage.filter((job) => !compiling.includes(job))
+    const queues = [others.filter(waitsInQueue), others.filter((job) => !waitsInQueue(job))]
+    await Promise.all([lane(compiling), ...queues.flatMap((queue) => Array.from({ length: LANES }, () => lane(queue)))])
     if (results.includes(false)) return false
     if (results.includes(null)) refuse(noRoomHere() ?? "a check found no room for temporary files, and there is some now: run the gate again")
   }

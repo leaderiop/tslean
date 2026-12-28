@@ -665,8 +665,9 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
 
 // T-P6-422: lake has no lock. Two builds of one workspace overwrite each other's files, and one of them fails.
 describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
-  /** A lake that fails when another one is at work in the same folder, and says when it started. */
-  const jealous = (): string => exe(join(temp(), "lake"), 'echo x >> started\nmkdir busy || exit 1\nsleep "${1#build}${2}"\nrmdir busy')
+  /** A lake that fails when another one is at work in the same folder, and says when it started. Asked for `--no-build` and a target, it
+   * knows only `built` as built. */
+  const jealous = (): string => exe(join(temp(), "lake"), 'case "$2 $3" in "--no-build built") echo nothing to do; echo late >&2; exit 0;; "--no-build "?*) echo not built; exit 3;; esac\necho x >> started\nmkdir busy || exit 1\nsleep "${1#build}${2}"\nrmdir busy')
   const started = (workspace: string): number => (existsSync(join(workspace, "started")) ? readFileSync(join(workspace, "started"), "utf8").length / 2 : 0)
   const until = async (holds: () => boolean): Promise<void> => {
     for (let i = 0; !holds(); i++) {
@@ -711,6 +712,21 @@ describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
     const first = tools.buildAsync!(workspace, ["1"])
     await until(() => existsSync(join(workspace, "busy")))
     expect(tools.build(workspace, ["--no-build"]).exit, "it met the other one").toBe(1)
+    expect((await first).exit).toBe(0)
+  })
+
+  // T-P6-499: in the gate a check held the lock for 11 minutes, and tests beside it that needed nothing built reached their limit.
+  it("a build of what is built already ends while another one holds the lock; one of the rest waits, and what it asked is not in its answer", async () => {
+    const [lake, workspace] = [jealous(), temp()]
+    const tools = processToolchain({ path: lake, source: "PATH" })
+    const bounded = boundedToolchain({ path: lake, source: "PATH" }, { timeoutMs: 60_000 })
+    const first = tools.buildAsync!(workspace, ["6"])
+    await until(() => existsSync(join(workspace, "busy")))
+    for (const door of [tools, bounded]) {
+      for (const answer of [door.build(workspace, ["built"]), await door.buildAsync!(workspace, ["built"])]) expect(answer).toEqual({ exit: 0, diagnostics: [], lines: ["nothing to do", "late"] })
+    }
+    expect([existsSync(join(workspace, "busy")), started(workspace)], "the first one is still at work").toEqual([true, 1])
+    expect(bounded.build(workspace, ["0"])).toEqual({ exit: 0, diagnostics: [], lines: [] })
     expect((await first).exit).toBe(0)
   })
 

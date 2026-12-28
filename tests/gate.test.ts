@@ -132,6 +132,16 @@ describe("the table (T-P6-385)", () => {
     expect(names("packages/smt/test/a.ts")).toEqual([...FIRST, "gate-readers", "smt-suite"])
   })
 
+  it("a check whose step builds what lean-build leaves out is marked: two such never build at once (T-P6-499)", () => {
+    const built = (command: readonly string[]): string[] => command.filter((step) => step.startsWith("lake-build:") || /^\d\d-lake-/.test(step))
+    const { run } = CHECKS.find(({ name }) => name === "lean-build")!
+    const before = built((run as string[][]).flat())
+    expect(before.length).toBeGreaterThan(4)
+    const compiling = CHECKS.filter((check) => check.name !== "lean-build" && Array.isArray(check.run) && built(check.run.flat()).some((step) => !before.includes(step))).map(({ name }) => name)
+    expect(compiling).toEqual(["library", "first-proofs"])
+    expect(CHECKS.filter((check) => "compiles" in check).map(({ name }) => name)).toEqual([...compiling, "changed-steps"])
+  })
+
   const commandsOf = (name: string, ...files: string[]): string[][] => {
     const { check, paths, everything } = pick(files).find(({ check: { name: own } }) => own === name)!
     return typeof check.run === "function" ? check.run({ paths, tasks: ["T-X-1"], everything }) : check.run
@@ -249,6 +259,16 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(ran()).toEqual([])
   })
 
+  it("runs the checks that compile Lean one after the other, the longest first, and the others beside them (T-P6-499)", () => {
+    const { gate, ran, after } = world({ "lean/Tests/x": "1" })
+    after("compiles-3", "start asks-lean")
+    after("asks-lean", "start compiles-3")
+    expect(gate().status).toBe(0)
+    const lines = ran()
+    expect(lines.filter((line) => line.includes("compiles"))).toEqual([3, 2, 1].flatMap((n) => [`start compiles-${n}`, `end compiles-${n}`]))
+    expect(lines.indexOf("start asks-lean")).toBeLessThan(lines.indexOf("end compiles-3"))
+  })
+
   it("stands in the queue with three checks at a time, and those that need no place there do not wait behind them", () => {
     const { gate, ran, after } = world({ "q/x": "1" })
     const together = ["queued-1", "queued-2", "queued-3", "free"]
@@ -304,7 +324,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     const listed = (): string[] => gate("--list").out.split("\n").flatMap((line) => /^\w+ +([\w-]+): asked for/.exec(line)?.[1] ?? [])
     expect(listed()).toEqual(["slow-quick", "plan"])
     commit(work, { "vitest.config.ts": "export const SPAWNING_TESTS = [\n]\nexport default { threads: 1 }\n" })
-    expect(listed()).toEqual(["slow-quick", "plan", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "variables", "partial", "free", "made", "front-suite"])
+    expect(listed()).toEqual(["slow-quick", "plan", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "compiles-1", "compiles-2", "compiles-3", "asks-lean", "variables", "partial", "free", "made", "front-suite"])
     expect(gate("--list").out).toContain("no rule knows vitest.config.ts: every check runs")
     expect(gate().status).toBe(0)
     expect(started(ran())).toContain("all-shared")

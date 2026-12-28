@@ -179,6 +179,29 @@ const HAS_FLOCK = spawnSync("flock", ["--version"], { encoding: "utf8", timeout:
 /** A build holds a lock on the folder of its workspace (T-P6-422), where there is a `flock`. */
 const lockOf = (workspace: string): readonly string[] => (HAS_FLOCK ? [realpathSync(workspace)] : [])
 
+// T-P6-499: a test that only waits for the lock of another build reaches its time limit, and nothing said why.
+describe.runIf(HAS_FLOCK)("a build that waits for another one", { timeout: 60_000 }, () => {
+  it("says so after 10 s, with the process that holds the lock, through each door, blocking or not; one that waits less says nothing", async () => {
+    const lake = fakeLake('#!/bin/sh\n[ "$2" = --no-build ] && exit 3\n[ "$2" = long ] && sleep 14\nfor n in 3 4 5 6 7 8 9; do readlink "/proc/$$/fd/$n"; done\nexit 0\n')
+    const holder = processToolchain({ path: lake, source: "TSL_LAKE" }).buildAsync!(dir, ["long"])
+    await new Promise((done) => setTimeout(done, 500))
+    const waiting = DOORS.flatMap((door) => ["lean.build", "await lean.buildAsync"].map((call) => parent([programOf(door, lake, door.unlimited, `console.error(JSON.stringify(${call}(cwd, ["x", "y"])))`)])))
+    await new Promise((done) => setTimeout(done, 7000))
+    const late = parent([programOf(DOORS[0], lake, DOORS[0].unlimited, `console.error(JSON.stringify(lean.build(cwd, ["z"])))`)])
+    expect(waiting.map(({ errors }) => errors())).toEqual(["", "", "", ""])
+    expect((await holder).exit).toBe(0)
+    const answer = `${JSON.stringify({ exit: 0, diagnostics: [], lines: lockOf(dir) })}\n`
+    for (const { ended, errors } of waiting) {
+      expect(await ended, errors()).toEqual({ code: 0, signal: null })
+      const [note, ...rest] = errors().split(/(?<=\n)/)
+      expect(note).toMatch(/^ts-lean: lake build x y has waited 10 s for another build in \S+: process \d+, \/bin\/sh \S+lake\.sh build long *\. A time limit of this build runs on meanwhile\.\n$/)
+      expect(rest.join("")).toBe(answer)
+    }
+    expect(await late.ended).toEqual({ code: 0, signal: null })
+    expect(late.errors()).toBe(answer)
+  })
+})
+
 describe.each(DOORS)("lake itself notices nothing ($door)", { timeout: 60_000 }, ({ door, over }) => {
   const call = (lake: string, cwd = dir): readonly (readonly [string, () => Promise<Awaited<ReturnType<LeanToolchain["build"]>>>])[] => {
     const lean = over({ path: lake, source: "TSL_LAKE" })

@@ -84,6 +84,8 @@ export const CHECKS = [
   { name: "b", seconds: 20, when: ["b/"], reads: ["shared/"], run: [fake("b", 700)], why: "w" },
   { name: "shared", seconds: 20, when: ["shared/"], run: ({ everything }) => [fake(everything ? "all-shared" : "shared")], why: "w" },
   ...[1, 2, 3, 4].map((n) => ({ name: "queued-" + n, seconds: n, when: ["q/"], run: [[...fake("queued-" + n, 1000), "scripts/heavy.mjs"]], why: "w" })),
+  ...[1, 2, 3].map((n) => ({ name: "compiles-" + n, seconds: n, compiles: true, when: ["lean/Tests/"], run: [fake("compiles-" + n, 300)], why: "w" })),
+  { name: "asks-lean", seconds: 1, when: ["lean/Tests/"], run: [fake("asks-lean")], why: "w" },
   { name: "variables", seconds: 1, when: ["variables/"], run: [["node", "-e", "require('fs').writeFileSync(process.env.GATE_NOTES + '/variables', JSON.stringify(process.env))"]], why: "w" },
   { name: "partial", seconds: 1, when: ["variables/"], run: [["node", "scripts/run-check.mjs"]], why: "w" },
   { name: "free", seconds: 50, when: ["q/"], run: [fake("free")], why: "w" },

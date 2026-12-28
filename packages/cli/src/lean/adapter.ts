@@ -105,12 +105,12 @@ interface LakeChild {
   /** After `exit` and once both pipes have ended: only then is everything lake wrote read (T-TRK-37). */
   on(event: "close", listener: (code: number | null, signal: string | null) => void): void
 }
-const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly cwd: string; readonly detached: true; readonly stdio: readonly ["ignore", "pipe", "pipe", ...number[]] }) => LakeChild
+const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly cwd: string; readonly detached: true; readonly stdio: readonly ["ignore", "pipe", "pipe", ...(number | "ignore")[]] }) => LakeChild
 /** `spawnSync` with the descriptors the package's type stub leaves out. */
 const spawnSyncWith = spawnSync as unknown as (
   command: string,
   args: readonly string[],
-  options: { readonly cwd: string; readonly encoding: "utf8"; readonly maxBuffer?: number; readonly timeout?: number; readonly killSignal?: "SIGKILL"; readonly detached?: true; readonly stdio?: readonly ["pipe", "pipe", "pipe", ...number[]] },
+  options: { readonly cwd: string; readonly encoding: "utf8"; readonly maxBuffer?: number; readonly timeout?: number; readonly killSignal?: "SIGKILL"; readonly detached?: true; readonly stdio?: readonly ["pipe", "pipe", "pipe", ...(number | "ignore")[]] },
 ) => { readonly pid?: number; readonly status: number | null; readonly signal?: string | null; readonly stdout: string; readonly stderr: string; readonly error?: Error }
 
 /** The grace a timed-out `lake` gets to exit on SIGTERM before it is killed with SIGKILL (async adapter). */
@@ -118,6 +118,32 @@ const KILL_GRACE_MS = 2000
 
 /** What the trial of the lock ends with when somebody holds it: no exit code of `flock` itself. */
 const HELD = 75
+
+/** A build that found the lock held (T-P6-499): `$1` is `flock`, `$2` the inode of the folder, then lake and the targets. When all of it is
+ * built, lake says so without the lock, and that is the answer. Otherwise it waits, and after 10 s says for whom, on descriptor 4: the
+ * error output of the caller, now, since a caller with a time limit may never read what this call prints. What watches the time ends within a
+ * second of the wait. `/proc/locks` names who took the lock; it counts only if it works in this folder, since two file systems can have one
+ * number for two folders. */
+const WAITING = `flock=$1 inode=$2 lake=$3
+shift 3
+if said=$("$lake" build --no-build "$@" 2>&1 3>&- 4>&-); then
+  [ -z "$said" ] || printf '%s\\n' "$said"
+  exit 0
+fi
+(
+  for second in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 1
+    read -r name < /proc/$$/comm && [ "$name" = flock ] || exit
+  done
+  holder='a process that /proc/locks does not name'
+  while read -r _ kind _ _ pid place _; do
+    case "$kind $place" in
+      "FLOCK "*":$inode") [ "/proc/$pid/cwd" -ef . ] && holder="process $pid, $(tr '\\0' ' ' < "/proc/$pid/cmdline" | cut -c1-300)" ;;
+    esac
+  done < /proc/locks
+  echo "ts-lean: lake build $* has waited 10 s for another build in $PWD: $holder. A time limit of this build runs on meanwhile." >&4
+) < /dev/null > /dev/null 2>&1 3>&- &
+exec "$flock" --no-fork . "$lake" build "$@" 3>&- 4>&-`
 
 const DEFAULT_MAX_BUFFER = 256 * 1024 * 1024
 
@@ -214,19 +240,22 @@ export function callsOver(
   /** What stands in front of a build. Lake has no lock, and two builds of one workspace overwrite each other's files: one fails, or
    * removes the oracle that the other has just built (T-P6-422). So a build holds a lock on the folder of the workspace, where it
    * runs, and the next one waits; that time counts for its limit. The lock ends with the last process of the build, however it
-   * ends. It binds only builds that come through here. Where `flock` is missing or cannot take the lock (some network file systems
+   * ends. A build of what is built does not wait, and one that waits says for whom ({@link WAITING}). It binds only builds that come through here. Where `flock` is missing or cannot take the lock (some network file systems
    * refuse it, an older `flock` lacks an option), lake starts without one, as before. `--no-build` builds nothing and does not wait. */
-  const oneAtATime = (args: readonly string[], cwd: string): readonly string[] => {
+  const oneAtATime = (args: readonly string[], cwd: string, program: string): { readonly command: readonly [string, ...string[]]; readonly waits: boolean } => {
+    const plain = { command: [program, ...args], waits: false } as const
     const flock = host.platform === "linux" && args[0] === "build" && !args.includes("--no-build") ? findProgram("flock") : null
-    if (flock === null) return []
+    if (flock === null) return plain
     const { status } = spawnSyncWith(flock, ["--nonblock", "--conflict-exit-code", String(HELD), "--no-fork", ".", "true"], { cwd, encoding: "utf8" })
-    return status === 0 || status === HELD ? [flock, "--no-fork", "."] : []
+    if (status === HELD) return { command: ["/bin/sh", "-c", WAITING, "tsl-lean-waits", flock, String((statSync(cwd) as unknown as { readonly ino: number }).ino), program, ...args.slice(1)], waits: true }
+    return status === 0 ? { command: [flock, "--no-fork", ".", ...plain.command], waits: false } : plain
   }
   /** How a call is started: under the guard before lake's first instruction (T-P6-391). */
-  const starting = (args: readonly string[], cwd: string, program = lake.path): { readonly command: string; readonly args: readonly string[]; readonly fds: readonly number[] } => {
-    const [command, ...rest] = [...oneAtATime(args, cwd), program, ...args] as [string, ...string[]]
+  const starting = (args: readonly string[], cwd: string, program = lake.path): { readonly command: string; readonly args: readonly string[]; readonly fds: readonly (number | "ignore")[] } => {
+    const { command: [command, ...rest], waits } = oneAtATime(args, cwd, program)
     const guarded = guard.start(command, rest)
-    return guarded === null ? { command, args: rest, fds: [] } : { command: guarded.command, args: guarded.args, fds: guarded.fd === undefined ? [] : [guarded.fd] }
+    const fds = waits ? [guarded?.fd ?? "ignore", 2] as const : guarded?.fd === undefined ? [] : [guarded.fd]
+    return { command: guarded?.command ?? command, args: guarded?.args ?? rest, fds }
   }
   /** Why lake could not be started at all, from the system. A guarded start cannot tell: what stands in front of lake then
    * ends with 126 or 127 (`flock` with 69), as a lake that ran might, or was not started itself (no such `cwd`). So lake is started once

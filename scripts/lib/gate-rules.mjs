@@ -13,7 +13,9 @@
  * - `seconds`: how long its commands took on a busy machine, without the wait in the queue (2026-12-27). The order of the
  *   checks, nothing else.
  * - `within`: another check that contains this one, so it does not run beside it.
- * - `builds`: it starts Lean, so the libraries are built first (`lean-build`): no two of them then build at once.
+ * - `builds`: it starts Lean, so the libraries are built first (`lean-build`).
+ * - `compiles`: it builds what `lean-build` leaves out: `TsLean.Tests`, `EffectLean`, or whatever a changed step builds. Two builds of one
+ *   worktree wait for each other (T-P6-422), so these run one after the other. The others with `builds` find everything built and do not wait.
  * - `why`: the reason, with the red `main` that taught it.
  *
  * A pattern is a path. `*` stands for a part of one name, and a `/` at the end for everything in that folder.
@@ -244,7 +246,7 @@ export const CHECKS = [
     why: "The translator emits the loop examples as committed, the ones the library proves something about, and the corpus twice the same.",
   },
   {
-    name: "library", seconds: 530, builds: true, when: ["lean/", "packages/cli/src/lean/", "packages/drt/src/zones.ts", "packages/translate/test/fixtures/date-local-time/", "scripts/gen-lean-*", "scripts/grids/", "scripts/check-lean-axioms.mjs", "scripts/lib/lean-run.mjs"],
+    name: "library", seconds: 530, builds: true, compiles: true, when: ["lean/", "packages/cli/src/lean/", "packages/drt/src/zones.ts", "packages/translate/test/fixtures/date-local-time/", "scripts/gen-lean-*", "scripts/grids/", "scripts/check-lean-axioms.mjs", "scripts/lib/lean-run.mjs"],
     run: [steps("49-lean-grids", "51-lake-tslean-tests")],
     why: "The tests of the Lean library hold, and its tables are those Node gives.",
   },
@@ -290,7 +292,7 @@ export const CHECKS = [
     why: "The same for the scripts that start Lean: the reports of the first proofs, and the corpus of the first extractor.",
   },
   {
-    name: "first-proofs", seconds: 60, builds: true, when: ["proof/Proof/", "lean/EffectLean/", "lean/EffectLean.lean"], reads: CODE,
+    name: "first-proofs", seconds: 60, builds: true, compiles: true, when: ["proof/Proof/", "lean/EffectLean/", "lean/EffectLean.lean"], reads: CODE,
     run: [steps("contract:", "check:", "lake-build:")],
     why: "The proofs about what the first extractor emits, and the library they stand on. No other check runs them; the extractor and the programs have no rule and ask for everything.",
   },
@@ -349,7 +351,7 @@ export const CHECKS = [
     why: "The one test of the mutants of the DRT harness; the profile of every other run leaves it out (PROTOCOL §7, D-21).",
   },
   {
-    name: "changed-steps", seconds: 60, builds: true, when: ["scripts/check-steps/"], reads: CODE,
+    name: "changed-steps", seconds: 60, builds: true, compiles: true, when: ["scripts/check-steps/"], reads: CODE,
     run: ({ paths }) => {
       const names = paths.map((file) => /^scripts\/check-steps\/(\d\d-.+)\.mjs$/.exec(file)?.[1]).filter((name) => name !== undefined && name !== "68-test-time-budget" && existsSync(`scripts/check-steps/${name}.mjs`))
       return names.length === 0 ? [] : [steps(...names)]
