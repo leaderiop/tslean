@@ -323,7 +323,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       // the per-theorem failures are the axiom judgements (the replay taken as checked); the counts
       // are the judgements under the real replay.
       const judged = intro.theorems.map((t) => ({ t, byAxioms: judgeTheorem({ name: t.name, kernelChecked: true, axioms: t.axioms }), overall: judgeTheorem({ name: t.name, kernelChecked: intro.kernel.ok, axioms: t.axioms, ...(proofBuild?.wall === false ? { buildTrusted: true } : {}) }) }))
-      const at = (level: "PROVEN" | "CONDITIONAL" | "UNPROVEN"): number => judged.filter((j) => j.overall.level === level).length
+      const at = (level: ReturnType<typeof judgeTheorem>["level"]): number => judged.filter((j) => j.overall.level === level).length
       const kernelFailure = intro.kernel.ok ? [] : [{ message: `kernel replay failed, so no theorem is PROVEN: ${intro.kernel.error ?? "no result"}`, lean: null, theorem: null, ts: [] }]
       const failures = judged.flatMap((j) => (j.byAxioms.level === "UNPROVEN" ? [{ message: `UNPROVEN: ${j.byAxioms.reason}`, lean: null, theorem: j.t.name, ts: tsOf(j.t.about) }] : []))
       const missing = intro.decls.filter((d) => !d.present).map((d) => ({ message: `translated declaration ${d.lean} is not in the built environment`, lean: null, theorem: null, ts: [] }))

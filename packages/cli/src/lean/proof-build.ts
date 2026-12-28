@@ -98,7 +98,7 @@ export function proofBuild(workspace: string, { proofs, repository, generated, r
       const source = sourceOf(next)
       if (source === null) continue
       into.set(next, source.of)
-      open.push(...importsOf(readFileSync(source.file, "utf8")))
+      for (const name of importsOf(readFileSync(source.file, "utf8"))) open.push(name)
     }
     return into
   }
@@ -130,7 +130,7 @@ export function proofBuild(workspace: string, { proofs, repository, generated, r
     reads: packages.flatMap(({ dir, lakefile }) => [
       ...[...SETTINGS, ".lake"].map((name) => join(dir, name)),
       ...lakefile.libraries.flatMap(({ name, srcDir }) => {
-        const at = join(dir, srcDir, ...name.split("."))
+        const at = join(dir, srcDir, name.replaceAll(".", "/"))
         return [`${at}.lean`, at].filter((path) => mine.has(dir) || isOwn(join(dir, srcDir), path))
       }),
     ]).filter(exists),
