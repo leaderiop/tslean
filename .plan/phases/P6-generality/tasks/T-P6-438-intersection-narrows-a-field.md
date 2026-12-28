@@ -8,7 +8,7 @@ owner: obj-O5
 claimed_at: 2026-12-27T21:49Z
 size: M
 priority: normal
-depends_on: [T-P6-413, T-P6-426]
+depends_on: [T-P6-413]
 human_gate: null
 touches:
   - "packages/front/src/types/structural.ts"
@@ -27,6 +27,7 @@ touches:
   - "packages/translate/src/expr/spread-merge.ts"
   - "packages/translate/src/expr/spread-update.ts"
   - "packages/translate/test/recorded/**"
+  - "packages/translate/test/support/runs-as-node.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -75,3 +76,7 @@ In qadi 26 diagnostics follow from this and from `DenyingTrace`: `Decision`, `De
 
 ### 2026-12-28T01:03Z · obj-O5 · plan amendment (PROTOCOL §6.3)
 - `touches`: the spread of a record that a type predicate claims, and the recordings. An intersection that narrows a field makes the claim of three functions of `text-cast-to-a-tag` a checked one, and they ended in a model failure.
+
+### 2026-12-28T01:34Z · obj-O5 · plan amendment (PROTOCOL §6.3)
+- `touches`: the helper that runs functions as Node, which can now say where the model must fail.
+- `depends_on`: T-P6-426 is out. It was there for the order of the work alone: the branch stands on T-P6-413 without it, and no source file is changed by both.
