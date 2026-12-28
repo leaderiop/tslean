@@ -47,6 +47,11 @@ touches:
   - "spec/README.md"
   - "spec/components/013-tsl-report.md"
   - "vitest.config.ts"
+  - "tests/pipe-11-lean-run.test.ts"
+  - "tests/pipe-12-lean-scripts.test.ts"
+  - "tests/step-record.test.ts"
+  - "tests/suite-record.test.ts"
+  - "tests/support/reuse-repository.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -113,3 +118,14 @@ The introspection program begins with `import <proof library>`. One `macro_rules
 - Cost: the audit and introspection of the corpus take as long as before (one run each, 32 s and 33 s, on a loaded machine); marking the files 0.13 s, twice; one more start of `lake`.
 - Open: after landing 3 (T-P6-415, four doors of the Lean module) this needs a rebase.
 - Correction of the counts above: 19 files with 861 different tests on this branch (`tests/step-record.test.ts` ran twice and was counted twice); 44 files, not 46, on the older base.
+
+### 2026-12-28T06:44Z · obj-O2 · review
+- The repairs of both reviews are on `tsl/T-P6-465-on-landing-3`, head d381bdef3: landing 3 (6b3d04a2e), T-P6-454, T-P6-429 with its guards commit, then this task. Reviewer a23725fad9c9aea9e approved the code at 0845a557a; after it came 00bff9fa1 (a test helper) and d381bdef3 (one entry off the list below).
+- What a library says of its own constants no longer reaches the printer (`onlyBorneOut` in `packages/cli/src/lean/inspect.ts`). Kept: matchers that Lean makes again from their patterns; which type is a structure, with everything else about it taken from the kernel's constants; and, asked of the generated library only, which `casesOn` has fewer cases. Before: a structure registered again made the printer leave out a function or swap two fields.
+- Statements look different: a parent is always shown (`b.toA.x`), and so is a field with its default value. Three statements of the corpus report changed (`{ unit := () }`).
+- A statement too deep for Lean's printer has a text of its own; at c0563be51 it ended the introspection.
+- Tests: at c0563be51, 82 files, 3 red, repaired. At 0845a557a the 32 files that reach `verify`: 1178 of 1180, the 2 red repaired by 00bff9fa1. At d381bdef3: 7 files, 395 passed; guards, source-readers and static-steps of the gate green; spec checks ok.
+- Hand mutants: 40, 36 killed. The 4 that live: the mark without the inode in the real build (the change time finds it, and a unit row kills it); `collectAxioms` for `axiomsOf` (it falls back to the same walk, for the state it asks is the toolchain's); the place of declarations left off the list (rightly: Lean reads it from a copy the filter leaves alone, so it was taken off); a matcher made with less of what the module says (it could only be printed as a call).
+- Not run: `lean-scenarios --check`, the verify features and step 89 on this head, `pnpm check`, Stryker.
+- `lake` with no `lean` beside it: a plain elan installation does not lead there, for both are in one folder and links are followed; a wrapper script of one's own named `lake` does.
+- Next: the rebase after landing 3, the recordings and the digest made again there, then `git range-diff` by the reviewer. A name that holds `»` is T-P6-469.
