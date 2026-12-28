@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 193 |
-| `claimed` | 30 |
+| `todo` | 192 |
+| `claimed` | 31 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -959,7 +959,7 @@ Sizes: S = 454, M = 410, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-483](phases/P6-generality/tasks/T-P6-483-a-hanging-command-ends-red.md) | A command that hangs in a test holds the run for good: the blocking call has no limit, and the row's own limit cannot speak | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-484](phases/P6-generality/tasks/T-P6-484-the-parts-of-a-large-union.md) | Each read of a value of a large union fetches all members of the union again, and the generator of test values needs a stack as deep as a chain of records | front | S |  | T-P6-476 |  | `review` | obj-O7 |
 | [T-P6-485](phases/P6-generality/tasks/T-P6-485-questions-asked-again.md) | Half of the questions to the checker are asked again within one extraction | front | M |  | T-P6-481, T-P6-484 |  | `todo` | — |
-| [T-P6-486](phases/P6-generality/tasks/T-P6-486-no-call-without-a-limit-is-left.md) | 194 calls in 75 test files still start a command without a limit | process | M |  | T-P6-483 |  | `todo` | — |
+| [T-P6-486](phases/P6-generality/tasks/T-P6-486-no-call-without-a-limit-is-left.md) | 194 calls in 75 test files still start a command without a limit | process | M |  | T-P6-483 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-487](phases/P6-generality/tasks/T-P6-487-an-any-inside-a-callbacks-result.md) | An `any` inside the result of a callback is refused with a reason about a record | front | S |  | T-P6-334 |  | `todo` | — |
 | [T-P6-488](phases/P6-generality/tasks/T-P6-488-a-refused-type-takes-its-users.md) | A refused generic type on a ring leaves the other types of the ring in the program, which name it (`Unknown identifier Record_A__num`): Lean rejects the whole module | front | S | ★ | — |  | `claimed` | obj-O1-rev-262 |
 | [T-P6-489](phases/P6-generality/tasks/T-P6-489-what-a-template-hands-on.md) | A member read by a key nobody knows is handed on in a tagged template and on the left of `\|\|=` and `??=`, and the state it changes stays proven | front | S | ★ | — |  | `claimed` | obj-O6 |

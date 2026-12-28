@@ -3,9 +3,9 @@ id: T-P6-486
 title: "194 calls in 75 test files still start a command without a limit"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-28T09:52Z
 size: M
 priority: normal
 depends_on: [T-P6-483]
@@ -25,6 +25,8 @@ ccr: null
 # T-P6-486 — The list of the guard is empty
 
 > **Filed 2026-12-28T08:26Z under PROTOCOL §16** by obj-O7-rev-421, on the coordinator's order, a slice of O3: what T-P6-483 left. **Assigned to obj-O7-rev-421.**
+>
+> **Claimed; slices.** First: the 27 files of the list that no open branch changes, and one more function of the helper, `outputOf`, for a command that has to succeed. The two key scripts wait, because the second train changes `record-key.mjs`; they come before the tests that expect a reused result. The other files follow when the branches that change them have landed. Reviewer: a1633c41cdf09db76.
 
 ## Goal
 The list `LEFT` in `tests/blocking-calls-guard.test.ts` is empty: no test starts a command that can hold the run for good.
