@@ -55,6 +55,9 @@ The text can load the module and write `S`. Node reads 2, `read` is extracted wi
 - `Debugger.setScriptSource` replaces the body of a function on 22.22.0, where the change does not touch the top level of the module; 26.13.0 no longer has it.
 - A frozen object keeps its value. A built-in (`Math.max = …`) needs no inspector.
 
+## The price, measured 2026-12-28
+Against main 4dec48a3a: 0 of 703 programs changed (tempo and zod among them), and the census of qadi is the same file. Hardly any of them uses a module of Node. In our own `packages/cli` and `packages/drt` 25 of 260 extracted declarations are lost: 25 constants that no module exports, no function. The imports of `node:child_process` and `Worker` alone take them all; T-P6-521 has the count by form and wins them back under a named condition.
+
 ## Instructions
 1. The table, `packages/front/src/lower/node-modules.ts`, and the uses of it: an import, a re-export, `import()`, `require`, a member of `process`.
 2. A row for each form, run in Node where Node can show it.

@@ -67,6 +67,35 @@ A text that runs in the program needs no name to change more than state. On Node
 
 The modules of Node that run code are T-P6-522, which lands first.
 
+## Added by the coordinator, 2026-12-28 (after T-P6-522)
+9. **Code that nobody read** is also a JavaScript file behind a declaration that the project wrote (`x.d.mts`, `x.d.ts`, `declare module`). It stands in the same entry by its path. Node reads 2 and `read` is extracted on main today. Where the file can be found, its imports are read as text (`import`, `import()`, `require`, through further unread files): if it reaches a file of the project, the constants with state there are refused with the place; a name that is computed reaches everything. Where it cannot be found, the condition alone. Files that ts-lean reads (`allowJs`) are not meant. If this grows large it becomes a task of its own, and the condition names the case until then. Count by a search over the import lines: 6 of 669 folders of our programs, none with a JavaScript file at the place; two test files of qadi; none in the libraries.
+10. **A package is named by where its file lies**, as `resolveOrigin` does (T-P6-490), never by its having a `.d.ts`: one row with TypeScript source beside the one with a `.d.ts`, same entry.
+11. **The words shared with `a:keyed-reads`** (agreed with obj-O6): "a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook`".
+12. **`node:child_process` and `Worker` go under the condition**, printed in the report, and no longer refuse the state. `kill` of an object that is shown to come from `spawn`, `fork`, `exec` or `execFile`, and `terminate` of one from `new Worker(…)`, does not count; every other `kill` does.
+13. A key that nobody knows, read off the context of a test of `node:test` (rows `v2` and `v3` of the reviewer): T-P6-498 refuses it, and the join of the two tasks must keep that.
+
+**The number to win back.** T-P6-522 costs 25 of the 260 extracted declarations of our own `packages/cli` and `packages/drt` (main 4dec48a3a against its head 41934ee6c, 1125 declarations). All 25 are constants that no module exports, no function is among them.
+
+| what counts there | places |
+| --- | --- |
+| an import of `node:child_process` | 6 files |
+| `kill` of `process`, also under another name | 5 |
+| `globalThis as { process … }`, held in a constant | 4 |
+| `child.kill(…)` of a child process | 2 |
+| `process` handed on | 2 |
+| `process.on` and `removeListener` with a listener from elsewhere | 2 |
+| an import of `Worker` | 1 |
+| `fs`, `path` or another module handed on, `https.get(url)` | 0 |
+
+One place is enough to lose the state of the whole project, so the gain shows only when each form that is left is gone or stands under the condition. To measure it again, in a worktree with the head to measure:
+
+```sh
+mkdir packages/zz-price
+echo '{ "extends": "../../tsconfig.base.json", "include": ["../cli/src/**/*.ts", "../drt/src/**/*.ts", "../*/src/**/*.d.ts", "../*/test/**/*.d.ts"], "exclude": ["../*/test/fixtures/**"] }' > packages/zz-price/tsconfig.json
+node --input-type=module -e 'const { extractTypeValid } = await import(process.cwd() + "/packages/front/src/extract.ts"); const { outcomes } = await extractTypeValid("packages/zz-price/tsconfig.json", { repoRoot: process.cwd() }); const n = {}; for (const { status } of outcomes) n[status] = (n[status] ?? 0) + 1; console.log(n)'
+rm -r packages/zz-price
+```
+
 ## What the reviewer will attack (a868d9042a7000864)
 - The name as a path (`"constructor.constructor"`, `"a[constructor]"`), in a list, in an object (`{ path: "constructor" }`), through a `const`, a parameter or a default, in a template or a tag, joined from parts. Where the source cannot show the text, the condition has to carry it.
 - Uses of a package that are no direct call: a tag, a function handed on (`list.map(pkg.f)`), `extends pkg.Base`, `const { get } = pkg`, a re-export through a file of the project, `import()`, `require`.
