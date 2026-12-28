@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 190 |
-| `claimed` | 51 |
+| `claimed` | 50 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 8 |
+| `review` | 9 |
 | `done` | 704 |
 | `dropped` | 21 |
 | **total** | **989** |
@@ -902,7 +902,7 @@ Sizes: S = 440, M = 398, L = 151 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-426](phases/P6-generality/tasks/T-P6-426-operand-of-a-spread.md) | The operand of a spread in a list or in the arguments of a call has no place: a literal with an empty list there is refused TSL-E116, and the entries of a spread map TSL-E512 | front | M |  | T-P6-334, T-P6-396 |  | `claimed` | obj-O5 |
 | [T-P6-427](phases/P6-generality/tasks/T-P6-427-one-printer-for-node-and-lean.md) | Tests that compare Lean with Node print two different values as one word: null and undefined both `none`, NaN as a fraction, a throw as a model failure | translate | L | ★ | — |  | `claimed` | obj-O2 |
 | [T-P6-428](phases/P6-generality/tasks/T-P6-428-a-negative-control-names-its-error.md) | A negative control passes for any reason: about 148 tests ask only that Lean's exit code is not 0, which a missing module, a broken import or a wrong path gives too | process | M |  | T-P6-415 |  | `claimed` | obj-O2 |
-| [T-P6-429](phases/P6-generality/tasks/T-P6-429-where-the-model-stops.md) | `verify` marks each function as one that the model may stop, gives no reason, and prints nothing: `x / 2` at 0.5 has no answer in Lean and nobody is told | evidence | L | ★ | T-P6-411 |  | `claimed` | obj-O9 |
+| [T-P6-429](phases/P6-generality/tasks/T-P6-429-where-the-model-stops.md) | `verify` marks each function as one that the model may stop, gives no reason, and prints nothing: `x / 2` at 0.5 has no answer in Lean and nobody is told | evidence | L | ★ | T-P6-411 |  | `review` | obj-O9 |
 | [T-P6-430](phases/P6-generality/tasks/T-P6-430-thrown-dictionary-is-a-map.md) | A thrown `Record<string, V>` is a `Map` in Lean: `throw { a: 1 }` and `throw new Map([["a", 1]])` are proved to throw the same value | translate | S | ★ | — |  | `done` | obj-O1 |
 | [T-P6-431](phases/P6-generality/tasks/T-P6-431-the-recordings-are-checked-in-shares.md) | One test file makes all 425 recordings of the front end again, 150 to 344 s when it runs: the recordings are checked in shares, one file each | process | S |  | T-P6-418 |  | `done` | obj-O3-375 |
 | [T-P6-432](phases/P6-generality/tasks/T-P6-432-a-dictionary-with-a-prototype-of-its-own.md) | `d["x"]` of a dictionary from outside is proven `undefined` when `d` has no own key `x`, and Node reads it from the prototype of `Object.create({ x: 1 })`; no assumption says so | front | M | ★ | T-P6-421, T-P6-440 |  | `done` | obj-O9 |

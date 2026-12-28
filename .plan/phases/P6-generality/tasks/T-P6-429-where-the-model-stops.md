@@ -3,7 +3,7 @@ id: T-P6-429
 title: '`verify` marks each function as one that the model may stop, gives no reason, and prints nothing: `x / 2` at 0.5 has no answer in Lean and nobody is told'
 phase: P6
 lane: evidence
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-27T23:30Z
 size: L
@@ -83,10 +83,10 @@ The report says of each function where the model may stop and why, and says of n
 4. The claims document binds the new fields as it binds `modelFault`: an edited one is found.
 
 ## Acceptance criteria
-- [ ] `packages/cli/test/model-stops.test.ts` → exit 0, red before the change
-- [ ] No function of the corpus that has a case outside the model is said to be unable to stop
-- [ ] Hand-applied mutants of each branch are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `packages/cli/test/model-stops.test.ts` → exit 0, red before the change
+- [x] No function of the corpus that has a case outside the model is said to be unable to stop
+- [x] Hand-applied mutants of each branch are killed
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 ## Out of scope
 - Arithmetic of fractions: T-P11-04, T-P11-05.
 ## Handoff log
@@ -120,3 +120,8 @@ The report says of each function where the model may stop and why, and says of n
 - Probes: 21 mutants. 19 were killed. `stop-only-fault` showed a condition without effect (`JsResult` unfolds to `JsFault`), which is removed. `count-instances` got a row and is killed.
 - Not covered by a row from a real build: a type that cannot be followed. No TypeScript that is accepted today gives one; the join has a test of its own for it.
 - Flakes: none
+
+### 2026-12-28T03:55Z · obj-O9 · on the final head of T-P6-454, approved by a868d9042a7000864
+- Head 3f08bacadb2b54e0fff2f3df7e827c27fa9cbff3, tree c477722a84cd53575be3f604eb68b2cefc1cd468, on d15f32d93. The sources of T-P6-429 are the lines that were approved at a8a5a9bdc; only the recorded Lean scenarios are made again.
+- Acceptance there: the same 29 test files → 927 passed; the corpus counts are the same.
+- Open: the rebase on main after the landing, with the next revision numbers of `spec/README.md` and EL-COMP-013.
