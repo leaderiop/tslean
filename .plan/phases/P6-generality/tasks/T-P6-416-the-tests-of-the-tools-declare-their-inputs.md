@@ -11,16 +11,23 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - ".reports/tsl/ci/README.md"
+  - "scripts/lib/check-profile.mjs"
   - "scripts/lib/declared-inputs.mjs"
+  - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/test-record-trace.c"
   - "scripts/lib/test-record.mjs"
   - "scripts/lib/test-reuse.mjs"
   - "scripts/test-record.mjs"
   - "tests/declared-inputs.test.ts"
+  - "tests/drt-mutation-post-state.test.ts"
+  - "tests/drt-mutation-real-runs.test.ts"
   - "tests/gates-on-the-repository.test.ts"
   - "tests/hand-mutants-answers.test.ts"
   - "tests/hand-mutants-file.test.ts"
   - "tests/hand-mutants.test.ts"
+  - "tests/run-check.test.ts"
+  - "tests/support/drt-mutation-roots.ts"
   - "tests/support/hand-mutants-repository.ts"
   - "tests/test-record.test.ts"
   - "tests/test-reuse-answers.test.ts"
