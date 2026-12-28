@@ -270,10 +270,12 @@ process.exit(3)`, ["--require", old], { stops: true })
     ["nobody caught an error: with 1, and the error is said", `process.on("exit", () => { process.stdout.write("later") })\nthrow new Error("not caught")`, 1, "later", "Error: not caught"],
     ["one caught it: that error is not said", `process.on("uncaughtException", () => process.exit(6))\nprocess.on("exit", () => { process.stdout.write("later") })\nthrow new Error("caught")`, 6, "later", ""],
     ["an exit listener that was there first calls process.exit", `process.prependListener("exit", () => process.exit(8))\nprocess.exit(3)`, 8, "", ""],
+    ["nobody caught an error, and an exit listener throws another: the first is said, and the listeners after the second have no turn", `process.on("exit", () => { process.stdout.write("later"); throw new Error("second") })\nprocess.on("exit", () => { process.stdout.write("another") })\nthrow new Error("first")`, 1, "later", "Error: first"],
+    ["an exit listener takes back the exit code with process.exit(undefined)", `process.on("exit", () => process.exit(undefined))\nprocess.exit(3)`, 0, "", ""],
     ["an exit listener comes when nothing is left to do", `process.on("beforeExit", () => { process.on("exit", () => { process.stdout.write("later") }) })`, 0, "later", ""],
   ])("as in Node when %s (T-P6-559)", async (_, program, code, says, error) => {
     const { out, err, ...end } = await ends(program)
-    expect([end, out, /^Error: .*$/m.exec(err)?.[0] ?? ""]).toEqual([{ code, signal: null }, says, error])
+    expect([end, out, err.match(/^Error: .*$/gm)?.join() ?? ""]).toEqual([{ code, signal: null }, says, error])
   })
 
   it.concurrent("leaves its exit code in the file that was named, after every exit listener, and only when it cannot end with it", async () => {

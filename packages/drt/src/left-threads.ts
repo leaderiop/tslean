@@ -27,6 +27,8 @@ interface Host {
   on(event: "beforeExit", listener: () => void): unknown
   on(event: "uncaughtExceptionMonitor", listener: (failure: unknown) => void): unknown
   removeListener(event: "exit", listener: (code: number) => void): unknown
+  listenerCount(event: "uncaughtException"): number
+  hasUncaughtExceptionCaptureCallback(): boolean
   /** Node calls the exit listeners now, or has. */
   readonly _exiting?: boolean
   readonly exitCode?: number | string | null
@@ -44,8 +46,8 @@ const host = process as unknown as Host
 const left = new Map<string, Set<Left>>()
 let watching = false
 let exitCodeFile: string | null = null
-/** What nobody caught, while Node ends the process for it. */
-let crash: { readonly failure: unknown } | null = null
+/** What nobody caught, while the process ends for it. */
+let uncaught: { readonly failure: unknown } | null = null
 
 /** For a process that another one waits for: when it cannot end with its exit code, it writes the code to `file` first (one line, the last
  * thing it does). The file is there in no other case, so whoever finds it knows that the process had come to its end. Name it when the
@@ -184,38 +186,45 @@ function watch(): void {
   last()
   // When nothing is left to do: behind the listeners that another listener of this event adds (not behind one that it adds after a wait).
   host.on("beforeExit", () => queueMicrotask(last))
-  // As in Node, an exit listener that throws or that calls `process.exit` is the last one; Node's own way would then wait for the threads.
-  host.on("uncaughtExceptionMonitor", (failure) => {
-    crash = { failure }
-    if (host._exiting === true) return leave(1)
-    last()
-    // Node calls the exit listeners at once, or a listener has dealt with it.
-    queueMicrotask(() => { crash = null })
-  })
   const exit = host.exit
+  host.on("uncaughtExceptionMonitor", (failure) => {
+    // An exit listener that throws is the last one, as in Node. One of `uncaughtException` that would deal with it has no turn: the thread is left.
+    if (host._exiting === true) return left.size > 0 ? endWith(failure) : undefined
+    last()
+    if (left.size === 0 || host.listenerCount("uncaughtException") > 0 || host.hasUncaughtExceptionCaptureCallback()) return
+    // The process ends now. Node would pass over an exit listener that throws in silence, and with it over `leave`.
+    uncaught = { failure }
+    try {
+      exit(1)
+    } catch {
+      endWith(failure)
+    }
+  })
   host.exit = (...code) => {
-    if (host._exiting !== true) {
-      crash = null
-      last()
-    } else if (left.size > 0) end(Number(code[0] ?? host.exitCode ?? 0))
+    if (host._exiting !== true) last()
+    // `exit(undefined)` is not `exit()`: it takes back an exit code that was set.
+    else if (left.size > 0) end(Number((code.length > 0 ? code[0] : host.exitCode) ?? 0))
     return exit(...code)
   }
 }
 
+/** Says `failure`, as Node does when nobody caught it, and ends the process. */
+function endWith(failure: unknown): never {
+  try {
+    writeSync(2, `${failure instanceof Error ? failure.stack ?? failure.message : String(failure)}\n`)
+  } catch {
+    // nobody reads it
+  }
+  return end(Number(host.exitCode ?? 1))
+}
+
 /** The process exits, and would wait for the threads that are left. It becomes another program in their place, one that only gives the exit
  * code; where Node cannot do that (before 22.15, Windows) it ends itself, which is never a success, and says so, to the process that waits for it too
- * ({@link leaveExitCodeIn}). A runner must not be closed in an exit listener: a worker first remembered then comes too late for this. */
+ * ({@link leaveExitCodeIn}). A runner must not be closed in an exit listener: a worker first remembered then comes too late for this,
+ * and so does a listener of `uncaughtException` that throws: Node calls no exit listener after it, and waits for the thread. */
 function leave(code: number): void {
   if (left.size === 0) return
-  if (crash !== null) {
-    // Node says it after the exit listeners, and has no turn here.
-    const { failure } = crash
-    try {
-      writeSync(2, `${failure instanceof Error ? failure.stack ?? failure.message : String(failure)}\n`)
-    } catch {
-      // nobody reads it
-    }
-  }
+  if (uncaught !== null) endWith(uncaught.failure)
   end(Number(host.exitCode ?? code))
 }
 
