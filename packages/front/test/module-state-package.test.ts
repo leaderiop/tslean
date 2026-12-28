@@ -149,8 +149,8 @@ console.log(JSON.stringify([before, m.read()]))`)
 }
 
 describe("a constant handed to code nobody shows (T-P6-467)", () => {
-  it.each(FALSE)("is refused: %s", async (_title, source, files) => {
-    const dir = write({ "src/a.ts": source, ...((files ?? {}) as Readonly<Record<string, string>>) })
+  it.each(FALSE.map(([title, source, files]) => ({ title, source, files })))("is refused: $title", async ({ source, files }) => {
+    const dir = write({ "src/a.ts": source, ...files })
     const e = await extract(dir)
     expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["refused TSL-E244", "refused TSL-E217"])
     expect(inNode(dir)).toEqual([1, 2])
