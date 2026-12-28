@@ -1,5 +1,4 @@
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { execFileSync } from "node:child_process"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
@@ -8,6 +7,7 @@ import { validateReport } from "../src/commands/verify.ts"
 import { comparisonProblems, comparisonText, comparisonsOf } from "../src/node-comparison.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /* T-P6-469: what a PROVEN does not cover, and where the report says so. Every theorem below is true in Lean and PROVEN. One
  * `verify --project` run answers all the rows. */
@@ -286,7 +286,7 @@ beforeAll(async () => {
 const theorem = (name: string): Theorem => report.theorems.find((t) => t.name === `HidProofs.${name}`)!
 const id = (name: string): string => `v:access.ts#${name}`
 const inNode = (expression: string): unknown =>
-  JSON.parse(execFileSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", `import * as a from ${JSON.stringify(join(project, "access.ts"))}; console.log(JSON.stringify(${expression}))`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }))
+  JSON.parse(runCommand(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", `import * as a from ${JSON.stringify(join(project, "access.ts"))}; console.log(JSON.stringify(${expression}))`]).stdout)
 
 describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
   it("every theorem of the rows is PROVEN and the report is valid", () => {
