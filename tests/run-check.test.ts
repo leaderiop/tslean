@@ -65,7 +65,7 @@ describe("the listed set (the audit of T-P4-22)", () => {
   it("CI skips exactly step 68 and the six Stryker-launching test files; local skips nothing", () => {
     expect([...CI_SKIPPED_STEPS]).toEqual(["68-test-time-budget"])
     expect([...CI_EXCLUDED_TESTS]).toEqual([
-      "tests/drt-mutation-post-state.test.ts",
+      "tests/drt-mutation-real-runs.test.ts",
       "tests/mutation-enumerate.test.ts",
       "tests/mutation-incremental.test.ts",
       "tests/mutation-ledger.test.ts",
@@ -109,7 +109,9 @@ describe("the listed set (the audit of T-P4-22)", () => {
       (/node:child_process/.test(source) && /@stryker-mutator\/core\/bin\/stryker|["']stryker["'],\s*["']run["']/.test(source)) ||
       /\b(coldRun|seededRerun)\(/.test(source) ||
       /\benumerate\(\s*"/.test(source) ||
-      (/node:child_process/.test(source) && /scripts\/drt-mutation\.mjs/.test(source))
+      (/node:child_process/.test(source) && /scripts\/drt-mutation\.mjs/.test(source)) ||
+      // the one root of tests/support/drt-mutation-roots.ts on which a mutant can run
+      /\bheavyRoot\(/.test(source)
     const files = TEST_INCLUDE.flatMap((glob) => globSync(glob, { cwd: ROOT }))
       .filter((file) => !file.split(path.sep).includes("node_modules") && file !== "tests/run-check.test.ts")
       .sort()

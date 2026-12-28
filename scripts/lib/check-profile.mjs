@@ -48,8 +48,8 @@ export const CI_SKIPPED_STEPS = Object.freeze(["68-test-time-budget"])
  * whole file is excluded on CI and while mutation is deferred, its pure tests included; all of them run under `local`.
  */
 export const CI_EXCLUDED_TESTS = Object.freeze([
-  // the last three describes start scripts/drt-mutation.mjs, which builds the oracle once per DRT mutant
-  "tests/drt-mutation-post-state.test.ts",
+  // starts scripts/drt-mutation.mjs on real mutants, which builds the oracle once for each
+  "tests/drt-mutation-real-runs.test.ts",
   // enumerate() runs the enumeration worker (Stryker's planner) on packages/tsir
   "tests/mutation-enumerate.test.ts",
   // "real Stryker runs": starts @stryker-mutator/core's bin on a fixture repository

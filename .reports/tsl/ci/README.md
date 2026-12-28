@@ -27,7 +27,7 @@ The `ci` profile (`TSL_CHECK_PROFILE=ci`, set in `check.yml`; `GITHUB_ACTIONS=tr
 | check-step 65, mode unset | runs | the consistency check of `stryker.config.gate.mjs` and the equivalence register: no Stryker, seconds |
 | check-step 66 `66-mutation-attestation` | runs | reads and re-verifies `mutation-ledger` attestations, runs no mutant; a CI checkout has no local `mutation-ledger` branch, so it prints "no attestation" and passes |
 | check-step 67 `67-mutation-policy` | runs | evaluates the policy over the attestations, runs no mutant; on CI it prints "no attestation on mutation-ledger" for each package and passes |
-| `tests/drt-mutation-post-state.test.ts` | excluded | spawns `scripts/drt-mutation.mjs`, which builds the oracle once per DRT mutant |
+| `tests/drt-mutation-real-runs.test.ts` | excluded | spawns `scripts/drt-mutation.mjs`, which builds the oracle once per DRT mutant |
 | `tests/mutation-enumerate.test.ts` | excluded | `enumerate()` runs the enumeration worker (Stryker's planner) on `packages/tsir` |
 | `tests/mutation-incremental.test.ts` | excluded | "real Stryker runs" spawn `@stryker-mutator/core` on a fixture repository |
 | `tests/mutation-ledger.test.ts` | excluded | `coldRun` / `seededRerun` (Stryker) in `beforeAll` |

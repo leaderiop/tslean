@@ -441,6 +441,7 @@ export const SPAWNING_TESTS = [
   "tests/contract-command.test.ts",
   "tests/differential/for-of-head.differential.test.ts",
   "tests/drt-mutation-post-state.test.ts",
+  "tests/drt-mutation-real-runs.test.ts",
   "tests/drt-mutation-survivors.test.ts",
   "tests/drt-mutation-survivors-nightly-baseline.test.ts",
   "tests/drt-mutation-fresh.test.ts",

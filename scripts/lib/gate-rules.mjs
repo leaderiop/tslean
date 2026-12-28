@@ -235,8 +235,8 @@ export const CHECKS = [
     why: "The changed test files of tests/, and the tests that name a changed script or one that uses it. Under the list of known failures and with the records of the full check: a file that was green with every input it has now does not run.",
   },
   {
-    name: "drt-mutation", seconds: 170, builds: true, when: ["scripts/drt-mutation.mjs"], reads: ["packages/", "lean/", "tests/"],
-    run: [queued(["env", "TSL_CHECK_PROFILE=local", ...vitest("tests/drt-mutation-post-state.test.ts")])],
+    name: "drt-mutation", seconds: 170, builds: true, when: ["scripts/drt-mutation.mjs", "tests/drt-mutation-real-runs.test.ts", "tests/support/drt-mutation-roots.ts"], reads: ["packages/", "lean/", "tests/"],
+    run: [queued(["env", "TSL_CHECK_PROFILE=local", ...vitest("tests/drt-mutation-real-runs.test.ts")])],
     why: "The one test of the mutants of the DRT harness; the profile of every other run leaves it out (PROTOCOL §7, D-21).",
   },
   {
