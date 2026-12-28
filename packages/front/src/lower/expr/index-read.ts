@@ -1,4 +1,4 @@
-import { allFields, isUnknownType, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
+import { allFields, baseTypeOf, isUnknownType, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
 import type { Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { refuseDataClassMember } from "../../adapters/effect.ts"
 import { SyntaxKind } from "../../tsapi.ts"
@@ -14,6 +14,7 @@ import { LIBRARY_KEY, libConstByKey } from "./lib-const.ts"
 import { lowerExpr } from "./lower.ts"
 import { ctxSpan, deferredType, isDiagnostic, typeAt } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
+import { refuseAddedElementAt } from "./member-sources.ts"
 import { declaredElementType, placeReadType, unknownReadType } from "./narrowing.ts"
 import { declaredHolder, isTypeDiagnostic, optionalTypeofUnion, plainObjectReceiver, presentType, typeofUnionDeclOf } from "./type-facts.ts"
 import type { TypeofUnionDecl } from "./type-facts.ts"
@@ -44,6 +45,13 @@ function holdsText(ctx: LowerContext, type: TsirType): boolean {
   if (isTypeDiagnostic(type)) return false
   const members = typeofUnionDeclOf(ctx, type)?.members ?? [unaliased(type, declarations(ctx.types))]
   return members.some((member) => typeofTagOfMember(member, (id) => declarations(ctx.types).get(id)?.k === "enum") === "string")
+}
+
+/** An element read of a number, a bigint or a boolean, refused, located: only an index signature that the program or a package adds to
+ * `Number`, `BigInt` or `Boolean` types one, and the value has no elements (T-P6-561). */
+function refusePrimitiveElement(ctx: LowerContext, node: Node, obj: TsirExpr): Diagnostic | undefined {
+  if (isTypeDiagnostic(obj.type) || !["num", "bigint", "bool"].includes(baseTypeOf(presentType(ctx, obj.type), declarations(ctx.types)).k)) return undefined
+  return refuseExpr(ctx, "TSL-E214", node, "an element read of a number, a bigint or a boolean: only a declaration from outside the library types it, and the value has no elements")
 }
 
 /** The index of an element read of a value of the library: the number a string `key` is the text of, else the lowered key, which is
@@ -77,6 +85,10 @@ export function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
     if (typeof name !== "string") return name
     if (numberOfKey(name) === undefined) return lowerKeyedMember(ctx, node, arr, name)
   }
+  const addedElement = isLibraryValue ? refuseAddedElementAt(ctx, node, view.expression, view.argumentExpression) : undefined
+  if (addedElement !== undefined) return addedElement
+  const signature = refusePrimitiveElement(ctx, node, arr)
+  if (signature !== undefined) return signature
   const functionProperty = refuseFunctionProperty(ctx, node, arr, undefined)
   if (functionProperty !== undefined) return functionProperty
   const plainRead = refusePlainObjectRead(ctx, node, arr, undefined, view.questionDotToken !== undefined)

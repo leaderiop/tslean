@@ -7,7 +7,7 @@ import type { DiagnosticCode } from "../diagnostics.ts"
 import { declarations, exactPropertyName, mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { bindCarrierName, bindElementName, bindLocal, bug, elementNameType, freshSynthesizedLocal, isCarrierType, localOf, refuseExpr, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
-import { absentElementType, lowerExpr, lowerPatternElementRead, lowerPatternPropertyRead, patternReceiver, provenPresent, recordElementKey, refuseImplicitToString, withOwnParameters, type Lowered } from "./expr.ts"
+import { absentElementType, lowerExpr, lowerPatternElementRead, lowerPatternPropertyRead, patternReceiver, provenPresent, recordElementKey, refuseAddedElement, refuseImplicitToString, withOwnParameters, type Lowered } from "./expr.ts"
 import { staticPropertyKey } from "./literal-text.ts"
 import { assignedIdentifiers } from "../ownership/captures.ts"
 import { recordWrittenValue } from "./receiver-mutation.ts"
@@ -497,6 +497,8 @@ function bindPatternNames(ctx: LowerContext, pattern: Node, held: { readonly id:
     }
     const name = view.name
     const at = index++
+    const added = isArray ? refuseAddedElement(ctx, name, pattern, [String(at)]) : undefined
+    if (added !== undefined) return added
     const lowered = view.initializer !== undefined
       ? defaultedRead(ctx, { element, name, initializer: view.initializer }, read(), isArray ? at : patternKey(ctx, view.propertyName ?? name), out)
       : isArray

@@ -131,6 +131,34 @@ export function refuseAddedMember(ctx: LowerContext, node: Node, obj: TsirExpr, 
   return refuseExpr(ctx, "TSL-E214", node, `\`.${name}\` read of a member added to a type from outside the library or the package that declares the type: the value is made without it, and the model holds the type's own members alone`)
 }
 
+/** A read of an element of a value of the library, at a key which the checker types by a member that the program, or a package, adds
+ * (`xs[5]` after `interface ReadonlyArray<T> { 5: T }` merges with the library's, T-P6-561), refused, located: the value is made without
+ * it, so the read gives what is at that place, or `undefined`, whatever the added member claims. `receiver`: what is read, or the array
+ * pattern that takes it. `keys`: each key the read may have. */
+export function refuseAddedElement(ctx: LowerContext, node: Node, receiver: Node, keys: readonly string[]): Diagnostic | undefined {
+  if (keys.length === 0) return undefined
+  const { adapter } = ctx
+  const type = certain(() => adapter.typeAt(receiver))
+  const present = type === undefined ? undefined : certain(() => adapter.nonNullable(type))
+  if (present === undefined) return undefined
+  for (const key of keys) {
+    const member = certain(() => adapter.propertyNamed(present, key))
+    // Nothing declares the elements of a tuple, and the library declares the whole match of a `RegExpMatchArray`.
+    const paths = member === undefined ? [] : adapter.declarationPaths(member)
+    if (paths.length === 0 || paths.some(isEsLibraryPath)) continue
+    return refuseExpr(ctx, "TSL-E214", node, `the element at \`${key}\` is typed by a member that ${writerOf(ctx, paths[0]!)} adds to a type of the library: the value is made without it, and nothing says that it has an element there`)
+  }
+  return undefined
+}
+
+/** {@link refuseAddedElement} for `receiver[argument]`: the keys are those that the type of `argument` lists. */
+export function refuseAddedElementAt(ctx: LowerContext, node: Node, receiver: Node, argument: Node): Diagnostic | undefined {
+  const { adapter } = ctx
+  const type = certain(() => adapter.typeAt(argument))
+  const values = type === undefined ? [] : certain(() => adapter.unionParts(type)).map((part) => adapter.literalValue(part))
+  return refuseAddedElement(ctx, node, receiver, values.flatMap((value) => (typeof value === "number" || typeof value === "string" ? [String(value)] : [])))
+}
+
 /** A call of the library's function `name` that the checker types by a declaration of the program or of a package, refused, located
  * (T-P6-544). `interface ReadonlyMap<K, V> { get(k: K): V }` merges with the library's and adds an overload, which comes first: the call
  * has the type that this overload claims, and runs the library's function, which does not know of it. The other calls of the same
