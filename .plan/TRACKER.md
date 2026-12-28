@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 202 |
-| `claimed` | 29 |
+| `claimed` | 27 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 11 |
-| `done` | 766 |
+| `done` | 768 |
 | `dropped` | 24 |
 | **total** | **1047** |
 
@@ -982,14 +982,14 @@ Sizes: S = 469, M = 423, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-506](phases/P6-generality/tasks/T-P6-506-a-word-of-a-test-is-in-no-key.md) | The word that each command of a test gets is in no key of a recorded result | process | S |  | T-P6-486 |  | `done` | obj-O7-rev-421 |
 | [T-P6-507](phases/P6-generality/tasks/T-P6-507-fifteen-files-less-on-the-guards-list.md) | The 35 calls without a limit in the 15 listed test files that no open branch changes | process | S |  | T-P6-486 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-508](phases/P6-generality/tasks/T-P6-508-a-started-program-is-seen-whatever-starts-it.md) | main is red: a check that looks for started programs does not see the helper of the tests | process | S | ★ | T-P6-486 |  | `done` | obj-O7-rev-421 |
-| [T-P6-509](phases/P6-generality/tasks/T-P6-509-the-joint-gate-refuses-before-it-makes.md) | The joint gate says in seconds which branch cannot land, and makes no file twice for one tree | process | S |  | T-P6-443 |  | `claimed` | obj-O2 |
+| [T-P6-509](phases/P6-generality/tasks/T-P6-509-the-joint-gate-refuses-before-it-makes.md) | The joint gate says in seconds which branch cannot land, and makes no file twice for one tree | process | S |  | T-P6-443 |  | `done` | obj-O2 |
 | [T-P6-510](phases/P6-generality/tasks/T-P6-510-a-tree-is-ended-as-a-whole.md) | a process that starts while a run is being ended does not get away | process | S |  | T-P6-479 |  | `todo` | — |
 | [T-P6-511](phases/P6-generality/tasks/T-P6-511-a-list-handed-to-a-library-function.md) | A list that a constant hands to a library function comes back in qadi: `hydrationDropReasons` and `isHydrationDropReason`, by a change of the program or by a statement about the function | front | S |  | T-P6-467 |  | `todo` | — |
 | [T-P6-512](phases/P6-generality/tasks/T-P6-512-the-qadi-census-counts-small-projects.md) | the qadi census says that it counts each file as a project of its own, and the count of qadi as a whole is measured once | evidence | S |  | T-P6-498 |  | `todo` | — |
 | [T-P6-513](phases/P6-generality/tasks/T-P6-513-compiled-files-that-came-with-a-project.md) | A result rests only on compiled files that this run made: a project that ships them in the folder of the generated workspace proves `double 2 = 6` of `n * 2` | process | M | ★ | — |  | `claimed` | obj-O1 |
 | [T-P6-514](phases/P6-generality/tasks/T-P6-514-the-report-names-node.md) | the report says that the program is taken to run in Node | evidence | S |  | T-P6-490 |  | `todo` | — |
 | [T-P6-515](phases/P6-generality/tasks/T-P6-515-every-package-is-built-from-its-sources.md) | A run with `--lake-root` builds every package from its sources in a folder of its own: compiled files that lie in the folders of the user prove a false statement | process | L | ★ | T-P6-513 |  | `claimed` | obj-O1 |
-| [T-P6-516](phases/P6-generality/tasks/T-P6-516-the-check-is-green-on-the-runner.md) | CI is red in every run: Lake is started through GNU's `timeout`, the runner is Ubuntu 26.04 with another one, and the tests that came since then were never green there | process | S | ★ | — |  | `claimed` | obj-O3-a091 |
+| [T-P6-516](phases/P6-generality/tasks/T-P6-516-the-check-is-green-on-the-runner.md) | CI is red in every run: Lake is started through GNU's `timeout`, the runner is Ubuntu 26.04 with another one, and the tests that came since then were never green there | process | S | ★ | — |  | `done` | obj-O3-a091 |
 | [T-P6-517](phases/P6-generality/tasks/T-P6-517-a-store-of-built-packages.md) | What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, one entry for each package, written only behind the wall | process | M | ★ | T-P6-472, T-P6-515 |  | `todo` | — |
 | [T-P6-518](phases/P6-generality/tasks/T-P6-518-each-row-names-the-failure-of-the-model.md) | Each test row that expects a failure of the model names which one | translate | M |  | T-P6-503 |  | `todo` | — |
 | [T-P6-519](phases/P6-generality/tasks/T-P6-519-a-small-change-of-the-front-end.md) | One comment line in the front end costs a full check 6,176 processor seconds and 689 s | process | M | ★ | T-P6-493 |  | `claimed` | obj-O3-rev-409 |
