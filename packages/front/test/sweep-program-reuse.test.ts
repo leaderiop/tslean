@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join, resolve } from "node:path"
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { closeKeptChecker, counts, keptProcess, onKeptChecker, onKeptCheckerSync, shareChecker } from "./support/kept-checker.ts"
@@ -248,6 +248,8 @@ describe("which process a run gets", () => {
     afterAll(() => {
       left = keptProcess()
     })
+    // `shareChecker` asks before the tests, so before the `beforeEach` of this file: the daily check, which reuses nothing, would have it off here.
+    beforeAll(() => vi.stubEnv("TSL_TEST_FRESH", ""))
     shareChecker()
 
     it("opens every program in the kept process", () => {
