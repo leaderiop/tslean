@@ -28,7 +28,7 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     // Each can be reverted alone, by the range that is printed.
     const range = new RegExp(`${A} +git revert --no-edit ([0-9a-f]+)\\^\\.\\.([0-9a-f]+)`).exec(out)!
     git(made.primary, "revert", "--no-edit", `${range[1]}^..${range[2]}`)
-    expect(existsSync(path.join(made.primary, "a/one"))).toBe(false)
+    for (const file of ["a/one", "a/two"]) expect(existsSync(path.join(made.primary, file)), file).toBe(false)
     expect(existsSync(path.join(made.primary, "b/one"))).toBe(true)
     expect(existsSync(path.join(made.joint, ".git/worktrees/joint/tsl-gate/together.lock"))).toBe(false)
   })
@@ -175,10 +175,10 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     expect(made.landed().at(-1)).toBe(trackers(B))
   })
 
-  it("a repair that reaches main while the branches are judged waits for nobody, and what it affects is judged again", async () => {
+  it.each([true, false])("a repair that reaches main while the branches are judged waits for nobody, and what it affects is judged again; to land: %s", async (merge) => {
     const made = joint([a, b])
     writeFileSync(path.join(made.dir, "hold-b"), "")
-    const child = made.startTogether("--merge", ...all(a, b))
+    const child = made.startTogether(...(merge ? ["--merge"] : []), ...all(a, b))
     const ended = new Promise((resolve) => child.on("exit", resolve))
     await until(() => existsSync(path.join(made.dir, "ran.txt")) && readFileSync(path.join(made.dir, "ran.txt"), "utf8").includes("start b"))
     const lock = path.join(made.primary, ".git/tsl-main.lock")
@@ -189,8 +189,51 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     const ran = started(made.ran())
     expect(ran.filter((name) => name === "a")).toHaveLength(2)
     expect(ran.filter((name) => name === "b")).toHaveLength(1)
-    expect(git(made.primary, "log", "--reverse", "--format=%H", "main", "--not", `${theirs}^`).split("\n")[0]).toBe(theirs)
-    expect(made.landed().at(-1)).toBe(trackers(A, B))
+    expect(git(made.joint, "log", "--reverse", "--format=%H", "HEAD", "--not", `${theirs}^`).split("\n")[0], "they stand on it").toBe(theirs)
+    if (merge) expect(made.landed().at(-1)).toBe(trackers(A, B))
+    else expect(git(made.primary, "rev-parse", "main")).toBe(theirs)
+  })
+
+  it("the stress part of the front suite: red before the landing it takes its branch out, red after it main is red", () => {
+    const front: Branch = { task: A, commits: [{ "front/x": "1" }] }
+    // Four checks of a second in the queue: the stress part has ended before them.
+    const long: Branch = { task: B, commits: [{ "q/x": "1" }] }
+    const before = joint([front, long])
+    for (const file of ["first-is-enough", "red-stress"]) writeFileSync(path.join(before.dir, file), "")
+    writeFileSync(path.join(before.dir, "slow"), "")
+    const first = land(before, front, long)
+    expect(first.out).toMatch(new RegExp(`OUT +${A}[^\\n]*front-stress is red`))
+    expect(first.status).toBe(1)
+    expect(before.landed().at(-1)).toBe(trackers(B))
+
+    const after = joint([front, b])
+    for (const file of ["first-is-enough", "red-stress", "hold-stress"]) writeFileSync(path.join(after.dir, file), "")
+    const child = after.startTogether("--merge", ...all(front, b))
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    return until(() => after.landed().at(-1) === trackers(A, B)).then(async () => {
+      rmSync(path.join(after.dir, "hold-stress"))
+      expect(await ended, "it waits for its end, and says that main is red").toBe(1)
+    })
+  })
+
+  it("a second one in the same worktree is refused; ending the first ends its checks, and nothing lands", async () => {
+    const made = joint([a, b])
+    writeFileSync(path.join(made.dir, "hold-b"), "")
+    const child = made.startTogether("--merge", ...all(a, b))
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    const notes = path.join(made.dir, "ran.txt")
+    await until(() => existsSync(notes) && readFileSync(notes, "utf8").includes("start b"))
+    const head = git(made.joint, "rev-parse", "HEAD")
+    expect(made.together("--merge", ...all(a))).toEqual({ status: 3, out: expect.stringContaining("another one runs in this worktree") })
+    expect(git(made.joint, "rev-parse", "HEAD")).toBe(head)
+    child.kill("SIGTERM")
+    expect(await ended).not.toBe(0)
+    rmSync(path.join(made.dir, "hold-b"))
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    expect(made.ran()).not.toContain("end b")
+    expect(made.landed()).toEqual([""])
+    // It left its mark, which holds up nobody: its process is gone.
+    expect(land(made, a, b).status).toBe(0)
   })
 })
 
@@ -242,6 +285,13 @@ describe("the files that a command writes (T-P6-443)", { timeout: 180_000 }, () 
     expect(status).toBe(0)
     expect(readFileSync(path.join(made.primary, "made/list"), "utf8")).toBe("a 1\nb 1\nsum 2\n")
     expect(made.landed()).toEqual([`${A}: 1`, `${A}: done`, `${B}: 1`, `${B}: done`, `${B}: made again on top of ${A}: made/list`, `${C}: 1`, `${C}: done`, trackers(A, B, C)])
+  })
+
+  it("a command that fails once takes no branch out", () => {
+    const quiet: Branch = { task: B, commits: [{ "in/quiet": "1" }] }
+    const made = joint([quiet])
+    writeFileSync(path.join(made.dir, "make-fails-once"), "")
+    expect(land(made, quiet).status).toBe(0)
   })
 
   it("a file that is old on main already is nobody's: it stops", () => {

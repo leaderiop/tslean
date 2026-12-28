@@ -290,7 +290,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     const listed = (): string[] => gate("--list").out.split("\n").flatMap((line) => /^\w+ +([\w-]+): asked for/.exec(line)?.[1] ?? [])
     expect(listed()).toEqual(["slow-quick", "plan"])
     commit(work, { "vitest.config.ts": "export const SPAWNING_TESTS = [\n]\nexport default { threads: 1 }\n" })
-    expect(listed()).toEqual(["slow-quick", "plan", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "variables", "partial", "free", "front-suite"])
+    expect(listed()).toEqual(["slow-quick", "plan", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "variables", "partial", "free", "made", "front-suite"])
     expect(gate("--list").out).toContain("no rule knows vitest.config.ts: every check runs")
     expect(gate().status).toBe(0)
     expect(started(ran())).toContain("all-shared")
@@ -357,6 +357,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
   it("a gate that is ended ends its checks, leaves no result, and a second one beside it is refused", async () => {
     const { dir, gate, start, ran } = world()
     writeFileSync(path.join(dir, "slow"), "")
+    writeFileSync(path.join(dir, "hold-a"), "")
     const child = start()
     const notes = path.join(dir, "ran.txt")
     await until(() => existsSync(notes) && readFileSync(notes, "utf8").includes("start a\n"))

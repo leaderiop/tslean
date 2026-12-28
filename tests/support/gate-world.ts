@@ -85,8 +85,13 @@ if (process.argv[2] === "--write") for (const dir of [".plan", ".tasks"]) writeF
 `
 /** What a command writes: a line for each file of `in/` but `quiet`, and one that every change moves, as the digest of a report has. */
 const MAKE = `
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 const names = existsSync("in") ? readdirSync("in").sort() : []
+const once = process.env.GATE_NOTES + "/make-fails-once"
+if (existsSync(once)) {
+  rmSync(once)
+  throw new Error("this time only")
+}
 if (names.includes("breaks")) throw new Error("the generator fails")
 const text = names.filter((name) => name !== "quiet").map((name) => name + " " + readFileSync("in/" + name, "utf8") + "\\n").join("") + "sum " + names.length + "\\n"
 if (process.argv.includes("--check")) process.exit(readFileSync("made/list", "utf8") === text ? 0 : 1)

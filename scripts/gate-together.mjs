@@ -204,7 +204,8 @@ async function layer(entry, layers, values) {
   for (const maker of MAKERS) {
     const written = maker.writes.map(([pattern]) => pattern)
     if (!paths().some((file) => matchesAny([...maker.reads, ...written], file))) continue
-    const moved = await make(maker, head)
+    let moved = await make(maker, head)
+    if (moved?.failed) moved = await make(maker, head) // once more: a full machine takes no branch out
     if (moved === null) continue
     const seen = moved.failed ? false : moved.lines.length === 0 || entry.tasks.some((task) => values.moved.includes(`${task}:${moved.sum}`))
     if (!seen) await requireFreshOnMain(maker, main)
@@ -355,7 +356,8 @@ async function together(values) {
     if (layers.length === 1) break
     say(`${layers.slice(1).map(({ name }) => name).join(", ")} on main ${layers[0].head.slice(0, 9)}: ${layers.at(-1).head.slice(0, 9)}`)
     const code = await gate(...taskFlags(layers), ...(values["whole-front"] ? ["--whole-front"] : []))
-    if (code === 1) {
+    // The stress part of the front suite can be red already behind a green gate, and then nothing lands.
+    if (code === 1 || (code === 0 && redChecks().length > 0)) {
       await judgeRed(layers, out)
       continue
     }
