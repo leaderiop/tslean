@@ -61,3 +61,20 @@ A cache kept BETWEEN runs is decided against (OBJECTIVES, O3): it answered from 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T18:26Z · obj-O3-375 · claimed → review
+- **What lands:** the modules that several test files import are translated once for all runs alone of a check (`scripts/lib/shared-modules*.mjs`). A module that is changed while they are made sends each test file to a run without them. The log says why no record of a file counts.
+- **After the landing** all keys are new, so the first check reuses nothing.
+- **Comparison over all 1,048 files** on f265f66be, 1,037 against their old records; the machinery is the same bytes on the head after the rebase. No file is red in one way only. Three counts differ, each by a newer commit: `computed-key-of-a-class` 242 to 256 (b032dddef), `eq-audit` 53 to 54 (625a19762), `module-load-order` 138 to 139 (138cb46e5).
+- **207 files lack a path of their old list**, none for the shared modules:
+  - 180 only `timeout`: Lake starts without it since T-P6-516.
+  - 14 `proof/EffectLean`: on the list only where that library is built.
+  - 4 recordings that have new names; `verify` looked for `find` in 1 of 12 old runs.
+  - 4 names that change with each run or commit: `helper-ends`, `compare-outputs`, `with-main-lock`, `mutation-guard-census`.
+  - 4 `cat`, see the next point.
+- **`cat` is a race and stays one. This task does not repair it.** The watcher in `helper-watch.ts` starts it when a process ends while a helper is on its list. By a rule written before the runs it had to appear with the shared modules too. `analyze` and `verify-interrupt` had it in the first run. `drt-gate` had it in 0 of 3; a second round, written down before it ran, had it in its 7th run. In all 1 of 11 runs with the modules and 7 of 15 without: rarer, not prevented. `oracle-post-state` (4 of 12 old runs) was not repeated.
+- **`/status` on the list of `with-main-lock` and others:** a call that failed and read nothing. The key holds that the file is absent, so nothing is reused wrongly.
+- **Not compared:** `memory-scope` has no old record, `evaluate-decision` is a known failure. The nine files with a declared list cannot run alone on main since T-P6-464; T-P6-519 repairs that. With it, `load-flakes`, `test-reuse-answers` and `declared-inputs` ran alone, green, with no old path missing. The other six are to be run after the rebase over T-P6-519.
+- **Open, cause unknown:** six rows of `tests/test-reuse.test.ts` were red once on b684a1a35 (2026-12-28, 13:44:58 to 13:46:22) and never since. The line that names the reason stays in place.
+- **Not measured yet:** the processor seconds of a gate before and after. They wait for the quiet time.
+- **Green:** test-reuse 67, -commands 10, -during 18, -changes 21, -modules 15, -answers 1, test-record 175, load-flakes 38, on 71cc519d1, whose `scripts/` and `tests/` are the same bytes as here. The runner of GitHub: 248 of 248 (run 52318218622).
