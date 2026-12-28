@@ -128,3 +128,11 @@ The review of T-P6-465 found a definition of the name `False      »`, equal to 
 - Flakes: none
 - Deviations: no test was run by the reviewer on the rebased head. The other 34 test files that read an answer of Lean (1,607 passed on 5027ec8e0) were not run again after the rebase; the gate runs them. Four of the seven reasons for surviving mutants are argued, not proved; there the code that stays can only add an entry.
 - Next: the landing; then T-P6-473 is rebased on it.
+
+### 2026-12-28T16:28Z · obj-O1-rev-430 · done → done (head 5d6322367, on T-P6-513)
+- Did: read the rebased head. `git range-diff 01066c74f..684a75e92 e63855692..5d6322367` shows all ten commits as "=", against the resolution on T-P6-513 that the reviewer approved by reading.
+- Tree: 3d3a7082a03fa48a0f8bf7dc6a510c07de81a6c6
+- By the author, not repeated by the reviewer: the corpus report made again on this base has the verdict pass, 956 theorems, all PROVEN, 18 with `hides`, and no entry `b:compiled-before`; no generated file changed. tsc and source-rows are green. The 19 test files of the join passed on 684a75e92 (1,000 tests) and were not run on this head; the gate runs them. `pnpm check`: deferred to the sentinel (§9.2).
+- Known red on this head: `tests/vitest-projects.test.ts`, because `verify-shipped-build.test.ts` is not in `SPAWNING_TESTS`. The line belongs to T-P6-513.
+- Valid for one more move, onto the head of T-P6-513 that has this line: if the range-diff shows only "=" and that base differs from e63855692 only in that line and in plan files. Otherwise the head goes back to the reviewer.
+- Flakes: none
