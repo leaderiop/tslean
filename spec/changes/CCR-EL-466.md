@@ -3,7 +3,7 @@ date: 2026-12-27
 task: T-P6-395
 ---
 
-CCR-EL-466 — T-P6-395 (soundness; TSL-S2; EL-COMP-007 revision 1.64 §6): `JSON.stringify` of a value that may be an instance of a class with a `toJSON` is refused at whatever type the value is held, and a declared exact boundary assumes that there is none.
+CCR-EL-466 — T-P6-395 (soundness; TSL-S2; EL-COMP-007 revision 1.67 §6): `JSON.stringify` of a value that may be an instance of a class with a `toJSON` is refused at whatever type the value is held, and a declared exact boundary assumes that there is none.
 
 ## spec/components/007-ownership-tier1.md
 

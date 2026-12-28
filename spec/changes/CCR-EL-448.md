@@ -3,7 +3,7 @@ date: 2026-12-27
 task: T-P6-303
 ---
 
-CCR-EL-448 — T-P6-303 (soundness; TSL-S2; EL-COMP-013 revision 1.35 §3, EL-COMP-008 revision 1.136): a function that is given more arguments than its type shows was applied to those its type shows, so Lean proved that `[5, 5].map(g)` has two equal elements. A `const` keeps the parameters of its function, a rest list that a type hides is refused where the function is given more than the type shows, and what the program does not show is assumed to read no further argument.
+CCR-EL-448 — T-P6-303 (soundness; TSL-S2; EL-COMP-013 revision 1.38 §3, EL-COMP-008 revision 1.138): a function that is given more arguments than its type shows was applied to those its type shows, so Lean proved that `[5, 5].map(g)` has two equal elements. A `const` keeps the parameters of its function, a rest list that a type hides is refused where the function is given more than the type shows, and what the program does not show is assumed to read no further argument.
 
 ## spec/components/008-tsl-diagnostics.md
 
