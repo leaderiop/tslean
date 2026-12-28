@@ -16,6 +16,8 @@ touches:
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/**"
   - "docs/cli.md"
+  - "scripts/check-lean-seam.mjs"
+  - "vitest.config.ts"
   - "spec/changes/CCR-EL-512.md"
   - "spec/components/013-tsl-report.md"
 kpis: [TSL-S2]
@@ -67,7 +69,40 @@ From T-P6-513 on `verify --project` removes what an earlier run compiled in the 
 - [ ] The time of a first and of a second run, before and after, on the library that T-P6-515 measured
 - [ ] tempo and qadi with `--project`: the second run meets the goal in both times, the first is not slower; three measurements each, before and after, at the same load
 - [ ] Rows with `--project`: a changed source, a changed option, another TsLean and a changed import each give a new build; a compiled file in the workspace of the project, with a trace that fits, is not used
+- [ ] Rows for the entry (the coordinator, 2026-12-28): a changed dependency, a changed or broken entry, two runs at once, a run stopped in the middle; each gives a build or a right use, never a wrong one
+- [ ] A row: the build of a package sees nothing that its key does not cover, another package of the same run and its own real path included
+- [ ] Rows: a run that trusts foreign code without a wall writes no entry and empties the store; a run beside it takes nothing from it
+- [ ] A row: the store stays under its bound, and the entry used longest ago goes first
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T22:02Z · obj-O1 · the design, for a reading before any code
+Built on T-P6-472. Status stays `todo` until that is done. a23725fad9c9aea9e or a868d9042a7000864 reads this first.
+
+**One rule: a build can see exactly what its key covers.** Then the same key means the same build, and an entry cannot carry what a package saw in another project.
+
+1. **Each package is built alone.** Behind the wall it is a workspace of its own and sees its own sources and those packages that it requires, directly or not, with their compiled files. Today (T-P6-472) it sees every package of the run: the code of one that is required could read the program that requires it, and its entry would then hold something that its key does not say.
+2. **At one fixed place.** The packages are mounted at `/w/<name>`, the same for every project, with the lakefile and the manifest that we write for that place. The real path is then nothing that a build can see. In messages Lake keeps paths from the folder of the package (`P.lean:3:8`), and these need no translation; absolute ones are in the command of the trace and in `setup.json`, which we never print.
+3. **The generated library is built behind the wall too**, where there is one, so its entry is written like any other. The modules of TsLean are ours and are built outside before, as today.
+4. **The key** is SHA-256 over one text with a fixed form: the version of this form and of the rules of the wall; the version and commit of Lean; operating system and processor; the lakefile that we write (names, `srcDir`, options); the targets; path and SHA-256 of every file that the build can read of the package; and the key of each package that it requires. For TsLean the last is the content of its sources and lakefile. No date, no real path, no name of a project.
+5. **An entry** is a folder with that key as its name: the `.lake/build` of the package and a list of all its files with their SHA-256.
+   - **Written** by `verify`, after the build has ended with exit 0 and all its processes are gone, and only when the wall held. Regular files and folders only; a link or anything else in the build folder means no entry. It is made beside its place under a name of this run and gets there in one step (rename). When another run was first, ours is dropped.
+   - **Read** by copying it into the folder of the run, and hashing the copy, not the original. A file too many, too few or with another hash, or a list that cannot be read: the copy is thrown away, the entry is removed, and the package is built.
+   - **Then Lake runs as always**, behind the wall. It holds the traces against the sources and builds what does not fit. So a fault in our key costs a build at most as long as Lake's trace sees the difference. This call costs 0.14 s.
+6. **The place** is `.cache/ts-lean/builds` in the home folder that the system names for the user (`os.userInfo()`), not the one in `HOME`; no variable and no setting moves it. Folders are made with mode 700. A link there, a folder of another user or no right to write: no store, and the run builds as today.
+7. **A run that trusts foreign code without a wall** leaves the same mark in the store as in the library (T-P6-472): nobody uses the store until it has ended, and it is emptied then, or by the next run after a kill. A run that took something from it before looks again at its end and claims nothing if such a run came between. No wall at all: neither read nor written.
+8. **The bound** is 1 GiB. Before an entry is written the ones used longest ago go; a use sets the time of the entry. What a stopped run left under its own name goes when its process is gone.
+
+**Measured** (tempo with `TempoProofs`, load 25): the generated library has 624 files and 15 MB, the proofs 16 files and 9 MB. Hashing both takes 0.02 s, copying them 0.07 s, a Lake call with nothing to do 0.14 s for each. Tried with Lake 4.34.0: a copied build folder is taken at another path, and its warnings are said again (`Replayed`); two builds at one fixed path are equal byte for byte, traces and `setup.json` included.
+
+**What stays open**
+- `/usr` is readable behind the wall and not in the key: code that asks the system for something gets the answer of the first run. So does code that asks for the time or for a random number.
+- A toolchain changed by hand under the same version is not seen; Lake does not see it today either.
+- The code of a package can write what it likes into its own entry. It can do that in a first run today, and the audit and the replay read the compiled files in every run, from the store or not.
+- A program of the user outside every wall can write into the store and make a list that fits. It can do the same to the library and to ts-lean itself.
+
+**Questions for the reader**
+- Is there anything besides `/usr`, time and chance that a build can see and the key does not cover?
+- Point 5: is it right that Lake has the last word after a hit, or do you see a way in which its trace lets an entry of one package change what another one means?
