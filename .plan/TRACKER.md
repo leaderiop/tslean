@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 203 |
-| `claimed` | 28 |
+| `todo` | 202 |
+| `claimed` | 29 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -988,7 +988,7 @@ Sizes: S = 469, M = 423, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-512](phases/P6-generality/tasks/T-P6-512-the-qadi-census-counts-small-projects.md) | the qadi census says that it counts each file as a project of its own, and the count of qadi as a whole is measured once | evidence | S |  | T-P6-498 |  | `todo` | — |
 | [T-P6-513](phases/P6-generality/tasks/T-P6-513-compiled-files-that-came-with-a-project.md) | A result rests only on compiled files that this run made: a project that ships them in the folder of the generated workspace proves `double 2 = 6` of `n * 2` | process | M | ★ | — |  | `claimed` | obj-O1 |
 | [T-P6-514](phases/P6-generality/tasks/T-P6-514-the-report-names-node.md) | the report says that the program is taken to run in Node | evidence | S |  | T-P6-490 |  | `todo` | — |
-| [T-P6-515](phases/P6-generality/tasks/T-P6-515-every-package-is-built-from-its-sources.md) | A run with `--lake-root` builds every package from its sources in a folder of its own: compiled files that lie in the folders of the user prove a false statement | process | L | ★ | T-P6-513 |  | `todo` | — |
+| [T-P6-515](phases/P6-generality/tasks/T-P6-515-every-package-is-built-from-its-sources.md) | A run with `--lake-root` builds every package from its sources in a folder of its own: compiled files that lie in the folders of the user prove a false statement | process | L | ★ | T-P6-513 |  | `claimed` | obj-O1 |
 | [T-P6-516](phases/P6-generality/tasks/T-P6-516-the-check-is-green-on-the-runner.md) | CI is red in every run: Lake is started through GNU's `timeout`, the runner is Ubuntu 26.04 with another one, and the tests that came since then were never green there | process | S | ★ | — |  | `claimed` | obj-O3-a091 |
 | [T-P6-517](phases/P6-generality/tasks/T-P6-517-a-store-of-built-packages.md) | What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, one entry for each package, written only behind the wall | process | M | ★ | T-P6-472, T-P6-515 |  | `todo` | — |
 | [T-P6-518](phases/P6-generality/tasks/T-P6-518-each-row-names-the-failure-of-the-model.md) | Each test row that expects a failure of the model names which one | translate | M |  | T-P6-503 |  | `todo` | — |

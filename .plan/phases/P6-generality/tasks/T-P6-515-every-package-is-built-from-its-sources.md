@@ -3,19 +3,35 @@ id: T-P6-515
 title: 'A run with `--lake-root` builds every package from its sources in a folder of its own: compiled files that lie in the folders of the user prove a false statement'
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-28T15:34Z
 size: L
 priority: critical-path
 depends_on: [T-P6-513]
 human_gate: null
 touches:
-  - "packages/cli/src/lean/**"
+  - "packages/cli/src/lean/adapter.ts"
+  - "packages/cli/src/lean/audit.ts"
+  - "packages/cli/src/lean/index.ts"
+  - "packages/cli/src/lean/introspect.ts"
+  - "packages/cli/src/lean/judge.ts"
+  - "packages/cli/src/lean/kernel-audit.ts"
+  - "packages/cli/src/lean/lakefile.ts"
+  - "packages/cli/src/lean/package-copy.ts"
+  - "packages/cli/src/lean/source-scan.ts"
+  - "packages/cli/src/lean/toolchain.ts"
+  - "packages/cli/src/lean/workspace.ts"
+  - "packages/cli/src/claims.ts"
+  - "packages/cli/src/node-cli.d.ts"
   - "packages/cli/src/pipeline/target.ts"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/src/commands/verify.ts"
-  - "packages/cli/test/**"
+  - "packages/cli/test/claims.test.ts"
+  - "packages/cli/test/package-copy.test.ts"
+  - "packages/cli/test/pipeline.test.ts"
+  - "packages/cli/test/verify-shipped-build.test.ts"
+  - "packages/cli/test/verify.test.ts"
   - "docs/cli.md"
   - "docs/getting-started.md"
   - "spec/changes/CCR-EL-511.md"
