@@ -52,6 +52,7 @@ Cases:
 - T-P6-451 — A record field named `l` is taken for the left operand of `??`: `{ ...x, l: null }` at `l?: string` is proven `undefined`, and Node has `null`
 - T-P6-442 — Two types that differ only in `Record<string, V>` against `Map<string, V>` give one instance of a generic, and `has(un(m()))` is proved true where Node gives false
 - T-P6-468 — One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero`
+- T-P6-533 — A program changes a class that Node provides without an import (`TextDecoder.prototype.decode`, `href` of `URL.prototype`), Node then loads other code, and the reader is extracted (after T-P6-490)
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `export const T: readonly [number, number] = [1, 1]` has an entry `a:unwritten.T.1` it does not need (T-P6-302): the TSIR records `readonly: false` for every tuple (EL-COMP-005), so each counts as one that can be written. Not false, one assumption too many.
