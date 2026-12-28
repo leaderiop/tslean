@@ -4,6 +4,10 @@ import { join, resolve } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { assertTypeValid, extractProgram, extractTypeValid, ProjectErrors } from "../src/index.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-PIPE-07 (C07.11, D-07): `extractProgram` lowers a project whatever its diagnostics are; `extractTypeValid` is the
  * door that refuses an ill-typed project (ADR-EL-006, INV-EL-010: `TSL-E001` for an error-category TypeScript
@@ -20,7 +24,7 @@ const STRICT = { target: "esnext", strict: true, noUncheckedIndexedAccess: true,
 function project(source: string, compilerOptions: Record<string, unknown> = STRICT): string {
   const directory = mkdtempSync(join(tmpdir(), "tsl-extract-type-valid-"))
   tempDirectories.push(directory)
-  writeFileSync(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions, include: ["./**/*.ts"] }))
+  writeFileSync(join(directory, "tsconfig.json"), programConfig({ compilerOptions, include: ["./**/*.ts"] }))
   writeFileSync(join(directory, "index.ts"), source)
   return directory
 }

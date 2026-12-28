@@ -5,6 +5,10 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import type { TsirFunction, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import { memoInTests, type Extraction } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-93: the implementation of an overload set may have parameters with default values or binding patterns and an inferred
  * result, as any other function may: its types are read from the signature it writes itself, never from an overload's. The
@@ -22,7 +26,7 @@ afterAll(() => {
 function project(files: Readonly<Record<string, readonly string[]>>): Promise<Extraction> {
   const dir = mkdtempSync(join(tmpdir(), "tsl-overload-impl-"))
   scratch.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", lib: ["es2022"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }, include: ["src"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ES2022", lib: ["es2022"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }, include: ["src"] }))
   mkdirSync(join(dir, "src"))
   for (const [name, lines] of Object.entries(files)) writeFileSync(join(dir, "src", name), [...lines, ""].join("\n"))
   return extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })

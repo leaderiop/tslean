@@ -7,6 +7,10 @@ import { walkStmts } from "@ts-lean/tsir"
 import { ERROR_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { extractTypeValid } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /* T-P6-06: class heritage. A class that extends an admitted program class is the record of its base's fields then its
  * own, and its methods are its own plus every base method it does not override (the base's body over the subclass's
@@ -152,7 +156,7 @@ describe("every other `extends` is refused TSL-E121 at its heritage clause, and 
     writeFileSync(join(dir, "node_modules/base-pkg/index.ts"), "export class PackageBase {\n  readonly id!: number\n}\n")
     writeFileSync(join(dir, "input.ts"), 'import { PackageBase } from "base-pkg"\n\nexport class FromPackage extends PackageBase {}\n')
     const options = JSON.parse(readFileSync(join(REPO, DIR, "tsconfig.json"), "utf8")) as { compilerOptions: object }
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: options.compilerOptions, files: ["input.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: options.compilerOptions, files: ["input.ts"] }))
     const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
     expect(outcomes.find((o) => o.decl === "t:input.ts#FromPackage")).toMatchObject({ status: "refused", codes: ["TSL-E121"] })
     expect(program.diagnostics.find((d) => d.code === "TSL-E121")?.message).toContain("class FromPackage has heritage — its base PackageBase is not a class of the program")

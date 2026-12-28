@@ -4,6 +4,10 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-FLOW-17 (C01.13, D-02): `g?.(x)` at the interface of the lowering. TSIR has no optional-call marker, so the front
  * lowers it to the node the model already has for the same program, `g === <absent> ? undefined : g(x)`: a `cond`
@@ -26,7 +30,7 @@ interface Extracted {
 async function extractSource(source: string): Promise<Extracted> {
   const dir = mkdtempSync(join(tmpdir(), "tslean-optional-call-"))
   dirs.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./**/*.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./**/*.ts"] }))
   writeFileSync(join(dir, "index.ts"), source)
   const typeErrors: string[] = []
   const { program, outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir, onLoaded: (project) => typeErrors.push(...project.errors.map((e) => `${e.code}: ${e.message}`)) })

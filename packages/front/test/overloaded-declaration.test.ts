@@ -5,6 +5,7 @@ import { join, resolve } from "node:path"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /* T-CHK-46 (C09.49, D-09): an overloaded function DECLARATION (its call signatures, then the implementation) is ONE
  * declaration: one id, one outcome row, one located refusal naming the overload set. Before, every signature was lowered as
@@ -31,7 +32,7 @@ function tempDir(prefix: string): string {
 
 function project(files: Readonly<Record<string, string>>): string {
   const dir = tempDir("tsl-overload-project-")
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true }, include: ["src"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ES2022", strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true }, include: ["src"] }))
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(join(dir, name, ".."), { recursive: true })
     writeFileSync(join(dir, name), text)

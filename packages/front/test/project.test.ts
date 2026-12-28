@@ -10,6 +10,7 @@ import {
   type SourceFile,
   type TypeScriptDiagnostic,
 } from "../src/tsapi.ts"
+import { programConfig } from "./support/program-config.ts"
 
 const tempDirectories: Array<string> = []
 
@@ -35,7 +36,7 @@ function temporaryProject(source: string, compilerOptions: Readonly<Record<strin
   const tsconfig = `${repoRoot}/tsconfig.json`
   writeFileSync(
     tsconfig,
-    `${JSON.stringify({ compilerOptions, files: ["src/input.ts"] }, null, 2)}\n`,
+    `${programConfig({ compilerOptions, files: ["src/input.ts"] })}\n`,
     "utf8",
   )
   return { repoRoot, tsconfig }

@@ -6,6 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { extractProgram, type ExtractResult } from "../src/extract.ts"
 import { PROTOTYPE_PREFIX } from "../src/no-prototype.ts"
 import * as input from "./fixtures/kept-functions/input.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-440 (EL-COMP-007 §10): a function handed to a built-in counts as kept, and as called from anywhere, unless the catalogue says
  * that the built-in only calls it (`facts.onlyCalls`). `fs.push(() => Object.groupBy(xs, k))` was taken for a callback of that `push`, and

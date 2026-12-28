@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { decodeTsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P0-72: `ts-lean extract` crashed (an uncaught SchemaError at `externals[0].params[0].model`) when an admitted
  * `Object.keys` took a declared record. The resolved signature is `keys(o: {})`; the type mapper turned the anonymous,
@@ -24,7 +25,7 @@ async function extractSource(source: string): Promise<Awaited<ReturnType<typeof 
   mkdirSync(join(root, ".tmp"), { recursive: true })
   const dir = mkdtempSync(join(root, ".tmp", "tsl-lib-anon-param-"))
   try {
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: COMPILER_OPTIONS, files: ["input.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: COMPILER_OPTIONS, files: ["input.ts"] }))
     writeFileSync(join(dir, "input.ts"), source)
     return await extractProgram(join(dir, "tsconfig.json").slice(root.length + 1), { repoRoot: root })
   } finally {

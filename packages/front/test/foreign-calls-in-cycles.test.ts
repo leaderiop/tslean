@@ -6,6 +6,10 @@ import type { TsirFunction, TsirProgram } from "@ts-lean/tsir"
 import { EFFECT_APPLICATIONS } from "../src/adapters/effect.ts"
 import { extractProgram } from "../src/extract.ts"
 import { foreignWriteAssumptions } from "../src/foreign-writes.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-302: whether a function of the program runs code the program does not show, and whether it keeps a function it is given, is found
  * once for each function (EL-COMP-007 §9). An answer found while a caller was still open would hide what the caller reaches; the time
@@ -17,7 +21,7 @@ afterAll(() => {
 async function programOf(files: Readonly<Record<string, string>>): Promise<TsirProgram> {
   const dir = mkdtempSync(join(tmpdir(), "tslean-foreign-"))
   dirs.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, `${name}.ts`), text)
   const { program, outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
   expect(outcomes.filter((o) => o.status === "refused")).toEqual([])

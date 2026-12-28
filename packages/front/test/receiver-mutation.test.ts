@@ -10,6 +10,7 @@ import { localSourceName } from "../src/lower/context.ts"
 import { extractProgram } from "../src/extract.ts"
 import { extractCached, memoInTests, type Extraction } from "./support/extract-cache.ts"
 import { exprPositions, lit, meta, stmtPositions } from "../../tsir/test/support/positions.ts"
+import { programConfig } from "./support/program-config.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -657,7 +658,7 @@ describe("T-OUT-09 a numbered local is named by its source name", () => {
   it("names a shadowing bare-block local of a source program by its source name", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tslean-receiver-mutation-"))
     try {
-      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
+      writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
       writeFileSync(
         join(dir, "index.ts"),
         "export function shadowPush(): number {\n  const x: number[] = []\n  {\n    const x: number[] = [1]\n    const y = x\n    x.push(2)\n    return y.length\n  }\n}\n",

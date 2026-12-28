@@ -4,6 +4,10 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import type { Extraction } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-120: a class merged with an interface of its name has the record of both, and `new` builds the fields of the class
  * body only. A constructor that would return a record without a required field, or without an optional method that the
@@ -17,7 +21,7 @@ afterAll(() => {
 function project(lines: readonly string[]): Promise<Extraction> {
   const dir = mkdtempSync(join(tmpdir(), "tsl-merged-ctor-"))
   scratch.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", lib: ["es2022"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["src"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ES2022", lib: ["es2022"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["src"] }))
   mkdirSync(join(dir, "src"))
   writeFileSync(join(dir, "src", "a.ts"), [...lines, ""].join("\n"))
   return extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })

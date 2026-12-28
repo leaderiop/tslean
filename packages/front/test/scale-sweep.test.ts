@@ -9,6 +9,7 @@ import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
 import { extractProgram } from "../src/extract.ts"
 import { MAX_SYNTAX_DEPTH } from "../src/nesting.ts"
 import type { Node } from "../src/tsapi.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-CHK-16 (C09.14, C09.22): a size and shape sweep of the front. `extractProgram` and the flow walk under it return a
  * result or a located refusal on every input below, never a `RangeError: Maximum call stack size exceeded` and never a
@@ -61,7 +62,7 @@ const threadCpu = (): number => {
 async function run(source: string): Promise<Run> {
   const dir = mkdtempSync(join(tmpdir(), "tslean-scale-"))
   dirs.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./**/*.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./**/*.ts"] }))
   writeFileSync(join(dir, "index.ts"), source)
   const typeErrors: string[] = []
   const started = Date.now()
@@ -463,7 +464,7 @@ describe("the bound: the deepest source below it is read, the first one past it 
   it("the refusal names the first file and counts the others", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tslean-scale-"))
     dirs.push(dir)
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./**/*.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./**/*.ts"] }))
     for (const name of ["a", "b", "c"]) writeFileSync(join(dir, `${name}.ts`), shapes[0]!.source(MAX_SYNTAX_DEPTH))
     const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
     expect(program.diagnostics).toHaveLength(1)

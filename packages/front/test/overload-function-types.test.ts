@@ -5,6 +5,10 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import type { TsirFunction } from "@ts-lean/tsir"
 import { extractProgram, extractTypeValid } from "../src/extract.ts"
 import { memoInTests, type Extraction } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-98: a function type literal written in each signature of an overload set is one type when it states the same each time
  * (tempo's `format`: `partFilter?: (part: Part) => boolean`), although the checker makes it a new type at each place. The rule
@@ -18,7 +22,7 @@ afterAll(() => {
 function project(lines: readonly string[], extract: typeof extractTypeValid = extractTypeValid): Promise<Extraction> {
   const dir = mkdtempSync(join(tmpdir(), "tsl-overload-fn-types-"))
   scratch.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", lib: ["es2022"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["src"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ES2022", lib: ["es2022"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["src"] }))
   mkdirSync(join(dir, "src"))
   writeFileSync(join(dir, "src/a.ts"), [...lines, ""].join("\n"))
   return extract(join(dir, "tsconfig.json"), { repoRoot: dir })

@@ -19,9 +19,13 @@ import { afterEach, describe, expect, it } from "vitest"
 import type { Diagnostic, TsirFunction, TsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { scanSpecAnnotations, sweepStaleSpecDirs } from "../src/specs.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 const TSCONFIG_OPTIONS = { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true, noUnusedParameters: true, noUnusedLocals: true }
-const TSCONFIG = JSON.stringify({ compilerOptions: TSCONFIG_OPTIONS, include: ["./**/*.ts"] })
+const TSCONFIG = programConfig({ compilerOptions: TSCONFIG_OPTIONS, include: ["./**/*.ts"] })
 
 const tempDirs: string[] = []
 afterEach(() => {
@@ -287,7 +291,7 @@ describe("attachSpecAnnotations through extractProgram (in process)", () => {
     const options = { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", declaration: true, emitDeclarationOnly: true }
     const dir = project(
       "//@ requires n > 0\n//@ requires n < 9\nexport function f(n: number): number { return n }\n//@ ensures __result > 0\nexport function g(n: number): number { return n }\n",
-      JSON.stringify({ compilerOptions: options, include: ["./**/*.ts"] }),
+      programConfig({ compilerOptions: options, include: ["./**/*.ts"] }),
     )
     const program = await extract(dir)
     expect(fn(program, "f").specs).toBeNull()
@@ -324,7 +328,7 @@ describe("attachSpecAnnotations through extractProgram (in process)", () => {
     const dir = project("//@ ensures __result > 0\nexport function g(n: number): number {\n  return n + 1\n}\n")
     mkdirSync(join(dir, "node_modules", "@types", "foo"), { recursive: true })
     writeFileSync(join(dir, "node_modules", "@types", "foo", "index.d.ts"), "declare const FOO: number\n")
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...TSCONFIG_OPTIONS, types: ["foo"] }, include: ["./**/*.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { ...TSCONFIG_OPTIONS, types: ["foo"] }, include: ["./**/*.ts"] }))
     const program = await extract(dir)
     expect(specDiagnostics(program)).toEqual([])
     expect(fn(program, "g").specs?.ensures).toHaveLength(1)

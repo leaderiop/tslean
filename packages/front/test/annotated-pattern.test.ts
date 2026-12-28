@@ -6,6 +6,10 @@ import type { TsirFunction } from "@ts-lean/tsir"
 
 import { extractProgram, type ExtractResult } from "../src/index.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-137: the temp of `const <pattern>: T = e` is declared `T`, as `const x: T = e` declares `x`, so R-Exact judges
  * the flow of `e` into `T` and the names are read at `T`. Each refused `…D` stands next to its undestructured `…H`.
@@ -53,7 +57,7 @@ async function extract(): Promise<ExtractResult> {
   const directory = mkdtempSync(join(tmpdir(), "tsl-annotated-pattern-"))
   directories.push(directory)
   const compilerOptions = { target: "esnext", strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: false, module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }
-  writeFileSync(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions, include: ["./**/*.ts"] }))
+  writeFileSync(join(directory, "tsconfig.json"), programConfig({ compilerOptions, include: ["./**/*.ts"] }))
   writeFileSync(join(directory, "index.ts"), SOURCE)
   return extractProgram("tsconfig.json", { repoRoot: directory })
 }

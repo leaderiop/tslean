@@ -4,6 +4,9 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { extractTypeValid } from "../src/extract.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-321: state given to a call is written where the callee can hand it to code of the program, as an argument or as `this`,
  * however the call is written. The product of every built-in that takes a callback or chooses a `this` and every way to write a

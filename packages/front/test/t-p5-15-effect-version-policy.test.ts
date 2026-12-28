@@ -7,6 +7,10 @@ import { declarationPackage } from "../src/origin.ts"
 import type { CheckerAdapter } from "../src/tsapi.ts"
 import { admitsPackageVersion, LibraryRegistry, packageRangeOf, type LibraryModelEntry } from "../src/registry/index.ts"
 import { areaEntries, EFFECT_PACKAGE_RANGE } from "../src/registry/effect.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+import { programConfig } from "./support/program-config.ts"
+
+shareChecker()
 
 /** T-P5-15 — the Effect version policy in the new pipeline (ADR-EL-016, EL-COMP-001 pin policy, EL-COMP-011 §1,
  * BEH-EL-026, INV-EL-022). The adapter recognises a declaration of the `effect` package only when the package's own
@@ -67,7 +71,7 @@ function project(install: Install): string {
       "effect/Effect": [`./node_modules/${installedAs}/${prefix}Effect.d.ts`],
     }
   }
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(tsconfig, null, 2))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig(tsconfig))
   return dir
 }
 

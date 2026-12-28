@@ -7,6 +7,10 @@ import { withProject, type LoadedProject } from "../src/project.ts"
 import type { CheckerAdapter, Node, TypeRef as CheckerType } from "../src/tsapi.ts"
 import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarations, declarationSpan, mapType, registerDeclaration, rollbackTypeMap, type TypeMapContext } from "../src/types.ts"
 import { caches, mappedOnce, noteDeclSite } from "../src/types/context.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-380: a type is mapped once, however many paths lead to it. The bound is on how often the mapper reads a type, never on the
  * time: read once per path, the types of these chains take a time exponential in the depth of the chain. */
@@ -28,7 +32,7 @@ function withFiles<T>(files: Readonly<Record<string, string>>, use: (project: Lo
   try {
     // The sources that import `effect` find it there.
     symlinkSync(join(root, "node_modules"), join(dir, "node_modules"))
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", module: "nodenext", moduleResolution: "nodenext", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, types: [] }, include: ["*.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", module: "nodenext", moduleResolution: "nodenext", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, types: [] }, include: ["*.ts"] }))
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
     return withProject({ repoRoot: dir, tsconfig: "tsconfig.json" }, use)
   } finally {

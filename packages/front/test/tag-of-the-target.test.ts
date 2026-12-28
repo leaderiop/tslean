@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-398: a union told apart by `kind` goes to one told apart by `code`. Each variant is related to the one with its `code`, not to
  * the one whose `code` is the text of its `kind`. `packages/translate/test/tag-of-the-target.test.ts` runs such programs. */
@@ -12,7 +13,7 @@ async function refusals(lines: readonly string[]): Promise<Readonly<Record<strin
   const dir = mkdtempSync(join(tmpdir(), "tslean-tag-of-the-target-"))
   try {
     writeFileSync(join(dir, "main.ts"), lines.join("\n"))
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, exactOptionalPropertyTypes: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", types: [] }, files: ["main.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, exactOptionalPropertyTypes: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", types: [] }, files: ["main.ts"] }))
     const { outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
     return Object.fromEntries(outcomes.map((o) => [o.decl.slice(o.decl.indexOf("#") + 1), o.codes]))
   } finally {

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-TRK-49: a write-back map (`desugarMapWriteBacks`, T-P2-31) may be read by a call that hands out no stored value
  * (`m.has(k)`), and by `Map#get` only as the initialiser of a write-back local. The two are told apart by the member
@@ -36,7 +37,7 @@ describe("the reads of a write-back map (T-TRK-49)", () => {
     const root = mkdtempSync(join(tmpdir(), "t-trk-49-"))
     try {
       writeFileSync(join(root, "input.ts"), SOURCE)
-      writeFileSync(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", strict: true, noEmit: true, types: [] }, files: ["input.ts"] }))
+      writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions: { target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", strict: true, noEmit: true, types: [] }, files: ["input.ts"] }))
       const { outcomes } = await extractProgram(join(root, "tsconfig.json"), { repoRoot: root })
       const of = (name: string) => outcomes.find((o) => o.decl === `v:input.ts#${name}`)
       expect(of("withHas")).toMatchObject({ status: "extracted", codes: [] })

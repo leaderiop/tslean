@@ -6,6 +6,10 @@ import type { TsirExpr, TsirFunction } from "@ts-lean/tsir"
 import { walkStmts } from "@ts-lean/tsir"
 import { extractProgram, extractTypeValid } from "../src/extract.ts"
 import { memoInTests, type Extraction } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-85: a top-level overload set is lowered from its implementation, the code JavaScript runs whichever overload the
  * checker picks. What an overload says of the arguments and of the result is a claim TypeScript checks only loosely, so the
@@ -25,7 +29,7 @@ afterAll(() => {
 function project(files: Readonly<Record<string, readonly string[]>>): Promise<Extraction> {
   const dir = mkdtempSync(join(tmpdir(), "tsl-overloads-"))
   scratch.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", lib: ["es2022"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }, include: ["src"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ES2022", lib: ["es2022"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }, include: ["src"] }))
   mkdirSync(join(dir, "src"))
   for (const [name, lines] of Object.entries(files)) writeFileSync(join(dir, "src", name), [...lines, ""].join("\n"))
   return extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
@@ -283,7 +287,7 @@ describe("the rules that read a function's statements read the implementation (T
   it("a parameter TypeScript itself rejects and a set with no implementation are refused by the rule too, when the program is extracted without the type check", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tsl-overloads-"))
     scratch.push(dir)
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", strict: true, noEmit: true, types: [] }, files: ["a.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ES2022", strict: true, noEmit: true, types: [] }, files: ["a.ts"] }))
     writeFileSync(join(dir, "a.ts"), ["export function wide(x: string): number", "export function wide(x: string | null): number", "export function wide(x: string): number { return x.length }", "export function bodiless(x: string): number", "export function bodiless(x: number): number", ""].join("\n"))
     const e = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
     expect(status(e, "wide")).toEqual(["refused TSL-E230"])

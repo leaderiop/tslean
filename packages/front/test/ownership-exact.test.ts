@@ -10,6 +10,7 @@ import { blockHosts, exprPositions, fieldPositions, stmtPositions, syntheticProg
 import { flowRules, walkStmts, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { Data, Schema } from "effect"
 import { extractCached } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -498,7 +499,7 @@ describe("`//@ exact` annotations (T-P3-11)", () => {
   const project = (source: string): string => {
     const dir = mkdtempSync(join(tmpdir(), "tslean-exact-"))
     dirs.push(dir)
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
     writeFileSync(join(dir, "index.ts"), source)
     return dir
   }
@@ -1652,7 +1653,7 @@ describe("the key of a constant that a record leaves out", () => {
   const extractedSource = async (text: string) => {
     const dir = mkdtempSync(join(tmpdir(), "tslean-exact-"))
     try {
-      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, exactOptionalPropertyTypes: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
+      writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, exactOptionalPropertyTypes: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
       writeFileSync(join(dir, "index.ts"), text)
       const { outcomes, program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
       return {

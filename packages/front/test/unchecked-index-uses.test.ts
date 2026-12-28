@@ -6,6 +6,10 @@ import type { TsirFunction } from "@ts-lean/tsir"
 
 import { extractProgram, type ExtractResult } from "../src/index.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-88, ADR-EL-006 clause (e): with `noUncheckedIndexedAccess` off, an index read is lowered as `T | undefined` at every
  * use JavaScript defines on `undefined` whose surrounding types are not computed from the element. The fixture is
@@ -44,7 +48,7 @@ async function extract(noUncheckedIndexedAccess: boolean): Promise<ExtractResult
   const directory = mkdtempSync(join(tmpdir(), "tsl-unchecked-uses-"))
   directories.push(directory)
   const tsconfig = JSON.parse(readFileSync(new URL("tsconfig.json", FIXTURE), "utf8")) as { compilerOptions: object }
-  writeFileSync(join(directory, "tsconfig.json"), JSON.stringify({ ...tsconfig, compilerOptions: { ...tsconfig.compilerOptions, noUncheckedIndexedAccess } }))
+  writeFileSync(join(directory, "tsconfig.json"), programConfig({ ...tsconfig, compilerOptions: { ...tsconfig.compilerOptions, noUncheckedIndexedAccess } }))
   writeFileSync(join(directory, "input.ts"), readFileSync(new URL("input.ts", FIXTURE), "utf8"))
   return extractProgram("tsconfig.json", { repoRoot: directory })
 }

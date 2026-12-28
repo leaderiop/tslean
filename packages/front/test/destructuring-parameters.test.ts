@@ -6,6 +6,10 @@ import type { Diagnostic, TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir
 
 import { extractProgram, type ExtractResult } from "../src/index.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-45: a parameter whose name is an array or object binding pattern (of a declaration, a method or a lambda) lowers
  * to one parameter `l:pat'` of the signature's parameter type and, at the head of the body, the bindings T-P6-19 emits
@@ -63,7 +67,7 @@ afterAll(() => {
 async function extract(noUncheckedIndexedAccess: boolean): Promise<ExtractResult> {
   const directory = mkdtempSync(join(tmpdir(), "tsl-destructuring-params-"))
   directories.push(directory)
-  writeFileSync(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...BASE, noUncheckedIndexedAccess }, include: ["./**/*.ts"] }))
+  writeFileSync(join(directory, "tsconfig.json"), programConfig({ compilerOptions: { ...BASE, noUncheckedIndexedAccess }, include: ["./**/*.ts"] }))
   writeFileSync(join(directory, "index.ts"), SOURCE)
   return extractProgram("tsconfig.json", { repoRoot: directory })
 }

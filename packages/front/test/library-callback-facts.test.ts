@@ -5,6 +5,10 @@ import { afterAll, describe, expect, it } from "vitest"
 import { walkStmts, type TsirExpr, type TsirProgram, type TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** C03.4 (T-BLT-02): the callback parameters a library call passes are the catalogue row's
  * `callbacks` fact, per OWNER. The T-P3-15 rules were keyed by the member name alone, so a `Map#forEach`
@@ -29,7 +33,7 @@ const SOURCE = [
 async function lowered(): Promise<TsirProgram> {
   const dir = mkdtempSync(join(tmpdir(), "tslean-callbacks-"))
   dirs.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
   writeFileSync(join(dir, "index.ts"), SOURCE)
   return (await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir, reportOwnershipOnly: true })).program
 }

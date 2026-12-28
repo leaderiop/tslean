@@ -6,6 +6,10 @@ import type { TsirFunction } from "@ts-lean/tsir"
 
 import { extractProgram, extractTypeValid, type ExtractResult } from "../src/index.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-90, ADR-EL-006 clause (e): with `noUncheckedIndexedAccess` off, a name bound to an index read holds
  * `T | undefined`, and each use of it is judged: one that takes `undefined` reads the option, one that a test of the
@@ -59,7 +63,7 @@ async function extract(noUncheckedIndexedAccess: boolean, text = source): Promis
   const directory = mkdtempSync(join(tmpdir(), "tsl-unchecked-names-"))
   directories.push(directory)
   const tsconfig = JSON.parse(readFileSync(new URL("tsconfig.json", FIXTURE), "utf8")) as { compilerOptions: object }
-  writeFileSync(join(directory, "tsconfig.json"), JSON.stringify({ ...tsconfig, compilerOptions: { ...tsconfig.compilerOptions, noUncheckedIndexedAccess } }))
+  writeFileSync(join(directory, "tsconfig.json"), programConfig({ ...tsconfig, compilerOptions: { ...tsconfig.compilerOptions, noUncheckedIndexedAccess } }))
   writeFileSync(join(directory, "input.ts"), text)
   // Flag off, the fixture type-checks: a use the checker itself refuses would show nothing.
   return (noUncheckedIndexedAccess ? extractProgram : extractTypeValid)("tsconfig.json", { repoRoot: directory })

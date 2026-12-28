@@ -6,6 +6,10 @@ import { programFlows, type TsirProgram, type TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import type { DeclarationOutcome } from "../src/extract.ts"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-FLOW-15 (C01.11, D-02): `extractProgram` never throws `ts-lean internal error` on type-valid TypeScript.
  * The class found in the field was a call of a narrowed optional function local (`const g = gs[0]; g === undefined ? -1 : g(n, 1)`):
@@ -288,7 +292,7 @@ interface Extracted {
 async function extractSource(source: string): Promise<Extracted> {
   const dir = mkdtempSync(join(tmpdir(), "tslean-sweep-"))
   dirs.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./**/*.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./**/*.ts"] }))
   writeFileSync(join(dir, "index.ts"), source)
   const typeErrors: string[] = []
   const { outcomes } = await extractProgram(join(dir, "tsconfig.json"), {

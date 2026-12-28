@@ -6,6 +6,10 @@ import type { Diagnostic, TsirFunction } from "@ts-lean/tsir"
 
 import { extractProgram, type ExtractResult } from "../src/index.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-27, ADR-EL-006 clause (e): with `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off, a checker type
  * the flag weakens is not evidence. Every inventoried construct is extracted twice from ONE source, flags off and flags
@@ -135,7 +139,7 @@ async function extract(flags: boolean | undefined, exactOptional: boolean | unde
   const directory = mkdtempSync(join(tmpdir(), "tsl-flag-dependent-"))
   directories.push(directory)
   const compilerOptions = { ...BASE, noUncheckedIndexedAccess: flags, exactOptionalPropertyTypes: exactOptional }
-  writeFileSync(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions, include: ["./**/*.ts"] }))
+  writeFileSync(join(directory, "tsconfig.json"), programConfig({ compilerOptions, include: ["./**/*.ts"] }))
   writeFileSync(join(directory, "index.ts"), SOURCE)
   return extractProgram("tsconfig.json", { repoRoot: directory })
 }

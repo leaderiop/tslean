@@ -27,6 +27,10 @@ import { withProject } from "../src/project.ts"
 import { collectTypeDecls, createTypeMapContext, declarations } from "../src/types.ts"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+import { programConfig } from "./support/program-config.ts"
+
+shareChecker()
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -107,7 +111,7 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-const TSCONFIG = JSON.stringify({
+const TSCONFIG = programConfig({
   compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true },
   include: ["./**/*.ts"],
 })

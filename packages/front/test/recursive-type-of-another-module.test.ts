@@ -6,6 +6,7 @@ import type { TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
 import { consumerOf, entryFailures, run } from "./support/lower-panic-sweep.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-413: the type of a use of a recursive type is the declaration of its module, however the use names it. */
 
@@ -138,7 +139,7 @@ describe("a recursive type of another module (T-P6-413)", () => {
         "node_modules/rec/package.json": JSON.stringify({ name: "rec", version: "1.0.0", type: "module", exports: "./index.ts" }),
         "node_modules/rec/index.ts": "export interface T { readonly n: number; readonly in: readonly T[] }\n",
         "use.ts": 'import type { T } from "rec"\nexport const use = (t: T): number => t.n\n',
-        "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [] }, files: ["use.ts"] }),
+        "tsconfig.json": programConfig({ compilerOptions: { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [] }, files: ["use.ts"] }),
       }
       for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
       const { outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })

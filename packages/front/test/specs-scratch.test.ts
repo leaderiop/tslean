@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import type { TsirFunction, TsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { sweepStaleSpecDirs } from "../src/specs.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** Called with the path of every file the code under test has just written. The builtin itself is wrapped (its ESM
  * exports are live bindings), not mocked with `vi.mock`: test files share a worker's module cache, so a mock would
@@ -62,7 +63,7 @@ function tree(files: Readonly<Record<string, string>>): string {
 }
 
 const tsconfig = (compilerOptions: Readonly<Record<string, unknown>>, rest: Readonly<Record<string, unknown>> = {}): string =>
-  JSON.stringify({ compilerOptions, include: ["./**/*.ts"], exclude: ["node_modules"], ...rest })
+  programConfig({ compilerOptions, include: ["./**/*.ts"], exclude: ["node_modules"], ...rest })
 
 async function extract(root: string): Promise<TsirProgram> {
   return (await extractProgram(join(root, "tsconfig.json"), { repoRoot: root })).program
@@ -96,7 +97,7 @@ describe("the spec pass writes under os.tmpdir(), never in the project root (T-T
 describe("the spec project resolves what the user's tsconfig names (T-TRK-15)", () => {
   it("a tsconfig that extends a base with `types` and `paths`: from every node_modules above it, `@types` or not", async () => {
     const base = tree({
-      "tsconfig.base.json": JSON.stringify({ compilerOptions: { ...OPTIONS, types: ["near", "far", "pkg/globals"], paths: { "@lib/*": ["./lib/*"] } } }),
+      "tsconfig.base.json": programConfig({ compilerOptions: { ...OPTIONS, types: ["near", "far", "pkg/globals"], paths: { "@lib/*": ["./lib/*"] } } }),
       "lib/limit.ts": "export const limit = 1\n",
       "node_modules/@types/far/index.d.ts": "declare const FAR: number\n",
       // Reached through its `exports` map only: `typeRoots` cannot name it.

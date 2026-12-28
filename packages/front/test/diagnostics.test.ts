@@ -6,6 +6,7 @@ import { spanOf } from "../src/span.ts"
 import { API } from "typescript/unstable/sync"
 import { skipTrivia, SyntaxKind } from "../src/tsapi.ts"
 import type { Node, SourceFile } from "../src/tsapi.ts"
+import { programConfig } from "./support/program-config.ts"
 
 const tempDirectories: Array<string> = []
 
@@ -38,7 +39,7 @@ describe("front-end diagnostics", () => {
     const configPath = `${repoRoot}/tsconfig.json`
     mkdirSync(`${repoRoot}/src`)
     writeFileSync(sourcePath, source, "utf8")
-    writeFileSync(configPath, JSON.stringify({ compilerOptions: { strict: true }, files: [sourcePath] }), "utf8")
+    writeFileSync(configPath, programConfig({ compilerOptions: { strict: true }, files: [sourcePath] }), "utf8")
 
     const api = new API({ cwd: repoRoot })
     try {

@@ -3,6 +3,10 @@ import { afterEach, describe, expect, it } from "vitest"
 
 import { ProjectErrors, extractTypeValid } from "../src/extract.ts"
 import { withProject, type ProjectError } from "../src/project.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /**
  * T-P6-37 (ADR-EL-006): a project source under `@ts-nocheck` is not type-checked, even under `strict` and `checkJs`,
@@ -37,7 +41,7 @@ function temporaryProject(
   mkdirSync(`${repoRoot}/src`)
   for (const [name, text] of Object.entries(files)) writeFileSync(`${repoRoot}/src/${name}`, text, "utf8")
   const tsconfig = `${repoRoot}/tsconfig.json`
-  writeFileSync(tsconfig, `${JSON.stringify({ compilerOptions, files: Object.keys(files).map((name) => `src/${name}`) }, null, 2)}\n`, "utf8")
+  writeFileSync(tsconfig, `${programConfig({ compilerOptions, files: Object.keys(files).map((name) => `src/${name}`) })}\n`, "utf8")
   return { repoRoot, tsconfig }
 }
 
@@ -122,7 +126,7 @@ describe("a project source under @ts-nocheck is refused (TSL-E008)", () => {
     writeFileSync(`${parent}/outside.ts`, "// @ts-nocheck\nexport const outside = 1\n", "utf8")
     writeFileSync(`${repoRoot}/src/input.ts`, "export const value = 1\n", "utf8")
     const tsconfig = `${repoRoot}/tsconfig.json`
-    writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: ["../outside.ts", "src/input.ts"] }), "utf8")
+    writeFileSync(tsconfig, programConfig({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: ["../outside.ts", "src/input.ts"] }), "utf8")
     const errors = withProject({ repoRoot, tsconfig }, ({ errors }) => errors)
     expect(codesOf(errors)).toEqual(["TSL-E005"])
   })
@@ -149,7 +153,7 @@ describe("a project source under @ts-nocheck is refused (TSL-E008)", () => {
     writeFileSync(`${parent}/outside.ts`, "export const outside = 1\n", "utf8")
     writeFileSync(`${repoRoot}/src/input.ts`, "// @ts-nocheck\nexport const value = 1\n", "utf8")
     const tsconfig = `${repoRoot}/tsconfig.json`
-    writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: ["../outside.ts", "src/input.ts"] }), "utf8")
+    writeFileSync(tsconfig, programConfig({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: ["../outside.ts", "src/input.ts"] }), "utf8")
     const errors = withProject({ repoRoot, tsconfig }, ({ errors }) => errors)
     expect(errors.map(({ code, span }) => `${code} ${span.file}`)).toEqual(["TSL-E005 tsconfig.json", "TSL-E008 src/input.ts"])
   })

@@ -7,6 +7,10 @@ import type { Diagnostic, TsirFunction } from "@ts-lean/tsir"
 import { extractProgram, type ExtractResult } from "../src/index.ts"
 import { memoInTests } from "./support/extract-cache.ts"
 import { extractTypeValid } from "../src/extract.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-19: a local `const`/`let` declaration whose name is an array or object binding pattern lowers to an immutable
  * synthesized temp holding the initializer (evaluated once) and one binding per name, read exactly as the hand-written
@@ -60,7 +64,7 @@ afterAll(() => {
 async function extract(noUncheckedIndexedAccess: boolean): Promise<ExtractResult> {
   const directory = mkdtempSync(join(tmpdir(), "tsl-destructuring-"))
   directories.push(directory)
-  writeFileSync(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...BASE, noUncheckedIndexedAccess }, include: ["./**/*.ts"] }))
+  writeFileSync(join(directory, "tsconfig.json"), programConfig({ compilerOptions: { ...BASE, noUncheckedIndexedAccess }, include: ["./**/*.ts"] }))
   writeFileSync(join(directory, "index.ts"), SOURCE)
   return extractProgram("tsconfig.json", { repoRoot: directory })
 }

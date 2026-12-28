@@ -5,6 +5,10 @@ import { afterAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import { OBJECT_PROTOTYPE_NAMES } from "../src/types/structural.ts"
 import type { Extraction } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-144: a record field the object may inherit from `Object.prototype` is refused where the model could read it as
  * absent: `const v = (c: { hasOwnProperty?: … }) => c.hasOwnProperty === undefined` is `false` for `{}` in Node, and was
@@ -18,7 +22,7 @@ afterAll(() => {
 function project(lines: readonly string[]): Promise<Extraction> {
   const dir = mkdtempSync(join(tmpdir(), "tsl-object-prototype-"))
   scratch.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", lib: ["es2022"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["src"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ES2022", lib: ["es2022"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["src"] }))
   mkdirSync(join(dir, "src"))
   writeFileSync(join(dir, "src", "a.ts"), [...lines, ""].join("\n"))
   return extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })

@@ -18,6 +18,10 @@ import {
   type TypeMapContext,
 } from "../src/types.ts"
 import { withProject } from "../src/project.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-CHK-45 (C09.48): the type mapper's checkpoint is a position in an undo journal, not a copy of every cache. These
  * tests pin that it restores exactly what the copy restored, including the iteration order of the declarations (which
@@ -46,7 +50,7 @@ interface Fixture {
 function fixture<A>(use: (f: Fixture) => A, source: string = SOURCE): A {
   const dir = mkdtempSync(join(tmpdir(), "tslean-type-map-checkpoint-"))
   dirs.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, files: ["input.ts"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, files: ["input.ts"] }))
   writeFileSync(join(dir, "input.ts"), source)
   return withProject({ repoRoot: dir, tsconfig: "tsconfig.json" }, ({ adapter, sourceFiles }) => {
     const sourceFile = sourceFiles.find((file: SourceFile) => file.fileName.endsWith("/input.ts"))

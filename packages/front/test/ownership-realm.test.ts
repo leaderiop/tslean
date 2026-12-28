@@ -20,13 +20,17 @@ import {
 } from "../src/ownership/realm.ts"
 import { withProject } from "../src/project.ts"
 import { extractProgram } from "../src/extract.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+import { programConfig } from "./support/program-config.ts"
+
+shareChecker()
 
 const tempDirs: string[] = []
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-const TSCONFIG = JSON.stringify({
+const TSCONFIG = programConfig({
   compilerOptions: {
     target: "esnext",
     strict: true,

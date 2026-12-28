@@ -8,6 +8,7 @@ import { probeNativeReads } from "../src/tsapi.ts"
 import { memoInTests } from "./support/extract-cache.ts"
 import { closeKeptChecker, onKeptChecker } from "./support/kept-checker.ts"
 import { wholeStack } from "./support/whole-stack.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-208: a type is at one record, whichever place names it and whatever is declared first. An alias that is a member of a union
  * had a record of its own, with the tag, where a value of the same type was at the variant; so had every object type read while the
@@ -230,7 +231,7 @@ describe("a type is at one record (T-P6-208)", () => {
         }
       }
       expect(files).toHaveLength(5 * 24 + 5 * 12 + 60 + 4 + 2 * 3 + 2)
-      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", types: [] }, files: files.map(({ file }) => file) }))
+      writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", types: [] }, files: files.map(({ file }) => file) }))
       const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
       const modules = new Map(program.modules.map((m) => [m.path, m]))
       for (const { file, row } of files) {

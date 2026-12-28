@@ -6,6 +6,10 @@ import type { TsirFunction } from "@ts-lean/tsir"
 
 import { extractProgram, type ExtractResult } from "../src/index.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-86: a default value in a destructuring declaration (`const [a = e] = xs`, `const { k = e } = o`) binds the read
  * when it is not `undefined` and `e` otherwise (ECMA-262 §14.3.3.3). Whether the read may be `undefined` is the model's
@@ -71,7 +75,7 @@ afterAll(() => {
 async function extract(noUncheckedIndexedAccess: boolean): Promise<ExtractResult> {
   const directory = mkdtempSync(join(tmpdir(), "tsl-destructuring-defaults-"))
   directories.push(directory)
-  writeFileSync(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...BASE, noUncheckedIndexedAccess }, include: ["./**/*.ts"] }))
+  writeFileSync(join(directory, "tsconfig.json"), programConfig({ compilerOptions: { ...BASE, noUncheckedIndexedAccess }, include: ["./**/*.ts"] }))
   writeFileSync(join(directory, "index.ts"), SOURCE)
   return extractProgram("tsconfig.json", { repoRoot: directory })
 }

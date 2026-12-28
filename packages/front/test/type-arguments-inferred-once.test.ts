@@ -7,6 +7,10 @@ import { planMonomorphization } from "../src/mono.ts"
 import { withProject } from "../src/project.ts"
 import type { CheckerAdapter, Node, TypeRef } from "../src/tsapi.ts"
 import { collectTypeDecls, createTypeMapContext, mapType } from "../src/types.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P6-381: the type arguments of a call are inferred by comparing two types once, not once per path that leads to them. The bound is
  * on how often the inference reads a type, never on the time. */
@@ -24,7 +28,7 @@ interface Inferred {
 function infer(source: string): Inferred {
   const dir = mkdtempSync(join(tmpdir(), "tsl-inferred-once-"))
   try {
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", module: "nodenext", moduleResolution: "nodenext", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, types: [] }, include: ["input.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", module: "nodenext", moduleResolution: "nodenext", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, types: [] }, include: ["input.ts"] }))
     writeFileSync(join(dir, "input.ts"), source)
     return withProject({ repoRoot: dir, tsconfig: "tsconfig.json" }, ({ adapter, sourceFiles }) => {
       const reads = new Map<number, number>()

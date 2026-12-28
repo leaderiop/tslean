@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { decodeTsirModule, exportNameOf } from "@ts-lean/tsir"
 import type { TsirProgram } from "@ts-lean/tsir"
+import { programConfig } from "./support/program-config.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -111,7 +112,7 @@ describe("an instance links to its generic (tsir/0.11, T-P4-17)", () => {
   it("each instance names its generic's source name, `default` for a default-exported generic, and keeps its generic's `exported`; a plain function has no link, whatever its name", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tslean-mono-link-"))
     try {
-      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
+      writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
       writeFileSync(join(dir, "index.ts"), SOURCE)
       const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
       const functions = program.modules.flatMap((m) => m.functions)
@@ -137,7 +138,7 @@ describe("a plain default-exported function is marked `defaultExport` (tsir/0.12
   it("`export default function f` carries `defaultExport: true` and stays `exported`; a named export, a non-exported function and an instance carry none", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tslean-default-export-"))
     try {
-      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
+      writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
       writeFileSync(join(dir, "index.ts"), [
         "export default function quadruple(n: number): number { return n * 4 }",
         "export function named(n: number): number { return n }",

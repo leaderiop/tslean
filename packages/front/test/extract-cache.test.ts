@@ -7,6 +7,7 @@ import { LibraryRegistry } from "../src/registry/index.ts"
 import { extractCached, frozen, writtenFiles } from "./support/extract-cache.ts"
 import { closeKeptChecker, counts, onKeptChecker, onKeptCheckerSync } from "./support/kept-checker.ts"
 import { withProject } from "../src/project.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-393: the tests of a worker share an extraction (`extractCached`) and a checker process (`onKeptChecker`, whose own tests are in
  * `sweep-program-reuse.test.ts`). Shared is the same object, extracted anew is another one, so identity tells the two apart. */
@@ -21,7 +22,7 @@ beforeEach(() => {
   vi.stubEnv("TSL_TEST_FRESH", "")
   dir = mkdtempSync(join(tmpdir(), "tslean-extract-cache-"))
   config = join(dir, "tsconfig.json")
-  write("tsconfig.json", JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, include: ["*.ts"] }))
+  write("tsconfig.json", programConfig({ compilerOptions: { strict: true, noEmit: true, types: [] }, include: ["*.ts"] }))
   write("a.ts", "export function f(x: number): number { return x }\n")
 })
 afterEach(() => {
@@ -128,7 +129,7 @@ describe("a project that reads files beside it", () => {
   /** The project `dir/project`, whose one file is `path`. */
   const project = (path: string): string => {
     mkdirSync(join(dir, "project"), { recursive: true })
-    write("project/tsconfig.json", JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: [path] }))
+    write("project/tsconfig.json", programConfig({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: [path] }))
     return join(dir, "project/tsconfig.json")
   }
 
@@ -173,16 +174,16 @@ describe("a project whose key would not say what it read is refused", () => {
 
   it("one that names a file of another temporary directory by its path", beside(async (other) => {
     writeFileSync(join(other, "b.ts"), "export const p: number = 1\n")
-    write("tsconfig.json", JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: [join(other, "b.ts")] }))
+    write("tsconfig.json", programConfig({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: [join(other, "b.ts")] }))
     await expect(extractCached(config, tmpdir())).rejects.toThrow(/b\.ts, outside its own temporary directory/)
   }))
 
   it.each([["a path", (base: string) => base], ["a path from here", (base: string) => `../${base.split("/").slice(-2).join("/")}`], ["a list", (base: string) => ["./own.json", base]]])("one that extends a configuration of another one, given as %s", (_, given) => beside(async (other) => {
     write("own.json", "{}")
-    writeFileSync(join(other, "base.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] } }))
+    writeFileSync(join(other, "base.json"), programConfig({ compilerOptions: { strict: true, noEmit: true, types: [] } }))
     write("tsconfig.json", JSON.stringify({ extends: given(join(other, "base.json")), include: ["*.ts"] }))
     await expect(extractCached(config, dir)).rejects.toThrow(/tsconfig\.json extends, outside its own temporary directory/)
-    write("tsconfig.json", JSON.stringify({ extends: "./own.json", compilerOptions: { strict: true, noEmit: true, types: [] }, include: ["*.ts"] }))
+    write("tsconfig.json", programConfig({ extends: "./own.json", compilerOptions: { strict: true, noEmit: true, types: [] }, include: ["*.ts"] }))
     expect(await names(extractCached(config, dir))).toEqual(["f"])
   })())
 

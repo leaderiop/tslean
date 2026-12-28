@@ -9,6 +9,10 @@ import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { SyntaxKind, type Node, type SourceFile } from "../src/tsapi.ts"
 import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationSpan, declarations, mapType, rollbackTypeMap } from "../src/types.ts"
+import { programConfig } from "./support/program-config.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+
+shareChecker()
 
 /** T-P0-27 (EL-COMP-005 §2, `tsir/0.10`): every TSIR type declaration the front end emits carries a span in its own
  * module's file. A named type (interface, enum, class, a union alias) is spanned at its top-level statement; a type the
@@ -20,7 +24,7 @@ afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
 })
 
-const TSCONFIG = JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./**/*.ts"] })
+const TSCONFIG = programConfig({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./**/*.ts"] })
 
 /** `early` (line 1) uses the inline record `{ readonly n: number }` that the interface `Box` (line 2) uses too: the
  * mapper collects `Box` first, so it meets the record there first, yet the record's span is `early`'s site. */
