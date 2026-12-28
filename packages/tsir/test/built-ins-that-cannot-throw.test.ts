@@ -52,11 +52,15 @@ interface Outcome {
   /** The error says that a text is longer than the engine allows. */
   readonly tooLong?: true
 }
+/** The pinned Node is 22.22.0 (H-8). These members of the catalogue came later, so nothing can be run there. */
+const NODE = Number((process as unknown as { readonly versions: { readonly node: string } }).versions.node.split(".")[0])
+const NOT_IN_NODE_22: ReadonlySet<string> = new Set(["Math.f16round"])
 /** The user code of these tests throws this. */
 class Boom {}
 /** What Node does: the name of a built-in error, `user code` for anything else, or `null`. */
 function nodeOf(row: BuiltinRow, self: unknown, args: readonly unknown[]): Outcome {
   const { owner, member, placement } = row.ref
+  if (NODE < 24 && NOT_IN_NODE_22.has(`${owner}.${member}`)) return { thrown: null }
   const target = placement === "instance" ? self : owner === GLOBAL_OWNER ? globalThis : (globalThis as Record<string, unknown>)[owner]
   try {
     const found = (target as Record<string, unknown>)[member]
@@ -234,6 +238,13 @@ describe("what a built-in can throw by itself (T-P6-322)", () => {
     const run = ALL.flatMap(rowsOf).map(keyOf)
     expect(run.filter((k) => !claimed.includes(k)), "run, nothing claimed").toEqual([])
     expect(claimed.filter((k) => !run.includes(k)), "claimed, not run").toEqual([])
+  })
+
+  it("a member that the pinned Node does not have is missing in Node 22, and only there", () => {
+    for (const name of NOT_IN_NODE_22) {
+      const [owner, member] = name.split(".") as [string, string]
+      expect(member in ((globalThis as Record<string, unknown>)[owner] as object), name).toBe(NODE >= 24)
+    }
   })
 
   it.each(ALL.map((group) => [`${group.owner} ${group.placement} ${group.members}`, group] as const))("%s", (_name, group) => {

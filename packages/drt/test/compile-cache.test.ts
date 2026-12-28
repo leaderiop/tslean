@@ -11,6 +11,7 @@ import { outputOf } from "../../../tests/support/run-command.mjs"
  * gets the program that is on the disk. The edits of a program between two calls are in `worker-isolation.test.ts`.
  */
 const node = process as unknown as { readonly execPath: string; readonly env: Record<string, string | undefined>; getuid(): number }
+const NODE = Number((process as unknown as { readonly versions: { readonly node: string } }).versions.node.split(".")[0])
 const PROGRAM = (n: number): string => `
 import * as host from "node:module"
 import { execFileSync } from "node:child_process"
@@ -121,15 +122,19 @@ describe("no answer depends on it", () => {
     ["garbage in every entry", (files) => { for (const f of files) writeFileSync(f, "garbage") }],
     ["empty entries", (files) => { for (const f of files) writeFileSync(f, "") }],
     ["every entry cut", (files) => { for (const f of files) { const b = readFileSync(f) as unknown as Uint8Array; writeFileSync(f, b.slice(0, b.length >> 1) as unknown as string) } }],
-    ["one byte of the program changed in every entry", (files) => {
+    ["one byte changed in every entry, of the program where its text stands there", (files) => {
       let changed = 0
       for (const f of files) {
         const before = (readFileSync(f) as unknown as { toString(encoding: string): string }).toString("latin1")
         const text = before.replace(/n +(: number|        )? *= [12]/, (m) => `${m.slice(0, -1)}9`)
         if (text !== before) changed += 1
-        writeFileSync(f, Uint8Array.from(text, (c) => c.charCodeAt(0)) as unknown as string)
+        const half = before.length >> 1
+        const damaged = text !== before ? text : `${before.slice(0, half)}${String.fromCharCode(before.charCodeAt(half) ^ 1)}${before.slice(half + 1)}`
+        writeFileSync(f, Uint8Array.from(damaged, (c) => c.charCodeAt(0)) as unknown as string)
       }
-      expect(changed, "the program text stands in the entries").toBeGreaterThanOrEqual(2)
+      // Node 26 keeps the program without its types beside the compiled code; the pinned 22.22.0 (H-8) keeps only the compiled code.
+      if (NODE === 22) expect(changed, "no program text in the entries").toBe(0)
+      else expect(changed, "the program text stands in the entries").toBeGreaterThanOrEqual(2)
     }],
     ["the entries exchanged", (files) => {
       const all = files.map((f) => readFileSync(f) as unknown as string)

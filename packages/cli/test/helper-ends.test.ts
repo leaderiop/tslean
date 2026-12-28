@@ -305,6 +305,47 @@ describe("the door for one start (start.ts)", { timeout: 60_000 }, () => {
     expect(pidsOf(pids).length).toBeGreaterThan(0)
     await gone(pidsOf(pids))
   })
+  // T-P6-516: the `timeout` of Ubuntu 26.04 answers 143 when it gets SIGTERM itself, and no check on GitHub came to its end.
+  it("the code of lake arrives where `timeout` is not GNU's", async () => {
+    const programs = mkdtempSync(join(dir, "programs-"))
+    writeFileSync(join(programs, "timeout"), `#!/bin/sh\ntrap 'exit 143' TERM\nshift\n"$@" &\nwait $!\nexit $?\n`)
+    chmod(join(programs, "timeout"), 0o755)
+    const lake = fakeLake("#!/bin/sh\necho answer\nexit 3\n")
+    const { ended, errors } = parent([programOf(DOORS[1], lake, DOORS[1].unlimited, `console.error(JSON.stringify([lean.build(cwd, []), await lean.buildAsync(cwd, [])]))`)], { env: { PATH: programs } })
+    expect(await ended, errors()).toEqual({ code: 0, signal: null })
+    const answer = { exit: 3, diagnostics: [], lines: ["answer"] }
+    expect(JSON.parse(errors())).toEqual([answer, answer])
+  })
+  /** The processes of a group with their commands. */
+  const membersOf = (group: number): string[] =>
+    execFileSync("ps", ["-eo", "pgid=,stat=,args="], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" } as { readonly encoding: "utf8" }).split("\n").map((line) => line.trim().split(/\s+/)).filter(([pgid, stat]) => Number(pgid) === group && !stat!.startsWith("Z")).map(([, , ...args]) => args.join(" "))
+  it("the limit is a `sleep` in the group of lake, and nothing of the group is left when lake has ended", async () => {
+    const [pids, go] = [pidFile(), fresh("go")]
+    const lean = boundedToolchain({ path: fakeLake(`#!/bin/sh\necho "$PPID $$" >> ${pids}\nuntil [ -e ${go} ]; do sleep 0.1; done\n`), source: "TSL_LAKE" }, { timeoutMs: 600_000 })
+    const built = lean.buildAsync!(dir, [])
+    await vi.waitFor(() => expect(pidsOf(pids)).toHaveLength(2), { timeout: 30_000, interval: 20 })
+    const group = pidsOf(pids)[0]!
+    await vi.waitFor(() => expect(membersOf(group)).toContainEqual(expect.stringMatching(/sleep 605$/)), { timeout: 30_000, interval: 50 })
+    writeFileSync(go, "")
+    expect((await built).exit).toBe(0)
+    await vi.waitFor(() => expect(membersOf(group)).toEqual([]), { timeout: 5000, interval: 50 })
+  })
+  it("the limit holds also when the shell before lake was killed and the parent is stopped", async () => {
+    const pids = pidFile()
+    const lake = fakeLake(`#!/bin/sh\ntrap '' TERM\necho "$PPID $$" >> ${pids}\nwhile :; do :; done\n`)
+    const { child, errors } = parent([programOf(DOORS[1], lake, "{ timeoutMs: 1000 }", `lean.build(cwd, [])`)])
+    try {
+      await vi.waitFor(() => expect(pidsOf(pids), errors()).toHaveLength(2), { timeout: 30_000, interval: 5 })
+      const [shell, own] = pidsOf(pids) as [number, number]
+      host.kill(child.pid, "SIGSTOP")
+      host.kill(shell, "SIGKILL")
+      expect(running(own)).toBe(true)
+      await vi.waitFor(() => expect(running(own)).toBe(false), { timeout: 20_000, interval: 100 })
+      expect(membersOf(shell)).toEqual([])
+    } finally {
+      child.kill("SIGKILL")
+    }
+  })
   it("the limit holds also while the parent is stopped", async () => {
     const pids = pidFile()
     const { child, errors } = parent([programOf(DOORS[1], deaf(pids), "{ timeoutMs: 1000 }", `lean.build(cwd, [])`)])
