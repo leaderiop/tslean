@@ -44,7 +44,7 @@ T-P6-521 keeps a closed constant only where the source shows that nobody in the 
 ## Acceptance criteria
 - [x] No code of `packages/cli/src` and `packages/drt/src` hands `process` on or takes listeners it did not register, or the reason stands here
 - [x] No exported function sends a signal that it is given
-- [ ] `packages/drt/test/left-threads.test.ts` and the rows of T-P6-292 in `packages/cli/test/drt.test.ts` expect what they expected
+- [x] `packages/drt/test/left-threads.test.ts` and the rows of T-P6-292 in `packages/cli/test/drt.test.ts` expect what they expected
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -84,3 +84,7 @@ T-P6-521 keeps a closed constant only where the source shows that nobody in the 
 - **The repair**: when nobody deals with an error, the kept `exit(1)` of Node calls the listeners inside a `try`, with `leave` as the last one; a listener that throws ends in the `catch`, and the first error is said, as in Node. `exit(undefined)` and `exit()` are told apart by the number of arguments.
 - **Accepted as limits**, all in the entries above: a listener of `uncaughtException` that would deal with the error of an exit listener has no turn; one that throws itself leaves the process waiting, as before; exit listeners that are added after ours in three rare ways; a monitor listener behind ours.
 - **The third box** rests on the author's runs, so it stays open for the gate. How many of the 25 constants stay is said by T-P6-521.
+
+### 2026-12-28: the owed run (obj-O2)
+
+`packages/drt/test/left-threads.test.ts` and the whole of `packages/cli/test/drt.test.ts` (with the rows of T-P6-292) on 88dfd3dbc: 2 files, 71 of 71 rows passed. The code is that of 6a4a45eb2.
