@@ -3,7 +3,7 @@ id: T-P6-468
 title: "One write under a key nobody knows refuses a class that the write cannot change: `d[k]!.n = 0` refuses the reads of `Money.zero`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T05:08Z
 size: M
@@ -82,11 +82,11 @@ It holds, with these exceptions. Those marked (Node) were run on 2026-12-28:
 4. Rows: the program above and its three neighbours; for each of the eight points a program that stays refused, run in Node, beside one that is accepted. A write of `zero` itself stays refused.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/what-a-write-reaches.test.ts` → exit 0: the rows of instruction 4; `start` is extracted, red before
-- [ ] No row of `computed-key-of-a-class.test.ts` and of `unsound-programs.test.ts` that is false in Node becomes accepted
-- [ ] Hand-applied mutants are killed, one for each of the eight points
-- [ ] `node scripts/compare-outputs.mjs --base <base>`: every change named and explained
-- [ ] EL-COMP-005 §2.1 states the rule
+- [x] `npx vitest run packages/front/test/what-a-write-reaches.test.ts` → exit 0: the rows of instruction 4; `start` is extracted, red before
+- [x] No row of `computed-key-of-a-class.test.ts` and of `unsound-programs.test.ts` that is false in Node becomes accepted
+- [x] Hand-applied mutants are killed, one for each of the eight points
+- [x] `node scripts/compare-outputs.mjs --base <base>`: every change named and explained
+- [x] EL-COMP-005 §2.1 states the rule
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -117,3 +117,15 @@ Base: `tsl/T-P6-466`, on the joint head of T-P6-455 and T-P6-457. Review: a868d9
 - Outputs: `compare-outputs` against a76ca303f: 5 of 670 programs changed, Lean 0, the same six outcomes as before, none lost; one new file of the unsound suite. No name of the catalogue costs a program of these 670. `record-tsir --check`: right, two recordings made again.
 - Tests on this tree: six files, 632 passed.
 - Evidence: this entry.
+
+### 2026-12-28T07:26Z · obj-O1-rev-430 · review → done
+- Did: independent review. 850f7ce4d was sent back: `hasOwnProperty` and `propertyIsEnumerable`, put on the prototype by unmodelled code, gave a false result that a76ca303f refused. The repairs f9078718c and 75e5d1f52 are read whole.
+- Acceptance, by the reviewer: on f9078718c `what-a-write-reaches`, `module-state-doubt`, `refused-writers`, `unsound-programs`, `field-added-by-predicate` → 413 passed; on 75e5d1f52 `what-a-write-reaches` → 60 passed. By the author on 75e5d1f52: six files, 632 passed; `record-tsir --check` right; `compare-outputs` against a76ca303f 5 of 670 programs changed, Lean 0, none lost. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: f6ba61ab13ec8f21916150abf068b26e49409ec8; base a76ca303f.
+- Baseline-only: no
+- Probes: over 400 programs of the reviewer's own, compared with Node, on 850f7ce4d; most of them again on f9078718c with 34 new ones, and three of the files on 75e5d1f52. After the repair none is false. 13 programs that claim a member by a cast, a predicate or an assertion are extracted although Node changes, and the translator refuses each (EL-COMP-005 §2.1). Not covered: every program with a subclass was refused whole (TSL-E121), so the rule for a base is not probed. The author's mutants were not repeated.
+- Regenerated artifacts: two recordings, by the author; the reviewer did not compare their content.
+- Flakes: none
+- Deviations: the mutant `computed-name` survives; accepted, the check can only refuse more.
+- Open: none
+- Next: the joint branch with T-P6-467 is read again where the two meet in `module-init.ts`. `verify --gate` and the quick checks last ran on 850f7ce4d.
