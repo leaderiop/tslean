@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, mkdtempSync, readdirSync, rmSync, s
 import { tmpdir } from "node:os"
 import { pathToFileURL } from "node:url"
 import { dirname, join, resolve } from "node:path"
-import { afterAll, describe, expect, it, vi } from "vitest"
+import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, parseLeanDiagnostics, processToolchain, resolveLake, toolchainHint, toolchainVersion } from "../src/lean/index.ts"
 import { boundedToolchain } from "../src/lean/start.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
@@ -730,10 +730,13 @@ describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
   })
 
   // T-P6-499: in the gate a check held the lock for 11 minutes, and tests beside it that needed nothing built reached their limit.
-  /** A module whose trace is `after` seconds younger than its outputs, all written `ago` seconds before now; `null`: it has no trace yet. */
+  /** A module whose trace is `after` seconds younger than its outputs, all written `ago` seconds before now; `null`: it has no trace yet.
+   * Now is what the file system says: the shell compares with that, and a run that is recorded has another date in this process. */
   const moduleOf = (workspace: string, ago: number, after: number | null, name = "W"): void => {
-    const [lib, ir, at] = [join(workspace, ".lake/build/lib/lean"), join(workspace, ".lake/build/ir"), Date.now() / 1000 - ago]
+    const [lib, ir] = [join(workspace, ".lake/build/lib/lean"), join(workspace, ".lake/build/ir")]
     for (const dir of [lib, ir]) mkdirSync(dir, { recursive: true })
+    writeFileSync(join(workspace, "now"), "")
+    const at = (lstatSync(join(workspace, "now")) as unknown as { readonly mtimeMs: number }).mtimeMs / 1000 - ago
     for (const [output, time] of [[join(lib, `${name}.olean`), at], [join(lib, `${name}.ilean`), at], [join(ir, `${name}.c`), at], ...(after === null ? [] : [[join(lib, `${name}.trace`), at + after] as const])] as const) {
       writeFileSync(output, "")
       execFileSync("touch", ["-d", `@${time}`, output], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" } as never)
@@ -745,6 +748,7 @@ describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
     const tools = processToolchain({ path: lake, source: "PATH" })
     const bounded = boundedToolchain({ path: lake, source: "PATH" }, { timeoutMs: 60_000 })
     const stop = new AbortController()
+    onTestFinished(() => stop.abort())
     const first = tools.buildAsync!(workspace, ["600"], { signal: stop.signal }).catch((error: unknown) => error)
     await until(() => existsSync(join(workspace, "busy")))
     for (const door of [tools, bounded]) {
@@ -766,6 +770,7 @@ describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
     for (const [ago, after] of [[2, -600], [2, 0]] as const) {
       const workspace = temp()
       const stop = new AbortController()
+      onTestFinished(() => stop.abort())
       const first = tools.buildAsync!(workspace, ["600"], { signal: stop.signal }).catch((error: unknown) => error)
       await until(() => existsSync(join(workspace, "busy")))
       moduleOf(workspace, ago, after)
