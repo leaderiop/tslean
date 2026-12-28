@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/test/members-handed-on.test.ts"
   - "packages/front/test/fixtures/members-handed-on/**"
+  - "packages/front/test/support/members-handed-on.ts"
   - "packages/translate/test/fixtures/unsound-programs/**"
   - "packages/translate/test/recorded/**"
   - "spec/components/005-tsir-v0.md"
@@ -29,7 +30,7 @@ ccr: CCR-EL-476
 > **Filed 2026-12-27T23:01Z under PROTOCOL §16** by obj-O1. Found by obj-O1-rev-430 in the review of T-P6-441; the coordinator made it a task. An edge of T-P6-316.
 
 ## Goal
-A member of a built-in that writes counts as handed on wherever it appears other than as the callee of a direct call, so the constant that such code reaches is refused (`TSL-E244`).
+A member of a built-in that writes counts as handed on wherever it appears other than as the callee of a direct call, so the constant that such code reaches is refused (`TSL-E244`), whether the write happens while the module loads or in a function that is called later. The same holds for a member read under a key that can be any string and handed on (`const p = a[k]; [2].forEach(p, L)`), and for a global in a shorthand (`{ eval }`).
 
 ## Why
 ```ts
@@ -61,3 +62,7 @@ The scan of the module state looks for the name of a member at a property access
 
 ### 2026-12-27T23:01Z · obj-O1 · claim
 - Branch `tsl/O1-members-handed-on`, worktree `../tsl-O1-members-handed-on`, on 63e4b856d. `module-init.ts` is shared with T-P6-321, T-P6-407, T-P6-410 and T-P6-441; the change is in the scan of a pattern, in a place none of them named.
+
+### 2026-12-28T00:14Z · obj-O1 · plan amendment (PROTOCOL §6.3)
+- The reviewer ran 26 forms in three shapes: during the load, in an exported function, and handed to a refused function. 15 of them were false in each. Two more causes were found on the way, both in the goal now.
+- `touches`: the forms are in a support file, which the test of T-P6-441 reads too.

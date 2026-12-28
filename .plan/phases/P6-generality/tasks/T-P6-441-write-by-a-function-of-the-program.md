@@ -21,6 +21,7 @@ touches:
   - "packages/front/test/ways-out-of-a-program.test.ts"
   - "packages/front/test/refused-writers.test.ts"
   - "packages/front/test/fixtures/refused-writers/**"
+  - "packages/front/test/fixtures/refused-writer-forms/**"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/function-input-register.test.ts"
   - "packages/cli/test/golden/corpus.report.digest.json"
@@ -86,3 +87,6 @@ Run on main at ad51f91a7: `ts-lean verify --project` with the theorem `(read (ε
 
 ### 2026-12-27T22:54Z · obj-O1 · plan amendment (PROTOCOL §6.3)
 - `touches`: the corpus report holds the text of two entries (`ERROR_CODES`, `initialPaymentState`), and its digest the hash of it.
+
+### 2026-12-28T00:14Z · obj-O1 · plan amendment (PROTOCOL §6.3)
+- `touches`: the 41 writers of the reviewer, each a module of its own. The branch stands on T-P6-449.
