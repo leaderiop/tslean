@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
+import * as Data from "effect/Data"
 import { afterAll, afterEach, describe, expect, it } from "vitest"
 import type { TsirTypeDecl } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
@@ -85,6 +86,18 @@ describe("the order of fields and variants is the source's (T-P6-504)", () => {
   ])("nothing changes when %s", async (_, files) => {
     expect(await shape(files)).toEqual(await shape(written))
   })
+})
+
+it("the keys of a tagged data class are refused, because Node gives them in the order of the argument, with `_tag` last (T-P6-504)", async () => {
+  class Allow extends Data.TaggedClass("Allow")<{ readonly subject: string; readonly millis: number }> {}
+  expect(Object.keys(new Allow({ millis: 1, subject: "" }))).toEqual(["millis", "subject", "_tag"])
+  const { refused } = await shape({ "src/main.ts": `import * as Data from "effect/Data"
+export class Allow extends Data.TaggedClass("Allow")<{ readonly subject: string; readonly millis: number }> {}
+export const keys = (x: Allow): readonly string[] => Object.keys(x)
+export const json = (x: Allow): string => JSON.stringify(x)
+export const each = (x: Allow): string => { let s = ""; for (const k in x) s += k; return s }
+` })
+  expect(refused).toEqual(["v:src/main.ts#keys TSL-E305", "v:src/main.ts#json TSL-E305", "v:src/main.ts#each TSL-E233"])
 })
 
 /** Every checker started from here on lists the properties of a type from the last to the first. */
