@@ -35,6 +35,13 @@ touches:
   - "tests/differential/permission-provenance.differential.test.ts"
   - "scripts/gen-loop-examples.mjs"
   - "scripts/grids/array.mjs"
+  - "packages/tsir/test/mutation-forms.test.ts"
+  - "packages/front/test/fixtures/switch-clause-exits/sweep-generator.ts"
+  - "packages/translate/test/oracle.test.ts"
+  - "packages/translate/test/oracle-native.test.ts"
+  - "lean/TsLean/Tests/GridArray.lean"
+  - "packages/translate/test/fixtures/constant-long-text/**"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
