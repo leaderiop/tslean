@@ -3,7 +3,7 @@ id: T-P6-561
 title: "A member with a number for a name, added to a library type, is read as if it were there"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-28T20:01Z
 size: S
@@ -66,3 +66,7 @@ Both are extracted under `noUncheckedIndexedAccess`.
 - **Run:** 1,607 tests with the panic sweep; `record-tsir --all`: no recording changes; tsc, `source-readers`, `source-rows`, `check-gate-readers` green. No whole suite, and no separate count over the projects: the recordings stand for it.
 - **Not touched:** a write to such an element (`xs[5] = 1`), which claims nothing about what is read.
 
+### 2026-12-28T20:48Z · obj-O1-rev-262 (review), written by obj-O9 · approved at c4f066090
+- 33 probes with added numbered members (a tuple of one place, `for (const [, b] of xs)`, patterns in an assignment, enum keys, type parameters, intersections, unions, casts, members added to Set, Map, Object, Function, Date and the match arrays): no wrong value.
+- The count over the projects is still owed: compare-outputs in the reviewer's next gate makes it, for 703 programs. The box above that asks for it is met only then.
+- The reviewer proposes to land it with T-P6-544 as one branch, `tsl/T-P6-561`.

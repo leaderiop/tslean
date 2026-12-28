@@ -8,11 +8,11 @@
 |---|---|
 | `todo` | 207 |
 | `claimed` | 34 |
-| `in-progress` | 2 |
+| `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 22 |
-| `done` | 786 |
+| `review` | 19 |
+| `done` | 788 |
 | `dropped` | 26 |
 | **total** | **1092** |
 
@@ -1025,8 +1025,8 @@ Sizes: S = 500, M = 437, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-549](phases/P6-generality/tasks/T-P6-549-the-file-that-node-loads-is-the-file-that-was-read.md) | An import that TypeScript and Node resolve to different files gives a result about a file that does not run, and no entry says so | front | M | ★ | T-P6-547, T-P6-542 |  | `dropped` | — |
 | [T-P6-550](phases/P6-generality/tasks/T-P6-550-a-wall-on-macos.md) | Does macOS offer a wall for the build of a proof library? | process | S |  | T-P6-472 |  | `todo` | — |
 | [T-P6-551](phases/P6-generality/tasks/T-P6-551-the-tests-of-a-changed-script.md) | The author of a changed script runs the tests that import it, before the review | process | S |  | — |  | `review` | obj-O2 |
-| [T-P6-552](phases/P6-generality/tasks/T-P6-552-census-reads-the-pragma-of-a-javascript-file.md) | The library census counts a JavaScript file as unchecked although its pragma has it checked | process | S |  | T-P6-538 |  | `review` | obj-O9 |
-| [T-P6-553](phases/P6-generality/tasks/T-P6-553-a-listed-file-without-an-ending.md) | A file without an ending in the list `files` stops the TypeScript server, and the user sees its stack | front | S |  | T-P6-538, T-P6-552 |  | `review` | obj-O9 |
+| [T-P6-552](phases/P6-generality/tasks/T-P6-552-census-reads-the-pragma-of-a-javascript-file.md) | The library census counts a JavaScript file as unchecked although its pragma has it checked | process | S |  | T-P6-538 |  | `done` | obj-O9 |
+| [T-P6-553](phases/P6-generality/tasks/T-P6-553-a-listed-file-without-an-ending.md) | A file without an ending in the list `files` stops the TypeScript server, and the user sees its stack | front | S |  | T-P6-538, T-P6-552, T-P6-545 |  | `in-progress` | obj-O9 |
 | [T-P6-554](phases/P6-generality/tasks/T-P6-554-the-types-of-a-declaration-file-are-believed.md) | A type that a declaration file states falsely is believed, and no entry of the report says so | front | M |  | T-P6-545 |  | `todo` | — |
 | [T-P6-555](phases/P6-generality/tasks/T-P6-555-random-cases-that-are-all-different.md) | A test that claims 6,000 random cases tries 307: the random numbers of six tests and two scripts lose digits and repeat | process | S |  | T-P6-536 |  | `in-progress` | obj-O7 |
 | [T-P6-556](phases/P6-generality/tasks/T-P6-556-an-object-that-stays-is-said-to-get-out.md) | The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring | front | S |  | T-P6-555 |  | `todo` | — |
@@ -1034,7 +1034,7 @@ Sizes: S = 500, M = 437, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-558](phases/P6-generality/tasks/T-P6-558-nothing-ran-is-not-green.md) | A gate that ran nothing says so, with an exit code that is not green | process | S |  | T-P6-551 |  | `review` | obj-O2 |
 | [T-P6-559](phases/P6-generality/tasks/T-P6-559-exit-listeners-are-not-handed-process.md) | Our own runner hands `process` to the exit listeners of others, and hides which signal it sends: T-P6-521 cannot keep 25 constants of cli and drt | drt | S |  | T-P6-540 |  | `todo` | — |
 | [T-P6-560](phases/P6-generality/tasks/T-P6-560-a-type-that-lies-hands-a-constant-on.md) | A cast, a type predicate or an `any` hands a kept constant to code that writes it, and the front end believes the type | front | M | ★ | T-P6-522 |  | `claimed` | obj-O1 |
-| [T-P6-561](phases/P6-generality/tasks/T-P6-561-a-numbered-member-added-to-a-library-type.md) | A member with a number for a name, added to a library type, is read as if it were there | front | S |  | T-P6-544 |  | `review` | obj-O9 |
+| [T-P6-561](phases/P6-generality/tasks/T-P6-561-a-numbered-member-added-to-a-library-type.md) | A member with a number for a name, added to a library type, is read as if it were there | front | S |  | T-P6-544 |  | `done` | obj-O9 |
 | [T-P6-562](phases/P6-generality/tasks/T-P6-562-a-comparison-that-skips-says-so.md) | compare-outputs says "0 changed" and exits 0 while it skips a program: two are skipped today, and one of them had changed | process | S | ★ | — |  | `in-progress` | obj-O7 |
 | [T-P6-563](phases/P6-generality/tasks/T-P6-563-a-script-file-has-no-globals-for-node.md) | What a file without import and export declares is global for the checker and local for Node: another file reads a value that is not there | front | S | ★ | T-P6-546 |  | `claimed` | obj-O1-a091 |
 | [T-P6-564](phases/P6-generality/tasks/T-P6-564-test-workers-are-processes.md) | All test workers of a check are threads of one process and wait for its memory lock: the spawning files get processes | process | S | ★ | — |  | `claimed` | obj-O3-375 |

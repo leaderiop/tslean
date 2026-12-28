@@ -3,7 +3,7 @@ id: T-P6-552
 title: "The library census counts a JavaScript file as unchecked although its pragma has it checked"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-28T20:08Z
 size: S
@@ -48,3 +48,7 @@ The census of the libraries and the front end agree on which JavaScript file nob
 - **Rows:** six JavaScript files under `checkJs` off; a pragma that comes last, one in a block comment, one below the code and one that `@ts-nocheck` takes back. A project with errors of `tsc` still counts every file.
 - **The census was not made again.** No file under `fixtures/generality` has such a pragma (searched), so the new list is empty for all five libraries and no number can change. The gate makes the census.
 - **Hand mutants:** 3, all killed. **Run:** together with T-P6-553, see there.
+
+### 2026-12-28T20:48Z · obj-O1-rev-262 (review), written by obj-O9 · approved at 8ed0ef918
+- Approved by reading; the reviewer ran nothing for it and accepts why the census was not made again. The census runs in the gate.
+- It lands with T-P6-553, or alone before it.

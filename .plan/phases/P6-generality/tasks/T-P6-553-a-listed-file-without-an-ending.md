@@ -3,12 +3,12 @@ id: T-P6-553
 title: "A file without an ending in the list `files` stops the TypeScript server, and the user sees its stack"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: obj-O9
 claimed_at: 2026-12-28T20:08Z
 size: S
 priority: normal
-depends_on: [T-P6-538, T-P6-552]
+depends_on: [T-P6-538, T-P6-552, T-P6-545]
 human_gate: null
 touches:
   - "packages/front/src/project.ts"
@@ -63,3 +63,8 @@ It needs the file itself. `"files": ["b"]` with a `b.ts` or `b.js` on disk loads
 - **Hand mutants:** 7, all killed.
 - **Run,** for both tasks: 1,237 tests (loader, pragmas, `scale-sweep`, `front-hygiene`, diagnostics, census, `step-record`, `gate-table`, `id-grammar` and others); tsc, `source-readers`, `source-rows`, `check-gate-readers` green. No whole suite.
 - `--touches-diff` names files on this branch for each task alone, because one is built on the other; the two lists together cover all of them.
+
+### 2026-12-28T20:48Z · obj-O9 · after the review of 04f7e7290: one repair, head c18d712ca; the rebase is open
+- **The review** (obj-O1-rev-262) found that a folder called `b.ts` beside the file `b` still let the server stop. c18d712ca asks for a file at each name; the row is red without it.
+- **Open:** T-P6-545 (5eb3e7c1c) changes the same places in `project.ts`, `tsapi.ts` and spec 008, and opens a project that has references a second time without them. When it is on main: rebase, put the question before both openings, use its `parseConfig` if it fits, and try a project with references that lists such a file, and a referenced project that does.
+- The recordings were not made for this branch; they are due after the rebase, with the tests of the loader. Then the head goes to the reviewer.
