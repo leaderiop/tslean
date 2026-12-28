@@ -1,5 +1,5 @@
 import * as fc from "fast-check"
-import { TslValueError, deeper, isUnknownType, memberKindOf, minOf, tagsLeftOut, typeofOfKind, typeKey, walked } from "@ts-lean/tsir"
+import { TslValueError, deeper, isUnknownType, memberKindOf, tagsLeftOut, typeofOfKind, typeKey, walked } from "@ts-lean/tsir"
 import type { KeyForm, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec, ValueForm, Walk } from "@ts-lean/tsir"
 
 /** Arbitrary-derivation options. `maxDepth` bounds how deeply `{ref}` types
@@ -235,58 +235,69 @@ const refKey = (id: string, level: number): string => `${id}#${level}`
  * value of it contains another value of a recursive declaration through
  * required fields (`interface R { next: R }`).
  *
- * The ranks are the least fixpoint of those equations over the whole
- * declaration graph (mutual recursion such as `Policy` ↔ `Rule` included),
- * reached by Kleene iteration from "no rank" (∞): the equations are monotone
- * and ranks are naturals, so the iteration decreases and terminates. At the
- * fixpoint every required field and every smallest variant of a ranked
- * declaration has a strictly lower rank, so the smallest-value construction
- * (`smallestDeclOf`) descends and terminates. Function, library-model, opaque
- * and bigint types count as rank 0 here: `arbitraryFor` has refused them (by
- * their form) before any rank is read. */
-function finiteRanks(decls: ReadonlyMap<TypeId, TsirTypeDecl>): ReadonlyMap<TypeId, number> {
-  let ranks = new Map<TypeId, number>()
-  const declRank = (decl: TsirTypeDecl, at: ReadonlyMap<TypeId, number>): number | undefined => {
-    switch (decl.k) {
-      case "enum":
-        return decl.members.length > 0 ? 1 : undefined
-      case "typeofUnion":
-        // At least two members, at most one a record (T-P6-135): the lowest is a primitive, an enum with a member, or an
-        // array of strings (the empty one is a value), so a record that holds the union always has a smallest value.
-        return 1
-      case "alias": {
-        const target = typeRank(decl.target, at)
-        return target === undefined ? undefined : target + 1
-      }
-      case "union": {
-        const variants = decl.variants
-          .map((variant) => at.get(variant.record))
-          .filter((rank): rank is number => rank !== undefined)
-        return variants.length === 0 ? undefined : minOf(variants) + 1
-      }
-      case "record": {
-        let highest = 0
-        for (const field of decl.fields) {
-          if (field.optional) continue
-          const rank = typeRank(field.type, at)
-          if (rank === undefined) return undefined
-          highest = Math.max(highest, rank)
-        }
-        return highest + 1
-      }
+ * They are found from the lowest up (T-P6-530): a declaration has rank `n + 1` when the last it needs has rank `n`, and a union
+ * when the first of its variants has. So each is given its rank once, also where declarations need each other (`Policy` ↔ `Rule`),
+ * and the cost grows with what the declarations mention and not with the length of a chain of them. Every required field and
+ * every smallest variant of a ranked declaration has a strictly lower rank, so the smallest-value construction
+ * (`smallestDeclOf`) descends and terminates. Function, library-model, opaque and bigint types count as rank 0 here:
+ * `arbitraryFor` has refused them (by their form) before any rank is read. */
+export function finiteRanks(decls: ReadonlyMap<TypeId, TsirTypeDecl>): ReadonlyMap<TypeId, number> {
+  const ranks = new Map<TypeId, number>()
+  /** Who needs a declaration, and for how many more each waits. */
+  const neededBy = new Map<TypeId, TypeId[]>()
+  const waits = new Map<TypeId, number>()
+  let found: TypeId[] = []
+  for (const [id, decl] of decls) {
+    if (decl.k === "enum" && decl.members.length === 0) continue
+    const needs = needsOf(decl)
+    // One variant is enough for a union.
+    const count = decl.k === "union" ? 1 : needs.size
+    if (count === 0) found.push(id)
+    waits.set(id, count)
+    for (const need of needs) {
+      const users = neededBy.get(need)
+      if (users === undefined) neededBy.set(need, [id])
+      else users.push(id)
     }
   }
-  for (let changed = true; changed; ) {
-    changed = false
-    const next = new Map<TypeId, number>()
-    for (const [id, decl] of decls) {
-      const rank = declRank(decl, ranks)
-      if (rank !== undefined) next.set(id, rank)
-      if (rank !== ranks.get(id)) changed = true
+  for (let rank = 1; found.length > 0; rank += 1) {
+    const next: TypeId[] = []
+    for (const id of found) {
+      ranks.set(id, rank)
+      for (const user of neededBy.get(id) ?? []) {
+        const left = waits.get(user)! - 1
+        waits.set(user, left)
+        if (left === 0) next.push(user)
+      }
     }
-    ranks = next
+    found = next
   }
   return ranks
+}
+
+/** The declarations of which every value of `decl` holds a value; of a union, those of which one does. */
+function needsOf(decl: TsirTypeDecl): ReadonlySet<TypeId> {
+  switch (decl.k) {
+    case "enum": return new Set()
+    // At least two members, at most one a record (T-P6-135): the lowest is a primitive, an enum with a member, or an
+    // array of strings (the empty one is a value), so a record that holds the union always has a smallest value.
+    case "typeofUnion": return new Set()
+    case "alias": return heldBy([decl.target])
+    case "union": return new Set(decl.variants.map((variant) => variant.record))
+    case "record": return heldBy(decl.fields.filter((field) => !field.optional).map((field) => field.type))
+  }
+}
+
+/** The declarations that `types` name themselves or in a tuple. One type can be at many places of a tuple: each is read once. */
+function heldBy(types: readonly TsirType[]): ReadonlySet<TypeId> {
+  const held = new Set<TypeId>()
+  const met = new Set(types)
+  // A set gives what is added while it is read.
+  for (const type of met) {
+    if (type.k === "ref") held.add(type.decl)
+    else if (type.k === "tuple") for (const elem of type.elems) met.add(elem)
+  }
+  return held
 }
 
 /** The rank of a type under `ranks` (see `finiteRanks`); `undefined` when the

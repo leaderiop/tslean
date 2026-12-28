@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest"
 
 import { FORM_REFUSALS, TslValueError, decodeTsirModule, fromJson, programTypeTable, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec } from "@ts-lean/tsir"
-import { NO_KEY_GENERATOR, arbitraryFor, argumentsArbitrary, correlate, SPECIAL_NUMBERS } from "../src/index.ts"
+import { NO_KEY_GENERATOR, arbitraryFor, argumentsArbitrary, correlate, finiteRanks, SPECIAL_NUMBERS } from "../src/index.ts"
+import { callsMade } from "../../front/test/support/calls-made.ts"
 import { caseArbitrary, functionSeed, literalPools, makeCase } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
 
@@ -764,5 +765,77 @@ describe("the literal pools of a module (T-P6-382)", () => {
     for (const maxDepth of [0, 1, 3]) {
       for (const value of fc.sample(arbitraryFor(root, valueCodec(typeTable(decls)), { maxDepth }), { seed: SEED, numRuns: 10 })) expect(value).toEqual({ pair: [expect.any(Number), expect.any(String)] })
     }
+  })
+})
+
+describe("the ranks of declarations (T-P6-530)", () => {
+  /** The equations of `finiteRanks` as they stand, solved by rounds over all declarations until none changes: slow, and plainly right. */
+  const byRounds = (decls: ReadonlyMap<TypeId, TsirTypeDecl>): Map<TypeId, number> => {
+    const ranks = new Map<TypeId, number>()
+    const highest = (types: readonly TsirType[], at: ReadonlyMap<TypeId, number>): number => Math.max(0, ...types.map((ty) => (ty.k === "ref" ? at.get(ty.decl) ?? Infinity : ty.k === "tuple" ? highest(ty.elems, at) : 0)))
+    const rankOf = (decl: TsirTypeDecl, at: ReadonlyMap<TypeId, number>): number => {
+      switch (decl.k) {
+        case "enum": return decl.members.length > 0 ? 1 : Infinity
+        case "typeofUnion": return 1
+        case "alias": return 1 + highest([decl.target], at)
+        case "union": return 1 + Math.min(Infinity, ...decl.variants.map((variant) => at.get(variant.record) ?? Infinity))
+        case "record": return 1 + highest(decl.fields.filter((field) => !field.optional).map((field) => field.type), at)
+      }
+    }
+    for (let changed = true; changed; ) {
+      const before = new Map(ranks)
+      changed = false
+      for (const [id, decl] of decls) {
+        const rank = rankOf(decl, before)
+        if (rank === (before.get(id) ?? Infinity)) continue
+        ranks.set(id, rank)
+        changed = true
+      }
+    }
+    return ranks
+  }
+
+  it(`are those of the equations, for generated declarations that need each other in every way (seed ${SEED})`, () => {
+    const id = fc.integer({ min: 0, max: 11 }).map((i) => `t:g#D${i}`)
+    const type: fc.Arbitrary<TsirType> = fc.letrec<{ type: TsirType }>((tie) => ({
+      type: fc.oneof(
+        { weight: 6, arbitrary: id.map(ref) },
+        { weight: 2, arbitrary: fc.constant(numTy) },
+        { weight: 1, arbitrary: tie("type").map(arr) },
+        { weight: 1, arbitrary: tie("type").map((some): TsirType => ({ k: "option", some, none: "undef" })) },
+        { weight: 2, arbitrary: fc.array(tie("type"), { maxLength: 3 }).map((elems): TsirType => ({ k: "tuple", elems, readonly: true })) },
+      ),
+    })).type
+    const body = fc.oneof(
+      { weight: 5, arbitrary: fc.array(fc.tuple(type, fc.boolean()), { maxLength: 4 }).map((fields) => ({ k: "record", fields: fields.map(([ty, optional], i) => ({ name: `f${i}`, type: ty, optional })) })) },
+      { weight: 3, arbitrary: fc.array(id, { minLength: 1, maxLength: 3 }).map((records) => ({ k: "union", variants: records.map((record, i) => ({ tag: `v${i}`, record })) })) },
+      { weight: 2, arbitrary: type.map((target) => ({ k: "alias", target })) },
+      { weight: 1, arbitrary: fc.array(fc.constant("a"), { maxLength: 1 }).map((members) => ({ k: "enum", members })) },
+      { weight: 1, arbitrary: type.map((member) => ({ k: "typeofUnion", members: [strTy, member] })) },
+    )
+    const met = { none: 0, all: 0, some: 0, highest: 0 }
+    fc.assert(fc.property(fc.array(body, { minLength: 1, maxLength: 12 }), (bodies) => {
+      const decls = new Map(bodies.map((decl, i) => [`t:g#D${i}` as TypeId, { ...decl, id: `t:g#D${i}`, name: `D${i}` } as unknown as TsirTypeDecl]))
+      const ranks = finiteRanks(decls)
+      expect([...ranks].sort()).toEqual([...byRounds(decls)].sort())
+      met[ranks.size === 0 ? "none" : ranks.size === decls.size ? "all" : "some"] += 1
+      met.highest = Math.max(met.highest, ...ranks.values())
+    }), { seed: SEED, numRuns: 5000 })
+    // The programs hold what the comparison is for: circles without a value beside declarations with one, and long ways.
+    expect(met.some).toBeGreaterThan(1000)
+    expect(met.none).toBeGreaterThan(50)
+    expect(met.all).toBeGreaterThan(500)
+    expect(met.highest).toBeGreaterThan(5)
+  })
+
+  it.each<[string, (next: TypeId, i: number) => object[]]>([
+    ["requires the next", (next, i) => [rec(`t:c#C${i}`, [["n", ref(next), false]])]],
+    ["is a union of the next and of nothing else", (next, i) => [union(`t:c#C${i}`, [["a", `t:c#R${i}`]]), rec(`t:c#R${i}`, [["n", ref(next), false]])]],
+  ])("a generator for four times as long a chain, where each %s, takes four times the steps", async (_, link) => {
+    const steps = (n: number): Promise<number> => {
+      const codec = graph([...Array.from({ length: n }, (_, i) => link(`t:c#C${i + 1}` as TypeId, i) as unknown as TsirTypeDecl[]).flat(), rec(`t:c#C${n}`, [["n", numTy, false]])])
+      return callsMade(() => arbitraryFor(ref("t:c#C0"), codec))
+    }
+    expect((await steps(800)) / (await steps(200))).toBeLessThan(5)
   })
 })
