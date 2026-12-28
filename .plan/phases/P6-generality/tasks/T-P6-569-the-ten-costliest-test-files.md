@@ -3,7 +3,7 @@ id: T-P6-569
 title: "One calculation of the keys of the DRT mutation results reads the goldens once, not 35 times"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-28T21:49Z
 size: S
@@ -107,3 +107,20 @@ Read from the test files, the row times in the logs of main's checks of 2026-12-
 - New head 47b983ecb. One row more in `verdict.test.ts`, 30 now: the audit of a library with a finding and the one run of the clean pair are asked again past the kept answers, and the whole answers are compared, all but the replay time.
 - Seen red with a planted second answer: another name in the finding; one more line in the clean run. The row alone is green; the whole file was not run again after it.
 - This corrects the last point above. A Lean that answers differently the second time is noticed for a clean run by this row and by `verify-shipped-build.test.ts` (there only what is printed), and for a finding by this row. The other rows never compared a second answer with the first, also not before this task.
+
+### 2026-12-28T22:36Z · obj-O1-rev-430 · review → done (head c1b832651)
+- Did: read the three files, `workspaceMarks`, `inspect` and `gateView`.
+  - The key of a kept answer in `verdict.test.ts` misses nothing that I found: a program is three strings, and all three are in it. A mark is the content, the inode, the size and the time of the last change of each compiled file, source and setting; the settings hold the toolchain pin and the packages. No row of that describe changes a file of the package or a variable of the environment. A run that throws is not kept.
+  - What `mutantKeys` keeps lives in one call of it. `gateView` had its own store before this task, by the hash of the texts that it has just read, so nothing old comes out of it.
+  - A Lean that answers differently the second time: the row of 22:12Z, which I asked for, compares the whole answers but for the replay time, for a finding and for the one run of clean libraries.
+- The move onto main 0d37be349: `git range-diff 2e8db8939..47b983ecb c1b832651~2..c1b832651` shows "=" for the first commit; in the second only the lines around the new row differ, for a row of T-P6-473 stands before it now. That row asks its second question with another workspace path, so it has another key.
+- Acceptance: on c1b832651, exit 0: `npx vitest run --maxWorkers=2` on `packages/cli/test/verdict.test.ts` and `tests/drt-mutation-key.test.ts`, 71 of 71; `tsc -p packages/tsconfig.json`; `check-plan --touches-diff T-P6-569`.
+- Tree: ebc914280924aeabdeaafc41bedae469900280a6 (c1b832651)
+- Probes: none beside the rows
+- Mutants, by hand, on 47b983ecb, in `drt-mutation-key.mjs`, both red: the view kept from one calculation to the next (5 rows of 37), the goldens read each time (1 row, 108 reads instead of 1). The two plants for the new row of `verdict.test.ts` are the author's; I did not repeat them.
+- Not run: the comparison of the 717 keys (the author's), the suites, Stryker, the mutation check. `pnpm check`: deferred to the sentinel (§9.2).
+- Valid for one move onto main, if the range-diff shows only "=". Otherwise the head goes back to the reviewer.
+- Baseline-only: no
+- Regenerated artifacts: none
+- Flakes: none
+- Next: the gate.
