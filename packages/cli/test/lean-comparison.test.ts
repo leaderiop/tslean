@@ -7,6 +7,10 @@ const at = (lean: LeanReplay, name = "a.ts f") => ({ at: name, lean })
 const skipped = (reason: string): LeanReplay => ({ k: "skipped", reason })
 const UNAVAILABLE = "oracle unavailable: "
 
+it("an oracle that an error of ts-lean keeps from being built is nothing the user can repair (T-P6-464)", () => {
+  expect(leanComparisonLines("analyze", [{ at: "a.ts f", lean: { k: "skipped", reason: "oracle unavailable: ts-lean internal error: boom" } }])[1]).toBe("analyze:   1 (a.ts f): oracle unavailable: ts-lean internal error: boom. This is a fault of ts-lean, not of the program.")
+})
+
 describe("leanComparisonLines", () => {
   it("all compared, and nothing to compare, each in one line that claims no more", () => {
     expect(leanComparisonLines("analyze", [at({ k: "agree" }), at({ k: "agree" }), at({ k: "diverge", kind: "ok/ok", ts: "1", lean: "2" })])).toEqual(["analyze: Lean was compared on 3 counterexamples: 2 agreed, 1 did not"])

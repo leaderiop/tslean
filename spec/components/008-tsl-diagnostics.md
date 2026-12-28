@@ -516,8 +516,9 @@ the error left half done is read (`packages/translate/src/translation.ts`).
   report. What generates a committed file writes nothing. An error that ends the
   translation is said the same way (`ts-lean internal error: <error>`), with exit
   code 4 as well: `verify` names it in its report, as an error of ts-lean and not
-  of the TSIR, and `analyze` writes no report and does not take it for a missing
-  oracle.
+  of the TSIR, and `analyze` goes on without the Lean side, with the line and the
+  `translatorFailure` of EL-COMP-010 §7. A refusal of the program as a whole
+  (`TSL-E510`, `TSL-E511`) is no such error: `analyze` says it and ends with 0.
 - **Stack.** How deep a declaration can be before the stack runs out depends on
   the machine and on what called ts-lean. The detail then says that it was the stack
   and no gap in the coverage. No committed file and no kept result holds the code.

@@ -46,6 +46,7 @@ function notCompared(lean: LeanReplay): { readonly why: string; readonly todo: s
     case "skipped": {
       const why = oneLine(lean.reason)
       if (why === "disabled") return { why: "it was switched off", todo: `${REPLACES}run again without \`--lean-replay off\`` }
+      if (why.startsWith("oracle unavailable: ts-lean internal error")) return { why, todo: "This is a fault of ts-lean, not of the program" }
       if (why.startsWith("oracle unavailable")) return { why, todo: `${REPLACES}repair this and run again${oracleAdvice(why)}` }
       if (why.startsWith("no oracle entry")) return { why, todo: "The function has no Lean: rewrite what the refusal names" }
       if (why.startsWith("argument")) return { why, todo: "Values of this type cannot be sent to Lean, so a function that takes one is never compared" }

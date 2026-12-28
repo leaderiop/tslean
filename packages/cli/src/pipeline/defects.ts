@@ -11,36 +11,56 @@ export const DEFECT_EXIT = 4
 
 /** The defects the commands of this process met since the last {@link failingOnDefects} began, by declaration. */
 const met = new Map<string, Defect>()
-/** The errors that ended a translation, by what was said of them, since then too. */
-const ended = new Set<string>()
+const INTERNAL = "ts-lean internal error: "
 
-/** An error of the translator that no declaration is refused for: there is no translation. Its text is said already, and whoever turns
- * errors into a result of its own (no oracle, a refused input) lets it through. */
+/** An error of the translator that no declaration is refused for: there is no translation. */
 export class TranslatorFailure extends Error {
   override readonly name = "TranslatorFailure"
+  /** What happened, without the words that say whose error it is. */
+  readonly what: string
+  constructor(error: unknown) {
+    const text = !(error instanceof Error) ? String(error) : error.name === "Error" ? error.message : `${error.name}: ${error.message}`
+    const what = text.startsWith(INTERNAL) ? text.slice(INTERNAL.length) : text
+    super(`${INTERNAL}${what}`, { cause: error })
+    this.what = what
+  }
+}
+
+/** The failures of this command, by what happened, and whether each is said. */
+const failures = new Map<string, { readonly failure: TranslatorFailure; said: boolean }>()
+
+/** `error` as a failure of this command: whatever becomes of it, the command says it and ends with {@link DEFECT_EXIT}. */
+export function failureOf(error: unknown): TranslatorFailure {
+  if (error instanceof TranslatorFailure) return error
+  const failure = new TranslatorFailure(error)
+  failures.set(failure.what, { failure, said: false })
+  return failure
+}
+
+/** Says a failure with the `line` of a command that has more to say of it; the others are said when the command ends. */
+export function sayFailure(what: string, line: string): void {
+  const known = failures.get(what)
+  if (known === undefined || known.said) return
+  known.said = true
+  console.error(line)
 }
 
 /** The line of a command's help. */
 export const DEFECT_HELP = `  ${DEFECT_EXIT}  ts-lean met an error of its own (on standard error; TSL-E599 where it is in
      one declaration): a defect of ts-lean, never one of the program`
 
-export const defectsMet = (): boolean => met.size > 0 || ended.size > 0
-
-const INTERNAL = "ts-lean internal error: "
+export const defectsMet = (): boolean => met.size > 0 || failures.size > 0
 
 export const defectLine = (defect: Defect): string => `${INTERNAL}TSL-E599 ${defect.id}: ${defect.detail}`
 
-/** `translate` for a command: the defects are said on standard error, each once in a command, and so is an error that ends it. */
+/** `translate` for a command: the defects are said on standard error, each once in a command, and an error that ends it is a
+ * {@link TranslatorFailure}. */
 export function translating(modules: readonly TsirModule[], options: Parameters<typeof translate>[1]): Translation {
   let translation: Translation
   try {
     translation = translate(modules, options)
   } catch (error) {
-    const what = !(error instanceof Error) ? String(error) : error.name === "Error" ? error.message : `${error.name}: ${error.message}`
-    const said = what.startsWith(INTERNAL) ? what : `${INTERNAL}${what}`
-    if (!ended.has(said)) console.error(said)
-    ended.add(said)
-    throw new TranslatorFailure(said, { cause: error })
+    throw failureOf(error)
   }
   for (const defect of translation.defects) {
     if (met.has(defect.id)) continue
@@ -50,15 +70,17 @@ export function translating(modules: readonly TsirModule[], options: Parameters<
   return translation
 }
 
-/** The command `run`, ending with {@link DEFECT_EXIT} when a translation has a defect, or an error ended it. */
+/** The command `run`, ending with {@link DEFECT_EXIT} when a translation has a defect, or an error ended one. */
 export const failingOnDefects = <Args extends readonly unknown[]>(run: (...args: Args) => Promise<number>) => async (...args: Args): Promise<number> => {
   met.clear()
-  ended.clear()
+  failures.clear()
   try {
     const code = await run(...args)
     return defectsMet() ? DEFECT_EXIT : code
   } catch (error) {
     if (!(error instanceof TranslatorFailure)) throw error
     return DEFECT_EXIT
+  } finally {
+    for (const [what, { failure }] of failures) sayFailure(what, failure.message)
   }
 }

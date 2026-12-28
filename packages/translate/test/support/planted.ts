@@ -1,3 +1,4 @@
+export { MOST_DEFECTS } from "../../src/defects.ts"
 import { emissionLog } from "../../src/translation.ts"
 
 /** Makes the emission of one declaration throw at a chosen depth, without a hook in the translator (T-P6-464): the emission reads and fills

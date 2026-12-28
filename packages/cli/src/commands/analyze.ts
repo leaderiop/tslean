@@ -14,7 +14,8 @@ import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
 import { BENCH_CATALOGUE, BENCH_MODULE, claimInvariants, judgeSpec, type Judgement, type QueryEvidence, type ReplayOutcome } from "../claims.ts"
 import { leanComparisonLines, notAnalyzedLines, outsideScopeLines, readFromTsirLines, translatorFailureLines, type ReplayedInLean } from "../lean-comparison.ts"
 import { corpusOracleAsync, corpusFunctions, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS } from "../pipeline/drt-corpus.ts"
-import { DEFECT_HELP, TranslatorFailure, failingOnDefects } from "../pipeline/defects.ts"
+import { DEFECT_HELP, failingOnDefects, failureOf, sayFailure } from "../pipeline/defects.ts"
+import type { TranslatorFailure } from "../pipeline/defects.ts"
 import { extractTypeValid } from "../pipeline/extract.ts"
 import type { CliExtractResult } from "../pipeline/extract.ts"
 import { defaultRepositoryRoot, installInterruptCleanup, processProgramOracleAsync, removeTree } from "../pipeline/oracle-build.ts"
@@ -726,7 +727,6 @@ async function analyzeModule(
       // would shrink the TSL-C6 denominator (T-PS-21).
       if (parts.length === 0) parts = [unanswered(judgeSpec([]))]
     } catch (error) {
-      if (error instanceof TranslatorFailure) throw error
       // No answer at all: the evidence is one unknown query, judged like any other (the row names no query).
       evidence = [{ query: "spec", tier: "unknown", reason: error instanceof Error ? error.message : String(error) }]
       parts = [unanswered(judgeSpec(evidence))]
@@ -877,14 +877,14 @@ async function analyzeRun(
   const benchEntries = args.bench ? benchSet() : []
   const benchModule = benchEntries.length === 0 ? undefined : { ...benchEntries[0]!.tsir, functions: benchEntries.flatMap((e) => e.tsir.functions) }
   // The translator refuses a declaration by name; that it throws on the program is a fault of ts-lean. The replay goes on, and the run says so.
-  let translatorStopped: string | undefined
+  let translatorStopped: TranslatorFailure | undefined
   const readFromTsir = new Set<string>()
   const tableFor = (scope: readonly TsirModule[]): ReadonlyMap<string, DrtFunction> => {
     try {
       return new Map(corpusFunctions(scope, repoRoot).functions.map((f) => [f.key, f] as const))
     } catch (error) {
       // No table: every function is derived from its TSIR.
-      translatorStopped = error instanceof Error ? error.message : String(error)
+      translatorStopped = failureOf(error)
       return new Map()
     }
   }
@@ -1001,7 +1001,6 @@ async function analyzeRun(
               ...(entry.evidence === undefined ? (reason === undefined ? {} : { reason }) : (({ depth: _depth, ...facts }) => facts)(replayedRow(entry.evidence, fn, tsir))),
             }
           } catch (error) {
-            if (error instanceof TranslatorFailure) throw error
             const unknown = judgeSpec([{ query: "spec", tier: "unknown", reason: error instanceof Error ? error.message : String(error) }])
             label = unanswered(unknown)
           }
@@ -1058,7 +1057,7 @@ async function analyzeRun(
     const lean = r.replay!.lean
     if (lean.k === "outside") outsideBy.set(lean.reason, (outsideBy.get(lean.reason) ?? 0) + 1)
   }
-  const translatorFailure = translatorStopped === undefined ? undefined : { message: translatorStopped, functions: [...readFromTsir].sort() }
+  const translatorFailure = translatorStopped === undefined ? undefined : { message: translatorStopped.what, functions: [...readFromTsir].sort() }
   const statusCount = (status: ReplayStatus): number => replayed.filter((r) => r.replay!.status === status).length
   const summary = {
     functions: perFunction.length,
@@ -1117,7 +1116,7 @@ async function analyzeRun(
     // Beside the results, and before the shares: what these results leave out.
     ...leanComparisonLines("analyze", replayed.map((r) => ({ at: `${r.module} ${r.fn}`, lean: r.replay!.lean }))),
     ...benchLean,
-    ...(translatorFailure === undefined ? readFromTsirLines("analyze", [...readFromTsir].sort()) : translatorFailureLines("analyze", translatorFailure)),
+    ...(translatorFailure === undefined ? readFromTsirLines("analyze", [...readFromTsir].sort()) : []),
     ...outsideScopeLines("analyze", "NOT ANALYZED", CORPUS.scopePrefix, notInScope),
     ...notAnalyzedLines(refused),
     `TSL-C6 bounded share: ${boundedShare}% of analyzed functions`,
@@ -1126,6 +1125,7 @@ async function analyzeRun(
     ...(keepWorkspace ? workspaces.map((dir) => `analyze: oracle workspace kept: ${dir}`) : []),
     ...(benchTimings === undefined ? [] : [`TSL-E5 bench median: ${String(benchTimings.medianMs)} ms over ${benchTimings.confirmedCount} confirmed seeded bug(s)`]),
   ].join("\n")
+  if (translatorFailure !== undefined) for (const line of translatorFailureLines("analyze", translatorFailure)) sayFailure(translatorFailure.message, line)
   return { report, timings, stdout }
 }
 
@@ -1152,7 +1152,6 @@ async function analyzeAndWrite(argv: readonly string[], analyze: typeof runAnaly
   try {
     result = await analyze(args)
   } catch (error) {
-    if (error instanceof TranslatorFailure) throw error
     if (error instanceof ProjectRefused) {
       for (const d of error.diagnostics) console.log(formatDiagnostic(d))
       console.error(`analyze: project refused: ${error.diagnostics.length} error diagnostic(s); no report written`)

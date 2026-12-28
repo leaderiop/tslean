@@ -4,8 +4,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { defectLog } from "../../translate/test/support/no-defects.ts"
-import { MOST_DEFECTS } from "../../translate/src/defects.ts"
-import { plant, plantOutside } from "../../translate/test/support/planted.ts"
+import { MOST_DEFECTS, plant, plantOutside } from "../../translate/test/support/planted.ts"
 import { run as runAnalyzeCommand } from "../src/commands/analyze.ts"
 import type { runAnalyze } from "../src/commands/analyze.ts"
 import { runDrtCommand } from "../src/commands/drt.ts"
@@ -14,6 +13,7 @@ import { runVerify } from "../src/commands/verify.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
+import { failingOnDefects } from "../src/pipeline/defects.ts"
 import { buildProgramOracle, processProgramOracle, processProgramOracleAsync } from "../src/pipeline/oracle-build.ts"
 import { corpusTarget, projectTarget } from "../src/pipeline/target.ts"
 import { REPO } from "./support/verify-run.ts"
@@ -27,6 +27,7 @@ const TSCONFIG = join(project, "tsconfig.json")
 const TSIR = join(root, "extracted/tsir")
 /** More functions than the limit, each with a counterexample. */
 const MANY = join(root, "many-functions/tsconfig.json")
+const REFUSED = join(root, "two-modules/tsconfig.json")
 const REFUSED_TSIR = join(root, "refused/tsir")
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
@@ -50,12 +51,12 @@ beforeAll(async () => {
   writeFileSync(MANY, readFileSync(TSCONFIG, "utf8"))
   writeFileSync(join(MANY, "../m.ts"), Array.from({ length: MOST_DEFECTS + 1 }, (_, i) => `export const f${String(i).padStart(2, "0")} = (xs: readonly number[], i: number): number => xs[i]! + ${i}\n`).join(""))
   await extract(MANY, "many")
-  const refused = join(root, "two-modules")
+  const refused = join(REFUSED, "..")
   mkdirSync(refused)
   writeFileSync(join(refused, "tsconfig.json"), readFileSync(TSCONFIG, "utf8").replace("m.ts", "*.ts"))
   // Two modules of one Lean name.
-  for (const file of ["a-b.ts", "a_b.ts"]) writeFileSync(join(refused, file), "export const one = (): number => 1\n")
-  await extract(join(refused, "tsconfig.json"), "refused")
+  for (const file of ["a-b.ts", "a_b.ts"]) writeFileSync(join(refused, file), "export const one = (xs: readonly number[], i: number): number => xs[i]!\n")
+  await extract(REFUSED, "refused")
 }, 60_000)
 
 /** What a command does when the translator throws in the declaration `id`, in several, or outside of any (`null`): its exit code and the
@@ -185,27 +186,42 @@ describe("a defect of ts-lean in one declaration (T-P6-464)", () => {
       expect({ code, out, err }).toEqual({ code: 4, out: [], err: [expect.stringMatching(/^ts-lean internal error: .*TypeError: planted$/)] })
     })
 
-    it("analyze, which has a counterexample to replay and writes no report", { timeout: 60_000 }, async () => {
+    it("analyze, whose analysis goes on: the line about it is on standard error, and the report has it", { timeout: 60_000 }, async () => {
       const report = join(root, "analyzed.json")
-      expect(await met(where(ids), () => runAnalyzeCommand(["--root", REPO, "--project", MANY, "--out", report]))).toEqual({ code: 4, err: [says(ids)], out: [] })
-      expect(written(report)).toBe(false)
+      const ran = await met(where(ids), () => runAnalyzeCommand(["--root", REPO, "--project", MANY, "--out", report, "--lean-replay", "off"]))
+      const what = says(ids).replace("ts-lean internal error: ", "")
+      expect(ran).toMatchObject({ code: 4, err: [expect.stringContaining(`analyze: INTERNAL ERROR OF TS-LEAN: the translator stopped on this program: ${what}. This is a fault of ts-lean`)] })
+      expect(ran.out.join("\n")).not.toMatch(/internal error/i)
+      expect(JSON.parse(readFileSync(report, "utf8")).summary.translatorFailure).toEqual({ message: what, functions: expect.arrayContaining(["m.ts f00"]) })
     })
 
-    it("the oracle of a program", async () => {
+    it("the oracle of a program has it for its reason, and the command says it", async () => {
       const { modules } = readTsirGoldens(join(root, "many/tsir"))
-      const program = { modules, repository: REPO }
-      for (const ask of [processProgramOracle, processProgramOracleAsync])
-        await met(where(ids), async () => {
-          await expect((async () => ask(program, join(root, "many-oracle")))()).rejects.toThrow(says(ids))
+      for (const ask of [processProgramOracle, processProgramOracleAsync]) {
+        const run = async (): Promise<number> => {
+          expect(await ask({ modules, repository: REPO }, join(root, "many-oracle"))).toEqual({ unavailable: `oracle unavailable: ${says(ids)}` })
           return 0
-        })
+        }
+        // `drt` and the others say what they know of; the wrapper of every command says the rest.
+        expect(await met(where(ids), () => runAnalyzeCommand([], (async () => (await run(), Promise.reject(new Error("no report")))) as unknown as typeof runAnalyze))).toEqual({ code: 4, out: [], err: ["no report", says(ids)] })
+      }
     })
   })
 
-  it("analyze --bench ends for an error in the translation of its own functions", { timeout: 60_000 }, async () => {
+  it("an error that is none of the translator's leaves the command as it came", async () => {
+    await expect(met(NONE, failingOnDefects(async () => { throw new Error("no memory") }))).rejects.toThrow("no memory")
+  })
+
+  it("analyze of a program that the translator refuses as a whole says so and ends with 0: no error of ts-lean", { timeout: 60_000 }, async () => {
+    const { code, out, err } = await met(NONE, () => runAnalyzeCommand(["--root", REPO, "--project", REFUSED, "--out", join(root, "whole.json"), "--lean-replay", "off"]))
+    expect({ code, err }).toEqual({ code: 0, err: [] })
+    expect(out.join("\n")).toMatch(/^analyze: THE TRANSLATOR REFUSED THE WHOLE PROGRAM, .*: a-b\.ts one, a_b\.ts one\./m)
+    expect(JSON.parse(readFileSync(join(root, "whole.json"), "utf8")).summary).not.toHaveProperty("translatorFailure")
+  })
+
+  it("analyze --bench ends with 4 for an error in the translation of its own functions", { timeout: 60_000 }, async () => {
     const report = join(root, "bench.json")
-    expect(await met(null, () => runAnalyzeCommand(["--bench", "--root", REPO, "--project", TSCONFIG, "--out", report]))).toEqual({ code: 4, err: ["ts-lean internal error: TypeError: planted"], out: [] })
-    expect(written(report)).toBe(false)
+    expect(await met(null, () => runAnalyzeCommand(["--bench", "--root", REPO, "--project", TSCONFIG, "--out", report, "--lean-replay", "off"]))).toMatchObject({ code: 4, err: [expect.stringMatching(/^analyze: INTERNAL ERROR OF TS-LEAN: .*: TypeError: planted\. /)] })
   })
 
   it("analyze ends with 4, the defect said once though two translations have it", async () => {

@@ -109,7 +109,7 @@ An internal error while one function or constant is emitted refuses that declara
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
 
 ### 2026-12-28T05:40Z · obj-O5 · handoff (review)
-- **Tree:** branch `tsl/O5-a-defect-refuses-one-declaration`, worktree `../tsl-O5-intersection-narrows-a-field`, code 5e0f387a8, tree 0dfd95115e95ee601899c070f4d383497233a954, on T-P6-462 at fe51a21c0. Spec: CCR-EL-491, EL-COMP-008 1.137, `spec/README.md` 1.457 (to renumber at the landing).
+- **Tree:** branch `tsl/O5-a-defect-refuses-one-declaration`, worktree `../tsl-O5-intersection-narrows-a-field`, code 5e0f387a8, tree 0dfd95115e95ee601899c070f4d383497233a954, on T-P6-462 at fe51a21c0. Spec: CCR-EL-491, EL-COMP-008 1.137, EL-COMP-010 1.14, `spec/README.md` 1.457 (to renumber at the landing).
 - **Rule** (`translate` in `packages/translate/src/translation.ts`): an error that is no refusal, met while a function or a constant is emitted, ends the pass. The program is translated again from its modules, and the declaration is refused `TSL-E599` at once. Every table hangs on the index of one pass, so nothing the error left half done is read, and no place has to roll anything back. The few tables that hang on a node of the program (`flowsOf`, `constLocals`, `siteOf`, the spelling of a union) are filled in one step, when their answer is complete.
 - **A stack overflow** is treated alike. Its refusal says that it was the stack, that this is not a missing feature and that another machine may translate the declaration. What is kept takes no translation with the code: the committed corpus and loop examples, the source maps, both censuses, the store of compare-outputs (`withoutDefects`, and the worker's own throw).
 - **Many of them:** each costs a part of a translation. Measured on the corpus ten times over (520 modules, 1980 functions and constants, 6.2 s): 20 errors spread over it took 39 s. The 21st ends the run and says so. I did not go on in the same pass to collect more: a later throw could be one that the first caused, and would refuse a sound declaration.
@@ -124,9 +124,14 @@ An internal error while one function or constant is emitted refuses that declara
   - [x] `packages/translate/test/support/no-defects.ts` is the setup of every test file: a test that meets the code and does not ask for it by `defectsOf` or `defectMet` fails. Nine rows of five files expected the throw and ask for it now.
   - [ ] The front end's overflows: the owner of that slice has not asked yet. The result for it: a fresh pass makes an overflow as harmless as any other error, where everything the pass filled hangs on the pass.
   - [x] compare-outputs against fe51a21c0: 0 of 653 programs changed.
-  - [x] Mutants: 29 by hand (`scripts/hand-mutants.mjs`), 29 killed. One survived the first round and three had no answer; each has a test now.
+  - [x] Mutants: 29 by hand (`scripts/hand-mutants.mjs`), 29 killed (17 more below). One survived the first round and three had no answer; each has a test now.
   - [ ] `pnpm check`: at the landing.
 - **Checks:** the 213 test files that build a program by hand, 3010 passed. Steps 53, 60, 70, 74, 79 exit 0. The five spec checks pass. After these runs only the wording of the overflow's refusal changed; its tests and steps 60 and 70 ran again.
 - **Known limits:** point 5 of the instructions. A codec, a type or the oracle that throws ends the run as before.
 - **Not run:** the gate, a whole package suite, the DRT mutation run, Stryker.
 - **Added after the first head sent to the review:** the guard in `scripts/tsl-census-generality.mjs` did nothing: it threw inside a `try` that took any error for "nothing translated". `translationsOf` takes only the refusal of a whole project for that now, and any other error ends the census. The test runs it on a program with an error of the translator, a sound one, a missing one and a refused one.
+- **Added after the first review** (a868d9042a7000864): an error that ends the translation, a defect too many or an error outside any declaration, was exit 0 and silent in `analyze`, "TSIR refused" in `verify`, and exit 1 in `translate` and `drt`.
+  - `translating` (`packages/cli/src/pipeline/defects.ts`) is the one call of `translate` in the CLI. Whatever becomes of the error, the command says it once on standard error and ends with 4.
+  - It stands on T-P6-459, which lands first. Its line and its `translatorFailure` stay, and the line goes to standard error. The analysis goes on, without the Lean side. A program refused as a whole keeps its line and exit code 0. A row for each.
+  - Tests: `translate`, `verify` with and without `--gate`, `drt` and `analyze`, each with 21 defects and with one error outside any; `analyze --bench` with the second. Mutants: 17 more, all killed; one of them showed a needless condition, which is gone.
+  - Spec: EL-COMP-010 1.14 §7. 22 test files of the commands, 498 passed; steps 53, 60, 70, 74, 79, 84 exit 0.

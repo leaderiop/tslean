@@ -832,16 +832,20 @@ describe("replayStatus: the TS side of every replay, machine-readable (T-RUN-03,
 
   it.each([
     // No program is known that makes the translator throw: a record without a name does.
-    ["the translator throws: a fault of ts-lean, named with the functions it touched, and in the report", { path: "z.ts", types: [{ k: "record" }], functions: [], constants: [], externals: [], assumptions: [] }, /^analyze: INTERNAL ERROR OF TS-LEAN: the translator stopped on this program: .+\. This is a fault of ts-lean, .* 1 function was read from the TSIR alone, .*: \S+ wrong$/m, true],
+    ["the translator throws: a fault of ts-lean, named with the functions it touched on standard error, and in the report", { path: "z.ts", types: [{ k: "record" }], functions: [], constants: [], externals: [], assumptions: [] }, /^analyze: INTERNAL ERROR OF TS-LEAN: the translator stopped on this program: .+\. This is a fault of ts-lean, .* 1 function was read from the TSIR alone, .*: \S+ wrong$/m, true],
     ["the translator refuses the program as a whole: said, and no fault of ts-lean", { path: "TsLean.ts", types: [], functions: [], constants: [], externals: [], assumptions: [] }, /^analyze: THE TRANSLATOR REFUSED THE WHOLE PROGRAM, .* 1 function was read from the TSIR alone: \S+ wrong\./m, false],
     ["neither", null, null, false],
   ])("%s (T-P6-459)", { timeout: 60000 }, async (_, extra, line, inReport) => {
+    const said: string[] = []
+    const error = vi.spyOn(console, "error").mockImplementation((text) => void said.push(String(text)))
     const { report, stdout } = await runAnalyze({ ...BASE_ARGS, project: join(LEAN_FIXTURE, "tsconfig.json") }, (env) => openReplayTarget({ ...env, oracle: () => ({ unavailable: "oracle unavailable: none here" }) }), async (tsconfig, dir) => {
       const extracted = await extract(tsconfig, dir)
       return extra === null ? extracted : { ...extracted, program: { ...extracted.program, modules: [...extracted.program.modules, extra as unknown as TsirModule] } }
-    })
-    if (line === null) expect(stdout).not.toMatch(/TRANSLATOR|INTERNAL/i)
-    else expect(stdout).toMatch(line)
+    }).finally(() => error.mockRestore())
+    // An error of ts-lean is on standard error (T-P6-464), what the program is refused for beside the results.
+    if (line === null || inReport) expect(stdout).not.toMatch(/TRANSLATOR|INTERNAL/i)
+    if (line !== null) expect(inReport ? said.join("\n") : stdout).toMatch(line)
+    if (!inReport) expect(said).toEqual([])
     const failure = (report["summary"] as { translatorFailure?: { functions: string[] } }).translatorFailure
     expect(failure?.functions.map((f) => f.split(" ")[1])).toEqual(inReport ? ["wrong"] : undefined)
   })

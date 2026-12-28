@@ -2,10 +2,11 @@ import { rmSync, statSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { dropCompileCache } from "@ts-lean/drt"
 import type { OracleCommand } from "@ts-lean/drt"
+import type { Translation } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import { writeLeanTree } from "../corpus.ts"
 import { prepareWorkspace, readLakefile } from "../lean/index.ts"
-import { TranslatorFailure, translating } from "./defects.ts"
+import { failureOf, translating } from "./defects.ts"
 import type { LeanToolchain } from "../lean/index.ts"
 import { boundedToolchain, buildOracle, buildOracleAsync, isOracleCommand, noRepositoryReason, toolchainProblem } from "./drt-corpus.ts"
 import type { OracleBuildOptions } from "./drt-corpus.ts"
@@ -45,7 +46,14 @@ function prepareProgramOracle(program: OracleProgram, dir: string): { readonly u
   }
   if (packageName === null || !hasTsLean) return unavailableBecause([`--root ${program.repository}: its lakefile.toml does not declare the TsLean library`])
   const root = PROJECT_LEAN_ROOT
-  const { files, projectRefusals } = translating(program.modules, { root })
+  let translation: Translation
+  try {
+    translation = translating(program.modules, { root })
+  } catch (error) {
+    // The command says it and ends with its own code (`failingOnDefects`); here it is the reason of each side that Lean does not answer.
+    return unavailableBecause([failureOf(error).message])
+  }
+  const { files, projectRefusals } = translation
   if (projectRefusals.length > 0) return unavailableBecause([`the program does not translate: ${projectRefusals[0]!.code} ${projectRefusals[0]!.message}`])
   if (files[`${root}/Oracle.lean`] === undefined) return unavailableBecause(["the translation has no oracle module"])
   const problem = prepareWorkspace(dir, { repository: program.repository, packageName, root, proofs: null, oracle: { exe: "tsl-oracle", root: `${root}.Oracle` } })
@@ -85,13 +93,11 @@ export async function buildProgramOracleAsync(tc: LeanToolchain, program: Oracle
 /** {@link buildProgramOracle} through the real toolchain (`lake`, found as everywhere else), bounded
  * (`options.timeoutSeconds`, else `--oracle-build-timeout` / the environment / the default of `drt-corpus.ts`): a missing
  * or mismatched toolchain, a build that outlived the bound (`oracle build timed out after <N>s`, the lake it started
- * killed), or any error the build raises, is the reason there is no oracle, never a throw (the analyze run goes on). An error of the
- * translator itself is no reason but a {@link TranslatorFailure}, thrown. */
+ * killed), or any error the build raises, is the reason there is no oracle, never a throw (the analyze run goes on). */
 export function processProgramOracle(program: OracleProgram, dir: string, options: OracleBuildOptions = {}): OracleCommand | { readonly unavailable: string } {
   try {
     return buildProgramOracle(boundedToolchain(options.timeoutSeconds), program, dir)
   } catch (error) {
-    if (error instanceof TranslatorFailure) throw error
     return unavailableBecause([toolchainProblem(error) ?? (error instanceof Error ? error.message : String(error))])
   }
 }
@@ -103,7 +109,6 @@ export async function processProgramOracleAsync(program: OracleProgram, dir: str
     return await buildProgramOracleAsync(boundedToolchain(options.timeoutSeconds), program, dir, options.signal === undefined ? {} : { signal: options.signal })
   } catch (error) {
     if (options.signal?.aborted === true) throw error
-    if (error instanceof TranslatorFailure) throw error
     return unavailableBecause([toolchainProblem(error) ?? (error instanceof Error ? error.message : String(error))])
   }
 }

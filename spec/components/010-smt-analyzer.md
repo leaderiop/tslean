@@ -467,8 +467,9 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   bench has lines of its own, and what the front end refused is named as not
   analyzed, as are the corpus's modules outside `apps/`. A translator that
   throws on the program is a fault of ts-lean: the run goes on with functions
-  read from the TSIR alone, says so with their names, and the report has
+  read from the TSIR alone, says so with their names on standard error, ends with
+  exit code 4 (EL-COMP-008, `TSL-E599`), and the report has
   `summary.translatorFailure` (`message`, `functions`), a key that is absent
   otherwise. `ts-lean report` prints the same lines from the `--smt` document.
-  The exit code does not depend on them. stdout prints one line
+  The exit code does not depend on the others. stdout prints one line
   per finding under its row (`  fault: <message>` for a fault).
