@@ -133,3 +133,8 @@ The chain and the `!` share one nil in the emitted term, so a nil of the element
 - **review: approved**, obj-O1-rev-308, in the entry above. It lands with the first train of O1, whose commits I replayed on T-P6-451 (`git range-diff`: nothing lost). The evidence names the commits of the branch.
 - Green on the train: typecheck, 53 goldens and 158 corpus files identical, the digest of the corpus unchanged, `tests/drt-mutation-post-state.test.ts`, `unsound-programs`, `false-theorems`. The gate follows.
 - `nullUnder` is refused by the exactness check now (`TSL-E305`, T-P6-425), before the translator; its row says so.
+
+### 2026-12-28T07:41Z · obj-O1-rev-401 · the landing with T-P6-429
+- T-P6-429 notes which expression adds which Lean names, and it would have named the operations of a receiver twice below a `!` in a chain (`a[i + 1]?.b!.c`): at the receiver and at the `!`, which writes its text. `OperationLog.here()` notes them at the `!` as those of the receiver. Rows in `operations.test.ts` and `nonnull-in-chain-values.test.ts`, each red without its part.
+- **review: approved**, obj-O1-rev-430: no name lost its place over 17,642 recorded declarations; twelve programs of its own.
+- Deviation: `packages/translate/src/operations.ts` and its test were edited before they were in `touches` on main (§6 step 3 asks for the other order). No active task held them; amended on main in the same landing.
