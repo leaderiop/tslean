@@ -2284,9 +2284,10 @@ class ModuleInitAnalysis {
     if (base !== undefined && this.classDeclarationOf(strip((children(base)[0] as unknown as { readonly expression: Node }).expression)) === undefined) return undefined
     const names = new Set<string>()
     for (const member of (declaration as unknown as { readonly members: readonly Node[] }).members) {
-      if (member.kind === SyntaxKind.Constructor) continue
+      if (member.kind === SyntaxKind.Constructor || member.kind === SyntaxKind.SemicolonClassElement) continue
       const name = textOf((member as unknown as { readonly name?: Node }).name)
-      // A computed name. `static 0() {}`, `static true() {}`: a key that is a number or a boolean can be this name.
+      // A computed name, a static block or an index signature: the class is refused whole today (`TSL-E121`).
+      // `static 0() {}`, `static true() {}`: a key that is a number or a boolean can be this name.
       if (name === undefined || String(Number(name)) === name || name === "true" || name === "false") return undefined
       names.add(name)
     }

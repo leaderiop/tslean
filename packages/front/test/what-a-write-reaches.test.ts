@@ -71,6 +71,7 @@ const KEPT: Readonly<Record<string, Row>> = {
   "another name": { writes: "(h as any)[c].n = 5", reads: "C.make()" },
   "another name of the prototype": { writes: "(h as any)[k].n = 5", reads: "new C(1).v" },
   "another name, of the base": { writes: "(h as any)[c].n = 5", reads: "C.base()", cls: `class B { static base(): number { return 1 } }\n${EXTENDS}` },
+  "another name, of a class with a lone semicolon": { writes: "(h as any)[c].n = 5", reads: "C.make()", cls: withMember(";") },
   "another name as a text": { writes: '(h as any)[c]["n"] = 5', reads: "C.make()" },
   "a number": { writes: "(h as any)[c][0] = 5", reads: "C.make()" },
   "another name, of an instance that is written out": { writes: "(h as any)[k].n = 5", reads: "JSON.stringify(new C(1)).length" },
