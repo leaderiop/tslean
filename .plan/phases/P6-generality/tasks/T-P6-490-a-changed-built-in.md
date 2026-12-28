@@ -1,0 +1,66 @@
+---
+id: T-P6-490
+title: "A file of the project writes to a built-in (`Math.abs = f`), and what uses the built-in keeps a theorem about the original"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: []
+human_gate: null
+touches:
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/lower/changed-built-in.ts"
+  - "packages/front/test/changed-built-in.test.ts"
+kpis: [TSL-S2]
+adrs: [ADR-EL-005]
+evidence: []
+---
+
+# T-P6-490 — Who uses a built-in that the project changes
+
+> **Filed 2026-12-28T09:12Z under PROTOCOL §16** by obj-O6, for O1 (no false result), on the coordinator's order. Found while T-P6-461 was written; seen on main at 0daebb936.
+
+## Goal
+Where the source of the project shows a write to a built-in, nothing that uses this built-in keeps a theorem about the original.
+
+## Why
+The first realm assumption (EL-COMP-007 §10) is "builtins unmodified". It is reported, not enforced. Where a file of the project writes to a built-in, we know that it is false for this project, and we still print it as a mere assumption. The write is refused; the reader is not.
+
+14 programs, each with `export const f = (x: number): number => Math.abs(x)` (or `s.trim()`, `xs.includes(1)`) in `a.ts` and one write in `b.ts`. In all 14 Node gives the changed answer (`f(-1)` is -1) and `f` stays extracted, with 1:
+
+| write | |
+| --- | --- |
+| `Math.abs = g`, at the top of the file, in a function that the file calls, in a function that is exported and called from outside | assignment |
+| `(Math as { abs: unknown }).abs = g`, `Math["abs"] = g`, `const m = Math; m.abs = g` | the same under a cast, in brackets, by another name |
+| `globalThis.Math.abs = g`, `(globalThis as any).Math = { abs: g }`, `Object.defineProperty(globalThis, "Math", …)` | through `globalThis`, and the whole object |
+| `Object.assign(Math, { abs: g })`, `Object.defineProperty(Math, "abs", …)`, `Reflect.set(Math, "abs", g)` | a call that writes |
+| `String.prototype.trim = g`, `Object.assign(Array.prototype, { includes: g })` | a prototype |
+
+## What counts as visible
+A write in the source of the project whose target the source shows to be a built-in object, its prototype or `globalThis`, by origin and not by name (ADR-EL-005):
+- an assignment, a compound one, `++`, `delete`, a pattern or a loop head that stores there;
+- `Object.assign`, `Object.defineProperty`, `defineProperties`, `setPrototypeOf`, `Reflect.set` and its likes;
+- through a `const` that holds the built-in object, a cast, brackets with a known name, `globalThis`;
+- in any file of the project, also in code that is refused, and also where nobody seems to call it.
+
+Where the written name is not known (`Math[k] = g`), each member of the object counts as written. Where the whole object is replaced, so does each of its members.
+
+A write that nobody can see stays with the reported assumption: in a package, in code built at run time, behind a value whose way is lost. The report must not say more than that.
+
+## Instructions
+1. The 14 programs as rows, red, then a sweep: each form of a write × a function, a method of an instance and a constant of a built-in.
+2. What uses the built-in is refused, transitively, and the message names the write (file, line).
+3. Which code of ours knows which built-in a member is: the catalogue. One list, no second one.
+4. A project that adds a member of its own (`Array.prototype.last = …`, a polyfill behind `if (!Array.prototype.at)`) changes nothing that the model knows, or something: decide by the name that is written, and count both kinds in the real projects.
+
+## Acceptance criteria
+- [ ] No program of the sweep keeps a theorem that Node refutes
+- [ ] The message names the write
+- [ ] A write to a member that the model does not use refuses nothing
+- [ ] The report states the assumption only for what the source does not show (EL-COMP-007 §10 says so)
+- [ ] The loss in the real projects is counted
+
+## Handoff notes
