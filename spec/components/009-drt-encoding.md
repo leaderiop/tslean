@@ -1022,6 +1022,8 @@ case's, and not that of the request that closes a chunk. Each new process is fir
 limit of its own (60 s, measured as above, and no option changes it). One that has not answered then *did not start in time*: this is a
 `harness` failure of every request, and no other process is started. One that ends at this request is started
 again and asked for the cases at once; only then does its start count for the first of them.
+The end of an oracle is judged when all that it wrote has been read (or 2 s after it, if something that it started keeps its
+output open): it is the crash of the first request without an answer, not of one whose answer was still on its way.
 
 *Cases that have no end (T-P6-408).* A case with no answer costs its budget and
 then six times that. When three cases of one declaration were confirmed by the

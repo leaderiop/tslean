@@ -36,6 +36,8 @@ ${ways.filter(([, way]) => way !== "ends").map(([request, way]) => `    ${quote(
     *stops*) kill -STOP $$ ;;
     *sleeps*) sleep 1.5; echo "$ok" ;;
     *leaves*) sleep 0.6; exit 3 ;;
+    *answers-behind*) sleep 5 & echo "$ok"; exit 3 ;;
+    *answers-last*) echo "$ok"; exit 3 ;;
     *uses200*) spin 200; echo "$ok" ;;
     *dozes*) sleep 0.6; exit 3 ;;
     *uses300*) spin 300; echo "$ok" ;;
@@ -331,6 +333,44 @@ describe("a DRT process that is kept waiting changes no verdict (T-P6-408, EL-CO
     expect(outOfStep(probe, { k: "error", message: `unknown declaration ${JSON.parse(probe.request).fn}` })).toBeNull()
     expect(outOfStep(probe, { k: "unstarted", detail: "it did not start" })).toEqual({ bucket: "harness", detail: "it did not start" })
     expect(outOfStep(probe, { k: "timeout", ms: 5 })).toMatchObject({ bucket: "harness", detail: expect.stringContaining("out of step") })
+  })
+
+  describe("an oracle that ended before its answers were read (T-P6-527)", () => {
+    type Held = { child: { stdout: { pause(): void; resume(): void }; on(event: "exit", listener: () => void): void } }
+    /** The answers to `lines` when nothing is read from the pipe between their sending and the end of the process. */
+    const askHeld = async (lines: readonly string[], budget?: CaseBudget): Promise<{ answers: readonly { k: string }[]; next: readonly { k: string }[]; restarts: number }> => {
+      const oracle = new OracleProcess(oracleOf([]), LIMIT)
+      try {
+        await oracle.ask(["first"])
+        const { child } = oracle as unknown as Held
+        child.stdout.pause()
+        // After the listener of the class: it has seen the end when the reading goes on.
+        child.on("exit", () => child.stdout.resume())
+        return { answers: await oracle.ask(lines, budget), next: await oracle.ask(["next"]), restarts: oracle.restarts }
+      } finally {
+        oracle.close()
+      }
+    }
+
+    it("its last answer is the answer; the process after it is no restart", async () => {
+      expect(await askHeld(["answers-last"])).toMatchObject({ answers: [{ k: "ok" }], next: [{ k: "ok" }], restarts: 0 })
+    }, 20000)
+
+    it("the end counts for the first request that has no answer, not for one that has", async () => {
+      expect(await askHeld(["a", "answers-last", "b", "c"])).toMatchObject({ answers: [{ k: "ok" }, { k: "ok" }, { k: "crash", detail: "oracle exited (code 3, signal null)" }, { k: "ok" }], next: [{ k: "ok" }], restarts: 1 })
+    }, 20000)
+
+    it("a request that it was never sent, since the one before has a short limit, is asked of another process", async () => {
+      const budget = new CaseBudget(LIMIT, true)
+      for (let i = 0; i < 3; i += 1) budget.missed()
+      expect(await askHeld(["answers-last", "b"], budget)).toMatchObject({ answers: [{ k: "ok" }, { k: "ok" }], next: [{ k: "ok" }], restarts: 0 })
+    }, 20000)
+
+    it("what it left behind has its pipe too: the wait for the rest has an end", async () => {
+      const from = performance.now()
+      expect(await askHeld(["answers-behind", "b"])).toMatchObject({ answers: [{ k: "ok" }, { k: "crash" }], restarts: 1 })
+      expect(performance.now() - from).toBeLessThan(4500)
+    }, 20000)
   })
 
   it("the start of an oracle is not the time of the case that follows it", async () => {

@@ -390,6 +390,8 @@ interface Watch {
 }
 /** The time (ms) that an oracle has for its start: far more than any needs, since it is given up only once. */
 const START_MS = 60_000
+/** How long (ms) the output of an ended oracle is read when something that it started keeps the pipe open. */
+const PIPE_MS = 2000
 /** The least wait (ms) before the time of the process is read again. */
 const RECHECK_MS = 10
 
@@ -429,6 +431,8 @@ export class OracleProcess {
   /** The process has answered; or an earlier one ended at the first request, so the next ones are asked their requests at once. */
   private warm = false
   private warmable = true
+  /** The process has ended, and what it wrote is being read. */
+  private leaving = false
   /** What every request is answered since a process did not start. */
   private unstarted: LeanAnswer | null = null
   private buffer = ""
@@ -460,6 +464,7 @@ export class OracleProcess {
     const gen = ++this.generation
     this.sent = 0
     this.warm = false
+    this.leaving = false
     const child = (spawn as unknown as DrtSpawn)(this.spec.command, this.spec.args, { cwd: this.spec.cwd, detached: true, stdio: ["pipe", "pipe", "pipe"] })
     // It leads a process group: what an oracle behind a proxy leaves goes with it, and it ends with this process.
     helperStarted(child.pid)
@@ -488,8 +493,19 @@ export class OracleProcess {
       helperEnded(child.pid)
       // One that was stopped here was judged then.
       if (judgeCase({ before: null, now: null, limit: 0, seen: "end", stopped: gen !== this.generation }) === "timeout") return
-      this.child = null
-      if (this.queue.length > 0) this.fault({ k: "crash", detail: `oracle exited (code ${code}, signal ${signal})${this.stderrTail === "" ? "" : `: ${this.stderrTail.trim()}`}` })
+      if (this.queue.length === 0) {
+        this.child = null
+        return
+      }
+      // Its last answers can still be in the pipe: they are read first, and it gets no more requests.
+      this.leaving = true
+      clearTimeout(this.timer ?? undefined)
+      const judged = (): void => {
+        clearTimeout(late)
+        if (gen === this.generation && this.leaving) this.left(`oracle exited (code ${code}, signal ${signal})${this.stderrTail === "" ? "" : `: ${this.stderrTail.trim()}`}`)
+      }
+      const late = setTimeout(judged, PIPE_MS)
+      child.on("close", judged)
     })
     child.stdin.on("error", () => {
       // EPIPE after a crash: the exit handler classifies the head request.
@@ -503,11 +519,24 @@ export class OracleProcess {
     })
   }
 
+  /** The process has ended and its answers are read. The head request has none: it is to blame, unless it was never sent. */
+  private left(detail: string): void {
+    this.leaving = false
+    this.child = null
+    if (this.queue.length === 0) return
+    if (this.sent > 0) {
+      this.fault({ k: "crash", detail })
+      return
+    }
+    this.start()
+    this.advance()
+  }
+
   /** The queue has another head: its time begins, and the process gets what it may have. */
   private advance(): void {
     this.clearTimer()
     let head = this.queue[0]
-    if (head === undefined) return
+    if (head === undefined || this.leaving) return
     if (this.sent === 0 && !this.warm && this.warmable && head.ready !== true) {
       head = { line: syncProbe("start", 0).request, done: (a) => { if (a.k === "crash") this.warmable = false }, ready: true }
       this.queue.unshift(head)
@@ -520,6 +549,7 @@ export class OracleProcess {
 
   /** Sends the requests of the queue that the process may have now: a request with a short limit is alone with it. */
   private send(): void {
+    if (this.leaving) return
     const from = this.sent
     const short = (p: Pending | undefined): boolean => p?.budget?.short() === true
     while (this.sent < this.queue.length && (this.sent === 0 || !(short(this.queue[0]) || short(this.queue[this.sent])))) this.sent += 1
