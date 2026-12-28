@@ -70,6 +70,39 @@ jobs:
           test "$(git -C ../qadi rev-parse 'HEAD^{tree}')" = "$tree"
           (cd ../qadi && pnpm install --frozen-lockfile --ignore-scripts)
 
-      # DoD 1-10: registries, links, doc-examples, subset rules, CCR chain,
-      # four Lean proof legs, BDD suite. Lean resolves via ./lean-toolchain.
-      - run: pnpm check
+      # TRIAL for T-P6-516, only for a throwaway branch: the parts of `pnpm check` that are red on main, and nothing else.
+      - name: What this runner is
+        run: |
+          cat /etc/os-release; uname -r; nproc; free -m; node --version
+          readlink -f /bin/sh "$(command -v timeout)" "$(command -v sleep)" "$(command -v rm)"; timeout --version | head -1
+          cat /sys/kernel/mm/transparent_hugepage/enabled
+      - name: Build the library
+        run: lake build TsLean
+      - name: The step that is red on main
+        if: ${{ !cancelled() }}
+        run: TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 89-unsound-programs
+      - name: The start of Lake, the rows for the pinned Node, the projects
+        if: ${{ !cancelled() }}
+        run: >-
+          npx vitest run packages/cli/test/helper-ends.test.ts packages/drt/test/compile-cache.test.ts
+          packages/tsir/test/built-ins-that-cannot-throw.test.ts tests/vitest-projects.test.ts
+      - name: The memory of the solver, which nobody could bring back elsewhere
+        if: ${{ !cancelled() }}
+        run: |
+          for n in 1 25 100 300; do N=$n node --no-warnings --experimental-strip-types --input-type=module -e '
+          import { runCheck } from "./packages/smt/src/check.ts"
+          for (let i = 0; i < Number(process.env.N); i++) await runCheck(`(declare-const y Int)(assert (= y ${i}))`)
+          console.log(process.env.N, "checks, peak MB", Math.round(process.resourceUsage().maxRSS / 1000)); process.exit(0)'; done
+          before=$(sed 's/.*\[\(.*\)\].*/\1/' /sys/kernel/mm/transparent_hugepage/enabled)
+          echo never | sudo tee /sys/kernel/mm/transparent_hugepage/enabled; echo "without huge pages:"
+          for n in 1 25 100 300; do N=$n node --no-warnings --experimental-strip-types --input-type=module -e '
+          import { runCheck } from "./packages/smt/src/check.ts"
+          for (let i = 0; i < Number(process.env.N); i++) await runCheck(`(declare-const y Int)(assert (= y ${i}))`)
+          console.log(process.env.N, "checks, peak MB", Math.round(process.resourceUsage().maxRSS / 1000)); process.exit(0)'; done
+          echo "$before" | sudo tee /sys/kernel/mm/transparent_hugepage/enabled
+      - name: The solver's own rows
+        if: ${{ !cancelled() }}
+        run: npx vitest run packages/smt/test/solver-memory.test.ts
+      - name: Expected red until T-P6-479 is in (the tracer)
+        if: ${{ !cancelled() }}
+        run: npx vitest run tests/test-record.test.ts tests/test-reuse.test.ts tests/test-reuse-changes.test.ts
