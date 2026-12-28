@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
+import { fileNodeLoads } from "../src/adapters/node-resolve.ts"
 import { extractTypeValid } from "../src/extract.ts"
 import type { Extraction } from "./support/extract-cache.ts"
 
@@ -315,6 +316,21 @@ export const poke = (${O}): void => { ${REFUSED} o.x = 2 }
   ])("is unknown where the package does not name one file: %s", async (_what, exports) => {
     const e = await extract(withInstalled(write(sent(exports))))
     expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["refused TSL-E244", "refused TSL-E217"])
+  })
+
+  it("is unknown where the name is written as a URL: Node loads another file than the one of that very name", async () => {
+    const dir = withInstalled(write(sent({ "./*": { ...TYPES, default: "./dist/*.js" }, "./Record": { types: "./dist/Record.d.ts", default: "./other/%52ecord.js" } })))
+    writeFileSync(join(dir, "node_modules/effect/other/%52ecord.js"), installed)
+    const e = await extract(dir)
+    expect([outcome(e, "K"), outcome(e, "read")]).toEqual(["refused TSL-E244", "refused TSL-E217"])
+    expect(inNode(dir)).toEqual([1, 2])
+  })
+
+  it("is not decided for a module below a folder node_modules: import and require look in different ones", () => {
+    const given = files(version, installed)
+    const dir = write({ ...given, ...Object.fromEntries(Object.entries(given).map(([name, text]) => [`node_modules/app/${name}`, text])) })
+    const loaded = (from: string) => fileNodeLoads(join(dir, from), "effect", "./Record")?.file
+    expect([loaded("src/a.ts"), loaded("node_modules/app/src/a.ts")]).toEqual(["dist/Record.js", undefined])
   })
 
   it("is unknown where the file is a link out of the package: what it imports is found from there", async () => {

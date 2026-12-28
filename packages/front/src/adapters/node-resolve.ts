@@ -1,5 +1,5 @@
 import { readFileSync, realpathSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 
 /** Which file Node loads for the import of a package (T-P6-467), found the way Node finds it and never through what the type checker
  * loads: `types` in `exports`, or `paths` in a tsconfig, can name another file than the one that runs. */
@@ -52,13 +52,15 @@ export function fileNodeLoads(from: string, name: string, subpath: string): { re
   const folders = above(dirname(importer))
   // A package that has this name itself is the one that its own modules import.
   const own = folders.map((dir) => json(join(dir, "package.json"))).find((manifest) => manifest !== undefined)
-  if (own?.name === name) return undefined
+  // Below a folder `node_modules`, `import` looks in one that lies in it too, and `require` does not.
+  if (own?.name === name || folders.some((dir) => basename(dir) === "node_modules")) return undefined
   const root = folders.map((dir) => join(dir, "node_modules", name)).find((dir) => real(dir) !== undefined)
   const manifest = root === undefined ? undefined : json(join(root, "package.json"))
   if (root === undefined || manifest === undefined || typeof manifest.exports !== "object" || manifest.exports === null || Array.isArray(manifest.exports)) return undefined
   const entry = entryFor(manifest.exports as Record<string, unknown>, subpath)
   const file = entry === undefined ? undefined : onlyFile(entry.target)
-  if (entry === undefined || file === undefined || !file.startsWith("./")) return undefined
+  // Node reads a target as a URL: `%52` is an `R` to it.
+  if (entry === undefined || file === undefined || !file.startsWith("./") || file.includes("%")) return undefined
   const path = real(join(root, file.split("*").join(entry.star)))
   // A link that leads out of the package.
   return path === undefined || !path.startsWith(`${real(root)!}/`) ? undefined : { path, file: path.slice(real(root)!.length + 1), version: typeof manifest.version === "string" ? manifest.version : undefined }

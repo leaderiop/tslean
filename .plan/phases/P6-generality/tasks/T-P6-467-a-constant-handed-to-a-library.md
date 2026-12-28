@@ -83,7 +83,7 @@ export function go(): void { emit(K) } // a refused function
 `UNTRUSTED_DECODE_OPTIONS` and `FAIL_CLOSED` of qadi stay refused. Accepting the first with an entry would accept the program above. The second needs one constant to be followed through the whole program, which is coverage and is not built for one constant.
 
 ## Acceptance criteria
-- [x] Rows that are refused and that Node shows to be false: the forms above, `node:events`, `setTimeout(f, 0, K)`, a promise, `import()`, a declared global — `npx vitest run packages/front/test/module-state-package.test.ts` → 100 passed; each refused row is also run in Node, where `read()` goes from 1 to 2
+- [x] Rows that are refused and that Node shows to be false: the forms above, `node:events`, `setTimeout(f, 0, K)`, a promise, `import()`, a declared global — `npx vitest run packages/front/test/module-state-package.test.ts` → 102 rows, passed; each refused row is also run in Node, where `read()` goes from 1 to 2
 - [x] Rows that stay accepted: no writer in the program, a frozen constant, only primitives handed over — the same run; each is run in Node too, where `read()` keeps its value
 - [x] The read list: the right file, another version, another hash, no file, a proxy, a getter — the same run, the block "a function of a package whose code was read"
 - [x] Hand-applied mutants are killed — `node scripts/hand-mutants.mjs <list>` → 42: 37 killed at once, 3 after new rows; the other 2 were in guards that no program could reach, and those guards are gone
@@ -118,4 +118,8 @@ export function go(): void { emit(K) } // a refused function
 - All 13 programs are rows, refused, and Node shows each to be false.
 - The whole change, f26a0fe1a → 2a57ad39f: 8 of 669 programs (outcome 0, TSIR 8, Lean 0), as before. qadi 115 → 113: `hydrationDropReasons`, `isHydrationDropReason`, as before.
 - `record-tsir --check`: 435 recordings are what the front end gives. Mutants: 42: 37 killed at once, 3 after new rows; the other 2 were in guards that no program could reach, and those guards are gone. The 14 neighbouring files: 1,804 passed on 2a57ad39f.
+- Evidence: this entry.
+
+### 2026-12-28T11:32Z · obj-O1 · review → review: two guards more in `fileNodeLoads`, found by a868d9042a7000864
+- He compared it with Node on 19,000 random folder trees. It named another file in two cases, and both are not decided now: a `%` in a target of `exports` (Node decodes it), and a module below a folder `node_modules` (`import` and `require` look in different ones). A row each; the mutant of each guard is killed. The first row is run in Node, where `K` changes.
 - Evidence: this entry.
