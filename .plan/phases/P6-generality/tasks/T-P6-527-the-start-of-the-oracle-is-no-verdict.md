@@ -28,6 +28,7 @@ touches:
   - "docs/cli.md"
   - "packages/drt/src/node-runtime.d.ts"
   - "packages/drt/test/helper-ends.test.ts"
+  - "packages/cli/test/replay-target.test.ts"
 kpis: []
 adrs: []
 evidence: []
