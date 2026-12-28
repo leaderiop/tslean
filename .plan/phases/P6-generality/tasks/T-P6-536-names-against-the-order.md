@@ -3,7 +3,7 @@ id: T-P6-536
 title: "A function whose names take their values against the order of its statements costs the cube of its length: what a name can be is found by rounds over all statements"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-28T18:03Z
 size: S
@@ -89,3 +89,9 @@ Branch `tsl/O7-work-lists`, 93b9a729a.
 - T-P6-448 put a limit on the records of one value into `recordDeclsOf`, the loop that this task replaces. The limit now stands inside the work list: a declaration over it gives nothing back, so nothing that holds it is declared, as before.
 - Hand mutants without the limit and without the sizes SURVIVED: no test asked for the limit of T-P6-448, on main neither. New row in `encode.test.ts`: the last size that is declared, the first that is not, one that holds it, and a list. With it 3 of 3 mutants are killed.
 - `packages/smt` 411 of 411 before that row, `encode.test.ts` 11 of 11 with it. a506a7f575ffdb1ad is asked to read this one function again.
+
+### 2026-12-28T21:26Z · obj-O9 · review of the rebased head: approved at 93b9a729a
+- **What the rebase changed** (`git range-diff` against b93616726): `recordDeclsOf` alone, apart from context lines of a test; the second commit is the same. The third commit is the new row.
+- **Read.** The size of a record is asked only when all it holds are declared, and it is set in the same step as the declaration. One over the limit gives nothing back and has no size, so what holds it is not declared, as on main.
+- **Compared with main's loop, with a generator of my own.** 4,000 different sets of records in mixed order (lists, optional fields, types that have no sort; 300 with a record over the limit, 584 with a circle): the same declarations in the same order, each after those that it holds.
+- **Not run here:** the test files and the author's three mutants. Whole suites and `compare-outputs` belong to the gate.
