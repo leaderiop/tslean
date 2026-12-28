@@ -7,7 +7,7 @@ status: todo
 owner: null
 claimed_at: null
 size: M
-priority: normal
+priority: critical-path
 depends_on: [T-P6-461, T-P6-497]
 human_gate: null
 touches:
