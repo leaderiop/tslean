@@ -63,6 +63,7 @@ touches:
   - "docs/cli.md"
   - "tests/import-layers-translate.test.ts"
   - "tests/tsl-census-e2e.test.ts"
+  - "scripts/lib/gate-rules.mjs"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
