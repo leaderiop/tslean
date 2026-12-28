@@ -18,6 +18,7 @@ touches:
   - "tests/with-main-lock.test.ts"
   - "tests/gate.test.ts"
   - "tests/gate-together.test.ts"
+  - "tests/support/gate-world.ts"
 kpis: []
 adrs: []
 evidence: []
