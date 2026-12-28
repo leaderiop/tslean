@@ -403,6 +403,7 @@ Cases:
 - T-P6-527 — An oracle that starts slowly is not reported as a program without an end
 - T-P6-555 — A test that claims 6,000 random cases tries 307: the random numbers of six tests and two scripts lose digits and repeat
 - T-P6-556 — The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring; none is ever missing
+- T-P6-562 — compare-outputs says "0 changed" and exits 0 while it skips a program: two are skipped today, and one of them had changed
 - T-P6-557 — Each script that no test names has a test, a guard, or a reason why it needs none (after T-P6-551)
 - T-P6-558 — A gate that ran nothing says so, with an exit code that is not green
 
