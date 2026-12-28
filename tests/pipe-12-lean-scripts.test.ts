@@ -137,7 +137,9 @@ describe("tsl-census-e2e: lake build --no-build through the port", () => {
       if (args[0] === "verify") {
         const tsir = join(root, "workspace/tsir")
         mkdirSync(tsir, { recursive: true })
-        writeFileSync(join(tsir, "manifest.json"), JSON.stringify({ modules: [MODULE] }))
+        // The version of the goldens the module is copied from: the script decodes a module as its manifest says.
+        const { schemaVersion } = JSON.parse(readFileSync(join(REPO, "fixtures/golden/tsir/manifest.json"), "utf8")) as { schemaVersion: string }
+        writeFileSync(join(tsir, "manifest.json"), JSON.stringify({ schemaVersion, modules: [MODULE] }))
         copyFileSync(join(REPO, "fixtures/golden/tsir/apps__identity-schema.tsir.json"), join(tsir, "apps__identity-schema.tsir.json"))
         writeFileSync(join(root, "report.json"), JSON.stringify({ verdict: "pass", steps: [{ step: "build", status: "pass", detail: "", failures: [] }], declarations: [] }))
         return { status: 0, stdout: "verify: pass", stderr: "" }
