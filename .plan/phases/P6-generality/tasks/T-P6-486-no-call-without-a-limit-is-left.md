@@ -39,10 +39,12 @@ T-P6-483 brought the helper `runCommand` (`tests/support/run-command.mjs`), the 
 4. A converted row still refuses what it refused before: `execFileSync` threw for every exit code but 0, `runCommand` answers it. The review of T-P6-483 found three rows that had read only the output.
 5. A limit is longer than what the command takes on a full machine, and shorter than the limit of its row where there is one.
 6. The number of a converted file is lowered in `LEFT` in the same commit. No number is raised.
+7. At each call, look for a limit inside a `catch` that has an answer of its own: there a command that was killed at its limit passes for an answer. One is known, from the review of T-P6-483, and is no longer in `LEFT` once that task has landed: `running` in `packages/cli/test/helper-ends.test.ts` takes every failure of `ps` for "not running", which is what its rows want to hear.
 
 ## Acceptance criteria
 - [ ] Two runs that differ only in `TSL_TEST_COMMAND` have the same key in both scripts, and a test that is run under a record still ends what a killed command had started
 - [ ] `LEFT` is empty, and is gone from the guard
+- [ ] A `ps` that is killed at its limit does not count as "not running" in `packages/cli/test/helper-ends.test.ts`
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
