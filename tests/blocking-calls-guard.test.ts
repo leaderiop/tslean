@@ -16,7 +16,6 @@ const LEFT: Readonly<Record<string, number>> = {
   "features/step-definitions/DrtSteps.ts": 2,
   "packages/cli/test/analyze-lean-replay.test.ts": 3,
   "packages/cli/test/cross-module-ref.test.ts": 1,
-  "packages/cli/test/drt.test.ts": 2,
   "packages/cli/test/lean-toolchain.test.ts": 4,
   "packages/cli/test/oracle-build.test.ts": 4,
   "packages/cli/test/pipeline.test.ts": 1,

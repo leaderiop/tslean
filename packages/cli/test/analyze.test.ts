@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process"
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -31,6 +30,7 @@ import { openReplayTarget } from "../src/replay-target.ts"
 import { BENCH_CATALOGUE, BENCH_MODULE, claimInvariants, judgeSpec, NO_QUERY_REASON } from "../src/claims.ts"
 import type { AnalyzeReportView, QueryEvidence, ReplayOutcome } from "../src/claims.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /** The runs whose subject is the report read the fixture's TSIR from its recording (T-P6-370); the ones that start the CLI extract. */
 const recorded = recordings(import.meta.url)
@@ -87,13 +87,9 @@ function makeTempDir(): string {
   return dir
 }
 
-/** The limit of a row cannot stop a command that hangs: this call waits in the way of its clock. So the call has a limit itself. */
-const HANGS = 100_000
-
 function runCli(args: string[]): { code: number; stdout: string; stderr: string } {
-  const run = spawnSync(NODE, ["--experimental-strip-types", CLI, ...args], { encoding: "utf8", timeout: HANGS, killSignal: "SIGKILL" })
-  if (run.error !== undefined) throw run.error
-  return run.status === 0 ? { code: 0, stdout: run.stdout, stderr: "" } : { code: run.status ?? 1, stdout: run.stdout, stderr: run.stderr }
+  const { code, stdout, stderr } = runCommand(NODE, ["--experimental-strip-types", CLI, ...args])
+  return { code, stdout, stderr: code === 0 ? "" : stderr }
 }
 
 const TSCONFIG = JSON.stringify({

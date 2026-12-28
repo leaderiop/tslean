@@ -1,5 +1,5 @@
-import { execFileSync, spawn as nodeSpawn } from "node:child_process"
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { spawn as nodeSpawn } from "node:child_process"
+import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { caseArbitrary } from "@ts-lean/drt"
@@ -559,7 +559,7 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
       const dir = temp()
       const oracle = join(dir, "hanging-oracle.sh")
       writeFileSync(oracle, "#!/bin/sh\ncat > /dev/null\n")
-      execFileSync("chmod", ["755", oracle])
+      chmodSync(oracle, 0o755)
       const r = await interrupted(
         ["--root", REPO, "--out", join(dir, "reports"), "--oracle", oracle, "--timeout", "600000", "--only", "v:apps/predicate-tree.ts"],
         {},
@@ -585,7 +585,7 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
     const oracle = join(dir, "oracle.sh")
     // The other shard ends well, whatever its cases give.
     writeFileSync(oracle, "#!/bin/sh\nexit 1\n")
-    execFileSync("chmod", ["755", oracle])
+    chmodSync(oracle, 0o755)
     vi.stubEnv("NODE_OPTIONS", `--require ${first}`)
     const log = vi.spyOn(console, "log").mockImplementation(() => {})
     const err = vi.spyOn(console, "error").mockImplementation(() => {})
@@ -619,7 +619,7 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
 `)
     const oracle = join(dir, "oracle.sh")
     writeFileSync(oracle, "#!/bin/sh\nexit 1\n")
-    execFileSync("chmod", ["755", oracle])
+    chmodSync(oracle, 0o755)
     vi.stubEnv("NODE_OPTIONS", `--require ${first}`)
     const log = vi.spyOn(console, "log").mockImplementation(() => {})
     const err = vi.spyOn(console, "error").mockImplementation(() => {})
@@ -664,7 +664,7 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
     const oracle = join(dir, "hanging-oracle.sh")
     // Never answers; records its pid and its parent's (a shard process); ends when its stdin closes.
     writeFileSync(oracle, `#!/bin/sh\necho "$$ $PPID" >> ${pids}\ncat > /dev/null\n`)
-    execFileSync("chmod", ["755", oracle])
+    chmodSync(oracle, 0o755)
     const shards = (home: string): string[] => readdirSync(home).filter((n) => n.startsWith("tsl-drt-shards-"))
     const r = await interrupted(
       ["--root", REPO, "--out", join(dir, "reports"), "--oracle", oracle, "--jobs", "2", "--timeout", "600000", "--only", "v:apps/predicate-tree.ts"],
