@@ -3,9 +3,9 @@ id: T-P6-482
 title: "A full temporary folder looks like a red test"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3-375
+claimed_at: 2026-12-28T08:00Z
 size: S
 priority: normal
 depends_on: []
@@ -15,6 +15,7 @@ touches:
   - "scripts/gate.mjs"
   - "scripts/lib/temporary-room.mjs"
   - "tests/temporary-room.test.ts"
+  - "tests/support/gate-world.ts"
   - "vitest.config.ts"
 kpis: []
 adrs: []
