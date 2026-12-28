@@ -3,7 +3,7 @@ id: T-P6-540
 title: "The wait for a stopped thread counts the processor time of that thread, not of the whole process"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-28T18:14Z
 size: S
@@ -42,8 +42,8 @@ ccr: null
 3. Rows that make the moment certain: a healthy worker whose stop takes effect late, beside a busy thread of the process; and one that does not stop, beside the same.
 
 ## Acceptance criteria
-- [ ] The first row is red on the code before
-- [ ] The rows of T-P6-292 expect what they expected
+- [x] The first row is red on the code before
+- [x] The rows of T-P6-292 expect what they expected
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -61,3 +61,11 @@ ccr: null
 - Deviations: none
 - Open: where there is no `/proc`, a `JSON.parse` loop now costs up to 10 s of processor time at the end of a run, before 1 s. The other row with a busy thread, for a worker that does go on, was green before as well: it only holds that such a worker is still given up
 - Next: the cause of the red row in the full check of 7dba3c899 is confirmed when its message shows `[0, false]`
+
+### 2026-12-28T18:29Z · a091-successor · review → done
+- Verdict: APPROVED, code 685705f99 (c3be54511 rebased onto a996c8dcd, where only the plan had changed; range-diff: equal). It holds for a rebase with the same content.
+- By reading: the thread number is written before the module is loaded, and `stop` reads it from the ledger of the worker that it stops. When the thread is gone and its `exit` has not come yet, the reading is null and the limit of the process counts, which errs towards waiting. A `cpuUsage()` that rejects leaves the reading null too. The text of the spec says what the code does.
+- Accepted, only without `/proc`: a worker that answered `cpuUsage()` once and then never again keeps its last reading, so the wait for it ends after the 60 s and not after the 10 s of the process. Such a worker answered after it was told to stop, so it is not expected to go on.
+- Run by me, at low weight, on c3be54511: tsc 0; `left-threads`, `tsrunner` and `worker-isolation`, 223 of 223; the rows of T-P6-292 in packages/cli/test/drt.test.ts, 9 of 9.
+- **Not run by me**: `starved-worker`, `clock-reads`, `helper-ends`, and the new row on the code before; those are the author's. No system without `/proc` was tried by either of us.
+- Open: the cause of the red row in the full check of 7dba3c899 is still only probable; `pnpm check`, deferred to the sentinel (PROTOCOL §9.2).
