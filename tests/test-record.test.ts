@@ -537,6 +537,22 @@ describe("the second net and the sources of Lean", () => {
     ])
   })
 
+  it("an `import()` is followed only to a target that the run opened, an `import from` always; without a run each is followed (T-P6-519)", () => {
+    put("t/a.test.ts", 'import "./door.ts"\nimport "./both.ts"\n')
+    put("t/door.ts", 'if (process.argv[9]) await import("./lazy.ts")\nawait import("./gone.ts")\nawait import("./both.ts")\n')
+    put("t/lazy.ts", 'import "./behind.ts"\nawait import("./farther.ts")\n')
+    for (const name of ["both", "behind", "farther"]) put(`t/${name}.ts`, "")
+    const reached = (opened: Set<string> | null) => [...staticImports(worktree(root), "t/a.test.ts", new Map(), opened)].map((name) => path.basename(name, ".ts")).sort()
+    expect(reached(null)).toEqual(["a.test", "behind", "both", "door", "farther", "lazy"])
+    expect(reached(new Set())).toEqual(["a.test", "both", "door"])
+    expect(reached(new Set(["t/lazy.ts"]))).toEqual(["a.test", "behind", "both", "door", "lazy"])
+    // One cache for the lists of many runs: what one of them opened says nothing about another.
+    const known = new Map()
+    const tree = worktree(root)
+    expect(staticImports(tree, "t/a.test.ts", known, new Set(["t/lazy.ts"])).has("t/lazy.ts")).toBe(true)
+    expect(staticImports(tree, "t/a.test.ts", known, new Set()).has("t/lazy.ts")).toBe(false)
+  })
+
   it("a file of `.lake/build` is its module and all that imports reach; a program is every Lean source", () => {
     put("lakefile.toml", "")
     put("lean/A.lean", "module\npublic import A.B\nimport Init.Data\n")
@@ -769,6 +785,46 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     expect(record.key).toBe(keyMaker(worktree(root), "tools")(record))
     // The folder of the measurement is gone.
     expect(readdirSync(temporary)).toEqual([])
+  })
+
+  it("an import() that did not happen is no input, nor what is behind it; one that happened is, also in one test only or in a child process; so are what decides and a target that is not there (T-P6-519)", async () => {
+    put("data/which.txt", "none\n")
+    put("src/door.ts", 'import fs from "node:fs"\nexport const open = async () => {\n  const which = fs.readFileSync("data/which.txt", "utf8").trim()\n  if (which === "lazy") return (await import("./lazy.ts")).a\n  if (which === "gone") return import("./gone.ts").then(() => 1, () => 0)\n  return -1\n}\n')
+    put("src/lazy.ts", 'export { a } from "./a.ts"\n')
+    put("src/child.mjs", 'if (process.argv[2]) await import("./helper.mjs")\n')
+    put("src/helper.mjs", 'import "./deep.mjs"\n')
+    put("src/deep.mjs", "export {}\n")
+    test("lazy", '  expect(1).toBe(1)\n})\nit("the only one that opens it", async () => {\n  expect(await open()).toBeTypeOf("number")', 'import { open } from "../src/door.ts"')
+    for (const [name, argument] of [["child", ', "1"'], ["idle", ""]]) test(name, `  execFileSync(process.execPath, ["src/child.mjs"${argument}])`, 'if (process.env.NEVER === "set") await import("../src/child.mjs")')
+    git("add", "-A")
+    git("commit", "-qm", "lazy")
+    const own = (record: { looks: string[] }) => record.looks.filter((name) => name.startsWith("src/"))
+    const counts = (record: Parameters<ReturnType<typeof keyMaker>>[0] & { key: string }) => keyMaker(worktree(root), "tools")(record) === record.key
+
+    const closed = await measured("tests/lazy.test.ts")
+    expect(closed).toMatchObject({ none: null, counts: { passed: 2 } })
+    expect(closed.looks).toEqual(expect.arrayContaining(["src/door.ts", "data/which.txt"]))
+    expect(own(closed)).not.toContain("src/a.ts")
+    expect(own(closed)).not.toContain("src/b.ts")
+
+    // What decides is on the list: its change asks for a run, and the list of that run has the module.
+    put("src/b.ts", "export const b = 8\n")
+    expect(counts(closed)).toBe(true)
+    put("data/which.txt", "lazy\n")
+    expect(counts(closed)).toBe(false)
+    expect(own(await measured("tests/lazy.test.ts"))).toEqual(expect.arrayContaining(["src/a.ts", "src/b.ts", "src/lazy.ts"]))
+
+    put("data/which.txt", "gone\n")
+    const gone = await measured("tests/lazy.test.ts")
+    expect(counts(gone)).toBe(true)
+    put("src/gone.ts", "export {}\n")
+    expect(counts(gone)).toBe(false)
+
+    expect(own(await measured("tests/child.test.ts"))).toEqual(expect.arrayContaining(["src/child.mjs", "src/helper.mjs", "src/deep.mjs"]))
+    const idle = own(await measured("tests/idle.test.ts"))
+    expect(idle).toContain("src/child.mjs")
+    expect(idle).not.toContain("src/helper.mjs")
+    expect(idle).not.toContain("src/deep.mjs")
   })
 
   it("a red test file, one without a test, and one that fails outside a test have no record", async () => {

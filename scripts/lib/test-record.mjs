@@ -11,7 +11,8 @@
  * - the content of each file that was opened or asked about, of the test, of what it imports, of a fixture;
  * - each path that was looked for and not found, because a file there would be found the next time;
  * - the names in each folder that was listed;
- * - the static imports of the test file, followed through the repository: a second net under the first one.
+ * - the static imports of the test file, followed through the repository: a second net under the first one. An `import("x")` is followed
+ *   only when the run opened its target (`staticImports`).
  *
  * There is no key, with the reason, and the test file always runs, when the run
  *
@@ -183,23 +184,32 @@ export function committed(root, commit) {
 // --- static imports ---------------------------------------------------------
 
 /** `import … from "x"`, `export … from "x"`, `import "x"`, `import("x")`; an import of types only is no input of a run. */
-const IMPORT = /(?:^|[^\w$.])(?:(?:import|export)(\s+type)?\s[^"'`;]*?\bfrom\s*|import\s*\(?\s*)["']([\w@./-]+)["']/g
+const IMPORT = /(?:^|[^\w$.])(?:(?:import|export)(\s+type)?\s[^"'`;]*?\bfrom\s*|import\s*(\()?\s*)["']([\w@./-]+)["']/g
 
-/** The files of the repository that `file` can reach by imports, itself included. */
-export function staticImports(tree, file, known = new Map()) {
+/**
+ * The files of the repository that `file` can reach by imports, itself included. With `opened`, the files that a run opened, an `import("x")`
+ * is followed only to a target that is among them (T-P6-519).
+ *
+ * That is enough for the list of that run: whether an `import("x")` happens is decided by code and data that the run read before it, and these are on the
+ * list. While they are the same, a run does not load the module either, and what is behind it can change nothing. When one of them changes, the test
+ * file runs, and gets a new list. That a file is asked about is no sign: Vite looks up the target of each `import("x")` it translates, loaded or
+ * not. An `import … from "x"` needs no such question, since it is always loaded. Who has no run to ask gives no `opened` and gets every import.
+ */
+export function staticImports(tree, file, known = new Map(), opened = null) {
   const direct = (from) => {
     if (known.has(from)) return known.get(from)
-    const next = new Set()
+    /** Each target, and whether only an `import("x")` names it. */
+    const next = new Map()
     known.set(from, next)
-    for (const [, types, specifier] of (tree.text(from) ?? "").matchAll(IMPORT)) {
+    for (const [, types, call, specifier] of (tree.text(from) ?? "").matchAll(IMPORT)) {
       if (types !== undefined) continue
       const to = resolveImport(tree, from, specifier)
-      if (to !== null) next.add(to)
+      if (to !== null) next.set(to, call !== undefined && next.get(to) !== false)
     }
     return next
   }
   const seen = new Set([file])
-  for (const from of seen) for (const to of direct(from)) seen.add(to)
+  for (const from of seen) for (const [to, lazy] of direct(from)) if (!lazy || opened === null || opened.has(to)) seen.add(to)
   return seen
 }
 
@@ -275,7 +285,8 @@ const under = (file, dir) => file === dir || file.startsWith(dir === "/" ? dir :
  * What a log of the tracer says: `{ looks, lists, none }`. `looks` are the paths whose state counts, `lists` the folders
  * whose names count, relative to `root` or absolute; `none` is why there can be no key, or null. `own` are folders that were
  * empty before the run. For the check that nothing changed meanwhile: `installed` are the paths of installed packages, and `seen`
- * says of a path in `root` whether it was found (true), missing (false), or both.
+ * says of a path in `root` whether it was found (true), missing (false), or both. `opened` are the files in `root` that were opened or
+ * started, not only asked about.
  */
 export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
   const fields = log.toString("utf8").split("\0")
@@ -285,6 +296,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
   const reasons = new Set()
   const installed = new Set()
   const seen = new Map()
+  const opened = new Set()
   const isOwn = (file) => {
     for (let dir = file; ; dir = path.dirname(dir)) {
       if (written.has(dir)) return true
@@ -322,7 +334,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
     if (known || inside === ".git" || inside === ".lake") return
     into.add(inside)
   }
-  if ((fields.length - 1) % 4 !== 0) return { looks: [], lists: [], none: "the log of the run is not whole", installed: new Set(), seen: new Map() }
+  if ((fields.length - 1) % 4 !== 0) return { looks: [], lists: [], none: "the log of the run is not whole", installed: new Set(), seen: new Map(), opened: null }
   for (let i = 0; i + 3 < fields.length; i += 4) {
     const [operation, error, first, second] = fields.slice(i, i + 4)
     if (operation === "n") {
@@ -333,6 +345,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
     const file = path.normalize(first).replace(/(.)\/$/, "$1")
     const end = second === "" ? null : path.normalize(second)
     if ("rslix".includes(operation) && error === "0" && !isOwn(file)) found.add(file)
+    if ((operation === "r" || operation === "x") && error === "0") for (const place of [file, end]) if (place !== null && under(place, root)) opened.add(place.slice(root.length + 1))
     // Whether something was there. Not of a change (rename, removal), whose error may be about the other path.
     if ("rslix".includes(operation) && ["0", String(os.constants.errno.ENOENT)].includes(error) && under(file, root) && !isOwn(file)) {
       const name = file.slice(root.length + 1)
@@ -358,7 +371,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
       if (end !== null) look(end)
     }
   }
-  return { looks: [...looks].sort(compare), lists: [...lists].sort(compare), none: reasons.size === 0 ? null : [...reasons].sort(compare).join("; "), installed, seen }
+  return { looks: [...looks].sort(compare), lists: [...lists].sort(compare), none: reasons.size === 0 ? null : [...reasons].sort(compare).join("; "), installed, seen, opened }
 }
 
 // --- keys -------------------------------------------------------------------
@@ -652,9 +665,9 @@ function wholeFolder(root, dir, looks, lists) {
   }
 }
 
-/** Replaces what is under `.lake` by the sources it is made from, and adds the static imports of the test file. */
-export function completeList(root, tree, file, { looks, lists }, known = { imports: new Map(), lean: new Map() }) {
-  const allLooks = new Set(staticImports(tree, file, known.imports))
+/** Replaces what is under `.lake` by the sources it is made from, and adds the imports of the test file, an `import("x")` when `opened` has its target. */
+export function completeList(root, tree, file, { looks, lists, opened = null }, known = { imports: new Map(), lean: new Map() }) {
+  const allLooks = new Set(staticImports(tree, file, known.imports, opened))
   const allLists = new Set(lists.filter((name) => !name.startsWith(".lake/")))
   let whole = false
   for (const name of [...looks, ...lists.filter((dir) => dir.startsWith(".lake/"))]) {
