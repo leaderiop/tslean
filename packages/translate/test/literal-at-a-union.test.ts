@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { recordings } from "./support/recorded-tsir.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
 
-/** T-P6-459: an object literal whose conditional spread decides which member of a union it is, is one literal in each arm of that
+/** T-P6-462: an object literal whose conditional spread decides which member of a union it is, is one literal in each arm of that
  * conditional. It stopped the translator, and with it the whole program. */
 
 const recorded = recordings(import.meta.url)
@@ -10,7 +10,7 @@ const DIR = "packages/translate/test/fixtures/literal-at-a-union"
 const CLAIMED = ["claimedSame", "claimedOther"]
 const RUN = ["sameTag", "twoMembers", "after", "twoConditionals", "inside", "orNothing", "reads", "reply", "many", "twiceGiven", "unwritten", "untagged", "testCalls", ...CLAIMED]
 
-describe("an object literal at a union (T-P6-459)", () => {
+describe("an object literal at a union (T-P6-462)", () => {
   it("every function agrees with Node in the real Lean compiler, and a wrong answer is rejected", { timeout: 600000 }, async () => {
     const { program } = await recorded(`${DIR}/tsconfig.json`)
     const modules = program.modules.filter((m) => m.path.endsWith("/input.ts"))

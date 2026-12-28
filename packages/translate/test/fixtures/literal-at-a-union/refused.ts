@@ -1,4 +1,4 @@
-/** T-P6-459: what is not written as one literal for each side. */
+/** T-P6-462: what is not written as one literal for each side. */
 import type { C, U } from "./input.ts"
 const twice = (n: number): number => n * 2
 /** A source that calls would be written twice. */

@@ -98,7 +98,7 @@ function writtenTag(ctx: LowerContext, sources: readonly ObjectSource[], union: 
 }
 
 /** The object literal with these sources at the tagged union `at`: the variant it is, or, where a conditional spread decides which one
- * (T-P6-459), that conditional with a literal in each arm. `{ ...u, ...(c ? { x: 8 } : { k: "d", y: 4 }) }` is
+ * (T-P6-462), that conditional with a literal in each arm. `{ ...u, ...(c ? { x: 8 } : { k: "d", y: 4 }) }` is
  * `c ? { ...u, x: 8 } : { ...u, k: "d", y: 4 }`. Only the last conditional that gives the tag is split, so there are no more literals than
  * branches. The sources before it then run after its test, and those around it are written in both arms, so they are plain reads.
  * `undefined` where that is not so. */

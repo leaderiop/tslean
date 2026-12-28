@@ -1,4 +1,4 @@
-/** T-P6-459: object literals whose conditional spreads decide which member of a union they are. */
+/** T-P6-462: object literals whose conditional spreads decide which member of a union they are. */
 export interface C { readonly k: "c"; readonly x: number }
 export interface D { readonly k: "d"; readonly x: number; readonly y: number }
 export type U = C | D
