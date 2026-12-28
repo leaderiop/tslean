@@ -128,12 +128,53 @@ const TAKEN: Readonly<Record<string, string>> = {
   "a writer by a key, called": 'const w = ["pu", "sh"].join(""); (KS as unknown as { [key: string]: (x: number) => void })[w]!(1)',
   "a writer by a key, handed on": 'const w = ["pu", "sh"].join(""); const g = (KS as unknown as { [key: string]: (x: number) => void })[w]!; [1].forEach(g, KS)',
   "a writer by a pattern with a key": 'const w = ["pu", "sh"].join(""); const { [w]: g } = KS as unknown as { [key: string]: (x: number) => void }; [1].forEach(g!, KS)',
+  "a writer in a tagged template": 'const w = ["pu", "sh"].join(""); const tag = (_: TemplateStringsArray, g: (x: number) => void): void => { [1].forEach(g, KS) }; tag`${(KS as unknown as { [key: string]: (x: number) => void })[w]!}`',
+  "a writer on the left of ??=": 'const w = ["pu", "sh"].join(""); const a = [] as unknown as { [key: string]: (x: number) => void }; const g = (a[w] ??= () => undefined); [1].forEach(g, KS)',
+  "a writer on the left of ||=": 'const w = ["pu", "sh"].join(""); const a = [] as unknown as { [key: string]: (x: number) => void }; const g = (a[w] ||= () => undefined); [1].forEach(g, KS)',
   "a writer by a const": 'const w = "push"; (KS as unknown as { [key: string]: (x: number) => void })[w]!(1)',
   "a writer by a pattern with a literal in brackets": 'const { ["push"]: g } = KS as unknown as { [key: string]: (x: number) => void }; [1].forEach(g!, KS)',
+}
+/** Each place an expression can stand whose value goes on: `V` is `push`, read by a key, and the program calls it on `KS`. */
+const PLACES: Readonly<Record<string, string>> = {
+  "a comma": "let n = 0; [1].forEach((n++, V), KS)",
+  "an argument before a comma": "const g = ([1].forEach(V, KS), 0); void g",
+  "a conditional": "[1].forEach(KS.length > 0 ? V : () => undefined, KS)",
+  "the right side of ??": "const n: any = null; [1].forEach(n ?? V, KS)",
+  "the left side of ??": "[1].forEach(V ?? 0, KS)",
+  "the left side of ||": "[1].forEach(V || 0, KS)",
+  "the right side of &&": "[1].forEach(KS && V, KS)",
+  "the left side of instanceof": "class D { static [Symbol.hasInstance](g: any): boolean { [1].forEach(g, KS); return true } }; void (V instanceof (D as any))",
+  "a yield": "const gen = function* (): Generator<any> { yield V }; for (const g of gen()) [1].forEach(g, KS)",
+  "a yield*": "const gen = function* (): Generator<any> { yield* [V] }; for (const g of gen()) [1].forEach(g, KS)",
+  "a spread": "[1].forEach(...([V, KS] as [any, any]))",
+  "a spread of an object": "const o = { ...{ g: V } }; [1].forEach(o.g, KS)",
+  "a field": "class D { g: any = V }; [1].forEach(new D().g, KS)",
+  "a static field": "class D { static g: any = V }; [1].forEach(D.g, KS)",
+  "a default of a parameter": "const f = (g: any = V): void => { [1].forEach(g, KS) }; f()",
+  "a default of a pattern": "const { g = V } = {} as { g?: any }; [1].forEach(g, KS)",
+  "a default of a list pattern": "const [g = V] = [] as any[]; [1].forEach(g, KS)",
+  "a computed key": "const o = { [V as any]: 1 }; void o; [1].forEach(V, KS)",
+  "a result": "const f = (): any => V; [1].forEach(f(), KS)",
+  "a return": "const f = (): any => { return V }; [1].forEach(f(), KS)",
+  "a throw": "try { throw V } catch (g: any) { [1].forEach(g, KS) }",
+  "a loop": "for (const g of [V]) [1].forEach(g, KS)",
+  "an assigned variable": "let g: any; g = V; [1].forEach(g, KS)",
+  "an assigned pattern": "let g: any; ({ g } = { g: V }); [1].forEach(g, KS)",
+  "a case": "const g: any = (KS as any).push; switch (g) { case V: [1].forEach(g, KS) }",
+  "an argument of new": "class D { constructor(g: any) { [1].forEach(g, KS) } }; new D(V)",
+  "a satisfies": "[1].forEach(V satisfies any, KS)",
+}
+const placed = (body: string): string => taken(`const w = ["pu", "sh"].join(""); const a = [] as unknown as Record<string, any>; ${body}`.replaceAll("V", "a[w]!"))
+/** Judged only: Node calls the function after `evil` has ended, or does not know the form. */
+const PLACES_LATER: Readonly<Record<string, string>> = {
+  "an await": "void (async (): Promise<void> => { const g = await V; [1].forEach(g, KS) })()",
+  "a decorator": "class D { @(((g: any): any => (..._: any[]): any => { [1].forEach(g, KS) })(V)) m(): void {} }; void D",
 }
 /** Tested, and given to no one. */
 const ASKED: Readonly<Record<string, string>> = {
   "a member by a key": 'const w = ["pu", "sh"].join(""); const a = [KS]; void a; const o: { [key: string]: (x: number) => void } = {}; if (o[w]) void 0',
+  "a member in a template": 'const w = ["pu", "sh"].join(""); const o: { [key: string]: number } = {}; const a = [KS]; void a; void `${o[w]}`',
+  "a member that is added": 'const w = ["pu", "sh"].join(""); const o: { [key: string]: number } = {}; const a = [KS]; void a; let n = 0; n += o[w]!',
 }
 const taken = (body: string): string => `const KS: readonly number[] = [1]
 export const evil = (): void => { const q: any = 1; void q; ${body} }
@@ -256,6 +297,8 @@ export const KEY_ROWS: readonly KeyRow[] = [
   ...rows(WRITES, program, { node: 2, status: "refused" }),
   ...rows(PROTOTYPE, (body) => program(body, READS_AN_INSTANCE), { node: 2, status: "refused" }, "the prototype: ", "C.get"),
   ...rows(TAKEN, taken, { node: 2, status: "refused" }),
+  ...rows(PLACES, placed, { node: 2, status: "refused" }, "goes on in "),
+  ...rows(PLACES_LATER, placed, { status: "refused" }, "goes on in "),
   ...rows(ASKED, (body) => taken(body).replace(/^(const go|export const use) .*\n/gm, ""), { node: 1, status: "extracted" }, "only tested: "),
   ...rows(FUNCTION, building, { imports: true, node: 2, status: "refused" }, "Function by a key, "),
   // Judged only: Node loads the two as modules, which do not share their names.

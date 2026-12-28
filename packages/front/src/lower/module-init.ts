@@ -2824,8 +2824,19 @@ function isWrapper(node: Node): boolean {
  * and not the function, so a function out of a fresh container is no excuse. */
 const CALLING_NAMES: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter(({ ref, facts }) => ref.owner === "Function" && ref.placement === "instance" && facts.choosesThisAt === "always").map((row) => row.ref.member))
 
-/** The value of `expression` can be a function that is called on another object: false where it goes into an operator or a test,
- * or only a member of it is read ({@link CALLING_NAMES} are judged by name). */
+/** The operators that make a number, a text or a truth value of what stands beside them. `instanceof` is none: a class can say what it does
+ * with the value (`Symbol.hasInstance`). */
+const KEEPS_ITS_OPERANDS: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken, SyntaxKind.AsteriskAsteriskToken, SyntaxKind.SlashToken, SyntaxKind.PercentToken,
+  SyntaxKind.LessThanLessThanToken, SyntaxKind.GreaterThanGreaterThanToken, SyntaxKind.GreaterThanGreaterThanGreaterThanToken, SyntaxKind.AmpersandToken, SyntaxKind.BarToken, SyntaxKind.CaretToken,
+  SyntaxKind.PlusEqualsToken, SyntaxKind.MinusEqualsToken, SyntaxKind.AsteriskEqualsToken, SyntaxKind.AsteriskAsteriskEqualsToken, SyntaxKind.SlashEqualsToken, SyntaxKind.PercentEqualsToken,
+  SyntaxKind.LessThanLessThanEqualsToken, SyntaxKind.GreaterThanGreaterThanEqualsToken, SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken, SyntaxKind.AmpersandEqualsToken, SyntaxKind.BarEqualsToken, SyntaxKind.CaretEqualsToken,
+  SyntaxKind.EqualsEqualsToken, SyntaxKind.ExclamationEqualsToken, SyntaxKind.EqualsEqualsEqualsToken, SyntaxKind.ExclamationEqualsEqualsToken,
+  SyntaxKind.LessThanToken, SyntaxKind.LessThanEqualsToken, SyntaxKind.GreaterThanToken, SyntaxKind.GreaterThanEqualsToken, SyntaxKind.InKeyword,
+])
+
+/** The value of `expression` can be a function that is called on another object. Every place hands it on but those listed here, which are
+ * known to keep it: it goes into an operator or a test, or only a member of it is read ({@link CALLING_NAMES} are judged by name). */
 function handedOn(expression: Node): boolean {
   let at = expression
   while (at.parent !== undefined && isWrapper(at.parent)) at = at.parent
@@ -2840,19 +2851,20 @@ function handedOn(expression: Node): boolean {
     case SyntaxKind.TypeOfExpression:
     case SyntaxKind.VoidExpression:
     case SyntaxKind.DeleteExpression:
-    case SyntaxKind.TemplateSpan:
     case SyntaxKind.ExpressionStatement:
     case SyntaxKind.IfStatement:
     case SyntaxKind.WhileStatement:
     case SyntaxKind.DoStatement:
     case SyntaxKind.SwitchStatement:
       return false
+    case SyntaxKind.TemplateSpan:
+      // The function before the text gets the values.
+      return parent!.parent?.parent?.kind === SyntaxKind.TaggedTemplateExpression
     case SyntaxKind.ConditionalExpression:
       return !same(view.condition!, at)
     case SyntaxKind.BinaryExpression: {
       const op = view.operatorToken!.kind
-      return op === SyntaxKind.BarBarToken || op === SyntaxKind.AmpersandAmpersandToken || op === SyntaxKind.QuestionQuestionToken || op === SyntaxKind.CommaToken
-        || op >= SyntaxKind.FirstAssignment && op <= SyntaxKind.LastAssignment && !same((parent as unknown as { readonly left: Node }).left, at)
+      return op === SyntaxKind.EqualsToken ? !same((parent as unknown as { readonly left: Node }).left, at) : !KEEPS_ITS_OPERANDS.has(op)
     }
     default:
       return parent !== undefined
