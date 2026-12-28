@@ -1,14 +1,14 @@
-import { beforeAll, describe, expect, it } from "vitest"
-import { extractProgram, type ExtractResult } from "../src/extract.ts"
+import { beforeEach, describe, expect, it } from "vitest"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P6-407: a cast or a type predicate gives a value a literal type, and nothing compares the two. Where the front end needs the value
  * (the depth of `flat`, the name of a member that runs while the module loads) it takes what the program writes. */
 const DIR = "packages/front/test/fixtures/value-of-a-claimed-literal"
 const repoRoot = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 
-let result!: ExtractResult
-beforeAll(async () => {
-  result = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot })
+let result!: Extraction
+beforeEach(async () => {
+  result = await extractCached(`${DIR}/tsconfig.json`, repoRoot)
 })
 
 /** What became of `file#name`, and the first diagnostic inside it. */

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirProgram } from "@ts-lean/tsir"
-import { extractProgram } from "../src/extract.ts"
+import { extractCached } from "./support/extract-cache.ts"
 
 /** T-P6-401: `isK1(x)` with `x is { k: 1 }` of `x: { n?: number; k: number }` leaves out `n`, which the value may have; `isE(x)` with `x is { n?: number }` of `x: { n?: number | undefined }` says that the key `n` is never a present `undefined`.
  * The model has one absent value, so it cannot check that. A spread of the value overrides the earlier key in Node and did not in Lean. */
@@ -16,8 +16,8 @@ const lineOf = (name: string): number => SOURCE.findIndex((line) => line.startsW
 
 describe("a predicate over a key that may be `undefined` (T-P6-401)", () => {
   let program: TsirProgram
-  beforeAll(async () => {
-    program = (await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })).program
+  beforeEach(async () => {
+    program = (await extractCached(`${DIR}/tsconfig.json`, REPO)).program
   })
   const found = (name: string): readonly { readonly code: string; readonly message: string }[] => program.diagnostics.filter((d) => d.span.line === lineOf(name))
 
@@ -43,7 +43,7 @@ describe("a predicate over a key that may be `undefined` (T-P6-401)", () => {
   })
 
   it("what is accepted has no finding", async () => {
-    const accepted = await extractProgram("packages/translate/test/fixtures/predicate-over-a-present-undefined/tsconfig.json", { repoRoot: REPO })
+    const accepted = await extractCached("packages/translate/test/fixtures/predicate-over-a-present-undefined/tsconfig.json", REPO)
     expect(accepted.program.diagnostics).toEqual([])
     expect(accepted.outcomes.filter((o) => o.status === "refused")).toEqual([])
   })
