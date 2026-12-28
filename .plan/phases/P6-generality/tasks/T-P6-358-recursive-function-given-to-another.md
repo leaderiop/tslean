@@ -20,6 +20,7 @@ touches:
   - "lean/TsLean/Backward.lean"
   - "lean/TsLean/Array.lean"
   - "lean/TsLean.lean"
+  - "scripts/lib/tslean-imports.mjs"
   - "packages/translate/src/monotone.ts"
   - "packages/translate/src/translation.ts"
   - "packages/translate/src/program.ts"
