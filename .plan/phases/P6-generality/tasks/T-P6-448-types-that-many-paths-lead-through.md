@@ -1,6 +1,6 @@
 ---
 id: T-P6-448
-title: "A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which does not end"
+title: "A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which needs more than 8 GB for it"
 phase: P6
 lane: drt
 status: review

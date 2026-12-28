@@ -254,7 +254,7 @@ Cases:
 - T-P6-400 — The narrowing of a record inside a claimed type is written out on every path to it: the Lean text has a size exponential in the depth of the type
 - T-P6-410 — The cost of a program grows with the square or the cube of its length for chains of functions over an object and for many literals in one function, and a walk over calls overflows the stack
 - T-P6-435 — Two programs that are not large end the run in a stack overflow: a constant whose value goes through 540 calls, and 1,000 function literals that each call the one before
-- T-P6-448 — A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which does not end
+- T-P6-448 — A type whose smallest value has a size exponential in its depth stops `drt` for lack of memory, and `verify` gives it to Lean, which needs more than 8 GB for it
 - T-P6-450 — A tuple type that many paths lead through is a product in Lean, whose compiler writes it out: a chain of 18 levels takes seconds and one of 30 does not end
 
 Found on the way (one line each: the program, what happens, what should happen):
@@ -267,6 +267,9 @@ Found on the way (one line each: the program, what happens, what should happen):
 - An object literal in which a conditional spread gives the tag of the record (`...(p ? { _tag: "A" as const } : { _tag: "A" as const, b: 1 })`) still has one literal for each way through all its conditionals: `emitSpreadMerge` checks the tag on each way (left by T-P6-274). The check of the tag should be of the value that the conditionals give, as for a slot. The tag is also a literal field by which some union is told apart (`recordTags`), in a record that is no variant itself.
 - The parts and the facts of one large union are asked of the checker again at each use. A `switch` over a union of 800 members takes 4.7 s to extract, and 2.3 s when the adapter keeps the answer of `unionParts` and `indexInfos` (T-P6-410, one measurement each). It was left out: the panic sweep pins the number of each read. The answer should be kept, and the sweep should count the questions of the front end.
 - Types of one generic nested in each other (`interface B<T> { readonly v: T }`, `type A0 = B<A1>`, …) ask the checker again at each level: `repeatedExpansion` and `contain` (`types/structural.ts`, `tsapi.ts`). 50 levels take 2.9 s to extract, 100 take 9.8 s, 200 take 23.5 s, and 400 did not end in 30 s (one measurement each, busy machine). The cost should grow with the length.
+
+- The walks that are left, for one later slice: a chain of more than about 500 types between two families of types ends the run in a stack overflow (500 pass, 700 do not), in `ownership/exact.ts`, `callback-arguments.ts#landings`, `wider-record.ts#widerRecordFlow`, `external-reads.ts#sourcesOf` and `type-relations.ts#claimsTag` / `claimsRecordTag` (the last two found by the review of T-P6-435), and two walks are quadratic: `functionOf` in `own-parameters.ts` (1,000 aliases 27 s) and `functionUses` for literals that call the one before (1,000 take 5 s). A large generated schema can reach the overflow, and it ends the run for the whole program. Before the design: ask ae7abec53ee039d37 whether a throw in the translator can become the refusal of one declaration, so that front end and translator get the same net.
+- `analyze` on a record of 8 levels: the solver prints its model with `let`, `reify` cannot read it, and the report says "encoder bug" with the whole model. The result stays `unconfirmed`, so nothing is false, but a counterexample is lost and the text blames the wrong part. `let` should be read in every model (found by the review of T-P6-448).
 
 ## O8 — Built-ins, calls and callbacks
 
@@ -327,6 +330,7 @@ Cases:
 - T-P6-428 — about 148 negative controls ask only that Lean's exit code is not 0, which a missing module or a wrong path gives too
 - T-P6-429 — `verify` marks each function as one that the model may stop, gives no reason, and prints nothing: `x / 2` at 0.5 has no answer in Lean and nobody is told
 - T-P6-446 — The census reads a line of the TypeScript server as a failed module, and a worker that was killed as a property of the module
+- T-P6-459 — `analyze` leaves out the comparison with Lean and says so only in its report file, and `verify --project` never says that nothing was compared with Node
 
 Found on the way (one line each: the program, what happens, what should happen):
 - Beside each assumption and each premise of a theorem the report should say that nobody checked whether it can hold, and that a theorem with a false one says nothing: `(h : safe 1 = false)` is listed as an assumption and the theorem is PROVEN, with no such word (row `false_in_itself` of T-P6-454). A possible second step, not promised: find a false one by itself, for example with a witness of the DRT.
