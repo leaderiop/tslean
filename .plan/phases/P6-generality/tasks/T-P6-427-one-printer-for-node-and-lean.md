@@ -4,8 +4,8 @@ title: "Tests that compare Lean with Node print two different values as one word
 phase: P6
 lane: translate
 status: claimed
-owner: a091f9b5d6dddef27
-claimed_at: 2026-12-27T20:47:33Z
+owner: obj-O2
+claimed_at: 2026-12-28T03:33Z
 size: L
 priority: critical-path
 depends_on: []
@@ -144,3 +144,6 @@ By pattern over 314 test and support files, in the tree 73a6a3b21 of `tsl/train-
 ### 2026-12-27T21:14:04Z — a091f9b5d6dddef27 — progress
 - The coordinator keeps `standInFails`. The guard holds the marked rows as a closed list. A seventh was found: `lenOf({ s: "ab" }, -1)` in optional-chain-calls, where the older mark `lean: "error"` covered a throw of Node. That mark, and `fails` in nilable-chain-calls, now demand that Node gives a value.
 - The guard's list is in five groups by what a printer can hide: 8 files that wait for other branches, 29 nil, 20 number, 10 any failure, 152 nothing found. The first three come from the search above; "any failure" is every other listed file with such a pattern, some on purpose. `support/hidden-arguments.ts` joins the first group with the rebase, unless it is converted then.
+
+### 2026-12-28T03:33Z — obj-O2 — claim
+- Taken over from a091f9b5d6dddef27, who has stopped, on the coordinator's order. The work goes on from `tsl/T-P6-427-one-printer` (2bcaef194), moved onto T-P6-428.
