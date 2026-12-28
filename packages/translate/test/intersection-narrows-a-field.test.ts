@@ -26,7 +26,7 @@ describe("an intersection that narrows a field (T-P6-438)", () => {
   it("a field that the stored record lacks and no source of a spread gives is refused", async () => {
     const { program } = await recorded(`${DIR}/tsconfig.json`)
     const { declarations } = translate(program.modules.filter((m) => m.path.endsWith("/lacking.ts")))
-    for (const [fn, field] of [["updated", "_tag"], ["merged", "_tag"], ["copied", "_tag"], ["moreUpdated", "more"], ["moreMerged", "more"]] as const)
+    for (const [fn, field] of [["updated", "_tag"], ["merged", "_tag"], ["copied", "_tag"], ["moreUpdated", "more"], ["moreMerged", "more"], ["moreLeftOut", "more"]] as const)
       expect(declarations.get(`v:${DIR}/lacking.ts#${fn}`), fn).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringContaining(`the field \`.${field}\` has no emission here`) })
   })
 })
