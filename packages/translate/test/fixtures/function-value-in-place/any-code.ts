@@ -15,6 +15,12 @@ function makeAdder(k: number): Unary {
   return (n) => n + k
 }
 
+function applyAll(hs: readonly Unary[], v: number): number {
+  let r = v
+  for (const h of hs) r = h(r)
+  return r
+}
+
 export function nzInTryLit(v: number): number {
   let r = 0
   try { r = 1; const g = [increment][v] ?? pos; r = g(v) } catch { return r }
@@ -38,6 +44,13 @@ export function optionLeftOpen(hs: readonly Unary[], v: number): number {
   const g = [(): number => 1][v] ?? hs[0]
   try { r = 1; r = g === undefined ? 0 : g(pos(v)) } catch { return r }
   return r
+}
+
+const steps: readonly Unary[] = [increment]
+const steps2: readonly Unary[] = [increment, increment]
+
+export function prefixMapToRead(v: number): number {
+  return applyAll(steps.map((g) => steps2[v] ?? g), v)
 }
 
 export function fixedNzIndex(v: number): number {
