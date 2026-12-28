@@ -22,6 +22,8 @@ touches:
   - "packages/front/test/type-order.test.ts"
   - "packages/front/test/library-container-names.test.ts"
   - "packages/front/test/date-objects.test.ts"
+  - "packages/front/test/string-or-array-unions.test.ts"
+  - "packages/front/test/untagged-record-union.test.ts"
   - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/fixtures/panic-survivors/**"
