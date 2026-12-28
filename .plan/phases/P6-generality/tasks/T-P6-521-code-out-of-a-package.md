@@ -96,6 +96,61 @@ node --input-type=module -e 'const { extractTypeValid } = await import(process.c
 rm -r packages/zz-price
 ```
 
+## The design, for objections before code exists (obj-O1, 2026-12-28)
+
+**The condition, one sentence.** "The code named here, which ts-lean did not read, reaches no variable and no object of this project other than what it is handed." Why it is needed, one sentence: "A debugger, native code, or a second look at a loaded module could change them." It names the code: each package, each place that builds code from a text that is not shown, each worker and child process, each place where `process` or another loader leaves what the source shows, by file and line.
+
+**Which of the 260.** All 25 that T-P6-522 took, and no other. One rule gives them back, the exception that EL-COMP-005 §2.1 has already for a constant "that no name leads to" (a `kept` constant below). T-P6-522 switched it off where the cause can attach a debugger; B leaves that one danger to the condition and switches it on again. Tried on the head of T-P6-543 (three lines, not kept): 248 extracted before, 273 after, the same 25 by name, nothing new. So none of the forms in the table above has to be followed for its own sake: not `kill`, not `globalThis as { process … }`, not `process` handed on.
+
+**What a `kept` constant is** (the code of today, `staysPut` and the line that asks it): a `const` of a module (a file with an import or an export), not exported, that is a frozen literal, a regular expression without `g` and `y`, a list of primitives or an inert table; that no code of the program hands on; in a file without a direct `eval`; and only when the front end could read every unit of the project.
+
+**Why no program can lie to it.** What can change such a constant, or the object it holds?
+
+| way | who answers for it |
+| --- | --- |
+| by its name | only code of its own file has the name, and that file was read. A direct `eval` there switches the exception off. |
+| by the object | somebody must hand it on, and the program was read for that. Doubt counts as handed on. |
+| through what the file exports | it is not exported, so `import()`, `require`, `node:vm`, built code and `getBuiltinModule("module")` find no way to it. |
+| by changing a built-in | `a:realm.1`, on every module |
+| by loading other code in the place of the file | the program is taken to be the files that were read (EL-COMP-005 §2.1) |
+| by a debugger or by native code | **the condition**, and never in silence, see below |
+
+Only the last row is new, and there the rule is: *what the source shows is refused, what it does not show is named with its place.* A reader of the entry can go to each place and look.
+
+| the program | kept constants | other state | locals, parameters, numbers |
+| --- | --- | --- | --- |
+| names a debugger (`node:inspector`, `repl`, `ffi`) in an import, `import()`, `require`, `getBuiltinModule` | refused, TSL-E248 (today) | refused | refused |
+| B adds: names one in a text that is written out, or stands in a `const`, and goes to `eval`, `Function`, `node:vm`, a `Worker` with `eval`, or as an argument to a child process; or sends `SIGUSR1` as a written signal to a process | refused, TSL-E248 | refused | refused |
+| loads native code by a call it shows (`dlopen`, `process.binding`, `setEngine`, `loadExtension`, `clientCertEngine`) | refused, as today | refused | condition |
+| starts a worker or a child process (point 12) | condition | condition | condition |
+| `kill` of `process`, or of an object that is not shown to be a child, with a signal that is not shown | condition | refused, as point 12 says | condition |
+| another loader: built code, `node:vm`, `node:module`, `process` handed on, the hooks | condition | refused, as today | condition |
+| calls a function of a package, or has a JavaScript file behind its own declaration (point 9) | condition | condition; refused where the file is found and reaches the state | condition |
+| asks a package for `constructor` or `__proto__`, or calls a value of unknown origin with a text from outside (point 2) | condition | refused | condition |
+| none of these | no entry | extracted, no entry | no entry |
+
+**Where the entry stands.** On every declaration of a project that has one of the rows with "condition", also when one module is extracted alone: the question is asked of the project, not of the module. Each says whether the declaration reads state.
+
+**How somebody would try to lie, each a row of the tests**
+1. The name of the debugger joined from parts and handed to `getBuiltinModule`, `import()` or a worker: not shown, so named with the place.
+2. `Object.values(process)` and then a function picked by its position: `process` handed on, named with the place.
+3. `process.kill(process.pid, signal)` and a `WebSocket` to the own debug port: with a written `SIGUSR1` refused; else the `kill` is named with its place.
+4. `spawn("kill", ["-USR1", …])`: a child process, named.
+5. The constant handed on by a function that returns it, by a getter, a default parameter, a closure, `export { K as default }`, `export *` of the file, `module.exports`: handed on or exported, so it is no kept constant.
+6. A file without import and export (a script): its constants are in the global scope, so none is kept.
+7. A package that gives back `Function`, or `process`: the package is named; what the program asks for in words is refused.
+8. The package used in another file than the one that is extracted: the entry stands all the same.
+9. A re-export of a package through a file of the project, a tag, `extends pkg.Base`, `list.map(pkg.f)`, `const { get } = pkg`, `import()`, `require`: each names the package.
+10. A `.d.ts` of the project whose JavaScript hands `process` on: point 9.
+
+**What it does not do.** It gives back no exported constant and none that a function hands on, for built code finds those. It does not say that a package leaves alone what it is handed: that is the entry of T-P6-467, and it stays.
+
+**Questions to the reviewer**
+1. Is there a way to a kept constant that the first table does not have?
+2. Is a `kill` with an unknown signal rightly under the condition for the kept constants, while it refuses the other state? The debugger is the only danger in both; the difference is only caution. I would leave point 12 as it is.
+3. Native code that the source shows: refused for all state as today, though the condition would cover it. Agreed?
+4. The new half of TSL-E248 refuses a whole project for a word in a text that is run. Is "written out or in a `const`, and going straight to the call" the right border? A list of module names, as in our own `node-modules.ts`, must stay free.
+
 ## What the reviewer will attack (a868d9042a7000864)
 - The name as a path (`"constructor.constructor"`, `"a[constructor]"`), in a list, in an object (`{ path: "constructor" }`), through a `const`, a parameter or a default, in a template or a tag, joined from parts. Where the source cannot show the text, the condition has to carry it.
 - Uses of a package that are no direct call: a tag, a function handed on (`list.map(pkg.f)`), `extends pkg.Base`, `const { get } = pkg`, a re-export through a file of the project, `import()`, `require`.
