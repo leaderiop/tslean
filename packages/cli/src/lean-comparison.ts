@@ -19,6 +19,9 @@ const named = (names: readonly string[]): string => {
   return each.length <= NAMED ? each.join(", ") : `${each.slice(0, NAMED).join(", ")} and ${each.length - NAMED} more`
 }
 
+/** A message of several lines in one: a line of it could read as a result of the command. */
+const oneLine = (text: string): string => text.trim().replace(/\s*[\r\n]\s*/g, " ")
+
 const REPLACES = "To compare them, "
 
 /** Why `lean` compared nothing and what to do about it; `null`: it was compared. */
@@ -41,7 +44,7 @@ function notCompared(lean: LeanReplay): { readonly why: string; readonly todo: s
           return { why: `one side gave no value to compare (${lean.reason})`, todo: "The Lean model does not cover this input, or Node gave no answer in time" }
       }
     case "skipped": {
-      const why = lean.reason
+      const why = oneLine(lean.reason)
       if (why === "disabled") return { why: "it was switched off", todo: `${REPLACES}run again without \`--lean-replay off\`` }
       if (why.startsWith("oracle unavailable")) return { why, todo: `${REPLACES}repair this and run again${oracleAdvice(why)}` }
       if (why.startsWith("no oracle entry")) return { why, todo: "The function has no Lean: rewrite what the refusal names" }
@@ -98,7 +101,7 @@ export interface TranslatorFailure {
 export function translatorFailureLines(command: string, failure: TranslatorFailure | undefined): string[] {
   if (failure === undefined) return []
   const { functions } = failure
-  return [`${command}: INTERNAL ERROR OF TS-LEAN: the translator stopped on this program: ${failure.message}. This is a fault of ts-lean, not of the program: please report it. So what ts-lean knew of ${plural(functions.length, "function")} was read from the TSIR alone, without what the translator refuses: ${functions.join(", ")}`]
+  return [`${command}: INTERNAL ERROR OF TS-LEAN: the translator stopped on this program: ${oneLine(failure.message)}. This is a fault of ts-lean, not of the program: please report it. So what ts-lean knew of ${plural(functions.length, "function")} was read from the TSIR alone, without what the translator refuses: ${functions.join(", ")}`]
 }
 
 /** The line about functions of which the translator says nothing though it ended: it refused the program as a whole. */

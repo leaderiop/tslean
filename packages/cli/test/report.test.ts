@@ -69,6 +69,18 @@ describe("ts-lean report", () => {
       expect(out.some((l) => l.startsWith("report: INTERNAL ERROR OF TS-LEAN: the translator stopped on this program: boom."))).toBe(said)
     }
     delete w.smt.summary.translatorFailure
+    // A damaged row is an answer that cannot be read, and never the end of the command.
+    const row = w.smt.functions.find((r: { fn?: string } | null) => r?.fn === "h")
+    for (const lean of [null, "x", {}, { k: "skipped" }, { k: "outside", reason: 5 }, { k: "zzz" }]) {
+      out.length = 0
+      row.lean = lean
+      expect(await report(w), JSON.stringify(lean)).toBe(1)
+      expect(out.some((l) => l.startsWith("report:   1 (b.ts h): what the document says of Lean cannot be read (")), JSON.stringify(lean)).toBe(true)
+    }
+    w.smt.functions.push(null)
+    expect(await report(w)).toBe(1)
+    w.smt.functions.pop()
+    row.lean = { k: "skipped", reason: "disabled" }
     expect(gate.checkClaims(doc).length).toBeGreaterThan(0)
   })
   it("a stale smt module (hash differs): the verdict fails (exit 1) and stale lists it", async () => {

@@ -824,7 +824,7 @@ function replayStatusViolations(at: string, row: Readonly<Record<string, unknown
 }
 
 /** What is wrong with a recorded Lean side, or `undefined` for a well-formed `LeanReplay` (`packages/smt/src/replay-target.ts`). */
-function leanReplayProblem(lean: unknown): string | undefined {
+export function leanReplayProblem(lean: unknown): string | undefined {
   if (!obj(lean) || typeof lean.k !== "string") return "lean is not a {k} record"
   switch (lean.k) {
     case "agree":

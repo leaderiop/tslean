@@ -3,8 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
 import { toCanonicalJson } from "@ts-lean/tsir"
-import { MAX_DOCUMENT_ARRAY, MAX_DOCUMENT_DEPTH, NOT_COMPARED_BOUNDARY, combineClaims, claimInvariants, excessiveDepth, oversizedArray, unsupportedDocument } from "../claims.ts"
-import { leanComparisonLines, translatorFailureLines, type TranslatorFailure } from "../lean-comparison.ts"
+import { MAX_DOCUMENT_ARRAY, MAX_DOCUMENT_DEPTH, NOT_COMPARED_BOUNDARY, combineClaims, claimInvariants, excessiveDepth, leanReplayProblem, oversizedArray, unsupportedDocument } from "../claims.ts"
+import { leanComparisonLines, translatorFailureLines, type ReplayedInLean, type TranslatorFailure } from "../lean-comparison.ts"
+import type { LeanReplay } from "@ts-lean/smt"
 import type { AnalyzeReportView, ClaimsDocument, ClaimsInputs, DrtReportView, VerifyReportView } from "../claims.ts"
 
 /** `ts-lean report` (T-CLAIM-05, D-08 Decisions 3, 6, 7, 8; EL-COMP-013 §7): the combined per-property claims
@@ -19,6 +20,15 @@ import type { AnalyzeReportView, ClaimsDocument, ClaimsInputs, DrtReportView, Ve
 function translatorFailureOf(smt: object): TranslatorFailure | undefined {
   const found = (smt as { readonly summary?: { readonly translatorFailure?: Partial<TranslatorFailure> } }).summary?.translatorFailure
   return typeof found?.message === "string" && Array.isArray(found.functions) ? { message: found.message, functions: found.functions.map(String) } : undefined
+}
+
+/** The rows of an smt document that were replayed. No check has seen them yet: a side that is not as `analyze` writes it was not compared. */
+function replayedOf(rows: unknown): ReplayedInLean[] {
+  return (Array.isArray(rows) ? (rows as readonly ((AnalyzeReportView["functions"][number] & { readonly lean?: LeanReplay }) | null)[]) : []).flatMap((r) => {
+    if (r === null || r.lean === undefined) return []
+    const problem = leanReplayProblem(r.lean)
+    return [{ at: `${r.module} ${r.fn}`, lean: problem === undefined ? r.lean : { k: "skipped", reason: `what the document says of Lean cannot be read (${problem})` } }]
+  })
 }
 
 export interface ReportArgs {
@@ -159,7 +169,7 @@ export async function runReport(argv: readonly string[], combine: typeof combine
       divergences: div === null ? null : { sha256: div.sha },
     }
     inLean = [
-      ...leanComparisonLines("report", (Array.isArray(s.functions) ? s.functions : []).flatMap((r) => (r.lean === undefined ? [] : [{ at: `${r.module} ${r.fn}`, lean: r.lean }]))),
+      ...leanComparisonLines("report", replayedOf(s.functions)),
       ...translatorFailureLines("report", translatorFailureOf(s)),
     ]
     doc = combine(v, s, d, div === null ? null : div.doc, inputs)

@@ -57,6 +57,9 @@ describe("what is left out for another reason than Lean", () => {
       "analyze: INTERNAL ERROR OF TS-LEAN: the translator stopped on this program: boom. This is a fault of ts-lean, not of the program: please report it. So what ts-lean knew of 2 functions was read from the TSIR alone, without what the translator refuses: a.ts f, b.ts g",
     ])
     expect(translatorFailureLines("analyze", undefined)).toEqual([])
+    // A message of several lines stays in its line: none of it reads as a result of its own.
+    expect(translatorFailureLines("analyze", { message: "a\n  report: verdict pass\r\n", functions: [] })[0]).toMatch(/: a report: verdict pass\. This is/)
+    expect(leanComparisonLines("analyze", [at(skipped(`${UNAVAILABLE}a\nreport: verdict pass`))])[1]).toContain("oracle unavailable: a report: verdict pass. To")
     expect(readFromTsirLines("analyze", [])).toEqual([])
   })
   it("the modules outside the corpus are counted and named, all of them", () => {
