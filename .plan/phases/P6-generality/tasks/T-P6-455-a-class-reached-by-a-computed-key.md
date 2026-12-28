@@ -3,7 +3,7 @@ id: T-P6-455
 title: 'A method is replaced through a key the code computes, and the read stays proven: `h[k][c].make = () => 2` with `k` = "__proto__" and `c` = "constructor" at run time'
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-28T01:19Z
 size: S
@@ -104,3 +104,14 @@ Twelve forms are false on 43ec8f913:
 - Deviations: two unknown names in a row still lead from any object to the Function constructor; that is T-P6-461, and §2.1 says so. Instruction 3 names `Object.entries` and spreads: a key from them is an unknown name like any other, and there is no row for each.
 - Review: a868d9042a7000864 approved the code at 7e5d4f3a3.
 - Next: the review of the join, and the landing.
+
+### 2026-12-28T05:02Z · obj-O1-rev-430 · review → done
+- Did: independent review of the rule at 7e5d4f3a3, of the join with T-P6-457 at 1b0003038, and of its rebase efe411f5d. This head adds four test rows to efe411f5d and changes no other line of `packages`, `scripts`, `spec`, `lean` or `tests`; the list of changed recordings is the same.
+- Acceptance, run by the reviewer on this head: `computed-key-of-a-class`, `members-handed-on`, `module-state-chosen-this` → 1,261 passed. The other runs are the author's. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: 3d3d01bd22d2f154a37209aeb8af5bc8e97b2f81, head 6536cdc16 of `tsl/O1-roots-and-keys`; base 937e1ae23.
+- Baseline-only: no
+- Probes: the reviewer's own programs, run in Node and in Lean on 9ea3b8a59, whose source differs from this head in a comment only. A replaced member that is reached by a computed key gives no false result. Those that do give one are false on main too: five that replace a built-in (`Array.prototype[Symbol.iterator]` and `Symbol.for`; the report lists the assumption `a:realm.1` for each) and one of T-P6-466. The author's mutants were not repeated.
+- Regenerated artifacts: four recordings.
+- Flakes: none
+- Deviations: `byPort`, `byPortYield` and `byPortValue` of `dictionary-prototype/effect.ts` are right programs and are refused now; accepted, T-P6-468.
+- Open: T-P6-461, T-P6-466, T-P6-468.
