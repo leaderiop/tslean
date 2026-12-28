@@ -13,8 +13,10 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr/member-sources.ts"
   - "packages/front/src/lower/expr/call.ts"
-  - "packages/front/src/lower/expr/lib-call.ts"
-  - "packages/front/src/lower/expr/ext-call.ts"
+  - "packages/front/src/lower/expr/math-call.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "spec/changes/CCR-EL-544.md"
   - "packages/front/test/library-signature.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/subset/002-supported-subset-v1.md"
