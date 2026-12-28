@@ -65,3 +65,10 @@ No option of the tsconfig can make a result false without somebody having looked
 - **Counted:** 697 tsconfigs in git, read as text without `extends`: none sets a refused option.
 - **Run:** `compiler-options.test.ts` 28 of 28, `project`, `program-config` and `diagnostics` green; six hand mutants killed, one only after a row was changed; the four quick checks, three of them red at first (the test starts tsc: classified as spawning, given a limit; the new file added to the mutation scope).
 - **Running:** the census of the libraries, then compare-outputs, both on this head, which holds T-P6-538 and T-P6-541 too. **Not run:** the other front tests.
+
+### 2026-12-28T18:39Z · obj-O1-rev-262 · review, new head e400e06f2
+- After the review of 9c03476f2 by obj-O6. **Newly refused too:** `noResolve` on and `noUncheckedSideEffectImports` off (`import "./w.ts"` is dropped or its absence is not reported, and what `w.ts` writes is not seen: `S` was extracted with 1, Node gives 2), and `preserveSymlinks` on.
+- **Named as open in the table:** `disableSourceOfProjectReferenceRedirect` (T-P6-545) and the options that say which file an import means (T-P6-546). The entry above calls the second a limit that the specification names; the reviewer finds a sentence there not enough, hence the task. The link without the option is T-P6-548.
+- **Counted:** none of the three is set in a tsconfig in git or in qadi, read as text.
+- **Run:** `compiler-options.test.ts` and `program-config.test.ts` 59 of 59; two more hand mutants killed; the quick checks `source-readers`, `source-rows`, `guards`.
+- The census and compare-outputs of the entry above were stopped and started again on this head, compare-outputs now against main ef60779d7, for the three tasks together; the front tests follow. **Not known yet:** the results of these, and the quick check `static-steps`.
