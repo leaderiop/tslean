@@ -6,7 +6,7 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
-import { stringTerm as str } from "./support/value-printer.ts"
+import { stringTerm as str, numberTerm as num, unknownTerm } from "./support/value-printer.ts"
 
 /** T-P6-218: an object or a list literal at a place typed `unknown`, or a list of them, is an object or a list of `unknown` values,
  * whatever the checker makes of its members. Every constant of the fixtures is judged against real Lean and Node. */
@@ -22,20 +22,7 @@ async function outcomesOf(dir: string, file: string) {
   return { diagnostics: program.diagnostics, mod, front, translator }
 }
 
-const num = (n: number): string => `(.int ${n < 0 ? `(${n})` : n})`
-
-/** A JavaScript value as a term of the carrier `TsLean.Unknown`. */
-function carried(v: unknown): string {
-  if (v === undefined) return ".undef"
-  if (v === null) return ".null"
-  if (typeof v === "string") return `(.str ${str(v)})`
-  if (typeof v === "number") return `(.num ${num(v)})`
-  if (typeof v === "boolean") return `(.bool ${v})`
-  if (Array.isArray(v)) return `(.arr [${v.map(carried).join(", ")}])`
-  return `(.obj [${Object.entries(v as object).map(([k, item]) => `(${str(k)}, ${carried(item)})`).join(", ")}])`
-}
-
-const list = (v: unknown): string => `[${(v as readonly unknown[]).map(carried).join(", ")}]`
+const list = (v: unknown): string => `[${(v as readonly unknown[]).map(unknownTerm).join(", ")}]`
 
 /** One value of each kind the carrier holds. */
 const VALUES: readonly unknown[] = [null, undefined, false, true, 0, -3, "", "b", [], [1, "c", null], [4, 5], {}, { k: 1, u: undefined, l: ["d"] }]
@@ -83,7 +70,7 @@ async function judge(dir: string, constants: number, calls: readonly Call[], nam
 describe("a literal of `unknown` values at an `unknown` place (T-P6-218)", () => {
   it("each call and each constant holds Node's value in the real Lean compiler", { timeout: 900000 }, async () => {
     const calls = [
-      ...OF_VALUE.flatMap((fn) => VALUES.map((v): Call => [fn, carried(v), [v]])),
+      ...OF_VALUE.flatMap((fn) => VALUES.map((v): Call => [fn, unknownTerm(v), [v]])),
       ...OF_LIST.flatMap((fn) => [[], ...VALUES.map((v) => [v]), ["a", null]].map((xs): Call => [fn, list(xs), [xs]])),
       ...OF_KINDS,
     ]

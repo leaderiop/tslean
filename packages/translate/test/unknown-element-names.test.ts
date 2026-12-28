@@ -10,7 +10,7 @@ import { readsCarrierElement } from "../src/types.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { leanTerm } from "./support/value-printer.ts"
+import { leanTerm, ENDS } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -105,7 +105,7 @@ describe("a name bound to an element of `unknown[]` (T-P6-100)", () => {
     expect([exports["isUndef"]!(VALUES, 8), exports["isUndef"]!(VALUES, 99), exports["isUndef"]!(VALUES, -1), exports["isUndef"]!(VALUES, 7), exports["str"]!(VALUES, 1)]).toEqual([1, 1, 1, 0, 2])
     const guards = ROWS.map((row) => guardFor(row, exports[row.fn]!(...row.args), e))
     // A property the object does not own may be inherited: `getProp` is a model failure, never `undefined`.
-    guards.push(`#guard (match ${callOf({ fn: "property", args: [{ k: 1 }, "toString"] }, e)} with | some (.error (.model _)) => true | _ => false)`)
+    guards.push(`#guard (match ${callOf({ fn: "property", args: [{ k: 1 }, "toString"] }, e)} with | ${ENDS.modelFails()} | _ => false)`)
     const outcome = await lean(probe(e, guards), { name: "UnknownElementNamesProbe" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)

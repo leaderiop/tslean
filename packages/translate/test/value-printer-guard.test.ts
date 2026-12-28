@@ -11,14 +11,19 @@ const DIR = import.meta.dirname
 const OWN = ["support/value-printer.ts", "value-printer.test.ts", "value-printer-guard.test.ts"]
 
 /** What a printer writes: a Lean number or string out of a value, a word for a nil or a number that is no integer, or a pattern
- * that takes every failure for one. */
+ * that takes every failure for one. A word in a table (`lean: "none"` beside `js: null`) is left out on purpose: a person wrote
+ * it for that one value. */
 const PRINTS = [
-  /JsNum\.int \(?\$\{/,
+  // `JsNum.int ${v}`, `.int ${v}` and `"JsNum.int (" + v`.
+  /\.int \(?\$\{|JsNum\.int \(?["'`] ?\+/,
   /(?:JsNum)?\.(?:nan|frac|posInf|negInf)["`]/,
-  /(?:ofUtf16|ofString) \$\{|ofUnits #\[\$\{/,
-  /(?:\?|return|=>) ["`]\(?none\b/,
-  /Nilable\.(?:undef|null)["`]/,
-  /\(\.error _\) => true|\(\.ok _\) => false \| _ => true|\(\.error \(\.thrown _\)\) => true|ENDS\.(?:throws\(\)|noValue\b)/,
+  /(?:ofUtf16|ofString) \(?\$\{|ofUnits \(?#\[\$\{|(?:ofUtf16|ofString) \(?["'`] ?\+/,
+  // `none` as an answer, in a ternary before or after the colon, or in an object that is returned.
+  /(?:\?|return|=>|["'`)\]}\w] :) ["'`]\(?none\b|(?:return |\? |=> \(|: )\{ (?!k:)\w+: ["'`]\(?none\b/,
+  /Nilable\.(?:undef|null)["'`]/,
+  /(?:\?|return|=>| :) ["'`]\(?(?:TsLean\.)?Unknown\.(?:undef|null)["'`]/,
+  // A failure taken for any other of its kind, whether the pattern drops it or names it and does not read it.
+  /\(\.error (?:\w+|\(\.(?:thrown|model) \w+\))\) => true|\(\.ok \w+\) => false \| _ => true|ENDS\.(?:throws\(\)|noValue\b)/,
 ]
 const withoutComments = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")
 const prints = (source: string): boolean => PRINTS.some((each) => each.test(withoutComments(source)))
@@ -47,7 +52,7 @@ const HAND_WRITTEN_BY_WHAT_IT_HIDES: Readonly<Record<string, string>> = {
     claimed-rest-parameter clock-reads codec-block collection-constructors-annotated collection-constructors
     constant-alias-name constant-calls-function constant-false-tag-cast constant-held-function-call constant-initialiser-16
     constant-kernel-budget constant-long-text constant-undefined-field constants-of-a-type es-global-functions
-    expression-chain-depth flatmap-result flow-conversions fresh-shapes gen-type-arguments generic-nil-alias
+    expression-chain-depth false-theorems flatmap-result flow-conversions fresh-shapes gen-type-arguments generic-nil-alias
     index-eval-order json-parse-of-a-tag lambda-builders lambda-result-exactness lean-reserved-names libconst-rows
     library-callback-flows literal-alias-text literal-keyed-collections literal-keyed-lookups literal-tag-unions
     local-types-scope lone-surrogate-literals loops loose-equality-same-type map-get-interpreted map-size-write-back
@@ -112,6 +117,15 @@ describe("no test of the translator writes a printer of its own (T-P6-427)", () 
     ["a string", "const str = (v: string) => `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`"],
     ["one word for both nils", 'const term = (v: unknown) => (v === undefined || v === null ? "none" : some(v))'],
     ["a nil of both", 'if (v === null) return "TsLean.Nilable.null"'],
+    ["a number without the name of its type", "const num = (v: number) => `(.int (${v}))`"],
+    ["a number put together with a plus", 'const num = (v: number) => "(TsLean.JsNum.int " + String(v) + ")"'],
+    ["a string in brackets", "const str = (v: string) => `(TsLean.JsString.ofUtf16 (${JSON.stringify(v)}))`"],
+    ["the nils after a colon", 'const term = (v: unknown) => (v !== undefined && v !== null ? some(v) : "none")'],
+    ["the nils in an object that is returned", 'if (v === undefined || v === null) return { term: "none" }'],
+    ["a nil of the carrier", 'if (v === null) return "TsLean.Unknown.null"'],
+    ["any throw, named and not read", "const guard = `#guard (match ${call}.run with | some (.error (.thrown e)) => true | _ => false)`"],
+    ["any failure, named and not read", "const guard = `#guard (match ${call}.run with | some (.error e) => true | _ => false)`"],
+    ["any failure of the model", "const guard = `#guard (match ${call}.run with | some (.error (.model _)) => true | _ => false)`"],
     ["any failure for a throw", "const guard = `#guard (match ${call}.run with | some (.error _) => true | _ => false)`"],
     ["any throw for the one of Node", "const guard = `#guard (match ${call}.run with | some (.error (.thrown _)) => true | _ => false)`"],
     ["any throw, in the printer's word", "endGuard(call, ENDS.throws())"],

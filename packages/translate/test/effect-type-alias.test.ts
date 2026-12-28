@@ -33,20 +33,27 @@ const failure = (n: number): Arg => ({ js: Result.fail(n), lean: `(.left ${num(n
 const effectOf = (s: string): Arg => ({ js: Effect.succeed(s), lean: `(TsLean.Lib.Effect.succeed ${str(s)})` })
 const listOf = (...items: readonly Arg[]): Arg => ({ js: items.map((i) => i.js), lean: `[${items.map((i) => i.lean).join(", ")}]` })
 
-/** The Lean pattern of Node's answer; `nilable` when the program's own nil may be one. */
-function pattern(value: unknown, nilable: boolean): { readonly term: string; readonly guard: string } {
-  if (value === undefined || value === null) return { term: "none", guard: "true" }
+/** The nil of the program, at a type that holds it, and `Option.none()`, at the library's type. */
+const NONE = { term: "none", guard: "true" }
+
+/** The Lean pattern of Node's answer. `nil` is the nil that the result's type holds beside the library's value, if there is one:
+ * then the library's value is `some` of it, and `Option.none()` is not that nil. */
+function pattern(value: unknown, nil?: "undef" | "null"): { readonly term: string; readonly guard: string } {
+  if (value === undefined || value === null) {
+    if (nil !== (value === undefined ? "undef" : "null")) throw new Error(`the result's type does not hold ${String(value)}`)
+    return NONE
+  }
   if (typeof value === "string") return { term: "v", guard: `decide (v = ${str(value)})` }
   if (typeof value === "number") return { term: "v", guard: `decide (v = ${num(value)})` }
   if (typeof value === "boolean") return { term: String(value), guard: "true" }
   if (typeof value === "object" && "_tag" in value && "n" in value) return { term: "v", guard: `decide (v._tag = ${str(value._tag as string)} ∧ v.n = ${num(value.n as number)})` }
   const inner = Option.isOption(value)
-    ? Option.isNone(value) ? { term: "none", guard: "true" } : { ...pattern(value.value, false), term: "(some v)" }
+    ? Option.isNone(value) ? NONE : { ...pattern(value.value), term: "(some v)" }
     : Result.isResult(value)
-      ? Result.isSuccess(value) ? { ...pattern(value.success, false), term: "(.right v)" } : { ...pattern(value.failure, false), term: "(.left v)" }
+      ? Result.isSuccess(value) ? { ...pattern(value.success), term: "(.right v)" } : { ...pattern(value.failure), term: "(.left v)" }
       : undefined
   if (inner === undefined) throw new Error("no Lean pattern for the value")
-  return nilable ? { ...inner, term: `(some ${inner.term})` } : inner
+  return nil !== undefined ? { ...inner, term: `(some ${inner.term})` } : inner
 }
 
 const COMPUTATIONS: readonly (readonly [string, readonly Arg[]])[] = [
@@ -77,7 +84,6 @@ const VALUES: readonly (readonly [string, readonly Arg[]])[] = [
   ["nullResult", [there(failure(1)), success("s")]],
   ["useShadow", [S("z")]],
 ]
-const NILABLE_RESULT = new Set(["first"])
 
 it("an alias of a type of `effect` is emitted, and Lean agrees with Node", { timeout: 900000 }, async () => {
   const { program } = await recorded("packages/translate/test/fixtures/effect-type-alias/tsconfig.json")
@@ -89,15 +95,22 @@ it("an alias of a type of `effect` is emitted, and Lean agrees with Node", { tim
   const node = (name: string, args: readonly Arg[]): unknown => exports[name]!(...args.map((a) => a.js))
   const emitted = moduleText(mod).join("\n")
   const call = (name: string, args: readonly Arg[]): string => `((${name}${new RegExp(`def ${name} \\{ε : Type\\}`).test(emitted) ? " (ε := Empty)" : ""} ${args.map((a) => a.lean).join(" ")}).run)`
+  const nilOf = (name: string): "undef" | "null" | undefined => {
+    const { result } = mod.functions.find((f) => f.name === name)!
+    if (result.k !== "option") return undefined
+    if (result.none !== "undef" && result.none !== "null") throw new Error(`${name} gives either nil`)
+    return result.none
+  }
+  expect(names.filter((name) => nilOf(name) !== undefined)).toEqual(["first"])
   const guards = [
     ...COMPUTATIONS.map(([name, args]) => {
       const outcome = Effect.runSync(Effect.result(node(name, args) as Effect.Effect<unknown, unknown>))
-      const { term, guard } = pattern(Result.isSuccess(outcome) ? outcome.success : outcome.failure, false)
+      const { term, guard } = pattern(Result.isSuccess(outcome) ? outcome.success : outcome.failure)
       const arm = Result.isSuccess(outcome) ? `some (.ok ${term})` : `some (.error (.thrown (.fail ${term})))`
       return `#guard (match ${call(name, args)} with | some (.ok eff) => (match (eff ()).run with | ${arm} => ${guard} | _ => false) | _ => false)`
     }),
     ...VALUES.map(([name, args]) => {
-      const { term, guard } = pattern(node(name, args), NILABLE_RESULT.has(name))
+      const { term, guard } = pattern(node(name, args), nilOf(name))
       return `#guard (match ${call(name, args)} with | some (.ok ${term}) => ${guard} | _ => false)`
     }),
   ]

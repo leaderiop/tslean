@@ -8,7 +8,7 @@ import { derivable } from "../src/shapes.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as n, stringTerm as s } from "./support/value-printer.ts"
+import { numberTerm as n, stringTerm as s, unknownTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -29,22 +29,6 @@ async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly { readon
 
 type Fn = (...args: unknown[]) => unknown
 const node = async (): Promise<Record<string, Fn>> => (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
-
-/** A JSON-like JavaScript value as the `TsLean.Unknown` carrier (integers, strings, booleans, `null`, `undefined`,
- * dense arrays and plain objects in their own-key order). */
-function unknownTerm(v: unknown): string {
-  if (v === null) return "TsLean.Unknown.null"
-  if (v === undefined) return "TsLean.Unknown.undef"
-  if (typeof v === "boolean") return `(TsLean.Unknown.bool ${v})`
-  if (typeof v === "number") {
-    if (!Number.isInteger(v)) throw new Error(`unknownTerm: ${v} is not an integer`)
-    return `(TsLean.Unknown.num ${n(v)})`
-  }
-  if (typeof v === "string") return `(TsLean.Unknown.str ${s(v)})`
-  if (Array.isArray(v)) return `(TsLean.Unknown.arr [${v.map(unknownTerm).join(", ")}])`
-  if (typeof v === "object") return `(TsLean.Unknown.obj [${Object.keys(v).map((k) => `(${s(k)}, ${unknownTerm((v as Record<string, unknown>)[k])})`).join(", ")}])`
-  throw new Error(`unknownTerm: ${typeof v}`)
-}
 
 const ok = (call: string, expected: string): string => `#guard (match (${call}).run with | some (.ok v) => v == ${expected} | _ => false)`
 

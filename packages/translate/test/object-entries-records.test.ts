@@ -8,7 +8,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { stringTerm as str } from "./support/value-printer.ts"
+import { stringTerm as str, numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -68,7 +68,6 @@ beforeAll(async () => {
 
 const NS = prefixUnder("input.ts", DEFAULT_LEAN_ROOT)
 
-const num = (n: number): string => `(.int (${n}))`
 /** A list of `[string, number]` pairs as the model's `List (JsString × JsNum)`. */
 const pairList = (xs: readonly (readonly [string, number])[]): string => `([${xs.map(([k, v]) => `(${str(k)}, ${num(v)})`).join(", ")}] : List (JsString × JsNum))`
 /** A plain object as the model's `JsMap`: its own keys in [[OwnPropertyKeys]] order (`Object.keys`), as the codec encodes it. */

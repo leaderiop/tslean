@@ -5,6 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { numberTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -77,7 +78,7 @@ interface Case {
 
 const ONE = "{ v := .int 1 }"
 const PURE = "(fun _ => pure ())"
-const int = (n: number): string => `pure (.int ${n})`
+const int = (n: number): string => `pure ${numberTerm(n)}`
 /** Calls an async function, lets the caller write, and awaits the answer. */
 const meanwhile = async <T>(result: Promise<T>, write: () => void): Promise<T> => {
   write()

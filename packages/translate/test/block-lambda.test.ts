@@ -23,10 +23,6 @@ def okOf {ε α : Type} (r : Option (Except (JsFault ε) α)) : Option α :=
   match r with
   | some (Except.ok v) => some v
   | _ => none
-def thrown {ε α : Type} (r : Option (Except (JsFault ε) α)) : Bool :=
-  match r with
-  | some (Except.error (JsFault.thrown _)) => true
-  | _ => false
 def mk (name : String) (p : List String) (i : List Record_Role) : Record_Role := ⟨s name, p.map s, i⟩
 def walk {ε : Type} (r : Option (Except (JsFault ε) Record_WalkState)) : Option (List JsString × List JsString) :=
   (okOf r).map fun st => (st.seen, st.grants)`
@@ -48,7 +44,7 @@ const GUARDS = `
 -- A loop and a mutable local live inside the lambda's own scope; each row starts from a fresh s = 0.
 #guard (sumSquares (ε := Empty) [[n 1, n 2], [], [n 3]]).run = some (.ok [n 5, n 0, n 9])
 -- A throw inside the callback propagates out of reduce and stops the fold (the element after -1 is not visited).
-#guard thrown (guardedSum [n 1, n (-1), n 2]).run = true
+#guard match (guardedSum [n 1, n (-1), n 2]).run with | some (.error (.thrown boom)) => boom.code == n (-1) | _ => false
 #guard okOf (guardedSum [n 1, n 2, n 3]).run = some (n 6)
 -- A lambda nested in a lambda sees the outer accumulator: rows [1,2],[3],[] sum to 6.
 #guard (nested (ε := Empty) [[n 1, n 2], [n 3], []]).run = some (.ok (n 6))

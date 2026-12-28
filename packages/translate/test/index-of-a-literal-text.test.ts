@@ -91,7 +91,7 @@ function guards(rows: readonly Row[], exports: Record<string, unknown>, mod: Tsi
     const fn = mod.functions.find((f) => f.name === row.fn)!
     const err = new RegExp(`^def (?:${row.fn}|«${row.fn}») \\{ε : Type\\}`, "m").test(text) ? "(ε := Empty) " : ""
     const call = `(${row.fn} ${err}${fn.params.map((p, i) => term(row.args[i], p.type, mod)).join(" ")})`
-    const expected = row.fails === true ? "| some (.error (.model _)) => true" : "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, fn.throws, mod))}` : `| some (.ok v) => v == ${term(node.value, fn.result, mod)}`
+    const expected = row.fails === true ? `| ${ENDS.modelFails()}` : "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, fn.throws, mod))}` : `| some (.ok v) => v == ${term(node.value, fn.result, mod)}`
     return `-- ${row.fn}(${row.args.map(shown).join(", ")}) Node: ${"thrown" in node ? "throws" : shown(node.value)}\n#guard (match ${call}.run with ${expected} | _ => false)`
   })
 }
