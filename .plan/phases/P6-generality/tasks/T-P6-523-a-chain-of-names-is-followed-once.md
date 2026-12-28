@@ -3,7 +3,7 @@ id: T-P6-523
 title: "Each read of a constant follows the whole chain of names behind it, and a long chain of answering functions ends in a stack overflow"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: obj-O7
 claimed_at: 2026-12-28T15:12Z
 size: S
@@ -51,3 +51,13 @@ Measured at c8681b554, one run each on a busy machine:
 
 ### 2026-12-28T15:12Z · obj-O7 · filed and claimed
 - The code is on `tsl/O7-constant-chains` (b63801816), over gate 2. Old and new form give the same output on 750 generated modules: 13,660 declarations, 11,961 assumptions.
+
+### 2026-12-28T15:33Z · obj-O7 · in-progress → review, fb55bc4aa
+- `tsl/O7-constant-chains`, one commit on gate 1 (1bdf354e6), so it does not wait for gate 2. Three files.
+- **`functionOf`** follows the names in a loop and keeps, for each `const` on the way, the function at the end. Only the way is kept; the type of the function is asked for each reader as before. Names in a ring have none (`TSL-E241` refuses them before).
+- **`sourcesOf`** is a walk (`walked`, `deeper`) that keeps what is found for a name or a body when it is complete. In a ring, what is found below a name that is still open lacks a part: it is used in the same question only, and forgotten when a name is complete.
+- **One difference to the old form, meant.** The old walk gave nothing for a name met a second time in one question, also where the first answer had been left out. The new one gives its sources. That can only add an assumption; none of the generated programs shows it.
+- **Rows** in `long-programs.test.ts`: constants, locals and answering functions, each name called: steps for four times the length, old 6.2, 7.3 and 7.5, new below 5. 1,500 answering functions on a stack of one megabyte: `RangeError` before. A ring, each member asked: guards the new memory, right in the old form too.
+- **Mutants**, all killed: a part kept as whole (ring), nothing kept (three rows), the function of a `const` not kept (two rows).
+- **Same outcome**, the source on its base before the move here: 750 generated modules, 13,660 declarations, 11,961 assumptions, byte for byte.
+- **Not run:** the wide tests of the front end, `compare-outputs`, step 89 and the quick checks. They wait for the joint gate of gate 1 with T-P6-513.
