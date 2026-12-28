@@ -15,6 +15,10 @@ touches:
   - "packages/translate/test/support/recorded-program.ts"
   - "scripts/lib/test-record-trace.c"
   - "scripts/record-tsir.mjs"
+  - "packages/front/test/overload-function-types.test.ts"
+  - "packages/translate/test/support/recorded-program.ts"
+  - "scripts/lib/test-record-trace.c"
+  - "scripts/record-tsir.mjs"
   - "packages/cli/src/pipeline/extract.ts"
   - "packages/front/src/extract.ts"
   - "scripts/lib/noted-extractions.mjs"
@@ -144,6 +148,10 @@ A patch that does not land (branch `tsl/T-P6-520-count`) noted each call of `ext
 - **What it can bring is at most 1,455 processor seconds**, of 6,176 for the whole check after the one comment line. The conditions of the design take files away from that; how many is not known yet.
 - Options: 493 of 494 requests have `onLoaded` alone, which `extractTypeValid` always sets; whether the caller set one of its own has to be noted there and not in `extractProgram`. One has `reportOwnershipOnly`.
 - One of the 57 was red in the count (`cross-module-ref`), and green in three runs alone, one of them with the notes: taken for the load, its reason was not kept.
+
+### 2026-12-28T17:20Z · obj-O3-rev-409 · the rule about half of the run is approved by obj-O3-375
+- A file is asked only when its noted extractions took less than half of its run; a note without a time counts as over it. A file that is not asked runs, so the rule can cost only time. The reason: the seven files over it use 335 processor seconds and would need 222 more programs, 234 s of extraction.
+- The red run of `cross-module-ref` in the count: cause unknown, not "the load". The next red one is kept with its output.
 
 ### 2026-12-28T17:20Z · obj-O3-rev-409 · the rule about half of the run is approved by obj-O3-375
 - A file is asked only when its noted extractions took less than half of its run; a note without a time counts as over it. A file that is not asked runs, so the rule can cost only time. The reason: the seven files over it use 335 processor seconds and would need 222 more programs, 234 s of extraction.
