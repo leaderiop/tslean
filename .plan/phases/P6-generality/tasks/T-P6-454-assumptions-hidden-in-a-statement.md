@@ -79,6 +79,6 @@ Deciding whether a hypothesis is false or contradicts another.
 - Branch: `tsl/T-P6-454`, head d15f32d93407198c2a8821f1bd92a107b403f786.
 - Acceptance: `statement-assumptions.test.ts` → 76 passed; red on main first (26 of the first 35 failed). 24 other files, all that read an answer of Lean → 752 passed at d155c394b, whose source is that of this head. `tsc`, `check-ccr`, `check-lean-seam`, `check-front-hygiene` → exit 0. No whole suite: the gate runs them.
 - Corpus: 0 changes; the report and the digest are byte for byte those of main (956 theorems, 399 declarations).
-- Probes: 46 mutants, 45 killed. Four survived a first run and got a row: `walk-fails` (a statement that exceeds the recursion limit of Lean), `prop-in-value`, `predicate-in-value`, `no-types`. `inside-not-in-key` survives: it hides nothing, an entry only gets a number that it does not need.
+- Probes: 44 mutants, 43 killed. Four survived a first run and got a row: `walk-fails` (a statement that exceeds the recursion limit of Lean), `prop-in-value`, `predicate-in-value`, `no-types`. `inside-not-in-key` survives: it hides nothing, an entry only gets a number that it does not need.
 - Deviations: c80bbbb16 was approved while four test files crashed on it, because their stand-ins for the answer of Lean lacked the new field. Repaired in 61108dd0c.
 - Flakes: none
