@@ -3,11 +3,11 @@ id: T-P6-485
 title: "Half of the questions to the checker are asked again within one extraction"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3-rev-409
+claimed_at: 2026-12-28T16:30Z
 size: M
-priority: normal
+priority: critical-path
 depends_on: [T-P6-481, T-P6-484]
 human_gate: null
 touches:
