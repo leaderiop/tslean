@@ -3,7 +3,7 @@ id: T-P6-553
 title: "A file without an ending in the list `files` stops the TypeScript server, and the user sees its stack"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: obj-O9
 claimed_at: 2026-12-28T20:08Z
 size: S
@@ -53,3 +53,13 @@ It needs the file itself. `"files": ["b"]` with a `b.ts` or `b.js` on disk loads
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T20:46Z · obj-O9 · ready for review at 04f7e7290
+- Branch `tsl/T-P6-553`, one commit on T-P6-552 (8ed0ef918).
+- **What changed.** Before the project is opened, the loader asks TypeScript for the files of the tsconfig alone (`parseConfigFile`, 0.3 to 1 ms for a library, up to 18 ms for our 1,335 files). A listed file without an ending, which is there and for which TypeScript finds no other, is refused `TSL-E003` by its name.
+- **When TypeScript stops,** tried with 15 kinds of a file beside it, `allowJs` off and on: always, unless `b.ts`, `b.tsx` or `b.d.ts` is there, or `b.js`, `b.jsx` with `allowJs`. `b.mts`, `b.cts` and `b.json` do not help.
+- **Other ways to such a file:** a list that comes by `extends` stops it too and is refused. A triple-slash reference, an import, `include` and a project reference do not stop it.
+- **Known to TypeScript:** microsoft/typescript-go#4609, closed. Nothing reported by us.
+- **Hand mutants:** 7, all killed.
+- **Run,** for both tasks: 1,237 tests (loader, pragmas, `scale-sweep`, `front-hygiene`, diagnostics, census, `step-record`, `gate-table`, `id-grammar` and others); tsc, `source-readers`, `source-rows`, `check-gate-readers` green. No whole suite.
+- `--touches-diff` names files on this branch for each task alone, because one is built on the other; the two lists together cover all of them.

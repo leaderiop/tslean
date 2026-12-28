@@ -3,7 +3,7 @@ id: T-P6-552
 title: "The library census counts a JavaScript file as unchecked although its pragma has it checked"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O9
 claimed_at: 2026-12-28T20:08Z
 size: S
@@ -41,3 +41,10 @@ The census of the libraries and the front end agree on which JavaScript file nob
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-28T20:46Z · obj-O9 · ready for review at 8ed0ef918
+- Branch `tsl/T-P6-552`, one commit on d63a9c25d.
+- **What changed.** `hasCheckPragma` (`packages/front/src/project.ts`) is the front end's own rule for `// @ts-check`, now exported. The census asks it for each file with an outcome (`checkedFilesOf`, `scripts/tsl-census-generality.mjs`) and does not count those files as unchecked. Without that list it counts as before, on the strict side.
+- **Rows:** six JavaScript files under `checkJs` off; a pragma that comes last, one in a block comment, one below the code and one that `@ts-nocheck` takes back. A project with errors of `tsc` still counts every file.
+- **The census was not made again.** No file under `fixtures/generality` has such a pragma (searched), so the new list is empty for all five libraries and no number can change. The gate makes the census.
+- **Hand mutants:** 3, all killed. **Run:** together with T-P6-553, see there.
