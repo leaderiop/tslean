@@ -151,6 +151,32 @@ describe("the JSON.parse row", () => {
     return decoderOf(shape, LEAN)
   }
 
+  it.each<[string, (next: TsirType) => TsirType]>([
+    ["itself", (next) => next],
+    ["or `null`", (next) => ({ k: "option", some: next, none: "null" })],
+    ["in a list", arr],
+  ])("reads a chain of 10,000 records, each with the next one %s, without a stack as deep (T-P6-476)", (_, hold) => {
+    const at = (i: number): TsirType => ({ k: "ref", decl: `t:c.ts#C${i}` })
+    const fields = (type: TsirType) => {
+      const i = type.k === "ref" ? Number(type.decl.slice("t:c.ts#C".length)) : NaN
+      return [{ name: "n", type: i === 9999 ? STR : hold(at(i + 1)), optional: false }]
+    }
+    let shape = jsonParseShape(at(0), { resolve: (type) => type, fields })
+    let records = 0
+    while (typeof shape !== "string" && shape.k !== "str") {
+      if (shape.k === "object") records++
+      shape = shape.k === "object" ? shape.fields[0]!.value : shape.k === "array" ? shape.elem : shape.k === "nullable" ? shape.some : "an end that is none"
+    }
+    expect([shape, records]).toEqual([{ k: "str" }, 10_000])
+  })
+
+  it("takes a record that two fields hold, and refuses one that holds itself", () => {
+    const leaf: TsirType = { k: "ref", decl: "t:c.ts#Leaf" }
+    const pair = (second: TsirType) => jsonParseShape({ k: "ref", decl: "t:c.ts#Pair" }, { resolve: (type) => type, fields: (type) => (type.k === "ref" && type.decl === leaf.decl ? [{ name: "n", type: STR, optional: false }] : [{ name: "a", type: leaf, optional: false }, { name: "b", type: second, optional: false }]) })
+    expect(pair(leaf)).toMatchObject({ k: "object", fields: [{ key: "a" }, { key: "b" }] })
+    expect(pair({ k: "ref", decl: "t:c.ts#Pair" })).toBe("a recursive record target")
+  })
+
   it("is the facade's row, and every name it emits is listed", () => {
     expect(FACADE["JSON.parse"]).toBe(JSON_PARSE_ROW)
     expect(JSON_PARSE_ROW.names).toBe(JSON_PARSE_NAMES)

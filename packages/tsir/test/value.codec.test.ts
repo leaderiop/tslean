@@ -80,6 +80,12 @@ it("the reason of a long chain keeps its beginning and its end, and does not gro
   const why = (at: number): string => (valueCodec(typeTable(chain)).form(ref(`t:m#C${at}`)) as { readonly refused: string }).refused
   expect(why(0)).toMatch(/^type C0 has no codec: field next: type C1 has no codec: .* … .*type C2999 has no codec: field next: `bigint` has no tsl-value\/0 encoding \(EL-COMP-009 §1\)$/)
   expect(why(0).length).toBeLessThan(1100)
+  // Wherever the cut falls, no character of a name is cut in two.
+  for (const shift of ["", "x"]) {
+    const named = [rec("t:m#Long", shift + "\u{1F600}".repeat(600) + shift, field("next", { k: "bigint" }))]
+    expect((valueCodec(typeTable(named)).form(ref("t:m#Long")) as { readonly refused: string }).refused.isWellFormed()).toBe(true)
+    expect((valueCodec(typeTable([...named, rec("t:m#Holds", `H${shift}`, field("next", ref("t:m#Long")))])).form(ref("t:m#Holds")) as { readonly refused: string }).refused.isWellFormed()).toBe(true)
+  }
   // Written out as long as it is short enough to read.
   expect(why(2980)).not.toContain("…")
   expect(why(2980).split("has no codec")).toHaveLength(21)

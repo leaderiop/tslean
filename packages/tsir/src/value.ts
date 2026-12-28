@@ -410,8 +410,9 @@ export interface ValueCodec {
  * of a chain of records together grow with the square of its length: 1,600 records made 100 MB of comments in the Lean file. */
 const WRITTEN_REASON = 1000
 
-/** `why`, or where it begins and how it ends, which is the reason itself. */
-const shortened = (why: string): string => (why.length > WRITTEN_REASON ? `${why.slice(0, WRITTEN_REASON / 2)} … ${why.slice(-WRITTEN_REASON / 2)}` : why)
+/** `why`, or where it begins and how it ends, which is the reason itself. No character is cut in two (a name may have one of two units). */
+const shortened = (why: string): string =>
+  why.length > WRITTEN_REASON ? `${why.slice(0, WRITTEN_REASON / 2).replace(/[\uD800-\uDBFF]$/, "")} … ${why.slice(-WRITTEN_REASON / 2).replace(/^[\uDC00-\uDFFF]/, "")}` : why
 
 /** The refusal texts. They are byte-equal to the translator oracle's `Refused`
  * messages (`packages/translate/src/oracle.ts`), which T-VAL-05 makes reuse them. */

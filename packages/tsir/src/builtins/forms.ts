@@ -6,6 +6,8 @@ import type { BuiltinRef } from "./ref.ts"
 import { typeTable, unaliased } from "../decls.ts"
 import type { DeclTable } from "../decls.ts"
 import type { TsirExpr, TsirField, TsirTag, TsirType } from "../schema.ts"
+import { deeper, walked } from "../graph.ts"
+import type { Walk } from "../graph.ts"
 import { isUnknownType } from "../unknown.ts"
 import { LASTINDEX_FREE_FORMS } from "./catalogue.ts"
 import { isRegExpMatchResultType, isRegExpValueType, REGEXP_MATCH_ARRAY_TYPE } from "./regex.ts"
@@ -836,7 +838,10 @@ export interface JsonParseField {
  * absent key. Not modelled: a literal or an enum (a value test the decoder does not make), a tuple, a union, a `Map` or
  * `Set` (no JSON value is one), `undefined` (no JSON value is), a recursive record, a field that may be both `null` and
  * absent, a field always `undefined`, a key with a lone surrogate. */
-export function jsonParseShape(type: TsirType, types: TypeResolver, seen: ReadonlySet<string> = new Set()): JsonParseShape | string {
+export const jsonParseShape = (type: TsirType, types: TypeResolver): JsonParseShape | string => walked(parseShape(type, types, new Set()))
+
+/** `within`: the records whose fields are being read. A reason ends the whole walk, so only a record that has its shape leaves it. */
+function* parseShape(type: TsirType, types: TypeResolver, within: Set<string>): Walk<JsonParseShape | string> {
   if (!isTypeShaped(type)) return "a target whose type has no TSIR mapping"
   if (types.enumerates?.(type) === true) return "an enum target (a value test the decoder does not make)"
   const resolved = types.resolve(type)
@@ -849,20 +854,20 @@ export function jsonParseShape(type: TsirType, types: TypeResolver, seen: Readon
       return { k: "nil" }
     case "option": {
       if (resolved.none !== "null") return "a target that may be `undefined` (no JSON value is `undefined`)"
-      const some = jsonParseShape(resolved.some, types, seen)
+      const some = yield* deeper(parseShape(resolved.some, types, within))
       if (typeof some === "string") return some
       if (some.k === "nullable" || some.k === "nil") return "a nested `null` option"
       return { k: "nullable", some }
     }
     case "array": {
-      const elem = jsonParseShape(resolved.elem, types, seen)
+      const elem = yield* deeper(parseShape(resolved.elem, types, within))
       return typeof elem === "string" ? elem : { k: "array", elem }
     }
     case "ref": {
       const fields = types.fields?.(resolved)
       if (fields === undefined) return "a named target that is not a record (a union, or a type the model does not resolve)"
-      if (seen.has(resolved.decl)) return "a recursive record target"
-      const inner = new Set([...seen, resolved.decl])
+      if (within.has(resolved.decl)) return "a recursive record target"
+      within.add(resolved.decl)
       const decoded: JsonParseField[] = []
       for (const field of fields) {
         if (hasLoneSurrogate(field.name)) return `a record key with a lone surrogate (${JSON.stringify(field.name)})`
@@ -876,13 +881,14 @@ export function jsonParseShape(type: TsirType, types: TypeResolver, seen: Readon
         }
         const optional = field.optional || (slot.k === "option" && slot.none === "undef")
         const payload = slot.k === "option" && slot.none === "undef" ? slot.some : field.type
-        const shape = jsonParseShape(payload, types, inner)
+        const shape = yield* deeper(parseShape(payload, types, within))
         if (typeof shape === "string") return shape
         decoded.push({ key: field.name, value: shape, optional })
       }
       const tags = types.tags?.(resolved)
       const lone = [...(tags?.keys() ?? [])].find(hasLoneSurrogate)
       if (lone !== undefined) return `a record tag with a lone surrogate (${JSON.stringify(lone)})`
+      within.delete(resolved.decl)
       return { k: "object", record: resolved, fields: decoded, tags }
     }
     default:
