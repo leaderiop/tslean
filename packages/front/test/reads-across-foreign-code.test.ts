@@ -126,7 +126,7 @@ const READS: Readonly<Record<string, readonly (readonly [at: string, value: stri
 }
 
 const IMPORTED = "another module can import it"
-const gives = (name: string): string => `\`${name}\` gives it to code outside the program`
+const gives = (name: string): string => `\`${name}\` gives it to code the program does not show`
 
 /** Module constant → how code outside reaches it. */
 const WRITTEN: Readonly<Record<string, string>> = {
@@ -203,7 +203,8 @@ describe("values that code the program does not show can write (T-P6-302)", () =
 
   it.each(Object.entries(WRITTEN))("%s: one entry at the constant, which says how it is reached", (name, how) => {
     const constant = program.modules.flatMap((m) => m.constants).find((c) => c.name === name)!
-    expect(entries(name)).toEqual([{ id: `${UNWRITTEN_PREFIX}${name}.1`, k: "external", span: constant.span, note: `no write from outside (EL-COMP-007 §9, ASSUMED): the module constant \`${name}\` is an object that can be written, and ${how}: no code outside the program is assumed to write it, or an object it holds, at any time; one write (\`o.v = 5\`, \`xs.push(x)\`) breaks every claim about a declaration that reads it` }])
+    const inProgram = ["no code that is not verified writes what it is given"]
+    expect(entries(name)).toEqual([{ id: `${UNWRITTEN_PREFIX}${name}.1`, k: "external", span: constant.span, note: `no write from outside (EL-COMP-007 §9, ASSUMED): the module constant \`${name}\` is an object that can be written, and ${how}: no code outside the program is assumed to write it, or an object it holds, at any time. In the program, ${inProgram.join("; ")}. One write (\`o.v = 5\`, \`xs.push(x)\`) breaks every claim about a declaration that reads it` }])
   })
 
   it.each(NONE)("%s: no entry", (name) => {
@@ -225,7 +226,7 @@ describe("values that code the program does not show can write (T-P6-302)", () =
       const module = program.modules.find((m) => m.functions.some((f) => f.name === "twice"))!
       const twice = module.functions.find((f) => f.name === "twice")!
       const one = { ...program, modules: [{ ...module, constants: [], functions: [{ ...twice, body } as TsirFunction] }] }
-      return [...foreignWriteAssumptions(one, EFFECT_APPLICATIONS, () => undefined).values()].flat().map((a) => /ASSUMED\): (.*?) is read here/.exec(a.note)![1]!)
+      return [...foreignWriteAssumptions(one, EFFECT_APPLICATIONS, () => undefined, () => ({ writers: [], whole: true })).values()].flat().map((a) => /ASSUMED\): (.*?) is read here/.exec(a.note)![1]!)
     }
 
     it("an index of the place a value is written to runs before the value", () => {

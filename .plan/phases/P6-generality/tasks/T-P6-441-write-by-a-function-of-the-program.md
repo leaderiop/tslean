@@ -3,7 +3,7 @@ id: T-P6-441
 title: 'The report of `read = () => K.x` does not cover a client that calls `w(K)`: the assumption speaks of code outside the program only, and the printed row of `read` does not name it'
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-27T21:59Z
 size: S
@@ -71,9 +71,9 @@ Run on main at ad51f91a7: `ts-lean verify --project` with the theorem `(read (ε
 3. Each other kind of entry is looked at for the same words: a refused function of the program must not break a claim without breaking an entry.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/cli/test/function-input-register.test.ts packages/translate/test/reads-across-foreign-code.test.ts` → exit 0, red before
-- [ ] The client that calls `w(K)` is a run, in Node and over Lean, that the note covers by its text; without the entry the run is a wrong value
-- [ ] Hand-applied mutants are killed
+- [x] `npx vitest run packages/cli/test/function-input-register.test.ts packages/translate/test/reads-across-foreign-code.test.ts` → exit 0, red before
+- [x] The client that calls `w(K)` is a run, in Node and over Lean, that the note covers by its text; without the entry the run is a wrong value
+- [x] Hand-applied mutants are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -96,6 +96,21 @@ Run on main at ad51f91a7: `ts-lean verify --project` with the theorem `(read (ε
 
 ### 2026-12-28T01:11Z · obj-O1 · plan amendment (PROTOCOL §6.3)
 - `touches`: the comparison with Node counts only for the TSIR it ran on. The new text changes the hash of two modules, so `ts-lean drt --profile pr` runs again; without it 13 theorems count as never compared.
+
+### 2026-12-28T01:13Z · obj-O1 · implementation, ready for review
+- **Branch** `tsl/O1-constant-given-out`, on `tsl/O1-members-handed-on` (T-P6-449), which is on main at 47263abef. Both land in one gate: without T-P6-449 the entry can say that no code writes a constant that some code writes.
+- **Rule**: the entry of a module constant speaks of all code that is not verified, about the write and not about a call. "No code outside the program is assumed to write it, or an object it holds, at any time. In the program, the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: `w` (a.ts:4), …". The writers are those the scan of the module state finds, so there is one reading of "writes" (T-P6-449). Code without a name is said as such; a module that was not extracted is said; with no writer it says "no code that is not verified writes what it is given". The first entry of a program names every writer, a later one ten and where the others are named.
+- **The false statement**: `K = { x: 1 }`, `read = () => K.x`, `w = (o) => { o.x = 2 }`. `verify` proves `(read (ε := Empty)).run = some (.ok (.int 1))`, and a client that calls `w(K)` makes `read()` 2, with an entry that named only code outside. The theorem stays; the entry it rests on names `w`.
+- **Printing**: `verify` prints each theorem on a row with every assumption it rests on; a theorem that no declaration above has goes under "about no declaration above". A property test holds the printed set of each theorem equal to that of the JSON report. No key of the JSON changes; `--gate` prints no row, as before.
+- **Rows**: the 15 writers of `refused-writers`; the reviewer's writers, each a module of its own (`w.ts` holds 41, not 40: all 41 are named, in the entry of the first constant and in that of their module); the 26 forms of T-P6-449 where only a client hands `K` to an exported writer, "refused or named, never silent"; five clients in `outside/callers.ts`, run in Node and over Lean.
+- **The other kinds of entry**: `a:realm.*`, `a:function-input.*` and the entries of a declaration cover a refused function by their text; a test holds that no other entry speaks of code outside the program alone.
+- **Lost programs**: none of 650. `compare-outputs --base` the head of T-P6-449: 82 programs changed. 80 of them in the TSIR only, with the same outcomes and the same Lean text, so no declaration is lost; the 20 that the tool shows in full differ in `assumptions[].note` only. The other two are the two configurations of `unsound-programs`, which have the new file `t441.ts`.
+- **Mutants**: 13 of 13 killed (`hand-mutants.mjs`): which entry names all, the count of the rest, the order of the writers, the module that was not extracted, no writer, code that runs only at the load, `writes`, `<binding>`, and the three parts of the printed rows.
+- **Evidence**: the eight test files of the change, 610 passed; `record-tsir --check` 430 fine; `gen-tsir-goldens --check` 53 byte-identical; `pnpm typecheck:packages` 0; the probes `w.ts`, `v.ts` and `l.ts` of the reviewer: 41 of 41 named, 26 of 26 refused, and of the 78 later ones 59 refused, 19 named, none silent (run before the last two changes of T-P6-449; the same forms are rows and were run after them). `ts-lean drt --profile pr`: PASS, 142 functions compared; `ts-lean verify --gate`: verdict pass, 956 of 956 PROVEN. The report differs from that of the base in the text of two entries and the hash of their two modules, nothing else. The comparison with Node had to run again: it counts only for the TSIR it ran on, and with the old file 13 theorems counted as never compared.
+- `pnpm check` is deferred (§9.2).
+
+### 2026-12-28T01:51Z · obj-O1 · both branches after T-P6-451
+- T-P6-449 is 8a6cffa87 and this branch stands on it, both on 48232781a. On these heads: 91 tests of T-P6-449 and the 610 here passed; the recordings are made again; the goldens are byte-identical, so `drt` and `verify` were not run again; `compare-outputs` gives the same two results (1 of 648 for T-P6-449, 82 of 650 here), and no program loses a declaration. The three probe files of the reviewer give 41 named, 26 right, and 59 refused with 19 named.
 
 ### 2026-12-28T01:53Z · obj-O1 · plan amendment (PROTOCOL §6.3)
 - `touches`: `verify` names the modules whose comparison with Node is of another TSIR and says what to run; without it the report only has more theorems that were never compared (asked by the coordinator).

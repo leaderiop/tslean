@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.60 |
+> | Revision | 1.61 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.61 (2026-12-27): CCR-EL-472 — T-P6-441 (soundness; TSL-S2) adds to §9 *A module constant*: the entry of a constant names each function of the program that is not verified and can write it. It spoke only of code outside the program, so a client that calls `w(K)` made a proven claim false and broke no word of the report. |
 > | Change History | 1.60 (2026-12-27): CCR-EL-468 — T-P6-432 (soundness; TSL-S2; EL-COMP-013 revision 1.35) §10 *The prototype of a value from outside*: a read by key of a dictionary (`d[k]`, `d.x`) counts beside the `in`, in the same entry `a:prototype.<name>.<n>`. `d["x"] ?? 0` was proven `0` of a dictionary without the own key `x`, with no entry, and Node answers `1` for `Object.create({ x: 1 })`. Nothing more is refused. |
 > | Change History | 1.59 (2026-12-27): CCR-EL-460 — T-P6-421 (soundness; TSL-S2; EL-COMP-013 revision 1.34) adds to §10 *The prototype of a value from outside*: each value that comes into the program and can get to an `in` of an `unknown` value is a located `external` assumption, `a:prototype.<name>.<n>`. The report named none, and `Object.create(null)` broke the claim. Nothing more is refused. |
 > | Change History | 1.58 (2026-12-28): CCR-EL-478 — T-P6-451 (soundness; TSL-S2) §6 *One absence for the other*: only the left operand of `??` and `\|\|` is not asked for its absences, and the flow site says so by its node. It was read from the end of the path of the site, which holds the names of fields, so a field named `l` was taken for one, and `{ ...x, l: null }.l === undefined` of `x: T` was `true` in Lean and is `false` in Node. |
@@ -1185,7 +1186,17 @@ A literal calls the parameters of the function it is in, not the operands of its
 *A module constant.* The object of a module constant can be written from the end of the module's load on, so every read of it is one
 after such a point. It has one entry, `a:unwritten.<constant>.<n>` at the constant, when code outside the program can reach it: its
 module exports it (`export { c }` and a script file included), a refused declaration of its module uses it, or some use of it does
-not keep it (*What keeps a value*). The note names one way, one with the fewest steps. A theorem about a declaration that reads the
+not keep it (*What keeps a value*). The note names one way, one with the fewest steps.
+
+A client can also hand the constant to code of the program that writes what it is given (T-P6-441): `w(K)` with
+`export const w = (o: { x: number }): void => { o.x = 2 }`, or a function that `w` gives back, or `K` inside another object, or a function
+that gives `K`. Such code is refused (`TSL-E313`, `TSL-E314`), and so is every function that calls it, but nothing stops the client. So the
+note has a second sentence, on the code of the program that is not verified: it is assumed not to write the constant either, or an object
+it holds, and neither does a function it gives back. The sentence is on the write and not on a call, so it holds of every way to hand the
+value over. It names each piece of such code that writes something, with file and line. The scan of the module state (§9, `TSL-E244`)
+finds it, which reads every way to write: a parameter, another name of it, a closure, a member, a value of type `any`. Code that names the
+constant itself has it refused. The writers of the constant's own module come first. The entry of the first constant names every writer;
+a later one names ten and says which entry names the others. A theorem about a declaration that reads the
 constant lists the entry, as it reaches the constant. There is no entry for a constant that every use keeps: the program shows every
 write of it, and refuses it. Nor for one that no type-valid code can write: a primitive, a `readonly` array of values that
 cannot be written, a literal under `Object.freeze` all the way down. (A `readonly` tuple has one: the TSIR does not say which tuples

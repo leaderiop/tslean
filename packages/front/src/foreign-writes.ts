@@ -17,6 +17,7 @@ import { exprParts, idName, placeExprs, pushAll, typeTable, walkExpr, walkStmts,
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import { answersOf, calledOperands, functionSources, type Body, type FunctionSources, type LibraryApplications, type Scope, type Source } from "./external-reads.ts"
 import { baseOfPlace, Reach, type Given } from "./foreign-reach.ts"
+import type { UnverifiedWriters } from "./lower/module-init.ts"
 import { valueShape, writeCallOf } from "./value-sources.ts"
 
 /** The id prefix of the entry of a value that other code must not write. */
@@ -117,24 +118,45 @@ const placeOf = (e: TsirExpr): string => `${e.span.start}:${e.span.end}`
 export type ReachedByName = (decl: Decl, kept: readonly Decl[]) => string | undefined
 
 /** The assumptions of `program`, by module path. */
-export function foreignWriteAssumptions(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName): ReadonlyMap<string, readonly Assumption[]> {
+export function foreignWriteAssumptions(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName, notVerified: () => UnverifiedWriters): ReadonlyMap<string, readonly Assumption[]> {
   const analysis = new Analysis(program, library, reachedByName)
   const shared = analysis.sharedConstants()
+  const unverified = shared.size === 0 ? { writers: [], whole: true } : notVerified()
+  // The entry of the first constant names every writer, so that no other has to.
+  let namesAll: string | undefined
   const out = new Map<string, readonly Assumption[]>()
   for (const module of program.modules) {
     const found: Assumption[] = []
     for (const decl of [...module.functions, ...module.constants]) {
       const notes = analysis.summary(decl).found.map(({ root, span, after }) => ({
         span,
-        note: `${root.label} is read here after ${after.what} (line ${after.line}); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (\`o.v = 5\`, \`xs.push(x)\`) breaks every claim about this declaration`,
+        note: `no write from outside (EL-COMP-007 §9, ASSUMED): ${root.label} is read here after ${after.what} (line ${after.line}); it is assumed to be as it was: no code outside this declaration writes it, or an object it holds, before the declaration has read it for the last time; one write (\`o.v = 5\`, \`xs.push(x)\`) breaks every claim about this declaration`,
       }))
       const how = shared.get(decl.id)
-      if (how !== undefined) notes.push({ span: decl.span, note: `the module constant \`${decl.name}\` is an object that can be written, and ${how}: no code outside the program is assumed to write it, or an object it holds, at any time; one write (\`o.v = 5\`, \`xs.push(x)\`) breaks every claim about a declaration that reads it` })
-      notes.forEach(({ span, note }, i) => found.push({ id: `${UNWRITTEN_PREFIX}${decl.name}.${i + 1}`, k: "external", span, note: `no write from outside (EL-COMP-007 §9, ASSUMED): ${note}` }))
+      if (how !== undefined) notes.push({ span: decl.span, note: `no write from outside (EL-COMP-007 §9, ASSUMED): the module constant \`${decl.name}\` is an object that can be written, and ${how}: no code outside the program is assumed to write it, or an object it holds, at any time. In the program, ${writersNote(unverified, module.path, namesAll)}. One write (\`o.v = 5\`, \`xs.push(x)\`) breaks every claim about a declaration that reads it` })
+      if (how !== undefined) namesAll ??= `\`${decl.name}\` in ${module.path}`
+      notes.forEach(({ span, note }, i) => found.push({ id: `${UNWRITTEN_PREFIX}${decl.name}.${i + 1}`, k: "external", span, note }))
     }
     if (found.length > 0) out.set(module.path, found)
   }
   return out
+}
+
+/** So many writers are named in an entry at most, but in the first. */
+const MOST_NAMED = 10
+
+/** What the code of the program that is not verified must not do with a module constant of `module` (T-P6-441): one sentence on every
+ * such code, about the write and not about a call, since a client can hand it the value inside another one, or through a function; and
+ * each writer by name and place. The functions that are verified write nothing they are given (TSL-E313, TSL-E314). Those of the
+ * constant's own module come first. `namesAll`: the constant whose entry names every one, or `undefined` in that entry itself. */
+function writersNote({ writers, whole }: UnverifiedWriters, module: string, namesAll: string | undefined): string {
+  const others = whole ? "" : "; the modules that were not extracted are assumed not to write it either"
+  if (writers.length === 0) return `no code that is not verified writes what it is given${others}`
+  const sorted = [...writers.filter((w) => w.file === module), ...writers.filter((w) => w.file !== module)]
+  const named = (namesAll === undefined ? sorted : sorted.slice(0, MOST_NAMED)).map(({ names, file, line }) => `${names.length === 0 ? "code without a name" : names.map((name) => `\`${name}\``).join(" and ")} (${file}:${line})`)
+  const more = writers.length - named.length
+  const rest = more === 0 ? "" : `, and ${more} more, which the entry of the module constant ${namesAll} names`
+  return `the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: ${named.join(", ")}${rest}${others}`
 }
 
 /** So many declarations wait for the summary of another one on the stack at most. */

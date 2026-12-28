@@ -38,7 +38,7 @@ interface Within {
   readonly body: Body
 }
 
-const gives = (decl: Decl): string => `\`${decl.name}\` gives it to code outside the program`
+const gives = (decl: Decl): string => `\`${decl.name}\` gives it to code the program does not show`
 
 /** How an object that a declaration built gets out: handed over by the body that built it or answered as that body ends (`own`), or by
  * another body, which can run at any later time (`late`). */

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.35 |
+> | Revision | 1.36 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.36 (2026-12-27): CCR-EL-472 — T-P6-441: §3: the entry of a module constant names the functions of the program that are not verified and could write it, and the text summary has one row for each theorem with every assumption it rests on. The JSON report has no new key. |
 > | Change History | 1.35 (2026-12-27): CCR-EL-468 — T-P6-432 (soundness; TSL-S2; EL-COMP-007 revision 1.60): §3 *What the prototype of a value decides*: the entry `a:prototype.<name>.<n>` covers a read by key of a dictionary too. |
 > | Change History | 1.34 (2026-12-27): CCR-EL-460 — T-P6-421 (soundness; TSL-S2; EL-COMP-007 revision 1.59): §3 *What the prototype of a value decides* and §4 have the entry `a:prototype.<name>.<n>`, an `external` assumption of the declaration `<name>`. |
 > | Change History | 1.33 (2026-12-27): CCR-EL-454 — T-P6-411 (ADR-EL-014, ADR-EL-015): §3 and §7: a PROVEN theorem about a function that no comparison with Node reached gains the boundary `not-compared`, in its line and in the summary, and stays PROVEN. The combined report is `tsl-claims/1`, since its gate asks for the new boundary; the DRT report it reads is `tsl-drt-report/2` |
@@ -498,7 +499,8 @@ passes `o` and `f`. The front end records one `external` assumption,
 `a:unwritten.<name>.<n>`, for each value a declaration reads after such code can
 have run, and one for each module constant such code can write; EL-COMP-007 §9
 (*A value read after code outside*) has the rule. The note names the value, what
-ran before the read, and what must not happen. Differential testing cannot test
+ran before the read, and what must not happen; that of a module constant names the functions of the program that are not verified and could
+write it, apart from the code outside. Differential testing cannot test
 it: no case writes a value while the function runs.
 
 **What the prototype of a value decides (T-P6-421, T-P6-432).** `k in v` of a value typed `unknown` finds what the prototype

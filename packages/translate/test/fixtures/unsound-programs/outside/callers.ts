@@ -15,6 +15,7 @@ import { g1, g2, g3, g4, g5, lk, w1 } from "../src/r6.ts"
 import { o4, o5, o6, readCfg, readTab, cfg, tab } from "../src/r8.ts"
 import { hasC, lenB } from "../src/s03.ts"
 import { gap, twice, voidCb, readCfgN, cfg as cfgN } from "../src/s11.ts"
+import { K, makesWriter, readGiven, readK, readL, readMade, readPart, writesGiven, writesList, writesPart, writeX } from "../src/t441.ts"
 import { leak, za, zb, zc, zd, ze, zg, zh, zi, zj, zn } from "../src/z1.ts"
 import { y4, y5, y6, y7, y8, y9, y10, y11, y12 } from "../src/z2.ts"
 
@@ -46,7 +47,7 @@ export const CALLS: readonly Call[] = [
   { file: "z1.ts", name: "zh", args: [[{ v: 1 }, { v: 1 }]], breaks: { assumption: "a:unwritten.zh.", says: /is read here after an `await`.*no code outside this declaration writes it/ }, node: () => { const xs = [{ v: 1 }, { v: 1 }]; return meanwhile(zh(xs), () => { xs[1]!.v = 5 }) } },
   { file: "z1.ts", name: "zi", args: [{ v: 1 }], breaks: { assumption: "a:unwritten.zi.", says: /is read here after an `await`.*no code outside this declaration writes it/ }, node: () => { const o = { v: 1 }; return meanwhile(zi(o), () => { o.v = 5 }) } },
   { file: "z1.ts", name: "zj", args: [{ v: 1 }], breaks: { assumption: "a:unwritten.zj.", says: /is read here after an `await`.*no code outside this declaration writes it/ }, node: () => { const o = { v: 1 }; return meanwhile(zj(o), () => { o.v = 5 }) } },
-  { file: "z1.ts", name: "zn", args: [], breaks: { assumption: "a:unwritten.ro.", says: /`leak` gives it to code outside the program: no code outside the program/ }, node: () => meanwhile(zn(), () => { leak().v = 5 }) },
+  { file: "z1.ts", name: "zn", args: [], breaks: { assumption: "a:unwritten.ro.", says: /`leak` gives it to code the program does not show: no code outside the program/ }, node: () => meanwhile(zn(), () => { leak().v = 5 }) },
   { file: "z1.ts", name: "zg", lean: "(fun _ => pure (.int 0))", breaks: { assumption: "a:function-input.zg.", says: /state it keeps/ }, node: () => { let c = 0; return zg(() => c++) } },
   { file: "s11.ts", name: "gap", args: [{ v: 1 }], breaks: { assumption: "a:unwritten.gap.", says: /is read here after an `await`.*no code outside this declaration writes it/ }, node: () => { const o = { v: 1 }; return meanwhile(gap(o), () => { o.v = 5 }) } },
   { file: "h12.ts", name: "h12w", args: [{ v: 1 }], breaks: { assumption: "a:unwritten.h12w.", says: /is read here after an `await`.*no code outside this declaration writes it/ }, node: () => { const o: { v: number | undefined } = { v: 1 }; return meanwhile(h12w(o), () => { o.v = undefined }) } },
@@ -61,6 +62,11 @@ export const CALLS: readonly Call[] = [
   { file: "r8.ts", name: "readCfg", args: [], breaks: { assumption: "a:unwritten.cfg.", says: /another module can import it: no code outside the program/ }, node: () => { cfg.v = 9; return readCfg() } },
   { file: "r8.ts", name: "readTab", args: [], breaks: { assumption: "a:unwritten.tab.", says: /another module can import it: no code outside the program/ }, node: () => { tab.push(2); return readTab() } },
   { file: "s11.ts", name: "readCfgN", args: [], breaks: { assumption: "a:unwritten.cfg.", says: /another module can import it: no code outside the program/ }, node: () => { cfgN.n = 9; return readCfgN() } },
+  { file: "t441.ts", name: "readK", args: [], breaks: { assumption: "a:unwritten.K.", says: /In the program, the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: .*`writeX` \([^ ]*t441\.ts:\d+\)/ }, node: () => { K.x = 1; writeX(K); return readK() } },
+  { file: "t441.ts", name: "readMade", args: [], breaks: { assumption: "a:unwritten.K.", says: /In the program, the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: .*`makesWriter` \([^ ]*t441\.ts:\d+\)/ }, node: () => { K.x = 1; makesWriter()(K); return readMade() } },
+  { file: "t441.ts", name: "readPart", args: [], breaks: { assumption: "a:unwritten.K.", says: /In the program, the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: .*`writesPart` \([^ ]*t441\.ts:\d+\)/ }, node: () => { K.x = 1; writesPart({ p: K }); return readPart() } },
+  { file: "t441.ts", name: "readGiven", args: [], breaks: { assumption: "a:unwritten.K.", says: /In the program, the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: .*`writesGiven` \([^ ]*t441\.ts:\d+\)/ }, node: () => { K.x = 1; writesGiven(() => K); return readGiven() } },
+  { file: "t441.ts", name: "readL", args: [], breaks: { assumption: "a:unwritten.K.", says: /In the program, the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: .*`writesList` \([^ ]*t441\.ts:\d+\)/ }, node: () => { K.l.length = 1; writesList(K.l); return readL() } },
   { file: "s03.ts", name: "hasC", args: [{ a: 0, c: undefined }], node: () => hasC({ a: 0, c: undefined }) },
   { file: "s03.ts", name: "lenB", args: [{ b: "s" }], node: () => lenB({ b: "s" }) },
   { file: "n01.ts", name: "chainIndex", args: [{ a: [] }], node: () => chainIndex({ a: [] }) },

@@ -85,6 +85,7 @@ verify: build: pass — lake build TsLeanProject MyProofs: ok
 verify: audit: pass — check-lean-axioms TsLeanProject MyProofs: clean
 verify: theorems: pass — 1 theorems in MyProofs, 1 PROVEN, 0 UNPROVEN; kernel replay of 28 declarations ok
   v:index.ts#double: extracted · translated · built · 1 PROVEN / 1 theorems · assumptions a:realm.1 … a:trust-1
+    double_two: PROVEN · rests on a:realm.1 … a:trust-1
 verify: verdict pass
 ```
 
@@ -96,7 +97,9 @@ verify: verdict pass
 | audit | Replays every declaration through the kernel and refuses `sorry`, extra axioms and code the kernel never checked |
 | theorems | Lists every theorem, the TypeScript declaration it is about, and its status |
 
-The `assumptions` are what a theorem rests on beyond its proof. For example,
+The `assumptions` of a declaration are its own. A theorem also rests on those of
+every declaration it reaches, so each theorem has a row with all of them, the
+same as in the JSON report. For example,
 `a:realm.1` to `a:realm.7` say that the code runs in an ordinary JavaScript
 realm: built-ins are unmodified, there are no Proxies, recursion depth is
 bounded. The report lists them, so that a claim never hides what it depends

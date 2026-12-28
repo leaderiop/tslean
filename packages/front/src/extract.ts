@@ -10,7 +10,7 @@ import { CODES, type DiagnosticCode } from "./diagnostics.ts"
 import { idModule, idName, pushAll } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
-import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome, type LateRefusal } from "./lower/module.ts"
+import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome, writersNotVerified, type LateRefusal } from "./lower/module.ts"
 import type { HandOffReliance } from "./ownership/external.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { callersInSource, reachedInSource } from "./ownership/callers.ts"
@@ -255,7 +255,7 @@ export async function extractProgram(
       const functionInputs = functionInputAssumptions(program, EFFECT_APPLICATIONS, handOffs)
       // Every value read after code the program does not show has run, and every module constant such code can write (T-P6-302).
       const byName = reachedInSource(files, options.repoRoot)
-      const foreignWrites = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, byName)
+      const foreignWrites = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, byName, () => writersNotVerified(program, project, outcomes, options.repoRoot))
       // Every value from outside that an `in` of an `unknown` value can ask: its prototype (T-P6-421).
       const prototypes = prototypeAssumptions(program, byName)
       for (const module of program.modules) {

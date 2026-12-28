@@ -10,7 +10,7 @@ const ROOT = decodeURIComponent(new URL("../../..", import.meta.url).pathname.re
 const FIXTURE = "packages/front/test/fixtures/ways-out-of-a-program/tsconfig.json"
 
 const hands = (by: string): string => `\`${by}\` hands it to a function the program does not show`
-const gives = (by: string): string => `\`${by}\` gives it to code outside the program`
+const gives = (by: string): string => `\`${by}\` gives it to code the program does not show`
 
 /** Object → how the note says code outside gets it. The first way found is named, the one with the fewest steps. */
 const GONE: Readonly<Record<string, string>> = {
@@ -167,7 +167,7 @@ describe("the ways an object leaves a program (T-P6-302)", () => {
       const fn = { ...module.functions[0]!, id: "v:a.ts#g", name: "g", params: ["o", "f"].map((name) => ({ id: `l:${name}`, name, type: OBJECT })), body } as unknown as TsirFunction
       const constant = { ...module.constants[0]!, id: "v:a.ts#X", name: "X", type: OBJECT, value: made() } as unknown as TsirModule["constants"][number]
       const one = { ...program, modules: [{ ...module, functions: [...helpers, fn], constants: [constant] }] }
-      const found = [...foreignWriteAssumptions(one, EFFECT_APPLICATIONS, (decl) => (decl.name === "g" ? "by name" : undefined)).values()].flat()
+      const found = [...foreignWriteAssumptions(one, EFFECT_APPLICATIONS, (decl) => (decl.name === "g" ? "by name" : undefined), () => ({ writers: [], whole: true })).values()].flat()
       return notesOf(found, "X").map((note) => /can be written, and (.*?): no code/.exec(note)![1]!)[0]
     }
     const WRITTEN = "`g` writes it into an object that another name can reach"

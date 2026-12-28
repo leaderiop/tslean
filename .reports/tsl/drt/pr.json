@@ -27,7 +27,7 @@
     },
     {
       "path": "apps/evaluator-kernels.ts",
-      "tsirHash": "7ca84de238ce9c4f6ac83d5a83440c4a7cff8e29b9b6276be048cfb96180325e"
+      "tsirHash": "59ce9e0844076cb62352653915c8f3014314d255db59ce77a72ffd52518cb21a"
     },
     {
       "path": "apps/field-path-project.ts",
@@ -107,7 +107,7 @@
     },
     {
       "path": "apps/payment-service.ts",
-      "tsirHash": "3de52defa2d2b05622687993a5bd3f3bdace3bf2695e9057afcd618c9e8b62cb"
+      "tsirHash": "8d0f13f8609b1b3ee185f0f6349da23bbcb1a329c86aabebc3e807f6bc8084b2"
     },
     {
       "path": "apps/permission-key.ts",

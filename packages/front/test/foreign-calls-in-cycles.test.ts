@@ -25,7 +25,7 @@ async function programOf(files: Readonly<Record<string, string>>): Promise<TsirP
 }
 /** The functions `ask…` of each file with an entry, by file. */
 function withEntry(program: TsirProgram): Readonly<Record<string, readonly string[]>> {
-  const found = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, () => undefined)
+  const found = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, () => undefined, () => ({ writers: [], whole: true }))
   return Object.fromEntries(program.modules.map((m) => [m.path.replace(/\.ts$/, ""), [...new Set((found.get(m.path) ?? []).map((a) => /^a:unwritten\.(.*)\.\d+$/.exec(a.id)![1]!))].filter((name) => name.startsWith("ask")).sort()]))
 }
 
@@ -185,7 +185,7 @@ describe("the work grows with the program, not with the length of a chain of cal
       return fn.params
     }
     const counted = (fn: TsirFunction): TsirFunction => Object.defineProperty({ ...fn }, "params", { enumerable: true, get: read(fn) })
-    foreignWriteAssumptions({ ...program, modules: program.modules.map((m) => ({ ...m, functions: m.functions.map(counted) })) }, EFFECT_APPLICATIONS, () => undefined)
+    foreignWriteAssumptions({ ...program, modules: program.modules.map((m) => ({ ...m, functions: m.functions.map(counted) })) }, EFFECT_APPLICATIONS, () => undefined, () => ({ writers: [], whole: true }))
     return count
   }
   it.each(Object.entries(SHAPES))("%s", async (_, source) => {
@@ -234,7 +234,7 @@ export function keepsIt(out: Out): number { const xs: V[] = []; const ys: V[] = 
 export function reads(): number { return same.v + looped.v + beside.v + through.v + mapped.v + kept.v }` })
     const constants = program.modules.flatMap((m) => m.constants.map((c) => c.name)).sort()
     expect(constants).toEqual(["beside", "kept", "looped", "mapped", "same", "through"])
-    const notes = [...foreignWriteAssumptions(program, EFFECT_APPLICATIONS, (decl) => (decl.exported ? "it is exported" : undefined)).values()].flat().filter((a) => constants.some((name) => a.id === `a:unwritten.${name}.1`))
+    const notes = [...foreignWriteAssumptions(program, EFFECT_APPLICATIONS, (decl) => (decl.exported ? "it is exported" : undefined), () => ({ writers: [], whole: true })).values()].flat().filter((a) => constants.some((name) => a.id === `a:unwritten.${name}.1`))
     expect(notes.map((a) => a.id.slice("a:unwritten.".length, -2)).sort()).toEqual(["beside", "looped", "mapped", "same", "through"])
   }, 120_000)
 
@@ -253,7 +253,7 @@ export function reads(): number { return same.v + looped.v + beside.v + through.
       return Reflect.apply(add, this, [value]) as Set<unknown>
     }
     try {
-      foreignWriteAssumptions(program, EFFECT_APPLICATIONS, () => undefined)
+      foreignWriteAssumptions(program, EFFECT_APPLICATIONS, () => undefined, () => ({ writers: [], whole: true }))
     } finally {
       Set.prototype.add = add
     }

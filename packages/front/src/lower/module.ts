@@ -37,7 +37,7 @@ import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessa
 import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation.ts"
 import { elideVisitedSets } from "./visited-set.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
-import { isAmbientStatement, isInstantiatedNamespace, moduleInitRefusals, presentDeclarations } from "./module-init.ts"
+import { isAmbientStatement, isInstantiatedNamespace, moduleInitRefusals, presentDeclarations, unverifiedWriters, type ModuleInitInputs, type UnverifiedWriters } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
 import { LAYER_TYPE, dataClassOf, serviceTable } from "../adapters/effect.ts"
 import { asyncFunctionRefusal, asyncResultType, isAsyncFunction, withAsyncFrame } from "../adapters/async.ts"
@@ -515,12 +515,7 @@ function closeOverRefusedDependencies(
  * the outcomes as they stand: the unmodelled code is fixed by them. Returns
  * the number of refusals. */
 export function refuseUnmodelledModuleState(program: TsirProgram, project: LoadedProject, outcomes: DeclarationOutcome[], repoRoot: string): number {
-  const lowered = new Set(program.modules.map((m) => m.path))
-  // A refused type row says nothing about code (T-P6-130). A class lowered member by member that lost only its record is judged
-  // by its members' rows: with its own row too, the body of each extracted member would be code the model does not run. A
-  // statement left without a row (a class refused whole, an enum) is such code.
-  const ofCode = outcomes.filter((outcome) => outcome.status !== "refused" || !outcome.decl.startsWith("t:"))
-  const refusals = moduleInitRefusals({ adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes: ofCode }, presentDeclarations(program))
+  const refusals = moduleInitRefusals(moduleInitInputs(program, project, outcomes, repoRoot), presentDeclarations(program))
   // The rule judges statements, and an overload set is several statements of one declaration (T-P6-85): a call signature is
   // refused with its implementation, for the same state or for naming the function itself. A declaration refused at its own
   // statement is reported there only (a refusal lies in its declaration's file, so the offset tells); one refused only
@@ -531,6 +526,19 @@ export function refuseUnmodelledModuleState(program: TsirProgram, project: Loade
   refuseAfterLowering(program, outcomes, refusals.filter((refusal) => atOwn(refusal) || !reported.has(refusal.decl)))
   return refusals.length
 }
+
+function moduleInitInputs(program: TsirProgram, project: LoadedProject, outcomes: readonly DeclarationOutcome[], repoRoot: string): ModuleInitInputs {
+  const lowered = new Set(program.modules.map((m) => m.path))
+  // A refused type row says nothing about code (T-P6-130). A class lowered member by member that lost only its record is judged
+  // by its members' rows: with its own row too, the body of each extracted member would be code the model does not run. A
+  // statement left without a row (a class refused whole, an enum) is such code.
+  const ofCode = outcomes.filter((outcome) => outcome.status !== "refused" || !outcome.decl.startsWith("t:"))
+  return { adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes: ofCode }
+}
+
+/** The code of the project that `program` does not hold and that can write an object it is handed (T-P6-441), once the outcomes are final. */
+export const writersNotVerified = (program: TsirProgram, project: LoadedProject, outcomes: readonly DeclarationOutcome[], repoRoot: string): UnverifiedWriters =>
+  unverifiedWriters(moduleInitInputs(program, project, outcomes, repoRoot))
 
 /** A declaration the post-lowering analyses refuse (the thrown-type rules,
  * the ownership passes), with the span of the declaration when it is no

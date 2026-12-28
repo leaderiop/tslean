@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { ModuleSourceMap } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import { BLIND_SPOTS } from "@ts-lean/drt"
-import { assembleReport, validateReport, type ReportStep } from "../src/commands/verify.ts"
+import { assembleReport, textSummary, validateReport, type ReportStep } from "../src/commands/verify.ts"
+import { realmReliance, reportDeclarations, tslC3 } from "../src/tsl-c3.ts"
 import { leanCorpusTranslation } from "../src/corpus.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 
@@ -36,6 +37,9 @@ const SOURCE = [
   "export const cfg: { v: number } = { v: 0 }",
   "export const readCfg = (): number => cfg.v",
   "export const twice = (o: { v: number }, f: () => void): number => { f(); return o.v }",
+  // T-P6-441: code outside calls a function of the program that writes what it is given, and that the report refuses.
+  "export const writes = (o: { v: number }): void => { o.v = 2 }",
+  "export const callsWrites = (): number => { const o = { v: 1 }; writes(o); return o.v }",
   "export const callsTwice = (f: () => void): number => twice({ v: 1 }, f)",
   "export function late<T>(xs: readonly T[], f: () => void): number { f(); return xs.length }",
   "export const lateNumber = (f: () => void): number => late([1], f)",
@@ -52,7 +56,7 @@ const SOURCE = [
 type Report = {
   declarations: { id: string; assumptions: string[] }[]
   assumptions: { id: string; kind: string; level: string; statement: string; scope: string; decls: string[]; source: { line: number; column: number } | null }[]
-  theorems: { name: string; assumptions: string[] }[]
+  theorems: { name: string; about: string[]; assumptions: string[] }[]
 }
 const steps: ReportStep[] = (["extract", "translate", "build", "audit", "theorems"] as const).map((step) => ({ step, status: "pass", detail: "", failures: [] }))
 /** What a declaration of the probes reaches. */
@@ -60,6 +64,7 @@ const REACHES: Readonly<Record<string, string>> = { caller: "viaFn", readCfg: "c
 const id = (name: string): string => `v:input.ts#${name}`
 let dir = ""
 let report: Report
+let outcomes: Awaited<ReturnType<typeof recorded>>["outcomes"]
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "tsl-function-input-"))
@@ -70,7 +75,9 @@ beforeAll(async () => {
     compilerOptions: { strict: true, noUncheckedIndexedAccess: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", skipLibCheck: true, types: [] },
     files: ["input.ts"],
   }))
-  const { program, realmReliances } = await recorded(join(dir, "tsconfig.json"), { root: dir })
+  const extraction = await recorded(join(dir, "tsconfig.json"), { root: dir })
+  const { program, realmReliances } = extraction
+  outcomes = extraction.outcomes
   const modules = program.modules as readonly TsirModule[]
   const { files, translation } = leanCorpusTranslation({ refused: [] }, [...modules], { root: "TsLeanCorpus", prefix: "" })
   const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
@@ -86,7 +93,7 @@ beforeAll(async () => {
       kernel: { ok: true, checked: 3, error: null },
       decls: modules.flatMap((m) => [...m.functions, ...m.constants].map((f) => ({ lean: lean(f.name), present: true, deps: f.name in REACHES ? [lean(REACHES[f.name]!)] : [], fault: false, opaques: [] }))),
       hypotheses: [],
-      theorems: ["viaFn", "caller", "plain", "readCfg", "twice", "callsTwice", "asks", "asksDictionary"].map(theorem),
+      theorems: ["viaFn", "caller", "plain", "readCfg", "twice", "callsTwice", "asks", "asksDictionary"].map(theorem).concat({ ...theorem("plain"), name: "TsLeanProofs.Probe.lemma", about: [] }, { ...theorem("plain"), name: "TsLeanProofs.Probe.both", about: [lean("caller"), lean("readCfg")] }),
     },
   } as unknown as Parameters<typeof assembleReport>[0], steps) as Report
 }, 120_000)
@@ -124,6 +131,29 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
     expect(prototype("asksDictionary")).toEqual(["a:prototype.asks.1", "a:prototype.asksDictionary.1"])
     expect(prototype("plain")).toEqual([])
     expect(report.assumptions.find((a) => a.id === "a:prototype.asksDictionary.1")).toMatchObject({ kind: "external", level: "ASSUMED", scope: "declaration", decls: [id("asksDictionary")] })
+  })
+
+  it("the entry of a constant names each function of the program that can write it, by file and line, apart from the code outside (T-P6-441)", () => {
+    const line = SOURCE.split("\n").findIndex((text) => text.includes("const writes =")) + 1
+    expect(report.assumptions.find((a) => a.id === "a:unwritten.cfg.1")!.statement).toContain(`no code outside the program is assumed to write it, or an object it holds, at any time. In the program, the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: \`writes\` (input.ts:${line}). One write`)
+    // A function of the program that calls it is refused with it, so no accepted code of the program writes `cfg`.
+    expect(outcomes.filter((o) => o.status === "refused").map((o) => [o.decl, ...o.codes])).toEqual([[id("writes"), "TSL-E314"], [id("callsWrites"), "TSL-E217"]])
+  })
+
+  it("prints a row for each theorem, with every assumption it rests on and no other (T-P6-441)", () => {
+    const counted = reportDeclarations({ refused: [], typeSpans: [] }, report.declarations as unknown as Parameters<typeof reportDeclarations>[1])
+    const text = (gate: boolean) => textSummary(report as unknown as Record<string, unknown>, gate, tslC3(counted), realmReliance(counted, [])).split("\n")
+    const printed = text(false)
+    expect(report.theorems.length).toBeGreaterThan(6)
+    for (const theorem of report.theorems) {
+      const rows = printed.filter((line) => line.startsWith(`    ${theorem.name}: PROVEN · rests on `))
+      expect(rows, theorem.name).toHaveLength(Math.max(1, theorem.about.length))
+      for (const row of rows) expect(row.split(" · rests on ")[1]).toBe(theorem.assumptions.length === 0 ? "no assumption" : theorem.assumptions.join(" "))
+    }
+    const own = printed.slice(printed.findIndex((line) => line.startsWith(`  ${id("readCfg")}: `)) + 1)
+    expect(own.find((line) => line.startsWith("    TsLeanProofs.Probe.readCfg: "))).toMatch(/ a:unwritten\.cfg\.1( |$)/)
+    expect(printed[printed.indexOf("  about no declaration above:") + 1]).toContain("TsLeanProofs.Probe.lemma: ")
+    expect(text(true).join("\n")).not.toContain("rests on")
   })
 
   it("the DRT report says that no case tests the reliance", () => {

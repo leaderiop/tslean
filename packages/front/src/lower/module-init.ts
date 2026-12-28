@@ -308,6 +308,11 @@ function isFunctionLike(node: Node): boolean {
   }
 }
 
+/** Whether a node is or holds a function or a class: code that can run after the statement has. */
+function holdsFunction(node: Node): boolean {
+  return isFunctionLike(node) || node.kind === SyntaxKind.ClassDeclaration || node.kind === SyntaxKind.ClassExpression || children(node).some(holdsFunction)
+}
+
 function same(a: Node | undefined, b: Node | undefined): boolean {
   return a !== undefined && b !== undefined && a.kind === b.kind && a.pos === b.pos && a.end === b.end
 }
@@ -338,6 +343,27 @@ export interface ModuleInitInputs {
  * the outcomes list as extracted. Deterministic (sorted by declaration id). */
 export function moduleInitRefusals(inputs: ModuleInitInputs, present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
   return new ModuleInitAnalysis(inputs).refusals(present)
+}
+
+/** Code of the program that the model does not carry and that can write an object it gets (T-P6-441). */
+export interface UnverifiedWriter {
+  /** The names the report refuses it by; none for a statement of the module. */
+  readonly names: readonly string[]
+  readonly file: string
+  readonly line: number
+}
+
+export interface UnverifiedWriters {
+  readonly writers: readonly UnverifiedWriter[]
+  readonly whole: boolean
+}
+
+/** Every piece of code of the program that the model does not carry, that writes something (the `writes` of the rule above), and that
+ * can run after the load: it holds a function or a class. One that names the module state it writes has tainted it, so what is
+ * left is what somebody hands it: a parameter, by whatever name, closure or member it is written through. By file and line. `whole`:
+ * every module was extracted; one that was not (the census extracts one alone) is not read, and says so. */
+export function unverifiedWriters(inputs: ModuleInitInputs): UnverifiedWriters {
+  return new ModuleInitAnalysis(inputs).writers()
 }
 
 class ModuleInitAnalysis {
@@ -388,6 +414,24 @@ class ModuleInitAnalysis {
     const unit: Unit = { key: `${rel}:${node.pos}:${node.end}`, file, rel, statement, node, name }
     this.unitByKey.set(unit.key, unit)
     return unit
+  }
+
+  writers(): UnverifiedWriters {
+    const found: UnverifiedWriter[] = []
+    for (const units of this.unitsByFile.values()) for (const unit of units) {
+      if (!this.lowered.has(unit.rel)) continue
+      if (this.unmodelledCode(unit) === undefined || !holdsFunction(unit.node)) continue
+      // Code that builds code taints every constant, so none is left to have an entry.
+      if (!this.summary(unit).writes) continue
+      const isNamed = unit.node.kind === SyntaxKind.FunctionDeclaration || unit.node.kind === SyntaxKind.VariableDeclaration || unit.node.kind === SyntaxKind.ClassDeclaration
+      const refused = this.outcomesOf(unit).filter((o) => o.status === "refused").map((o) => idName(o.decl))
+      found.push({
+        names: !isNamed || unit.name === "<binding>" ? [] : unit.node.kind === SyntaxKind.ClassDeclaration && refused.length > 0 ? refused : [unit.name],
+        file: unit.rel,
+        line: spanOf(unit.node, unit.file, this.repoRoot).line,
+      })
+    }
+    return { writers: found, whole: [...this.unitsByFile.keys()].every((rel) => this.lowered.has(rel)) }
   }
 
   // --- which code is unmodelled -------------------------------------------

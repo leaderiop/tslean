@@ -819,14 +819,22 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     }
   }
   if (!gate) {
-    const alone = new Set((report.theorems as readonly { readonly name: string; readonly boundaries: readonly string[] }[]).filter((t) => t.boundaries.includes(NOT_COMPARED_BOUNDARY)).map((t) => t.name))
+    // The row of a declaration has its own assumptions. A theorem rests on those of all it reaches too, so each has a row (T-P6-441).
+    const theorems = report.theorems as readonly { readonly name: string; readonly status: string; readonly assumptions: readonly string[]; readonly boundaries: readonly string[] }[]
+    const rowOf = new Map(theorems.map((t) => [t.name, `    ${t.name}: ${t.status} · rests on ${t.assumptions.length === 0 ? "no assumption" : t.assumptions.join(" ")}`]))
+    const alone = new Set(theorems.filter((t) => t.boundaries.includes(NOT_COMPARED_BOUNDARY)).map((t) => t.name))
     for (const d of (report.declarations as readonly DeclRow[])) {
       const ex = d.extraction.status === "refused" ? `refused ${d.extraction.codes.join(",")}` : "extracted"
       const tr = d.translation.status === "refused" ? `translator refused ${d.translation.codes.join(",")}` : d.translation.status
       const proven = d.theorems.filter((t) => t.status === "PROVEN").length
       const unchecked = d.theorems.filter((t) => alone.has(t.name)).length
       lines.push(`  ${d.id}: ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${unchecked === 0 ? "" : ` (${unchecked} about a function never compared with Node)`}${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
+      for (const t of d.theorems) lines.push(rowOf.get(t.name)!)
     }
+    // A theorem about nothing that has a row above: a lemma.
+    const printed = new Set((report.declarations as readonly DeclRow[]).flatMap((d) => d.theorems.map((t) => t.name)))
+    const lemmas = theorems.filter((t) => !printed.has(t.name))
+    if (lemmas.length > 0) lines.push("  about no declaration above:", ...lemmas.map((t) => rowOf.get(t.name)!))
   }
   // The schema input domains and their discharges (T-P5-12), in gate mode too: `ASSUMED → validated` is the claim.
   for (const a of report.assumptions as readonly (RegisterEntry & { readonly level: string })[]) {

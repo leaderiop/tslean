@@ -159,7 +159,7 @@
     {
       "id": "a:unwritten.initialPaymentState.1",
       "k": "external",
-      "note": "no write from outside (EL-COMP-007 §9, ASSUMED): the module constant `initialPaymentState` is an object that can be written, and another module can import it: no code outside the program is assumed to write it, or an object it holds, at any time; one write (`o.v = 5`, `xs.push(x)`) breaks every claim about a declaration that reads it",
+      "note": "no write from outside (EL-COMP-007 §9, ASSUMED): the module constant `initialPaymentState` is an object that can be written, and another module can import it: no code outside the program is assumed to write it, or an object it holds, at any time. In the program, no code that is not verified writes what it is given. One write (`o.v = 5`, `xs.push(x)`) breaks every claim about a declaration that reads it",
       "span": {
         "column": 1,
         "end": 1396,
