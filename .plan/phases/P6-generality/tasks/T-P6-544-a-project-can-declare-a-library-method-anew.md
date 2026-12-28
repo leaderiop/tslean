@@ -74,3 +74,11 @@ export const f = (m: ReadonlyMap<string, number>): number => m.get("x")
 - **Hand mutants:** 13, all killed; one lived first, and its row was replaced (twice: the first replacement was refused on the old code too).
 - **Newly refused:** nothing in the five libraries of `fixtures/generality` nor in the first 300 of 711 projects of the repository, but the new fixture; the count goes on. `record-tsir --all`: no recording changes.
 - **Run:** the panic sweep, `builtin-facts-guard`, `tsapi`, `origin`, `call-flows`, `math-computed-member` and others, 2,029 passed, one red (the sweep did not reach two lines; the new target reaches them). After that change 1,136 passed, and 1,493 in the test files that declare an interface of the library. `source-readers`, `source-rows`, `check-gate-readers`, `--touches-diff` and `tsc` are green. No whole suite.
+
+### 2026-12-28 · obj-O9 · one more commit after the review, head 47a228e87
+- **Why.** The review (obj-O1-rev-262, approval of fe08d28ae on two conditions) found that an added iterator types what `Array.from(s)` gives. Two more ways in: `[...s]` and a spread into a rest parameter. All three are refused `TSL-E214` now (`refuseAddedIterator`), also where the function of the library does not iterate.
+- **Newly refused, on this code:** 705 of the 712 projects of the repository extracted, 4 refusals, all in the new fixture. The 7 projects of our own packages were not extracted (the run did not get past them); a grep finds no interface there that merges with the library's.
+- **Hand mutants:** 9 more, 8 killed. One lives: without the `isLibraryType` check. The types tried with an iterator of their own were refused before it; an Effect value as an argument was not tried.
+- **Run:** 25 test files with the panic sweep, 2,208 passed; no recording changes; tsc, `source-readers`, `source-rows`, `check-gate-readers` green. No whole suite.
+- **Open:** `xs[5]` with an added property `5` (the entry above).
+- **Next:** the reviewer reads 47a228e87; then `done`, and the branch goes into obj-O1-rev-262's next gate.
