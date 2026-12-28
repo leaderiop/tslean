@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 201 |
-| `claimed` | 28 |
+| `todo` | 200 |
+| `claimed` | 29 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -991,7 +991,7 @@ Sizes: S = 469, M = 423, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-515](phases/P6-generality/tasks/T-P6-515-every-package-is-built-from-its-sources.md) | A run with `--lake-root` builds every package from its sources in a folder of its own: compiled files that lie in the folders of the user prove a false statement | process | L | ★ | T-P6-513 |  | `claimed` | obj-O1 |
 | [T-P6-516](phases/P6-generality/tasks/T-P6-516-the-check-is-green-on-the-runner.md) | CI is red in every run: Lake is started through GNU's `timeout`, the runner is Ubuntu 26.04 with another one, and the tests that came since then were never green there | process | S | ★ | — |  | `done` | obj-O3-a091 |
 | [T-P6-517](phases/P6-generality/tasks/T-P6-517-a-store-of-built-packages.md) | What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, one entry for each package, written only behind the wall | process | M | ★ | T-P6-472, T-P6-515 |  | `todo` | — |
-| [T-P6-518](phases/P6-generality/tasks/T-P6-518-each-row-names-the-failure-of-the-model.md) | Each test row that expects a failure of the model names which one | translate | M |  | T-P6-503 |  | `todo` | — |
+| [T-P6-518](phases/P6-generality/tasks/T-P6-518-each-row-names-the-failure-of-the-model.md) | Each test row that expects a failure of the model names which one | translate | M |  | — |  | `claimed` | obj-O1-rev-401 |
 | [T-P6-519](phases/P6-generality/tasks/T-P6-519-a-small-change-of-the-front-end.md) | One comment line in the front end costs a full check 6,176 processor seconds and 689 s | process | M | ★ | T-P6-493 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-520](phases/P6-generality/tasks/T-P6-520-only-the-extractions-run-again.md) | After a change of the front end only the extractions run again: a test whose noted extractions all give the same result keeps its record | process | L | ★ | T-P6-519 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-521](phases/P6-generality/tasks/T-P6-521-code-out-of-a-package.md) | A package can hand back the built-in Function (`pkg.get(C, "constructor")(text)`), the text writes module state, and no entry says that packages do not | front | M | ★ | T-P6-467, T-P6-498 |  | `claimed` | obj-O1 |
