@@ -87,3 +87,9 @@ No test and no script judges the output of a child process before all of it has 
 - Run by me, at low weight: on f6282b8cf `last-words`, `drt-mutation-fresh` and both `helper-ends`, 95 of 95; on 034728dee `memory-scope`, `heavy-queue` and `last-words`, 72 of 72; on 2da22766e `tsc -p packages/tsconfig.json`, exit 0.
 - **Not run by me**: `specs-wiring`, `drt-gate`, `effect-gate-corpus`, the other DRT files, the `hand-mutants` files, `compare-outputs`, the DRT feature, and the planted faults; those runs are the author's. No test file was run after the rebase.
 - Open: `OracleProcess` (T-P6-527); `pnpm check`, deferred to the sentinel (PROTOCOL §9.2).
+
+### 2026-12-28T19:31Z · obj-O2 · done → done (landing)
+- Did: landed with T-P6-530 and T-P6-534 as 8aa637ed3, after the joint gate (17 checks green on tree df0c277da). ea179fbdf, 88394c1f9 and b176ed02f are the commits of this task on main; a23725fad9c9aea9e read all three.
+- Found by the first joint gate: `script-tests` was red, tests/drt-mutation-key.test.ts copied three files of scripts/lib by name, and drt-mutant-run.mjs imports last-words.mjs since this task. The test copies the whole of scripts/lib now: 36 passed.
+- Why the runs of this task did not find it: the author chose the test files by hand and did not ask which ones import drt-mutant-run.mjs. PROTOCOL §7 names no tests for a change under scripts/. Filed as T-P6-551. The gate's own rule (`testsNaming` in scripts/lib/gate-rules.mjs) did name the file.
+- Looked at and left: the tests worker-result, with-main-lock, ts-canary and lean-canary copy named scripts too; none of those imports last-words.mjs.
