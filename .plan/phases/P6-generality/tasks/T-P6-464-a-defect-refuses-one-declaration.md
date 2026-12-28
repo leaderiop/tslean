@@ -11,6 +11,13 @@ priority: normal
 depends_on: [T-P6-462]
 human_gate: null
 touches:
+  - "packages/cli/src/lean-comparison.ts"
+  - "packages/cli/test/a-defect-is-loud.test.ts"
+  - "packages/cli/test/analyze.test.ts"
+  - "packages/cli/test/lean-comparison.test.ts"
+  - "packages/translate/test/support/no-defects.ts"
+  - "packages/translate/test/support/planted.ts"
+  - "spec/components/010-smt-analyzer.md"
   - "packages/translate/src/translation.ts"
   - "packages/translate/src/refusal.ts"
   - "packages/translate/src/defects.ts"
