@@ -52,14 +52,14 @@
       "program": {
         "name": "verdict",
         "file": "Verdict.lean",
-        "sha256": "0f4ef7b66cbc88f44522c7180c8c7a25fc9d36228ba25b87f9f1aa77463788df"
+        "sha256": "6ef60b6be19e78c1a34a4a2a81b0774eefc6e49e92aba9b9869fe5e22b5a3f36"
       },
       "result": {
         "exit": 1,
         "diagnostics": [
           {
             "file": "<verdict>/Verdict.lean",
-            "line": 1878,
+            "line": 1905,
             "column": 0,
             "severity": "error",
             "message": "import ProjProofs failed, environment already contains 'TsLeanProject.Index.double' from TsLeanProject.Index"
@@ -75,14 +75,14 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "0ebee7616744d3ca3731ba1cf2dcfa6ffb4ed5e98b5835d8059068ed74b8c91c"
+        "sha256": "874591011d9b6a436b11c89b7ce12982486cb726fdc49db5a191e871c4f55395"
       },
       "result": {
         "exit": 1,
         "diagnostics": [
           {
             "file": "<introspection>/Introspect.lean",
-            "line": 1535,
+            "line": 1905,
             "column": 0,
             "severity": "error",
             "message": "import TsLeanProject.Index failed, environment already contains 'TsLeanProject.Index.double' from ProjProofs"
@@ -98,7 +98,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "61f652e28c9c1ed4ad9ab62d17cb163d8e8f2f07491af86f4ea3ba147197c113"
+        "sha256": "8e08da976e9c311b4be84d3ae5bb22a50a929740a3347f542cb17e28b3519b29"
       },
       "result": {
         "exit": 0,
@@ -115,7 +115,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "71fe3a6c955e593f24f773f30e1ee2511cff15f6c661ac03d8bdf5013dee1b96"
+        "sha256": "8d095330920b0a930700b80ec22692f0382db065a5662b1d41f489a6714f8494"
       },
       "result": {
         "exit": 0,

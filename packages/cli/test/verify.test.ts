@@ -352,6 +352,7 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
         { lean: "TsLeanCorpus.Apps.Probe.g", present: true, deps: [], opaques: [], stops: { reasons: ["nonIntegral"], operations: [], given: [], later: false } },
       ],
       hypotheses: [],
+      lookalikes: [],
       theorems: [
         { name: "TsLeanProofs.Probe.f_ok", module: "TsLeanProofs.Probe", line: 4, axioms: ["propext"], about: ["TsLeanCorpus.Apps.Probe.f"], reaches: [], hides: [], full: null, statement: "f = pure true", hypotheses: [{ binder: "h", kind: "premise" as const, constant: null, externals: [], type: "0 < 1" }] },
         { name: "TsLeanProofs.Probe.g_sorry", module: "TsLeanProofs.Probe", line: 9, axioms: ["sorryAx"], about: ["TsLeanCorpus.Apps.Probe.g"], reaches: [], hides: [], full: null, statement: "g = pure true", hypotheses: [] },
