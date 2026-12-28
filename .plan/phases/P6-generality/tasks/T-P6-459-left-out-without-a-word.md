@@ -3,7 +3,7 @@ id: T-P6-459
 title: "`analyze` leaves out the comparison with Lean when its oracle is missing or was killed, exits 0, and only the report file says it"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-28T02:44Z
 size: S
@@ -53,9 +53,9 @@ Who reads the terminal of a command knows which comparison did not happen, why, 
 3. No exit code changes here. What each mode does today goes to the coordinator first.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/cli/test/lean-comparison.test.ts packages/cli/test/analyze-lean-replay.test.ts packages/cli/test/report.test.ts packages/cli/test/drt-nothing-compared.test.ts packages/cli/test/verify-project.test.ts` → exit 0, red before
-- [ ] Hand-applied mutants of each new branch are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `npx vitest run packages/cli/test/lean-comparison.test.ts packages/cli/test/analyze-lean-replay.test.ts packages/cli/test/report.test.ts packages/cli/test/drt-nothing-compared.test.ts packages/cli/test/verify-project.test.ts` → exit 0, red before
+- [x] Hand-applied mutants of each new branch are killed
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The exit code of `ts-lean report` and of check step 90 for an analysis without Lean: the coordinator decides.
@@ -97,3 +97,10 @@ Branch `tsl/O9-said-on-the-terminal`, four commits on fcb5325dd; the last one is
 
 Tests on c03208212: report, lean-comparison, drt-nothing-compared, analyze-lean-replay, analyze, verify-project, step-record: 330 passed. Quick checks of the gate without `plan-state` are green.
 To read: the last commit, and the conflict in `finish`.
+
+### 2026-12-28T07:57Z · obj-O1-rev-262 · review → done, second part, c03208212
+- Result: approved. The first three commits are those I approved, but for the merge in `finish` of `commands/verify.ts` and the change records; my repair 36b06b823 was read by obj-O7.
+- `finish`: a missing or unreadable report of `drt` and a stale one are two cases that exclude each other, and the message of T-P6-441 is unchanged.
+- Step 90: the counts are those `analyze` writes for each replayed row, so an oracle that is not there or dies on one counterexample fails the step, also when others were compared. A document of another form counts as nothing compared.
+- `harness`: accepted. The order did not name it, and today it changes nothing: `analyze` on the corpus has one counterexample (agreed), so a `harness` there means that nothing was compared, and the step fails; the intended refutation asks for the agreement of Lean as well. With a second counterexample in the corpus a `harness` on one of them would pass step 90 without a word, since the step does not print what `analyze` said. It is a fault of ts-lean like a translator that throws, so it should fail then: told to the coordinator, no reason to wait.
+- Tests, by the reviewer on c03208212: report and verify-project, 56 passed; `analyze` on the corpus, 191 functions. By the author, not repeated: the other files, the real step 90, and the hand mutants.
