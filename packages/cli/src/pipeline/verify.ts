@@ -170,7 +170,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const failed = (run: LeanRun, cwd: string): void => {
         const known = new Set(failures.map((f) => JSON.stringify(f)))
         pushAll(failures, lakeFailures(run, cwd, index, layout).filter((f) => !known.has(JSON.stringify(f))))
-        if (translated.declarationsAt !== null) for (const [id, said] of gaveUpIn(run, layout.leanRoot, translated.declarationsAt)) gaveUp.set(id, said)
+        if (translated.declarationsAt !== null) for (const [id, said] of gaveUpIn(run, translated.declarationsAt)) gaveUp.set(id, said)
       }
       /** `lake build`, or `null` when it gave no answer (then a failure of the step). */
       const built = async (cwd: string, targets: readonly string[]): Promise<LeanRun | null> => {

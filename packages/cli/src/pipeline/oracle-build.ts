@@ -67,7 +67,7 @@ function prepareProgramOracle(program: OracleProgram, dir: string, without: Read
   } catch (error) {
     return unavailableBecause([error instanceof Error ? error.message : String(error)])
   }
-  return { gaveUp: (build) => gaveUpIn(build, root, (file, line) => declarationsAt(translation, file, line)) }
+  return { gaveUp: (build) => gaveUpIn(build, (file, line) => declarationsAt(translation, file, line)) }
 }
 
 /** The builds of a program's oracle, each without what Lean gave up on in the one before (T-P6-448): `build` runs one. It ends, for

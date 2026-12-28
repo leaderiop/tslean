@@ -58,6 +58,22 @@ describe("a function that Lean gives up on", () => {
     expect(about.stdout).toMatch(/Unknown identifier `TsLeanProject\.Other\.caller`: v:other\.ts#caller was refused \(TSL-E507\), .*\[in caller_one\] — at other\.ts:2:1/)
   }, 1_200_000)
 
+  it("verify: a proof that Lean gives up on refuses nothing, also in a file whose path ends in that of a generated module", () => {
+    const project = tsProject({ "input.ts": "export function rest(n: number): number { return n }\nexport function other(n: number): number { return n }\n" })
+    const out = tempDir("tsl-gave-up-")
+    mkdirSync(join(out, "proofs/MyProofs/TsLeanProject"), { recursive: true })
+    writeFileSync(join(out, "proofs/MyProofs.lean"), "import MyProofs.TsLeanProject.Input\n")
+    // `other` starts before line 200 of the generated `TsLeanProject/Input.lean`, and is the last that does.
+    writeFileSync(join(out, "proofs/MyProofs/TsLeanProject/Input.lean"), `import TsLeanProject.Input\n${"\n".repeat(200)}theorem deep : (List.range 3000).foldr (· + ·) 0 = 4498500 := by decide\n`)
+    const { code, stdout } = runCli(["verify", "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--proofs", "MyProofs", "--proof-dir", join(out, "proofs"), "--report", join(out, "r.json")])
+    expect(stdout).toMatch(/proofs\/MyProofs\/TsLeanProject\/Input\.lean:\d+:\d+: .*(maximum recursion depth has been reached|maximum number of heartbeats)/)
+    expect(code).toBe(1)
+    const report = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
+    // The generated module of that name is built, and the error is of no TypeScript declaration.
+    expect(report.declarations.map((d) => `${d.translation.status} ${d.build}`)).toEqual(["translated built", "translated built"])
+    expect(stdout).toContain("(no TS declaration located)")
+  }, 1_200_000)
+
   it("analyze: the oracle is built without it, so the inputs found for the other functions are run in Lean", () => {
     const project = tsProject(Object.fromEntries(Object.entries(PROJECT).map(([name, text]) => [name, text.replace('"./input"', '"./input.ts"')])))
     const config = JSON.parse(readFileSync(join(project, "tsconfig.json"), "utf8")) as { compilerOptions: Record<string, unknown> }

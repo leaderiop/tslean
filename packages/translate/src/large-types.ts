@@ -7,22 +7,35 @@ import type { TypeDecls } from "./types.ts"
  * next one twice, costs 2^n steps though its text has n lines. It stops at the name of a type without parameters, so a record, a union and
  * an enum count once. Lean's elaborator does not write types out. */
 
-/** How many parts of one type Lean's compiler is asked to write out. Over it no program builds, wherever the type stands; under it Lean
- * decides, and what it gives up on is left out by name (`gave-up.ts`).
+/** How many parts of one type Lean's compiler is asked to write out: a guard for the memory, and no judgement of what Lean can build.
+ * What it cannot build it says itself, and that is left out by name (`gave-up.ts`). But it says so only once the type is written out, and
+ * for pairs that takes memory: some 32 bytes a part, beside the 1.6 GB that Lean has for any module of ours. Measured on Lean 4.34.0 (one
+ * function with a chain of pairs as its parameter):
  *
- * Measured on Lean 4.34.0 with the text that the translator emits: the parts of the largest type that builds, and of the smallest that
- * does not (`(deterministic) timeout`, the heartbeats of a declaration: they count its work and not the time, so every machine agrees):
+ *     levels   parts         more memory   time to Lean's error
+ *     21        4,194,303    0.27 GB       28 s
+ *     22        8,388,607    0.27 GB       23 s
+ *     23       16,777,215    0.5 GB        43 s
+ *     24       33,554,431    1.1 GB        91 s
+ *     25       67,108,863    2.1 GB       173 s
+ *     30        2 · 10^9     killed at 8 GB, after 8 minutes
  *
- *     where the type stands   pairs                    functions
- *     a parameter             1,572,863 / 2,097,151    131,072 / 262,144
- *     a list as a parameter   1,179,647 / 1,572,863    131,072 / 262,144
- *     a field of a record       589,823 / 1,048,575    262,144 / 262,144
- *     parameter and result      589,823 / 1,048,575     65,536 / 131,072
+ * From 22 levels on each one doubles the memory, so this is where it begins. Eight functions with 22 levels take no more than one.
+ * Function types take no memory at any size: Lean gives them up after 17 s, at 18 levels as at 30.
+ *
+ * It is far above all that builds. The parts of the largest type that builds, and of the smallest that does not (the heartbeats of a
+ * declaration, which count its work and not the time, so every machine agrees):
+ *
+ *     where the type stands         pairs                    functions
+ *     a local that nothing uses     2,359,297 / 2,621,441    262,145 / 524,289
+ *     a parameter                   1,572,863 / 2,097,151    131,072 / 262,144
+ *     a list as a parameter         1,179,647 / 1,572,863    131,072 / 262,144
+ *     a field of a record             589,823 / 1,048,575    262,144 / 262,144
+ *     parameter and result            589,823 / 1,048,575     65,536 / 131,072
  *
  * One function type of 262,144 parts builds as the second field of a record and fails as the first: what else the declaration has counts
- * too, so there is no exact limit by place. This one is the smallest size that fails in every place, less one: nothing that Lean builds is refused. The time to Lean's error
- * doubles with each level: some 15 s at the limit, 2 minutes at 24 levels of pairs, and 30 did not end in 4 minutes, with 5.4 GB. */
-export const TYPE_TREE_LIMIT = 2_097_150
+ * too, so there is no exact limit by place, and other places may build a little more. */
+export const TYPE_TREE_LIMIT = 8_388_606
 
 /** The check: another `limit` is the tests' control. */
 export const typeTree = { limit: TYPE_TREE_LIMIT }
@@ -64,7 +77,7 @@ class LargeTypes {
   why(type: TsirType, place: string): string | undefined {
     const size = this.size(type)
     if (size <= this.#limit) return undefined
-    return `has ${place} of the type \`${this.#outline(type, 2)}\`, which Lean's compiler writes out in ${count(size)} parts, over the limit of ${count(this.#limit)}: ${ADVICE}`
+    return `has ${place} of the type \`${this.#outline(type, 2)}\`, which Lean's compiler writes out in ${count(size)} parts, more than the ${count(this.#limit)} that it is asked for, since each further one takes memory: ${ADVICE}`
   }
 
   #own(decl: TsirTypeDecl): string | undefined {

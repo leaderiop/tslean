@@ -33,7 +33,7 @@ describe("a type over the limit", () => {
 
   it("is refused where a function has it, by its place and its size", async () => {
     const { outcomes } = await translated(`${pairs(30)}export function first(x: T0): T1 { return x[0] }\nexport function made(n: T1): T2 { return n[1] }\n${REST}`)
-    expect(outcomes["first"]).toMatch(/^TSL-E500 has the parameter `x` of the type `readonly \[readonly \[readonly \[…, …\], .*\]`, which Lean's compiler writes out in about 2 · 10\^9 parts, over the limit of .*: declare one level of it as an interface with two fields.*T-P6-450/)
+    expect(outcomes["first"]).toMatch(/^TSL-E500 has the parameter `x` of the type `readonly \[readonly \[readonly \[…, …\], .*\]`, which Lean's compiler writes out in about 2 · 10\^9 parts, more than the 8388606 that it is asked for, since each further one takes memory: declare one level of it as an interface with two fields.*T-P6-450/)
     expect(outcomes["made"]).toMatch(/^TSL-E500 has the parameter `n` of the type /)
     expect(outcomes["rest"]).toBe("emitted")
   })
@@ -65,7 +65,7 @@ describe("a type over the limit", () => {
     expect((await translated(pairs(3, (i) => `readonly [T${i + 1}, T${i + 1}, T${i + 1}]`) + body)).outcomes["f"]).toMatch(/in 53 parts/)
     // A chain of n pairs has 2^(n + 1) - 1 parts.
     expect((await translated(pairs(4) + body)).outcomes["f"]).toBe("emitted")
-    expect((await translated(pairs(5) + body)).outcomes["f"]).toMatch(/in 63 parts, over the limit of 40/)
+    expect((await translated(pairs(5) + body)).outcomes["f"]).toMatch(/in 63 parts, more than the 40 /)
     expect((await translated(pairs(4, (i) => `readonly (readonly [T${i + 1}, T${i + 1}])[]`) + body)).outcomes["f"]).toMatch(/in 46 parts/)
     expect((await translated("export interface P { readonly a: T3; readonly b: T3 }\n" + pairs(6, (i) => (i === 2 ? "P" : `readonly [T${i + 1}, T${i + 1}]`)) + body)).outcomes["f"]).toBe("emitted")
   })
@@ -76,10 +76,10 @@ describe("a type over the limit", () => {
     expect(await saidOf(helped)).toEqual([])
   }, 600_000)
 
-  it("the limit is the smallest size that no place builds", async () => {
-    const { outcomes } = await translated(`export interface Point { readonly a: number; readonly b: number }\n${chain("A", PAIR, 20, 1)}${chain("B", PAIR, 20)}export function under(x: A0): number { return 1 }\nexport function over(x: B0): number { return 1 }\n`)
+  it("the limit is where the memory begins: 21 levels of pairs are left to Lean, 22 are not", async () => {
+    const { outcomes } = await translated(`export interface Point { readonly a: number; readonly b: number }\n${chain("A", PAIR, 21)}${chain("B", PAIR, 22)}export function under(x: A0): number { return 1 }\nexport function over(x: B0): number { return 1 }\n`)
     expect(outcomes["under"]).toBe("emitted")
-    expect(outcomes["over"]).toMatch(/^TSL-E500 has the parameter `x` of the type .* in 2097151 parts, over the limit of 2097150: /)
+    expect(outcomes["over"]).toMatch(/^TSL-E500 has the parameter `x` of the type .* in 8388607 parts, more than the 8388606 /)
   })
 })
 
@@ -113,6 +113,9 @@ async function saidOf({ translation }: { readonly translation: Translation }) {
 describe("a type that Lean builds or gives up on, by the place it stands in", () => {
   const POINT = "export interface Point { readonly a: number; readonly b: number }\n"
   it.each([
+    ["pairs, a local function that nothing uses", chain("A", PAIR, 21, 3), chain("B", PAIR, 21, 2), (n: string, t: string) => `export function ${n}(n: number): number { const g = (x: ${t}): number => 1; return n }\n`],
+    ["pairs, a local list that nothing uses", chain("A", PAIR, 21, 3), chain("B", PAIR, 21, 2), (n: string, t: string) => `export function ${n}(n: number): number { const x: readonly ${t}[] = []; return n }\n`],
+    ["functions, a local function that nothing uses", chain("A", FN, 17), chain("B", FN, 18), (n: string, t: string) => `export function ${n}(n: number): number { const g = (x: ${t}): number => 1; return n }\n`],
     ["pairs, a list as a parameter", chain("A", PAIR, 20, 3), chain("B", PAIR, 20, 1), (n: string, t: string) => `export function ${n}(x: readonly ${t}[]): number { return x.length }\n`],
     ["pairs, a field", chain("A", PAIR, 19, 3), chain("B", PAIR, 19), (n: string, t: string) => `export interface Of${n} { readonly ${n}: ${t}; readonly n: number }\nexport function ${n}(x: Of${n}): number { return x.n }\n`],
     ["pairs, parameter and result", chain("A", PAIR, 19, 3), chain("B", PAIR, 19), (n: string, t: string) => `export function ${n}(x: ${t}): ${t} { return x }\n`],

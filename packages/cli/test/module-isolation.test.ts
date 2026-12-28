@@ -313,6 +313,10 @@ describe("lakeFailures: a failed target without a located error is named (T-P6-3
     expect(failures(run(1, [], [...lines, "✖ [4/9] Building R.A", "error: other", ...listed("R.A")]))).toEqual(["R.A was not built: other"])
   })
 
+  it("a proof module whose path ends in that of a generated one does not hide its crash", () => {
+    expect(failures(run(1, ["../proofs/P/R/C.lean"], [...crash, "- P.R.C"].filter((l) => l !== "error: build failed")))).toEqual(["no", "R.A was not built: other", "R.C was not built: Lean exited with code 134"])
+  })
+
   it("with no reason, and with no list at all (the output's tail)", () => {
     expect(failures(run(1, [], listed("R.A")))).toEqual(["R.A was not built: lake gives no reason"])
     expect(failures(run(1, [], ["error: no lakefile"]))).toEqual(["error: no lakefile"])

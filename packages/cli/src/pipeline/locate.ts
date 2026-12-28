@@ -3,6 +3,7 @@ import { join } from "node:path"
 import type { ModuleSourceMap, RefusedEntry, SourceMapEntry } from "@ts-lean/translate"
 import type { LeanRun } from "../lean/index.ts"
 import type { Location, ReportFailure } from "./steps.ts"
+import { CORPUS } from "./layout.ts"
 import type { ProjectLayout } from "./layout.ts"
 
 /** Where a Lean failure comes from in the TypeScript (T-P2-10, moved from
@@ -131,10 +132,11 @@ export function locateLean(
   return { theorem, ts: [...found.values()].sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : 0)) }
 }
 
-/** The generated Lean module whose file is `file`, or `null` when the file is not one of the library `root`'s. */
+/** The generated Lean module whose file is `file`, a path from the directory of the build, or `null` when the file is not one of the
+ * library `root`'s. The library is in that directory, or for the corpus in its `lean`; a folder of its name anywhere else is another one's. */
 export function leanModuleOf(root: string, file: string): string | null {
-  const m = new RegExp(`(?:^|/)${root}/(.+)\\.lean$`).exec(file)
-  return m === null ? null : `${root}.${m[1]!.split("/").join(".")}`
+  const path = file.startsWith(`${CORPUS.leanDir}/`) ? file.slice(CORPUS.leanDir.length + 1) : file
+  return path.startsWith(`${root}/`) && path.endsWith(".lean") ? path.slice(0, -".lean".length).split("/").join(".") : null
 }
 
 /** What `line` of a job of `lake` says when the job ended for lack of memory, or `null` (T-P6-448). Lean says so itself when the system
@@ -205,17 +207,16 @@ const GAVE_UP = [
 ]
 
 /** The declarations that Lean gave up on in `run`, by TSIR id, with its message (T-P6-448); `at` gives the ids at a position of a
- * file of the library `root`. An error that is none of these, or at a place of no declaration, is not in the answer. */
-export function gaveUpIn(run: LeanRun, root: string, at: (file: string, line: number) => readonly string[]): ReadonlyMap<string, string> {
+ * file that this run generated, by its path from the workspace as Lean names it, and none for any other file: a proof can have a name of
+ * the generated library in its own path. An error that is none of these, or at a place of no declaration, is not in the answer. */
+export function gaveUpIn(run: LeanRun, at: (file: string, line: number) => readonly string[]): ReadonlyMap<string, string> {
   const found = new Map<string, string>()
   for (const d of run.diagnostics) {
     if (d.severity !== "error") continue
     // The line that says so can come after what Lean was at (`failed to synthesize …`).
     const said = d.message.split("\n").map((line) => line.trim()).find((line) => GAVE_UP.some((limit) => limit.test(line)))
     if (said === undefined) continue
-    const file = toPosix(d.file)
-    const from = file.startsWith(`${root}/`) ? 0 : file.lastIndexOf(`/${root}/`) + 1
-    for (const id of at(file.slice(from), d.line)) if (!found.has(id)) found.set(id, said)
+    for (const id of at(toPosix(d.file), d.line)) if (!found.has(id)) found.set(id, said)
   }
   return found
 }
@@ -254,9 +255,13 @@ export function lakeFailures(run: LeanRun, lakeRoot: string, index: SourceIndex,
     const { tsirId, ts: at } = refused.entry
     out.push({ message: `${message}: ${refused.why}`, lean, theorem, ts: at === null || tsirId === null ? ts : [{ decl: tsirId, file: tsPath(layout.sourceRoot, at.file), line: at.line, column: at.column }] })
   }
-  for (const { target, unlocated, outOfMemory: starved } of failedTargets(run)) {
-    const file = `${target.split(".").join("/")}.lean`
-    if (!starved && out.some((f) => f.lean !== null && (f.lean.file === file || f.lean.file.endsWith(`/${file}`)))) continue
+  const targets = failedTargets(run)
+  /** The failed target whose file is `file`: of two that its end fits, the longer name (`Proofs.Root.A`, not `Root.A`). */
+  const targetOf = (file: string): string | undefined =>
+    targets.map((t) => t.target).filter((t) => `/${file}`.endsWith(`/${t.split(".").join("/")}.lean`)).sort((a, b) => b.length - a.length)[0]
+  const located = new Set(out.map((f) => (f.lean === null ? undefined : targetOf(f.lean.file))))
+  for (const { target, unlocated, outOfMemory: starved } of targets) {
+    if (!starved && located.has(target)) continue
     out.push({ message: `${target} was not built: ${unlocated.length === 0 ? "lake gives no reason" : unlocated.join(" | ")}`, lean: null, theorem: null, ts: [] })
   }
   if (out.length === 0) {
