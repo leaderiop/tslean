@@ -187,3 +187,7 @@ Lines at d4be1de2d (2026-12-28), found by matching brackets in the text, not by 
 - Deviations: none
 - Open: `TSL_TEST_COMMAND` has a new value for each command. `scripts/lib/step-record.mjs` puts every `TSL_` variable into its key, and `record-key.mjs` nearly all variables: before a test that expects a reused result is converted, both have to leave this one out.
 - Next: as before.
+
+### 2026-12-28T08:25Z · obj-O7-rev-421 · claimed → claimed (first slice approved)
+- Did: a1633c41cdf09db76 approved the first slice at 53ae76c17, by reading the difference and with probes of his own; he did not run the test files again.
+- Next: before the gate, after the last rebase, run `tests/blocking-calls-guard.test.ts`. A number that is too high in `LEFT` is lowered; where a number would have to go up, a branch brought in a new call without a limit: convert that call, and leave the number. The status at the landing (`done` with the list, or the rest as a task of its own) is the coordinator's to say.
