@@ -4,6 +4,10 @@ import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import type { Extraction } from "./support/extract-cache.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+import { programConfig } from "./support/program-config.ts"
+
+shareChecker()
 
 /** T-P6-321: module state is refused (TSL-E244) when a write of the code the model does not run can change it, and only then.
  * What a write can change is read from its declaration (ADR-EL-005): a member of a built-in container changes values of that
@@ -19,7 +23,7 @@ afterAll(() => {
 async function project(files: Readonly<Record<string, string>>, onlyModule?: string): Promise<Extraction> {
   const dir = mkdtempSync(join(tmpdir(), "tsl-state-doubt-"))
   scratch.push(dir)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2024", lib: ["ES2024", "DOM"], strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }, include: ["src"] }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ES2024", lib: ["ES2024", "DOM"], strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }, include: ["src"] }))
   mkdirSync(join(dir, "src"))
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, "src", name)), { recursive: true })
