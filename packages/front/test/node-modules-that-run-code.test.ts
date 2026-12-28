@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it, vi } from "vitest"
@@ -435,6 +435,53 @@ describe("a module of Node that runs a text or loads a file reaches the state of
     const few = await searches(2)
     expect(few).toBeGreaterThan(0)
     expect(await searches(40)).toBe(few)
+  })
+  // `require` of a file of the program (T-P6-539): the checker resolves no name in it.
+  const REQUIRE = "declare const require: { (name: string): any; resolve(name: string): string }\ndeclare const exports: { go: unknown }\ndeclare const __dirname: string\nexport type T = 1\n"
+  const required = (text: string, file: "b.cts" | "b.cjs" = "b.cts"): string => {
+    const dir = directory({ name: "", body: "", files: { "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, module: "NodeNext", moduleResolution: "NodeNext", allowJs: true, checkJs: true, types: [] }, include: ["a.ts", file] }), "a.ts": "export const S: { v: number } = { v: 1 }\nexport const read = (): number => S.v\n", [file]: file === "b.cts" ? REQUIRE + text : text } })
+    writeFileSync(join(dir, "run.cjs"), `require("./${file}").go?.(); process.stdout.write("read " + require("./a.ts").read())`)
+    return dir
+  }
+  const inNode = (dir: string): string => outputOf(process.execPath, ["--no-warnings", "--experimental-strip-types", join(dir, "run.cjs")], { cwd: dir })
+  it.each([
+    ["a write at once", `exports.go = (): void => { require("./a.ts").S.v = 2 }`, "b.cts"],
+    ["the module in a const", `exports.go = (): void => { const m = require("./a.ts"); m.S.v = 2 }`, "b.cts"],
+    ["the state out of a pattern", `exports.go = (): void => { const { S } = require("./a.ts"); S.v = 2 }`, "b.cts"],
+    ["the state handed on", `exports.go = (): void => { Object.assign(require("./a.ts").S, { v: 2 }) }`, "b.cts"],
+    ["another name of require", `const r = require\nexports.go = (): void => { r("./a.ts").S.v = 2 }`, "b.cts"],
+    ["an absolute path", `exports.go = (): void => { require(__dirname + "/a.ts").S.v = 2 }`, "b.cts"],
+    ["at the top level", `require("./a.ts").S.v = 2`, "b.cts"],
+    ["at the top level of a script", `require("./a.ts").S.v = 2`, "b.cjs"],
+    ["in a function of a script", `exports.go = () => { require("./a.ts").S.v = 2 }`, "b.cjs"],
+  ] as const)("require of a file of the program, %s: Node reads 2, and read is refused", async (_, text, file) => {
+    const dir = required(text, file)
+    expect(inNode(dir)).toBe("read 2")
+    expect(await statusOfRead(dir)).toMatch(/^refused .+/)
+  })
+  it("require of a file of the program, declared in another file: Node reads 2, and read is refused", async () => {
+    const dir = required(`exports.go = (): void => { require("./a.ts").S.v = 2 }`)
+    const file = join(dir, "b.cts")
+    writeFileSync(file, readFileSync(file, "utf8").replace(/^declare const require: .*$/m, ""))
+    writeFileSync(join(dir, "g.d.ts"), "export {}\ndeclare global { var require: { (name: string): any } }\n")
+    writeFileSync(join(dir, "tsconfig.json"), readFileSync(join(dir, "tsconfig.json"), "utf8").replace('"b.cts"', '"b.cts","g.d.ts"'))
+    expect(inNode(dir)).toBe("read 2")
+    expect(await statusOfRead(dir)).toMatch(/^refused .+/)
+  })
+  it("a require that a script of the program makes itself loads nothing, though a declaration file names it too", async () => {
+    const dir = required("")
+    writeFileSync(join(dir, "s.ts"), `var require = (s: string): string => s\nfunction go(o: any): void { o.v = require("./a.ts") }\n`)
+    writeFileSync(join(dir, "g.d.ts"), "declare var require: (s: string) => string\n")
+    writeFileSync(join(dir, "tsconfig.json"), readFileSync(join(dir, "tsconfig.json"), "utf8").replace('"b.cts"', '"s.ts","g.d.ts"'))
+    expect(await statusOfRead(dir)).toMatch(/^extracted/)
+  })
+  it.each([
+    ["a file of the program behind a name", "refused", `exports.go = (): void => { require("own") }`],
+    ["harmless modules of Node, and questions", "extracted", `exports.go = (): void => { require("path"); void [typeof require, require("node:path").sep, require.resolve("./a.ts")] }`],
+    ["a function of the program with that name", "extracted", `exports.go = (): void => { const require = (s: string): string => s; void require("./a.ts") }`],
+    ["a function of the program whose name has a declared part too", "extracted", `namespace own { function require(s: string): string { return s }\ndeclare namespace require { const x: number }\nexport const load = (): string => require("./a.ts") }\nexports.go = (): void => { void own.load() }`],
+  ] as const)("require of %s: read is %s", async (_, status, text) => {
+    expect(await statusOfRead(required(text))).toMatch(new RegExp(`^${status}`))
   })
   it("the message names the import", async () => {
     expect(await statusOfRead(directory(FALSE[0]!))).toBe("refused what is imported here (a.ts:1:1)")

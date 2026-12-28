@@ -361,7 +361,9 @@ A function that takes options for a connection (`https.request`, `tls.connect`) 
 it is called with an object literal, a function or a text that is written out, and counts in every other use; so do these two names wherever a file writes them as a value or
 a key, and `addContext` and `setSecureContext` of a server. Known limit: such a name that the source does not show, put into the options of an agent (`Object.assign(agent.options, JSON.parse(t))`). Another one: a class or an object that Node gives
 without an import (`TextDecoder.prototype.decode`, `URL.prototype.href`) can be changed, and so alter a module that is imported later. Nothing here counts that.
-So do `require` used as a value, `require.cache` and what `module` of a CommonJS file holds of other modules.
+`require` used as a value, `require.cache` and what `module` of a CommonJS file holds of other modules count too, and so does a call of `require` with a name that is no
+module of Node (T-P6-539): the checker resolves none, so it can be a file of the program, and a package is not told from one. `declare const require` in a file of the program
+makes no value, so the name is the one of Node.
 
 A constant that no module exports is not kept here. A worker and a child process have modules of their own, but both can attach a debugger to the thread that
 started them: the child opens it by a signal. Known limits: a worker whose file is one of the project is code that was read, and counts all the same; a value of

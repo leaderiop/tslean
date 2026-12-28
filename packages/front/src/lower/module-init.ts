@@ -1466,8 +1466,10 @@ class ModuleInitAnalysis {
     const parent = identifier.parent
     const symbol = certain(() => parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? this.adapter.shorthandValueSymbol(parent) : this.adapter.symbolAt(identifier))
     if (symbol === undefined) return true
-    const paths = this.adapter.declarationPaths(certain(() => this.adapter.canonicalSymbol(symbol)))
-    return paths.length === 0 || paths.every((path) => path.endsWith(".d.ts"))
+    const target = certain(() => this.adapter.canonicalSymbol(symbol))
+    if (this.adapter.declarationPaths(target).every((path) => path.endsWith(".d.ts"))) return true
+    // `declare const require: …` in a file of the program makes no value: the name is the one of Node.
+    return certain(() => this.adapter.declarationsOf(target)).every((declaration) => isAmbient(declaration) && !same((declaration as unknown as { readonly name?: Node }).name, identifier))
   }
 
   private isNamespace(identifier: Node): boolean {
@@ -2004,9 +2006,11 @@ class ModuleInitAnalysis {
       return
     }
     const symbol = certain(() => this.adapter.symbolAt(specifier))
-    if (this.handsOutLoader(specifier, "namespace") || this.wholeCounts(textOf(specifier) ?? "", call)) this.buildsAnything(out, call, "everywhere")
-    if (symbol === undefined) return // a package or a built-in module
-    this.symbolReference(symbol, out)
+    const name = textOf(specifier) ?? ""
+    // The checker resolves no name in a `require`: it can be a file of the program (T-P6-539).
+    const isUnknown = symbol === undefined && !isOfNode(name)
+    if (isUnknown || this.handsOutLoader(specifier, "namespace") || this.wholeCounts(name, call)) this.buildsAnything(out, call, "everywhere")
+    if (symbol !== undefined) this.symbolReference(symbol, out)
   }
 
   /** `taken` out of the module that `specifier` names runs a text or loads a file (`node-modules.ts`). A name of Node loads the module of
