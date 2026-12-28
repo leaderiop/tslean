@@ -105,7 +105,7 @@ describe("reportedValue", () => {
     let n = 0
     expect(reportedValue(doubled(15, () => rec(["v", int((n += 1))])))).toHaveProperty("cut.written", REPORTED_CHARS)
     expect(performance.now() - began).toBeLessThan(5000)
-    expect(reportedValue(arr(...Array.from({ length: 200_000 }, (_, i) => int(i))))).toHaveProperty("cut")
+    expect(reportedValue({ k: "arr", items: Array.from({ length: 200_000 }, (_, i) => int(i)) })).toHaveProperty("cut")
   })
 
   it("what is still too long is cut, says how much, and is no value for a decoder", () => {
