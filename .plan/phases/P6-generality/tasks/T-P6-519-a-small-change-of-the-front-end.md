@@ -11,17 +11,20 @@ priority: critical-path
 depends_on: [T-P6-493]
 human_gate: null
 touches:
+  - "scripts/lib/test-record.mjs"
   - "scripts/lib/test-reuse.mjs"
   - "scripts/lib/step-lanes.mjs"
   - "scripts/lib/step-record.mjs"
   - "scripts/run-check.mjs"
   - "packages/cli/test/library-takes-no-part.test.ts"
+  - "packages/cli/test/library-takes-no-part-cli.test.ts"
   - "packages/cli/test/verdict.test.ts"
   - "packages/cli/test/analyze-lean-replay.test.ts"
   - "packages/front/test/scale-sweep.test.ts"
   - "packages/translate/test/unsound-programs.test.ts"
   - "tests/step-lanes.test.ts"
   - "tests/step-record.test.ts"
+  - "tests/test-record.test.ts"
   - "tests/test-reuse.test.ts"
 kpis: []
 adrs: []
@@ -53,7 +56,24 @@ Measured on 5b6e18581 (T-P6-493 with T-P6-506 and T-P6-499), profile `ci`, 2026-
 - Of the 383 files, 283 are of `packages/front` (1,723 s) and 32 of `packages/cli` (1,635 s).
 - **Imports** (counted by a6787355dd8cca3ec with `loadedBy` of `scripts/lib/module-loads.mjs`, no run): 346 of 1,032 test files reach `call.ts` at 0bd574d90, and 336 of 1,033 with T-P6-371 at b742eb281; of `packages/front` 283 and 274. So the end of the cycle changes almost nothing here. It is a lower bound: 354 of the other files (364 after) name a module only when they run, or start a program of their own. The two bases differ a little.
 
+## Study of the files concerned (2026-12-28, from the records and the sources, no run)
+Seconds are elapsed seconds of each file in the run of 689 s, 4,266 s in all. The records hold no processor seconds.
+
+- **For nothing, about 630 s.** `staticImports` of `scripts/lib/test-record.mjs` counts `import("x")` as an input also when the run never loads it. `packages/cli/src/pipeline/extract.ts` loads the front end only when it extracts (T-P6-370). 33 files, 1,555 s, reach `call.ts` by that import alone; most of them do extract. `verdict` (241 s) never does. `library-takes-no-part` (413 s) does in one row, which starts `verify --project`; without that row about 390 s would not run (the time of the row is a guess).
+- **By the result, up to about 1,300 s:** T-P6-520.
+- **The front end's own 283 files, 1,723 s: not done**, on the coordinator's decision. Sorted by a search of the text, not by reading each:
+
+  | | files | seconds |
+  | --- | --- | --- |
+  | only compare what an extraction gives | 141 | 429 |
+  | import inner parts of the front end | 104 | 493 |
+  | see more than its output | 38 | 802 |
+
+  Only the first group could keep a record by its results. Its programs have to be extracted again in any case, so what goes is mostly the start of a process (the 30 quickest files take 1.9 s each): 200 to 270 s at most.
+- The third group tests the lowering itself and must run. Point 2 below looks at what its files do twice.
+
 ## Instructions
+0. **First step: the lazy import.** An `import()` counts as an input only when the traced run opened its target. The reason stands in the code: whether the import happens is decided by code and data that are inputs themselves, so a run with the same inputs does not load it either. Rows: an import that only a child process loads; one that one row of a file loads and the others do not; one whose target does not exist; a change of the file that decides. `prove` runs once over all files that lose an input by it. It ends all records, so it lands together with T-P6-479 if that keeps to one such end; to be agreed with af5dd0310fcfda82d. The row of `library-takes-no-part` with `verify --project` goes to a file of its own.
 1. **The processors.** Measure first which limit holds: 8 files at a time, memory, the queue, or long files at the end. Then a number of files that follows idle processor and memory in place of the fixed 8, the longest first.
 2. **The floor.** For each of the five longest files: look first at what it does twice or more, also what another file does too. A file is split only after that.
 3. **The files concerned.** How many of the 383 files does the change really concern, and which import brings in the others? Count from the records and the imports, without a run. T-P6-371 (the cycle of 19 files) does not lower the number much, see above: look for what does.
@@ -63,6 +83,7 @@ Measured on 5b6e18581 (T-P6-493 with T-P6-506 and T-P6-499), profile `ci`, 2026-
 ## Acceptance criteria
 - [ ] Two full checks of one commit on a quiet computer: the second takes less than 60 s (from T-P6-493; 102 s there)
 - [ ] The same line in the same file, before and after this task, on a quiet computer: wall time and processor seconds of both are in the handoff, and both are lower
+- [ ] A lazy import that the run does not load is no input: the four rows above, and `prove` is green for every file that lost an input
 - [ ] The limit that held at 9 of 32 processors is named with its measurement
 - [ ] For each of the five longest files: what it did more than once, and what became of it
 - [ ] The number of files that the change concerns, before and after T-P6-371, and the imports that bring in the others
@@ -71,6 +92,8 @@ Measured on 5b6e18581 (T-P6-493 with T-P6-506 and T-P6-499), profile `ci`, 2026-
 
 ## Out of scope
 - The import cycle itself: T-P6-371
+- Records that count by their results: T-P6-520
+- Records by results for the front end's own tests: see the study
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

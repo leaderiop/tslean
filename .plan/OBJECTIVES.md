@@ -134,6 +134,7 @@ Cases:
 - T-P6-495 — the 64 calls that are left, in 25 files, have a limit too, and the list of the guard is empty
 - T-P6-493 — a check runs only what has changed: an unchanged commit in less than 60 s
 - T-P6-519 — a small change of the front end costs far fewer processor seconds, and an unchanged commit less than 60 s (after T-P6-493)
+- T-P6-520 — after a change of the front end only the extractions run again, and a test whose results are the same keeps its record (after the first step of T-P6-519)
 - T-P6-478 — the facts that only the front end reads have a module of their own (after the trains of 2026-12-28)
 - T-P6-479 — one cache of translated modules for one gate (after T-P6-477)
 - T-P6-510 — a process that starts while a run is being ended does not get away (after T-P6-479)
