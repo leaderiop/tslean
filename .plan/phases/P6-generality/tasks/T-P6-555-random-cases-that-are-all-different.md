@@ -111,3 +111,6 @@ Branch `tsl/O7-random-numbers`, 16d9b7a3e, on 93b9a729a.
 
 ### 2026-12-28T23:11Z · obj-O7 · the two rows in the rules of the gate
 - `tsl/O7-random-numbers-gate` 8ee924263, on main 9bf344040 with the three commits of T-P6-536 below; all eight commits unchanged in the range-diff. The new commit adds `random-numbers` to the readers of `spec/scripts/` and to the tests that list the test files (`scripts/lib/gate-rules.mjs`), as T-P6-494 asks. `gate-readers`, `gate-table`, `random-numbers`: 93 passed. `check-gate-readers`: ok.
+
+### 2026-12-28T23:14Z · obj-O7 · the approval holds for e6522317d
+- e6522317d adds one line to `DATA_READERS`, so that a changed script starts the guard. a506a7f575ffdb1ad has read the difference to 8ee924263; no tests were run by the reviewer on this head.
