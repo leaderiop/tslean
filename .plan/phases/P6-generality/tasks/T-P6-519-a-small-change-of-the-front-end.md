@@ -20,6 +20,7 @@ touches:
   - "tests/declared-inputs.test.ts"
   - "tests/memory-scope.test.ts"
   - "tests/test-record.test.ts"
+  - "tests/test-reuse-modules.test.ts"
   - "vitest.config.ts"
 kpis: []
 adrs: []
