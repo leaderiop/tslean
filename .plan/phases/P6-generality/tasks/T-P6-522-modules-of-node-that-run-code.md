@@ -18,6 +18,8 @@ touches:
   - "packages/front/test/node-modules-that-run-code.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/support/node-stubs.d.ts"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - "tests/vitest-projects.test.ts"
   - "vitest.config.ts"
   - "spec/changes/CCR-EL-514.md"
