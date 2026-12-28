@@ -19,9 +19,7 @@ touches:
   - "packages/cli/test/drt-gate.test.ts"
   - "spec/components/009-drt-encoding.md"
   - "spec/changes/CCR-EL-527.md"
-  - ".plan/phases/P6-generality/tasks/T-P6-525-two-drt-rows-under-load.md"
   - "packages/drt/src/effect-gate.ts"
-  - "packages/drt/test/starved-worker.test.ts"
 kpis: []
 adrs: []
 evidence: []
