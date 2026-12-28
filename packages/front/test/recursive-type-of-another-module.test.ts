@@ -16,6 +16,8 @@ const FORMS = "packages/front/test/fixtures/other-modules"
 const loadForms = memoInTests(() => extractProgram(`${FORMS}/tsconfig.json`, { repoRoot }))
 const ROUTES = "packages/front/test/fixtures/other-modules-routes"
 const loadRoutes = memoInTests(() => extractProgram(`${ROUTES}/tsconfig.json`, { repoRoot }))
+const EQUAL = "packages/translate/test/fixtures/equal-recursive-types"
+const loadEqual = memoInTests(() => extractProgram(`${EQUAL}/tsconfig.json`, { repoRoot }))
 const load = memoInTests(() => extractProgram(`${DIR}/tsconfig.json`, { repoRoot }))
 const ref = (file: string, name: string): TsirType => ({ k: "ref", decl: `t:${DIR}/${file}.ts#${name}` })
 
@@ -46,6 +48,13 @@ describe("a recursive type of another module (T-P6-413)", () => {
     ["trees", "flip", ref("tree", "Tree")],
   ])("%s.%s takes %j", async (file, name, type) => {
     expect((await functionOf(file, name)).params[0]!.type).toEqual(type)
+  })
+
+  it("a union that several modules declare has one name in every module that imports them, in whatever order (T-P6-458)", async () => {
+    const { program } = await loadEqual()
+    const parameter = (file: string): TsirType => program.modules.find((m) => m.path === `${EQUAL}/${file}.ts`)!.functions.find((f) => f.name === "g")!.params[0]!.type
+    // `mo.ts` imports `m.ts` first and `om.ts` imports `third.ts` first.
+    expect([parameter("mo"), parameter("om")]).toEqual([{ k: "ref", decl: `t:${EQUAL}/third.ts#G` }, { k: "ref", decl: `t:${EQUAL}/third.ts#G` }])
   })
 
   it("the fields of a type that holds one are at the declaration, below nothing or `null` too", async () => {

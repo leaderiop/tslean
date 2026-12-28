@@ -169,7 +169,8 @@ describe("a record's canonical shape", () => {
     it("one that differs anywhere on the way is another type, and so is all that reaches it", () => {
       const one = nameIn([next("R", "R", ["n", NUM])], "R")
       const types = [next("A", "B", ["n", NUM]), next("B", "C", ["n", NUM]), next("C", "A", ["n", STR])]
-      expect(new Set([one, ...["A", "B", "C"].map((name) => nameIn(types, name))]).size).toBe(4)
+      const [decls, names] = [declsOf(types), namesOf(types)]
+      expect(new Set([one, ...types.map((type) => canonicalShape(type, decls, names)!.name)]).size).toBe(4)
       expect(nameIn([record("L", [["n", NUM], ["next", array(ref("L"))]])], "L")).not.toBe(one)
     })
     it("the shape does not depend on what else the program declares (T-P6-119)", () => {
@@ -177,6 +178,31 @@ describe("a record's canonical shape", () => {
       const twins = [record("W", [["n", NUM]]), record("S", [["u", ref("T")]]), union("T", [["b", "S"], ["a", "W"]])]
       const alone = shapeOfRecord(own[1] as RecordDecl, declsOf(own), namesOf(own))
       for (const all of [[...own, ...twins], [...twins, ...own]]) expect(shapeOfRecord(own[1] as RecordDecl, declsOf(all), namesOf(all))).toEqual(alone)
+    })
+    it("two that differ in a type beside the cycle are two types", () => {
+      const beside = (field: string): readonly RecordDecl[] => [record(`V${field}`, [[field, NUM]]), next(`R${field}`, `R${field}`, ["v", ref(`V${field}`)])]
+      const types = [...beside("a"), ...beside("b")]
+      // Both in one table: a class is written once, for all its declarations.
+      const [decls, names] = [declsOf(types), namesOf(types)]
+      const [a, b] = ["Ra", "Rb"].map((name) => canonicalShape(types.find((d) => d.name === name)!, decls, names)!.name)
+      expect(a).not.toBe(b)
+      expect([a, b]).toEqual(["a", "b"].map((field) => nameIn(beside(field), `R${field}`)))
+    })
+    it("the lines of a group do not depend on the order of its declarations", () => {
+      const types = [next("A", "B", ["a", NUM]), next("B", "C", ["b", NUM]), next("C", "A", ["c", NUM])]
+      const shapes = (order: readonly number[]): string => {
+        const all = order.map((i) => types[i]!)
+        return renderShapesFile(collectShapes([moduleOf(P, { types: all })], namesOf(all)), namesOf(all))
+      }
+      const text = shapes([0, 1, 2])
+      for (const order of [[0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) expect(shapes(order)).toBe(text)
+      // The group is written once, at the first of its names; the others have no lines, and leave no gap.
+      expect(text.match(/^mutual$/gm)).toHaveLength(1)
+      expect(text).toMatch(/\nend\n\nend TsLeanCorpus\.Shapes\n$/)
+    })
+    it("an error that says nothing of shapes is no refusal of one", () => {
+      const broken = { ...next("R", "R"), get fields(): never { throw new Error("broken") } } as unknown as RecordDecl
+      expect(() => canonicalShape(broken, declsOf([broken]), namesOf([]))).toThrow("broken")
     })
     it("each record of a chain of three hundred before a cycle has its shape", () => {
       const types = [next("D0", "D0"), ...Array.from({ length: 300 }, (_, i) => record(`D${i + 1}`, [["a", ref(`D${i}`)]]))]
