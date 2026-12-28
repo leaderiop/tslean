@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 197 |
-| `claimed` | 28 |
+| `claimed` | 26 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 13 |
-| `done` | 750 |
+| `review` | 12 |
+| `done` | 753 |
 | `dropped` | 24 |
 | **total** | **1027** |
 
@@ -765,7 +765,7 @@ Sizes: S = 459, M = 415, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-289](phases/P6-generality/tasks/T-P6-289-brand-in-a-union.md) | A branded string as a member of a union (`"none" \| UserId`, `number \| UserId`) is refused TSL-E103 | front | S |  | T-P6-257, T-P11-16 |  | `todo` | — |
 | [T-P6-290](phases/P6-generality/tasks/T-P6-290-library-call-by-key.md) | A built-in method called by a string key (`xs["join"](",")`, `Math["floor"](x)`) is refused TSL-E213 | front | S |  | T-P6-235, T-P11-10, T-P6-361 |  | `todo` | — |
 | [T-P6-291](phases/P6-generality/tasks/T-P6-291-converted-function-binders.md) | A function converted to a type with more parameters is a lambda whose binders have no type, and Lean does not elaborate where no use names them | translate | S |  | T-P6-270 |  | `todo` | — |
-| [T-P6-292](phases/P6-generality/tasks/T-P6-292-worker-that-cannot-be-stopped.md) | A worker that V8 cannot stop keeps the process of the DRT gate alive for ever | drt | M |  | T-P6-281 |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-292](phases/P6-generality/tasks/T-P6-292-worker-that-cannot-be-stopped.md) | A worker that V8 cannot stop keeps the process of the DRT gate alive for ever | drt | M |  | T-P6-281 |  | `done` | obj-O7-rev-421 |
 | [T-P6-293](phases/P6-generality/tasks/T-P6-293-external-over-a-lossy-value.md) | An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved | front | M | ★ | — |  | `done` | wf202-impl-T-P6-293 |
 | [T-P6-294](phases/P6-generality/tasks/T-P6-294-sealed-array-is-no-builder.md) | `push`, `pop` and `sort` on a sealed or frozen local array complete in the model, and Node throws | front | S | ★ | — |  | `done` | wf191-impl-T-P6-294 |
 | [T-P6-295](phases/P6-generality/tasks/T-P6-295-unnamed-union-across-modules.md) | A record with a field of an unnamed union (`(string \| number)[]`) does not cross modules: each module has its own copy, Lean rejects the program and the whole project fails | translate | M |  | — |  | `done` | wf191-impl-T-P6-295 |
@@ -932,7 +932,7 @@ Sizes: S = 459, M = 415, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-456](phases/P6-generality/tasks/T-P6-456-one-file-for-each-fixture-row.md) | The rows of fixtures/README.md become one file for each fixture, so that two branches with new fixtures do not conflict | process | S |  | T-P6-439, T-P6-453 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-457](phases/P6-generality/tasks/T-P6-457-roots-in-a-known-form.md) | `Object`, `Reflect` and the global object are harmless only in a form the scan knows in full; `const { keys } = Object` is accepted again | front | S | ★ | T-P6-321, T-P6-441, T-P6-449 |  | `done` | obj-O1 |
 | [T-P6-458](phases/P6-generality/tasks/T-P6-458-equal-recursive-types.md) | A recursive type that two modules declare alike is two Lean types: which calls are refused TSL-E512 depends on the order of the imports | translate | M |  | T-P6-413 |  | `claimed` | obj-O5 |
-| [T-P6-459](phases/P6-generality/tasks/T-P6-459-left-out-without-a-word.md) | `analyze` leaves out the comparison with Lean when its oracle is missing or was killed, exits 0, and only the report file says it | evidence | S | ★ | — |  | `review` | obj-O7 |
+| [T-P6-459](phases/P6-generality/tasks/T-P6-459-left-out-without-a-word.md) | `analyze` leaves out the comparison with Lean when its oracle is missing or was killed, exits 0, and only the report file says it | evidence | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-460](phases/P6-generality/tasks/T-P6-460-a-refusal-of-the-landing-says-why.md) | Who waits for the lock of a killed owner is not refused for the git status of another, and the gate names the missing lines of an earlier landing and the commits that changed them | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-461](phases/P6-generality/tasks/T-P6-461-function-through-two-keys.md) | Two keys nobody knows lead to Function, and a read stays proven: `h[c][c](code)()` with `c` = "constructor" at run time | front | M | ★ | T-P6-455, T-P6-457 |  | `claimed` | obj-O6 |
 | [T-P6-462](phases/P6-generality/tasks/T-P6-462-literal-at-a-union.md) | An object literal whose conditional spread decides which member of a union it is stops the translator, and with it the whole program | front | S |  | T-P6-438 |  | `done` | obj-O5 |
@@ -959,7 +959,7 @@ Sizes: S = 459, M = 415, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-483](phases/P6-generality/tasks/T-P6-483-a-hanging-command-ends-red.md) | A command that hangs in a test holds the run for good: the blocking call has no limit, and the row's own limit cannot speak | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-484](phases/P6-generality/tasks/T-P6-484-the-parts-of-a-large-union.md) | Each read of a value of a large union fetches all members of the union again, and the generator of test values needs a stack as deep as a chain of records | front | S |  | T-P6-476 |  | `review` | obj-O7 |
 | [T-P6-485](phases/P6-generality/tasks/T-P6-485-questions-asked-again.md) | Half of the questions to the checker are asked again within one extraction | front | M |  | T-P6-481, T-P6-484 |  | `todo` | — |
-| [T-P6-486](phases/P6-generality/tasks/T-P6-486-no-call-without-a-limit-is-left.md) | The calls without a limit in the 27 test files that no open branch changes | process | M |  | T-P6-483 |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-486](phases/P6-generality/tasks/T-P6-486-no-call-without-a-limit-is-left.md) | The calls without a limit in the 27 test files that no open branch changes | process | M |  | T-P6-483 |  | `done` | obj-O7-rev-421 |
 | [T-P6-487](phases/P6-generality/tasks/T-P6-487-an-any-inside-a-callbacks-result.md) | An `any` inside the result of a callback is refused with a reason about a record | front | S |  | T-P6-334 |  | `todo` | — |
 | [T-P6-488](phases/P6-generality/tasks/T-P6-488-a-refused-type-takes-its-users.md) | A refused generic type on a ring leaves the other types of the ring in the program, which name it (`Unknown identifier Record_A__num`): Lean rejects the whole module | front | S | ★ | — |  | `claimed` | obj-O1-rev-262 |
 | [T-P6-489](phases/P6-generality/tasks/T-P6-489-what-a-template-hands-on.md) | A member read by a key nobody knows is handed on in a tagged template and on the left of `\|\|=` and `??=`, and the state it changes stays proven | front | S | ★ | — |  | `done` | obj-O6 |
