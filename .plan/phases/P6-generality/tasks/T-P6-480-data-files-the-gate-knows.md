@@ -3,7 +3,7 @@ id: T-P6-480
 title: "The gate knows no rule for the goldens and other data files, so one changed golden asks for every check"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1-rev-262
 claimed_at: 2026-12-28T07:14Z
 size: S
@@ -75,3 +75,18 @@ A change of a data file asks for the checks whose tests and steps read it, and n
 - The class: a test goes through every step of the full check and is red for one that no check of the gate runs and that has no line in `ONLY_IN_THE_FULL_CHECK`. Two have one: 68-test-time-budget and 87-mutation-demo-copy. Another row asks the same of each test file of the profile.
 - Limit: these rows say that a check runs the step when a path has no rule. Whether its `when` names all that the step reads is compared only for the check-steps that declare their inputs.
 - Tests: 433 in the ten files about the gate and `run-check.mjs`, before the last rebase, which changed no file of this task; types clean.
+
+### 2026-12-28T08:15Z · obj-O3-375 · review → done
+- Did: independent review of 2118a22ba to 133b6cef2, in three rounds; the last commit read whole.
+- Acceptance, by the reviewer on 133b6cef2: `tests/gate-readers.test.ts` 22 passed; `check-gate-readers.mjs --any` ok, 975 of 981 files compared; `run-check.mjs --step contract: check:` ran 48 steps, all ok. `pnpm check`: deferred to the sentinel (§9.2).
+- Tree: 7c441f220d78e0e13d191d51af868f99e51d73ed; base c39113e99.
+- Baseline-only: no
+- Probes:
+  - Is every step of main's full check still run, in the same order? Both versions of `run-check.mjs` run to the end with the four functions that start a step replaced by a print: the same 101 lines in the same order, the heavy phase among them, and `gate-readers` after them. `--list` prints the names of that run.
+  - A step nobody knows (`check:none`, `nothing:`) and an option end with exit 2.
+  - `fixtures/apps/`, `src/cli.ts`, `lakefile.toml` and `lean-toolchain` ask for everything; `proof/Proof/` and `lean/EffectLean/` ask for `first-proofs`.
+- Regenerated artifacts: none
+- Flakes: none
+- Deviations: the false theorem in `PaymentPort.lean` and the 433 tests are the author's runs, not repeated.
+- Open: the limits the author names: a file without a record is not compared, and whether `when` names all a step reads.
+- Next: the gate, with T-P6-477 and T-P6-482 after landing 3.
