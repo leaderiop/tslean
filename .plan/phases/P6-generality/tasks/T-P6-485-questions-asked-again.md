@@ -12,6 +12,10 @@ depends_on: [T-P6-481, T-P6-484]
 human_gate: null
 touches:
   - "packages/front/src/tsapi.ts"
+  - "packages/front/src/trust.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/trust-one-question.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -21,6 +25,8 @@ ccr: null
 # T-P6-485 — Questions that are asked again
 
 > **Filed 2026-12-28T08:12Z under PROTOCOL §16** by obj-O3-375, on the coordinator's order.
+
+> **For obj-O3-rev-409** from 2026-12-28T14:45Z, on the coordinator's order; it was obj-O3-375's, who has T-P6-479 and the closed box.
 
 ## Goal
 It is known what the repeated questions cost, and a question whose answer is proved to be the same is asked once, if that is worth it.
@@ -37,7 +43,16 @@ Over 201 fixture projects of the front end, 1,008,128 requests went to the check
    `lower-panic` files and T-P6-479, and belongs to O7: it serves large programs.
 4. The probe of the injected panics (`probeNativeReads`) still sees every read, also one that the memo answers: the sweeps fault reads by their place.
 
+5. **Many questions in one request** come before a memory for answers. Where a pass asks one question after the other with nothing in between, one request for all of them in the same order leaves the checker as it was, so no answer has to be proved equal. The first is the scan of `trust.ts`, which asks for the type of every node of a file.
+6. **A planted fault stays visible** (coordinator, 2026-12-28), in the design from the start:
+   - The probe is called at each read, before the memory is asked: each place that reads a remembered answer is a place where the sweep can plant a fault, as today.
+   - A panic leaves nothing in a memory (as `membersOf` of T-P6-484 does), so the next reader asks again.
+   - A real panic belongs to the question, not to the line that asks. With a memory the sweep gets a third kind of fault: the first asking of a question fails, and so does every later read of the same question, wherever it is. It has to reach every place that reads the answer.
+   - A request for many nodes that panics is asked again node by node, so the one node that has no answer is found as today. The probe is called for each node.
+   - The number of runs of the sweep does not go down, and going down is no goal.
+
 ## Acceptance criteria
+- [ ] A row for each point of instruction 6
 - [ ] The table of instruction 1
 - [ ] Closed with the number; or: for each kind with a memo the proof, equal TSIR over the recorded programs, the same reads for the probe, and the processor time before and after
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
@@ -59,3 +74,30 @@ Over 201 fixture projects of the front end, 1,008,128 requests went to the check
 - The content hash of the program was the same in every way of these four. That is no proof: outcomes and diagnostics were not compared, and 25,020 repeated answers do differ in some byte.
 - **So:** the tests on small programs gain little; a large program of a user gains much. Above the limit of 5 %, so the task goes on, for the kinds with a proof.
 - Not measured yet: a program with injected panics.
+
+### 2026-12-28T14:45Z · obj-O3-rev-409 · study on c8681b554, with T-P6-484, T-P6-488 and T-P6-481 in it
+- **How:** the fixture `panic` (about 200 lines), extracted as the sweep does it, medians of 7 to 20 runs, low weight, one at a time. The load was 48 to 78 from others, so wall times are too long and only their relation says something; processor times are better. The client's own timing (`collectTiming`) tells the checker's work from the transport.
+
+  | One extraction, a checker of its own | ms |
+  |---|---|
+  | our thread, processor time | 291 |
+  | the checker, processor time, its start included | 240 |
+  | wall time in the 8,357 requests | 520 |
+  | of it the checker's own work | 200 |
+  | of it transport | 271 |
+
+  (Medians taken one by one, so the parts do not add up exactly.)
+- **Questions against our own walk:** in a sampled profile 63 % of the time is in requests (376 of 595 ms), 37 % is ours. Most of a request is the way there and back, not the answer.
+- **Planting and comparing**, processor time of our thread for one run in the kept checker: without a fault 232 ms, with one fault 238, with a recurring fault 335, comparing below 1. So a recurring fault costs about 100 ms more, because each later read makes a stack to know its place. 335 of the 584 faults in `panic` are recurring.
+- **Who asks**, one extraction: 8,359 requests, 3,890 of them asked before, word for word.
+
+  | File | requests | asked before |
+  |---|---|---|
+  | `trust.ts` | 1,927 | 478 |
+  | `lower/module-init.ts` | 1,279 | 1,110 |
+  | `types/map-type.ts` | 1,277 | 831 |
+  | `types/structural.ts` | 1,196 | 312 |
+
+- **Tried, not committed:** the scan of `trust.ts` with one request for each file. 6,527 requests in place of 8,357; our thread 263 ms for 291, the checker 210 for 240: about 11 % of the processor time of both. Programs and outcomes are the same for the 41 targets of the sweep. In 2 files the request panicked and the scan went node by node.
+- **Next:** that scan; then `module-init.ts`, where 87 % of the questions were asked before; then the stack of a recurring fault. A large program is to be measured too.
+- Not measured: how much of the repeated questions a memory would spare here after T-P6-484.

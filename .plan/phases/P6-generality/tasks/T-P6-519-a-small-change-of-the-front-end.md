@@ -21,6 +21,9 @@ touches:
   - "packages/cli/test/verdict.test.ts"
   - "packages/cli/test/analyze-lean-replay.test.ts"
   - "packages/front/test/scale-sweep.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/lower-panic-classes.test.ts"
+  - "packages/front/test/lower-panic-fixtures.test.ts"
   - "packages/translate/test/unsound-programs.test.ts"
   - "tests/step-lanes.test.ts"
   - "tests/step-record.test.ts"
@@ -72,8 +75,16 @@ Seconds are elapsed seconds of each file in the run of 689 s, 4,266 s in all. Th
   Only the first group could keep a record by its results. Its programs have to be extracted again in any case, so what goes is mostly the start of a process (the 30 quickest files take 1.9 s each): 200 to 270 s at most.
 - The third group tests the lowering itself and must run. Point 2 below looks at what its files do twice.
 
+## Study of the longest files of the front end (2026-12-28)
+Rows from the log of an earlier check, counts from one probe of 24 s. Scaled to the 590 s of scale-sweep and the four lower-panic files, about 25 s are the same work done twice.
+
+- **lower-panic, 395 s:** 1,340 runs with one planted fault each (`panic` 585, `panic-classes` 234, the others 521), and 103 for the collection of classes. Each lowers its small project again; the parsed files are shared already. Twice: the runs without a fault, about 14 s (41 of them take 16 s, `lower-panic-fixtures` needs all, the other three make some again), and 6 of the 103, 1 to 2 s. That the lines of `panic-classes` are swept again on later targets is on purpose (T-P6-102).
+- **scale-sweep, 195 s:** the chain of 5,000 functions is extracted twice, in its own row and as the quarter of the row with 20,000, about 7 s. The three rows with 20,000 declarations are 71 % of the file and need their size. A row measures again when its quotient is over the bound; no log says when.
+- **The lever is the cost of one extraction:** T-P6-485. The sweep stays complete; fewer runs are no goal.
+
 ## Instructions
-0. **First step: the lazy import.** An `import()` counts as an input only when the traced run opened its target. The reason stands in the code: whether the import happens is decided by code and data that are inputs themselves, so a run with the same inputs does not load it either. Rows: an import that only a child process loads; one that one row of a file loads and the others do not; one whose target does not exist; a change of the file that decides. `prove` runs once over all files that lose an input by it. It ends all records, so it lands together with T-P6-479 if that keeps to one such end; to be agreed with af5dd0310fcfda82d. The row of `library-takes-no-part` with `verify --project` goes to a file of its own.
+0. **First step: the lazy import.** From obj-O3-375, for the design with T-P6-479: only the use in `measureFile` gets the narrower rule, `sharedBy` and the lists of `declared-inputs.mjs` need all imports as today; one row more, that a lazily imported module which comes from the shared cache is on the list and a change of it makes the test run again; the comparison runs on top of that of T-P6-479, which must find no lost input. T-P6-479 does not wait for this step.
+   An `import()` counts as an input only when the traced run opened its target. The reason stands in the code: whether the import happens is decided by code and data that are inputs themselves, so a run with the same inputs does not load it either. Rows: an import that only a child process loads; one that one row of a file loads and the others do not; one whose target does not exist; a change of the file that decides. `prove` runs once over all files that lose an input by it. It ends all records, so it lands together with T-P6-479 if that keeps to one such end; to be agreed with af5dd0310fcfda82d. The row of `library-takes-no-part` with `verify --project` goes to a file of its own.
 1. **The processors.** Measure first which limit holds: 8 files at a time, memory, the queue, or long files at the end. Then a number of files that follows idle processor and memory in place of the fixed 8, the longest first.
 2. **The floor.** For each of the five longest files: look first at what it does twice or more, also what another file does too. A file is split only after that.
 3. **The files concerned.** How many of the 383 files does the change really concern, and which import brings in the others? Count from the records and the imports, without a run. T-P6-371 (the cycle of 19 files) does not lower the number much, see above: look for what does.
@@ -83,6 +94,7 @@ Seconds are elapsed seconds of each file in the run of 689 s, 4,266 s in all. Th
 ## Acceptance criteria
 - [ ] Two full checks of one commit on a quiet computer: the second takes less than 60 s (from T-P6-493; 102 s there)
 - [ ] The same line in the same file, before and after this task, on a quiet computer: wall time and processor seconds of both are in the handoff, and both are lower
+- [ ] The repeats of the study are gone, with the same rows, the same faults and the same checks; scale-sweep says when a row measured again
 - [ ] A lazy import that the run does not load is no input: the four rows above, and `prove` is green for every file that lost an input
 - [ ] The limit that held at 9 of 32 processors is named with its measurement
 - [ ] For each of the five longest files: what it did more than once, and what became of it
