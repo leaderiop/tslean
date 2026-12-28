@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 197 |
-| `claimed` | 26 |
+| `todo` | 196 |
+| `claimed` | 27 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -968,7 +968,7 @@ Sizes: S = 459, M = 415, L = 153 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-492](phases/P6-generality/tasks/T-P6-492-the-order-of-an-intersection.md) | With three records in an intersection the order decides whether a function is accepted (`P & Q & R` is TSL-E108, `R & Q & P` is accepted) | front | S |  | T-P6-488 |  | `todo` | — |
 | [T-P6-493](phases/P6-generality/tasks/T-P6-493-a-check-runs-only-what-changed.md) | A check of an unchanged commit still takes 305 seconds | process | M | ★ | T-P6-477, T-P6-480, T-P6-482, T-P6-483 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-494](phases/P6-generality/tasks/T-P6-494-the-gate-judges-new-readers.md) | A new test that reads a data file has no record when the gate asks, so the gate is green and the full check red | process | S |  | T-P6-493, T-P6-499 |  | `todo` | — |
-| [T-P6-495](phases/P6-generality/tasks/T-P6-495-the-guards-list-is-empty.md) | 113 calls in 44 test files still start a command without a limit | process | M |  | T-P6-486 |  | `todo` | — |
+| [T-P6-495](phases/P6-generality/tasks/T-P6-495-the-guards-list-is-empty.md) | 113 calls in 44 test files still start a command without a limit | process | M |  | T-P6-486 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-496](phases/P6-generality/tasks/T-P6-496-one-depth-for-test-values.md) | How deep a test value may be depends on the free stack of the engine, so the same program and seed can give two reports | drt | S |  | T-P6-484 |  | `todo` | — |
 | [T-P6-497](phases/P6-generality/tasks/T-P6-497-a-keyed-read-written-as-a-call.md) | `Reflect.get(o, k)` and `Object.getOwnPropertyDescriptor(o, k)` with a key nobody knows can give Function, where the type of `o` hides a class | front | S | ★ | T-P6-461 |  | `claimed` | obj-O6 |
 | [T-P6-498](phases/P6-generality/tasks/T-P6-498-keyed-reads-that-give-no-function.md) | A read under a key nobody knows is accepted where the run shows that it is no Function: `Object.hasOwn(o, k)`, and a table that the source writes | front | M |  | T-P6-461, T-P6-497 |  | `todo` | — |

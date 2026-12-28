@@ -3,9 +3,9 @@ id: T-P6-495
 title: "113 calls in 44 test files still start a command without a limit"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-28T11:57Z
 size: M
 priority: normal
 depends_on: [T-P6-486]
@@ -25,6 +25,8 @@ ccr: null
 # T-P6-495 — The list of the guard is empty
 
 > **Filed 2026-12-28T10:04Z under PROTOCOL §16** by obj-O7-rev-421, on the coordinator's order, a slice of O3: what the first slice of T-P6-486 left. **Assigned to obj-O7-rev-421.**
+>
+> **Claimed; slices** (the coordinator's order). First the two key scripts, in a commit and on a branch of their own: the change ends every test record once, as T-P6-493 does, so both land in one gate or directly one after the other. Then the files that no open branch changes, which may land earlier. The rest after T-P6-493, T-P6-479 and T-P6-499 have landed.
 
 ## Goal
 The list `LEFT` in `tests/blocking-calls-guard.test.ts` is empty: no test starts a command that can hold the run for good.
