@@ -20,6 +20,8 @@ touches:
   - "scripts/check-extract-callers.mjs"
   - "tests/check-extract-callers.test.ts"
   - "scripts/lib/noted-extractions.mjs"
+  - "scripts/lib/shadow-extractions.mjs"
+  - "tests/shadow-extractions.test.ts"
   - "scripts/lib/test-record.mjs"
   - "scripts/lib/test-reuse.mjs"
   - "scripts/test-record.mjs"
@@ -80,12 +82,14 @@ A module behind the door that leaves something, a table or a counter, in a modul
 - [ ] The design is approved by the reviewer before the first commit of code
 - [ ] A row for each condition above: the file runs when it is broken
 - [ ] A row for each part of the result: a change of it alone makes the file run
-- [ ] A row: a noted program that is refused now, or that cannot be extracted, makes the file run
-- [ ] The report of the shadow mode: 50 changes, the files that would have counted, how each of them ended
-- [ ] Before and after: processor seconds and wall time of a full check after the same small change of the front end, the cost of extracting again included
+- [ ] The shadow mode runs in each check and gate, skips nothing, and its report names each miss
+- [ ] What making and comparing the notes costs in a full run, measured; over 1 % of its processor time needs a reason
+
+**The task was split on 2026-12-29, by the coordinator's decision.** The report over 50 changes, the look-up, the skipping and the times before and after are in T-P6-580. So `done` here says that the notes are made and compared, not that anything is saved.
 
 ## Out of scope
 - The front end's own tests: see T-P6-519 for the numbers
+- Skipping a test file: T-P6-580
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -162,3 +166,12 @@ A patch that does not land (branch `tsl/T-P6-520-count`) noted each call of `ext
 - **That guard now sees a computed name** (the coordinator's condition): `front[name]`, a computed key or `...rest` in a pattern, `Object.values(front)`, also when the module is imported by a computed path beside a path of the front. Twelve rows for what it finds, four for what it leaves. It finds the old call, and no other place in the repository. It does not see a module object that is given to another function.
 - **Tests:** the 39 files that the changed scripts reach, and vitest-projects, ran on bbd68ace1: 1,823 rows green, 3 red, all from this change. The two red files and those of the repairs are green since; the others run again after the rebase.
 - **Left:** the look-up with kept answers, the list with its guard for console, time, counts and interrupts, the shadow mode (50 changes, and by the coordinator's word a day of landings without a miss), the control with unchanged sources, the review of the code.
+
+### 2026-12-29T00:20Z · obj-O3-rev-409 · the shadow mode is built and costs no extraction; the task is split
+- **It asks nothing again.** The design wanted each noted program extracted once more. In the shadow mode the file has just run, so what it noted now is compared with what its record noted before (`scripts/lib/shadow-extractions.mjs`). The look-up is needed only when a file is skipped, and is in T-P6-580.
+- **A record has a second key,** `rest`, of all its inputs but the sources of the front end. With it "only the front end changed" is exact: it holds for the tools, the packages and what lies outside the repository too.
+- **The list with a guard became a rule without a list.** In a module of the tests, a word for the time, the memory, an interruption or a replaced function makes the file run. One module is excepted with its reason (`run-command.mjs`). And when a changed module of the front end writes to a stream, every file runs.
+- **An installed package is not asked:** vitest loads one with threads of its own, and it is on every list.
+- **Since T-P6-564 the test workers are processes,** and vitest reads the front end in another one than the test. The notes took that for a process that had lost them. Repaired, with a row on a real test of this repository.
+- **One trial** on five test files with one comment in the front end: the extractions would have stood for four, none wrongly; the fifth takes `extract.ts` in another way. By the texts 52 files outside `packages/front` may ask; the rule about half of the run takes some of them away.
+- **Left:** the cost of the notes, the review.
