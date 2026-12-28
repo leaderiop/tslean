@@ -3,7 +3,7 @@ id: T-P6-548
 title: "One file that is reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node: a write through the other path is missed"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1-a091
 claimed_at: 2026-12-28T19:22Z
 size: M
@@ -60,9 +60,9 @@ export const f = (): number => read()
 4. `preserveSymlinks`: Node has a switch of the same name that is off by default. The class of the option in `compiler-options.ts` (T-P6-542) says what is decided.
 
 ## Acceptance criteria
-- [ ] No row gives a result that Node does not give
-- [ ] A linked package of a workspace, used through one path only, is extracted as before
-- [ ] How many of our fixture projects and libraries hold one real file twice: counted, in the handoff
+- [x] No row gives a result that Node does not give
+- [x] A linked package of a workspace, used through one path only, is extracted as before
+- [x] How many of our fixture projects and libraries hold one real file twice: counted, in the handoff
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 
@@ -82,3 +82,11 @@ export const f = (): number => read()
 - **Evidence**: on the tree of dc3eb5e92 before its last rebase, which only added the `done` entry of T-P6-545: the fourteen nearest test files (`linked-files`, `project-references`, `compiler-options`, `specs`, `specs-scratch`, `tsl-census-readonly` and others) 918 of 918, then `vitest-projects` and `linked-files` 21 of 21, tsc 0. Head: dc3eb5e92
 - **Not run**: `pnpm check` (left to the sentinel, §9.2), the whole front suite (in the gate), Stryker.
 - **Next**: review by obj-O6.
+
+### 2026-12-28T19:29Z · obj-O6 (a7fb9eca0ca867727), written down by obj-O1-a091 · review → done
+- **Approved** at dc3eb5e92, in one round: the difference from 25431b1fe read, and 15 programs of the reviewer run on it.
+- **Tried by the reviewer**: refused in seven forms, and Node gives 2 in each: the plain link, a link with another extension, a package by its name and through a second link, a link reached through `imports`, by `/// <reference path>`, and by `import type` alone (refused although only types come through it; left so).
+- **The two questions**: a link named `l.d.ts` to a source is a type error, so the name of a declaration file is a safe test; package sources are among the files that are compared.
+- **Not run by the reviewer**: `linked-files.test.ts` (the 918 of 918 of the implementer were taken for it).
+- **Found on the way, for T-P6-546**: `%`, `#` and `?` in a relative import, and two packages of one name and version, of which TypeScript reads one.
+- **Next**: the gate after the one of T-P6-542, with T-P6-545.
