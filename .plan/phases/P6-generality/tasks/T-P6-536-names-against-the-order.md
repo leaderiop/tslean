@@ -3,9 +3,9 @@ id: T-P6-536
 title: "A function whose names take their values against the order of its statements costs the cube of its length: what a name can be is found by rounds over all statements"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O7
+claimed_at: 2026-12-28T18:03Z
 size: S
 priority: normal
 depends_on: [T-P6-523]
@@ -14,6 +14,11 @@ touches:
   - "packages/front/src/foreign-writes.ts"
   - "packages/front/src/effects.ts"
   - "packages/front/test/long-programs.test.ts"
+  - "packages/smt/src/encode.ts"
+  - "packages/smt/test/encode.test.ts"
+  - "packages/translate/src/dead-functions.ts"
+  - "packages/tsir/src/graph.ts"
+  - "packages/tsir/test/graph.test.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
@@ -54,3 +59,7 @@ The same assignments the other way round (`an = p` first) take 0.21 s of 1.98 s 
 - `held-types.ts#settle`: at most 0.01 s for a ring of 400 record types.
 
 ## Handoff notes
+
+### 2026-12-28T18:03Z · obj-O7 · claimed
+- Branch `tsl/O7-work-lists`, on the head of T-P6-523 (3f2b23e86).
+- `encode.ts` and the two loops of `dead-functions.ts` are repaired too. `foreign-reach.ts` stays: 0.9 s at 1,600 functions, and its rounds decide which reason an assumption names.
